@@ -162,14 +162,14 @@ def test_an_order_cannot_name_an_asset_that_does_not_exist(admin_client):
 
 
 def test_typing_a_tag_links_the_asset_and_clearing_it_unlinks_it(admin_client):
-    lower, upper = make_asset(admin_client, "hyd-1"), make_asset(admin_client, "HYD-1")
+    hydrant = make_asset(admin_client, "HYD-1")
     pump = make_asset(admin_client, "Pump-2")
     named = lambda o: (o["asset_id"], o["asset_record_id"])  # noqa: E731
     order = make_order(admin_client, asset_id=" HYD-1 ")
-    assert named(order) == ("HYD-1", upper)
+    assert named(order) == ("HYD-1", hydrant)
     change = lambda **fields: named(ok(admin_client.patch(f"{URL}/{order['id']}", json=fields)))  # noqa: E731
-    assert change(asset_id="hyd-1") == ("hyd-1", lower)
+    assert change(asset_id="hyd-1") == ("HYD-1", hydrant)
     assert change(asset_id=" PUMP-2") == ("Pump-2", pump)
     assert change(assigned_crew="Streets") == ("Pump-2", pump)
-    assert change(asset_record_id=upper) == ("HYD-1", upper)
+    assert change(asset_record_id=hydrant) == ("HYD-1", hydrant)
     assert change(asset_id="") == ("", None)

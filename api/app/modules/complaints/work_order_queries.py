@@ -130,10 +130,9 @@ def asset_tag(conn: Conn, asset_id: int) -> str | None:
 
 
 def asset_by_tag(conn: Conn, tag: str) -> Row | None:
-    """The asset with this tag, in capitals or not. Two tags may differ only in that, so the exact one comes first."""
     return conn.execute(
-        "SELECT id, asset_tag FROM municipal_assets WHERE LOWER(asset_tag) = LOWER(%s) ORDER BY asset_tag = %s DESC, id LIMIT 1",
-        (tag, tag),
+        "SELECT id, asset_tag FROM municipal_assets WHERE LOWER(asset_tag) = LOWER(%s)",
+        (tag,),
     ).fetchone()
 
 

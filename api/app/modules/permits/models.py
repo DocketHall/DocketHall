@@ -375,6 +375,22 @@ class ParcelIn(BaseModel):
     longitude: float | None = Field(default=None, ge=-180.0, le=180.0, allow_inf_nan=False)
 
 
+class ParcelPatch(BaseModel):
+    """Permits name a parcel by its ID, so the ID stays."""
+
+    address: str | None = Field(default=None, max_length=500)
+    building_name: str | None = Field(default=None, max_length=500)
+    suite_name: str | None = Field(default=None, max_length=500)
+    owner_name: str | None = Field(default=None, max_length=500)
+    lot: str | None = Field(default=None, max_length=1000)
+    block: str | None = Field(default=None, max_length=1000)
+    section: str | None = Field(default=None, max_length=120)
+    notes: str | None = Field(default=None, max_length=20000)
+    zoning_district: str | None = Field(default=None, max_length=1000)
+    latitude: float | None = Field(default=None, ge=-90.0, le=90.0, allow_inf_nan=False)
+    longitude: float | None = Field(default=None, ge=-180.0, le=180.0, allow_inf_nan=False)
+
+
 class WorkflowStepIn(BaseModel):
     step_name: RequiredText = Field(..., max_length=500)
     department: str = Field(default="", max_length=500)

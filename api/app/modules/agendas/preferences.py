@@ -16,7 +16,10 @@
 """Staff agenda management and supporting document object storage."""
 """Agenda preferences and templates routes."""
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from fastapi import APIRouter, Depends, HTTPException
+from psycopg.errors import UniqueViolation
 from psycopg.types.json import Jsonb
 
 from ...audit import record_audit
@@ -41,21 +44,26 @@ def get_preferences(_: dict = Depends(get_staff_user)):
         return load_preferences(conn)
 
 
+def _first_of_each(names: list[str]) -> list[str]:
+    """Names that differ only in capitals are one name."""
+    first: dict[str, str] = {}
+    for name in names:
+        first.setdefault(name.lower(), name)
+    return list(first.values())
+
+
 def _clean_names(field: str, value: list[str]) -> list[str]:
-    names = list(dict.fromkeys(v.strip() for v in value if v.strip()))
+    names = _first_of_each([v.strip() for v in value if v.strip()])
     if field == "bodies" and not names:
         raise HTTPException(status_code=400, detail="At least one governing body is required")
     return names
 
 
 def _clean_categories(value: list) -> list[dict]:
-    clean_categories: list[dict] = []
-    seen_cat: set[str] = set()
-    for c in value:
-        cname = c.name.strip()
-        if cname and cname not in seen_cat:
-            clean_categories.append({"name": cname, "warn_on_leave": bool(c.warn_on_leave)})
-            seen_cat.add(cname)
+    warns = {c.name.strip(): bool(c.warn_on_leave) for c in reversed(value)}  # The first of two with one name counts.
+    clean_categories = [
+        {"name": name, "warn_on_leave": warns[name]} for name in _first_of_each([c.name.strip() for c in value if c.name.strip()])
+    ]
     if not clean_categories:
         raise HTTPException(status_code=400, detail="At least one agenda category is required")
     return clean_categories
@@ -177,20 +185,19 @@ def list_doc_templates(_: dict = Depends(get_staff_user)):
     ]
 
 
-def _require_new_document_name(conn: Conn, name: str, *, but_template: int = 0) -> None:
-    """Refuse a name that another document template has, so that the list can be told apart."""
-    if conn.execute(
-        "SELECT 1 FROM document_templates WHERE LOWER(name) = LOWER(%s) AND id <> %s", (name, but_template)
-    ).fetchone():
-        raise HTTPException(status_code=409, detail=f"A document template named '{name}' already exists. Use another name.")
+@contextmanager
+def _refuse_taken_name(name: str) -> Iterator[None]:
+    try:
+        yield
+    except UniqueViolation:
+        raise HTTPException(status_code=409, detail=f"A document template named '{name}' already exists. Use another name.") from None
 
 
 @router.post("/doc-templates", status_code=201)
 def create_doc_template(body: DocTemplateIn, _: dict = Depends(get_staff_user)):
     name = body.name
     tpl = body.body_template
-    with pool.connection() as conn:
-        _require_new_document_name(conn, name)
+    with _refuse_taken_name(name), pool.connection() as conn:
         row = returned_row(conn.execute(
             "INSERT INTO document_templates (name, doc_kind, description, body_template, is_system) "
             "VALUES (%s, %s, %s, %s, FALSE) "
@@ -222,14 +229,13 @@ def update_doc_template(tpl_id: int, body: DocTemplatePatch, _: dict = Depends(g
         new_kind = body.doc_kind if body.doc_kind is not None else cur["doc_kind"]
         new_desc = body.description.strip() if body.description is not None else cur["description"]
         new_body = body.body_template if body.body_template is not None else cur["body_template"]
-        if new_name.lower() != cur["name"].lower():
-            _require_new_document_name(conn, new_name, but_template=tpl_id)
-        row = conn.execute(
-            "UPDATE document_templates SET name = %s, doc_kind = %s, description = %s, body_template = %s, updated_at = now() "
-            "WHERE id = %s "
-            "RETURNING id, name, doc_kind, description, body_template, is_system, created_at, updated_at",
-            (new_name, new_kind, new_desc, new_body, tpl_id),
-        ).fetchone()
+        with _refuse_taken_name(new_name):
+            row = conn.execute(
+                "UPDATE document_templates SET name = %s, doc_kind = %s, description = %s, body_template = %s, updated_at = now() "
+                "WHERE id = %s "
+                "RETURNING id, name, doc_kind, description, body_template, is_system, created_at, updated_at",
+                (new_name, new_kind, new_desc, new_body, tpl_id),
+            ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Document template not found")
     return {

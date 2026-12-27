@@ -429,6 +429,7 @@ GET /api/permits/parcels/map
 GET /api/permits/parcels/profile
 POST /api/permits/parcels/{parcel_db_id}/surveys
 DELETE /api/permits/parcels/{parcel_pk}
+PATCH /api/permits/parcels/{parcel_pk}
 GET /api/permits/reports/assessor
 GET /api/permits/reports/assessor.csv
 GET /api/permits/reports/assessor.pdf

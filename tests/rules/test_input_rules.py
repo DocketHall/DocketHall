@@ -141,3 +141,19 @@ def test_the_message_about_an_empty_field_is_written_once():
     """The type answers it. Where the need depends on something else, use REQUIRED from field_errors.py."""
     own = re.compile(r"""field_error\(\s*f?["'][^"']*(?:is required|are required|cannot be empty)["']""")
     assert {name for name, text in _python().items() if own.search(text)} == set()
+
+
+# Written only by the software, or put in one case before it is saved, so an exact comparison is enough.
+_EXACT = {
+    "slug", "schema_name", "token", "session_id", "stripe_id", "complaint_number", "work_order_number", "request_number",
+    "reservation_number", "registration_number", "permit_number", "order_number", "reference_number", "email", "topic", "source_type",
+    "source_permit_id", "target_permit_id", "link_type", "period_id", "map_id", "permit_type_id", "chapter_id", "source_id",
+}
+
+
+def test_a_name_that_must_be_unique_is_so_whatever_its_capitals():
+    text = "\n".join(_python().values())
+    alone = re.findall(r"^\s+(\w+)\s+TEXT (?:NOT NULL )?UNIQUE", text, re.M)
+    together = [name.strip() for names in re.findall(r"^\s+UNIQUE \(([\w, ]+)\)", text, re.M) for name in names.split(",")]
+    any_case = set(re.findall(r"UNIQUE INDEX[^;]*?\((?:LOWER|UPPER)\((\w+)\)\)", text)) | set(re.findall(r'one_of_each\(conn, "\w+", "(\w+)"', text))
+    assert set(alone + together) - any_case == _EXACT & set(alone + together), "Make the index with unique_names.one_of_each."

@@ -38,7 +38,8 @@ Edit the parcel again. You can delete a parcel from **Parcel Directory** on the 
 
 ## If something goes wrong
 
-- "Parcel ID is required": every saved parcel needs one.
+- "Parcel ID: this is required": every saved parcel needs one.
+- "Parcel … already exists": open its property profile and select **Edit Property**. Adding a parcel never changes one that is there. Capital letters do not make another ID: R-12 and r-12 are one parcel.
 - A permit or case is missing from the profile: check that its parcel ID or address is spelled the same way.
 - The map says **Code cases unavailable**: the open cases could not be counted. It does not mean that there are none. Try again, or check the complaint list.
 - Parcels are missing from the map: add coordinates under **Parcel Directory** on the review queue.

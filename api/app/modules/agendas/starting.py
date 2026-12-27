@@ -19,6 +19,7 @@ from __future__ import annotations
 from datetime import date
 
 from fastapi import HTTPException
+from psycopg.errors import UniqueViolation
 
 from ...db import pool
 from ...rows import Conn
@@ -90,10 +91,11 @@ def save_as_template(agenda_id: int, name: str) -> dict:
         source = queries.agenda_details(conn, agenda_id)
         if not source:
             raise HTTPException(status_code=404, detail="Agenda not found")
-        if queries.template_name_in_use(conn, name):
-            raise HTTPException(status_code=409, detail=f"A meeting template named '{name}' already exists. Use another name.")
         items = [{text: item[text] for text in _ITEM_TEXTS} for item in queries.agenda_items(conn, agenda_id)]
-        template_id = queries.insert_template(
-            conn, name=name, body=source["body"], meeting_time=source["meeting_time"], items=items
-        )
+        try:
+            template_id = queries.insert_template(
+                conn, name=name, body=source["body"], meeting_time=source["meeting_time"], items=items
+            )
+        except UniqueViolation:
+            raise HTTPException(status_code=409, detail=f"A meeting template named '{name}' already exists. Use another name.") from None
     return {"id": template_id, "name": name, "item_count": len(items)}

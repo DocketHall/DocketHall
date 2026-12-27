@@ -18,6 +18,7 @@ from psycopg.types.json import Jsonb
 
 from ...migrations import Migration
 from ...rows import Conn
+from ...unique_names import one_of_each
 from .schema import _DOCUMENT_TEMPLATES
 
 # What the public may find: approved minutes only. PostgreSQL works it out again whenever a row changes, also when only
@@ -83,6 +84,12 @@ def _use_league_wording(conn: Conn) -> None:
             )
 
 
+def _one_template_of_each_name(conn: Conn) -> None:
+    """Two templates with one name cannot be told apart in the list."""
+    one_of_each(conn, "agenda_templates", "name")
+    one_of_each(conn, "document_templates", "name")
+
+
 MIGRATIONS = (
     Migration(
         "0001", "comment_client_key",
@@ -139,4 +146,5 @@ MIGRATIONS = (
         "ALTER TABLE agenda_speakers ADD COLUMN cancel_token_hash TEXT NOT NULL DEFAULT ''",
     ),
     Migration("0008", "league_model_documents", _use_league_wording, repeat_on_restore=True),
+    Migration("0009", "one_template_of_each_name", _one_template_of_each_name),
 )

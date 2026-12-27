@@ -52,7 +52,7 @@ def _find_parcel(conn: Conn, pid: str, addr: str) -> Row | None:
         parcel_row = conn.execute(
             "SELECT id, parcel_id, address, building_name, suite_name, owner_name, lot, block, section, notes, "
             "zoning_district, latitude, longitude "
-            "FROM permit_parcels WHERE LOWER(parcel_id) = LOWER(%s) LIMIT 1",
+            "FROM permit_parcels WHERE LOWER(parcel_id) = LOWER(%s)",
             (pid,),
         ).fetchone()
     if not parcel_row and addr:

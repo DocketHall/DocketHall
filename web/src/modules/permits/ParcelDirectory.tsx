@@ -42,7 +42,7 @@ interface ParcelDirectoryProps {
   loadParcels: (query: string) => unknown;
 }
 
-/** The saved parcels, with a form that adds or updates one. */
+/** The saved parcels, with a form that adds one. */
 export default function ParcelDirectory({
   newParcel, setNewParcel, busy, setBusy, parcelError, setParcelError, parcels, parcelQuery, setParcelQuery, loadParcels,
 }: ParcelDirectoryProps) {
@@ -56,7 +56,7 @@ export default function ParcelDirectory({
           e.preventDefault();
           if (busy) return;
           setParcelError(null);
-          // Blank fields are left out, so saving a parcel that already exists keeps its values.
+          // An empty latitude is not a number.
           const body: Record<string, unknown> = Object.fromEntries(Object.entries(newParcel).filter(([, v]) => String(v).trim() !== ''));
           for (const k of ['latitude', 'longitude']) if (k in body) body[k] = Number(body[k]);
           setBusy(true);
@@ -69,7 +69,7 @@ export default function ParcelDirectory({
             setBusy(false);
           }
           setNewParcel(EMPTY_PARCEL);
-          showToast('Parcel saved', 'ok');
+          showToast('Parcel added', 'ok');
           await loadParcels(parcelQuery);
         }}
       >
@@ -106,7 +106,7 @@ export default function ParcelDirectory({
           <label htmlFor="permitsreviewpage-lon">Lon</label>
           <input id="permitsreviewpage-lon" type="number" step="any" placeholder="-92.9" value={newParcel.longitude} onChange={(e) => { const { value } = e.target; setNewParcel(p => ({ ...p, longitude: value })); }} />
         </div>
-        <BusyButton type="submit" className="btn sm primary" busy={busy}>Save Parcel</BusyButton>
+        <BusyButton type="submit" className="btn sm primary" busy={busy}>Add Parcel</BusyButton>
       </form>
       <div className="field narrow gap-below-sm">
         <label htmlFor="perm-parcel-search">Search parcels</label>

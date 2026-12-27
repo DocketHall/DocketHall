@@ -64,7 +64,7 @@ def find_or_create_parcel_for_permit(conn: Conn, permit: dict, *, allow_create: 
         return None
     if pid_str:
         row = conn.execute(
-            "SELECT id FROM permit_parcels WHERE LOWER(parcel_id) = LOWER(%s) LIMIT 1",
+            "SELECT id FROM permit_parcels WHERE LOWER(parcel_id) = LOWER(%s)",
             (pid_str,),
         ).fetchone()
         if row:
@@ -81,13 +81,13 @@ def find_or_create_parcel_for_permit(conn: Conn, permit: dict, *, allow_create: 
     gen_pid = pid_str or f"ADDR-{permit['id']}"
     row = conn.execute(
         # The owner stays empty: the applicant typed that name, and a property record must not repeat it as a fact.
-        "INSERT INTO permit_parcels (parcel_id, address) VALUES (%s, %s) ON CONFLICT (parcel_id) DO NOTHING RETURNING id",
+        "INSERT INTO permit_parcels (parcel_id, address) VALUES (%s, %s) ON CONFLICT DO NOTHING RETURNING id",
         (gen_pid, addr_str),
     ).fetchone()
     if row:
         return row["id"]
     existing = conn.execute(
-        "SELECT id FROM permit_parcels WHERE LOWER(parcel_id) = LOWER(%s) LIMIT 1",
+        "SELECT id FROM permit_parcels WHERE LOWER(parcel_id) = LOWER(%s)",
         (gen_pid,),
     ).fetchone()
     return existing["id"] if existing else None

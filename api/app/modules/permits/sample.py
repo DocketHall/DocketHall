@@ -89,7 +89,7 @@ def add_demo_data(conn: Conn) -> None:
     for t_idx, (t_name, t_desc, uses) in enumerate(_SEED_CATALOG):
         conn.execute(
             "INSERT INTO permit_types (name, description, sort_order) "
-            "VALUES (%s, %s, %s) ON CONFLICT (name) DO NOTHING",
+            "VALUES (%s, %s, %s) ON CONFLICT DO NOTHING",
             (t_name, t_desc, t_idx + 1),
         )
         t_id = returned_row(conn.execute(
@@ -100,7 +100,7 @@ def add_demo_data(conn: Conn) -> None:
                 "INSERT INTO permit_uses "
                 "(permit_type_id, name, requires_plans, requires_coi, requires_survey, sort_order) "
                 "VALUES (%s, %s, %s, FALSE, %s, %s) "
-                "ON CONFLICT (permit_type_id, name) DO NOTHING",
+                "ON CONFLICT DO NOTHING",
                 (t_id, u_name, req_plans, req_survey, u_idx + 1),
             )
 
@@ -108,7 +108,7 @@ def add_demo_data(conn: Conn) -> None:
     conn.execute(
         "INSERT INTO permit_types (name, description, sort_order, kind, expiration_rule, required_fields) "
         "VALUES ('Small Craft Permits', 'Annual boat rack and small craft permits.', %s, 'annual_license', 'calendar_year', '[\"applicant_email\", \"applicant_phone\"]'::jsonb) "
-        "ON CONFLICT (name) DO NOTHING",
+        "ON CONFLICT DO NOTHING",
         (len(_SEED_CATALOG) + 1,),
     )
     sc_id = returned_row(conn.execute(
@@ -118,7 +118,7 @@ def add_demo_data(conn: Conn) -> None:
         "INSERT INTO permit_uses "
         "(permit_type_id, name, fee_amount, requires_plans, requires_coi, requires_survey, sort_order) "
         "VALUES (%s, 'Beach Rack (Annual)', '$50.00', FALSE, FALSE, FALSE, 1) "
-        "ON CONFLICT (permit_type_id, name) DO NOTHING",
+        "ON CONFLICT DO NOTHING",
         (sc_id,),
     )
     if returned_row(conn.execute("SELECT COUNT(*) FROM contractor_licenses"))[0] == 0:

@@ -17,7 +17,7 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from psycopg import sql
+from psycopg.errors import UniqueViolation
 
 from ...file_use import remove_unused_files
 from ...audit import record_audit
@@ -25,13 +25,17 @@ from ...auth.roles import has_permission
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
 from ...db import pool
+from ...field_errors import field_error
+from ...rows import Row
+from ...writes import insert_row, update_row
 from . import queries
-from .models import (
-    ParcelIn,
-)
-from ...rows import returned_row
+from .models import ParcelIn, ParcelPatch
 
 router = APIRouter()
+
+_COLUMNS = (
+    "id, parcel_id, address, building_name, suite_name, owner_name, lot, block, section, notes, zoning_district, latitude, longitude"
+)
 
 
 @router.get("/parcels")
@@ -53,38 +57,47 @@ def list_parcels(
     ]
 
 
-def save_parcel(body: ParcelIn, user: dict) -> dict:
-    """Add a parcel, or change the sent fields of the one with this parcel ID."""
-    pid = body.parcel_id.strip()
-    cols = ("address", "building_name", "suite_name", "owner_name", "lot", "block", "section", "notes", "zoning_district", "latitude", "longitude")
-    values = {c: (v.strip() if isinstance(v := getattr(body, c), str) else v) for c in cols}
-    # Saving a parcel ID that already exists changes only the fields that were sent.
-    sent = [c for c in cols if c in body.model_fields_set and not (c in ("latitude", "longitude") and values[c] is None)]
-    updates = sql.SQL(", ").join(
-        sql.SQL("{0} = EXCLUDED.{0}").format(sql.Identifier(c)) for c in (sent or ["parcel_id"])
-    )
-    with pool.connection() as conn:
-        row = returned_row(conn.execute(
-            sql.SQL(
-                "INSERT INTO permit_parcels (parcel_id, address, building_name, suite_name, owner_name, lot, block, section, notes, zoning_district, latitude, longitude) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
-                "ON CONFLICT (parcel_id) DO UPDATE SET {} "
-                "RETURNING id, parcel_id, address, building_name, suite_name, owner_name, lot, block, section, notes, zoning_district, latitude, longitude"
-            ).format(updates),
-            (pid, *(values[c] for c in cols)),
-        ))
-    record_audit(user["username"], "permits.parcel_upserted", "permit_parcels", str(row["id"]), f"Parcel {pid}")
-    return {
-        "id": row["id"], "parcel_id": row["parcel_id"], "address": row["address"], "building_name": row["building_name"],
-        "suite_name": row["suite_name"], "owner_name": row["owner_name"], "lot": row["lot"], "block": row["block"],
-        "section": row["section"], "notes": row["notes"], "zoning_district": row["zoning_district"] or "",
-        "latitude": row["latitude"], "longitude": row["longitude"],
-    }
+def _parcel_answer(row: Row) -> dict:
+    return {**row, "zoning_district": row["zoning_district"] or ""}
+
+
+def _stripped(values: dict) -> dict:
+    return {name: value.strip() if isinstance(value, str) else value for name, value in values.items()}
+
+
+def add_parcel(body: ParcelIn, user: dict) -> dict:
+    """Add a parcel. One that exists is refused, so that nobody replaces its owner or zoning by mistake."""
+    try:
+        with pool.connection() as conn, conn.transaction():
+            row = insert_row(conn, "permit_parcels", _stripped(body.model_dump()), _COLUMNS)
+    except UniqueViolation:
+        raise field_error(
+            f"Parcel {body.parcel_id} already exists. To change it, open its property profile and select Edit Property.",
+            "parcel_id", status_code=409,
+        ) from None
+    record_audit(user["username"], "permits.parcel_added", "permit_parcels", str(row["id"]), f"Added parcel {row['parcel_id']}")
+    return _parcel_answer(row)
 
 
 @router.post("/parcels", status_code=201)
-def create_or_update_parcel(body: ParcelIn, user: dict = Depends(require_permission("permits.manage"))):
-    return save_parcel(body, user)
+def create_parcel(body: ParcelIn, user: dict = Depends(require_permission("permits.manage"))):
+    return add_parcel(body, user)
+
+
+@router.patch("/parcels/{parcel_pk}")
+def update_parcel(parcel_pk: int, body: ParcelPatch, user: dict = Depends(require_permission("permits.manage"))):
+    changes = _stripped(body.model_dump(exclude_none=True))
+    if not changes:
+        raise HTTPException(status_code=400, detail="No fields to update")
+    with pool.connection() as conn, conn.transaction():
+        row = update_row(conn, "permit_parcels", changes, {"id": parcel_pk}, _COLUMNS)
+        if not row:
+            raise HTTPException(status_code=404, detail="Parcel not found")
+        record_audit(
+            user["username"], "permits.parcel_updated", "permit_parcels", str(parcel_pk),
+            f"Updated parcel {row['parcel_id']}: {', '.join(changes).replace('_', ' ')}", conn=conn,
+        )
+    return _parcel_answer(row)
 
 
 @router.delete("/parcels/{parcel_pk}")

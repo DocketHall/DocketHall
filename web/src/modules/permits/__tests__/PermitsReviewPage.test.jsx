@@ -69,7 +69,7 @@ describe('parcel directory', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Parcel Directory' }));
     fireEvent.change(screen.getByLabelText('Parcel ID (required)'), { target: { value: 'P-9' } });
     fireEvent.change(screen.getByLabelText('Owner Name'), { target: { value: 'New Owner' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save Parcel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add Parcel' }));
     await waitFor(() => expect(callsTo('/api/permits/parcels', 'POST')).toHaveLength(1));
     expect(bodyOf(callsTo('/api/permits/parcels', 'POST')[0])).toEqual({ parcel_id: 'P-9', owner_name: 'New Owner' });
   });

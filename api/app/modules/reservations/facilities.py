@@ -25,7 +25,7 @@ from ...civic_time import city_today
 from ...db import pool
 from ...field_errors import field_error
 from ...money import require_fee, require_plain_amount
-from ...rows import Conn, Row
+from ...rows import Row
 from . import queries
 from .models import FacilityIn, FacilityPatch
 
@@ -79,12 +79,6 @@ def list_facilities() -> list[dict]:
     ]
 
 
-def _name_in_use(conn: Conn, name: str) -> bool:
-    """Names that differ only in capitals would look like one facility listed twice."""
-    taken = conn.execute("SELECT 1 FROM reservable_facilities WHERE LOWER(name) = LOWER(%s)", (name,)).fetchone()
-    return taken is not None
-
-
 def create_facility(body: FacilityIn) -> dict:
     values = _cleaned(body)
     name = values["name"]
@@ -92,8 +86,6 @@ def create_facility(body: FacilityIn) -> dict:
         check(getattr(body, field), field)
     values["daily_fee"] = values["daily_fee"] or "$0.00"
     with pool.connection() as conn:
-        if _name_in_use(conn, name):
-            raise HTTPException(status_code=409, detail=f"Facility '{name}' already exists")
         try:
             with conn.transaction():
                 row = queries.insert_facility(conn, values, queries.FACILITY_COLS)
@@ -118,10 +110,6 @@ def update_facility(facility_id: int, body: FacilityPatch) -> dict:
                 stored = queries.lock_facility(conn, facility_id)
                 if stored:
                     _check_changed(body, stored)
-                    # Two that already differ only in capitals can still be edited.
-                    name = changes.get("name", stored["name"])
-                    if name.lower() != stored["name"].lower() and _name_in_use(conn, name):
-                        raise HTTPException(status_code=409, detail="A facility with that name already exists")
                 row = queries.update_facility(conn, facility_id, changes)
         except UniqueViolation:
             raise HTTPException(status_code=409, detail="A facility with that name already exists") from None

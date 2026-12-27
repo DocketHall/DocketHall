@@ -15,6 +15,14 @@
 
 """Changes to the tables of Pick-a-Spot since they were first released."""
 from ...migrations import Migration
+from ...rows import Conn
+from ...unique_names import one_of_each
+
+def _one_map_and_spot_of_each_name(conn: Conn) -> None:
+    """Two spots with one number would both be sold."""
+    one_of_each(conn, "spot_maps", "name")
+    one_of_each(conn, "spots", "label", within="map_id")
+
 
 MIGRATIONS = (
     Migration(
@@ -50,4 +58,5 @@ MIGRATIONS = (
         CREATE INDEX spot_orders_household_idx ON spot_orders (period_id, household_key) WHERE household_key <> '';
         """,
     ),
+    Migration("0004", "one_map_and_spot_of_each_name", _one_map_and_spot_of_each_name),
 )

@@ -180,7 +180,7 @@ def add_defaults(conn: Conn) -> None:
     for c_idx, (prefix, c_title, sections) in enumerate(_SEED_CODE):
         conn.execute(
             "INSERT INTO code_chapters (code_prefix, title, sort_order) "
-            "VALUES (%s, %s, %s) ON CONFLICT (code_prefix) DO NOTHING",
+            "VALUES (%s, %s, %s) ON CONFLICT DO NOTHING",
             (prefix, c_title, c_idx + 1),
         )
         chap_id = returned_row(conn.execute(
@@ -191,6 +191,6 @@ def add_defaults(conn: Conn) -> None:
                 "INSERT INTO code_sections "
                 "(chapter_id, section_number, title, source_pdf_url, sort_order) "
                 "VALUES (%s, %s, %s, %s, %s) "
-                "ON CONFLICT (chapter_id, section_number) DO NOTHING",
+                "ON CONFLICT DO NOTHING",
                 (chap_id, sec_num, s_title, pdf_url, s_idx + 1),
             )

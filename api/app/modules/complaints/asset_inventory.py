@@ -29,6 +29,7 @@ from ...db import pool
 from ...field_errors import field_error
 from ...rows import Row
 from ...writes import NOW
+from ...unique_names import first_free
 from . import work_order_queries as queries
 from .models import AssetIn, AssetPatch, WorkOrderIn
 from .work_orders import create_work_order_row
@@ -132,7 +133,7 @@ def add_asset(body: AssetIn) -> dict:
         except UniqueViolation as exc:
             raise HTTPException(status_code=409, detail=f"Asset tag '{tag}' already exists") from exc
         if not tag:
-            queries.set_asset_tag(conn, asset_id, f"AST-{asset_id:04d}")
+            queries.set_asset_tag(conn, asset_id, first_free(conn, "municipal_assets", "asset_tag", f"AST-{asset_id:04d}"))
         row = queries.asset(conn, asset_id)
     return _row_to_asset(row, today)
 

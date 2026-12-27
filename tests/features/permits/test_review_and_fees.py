@@ -313,16 +313,18 @@ def test_certificate_of_occupancy_needs_a_passed_inspection(admin_client, applic
     assert applicant_client.get(url).status_code == 200
 
 
-def test_saving_an_existing_parcel_changes_only_the_sent_fields(admin_client):
-    pid, _ = _parcel(admin_client, address="1 Elm St", owner_name="Old", zoning_district="R-1", notes="Keep", latitude=45.0, longitude=-93.0)
+def test_changing_a_parcel_changes_only_the_sent_fields(admin_client):
+    pid, saved = _parcel(admin_client, address="1 Elm St", owner_name="Old", zoning_district="R-1", notes="Keep", latitude=45.0, longitude=-93.0)
     profile = admin_client.get(f"/api/permits/parcels/profile?parcel_id={pid}").json()["parcel"]
     assert (profile["zoning_district"], profile["latitude"], profile["longitude"]) == ("R-1", 45.0, -93.0)
 
-    out = _ok(admin_client.post("/api/permits/parcels", json={"parcel_id": pid, "owner_name": "New"}), 201)
+    url = f"/api/permits/parcels/{saved['id']}"
+    out = _ok(admin_client.patch(url, json={"owner_name": " New "}))
     assert (out["owner_name"], out["zoning_district"], out["address"], out["notes"], out["latitude"]) == ("New", "R-1", "1 Elm St", "Keep", 45.0)
-    out = _ok(admin_client.post("/api/permits/parcels", json={"parcel_id": pid, "notes": ""}), 201)
+    out = _ok(admin_client.patch(url, json={"notes": ""}))
     assert (out["notes"], out["owner_name"]) == ("", "New")
-    assert _ok(admin_client.post("/api/permits/parcels", json={"parcel_id": pid}), 201)["owner_name"] == "New"
+    assert admin_client.patch(url, json={}).status_code == 400
+    assert admin_client.patch("/api/permits/parcels/999999", json={"notes": "x"}).status_code == 404
 
 
 def test_property_profile_excludes_similar_addresses(admin_client):

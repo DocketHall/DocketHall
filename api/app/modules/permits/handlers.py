@@ -55,7 +55,7 @@ from .models import (
     PermitMessageIn,
     PermitPatchIn,
 )
-from .parcels import save_parcel
+from .parcels import add_parcel
 from .public_hearing import agenda_text, permit_for_agenda, record_agenda_push
 from .routes import edit_permit
 from .schema import INSPECTION_RESULTS
@@ -443,10 +443,7 @@ def send_permit_message_tool(args: dict, user: dict) -> tuple[dict, dict | None]
 
 def create_parcel_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
     parcel_id, address = text_arg(args, "parcel_id"), text_arg(args, "address")
-    with pool.connection() as conn:
-        if conn.execute("SELECT 1 FROM permit_parcels WHERE parcel_id = %s", (parcel_id,)).fetchone():
-            return {"ok": False, "error": f"Parcel {parcel_id} already exists. Change it in the parcel registry instead."}, None
-    row = save_parcel(
+    row = add_parcel(
         ParcelIn(
             parcel_id=parcel_id,
             address=address,

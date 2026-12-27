@@ -36,22 +36,18 @@ export function useParcelSave({ editingParcel, setEditingParcel, openParcel, loa
     setParcelError(null);
     if (!editingParcel) return;
     const pid = (editingParcel.parcel_id || '').trim();
-    if (!pid) {
-      setParcelError({ message: 'Parcel ID is required', detail: [{ loc: ['parcel_id'], msg: 'Parcel ID is required' }] });
-      return;
-    }
     const { original, ...values } = editingParcel;
-    // Saving under another ID creates or updates that parcel; it does not rename this one.
-    if (original && pid !== original.parcel_id && !(await confirmAction({
-      message: `Save these details as parcel ${pid}? Parcel ${original.parcel_id} stays unchanged.`,
-      confirmLabel: 'Save Parcel',
+    // Another ID adds another parcel; it does not rename this one. The server refuses an ID that exists.
+    const changed = original && pid === original.parcel_id ? original : null;
+    if (original && !changed && !(await confirmAction({
+      message: `Add parcel ${pid} with these details? Parcel ${original.parcel_id} stays unchanged.`,
+      confirmLabel: 'Add Parcel',
     }))) return;
     setSavingParcel(true);
     try {
-      const saved = await api<Parcel>('/api/permits/parcels', {
-        method: 'POST',
-        body: JSON.stringify({ ...changedRecordFields(values, original && pid === original.parcel_id ? original : {}), parcel_id: pid }),
-      });
+      const saved = changed
+        ? await api<Parcel>(`/api/permits/parcels/${changed.id}`, { method: 'PATCH', body: JSON.stringify(changedRecordFields(values, changed)) })
+        : await api<Parcel>('/api/permits/parcels', { method: 'POST', body: JSON.stringify({ ...values, parcel_id: pid }) });
       showToast(`Saved parcel ${saved.parcel_id}`, 'ok');
       setEditingParcel(null);
       loadParcels();

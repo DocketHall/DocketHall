@@ -30,14 +30,14 @@ describe('property page', () => {
   it('sends only the edited parcel field', async () => {
     serve({
       'GET /api/permits/parcels/profile?parcel_id=P-1': { parcel, permits: [], inspections: [], code_enforcement: [], compliance_programs: [] },
-      'POST /api/permits/parcels': parcel,
+      'PATCH /api/permits/parcels/1': parcel,
     });
     render(<PropertyProfilePage initialParcel="P-1" onNavigate={vi.fn()} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Edit Property' }));
     fireEvent.change(screen.getByLabelText('Owner Name'), { target: { value: 'New' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save Property' }));
-    await waitFor(() => expect(callsTo('/api/permits/parcels', 'POST')).toHaveLength(1));
-    expect(bodyOf(callsTo('/api/permits/parcels', 'POST')[0])).toEqual({ parcel_id: 'P-1', owner_name: 'New' });
+    await waitFor(() => expect(callsTo('/api/permits/parcels/1', 'PATCH')).toHaveLength(1));
+    expect(bodyOf(callsTo('/api/permits/parcels/1', 'PATCH')[0])).toEqual({ owner_name: 'New' });
   });
 
   it('measures a very large map layer', () => {
@@ -247,7 +247,7 @@ describe('property records', () => {
   });
 
   it('keeps what was typed when saving is refused, and drops it on Cancel', async () => {
-    await show({ [`POST ${PARCELS}`]: new Error('Lot is too long') }, { initialParcel: 'P-1' });
+    await show({ [`PATCH ${PARCELS}/1`]: new Error('Lot is too long') }, { initialParcel: 'P-1' });
     await opened('1 Elm St');
     click('Edit Property');
     type('Lot', '44');
@@ -273,7 +273,7 @@ describe('property records', () => {
     expect(apiCalls(mockApi, 'POST', PARCELS)).toHaveLength(0);
     expect(screen.getByLabelText('Parcel ID (required)')).toHaveValue('P-7');
     click('Save Property');
-    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Save Parcel' }));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Add Parcel' }));
     await message('Saved parcel P-7');
     // Every detail goes along, because this creates a separate parcel.
     expect(sentBodies(mockApi, 'POST', PARCELS)).toEqual([expect.objectContaining({ parcel_id: 'P-7', address: '1 Elm St', owner_name: 'Pat', lot: '4' })]);

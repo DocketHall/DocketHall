@@ -23,6 +23,7 @@ from psycopg import sql
 from ...civic_time import CITY_TODAY_SQL
 from ...rows import Conn, Row, require_row, returned_row
 from ...writes import NOW, insert_row, update_row
+from ...unique_names import first_free
 
 _REQUEST_COLS = (
     "id, request_number, requester_name, requester_email, requester_phone, "
@@ -143,20 +144,13 @@ def share_lock_record(conn: Conn, doc_id: int) -> Row | None:
     return conn.execute("SELECT id FROM repository_documents WHERE id = %s FOR SHARE", (doc_id,)).fetchone()
 
 
-def number_in_use(conn: Conn, number: str, *, but_record: int = 0) -> bool:
-    """Whether another record has this number, whatever its capitals."""
-    return conn.execute(
-        "SELECT 1 FROM repository_documents WHERE LOWER(doc_number) = LOWER(%s) AND id <> %s", (number, but_record)
-    ).fetchone() is not None
-
-
 def insert_record(conn: Conn, values: dict) -> int:
     return insert_row(conn, "repository_documents", values)["id"]
 
 
 def number_record(conn: Conn, doc_id: int, year: int) -> str:
     """Give a record without a number of its own the next one."""
-    number = f"REC-{year}-{doc_id:04d}"
+    number = first_free(conn, "repository_documents", "doc_number", f"REC-{year}-{doc_id:04d}")
     update_row(conn, "repository_documents", {"doc_number": number}, {"id": doc_id})
     return number
 

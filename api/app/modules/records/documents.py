@@ -14,11 +14,14 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Contracts, resolutions and other documents: who may see them, and adding, changing and deleting them."""
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import date, timedelta
 import logging
 from urllib.parse import quote
 
 from fastapi import HTTPException
+from psycopg.errors import UniqueViolation
 
 from ...file_use import remove_unused_files
 from ...audit import record_audit
@@ -40,7 +43,6 @@ from .queries import (
     insert_record,
     lock_record,
     newest_records_with,
-    number_in_use,
     number_record,
     public_record_facets,
     public_records,
@@ -130,10 +132,13 @@ def optional_iso_date(val: str | None, field_name: str) -> str:
     return clean
 
 
-def require_new_number(conn: Conn, number: str, *, but_record: int = 0) -> None:
-    """Refuse a document number that another record has, so that a number names one record."""
-    if number and number_in_use(conn, number, but_record=but_record):
-        raise HTTPException(status_code=409, detail=f"Another record already has the number {number}.")
+@contextmanager
+def refuse_taken_number(number: str) -> Iterator[None]:
+    """A number names one record."""
+    try:
+        yield
+    except UniqueViolation:
+        raise HTTPException(status_code=409, detail=f"Another record already has the number {number}.") from None
 
 
 def require_dates_in_order(effective: str, expiration: str) -> None:
@@ -221,8 +226,7 @@ def add_record(body: RecordCreateIn, user: dict) -> dict:
     exp_date = optional_iso_date(body.expiration_date, "expiration_date")
     require_dates_in_order(eff_date, exp_date)
 
-    with pool.connection() as conn, conn.transaction():
-        require_new_number(conn, body.doc_number.strip())
+    with refuse_taken_number(body.doc_number.strip()), pool.connection() as conn, conn.transaction():
         doc_id = insert_record(conn, {
             "doc_number": body.doc_number.strip(),
             "category": body.category.strip() or "Resolution",
@@ -258,7 +262,7 @@ def edit_record(doc_id: int, body: RecordPatchIn, user: dict) -> dict:
     changes = {
         "doc_number": (body.doc_number or "").strip() or None,
         "category": (body.category or "").strip() or None,
-        "title": (body.title or "") or None,
+        "title": body.title,
         "counterparty": body.counterparty.strip() if body.counterparty is not None else None,
         "effective_date": eff_date,
         "expiration_date": exp_date,
@@ -273,11 +277,8 @@ def edit_record(doc_id: int, body: RecordPatchIn, user: dict) -> dict:
         prev = lock_record(conn, doc_id)
         if not prev:
             raise HTTPException(status_code=404, detail="Repository record not found")
-        number = str(changes["doc_number"] or "")
-        # Records that already share a number can still be edited, so that one of them can be renumbered.
-        if number and number.lower() != prev["doc_number"].lower():
-            require_new_number(conn, number, but_record=doc_id)
-        change_record(conn, doc_id, {name: value for name, value in changes.items() if value is not None})
+        with refuse_taken_number(str(changes["doc_number"])):
+            change_record(conn, doc_id, {name: value for name, value in changes.items() if value is not None})
         rec = get_record_or_404(conn, doc_id)
         if eff_date is not None or exp_date is not None:
             require_dates_in_order(rec["effective_date"], rec["expiration_date"])

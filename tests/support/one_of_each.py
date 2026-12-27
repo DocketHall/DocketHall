@@ -110,6 +110,7 @@ def requests_that_say_enough(made) -> dict[str, dict]:
             "issuing_official": "Pat Clerk", "violation_datetime": "2026-01-01", "observed_violation": "Weeds", "required_action": "Mow", "compliance_deadline": str(date.today() + timedelta(days=30)),
         },
         "POST /api/agendas/{agenda_id}/sections/move": {"section": "New Business", "target_agenda_id": made["other_agenda"]},
+        "PATCH /api/permits/parcels/{parcel_pk}": {"owner_name": "Pat Doe"},
         "PATCH /api/calendar/events/{ev_id}": {"title": "Fair"},
         "POST /api/calendar/programs/{program_id}/register": {"participant_name": "Pat Doe", "contact_email": contact["email"]},
         "POST /api/calendar/spots/orders/{order_id}/payment": {"payment_method": "cash"},
