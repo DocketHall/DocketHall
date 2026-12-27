@@ -16,22 +16,20 @@
  */
 
 
-import React, { useState } from 'react';
+import React from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import DataTable from '../../core/DataTable.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import { api, formatDateOnly } from '../../core/api.js';
-import { downloadCsv } from '../../core/csv.js';
+import CsvLink from '../../core/CsvLink.jsx';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
 import LoadError from '../../core/LoadError.jsx';
-import { fetchAllPages } from '../../core/fetchAllPages.js';
-import BusyButton from '../../core/BusyButton.jsx';
 import RowActions from '../../core/RowActions.jsx';
 import { requestToEdit } from './recordFields.js';
 import { confirmFileToSend } from './confirmFileToSend.js';
 import type { useToast } from '../../core/toast.jsx';
 import type { useRecordLists } from './useRecordLists.js';
-import type { EditingFoia, FoiaRequest, Thrown } from './types.js';
+import type { EditingFoia, FoiaRequest } from './types.js';
 
 export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showToast }: {
   list: ReturnType<typeof useRecordLists>['foiaList'];
@@ -42,36 +40,13 @@ export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showT
   const foiaItems: FoiaRequest[] = list.items;
   const setFoiaItems = list.setItems;
   const pg = usePagination(foiaItems, 25);
-  const [exporting, setExporting] = useState(false);
-
-  async function exportCsv() {
-    setExporting(true);
-    try {
-      const all = await fetchAllPages('/api/records/requests', { maxPages: Infinity });
-      downloadCsv('foia-requests.csv', [
-        ['Request #', 'Requester', 'Email', 'Subject', 'Assigned To', 'Due Date', 'Status', 'Phone'],
-        ...all.map((f: FoiaRequest) => [f.request_number, f.requester_name, f.requester_email, f.subject, f.assigned_to, f.due_date, f.status, f.requester_phone]),
-      ]);
-    } catch (err) {
-      showToast((err as Thrown).message || 'The export failed', 'error');
-    } finally {
-      setExporting(false);
-    }
-  }
 
   return (
         <div className="card">
           <div className="between gap-below">
             <h2 className="card-title">Public Records / FOIA Requests ({foiaItems.length}{list.hasMore ? '+' : ''})</h2>
             {foiaItems.length > 0 && (
-              <BusyButton
-                type="button"
-                className="btn sm"
-                busy={exporting}
-                onClick={exportCsv}
-              >
-                {exporting ? 'Exporting…' : 'Export FOIA CSV'}
-              </BusyButton>
+              <CsvLink className="btn sm" href="/api/records/requests/export.csv">Export FOIA CSV</CsvLink>
             )}
           </div>
           {canManage && foiaItems.length > 0 && <p id="foia-autosave-hint" className="muted">A request's status saves as soon as you change it.</p>}

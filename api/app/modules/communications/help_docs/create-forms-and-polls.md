@@ -47,7 +47,7 @@ Edit the form and clear **Published on Public Portal** to stop taking responses.
 
 - "Please enter a Question / Field Label for your options before saving.": name the question.
 - A forwarding address is refused: separate addresses with commas.
-- "Submission limit reached for this form": a form holds 10,000 responses that are not **Archived**. After that, each internet connection can send only 5 more a day. Archive old ones to make room. **Export CSV** holds the newest 10,000.
+- "Submission limit reached for this form": a form holds 10,000 responses that are not **Archived**. After that, each internet connection can send only 5 more a day. Archive old ones to make room. **Export CSV** holds the newest 10,000, and says so when it leaves some out.
 - "Too many requests": one internet connection can send 100 responses to a form in an hour. For an event where everyone shares a connection, spread them out or use paper.
 - "Add a question before publishing" or "has no options to choose from": finish the question list, or clear **Published on Public Portal**.
 - The form is not on the site: its status in the list must be **Public**, not **Hidden** or **Closed**.

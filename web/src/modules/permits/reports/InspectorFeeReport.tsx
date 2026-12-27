@@ -15,6 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import CsvLink from '../../../core/CsvLink.jsx';
 import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../../core/EmptyState.jsx';
 import { ledgerSummary } from './ledgerSummary.js';
@@ -65,13 +66,12 @@ export default function InspectorFeeReport({ vm }: { vm: PermitReports }) {
           >
             {showLedgerCfg ? 'Close Settings' : 'Configure'}
           </button>
-          <a
+          <CsvLink
             className="btn sm primary"
             href={`/api/permits/reports/doli.csv?year=${Number(doliYear)}${Number(doliQuarter) > 0 ? `&quarter=${Number(doliQuarter)}` : ''}`}
-            download={`inspector-fee-report-${doliYear}-${Number(doliQuarter) > 0 ? `Q${doliQuarter}` : 'annual'}.csv`}
           >
             Download CSV
-          </a>
+          </CsvLink>
           <a
             className="btn sm"
             href={`/api/permits/reports/doli.pdf?year=${Number(doliYear)}${Number(doliQuarter) > 0 ? `&quarter=${Number(doliQuarter)}` : ''}`}

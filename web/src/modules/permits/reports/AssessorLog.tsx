@@ -15,6 +15,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import ReportCutShort from './ReportCutShort.jsx';
+import CsvLink from '../../../core/CsvLink.jsx';
 import { formatDateOnly, formatMoney } from '../../../core/api.js';
 import DataTable from '../../../core/DataTable.jsx';
 import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
@@ -22,7 +24,7 @@ import EmptyState from '../../../core/EmptyState.jsx';
 import type { PermitReports } from './usePermitReports.js';
 
 export default function AssessorLog({ vm }: { vm: PermitReports }) {
-  const { assessorQs, assessorDateField, setAssessorDateField, assessorStart, setAssessorStart, assessorEnd, setAssessorEnd, assessorStatus, setAssessorStatus, assessorLoading, listErrors, loadAssessor, assessorRows, assessorTotalValue } = vm;
+  const { assessorQs, assessorDateField, setAssessorDateField, assessorStart, setAssessorStart, assessorEnd, setAssessorEnd, assessorStatus, setAssessorStatus, assessorLoading, listErrors, loadAssessor, assessorRows, assessorTotalValue, assessorCut } = vm;
   return (
     <div className="card report-card">
       <div className="between card-heading">
@@ -33,9 +35,7 @@ export default function AssessorLog({ vm }: { vm: PermitReports }) {
           </p>
         </div>
         <div className="actions">
-          <a className="btn sm primary" href={`/api/permits/reports/assessor.csv?${assessorQs}`} download="assessor-permit-log.csv">
-            Export CSV
-          </a>
+          <CsvLink className="btn sm primary" href={`/api/permits/reports/assessor.csv?${assessorQs}`}>Export CSV</CsvLink>
           <a className="btn sm" href={`/api/permits/reports/assessor.pdf?${assessorQs}`} target="_blank" rel="noreferrer">
             Export PDF
           <span className="sr-only"> (opens in new tab)</span></a>
@@ -119,6 +119,7 @@ export default function AssessorLog({ vm }: { vm: PermitReports }) {
               </tr>
             </tfoot>
           </DataTable>
+          {assessorCut && <ReportCutShort count={assessorRows.length} />}
           {assessorRows.length > 25 && (
             <p className="muted truncated-note">
               Showing first 25 of {assessorRows.length} rows — use Export CSV or Export PDF for the full list.

@@ -13,11 +13,17 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""CSV export helpers with spreadsheet formula-injection neutralization."""
+"""CSV files: how one is offered for download, and cells that a spreadsheet would run as a formula made harmless."""
 import csv
+import io
 import re
-from typing import Any
 from collections.abc import Iterable
+from dataclasses import dataclass
+from typing import Any
+
+from fastapi import Response
+
+from .audit import record_audit
 
 _NEG_NUM_RE = re.compile(r"-\d+(?:\.\d+)?")
 
@@ -51,3 +57,51 @@ class _SafeCsvWriter:
 def safe_csv_writer(buf: Any) -> _SafeCsvWriter:
     """Return a csv.writer wrapper that neutralizes spreadsheet formula cells."""
     return _SafeCsvWriter(buf)
+
+
+# One download holds no more, so that it cannot use up the server's memory. Ask the database for one more than this.
+MOST_ROWS = 10_000
+CUT_SHORT = f"This file is not complete: it stops at {MOST_ROWS:,} rows. Choose fewer records and export again to see the rest."
+
+
+def rows_that_fit[T](rows: list[T]) -> tuple[list[T], bool]:
+    """What one file holds, and whether anything is left out."""
+    return rows[:MOST_ROWS], len(rows) > MOST_ROWS
+
+
+@dataclass(frozen=True)
+class Downloaded:
+    """The line in the audit log about a file with people's details in it."""
+
+    username: str
+    action: str
+    target_type: str
+    target_id: str
+    summary: str
+
+
+def log_download(log: Downloaded) -> None:
+    record_audit(log.username, log.action, log.target_type, log.target_id, log.summary)
+
+
+def csv_download(filename: str, lines: Iterable[Iterable[Any]], *, log: Downloaded | None, cut_short: bool = False) -> Response:
+    """The lines as a file to download, headings included.
+
+    ``log`` is None only for a file that says nothing about a person. A file that is cut short says so in its last
+    line, and in a header that the web app shows (core/CsvLink.tsx).
+    """
+    buf = io.StringIO()
+    writer = safe_csv_writer(buf)
+    writer.writerows(lines)
+    headers = {
+        "Content-Disposition": f'attachment; filename="{filename}"',
+        "X-Content-Type-Options": "nosniff",
+        "Cache-Control": "private, no-store",
+    }
+    if cut_short:
+        writer.writerow([CUT_SHORT])
+        headers["X-File-Note"] = CUT_SHORT
+    if log:
+        log_download(log)
+    # Excel reads accents only after this mark.
+    return Response(("\ufeff" + buf.getvalue()).encode("utf-8"), media_type="text/csv; charset=utf-8", headers=headers)

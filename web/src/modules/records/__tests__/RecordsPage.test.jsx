@@ -23,9 +23,7 @@ import { ConfirmDialogHost } from '../../../core/ConfirmDialog.jsx';
 import { FeaturesContext } from '../../../core/features.js';
 
 const mockApi = vi.fn();
-const mockDownload = vi.fn();
 vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
-vi.mock('../../../core/csv.js', () => ({ downloadCsv: (...args) => mockDownload(...args) }));
 vi.mock('../../../core/ModuleNotificationsCard.jsx', () => ({ default: () => null }));
 vi.mock('../../../core/PdfComplianceButton.jsx', () => ({ default: () => null }));
 
@@ -37,7 +35,6 @@ describe('editing and listing records', () => {
   beforeEach(() => {
     handlers = { 'GET /api/records': () => ({ items: [record] }) };
     window.history.replaceState(null, '', '/app/records-repo');
-    mockDownload.mockReset();
     mockApi.mockReset();
     mockApi.mockImplementation(async (path, opts = {}) => {
       const handler = handlers[`${opts.method || 'GET'} ${path}`];
@@ -203,18 +200,13 @@ describe('editing and listing records', () => {
     expect(calls('POST', '/api/records/4/files')[1][1].body.get('override_reason')).toBe('Signed original');
   });
 
-  it('exports every request and links staff to the staff download', async () => {
-    const row = { id: 7, request_number: 'PRR-2026-0007', requester_name: '=cmd', status: 'in_review', fulfillment_filename: 'packet.pdf' };
+  it('links staff to the staff download and the export', async () => {
+    const row = { id: 7, request_number: 'PRR-2026-0007', requester_name: 'Alex', status: 'in_review', fulfillment_filename: 'packet.pdf' };
     handlers['GET /api/records/requests'] = () => [row];
-    const full = Array.from({ length: 500 }, (_, i) => ({ ...row, id: i }));
-    handlers['GET /api/records/requests?limit=500&offset=0'] = () => full;
-    handlers['GET /api/records/requests?limit=500&offset=500'] = () => [{ ...row, id: 500 }];
     render(<RecordsPage me={admin} />);
     fireEvent.click(screen.getByRole('tab', { name: /FOIA/ }));
     expect(await screen.findByRole('link', { name: /packet\.pdf/ })).toHaveAttribute('href', '/api/records/requests/7/fulfillment-file');
-    fireEvent.click(screen.getByRole('button', { name: 'Export FOIA CSV' }));
-    await waitFor(() => expect(mockDownload).toHaveBeenCalled());
-    expect(mockDownload.mock.calls[0][1]).toHaveLength(502);
+    expect(screen.getByRole('link', { name: 'Export FOIA CSV' })).toHaveAttribute('href', '/api/records/requests/export.csv');
   });
 
   it('reports a failed FOIA load', async () => {

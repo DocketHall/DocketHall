@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import CsvLink from '../../core/CsvLink.jsx';
 import { NEEDS_ACTION } from './permitQueueFilter.js';
 import type { UserPayload } from '../../core/types.js';
 import type { PermitRecord } from './types.js';
@@ -65,7 +66,7 @@ export default function PermitQueueFilters({ search, setSearch, statusFilter, se
             <option value="cancelled">Cancelled</option>
           </select>
         </div>
-        <a className="btn" href={exportUrl} download="permits_export.csv">Export CSV</a>
+        <CsvLink className="btn" href={exportUrl}>Export CSV</CsvLink>
       </div>
       {loaded && (
         <div className="muted small-text gap-above-sm">

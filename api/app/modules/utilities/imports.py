@@ -25,14 +25,13 @@ from typing import NamedTuple
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import Response
 from psycopg import sql
 from psycopg.types.json import Jsonb
 
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...email_addresses import checked_email
-from ...csv_utils import safe_csv_writer
+from ...csv_utils import csv_download
 from ...db import pool
 from ...payments import _BILL_COLS, row_to_bill
 from ...payments.bill_emails import waits_for_release
@@ -80,28 +79,18 @@ _CSV_HEADERS = [
 
 @router.get("/csv-template")
 def download_utility_csv_template(_: dict = Depends(require_utilities_staff)):
-    buf = io.StringIO()
-    writer = safe_csv_writer(buf)
-    writer.writerow(_CSV_HEADERS)
-    writer.writerow([
+    lines: list[list] = [_CSV_HEADERS]
+    lines.append([
         "1001-01", "JANE DOE", "jane.doe@example.com", "123 MAPLE AVE", "", "OAKDALE", "MN", "55000",
         "123 MAPLE AVE", "1", "2026-11-19", "2027-01-05", "2026-08-16", "2026-11-16",
         "", "0.00", "0.00", "10000001", "2026-08-16", "2026-11-16", "100000", "105400", "5400", "",
     ])
-    writer.writerow([
+    lines.append([
         "1001-02", "JOHN SMITH", "john.smith@example.com", "456 OAK ST", "APT 4", "OAKDALE", "MN", "55000",
         "456 OAK ST", "1", "2026-11-19", "2027-01-05", "2026-08-16", "2026-11-16",
         "", "0.00", "0.00", "10000002", "2026-08-16", "2026-11-16", "50200", "54100", "", "",
     ])
-    return Response(
-        content=buf.getvalue(),
-        media_type="text/csv; charset=utf-8",
-        headers={
-            "Content-Disposition": 'attachment; filename="utility_billing_template.csv"',
-            "X-Content-Type-Options": "nosniff",
-            "Cache-Control": "private, no-store",
-        },
-    )
+    return csv_download("utility_billing_template.csv", lines, log=None)
 
 
 def _num_field(row: dict, key: str, default: float = 0.0) -> float:

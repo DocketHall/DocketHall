@@ -14,17 +14,15 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """General ledger reconciliation report."""
-import io
 from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from psycopg import sql
-from fastapi.responses import Response
 
 from ..civic_time import CITY_TIMEZONE_SQL
 from ..auth.roles import has_permission
-from ..csv_utils import safe_csv_writer
+from ..csv_utils import Downloaded, csv_download
 from ..db import pool
 from ..payable import FeeLines
 from ..registry import get_all_registered_modules, is_module_enabled
@@ -204,16 +202,14 @@ def export_gl_reconciliation_csv(
     """Export accounting reconciliation batch CSV with GL account codes."""
 
     items = _query_reconciliation_rows(date_from, date_to, bill_type, payment_status, user=user)
-    buf = io.StringIO()
-    w = safe_csv_writer(buf)
-    w.writerow([
+    lines: list[list] = [[
         "Reference #", "Bill Type", "GL Account Code", "Account #",
         "Payer Name", "Service Address", "Description",
         "Amount Due", "Amount Paid", "Payment Status",
         "Paid At", "Payment Method", "Payment Ref",
-    ])
+    ]]
     for b in items:
-        w.writerow([
+        lines.append([
             b.get("reference_number", ""),
             b.get("bill_type", ""),
             b.get("gl_account_code", ""),
@@ -228,12 +224,6 @@ def export_gl_reconciliation_csv(
             b.get("payment_method", ""),
             b.get("payment_ref", ""),
         ])
-    return Response(
-        content=buf.getvalue(),
-        media_type="text/csv; charset=utf-8",
-        headers={
-            "Content-Disposition": 'attachment; filename="dockethall-gl-reconciliation.csv"',
-            "X-Content-Type-Options": "nosniff",
-            "Cache-Control": "private, no-store",
-        },
-    )
+    return csv_download("dockethall-gl-reconciliation.csv", lines, log=Downloaded(
+        user["username"], "payments.reconciliation_export", "municipal_bills", "", f"Exported {len(items)} reconciliation row(s) as CSV",
+    ))

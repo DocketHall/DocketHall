@@ -14,7 +14,6 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """The building inspection summary: on screen, as CSV and as PDF."""
-import io
 from datetime import date
 from typing import Literal
 from zoneinfo import ZoneInfo
@@ -25,7 +24,7 @@ from psycopg import sql
 
 from ...auth.sessions import require_permission
 from ...civic_time import city_timezone
-from ...csv_utils import safe_csv_writer
+from ...csv_utils import MOST_ROWS, Downloaded, csv_download, log_download, rows_that_fit
 from ...dates import parse_optional_date
 from ...db import pool
 from ...pdf.file_names import named_for_title
@@ -35,7 +34,6 @@ from .report_pdf import render_landscape_table_pdf
 
 router = APIRouter()
 
-_MOST_INSPECTION_PERMITS = 10_000  # the query below reads no more
 
 
 def _inspector_clauses(tz: ZoneInfo, status: str, start_date: date | None, end_date: date | None) -> tuple[sql.Composable, list]:
@@ -112,10 +110,11 @@ def _build_inspector_rows(
             "       p.issued_at, p.as_built_status, p.review_notes, p.status, p.assigned_to "
             "FROM permits p WHERE {} "
             "ORDER BY p.status ASC, p.property_address ASC, p.id DESC "
-            "LIMIT 10000"
+            "LIMIT %s"
         ).format(where_sql),
-        params,
+        [*params, MOST_ROWS + 1],
     ).fetchall()
+    rows, cut = rows_that_fit(rows)
     pending = _scheduled_inspections(conn, [r["id"] for r in rows], insp_filter)
 
     out = []
@@ -126,7 +125,7 @@ def _build_inspector_rows(
             if not (has_matching_insp or assigned_match):
                 continue
         out.append(_inspector_row(r, pending.get(r["id"], []), tz))
-    return out, len(rows) >= _MOST_INSPECTION_PERMITS
+    return out, cut
 
 
 @router.get("/reports/inspector")
@@ -140,8 +139,12 @@ def get_inspector_report(
     sd = parse_optional_date(start_date, BAD_DATE)
     ed = parse_optional_date(end_date, BAD_DATE)
     with pool.connection() as conn:
-        rows, _cut = _build_inspector_rows(conn, inspector, status, sd, ed)
-    return {"rows": rows, "count": len(rows)}
+        rows, cut = _build_inspector_rows(conn, inspector, status, sd, ed)
+    return {"rows": rows, "count": len(rows), "cut_short": cut}
+
+
+def _downloaded(user: dict, rows: list[dict], kind: str) -> Downloaded:
+    return Downloaded(user["username"], "permits.report_export", "permits", "inspector", f"Exported the inspection summary as {kind} ({len(rows)} permit(s))")
 
 
 @router.get("/reports/inspector.csv")
@@ -150,15 +153,13 @@ def export_inspector_report_csv(
     status: Literal["issued", "inspection_requested", "as_built_pending", "all"] = "all",
     start_date: str = Query("", max_length=32),
     end_date: str = Query("", max_length=32),
-    _: dict = Depends(require_permission("permits.manage")),
+    user: dict = Depends(require_permission("permits.manage")),
 ):
     sd = parse_optional_date(start_date, BAD_DATE)
     ed = parse_optional_date(end_date, BAD_DATE)
     with pool.connection() as conn:
-        rows, _cut = _build_inspector_rows(conn, inspector, status, sd, ed)
-    buf = io.StringIO()
-    w = safe_csv_writer(buf)
-    w.writerow([
+        rows, cut = _build_inspector_rows(conn, inspector, status, sd, ed)
+    lines: list[list] = [[
         "Permit #",
         "Property Address",
         "Applicant / Contractor Name & Phone",
@@ -168,9 +169,9 @@ def export_inspector_report_csv(
         "Open / Pending Inspections",
         "As-Built Status",
         "Latest Staff Note",
-    ])
+    ]]
     for r in rows:
-        w.writerow([
+        lines.append([
             r["permit_number"],
             r["property_address"],
             r["contact"],
@@ -181,16 +182,7 @@ def export_inspector_report_csv(
             r["as_built_status"],
             r["latest_note"],
         ])
-    csv_bytes = ("\ufeff" + buf.getvalue()).encode("utf-8")
-    return Response(
-        content=csv_bytes,
-        media_type="text/csv; charset=utf-8",
-        headers={
-            "Content-Disposition": 'attachment; filename="building-inspection-summary.csv"',
-            "X-Content-Type-Options": "nosniff",
-            "Cache-Control": "private, no-store",
-        },
-    )
+    return csv_download("building-inspection-summary.csv", lines, cut_short=cut, log=_downloaded(user, rows, "CSV"))
 
 
 @router.get("/reports/inspector.pdf")
@@ -199,7 +191,7 @@ def export_inspector_report_pdf(
     status: Literal["issued", "inspection_requested", "as_built_pending", "all"] = "all",
     start_date: str = Query("", max_length=32),
     end_date: str = Query("", max_length=32),
-    _: dict = Depends(require_permission("permits.manage")),
+    user: dict = Depends(require_permission("permits.manage")),
 ):
     sd = parse_optional_date(start_date, BAD_DATE)
     ed = parse_optional_date(end_date, BAD_DATE)
@@ -220,6 +212,7 @@ def export_inspector_report_pdf(
         ],
         read_limit_reached=cut,
     )
+    log_download(_downloaded(user, rows, "PDF"))
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",

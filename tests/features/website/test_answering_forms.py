@@ -113,7 +113,7 @@ def test_staff_read_the_answers_in_the_pdf_and_spreadsheet(admin_client, anon_cl
 
     form = make_form(admin_client, *FIELDS)
     made = ok(answer(anon_client, form, ANSWERS, submitter_name="Pat"), 201)
-    header, *lines = admin_client.get(f"/api/forms/{form}/submissions.csv").text.splitlines()
+    header, *lines = admin_client.get(f"/api/forms/{form}/submissions.csv").content.decode("utf-8-sig").splitlines()
     assert header == "ID,Submitted,Name,Email,Phone,Status,Name,Story,Count,Day,Color,Park,Before,Surfaces"
     assert "yes: Twice" in lines[-1] and '{""Garage"": {""existing"": ""200""}}' in lines[-1]
     text = pdf_text(admin_client.get(f"/api/forms/submissions/{made['id']}/pdf").content)

@@ -15,7 +15,6 @@
 
 """City Permitting module: public catalog, applications, documents, review, and Permit PDFs."""
 """Looking permits up, listing them, and the staff's edits, deletion and as-built review."""
-import io
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import Response
 from psycopg import sql
@@ -26,7 +25,7 @@ from ...audit import record_audit
 from ...auth.roles import effective_permissions, has_permission
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
-from ...csv_utils import safe_csv_writer
+from ...csv_utils import MOST_ROWS, Downloaded, csv_download, rows_that_fit
 from ...db import pool
 from ...mail import send_direct_email
 from ...registry import require_public_card_enabled
@@ -183,20 +182,19 @@ def export_permits_csv(
                 "SELECT permit_number, status, permit_type_name, permit_use_name, "
                 "       applicant_name, applicant_email, property_address, parcel_id, "
                 "       fee_amount, payment_status, assigned_to, issued_at, expires_at, created_at "
-                "FROM permits WHERE {} ORDER BY created_at DESC, id DESC LIMIT 10000"
+                "FROM permits WHERE {} ORDER BY created_at DESC, id DESC LIMIT %s"
             ).format(where_sql),
-            params,
+            [*params, MOST_ROWS + 1],
         ).fetchall()
+    rows, cut = rows_that_fit(rows)
 
-    buf = io.StringIO()
-    w = safe_csv_writer(buf)
-    w.writerow([
+    lines: list[list] = [[
         "Permit Number", "Status", "Permit Type", "Permit Use",
         "Applicant Name", "Applicant Email", "Property Address", "Parcel ID",
         "Fee Amount", "Payment Status", "Assigned To", "Issued At", "Expires At", "Created At",
-    ])
+    ]]
     for r in rows:
-        w.writerow([
+        lines.append([
             r["permit_number"], r["status"], r["permit_type_name"], r["permit_use_name"],
             r["applicant_name"], r["applicant_email"], r["property_address"], r["parcel_id"],
             r["fee_amount"], r["payment_status"], r["assigned_to"],
@@ -204,15 +202,9 @@ def export_permits_csv(
             r["expires_at"].isoformat() if r["expires_at"] else "",
             r["created_at"].isoformat() if r["created_at"] else "",
         ])
-    return Response(
-        content=buf.getvalue(),
-        media_type="text/csv; charset=utf-8",
-        headers={
-            "Content-Disposition": 'attachment; filename="permits_export.csv"',
-            "X-Content-Type-Options": "nosniff",
-            "Cache-Control": "private, no-store",
-        },
-    )
+    return csv_download("permits_export.csv", lines, cut_short=cut, log=Downloaded(
+        user["username"], "permits.export", "permits", "", f"Exported {len(rows)} permit(s) as CSV",
+    ))
 
 
 @router.get("")

@@ -28,3 +28,23 @@ def test_modules_ask_whether_a_file_is_used_before_they_delete_it():
         found += [f"\n  {name}:{call.lineno}" for call in _calls(tree, "remove_storage_objects") if id(call) not in after_failure]
     assert _calls(_trees()["file_use.py"], "remove_storage_objects"), "The check no longer finds the calls"
     assert not found, f"Another record may name the same file. Use file_use.remove_unused_files:{''.join(found)}"
+
+
+# Spreadsheets that say nothing about any person. Every other one is in the audit log.
+ABOUT_NOBODY = {
+    "public_performance_csv", "export_operational_report_csv", "download_bills_csv_template", "download_parcel_import_template",
+    "download_contractor_import_template", "download_permit_import_template", "download_utility_csv_template",
+}
+
+
+def test_spreadsheets_are_offered_and_logged_in_one_place():
+    by_hand, unlogged = [], set()
+    for name, tree in _trees().items():
+        for node in ast.walk(tree):
+            if isinstance(node, ast.keyword) and node.arg == "media_type" and "text/csv" in ast.unparse(node.value) and name != "csv_utils.py":
+                by_hand.append(f"\n  {name}:{node.value.lineno}")
+            elif isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+                logs = [word.value for call in _calls(node, "csv_download") for word in call.keywords if word.arg == "log"]
+                unlogged |= {node.name for log in logs if isinstance(log, ast.Constant)}
+    assert not by_hand, f"Use csv_utils.csv_download:{''.join(by_hand)}"
+    assert unlogged == ABOUT_NOBODY, "Give csv_download a line for the audit log, or say here that the file is about nobody"

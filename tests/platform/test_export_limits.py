@@ -16,6 +16,8 @@
 
 """Spreadsheets hold at most 10,000 rows, so one download cannot use up the server's memory."""
 
+import csv
+
 import pytest
 
 from tests.support.payments import make_permit, ok, sql
@@ -52,8 +54,39 @@ def _inspector(admin):
     return "/api/permits/reports/inspector.csv?start_date=2026-01-01&end_date=2026-12-31"
 
 
-@pytest.mark.parametrize("make", [_form_answers, _permits, _assessor, _inspector])
-def test_a_spreadsheet_stops_at_ten_thousand_rows(admin_client, make):
+def _notice_responses(admin):
+    notice = ok(admin.post("/api/notices", json={"title": "Road work", "category": "bid", "body": "Plans"}), 201)["id"]
+    sql("INSERT INTO city_notice_responses (notice_id, response_type, applicant_name, applicant_email) "
+        "SELECT %s, 'bid_planholder', 'Pat', 'pat@example.com' FROM generate_series(1, 10100)", notice)
+    return f"/api/notices/{notice}/responses.csv"
+
+
+def _records_requests(admin):
+    sql("INSERT INTO public_records_requests (request_number, requester_name, subject) "
+        "SELECT 'PRR-' || n, 'Pat', 'Minutes' FROM generate_series(1, 10100) n")
+    return "/api/records/requests/export.csv"
+
+
+@pytest.mark.parametrize("make", [_form_answers, _permits, _assessor, _inspector, _notice_responses, _records_requests])
+def test_a_spreadsheet_stops_at_ten_thousand_rows_and_says_so(admin_client, make):
+    from app.csv_utils import CUT_SHORT
+
     res = admin_client.get(make(admin_client))
     assert res.status_code == 200, res.text
     assert 10_000 <= res.text.count("\r\n") <= 10_010
+    assert res.headers["X-File-Note"] == CUT_SHORT
+    assert next(csv.reader([res.text.splitlines()[-1]])) == [CUT_SHORT]
+
+
+@pytest.mark.parametrize("kind", ["assessor", "inspector"])
+def test_a_report_on_screen_says_when_permits_are_left_out(admin_client, kind):
+    _copy_permit(admin_client)
+    url = f"/api/permits/reports/{kind}?start_date=2026-01-01&end_date=2026-12-31"
+    cut = ok(admin_client.get(url))
+    assert (len(cut["rows"]), cut["cut_short"]) == (10_000, True)
+    # Exactly as many as fit is a complete report.
+    sql("DELETE FROM permits WHERE id IN (SELECT id FROM permits ORDER BY id DESC OFFSET 10000)")
+    whole = ok(admin_client.get(url))
+    assert (len(whole["rows"]), whole["cut_short"]) == (10_000, False)
+    res = admin_client.get(url.replace(f"{kind}?", f"{kind}.csv?"))
+    assert "X-File-Note" not in res.headers and "not complete" not in res.text

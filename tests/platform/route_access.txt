@@ -389,6 +389,7 @@ GET /api/notices/recipients
 GET /api/notices/{notice_id}/attachment/accessibility
 POST /api/notices/{notice_id}/attachment
 GET /api/notices/{notice_id}/responses
+GET /api/notices/{notice_id}/responses.csv
 
 [any of: pages.manage]
 GET /api/pages
@@ -464,6 +465,7 @@ PATCH /api/permits/{permit_id}/workflow/{step_id}
 [any of: records.manage]
 POST /api/records
 GET /api/records/requests
+GET /api/records/requests/export.csv
 DELETE /api/records/requests/{req_id}
 PATCH /api/records/requests/{req_id}
 GET /api/records/requests/{req_id}/fulfillment-file

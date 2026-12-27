@@ -220,7 +220,6 @@ describe('the inspector fee report', () => {
     expect(await screen.findByText('No issued permits found for 2024 Q3.')).toBeInTheDocument();
     const csv = screen.getByRole('link', { name: 'Download CSV' });
     expect(csv).toHaveAttribute('href', `${REPORTS}/doli.csv?year=2024&quarter=3`);
-    expect(csv).toHaveAttribute('download', 'inspector-fee-report-2024-Q3.csv');
     expect(section('Building Inspector Permit & Fee Report').getByRole('link', { name: /Export PDF/ }))
       .toHaveAttribute('href', `${REPORTS}/doli.pdf?year=2024&quarter=3`);
   });
@@ -340,6 +339,21 @@ describe('the assessor permit log', () => {
     expect(await screen.findByText('PRM-NEW')).toBeInTheDocument();
     await act(async () => { answerLate({ rows: [{ ...assessorRow, permit_number: 'PRM-OLD' }] }); });
     expect(screen.queryByText('PRM-OLD')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['assessor', ASSESSOR, { rows: [assessorRow], total_project_value: 1 }],
+    ['inspection', INSPECTOR, { rows: [inspectorRow] }],
+  ])('says when the %s report leaves permits out', async (_name, url, report) => {
+    serve({ [url]: { ...report, cut_short: true } });
+    await show();
+    expect(await screen.findByText(/This report stops at 1 permits/)).toBeInTheDocument();
+  });
+
+  it('says nothing of the kind about a complete report', async () => {
+    serve({ [ASSESSOR]: { rows: [assessorRow], total_project_value: 1, cut_short: false } });
+    await show();
+    expect(screen.queryByText(/This report stops at/)).not.toBeInTheDocument();
   });
 
   it('says when only the first 25 rows are shown', async () => {

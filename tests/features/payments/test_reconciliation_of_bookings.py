@@ -24,7 +24,7 @@ REPORT = "/api/payments/reconciliation"
 
 
 def lines(admin, **query):
-    text = admin.get(f"{REPORT}.csv", params=query).text
+    text = admin.get(f"{REPORT}.csv", params=query).content.decode("utf-8-sig")
     return {row["Reference #"]: row for row in csv.DictReader(io.StringIO(text))}
 
 

@@ -147,6 +147,7 @@ POST /api/records/requests/{req_id}/fulfillment-file
 GET /api/records/requests/{req_id}/fulfillment-file
 GET /api/records/requests/public-download/{request_number}
 GET /api/records/requests
+GET /api/records/requests/export.csv
 PATCH /api/records/requests/{req_id}
 DELETE /api/records/requests/{req_id}
 

@@ -24,7 +24,7 @@ import urllib.parse
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import HTMLResponse, Response
 
-from .csv_utils import safe_csv_writer
+from .csv_utils import csv_download
 from .db import pool
 from .module_answers import answer_of
 from .module_parts import PerformanceReport
@@ -113,20 +113,11 @@ def public_performance_dashboard(download: int = 0):
 def public_performance_csv():
     """Export public performance metrics as an open-data CSV file."""
     data = _build_performance_metrics()
-    buf = io.StringIO()
-    w = safe_csv_writer(buf)
-    w.writerow(["Dataset", "Group / Category", "Total", "Completed / Resolved", "On-Time / Rate", "Avg Days"])
+    lines: list[list] = [["Dataset", "Group / Category", "Total", "Completed / Resolved", "On-Time / Rate", "Avg Days"]]
     for report in _performance_reports():
         for r in data[report.key]:
-            w.writerow([report.csv_label, *("" if value is None else value for value in report.csv_row(r))])
-    return Response(
-        content=buf.getvalue(),
-        media_type="text/csv; charset=utf-8",
-        headers={
-            "Content-Disposition": 'attachment; filename="dockethall-performance-metrics.csv"',
-            "X-Content-Type-Options": "nosniff",
-        },
-    )
+            lines.append([report.csv_label, *("" if value is None else value for value in report.csv_row(r))])
+    return csv_download("dockethall-performance-metrics.csv", lines, log=None)
 
 
 @router.get("/share-card", response_class=HTMLResponse)

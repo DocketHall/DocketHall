@@ -14,6 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """The landscape table that the permit report PDFs share."""
+from ...csv_utils import MOST_ROWS
 from ...pdf.ua import data_table_html, esc, render_pdf_ua
 
 
@@ -21,8 +22,6 @@ from ...pdf.ua import data_table_html, esc, render_pdf_ua
 _MAX_PDF_REPORT_ROWS = 2000
 # Long descriptions take more: this much text is about 700 pages.
 _MAX_PDF_REPORT_CHARS = 3_000_000
-# The report queries read no more than this.
-_MOST_PERMITS_READ = 10_000
 
 
 def _rows_that_fit(data_rows: list[list[str]]) -> int:
@@ -54,8 +53,7 @@ def render_landscape_table_pdf(
     note = ""
     found = len(data_rows)
     kept = _rows_that_fit(data_rows)
-    # A report that filters what it read has fewer rows than it read, so it says itself when it reached the limit.
-    all_read = found < _MOST_PERMITS_READ and not read_limit_reached
+    all_read = not read_limit_reached
     if kept < found:
         note = (
             f"<p><strong>Only the first {kept:,} of {found:,} permits are listed here. "
@@ -64,7 +62,7 @@ def render_landscape_table_pdf(
         )
     if not all_read:
         note += (
-            f"<p><strong>This report reads at most {_MOST_PERMITS_READ:,} permits, and it reached that limit, so some "
+            f"<p><strong>This report reads at most {MOST_ROWS:,} permits, and it reached that limit, so some "
             "permits may be missing from the report, its totals and the CSV file. Choose a shorter date range.</strong></p>"
         )
     blanks = [_WHEN_BLANK.get(header, "") for header in headers]

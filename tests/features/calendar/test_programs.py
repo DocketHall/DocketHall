@@ -261,7 +261,7 @@ def test_program_roster_export_audits_and_sets_nosniff(admin_client, anon_client
     assert resp.headers["x-content-type-options"] == "nosniff"
     assert resp.headers["cache-control"] == "private, no-store"
     assert resp.headers["content-disposition"] == 'attachment; filename="Swim_Level_1_roster.csv"'
-    heading, line = csv.reader(io.StringIO(resp.text))
+    heading, line = csv.reader(io.StringIO(resp.content.decode("utf-8-sig")))
     assert heading == ["Registration #", "Participant", "Age", "Guardian", "Email", "Phone",
                        "Emergency Contact", "Status", "Fee", "Payment Status", "Notes", "Registered At"]
     assert line[:11] == [made["registration_number"], "Child", "8", "'=Parent", "", "555-0100", "", "confirmed", "$0.00", "waived", ""]

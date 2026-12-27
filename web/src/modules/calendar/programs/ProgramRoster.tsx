@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import CsvLink from '../../../core/CsvLink.jsx';
 import DataTable from '../../../core/DataTable.jsx';
 import EmptyState from '../../../core/EmptyState.jsx';
 import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
@@ -45,14 +46,7 @@ export default function ProgramRoster({
           </div>
         </div>
         <div className="actions">
-          <a
-            className="btn sm"
-            href={`/api/calendar/programs/${rosterProg.id}/registrations/export`}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Export CSV
-          <span className="sr-only"> (opens in new tab)</span></a>
+          <CsvLink className="btn sm" href={`/api/calendar/programs/${rosterProg.id}/registrations/export`}>Export CSV</CsvLink>
           <button type="button" className="btn sm" aria-label={`Close roster: ${rosterProg.title}`} onClick={onClose}>Close</button>
         </div>
       </div>

@@ -8,6 +8,7 @@
  */
 
 import React, { useCallback, useRef, useState } from 'react';
+import CsvLink from '../../core/CsvLink.jsx';
 import { useFeature } from '../../core/features.js';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import DataTable from '../../core/DataTable.jsx';
@@ -135,9 +136,9 @@ export default function UtilityDelinquencyTab({ settings }: { settings: UtilityS
               <span>Tax Year</span>
               <input type="number" className="input-xs" value={year} onChange={(e) => setYear(e.target.value)} />
             </label>
-            <a className="btn sm" href={`/api/utilities/tax-certification.csv?year=${encodeURIComponent(year)}&roll=pending`} download>
+            <CsvLink className="btn sm" href={`/api/utilities/tax-certification.csv?year=${encodeURIComponent(year)}&roll=pending`}>
               Export CSV
-            </a>
+            </CsvLink>
             {rollPdfs(year, 'pending', roll.count ?? 0).map(({ href, range }) => (
               <a key={href} className="btn sm" href={href} target="_blank" rel="noreferrer">
                 Generate Tax Roll PDF{range}<span className="sr-only"> (opens in new tab)</span>
@@ -152,7 +153,7 @@ export default function UtilityDelinquencyTab({ settings }: { settings: UtilityS
         {!loading && (roll.certified_count ?? 0) > 0 && (
           <p className="flush gap-below">
             {roll.certified_count} account(s) totaling {formatMoney(Number(roll.certified_total || 0))} already certified for {year}:{' '}
-            <a href={`/api/utilities/tax-certification.csv?year=${encodeURIComponent(year)}&roll=certified`} download>Certified roll CSV</a>
+            <CsvLink href={`/api/utilities/tax-certification.csv?year=${encodeURIComponent(year)}&roll=certified`}>Certified roll CSV</CsvLink>
             {rollPdfs(year, 'certified', roll.certified_count ?? 0).map(({ href, range }) => (
               <React.Fragment key={href}>
                 {' · '}

@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import CsvLink from '../CsvLink.jsx';
 import type { Ledger, Reconciliation } from '../componentTypes.js';
 import DataTable from '../DataTable.jsx';
 import EmptyState from '../EmptyState.jsx';
@@ -55,13 +56,9 @@ export default function ReconciliationTab({ ledger, rec }: { ledger: Ledger; rec
             </select></label>
             <label className="cluster-center">From date <input type="date" value={recFrom} onChange={e => setRecFrom(e.target.value)} /></label>
             <label className="cluster-center">To date <input type="date" value={recTo} onChange={e => setRecTo(e.target.value)} /></label>
-            <a
-              className="btn sm primary"
-              href={`/api/payments/reconciliation.csv?${recParams}`}
-              download="dockethall-gl-reconciliation.csv"
-            >
+            <CsvLink className="btn sm primary" href={`/api/payments/reconciliation.csv?${recParams}`}>
               Export Reconciliation CSV
-            </a>
+            </CsvLink>
           </div>
         </div>
       <ReconciliationSummary rec={rec} />

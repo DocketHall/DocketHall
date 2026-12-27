@@ -20,12 +20,12 @@ import re
 import uuid
 from datetime import date
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
-from fastapi.responses import Response
 from psycopg import sql
 
 from ...civic_time import city_today
 from ...dates import parse_optional_date
 from ...audit import record_audit
+from ...csv_utils import csv_download
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
 from ...email_addresses import validate_optional_email
@@ -86,19 +86,15 @@ def _read_csv_dict_rows(file: UploadFile) -> list[dict[str, str]]:
 
 @router.get("/parcels/import-template.csv")
 def download_parcel_import_template(_: dict = Depends(require_permission("permits.manage"))):
-    sample = (
-        "parcel_id,address,building_name,suite_name,owner_name,lot,block,section,notes\n"
-        "12-030-21-01,312 Cedar Lane,,,Jane Doe,4,2,12,Single family residential\n"
-    )
-    return Response(
-        content=sample,
-        media_type="text/csv; charset=utf-8",
-        headers={
-            "Content-Disposition": 'attachment; filename="parcels_import_template.csv"',
-            "X-Content-Type-Options": "nosniff",
-            "Cache-Control": "private, no-store",
-        },
-    )
+    lines = [
+        [
+            "parcel_id", "address", "building_name", "suite_name", "owner_name", "lot", "block", "section", "notes",
+        ],
+        [
+            "12-030-21-01", "312 Cedar Lane", "", "", "Jane Doe", "4", "2", "12", "Single family residential",
+        ],
+    ]
+    return csv_download("parcels_import_template.csv", lines, log=None)
 
 
 @router.post("/parcels/import-csv")
@@ -149,19 +145,17 @@ def import_parcels_csv(
 
 @router.get("/contractors/import-template.csv")
 def download_contractor_import_template(_: dict = Depends(require_licensing_staff)):
-    sample = (
-        "license_number,business_name,license_type,contact_name,email,phone,address,license_expires_at,insurance_expires_at,status\n"
-        "BC-10421,North Star Builders,General Contractor,Sam Lee,bids@northstar.example,555-0100,100 Main St,2027-12-31,2027-06-30,active\n"
-    )
-    return Response(
-        content=sample,
-        media_type="text/csv; charset=utf-8",
-        headers={
-            "Content-Disposition": 'attachment; filename="contractors_import_template.csv"',
-            "X-Content-Type-Options": "nosniff",
-            "Cache-Control": "private, no-store",
-        },
-    )
+    lines = [
+        [
+            "license_number", "business_name", "license_type", "contact_name", "email", "phone", "address",
+            "license_expires_at", "insurance_expires_at", "status",
+        ],
+        [
+            "BC-10421", "North Star Builders", "General Contractor", "Sam Lee", "bids@northstar.example", "555-0100",
+            "100 Main St", "2027-12-31", "2027-06-30", "active",
+        ],
+    ]
+    return csv_download("contractors_import_template.csv", lines, log=None)
 
 
 _IMPORTED_CONTRACTOR_COLS = (
@@ -303,21 +297,18 @@ def import_contractors_csv(
 
 @router.get("/import-template.csv")
 def download_permit_import_template(_: dict = Depends(require_permission("permits.manage"))):
-    sample = (
-        "permit_number,permit_type_name,permit_use_name,applicant_name,applicant_email,applicant_phone,"
-        "property_address,parcel_id,project_description,fee_amount,payment_status,status,permit_kind,revocation_reason\n"
-        "PRM-2024-0012,Building Permit,Residential Remodel,Jane Doe,jane@example.com,555-0101,"
-        "312 Cedar Lane,12-030-21-01,Kitchen remodel,$150.00,paid,closed,construction,\n"
-    )
-    return Response(
-        content=sample,
-        media_type="text/csv; charset=utf-8",
-        headers={
-            "Content-Disposition": 'attachment; filename="permits_import_template.csv"',
-            "X-Content-Type-Options": "nosniff",
-            "Cache-Control": "private, no-store",
-        },
-    )
+    lines = [
+        [
+            "permit_number", "permit_type_name", "permit_use_name", "applicant_name", "applicant_email",
+            "applicant_phone", "property_address", "parcel_id", "project_description", "fee_amount",
+            "payment_status", "status", "permit_kind", "revocation_reason",
+        ],
+        [
+            "PRM-2024-0012", "Building Permit", "Residential Remodel", "Jane Doe", "jane@example.com", "555-0101",
+            "312 Cedar Lane", "12-030-21-01", "Kitchen remodel", "$150.00", "paid", "closed", "construction", "",
+        ],
+    ]
+    return csv_download("permits_import_template.csv", lines, log=None)
 
 
 def _add_review_steps(conn: Conn, number: str, status: str, kind: str) -> None:

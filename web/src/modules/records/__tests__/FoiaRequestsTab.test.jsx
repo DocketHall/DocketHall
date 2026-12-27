@@ -21,11 +21,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import FoiaRequestsTab from '../FoiaRequestsTab.jsx';
 import { api } from '../../../core/api.js';
 import { ConfirmDialogHost } from '../../../core/ConfirmDialog.jsx';
-import { downloadCsv } from '../../../core/csv.js';
 import { rowAction } from '../../../test/rowMenu.js';
 
 vi.mock('../../../core/api.js', async (importOriginal) => ({ ...(await importOriginal()), api: vi.fn() }));
-vi.mock('../../../core/csv.js', async (importOriginal) => ({ ...(await importOriginal()), downloadCsv: vi.fn() }));
 
 const REQUEST = {
   id: 3, request_number: 'PRR-3', requester_name: 'Pat', requester_email: 'pat@example.com',
@@ -40,7 +38,6 @@ function Tab({ canManage = true, initial = [REQUEST], showToast = vi.fn(), setEd
 
 beforeEach(() => {
   vi.mocked(api).mockReset();
-  vi.mocked(downloadCsv).mockReset();
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -154,22 +151,8 @@ describe('FoiaRequestsTab', () => {
     expect(api).toHaveBeenCalledWith('/api/records/requests/3', { method: 'DELETE' });
   });
 
-  it('exports every request the server has, not only those on screen', async () => {
-    vi.mocked(api).mockResolvedValue([REQUEST, { ...REQUEST, id: 4, request_number: 'PRR-4' }]);
+  it('exports from the server, which has every request and logs the download', () => {
     render(<Tab />);
-    fireEvent.click(screen.getByRole('button', { name: 'Export FOIA CSV' }));
-    await waitFor(() => expect(downloadCsv).toHaveBeenCalledTimes(1));
-    const [filename, rows] = vi.mocked(downloadCsv).mock.calls[0];
-    expect(filename).toBe('foia-requests.csv');
-    expect(rows.map((row) => row[0])).toEqual(['Request #', 'PRR-3', 'PRR-4']);
-  });
-
-  it('says when an export fails', async () => {
-    vi.mocked(api).mockRejectedValue(new Error('Server busy'));
-    const showToast = vi.fn();
-    render(<Tab showToast={showToast} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Export FOIA CSV' }));
-    await waitFor(() => expect(showToast).toHaveBeenCalledWith('Server busy', 'error'));
-    expect(downloadCsv).not.toHaveBeenCalled();
+    expect(screen.getByRole('link', { name: 'Export FOIA CSV' })).toHaveAttribute('href', '/api/records/requests/export.csv');
   });
 });

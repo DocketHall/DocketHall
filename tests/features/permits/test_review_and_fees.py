@@ -106,7 +106,7 @@ def _parcel(admin, **fields):
 def _export(admin, status):
     res = admin.get(f"/api/permits/export.csv?status={status}")
     assert res.status_code == 200, res.text
-    return {row["Permit Number"] for row in csv.DictReader(io.StringIO(res.text))}
+    return {row["Permit Number"] for row in csv.DictReader(io.StringIO(res.content.decode("utf-8-sig")))}
 
 
 # ------------------------------------------------------------------ fees

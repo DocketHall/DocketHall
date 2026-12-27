@@ -18,13 +18,14 @@ from datetime import timedelta
 import secrets
 import uuid
 
-from fastapi import HTTPException, Request
+from fastapi import HTTPException, Request, Response
 
 from ... import mail
 from ...file_use import remove_unused_files
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...civic_time import city_timezone, city_today
+from ...csv_utils import MOST_ROWS, Downloaded, csv_download, rows_that_fit
 from ...db import pool
 from ...field_errors import field_error
 from ...money import require_plain_amount
@@ -33,7 +34,7 @@ from ...rate_limit import check_public_confirm_email_rate_limit
 from ...rows import Conn, Row
 from ...site_settings.contact import city_hall
 from ...sla import get_sla_target_days
-from .queries import change_request, delete_request_row, insert_request, lock_request, number_request
+from .queries import change_request, delete_request_row, insert_request, lock_request, matching_requests, number_request
 from .documents import optional_iso_date
 from .models import FoiaRequestIn, FoiaRequestPatch
 from ...dates import in_words
@@ -216,6 +217,21 @@ def edit_foia_request(req_id: int, body: FoiaRequestPatch, user: dict) -> dict:
             email_requester(row, conn=conn)
     record_audit(user["username"], "records.foia_update", "public_records_requests", req_id, f"Updated {row['request_number']} -> {row['status']}")
     return request_answer(row)
+
+
+def requests_as_csv(username: str) -> Response:
+    """Every request as a spreadsheet, newest first."""
+    with pool.connection() as conn:
+        rows, cut = rows_that_fit(matching_requests(conn, status="", words="", limit=MOST_ROWS + 1, offset=0))
+    lines: list[list] = [["Request #", "Requester", "Email", "Subject", "Assigned To", "Due Date", "Status", "Phone"]]
+    for r in rows:
+        lines.append([
+            r["request_number"], r["requester_name"], r["requester_email"], r["subject"], r["assigned_to"],
+            r["due_date"], r["status"], r["requester_phone"],
+        ])
+    return csv_download("foia-requests.csv", lines, cut_short=cut, log=Downloaded(
+        username, "records.foia_export", "public_records_requests", "", f"Exported {len(rows)} records request(s) as CSV",
+    ))
 
 
 def remove_request(req_id: int, user: dict) -> None:

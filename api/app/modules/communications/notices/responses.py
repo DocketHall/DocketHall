@@ -21,6 +21,7 @@ from fastapi import HTTPException, Request, Response
 
 from . import queries
 from .models import NoticeResponseIn
+from ....csv_utils import MOST_ROWS, Downloaded, csv_download, rows_that_fit
 from ....db import pool
 from ....field_errors import field_error
 from ....mail import send_notification_email
@@ -130,6 +131,21 @@ def page_of(notice_id: int, response: Response, limit: int, offset: int) -> dict
             for r in rows
         ]
     }
+
+
+def as_csv(notice_id: int, username: str) -> Response:
+    """The responses to a posting as a spreadsheet."""
+    with pool.connection() as conn:
+        rows, cut = rows_that_fit(queries.responses_page(conn, notice_id, MOST_ROWS + 1, 0))
+    lines: list[list] = [["Name", "Email", "Phone", "Organization", "Note", "Submitted"]]
+    for r in rows:
+        lines.append([
+            r["applicant_name"], r["applicant_email"], r["applicant_phone"], r["organization"], r["cover_note"],
+            r["created_at"].isoformat() if r["created_at"] else "",
+        ])
+    return csv_download(f"notice-{notice_id}-responses.csv", lines, cut_short=cut, log=Downloaded(
+        username, "notice.responses_export", "city_notices", str(notice_id), f"Exported {len(rows)} response(s) as CSV",
+    ))
 
 
 def notice_response_items(cur: Cursor) -> list[dict]:

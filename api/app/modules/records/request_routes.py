@@ -29,7 +29,7 @@ from .queries import find_request, find_request_by_number, matching_requests
 from .answers import RecordsRequestReceiptOut, RecordsRequestStatusOut
 from .files import MAX_REPO_FILE_BYTES, check_request_file, send_request_file, store_request_file
 from .models import FoiaRequestIn, FoiaRequestPatch
-from .requests import edit_foia_request, remove_request, request_answer, submit_request
+from .requests import edit_foia_request, remove_request, request_answer, requests_as_csv, submit_request
 
 router = APIRouter(prefix="/api/records", tags=["records"])
 
@@ -124,6 +124,11 @@ def download_foia_fulfillment_file_staff(
     with pool.connection() as conn:
         row = find_request(conn, req_id)
     return send_request_file(row)
+
+
+@router.get("/requests/export.csv")
+def export_foia_requests(user: dict = Depends(require_permission("records.manage"))):
+    return requests_as_csv(user["username"])
 
 
 @router.get("/requests")

@@ -16,11 +16,12 @@
 """What staff see and change about the people registered for a program."""
 from __future__ import annotations
 
-import io
 
-from fastapi import HTTPException
+import re
 
-from ...csv_utils import safe_csv_writer
+from fastapi import HTTPException, Response
+
+from ...csv_utils import Downloaded, csv_download
 from ...db import pool
 from ...money import parse_fee_cents
 from ...payment_receipts import email_payment_receipt
@@ -47,19 +48,20 @@ def list_registrations(program_id: int, limit: int, offset: int) -> list[dict]:
         return [registration_dict(r, program=r) for r in queries.registrations_of_program(conn, program_id, limit, offset)]
 
 
-def roster_csv(program_id: int) -> tuple[str, str, int]:
-    """The program's title, its roster as CSV, and how many people are on it."""
+def roster_csv(program_id: int, username: str) -> Response:
+    """The roster of a program as a spreadsheet."""
     with pool.connection() as conn:
         title = queries.program_title(conn, program_id)
         if title is None:
             raise HTTPException(status_code=404, detail="Program not found")
         rows = queries.roster(conn, program_id)
-    buf = io.StringIO()
-    writer = safe_csv_writer(buf)
-    writer.writerow([*_CSV_COLUMNS.values(), "Registered At"])
+    lines: list[list] = [[*_CSV_COLUMNS.values(), "Registered At"]]
     for r in rows:
-        writer.writerow([*(r[column] for column in _CSV_COLUMNS), r["created_at"].isoformat()])
-    return title, buf.getvalue(), len(rows)
+        lines.append([*(r[column] for column in _CSV_COLUMNS), r["created_at"].isoformat()])
+    safe_slug = re.sub(r"[^A-Za-z0-9_-]+", "_", title).strip("_") or f"program_{program_id}"
+    return csv_download(f"{safe_slug}_roster.csv", lines, log=Downloaded(
+        username, "calendar.program_roster_export", "recreation_programs", str(program_id), f"Exported roster CSV ({len(rows)} row(s)) for '{title}'",
+    ))
 
 
 def _lock_registration(conn: Conn, registration_id: int) -> tuple[Row, str]:

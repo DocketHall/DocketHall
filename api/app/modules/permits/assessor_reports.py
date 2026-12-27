@@ -14,7 +14,6 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """The assessor's permit log: on screen, as CSV and as PDF."""
-import io
 from datetime import date
 from typing import Literal
 
@@ -24,7 +23,7 @@ from psycopg import sql
 
 from ...auth.sessions import require_permission
 from ...civic_time import city_timezone
-from ...csv_utils import safe_csv_writer
+from ...csv_utils import MOST_ROWS, Downloaded, csv_download, log_download, rows_that_fit
 from ...dates import in_words, parse_optional_date, shown_date
 from ...db import pool
 from ...money import parse_estimate_dollars
@@ -49,7 +48,7 @@ def _build_assessor_rows(
     start_date: date | None,
     end_date: date | None,
     status: str,
-) -> list[dict]:
+) -> tuple[list[dict], bool]:
     tz = city_timezone(conn)
     column = {"closed": "closed_at", "filed": "created_at"}.get(date_field, "issued_at")
     col_sql = sql.SQL("(p.{} AT TIME ZONE {})::date").format(sql.Identifier(column), sql.Literal(tz.key))
@@ -77,10 +76,11 @@ def _build_assessor_rows(
             "       p.assessment_final_date, p.status "
             "FROM permits p WHERE {} "
             "ORDER BY COALESCE(p.issued_at, p.created_at) DESC, p.id DESC "
-            "LIMIT 10000"
+            "LIMIT %s"
         ).format(where_sql),
-        params,
+        [*params, MOST_ROWS + 1],
     ).fetchall()
+    rows, cut = rows_that_fit(rows)
     return [
         {
             "permit_number": r["permit_number"],
@@ -102,7 +102,11 @@ def _build_assessor_rows(
             "issued_date": r["issued_at"].astimezone(tz).date().isoformat() if r["issued_at"] else "",
         }
         for r in rows
-    ]
+    ], cut
+
+
+def _downloaded(user: dict, rows: list[dict], kind: str) -> Downloaded:
+    return Downloaded(user["username"], "permits.report_export", "permits", "assessor", f"Exported the permit log as {kind} ({len(rows)} permit(s))")
 
 
 @router.get("/reports/assessor")
@@ -117,13 +121,14 @@ def get_assessor_report(
     ed = parse_optional_date(end_date, BAD_DATE)
     with pool.connection() as conn:
         city_title = get_city_title(conn)
-        rows = _build_assessor_rows(conn, date_field, sd, ed, status)
+        rows, cut = _build_assessor_rows(conn, date_field, sd, ed, status)
     total_val = round(sum(r["project_value"] for r in rows), 2)
     return {
         "city_title": city_title,
         "rows": rows,
         "count": len(rows),
         "total_project_value": total_val,
+        "cut_short": cut,
     }
 
 
@@ -133,19 +138,17 @@ def export_assessor_report_csv(
     start_date: str = Query("", max_length=32),
     end_date: str = Query("", max_length=32),
     status: Literal["issued", "closed", "all", "all_statuses"] = "all",
-    _: dict = Depends(require_permission("permits.manage")),
+    user: dict = Depends(require_permission("permits.manage")),
 ):
     sd = parse_optional_date(start_date, BAD_DATE)
     ed = parse_optional_date(end_date, BAD_DATE)
     with pool.connection() as conn:
         city_title = get_city_title(conn)
-        rows = _build_assessor_rows(conn, date_field, sd, ed, status)
+        rows, cut = _build_assessor_rows(conn, date_field, sd, ed, status)
     total_val = round(sum(r["project_value"] for r in rows), 2)
     period_label = _assessor_period_label(sd, ed)
-    buf = io.StringIO()
-    w = safe_csv_writer(buf)
-    w.writerow([f"{city_title} Permit Log for {period_label}"])
-    w.writerow([
+    lines: list[list] = [[f"{city_title} Permit Log for {period_label}"]]
+    lines.append([
         "Permit Number",
         "File Date",
         "Status",
@@ -159,7 +162,7 @@ def export_assessor_report_csv(
         "Assessment Final Date",
     ])
     for r in rows:
-        w.writerow([
+        lines.append([
             r["permit_number"],
             fmt_mdy(r["file_date"]),
             r["status"],
@@ -172,17 +175,8 @@ def export_assessor_report_csv(
             r["project_description"],
             fmt_mdy(r["assessment_final_date"]),
         ])
-    w.writerow(["Total", "", "", "", "", "", "", "", f"{total_val:.2f}", "", ""])
-    csv_bytes = ("\ufeff" + buf.getvalue()).encode("utf-8")
-    return Response(
-        content=csv_bytes,
-        media_type="text/csv; charset=utf-8",
-        headers={
-            "Content-Disposition": 'attachment; filename="assessor-permit-log.csv"',
-            "X-Content-Type-Options": "nosniff",
-            "Cache-Control": "private, no-store",
-        },
-    )
+    lines.append(["Total", "", "", "", "", "", "", "", f"{total_val:.2f}", "", ""])
+    return csv_download("assessor-permit-log.csv", lines, cut_short=cut, log=_downloaded(user, rows, "CSV"))
 
 
 @router.get("/reports/assessor.pdf")
@@ -191,13 +185,13 @@ def export_assessor_report_pdf(
     start_date: str = Query("", max_length=32),
     end_date: str = Query("", max_length=32),
     status: Literal["issued", "closed", "all", "all_statuses"] = "all",
-    _: dict = Depends(require_permission("permits.manage")),
+    user: dict = Depends(require_permission("permits.manage")),
 ):
     sd = parse_optional_date(start_date, BAD_DATE)
     ed = parse_optional_date(end_date, BAD_DATE)
     with pool.connection() as conn:
         city_title = get_city_title(conn)
-        rows = _build_assessor_rows(conn, date_field, sd, ed, status)
+        rows, cut = _build_assessor_rows(conn, date_field, sd, ed, status)
     total_val = round(sum(r["project_value"] for r in rows), 2)
     period_label = _assessor_period_label(sd, ed)
     subtitle = (
@@ -230,7 +224,9 @@ def export_assessor_report_pdf(
         ],
         pdf_rows,
         totals=["Total", "", "", "", "", "", "", "", f"${total_val:,.2f}", "", ""],
+        read_limit_reached=cut,
     )
+    log_download(_downloaded(user, rows, "PDF"))
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",

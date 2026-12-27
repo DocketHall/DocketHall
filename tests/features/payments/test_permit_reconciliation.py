@@ -25,7 +25,7 @@ URL = "/api/payments/reconciliation"
 
 
 def exported(admin, **params):
-    return list(csv.DictReader(io.StringIO(admin.get(f"{URL}.csv", params=params).text)))
+    return list(csv.DictReader(io.StringIO(admin.get(f"{URL}.csv", params=params).content.decode("utf-8-sig"))))
 
 
 def numbers(admin, **params):

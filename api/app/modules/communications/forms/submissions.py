@@ -14,7 +14,6 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """The answers people sent, for staff: reading, marking and exporting them."""
-import io
 import json
 from datetime import datetime
 from typing import Any
@@ -25,7 +24,7 @@ from fastapi import HTTPException, Response
 from ....dates import date_and_time
 from . import queries
 from ....civic_time import city_timezone
-from ....csv_utils import safe_csv_writer
+from ....csv_utils import MOST_ROWS, Downloaded, csv_download, rows_that_fit
 from ....db import pool
 from ....paging import cut_page
 from ....pdf.ua import esc, kv_table_html, render_pdf_ua
@@ -75,24 +74,24 @@ def update(sub_id: int, body: SubmissionPatch) -> dict:
     return {"id": row["id"], "status": row["status"], "staff_notes": row["staff_notes"]}
 
 
-def as_csv(form_id: int) -> tuple[bytes, str, int]:
-    """The answers to a form as a spreadsheet, the form's title, and how many answers there are."""
+def as_csv(form_id: int, username: str) -> Response:
+    """The answers to a form as a spreadsheet."""
     with pool.connection() as conn:
         form = queries.title_and_fields(conn, form_id)
         if not form:
             raise HTTPException(status_code=404, detail="Form not found")
-        rows = queries.submissions_to_export(conn, form_id)
+        rows, cut = rows_that_fit(queries.submissions_to_export(conn, form_id, MOST_ROWS + 1))
     questions = [q for q in questions_on(form) if isinstance(q, dict) and q.get("key")]
-    buf = io.StringIO()
-    w = safe_csv_writer(buf)
-    w.writerow(["ID", "Submitted", "Name", "Email", "Phone", "Status", *[q.get("label", q["key"]) for q in questions]])
+    lines: list[list] = [["ID", "Submitted", "Name", "Email", "Phone", "Status", *[q.get("label", q["key"]) for q in questions]]]
     for r in rows:
         answers = _answers_in(r)
-        w.writerow([
+        lines.append([
             r["id"], r["created_at"].isoformat() if r["created_at"] else "", r["submitter_name"], r["submitter_email"],
             r["submitter_phone"], r["status"], *[answer_text(answers.get(q["key"], "")) for q in questions],
         ])
-    return buf.getvalue().encode("utf-8"), form["title"], len(rows)
+    return csv_download(f"form-{form_id}-submissions.csv", lines, cut_short=cut, log=Downloaded(
+        username, "form.submissions_export", "city_forms", str(form_id), f"Exported {len(rows)} submission(s) CSV for '{form['title']}'",
+    ))
 
 
 def _printed(answer: Any) -> str:

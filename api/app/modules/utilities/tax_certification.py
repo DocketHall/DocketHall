@@ -15,7 +15,6 @@
 
 """Certifying unpaid balances to the county tax roll."""
 
-import io
 from decimal import Decimal
 from typing import Annotated, Literal
 
@@ -27,7 +26,7 @@ from ...audit import record_audit
 from ...payments.bill_queries import certify_open_statements, not_yet_due_cents
 from ...auth.config import require_not_demo_mode
 from ...civic_time import city_today
-from ...csv_utils import safe_csv_writer
+from ...csv_utils import Downloaded, csv_download
 from ...db import pool
 from ...money import format_dollars
 from ...pdf.ua import blank, data_table_html, esc, render_pdf_ua
@@ -159,16 +158,14 @@ def get_tax_certification_list(
 def export_tax_certification_csv(
     year: int | None = Query(default=None, ge=2000, le=2100),
     roll: Literal["auto", "pending", "certified"] = "auto",
-    _: dict = Depends(require_utilities_staff),
+    user: dict = Depends(require_utilities_staff),
 ):
     with pool.connection() as conn:
         yr = year or city_today(conn).year
         _settings, items, _certified = _load_tax_roll_for_export(conn, yr, roll)
-    buf = io.StringIO()
-    w = safe_csv_writer(buf)
-    w.writerow(["Tax Year", "Parcel ID", "Service Address", "Account Number", "Customer / Owner", "Account Status", "Unpaid Utility Balance", "Admin Fee", "Total Certified to Taxes"])
+    lines: list[list] = [["Tax Year", "Parcel ID", "Service Address", "Account Number", "Customer / Owner", "Account Status", "Unpaid Utility Balance", "Admin Fee", "Total Certified to Taxes"]]
     for it in items:
-        w.writerow([
+        lines.append([
             yr,
             it["parcel_id"],
             it["service_address"],
@@ -179,15 +176,9 @@ def export_tax_certification_csv(
             f"{it['admin_fee']:.2f}",
             f"{it['total_certified']:.2f}",
         ])
-    return Response(
-        content=buf.getvalue(),
-        media_type="text/csv; charset=utf-8",
-        headers={
-            "Content-Disposition": f'attachment; filename="delinquent_utility_tax_roll_{yr}.csv"',
-            "X-Content-Type-Options": "nosniff",
-            "Cache-Control": "private, no-store",
-        },
-    )
+    return csv_download(f"delinquent_utility_tax_roll_{yr}.csv", lines, log=Downloaded(
+        user["username"], "utilities.tax_roll_export", "utility_accounts", str(yr), f"Exported the {yr} delinquent utility roll as CSV ({len(items)} account(s))",
+    ))
 
 
 @router.get("/tax-certification.pdf")

@@ -15,6 +15,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import ReportCutShort from './ReportCutShort.jsx';
+import CsvLink from '../../../core/CsvLink.jsx';
 import { formatDateOnly } from '../../../core/api.js';
 import DataTable from '../../../core/DataTable.jsx';
 import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
@@ -23,7 +25,7 @@ import { formatStatusLabel } from '../../../core/StatusBadge.jsx';
 import type { PermitReports } from './usePermitReports.js';
 
 export default function InspectionSummary({ vm }: { vm: PermitReports }) {
-  const { inspectorQs, inspFilter, setInspFilter, inspStatus, setInspStatus, inspStart, setInspStart, inspEnd, setInspEnd, inspLoading, listErrors, loadInspector, inspRows } = vm;
+  const { inspectorQs, inspFilter, setInspFilter, inspStatus, setInspStatus, inspStart, setInspStart, inspEnd, setInspEnd, inspLoading, listErrors, loadInspector, inspRows, inspCut } = vm;
   return (
     <div className="card report-card">
       <div className="between card-heading">
@@ -37,9 +39,7 @@ export default function InspectionSummary({ vm }: { vm: PermitReports }) {
           <a className="btn sm primary" href={`/api/permits/reports/inspector.pdf?${inspectorQs}`} target="_blank" rel="noreferrer">
             Export PDF
           <span className="sr-only"> (opens in new tab)</span></a>
-          <a className="btn sm" href={`/api/permits/reports/inspector.csv?${inspectorQs}`} download="building-inspection-summary.csv">
-            Export CSV
-          </a>
+          <CsvLink className="btn sm" href={`/api/permits/reports/inspector.csv?${inspectorQs}`}>Export CSV</CsvLink>
         </div>
       </div>
       <div className="row report-filters">
@@ -96,6 +96,7 @@ export default function InspectionSummary({ vm }: { vm: PermitReports }) {
               ))}
             </tbody>
           </DataTable>
+          {inspCut && <ReportCutShort count={inspRows.length} />}
           {inspRows.length > 25 && (
             <p className="muted truncated-note">
               Showing first 25 of {inspRows.length} rows — use Export PDF or Export CSV for the full list.

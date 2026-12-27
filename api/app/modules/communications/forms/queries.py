@@ -144,11 +144,11 @@ def submissions_page(conn: Conn, form_id: int, limit: int, offset: int) -> list[
     ).fetchall()
 
 
-def submissions_to_export(conn: Conn, form_id: int) -> list[Row]:
+def submissions_to_export(conn: Conn, form_id: int, limit: int) -> list[Row]:
     return conn.execute(
         "SELECT id, submitter_name, submitter_email, submitter_phone, responses, status, created_at "
-        "FROM city_form_submissions WHERE form_id = %s ORDER BY id DESC LIMIT 10000",
-        (form_id,),
+        "FROM city_form_submissions WHERE form_id = %s ORDER BY id DESC LIMIT %s",
+        (form_id, limit),
     ).fetchall()
 
 

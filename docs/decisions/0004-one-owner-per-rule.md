@@ -11,6 +11,7 @@ A rule is written once, on the server where that is possible, and everything els
 | Rule | Owner |
 | --- | --- |
 | Asking the person before going on, with or without a written reason | `api/app/ask_first.py`; the web app shows the question by itself |
+| A spreadsheet to download: its marks for Excel, its limit, and its line in the audit log | `csv_download` in `api/app/csv_utils.py`; on screen `web/src/core/CsvLink.tsx` |
 | Whether a stored file is still used, before it is deleted | `api/app/file_use.py`, from the columns modules list in `Files.stored` |
 
 When you change a rule:

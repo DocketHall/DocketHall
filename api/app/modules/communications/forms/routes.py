@@ -105,15 +105,7 @@ def update_submission(sub_id: int, body: SubmissionPatch, user: dict = Depends(r
 
 @router.get("/{form_id}/submissions.csv")
 def export_submissions_csv(form_id: int, user: dict = Depends(require_permission("forms.manage"))):
-    content, title, count = submissions.as_csv(form_id)
-    record_audit(
-        user["username"],
-        "form.submissions_export",
-        "city_forms",
-        str(form_id),
-        f"Exported {count} submission(s) CSV for '{title}'",
-    )
-    return _download(content, "text/csv", f'attachment; filename="form-{form_id}-submissions.csv"')
+    return submissions.as_csv(form_id, user["username"])
 
 
 @router.get("/submissions/{sub_id}/pdf")

@@ -152,6 +152,11 @@ def submit_notice_response(notice_id: int, body: NoticeResponseIn, request: Requ
     return responses.submit(notice_id, body, request=request)
 
 
+@router.get("/{notice_id}/responses.csv")
+def export_notice_responses(notice_id: int, user: dict = Depends(require_permission("notices.manage"))):
+    return responses.as_csv(notice_id, user["username"])
+
+
 @router.get("/{notice_id}/responses")
 def list_notice_responses(
     response: Response,
