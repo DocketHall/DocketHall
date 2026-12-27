@@ -25,6 +25,7 @@ from urllib.parse import quote
 from fastapi import HTTPException
 from psycopg.errors import ForeignKeyViolation, UniqueViolation
 
+from ...announcements import new_to_public, note_public
 from ...file_use import remove_unused_files
 from ...web_addresses import web_address
 from ...audit import record_audit
@@ -37,7 +38,7 @@ from . import queries
 from .body_html import table_problem
 from .models import ChapterIn, ChapterPatch, SectionIn, SectionPatch
 from .pictures import collect_section_image_keys, image_alt_warnings
-from .published import section_publicly_visible
+from .published import TOPIC, note_visible, section_publicly_visible, with_all_below
 from .schema import _ALLOWED_NODE_TYPES
 from .questions import ask_to_show_chapter, ask_to_show_section
 
@@ -135,6 +136,8 @@ def change_chapter(chapter_id: int, body: ChapterPatch) -> dict:
     }
     with pool.connection() as conn:
         hidden = queries.lock_hidden_chapter(conn, chapter_id)
+        if changes.get("is_published") is False:
+            note_visible(conn, queries.section_ids(conn, chapter_id))
         try:
             row = queries.update_chapter(conn, chapter_id, changes)
         except UniqueViolation:
@@ -241,8 +244,8 @@ def apply_section_update(conn: Conn, section_id: int, changes: dict, user: dict)
 
     ``changes`` holds only the fields being edited, plus an optional ``change_summary``. Call it inside a transaction. A revision is written only when legal text
     changed or a summary was given, and an edit that changes nothing leaves the row untouched.
-    Returns the section as the API presents it, with ``changed_fields`` and ``announce`` added; after
-    the transaction commits, record the audit entry and pass the result to ``announce_section_update``.
+    Returns the section as the API presents it, with ``changed_fields`` and ``announce`` added; pass it to
+    ``announce_section_update`` in the same transaction, and record the audit entry after it.
 
     Raises HTTPException (400 or 404) and lets psycopg's
     UniqueViolation through when the section number is taken.
@@ -261,6 +264,8 @@ def apply_section_update(conn: Conn, section_id: int, changes: dict, user: dict)
         validate_parent_ref(conn, cur["chapter_id"], section_id, updates["parent_id"])
 
     was_visible = section_publicly_visible(conn, section_id)
+    if {"is_published", "parent_id"} & updates.keys():
+        note_visible(conn, with_all_below(conn, [section_id]))
     new = cur
     if updates:
         queries.update_section(conn, section_id, updates)
@@ -297,40 +302,46 @@ def _code_link(number: str) -> str:
     return f"/#codification/{quote(number, safe='')}"
 
 
-def announce_section_update(section: dict, *, conn: Conn | None = None) -> None:
-    """Tell City Code subscribers about an edit residents can see. Call after the edit has committed."""
-    if not section.get("announce"):
-        return
-    label = f"§ {section['section_number']} — {section['title']}"
+def announce_section_update(section: dict, *, conn: Conn) -> bool:
+    """Tell City Code subscribers about an edit residents can see, and return whether they are told.
+
+    A section that is shown again is no news to them.
+    """
     added = section["announce"] == "added"
+    if not section["announce"] or (added and not note_public(conn, TOPIC, [section["id"]])):
+        return False
+    label = f"§ {section['section_number']} — {section['title']}"
     notify_topic_subscribers(
-        "codification",
+        TOPIC,
         f"[DocketHall] City Code {'Added' if added else 'Updated'}: {label}",
         f"Municipal Code Section {section['section_number']} ({section['title']}) "
         f"{'has been published' if added else 'was updated'}.",
         link_path=_code_link(section["section_number"]),
         conn=conn,
     )
+    return True
 
 
 def announce_published_sections(conn: Conn, section_ids: set[int]) -> None:
-    """Tell City Code subscribers, in one message, about sections that were published together."""
-    if not section_ids:
+    """Tell City Code subscribers, in one message, about sections that were published together for the first time."""
+    new = new_to_public(conn, TOPIC, section_ids)
+    if not new:
         return
     rows = conn.execute(
-        "SELECT s.section_number, s.title, c.code_prefix FROM code_sections s JOIN code_chapters c ON c.id = s.chapter_id "
+        "SELECT s.id, s.section_number, s.title, c.code_prefix FROM code_sections s JOIN code_chapters c ON c.id = s.chapter_id "
         "WHERE s.id = ANY(%s) ORDER BY s.chapter_id, s.sort_order, s.section_number, s.id",
-        (sorted(section_ids),),
+        (sorted(new),),
     ).fetchall()
     if len(rows) == 1:
         announce_section_update({**rows[0], "announce": "added"}, conn=conn)
         return
+    note_public(conn, TOPIC, new)
     lines = [f"- § {r['section_number']} — {r['title']}" for r in rows[:MAX_ANNOUNCED_SECTIONS]]
     chapters = {r["code_prefix"] for r in rows}
     if len(rows) > len(lines):
         lines.append(f"- and {len(rows) - len(lines)} more")
     notify_topic_subscribers(
-        "codification",
+        TOPIC,
         f"[DocketHall] City Code Added: {len(rows)} sections",
         f"{len(rows)} Municipal Code sections have been published:\n\n" + "\n".join(lines),
         link_path=_code_link(chapters.pop()) if len(chapters) == 1 else "/#codification",
@@ -345,10 +356,8 @@ def edit_section(section_id: int, body: SectionPatch, user: dict) -> dict:
     try:
         with pool.connection() as conn, conn.transaction():
             section = apply_section_update(conn, section_id, changes, user)
-            emailed = bool(section["announce"]) and body.notify_subscribers
             ask_to_show_section(conn, section, emails=body.notify_subscribers)
-            if emailed:
-                announce_section_update(section, conn=conn)
+            emailed = body.notify_subscribers and announce_section_update(section, conn=conn)
     except UniqueViolation:
         raise HTTPException(status_code=409, detail="Section number already exists in this chapter") from None
     if section["changed_fields"]:

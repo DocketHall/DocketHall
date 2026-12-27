@@ -86,7 +86,7 @@ def submit(notice_id: int, body: NoticeResponseIn, *, request: Request) -> dict:
                 "notices_responses",
                 f"[DocketHall] New {'Job Application' if is_job else 'Bid Plan-Holder'}: {posting['title']}",
                 f"Submitted by {name} ({email or phone}).",
-                link_path=f"/app#notices-manage/{notice_id}",
+                link_path=f"/app{_responses_link(notice_id)}",
                 conn=conn,
                 actor="",
             )
@@ -111,6 +111,11 @@ def _receipt(row: Row) -> dict:
         "applicant_name": row["applicant_name"],
         "created_at": row["created_at"].isoformat() if row["created_at"] else None,
     }
+
+
+def _responses_link(notice_id: int) -> str:
+    """Where staff read who answered a bid or a job posting. Emails put "/app" before it; Action Items do not."""
+    return f"#notices-manage?edit=responses-{notice_id}"
 
 
 def page_of(notice_id: int, response: Response, limit: int, offset: int) -> dict:
@@ -160,7 +165,7 @@ def notice_response_items(bell: Bell) -> list[ActionItem]:
             "severity": "standard",
             "title": r["title"],
             "detail": f"Submitted by {r['applicant_name']}.",
-            "route": f"#notices-manage/{r['notice_id']}",
+            "route": _responses_link(r["notice_id"]),
             "created_at": r["created_at"].isoformat() if r["created_at"] else "",
         }
         for r in queries.recent_responses(bell)

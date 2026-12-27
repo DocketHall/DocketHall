@@ -22,6 +22,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import Response
 from psycopg import sql
 
+from ....paging import Search
 from ....search_words import each_word
 from ....storage import WEB_PICTURE, open_stored_file, StoredFileResponse
 from ....auth.sessions import current_user
@@ -61,7 +62,7 @@ router = APIRouter()
 def list_public_blog(
     category: str = Query("", max_length=64),
     tag: str = Query("", max_length=64),
-    q: str = Query("", max_length=120),
+    q: Search = "",
     home_only: bool = False,
     limit: int = 50,
     offset: int = Query(0, ge=0),

@@ -18,16 +18,16 @@ from __future__ import annotations
 
 from fastapi import HTTPException
 
-from ...announcements import who_is_emailed
+from ...announcements import who_hears, who_is_emailed
 from ...ask_first import ask_first
 from ...offers import AdoptedText, CodeAdoption
 from ...rows import Conn, returned_row
 from .queries import insert_revision
-from .published import section_publicly_visible
+from .published import TOPIC, note_visible, section_publicly_visible, with_all_below
 from .services import announce_section_update, require_number_free, require_text_to_publish
 
 
-def _ask(conn: Conn, number: str, *, replaces: bool, visible: bool, new: bool) -> None:
+def _ask(number: str, *, replaces: bool, visible: bool, new: bool, told: str) -> None:
     """Ask before a vote changes the law that residents read: the meeting's page does not show the section it changes."""
     if replaces or visible:
         ask_first(
@@ -35,7 +35,7 @@ def _ask(conn: Conn, number: str, *, replaces: bool, visible: bool, new: bool) -
             because=[
                 "The text you entered replaces the section's text. The old text stays in its revisions." if replaces else "",
                 f"The {'new ' if new else ''}section is public, so residents see this at once." if visible else "",
-                who_is_emailed(conn, "codification") if visible else "",
+                told,
             ],
         )
 
@@ -51,6 +51,7 @@ def adopt_into_code(conn: Conn, text: AdoptedText, *, edited_by: str) -> tuple[i
     was_visible = existing is not None and section_publicly_visible(conn, existing["id"])
     if existing:
         section_id, previous_body = existing["id"], existing["body"]
+        note_visible(conn, with_all_below(conn, [section_id]))
         new_body = text.body or previous_body
         conn.execute(
             "UPDATE code_sections SET title = COALESCE(NULLIF(%s, ''), title), "
@@ -85,15 +86,16 @@ def adopt_into_code(conn: Conn, text: AdoptedText, *, edited_by: str) -> tuple[i
         require_text_to_publish(conn, section_id)
     visible = section_publicly_visible(conn, section_id)
     # Asking undoes what was just saved, so the question can say how it would be.
+    told = who_is_emailed(conn, TOPIC) if was_visible else who_hears(conn, TOPIC, [section_id])
     _ask(
-        conn, text.section_number, replaces=bool(previous_body.strip()) and new_body != previous_body, visible=visible,
-        new=not existing,
+        text.section_number, replaces=bool(previous_body.strip()) and new_body != previous_body, visible=visible,
+        new=not existing, told=told if visible else "",
     )
     # Subscribers hear of it as they do of an edit made in the City Code editor.
     if visible:
         saved = returned_row(conn.execute("SELECT section_number, title FROM code_sections WHERE id = %s", (section_id,)))
         announce_section_update(
-            {**saved, "announce": "updated" if was_visible else "added"}, conn=conn,
+            {"id": section_id, **saved, "announce": "updated" if was_visible else "added"}, conn=conn,
         )
     return section_id, action
 

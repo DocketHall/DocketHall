@@ -17,7 +17,10 @@
 """Which code sections the public may see."""
 from __future__ import annotations
 
+from ...announcements import note_public
 from ...rows import Conn
+
+TOPIC = "codification"
 
 # City Code sections the public may see: published, in a published chapter, with every parent published.
 VISIBLE_SECTIONS_CTE = (
@@ -82,3 +85,8 @@ def section_publicly_visible(conn: Conn, section_id: int) -> bool:
         (section_id,),
     ).fetchone()
     return bool(row and row[0]) and ancestors_published(conn, section_id)
+
+
+def note_visible(conn: Conn, section_ids: list[int]) -> None:
+    """Note which of these residents can read. Call it before a change that may hide them: showing one again emails nobody."""
+    note_public(conn, TOPIC, publicly_visible_ids(conn, section_ids))

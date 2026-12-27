@@ -134,7 +134,7 @@ def _search_forms(conn: Conn, words: str) -> list[dict]:
 
 
 def _search_directory(conn: Conn, words: str) -> list[dict]:
-    """Contacts, FAQs, community resources, parks and other places, and board seats."""
+    """Contacts, FAQs, community resources, parks and other places, and board seats. Each opens the part of the page it is on."""
     results: list[dict] = []
     for r in conn.execute(
         "SELECT name, title_role, department FROM city_directory_entries "
@@ -148,6 +148,7 @@ def _search_directory(conn: Conn, words: str) -> list[dict]:
             "title": r["name"],
             "subtitle": " · ".join(x for x in (r["title_role"], r["department"]) if x),
             "tab": "directory",
+            "slug": "contacts",
         })
     for r in conn.execute(
         "SELECT question, category FROM city_faqs "
@@ -161,6 +162,7 @@ def _search_directory(conn: Conn, words: str) -> list[dict]:
             "title": r["question"],
             "subtitle": r["category"],
             "tab": "directory",
+            "slug": "faqs",
         })
     if is_feature_enabled("communications", "resources"):
         for r in conn.execute(
@@ -175,6 +177,7 @@ def _search_directory(conn: Conn, words: str) -> list[dict]:
                 "title": r["name"],
                 "subtitle": " · ".join(x for x in (r["category"], r["address"]) if x),
                 "tab": "directory",
+                "slug": "resources",
             })
     for r in conn.execute(
         "SELECT name, category, address FROM city_locations "
@@ -188,6 +191,7 @@ def _search_directory(conn: Conn, words: str) -> list[dict]:
             "title": r["name"],
             "subtitle": " · ".join(x for x in (r["category"], r["address"]) if x),
             "tab": "directory",
+            "slug": "locations",
         })
     for r in conn.execute(
         "SELECT board_name, seat_name, member_name, is_vacant FROM city_board_members "
@@ -201,6 +205,7 @@ def _search_directory(conn: Conn, words: str) -> list[dict]:
             "title": f"{r['board_name']}{f' — {r["seat_name"]}' if r['seat_name'] else ''}",
             "subtitle": "Vacant Seat (Open)" if r["is_vacant"] else (r["member_name"] or "Appointed Seat"),
             "tab": "directory",
+            "slug": "boards",
         })
     return results
 

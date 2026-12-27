@@ -30,7 +30,7 @@ from ...rows import Conn, Row
 from .queries import insert_publishing_revisions
 from .bulk_workers import _reextract_single_section, _split_or_reformat_row
 from .pictures import collect_section_image_keys
-from .published import publicly_visible_ids, with_all_below
+from .published import note_visible, publicly_visible_ids, with_all_below
 from .queries import sections_without_text
 from .services import announce_published_sections
 from .questions import ask_to_change_many
@@ -67,6 +67,8 @@ def _set_published(conn: Conn, action: str, raw_ids: list[int], target_ids: list
     target_ids = sorted(set(target_ids) - {r["id"] for r in empty})
     family = with_all_below(conn, target_ids) if pub_val else []
     visible_before = publicly_visible_ids(conn, family)
+    if not pub_val:
+        note_visible(conn, with_all_below(conn, target_ids))
     # The history of each section that changes says when, and by whom.
     insert_publishing_revisions(conn, target_ids, publish=pub_val, by=user["username"])
     res = conn.execute(
@@ -77,7 +79,7 @@ def _set_published(conn: Conn, action: str, raw_ids: list[int], target_ids: list
     if pub_val:
         shown = publicly_visible_ids(conn, family) - visible_before
         # The change is made first, so that it can be counted. The question takes it back.
-        ask_to_change_many(conn, action, raw_ids, nested=nested, also_shown=len(shown - set(target_ids)))
+        ask_to_change_many(conn, action, raw_ids, nested=nested, published=shown & set(target_ids), also_shown=len(shown - set(target_ids)))
         announce_published_sections(conn, shown & set(target_ids))
     record_audit(
         user["username"],
@@ -151,6 +153,7 @@ def _move_to_chapter(conn: Conn, action: str, target_chapter_id: int, raw_ids: l
             skipped += 1
             continue
         subtree_ids = with_all_below(conn, [sid])
+        note_visible(conn, subtree_ids)
         try:
             affected += _move_subtree(conn, root, subtree_ids, target_chapter_id)
         except Exception:

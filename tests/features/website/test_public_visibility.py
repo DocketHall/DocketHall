@@ -89,6 +89,15 @@ def test_hidden_content_is_not_found_or_previewed(admin_client, anon_client, mak
     assert seen() == (False, False)
 
 
+def test_a_search_result_opens_the_part_it_was_found_in(admin_client, anon_client):
+    make_record(admin_client)
+    ok(admin_client.post("/api/directory/faqs", json={"question": f"{WORD}?", "answer": "Yes"}), 201)
+    ok(admin_client.post("/api/directory/contacts", json={"name": f"{WORD} Keeper"}), 201)
+    number = sql("SELECT doc_number FROM repository_documents WHERE title = %s", WORD)[0]
+    found = {r["title"]: r["slug"] for r in ok(anon_client.get("/api/public/search", params={"q": WORD}))["results"]}
+    assert found == {WORD: number, f"{WORD}?": "faqs", f"{WORD} Keeper": "contacts"}
+
+
 @pytest.mark.parametrize(("make", "table"), [
     (make_notice, "city_notices"), (make_post, "blog_posts"), (make_page, "city_pages"), (make_form, "city_forms"),
 ])

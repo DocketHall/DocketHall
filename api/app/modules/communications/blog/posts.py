@@ -58,7 +58,7 @@ def _publish_time(text: str | None) -> datetime:
 
 
 def _stop_date(text: str | None) -> date | None:
-    return parse_optional_date(text, "Invalid stop date '{value}'; expected YYYY-MM-DD")
+    return parse_optional_date(text, field="expires_at")
 
 
 def add_post(body: PostIn, user: dict) -> dict:

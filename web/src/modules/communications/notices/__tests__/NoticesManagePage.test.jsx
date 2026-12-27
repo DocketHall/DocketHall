@@ -100,6 +100,24 @@ describe('posts and files', () => {
     expect(writes()[0][1]).toMatchObject({ is_published: true, notify_subscribers: true });
   });
 
+  it('opens the answers to the post that the address names', async () => {
+    handlers['GET /api/notices/1/responses?limit=500&offset=0'] = () => ({ items: [{ id: 4, applicant_name: 'Sam Roe', created_at: '2026-01-02T12:00:00Z' }] });
+    window.history.replaceState(null, '', '/app/notices-manage?edit=responses-1');
+    render(<NoticesManagePage me={{ role: 'admin' }} />);
+    expect(await screen.findByText('Sam Roe')).toBeInTheDocument();
+    window.history.replaceState(null, '', '/app/notices-manage');
+  });
+
+  it('marks a title of only spaces, which the server refuses', async () => {
+    handlers['POST /api/notices'] = () => { throw new ApiError('This is required', 422, [{ loc: ['body', 'title'], msg: 'This is required' }]); };
+    render(<NoticesManagePage me={{ role: 'admin_staff' }} />);
+    await screen.findByText('Notice 1');
+    fireEvent.click(screen.getByRole('button', { name: '+ Create Post' }));
+    fireEvent.change(screen.getByLabelText('Title (required)'), { target: { value: '   ' } });
+    publish();
+    await waitFor(() => expect(screen.getByLabelText('Title (required)')).toHaveAttribute('aria-invalid', 'true'));
+  });
+
   it('drops a chosen file when another post is opened', async () => {
     handlers['PATCH /api/notices/2'] = () => notice(2);
     render(<NoticesManagePage me={{ role: 'admin' }} />);

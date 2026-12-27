@@ -25,6 +25,7 @@ from fastapi.responses import RedirectResponse, Response
 from . import attachments, listings, responses
 from .editing import add_notice, edit_notice, remove_notice
 from .models import NoticeIn, NoticePatch, NoticeResponseIn
+from ....paging import Search
 from ....audit import record_audit
 from ....auth.config import require_not_demo_mode
 from ....auth.sessions import require_permission
@@ -43,7 +44,7 @@ router = APIRouter(prefix="/api/notices", tags=["notices"])
 def list_public_notices(
     response: Response,
     category: str | None = Query(None, max_length=64),
-    q: str = Query("", max_length=200),
+    q: Search = "",
     limit: int = Query(100, ge=1, le=200),
     offset: int = Query(0, ge=0),
 ):
@@ -54,7 +55,7 @@ def list_public_notices(
 def list_all_notices(
     response: Response,
     category: str | None = Query(None, max_length=64),
-    q: str = Query("", max_length=200),
+    q: Search = "",
     limit: int = Query(200, ge=1, le=200),
     offset: int = Query(0, ge=0),
     _: dict = Depends(require_permission("notices.manage")),

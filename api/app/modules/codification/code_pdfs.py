@@ -21,6 +21,7 @@ import io
 import json
 import logging
 from collections.abc import Callable, Iterator
+from datetime import date
 from pathlib import Path
 from typing import NamedTuple
 from urllib.parse import urlparse
@@ -28,6 +29,7 @@ from urllib.parse import urlparse
 from fastapi import HTTPException, Request
 
 from ...file_use import remove_unused_files
+from ...dates import in_words
 from ...db import pool
 from ...env import settings as env_settings
 from ...mail import get_app_base_url
@@ -99,9 +101,9 @@ def _linked_page_counts(
     return dict(zip(counted, counts, strict=True))
 
 
-def _adopted_html(ordinance: object, effective: object) -> str:
+def _adopted_html(ordinance: object, effective: date | str | None) -> str:
     """The ordinance and the day it took effect, leaving out whichever is not recorded."""
-    said = [f"{label}: {esc(value)}" for label, value in (("Ordinance", ordinance), ("Effective", effective)) if value]
+    said = [f"{label}: {esc(value)}" for label, value in (("Ordinance", ordinance), ("Effective", in_words(effective))) if value]
     return f'<p class="meta"><em>{divider().join(said)}</em></p>'
 
 

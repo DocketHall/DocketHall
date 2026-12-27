@@ -16,7 +16,7 @@
 """Adding, changing and removing a notice."""
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import UTC, datetime
 
 from fastapi import HTTPException
 
@@ -47,6 +47,14 @@ def _publish_time(text: str | None) -> datetime | None:
     return parse_optional_timestamp(text, "publish_at must be an ISO-8601 date/time")
 
 
+def _now_or_later(typed: datetime | None, stored: datetime | None = None) -> tuple[bool, datetime]:
+    """Whether publishing it makes it public now, and its date. A date in the future that staff send with it makes it
+    wait, as for a blog post. Without one it is public at once, whatever date it had."""
+    now = datetime.now(UTC)
+    when = typed or min(stored or now, now)
+    return when <= now, when
+
+
 def _goes_public(prev: Row, row: Row) -> bool:
     """Whether this change publishes a notice or schedules it, or adds an email to what staff scheduled."""
     if row["is_published"] or prev["is_published"]:
@@ -60,29 +68,31 @@ def add_notice(body: NoticeIn, user: dict) -> dict:
     title = body.title
     require_not_demo_mode("Creating notices")
     require_notice_category(body.category)
-    expires, deadline = parse_optional_date(body.expires_at), parse_optional_date(body.deadline_at)
-    publish_at = _publish_time(body.publish_at)
+    expires, deadline = parse_optional_date(body.expires_at, field="expires_at"), parse_optional_date(body.deadline_at, field="deadline_at")
+    publish_at, is_published = _publish_time(body.publish_at), body.is_published
+    if is_published:
+        is_published, publish_at = _now_or_later(publish_at)
     values = {
         **{field: getattr(body, field).strip() for field in _TEXTS},
         "category": body.category,
         "attachment_url": web_address(body.attachment_url, "attachment_url", or_page=True),
         "attachment_alt": body.attachment_alt.strip(),
         "publish_at": publish_at or NOW,
-        "scheduled_publish_at": None if body.is_published else publish_at,
+        "scheduled_publish_at": None if is_published else publish_at,
         "expires_at": expires,
         "deadline_at": deadline,
         "is_pinned": body.is_pinned,
-        "is_published": body.is_published,
+        "is_published": is_published,
         "notify_subscribers": body.notify_subscribers,
         "created_by": user["username"],
     }
     with pool.connection() as conn, conn.transaction():
-        if body.is_published or publish_at:
+        if publish_at:
             require_day_on_show(conn, publish_at, expires)
         row = queries.insert_notice(conn, values)
-        if body.is_published or publish_at:
+        if publish_at:
             ask_to_publish(conn, row)
-        if body.is_published:
+        if is_published:
             announce(conn, row, "A new", actor=user["username"])
     record_audit(user["username"], "notice.create", "city_notices", str(row["id"]), f"[{body.category}] {title}")
     return shown_notice(row)
@@ -93,7 +103,7 @@ def _sent_changes(body: NoticePatch) -> dict:
     changes: dict = {field: value.strip() for field in _TEXTS if (value := getattr(body, field)) is not None}
     for field in ("expires_at", "deadline_at"):
         if getattr(body, field) is not None:
-            changes[field] = parse_optional_date(getattr(body, field))
+            changes[field] = parse_optional_date(getattr(body, field), field=field)
     publish_at = _publish_time(body.publish_at)
     if publish_at is not None:
         changes["publish_at"] = publish_at
@@ -101,6 +111,15 @@ def _sent_changes(body: NoticePatch) -> dict:
         if getattr(body, field) is not None:
             changes[field] = getattr(body, field)
     return changes
+
+
+def _publishing_changes(prev: Row, body: NoticePatch, publish_at: datetime | None) -> dict:
+    """Publishing it, or a new date for one that is published, by the one rule for both. Nothing otherwise."""
+    published = prev["is_published"] if body.is_published is None else body.is_published
+    if not published or (prev["is_published"] and publish_at is None):
+        return {}
+    public_now, when = _now_or_later(publish_at, prev["publish_at"])
+    return {"is_published": public_now, "publish_at": when, "scheduled_publish_at": None if public_now else when}
 
 
 def _next_schedule(prev: Row, body: NoticePatch, publish_at: datetime | None) -> datetime | None:
@@ -152,10 +171,11 @@ def edit_notice(notice_id: int, body: NoticePatch, user: dict) -> dict:
             raise HTTPException(status_code=404, detail="Notice not found")
         new_url = web_address(body.attachment_url, "attachment_url", or_page=True) if body.attachment_url is not None else None
         drop_file = bool(prev["attachment_key"]) and new_url is not None and new_url != uploaded_url(notice_id)
-        schedule = _next_schedule(prev, body, changes.get("publish_at"))
+        now_or_later = _publishing_changes(prev, body, changes.get("publish_at"))
+        schedule = now_or_later.get("scheduled_publish_at") or _next_schedule(prev, body, changes.get("publish_at"))
         if not drop_file:
             _require_picture_described(prev, body, schedule)
-        changes |= {"scheduled_publish_at": schedule, **_attachment_changes(body, new_url, drop_file=drop_file)}
+        changes |= {"scheduled_publish_at": schedule, **_attachment_changes(body, new_url, drop_file=drop_file), **now_or_later}
         row = require_row(queries.update_notice(conn, notice_id, changes))
         _check_last_day(conn, prev, row, changes)  # raising rolls the change back
         if _goes_public(prev, row):

@@ -69,3 +69,11 @@ def test_the_picture_picker_offers_only_published_pictures(admin_client):
 
     assert titles(clerk("blog.manage")) == ["Lake"]
     assert titles(clerk("gallery.manage")) == ["Draft", "Inside", "Lake"]
+
+
+def test_a_blog_has_one_category_of_each_name(admin_client):
+    url = "/api/blog/categories"
+    first, other = (ok(admin_client.post(url, json={"name": name}), 201)["id"] for name in ("Road Work", "Parks"))
+    for refused in (admin_client.post(url, json={"name": " road work "}), admin_client.patch(f"{url}/{other}", json={"name": "ROAD WORK"})):
+        assert (refused.status_code, refused.json()["detail"]) == (409, "A category with that name already exists.")
+    assert ok(admin_client.patch(f"{url}/{first}", json={"name": "Road work"}))["name"] == "Road work"

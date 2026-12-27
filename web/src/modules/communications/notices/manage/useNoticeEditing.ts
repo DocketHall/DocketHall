@@ -76,7 +76,7 @@ export function useNoticeEditing(state: Listed) {
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (saving || !form.title.trim()) return;
+    if (saving) return;
     setSaving(true);
     setSaveErr(null);
     // The form is left on success, taking the pressed button with it.

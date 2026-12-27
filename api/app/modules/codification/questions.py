@@ -18,13 +18,15 @@
 A long import is sent in several requests. Its question gives no number, so that the wording stays the same and one
 answer covers every request.
 """
-from ...announcements import ask_to_show, who_is_emailed
 from ...ask_first import ask_first
+from collections.abc import Collection
+
+from ...announcements import ask_to_show, new_to_public, who_hears, who_is_emailed
 from ...rows import Conn, Row
 from ...subscriptions import count_recipients
 from . import queries
-from .published import publicly_visible_ids, with_all_below
 from ...words import counted
+from .published import TOPIC, publicly_visible_ids, with_all_below
 
 _KEPT = "The text before the change stays in each section's revision history, but putting it back is done by hand, one section at a time."
 _NESTED = "This includes every sub-section nested underneath."
@@ -44,8 +46,8 @@ _BULK: dict[str, tuple[str, str, str, bool]] = {
 }
 
 
-def ask_to_change_many(conn: Conn, action: str, section_ids: list[int], *, nested: bool, target_chapter_id: int | None = None, also_shown: int = 0) -> None:
-    """Ask before one change to all the chosen sections."""
+def ask_to_change_many(conn: Conn, action: str, section_ids: list[int], *, nested: bool, target_chapter_id: int | None = None, published: Collection[int] = (), also_shown: int = 0) -> None:
+    """Ask before one change to all the chosen sections. `published` are those that a "publish" makes public."""
     title, because, button, danger = _BULK[action]
     what = f"{len(section_ids)} selected sections"
     if len(section_ids) == 1:
@@ -55,7 +57,7 @@ def ask_to_change_many(conn: Conn, action: str, section_ids: list[int], *, neste
     ask_first(
         f"code_{action}",
         title.format(what=what, chapter=f"{chapter['code_prefix']} — {chapter['title']}" if chapter else "another chapter"),
-        because=[because, _NESTED if nested else "", _also_shown(also_shown), who_is_emailed(conn, "codification") if action == "publish" else ""],
+        because=[because, _NESTED if nested else "", _also_shown(also_shown), who_hears(conn, TOPIC, published) if published else ""],
         button=button, danger=danger,
     )
 
@@ -108,17 +110,18 @@ def _also_shown(count: int) -> str:
 def ask_to_show_section(conn: Conn, section: dict, *, emails: bool) -> None:
     """Ask before an edit that makes a section public, or that emails subscribers about a public one. Call it after the change."""
     added = section["announce"] == "added"
-    if not added and not (section["announce"] and emails and count_recipients(conn, "codification")):
+    if not added and not (section["announce"] and emails and count_recipients(conn, TOPIC)):
         return
+    emails_now = emails and not (added and not new_to_public(conn, TOPIC, [section["id"]]))
     name = f"section {section['section_number']} ({section['title']})"
     family = with_all_below(conn, [section["id"]]) if added else []
     ask_first(
         "code_publish", f"Publish {name}?" if added else f"Email subscribers about {name}?",
         because=[
             "Anyone can then read it on the city's website." if added else "", _also_shown(len(publicly_visible_ids(conn, family) - {section["id"]})),
-            who_is_emailed(conn, "codification") if emails else "",
+            "" if not emails else who_hears(conn, TOPIC, [section["id"]]) if added else who_is_emailed(conn, TOPIC),
         ],
-        button=("Publish and Email" if emails else "Publish") if added else "Save and Email",
+        button=("Publish and Email" if emails_now else "Publish") if added else "Save and Email",
     )
 
 

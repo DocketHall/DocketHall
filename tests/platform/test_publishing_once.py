@@ -68,7 +68,7 @@ def test_publishing_again_emails_nobody(admin_client, sent, topic, draft):
     ok(agree(admin_client, "PATCH", url, json=hide))
     sent.clear()  # an agenda that is taken back tells its readers
     again = question(admin_client.patch(url, json=publish))
-    assert again["because"][-1] == "It was published before, so subscribers are not emailed again."
+    assert again["because"][-1] == "It was published before, so subscribers are not emailed."
     assert not again["button"].endswith("Email")
     ok(agree(admin_client, "PATCH", url, json=publish))
     assert to(sent, reader) == []
@@ -117,3 +117,51 @@ def test_what_was_public_before_the_upgrade_counts_as_announced(api_client):
         noted = {tuple(r) for r in conn.execute("SELECT topic, item_id FROM first_publications").fetchall()}
     assert {("notices", public), ("blog", out)} <= noted
     assert not {("notices", draft), ("blog", waiting)} & noted
+
+
+def test_a_notice_published_now_is_public_now_whatever_date_it_waited_for(admin_client, anon_client, sent):
+    reader = subscribe("notices")
+    url, publish, hide = _notice(admin_client)
+    ok(agree(admin_client, "PATCH", url, json={"publish_at": "2090-01-01T18:00:00Z"}))
+    assert to(sent, reader) == []
+    shown = ok(agree(admin_client, "PATCH", url, json=publish))
+    assert (shown["is_published"], shown["publish_at"][:4] < "2090") == (True, True)
+    listed = [n["id"] for n in ok(anon_client.get("/api/notices/public"))["items"]]
+    assert listed == [shown["id"]] and len(to(sent, reader)) == 1
+    # Hidden and shown again, it keeps the day it came out.
+    ok(admin_client.patch(url, json=hide))
+    assert ok(agree(admin_client, "PATCH", url, json=publish))["publish_at"] == shown["publish_at"]
+
+
+def test_a_notice_published_with_a_later_date_waits_for_it(admin_client, anon_client, sent):
+    subscribe("notices")
+    later = {"is_published": True, "publish_at": "2090-01-01T18:00:00Z"}
+    new = {"title": "Water off", "notify_subscribers": True, **later}
+    assert question(admin_client.post("/api/notices", json=new))["button"] == "Schedule and Email"
+    made = ok(agree(admin_client, "POST", "/api/notices", json=new), 201)
+    url, publish, _ = _notice(admin_client)
+    changed = ok(agree(admin_client, "PATCH", url, json=later))
+    # Out already, a later date hides it until then.
+    out, _, _ = _notice(admin_client)
+    ok(agree(admin_client, "PATCH", out, json=publish))
+    sent.clear()
+    moved = ok(admin_client.patch(out, json={"publish_at": later["publish_at"]}))
+    for notice in (made, changed, moved):
+        assert (notice["is_published"], notice["publish_at"][:4]) == (False, "2090")
+    assert ok(anon_client.get("/api/notices/public"))["items"] == [] and sent == []
+
+
+def test_nobody_is_emailed_about_a_notice_that_residents_cannot_read(admin_client, sent):
+    from app.db import pool
+    from app.modules.communications.notices import publishing, queries
+
+    subscribe("notices")
+    ids = [sql("INSERT INTO city_notices (title, category, is_published, publish_at, notify_subscribers) "
+               "VALUES ('Water off', 'news', %s, %s, TRUE) RETURNING id", shown, day)[0]
+           for shown, day in ((True, "2090-01-01"), (False, "2020-01-01"), (True, "2020-01-01"))]
+    with pool.connection() as conn:
+        for notice in ids:
+            row = queries.update_notice(conn, notice, {"summary": "Main Street"})
+            publishing.announce(conn, row, "A new", actor="")
+        noted = [r["item_id"] for r in conn.execute("SELECT item_id FROM first_publications WHERE topic = 'notices'").fetchall()]
+    assert noted == ids[2:]

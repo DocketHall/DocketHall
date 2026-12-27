@@ -29,6 +29,7 @@ import { useNoticeEditing } from './manage/useNoticeEditing.js';
 import NoticeForm from './manage/NoticeForm.jsx';
 import PostsCard from './manage/PostsCard.jsx';
 import NoticeResponses from './manage/NoticeResponses.jsx';
+import { useEditAddress } from '../../../core/useEditAddress.js';
 import { guardNavigation } from '../../../core/unsavedChanges.js';
 import type { Notice, NoticeResponse } from '../types.js';
 import NotFoundNote from '../../../core/NotFoundNote.jsx';
@@ -81,6 +82,9 @@ export default function NoticesManagePage({ initialTab = '', initialNoticeId = n
       showToast((err as Error /* the request throws nothing else */).message || 'Failed to load responses', 'error');
     }
   }
+
+  // Action Items and emails to staff open the answers to a bid or a job posting.
+  useEditAddress('responses', { rows: items, editingId: respPanel?.notice.id, open: openResponses, close: () => setRespPanel(null) });
 
   return (
     <section id="section-notices-manage">

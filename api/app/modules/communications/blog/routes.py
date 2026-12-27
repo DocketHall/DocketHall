@@ -29,6 +29,7 @@ from . import categories, comments, pictures, posts
 from .helpers import CategoryIn, CategoryPatch, CommentModerateIn, PostIn, PostPatch
 from .posts import add_post, edit_post
 from .publishing import run_scheduled_publishing
+from ....paging import Search
 from ....audit import record_audit
 from ....auth.config import require_not_demo_mode
 from ....auth.sessions import require_permission
@@ -108,7 +109,7 @@ def list_posts(
     response: Response,
     category_id: int | None = None,
     status: Annotated[str, Query(max_length=64)] = "",
-    q: Annotated[str, Query(max_length=200)] = "",
+    q: Search = "",
     limit: int = Query(default=300, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
     _: dict = Depends(require_permission("blog.manage")),

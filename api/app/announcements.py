@@ -20,7 +20,7 @@ and publishing it again emails nobody. A module calls `ask_to_publish` when staf
 `announce` when the public can read it, in the same transaction. The scheduler only calls `announce`: staff agreed
 when they set the time.
 """
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from datetime import datetime
 
 from .ask_first import ask_first
@@ -45,10 +45,19 @@ def who_is_emailed(conn: Conn, topic: str) -> str:
     return f"This emails {people} signed up for {about}. A sent email cannot be recalled."
 
 
-def _was_published(conn: Conn, topic: str, item_id: int) -> bool:
-    return conn.execute(
-        "SELECT 1 FROM first_publications WHERE topic = %s AND item_id = %s", (topic, item_id)
-    ).fetchone() is not None
+def new_to_public(conn: Conn, topic: str, item_ids: Collection[int]) -> set[int]:
+    """Which of these the public could never read before."""
+    known = conn.execute(
+        "SELECT item_id FROM first_publications WHERE topic = %s AND item_id = ANY(%s)", (topic, list(item_ids))
+    ).fetchall()
+    return set(item_ids) - {row["item_id"] for row in known}
+
+
+def who_hears(conn: Conn, topic: str, item_ids: Collection[int]) -> str:
+    """The line of a question that says who is emailed when these become public."""
+    if new_to_public(conn, topic, item_ids):
+        return who_is_emailed(conn, topic)
+    return f"{'It was' if len(item_ids) == 1 else 'They were'} published before, so subscribers are not emailed."
 
 
 def ask_to_publish(
@@ -59,8 +68,8 @@ def ask_to_publish(
 
     With `goes_out`, staff set the time, and the scheduler does not ask again.
     """
-    first = not _was_published(conn, topic, item_id)
-    told = who_is_emailed(conn, topic) if first else "It was published before, so subscribers are not emailed again."
+    first = new_to_public(conn, topic, [item_id])
+    told = who_hears(conn, topic, [item_id])
     when = _PUBLIC
     if goes_out:
         verb = "Schedule"
@@ -79,19 +88,19 @@ def ask_to_show(name: str, count: int, thing: str, *, verb: str = "Show", becaus
         ask_first("show", f"{verb} {name}?", because=[become, *because], button=verb)
 
 
-def note_public(conn: Conn, topic: str, item_ids: Sequence[int]) -> None:
-    """Note that these are public without telling subscribers, who are then not emailed later either."""
-    conn.execute(
-        "INSERT INTO first_publications (topic, item_id) SELECT %s, unnest(%s::int[]) ON CONFLICT DO NOTHING",
+def note_public(conn: Conn, topic: str, item_ids: Collection[int]) -> set[int]:
+    """Note that these are public, and return those that never were before: the ones to email subscribers about.
+
+    A caller that emails nobody calls it too, and they are then not emailed later either.
+    """
+    new = conn.execute(
+        "INSERT INTO first_publications (topic, item_id) SELECT %s, unnest(%s::int[]) ON CONFLICT DO NOTHING RETURNING item_id",
         (topic, list(item_ids)),
-    )
+    ).fetchall()
+    return {row["item_id"] for row in new}
 
 
 def announce(conn: Conn, topic: str, item_id: int, subject: str, body: str, *, link_path: str, emails: bool = True) -> None:
     """Note that this is public now, and email subscribers if it never was before."""
-    first = conn.execute(
-        "INSERT INTO first_publications (topic, item_id) VALUES (%s, %s) ON CONFLICT DO NOTHING RETURNING item_id",
-        (topic, item_id),
-    ).fetchone()
-    if first and emails:
+    if note_public(conn, topic, [item_id]) and emails:
         notify_topic_subscribers(topic, subject, body, link_path=link_path, conn=conn)

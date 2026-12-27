@@ -16,10 +16,10 @@ STAFF = [
     ("complaints", "311 / Work Order", "urgent", "W-1 · Road (Main)", "Pothole", "#complaints-manage/work_orders?edit=order-1"),
     ("agendas", "Agenda Proposal", "urgent", "Sidewalk", "Proposed by @pat — awaiting assignment.", "#agendas/queue"),
     ("permits", "As-Built Review", "urgent", "P-4 · 4 A St", "As-Built drawing submitted — awaiting sign-off before closing.", "#permits-review/4"),
-    ("notices", "Job Application", "standard", "Clerk wanted", "Submitted by Al.", "#notices-manage/1"),
+    ("notices", "Job Application", "standard", "Clerk wanted", "Submitted by Al.", "#notices-manage?edit=responses-1"),
     ("blog", "Blog Comment", "standard", "Hello", "From Vi: Nice", "#blog-manage/comments"),
     ("forms", "Form Submission", "standard", "Poll", "Submitted by Jo — ready for review.", "#forms-manage/1/submissions"),
-    ("calendar", "Program Reg", "standard", "G-1 · Camp", "Kid (confirmed)", "#calendar-manage/programs"),
+    ("calendar", "Program Reg", "standard", "G-1 · Camp", "Kid (confirmed)", "#calendar-manage/programs?edit=roster-1"),
     ("calendar", "Reservation", "standard", "R-1 · Hall (2 Jan 2030)", "Requested by Kim for Party", "#calendar-manage/reservations"),
     ("complaints", "New Complaint", "standard", "C-1 · 9 Elm", "Filed by a resident: Weeds", "#complaints-manage/1"),
     ("agendas", "Speaker Sign-Up", "standard", "Sam · Council", "Stance: In Favor — Parks", "#agendas/1/live"),
@@ -27,6 +27,7 @@ STAFF = [
     ("permits", "Routed to You", "standard", "P-4 · 4 A St", "Zoning (Planning) — awaiting your review.", "#permits-review/4"),
     ("permits", "Feedback", "standard", "P-1 · 1 A St", "From @inspector (admin): Looks good.", "#permits-review/1"),
     ("permits", "New Permit", "standard", "P-4 · 4 A St", "Submitted by applicant — ready for intake.", "#permits-review/4"),
+    ("permits", "New Contractor", "standard", "Elm Roofing (L-1)", "Registered online and waiting for approval.", "#contractors?edit=contractor-1"),
 ]
 
 RESIDENT = [
@@ -74,6 +75,7 @@ def seed(resident):
         "VALUES ('F-1', 'Lee', 'Minutes', 'submitted')")
     form = one("INSERT INTO city_forms (slug, title) VALUES ('poll', 'Poll')")
     sql("INSERT INTO city_form_submissions (form_id, submitter_name, status) VALUES (%s, 'Jo', 'new')", form)
+    sql("INSERT INTO contractor_licenses (license_number, business_name, status) VALUES ('L-1', 'Elm Roofing', 'pending'), ('L-2', 'Oak Fence', 'active')")
     category = one("INSERT INTO blog_categories (name, slug) VALUES ('News', 'news-bell')")
     post = one("INSERT INTO blog_posts (category_id, slug, title) VALUES (%s, 'hi', 'Hello')", category)
     sql("INSERT INTO blog_comments (post_id, author_name, body, status) VALUES (%s, 'Vi', 'Nice', 'pending')", post)

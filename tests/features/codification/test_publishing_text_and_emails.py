@@ -22,7 +22,7 @@ from app.modules.codification import services
 from tests.support.agendas import make_agenda
 from tests.support.backup import attach_pdf, make_chapter, make_section
 from tests.support.payments import ok, sql, uid
-from tests.support.questions import agree
+from tests.support.questions import agree, question
 
 URL = "/api/codification/sections"
 ADD_TEXT = "Add the section's text or its PDF before you publish it."
@@ -111,6 +111,66 @@ def test_adopting_no_text_does_not_publish_an_empty_section(admin_client):
     assert not is_public(section)
     ok(agree(admin_client, "POST", f"{item}/adopt-to-code", json={**adopted, "body": "Six feet."}))
     assert is_public(section)
+
+
+def _one(admin, section, shown):
+    return lambda: agree(admin, "PATCH", f"{URL}/{section}", json={"is_published": shown})
+
+
+def _many(admin, section, shown):
+    return lambda: agree(admin, "POST", f"{URL}/bulk-action", json={"section_ids": [section], "action": "publish" if shown else "unpublish"})
+
+
+@pytest.mark.parametrize("hide", [_one, _many])
+@pytest.mark.parametrize("show", [_one, _many])
+def test_publishing_again_emails_nobody_again(admin_client, told, hide, show):
+    section = make_section(admin_client, body="Five feet.", is_published=False)
+    ok(show(admin_client, section, True)())
+    assert len(told) == 1
+    ok(hide(admin_client, section, False)())
+    ok(show(admin_client, section, True)())
+    assert len(told) == 1
+    # An edit of what residents can read is still told.
+    assert ok(admin_client.patch(f"{URL}/{section}", json={"body": "Six feet."}))["subscribers_emailed"] is True
+    assert len(told) == 2
+
+
+HIDE = {
+    "its chapter": lambda admin, chapter, parent, section: admin.patch(f"/api/codification/chapters/{chapter}", json={"is_published": False}),
+    "the section above it": lambda admin, chapter, parent, section: admin.patch(f"{URL}/{parent}", json={"is_published": False}),
+    "a move to a hidden chapter": lambda admin, chapter, parent, section: agree(admin, "POST", f"{URL}/bulk-action", json={
+        "section_ids": [section], "action": "move_chapter", "target_chapter_id": make_chapter(admin, is_published=False)}),
+}
+
+
+@pytest.mark.parametrize("how", HIDE)
+def test_what_residents_could_read_before_is_not_news_when_it_is_shown_again(admin_client, told, how):
+    """Shown first by an import, which emails nobody, and then hidden with what it stands under."""
+    chapter = make_chapter(admin_client)
+    parent = make_section(admin_client, chapter, "1-1", body="Fences")
+    section = make_section(admin_client, chapter, "1-1-1", body="Six feet.", parent_id=parent)
+    sql("DELETE FROM first_publications")
+    ok(HIDE[how](admin_client, chapter, parent, section))
+    ok(agree(admin_client, "PATCH", f"{URL}/{section}", json={"is_published": False}))
+    sql("UPDATE code_chapters SET is_published = TRUE")
+    sql("UPDATE code_sections SET is_published = TRUE WHERE id = %s", parent)
+    told.clear()
+    publish = {"json": {"section_ids": [section], "action": "publish"}}
+    asked = question(admin_client.post(f"{URL}/bulk-action", **publish))
+    assert "It was published before, so subscribers are not emailed." in asked["because"]
+    ok(agree(admin_client, "POST", f"{URL}/bulk-action", **publish))
+    assert told == []
+
+
+def test_only_the_new_ones_of_several_are_told(admin_client, told):
+    chapter = make_chapter(admin_client)
+    old = make_section(admin_client, chapter, "1-1", body="Five feet.")
+    new = make_section(admin_client, chapter, "1-2", body="Six feet.", is_published=False)
+    ok(agree(admin_client, "PATCH", f"{URL}/{old}", json={"is_published": False}))
+    told.clear()
+    ok(agree(admin_client, "POST", f"{URL}/bulk-action", json={"section_ids": [old, new], "action": "publish"}))
+    (subject,) = told
+    assert "1-2" in subject
 
 
 def test_a_change_can_be_saved_without_emailing_subscribers(admin_client, told):

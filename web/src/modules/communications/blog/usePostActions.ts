@@ -62,7 +62,6 @@ export function usePostActions({ post, data, setTab, openedItemRef, leaveItemUrl
   const handleSavePost = async (e: FormEvent) => {
     e.preventDefault();
     setPostError(null);
-    if (!postForm.title.trim()) return;
     const catId = Number(postForm.category_id);
     if (!catId) {
       setPostError({ message: 'Create or select a blog category first', detail: [{ loc: ['category_id'], msg: 'Create or select a blog category first' }] });

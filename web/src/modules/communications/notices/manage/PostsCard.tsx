@@ -23,6 +23,7 @@ import LoadError from '../../../../core/LoadError.jsx';
 import PostRow from './PostRow.jsx';
 import type { NoticesVm } from './useNoticeEditing.js';
 import type { Notice } from '../../types.js';
+import { SEARCH_LENGTH } from '../../../../core/searchWords.js';
 
 /** The screen's state, and what a row can ask of the screen. */
 export type PostsVm = NoticesVm & { startEdit: (notice: Notice) => void; openResponses: (notice: Notice) => void };
@@ -40,7 +41,7 @@ export default function PostsCard({ vm }: { vm: PostsVm }) {
               <option key={c.value} value={c.value}>{c.label}</option>
             ))}
           </select>
-          <input aria-label="Search posts"
+          <input maxLength={SEARCH_LENGTH} aria-label="Search posts"
             placeholder="Search posts…"
             value={q}
             onChange={(e) => setQ(e.target.value)}

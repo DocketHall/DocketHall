@@ -36,7 +36,7 @@ To see who answered a bid or job, open the ⋯ menu on its row and select **Resp
 ## What happens next
 
 - A published post appears on the [public notices page](/notices).
-- Staff chosen under the **Email Notifications** tab are told. **News, Notices & Bids** subscribers are emailed only if you checked the box, and only the first time the post is published. Editing it, or publishing it again after **Unpublish**, emails nobody.
+- Staff chosen under the **Email Notifications** tab are told. **News, Notices & Bids** subscribers are emailed only if you checked the box, and only the first time the post is published. Editing it, or publishing it again after **Unpublish**, emails nobody. **Publish** on a post with a later start date puts it on the site now.
 - Residents can respond to bids and jobs until the deadline passes. They must give an email address or a phone number.
 
 ## How to undo it

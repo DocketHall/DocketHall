@@ -50,7 +50,12 @@ def _details(notice: Row) -> str:
 
 
 def announce(conn: Conn, notice: Row, article: str, *, actor: str) -> None:
-    """`article` is what the message says before the kind of notice, such as "A new". `actor` is who publishes it, or "" on a schedule."""
+    """`article` is what the message says before the kind of notice, such as "A new". `actor` is who publishes it, or "" on a schedule.
+
+    Does nothing while the public cannot read it.
+    """
+    if not queries.is_public_now(conn, notice["id"]):
+        return
     send_notification_email(
         "notices_published",
         f"[DocketHall] {notice['title']}",
