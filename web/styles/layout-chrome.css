@@ -276,3 +276,14 @@ header.global-header {
   flex-wrap: wrap;
 }
 .doormat-legal ul { flex-direction: row; flex-wrap: wrap; align-items: center; gap: .5rem 1.25rem; }
+.powered-by-pill,
+.doormat-footer a.powered-by-pill {
+  background: var(--cd-surface, #ffffff);
+  color: var(--cd-header-text, #1f2933);
+  border: 1px solid var(--cd-border, #d9e2ec);
+  border-radius: 999px;
+  padding: .3rem .85rem;
+}
+.doormat-footer a.powered-by-pill {
+  border-color: transparent;
+}
