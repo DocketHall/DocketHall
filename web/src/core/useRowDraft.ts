@@ -15,36 +15,46 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 /** What a save answers with when it was refused and says why beside the box, so that the text can be corrected. */
 export const KEEP_DRAFT = 'keep';
 
+interface Draft<T> {
+  value: T;
+  /** Made while an earlier one was being saved, so what that save loads again does not take its place. */
+  newer: boolean;
+}
+
 /**
- * A choice in a row that is not saved yet. It shows the saved value again once it was saved, refused or called off,
- * and when `row` changes, so a list that was loaded again never shows what nobody saved.
+ * A choice in a row that is not saved yet. It shows the saved value again once it was saved, refused or called off.
+ * What the person typed or chose since then stays.
  * @param saved What the server has.
- * @param row What a reload replaces: the row itself, or by default only the saved value.
+ * @param row The row itself, for a choice that is forgotten when the list is loaded again. Leave it out for text,
+ *   which is kept until it is saved.
  */
-export function useRowDraft<T>(saved: T, row: unknown = saved) {
-  const [draft, setDraft] = useState<{ value: T } | null>(null);
+export function useRowDraft<T>(saved: T, row?: unknown) {
+  const [draft, setDraft] = useState<Draft<T> | null>(null);
   const [seen, setSeen] = useState<unknown>(row);
+  const saving = useRef(0);
   if (seen !== row) {
     setSeen(row);
-    setDraft(null);
+    setDraft(draft?.newer ? { value: draft.value, newer: false } : null);
   }
-  const value = draft && seen === row ? draft.value : saved;
+  const value = draft ? draft.value : saved;
   return {
     value,
     changed: value !== saved,
-    set: (next: T) => setDraft({ value: next }),
-    /** Run what saves the choice, or asks first. However it ends, the row shows the saved value. */
+    set: (next: T) => setDraft({ value: next, newer: saving.current > 0 }),
+    /** Run what saves the choice, or asks first. However it ends, that choice is forgotten; a newer one is not. */
     commit: async (save: () => unknown) => {
       let keep = false;
+      saving.current += 1;
       try {
         keep = (await save()) === KEEP_DRAFT;
       } finally {
-        if (!keep) setDraft(null);
+        saving.current -= 1;
+        if (!keep) setDraft((now) => (now === draft ? null : now));
       }
     },
   };

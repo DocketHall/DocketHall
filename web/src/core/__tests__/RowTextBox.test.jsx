@@ -17,9 +17,9 @@
 
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import RowTextBox from '../RowTextBox.jsx';
-import { KEEP_DRAFT } from '../useRowDraft.js';
+import { KEEP_DRAFT, useRowDraft } from '../useRowDraft.js';
 
 const box = () => screen.getByLabelText('Note');
 const leaveWith = (value) => { fireEvent.change(box(), { target: { value } }); fireEvent.blur(box()); };
@@ -60,4 +60,66 @@ it('keeps the text on the screen until the save is done', async () => {
   expect(box()).toHaveValue('new');
   await act(async () => done());
   expect(box()).toHaveValue('old');
+});
+
+/** A save that ends when the test says so. */
+function slowSave() {
+  let done;
+  const save = vi.fn(() => new Promise((resolve) => { done = resolve; }));
+  return { save, finish: () => act(async () => done()) };
+}
+
+it('keeps what was typed while an earlier text was being saved', async () => {
+  const { save, finish } = slowSave();
+  const { rerender } = render(show('old', save));
+  leaveWith('new');
+  fireEvent.change(box(), { target: { value: 'new and more' } });
+  rerender(show('new', save)); // the save loads the list again before it ends
+  expect(box()).toHaveValue('new and more');
+  await finish();
+  expect(box()).toHaveValue('new and more');
+  fireEvent.blur(box());
+  expect(save).toHaveBeenLastCalledWith('new and more');
+});
+
+it('keeps what is being typed when somebody else saves the same row', () => {
+  const { rerender } = render(show('old', vi.fn()));
+  fireEvent.change(box(), { target: { value: 'mine' } });
+  rerender(show('theirs', vi.fn()));
+  expect(box()).toHaveValue('mine');
+});
+
+function Choice({ row, save }) {
+  const choice = useRowDraft(row.status, row);
+  return (
+    <>
+      <input aria-label="Status" value={choice.value} onChange={(e) => choice.set(e.target.value)} />
+      {choice.changed && <button type="button" onClick={() => choice.commit(save)}>Save</button>}
+    </>
+  );
+}
+
+describe('a choice that belongs to a loaded row', () => {
+  const status = () => screen.getByLabelText('Status');
+  const choose = (value) => fireEvent.change(status(), { target: { value } });
+
+  it('is forgotten when the list is loaded again, even with the same value', () => {
+    const { rerender } = render(<Choice row={{ status: 'a' }} />);
+    choose('b');
+    rerender(<Choice row={{ status: 'a' }} />);
+    expect(status()).toHaveValue('a');
+  });
+
+  it('is kept once when it was made while an earlier one was being saved', async () => {
+    const { save, finish } = slowSave();
+    const { rerender } = render(<Choice row={{ status: 'a' }} save={save} />);
+    choose('b');
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    choose('c');
+    rerender(<Choice row={{ status: 'b' }} save={save} />);
+    await finish();
+    expect(status()).toHaveValue('c');
+    rerender(<Choice row={{ status: 'b' }} save={save} />);
+    expect(status()).toHaveValue('b');
+  });
 });
