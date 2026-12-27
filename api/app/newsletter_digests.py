@@ -24,6 +24,7 @@ import re
 import secrets
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
@@ -81,7 +82,7 @@ class DigestUpdateIn(BaseModel):
     subject: str | None = Field(default=None, max_length=200)
     subtitle: str | None = Field(default=None, max_length=200)
     topic: str | None = Field(default=None, max_length=64)
-    sections: list[dict] | None = None
+    sections: list[dict] | None = Field(default=None, max_length=20)
 
 
 def _table_exists(conn: Conn, name: str) -> bool:
@@ -257,11 +258,15 @@ def build_digest(body: DigestBuildIn, user: dict = Depends(require_admin)):
             (slug, body.topic.strip() or "announcements", subject, subtitle,
              body.window_start, body.window_end, json.dumps(sections), user["username"]),
         ).fetchone()
+        record_audit(
+            user["username"], "subscription.digest_built", "newsletter_issues", str(row["id"]),
+            f"Built digest draft '{slug}'", conn=conn,
+        )
     return _issue_dict(row)
 
 
 @router.put("/digests/{issue_id}")
-def update_digest(issue_id: int, body: DigestUpdateIn, _: dict = Depends(require_admin)):
+def update_digest(issue_id: int, body: DigestUpdateIn, user: dict = Depends(require_admin)):
     with pool.connection() as conn, conn.transaction():
         row = conn.execute("SELECT * FROM newsletter_issues WHERE id = %s FOR UPDATE", (issue_id,)).fetchone()
         if not row:
@@ -277,11 +282,16 @@ def update_digest(issue_id: int, body: DigestUpdateIn, _: dict = Depends(require
             "updated_at = now() WHERE id = %s RETURNING *",
             (subject, subtitle, topic, sections, issue_id),
         ).fetchone()
+        record_audit(
+            user["username"], "subscription.digest_updated", "newsletter_issues", str(issue_id),
+            f"Updated digest draft '{updated['slug']}'", conn=conn,
+        )
     return _issue_dict(updated)
 
 
 @router.post("/digests/{issue_id}/test")
 def test_digest(issue_id: int, user: dict = Depends(require_admin)):
+    # audit-exempt: sends a test preview only to the signed-in admin without changing stored state
     require_not_demo_mode("Sending test digest")
     recipient = (user.get("email") or "").strip()
     if not recipient:
@@ -395,23 +405,7 @@ def view_digest_archive(slug: str):
     return HTMLResponse(content=row["rendered_html"])
 
 
-@router.post("/import-csv")
-async def import_mailchimp_csv(
-    file: UploadFile = File(...),
-    topic: str = Form("announcements"),
-    dry_run: bool = Form(True),
-    user: dict = Depends(require_admin),
-):
-    require_not_demo_mode("Importing subscribers")
-    raw = await file.read(_MAX_IMPORT_BYTES + 1)
-    if len(raw) > _MAX_IMPORT_BYTES:
-        raise HTTPException(status_code=400, detail="CSV file must be 5 MB or smaller")
-    try:
-        parsed = parse_mailchimp_csv(raw.decode("utf-8", errors="replace"))
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-
-    clean_topic = topic.strip() or "announcements"
+def _import_subscribers(parsed: dict, clean_topic: str, *, dry_run: bool, username: str) -> dict:
     with pool.connection() as conn, conn.transaction():
         existing = {
             r["email"].strip().lower()
@@ -430,7 +424,7 @@ async def import_mailchimp_csv(
                     (em, clean_topic, secrets.token_urlsafe(24)),
                 )
             record_audit(
-                user["username"], "subscription.csv_imported", "public_subscriptions", clean_topic,
+                username, "subscription.csv_imported", "public_subscriptions", clean_topic,
                 f"Imported {len(to_add)} subscriber(s) to '{clean_topic}'", conn=conn,
             )
     return {
@@ -442,3 +436,24 @@ async def import_mailchimp_csv(
         "skipped_status": parsed["skipped_status"],
         "invalid": parsed["invalid"],
     }
+
+
+@router.post("/import-csv")
+async def import_mailchimp_csv(
+    file: UploadFile = File(...),
+    topic: str = Form("announcements", max_length=64),
+    dry_run: bool = Form(True),
+    user: dict = Depends(require_admin),
+):
+    require_not_demo_mode("Importing subscribers")
+    raw = await file.read(_MAX_IMPORT_BYTES + 1)
+    if len(raw) > _MAX_IMPORT_BYTES:
+        raise HTTPException(status_code=400, detail="CSV file must be 5 MB or smaller")
+    try:
+        parsed = parse_mailchimp_csv(raw.decode("utf-8", errors="replace"))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    clean_topic = topic.strip() or "announcements"
+    # audit-exempt: delegates to _import_subscribers which calls record_audit() on non-dry-run imports
+    return await run_in_threadpool(_import_subscribers, parsed, clean_topic, dry_run=dry_run, username=user["username"])
