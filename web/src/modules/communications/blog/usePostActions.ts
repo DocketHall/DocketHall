@@ -73,10 +73,10 @@ export function usePostActions({ post, data, setTab, openedItemRef, leaveItemUrl
       const payload = postPayload(postForm);
       let saved: BlogPost | undefined;
       if (editPostId) {
-        const opened = postPayload(postToForm(editingPostObj! /* set with editPostId */));
+        const opened = editingPostObj!; // set with editPostId
         saved = await api(`/api/blog/posts/${editPostId}`, {
           method: 'PATCH',
-          body: JSON.stringify(changedFields(payload, opened)),
+          body: JSON.stringify(changedFields(payload, postPayload(postToForm(opened)))),
           opened,
         });
         showToast('Blog post updated', 'ok');

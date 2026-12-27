@@ -98,12 +98,7 @@ export default function PermitPlanningTab({ permit, isManager, onUpdated }: {
             try {
               const updated = await api<PermitDetail>(`/api/permits/${permit.id}`, {
                 method: 'PATCH',
-                body: JSON.stringify({
-                  planning_data: {
-                    ...planForm,
-                    agenda_backlog_id: permit.planning_data?.agenda_backlog_id || undefined,
-                  },
-                }),
+                body: JSON.stringify({ planning_data: plan.changes() }),
                 opened: plan.opened(),
               });
               plan.markSaved();

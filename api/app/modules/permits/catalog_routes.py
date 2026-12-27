@@ -21,6 +21,7 @@ from contextlib import contextmanager
 import json
 from fastapi import APIRouter, Depends, HTTPException
 from psycopg.errors import ForeignKeyViolation, UniqueViolation
+from psycopg.types.json import Jsonb
 
 from ...web_addresses import web_address
 from ...ask_first import ask_to_delete, goes_too
@@ -30,7 +31,7 @@ from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
 from ...db import pool
 from ...registry import require_public_card_enabled
-from .loading import load_catalog, load_settings
+from .loading import load_catalog, load_settings, permit_type_dict
 from .fees import check_bracket_order, normalize_valuation_brackets
 from .reviewers import require_reviewers
 from .workflow import effective_workflow_template
@@ -39,6 +40,7 @@ from .models import PermitTypeIn, PermitTypePatch, PermitUseIn, PermitUsePatch, 
 from .response_models import CatalogOut
 from ...rows import Conn, returned_row
 from ...two_editors import ask_before_overwriting
+from ...writes import NOW, upsert_row
 
 router = APIRouter()
 
@@ -73,63 +75,23 @@ def update_portal_settings(
     require_not_demo_mode("Updating permit portal settings")
     fee_url = web_address(body.fee_schedule_url, "fee_schedule_url", or_page=True)
     pay_url = web_address(body.payment_url, "payment_url")
-    brackets_json: str | None = None
+    values = {
+        "id": 1,
+        "general_instructions": body.general_instructions.strip(),
+        "required_documents_note": body.required_documents_note.strip(),
+        "fee_schedule_url": fee_url,
+        "fee_schedule_label": body.fee_schedule_label.strip(),
+        "payment_instructions": body.payment_instructions.strip(),
+        "payment_url": pay_url,
+        "updated_at": NOW,
+    }
     if body.valuation_brackets is not None:
         if sum(1 for b in body.valuation_brackets if b.max_valuation is None) > 1:
             raise HTTPException(status_code=400, detail="Only one valuation bracket may have an open-ended upper limit")
         check_bracket_order([b.max_valuation for b in body.valuation_brackets])
-        normalized_brackets = normalize_valuation_brackets([b.model_dump() for b in body.valuation_brackets])
-        brackets_json = json.dumps(normalized_brackets)
+        values["valuation_brackets"] = Jsonb(normalize_valuation_brackets([b.model_dump() for b in body.valuation_brackets]))
     with pool.connection() as conn:
-        ask_before_overwriting(conn, "permit_portal_settings", body.model_dump(exclude_none=True), {"id": 1})
-        if brackets_json is not None:
-            conn.execute(
-                "INSERT INTO permit_portal_settings "
-                "(id, general_instructions, required_documents_note, fee_schedule_url, "
-                " fee_schedule_label, payment_instructions, payment_url, valuation_brackets, updated_at) "
-                "VALUES (1, %s, %s, %s, %s, %s, %s, %s::jsonb, now()) "
-                "ON CONFLICT (id) DO UPDATE SET "
-                "general_instructions = EXCLUDED.general_instructions, "
-                "required_documents_note = EXCLUDED.required_documents_note, "
-                "fee_schedule_url = EXCLUDED.fee_schedule_url, "
-                "fee_schedule_label = EXCLUDED.fee_schedule_label, "
-                "payment_instructions = EXCLUDED.payment_instructions, "
-                "payment_url = EXCLUDED.payment_url, "
-                "valuation_brackets = EXCLUDED.valuation_brackets, "
-                "updated_at = now()",
-                (
-                    body.general_instructions.strip(),
-                    body.required_documents_note.strip(),
-                    fee_url,
-                    body.fee_schedule_label.strip(),
-                    body.payment_instructions.strip(),
-                    pay_url,
-                    brackets_json,
-                ),
-            )
-        else:
-            conn.execute(
-                "INSERT INTO permit_portal_settings "
-                "(id, general_instructions, required_documents_note, fee_schedule_url, "
-                " fee_schedule_label, payment_instructions, payment_url, updated_at) "
-                "VALUES (1, %s, %s, %s, %s, %s, %s, now()) "
-                "ON CONFLICT (id) DO UPDATE SET "
-                "general_instructions = EXCLUDED.general_instructions, "
-                "required_documents_note = EXCLUDED.required_documents_note, "
-                "fee_schedule_url = EXCLUDED.fee_schedule_url, "
-                "fee_schedule_label = EXCLUDED.fee_schedule_label, "
-                "payment_instructions = EXCLUDED.payment_instructions, "
-                "payment_url = EXCLUDED.payment_url, "
-                "updated_at = now()",
-                (
-                    body.general_instructions.strip(),
-                    body.required_documents_note.strip(),
-                    fee_url,
-                    body.fee_schedule_label.strip(),
-                    body.payment_instructions.strip(),
-                    pay_url,
-                ),
-            )
+        upsert_row(conn, "permit_portal_settings", "id", values, shown=lambda _: load_settings(conn))
         record_audit(user["username"], "permits.portal_settings_updated", "permit_portal_settings", "1", "Updated permit portal settings", conn=conn)
         return load_settings(conn)
 
@@ -188,25 +150,7 @@ def create_permit_type(body: PermitTypeIn, user: dict = Depends(require_permissi
             ),
         ))
         record_audit(user["username"], "permits.type_created", "permit_types", row["id"], f"Created permit type '{row['name']}'", conn=conn)
-    return {
-        "id": row["id"],
-        "name": row["name"],
-        "description": row["description"],
-        "sort_order": row["sort_order"],
-        "is_active": bool(row["is_active"]),
-        "kind": row["kind"],
-        "expiration_rule": row["expiration_rule"],
-        "required_fields": list(row["required_fields"]) if isinstance(row["required_fields"], list) else [],
-        "custom_fields": list(row["custom_fields"]) if isinstance(row["custom_fields"], list) else [],
-        "workflow_template": effective_workflow_template(row["workflow_template"]),
-        "pricing_mode": row["pricing_mode"] or "quote_required",
-        "base_fee_cents": row["base_fee_cents"],
-        "state_surcharge_cents": int(row["state_surcharge_cents"] or 0),
-        "auto_issue_on_payment": bool(row["auto_issue_on_payment"]),
-        "requires_as_built": bool(row["requires_as_built"]),
-        "as_built_requirements_text": row["as_built_requirements_text"] or "",
-        "as_built_approver_role": row["as_built_approver_role"] or "city_engineer",
-    }
+    return permit_type_dict(row)
 
 
 @router.patch("/admin/types/{type_id}")
@@ -216,7 +160,7 @@ def update_permit_type(type_id: int, body: PermitTypePatch, user: dict = Depends
     clean_wf = clean_workflow_template(body.workflow_template)
     base_fee_set = "base_fee_cents" in body.model_fields_set
     with _saving_catalog_entry("type"), pool.connection() as conn:
-        ask_before_overwriting(conn, "permit_types", body.model_dump(exclude_none=True), {"id": type_id})
+        ask_before_overwriting(conn, "permit_types", body.model_dump(exclude_none=True), {"id": type_id}, shown=permit_type_dict)
         _check_new_reviewers(conn, type_id, clean_wf or [])
         row = conn.execute(
             "UPDATE permit_types SET "
@@ -263,25 +207,7 @@ def update_permit_type(type_id: int, body: PermitTypePatch, user: dict = Depends
         if not row:
             raise HTTPException(status_code=404, detail="Permit type not found")
         record_audit(user["username"], "permits.type_updated", "permit_types", row["id"], f"Updated permit type '{row['name']}'", conn=conn)
-    return {
-        "id": row["id"],
-        "name": row["name"],
-        "description": row["description"],
-        "sort_order": row["sort_order"],
-        "is_active": bool(row["is_active"]),
-        "kind": row["kind"],
-        "expiration_rule": row["expiration_rule"],
-        "required_fields": list(row["required_fields"]) if isinstance(row["required_fields"], list) else [],
-        "custom_fields": list(row["custom_fields"]) if isinstance(row["custom_fields"], list) else [],
-        "workflow_template": effective_workflow_template(row["workflow_template"]),
-        "pricing_mode": row["pricing_mode"] or "quote_required",
-        "base_fee_cents": row["base_fee_cents"],
-        "state_surcharge_cents": int(row["state_surcharge_cents"] or 0),
-        "auto_issue_on_payment": bool(row["auto_issue_on_payment"]),
-        "requires_as_built": bool(row["requires_as_built"]),
-        "as_built_requirements_text": row["as_built_requirements_text"] or "",
-        "as_built_approver_role": row["as_built_approver_role"] or "city_engineer",
-    }
+    return permit_type_dict(row)
 
 
 @router.delete("/admin/types/{type_id}")

@@ -41,8 +41,8 @@ export default function BoardsTab({ vm }: { vm: DirectoryVm }) {
               try {
                 const payload = formPayload(EMPTY_BOARD, boardForm);
                 if (editBoardId) {
-                  const opened = formPayload(EMPTY_BOARD, openedRef.current.board! /* kept when the seat was opened */);
-                  await api(`/api/directory/boards/${editBoardId}`, { method: 'PATCH', body: JSON.stringify(changedFields(payload, opened)), opened });
+                  const opened = openedRef.current.board!; // kept when the seat was opened
+                  await api(`/api/directory/boards/${editBoardId}`, { method: 'PATCH', body: JSON.stringify(changedFields(payload, formPayload(EMPTY_BOARD, opened))), opened });
                   showToast('Board seat updated', 'ok');
                 } else {
                   await api('/api/directory/boards', { method: 'POST', body: JSON.stringify(payload) });

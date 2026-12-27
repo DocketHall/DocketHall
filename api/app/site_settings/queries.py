@@ -167,7 +167,7 @@ def save_preference_columns(conn: Conn, updates: dict) -> None:
     """Write only the named columns. Keys come from the request models, never from raw input."""
     conn.execute("INSERT INTO site_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
     if updates:
-        update_row(conn, "site_settings", {**updates, "updated_at": NOW}, {"id": 1}, logged=("preferences", 1))
+        update_row(conn, "site_settings", {**updates, "updated_at": NOW}, {"id": 1}, logged=("preferences", 1), shown=lambda _: load_site_settings(conn))
 
 
 def record_backup_time(conn: Conn) -> None:

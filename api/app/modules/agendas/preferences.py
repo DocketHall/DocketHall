@@ -110,7 +110,7 @@ def update_preferences(body: AgendaPreferencesIn, user: dict = Depends(get_staff
             _require_categories_in_use(conn, category_names)
         if "city_name" in updates:
             save_preference_columns(conn, {"city_name": updates.pop("city_name")})
-        save_agenda_settings(conn, updates)
+        save_agenda_settings(conn, updates, shown=lambda _: load_preferences(conn))
         actor = user.get("username", "") if isinstance(user, dict) else ""
         if actor:
             record_audit(

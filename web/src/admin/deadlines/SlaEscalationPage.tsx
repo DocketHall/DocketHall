@@ -111,10 +111,10 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }: SlaEs
     if (problem) return;
     setSavingKey(rule.rule_key);
     try {
-      const opened = rulePayload(savedRules.find((r) => r.rule_key === rule.rule_key) ?? rule);
+      const opened = savedRules.find((r) => r.rule_key === rule.rule_key) ?? rule;
       const updated = await api<SlaRule>(`/api/sla/rules/${rule.rule_key}`, {
         method: 'PATCH',
-        body: JSON.stringify(changedFields(rulePayload(rule), opened)),
+        body: JSON.stringify(changedFields(rulePayload(rule), rulePayload(opened))),
         opened,
       });
       updateLocalRule(rule.rule_key, updated);

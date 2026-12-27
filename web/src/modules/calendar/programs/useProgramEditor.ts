@@ -58,8 +58,8 @@ export default function useProgramEditor({ rosterProg, setRosterProg, loadRoster
     try {
       const payload = toPayload(form);
       if (editingId) {
-        const opened = toPayload(toForm(openedRef.current!));
-        const changes = changedFields(payload, opened);
+        const opened = openedRef.current!;
+        const changes = changedFields(payload, toPayload(toForm(opened)));
         const res = Object.keys(changes).length
           ? await api(`/api/calendar/programs/${editingId}`, { method: 'PATCH', body: JSON.stringify(changes), opened })
           : null;

@@ -150,7 +150,7 @@ def _write(conn: Conn, body: PeriodIn, current: Row | None) -> int:
         moved = current["starts_at"] != starts or current["ends_at"] != ends
         if moved and queries.period_has_live_orders(conn, period_id):
             raise HTTPException(status_code=409, detail="Dates cannot change once spots are reserved")
-        queries.update_period(conn, period_id, values)
+        queries.update_period(conn, period_id, values, shown=lambda _: _load(conn, period_id))
     queries.set_period_maps(conn, period_id, map_ids)
     return period_id
 

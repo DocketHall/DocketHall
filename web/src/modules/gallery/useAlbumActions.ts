@@ -50,10 +50,10 @@ export function useAlbumActions({ selection, editor, loadAlbums, setBusy, showTo
     try {
       const payload = albumPayload(albumForm);
       if (editingAlbumId) {
-        const opened = albumPayload(editingAlbum!); // set together with editingAlbumId
+        const opened = editingAlbum!; // set together with editingAlbumId
         await api(`/api/gallery/albums/${editingAlbumId}`, {
           method: 'PATCH',
-          body: JSON.stringify(changedFields(payload, opened)),
+          body: JSON.stringify(changedFields(payload, albumPayload(opened))),
           opened,
         });
         showToast('Album updated', 'ok');

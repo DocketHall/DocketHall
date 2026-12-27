@@ -17,6 +17,7 @@
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Callable
 from datetime import date
 from typing import Any
 
@@ -54,7 +55,7 @@ def now_unless_set(column: str) -> sql.Composable:
 
 def save_settings(
     conn: Conn, *, code_citation: str, privacy_statute: str, max_compliance_days: int, presets: list[str],
-    hearing_body: str, hearing_request_days: int, hearing_instructions: str,
+    hearing_body: str, hearing_request_days: int, hearing_instructions: str, shown: Callable[[Row], dict],
 ) -> None:
     upsert_row(conn, "complaint_settings", "id", {
         "id": 1,
@@ -66,7 +67,7 @@ def save_settings(
         "hearing_request_days": hearing_request_days,
         "hearing_instructions": hearing_instructions,
         "updated_at": NOW,
-    })
+    }, shown=shown)
 
 
 # ------------------------------------------------------------------ cases

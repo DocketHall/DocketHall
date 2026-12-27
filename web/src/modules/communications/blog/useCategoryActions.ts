@@ -65,10 +65,10 @@ export function useCategoryActions({ category, data, setTab, openedItemRef, leav
       const payload = categoryPayload(catForm);
       let saved: BlogCategory | undefined;
       if (editCatId) {
-        const opened = categoryPayload(categoryToForm(editingCatObj! /* set with editCatId */));
+        const opened = editingCatObj!; // set with editCatId
         saved = await api(`/api/blog/categories/${editCatId}`, {
           method: 'PATCH',
-          body: JSON.stringify(changedFields(payload, opened)),
+          body: JSON.stringify(changedFields(payload, categoryPayload(categoryToForm(opened)))),
           opened,
         });
         showToast('Blog category updated', 'ok');

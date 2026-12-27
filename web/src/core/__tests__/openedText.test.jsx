@@ -72,6 +72,14 @@ describe('a form that is open while the record is loaded again', () => {
     expect(result.current.opened).toEqual({});
   });
 
+  it('counts what was just saved as opened, also where the person went on typing', () => {
+    const { opened, ...typed } = rebaseEdit({ base: start, form: { ...start, note: 'My note' } }, { ...start, title: 'Paving 2' });
+    expect(opened.note).toBe('Old note');
+    // "My note" was sent, and more was typed before the answer came.
+    const after = rebaseEdit({ base: typed.base, form: { ...typed.form, note: 'My note and more' }, opened }, { title: 'Paving 2', note: 'My note' }, { note: 'My note' });
+    expect(after).toEqual({ base: { title: 'Paving 2', note: 'My note' }, form: { title: 'Paving 2', note: 'My note and more' }, opened: { title: 'Paving 2', note: 'My note' } });
+  });
+
   it('carries it along for a screen that keeps the form itself', () => {
     const typed = { base: start, form: { ...start, note: 'My note' } };
     const once = rebaseEdit(typed, theirs);

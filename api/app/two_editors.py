@@ -24,12 +24,17 @@ Fields are compared, not the time of the last save. So a change to another field
 the same person asks nothing, and neither does saving the same text that the other person did. A request without the
 header, as a script or the assistant sends it, is not asked.
 
+A form marks what the server sent it. Where that is not the column as it is stored, such as a list that gets the default
+steps while it is empty, the caller gives `shown`: the same function that answers the form.
+
 `update_row` and `upsert_row` call this by themselves. Other statements that save what people typed call it first.
 """
 
 import json
 import re
 import zlib
+from collections.abc import Callable
+from decimal import Decimal
 from os.path import commonprefix
 from typing import Any
 from urllib.parse import unquote
@@ -55,10 +60,21 @@ NOT_NAMED = ("", "")
 _TAG = re.compile(r"<[^<>]*>")
 
 
+def _steady_json(value: Any) -> str:
+    """The value as `steadyJson` in `openedText.ts` writes it. A browser knows no 5.0, only 5."""
+    if isinstance(value, dict):
+        return f"{{{','.join(f'{json.dumps(key, ensure_ascii=False)}:{_steady_json(value[key])}' for key in sorted(value))}}}"
+    if isinstance(value, list):
+        return f"[{','.join(map(_steady_json, value))}]"
+    if isinstance(value, float):
+        return f"{Decimal(repr(value)):f}".removesuffix(".0")
+    return json.dumps(value, ensure_ascii=False)
+
+
 def mark(value: Any) -> str | None:
     """The mark of one value, as `openedText.ts` makes it. None for a number, date or yes/no: those are not text."""
     if isinstance(value, (list, dict)) and value:
-        value = json.dumps(value, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+        value = _steady_json(value)
     elif not value and not isinstance(value, (bool, int, float)):
         value = ""
     if not isinstance(value, str):
@@ -76,8 +92,9 @@ def _as_stored(new: Any, stored: Any) -> Any:
 
 def opened_marks() -> dict[str, str]:
     """What the fields held when the form was opened. Empty when the request does not say."""
-    marks = [part.partition(":") for part in sent_header(HEADER).split(",")]
-    return {unquote(name): mark for name, _, mark in marks if len(mark) == _MARK_LENGTH and not _NOT_TYPED.search(name)}
+    parts = [part.partition(":") for part in sent_header(HEADER).split(",")]
+    marks = {unquote(name): mark for name, _, mark in parts if len(mark) == _MARK_LENGTH}
+    return {name: mark for name, mark in marks.items() if not _NOT_TYPED.search(name)}
 
 
 def changed_since_opened(stored: Row | dict) -> list[str]:
@@ -107,13 +124,21 @@ def _where(where: dict) -> tuple[sql.Composable, list]:
     return sql.SQL(" AND ").join(parts), list(where.values())
 
 
+def _as_shown(stored: Row, shown: Callable[[Row], dict] | None) -> dict:
+    """The stored texts as the form got them. Dates and numbers are not compared and stay as they are."""
+    row = dict(stored)
+    answered = shown(stored) if shown else {}
+    return row | {name: answered[name] for name in answered.keys() & row.keys() if mark(row[name]) is not None}
+
+
 def ask_before_overwriting(
-    conn: Conn, table: str, changes: dict, where: dict, *, logged: tuple[str, str | int] | None = None
+    conn: Conn, table: str, changes: dict, where: dict, *, logged: tuple[str, str | int] | None = None,
+    shown: Callable[[Row], dict] | None = None,
 ) -> None:
     """Ask before `changes` replaces what somebody else wrote in this row since the person opened it.
 
     Call it in the transaction that saves. The row stays locked, so nobody comes in between. `logged` is what the audit
-    log calls the record, when that is not the table and the id.
+    log calls the record, when that is not the table and the id. `shown` makes of the stored row what the form got.
     """
     if not opened_marks().keys() & changes.keys():  # harmless: only spares the query for what would ask nothing
         return
@@ -122,11 +147,11 @@ def ask_before_overwriting(
         sql.SQL("SELECT * FROM {} WHERE {} FOR UPDATE").format(sql.Identifier(table), condition), params
     ).fetchone()
     if stored is not None:
-        ask_about(conn, stored, changes, logged or (table, next(iter(where.values()))))
+        ask_about(conn, _as_shown(stored, shown), changes, logged or (table, next(iter(where.values()))), row=" ".join(map(str, (table, *where.values()))))
 
 
-def ask_about(conn: Conn, stored: Row | dict, changes: dict, logged: tuple[str, str | int]) -> None:
-    """The same for text that is not in a row, such as a file. `stored` is what the caller has locked and read."""
+def ask_about(conn: Conn, stored: dict, changes: dict, logged: tuple[str, str | int], *, row: str) -> None:
+    """The same for `stored` texts that the caller has locked and read. `row` tells the questions of one save apart."""
     lost = {
         name: _as_stored(changes[name], stored[name])
         for name in changed_since_opened(stored)
@@ -137,10 +162,10 @@ def ask_about(conn: Conn, stored: Row | dict, changes: dict, logged: tuple[str, 
     texts = [_their_text(name, stored[name], new) for name, new in lost.items()]
     more = [f"{counted(len(texts) - _MAX_FIELDS, 'more field')} changed."] if len(texts) > _MAX_FIELDS else []
     ask_first(
-        "overwrite",
+        f"overwrite {row}",
         "This was changed after you opened it. Replace the other text with yours?",
         because=[
-            "" if logged == NOT_NAMED else last_saved(conn, *logged, dict(stored).get("updated_at")),
+            "" if logged == NOT_NAMED else last_saved(conn, *logged, stored.get("updated_at")),
             *texts[:_MAX_FIELDS],
             *more,
             "Cancel keeps what you typed here. To read all of the other text, open this page in a second tab.",

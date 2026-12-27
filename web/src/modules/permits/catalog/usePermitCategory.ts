@@ -68,7 +68,7 @@ export function usePermitCategory({ permitType, uses, onReload, showToast, expan
   const [categoryError, setCategoryError] = useState<unknown>(null);
   const [expanded, setExpanded] = useState(false);
   const [editingCat, setEditingCat] = useState(false);
-  const [opened, setOpened] = useState(() => categoryPayload(permitType));
+  const [opened, setOpened] = useState(permitType);
   const [catName, setCatName] = useState(permitType.name || '');
   const [catDesc, setCatDesc] = useState(permitType.description || '');
   const [catKind, setCatKind] = useState<string>(permitType.kind || 'construction');
@@ -103,7 +103,7 @@ export function usePermitCategory({ permitType, uses, onReload, showToast, expan
   }, [expandSignal]);
 
   const startEditCat = () => {
-    setOpened(categoryPayload(permitType));
+    setOpened(permitType);
     setCatName(permitType.name || '');
     setCatDesc(permitType.description || '');
     setCatKind(permitType.kind || 'construction');
@@ -150,7 +150,7 @@ export function usePermitCategory({ permitType, uses, onReload, showToast, expan
       };
       await api(`/api/permits/admin/types/${permitType.id}`, {
         method: 'PATCH',
-        body: JSON.stringify(changedFields(payload, opened)),
+        body: JSON.stringify(changedFields(payload, categoryPayload(opened))),
         opened,
       });
       setEditingCat(false);

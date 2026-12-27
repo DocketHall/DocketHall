@@ -15,14 +15,17 @@
 
 """Two people have the same record open. The second to save is told, and nothing is replaced without a yes."""
 
+import contextlib
+import json
 from urllib.parse import quote
 
+import psycopg
 import pytest
 from tests.support.one_of_each import one_of_each
 from tests.support.payments import make_permit, ok, sql
 from tests.support.permits import sign_up
 from tests.support.questions import agree, question, yes
-from tests.support.two_editors import EDITORS, LISTS, MINE, THEIRS, opened, said
+from tests.support.two_editors import AWKWARD, EDITORS, LISTS, MINE, OWN_FORMS, THEIRS, opened, said, saved_by, sent_models
 
 TITLE = "This was changed after you opened it. Replace the other text with yours?"
 # The log keeps no entry of its own for these, or keeps it under the meeting or by another name.
@@ -68,7 +71,7 @@ def made(request, admin_client, applicant_client):
         "FROM (SELECT *, row_number() OVER () AS place FROM pg_sequences WHERE schemaname = current_schema()) AS numbers")
     users = [dict(zip(("id", "username", "email"), row, strict=True))
              for row in [sql("SELECT id, username, email FROM users WHERE id = %s", ok(c.get("/api/me"))["id"]) for c in (applicant_client, admin_client)]]
-    return one_of_each(*users)
+    return one_of_each(*users) | {"core_sla_rules.rule_key": sql("SELECT rule_key FROM core_sla_rules ORDER BY rule_key LIMIT 1")[0]}
 
 
 @pytest.mark.parametrize("kind", EDITORS)
@@ -82,7 +85,7 @@ def test_the_second_to_save_is_asked_and_sees_the_other_text(kind, admin_client,
 
         asked = question(form.save(admin_client, name, mine, before))
         assert asked["title"] == TITLE, (name, asked)
-        assert isinstance(theirs, list) or THEIRS in " ".join(asked["because"]), (name, asked)
+        assert isinstance(theirs, list) or (theirs if name in LISTS else THEIRS) in " ".join(asked["because"]), (name, asked)
         assert (lee.user["username"] in asked["because"][0]) is (kind not in _NOT_NAMED), (name, asked)
         assert form.open(admin_client, name)[name] == saved, name
 
@@ -114,6 +117,57 @@ def test_nobody_is_asked_who_replaces_nothing_unseen(kind, admin_client, lee, ma
     assert [q for q in asked if q[2]["title"] == TITLE] == []
 
 
+def _columns_of_the_form(editor) -> dict[str, tuple[str, bool]]:
+    """The columns of the record that the request may change: type, and whether there may be nothing."""
+    from app.db import pool
+
+    sent = {name for model in sent_models(saved_by(editor)) for name in model.model_fields}
+    with pool.connection() as conn:
+        rows = conn.execute("SELECT column_name, data_type, is_nullable FROM information_schema.columns "
+                            "WHERE table_schema = current_schema() AND table_name = %s", (editor.table,)).fetchall()
+    return {row[0]: (row[1], row[2] == "YES") for row in rows if row[0] in sent}
+
+
+def _store(editor, record_id, filled: str) -> None:
+    """Give every such column nothing, or an awkward value. What the database refuses stays as it is."""
+    for name, (kind, nullable) in _columns_of_the_form(editor).items():
+        if name in editor.also or name == editor.key or name.endswith("_id"):
+            continue  # without these it cannot be saved
+        if filled == "nothing":
+            values = [None] if nullable else [""] if kind == "text" else [json.dumps(type(AWKWARD[name])())] if kind == "jsonb" else []
+        elif kind == "jsonb":
+            values = [json.dumps(AWKWARD[name])]  # a new list needs an entry there
+        else:
+            values = [" Año & “Søn”\r\n\r\nTwo  lines "] if name in editor.fields and name not in LISTS else []
+        for value in values:
+            with contextlib.suppress(psycopg.errors.IntegrityError):
+                where = f"{editor.key} = %s" if record_id is not None else "%s::int IS NULL"
+                sql(f"UPDATE {editor.table} SET {name} = %s WHERE {where}", value, record_id)
+
+
+@pytest.mark.parametrize("filled", ["nothing", "awkward values"])
+@pytest.mark.parametrize("kind", [*EDITORS, *OWN_FORMS])
+def test_what_the_form_was_opened_with_is_what_the_server_compares(kind, filled, admin_client, made, monkeypatch):
+    from app import two_editors
+
+    form = Form((EDITORS | OWN_FORMS)[kind], made)
+    sql("UPDATE contractor_licenses SET user_id = %s WHERE id = %s", ok(admin_client.get("/api/me"))["id"], made["contractor_licenses"])
+    name = form.editor.fields[0]
+    ok(form.agree(admin_client, name, LISTS.get(name, (THEIRS, 0))[0]))  # settings have no row before the first save
+    _store(form.editor, form.id, filled)
+    record = form.open(admin_client, name)
+
+    compared = []
+    changed_since_opened = two_editors.changed_since_opened
+    monkeypatch.setattr(two_editors, "changed_since_opened", lambda stored: compared.append(changed_since_opened(stored)) or changed_since_opened(stored))
+    columns = _columns_of_the_form(form.editor).keys()
+    whole = {field: value for field, value in record.items() if field in columns} if form.editor.method == "PUT" else {}
+    res = admin_client.request(form.editor.method, form.save_url, headers=opened(record), json={**form.also, **whole, name: LISTS.get(name, (0, MINE))[1]})
+    assert compared, (res.status_code, res.text)
+    assert [field for fields in compared for field in fields if field in columns] == []
+    ok(res)
+
+
 def test_a_change_to_another_field_or_by_a_job_is_no_change_to_this_one(admin_client, lee, made):
     form = Form(EDITORS["page"], made)
     before = form.open(admin_client, "body")
@@ -122,6 +176,14 @@ def test_a_change_to_another_field_or_by_a_job_is_no_change_to_this_one(admin_cl
     ok(form.save(admin_client, "body", MINE, before))
     after = form.open(lee, "body")
     assert after["summary"] == THEIRS and after["body"] == MINE
+
+
+def test_one_save_of_two_records_can_be_agreed_to(admin_client, lee, made):
+    form = Form(EDITORS["agenda preferences"], made)
+    before = form.open(admin_client, "city_name")
+    ok(lee.put(form.save_url, json={"city_name": THEIRS, "meeting_location": THEIRS}))
+    ok(agree(admin_client, "PUT", form.save_url, json={"city_name": MINE, "meeting_location": MINE}, headers=opened(before)))
+    assert form.open(lee, "city_name").items() >= {"city_name": MINE, "meeting_location": MINE}.items()
 
 
 def test_a_yes_is_only_for_the_text_that_was_shown(admin_client, lee, made):
@@ -194,11 +256,15 @@ def test_planning_details_and_form_answers_are_compared_one_by_one(admin_client,
     for whole, mine_name, their_name in (("planning_data", "zoning_district", "conditions_of_approval"), ("custom_data", "Año", "owner_name")):
         before = {mine_name: "", their_name: ""}
         ok(lee.patch(url, json={whole: {their_name: THEIRS}}))
-        # The form sends every answer back, so the one that this person never saw would be lost.
+        # A form that sends every answer back would replace the one that this person never saw.
         asked = question(admin_client.patch(url, json={whole: {mine_name: MINE, their_name: ""}}, headers=opened(before)))
         assert asked["title"] == TITLE and lee.user["username"] in asked["because"][0]
         assert asked["because"][1].endswith(f"now says: “{THEIRS}”")
         ok(admin_client.patch(url, json={whole: {mine_name: MINE, their_name: THEIRS}}, headers=opened(before)))
+        # An answer that only the other person's form had is not sent, and stays.
+        ok(lee.patch(url, json={whole: {their_name: "Metal"}}))
+        ok(admin_client.patch(url, json={whole: {mine_name: THEIRS}}, headers=opened({mine_name: MINE})))
+        assert ok(admin_client.get(url))[whole].items() >= {mine_name: THEIRS, their_name: "Metal"}.items()
     # An answer that has the name of a detail of the permit is not that detail.
     ok(admin_client.patch(url, json={"owner_name": MINE}, headers=opened({"owner_name": ok(admin_client.get(url))["owner_name"]})))
 
@@ -220,8 +286,11 @@ def test_a_header_that_says_nothing_asks_nothing(header, admin_client, made):
     ok(admin_client.patch(form.save_url, json={"body": MINE}, headers={"X-Opened": header}))
 
 
-def test_a_secret_is_never_shown():
+def test_a_secret_is_never_shown(monkeypatch):
+    from app import two_editors
     from app.two_editors import _NOT_TYPED
 
+    monkeypatch.setattr(two_editors, "sent_header", lambda name: "%70assword_hash:00000000,b%6Fdy:00000000")
+    assert two_editors.opened_marks() == {"body": "00000000"}
     assert all(_NOT_TYPED.search(name) for name in ("password_hash", "api_key", "webhook_secret", "reset_token"))
     assert not any(_NOT_TYPED.search(name) for name in ("body", "notes", "keywords", "minutes_motion_by"))

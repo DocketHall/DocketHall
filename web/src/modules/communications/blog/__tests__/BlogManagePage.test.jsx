@@ -72,6 +72,17 @@ describe('BlogManagePage', () => {
     await waitFor(() => expect(writes().map(([, o]) => JSON.parse(o.body))).toEqual([{ is_published: false }]));
   });
 
+  it('says which tags the server had sent, not the text that the form makes of them', async () => {
+    show();
+    fireEvent.click(await findRowAction('Edit post Trail update'));
+    fireEvent.change(await screen.findByLabelText(/^Tags/), { target: { value: 'Parks, Water' } });
+    fireEvent.submit(screen.getByLabelText(/^Tags/).closest('form'));
+    await waitFor(() => expect(writes()).toHaveLength(1));
+    const [[, sent]] = writes();
+    expect(JSON.parse(sent.body)).toEqual({ tags: 'Parks, Water' });
+    expect(sent.opened.tags).toEqual(['Parks']);
+  });
+
   it('sends only the changed field and leaves the item address after saving', async () => {
     show();
     fireEvent.click(await screen.findByRole('button', { name: 'Edit post Trail update' }));

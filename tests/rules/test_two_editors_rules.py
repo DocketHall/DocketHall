@@ -20,8 +20,8 @@ import typing
 
 from annotated_types import MaxLen
 from fastapi.routing import iter_route_contexts
-from pydantic import BaseModel
 from tests.support.call_graph import APP, reaches
+from tests.support.two_editors import EDITORS, OWN_FORMS, saved_by, sent_models
 from tests.support.web_source import WEB_SRC, source_files
 
 _LONG = 1000  # characters: a text that takes work to write
@@ -63,6 +63,10 @@ def _length(annotation, metadata=()) -> int:
     return max(inside, default=0) if typing.get_origin(annotation) not in (list, dict) else 0
 
 
+def _name_of(endpoint) -> str:
+    return f"{endpoint.__module__.removeprefix('app.').replace('.', '/')}.py:{endpoint.__name__}"
+
+
 def _long_texts() -> dict[str, set[str]]:
     """For every route that changes a record, the long texts that its body can hold."""
     from app.main import app
@@ -72,12 +76,11 @@ def _long_texts() -> dict[str, set[str]]:
         if not getattr(route, "methods", None) or not route.methods & {"PATCH", "PUT"}:
             continue
         endpoint = route.endpoint
-        models = [hint for hint in typing.get_type_hints(endpoint).values() if isinstance(hint, type) and issubclass(hint, BaseModel)]
         texts = {
-            name for model in models for name, field in model.model_fields.items()
+            name for model in sent_models(endpoint) for name, field in model.model_fields.items()
             if _length(field.annotation, tuple(field.metadata)) >= _LONG and not _ADDRESS.search(name)
         }
-        found[f"{endpoint.__module__.removeprefix('app.').replace('.', '/')}.py:{endpoint.__name__}"] = texts
+        found[_name_of(endpoint)] = texts
     return {name: texts for name, texts in found.items() if texts}
 
 
@@ -113,6 +116,18 @@ def test_the_server_compares_every_long_text_before_it_is_replaced():
     assert len(routes) > 40  # the search finds them
     unasked = {route: texts for route, texts in routes.items() if not reaches(route, "two_editors.py:ask_before_overwriting") and not reaches(route, "two_editors.py:ask_about")}
     assert unasked == {}, "save with update_row(), or call ask_before_overwriting() first"
+
+
+def test_every_editor_is_tried_with_two_people_and_with_awkward_values():
+    tried = {_name_of(saved_by(editor)) for editor in [*EDITORS.values(), *OWN_FORMS.values()]}
+    # The settings of a sign-in service are stored as one value, which no form marks.
+    assert _long_texts().keys() - tried == {"sso.py:update_o365_config"}, "add it to EDITORS in tests/support/two_editors.py"
+
+
+def test_a_form_marks_the_record_that_the_server_sent():
+    made_over = re.compile(r"\bopened\b\s*[=:]\s*\w*[pP]ayload\(|\bsetOpened\([^\n]*[pP]ayload\(")
+    wrong = [path.relative_to(WEB_SRC).as_posix() for path in source_files() if "__tests__" not in path.parts and made_over.search(path.read_text(encoding="utf-8"))]
+    assert wrong == [], "pass the record as it was loaded, not what the form makes of it: the server compares with the first"
 
 
 def test_every_form_says_what_it_had_opened():

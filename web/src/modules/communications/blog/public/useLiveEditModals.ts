@@ -98,7 +98,7 @@ export function useLiveEditModals({
       notify_subscribers: live || scheduled ? Boolean(post.notify_on_publish) : true,
       goLiveLabel,
     };
-    setPostModal({ ...form, original: postModalPayload(form) });
+    setPostModal({ ...form, original: postModalPayload(form), loaded: post });
   };
 
   const savePostModal = async (e: FormEvent) => {
@@ -117,7 +117,7 @@ export function useLiveEditModals({
         payload.notify_subscribers = false;
       }
       const saved = postModal.id
-        ? await api(`/api/blog/posts/${postModal.id}`, { method: 'PATCH', body: JSON.stringify(payload), opened: postModal.original })
+        ? await api(`/api/blog/posts/${postModal.id}`, { method: 'PATCH', body: JSON.stringify(payload), opened: postModal.loaded })
         : await api('/api/blog/posts', { method: 'POST', body: JSON.stringify(payload) });
       setPostModal(null);
       await loadFeed();
@@ -138,10 +138,10 @@ export function useLiveEditModals({
     setModalBusy(true);
     setModalErr('');
     try {
-      const opened = categoryModalPayload(catModal.original!);
+      const opened = catModal.original!;
       await api(`/api/blog/categories/${catModal.id}`, {
         method: 'PATCH',
-        body: JSON.stringify(changedFields(categoryModalPayload(catModal), opened)),
+        body: JSON.stringify(changedFields(categoryModalPayload(catModal), categoryModalPayload(opened))),
         opened,
       });
       setCatModal(null);

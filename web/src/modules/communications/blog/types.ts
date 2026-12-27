@@ -162,6 +162,8 @@ export interface PostModalForm extends PostModalFields {
   goLiveLabel?: string;
   /** What an edited post was opened with. */
   original?: Record<string, unknown>;
+  /** That post as the server sent it. */
+  loaded?: BlogPost;
 }
 
 export interface CategoryModalForm {

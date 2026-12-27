@@ -45,12 +45,15 @@ export function editedFields(base: FieldValues, form: FieldValues) {
 
 /**
  * Take newer server values into an open form while keeping whatever the user has
- * typed and not saved yet. `opened` is for the request that saves: what those fields held before.
+ * typed and not saved yet. `opened` is for the request that saves: what those fields held before. `sent` is what was
+ * just saved: from then on it is what the person had before them, also in a field they went on typing in.
  */
 export function rebaseEdit<F extends FieldValues>(
-  edit: { base: F; form: F; opened?: F }, nextBase: F,
+  edit: { base: F; form: F; opened?: F }, nextBase: F, sent: Partial<F> = {},
 ): { base: F; form: F; opened: F } {
-  const { base, form, opened = base } = edit;
+  const base = { ...edit.base, ...sent };
+  const opened = { ...(edit.opened ?? edit.base), ...sent };
+  const { form } = edit;
   // `openedAfterRefresh` gives a value for each field of `nextBase`.
   return { base: nextBase, form: { ...nextBase, ...editedFields(base, form) }, opened: openedAfterRefresh(form, base, opened, nextBase) as F };
 }

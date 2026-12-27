@@ -40,7 +40,7 @@ export function useSelectedRecord() {
     if (!updated?.id || selectedIdRef.current !== updated.id) return;
     setSelected(updated);
     setEdit((prev) => (prev
-      ? rebaseEdit({ ...prev, base: { ...prev.base, ...sent } }, recordToForm(updated))
+      ? rebaseEdit(prev, recordToForm(updated), sent)
       : prev));
   }, []);
 

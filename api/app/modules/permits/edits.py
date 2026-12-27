@@ -134,17 +134,23 @@ def _ask_before_overwriting(conn: Conn, body: PermitPatchIn, cur: dict) -> None:
         (body.custom_data, cur["custom_data"], clean_custom_data), (body.planning_data, cur["planning_data"], clean_planning_data),
     ):
         if sent is not None:
-            stored |= clean(saved)
-            changes |= clean(sent)
-    ask_about(conn, stored, changes, ("permits", cur["permit_number"]))
+            stored |= saved or {}
+            changes |= {name: value for name, value in clean(sent).items() if name in sent}
+    ask_about(conn, stored, changes, ("permits", cur["permit_number"]), row="permits")
+
+
+def _with_answers(saved: dict | None, sent: dict | None) -> dict | None:
+    """All answers after this save. One that was not sent stays: somebody else may have given it since the form was opened."""
+    return None if sent is None else {**(saved or {}), **sent}
 
 
 def save_permit_fields(conn: Conn, permit_id: int, body: PermitPatchIn, cur: dict, user: dict) -> None:
     """Write the edited columns. The caller holds the permit's row lock."""
     check_changed_details(body, cur)
     _ask_before_overwriting(conn, body, cur)
-    if body.planning_data is not None:
-        _check_hearing_dates(conn, clean_planning_data(body.planning_data), clean_planning_data(cur["planning_data"]))
+    custom, planning = _with_answers(cur["custom_data"], body.custom_data), _with_answers(cur["planning_data"], body.planning_data)
+    if planning is not None:
+        _check_hearing_dates(conn, clean_planning_data(planning), clean_planning_data(cur["planning_data"]))
     next_cid, next_cname, next_clicense = next_contractor_link(conn, body, cur, user)
     exp_clause, exp_params = _expiry_assignment(body.expires_at)
     email_changed = body.applicant_email is not None and body.applicant_email != (cur.get("applicant_email") or "")
@@ -208,8 +214,8 @@ def save_permit_fields(conn: Conn, permit_id: int, body: PermitPatchIn, cur: dic
             body.project_description.strip() if body.project_description is not None else None,
             body.estimated_value.strip() if body.estimated_value is not None else None,
             body.project_name.strip() if body.project_name is not None else None,
-            json.dumps(clean_custom_data(body.custom_data)) if body.custom_data is not None else None,
-            json.dumps(clean_planning_data(body.planning_data)) if body.planning_data is not None else None,
+            json.dumps(clean_custom_data(custom)) if custom is not None else None,
+            json.dumps(clean_planning_data(planning)) if planning is not None else None,
             user["username"],
             *exp_params,
             permit_id,

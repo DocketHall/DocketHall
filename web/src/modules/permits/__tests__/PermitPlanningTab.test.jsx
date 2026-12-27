@@ -74,7 +74,7 @@ describe('the statutory review clock', () => {
 });
 
 describe('planning case details', () => {
-  it('sends the whole case, so that nothing already recorded is lost', async () => {
+  it('sends what was changed and leaves the rest of the case alone', async () => {
     serve({ [`PATCH ${SAVE}`]: saved });
     show({ ...permit, planning_data: { ...planning, agenda_backlog_id: 9 } });
     type('Application Complete Date (Starts 60-Day Clock)', '2026-03-05');
@@ -96,7 +96,6 @@ describe('planning case details', () => {
         complete_date: '2026-03-05', extended_60_days: true, extension_notice_date: '2026-04-15', zoning_district: 'R-2', neighbor_notice_sent_date: '2026-03-11',
         planning_commission_date: '2026-04-02', public_hearing_date: '2026-04-09', council_hearing_date: '2026-04-21', conditions_of_approval: 'Plant two hedges',
         hearing_time: '18:30', hearing_place: 'Town Hall', hearing_comments_to: 'PO Box 1',
-        abutting_owners: planning.abutting_owners, agenda_backlog_id: 9,
       },
     }]);
   });

@@ -199,7 +199,7 @@ export default function SpotPeriodsPanel({ maps, periods, onChange }: { maps: St
                     <td>
                       <RowActions label={`More actions for ${p.name}`}>
                       <PageLinks path={reservePath(p.link_name)} name={p.name} />
-                      <button type="button" className="btn sm" aria-label={`Edit ${p.name}`} onClick={() => { setEditing(p.id); setOpened(periodPayload(toForm(p))); setForm(toForm(p)); setError(null); }}>Edit</button>
+                      <button type="button" className="btn sm" aria-label={`Edit ${p.name}`} onClick={() => { setEditing(p.id); setOpened(p); setForm(toForm(p)); setError(null); }}>Edit</button>
                       <BusyButton className="btn sm" busy={busy} aria-label={`Copy ${p.name} to next year`} onClick={() => run(() => api(`${BASE}/periods/${p.id}/copy`, { method: 'POST' }), 'Copied. Review it, then turn it on.')}>Copy to next year</BusyButton>
                       <BusyButton className="btn sm danger" busy={busy} aria-label={`Delete ${p.name}`} onClick={() => run(() => api(`${BASE}/periods/${p.id}`, { method: 'DELETE' }), 'Deleted')}>Delete</BusyButton>
                     </RowActions>

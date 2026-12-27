@@ -73,10 +73,10 @@ export default function DocumentTemplatesCard() {
                     setErr('');
                     setMsg('');
                     try {
-                      const opened = templatePayload(editing.original);
+                      const opened = editing.original;
                       await api(`/api/agendas/doc-templates/${t.id}`, {
                         method: 'PATCH',
-                        body: JSON.stringify(changedFields(templatePayload(editing), opened)),
+                        body: JSON.stringify(changedFields(templatePayload(editing), templatePayload(opened))),
                         opened,
                       });
                       setEditing(null);

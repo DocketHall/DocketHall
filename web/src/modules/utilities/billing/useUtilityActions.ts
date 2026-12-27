@@ -29,10 +29,10 @@ export function useUtilityActions(data: ReturnType<typeof useUtilityData>) {
     setSettingsSaveError(null);
     setSavingSettings(true);
     try {
-      const opened = settingsPayload(savedSettings!);
+      const opened = savedSettings!;
       const saved = await api<Partial<UtilitySettings>>('/api/utilities/settings', {
         method: 'PUT',
-        body: JSON.stringify(changedFields(settingsPayload(settings), opened)),
+        body: JSON.stringify(changedFields(settingsPayload(settings), settingsPayload(opened))),
         opened,
       });
       const loaded = { ...EMPTY_SETTINGS, ...saved };

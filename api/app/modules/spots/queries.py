@@ -16,6 +16,7 @@
 """The SQL behind the spot reservation screens. The rules are in layout, periods, buying and staff_orders."""
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import datetime, timedelta
 
 from psycopg.types.json import Jsonb
@@ -189,8 +190,8 @@ def insert_period(conn: Conn, values: dict) -> int:
     return insert_row(conn, "spot_periods", values)["id"]
 
 
-def update_period(conn: Conn, period_id: int, values: dict) -> None:
-    update_row(conn, "spot_periods", values, {"id": period_id})
+def update_period(conn: Conn, period_id: int, values: dict, *, shown: Callable[[Row], dict]) -> None:
+    update_row(conn, "spot_periods", values, {"id": period_id}, shown=shown)
 
 
 def set_period_maps(conn: Conn, period_id: int, ids: list[int]) -> None:

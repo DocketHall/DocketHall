@@ -16,6 +16,7 @@
 """Agenda, item and council submission queries, shared by the staff screens and the assistant."""
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import date
 
 from psycopg.types.json import Jsonb
@@ -34,10 +35,10 @@ def _item_where(item_id: int, agenda_id) -> dict:
     return {"id": item_id} if agenda_id is _ANY_AGENDA else {"id": item_id, "agenda_id": agenda_id}
 
 
-def save_agenda_settings(conn: Conn, changes: dict) -> None:
+def save_agenda_settings(conn: Conn, changes: dict, *, shown: Callable[[Row], dict]) -> None:
     """Write only the named columns. Keys come from the request models, never from raw input."""
     if changes:
-        upsert_row(conn, "agenda_preferences", "id", {"id": 1, **changes, "updated_at": NOW})
+        upsert_row(conn, "agenda_preferences", "id", {"id": 1, **changes, "updated_at": NOW}, shown=shown)
 
 
 def insert_agenda(conn: Conn, values: dict, returning: str = "id") -> Row:

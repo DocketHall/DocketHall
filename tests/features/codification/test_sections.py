@@ -264,7 +264,7 @@ def test_a_pdf_does_not_replace_text_that_changed_meanwhile_without_a_question(a
         "files": {"file": ("x.pdf", small_pdf(), "application/pdf")},
     }
     asked = question(admin_client.post(**sent, data={"replace_text": "true"}))
-    assert asked["key"] == "overwrite" and "Body now says: “Newer text.”" in asked["because"]
+    assert asked["key"].startswith("overwrite code_sections") and "Body now says: “Newer text.”" in asked["because"]
     assert db_section(sec["id"])["body"] == "Newer text."
     ok(agree(admin_client, "POST", **sent, data={"replace_text": "false"}, reason="Test upload"))  # keeps the text, so nothing is lost
     assert db_section(sec["id"])["body"] == "Newer text."
@@ -278,7 +278,7 @@ def test_applying_a_split_to_text_that_changed_meanwhile_asks_first(admin_client
         url = f"/api/codification/sections/{sec['id']}/{action}"
         ok(admin_client.post(url, json={"body": body}, headers=opened({"body": body})))  # only a preview
         asked = question(admin_client.post(f"{url}?apply=true", json={"body": body}, headers=opened({"body": body})))
-        assert asked["key"] == "overwrite" and "Body now says: “Newer text.”" in asked["because"]
+        assert asked["key"].startswith("overwrite code_sections") and "Body now says: “Newer text.”" in asked["because"]
     assert db_section(sec["id"])["body"] == "Newer text."
     out = agree(admin_client, "POST", f"/api/codification/sections/{sec['id']}/split?apply=true", json={"body": body}).json()
     assert out["applied"] is True

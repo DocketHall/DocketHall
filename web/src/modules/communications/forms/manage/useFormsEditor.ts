@@ -169,8 +169,8 @@ export function useFormsEditor(
       // editingForm is set together with editingId.
       const payload = draftPayload({ ...formDraft, fields: nextFields });
       if (editingId) {
-        const opened = draftPayload(formToDraft(editingForm!));
-        await api(`/api/forms/${editingId}`, { method: 'PATCH', body: JSON.stringify(changedFields(payload, opened)), opened });
+        const opened = editingForm!;
+        await api(`/api/forms/${editingId}`, { method: 'PATCH', body: JSON.stringify(changedFields(payload, draftPayload(formToDraft(opened)))), opened });
         showToast('Form updated', 'ok');
       } else {
         await api('/api/forms', { method: 'POST', body: JSON.stringify(payload) });

@@ -64,6 +64,29 @@ def load_settings(conn: Conn) -> dict:
     }
 
 
+def permit_type_dict(r: Row) -> dict:
+    """A category of the catalog, as every screen gets it."""
+    return {
+        "id": r["id"],
+        "name": r["name"],
+        "description": r["description"],
+        "sort_order": r["sort_order"],
+        "is_active": bool(r["is_active"]),
+        "kind": r["kind"] or "construction",
+        "expiration_rule": r["expiration_rule"] or "none",
+        "required_fields": list(r["required_fields"]) if isinstance(r["required_fields"], list) else ["property_address"],
+        "custom_fields": list(r["custom_fields"]) if isinstance(r["custom_fields"], list) else [],
+        "workflow_template": effective_workflow_template(r["workflow_template"]),
+        "pricing_mode": r["pricing_mode"] or "quote_required",
+        "base_fee_cents": r["base_fee_cents"],
+        "state_surcharge_cents": int(r["state_surcharge_cents"] or 0),
+        "auto_issue_on_payment": bool(r["auto_issue_on_payment"]),
+        "requires_as_built": bool(r["requires_as_built"]),
+        "as_built_requirements_text": r["as_built_requirements_text"] or "",
+        "as_built_approver_role": r["as_built_approver_role"] or "city_engineer",
+    }
+
+
 def load_catalog(conn: Conn, active_only: bool) -> dict:
     where = sql.SQL("WHERE is_active = TRUE ") if active_only else sql.SQL("")
     t_rows = conn.execute(
@@ -83,28 +106,7 @@ def load_catalog(conn: Conn, active_only: bool) -> dict:
             "FROM permit_uses {}ORDER BY sort_order ASC, name ASC"
         ).format(where)
     ).fetchall()
-    types = [
-        {
-            "id": r["id"],
-            "name": r["name"],
-            "description": r["description"],
-            "sort_order": r["sort_order"],
-            "is_active": bool(r["is_active"]),
-            "kind": r["kind"] or "construction",
-            "expiration_rule": r["expiration_rule"] or "none",
-            "required_fields": list(r["required_fields"]) if isinstance(r["required_fields"], list) else ["property_address"],
-            "custom_fields": list(r["custom_fields"]) if isinstance(r["custom_fields"], list) else [],
-            "workflow_template": effective_workflow_template(r["workflow_template"]),
-            "pricing_mode": r["pricing_mode"] or "quote_required",
-            "base_fee_cents": r["base_fee_cents"],
-            "state_surcharge_cents": int(r["state_surcharge_cents"] or 0),
-            "auto_issue_on_payment": bool(r["auto_issue_on_payment"]),
-            "requires_as_built": bool(r["requires_as_built"]),
-            "as_built_requirements_text": r["as_built_requirements_text"] or "",
-            "as_built_approver_role": r["as_built_approver_role"] or "city_engineer",
-        }
-        for r in t_rows
-    ]
+    types = [permit_type_dict(r) for r in t_rows]
 
     comes_with_purchase = permit_types_sold_by_modules(conn)
     for t in types:

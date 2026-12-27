@@ -591,12 +591,22 @@ describe('staff actions', () => {
     const catalog = { '/api/permits/public/catalog': { types: [{ id: 1, custom_fields: [{ key: 'depth', section: '', label: 'Depth', type: 'text', required: false, help_text: '' }] }] } };
     const answered = { ...settled, permit_type_id: 1, custom_data: { depth: '4 ft', lot: 'corner' } };
 
-    it('saves every answer, not only the changed one', async () => {
+    it('saves only the changed answer, and says what each answer was', async () => {
       await show(answered, { ...catalog, [`PATCH ${PERMIT}`]: patched(answered) });
       fireEvent.change(screen.getByDisplayValue('4 ft'), { target: { value: '6 ft' } });
       click('Save Form Responses');
       await message('Application form responses saved');
-      expect(sentBodies(mockApi, 'PATCH', PERMIT)).toEqual([{ custom_data: { depth: '6 ft', lot: 'corner' } }]);
+      expect(sentBodies(mockApi, 'PATCH', PERMIT)).toEqual([{ custom_data: { depth: '6 ft' } }]);
+      expect(apiCalls(mockApi, 'PATCH', PERMIT)[0][1].opened).toEqual({ depth: '4 ft', lot: 'corner' });
+    });
+
+    it('says that a question without an answer was empty', async () => {
+      const blank = { ...answered, custom_data: {} };
+      await show(blank, { ...catalog, [`PATCH ${PERMIT}`]: patched(blank) });
+      fireEvent.change(await screen.findByLabelText('Depth'), { target: { value: '6 ft' } });
+      click('Save Form Responses');
+      await message('Application form responses saved');
+      expect(apiCalls(mockApi, 'PATCH', PERMIT)[0][1].opened).toEqual({ depth: '' });
     });
 
     it('keeps the answers when saving is refused', async () => {

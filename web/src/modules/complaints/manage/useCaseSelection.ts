@@ -36,7 +36,7 @@ export function useCaseSelection() {
     if (!updated?.id || selectedIdRef.current !== updated.id) return;
     setSelected(updated);
     setEdit((prev) => (prev
-      ? rebaseEdit({ ...prev, base: { ...prev.base, ...sent } }, caseToForm(updated))
+      ? rebaseEdit(prev, caseToForm(updated), sent)
       : prev));
   }, []);
 
