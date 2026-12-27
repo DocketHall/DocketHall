@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isExternalHttpUrl, safeAppRedirectPath, safeHttpUrl, sameSiteImageSrc } from '../safeUrl.js';
-import { buildPermitPaymentUrl } from '../paymentUrl.js';
+import { buildPaymentUrl } from '../paymentUrl.js';
 
 describe('sameSiteImageSrc', () => {
   it.each([
@@ -38,8 +38,8 @@ describe('safeHttpUrl', () => {
     expect(isExternalHttpUrl('https://example.com/\nfoo')).toBe(false);
   });
 
-  it('prevents buildPermitPaymentUrl from returning javascript: URLs', () => {
-    expect(buildPermitPaymentUrl('javascript:alert(1)', { permit_number: 'P-1' })).toBe('');
+  it('prevents buildPaymentUrl from returning javascript: URLs', () => {
+    expect(buildPaymentUrl('javascript:alert(1)', 'P-1', 100)).toBe('');
   });
 
   it('allows returning to the email confirmation, and nothing else on the home page', () => {

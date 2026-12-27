@@ -79,7 +79,7 @@ def say_received(res: dict, *, conn: Conn) -> None:
     )
 
 
-def _pay_online_line(conn: Conn, number: str, owed: str) -> str:
+def _pay_online_line(conn: Conn, number: str, cents: int) -> str:
     """How to pay online, or "" where the city offers no way that this email can point to."""
     stripe = stripe_api.load_stripe_row(conn)
     if stripe["enabled"] and stripe["has_secret_key"] and not stripe_api.key_rejected(conn):
@@ -89,8 +89,8 @@ def _pay_online_line(conn: Conn, number: str, owed: str) -> str:
             f"- Online: open the page linked below. Under 'Check Existing Reservation Status', enter {number}, "
             "select Check Status, then select Pay Rental Fee Online.\n"
         )
-    page = build_external_payment_url(stripe["external_payment_url"], {"permit_number": number, "fee_amount": owed})
-    return f"- Online: open {page} and check that the amount is {owed} and the reference number is {number}.\n" if page else ""
+    page = build_external_payment_url(stripe["external_payment_url"], number, cents)
+    return f"- Online: open {page} and check that the amount is {format_cents(cents)} and the reference number is {number}.\n" if page else ""
 
 
 def _how_to_pay(conn: Conn, res: dict) -> str:
@@ -98,9 +98,9 @@ def _how_to_pay(conn: Conn, res: dict) -> str:
     cents = parse_fee_cents(res["fee_amount"])
     if res["status"] != "approved" or res["payment_status"] != "unpaid" or not cents:
         return ""
-    number, owed = res["reservation_number"], format_cents(cents)
+    number = res["reservation_number"]
     return (
-        f"\n\nHow to pay {owed}:\n{_pay_online_line(conn, number, owed)}"
+        f"\n\nHow to pay {format_cents(cents)}:\n{_pay_online_line(conn, number, cents)}"
         f"- In person or by mail: contact {city_hall(conn)} and give reservation number {number}."
     )
 

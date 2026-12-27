@@ -60,9 +60,9 @@ export interface UnpaidItem {
   item_type: string;
   item_id: number;
   label: string;
-  fee_amount: string;
+  amount_cents: number;
   bill_type?: string;
-  reference_number?: string;
+  reference_number: string;
   detail?: string;
   service_address?: string;
   view: { label: string; to?: string; tab?: string; href?: string };

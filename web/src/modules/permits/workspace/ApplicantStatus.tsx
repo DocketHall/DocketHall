@@ -22,7 +22,8 @@ import BusyButton from '../../../core/BusyButton.jsx';
 import { formatStatusLabel } from '../../../core/StatusBadge.jsx';
 import { formatDateOnly } from '../../../core/api.js';
 import { permitExpiryInfo } from '../MyPermitsPage.jsx';
-import { buildPermitPaymentUrl } from '../../../core/paymentUrl.js';
+import { buildPaymentUrl } from '../../../core/paymentUrl.js';
+import { owedCents } from '../permitFees.js';
 import { UNPAYABLE_STATUSES } from '../statuses.js';
 import type { PermitDetail } from '../detailTypes.js';
 
@@ -69,7 +70,7 @@ function PayFee({ permit, paymentsEnabled, externalPayUrl, payInstructions, amou
         <div className="gap-around">
           <a
             className="btn sm primary"
-            href={buildPermitPaymentUrl(externalPayUrl, permit)}
+            href={buildPaymentUrl(externalPayUrl, permit.permit_number, owedCents(permit))}
             target="_blank"
             rel="noreferrer"
           >

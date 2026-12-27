@@ -16,7 +16,6 @@
  */
 
 import { OPEN_BILL_STATUSES, remainingCents } from '../billPayments.js';
-import { formatCents } from '../money.js';
 
 import type { AccountPart } from '../componentTypes.js';
 import type { AccountData, UnpaidItem } from './types.js';
@@ -31,7 +30,7 @@ const billItems = (data: AccountData): UnpaidItem[] => (data.bills || [])
     reference_number: b.reference_number,
     label: `${b.bill_type.toUpperCase()} ${b.reference_number}`,
     detail: b.description || b.service_address || (b.account_number ? `Account ${b.account_number}` : ''),
-    fee_amount: `${formatCents(remainingCents(b))}`,
+    amount_cents: remainingCents(b),
     service_address: b.service_address || '',
     view: { label: 'View / Pay', href: b.reference_number ? `/pay?ref=${encodeURIComponent(b.reference_number)}` : '/pay' },
   }));

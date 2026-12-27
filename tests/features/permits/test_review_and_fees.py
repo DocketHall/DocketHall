@@ -169,15 +169,6 @@ def test_refund_corrects_a_payment_and_cannot_exceed_it(admin_client):
     assert (out["fee_summary"]["balance_due_cents"], out["payment_status"]) == (4500, "unpaid")
 
 
-def test_external_payment_link_asks_for_the_remaining_balance():
-    from app.modules.permits.notices import build_external_payment_url
-
-    base = "https://secure.cpteller.com/terminal/portal/?op=X"
-    summary = {"fees_assessed_cents": 12000, "balance_due_cents": 2050}
-    assert "Amount=20.50" in build_external_payment_url(base, {"fee_amount": "$120.00", "fee_summary": summary})
-    assert "Amount=120.00" in build_external_payment_url(base, {"fee_amount": "$120.00"})
-
-
 # ------------------------------------------------------------------ status rules
 def test_issued_permit_can_be_edited_after_the_contractor_lapses(admin_client):
     ctr = _contractor(admin_client, insurance_expires_at=NEXT_YEAR)

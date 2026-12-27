@@ -220,10 +220,7 @@ def _seconds_left(order: Row) -> int:
 
 def _payment_url(base_url: str, order: Row) -> str:
     """The city's payment page, with this order's amount and reference number where that page takes them."""
-    return build_external_payment_url(base_url, {
-        "permit_number": order["order_number"],
-        "fee_amount": f"${order['total_cents'] / 100:,.2f}",
-    })
+    return build_external_payment_url(base_url, order["order_number"], order["total_cents"])
 
 
 def _order_dict(conn: Conn, number: str) -> dict:

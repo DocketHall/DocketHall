@@ -85,6 +85,7 @@ describe('reviewing a permit', () => {
     parcel_id: 'P-100',
     fee_amount: '$150.00',
     payment_status: 'unpaid',
+    fee_summary: { balance_due_cents: 15000 },
     assigned_to: '',
     review_notes: '',
     created_at: '2026-12-01T10:00:00Z',

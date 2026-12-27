@@ -265,13 +265,6 @@ def test_brackets_that_are_not_brackets_give_the_default_ones():
     assert normalize_valuation_brackets(["nonsense"]) == DEFAULT_VALUATION_BRACKETS
 
 
-def test_a_permit_with_nothing_left_on_its_ledger_has_nothing_to_pay():
-    from app.modules.permits.fees import has_payable_fee
-
-    settled = {"fees_assessed_cents": 10000, "balance_due_cents": 0}
-    assert not has_payable_fee({"payment_status": "unpaid", "fee_amount": "$100.00", "fee_summary": settled})
-
-
 @pytest.mark.parametrize(("permit_status", "entry_status"), [("paid", "unpaid"), ("waived", "waived"), ("unpaid", "unpaid"), ("odd", "unpaid")])
 def test_a_quoted_fee_keeps_whether_it_was_waived(permit_status, entry_status):
     from app.modules.permits.fees import with_quoted_fee

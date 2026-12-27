@@ -120,16 +120,6 @@ def remove_quoted_fee_entry(conn: Conn, permit_id: int) -> None:
     )
 
 
-def has_payable_fee(permit: dict) -> bool:
-    """Return True when the permit is unpaid and has a positive dollar balance."""
-    if (permit.get("payment_status") or "unpaid") != "unpaid":
-        return False
-    summary = permit.get("fee_summary") or {}
-    if summary.get("fees_assessed_cents"):
-        return int(summary.get("balance_due_cents") or 0) > 0
-    return parse_fee_cents(permit.get("fee_amount") or "") > 0
-
-
 def _sum_ledger(entries) -> Counter[str]:
     """Cents by entry type. A waived fee line also counts as a waiver."""
     totals: Counter[str] = Counter()

@@ -61,3 +61,9 @@ def test_an_amount_is_typed_in_a_field_that_keeps_what_was_typed():
 @pytest.mark.parametrize("pattern", ["amount_dollars: float", "amount: float = Body"])
 def test_no_request_takes_dollars_as_a_binary_number(pattern):
     assert _places(API, (".py",), re.escape(pattern), set()) == [], "Use TypedCents from app/bounded_types.py"
+
+
+def test_a_payment_page_is_opened_only_with_an_amount_in_cents():
+    """Reading the amount out of a text left it off for "$100 + $50 deposit" and took a part payment off twice."""
+    assert _places(API, (".py",), r"cpteller\.com\"", {"payment_links.py"}) == [], "Use build_external_payment_url()"
+    assert _places(WEB, (".ts", ".tsx"), r"cpteller\.com'", {"core/paymentUrl.ts"}) == [], "Use buildPaymentUrl()"

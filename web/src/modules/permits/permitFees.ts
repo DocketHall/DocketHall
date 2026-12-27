@@ -1,6 +1,8 @@
-import { isOneAmount, moneyText } from '../../core/money.js';
+import { formatCents, isOneAmount, moneyText } from '../../core/money.js';
 import { formatMoney } from '../../core/api.js';
 import type { CatalogType, CatalogUse } from './types.js';
+
+interface Owing { fee_summary?: { balance_due_cents?: number } | null }
 
 type FeeType = Partial<Pick<CatalogType, 'pricing_mode' | 'base_fee_cents' | 'state_surcharge_cents'>> | null | undefined;
 type FeeUse = Partial<Pick<CatalogUse, 'upfront_fee_cents' | 'escrow_cents' | 'fee_amount'>> | null | undefined;
@@ -30,3 +32,9 @@ export function applicationFeeText(type?: FeeType, use?: FeeUse) {
 export function projectValueProblem(text: string) {
   return isOneAmount(text) ? '' : 'Enter one amount, such as $15,000, or leave it empty';
 }
+
+/** What the applicant still owes in fees, in cents. The server works it out, with a quoted fee and whatever was paid. */
+export const owedCents = (permit: Owing) => permit.fee_summary?.balance_due_cents || 0;
+
+/** The same as "$40.00", or "" when nothing is due. */
+export const amountDue = (permit: Owing) => (owedCents(permit) > 0 ? formatCents(owedCents(permit)) : '');

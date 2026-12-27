@@ -39,13 +39,13 @@ describe('payment links and contractor view', () => {
     external_payment_url: 'https://secure.cpteller.com/terminal/portal/?op=DEMO_PORTAL_OP',
     counts: { unpaid_items: 2, open_permits: 1, total_permits: 1, upcoming_inspections: 0, open_complaints: 1, total_complaints: 1 },
     permits: [
-      { id: 42, permit_number: 'PRM-2026-0042', permit_type_name: 'Fence', property_address: '10 Oak St', payment_status: 'unpaid', fee_amount: '$120.00' },
+      { id: 42, permit_number: 'PRM-2026-0042', permit_type_name: 'Fence', property_address: '10 Oak St', payment_status: 'unpaid', fee_amount: '$120.00', fee_summary: { balance_due_cents: 12000 } },
     ],
     reservations: [
-      { id: 5, reservation_number: 'RES-2026-0005', facility_name: 'Pavilion', event_date: '2026-08-01', status: 'confirmed', payment_status: 'unpaid', fee_amount: '$50.00' },
+      { id: 5, reservation_number: 'RES-2026-0005', facility_name: 'Pavilion', event_date: '2026-08-01', status: 'confirmed', payment_status: 'unpaid', fee_amount: '$50.00 + $100.00 deposit' },
     ],
     bills: [
-      { id: 9, bill_type: 'citation', reference_number: 'CIT-2026-0009', description: 'Parking', payment_status: 'unpaid', amount_due: '$35.00', service_address: '10 Oak St' },
+      { id: 9, bill_type: 'citation', reference_number: 'CIT-2026-0009', description: 'Parking', payment_status: 'partial', amount_due: '$59.90', amount_paid: '$40.10', service_address: '10 Oak St' },
     ],
     complaints: [{ id: 1, complaint_number: 'CMP-1' }],
     inspections: [],
@@ -83,8 +83,9 @@ describe('payment links and contractor view', () => {
     // Pre-filled CPTeller Pay Online links exist when Stripe is disabled
     const payLinks = screen.getAllByRole('link', { name: /^Pay Online/i });
     expect(payLinks.length).toBe(3);
-    expect(payLinks[0].getAttribute('href')).toContain('Comments=PRM-2026-0042');
-    expect(payLinks[2].getAttribute('href')).toContain('Comments=CIT-2026-0009');
+    expect(payLinks[0].getAttribute('href')).toContain('Comments=PRM-2026-0042&Amount=120.00');
+    expect(payLinks[1].getAttribute('href')).toContain('Comments=RES-2026-0005&Amount=150.00');
+    expect(payLinks[2].getAttribute('href')).toContain('Comments=CIT-2026-0009&Amount=19.80');
   });
 
   it('renders standalone Contractor Registration view when initialTab=contractor', async () => {

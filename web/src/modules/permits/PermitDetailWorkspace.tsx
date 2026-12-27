@@ -19,7 +19,7 @@
 import React from 'react';
 import { useFeature } from '../../core/features.js';
 import { useToast } from '../../core/toast.jsx';
-import { payableAmount } from '../../core/paymentUrl.js';
+import { amountDue as amountDueOn } from './permitFees.js';
 import ApplicantChangesPanel from './ApplicantChangesPanel.jsx';
 import PermitNextStep from './PermitNextStep.jsx';
 import { outstandingReviewTags } from './tabs/PermitWorkflowTab.jsx';
@@ -76,7 +76,7 @@ export default function PermitDetailWorkspace({ permit, me, isManager = false, i
   const { sendReviewOpen, setSendReviewOpen } = drafts;
 
   // A draft's fee is payable once the application is submitted.
-  const amountDue = permit.status === 'draft' ? '' : payableAmount(permit);
+  const amountDue = amountDueOn(permit);
   const outstandingTags = outstandingReviewTags(permit);
   const readyForCloseout = (
     isManager

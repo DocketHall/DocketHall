@@ -42,9 +42,10 @@ def test_emails_show_money(admin_client, api_app, monkeypatch):
     from app.modules.permits.notices import payment_request_text, received_text
 
     sent = collect(monkeypatch)
+    owes = {"fee_summary": {"balance_due_cents": 120000}, "missing_documents": []}
     ways = {"payable": True, "stripe_enabled": True, "pay_url": "", "instructions": ""}
-    assert "$1,200.00" in payment_request_text({"fee_amount": "1200"}, ways)
-    assert "Fee Amount: $1,200.00\n" in received_text({"fee_amount": "1200", "missing_documents": []}, ways)
+    assert "$1,200.00" in payment_request_text(owes, ways)
+    assert "Fee Amount: $1,200.00\n" in received_text(owes, ways)
 
     applicant = sign_up(api_app)
     permit = make_permit(admin_client, applicant, fee="")

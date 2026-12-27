@@ -22,6 +22,7 @@ import type { AccountData, UnpaidItem } from './types.js';
 import { api } from '../api.js';
 import { confirmPayment } from '../billPayments.js';
 import { saveKnownContact } from '../contactPrefill.js';
+import { formatCents } from '../money.js';
 import { changedFields, formPayload } from '../formFields.js';
 import { safeHttpUrl } from '../safeUrl.js';
 import { useToast } from '../toast.jsx';
@@ -36,7 +37,7 @@ export function useAccountActions({ data, load, profile }: {
   const [payingKey, setPayingKey] = useState('');
 
   const handlePayOnline = async (item: UnpaidItem) => {
-    if (!(await confirmPayment(item.label, item.fee_amount))) return;
+    if (!(await confirmPayment(item.label, formatCents(item.amount_cents)))) return;
     setPayingKey(item.key);
     try {
       const res = await api('/api/payments/checkout', {

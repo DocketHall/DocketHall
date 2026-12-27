@@ -17,13 +17,12 @@
 import logging
 from fastapi import HTTPException, Request
 
-from ...money import money_text
+from ...money import format_cents
 from ... import tenancy
 from ...payment_links import build_external_payment_url
 from ...db import pool
 from ...mail import send_direct_email, send_notification_email
 from ...stripe_api import get_external_payment_url, key_rejected, load_stripe_row
-from .fees import has_payable_fee
 from .loading import load_settings
 from ... import mail
 from ... import rate_limit
@@ -116,11 +115,12 @@ def notify_permit_staff(
 
 
 def build_payment_context(conn: Conn, permit: dict) -> dict:
-    """Gather payment link/instructions for an unpaid permit with a known fee."""
-    if not has_payable_fee(permit):
+    """The payment link and instructions for a permit that owes a known fee."""
+    cents = permit["fee_summary"]["balance_due_cents"]
+    if cents <= 0:
         return {"payable": False, "pay_url": "", "stripe_enabled": False, "instructions": ""}
     settings = load_settings(conn)
-    pay_url = build_external_payment_url(settings.get("payment_url", ""), permit)
+    pay_url = build_external_payment_url(settings.get("payment_url", ""), permit["permit_number"], cents)
     stripe_enabled = card_payments_on(conn)
     return {
         "payable": True,
@@ -146,11 +146,8 @@ def emailed_instructions(conn: Conn, settings: dict, *, card_payments: bool) -> 
     return (settings.get("payment_instructions") or "").strip()
 
 
-def _payment_amount_text(permit: dict) -> str:
-    summary = permit.get("fee_summary") or {}
-    if summary.get("payments_cents") or summary.get("waivers_cents"):
-        return f"${int(summary.get('balance_due_cents') or 0) / 100:,.2f}"
-    return money_text(permit.get("fee_amount"))
+def _amount_due(permit: dict) -> str:
+    return format_cents(permit["fee_summary"]["balance_due_cents"])
 
 
 def _payment_instruction_lines(pay_ctx: dict) -> list[str]:
@@ -170,14 +167,14 @@ def payment_request_text(permit: dict, pay_ctx: dict) -> str:
     """A payment request to include in another applicant email, or "" when nothing is payable."""
     if not pay_ctx.get("payable"):
         return ""
-    return "\n\n".join([f"Amount due: {_payment_amount_text(permit)}", *_payment_instruction_lines(pay_ctx)])
+    return "\n\n".join([f"Amount due: {_amount_due(permit)}", *_payment_instruction_lines(pay_ctx)])
 
 
 def received_text(permit: dict, pay_ctx: dict) -> str:
     """What follows "we received your application": its fee and how to pay it, what is still needed and what to do next."""
     text = ""
     if pay_ctx["payable"]:
-        text += f"\n\nFee Amount: {money_text(permit['fee_amount'])}\n"
+        text += f"\n\nFee Amount: {_amount_due(permit)}\n"
         if pay_ctx["stripe_enabled"]:
             text += "Pay by card on the permit's page."
         elif pay_ctx["pay_url"]:
@@ -206,14 +203,13 @@ def send_permit_payment_request(
     permit: dict,
     pay_ctx: dict,
     *,
-    balance_due_text: str = "",
     conn: Conn | None = None,
 ) -> bool:
     """Email a payment request to the applicant when a payable fee is set. Answers whether it was emailed."""
     if not applicant_email or not pay_ctx.get("payable"):
         return False
     pnum = permit.get("permit_number") or f"#{permit.get('id')}"
-    amt_label = balance_due_text or _payment_amount_text(permit)
+    amt_label = _amount_due(permit)
     lines = [
         f"A fee of {amt_label} has been assessed for your permit application {pnum} "
         f"({permit.get('permit_type_name', '')} — {permit.get('permit_use_name', '')}) "

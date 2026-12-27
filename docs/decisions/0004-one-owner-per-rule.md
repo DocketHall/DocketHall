@@ -57,6 +57,7 @@ A rule is written once, on the server where that is possible, and everything els
 | What a permit charges, received and still asks for | `permit_fee_totals` in `api/app/modules/permits/fees.py` |
 | What a bill still asks for, and which statuses are open | `api/app/payments/bill_status.py` |
 | Reading and writing a dollar amount | `api/app/money.py`; in the browser `web/src/core/money.ts` |
+| The city's own payment page, with what is owed filled in | `api/app/payment_links.py`; in the browser `web/src/core/paymentUrl.ts` |
 | Billed, collected and outstanding in the accounting report | Whoever keeps the record, as a `LedgerLine` (`api/app/payable.py`); the report only adds up |
 
 When you change a rule:

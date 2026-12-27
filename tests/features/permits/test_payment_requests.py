@@ -25,43 +25,18 @@ from tests.support.permits import catch_mail
 
 
 
-def test_build_external_payment_url_cpteller_prefill():
+@pytest.mark.parametrize(("cents", "amount"), [(12000, ["120.00"]), (123456, ["1234.56"]), (1, ["0.01"]), (0, None)])
+def test_an_external_payment_link_has_the_reference_and_the_amount_owed(cents, amount):
     import urllib.parse
 
-    from app.modules.permits.notices import build_external_payment_url
+    from app.payment_links import build_external_payment_url
 
-    base = "https://secure.cpteller.com/terminal/portal/?op=DEMO_PORTAL_OP"
-    url = build_external_payment_url(
-        base,
-        {
-            "permit_number": "PRM-2026-0042",
-            "fee_amount": "$120.00",
-            "applicant_name": "Jane Resident",
-            "property_address": "101 Oakridge Ln",
-            "applicant_email": "jane@example.com",
-            "applicant_phone": "651-555-0100",
-        },
-    )
-    qs = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)
-    assert qs["op"] == ["DEMO_PORTAL_OP"]
-    assert qs["Account"] == ["~PRM-2026-0042"]
-    assert qs["Comments"] == ["PRM-2026-0042"]
-    assert qs["Amount"] == ["120.00"]
-    # The payer's own details never go in a web address, which logs and histories keep.
-    assert set(qs) == {"op", "Account", "Comments", "Amount"}
-
-    # Complex fee string should omit Amount rather than guessing
-    url2 = build_external_payment_url(
-        base,
-        {"permit_number": "PRM-2026-0043", "fee_amount": "$120 + $3,500 refundable escrow"},
-    )
-    qs2 = urllib.parse.parse_qs(urllib.parse.urlsplit(url2).query)
-    assert qs2["Account"] == ["~PRM-2026-0043"]
-    assert "Amount" not in qs2
-
-    # Non-CP-Teller URLs are returned unchanged
-    other = "https://payments.example.org/pay"
-    assert build_external_payment_url(other, {"permit_number": "PRM-2026-0044"}) == other
+    url = build_external_payment_url("https://secure.cpteller.com/terminal/portal/?op=DEMO", "PRM-2026-0042", cents)
+    # Nothing else goes in a web address, which logs and histories keep.
+    expected = {"op": ["DEMO"], "Account": ["~PRM-2026-0042"], "Comments": ["PRM-2026-0042"], **({"Amount": amount} if amount else {})}
+    assert urllib.parse.parse_qs(urllib.parse.urlsplit(url).query) == expected
+    assert "Account" not in build_external_payment_url("https://secure.cpteller.com/terminal/portal/", "", cents)
+    assert build_external_payment_url("https://pay.example.org/", "PRM-2026-0042", cents) == "https://pay.example.org/"
 
 
 def test_permit_payment_request_sent_only_when_fee_known(admin_client, monkeypatch):

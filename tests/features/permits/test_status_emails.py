@@ -105,7 +105,7 @@ def test_a_step_that_does_not_apply_is_named_in_words(admin_client, applicant_cl
 def test_a_fee_always_says_how_to_pay_it(ways, said):
     from app.modules.permits.notices import payment_request_text, received_text
 
-    permit = {"fee_amount": "$5.00", "missing_documents": ["Plans"]}
+    permit = {"fee_summary": {"balance_due_cents": 500}, "missing_documents": ["Plans"]}
     text = received_text(permit, {"payable": True, **ways})
     assert f"Fee Amount: $5.00\n{said}" in text and "Add them on the permit's Documents tab." in text
     assert "Fee Amount" not in received_text(permit, {"payable": False})

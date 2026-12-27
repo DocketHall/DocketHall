@@ -34,6 +34,7 @@ const permit = (status, id = 1) => ({
   assigned_to: 'clerk',
   payment_status: 'unpaid',
   fee_amount: '$100.00',
+  fee_summary: { balance_due_cents: 10000 },
   workflow_steps: [{ id, status: 'in_progress', department: '', assigned_to: 'clerk', step_name: 'Review' }],
 });
 
@@ -45,13 +46,13 @@ describe('finished permits', () => {
   });
 
   it('are listed as unpaid in My Account unless checkout refuses them', () => {
-    const rows = account.unpaid({ permits: [...permits, permit('draft', 99)] });
+    const rows = account.unpaid({ permits: [...permits, { ...permit('draft', 99), fee_summary: { balance_due_cents: 0 } }] });
     expect(rows.map((row) => permits[row.item_id - 1].status)).toEqual(['submitted', ...PAYABLE]);
   });
 
   it('show in My Account what is left after a part payment', () => {
     const paid = { ...permit('closed'), fee_summary: { fees_assessed_cents: 10000, balance_due_cents: 4000 } };
-    expect(account.unpaid({ permits: [paid] }).map((row) => row.fee_amount)).toEqual(['$40.00']);
+    expect(account.unpaid({ permits: [paid] }).map((row) => row.amount_cents)).toEqual([4000]);
   });
 
   const pay = (status) => ({ permit: permit(status), paymentsEnabled: true, amountDue: '$100.00' });

@@ -19,7 +19,8 @@
 import { moneyText } from '../../../core/money.js';
 import React from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
-import { buildPermitPaymentUrl } from '../../../core/paymentUrl.js';
+import { buildPaymentUrl } from '../../../core/paymentUrl.js';
+import { owedCents } from '../permitFees.js';
 import { UNPAYABLE_STATUSES } from '../statuses.js';
 import type { FeeSummary, PermitDetail } from '../detailTypes.js';
 
@@ -56,7 +57,7 @@ function BalanceDue({ permit, balance, paymentsEnabled, externalPayUrl, busy, st
   if (balance > 0 && online && externalPayUrl) {
     return (
       <a
-        href={buildPermitPaymentUrl(externalPayUrl, permit)}
+        href={buildPaymentUrl(externalPayUrl, permit.permit_number, owedCents(permit))}
         target="_blank"
         rel="noreferrer"
         className="box-warn box-pad-sm small-text clickable"

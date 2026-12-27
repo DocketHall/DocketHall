@@ -16,7 +16,7 @@
  */
 
 import { formatDateOnly } from '../../core/api.js';
-import { hasPayableFee, shownFee } from '../../core/money.js';
+import { feeCents, hasPayableFee } from '../../core/money.js';
 import AccountCard from './AccountCard.jsx';
 import type { AccountReservation } from './types.js';
 
@@ -38,7 +38,8 @@ export default {
       item_id: r.id,
       label: `Reservation ${r.reservation_number}`,
       detail: `${r.facility_name} on ${formatDateOnly(r.event_date)}`,
-      fee_amount: shownFee(r.fee_amount),
+      reference_number: r.reservation_number,
+      amount_cents: feeCents(r.fee_amount),
       view: { label: 'View Reservation', tab: 'reservations' },
     })),
 };
