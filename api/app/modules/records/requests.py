@@ -38,9 +38,8 @@ from ...rows import Conn, Row
 from ...site_settings.contact import city_hall
 from ...sla import get_sla_target_days
 from .queries import change_request, delete_request_row, insert_request, lock_request, matching_requests, number_request
-from .documents import optional_iso_date
 from .models import FoiaRequestIn, FoiaRequestPatch
-from ...dates import in_words
+from ...dates import date_text, in_words
 from .links import request_link
 from ...words import in_sentence, words_for, counted
 
@@ -196,7 +195,7 @@ def edit_foia_request(req_id: int, body: FoiaRequestPatch, user: dict) -> dict:
     norm_status = body.status.strip().lower() if body.status is not None else None
     if norm_status is not None and norm_status not in FOIA_STATUSES:
         raise HTTPException(status_code=400, detail="Invalid FOIA request status")
-    due_date = optional_iso_date(body.due_date, "due_date") if body.due_date is not None else None
+    due_date = date_text(body.due_date, field="due_date") if body.due_date is not None else None
     if body.fee_estimate is not None:
         require_plain_amount(body.fee_estimate, "fee_estimate")
     changes = {

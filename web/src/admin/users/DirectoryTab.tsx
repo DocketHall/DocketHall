@@ -20,6 +20,7 @@ import LoadError from '../../core/LoadError.jsx';
 import UserRow from './UserRow.jsx';
 import type { UserRowProps } from './UserRow.jsx';
 import type { DirectoryUser } from './types.js';
+import { SEARCH_LENGTH, hasEveryWord } from '../../core/searchWords.js';
 
 interface DirectoryTabProps {
   users: DirectoryUser[];
@@ -39,15 +40,13 @@ interface DirectoryTabProps {
 export default function DirectoryTab({ users, loadError, loaded, loadUsers, filters, me, rowProps }: DirectoryTabProps) {
   const { userSearch, setUserSearch, roleFilter, setRoleFilter } = filters;
   const filteredUsers = useMemo(() => {
-    const q = userSearch.trim().toLowerCase();
     return users.filter(u => {
       if (roleFilter === '_staff_council') {
         if (!['admin', 'admin_staff', 'non_admin_staff', 'council_member'].includes(u.role)) return false;
       } else if (roleFilter && u.role !== roleFilter) {
         return false;
       }
-      if (!q) return true;
-      return `${u.first_name || ''} ${u.last_name || ''} ${u.username || ''} ${u.email || ''} ${u.title || ''}`.toLowerCase().includes(q);
+      return hasEveryWord(userSearch, u.first_name, u.last_name, u.username, u.email, u.title);
     });
   }, [users, userSearch, roleFilter]);
 
@@ -57,6 +56,7 @@ export default function DirectoryTab({ users, loadError, loaded, loadUsers, filt
         <h2 className="flush">Users ({filteredUsers.length} of {users.length})</h2>
         <div className="cluster field-lg">
           <input
+            maxLength={SEARCH_LENGTH}
             placeholder="Search name, email, or username…"
             aria-label="Search users"
             className="grow"

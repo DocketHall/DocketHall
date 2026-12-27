@@ -19,6 +19,7 @@ import React, { useMemo, useState } from 'react';
 import Pagination, { usePagination } from '../../../core/Pagination.jsx';
 import SavedParcelsTable from './SavedParcelsTable.jsx';
 import type { ListedParcel } from '../detailTypes.js';
+import { SEARCH_LENGTH } from '../../../core/searchWords.js';
 
 /** The collapsible list of saved parcels. Stays mounted, so its filter and page are kept. */
 export default function SavedParcels({ allParcels, parcelId, address, openParcel }: {
@@ -58,6 +59,7 @@ export default function SavedParcels({ allParcels, parcelId, address, openParcel
           <label htmlFor="saved-parcel-filter" className="small-text">Filter saved parcels</label>
           <input
             id="saved-parcel-filter"
+            maxLength={SEARCH_LENGTH}
             type="search"
             placeholder="Address, PIN, or owner"
             value={parcelFilter}

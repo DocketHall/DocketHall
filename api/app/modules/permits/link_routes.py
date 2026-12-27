@@ -17,10 +17,10 @@
 """Core permit catalog, application, review, workflow, inspection, and message routes."""
 """Links between permits, such as one that must be issued before another."""
 
-from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException
 
+from ...paging import Search
 from ...search_words import each_word
 from ...env import settings as env_settings
 from ...audit import record_audit
@@ -151,7 +151,7 @@ def delete_permit_link(
 
 @candidates_router.get("/link-candidates")
 def list_link_candidates(
-    q: Annotated[str, Query(max_length=200)] = "",
+    q: Search = "",
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
 ):
     is_mgr = has_permission(user, "permits.manage")

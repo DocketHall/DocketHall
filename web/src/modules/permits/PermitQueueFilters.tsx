@@ -22,6 +22,7 @@ import { queueChoices } from './permitQueueFilter.js';
 import type { UserPayload } from '../../core/types.js';
 import type { PermitRecord } from './types.js';
 import { counted } from '../../core/words.js';
+import { SEARCH_LENGTH } from '../../core/searchWords.js';
 
 /** Search, status filter, export link and the fee totals of what is shown. */
 interface PermitQueueFiltersProps {
@@ -44,7 +45,7 @@ export default function PermitQueueFilters({ search, setSearch, statusFilter, se
       <div className="row">
         <div className="field field-md">
           <label htmlFor="perm-rev-search">Search Permits</label>
-          <input id="perm-rev-search" type="search" placeholder="Number, parcel, address, applicant, permit type..." value={search} onChange={(e) => setSearch(e.target.value)} />
+          <input id="perm-rev-search" maxLength={SEARCH_LENGTH} type="search" placeholder="Number, parcel, address, applicant, permit type..." value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
         <div className="field">
           <label htmlFor="perm-rev-status">Status</label>

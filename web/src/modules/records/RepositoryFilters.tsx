@@ -20,6 +20,7 @@ import { CategoriesContext } from './recordFields.js';
 import type { useRecordLists } from './useRecordLists.js';
 import WordOptions from '../../core/WordOptions.jsx';
 import { counted } from '../../core/words.js';
+import { SEARCH_LENGTH } from '../../core/searchWords.js';
 
 /** Renewal alert and the search and filter bar above the repository list. */
 export default function RepositoryFilters({ filters }: { filters: ReturnType<typeof useRecordLists>['filters'] }) {
@@ -52,6 +53,7 @@ export default function RepositoryFilters({ filters }: { filters: ReturnType<typ
       >
         <input
           className="input field-md"
+          maxLength={SEARCH_LENGTH}
           aria-label="Search records"
           placeholder="Search title, doc #, counterparty, tags..."
           value={q}

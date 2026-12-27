@@ -120,7 +120,7 @@ def stripe_key_items(bell: Bell) -> list[ActionItem]:
             "severity": "urgent",
             "title": KEY_REJECTED if r["last_status"] == KEY_REJECTED else "Stripe has not confirmed the secret key",
             "detail": "Residents may not be able to pay by card. Save and validate the Stripe settings.",
-            "route": "#integrations",
+            "route": "#integrations/payments",
             "created_at": r["updated_at"].isoformat(),
         }
         for r in rows

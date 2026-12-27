@@ -29,7 +29,7 @@ from ....audit import record_audit
 from ....auth.config import require_not_demo_mode
 from ....auth.sessions import require_permission
 from .answers import PublicDirectoryOut
-from ....paging import Limit, Offset
+from ....paging import Limit, Offset, Search
 from ....registry import require_public_card_enabled
 
 router = APIRouter(prefix="/api/directory", tags=["directory"])
@@ -37,7 +37,8 @@ router = APIRouter(prefix="/api/directory", tags=["directory"])
 
 @router.get("/public", dependencies=[Depends(require_public_card_enabled("directory"))], response_model=PublicDirectoryOut, response_model_exclude_unset=True)
 def get_public_directory(
-    response: Response, q: str = Query("", max_length=200), resource_category: str = Query("", max_length=100),
+    response: Response, q: Search = "",
+    resource_category: str = Query("", max_length=100),
     limit: Limit = 200, offset: Offset = 0,
 ):
     return entries.public_directory(response, q.strip(), resource_category.strip(), limit, offset)

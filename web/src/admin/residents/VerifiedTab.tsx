@@ -26,6 +26,7 @@ import { useToast } from '../../core/toast.jsx';
 import { usePagedList } from '../../core/usePagedList.js';
 import ReasonForm from './ReasonForm.jsx';
 import type { ResidencyRecord } from './types.js';
+import { SEARCH_LENGTH } from '../../core/searchWords.js';
 
 const PAGE = 50;
 const PROOF = Object.fromEntries(PROOF_KINDS);
@@ -56,7 +57,7 @@ export default function VerifiedTab() {
       <h2 ref={heading} tabIndex={-1}>Verified addresses</h2>
       <div className="form-stack">
         <Field label="Search by name, email or address">
-          <input type="search" name="search" maxLength={200} value={search} onChange={(e) => setSearch(e.target.value)} />
+          <input type="search" name="search" maxLength={SEARCH_LENGTH} value={search} onChange={(e) => setSearch(e.target.value)} />
         </Field>
       </div>
       {list.error && <LoadError message={`The list could not be loaded: ${list.error}`} onRetry={list.reload} />}

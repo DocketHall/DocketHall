@@ -22,6 +22,7 @@ import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import { useToast } from '../../core/toast.jsx';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
 import LoadError from '../../core/LoadError.jsx';
+import { SEARCH_LENGTH } from '../../core/searchWords.js';
 
 /** One entry of `/api/audit` (api/app/audit_routes.py). */
 interface AuditEvent {
@@ -129,6 +130,7 @@ export default function AuditLogPage() {
             <label htmlFor="audit-search">Search Actor, Action, or Summary</label>
             <input
               id="audit-search"
+              maxLength={SEARCH_LENGTH}
               type="search"
               placeholder="Search username, action, ID, or summary…"
               value={q}

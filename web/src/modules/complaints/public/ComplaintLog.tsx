@@ -28,6 +28,7 @@ import type { Complaint } from '../types.js';
 import type { useComplaintLog } from './useComplaintLog.js';
 import { wordChoices } from '../../../core/words.js';
 import NotFoundNote from '../../../core/NotFoundNote.jsx';
+import { SEARCH_LENGTH } from '../../../core/searchWords.js';
 
 type LogState = ReturnType<typeof useComplaintLog>;
 type ItemChange = (slug: string) => void;
@@ -56,7 +57,7 @@ function LogFilters({ log }: { log: LogState }) {
 
   return (
     <div className="cluster gap-below">
-      <input aria-label="Search complaints" className="field-lg" placeholder="Search complaint #, property, ordinance, resolution…" value={q} onChange={(e) => setQ(e.target.value)} />
+      <input maxLength={SEARCH_LENGTH} aria-label="Search complaints" className="field-lg" placeholder="Search complaint #, property, ordinance, resolution…" value={q} onChange={(e) => setQ(e.target.value)} />
       <select aria-label="Filter complaints by status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
         <option value="">All Statuses</option>
         {wordChoices('complaint_status').filter((s) => s.value !== 'submitted').map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}

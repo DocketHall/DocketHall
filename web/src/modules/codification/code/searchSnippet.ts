@@ -16,14 +16,17 @@
  */
 
 
+import { searchedWords } from '../../../core/searchWords.js';
+
+/** A little of the text around the first of the words that is in it. */
 export function getSearchSnippet(section: { body?: string; summary?: string; ordinance_ref?: string }, query: string) {
   const q = String(query || '').trim();
   if (!q) return '';
-  const ql = q.toLowerCase();
   const hay = section.body || section.summary || section.ordinance_ref || '';
   if (!hay) return '';
-  const idx = hay.toLowerCase().indexOf(ql);
-  if (idx === -1) return '';
+  const low = hay.toLowerCase();
+  const idx = searchedWords(q).map((word) => low.indexOf(word)).find((at) => at >= 0);
+  if (idx === undefined) return '';
   const start = Math.max(0, idx - 55);
   const end = Math.min(hay.length, idx + q.length + 85);
   const prefix = start > 0 ? '…' : '';

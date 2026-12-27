@@ -17,20 +17,13 @@
 
 import React from 'react';
 import type { GalleryPhoto } from '../componentTypes.js';
+import { hasEveryWord } from '../searchWords.js';
 
 export default function GalleryGrid({ photos, query, onPick }: { photos: GalleryPhoto[]; query: string; onPick: (photo: GalleryPhoto) => void }) {
   return (
   <div className="card-grid gap-below">
     {photos
-      .filter((p) => {
-        const q = query.trim().toLowerCase();
-        if (!q) return true;
-        return (
-          (p.title || '').toLowerCase().includes(q)
-          || (p.alt_text || '').toLowerCase().includes(q)
-          || (p.album_title || '').toLowerCase().includes(q)
-        );
-      })
+      .filter((p) => hasEveryWord(query, p.title, p.alt_text, p.album_title))
       .map((p) => (
         <button
           key={p.id}

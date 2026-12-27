@@ -39,6 +39,7 @@ import type { EditingWorkOrder } from './manage/WorkOrderDialog.jsx';
 import type { WorkOrder, ReinspectionDue } from './types.js';
 import { inWords } from '../../core/words.js';
 import WordOptions from '../../core/WordOptions.jsx';
+import { SEARCH_LENGTH } from '../../core/searchWords.js';
 
 type ShowToast = ReturnType<typeof useToast>;
 
@@ -71,7 +72,7 @@ export function WorkOrdersTab({ list, woList, setWoList, setEditingWo, canDelete
           <p className="muted flush-top small-text">Changing a work order&rsquo;s status saves at once. Whoever reported it is emailed when work starts, is completed or is cancelled.</p>
           {woList.length > 0 && (
             <div className="cluster-center">
-              <input type="search" aria-label="Search work orders" placeholder="Search work orders…" value={search} onChange={(e) => setSearch(e.target.value)} className="min-lg" />
+              <input maxLength={SEARCH_LENGTH} type="search" aria-label="Search work orders" placeholder="Search work orders…" value={search} onChange={(e) => setSearch(e.target.value)} className="min-lg" />
               <select aria-label="Filter work orders by status" className="fit-width" value={status} onChange={(e) => setStatus(e.target.value)}>
                 <option value="">All Statuses</option>
                 <WordOptions kind="work_order_status" />

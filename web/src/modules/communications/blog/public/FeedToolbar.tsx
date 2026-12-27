@@ -20,6 +20,7 @@ import SearchForm from '../../../../core/SearchForm.jsx';
 import FeedFilters, { type FeedFiltersProps } from './FeedFilters.jsx';
 import SubscribeForm from './SubscribeForm.jsx';
 import type { useSubscribe } from './useSubscribe.js';
+import { SEARCH_LENGTH } from '../../../../core/searchWords.js';
 
 interface FeedToolbarProps {
   q: string;
@@ -41,7 +42,7 @@ export default function FeedToolbar({ q, setQ, subscribe, filters }: FeedToolbar
         </p>
         <div className="actions">
           <SearchForm label="Blog posts">
-            <input aria-label="Search blog posts"
+            <input maxLength={SEARCH_LENGTH} aria-label="Search blog posts"
               type="search"
               placeholder="Search blog posts…"
               value={q}

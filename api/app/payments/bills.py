@@ -69,7 +69,7 @@ from .bill_queries import BILL_COLS, find_bills, insert_bill, insert_numbered_bi
 from .carried_debt import give_back, has_later_payment, is_partly_certified
 from .paid_bills import go_on_if_paid, lock_before_payment
 from .account_balances import carry_charge_forward, follow_bill, lock_utility_accounts, where_the_rest_goes
-from ..paging import cut_page
+from ..paging import Search, cut_page
 from .models import BillOut, DeletedOut, PublicBillOut
 from ..told import was_told, who_is_told
 from ..rows import Conn, Row, returned_row
@@ -223,7 +223,7 @@ def list_bills(
     response: Response,
     bill_type: Annotated[str, Query(max_length=64)] = "",
     payment_status: Annotated[str, Query(max_length=64)] = "",
-    q: Annotated[str, Query(max_length=200)] = "",
+    q: Search = "",
     dispute_status: Literal["", "contested", "resolved", "any"] = "",
     limit: Annotated[int, Query(ge=1, le=500)] = 200,
     offset: Annotated[int, Query(ge=0)] = 0,

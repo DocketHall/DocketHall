@@ -25,6 +25,7 @@ import type { ActionItem } from './componentTypes.js';
 import FilterChips from './FilterChips.jsx';
 import { rowsFor } from './filterChoices.js';
 import type { FilterChoice } from './filterChoices.js';
+import { SEARCH_LENGTH, hasEveryWord } from './searchWords.js';
 
 const SEVERITIES: FilterChoice<ActionItem>[] = [
   { id: 'all', label: 'All Severities' },
@@ -45,15 +46,10 @@ export function categoryChoices(items: ActionItem[], all: string): FilterChoice<
 
 export const NO_FILTER = { search: '', severity: 'all', category: 'all' };
 
-function hasText(it: ActionItem, search: string) {
-  const q = search.trim().toLowerCase();
-  return !q || [it.title, it.detail, it.badge, categoryName(it)].some((text) => String(text || '').toLowerCase().includes(q));
-}
-
 /** The items each filter leaves for the others, and those that all of them leave. */
 export function filterItems(items: ActionItem[], { search, severity, category }: typeof NO_FILTER) {
   const categories = categoryChoices(items, 'All Categories');
-  const found = items.filter((it) => hasText(it, search));
+  const found = items.filter((it) => hasEveryWord(search, it.title, it.detail, it.badge, categoryName(it)));
   const forSeverity = rowsFor(found, categories, category);
   return { categories, forSeverity, forCategory: rowsFor(found, SEVERITIES, severity), shown: rowsFor(forSeverity, SEVERITIES, severity) };
 }
@@ -70,6 +66,7 @@ export default function ActionItemsFilters({ items, filters, onChange, searchRef
       <div className="between gap-lg">
         <input
           ref={searchRef}
+          maxLength={SEARCH_LENGTH}
           type="search"
           aria-label="Filter action items"
           placeholder="Search action items…"

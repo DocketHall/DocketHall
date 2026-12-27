@@ -252,6 +252,7 @@ export default function HelpDocsPage({ me }: { me?: UserPayload | null }) {
           onSearch={setSearch}
           audienceFilter={audienceFilter}
           onAudienceFilter={setAudienceFilter}
+          audiences={[...new Set(docs.map((d) => d.audience))]}
           screen={screen}
           onShowAll={() => setScreen('')}
           hasGuides={docs.length > 0}

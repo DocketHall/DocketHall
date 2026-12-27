@@ -121,7 +121,7 @@ def staff_queue(user: dict, text: str, status: str, limit: int, offset: int) -> 
         )
         ids = [r["id"] for r in rows]
         names = {r["id"]: (r["complainant_username"] or "") for r in rows}
-        docs = batch_fetch_docs(conn, ids, include_confidential=private, include_pending=private)
+        docs = batch_fetch_docs(conn, ids, include_confidential=private, include_pending=private, own_uploader=user["username"])
         activity = batch_fetch_activity(
             conn, ids, include_internal=True, include_complainant_private=private, complainant_usernames=names
         )
@@ -130,7 +130,7 @@ def staff_queue(user: dict, text: str, status: str, limit: int, offset: int) -> 
         )
         visits = batch_fetch_reinspections(conn, ids)
         sections = linked_sections(conn, [r["code_section_id"] for r in rows])
-        hidden = restricted_doc_counts(conn, ids, private)
+        hidden = restricted_doc_counts(conn, ids, user)
         orders = work_order_queries.orders_from_cases(conn, ids)
         counts = queries.case_counts(conn, city_today(conn).isoformat())
     items = [
@@ -180,7 +180,7 @@ def case_open_to(conn: Conn, user: dict, number: str) -> dict | None:
     is_owner = row["complainant_user_id"] == user["id"]
     return serialize_private(
         row,
-        docs=fetch_docs(conn, row["id"], include_confidential=private, include_pending=private or is_owner),
+        docs=fetch_docs(conn, row["id"], include_confidential=private, include_pending=private or is_owner, own_uploader=user["username"]),
         include_internal=is_manager,
         include_complainant_private=private,
     )

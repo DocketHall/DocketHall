@@ -27,6 +27,7 @@ import type { ShowToast } from '../../../core/toast.jsx';
 import type { AdminView, BulkAction, EditingChapter } from '../types.js';
 import type { CodeData } from './useCodeData.js';
 import type { Selection } from './useSelection.js';
+import { SEARCH_LENGTH } from '../../../core/searchWords.js';
 
 /** The search box, the forms that add a chapter or section, and the chapters. */
 interface CodeTreeTabProps {
@@ -50,7 +51,7 @@ export default function CodeTreeTab({ data, view, selection, chapterForm, sectio
         <div className="row row-end">
           <div className="field field-main">
             <label htmlFor="code-admin-search">Search City Code</label>
-            <input id="code-admin-search" type="search" placeholder="Search by section #, title, ordinance, or text..." value={search} onChange={(e) => setSearch(e.target.value)} />
+            <input id="code-admin-search" maxLength={SEARCH_LENGTH} type="search" placeholder="Search by section #, title, ordinance, or text..." value={search} onChange={(e) => setSearch(e.target.value)} />
           </div>
         </div>
 

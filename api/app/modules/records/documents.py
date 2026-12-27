@@ -122,10 +122,6 @@ def get_record_or_404(conn: Conn, doc_id: int, *, include_internal: bool = True)
     return record_answers(conn, [row], include_internal=include_internal)[0]
 
 
-def optional_iso_date(val: str | None, field_name: str) -> str:
-    return date_text(val, f"Invalid {field_name} (expected YYYY-MM-DD)")
-
-
 @contextmanager
 def refuse_taken_number(number: str) -> Iterator[None]:
     """A number names one record."""
@@ -221,8 +217,8 @@ def add_record(body: RecordCreateIn, user: dict) -> dict:
     require_not_demo_mode("Creating repository records")
     if body.status not in RECORD_STATUSES:
         raise HTTPException(status_code=400, detail="Invalid status")
-    eff_date = optional_iso_date(body.effective_date, "effective_date")
-    exp_date = optional_iso_date(body.expiration_date, "expiration_date")
+    eff_date = date_text(body.effective_date, field="effective_date")
+    exp_date = date_text(body.expiration_date, field="expiration_date")
     require_dates_in_order(eff_date, exp_date)
 
     with refuse_taken_number(body.doc_number.strip()), pool.connection() as conn, conn.transaction():
@@ -254,8 +250,8 @@ def edit_record(doc_id: int, body: RecordPatchIn, user: dict) -> dict:
     require_not_demo_mode("Updating repository records")
     if body.status is not None and body.status not in RECORD_STATUSES:
         raise HTTPException(status_code=400, detail="Invalid status")
-    eff_date = optional_iso_date(body.effective_date, "effective_date") if body.effective_date is not None else None
-    exp_date = optional_iso_date(body.expiration_date, "expiration_date") if body.expiration_date is not None else None
+    eff_date = date_text(body.effective_date, field="effective_date") if body.effective_date is not None else None
+    exp_date = date_text(body.expiration_date, field="expiration_date") if body.expiration_date is not None else None
     # A number or category cannot be emptied. None leaves a value as it is.
     changes = {
         "doc_number": (body.doc_number or "").strip() or None,

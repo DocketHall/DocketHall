@@ -38,18 +38,22 @@ function groupByCategory(faqs: Faq[]) {
 
 interface DirectoryListingsProps {
   data: PublicDirectory;
+  /** Whether these are the matches of a search. */
+  searched: boolean;
   features: Record<string, boolean>;
   subTab: string;
   resourceCat: string;
   setResourceCat: (category: string) => void;
 }
 
-export default function DirectoryListings({ data, features, subTab, resourceCat, setResourceCat }: DirectoryListingsProps) {
+export default function DirectoryListings({ data, searched, features, subTab, resourceCat, setResourceCat }: DirectoryListingsProps) {
   const elected = data.contacts.filter((c) => c.is_elected);
   const staff = data.contacts.filter((c) => !c.is_elected);
   const resourceCategories = Array.from(new Set(data.resources.map((r) => r.category).filter(Boolean)));
   const faqGroups = groupByCategory(data.faqs);
   const shows = (section: string) => subTab === 'all' || subTab === section;
+
+  const found = (['contacts', 'resources', 'locations', 'boards', 'faqs'] as const).some((part) => shows(part) && data[part].length > 0);
 
   return (
     <div className="stack-lg">
@@ -61,9 +65,9 @@ export default function DirectoryListings({ data, features, subTab, resourceCat,
       {shows('boards') && <BoardSection boards={data.boards} />}
       {shows('faqs') && <FaqSection groups={faqGroups} />}
 
-      {subTab === 'faqs' && data.faqs.length === 0 && <EmptyState>No FAQs to show.</EmptyState>}
-      {subTab !== 'faqs' && data.contacts.length === 0 && data.faqs.length === 0 && data.resources.length === 0 && (
-        <EmptyState>No directory entries or community resources published yet.</EmptyState>
+      {/* The resources of a category that has none say so themselves. */}
+      {!found && !(resourceCat && shows('resources')) && (
+        <EmptyState>{searched ? 'No directory entries match your search.' : 'Nothing is published here yet.'}</EmptyState>
       )}
     </div>
   );

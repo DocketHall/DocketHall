@@ -24,6 +24,7 @@ import type { DiscoveredUrl, ImportPreview } from '../types.js';
 import type { ImportSettings } from './useImportOptions.js';
 import type { ImportRun } from './useImportRun.js';
 import { counted } from '../../../core/words.js';
+import { hasEveryWord } from '../../../core/searchWords.js';
 
 const URLS_PER_REQUEST = 3;
 
@@ -168,11 +169,7 @@ export function useUrlImport({ run, options, showToast, onRefresh }: UrlImportOp
     }
   };
 
-  const filteredUrls = discoveredUrls.filter((it) => {
-    const term = urlFilter.trim().toLowerCase();
-    if (!term) return true;
-    return `${it.section_number} ${it.title} ${it.link_text} ${it.filename} ${it.url}`.toLowerCase().includes(term);
-  });
+  const filteredUrls = discoveredUrls.filter((it) => hasEveryWord(urlFilter, it.section_number, it.title, it.link_text, it.filename, it.url));
 
   return {
     crawlPageUrl,

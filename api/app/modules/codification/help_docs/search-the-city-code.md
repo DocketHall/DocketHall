@@ -37,6 +37,7 @@ Nothing to undo.
 
 ## If something goes wrong
 
+- The search finds sections that hold every word you type, in any order.
 - No results: try fewer or different words.
 - The code does not load: select **Try again**.
 - You are not sure how a rule applies to you: ask City Hall.

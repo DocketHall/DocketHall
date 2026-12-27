@@ -57,6 +57,14 @@ describe('HelpDocsPage', () => {
     expect(JSON.parse(opts.body).sort_order).toBe(0);
   });
 
+  it.each([[['all', 'all'], []], [['all', 'staff'], ['', 'all', 'staff']]])('offers only audiences that have a guide (%s)', async (written, offered) => {
+    mockApi.mockResolvedValue(written.map((audience, n) => ({ ...guide, id: n, slug: `g${n}`, audience })));
+    show();
+    await screen.findByText('Hello');
+    const filter = screen.queryByRole('combobox', { name: 'Filter help topics by audience' });
+    expect(filter ? [...filter.options].map((o) => o.value) : []).toEqual(offered);
+  });
+
   it('offers a retry when the guides cannot be loaded', async () => {
     mockApi.mockRejectedValueOnce(new Error('Server unavailable')).mockResolvedValue([guide]);
     show();

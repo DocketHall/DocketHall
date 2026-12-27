@@ -24,6 +24,7 @@ import { useResultAnnouncement, countFound } from '../../../public/useResultAnno
 import { usePublicResource } from '../../../core/usePublicResource.js';
 import DirectoryListings from './public/DirectoryListings.jsx';
 import type { PublicDirectory } from '../types.js';
+import { SEARCH_LENGTH } from '../../../core/searchWords.js';
 
 interface DirectoryPublicTabProps {
   features?: Record<string, boolean>;
@@ -82,6 +83,7 @@ export default function DirectoryPublicTab({ features = {}, initialItemId = '', 
           <input
             aria-label={searchWords}
             placeholder={`${searchWords}…`}
+            maxLength={SEARCH_LENGTH}
             value={q}
             onChange={(e) => setQ(e.target.value)}
             className="field-lg"
@@ -111,7 +113,7 @@ export default function DirectoryPublicTab({ features = {}, initialItemId = '', 
         ) : directory.loading && !directory.data ? (  // while filtering, the list stays, and the pressed button with it
           <LoadingSkeleton variant="table" label="Loading directory…" />
         ) : (
-          <DirectoryListings data={data} features={features} subTab={subTab} resourceCat={resourceCat} setResourceCat={setResourceCat} />
+          <DirectoryListings data={data} searched={Boolean(qs)} features={features} subTab={subTab} resourceCat={resourceCat} setResourceCat={setResourceCat} />
         )}
       </div>
     </div>

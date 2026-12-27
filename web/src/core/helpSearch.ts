@@ -15,6 +15,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { hasEveryWord, searchedWords } from './searchWords.js';
+
 export interface Guide {
   slug?: string;
   title?: string;
@@ -29,17 +31,14 @@ const plain = (text: unknown) => String(text || '')
   .replace(/\s+/g, ' ')
   .trim();
 
-const words = (query: string) => query.toLowerCase().split(/\s+/).filter(Boolean);
-
 /** Guides holding every word, in any order, those with the words in the title first. */
 export function searchGuides<G extends Guide>(guides: G[], query: string) {
-  const terms = words(query);
+  const terms = searchedWords(query);
   if (!terms.length) return guides;
   return guides
     .map((guide, order) => {
       const title = String(guide.title || '').toLowerCase();
-      const all = `${title} ${String(guide.category || '').toLowerCase()} ${plain(guide.body).toLowerCase()}`;
-      if (!terms.every((term) => all.includes(term))) return null;
+      if (!hasEveryWord(query, title, guide.category, plain(guide.body))) return null;
       return { guide, order, score: terms.filter((term) => title.includes(term)).length };
     })
     .filter((hit) => hit !== null)
@@ -51,7 +50,7 @@ export function searchGuides<G extends Guide>(guides: G[], query: string) {
 export function snippet(guide: Guide, query: string) {
   const text = plain(guide.body);
   const lower = text.toLowerCase();
-  const at = words(query).map((term) => lower.indexOf(term)).find((i) => i >= 0);
+  const at = searchedWords(query).map((term) => lower.indexOf(term)).find((i) => i >= 0);
   if (at === undefined) return '';
   const start = Math.max(0, at - 30);
   return `${start ? '…' : ''}${text.slice(start, start + 90).trim()}…`;

@@ -30,6 +30,7 @@ import { safeHttpUrl } from './safeUrl.js';
 import { FOOTER_LINKS } from './siteParts.js';
 import { todayIso } from './cityTime.js';
 import { counted } from './words.js';
+import { SEARCH_LENGTH } from './searchWords.js';
 
 const ALERT_THEMES: Record<string, { bg: string; border: string; color: string }> = {
   danger: { bg: 'var(--cd-red-50)', border: 'var(--cd-red-500)', color: 'var(--cd-red-800)' },
@@ -420,6 +421,7 @@ export function HeaderSearchOverlay({ open, onClose, onSelectResult }: HeaderSea
           <input
             ref={inputRef}
             id="header-omnibox-input"
+            maxLength={SEARCH_LENGTH}
             type="search"
             placeholder="Search permits, agendas, city code, bills, or records…"
             value={q}

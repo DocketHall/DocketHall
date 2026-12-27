@@ -44,7 +44,7 @@ from .models import AsBuiltReviewIn, PermitPatchIn, WorkflowStepPatch
 from .reviewers import reviewers
 from .review_steps import change_step, sync_assigned_to_from_workflow
 from .schema import CITY_ACTION_PERMIT_STATUSES, DECIDED_PERMIT_STATUSES, FINISHED_PERMIT_STATUSES, PAYMENT_STATUSES, PERMIT_STATUSES
-from ...paging import PAGE_SIZE, Limit, Offset, cut_page
+from ...paging import Limit, Offset, PAGE_SIZE, Search, cut_page
 from .response_models import PermitStatusOut
 from .links import own_permit_link
 from .edits import (
@@ -63,7 +63,7 @@ router = APIRouter()
 
 
 @router.get("/public/lookup", dependencies=[Depends(require_public_card_enabled("permits"))], response_model=list[PermitStatusOut], response_model_exclude_unset=True)
-def public_permit_lookup(q: str = Query("", max_length=120)):
+def public_permit_lookup(q: Search = ""):
     term = q.strip()
     if len(term) < 2:
         return []
@@ -141,7 +141,7 @@ _QUEUE_FILTER_SQL = {
 @router.get("/export.csv")
 def export_permits_csv(
     status: str | None = Query(None, max_length=64),
-    q: str = Query("", max_length=200),
+    q: Search = "",
     user: dict = Depends(require_permission("permits.manage")),
 ):
     clauses = []

@@ -24,6 +24,7 @@ import { CITY_ACTION_STATUSES, DECIDED_STATUSES, FINISHED_STATUSES } from './sta
 import type { UserPayload } from '../../core/types.js';
 import type { PermitRecord, ReviewTag } from './types.js';
 import { inWords } from '../../core/words.js';
+import { hasEveryWord } from '../../core/searchWords.js';
 
 const STATUSES = [
   'submitted', 'under_review', 'needs_info', 'approved', 'issued', 'denied', 'closed', 'revoked', 'withdrawn', 'expired', 'cancelled',
@@ -62,9 +63,8 @@ export const queueChoices = (me?: Viewer): FilterChoice<PermitRecord>[] => [
 
 /** The permits that the search box leaves. */
 export function searchPermits(permits: PermitRecord[], search: string) {
-  const q = search.trim().toLowerCase();
   return permits.filter((p) => (
-    `${p.permit_number} ${p.permit_type_name} ${p.permit_use_name} ${p.applicant_name} ${p.property_address} ${p.parcel_id}`.toLowerCase().includes(q)
+    hasEveryWord(search, p.permit_number, p.permit_type_name, p.permit_use_name, p.applicant_name, p.property_address, p.parcel_id)
   ));
 }
 

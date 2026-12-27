@@ -24,6 +24,7 @@ import { useToast } from '../../core/toast.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import type { Parcel, ParcelDraft } from './types.js';
+import { SEARCH_LENGTH } from '../../core/searchWords.js';
 
 export const EMPTY_PARCEL: ParcelDraft = {
   parcel_id: '', address: '', building_name: '', suite_name: '', owner_name: '', zoning_district: '', latitude: '', longitude: '',
@@ -109,7 +110,7 @@ export default function ParcelDirectory({
       </form>
       <div className="field narrow gap-below-sm">
         <label htmlFor="perm-parcel-search">Search parcels</label>
-        <input id="perm-parcel-search" type="search" placeholder="Parcel ID, address or owner" value={parcelQuery} onChange={(e) => setParcelQuery(e.target.value)} />
+        <input id="perm-parcel-search" maxLength={SEARCH_LENGTH} type="search" placeholder="Parcel ID, address or owner" value={parcelQuery} onChange={(e) => setParcelQuery(e.target.value)} />
       </div>
       {!parcels ? (
         <p role="status" className="muted">Loading parcels…</p>

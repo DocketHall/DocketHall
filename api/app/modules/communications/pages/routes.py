@@ -18,7 +18,7 @@
 Each checks the request and the permission, and records the change. The rules are in ``content``, ``links`` and
 ``statement``, and the SQL in ``queries``.
 """
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Depends, Response
 
 from . import accessibility_results, content, links, statement
 from .models import PageIn, PagePatch, QuickLinkIn, QuickLinkPatch
@@ -27,7 +27,7 @@ from ....auth.config import require_not_demo_mode
 from ....auth.sessions import require_permission
 from ....db import pool
 from .answers import AccessibilityResultsOut, PublicPagesOut
-from ....paging import Limit, Offset
+from ....paging import Limit, Offset, Search
 from ....registry import require_public_card_enabled
 
 router = APIRouter(prefix="/api/pages", tags=["pages"])
@@ -35,7 +35,7 @@ router = APIRouter(prefix="/api/pages", tags=["pages"])
 
 @router.get("/public", dependencies=[Depends(require_public_card_enabled("pages"))], response_model=PublicPagesOut, response_model_exclude_unset=True)
 def get_public_pages(
-    response: Response, q: str = Query("", max_length=200), limit: Limit = 200, offset: Offset = 0,
+    response: Response, q: Search = "", limit: Limit = 200, offset: Offset = 0,
 ):
     return content.public_content(response, q.strip(), limit, offset)
 

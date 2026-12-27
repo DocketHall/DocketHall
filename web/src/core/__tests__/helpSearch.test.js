@@ -18,6 +18,12 @@ describe('help search', () => {
     expect(snippet(guides[1], 'fence')).toContain('build a fence');
   });
 
+  it('finds words in any order', () => {
+    const [guide] = searchGuides(guides, 'fence build');
+    expect(guide).toBe(guides[1]);
+    expect(searchGuides(guides, 'fence unheard')).toEqual([]);
+  });
+
   it('finds a screen’s guides, falling back to the section above it', () => {
     expect(guidesForScreen(guides, 'agendas/12').map((g) => g.slug)).toEqual(['agendas']);
     expect(guidesForScreen(guides, 'users')).toEqual([]);

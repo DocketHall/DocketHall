@@ -22,6 +22,7 @@ import { flattenTreeSections } from '../codeHelpers.jsx';
 import type { Dispatch, SetStateAction } from 'react';
 import type { CodeChapter, ViewMode } from '../types.js';
 import { counted } from '../../../core/words.js';
+import { hasEveryWord } from '../../../core/searchWords.js';
 
 export function useCodeSearch(q: string, setViewMode: Dispatch<SetStateAction<ViewMode>>) {
   const [searchResults, setSearchResults] = useState<CodeChapter[] | null>(null);
@@ -64,7 +65,7 @@ export function useSearchMatches(q: string, searchResults: CodeChapter[] | null)
     return searchResults.map((ch) => {
       const hits = flattenTreeSections(ch.sections || [], ch, []).filter((n) => n.matched !== false);
       return { chapter: ch, hits };
-    }).filter((g) => g.hits.length > 0 || (q.trim() && `${g.chapter.code_prefix} ${g.chapter.title}`.toLowerCase().includes(q.trim().toLowerCase())));
+    }).filter((g) => g.hits.length > 0 || (q.trim() && hasEveryWord(q, g.chapter.code_prefix, g.chapter.title)));
   }, [searchResults, q]);
 
   const searchMatchCount = useMemo(

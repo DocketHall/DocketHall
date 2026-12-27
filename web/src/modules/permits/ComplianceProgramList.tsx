@@ -27,6 +27,7 @@ import type { UserPayload } from '../../core/types.js';
 import type { ComplianceProgram } from './types.js';
 import { inWords, counted } from '../../core/words.js';
 import WordOptions from '../../core/WordOptions.jsx';
+import { SEARCH_LENGTH } from '../../core/searchWords.js';
 
 type Viewer = Pick<UserPayload, 'permissions'> | null | undefined;
 
@@ -137,7 +138,7 @@ export default function ComplianceProgramList({
         <div className="cluster">
           <label className="labelled-field">
             <span>Search address, owner, agent, cert #</span>
-            <input type="search" value={filter('q')} onChange={(e) => setFilter('q', e.target.value)} />
+            <input maxLength={SEARCH_LENGTH} type="search" value={filter('q')} onChange={(e) => setFilter('q', e.target.value)} />
           </label>
           <label className="labelled-field">
             <span>Type Filter</span>

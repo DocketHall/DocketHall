@@ -16,6 +16,7 @@
 """Reading the audit log. Kept apart from audit.py so that writing an entry does not pull in sign-in."""
 from fastapi import APIRouter, Depends, Query
 
+from .paging import Search
 from .audit import entry_categories, find_entries
 from .audit_names import CATEGORY_NAMES
 from .auth.sessions import require_admin
@@ -26,7 +27,7 @@ router = APIRouter(prefix="/api/audit", tags=["audit"])
 
 @router.get("")
 def list_audit_log(
-    q: str = Query("", max_length=120),
+    q: Search = "",
     target_type: str = Query("", max_length=64),
     limit: int = Query(200, ge=1, le=500),
     before_id: int = Query(0, ge=0, description="Only events older than this id (for paging)"),

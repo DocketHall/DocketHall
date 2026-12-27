@@ -29,6 +29,7 @@ import PermitUseCard from './public/PermitUseCard.jsx';
 import type { UserPayload } from '../../core/types.js';
 import type { CatalogType, PublicCatalog } from './types.js';
 import { counted } from '../../core/words.js';
+import { hasEveryWord } from '../../core/searchWords.js';
 
 const EMPTY_CATALOG: PublicCatalog = { settings: {}, types: [], uses: [] };
 
@@ -50,12 +51,9 @@ export default function PermitsPublicTab({ me, onRequireAuth }: PermitsPublicTab
   }, [catalog.types]);
 
   const filteredUses = useMemo(() => {
-    const q = search.trim().toLowerCase();
     return (catalog.uses || []).filter((u) => {
       if (typeFilter && String(u.permit_type_id) !== typeFilter) return false;
-      if (!q) return true;
-      const t = typesById[u.permit_type_id];
-      return `${t?.name || ''} ${u.name} ${u.description || ''}`.toLowerCase().includes(q);
+      return hasEveryWord(search, typesById[u.permit_type_id]?.name, u.name, u.description);
     });
   }, [catalog.uses, typeFilter, search, typesById]);
 

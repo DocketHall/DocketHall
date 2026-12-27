@@ -33,7 +33,7 @@ afterEach(() => vi.unstubAllGlobals());
 it('does not mention FAQs while the city has none', async () => {
   serve([]);
   render(<DirectoryPublicTab />);
-  expect(await screen.findByText('No directory entries or community resources published yet.')).toBeInTheDocument();
+  expect(await screen.findByText('Nothing is published here yet.')).toBeInTheDocument();
   expect(document.body).not.toHaveTextContent('FAQ');
   expect(screen.getByRole('textbox', { name: 'Search contacts, businesses, or resources' })).toBeInTheDocument();
 });
@@ -45,12 +45,13 @@ it('offers FAQs once the city has some, and still while a search finds none', as
   expect(screen.getByText(/Common questions are answered under FAQs/)).toBeInTheDocument();
   fireEvent.change(screen.getByRole('textbox', { name: 'Search contacts or FAQs' }), { target: { value: 'zzz' } });
   expect(await screen.findByRole('button', { name: 'FAQs (0)' })).toBeInTheDocument();
+  expect(screen.getByText('No directory entries match your search.')).toBeInTheDocument();
 });
 
 it('answers a link to FAQs when there are none', async () => {
   serve([]);
   render(<DirectoryPublicTab initialItemId="faqs" />);
-  expect(await screen.findByText('No FAQs to show.')).toBeInTheDocument();
+  expect(await screen.findByText('Nothing is published here yet.')).toBeInTheDocument();
   await waitFor(() => expect(screen.getByRole('button', { name: 'FAQs (0)' })).toHaveAttribute('aria-pressed', 'true'));
 });
 

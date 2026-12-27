@@ -21,6 +21,7 @@ import SearchForm from '../../../core/SearchForm.jsx';
 import ServiceIcon from '../../../core/ServiceIcon.jsx';
 import { useReaderAccount } from './readerAccount.js';
 import type { Dispatch, SetStateAction } from 'react';
+import { SEARCH_LENGTH } from '../../../core/searchWords.js';
 
 interface ToolbarProps {
   sidebarOpen: boolean;
@@ -72,6 +73,7 @@ export default function Toolbar({
       <div className="cluster-center">
         <SearchForm label="City Code" resultsId="code-lib-reader-top" className="cluster-center field-lg">
           <input
+            maxLength={SEARCH_LENGTH}
             type="search"
             aria-label="Search City Code"
             placeholder="Search section #, keyword, or ordinance…"

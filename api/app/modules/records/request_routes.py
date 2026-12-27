@@ -21,7 +21,7 @@ from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
 from ...db import pool
 from ...lookup_guard import NumberGuard
-from ...paging import cut_page
+from ...paging import Search, cut_page
 from ...public_limits import enforce_visitor_limit
 from ...registry import require_public_card_enabled
 from ...rows import Row
@@ -120,7 +120,7 @@ def export_foia_requests(user: dict = Depends(require_permission("records.manage
 def list_foia_requests(
     response: Response,
     status: str = Query("", max_length=64),
-    q: str = Query("", max_length=120),
+    q: Search = "",
     limit: int = Query(default=200, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
     _: dict = Depends(require_permission("records.manage")),

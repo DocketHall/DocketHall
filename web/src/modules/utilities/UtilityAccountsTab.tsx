@@ -23,6 +23,7 @@ import UtilityAccountsTable, { sideOf } from './UtilityAccountsTable.jsx';
 import UtilityNewAccountForm from './UtilityNewAccountForm.jsx';
 import UtilityTransferForm, { useAccountTransfer } from './UtilityAccountTransfer.jsx';
 import type { Thrown, UtilityAccount } from './types.js';
+import { SEARCH_LENGTH, hasEveryWord } from '../../core/searchWords.js';
 
 const hasStatus = (status: string) => (a: UtilityAccount) => (a.status || 'active') === status;
 
@@ -54,7 +55,7 @@ export default function UtilityAccountsTab({ outsideRatesMissing = false }: { ou
   const { loading, loadError, reload: load } = useLoad(fetchAccounts, 'Could not load utility accounts');
 
   const found = accounts.filter((a) => (
-    `${a.account_number} ${a.customer_name} ${a.service_address} ${a.parcel_id} ${a.meter_id}`.toLowerCase().includes(q.trim().toLowerCase())
+    hasEveryWord(q, a.account_number, a.customer_name, a.service_address, a.parcel_id, a.meter_id)
   ));
   const forStatus = rowsFor(found, SIDE_CHOICES, sideFilter);
   const forSide = rowsFor(found, STATUS_CHOICES, statusFilter);
@@ -103,7 +104,7 @@ export default function UtilityAccountsTab({ outsideRatesMissing = false }: { ou
         <UtilityNewAccountForm open={showNew} setShowNew={setShowNew} load={load} />
 
         <div className="row gap-below">
-          <input aria-label="Search account #, customer, meter ID, parcel, or address"
+          <input maxLength={SEARCH_LENGTH} aria-label="Search account #, customer, meter ID, parcel, or address"
             className="field-lg"
             placeholder="Search account #, customer, meter ID, parcel, or address…"
             value={q}

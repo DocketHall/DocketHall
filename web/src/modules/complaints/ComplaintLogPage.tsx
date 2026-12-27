@@ -37,6 +37,7 @@ import type { Complaint, ComplaintDocument } from './types.js';
 import StatusBadge from '../../core/StatusBadge.jsx';
 import { inWords, wordChoices } from '../../core/words.js';
 import NotFoundNote from '../../core/NotFoundNote.jsx';
+import { SEARCH_LENGTH } from '../../core/searchWords.js';
 
 const LOG_PAGE_SIZE = 100;
 
@@ -50,7 +51,7 @@ interface FiltersProps {
 function LogFilters({ q, setQ, statusFilter, setStatusFilter }: FiltersProps) {
   return (
     <div className="card cluster-tight">
-      <input aria-label="Search complaint #, property, ordinance, conduct, resolution"
+      <input maxLength={SEARCH_LENGTH} aria-label="Search complaint #, property, ordinance, conduct, resolution"
         className="input field-lg"
         placeholder="Search complaint #, property, ordinance, conduct, resolution..."
         value={q}

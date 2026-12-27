@@ -34,6 +34,7 @@ def search(conn: Conn, words: str) -> list[dict]:
             "title": r["title"],
             "subtitle": " · ".join(x for x in (r["category"], r["doc_number"]) if x),
             "tab": "records",
+            "slug": r["doc_number"],
         }
         for r in conn.execute(
             f"SELECT title, category, doc_number FROM repository_documents WHERE {PUBLIC_RECORDS} "

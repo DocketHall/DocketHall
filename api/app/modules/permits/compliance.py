@@ -20,6 +20,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query
 from psycopg import sql
 
+from ...paging import Search
 from ...ask_first import ask_to_delete
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
@@ -48,7 +49,7 @@ router = APIRouter()
 
 @router.get("/compliance-programs")
 def list_compliance_programs(
-    q: Annotated[str, Query(max_length=200)] = "",
+    q: Search = "",
     program_type: Annotated[str, Query(max_length=1000)] = "",
     status: Annotated[str, Query(max_length=64)] = "",
     _: dict = Depends(require_licensing_staff),

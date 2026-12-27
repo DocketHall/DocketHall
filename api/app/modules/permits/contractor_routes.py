@@ -31,7 +31,7 @@ from ...civic_time import city_today
 from ...dates import parse_optional_date
 from ...db import pool
 from ...mail import send_direct_email
-from ...paging import PAGE_SIZE, Limit, Offset, cut_page
+from ...paging import Limit, Offset, PAGE_SIZE, Search, cut_page
 from ...rows import returned_row
 from ...told import was_told
 from . import contractor_document_routes, contractor_self_routes, queries
@@ -71,7 +71,7 @@ def check_contractor_license(
 @router.get("/contractors")
 def list_contractors(
     response: Response,
-    q: Annotated[str, Query(max_length=200)] = "",
+    q: Search = "",
     status: Annotated[str, Query(max_length=64)] = "",
     _: dict = Depends(require_licensing_staff),
     limit: Limit = PAGE_SIZE,
@@ -90,7 +90,7 @@ def list_contractors(
 @router.get("/contractors/registered")
 def list_registered_contractors(
     response: Response,
-    q: Annotated[str, Query(max_length=200)] = "",
+    q: Search = "",
     _: dict = Depends(require_permission("permits.submit", "permits.manage")),
     limit: Limit = PAGE_SIZE,
     offset: Offset = 0,

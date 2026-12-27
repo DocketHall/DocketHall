@@ -206,13 +206,43 @@ def test_an_end_is_compared_with_its_start_in_one_place():
 
 def test_a_search_pattern_is_made_in_one_place():
     # `%{` in a string made with f, and `ILIKE %s` with several columns, are how each search made its own rule.
-    own = re.compile(r"""f["']%\{[^"']*%["']|["']%["'] \+|ILIKE %\(?\w*\)?s OR (?!REPLACE)[\w.:]+ ILIKE""")
+    own = re.compile(r"""f["']%\{[^"']*%["']|["']%["'] \+|ILIKE %\(?\w*\)?s OR (?!REPLACE)[\w.:]+ ILIKE|(?:strpos|position)\([^"]*\blower\(""")
     assert {name for name, text in _python().items() if own.search(text)} == {
         # The words of a question to the assistant, of which a phrase is one.
         "modules/agendas/text_search.py",
         # The staff title that names a department.
         "modules/permits/notifications.py",
     }, "Search with concat_ws(...) ILIKE ALL(%s) and each_word from search_words.py."
+
+
+def test_the_browser_searches_by_the_same_rule():
+    """Each word, in any order. `includes` of what was typed only finds the words as they were typed together."""
+    phrase = re.compile(r"toLowerCase\(\)\.includes\((?:q|ql|term|query|search|\w+\.trim\(\)\.toLowerCase\(\))\)")
+    own = {str(p.relative_to(WEB)) for p in WEB.rglob("*.ts*") if "__tests__" not in p.parts and phrase.search(p.read_text(encoding="utf-8"))}
+    assert not own, "Use hasEveryWord from core/searchWords.ts."
+
+
+def test_every_search_box_stops_at_the_length_the_server_takes():
+    from app.paging import SEARCH_LENGTH
+
+    # Looking up one bill needs its number, so it has a least length too.
+    own = {name for name, text in _python().items() if re.search(r"\b(?:q|search)\b[^\n]*Query\([^\n]*max_length", text)}
+    assert own == {"payments/bills.py"}, "Use Search from paging.py."
+    assert f"SEARCH_LENGTH = {SEARCH_LENGTH};" in (WEB / "core" / "searchWords.ts").read_text(encoding="utf-8")
+    box = re.compile(r"""<input\b(?:(?!/>)[\s\S])*?(?:type="search"|(?:placeholder|aria-label)="Search)(?:(?!/>)[\s\S])*/>""")
+    open_ended = {
+        str(p.relative_to(WEB)) for p in WEB.rglob("*.tsx") if "__tests__" not in p.parts
+        for tag in box.findall(p.read_text(encoding="utf-8")) if "maxLength={SEARCH_LENGTH}" not in tag and 'type="checkbox"' not in tag
+    }
+    assert not open_ended, "Give the search box maxLength={SEARCH_LENGTH}."
+
+
+def test_saving_a_form_never_stops_without_a_word():
+    """The server says "This is required" beside an empty field. A handler that returns first says nothing to anybody."""
+    silent = re.compile(r"if \([^\n]*!\w+(?:[.?]+\w+)*\.trim\(\)[^\n]*\) return;")
+    searches = {"modules/codification/reader/useCodeSearch.ts"}  # an empty search announces no results
+    assert {str(p.relative_to(WEB)) for p in WEB.rglob("*.ts*") if "__tests__" not in p.parts
+            and silent.search(p.read_text(encoding="utf-8"))} == searches, "Send it, or show missingError(field)."
 
 
 def test_a_username_is_checked_in_one_place():

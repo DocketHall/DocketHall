@@ -27,6 +27,8 @@ interface HelpDocsIndexProps {
   onSearch: (search: string) => void;
   audienceFilter: string;
   onAudienceFilter: (audience: string) => void;
+  /** Those the guides are written for. One that has no guide is not offered. */
+  audiences: string[];
   screen: string;
   onShowAll: () => void;
   hasGuides: boolean;
@@ -41,12 +43,14 @@ interface HelpDocsIndexProps {
 import { AUDIENCE_LABELS } from './HelpDocsAudiences.js';
 import HelpFeedbackSummary from './HelpFeedbackSummary.jsx';
 import { snippet } from './helpSearch.js';
+import { SEARCH_LENGTH } from './searchWords.js';
 
 export default function HelpDocsIndex({
   search,
   onSearch,
   audienceFilter,
   onAudienceFilter,
+  audiences,
   screen,
   onShowAll,
   hasGuides,
@@ -62,20 +66,21 @@ export default function HelpDocsIndex({
     <div className="card help-index flush-bottom">
       <div className="field gap-below">
         <input
+          maxLength={SEARCH_LENGTH}
           aria-label="Search help guides"
           placeholder="Search guides…"
           value={search}
           onChange={(e) => onSearch(e.target.value)}
         />
       </div>
-      <div className="field gap-below">
-        <select aria-label="Filter help topics by audience" value={audienceFilter} onChange={(e) => onAudienceFilter(e.target.value)}>
-          <option value="">All Audiences</option>
-          {Object.entries(AUDIENCE_LABELS).map(([k, v]) => (
-            <option key={k} value={k}>{v}</option>
-          ))}
-        </select>
-      </div>
+      {audiences.length > 1 && (
+        <div className="field gap-below">
+          <select aria-label="Filter help topics by audience" value={audienceFilter} onChange={(e) => onAudienceFilter(e.target.value)}>
+            <option value="">All Audiences</option>
+            {audiences.map((id) => <option key={id} value={id}>{AUDIENCE_LABELS[id] || id}</option>)}
+          </select>
+        </div>
+      )}
 
       {screen && hasGuides && (
         <p className="muted flush-top">

@@ -27,11 +27,12 @@ import { replaceUrl } from '../../core/router.js';
 import type { SelectTab } from '../types.js';
 import type { SearchResult } from '../../core/componentTypes.js';
 import { counted } from '../../core/words.js';
+import { SEARCH_LENGTH } from '../../core/searchWords.js';
 
 const PARAM = 'search';
 
 /** The search is kept in the address, so that Back and a refresh show it again. */
-const searchInAddress = () => (new URLSearchParams(location.search).get(PARAM) || '').trim();
+const searchInAddress = () => (new URLSearchParams(location.search).get(PARAM) || '').trim().slice(0, SEARCH_LENGTH);
 
 function keepInAddress(term: string) {
   const query = new URLSearchParams(location.search);
@@ -95,6 +96,7 @@ export default function GlobalSearchBar({ onSelectTab }: { onSelectTab: SelectTa
       <form onSubmit={runSearch} className="row inline-row">
         <input
             ref={inputRef}
+            maxLength={SEARCH_LENGTH}
             type="search"
             aria-label="Search all public services"
             placeholder="Search everything: agendas, City Code, permits, trash, directory, notices…"

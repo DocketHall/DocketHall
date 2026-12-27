@@ -24,6 +24,7 @@ import urllib.parse
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import HTMLResponse, Response
 
+from .paging import Search
 from .csv_utils import csv_download
 from .db import pool
 from .module_answers import answer_of
@@ -45,7 +46,7 @@ logger = logging.getLogger(__name__)
 
 
 @router.get("/search", response_model=SearchOut, response_model_exclude_unset=True)
-def global_public_search(q: str = Query("", max_length=200)):
+def global_public_search(q: Search = ""):
     term = q.strip()
     if len(term) < 2:
         return {"query": term, "results": []}

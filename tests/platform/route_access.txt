@@ -72,6 +72,7 @@ POST /api/demo-login
 GET /api/directory/public
 GET /api/docs/public
 GET /api/forms/public
+GET /api/forms/public/{form_id}/closed
 POST /api/forms/public/{form_id}/submit
 GET /api/gallery/public/albums
 GET /api/gallery/public/albums/{album_ref}

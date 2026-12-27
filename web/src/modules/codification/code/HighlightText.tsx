@@ -17,6 +17,7 @@
 
 
 import React from 'react';
+import { searchedWords } from '../../../core/searchWords.js';
 
 function escapeRegex(s: string) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -24,16 +25,15 @@ function escapeRegex(s: string) {
 
 export function HighlightText({ text, query }: { text?: string | null; query?: string }) {
   const str = String(text || '');
-  const q = String(query || '').trim();
-  if (!q || !str) return <>{str}</>;
-  const re = new RegExp(`(${escapeRegex(q)})`, 'gi');
+  const words = searchedWords(String(query || ''));
+  if (!words.length || !str) return <>{str}</>;
+  const re = new RegExp(`(${words.map(escapeRegex).join('|')})`, 'gi');
   const parts = str.split(re);
   if (parts.length === 1) return <>{str}</>;
-  const ql = q.toLowerCase();
   return (
     <>
       {parts.map((part, idx) =>
-        part.toLowerCase() === ql ? (
+        words.includes(part.toLowerCase()) ? (
           <mark key={idx}>
             {part}
           </mark>

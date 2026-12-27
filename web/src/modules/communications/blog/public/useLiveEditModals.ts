@@ -103,7 +103,7 @@ export function useLiveEditModals({
 
   const savePostModal = async (e: FormEvent) => {
     e.preventDefault();
-    if (!postModal || !postModal.title.trim()) return;
+    if (!postModal) return;
     setModalBusy(true);
     setModalErr('');
     try {
@@ -134,7 +134,7 @@ export function useLiveEditModals({
 
   const saveCatModal = async (e: FormEvent) => {
     e.preventDefault();
-    if (!catModal || !catModal.name.trim()) return;
+    if (!catModal) return;
     setModalBusy(true);
     setModalErr('');
     try {

@@ -20,6 +20,7 @@ import type { ComponentProps } from 'react';
 import type { LedgerFilters, LedgerState } from '../componentTypes.js';
 import BillTable from './BillTable.jsx';
 import WordOptions from '../WordOptions.jsx';
+import { SEARCH_LENGTH } from '../searchWords.js';
 
 type LedgerTabProps = Omit<ComponentProps<typeof BillTable>, 'ledgerState'> & { ledgerState: LedgerState & LedgerFilters };
 
@@ -31,6 +32,7 @@ export default function LedgerTab({ ledger, ledgerState, pg, rowActions }: Ledge
     <div className="card">
       <div className="row gap-below">
         <input
+          maxLength={SEARCH_LENGTH}
           aria-label="Search bills and citations"
           placeholder="Search reference #, account #, payer, address…"
           value={q}

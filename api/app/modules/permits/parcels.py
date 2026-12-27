@@ -14,11 +14,11 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Parcel records."""
-from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException
 from psycopg.errors import UniqueViolation
 
+from ...paging import Search
 from ...file_use import remove_unused_files
 from ...ask_first import ask_to_delete, goes_too
 from ...audit import record_audit
@@ -42,7 +42,7 @@ _COLUMNS = (
 
 @router.get("/parcels")
 def list_parcels(
-    q: Annotated[str, Query(max_length=200)] = "",
+    q: Search = "",
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
 ):
     is_mgr = has_permission(user, "permits.manage")

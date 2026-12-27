@@ -21,6 +21,7 @@ import Tag from '../../../core/Tag.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import type { UrlImport } from './useUrlImport.js';
 import { counted } from '../../../core/words.js';
+import { SEARCH_LENGTH } from '../../../core/searchWords.js';
 
 function DiscoveredToolbar({ urls, importBusy }: { urls: UrlImport; importBusy: boolean }) {
   const { discoveredUrls, discoverPageTitle, urlFilter, setUrlFilter, selectedUrls, setSelectedUrls, runBatchedUrlImport } = urls;
@@ -32,6 +33,7 @@ function DiscoveredToolbar({ urls, importBusy }: { urls: UrlImport; importBusy: 
       </div>
       <div className="actions">
         <input
+          maxLength={SEARCH_LENGTH}
           type="search"
           aria-label="Filter discovered URLs"
           placeholder="Filter PDFs…"

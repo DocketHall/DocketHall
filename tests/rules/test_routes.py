@@ -155,6 +155,7 @@ PUBLIC_ROUTES: set[tuple[str, str]] = {
     # Public Directory, Forms, Gallery, Notices, Pages, Permits, Records, Subscriptions
     ("GET", "/api/directory/public"),
     ("GET", "/api/forms/public"),
+    ("GET", "/api/forms/public/{form_id}/closed"),
     ("POST", "/api/forms/public/{form_id}/submit"),
     ("GET", "/api/gallery/public/albums"),
     ("GET", "/api/gallery/public/albums/{album_ref}"),

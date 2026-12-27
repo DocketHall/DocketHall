@@ -26,7 +26,7 @@ export function useSubscribe() {
 
   const handleSubscribe = async (e: FormEvent) => {
     e.preventDefault();
-    if (subBusy || !subEmail.trim()) return;
+    if (subBusy) return;
     setSubBusy(true);
     setSubMsg({ text: '', isError: false });
     try {

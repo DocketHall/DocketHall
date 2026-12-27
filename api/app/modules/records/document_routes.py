@@ -21,7 +21,7 @@ from ...auth.config import require_not_demo_mode
 from ...auth.roles import has_permission
 from ...auth.sessions import require_permission
 from ...db import pool
-from ...paging import cut_page
+from ...paging import Search, cut_page
 from ...registry import require_public_card_enabled
 from ...storage import RECORD_FILE, read_upload
 from . import documents, files
@@ -34,7 +34,7 @@ router = APIRouter(prefix="/api/records", tags=["records"])
 @router.get("/public", dependencies=[Depends(require_public_card_enabled("records"))], response_model=list[RecordOut], response_model_exclude_unset=True)
 def list_public_records(
     response: Response,
-    q: str = Query("", max_length=120),
+    q: Search = "",
     category: str = Query("", max_length=120),
     year: str = Query("", max_length=16),
     limit: int = 200,
@@ -61,7 +61,7 @@ def download_public_file(file_id: int):
 @router.get("")
 def list_records(
     response: Response,
-    q: str = Query("", max_length=120),
+    q: Search = "",
     category: str = Query("", max_length=120),
     status: str = Query("", max_length=64),
     expiring_only: bool = False,
