@@ -34,13 +34,9 @@ _UNDONE_BY = {
 
 # A plain delete, for which the question needs nothing that only the server knows. The screen asks, with `confirmAction`.
 _SCREEN_ASKS = {
-    "ai_assistant/settings_routes.py:delete_ai_config": "admin/integrations/useGeminiSettings.ts",
     "branding.py:delete_branding_logo": "admin/preferences/useBrandingImages.ts",
     "branding.py:delete_branding_hero": "admin/preferences/useBrandingImages.ts",
     "docs.py:delete_doc": "core/HelpDocsPage.tsx",
-    "integrations/google_cloud.py:delete_google_cloud_config": "admin/integrations/useGoogleSettings.ts",
-    "integrations/print_mail.py:delete_print_mail_config": "admin/integrations/usePrintMail.ts",
-    "integrations/smtp_settings.py:delete_email_config": "admin/integrations/useEmailSettings.ts",
     "modules/codification/routes.py:delete_chapter": "modules/codification/admin/ChapterActions.tsx",
     "modules/codification/routes.py:delete_section": "modules/codification/admin/SectionRows.tsx",
     "modules/gallery/routes.py:delete_album": "modules/gallery/useAlbumActions.ts",
@@ -48,7 +44,6 @@ _SCREEN_ASKS = {
     "my_account.py:delete_my_address": "core/myAccount/AddressesCard.tsx",
     "pdf_accessibility/review_routes.py:remove_human_review": "admin/pdfAccessibility/useAuditActions.ts",
     "residency_routes.py:withdraw_request": "core/myAccount/AddressesCard.tsx",
-    "sso.py:delete_o365_config": "admin/integrations/useO365Settings.ts",
     "subscriptions.py:delete_subscriber": "admin/integrations/useSubscribers.ts",
     "users.py:delete_user": "admin/users/UserActions.tsx",
     "webhooks.py:delete_webhook": "admin/integrations/WebhooksTab.tsx",

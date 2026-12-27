@@ -19,6 +19,7 @@
 import pytest
 
 from app.ai_assistant import provider_settings
+from tests.support.questions import agree
 
 LIMIT, SITES = 7.5, ["https://1.1.1.1/"]
 
@@ -37,7 +38,7 @@ def configured(admin_client, monkeypatch):
 
 @pytest.mark.parametrize("which", ["", "?provider=gemini"])
 def test_the_key_is_gone_and_the_limit_and_websites_stay(admin_client, configured, which):
-    answer = admin_client.delete(f"/api/ai/config{which}").json()
+    answer = agree(admin_client, "DELETE", f"/api/ai/config{which}").json()
     status = admin_client.get("/api/ai/status").json()
     for shown in (answer, status):
         assert (shown["configured"], shown["gemini_configured"], shown["model"], shown["source"]) == (False, False, "gemini-3.8-flash", "none")
@@ -51,7 +52,7 @@ def test_removing_the_other_providers_key_keeps_this_one(admin_client, configure
 
 def test_a_key_set_on_the_server_is_still_reported(admin_client, configured, monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "server-key-12345")
-    answer = admin_client.delete("/api/ai/config").json()
+    answer = agree(admin_client, "DELETE", "/api/ai/config").json()
     assert (answer["configured"], answer["source"]) == (True, "env")
 
 

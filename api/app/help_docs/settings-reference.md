@@ -64,6 +64,8 @@ Screen: [**Email & Integrations**](/app/integrations).
 | Daily Spend Cap (USD, 0 = unlimited) | 1.00 | Stops AI use for the day. Residents' questions stop at half |
 | AI API keys and External Websites for AI Search (optional) | Blank | AI access and extra search sites |
 
+A saved key, password or secret is never shown again, so DocketHall asks before you replace or remove one.
+
 ## Deadline alerts
 
 Screen: [**SLA & Escalations**](/app/sla-rules).

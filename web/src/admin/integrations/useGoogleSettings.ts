@@ -18,7 +18,6 @@
 import { useCallback, useState } from 'react';
 import type React from 'react';
 import { api } from '../../core/api.js';
-import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { useUnsavedChanges } from '../../core/unsavedChanges.js';
 import { fieldMessage } from './fieldMessage.js';
 import type { ShowToast } from '../../core/toast.jsx';
@@ -104,7 +103,6 @@ export function useGoogleSettings(showToast: ShowToast) {
   }
 
   async function handleDisconnect() {
-    if (!(await confirmAction({ title: 'Remove the stored Google Cloud API key and disable this integration?', message: 'What uses it stops working. To use it again, enter the key again.', confirmLabel: 'Remove', danger: true }))) return;
     setBusy(true);
     setStatusMsg({ text: '', isError: false });
     setGoogleError(null);

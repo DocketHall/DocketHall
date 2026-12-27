@@ -22,6 +22,7 @@ import pytest
 from app.ai_assistant import conversation, provider_settings
 from app.ai_assistant import providers as ai_providers
 from tests.support.assistant import agreed, command, plain, streamed
+from tests.support.questions import agree
 
 
 def test_ai_blog_notice_page_publish_without_duplication(admin_client):
@@ -160,7 +161,7 @@ def test_ai_allowed_in_demo_mode_while_config_blocked(admin_client, monkeypatch)
 
     r_put = admin_client.put("/api/ai/config", json={"model": "gemini-3.8-flash", "daily_spend_limit_usd": 100})
     assert r_put.status_code == 403
-    r_del = admin_client.delete("/api/ai/config")
+    r_del = agree(admin_client, "DELETE", "/api/ai/config")
     assert r_del.status_code == 403
 
     # Asking is allowed in demo mode and still enforces daily budget
@@ -592,7 +593,7 @@ def test_muse_spark_config_and_openai_translation(admin_client, monkeypatch):
         assert fc["args"] == {"q": "mascot"}
         assert fc["id"] == "call_1"
     finally:
-        admin_client.delete("/api/ai/config")
+        agree(admin_client, "DELETE", "/api/ai/config")
 
 
 def test_ai_revise_council_submission_updates_without_duplicating(admin_client):

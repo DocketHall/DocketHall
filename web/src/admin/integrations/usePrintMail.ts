@@ -17,7 +17,6 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import type React from 'react';
-import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { api } from '../../core/api.js';
 import type { ShowToast } from '../../core/toast.jsx';
 import type { MailVendor, PrintMailConfig } from './types.js';
@@ -92,12 +91,6 @@ export function usePrintMail(showToast: ShowToast) {
   };
 
   const removeConfig = async () => {
-    if (!(await confirmAction({
-      title: 'Remove Print & Mail?',
-      message: 'This deletes the saved API key and return address, and utility statements stop being mailed automatically.',
-      confirmLabel: 'Remove',
-      danger: true,
-    }))) return;
     setBusy(true);
     setError(null);
     try {

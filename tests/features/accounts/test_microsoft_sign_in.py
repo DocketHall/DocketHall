@@ -31,6 +31,7 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 from fastapi import HTTPException
 from tests.support.rows import row
+from tests.support.questions import agree
 
 
 def _b64u(raw: bytes) -> str:
@@ -166,7 +167,7 @@ def test_o365_sso_config_and_full_oidc_callback_flow(admin_client, anon_client, 
     assert replay.status_code == 400
 
     # 6. Admin removes O365 SSO config -> back to disabled
-    rem = admin_client.delete("/api/integrations/o365")
+    rem = agree(admin_client, "DELETE", "/api/integrations/o365")
     assert rem.status_code == 200
     assert anon_client.get("/api/auth/sso-providers").json()["o365_enabled"] is False
 

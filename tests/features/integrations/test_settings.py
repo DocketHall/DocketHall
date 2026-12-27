@@ -121,7 +121,7 @@ def test_mail_webhook_secret_can_be_saved_and_is_never_returned(admin_client):
     out = _ok(admin_client.put("/api/integrations/print-mail", json={"vendor": "lob", "webhook_secret": "delivery-secret-value"}))
     assert out["has_webhook_secret"] is True
     assert "delivery-secret-value" not in str(_ok(admin_client.get("/api/integrations/print-mail")))
-    admin_client.delete("/api/integrations/print-mail")
+    _ok(agree(admin_client, "DELETE", "/api/integrations/print-mail"))
 
 
 def test_feature_toggles_do_not_undo_each_other(admin_client):

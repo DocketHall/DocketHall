@@ -29,7 +29,7 @@ from ..db import pool
 from ..env import is_managed_hosting, settings as env_settings
 from ..rows import Conn
 from ..key_masks import mask_key
-from .saved_secrets import require_new_secret
+from ..saved_secrets import ask_to_replace_secrets, require_new_secret
 
 
 router = APIRouter()
@@ -186,6 +186,9 @@ def _require_own_webhook_url(cfg: dict) -> None:
         raise HTTPException(status_code=400, detail="Enter the API endpoint URL of your print-mail webhook")
 
 
+_KEY, _WEBHOOK_SECRET = "Print & Mail API key", "Print & Mail webhook secret"
+
+
 def _require_ready_to_mail(key: str, cfg: dict) -> None:
     if not key:
         raise HTTPException(status_code=400, detail="Print & Mail API key is required to enable automated mailing")
@@ -233,7 +236,7 @@ def update_print_mail_config(
 ):
     require_not_demo_mode("Modifying Print & Mail configuration")
     cur_enabled, cur_key, cur_cfg = _saved_print_mail()
-    cur_destination = _print_mail_destination(cur_cfg)
+    cur_destination, cur_webhook_secret = _print_mail_destination(cur_cfg), cur_cfg.get("webhook_secret") or ""
 
     new_key = cur_key if (body.api_key is None or not body.api_key.strip()) else body.api_key.strip()
     new_enabled = cur_enabled if body.enabled is None else bool(body.enabled)
@@ -253,6 +256,10 @@ def update_print_mail_config(
     if new_enabled:
         _require_ready_to_mail(new_key, cur_cfg)
 
+    ask_to_replace_secrets(
+        (_KEY, cur_key, new_key),
+        (_WEBHOOK_SECRET, cur_webhook_secret, cur_cfg.get("webhook_secret") or ""),
+    )
     state = _save_print_mail(new_enabled, new_key, cur_cfg, admin["username"])
     record_audit(
         admin["username"],
@@ -270,6 +277,11 @@ def delete_print_mail_config(
     _reauth: dict = Depends(require_recent_reauth),
 ):
     require_not_demo_mode("Removing Print & Mail configuration")
+    _, key, cfg = _saved_print_mail()
+    ask_to_replace_secrets(
+        (_KEY, key, ""), (_WEBHOOK_SECRET, cfg.get("webhook_secret") or "", ""),
+        also="Utility statements stop being mailed automatically, and the return address is deleted too.",
+    )
     with pool.connection() as conn:
         conn.execute("DELETE FROM core_integrations WHERE provider = 'print_mail'")
         state = _load_print_mail_state(conn)

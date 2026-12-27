@@ -49,6 +49,7 @@ from ..tenancy import get_current_tenant_slug, is_multi_tenant, resolve_active_t
 
 from .. import stripe_api
 from ..stripe_api import get_external_payment_url, load_stripe_row
+from ..saved_secrets import ask_to_replace_secrets
 from ..payable import Charge, PayableItem
 from .. import mail, webhooks
 from .bills import bill_ledger_route
@@ -138,7 +139,8 @@ def update_stripe_config(body: StripeConfigIn, admin: dict = Depends(require_adm
 
     new_sk = cur.secret_key if body.secret_key is None else body.secret_key.strip()
     new_pk = cur.publishable_key if body.publishable_key is None else body.publishable_key.strip()
-    new_wh = decrypt_secret(cur.config.get("webhook_secret", "")) if body.webhook_secret is None else body.webhook_secret.strip()
+    cur_wh = decrypt_secret(cur.config.get("webhook_secret", ""))
+    new_wh = cur_wh if body.webhook_secret is None else body.webhook_secret.strip()
     new_cur = (cur.config.get("currency") or "usd") if body.currency is None else (body.currency.strip().lower() or "usd")
     new_enabled = cur.enabled if body.enabled is None else bool(body.enabled)
     if new_enabled:
@@ -171,6 +173,7 @@ def update_stripe_config(body: StripeConfigIn, admin: dict = Depends(require_adm
         new_ext_url = cur.config.get("external_payment_url") or ""
     else:
         new_ext_url = web_address(body.external_payment_url, "external_payment_url")
+    ask_to_replace_secrets(("Stripe secret key", cur.secret_key, new_sk), ("Stripe webhook signing secret", cur_wh, new_wh))
     new_cfg = {"webhook_secret": encrypt_secret(new_wh), "currency": new_cur, "external_payment_url": new_ext_url}
     enc_sk = encrypt_secret(new_sk)
     with pool.connection() as conn:

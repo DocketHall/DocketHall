@@ -30,7 +30,8 @@ from ..db import pool
 from ..env import is_managed_hosting, read_env_or_file, settings as env_settings
 from ..rows import Conn
 from .email_lists import parse_and_validate_email_list
-from .saved_secrets import require_new_secret
+from ..integration_queries import saved_key
+from ..saved_secrets import ask_to_replace_secrets, require_new_secret
 
 
 router = APIRouter()
@@ -184,6 +185,7 @@ def update_email_config(
     if new_enabled and (not new_sender or not new_pw):
         raise HTTPException(status_code=400, detail="Sender email and SMTP password/app password are required to enable email notifications")
 
+    ask_to_replace_secrets(("SMTP password", cur_pw, new_pw))
     with pool.connection() as conn:
         conn.execute(
             """
@@ -285,6 +287,10 @@ def delete_email_config(
 ):
     require_not_demo_mode("Removing outgoing email configuration")
     with pool.connection() as conn:
+        ask_to_replace_secrets(
+            ("SMTP password", saved_key(conn, "gmail_smtp"), ""),
+            also="All email from the site stops, and the server and sender are removed too.",
+        )
         conn.execute("DELETE FROM core_integrations WHERE provider = 'gmail_smtp'")
         state = load_email_state(conn)
     record_audit(

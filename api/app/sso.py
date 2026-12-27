@@ -30,6 +30,7 @@ from .db import pool
 from .mail import get_app_base_url
 from .sso_models import SsoProvidersOut
 from .sso_oidc import exchange_o365_code, validate_o365_tenant_id, verify_rs256_id_token
+from .saved_secrets import ask_to_replace_secrets
 from .rows import Conn, Row, returned_row
 from psycopg.errors import UniqueViolation
 from psycopg.types.json import Jsonb
@@ -135,6 +136,7 @@ def update_o365_config(body: O365ConfigIn, request: Request, admin: dict = Depen
         secret = body.client_secret.strip() or existing["client_secret"]
         if body.enabled and not secret:
             raise HTTPException(status_code=400, detail="Client Secret is required when enabling Microsoft 365 SSO")
+        ask_to_replace_secrets(("Microsoft 365 client secret", existing["client_secret"], secret))
         save_provider(conn, _PROVIDER_KEY, {
             "enabled": body.enabled,
             "api_key": encrypt_secret(secret),
@@ -155,6 +157,10 @@ def update_o365_config(body: O365ConfigIn, request: Request, admin: dict = Depen
 def delete_o365_config(admin: dict = Depends(require_admin_recent_reauth)):
     require_not_demo_mode("Removing Microsoft 365 SSO configuration")
     with pool.connection() as conn:
+        ask_to_replace_secrets(
+            ("Microsoft 365 client secret", _load_o365_config(conn)["client_secret"], ""),
+            also="Nobody can sign in with Microsoft any more. Anyone without a DocketHall password needs a password reset to get in.",
+        )
         delete_provider(conn, _PROVIDER_KEY)
     record_audit(admin["username"], "integrations.o365_delete", "core_integrations", _PROVIDER_KEY, "Removed Microsoft 365 SSO configuration")
     return {"deleted": True}

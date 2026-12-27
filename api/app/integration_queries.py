@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from psycopg.types.json import Jsonb
 
+from .crypto import decrypt_secret
 from .rows import Conn, Row
 from .writes import NOW, upsert_row
 
@@ -28,6 +29,12 @@ def saved_providers(conn: Conn, *providers: str) -> dict[str, Row]:
         "SELECT provider, enabled, api_key, config FROM core_integrations WHERE provider = ANY(%s)", (list(providers),)
     ).fetchall()
     return {row["provider"]: row for row in rows}
+
+
+def saved_key(conn: Conn, provider: str) -> str:
+    """Its key or password, decrypted, or "" when there is none."""
+    row = saved_providers(conn, provider).get(provider)
+    return decrypt_secret(row["api_key"]) if row else ""
 
 
 def lock_providers(conn: Conn, *providers: str) -> None:

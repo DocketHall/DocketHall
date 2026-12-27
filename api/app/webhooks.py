@@ -35,6 +35,7 @@ from .auth.sessions import require_admin, require_infra_admin, require_recent_re
 from .db import pool
 from . import external_search, outbox
 from .key_masks import mask_key
+from .saved_secrets import ask_to_replace_secrets
 from .webhook_delivery import send_delivery, row_to_delivery
 from .tenancy import get_current_tenant_slug
 from .registry import module_of_event, modules_shown
@@ -253,30 +254,30 @@ def update_webhook(
     url = validate_target_url(body.target_url) if body.target_url is not None else None
     events_json = Jsonb(_validate_webhook_events(body.events, default_wildcard=False)) if body.events is not None else None
     with pool.connection() as conn:
-        secret_sql = "secret = '', " if body.clear_secret else "secret = COALESCE(NULLIF(%s, ''), secret), "
-        params: list = [
+        saved = conn.execute("SELECT name, secret FROM outbound_webhooks WHERE id = %s FOR UPDATE", (webhook_id,)).fetchone()
+        if not saved:
+            raise HTTPException(status_code=404, detail="Webhook not found")
+        typed = (body.secret or "").strip()
+        cur_secret = decrypt_secret(saved["secret"])
+        ask_to_replace_secrets((f"signing secret of “{saved['name']}”", cur_secret, "" if body.clear_secret else typed or cur_secret))
+        params = [
             body.name,
             url,
+            "" if body.clear_secret else encrypt_secret(typed) or saved["secret"],
+            events_json, body.enabled, webhook_id,
         ]
-        if not body.clear_secret:
-            params.append(
-                encrypt_secret(body.secret.strip()) if (body.secret is not None and body.secret.strip()) else ("" if body.secret is not None else None)
-            )
-        params.extend([events_json, body.enabled, webhook_id])
-        row = conn.execute(
+        row = returned_row(conn.execute(
             "UPDATE outbound_webhooks SET "
             "name = COALESCE(%s, name), "
             "target_url = COALESCE(%s, target_url), "
-            f"{secret_sql}"
+            "secret = %s, "
             "events = COALESCE(%s, events), "
             "enabled = COALESCE(%s, enabled), "
             "updated_at = now() "
             "WHERE id = %s "
             "RETURNING id, name, target_url, secret, events, enabled, created_by, created_at, updated_at",
             tuple(params),
-        ).fetchone()
-        if not row:
-            raise HTTPException(status_code=404, detail="Webhook not found")
+        ))
     record_audit(admin["username"], "integrations.webhook_update", "outbound_webhook", str(webhook_id), f"Updated webhook #{webhook_id}")
     return _row_to_webhook(row)
 

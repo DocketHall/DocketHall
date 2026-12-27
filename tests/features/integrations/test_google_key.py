@@ -23,6 +23,7 @@ import urllib.error
 import pytest
 
 from tests.support.payments import ok, sql
+from tests.support.questions import agree
 
 URL = "/api/integrations/google-cloud"
 
@@ -96,6 +97,6 @@ def test_a_key_saved_unchecked_says_so_and_an_empty_one_turns_the_service_off(ad
     asked = _answers(monkeypatch, 200)
     saved = ok(admin_client.put(URL, json={"api_key": "later", "enabled": True, "validate_key": False}))
     assert saved["validated_at"] is None and asked == []
-    assert ok(admin_client.put(URL, json={"api_key": "", "enabled": False}))["enabled"] is False
+    assert ok(agree(admin_client, "PUT", URL, json={"api_key": "", "enabled": False}))["enabled"] is False
     assert _in_use() is None
     assert sql("SELECT api_key FROM core_integrations WHERE provider = 'google_cloud'") == ("",)

@@ -324,7 +324,7 @@ def test_smtp_password_must_be_retyped_for_a_new_server(admin_client, monkeypatc
         for change in ({"smtp_host": "mail.example.net"}, {"smtp_port": 2525}, {"smtp_username": "other"}):
             res = admin_client.put(url, json={**base, **change})
             assert res.status_code == 400 and "password again" in res.json()["detail"], change
-        moved = admin_client.put(url, json={**base, "smtp_host": "mail.example.net", "app_password": "second-secret"})
+        moved = agree(admin_client, "PUT", url, json={**base, "smtp_host": "mail.example.net", "app_password": "second-secret"})
         assert moved.status_code == 200, moved.text
     finally:
         _sql("DELETE FROM core_integrations WHERE provider = 'gmail_smtp'")
@@ -341,7 +341,7 @@ def test_print_mail_key_must_be_retyped_for_a_new_vendor(admin_client, monkeypat
         assert admin_client.put(url, json={"vendor": "postgrid"}).status_code == 400
         custom = {"vendor": "custom_webhook", "api_url": "https://print.example.net/send"}
         assert admin_client.put(url, json=custom).status_code == 400
-        assert admin_client.put(url, json={**custom, "api_key": "second-key"}).status_code == 200
+        assert agree(admin_client, "PUT", url, json={**custom, "api_key": "second-key"}).status_code == 200
         assert admin_client.put(url, json={**custom, "api_url": "https://other.example.net/send"}).status_code == 400
         assert admin_client.put(url, json={**custom, "api_url": "https://print.example.net/v2"}).status_code == 200
     finally:

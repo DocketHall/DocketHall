@@ -20,6 +20,7 @@ from fastapi import HTTPException
 from ..money import format_dollars
 from ..audit import record_audit
 from ..external_search import normalize_external_urls
+from ..saved_secrets import ask_to_replace_secrets
 from . import queries
 from .models import AiConfigIn
 from .providers import (
@@ -78,6 +79,11 @@ def save_config(body: AiConfigIn, username: str) -> dict:
     websites = _websites(body.external_search_urls)
     _check_keys(gemini_key, meta_key, model, new_gemini=bool(new_gemini), new_meta=bool(new_meta))
 
+    # A key set on the server is not lost when one is saved here.
+    ask_to_replace_secrets(
+        (queries.GEMINI_KEY, g_key if g_src == "integrations" else "", gemini_key),
+        (queries.META_KEY, m_key if m_src == "integrations" else "", meta_key),
+    )
     gemini_source = "integrations" if new_gemini else g_src
     meta_source = "integrations" if new_meta else m_src
     queries.save_settings(

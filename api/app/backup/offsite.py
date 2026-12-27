@@ -31,6 +31,7 @@ from ..auth.config import is_demo_mode, require_not_demo_mode
 from ..auth.sessions import require_infra_admin, require_recent_reauth
 from ..crypto import decrypt_secret, encrypt_secret
 from ..db import pool
+from ..saved_secrets import ask_to_replace_secrets
 from ..storage import BotoS3StorageClient, document_bucket, document_storage, remove_storage_objects, TenantStorage
 from ..tenancy import get_current_tenant_slug, strip_tenant_prefix
 from .s3_endpoint import resolve_s3_endpoint_target
@@ -304,6 +305,12 @@ def update_backup_policy(
                 conn, next_cfg, "Delete old records automatically?", button="Save and Delete Daily",
                 because="From now on, records are deleted every day once they are as old as you chose.",
             )
+        old_password, next_password = (decrypt_secret(cfg.get("archive_password")) for cfg in (cur_cfg, next_cfg))
+        ask_to_replace_secrets(
+            ("offsite storage secret key", cur_secret, next_secret),
+            ("archive password", old_password, next_password),
+            also=_OLD_ARCHIVES if old_password and old_password != next_password else "",
+        )
         save_provider(conn, "offsite_backup_policy", {
             "enabled": bool(next_cfg["enabled"]),
             "api_key": encrypt_secret(next_secret),
@@ -332,6 +339,7 @@ def _save_policy_state(conn: Conn, cfg: dict, secret: str, actor_username: str) 
 
 _SCHEDULED_BACKUP_RE = re.compile(r"dockethall_backup_\d{8}_\d{6}\.zip(\.enc)?")
 _SHORTEST_ARCHIVE_PASSWORD = 12
+_OLD_ARCHIVES = "Encrypted backups that were made until now still open only with the archive password that is saved now."
 
 
 def _ran_recently(cfg: dict) -> bool:

@@ -81,3 +81,20 @@ def test_the_server_asks_every_question_about_money():
         and re.search(r"\b(?:confirmAction|askConfirm)\(", p.read_text(encoding="utf-8"))
     }
     assert found == _ASKS_IN_THE_BROWSER, "Have the server ask with ask_first() instead."
+
+
+# Files that encrypt something, but not a setting that a person replaces.
+_NOT_A_SAVED_SECRET = {
+    "crypto.py": "does the encrypting",
+    "migrations.py": "encrypts what an old release kept as plain text",
+    "outbox.py": "encrypts the messages that wait to be sent",
+    "sign_in/two_factor_routes.py": "refuses a new two-factor code while one is on",
+}
+
+
+def test_what_saves_a_secret_asks_before_the_old_one_is_lost():
+    found = {
+        name for name, text in _python()
+        if re.search(r"\bencrypt_(?:secret|config_secrets)\(", text) and "ask_to_replace_secrets(" not in text
+    }
+    assert found == _NOT_A_SAVED_SECRET.keys(), "Call saved_secrets.ask_to_replace_secrets() before you save it."
