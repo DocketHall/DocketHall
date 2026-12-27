@@ -17,6 +17,7 @@
 from __future__ import annotations
 
 from ...payments.bill_queries import find_bills
+from ...payments.bill_status import OPEN_BILL_STATUSES
 from ...notification_items import Bell
 from ...rows import Conn, Row
 
@@ -44,14 +45,15 @@ def was_contested(conn: Conn, reference_number: str) -> bool:
 
 
 def waiting_for_a_hearing(bell: Bell) -> list[Row]:
-    """Unpaid citations that were contested."""
+    """Contested citations that are still owed, all or in part."""
     return bell.rows_waiting(
         """
         SELECT id, reference_number, description, dispute_notes, updated_at
         FROM municipal_bills
         WHERE bill_type = 'citation'
           AND dispute_status = 'contested'
-          AND payment_status = 'unpaid'
+          AND payment_status = ANY(%s)
         ORDER BY updated_at DESC
-        """
+        """,
+        (list(OPEN_BILL_STATUSES),),
     )

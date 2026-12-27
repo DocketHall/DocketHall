@@ -44,6 +44,13 @@ describe('contested citations', () => {
     }));
   });
 
+  it.each([['$40.00', true], ['$0.00', false]])('says that a decision does not give back what was paid: %s', async (amount_paid, says) => {
+    mockApi.mockResolvedValue([{ ...CITATION, amount_paid }]);
+    render(<CitationsContestsTab />);
+    fireEvent.click(await screen.findByRole('button', { name: /Review/ }));
+    expect(Boolean(screen.queryByText(/\$40\.00\. No decision gives this back by itself/))).toBe(says);
+  });
+
   it('opens the contest that an email links to', async () => {
     window.history.replaceState(null, '', '/app/citations-manage/contests?edit=contest-1');
     render(<CitationsContestsTab />);

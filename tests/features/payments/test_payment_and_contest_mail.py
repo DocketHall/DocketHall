@@ -24,7 +24,7 @@ from tests.support.mailbox import working_mail
 from tests.support.payments import (
     WEBHOOK_SECRET, deliver, event, make_bill, make_permit, make_registration, make_reservation, ok, sql,
 )
-from tests.support.questions import agree
+from tests.support.questions import agree, question
 
 CONTEST = "/api/payments/public/bills/contest"
 
@@ -198,3 +198,40 @@ def test_a_contested_bill_that_is_not_a_citation_is_called_a_bill(admin_client, 
     ok(admin_client.patch(url, json={"dispute_status": "contested"}))
     ok(agree(admin_client, "PATCH", url, json={"dispute_status": "dismissed"}))
     assert f"Bill {bill['reference_number']} was dismissed." in decisions(mail)[0][2]
+
+
+@pytest.fixture()
+def part_paid(admin_client, anon_client):
+    """A contested citation of $100 with $40 paid."""
+    bill = make_bill(admin_client, payer_email="pat@example.com")
+    url = f"/api/payments/bills/{bill['id']}"
+    ok(admin_client.post(f"{url}/record-payment", json={"payment_amount": "40"}))
+    assert ok(contest(anon_client, bill["reference_number"], contact_email="pat@example.com"))["dispute_status"] == "contested"
+    return url
+
+
+@pytest.mark.parametrize("decision", ["dismissed", "waived"])
+def test_dropping_a_partly_paid_citation_says_that_the_money_is_kept_and_staff_can_refund_it(admin_client, part_paid, mail, decision):
+    body = {"dispute_status": decision, "payment_status": "waived"}
+    because = question(admin_client.patch(part_paid, json=body))["because"]
+    assert because[:2] == [
+        "$60.00 will no longer be owed.",
+        "$40.00 was already paid. It stays on record and is not given back by this. To give it back, use Refund on the bill afterwards."]
+    dropped = ok(agree(admin_client, "PATCH", part_paid, json=body))
+    assert (dropped["payment_status"], dropped["amount_paid"], dropped["balance_due"]) == ("waived", "$40.00", "$0.00")
+    assert "$40.00 was already paid. This decision does not refund it by itself. Contact City Hall about that money." in mail()[-1][2]
+    refunded = ok(agree(admin_client, "POST", f"{part_paid}/refund", json={"refund_amount": "40"}))
+    assert (refunded["payment_status"], refunded["amount_paid"]) == ("waived", "$0.00")
+
+
+def test_upholding_a_partly_paid_citation_leaves_the_rest_owed(admin_client, part_paid, mail):
+    upheld = ok(admin_client.patch(part_paid, json={"dispute_status": "upheld", "amount_due": "50"}))
+    assert (upheld["payment_status"], upheld["balance_due"]) == ("partial", "$10.00")
+    assert "already paid" not in mail()[-1][2]
+
+
+def test_dropping_a_citation_that_nobody_paid_says_nothing_of_a_refund(admin_client, anon_client, mail):
+    bill = make_bill(admin_client, payer_email="pat@example.com")
+    ok(contest(anon_client, bill["reference_number"], contact_email="pat@example.com"))
+    ok(agree(admin_client, "PATCH", f"/api/payments/bills/{bill['id']}", json={"dispute_status": "dismissed", "payment_status": "waived"}))
+    assert "already paid" not in mail()[-1][2] and "was dismissed" in mail()[-1][2]

@@ -151,6 +151,7 @@ class PaymentReversalOut(Answer):
 class LateFeesOut(Answer):
     applied: int
     emailed: int
+    left_out: str
 
 
 class BillingAutomationOut(Answer):

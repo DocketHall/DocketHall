@@ -31,7 +31,7 @@ AUTOMATIC = "/api/payments/automation-settings"
 
 
 def overdue(admin, bill_type="citation", **over):
-    return make_bill(admin, bill_type=bill_type, due_date=day(-60), payer_email="pat@example.com", **over)
+    return make_bill(admin, bill_type=bill_type, due_date=day(-60), payer_email="pat@example.com", send_email=True, **over)
 
 
 def due(bill):
@@ -75,11 +75,11 @@ def test_the_utility_button_follows_the_citys_rule_after_the_grace_period(admin_
     rule = {"late_fee_mode": mode, "late_fee_flat": 2.35, "late_penalty_pct": 5.5}
     ok(admin_client.put("/api/utilities/settings", json={**rule, "late_fee_grace_days": 90}))
     water = overdue(admin_client, "utility")
-    assert ok(admin_client.post(UTILITIES)) == {"applied": 0, "emailed": 0}
+    assert ok(admin_client.post(UTILITIES)) == {"applied": 0, "emailed": 0, "left_out": ""}
     ok(admin_client.put("/api/utilities/settings", json={"late_fee_grace_days": 0}))
     asked(admin_client.post(UTILITIES))
     assert (due(water), sent) == ("$100.00", [])
-    assert ok(agree(admin_client, "POST", UTILITIES)) == {"applied": 1, "emailed": 1}
+    assert ok(agree(admin_client, "POST", UTILITIES)) == {"applied": 1, "emailed": 1, "left_out": ""}
     assert (due(water), len(sent)) == (total, 1)
 
 

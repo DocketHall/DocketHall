@@ -31,7 +31,7 @@ from ...money import format_cents, format_dollars, read_cents
 from ...payable import LateFeeRule
 from ...payments import _BILL_COLS, online_pay_base, render_utility_batch_pdf, row_to_bill, late_fees
 from ...pdf_accessibility.status import other_format_html
-from ...payments.bill_emails import email_new_bill, waits_for_release
+from ...payments.bill_emails import email_new_bill, is_past_due, waits_for_release
 from ...payments.bill_status import owed_cents
 from ...payments.bill_queries import insert_bill, mark_released
 from ...payments.carried_debt import roll_over_earlier_statements
@@ -345,12 +345,17 @@ def release_statements(batch_id: str, bill_id: int | None, username: str) -> dic
             raise HTTPException(
                 status_code=409, detail="Outgoing email is not set up, so nobody was emailed. An administrator can set it up under Email & Integrations."
             )
-        if len(rows) > 1:
+        past_due = sum(is_past_due(conn, r["due_date"]) for r in rows)
+        if len(rows) > 1 or past_due:
             ask_first(
                 "email_statements",
                 f"Email {counted(len(rows), 'customer')} that their statement is ready?",
-                because=f"These are the statements of batch {batch_id} that nobody was emailed about yet. An email cannot be taken back.",
-                button="Email customers",
+                because=[
+                    f"These are the statements of batch {batch_id} that nobody was emailed about yet." if batch_id else "",
+                    f"{counted(past_due, 'statement is', 'statements are')} past due already. Until the email goes out, no late fee or reminder follows." if past_due else "",
+                    "An email cannot be taken back.",
+                ],
+                button="Email customers" if len(rows) > 1 else "Email customer",
             )
         emailed = sum(
             email_new_bill(

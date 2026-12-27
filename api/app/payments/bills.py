@@ -50,7 +50,7 @@ from .bill_access import (
     require_bill_type_permission,
     require_billing_staff,
 )
-from .bill_emails import email_new_bill, email_waived, told_when_waived, waits_for_release
+from .bill_emails import email_new_bill, email_waived, paid_before_decision, told_when_waived, waits_for_release
 from .bill_fields import (
     BillIn,
     BillPatchIn,
@@ -344,7 +344,7 @@ def _ask_before_closing(conn: Conn, before: Row, row: Row, paid_cents: int, *, d
             f"{'Dismiss' if row['dispute_status'] == 'dismissed' else 'Waive'} {record}?",
             because=[
                 f"{format_cents(owed)} will no longer be owed." if forgiven else "",
-                but,
+                but, paid_before_decision(row, to_staff=True),
                 who_is_told(conn, [_who_contested(row)], "the decision and your notes"),
             ],
             button="Dismiss and waive" if forgiven else "Save the decision",
@@ -360,7 +360,7 @@ def _email_decision(row: Row, before: Row, notes: str, *, conn: Conn) -> str:
     """Tell whoever contested a bill what the city decided, any new amount and what staff wrote."""
     ref = row["reference_number"]
     what = "Citation" if row["bill_type"] == "citation" else "Bill"
-    said = [f"The city has decided your contest. {what} {ref} {_DECISIONS[row['dispute_status']]}."]
+    said = [f"The city has decided your contest. {what} {ref} {_DECISIONS[row['dispute_status']]}.", *filter(None, [paid_before_decision(row, to_staff=False)])]
     old, new = before["amount_due_cents"] or 0, row["amount_due_cents"] or 0
     if row["dispute_status"] == "upheld" and new != old:
         said.append(f"The amount was {'reduced' if new < old else 'changed'} from {format_cents(old)} to {format_cents(new)}.")

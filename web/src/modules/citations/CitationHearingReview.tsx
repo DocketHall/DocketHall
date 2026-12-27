@@ -18,6 +18,7 @@
 import React from 'react';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
+import { amountToCents } from '../../core/billPayments.js';
 import type { Ref } from 'react';
 import type { CitationBill } from './types.js';
 
@@ -66,6 +67,11 @@ export default function CitationHearingReview({
           onChange={(e) => setAdjustedAmount(e.target.value)}
         />
       </label>
+      {amountToCents(reviewing.amount_paid) > 0 && (
+        <p className="flush">
+          <strong>Already paid:</strong> {reviewing.amount_paid}. No decision gives this back by itself. To return money, use Refund in the Citations Ledger.
+        </p>
+      )}
       {reviewing.dispute_status === 'contested' && reviewing.dispute_notes && (
         <p className="flush keep-lines">
           <strong>Resident&rsquo;s reason:</strong> {reviewing.dispute_notes}

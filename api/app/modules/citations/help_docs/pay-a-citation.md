@@ -33,7 +33,7 @@ A card payment made through this site is confirmed on screen, and the citation i
 
 ## How to undo it
 
-You cannot reverse a payment here. Contact City Hall. A paid citation can no longer be contested online.
+You cannot reverse a payment here. Contact City Hall. A citation that is paid in full can no longer be contested online.
 
 ## If something goes wrong
 

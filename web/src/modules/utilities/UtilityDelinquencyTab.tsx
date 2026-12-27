@@ -63,9 +63,9 @@ export default function UtilityDelinquencyTab({ settings }: { settings: UtilityS
   const handleApplyLateFees = async () => {
     setApplyingLate(true);
     try {
-      const res = await api<{ applied: number; emailed: number }>('/api/utilities/apply-late-fees', { method: 'POST' });
+      const res = await api<{ applied: number; emailed: number; left_out?: string }>('/api/utilities/apply-late-fees', { method: 'POST' });
       showToast(
-        res.applied ? `Applied late fees to ${counted(res.applied, 'overdue utility bill')} (${res.emailed} emailed)` : 'No overdue utility bills need a late fee',
+        res.applied ? `Applied late fees to ${counted(res.applied, 'overdue utility bill')} (${res.emailed} emailed)` : `No overdue utility bills need a late fee${res.left_out ? `. ${res.left_out}` : ''}`,
         'ok',
       );
       await loadRoll();

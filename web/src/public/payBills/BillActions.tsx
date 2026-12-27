@@ -64,7 +64,7 @@ export default function BillActions({
           ) : (
             <span className="muted small-text">Pay at City Hall</span>
           )}
-          {canContest && b.bill_type === 'citation' && b.payment_status === 'unpaid' && !b.dispute_status && (
+          {canContest && b.bill_type === 'citation' && !b.dispute_status && (
             <button
               type="button"
               className="btn sm"

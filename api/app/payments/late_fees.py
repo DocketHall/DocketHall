@@ -39,10 +39,11 @@ from ..registry import is_feature_enabled, is_module_enabled, module_bill_kinds
 from .account_balances import carry_charge_forward, lock_utility_accounts
 from .bill_kinds import GENERAL_KINDS, find_bill_kind
 from .bill_access import lookup_hint
+from .bill_queries import NOT_SENT_YET
 from .bill_status import LATE_FEE_LABEL, owed_cents
 from .bills import BillType, _BILL_COLS, pay_link, require_bill_type_permission, require_billing_staff
 from .models import BillingAutomationOut, LateFeesOut
-from ..rows import Conn
+from ..rows import Conn, returned_row
 from ..two_editors import ask_before_overwriting
 from ..dates import in_words
 from ..words import counted
@@ -144,14 +145,23 @@ def _require_explicit_targets(allowed_bill_types, send_emails: bool, deferred_em
         raise ValueError("deferred_emails must be provided when send_emails=True")
 
 
-def _overdue(kinds: set[str] | frozenset[str], cutoff: date) -> tuple[sql.Composable, tuple]:
-    """The bills that a late fee is due on: the end of a query, and its values."""
+def _past_due(kinds: set[str] | frozenset[str], cutoff: date, *, not_sent: bool = False) -> tuple[sql.Composable, tuple]:
+    """The bills that a late fee or a reminder can be about: the condition of a query, and its values.
+
+    `not_sent` gives those that are left alone instead, because their customers have not been told what they owe.
+    """
     return sql.SQL(
-        "FROM municipal_bills "
-        "WHERE payment_status IN ('unpaid', 'partial') AND late_fee_applied = FALSE "
+        "payment_status IN ('unpaid', 'partial') "
         "AND due_date ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' AND due_date < %s AND bill_type = ANY(%s) "
-        "AND dispute_status NOT IN ('contested', 'dismissed', 'waived') "
+        "AND dispute_status NOT IN ('contested', 'dismissed', 'waived') AND "
+        + ("" if not_sent else "NOT ") + f"({NOT_SENT_YET}) "
     ), (cutoff.isoformat(), sorted(kinds))
+
+
+def _overdue(kinds: set[str] | frozenset[str], cutoff: date, *, not_sent: bool = False) -> tuple[sql.Composable, tuple]:
+    """The bills that a late fee is due on: the end of a query, and its values."""
+    past_due, params = _past_due(kinds, cutoff, not_sent=not_sent)
+    return sql.SQL("FROM municipal_bills WHERE late_fee_applied = FALSE AND {}").format(past_due), params
 
 
 class _Planned(NamedTuple):
@@ -160,9 +170,16 @@ class _Planned(NamedTuple):
     bills: int = 0
     cents: int = 0
     emails: int = 0
+    not_sent: int = 0  # overdue statements that are left out, because their customers were not told of them
 
     def plus(self, other: "_Planned") -> "_Planned":
-        return _Planned(self.bills + other.bills, self.cents + other.cents, self.emails + other.emails)
+        return _Planned(self.bills + other.bills, self.cents + other.cents, self.emails + other.emails, self.not_sent + other.not_sent)
+
+    def left_out(self) -> str:
+        """What to tell staff about those, or ""."""
+        if not self.not_sent:
+            return ""
+        return f"{counted(self.not_sent, 'overdue statement is', 'overdue statements are')} left out until emailed to the customer."
 
 
 def _plan(conn: Conn, kinds: set[str], rule: LateFeeRule) -> _Planned:
@@ -174,7 +191,8 @@ def _plan(conn: Conn, kinds: set[str], rule: LateFeeRule) -> _Planned:
         cents = _late_fee_cents(row, rule.flat_cents, rule.percent, rule.combine)
         if cents > 0:
             planned = planned.plus(_Planned(1, cents, int(mail_on and _has_email(row))))
-    return planned
+    overdue, params = _overdue(kinds, _late_after(conn, rule.grace_days), not_sent=True)
+    return planned.plus(_Planned(not_sent=returned_row(conn.execute(sql.SQL("SELECT count(*) AS n {}").format(overdue), params))["n"]))
 
 
 def _late_after(conn: Conn, grace_days: int) -> date:
@@ -191,6 +209,7 @@ def _ask_to_charge(title: str, planned: _Planned, *, when: str, send_emails: boo
         title,
         because=[
             f"{when} adds late fees of {format_cents(planned.cents)} in total to {counted(planned.bills, 'overdue bill')}.",
+            planned.left_out(),
             f"{counted(emails, 'email')} will be sent." if emails else "Nobody will be emailed.",
             "A late fee cannot be taken off a bill on its own.",
         ],
@@ -204,8 +223,9 @@ def charge_now(conn: Conn, bill_type: str, rule: LateFeeRule, *, label: str, sen
     if not rule.flat_cents and not rule.percent:
         raise field_error("Enter a late fee above zero", "flat_fee")
     kinds = {bill_type}
+    planned = _plan(conn, kinds, rule)
     _ask_to_charge(
-        f"Apply {label.lower()} late fees now?", _plan(conn, kinds, rule),
+        f"Apply {label.lower()} late fees now?", planned,
         when="This", send_emails=send_emails, button="Apply late fees",
     )
     emails: list[LateFeeEmail] = []
@@ -213,7 +233,7 @@ def charge_now(conn: Conn, bill_type: str, rule: LateFeeRule, *, label: str, sen
         conn, rule.flat_cents, rule.percent, grace_days=rule.grace_days, send_emails=send_emails, actor=username,
         allowed_bill_types=kinds, deferred_emails=emails, combine=rule.combine,
     )
-    return {"applied": applied, "emailed": send_late_fee_emails(conn, emails)}
+    return {"applied": applied, "emailed": send_late_fee_emails(conn, emails), "left_out": planned.left_out()}
 
 
 def _lock_overdue_accounts(conn: Conn, overdue: sql.Composable, params: tuple) -> None:
@@ -418,18 +438,15 @@ def _rules_by_kind(conn: Conn, kinds: list[BillKind], rule: LateFeeRule) -> list
 def _send_delinquency_notices(conn: Conn, bill_types: set[str], delinq_days: int) -> int:
     """Remind the payers who are due for it. A bill is marked as reminded only once its reminder is queued."""
     today = city_today(conn)
-    delinq_cutoff = (today - timedelta(days=max(1, delinq_days))).isoformat()
+    past_due, params = _past_due(bill_types, today - timedelta(days=max(1, delinq_days)))
     repeat_cutoff = (today - timedelta(days=DELINQUENCY_NOTICE_REPEAT_DAYS)).isoformat()
     overdue = conn.execute(
         sql.SQL(
-            "SELECT {} FROM municipal_bills "
-            "WHERE payment_status IN ('unpaid', 'partial') AND due_date ~ '^[0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}}$' AND due_date < %s "
-            "AND bill_type = ANY(%s) "
-            "AND dispute_status NOT IN ('contested', 'dismissed', 'waived') "
+            "SELECT {} FROM municipal_bills WHERE {} "
             "AND COALESCE(statement_meta->>'last_delinquency_notice_date', '') <= %s "
             "FOR UPDATE SKIP LOCKED"
-        ).format(sql.SQL(_BILL_COLS)),
-        (delinq_cutoff, sorted(bill_types), repeat_cutoff),
+        ).format(sql.SQL(_BILL_COLS), past_due),
+        (*params, repeat_cutoff),
     ).fetchall()
     sent = 0
     for r in overdue:

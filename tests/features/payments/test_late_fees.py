@@ -223,6 +223,7 @@ class LateFeesTests(unittest.TestCase):
                     res.fetchone.return_value = row(**{**columns, "late_fee_mode": "flat", "late_fee_flat": 10.0})
                 else:
                     res.fetchall.return_value = []
+                    res.fetchone.return_value = row(n=0)
                 return res
 
         fake_pool = MagicMock()
