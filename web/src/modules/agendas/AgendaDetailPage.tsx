@@ -57,9 +57,9 @@ export default function AgendaDetailPage(props: PageProps) {
 
 function AgendaDetail({ me = null, agendaId, tab = 'edit', onNavigate, onBadge }: PageProps) {
   const {
-    agenda, setAgenda, loadErr, setLoadErr, agendasList, configuredBodies, configuredSections,
+    agenda, setAgenda, loading, loadError, reload, agendasList, configuredBodies, configuredSections,
     configuredCategories, defaultMeetingTime, postingNoticeHours, backlogMatches,
-    popupDismissed, setPopupDismissed, loadAll, loadFirst,
+    popupDismissed, setPopupDismissed, loadAll,
   } = useAgendaDetail(agendaId, onBadge);
   const [busy, setBusy] = useState(false);
 
@@ -72,7 +72,7 @@ function AgendaDetail({ me = null, agendaId, tab = 'edit', onNavigate, onBadge }
   const { askConfirm, confirmDialog } = useConfirmDialog();
 
   if (!agenda) {
-    return <AgendaLoading loadErr={loadErr} onRetry={() => { setLoadErr(''); loadFirst(); }} onNavigate={onNavigate} />;
+    return <AgendaLoading loadError={loadError} busy={loading} onRetry={reload} onNavigate={onNavigate} />;
   }
 
   /** Run one action at a time, so a double click never creates things twice. */

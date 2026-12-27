@@ -17,6 +17,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useAssistantChanges } from '../../core/assistantChanges.js';
+import { useLoad } from '../../core/useLoad.js';
 import { api } from '../../core/api.js';
 import { scrollBehavior } from '../../core/a11y.js';
 import { useToast } from '../../core/toast.jsx';
@@ -52,7 +53,6 @@ export default function CouncilPage({ onNavigate, staffView = false }: CouncilPa
   const { editing, setEditing, fields, setField, queuedFiles, setQueuedFiles, reset: resetForm } = draft;
   const editingId = editing?.id ?? null;
   const [loaded, setLoaded] = useState(false);
-  const [loadErr, setLoadErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<FormMessage>({ text: '', isError: false });
   const showToast = useToast();
@@ -76,15 +76,9 @@ export default function CouncilPage({ onNavigate, staffView = false }: CouncilPa
     setTargets(Array.isArray(tgts) ? tgts : []);
     setSubmissions(Array.isArray(subs) ? subs : []);
     setLoaded(true);
-    setLoadErr('');
   }, []);
 
-  const loadFirst = useCallback(() => loadData().catch((e) => setLoadErr(e.message || 'Submissions could not be loaded.')), [loadData]);
-
-  useEffect(() => {
-    loadFirst();
-  }, [loadFirst]);
-
+  const { loading, loadError, reload } = useLoad(loadData, 'Submissions could not be loaded.');
   useAssistantChanges(loadData);
 
   useEffect(() => {
@@ -228,8 +222,9 @@ export default function CouncilPage({ onNavigate, staffView = false }: CouncilPa
       <MySubmissions
         submissions={submissions}
         loaded={loaded}
-        loadErr={loadErr}
-        onRetry={() => { setLoadErr(''); loadFirst(); }}
+        loadError={loadError}
+        busy={loading}
+        onRetry={reload}
         uploadSubmissionFiles={uploadSubmissionFiles}
         showToast={showToast}
         removeFile={removeFile}

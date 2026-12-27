@@ -15,8 +15,9 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useAssistantChanges } from '../../../core/assistantChanges.js';
+import { useLoad } from '../../../core/useLoad.js';
 import { api, toTimeInputValue } from '../../../core/api.js';
 import { fetchAllPages } from '../../../core/fetchAllPages.js';
 import { dueCount } from '../backlog/dueCount.js';
@@ -43,7 +44,6 @@ export default function useAgendaListData({ backlogOn, proposalsOn, onBadge, set
   const [submissions, setSubmissions] = useState<Submission[]>([]);
   const [dueBacklogCount, setDueBacklogCount] = useState(0);
   const [loaded, setLoaded] = useState(false);
-  const [loadErr, setLoadErr] = useState('');
   const [subsErr, setSubsErr] = useState('');
 
   const loadSubs = useCallback(async () => {
@@ -88,21 +88,15 @@ export default function useAgendaListData({ backlogOn, proposalsOn, onBadge, set
     setDueBacklogCount(due);
 
     setLoaded(true);
-    setLoadErr('');
 
     await loadSubs();
   }, [loadSubs, backlogOn, onBadge, setBody, setMeetingTime]);
 
-  const loadFirst = useCallback(() => loadAll().catch((e) => setLoadErr(e.message || 'Agendas could not be loaded.')), [loadAll]);
-
-  useEffect(() => {
-    loadFirst();
-  }, [loadFirst]);
-
+  const { loading, loadError, reload } = useLoad(loadAll, 'Agendas could not be loaded.');
   useAssistantChanges(loadAll);
 
   return {
-    agendas, bodies, categories, templates, submissions, dueBacklogCount, loaded, loadErr, setLoadErr,
-    subsErr, loadSubs, loadAll, loadFirst,
+    agendas, bodies, categories, templates, submissions, dueBacklogCount, loaded, loading, loadError, reload,
+    subsErr, loadSubs, loadAll,
   };
 }

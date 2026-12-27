@@ -63,8 +63,8 @@ export default function AgendasListPage({ onNavigate, onBadge, initialTab = 'age
   const showToast = useToast();
   const form = useNewAgenda(onNavigate);
   const {
-    agendas, bodies, categories, templates, submissions, dueBacklogCount, loaded, loadErr, setLoadErr,
-    subsErr, loadSubs, loadAll, loadFirst,
+    agendas, bodies, categories, templates, submissions, dueBacklogCount, loaded, loading, loadError, reload,
+    subsErr, loadSubs, loadAll,
   } = useAgendaListData({
     backlogOn, proposalsOn, onBadge, setBody: form.setBody, setMeetingTime: form.setMeetingTime,
   });
@@ -138,8 +138,8 @@ export default function AgendasListPage({ onNavigate, onBadge, initialTab = 'age
 
       <FormError error={statusErr} />
 
-      {!loaded && (loadErr
-        ? <div className="card"><LoadError message={loadErr} onRetry={() => { setLoadErr(''); loadFirst(); }} /></div>
+      {!loaded && (loadError
+        ? <div className="card"><LoadError message={loadError} busy={loading} onRetry={reload} /></div>
         : <div className="card muted" role="status">Loading agendas…</div>)}
 
       {loaded && tab === 'queue' && (

@@ -46,7 +46,7 @@ interface BacklogPageProps {
 }
 
 export default function BacklogPage({ onNavigate, onBadge, embedded = false, onAgendasChanged }: BacklogPageProps) {
-  const { items, agendas, bodies, sections, loaded, loadErr, setLoadErr, loadAll, loadFirst } = useBacklogData(onBadge);
+  const { items, agendas, bodies, sections, loaded, loading, loadError, reload, loadAll } = useBacklogData(onBadge);
 
   // The same list is reached from the Agendas tabs and from its own menu entry.
   const base = window.location.pathname.startsWith('/app/backlog') ? 'backlog' : 'agendas/queue';
@@ -102,8 +102,8 @@ export default function BacklogPage({ onNavigate, onBadge, embedded = false, onA
       <div className="card">
         <BacklogFilterBar filters={filters} bodies={bodies} />
 
-        {!loaded ? (loadErr
-          ? <LoadError message={loadErr} onRetry={() => { setLoadErr(''); loadFirst(); }} />
+        {!loaded ? (loadError
+          ? <LoadError message={loadError} busy={loading} onRetry={reload} />
           : <LoadingSkeleton variant="table" label="Loading…" />
         ) : !filteredItems.length ? (
           <EmptyState>No matching todos or backlog items.</EmptyState>
