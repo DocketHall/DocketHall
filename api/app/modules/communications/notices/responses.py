@@ -83,6 +83,7 @@ def submit(notice_id: int, body: NoticeResponseIn, *, request: Request) -> dict:
                 f"Submitted by {name} ({email or phone}).",
                 link_path=f"/app#notices-manage/{notice_id}",
                 conn=conn,
+                actor="",
             )
     return {
         "id": row["id"],

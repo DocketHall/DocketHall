@@ -196,6 +196,7 @@ def run_daily_compliance_digest(
         "[DocketHall] Daily Municipal Compliance & Deadline Digest",
         "Daily operational summary of items needing attention:\n\n" + "\n".join(lines),
         link_path="/app#permits-reports",
+        actor="",
     )
     return {"sent": queued > 0, "items": len(lines), "summary": lines}
 

@@ -185,7 +185,8 @@ def renew_permit(
             f"Renewal {final_num} ({t_row['name']} — {u_row['name']}) was submitted by {user['username']}.",
             link_path=f"/app{staff_permit_link(new_id)}",
             conn=conn,
-            not_to=(user.get("email", ""), *(address for address, _ in initial_reviewer_emails)),
+            actor=user["username"],
+            not_to=tuple(address for address, _ in initial_reviewer_emails),
         )
         if applicant_email and applicant_notice_allowed(applicant_email):
             email_body = (

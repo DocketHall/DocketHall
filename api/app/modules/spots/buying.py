@@ -520,6 +520,7 @@ def _send_payment_reminder(
         f"{spots}\n{owed} is due by {due_day}.",
         link_path="/app#spots",
         conn=conn,
+        actor="",
     )
     if email and (confirmed or check_public_confirm_email_rate_limit(email, "spot")):
         send_direct_email(

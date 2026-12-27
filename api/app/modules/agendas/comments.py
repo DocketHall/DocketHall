@@ -140,7 +140,7 @@ def submit_public_comment(
                 f"Author: {author_name}\nAccount: {user['username']}\nItem: {item_title or 'General Comment'}\nComment: {comment_text}",
                 link_path=f"/app#agendas/{agenda_id}",
                 conn=conn,
-                not_to=user.get("email", ""),
+                actor=user["username"],
             )
     record_audit(user["username"], "agenda.public_comment_submitted", "agendas", agenda_id, f"Submitted public comment #{row['id']}")
     return {

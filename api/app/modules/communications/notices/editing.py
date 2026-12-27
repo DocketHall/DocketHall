@@ -83,7 +83,7 @@ def add_notice(body: NoticeIn, user: dict) -> dict:
         if body.is_published or publish_at:
             ask_to_publish(conn, row)
         if body.is_published:
-            announce(conn, row, "A new", not_to=user.get("email", ""))
+            announce(conn, row, "A new", actor=user["username"])
     record_audit(user["username"], "notice.create", "city_notices", str(row["id"]), f"[{body.category}] {title}")
     return shown_notice(row)
 
@@ -165,7 +165,7 @@ def edit_notice(notice_id: int, body: NoticePatch, user: dict) -> dict:
             mark_companion_stale_if_changed(conn, "notice", notice_id, "removed")
             originals = forget_originals(conn, "notice", [notice_id])
         if row["is_published"] and not prev["is_published"]:
-            announce(conn, row, "A", not_to=user.get("email", ""))
+            announce(conn, row, "A", actor=user["username"])
     if drop_file:
         remove_unused_files([prev["attachment_key"], *originals])
     record_audit(user["username"], "notice.update", "city_notices", str(notice_id), f"Updated notice #{notice_id}")

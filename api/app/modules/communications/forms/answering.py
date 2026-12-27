@@ -68,6 +68,7 @@ def _tell_staff(conn: Conn, form: Row, answer: _Answer, request: Request) -> Non
         f"A new response was submitted for '{form['title']}' by {answer.name or 'Anonymous'}.",
         link_path=f"/app#forms-manage/{form['id']}/submissions",
         conn=conn,
+        actor="",
     )
 
 

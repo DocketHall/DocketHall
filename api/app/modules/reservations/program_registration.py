@@ -226,7 +226,7 @@ def register(program_id: int, body: PublicProgramRegisterIn, request: Request) -
         if place.token and not emailed:
             # No link went out, so staff must confirm this spot: allow them the longer hold. A turn on the waitlist stays.
             row = queries.stop_waiting_for_link(conn, row["id"], hold_days=HOLD_DAYS if place.hold_days else None)
-        tell_staff(conn, row, program, duplicate=duplicate)
+        tell_staff(conn, row, program, duplicate=duplicate, actor=(current_user(request) or {}).get("username", ""))
     return {
         **registration_dict(row, program), "confirmation_emailed": bool(place.token and emailed),
         **({"receipt_held_back": True} if emailed is None else {}),

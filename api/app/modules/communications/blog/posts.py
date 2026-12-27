@@ -93,7 +93,7 @@ def add_post(body: PostIn, user: dict) -> dict:
         values["slug"] = queries.unique_slug(conn, "blog_posts", body.slug or title, "post")
         post = row_to_post(queries.post(conn, queries.insert_post(conn, values)))
         ask_to_publish(conn, post, emails=body.notify_subscribers)
-        announce(conn, post, send_subscribers=body.notify_subscribers, not_to=user.get("email", ""))
+        announce(conn, post, send_subscribers=body.notify_subscribers, actor=user["username"])
     record_audit(user["username"], "blog.post_create", "blog_posts", str(post["id"]), f"Created blog post '{title}' ({post['computed_status']})")
     return post
 
@@ -157,7 +157,7 @@ def edit_post(post_id: int, body: PostPatch, user: dict) -> dict:
         if goes_out_now or (pending and not was_pending) or (pending == "subscribers" and was_pending == "staff"):
             ask_to_publish(conn, post, emails=bool(send_subscribers))
         if goes_out_now:
-            announce(conn, post, send_subscribers=send_subscribers, not_to=user.get("email", ""))
+            announce(conn, post, send_subscribers=send_subscribers, actor=user["username"])
     record_audit(user["username"], "blog.post_update", "blog_posts", str(post_id), f"Updated blog post #{post_id}")
     return post
 

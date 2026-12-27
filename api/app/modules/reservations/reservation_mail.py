@@ -53,7 +53,7 @@ def ask_to_confirm(res: dict, link: str, *, conn: Conn) -> bool:
     ))
 
 
-def tell_staff(res: dict, *, conn: Conn) -> None:
+def tell_staff(res: dict, *, actor: str, conn: Conn) -> None:
     unverified = "" if res["contact_verified"] else (
         "\nThe requester's contact details have not been verified, so this request does not hold the date."
     )
@@ -64,6 +64,7 @@ def tell_staff(res: dict, *, conn: Conn) -> None:
         f"(Fee: {shown_fee(res['fee_amount'])}).{unverified}",
         link_path="/app#calendar-manage",
         conn=conn,
+        actor=actor,
     )
 
 

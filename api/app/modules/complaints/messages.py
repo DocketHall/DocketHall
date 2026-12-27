@@ -95,13 +95,14 @@ def _tell_complainant(conn: Conn, row: Row, text: str) -> bool:
     )
 
 
-def _tell_staff(conn: Conn, row: Row, text: str) -> None:
+def _tell_staff(conn: Conn, row: Row, text: str, username: str) -> None:
     send_notification_email(
         "complaints_submitted",
         f"[DocketHall] Resident Reply on Complaint {row['complaint_number']}",
         f"The complainant posted a reply on complaint {row['complaint_number']}:\n\n{text}",
         link_path=f"/app{staff_complaint_link(row['id'])}",
         conn=conn,
+        actor=username,
     )
 
 
@@ -125,7 +126,7 @@ def post_message(complaint_id: int, body: ComplaintMessageIn, user: dict) -> dic
         )
         if not is_mgr:
             case = _resident_case(conn, row, user)
-            _tell_staff(conn, row, text)
+            _tell_staff(conn, row, text, user["username"])
             return case
         case = load_staff_case(conn, complaint_id, has_permission(user, "complaints.view_private"), row=row)
         if not internal and user["id"] != row["complainant_user_id"]:

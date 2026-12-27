@@ -154,7 +154,7 @@ def self_register_contractor(
             f"Contractor {biz} (License {lic}) was submitted by {user['username']} and is pending staff approval.",
             link_path=f"/app{staff_contractor_link(c['id'])}",
             conn=conn,
-            not_to=user.get("email", ""),
+            actor=user["username"],
         )
         if c["email"]:
             send_direct_email(
@@ -201,7 +201,7 @@ def update_my_contractor_profile(
                 f"Contractor {c['business_name']} ({c['license_number']}) updated license/insurance details and is pending review.",
                 link_path=f"/app{staff_contractor_link(c['id'])}",
                 conn=conn,
-                not_to=user.get("email", ""),
+                actor=user["username"],
             )
     return {"contractor": c}
 
@@ -256,5 +256,6 @@ async def upload_my_contractor_coi(
             f"[DocketHall] Contractor COI Uploaded (Pending Review): {c['business_name']}",
             f"Contractor {c['business_name']} ({c['license_number']}) uploaded a new Certificate of Insurance for verification.",
             link_path=f"/app{staff_contractor_link(cid)}",
+            actor=user["username"],
         )
     return {"contractor": c}

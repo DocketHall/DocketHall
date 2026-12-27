@@ -88,11 +88,11 @@ def test_only_staff_can_be_chosen(admin_client, sent, role):
     assert clerk.user_id in offered and resident.user_id not in offered
     assert route(admin_client, user_ids=[resident.user_id]).status_code == 400
     ok(route(admin_client, user_ids=[clerk.user_id]))
-    assert send_notification_email("permits_new", "New permit", "Text") == 1
+    assert send_notification_email("permits_new", "New permit", "Text", actor="") == 1
     deliver()
     assert sent == [[clerk.email]]
     sql("UPDATE users SET role = %s WHERE id = %s", role, clerk.user_id)  # no longer on staff
-    assert send_notification_email("permits_new", "New permit", "Text") == 0
+    assert send_notification_email("permits_new", "New permit", "Text", actor="") == 0
     assert len(sent) == 1
 
 

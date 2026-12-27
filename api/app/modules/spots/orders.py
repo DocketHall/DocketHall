@@ -204,6 +204,7 @@ def send_confirmation(order_id: int, *, conn: Conn) -> None:
         f"{summary}\nThe order is paid. Review its details and attachment.",
         link_path="/app#spots",
         conn=conn,
+        actor="",
     )
     if email:
         mail.send_direct_email(

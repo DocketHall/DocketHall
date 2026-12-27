@@ -187,15 +187,15 @@ def request_reservation(body: PublicReservationIn, request: Request) -> dict:
     contact, slot = _clean_contact(body), _read_slot(body)
     sender = _identify(request, contact["requester_email"])
     with pool.connection() as conn, conn.transaction():
-        return _take_request(conn, body, contact, slot, sender)
+        return _take_request(conn, body, contact, slot, sender, (current_user(request) or {}).get("username", ""))
 
 
-def enter_request(conn: Conn, body: PublicReservationIn) -> dict:
+def enter_request(conn: Conn, body: PublicReservationIn, *, actor: str) -> dict:
     """The same request, entered by staff through the assistant, in the caller's transaction."""
-    return _take_request(conn, body, _clean_contact(body), _read_slot(body), _STAFF)
+    return _take_request(conn, body, _clean_contact(body), _read_slot(body), _STAFF, actor)
 
 
-def _take_request(conn: Conn, body: PublicReservationIn, contact: dict, slot: _Slot, sender: _Sender) -> dict:
+def _take_request(conn: Conn, body: PublicReservationIn, contact: dict, slot: _Slot, sender: _Sender, actor: str) -> dict:
     email = contact["requester_email"]
     token = secrets.token_urlsafe(32) if sender.link_base else ""
     facility = _lock_open_facility(conn, body.facility_id, slot.rental_mode)
@@ -215,7 +215,7 @@ def _take_request(conn: Conn, body: PublicReservationIn, contact: dict, slot: _S
         # Email was switched off meanwhile: hand the request to staff as unverified instead of losing it.
         handed_over = queries.stop_waiting_for_link(conn, res["id"])
         res = reservation_dict(handed_over) if handed_over else res
-    tell_staff(res, conn=conn)
+    tell_staff(res, actor=actor, conn=conn)
     held = False
     if sender.known and email:
         held = not check_public_confirm_email_rate_limit(email, "reservation")
@@ -247,6 +247,6 @@ def confirm(token: str) -> dict | None:
             waiting["end_time"], waiting["requester_email"], waiting["requester_phone"],
         )
         res = reservation_dict(require_row(queries.confirm_request(conn, waiting["id"])))
-        tell_staff(res, conn=conn)
+        tell_staff(res, actor="", conn=conn)
         say_received(res, conn=conn)
     return res

@@ -24,6 +24,7 @@ from ... import mail
 from ...file_use import remove_unused_files
 from ...told import was_told, who_is_told
 from ...ask_first import ask_first, ask_to_delete
+from ...auth.sessions import current_user
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...civic_time import city_timezone, city_today
@@ -98,6 +99,7 @@ def submit_request(body: FoiaRequestIn, request: Request) -> dict:
                 f"Requester: {name or 'No name given'} ({body.requester_email or body.requester_phone or 'no contact details'})\nDue: {in_words(due)}\n\n{body.description.strip()}",
                 link_path=f"/app{request_link(req_id)}",
                 conn=conn,
+                actor=(current_user(request) or {}).get("username", ""),
             )
         held = _acknowledge(full, conn=conn)
     return {**full, "receipt_held_back": held}

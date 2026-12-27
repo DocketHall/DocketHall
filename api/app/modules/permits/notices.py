@@ -45,11 +45,6 @@ def applicant_notice_allowed(email: str) -> bool:
     return allowed
 
 
-def own_address(conn: Conn, username: str) -> str:
-    row = conn.execute("SELECT email FROM users WHERE username = %s", (username,)).fetchone()
-    return (row["email"] or "").strip() if row else ""
-
-
 def notify_permit_staff(
     event_key: str,
     permit: dict,
@@ -59,15 +54,18 @@ def notify_permit_staff(
     *,
     request: Request | None = None,
     conn: Conn | None = None,
+    told: tuple[str, ...] = (),
 ) -> None:
     """Queue a staff group notification and per-permit watcher emails with a direct link to the permit.
+
+    ``told`` is the addresses of those who get another message about the same event.
 
     With ``conn`` they are saved in the caller's transaction. Without it, this is best effort.
     """
     if conn is None:
         try:
             with pool.connection() as own, own.transaction():
-                notify_permit_staff(event_key, permit, action_label, details, actor, request=request, conn=own)
+                notify_permit_staff(event_key, permit, action_label, details, actor, request=request, conn=own, told=told)
         except Exception:
             logger.warning("Failed notifying staff about permit %s", permit.get("id"), exc_info=True)
         return
@@ -80,22 +78,22 @@ def notify_permit_staff(
     subject = f"[DocketHall] Permit {pnum} — {action_label}"
     body_text = "\n".join(body_lines)
     link = f"/app{staff_permit_link(permit['id'])}"
-    # Nobody needs an email about what they have just done themselves.
-    actor_email = own_address(conn, actor)
     send_notification_email(
         event_key,
         subject,
         body_text,
         link_path=link,
         conn=conn,
-        not_to=actor_email,
+        actor=actor,
+        not_to=told,
     )
 
-    group_emails = {e.lower() for e in mail.resolve_event_recipients(conn, event_key)} | {actor_email.lower()}
+    others = (*mail.resolve_event_recipients(conn, event_key), mail.own_address(conn, actor), *told)
+    not_again = {address.lower() for address in others}
     watching = {r["user_id"] for r in conn.execute("SELECT user_id FROM permit_watchers WHERE permit_id = %s", (permit["id"],))}
     watcher_emails = [
         u["email"] for u in staff_who_may(conn, "permits.manage")
-        if u["id"] in watching and u["email"] and u["email"].lower() not in group_emails
+        if u["id"] in watching and u["email"] and u["email"].lower() not in not_again
     ]
     if watcher_emails:
         send_direct_email(

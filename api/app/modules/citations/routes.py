@@ -14,13 +14,13 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Contesting a citation online. Staff decide a contest on its bill, through ``payments/bills.py``."""
-from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from ...bounded_types import Email, Phone, RequiredText
 from ... import mail
+from ...payments.bill_access import pay_link
 from ...db import pool
 from ...field_errors import field_error
 from ...payments.bill_queries import contest_bill
@@ -65,6 +65,7 @@ def contest_public_citation(body: ContestCitationIn, request: Request):
             f"Citation {ref} was contested online.\nReason: {reason}\nReply to: {contact}",
             link_path=f"/app{contest_link(row['id'])}",
             conn=conn,
+            actor="",
         )
         held = bool(body.contact_email) and not check_public_confirm_email_rate_limit(body.contact_email, "citation_contest")
         if body.contact_email and not held:
@@ -73,7 +74,7 @@ def contest_public_citation(body: ContestCitationIn, request: Request):
                 f"[DocketHall] We received your contest of citation {ref}",
                 f"Hello,\n\nThe city received your contest of citation {ref}. "
                 "You do not need to send it again. We email you when the city has decided it.",
-                link_path=f"/pay?ref={quote(ref, safe='')}",
+                link_path=pay_link(ref),
                 conn=conn,
             )
     return row_to_bill(row, include_private=False) | ({"receipt_held_back": True} if held else {})

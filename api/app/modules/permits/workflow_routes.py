@@ -232,6 +232,7 @@ def add_workflow_step(
             user["username"],
             request=request,
             conn=conn,
+            told=(reviewer.email,) if reviewer else (),
         )
         if reviewer:
             send_review_request_email(
@@ -276,6 +277,7 @@ def update_workflow_step(
             notify_permit_status_change(change, conn=conn)
         sync_assigned_to_from_workflow(conn, permit_id)
         updated = get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
+        reviewer = reviewer_of_step(conn, mine)
         notify_permit_staff(
             "permits_activity",
             updated,
@@ -284,8 +286,8 @@ def update_workflow_step(
             user["username"],
             request=request,
             conn=conn,
+            told=(reviewer.email,) if reviewer else (),
         )
-        reviewer = reviewer_of_step(conn, mine)
         if mine and reviewer:
             send_review_request_email(
                 reviewer.email, reviewer.department, updated, user["username"], message=mine["notes"], conn=conn,

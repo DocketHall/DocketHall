@@ -20,12 +20,11 @@ from ...env import settings as env_settings
 from ...auth.roles import has_permission
 from ...auth.sessions import require_permission
 from ...db import pool
-from ...mail import send_direct_email
+from ...mail import own_address, send_direct_email
 from ...public_names import staff_name
 from .activity import log_activity
 from .notices import (
     notify_permit_staff,
-    own_address,
 )
 from .whose_permit import resolve_applicant_email
 from .loading import check_permit_access, get_permit_or_404

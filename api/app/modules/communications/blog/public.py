@@ -262,7 +262,7 @@ def submit_public_comment(post_id: int, body: CommentIn, request: Request):
                     f"A new resident comment was submitted by {author_name} on \"{row['title']}\":\n\n{text}",
                     link_path="/app#blog-manage/comments",
                     conn=conn,
-                    not_to=(user or {}).get("email", ""),
+                    actor=(user or {}).get("username", ""),
                 )
             msg = "Thank you! Your comment has been submitted and is awaiting staff approval."
         else:

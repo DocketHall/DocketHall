@@ -20,7 +20,6 @@ import secrets
 import uuid
 from decimal import Decimal
 from typing import Annotated, Literal
-from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from psycopg import sql
@@ -323,7 +322,7 @@ def _email_decision(row: Row, before: Row, notes: str, *, conn: Conn) -> None:
         [row["dispute_contact_email"] or row["payer_email"] or ""],
         f"[DocketHall] Decision on your contest: {ref}",
         "\n\n".join(["Hello,", *said]),
-        link_path=f"/pay?ref={quote(ref, safe='')}",
+        link_path=pay_link(ref),
         conn=conn,
     )
 

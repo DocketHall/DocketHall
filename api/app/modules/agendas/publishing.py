@@ -135,7 +135,7 @@ def notify_agenda_finalized(agenda: dict, user: dict, *, conn: Conn) -> None:
         f"Agenda '{agenda['title']}' ({agenda['body']}, {in_words(agenda['meeting_date'])}) was finalized by {user['username']}.",
         link_path=f"/app#agendas/{agenda_id}",
         conn=conn,
-        not_to=user.get("email", ""),
+        actor=user["username"],
     )
     announcements.announce(
         conn, _TOPIC, agenda_id,

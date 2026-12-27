@@ -50,6 +50,7 @@ A rule is written once, on the server where that is possible, and everything els
 | What an inspection is called: requested, planned, scheduled or its result | `visit_state` and `state_words` in `api/app/modules/permits/visit_rules.py` |
 | The address that opens one record for staff, in emails, Action Items and deadline alerts | `links.py` in each module |
 | Which permits wait for review, for the city or for a decision | the `…_PERMIT_STATUSES` in `api/app/modules/permits/schema.py` |
+| Nobody is emailed about their own action, or twice about one event | `actor` and `not_to` of `send_notification_email` in `api/app/mail.py`; `actor` cannot be left out |
 | When a certificate needs a reason, and asking for it | `api/app/modules/permits/certificate_rule.py` |
 
 When you change a rule:

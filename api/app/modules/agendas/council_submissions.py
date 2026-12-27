@@ -197,7 +197,7 @@ def create_council_submission(
             f"{user['username']} submitted a proposed agenda item: {title}.",
             link_path="/app#agendas/queue",
             conn=conn,
-            not_to=proposer_email,
+            actor=user["username"],
         )
         if proposer_email:
             send_direct_email(

@@ -48,15 +48,15 @@ def _details(notice: Row) -> str:
     return "\n\n".join(part for part in parts if part)
 
 
-def announce(conn: Conn, notice: Row, article: str, *, not_to: str = "") -> None:
-    """`article` is what the message says before the kind of notice, such as "A new". `not_to` is the publisher's address."""
+def announce(conn: Conn, notice: Row, article: str, *, actor: str) -> None:
+    """`article` is what the message says before the kind of notice, such as "A new". `actor` is who publishes it, or "" on a schedule."""
     send_notification_email(
         "notices_published",
         f"[DocketHall] {notice['title']}",
         f"{article} {notice['category'].replace('_', ' ')} was published: {notice['title']}\n\n{notice['summary'] or ''}",
         link_path=f"/#notices/{notice['id']}",
         conn=conn,
-        not_to=not_to,
+        actor=actor,
     )
     announcements.announce(
         conn, _TOPIC, notice["id"], f"[DocketHall] {notice['title']}", _details(notice),
@@ -72,5 +72,5 @@ def run_scheduled_publishing() -> int:
         published = queries.publish_due_notices(conn)
         for r in published:
             record_audit("system", "notice.scheduled_publish", "city_notices", str(r["id"]), f"[{r['category']}] {r['title']}", conn=conn)
-            announce(conn, r, "A scheduled")
+            announce(conn, r, "A scheduled", actor="")
     return len(published)

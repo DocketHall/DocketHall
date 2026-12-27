@@ -323,6 +323,7 @@ def run_sla_escalation_digest() -> dict:
             f"[DocketHall] Daily SLA & Overdue Escalation Digest ({res['summary']['overdue']} overdue)",
             "Cross-module SLA & deadline summary:\n\n" + "\n".join(summary_lines),
             link_path="/app#sla-rules",
+            actor="",
         )
 
     return {

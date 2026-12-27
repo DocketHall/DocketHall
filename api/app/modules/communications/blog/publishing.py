@@ -44,8 +44,8 @@ def ask_to_publish(conn: Conn, post: dict, *, emails: bool) -> None:
     )
 
 
-def announce(conn: Conn, post: dict, *, send_subscribers: bool, not_to: str = "") -> None:
-    """Does nothing while the public cannot read the post. `not_to` is the address of whoever publishes it."""
+def announce(conn: Conn, post: dict, *, send_subscribers: bool, actor: str) -> None:
+    """Does nothing while the public cannot read the post. `actor` is who publishes it, or "" on a schedule."""
     if post["computed_status"] != "published" or not post["category_is_public"]:
         return
     link_path = f"/#blog/{post['slug']}"
@@ -56,7 +56,7 @@ def announce(conn: Conn, post: dict, *, send_subscribers: bool, not_to: str = ""
         f"A blog article was published in {post['category_name']}: {post['title']}\n\n{summary_text}",
         link_path=link_path,
         conn=conn,
-        not_to=not_to,
+        actor=actor,
     )
     announcements.announce(
         conn, _TOPIC, post["id"], f"[DocketHall] {post['category_name']}: {post['title']}",
@@ -80,5 +80,5 @@ def run_scheduled_publishing() -> int:
         ]
         for post, pending in due:
             record_audit("system", "blog.scheduled_publish", "blog_posts", str(post["id"]), f"Scheduled blog post '{post['title']}' went live", conn=conn)
-            announce(conn, post, send_subscribers=pending == "subscribers")
+            announce(conn, post, send_subscribers=pending == "subscribers", actor="")
     return len(due)

@@ -331,7 +331,7 @@ def test_the_applicant_staff_and_first_reviewer_are_told(admin_client, api_app, 
     assert list(sent) == [reviewer["email"], "desk@example.com", applicant.user["email"]]
     subject, body = sent[reviewer["email"]]
     assert subject == f"[DocketHall] Permit {number} — Review Requested"
-    assert f"New permit {number} (1 Main St) was assigned to you (Planner) for review." in body
+    assert f"{applicant.user['username']} sent Permit {number} (1 Main St) to you (Planner) for review." in body
     assert f"Permit {number} ({what}) was submitted by" in body
     subject, body = sent["desk@example.com"]
     assert subject == f"[DocketHall] New Permit Application {number}"

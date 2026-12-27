@@ -28,6 +28,7 @@ from ... import mail, webhooks
 from ...file_use import remove_unused_files
 from ...ask_first import ask_first, ask_to_delete
 from ...told import was_told, who_is_told
+from ...auth.sessions import current_user
 from ...audit import record_audit
 from ...civic_time import city_today
 from ...db import pool
@@ -150,6 +151,7 @@ def add_public_request(body: PublicWorkOrderIn, request: Request) -> dict:
                 f"Category: {wo['category']}\nLocation: {wo['location']}{pin}\nDescription: {wo['description']}",
                 link_path=f"/app{work_order_link(wo['id'])}",
                 conn=conn,
+                actor=(current_user(request) or {}).get("username", ""),
             )
         number = wo["work_order_number"]
         held = confirm_receipt(

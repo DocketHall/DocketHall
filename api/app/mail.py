@@ -143,26 +143,34 @@ def _queue_email(conn: Conn, recipients, subject: str, body: str, *, label: str,
     return len(recipients)
 
 
+def own_address(conn: Conn, username: str) -> str:
+    """The address of an account, or "" for a name that is none."""
+    row = conn.execute("SELECT email FROM users WHERE username = %s", (username,)).fetchone()
+    return (row["email"] or "").strip() if row else ""
+
+
 def send_notification_email(
     event_key: str,
     subject: str,
     body: str,
     *,
+    actor: str,
     link_path: str = "",
     conn: Conn | None = None,
-    not_to: str | tuple[str, ...] = "",
+    not_to: tuple[str, ...] = (),
 ) -> int:
     """Queue an email notification routed per-module/event to selected users & emails.
 
     With ``conn`` the message is saved in the caller's transaction and any error is raised.
     Without it, this is best effort. Returns how many recipients it was queued for
-    (0 when email is off or nobody is selected). ``not_to`` is one or more addresses left out: the person
-    whose own action this reports, and anyone who gets another message about it.
+    (0 when email is off or nobody is selected). Nobody needs an email about what they have
+    just done, so ``actor`` is left out: the username of whoever did it, or "" when nobody signed in did.
+    ``not_to`` is the addresses of those who get another message about the same event.
     """
     body = _with_link(body, link_path)
-    left_out = {address.strip().lower() for address in ((not_to,) if isinstance(not_to, str) else not_to)}
 
     def queue(on: Conn) -> int:
+        left_out = {address.strip().lower() for address in (own_address(on, actor), *not_to)}
         to = [e for e in resolve_event_recipients(on, event_key) if e.lower() not in left_out]
         return _queue_email(on, to, subject, body, label=event_key)
 

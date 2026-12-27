@@ -31,7 +31,7 @@ from ...auth.roles import has_permission
 from ...auth.sessions import require_permission
 from ...db import pool
 from ...env import settings as env_settings
-from ...mail import send_direct_email
+from ...mail import own_address, send_direct_email
 from ...rows import Conn
 from ...storage import (
     PERMIT_DOCUMENT,
@@ -45,7 +45,7 @@ from .activity import log_activity
 from . import permit_pdf, queries, surveys
 from .file_downloads import send_private_file
 from .loading import check_permit_access, get_permit_or_404
-from .notices import notify_permit_staff, own_address
+from .notices import notify_permit_staff
 from .schema import FINISHED_PERMIT_STATUSES, PERMIT_DOC_CATEGORIES
 from .surveys import find_or_create_parcel_for_permit
 from .workflow import as_built_approvers
@@ -216,6 +216,7 @@ def _announce_upload(conn: Conn, updated: dict, doc: _Upload, approver_emails: l
         user["username"],
         request=request,
         conn=conn,
+        told=tuple(approvers),
     )
 
 

@@ -171,7 +171,7 @@ def issue_notice(complaint_id: int, body: NoticeOfViolationIn, user: dict) -> di
                 f"A Notice of Violation was issued for complaint {case['complaint_number']} by {official}. Compliance deadline: {in_words(deadline)}.",
                 link_path=f"/app{staff_complaint_link(complaint_id)}",
                 conn=conn,
-                not_to=user.get("email", ""),
+                actor=user["username"],
             )
             told = tell_of_status(conn, row)
     return {**case, "told": told}

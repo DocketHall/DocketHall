@@ -125,7 +125,7 @@ def create_complaint_row(
                 + ".\n\n(Complainant identity is kept confidential per applicable public-records law.)",
                 link_path=f"/app{staff_complaint_link(cid)}",
                 conn=conn,
-                not_to=(user or {}).get("email", ""),
+                actor=(user or {}).get("username", ""),
             )
         held = confirm_receipt(
             conn,

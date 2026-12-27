@@ -153,7 +153,7 @@ def _record_attachment(
             "It is not on the agenda until staff approve it.",
             link_path="/app#agendas/queue",
             conn=conn,
-            not_to=user.get("email", ""),
+            actor=user["username"],
         )
     return row
 

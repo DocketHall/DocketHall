@@ -34,6 +34,7 @@ from . import application_queries as queries
 from .sold_permits import refuse_if_sold_by_module
 from .loading import check_permit_access, get_permit_or_404
 from .notices import applicant_notice_allowed, build_payment_context, received_text
+from .reviewers import send_review_request_email
 from .whose_permit import link_counter_applications, resolve_applicant_email
 from .fees import remove_quoted_fee_entry, sync_permit_fee_totals, quoted_fee_for_submission
 from .value_fees import SURCHARGE_DESCRIPTION, VALUATION_MODE, charge_by_value, surcharge_by_value
@@ -189,29 +190,21 @@ def send_submission_emails(
     conn: Conn | None = None,
 ) -> None:
     """One message to each member of staff: the first reviewers', or else the one for new applications."""
-    own = (user.get("email") or "").strip()
     documents = "".join(f"\n- {d['doc_category']}: {d['filename']}" for d in result["documents"])
     about = (
         f"Permit {final_num} ({type_name} — {use_name}) was submitted by {user['username']} for {property_address}."
         + (f"\n\nDocuments:{documents}" if documents else "\n\nNo documents were attached.")
     )
     for r_email, r_dept in initial_reviewer_emails:
-        if r_email.lower() == own.lower():
-            continue
-        send_direct_email(
-            [r_email],
-            f"[DocketHall] Permit {final_num} — Review Requested",
-            f"New permit {final_num} ({property_address}) was assigned to you ({r_dept}) for review.\n\n{about}",
-            link_path=f"/app{staff_permit_link(permit_id)}",
-            conn=conn,
-        )
+        send_review_request_email(r_email, r_dept, result, user["username"], message=about, conn=conn)
     send_notification_email(
         "permits_submitted",
         f"[DocketHall] New Permit Application {final_num}",
         about,
         link_path=f"/app{staff_permit_link(permit_id)}",
         conn=conn,
-        not_to=(own, *(address for address, _ in initial_reviewer_emails)),
+        actor=user["username"],
+        not_to=tuple(address for address, _ in initial_reviewer_emails),
     )
     webhooks.dispatch_webhook_event("permit.created", {"id": permit_id, "permit_number": final_num, "status": "submitted"}, conn=conn)
     if applicant_email and applicant_notice_allowed(applicant_email):

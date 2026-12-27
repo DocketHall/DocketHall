@@ -90,3 +90,8 @@ def test_which_permits_wait_is_written_once():
     """Each list had its own statuses for "waits for review", and one had four that no permit can have."""
     assert files_with(PERMITS, r"""["']under_review["'],\s*["'](needs_info|approved)["']""") == {"schema.py"}
     assert files_with(PERMITS, r"""["'](in_review|incomplete|corrections_required)["']""") == set()
+
+
+def test_only_the_mailer_looks_up_the_acting_persons_address():
+    """Each sender left the acting person out for itself, and five forgot. `actor` is required, so mypy finds a sixth."""
+    assert files_with(APP, r"not_to=[^,]*(user|own)\b") == set()

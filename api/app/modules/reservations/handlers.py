@@ -163,7 +163,7 @@ def create_facility_reservation_tool(call: ToolCall) -> ToolResult:
     hourly = bool(asked["start_time"] or asked["end_time"])
     wanted_time = {**asked, "facility_id": facility["id"], "rental_mode": "hourly" if hourly else "full_day"}
     require_screen_limits(PublicReservationIn, **wanted_time)
-    made = enter_request(conn, PublicReservationIn.model_validate(wanted_time))
+    made = enter_request(conn, PublicReservationIn.model_validate(wanted_time), actor=call.username)
     number, place = made["reservation_number"], made["facility_name"]
     return (
         {"ok": True, "reservation_id": made["id"], "reservation_number": number, "facility_name": place, "event_date": made["event_date"], "status": made["status"]},

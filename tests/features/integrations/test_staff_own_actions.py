@@ -22,12 +22,14 @@ import pytest
 
 from tests.support.agendas import COMING, finalize, make_agenda
 from tests.support.mail import collect, to
+from tests.support.pdf_files import small_pdf
 from tests.support.payments import make_permit, ok, sql, uid
 from tests.support.permits import sign_up
 from tests.support.questions import agree
 
 EVENTS = ("agendas_public_comment", "agendas_council_submission", "agendas_finalized", "notices_published", "blog_published",
-          "blog_comment_pending", "complaints_submitted", "complaints_escalated", "permits_submitted")
+          "blog_comment_pending", "complaints_submitted", "complaints_escalated", "permits_submitted", "permits_documents",
+          "permits_activity", "complaints_work_order", "records_foia", "calendar_reservation_requested", "calendar_program_registration")
 
 
 @pytest.fixture()
@@ -130,10 +132,42 @@ def renew_a_permit(client, admin, resident):
     return "Renewal Application"
 
 
+def upload_an_insurance_certificate(client, admin, resident):
+    _register(client)
+    ok(client.post("/api/permits/contractors/mine/coi", files={"file": ("coi.pdf", small_pdf(), "application/pdf")}), 201)
+    return "Contractor COI Uploaded"
+
+
+def report_a_pothole(client, admin, resident):
+    ok(client.post("/api/complaints/work-orders/public", json={"category": "Pothole", "description": "Please fix it"}), 201)
+    return "New 311 Request"
+
+
+def ask_for_records(client, admin, resident):
+    ok(client.post("/api/records/requests/public", json={
+        "subject": "Budget", "requester_name": "Sam", "requester_email": "sam@example.com"}), 201)
+    return "New FOIA Request"
+
+
+def ask_for_a_hall(client, admin, resident):
+    hall = sql("INSERT INTO reservable_facilities (name) VALUES (%s) RETURNING id", f"Hall {uid()}")[0]
+    ok(client.post("/api/calendar/reservations/public", json={
+        "facility_id": hall, "event_date": COMING, "requester_name": "Sam", "requester_phone": "555-0100", "event_title": "Party",
+        "accepted_terms": True}), 201)
+    return "New Facility Reservation Request"
+
+
+def register_a_child(client, admin, resident):
+    program = ok(admin.post("/api/calendar/programs", json={"title": f"Camp {uid()}", "start_date": "2099-06-01", "capacity": 5}), 201)["id"]
+    ok(client.post(f"/api/calendar/programs/{program}/register", json={"participant_name": "Kid", "contact_phone": "555-0100"}), 201)
+    return "New Program Registration"
+
+
 @pytest.mark.parametrize("act", [
     comment_on_an_agenda, propose_an_item, finalize_an_agenda, publish_a_notice, publish_a_draft_notice, publish_a_post,
     publish_a_draft_post, comment_on_a_post, file_a_complaint, issue_a_notice_of_violation, register_as_a_contractor,
-    change_a_registration, renew_a_permit])
+    change_a_registration, renew_a_permit, upload_an_insurance_certificate, report_a_pothole, ask_for_records, ask_for_a_hall,
+    register_a_child])
 def test_only_the_others_are_told(pair, admin_client, applicant_client, act):
     acting, other, sent = pair
     subject = act(acting, admin_client, applicant_client)
@@ -164,3 +198,41 @@ def test_a_file_added_to_an_accepted_proposal_is_not_told_to_the_member_who_adde
     ok(member.post(f"{url}/{proposal}/documents", files={"file": ("map.txt", b"Map")}), 201)
     assert to(sent, member.user["email"]) == []
     assert [m["subject"] for m in to(sent, other.user["email"])] == ["[DocketHall] File Waiting for Approval: Crosswalk"]
+
+
+def add_a_step(admin, permit, person):
+    ok(admin.post(f"/api/permits/{permit['id']}/workflow", json={
+        "step_name": "Plan check", "status": "in_progress", "assigned_to": person.user["username"]}), 201)
+    return "Review Requested"
+
+
+def start_a_step(admin, permit, person):
+    step = sql("INSERT INTO permit_workflow_steps (permit_id, step_name, assigned_to, status) VALUES (%s, 'Plan check', %s, 'pending') RETURNING id",
+               permit["id"], person.user["username"])[0]
+    ok(admin.patch(f"/api/permits/{permit['id']}/workflow/{step}", json={"status": "in_progress"}))
+    return "Review Requested"
+
+
+def upload_an_as_built_drawing(admin, permit, person):
+    sql("UPDATE permit_types SET requires_as_built = TRUE, as_built_approver_role = 'city_engineer' WHERE id = %s", permit["permit_type_id"])
+    sql("UPDATE permits SET status = 'issued', as_built_status = 'pending_submission' WHERE id = %s", permit["id"])
+    sql("UPDATE users SET title = 'City Engineer' WHERE id = %s", person.user["id"])
+    ok(admin.post(f"/api/permits/{permit['id']}/documents", data={"doc_category": "As-Built"},
+                  files={"file": ("plan.pdf", small_pdf(), "application/pdf")}), 201)
+    return "As-Built Drawing Submitted"
+
+
+@pytest.mark.parametrize("watches", [False, True])
+@pytest.mark.parametrize("act", [add_a_step, start_a_step, upload_an_as_built_drawing])
+def test_one_person_gets_one_message_about_one_event(pair, admin_client, applicant_client, act, watches):
+    """Whoever is asked to look at something was also told, as one of the group or a watcher, that it had changed."""
+    acting, other, sent = pair
+    permit = make_permit(admin_client, applicant_client)
+    if watches:
+        sql("DELETE FROM core_integrations WHERE provider = 'email_routing'")
+        ok(admin_client.put(f"/api/permits/{permit['id']}/watchers", json={"user_ids": [other.user["id"]]}))
+    sent.clear()
+    subject = act(acting, permit, other)
+    (message,) = to(sent, other.user["email"])
+    assert subject in message["subject"]
+    assert to(sent, acting.user["email"]) == []

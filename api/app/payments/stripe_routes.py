@@ -294,6 +294,7 @@ def _settle_captured_payment(
                     f"A payment of ${amount_cents / 100:,.2f} was received but could not be credited ({reason}).\n"
                     f"Payment session: {session_id}\nApply it to a bill or refund it in Stripe.",
                     link_path=f"/app/{bill_ledger_route(bill_type)}",
+                    actor="",
                     conn=conn,
                 )
             else:
