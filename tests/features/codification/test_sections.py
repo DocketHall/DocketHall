@@ -346,6 +346,18 @@ def test_pdf_upload_keeps_typed_text_unless_asked_to_replace_it(admin_client, ch
     assert "parking" in db_section(empty["id"])["body"]
 
 
+def test_a_pdf_added_to_a_section_says_nothing_of_a_number_that_it_does_not_change(admin_client, chapter):
+    placeholder = "no section number was found, so a placeholder number was assigned"
+    read = do_import(admin_client, chapter, [("section.pdf", section_pdf("noise"))], commit=False)
+    assert [placeholder in w for w in read["warnings"]] == [True]
+    section = add_section(admin_client, chapter, "1-1")
+    assert upload(admin_client, section["id"], section_pdf("noise"))["warnings"] == []
+    empty = add_section(admin_client, chapter, "1-2")
+    assert upload(admin_client, empty["id"], make_pdf(" "))["warnings"] == [
+        "section.pdf: no selectable text extracted (scanned image PDF — enable OCR or view original PDF)."]
+    assert db_section(section["id"])["section_number"] == "1-1"
+
+
 def test_partly_read_pdf_never_replaces_section_text(admin_client, chapter, monkeypatch):
     sec = add_section(admin_client, chapter, "1-1", body="Complete text.")
     real = section_text.parse_code_pdf

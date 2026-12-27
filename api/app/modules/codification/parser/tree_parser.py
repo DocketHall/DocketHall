@@ -60,7 +60,8 @@ def _placeholder_section_number(raw_bytes: bytes) -> str:
     return f"Unnumbered {hashlib.sha256(raw_bytes).hexdigest()[:8]}"
 
 
-def _parsed(doc_info: dict, kind: str, scheme: str, chapters: list[dict], warnings: list[str]) -> dict:
+def _parsed(doc_info: dict, kind: str, scheme: str, chapters: list[dict], warnings: list[str], number_warnings: list[str]) -> dict:
+    """`number_warnings` are about the number a new section gets, so they are not for a file added to one that has its number."""
     return {
         "kind": kind,
         "pages": doc_info["page_count"],
@@ -72,6 +73,7 @@ def _parsed(doc_info: dict, kind: str, scheme: str, chapters: list[dict], warnin
         "detected_scheme": scheme,
         "chapters": chapters,
         "warnings": warnings,
+        "number_warnings": number_warnings,
     }
 
 
@@ -103,13 +105,12 @@ def _textless_document(raw_bytes: bytes, filename: str, doc_info: dict, warnings
     label = filename or "PDF"
     warnings.append(f"{label}: no selectable text extracted (scanned image PDF — enable OCR or view original PDF).")
     info = infer_section_info_from_filename(filename)
-    if not info["section_number"]:
-        warnings.append(_no_number_warning(label))
+    number_warnings = [] if info["section_number"] else [_no_number_warning(label)]
     section = _section(
         info["section_number"] or _placeholder_section_number(raw_bytes), "section", "",
         info["title"] or "Untitled Section", "", {"ordinance_ref": "", "effective_date": ""}, [],
     )
-    return _parsed(doc_info, "section", "", [_chapter(info["chapter_prefix"], info["chapter_title"], section)], warnings)
+    return _parsed(doc_info, "section", "", [_chapter(info["chapter_prefix"], info["chapter_title"], section)], warnings, number_warnings)
 
 
 def _article_label(paragraphs: list[str]) -> str:
@@ -140,15 +141,16 @@ def _single_section(
     sec_num, sec_title, paragraphs = read_first_heading(paragraphs, info["section_number"], info["title"], doc_info["pages_text"])
     file_number = info["section_number"]
     renumbered = bool(file_number) and sec_num.lower() != file_number.lower()
+    number_warnings: list[str] = []
     if renumbered:
-        warnings.append(f"{label}: numbered {sec_num} from its heading, not {file_number} from the file name. Check the number.")
+        number_warnings.append(f"{label}: numbered {sec_num} from its heading, not {file_number} from the file name. Check the number.")
     article = _article_label(paragraphs)
 
     body = "\n\n".join(paragraphs).strip()
     if not sec_num:
         sec_num = _placeholder_section_number(raw_bytes)
         sec_title = sec_title or "Untitled Section"
-        warnings.append(_no_number_warning(label))
+        number_warnings.append(_no_number_warning(label))
     sec_title = sec_title or f"Section {sec_num}"
     ch_prefix = info["chapter_prefix"] if info["chapter_prefix"] != "General" and not renumbered else chapter_prefix_for_section(sec_num)
 
@@ -173,7 +175,7 @@ def _single_section(
     section = _section(sec_num, node_type, article, sec_title, parent_body, meta, children)
     chapters = [_chapter(ch_prefix, info["chapter_title"], section)]
     warnings += _empty_section_warnings(label, chapters)
-    return _parsed(doc_info, "section", detected_scheme, chapters, warnings)
+    return _parsed(doc_info, "section", detected_scheme, chapters, warnings, number_warnings)
 
 
 def parse_code_pdf(
@@ -197,5 +199,5 @@ def parse_code_pdf(
     book_chapters = _detect_multi_section_book(paragraphs, filename=filename, warnings=warnings)
     if book_chapters:
         warnings += _empty_section_warnings(label, book_chapters)
-        return _parsed(doc_info, "book", "book", book_chapters, warnings)
+        return _parsed(doc_info, "book", "book", book_chapters, warnings, [])
     return _single_section(raw_bytes, filename, doc_info, paragraphs, split_children, warnings)

@@ -68,7 +68,7 @@ class ReadDocuments:
         if parsed.get("used_ocr"):
             self.ocr_files += 1
             self.ocr_pages += len(parsed.get("ocr_pages") or [])
-        self.warnings.extend(parsed.get("warnings") or [])
+        self.warnings.extend([*parsed["number_warnings"], *parsed["warnings"]])
         is_single = parsed.get("kind") == "section"
         source_ref = ""
         if is_single and raw_bytes is not None:
