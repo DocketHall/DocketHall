@@ -125,6 +125,17 @@ def email_cancellations(conn: Conn, registrants: list[Row], program: Row, *, pag
         )
 
 
+def email_reopening(conn: Conn, registrants: list[Row], program: Row, *, hold_days: int) -> None:
+    """Tell those who were told of the cancellation that the program runs after all, and what they have in it."""
+    for r in registrants:
+        news = f"The city had cancelled this program. It now takes place after all, starting {in_words(program['start_date'])}."
+        if r["confirm_expires_at"]:
+            news += "\nOpen the link in the email that you got when you registered to keep it."
+        elif r["hold_expires_at"] and r["payment_status"] != "paid":  # paying online leaves the time on it
+            news += f"\n{_place_note(r['fee_amount'], hold_days, '')}"
+        email_new_status(conn, r, program, why=news)
+
+
 def email_registrant(conn: Conn, registration: Row, program: Row, *, hold_days: int | None, token: str, duplicate: bool) -> bool | None:
     """Send the new registration's number and what to do next.
 

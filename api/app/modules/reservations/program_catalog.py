@@ -29,9 +29,9 @@ from ...money import require_fee
 from ...rows import Conn, Row
 from . import program_queries as queries
 from .links import program_path
-from .program_mail import Promotion, email_cancellations, email_promotions
+from .program_mail import Promotion, email_cancellations, email_promotions, email_reopening
 from .program_models import ProgramIn, ProgramPatch
-from .program_places import is_current, promote_waitlist, sweep_expired_holds
+from .program_places import HOLD_DAYS, is_current, promote_waitlist, reopen, sweep_expired_holds
 
 _TEXTS = {"category", "description", "instructor", "location", "age_group", "schedule_summary", "fee_amount"}
 _SETTINGS = {"capacity", "is_public", "status"}
@@ -140,6 +140,19 @@ def _ask_to_cancel(conn: Conn, program: Row, registrants: list[Row]) -> None:
     )
 
 
+def _reopen(conn: Conn, program: Row) -> list[Promotion]:
+    """Tell those who were told of the cancellation that the program runs after all. Returns who got a place by it."""
+    promoted, others = reopen(conn, program)
+    emails = [*(p.email for p in promoted), *(r["contact_email"] for r in others)]
+    if emails:
+        ask_first(
+            "reopen", f"Reopen the program “{program['title']}”?", button="Reopen Program",
+            because=[f"Registrations on its roster: {len(emails)}.", who_is_told(conn, emails, "that it takes place after all")],
+        )
+    email_reopening(conn, others, program, hold_days=HOLD_DAYS)
+    return promoted
+
+
 def update_program(program_id: int, body: ProgramPatch) -> dict:
     """Save the changes. New places go to the waitlist, whose registration numbers are added to the answer."""
     changes = _read_changes(body)
@@ -161,7 +174,9 @@ def update_program(program_id: int, body: ProgramPatch) -> dict:
         program = queries.update_program(conn, program_id, changes)
         if not program:
             raise HTTPException(status_code=404, detail="Program not found")
-        if body.capacity is not None and program["status"] != "cancelled":
+        if stored and stored["status"] == "cancelled" and is_current(conn, program):
+            promoted = _reopen(conn, program)
+        elif body.capacity is not None and program["status"] != "cancelled":
             promoted = promote_waitlist(conn, program)
         result = _program_dict(queries.program_with_counts(conn, program_id))
         email_promotions(conn, promoted, program)

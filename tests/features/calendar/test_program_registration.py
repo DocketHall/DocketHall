@@ -280,6 +280,7 @@ def test_nobody_moves_up_in_a_cancelled_program(admin_client, anon_client, mail)
     before = len(mail())
     changed = ok(agree(admin_client, "PATCH", f"{URL}/registrations/{first['id']}", json={"status": "cancelled"}))
     assert "promoted_registration_number" not in changed
+    ok(admin_client.patch(f"{URL}/{pid}", json={"capacity": 5}))
     assert (status(first), status(second), len(mail())) == ("cancelled", "waitlisted", before)
 
 
@@ -858,6 +859,71 @@ def test_cancelling_or_deleting_a_program_says_how_many_are_told(admin_client, m
     ok(agree(admin_client, "DELETE", f"{URL}/{number}"))
     assert [(to, title.split(":")[0]) for to, title, _ in mail()[before:]] == [
         ("sam@example.com", "[DocketHall] Program Cancelled"), ("kim@example.com", "[DocketHall] Program Cancelled")]
+
+
+@pytest.mark.parametrize("state", ["open", "closed"])
+def test_reopening_a_program_tells_those_who_were_told_of_the_cancellation(admin_client, anon_client, mail, state):
+    number = program(admin_client, capacity=4)
+    elsewhere = ok(join(anon_client, program(admin_client)), 201)
+    held, paid, by_hand, unopened, waiting, last, unreachable = (
+        ok(join(anon_client, number, name, email), 201) for name, email in (
+            ("Ann", "ann@example.com"), ("Bo", "bo@example.com"), ("Gus", "gus@example.com"), ("Cy", "cy@example.com"),
+            ("Di", "di@example.com"), ("Eve", "eve@example.com"), ("Flo", "")))
+    sql("UPDATE program_registrations SET confirm_expires_at = NULL, contact_verified = TRUE WHERE id <> %s", unopened["id"])
+    sql("UPDATE program_registrations SET payment_status = 'paid' WHERE id = %s", paid["id"])  # online, which leaves the hold
+    ok(agree(admin_client, "PATCH", f"{URL}/registrations/{by_hand['id']}", json={"payment_status": "paid"}))
+    ok(agree(admin_client, "PATCH", f"{URL}/{number}", json={"status": "cancelled"}))
+    expire(held)
+    link_unopened(unopened)
+    sql("UPDATE program_registrations SET hold_expires_at = now() + interval '1 day' WHERE id = %s", elsewhere["id"])
+    before = len(mail())
+    asked = question(admin_client.patch(f"{URL}/{number}", json={"status": state}))
+    assert (asked["title"], asked["because"]) == ("Reopen the program “Swim”?", [
+        "Registrations on its roster: 6.",
+        "5 people are emailed that it takes place after all. 1 gave no email address, so tell them yourself."])
+    assert (status(held), status(unopened), len(mail())) == ("confirmed", "confirmed", before)
+
+    ok(agree(admin_client, "PATCH", f"{URL}/{number}", json={"status": state}))
+    assert [status(r) for r in (held, paid, by_hand, unopened, waiting, last, unreachable)] == [
+        "confirmed", "confirmed", "confirmed", "cancelled", "confirmed", "waitlisted", "waitlisted"]
+    after_all = "The city had cancelled this program. It now takes place after all, starting 1 Jun 2099."
+    keep = "Your spot is held for 7 days. Pay the fee online or at City Hall to keep it."
+    sent = {to: (subject.split(":")[0], after_all in body, keep in body) for to, subject, body in mail()[before:]}
+    assert len(mail()) - before == len(sent) == 5
+    assert sent.pop("di@example.com")[0] == "[DocketHall] Waitlist Spot Open"
+    assert {to: told[1:] for to, told in sent.items()} == {
+        "ann@example.com": (True, True), "bo@example.com": (True, False), "gus@example.com": (True, False), "eve@example.com": (True, False)}
+    left = "SELECT round(extract(epoch FROM hold_expires_at - now()) / 86400) FROM program_registrations WHERE id = %s"
+    assert [sql(left, r["id"])[0] for r in (held, by_hand, elsewhere)] == [7, None, 1]
+
+
+def test_a_reopened_program_reminds_those_who_have_not_opened_their_link(admin_client, anon_client, mail):
+    number = program(admin_client)
+    ok(join(anon_client, number, "Ann", "ann@example.com"), 201)
+    ok(agree(admin_client, "PATCH", f"{URL}/{number}", json={"status": "cancelled"}))
+    ok(agree(admin_client, "PATCH", f"{URL}/{number}", json={"status": "open"}))
+    to, _, body = mail()[-1]
+    assert to == "ann@example.com" and "is held for" not in body
+    assert "Open the link in the email that you got when you registered to keep it." in body
+
+
+def test_reopening_a_program_gives_out_the_places_that_became_free(admin_client, anon_client, mail):
+    number = program(admin_client)
+    first, second = (ok(join(anon_client, number, name, f"{name}@example.com".lower()), 201) for name in ("Ann", "Bo"))
+    ok(agree(admin_client, "PATCH", f"{URL}/{number}", json={"status": "cancelled"}))
+    ok(agree(admin_client, "PATCH", f"{URL}/registrations/{first['id']}", json={"status": "cancelled"}))
+    changed = ok(agree(admin_client, "PATCH", f"{URL}/{number}", json={"status": "open"}))
+    assert (changed["promoted_registration_numbers"], status(second)) == ([second["registration_number"]], "confirmed")
+
+
+@pytest.mark.parametrize("over", [{}, {"start_date": "2020-01-01"}])
+def test_a_program_that_nobody_counts_on_is_reopened_without_a_question(admin_client, mail, over):
+    number = program(admin_client)
+    if over:  # it is over, so its roster is history
+        enroll(number, 1)
+    sql("UPDATE recreation_programs SET status = 'cancelled' WHERE id = %s", number)
+    assert ok(admin_client.patch(f"{URL}/{number}", json={"status": "open", **over}))["status"] == "open"
+    assert mail() == []
 
 
 def test_a_program_nobody_joined_is_cancelled_without_a_question(admin_client):

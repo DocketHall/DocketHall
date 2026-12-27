@@ -73,6 +73,18 @@ def release_expired_holds(conn: Conn, program: Row) -> list[Promotion]:
     return promote_waitlist(conn, program) if expired else []
 
 
+def reopen(conn: Conn, program: Row) -> tuple[list[Promotion], list[Row]]:
+    """Fill the places of a program that was cancelled, now that it runs after all. Nobody moved up in the meantime.
+
+    Nobody could pay or was to pay while it was cancelled, so held places get their whole time again.
+    Returns the promotions to email, and the others who have a place or a turn on the waitlist.
+    """
+    queries.renew_holds(conn, program["id"], HOLD_DAYS)
+    promoted = release_expired_holds(conn, program) + promote_waitlist(conn, program)
+    numbers = {p.number for p in promoted}
+    return promoted, [r for r in queries.active_registrants(conn, program["id"]) if r["registration_number"] not in numbers]
+
+
 def sweep_expired_holds() -> None:
     """Release expired holds in every current program. Runs when programs or rosters are listed."""
     with pool.connection() as conn:

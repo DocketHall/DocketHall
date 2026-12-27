@@ -105,7 +105,7 @@ def insert_program(conn: Conn, values: dict) -> int:
 
 def update_program(conn: Conn, program_id: int, changes: dict) -> Row | None:
     return update_row(
-        conn, "recreation_programs", {**changes, "updated_at": NOW}, {"id": program_id}, "id, capacity, status, title"
+        conn, "recreation_programs", {**changes, "updated_at": NOW}, {"id": program_id}, "id, capacity, status, title, start_date, end_date"
     )
 
 
@@ -131,6 +131,15 @@ def programs_with_expired_holds(conn: Conn, today: date) -> list[int]:
         (today,),
     ).fetchall()
     return [r["program_id"] for r in rows]
+
+
+def renew_holds(conn: Conn, program_id: int, hold_days: int) -> None:
+    """Give those whose place is held the whole time again. Who never opened the emailed link has no more time for that."""
+    conn.execute(
+        "UPDATE program_registrations SET hold_expires_at = now() + make_interval(days => %s) "
+        "WHERE program_id = %s AND hold_expires_at IS NOT NULL",
+        (hold_days, program_id),
+    )
 
 
 def cancel_expired_holds(conn: Conn, program_id: int) -> list[Row]:
@@ -278,7 +287,7 @@ def registration_by_number(conn: Conn, number: str) -> Row | None:
 def active_registrants(conn: Conn, program_id: int) -> list[Row]:
     """Those with a place or a turn on the waitlist."""
     return conn.execute(
-        "SELECT registration_number, contact_email, payment_status, fee_amount FROM program_registrations "
+        "SELECT registration_number, contact_email, payment_status, fee_amount, status, hold_expires_at, confirm_expires_at FROM program_registrations "
         "WHERE program_id = %s AND status IN ('confirmed', 'waitlisted') ORDER BY id",
         (program_id,),
     ).fetchall()
