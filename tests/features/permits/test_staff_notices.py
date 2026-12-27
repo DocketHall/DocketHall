@@ -151,9 +151,10 @@ def test_a_reviewer_who_left_is_kept_only_on_the_type_that_names_them(admin_clie
 def test_a_payment_request_counts_as_sent_only_when_somebody_was_emailed(api_app, monkeypatch):
     from app.modules.permits import notices
 
+    permit = {"id": 1, "fee_summary": {"balance_due_cents": 500}}
     for emailed in (0, 1):
         monkeypatch.setattr(notices, "send_direct_email", lambda *_, n=emailed, **__: n)
-        assert notices.send_permit_payment_request("pat@example.com", {"id": 1}, {"payable": True}, balance_due_text="$5.00") is bool(emailed)
+        assert notices.send_permit_payment_request("pat@example.com", permit, {"payable": True}) is bool(emailed)
 
 
 def test_the_same_batch_is_refused_twice_only_where_limits_are_on(api_app, monkeypatch):
