@@ -53,7 +53,7 @@ from psycopg.types.json import Json, Jsonb
 
 from .ask_first import ask_first, sent_header
 from .audit import last_saved
-from .civic_time import city_timezone
+from .civic_time import city_timezone, clock_in_words
 from .dates import box_text, in_words, moment_in_words, saved_moment
 from .money import format_cents, money_text
 from .rows import Conn, Row
@@ -213,6 +213,8 @@ def _words(name: str, value: Any, zone: ZoneInfo) -> str:
     if moment := saved_moment(value):
         return moment_in_words(moment, zone)
     text = value.isoformat() if isinstance(value, date) else value
+    if isinstance(text, str) and name.endswith("_time"):
+        return clock_in_words(text)
     if isinstance(text, str):
         return in_words(text) if _DAY.match(text) else " ".join(_TAG.sub(" ", text).split())
     if isinstance(text, (int, float, Decimal)) and not isinstance(text, bool):

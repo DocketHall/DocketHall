@@ -135,7 +135,7 @@ describe('reservations and programs', () => {
       expect(screen.getByText('Booked').parentElement).toHaveTextContent('20Booked');
       expect(screen.queryByRole('button', { name: /^20/ })).toBeNull();
       expect(screen.queryByRole('button', { name: /^9/ })).toBeNull();
-      expect(screen.getByRole('button', { name: /^22\s*Taken 09:00/ })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /^22\s*Taken 9:00 AM/ })).toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: /^21\s*Open$/ }));
       expect(screen.getByLabelText(/^Event Date/)).toHaveValue('2030-05-21');
       expect(screen.getByRole('button', { name: /^21/ })).toHaveAttribute('aria-pressed', 'true');
@@ -159,7 +159,7 @@ describe('reservations and programs', () => {
       render(<CalendarPublicTab mode="facility" facilityId={1} />);
       expect((await screen.findByText('Pending')).parentElement).toHaveTextContent('20Pending');
       expect(screen.queryByRole('button', { name: /^20/ })).toBeNull();
-      expect(screen.getByRole('button', { name: /^22\s*Taken 09:00.*\(pending\)$/ })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /^22\s*Taken 9:00 AM.*\(pending\)$/ })).toBeInTheDocument();
       expect(screen.getByText('Booked').parentElement).toHaveTextContent('23Booked');
       fireEvent.change(screen.getByLabelText(/^Event Date/), { target: { value: '2030-05-20' } });
       expect(screen.getByRole('alert')).toHaveTextContent(/held on .* for a request that staff have not answered yet/);

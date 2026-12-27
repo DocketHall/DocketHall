@@ -25,4 +25,4 @@ def test_some_hours_never_cost_more_than_the_day():
 
 
 def test_times_are_written_as_people_read_them():
-    assert [clock_in_words(t) for t in ("00:00", "12:30", "18:00", "soon")] == ["00:00", "12:30", "18:00", "soon"]
+    assert [clock_in_words(t) for t in ("00:00", "12:30", "18:00", "soon")] == ["12:00 AM", "12:30 PM", "6:00 PM", "soon"]

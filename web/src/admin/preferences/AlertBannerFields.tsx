@@ -57,7 +57,7 @@ export default function AlertBannerFields({ form, setField }: { form: BrandingFo
         <textarea
           id="pref-alert-message"
           rows={2}
-          placeholder="e.g. No street parking until 08:00 tomorrow for snow removal."
+          placeholder="e.g. No street parking until 8:00 AM tomorrow for snow removal."
           value={form.alert_message}
           onChange={(e) => setField('alert_message', e.target.value)}
         />

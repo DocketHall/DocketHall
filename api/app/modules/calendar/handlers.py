@@ -20,7 +20,7 @@ from __future__ import annotations
 
 from ...dates import in_words, parse_optional_date
 from ...auth.roles import has_permission
-from ...civic_time import city_today
+from ...civic_time import city_today, clock_in_words
 from ...db import pool
 from ...tool_call import ToolCall, ToolResult
 from ...tool_helpers import sent_args, sent_flags, text_arg
@@ -41,7 +41,7 @@ def create_calendar_event_tool(args: dict, user: dict) -> ToolResult:
 def _told(r: dict) -> dict:
     return {
         "id": r["id"], "agenda_id": r["agenda_id"], "title": r["title"], "event_date": r["event_date"].isoformat(),
-        "start_time": r["start_time"], "location": r["location"], "category": r["category"], "description": r["description"][:200],
+        "start_time": clock_in_words(r["start_time"]), "location": r["location"], "category": r["category"], "description": r["description"][:200],
     }
 
 

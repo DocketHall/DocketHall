@@ -15,11 +15,11 @@
 
 """City-local dates. Containers run in UTC, so "today" must come from the city's time zone."""
 
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 import re
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from .dates import require_order
+from .dates import require_order, time_of_day
 from .env import settings as env_settings
 from .db import pool
 from .rows import Conn, Cursor
@@ -128,9 +128,9 @@ _CLOCK_RE = re.compile(r"(\d{1,2})(?::(\d{2}))?(?::\d{2})?\s*(?:([ap])\.?\s*m\b\
 
 
 def clock_in_words(raw: str) -> str:
-    """A time as people read it, "18:00". Text that is not a time is given back as it is."""
+    """A saved time as people read it, "6:00 PM". Text that is not a time is given back as it is."""
     clock = parse_clock(raw)
-    return f"{clock[0]:02d}:{clock[1]:02d}" if clock else str(raw or "")
+    return time_of_day(time(*clock)) if clock else str(raw or "")
 
 
 def parse_clock(raw: str) -> tuple[int, int] | None:

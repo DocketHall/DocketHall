@@ -148,7 +148,7 @@ LISTS |= dict.fromkeys(("target_days", "grace_days", "capacity", "water_min_char
 LISTS |= {"installed_date": ("2019-05-01", "2019-06-01"), "start_time": ("17:00", "18:00"), "sales_close_at": ("2040-05-01T15:00", "2040-06-01T15:00")}
 
 # How the question says the first of them, where that is not how it is sent.
-SAID = {_DAYS[0]: "1 May 2040", _TIMES[0]: "1 Mar 2040", "2040-05-01T15:00": "1 May 2040, 15:00", "2019-05-01": "1 May 2019", 7500: "$75.00"}
+SAID = {_DAYS[0]: "1 May 2040", _TIMES[0]: "1 Mar 2040", "2040-05-01T15:00": "1 May 2040, 3:00 PM", "17:00": "5:00 PM", "2019-05-01": "1 May 2019", 7500: "$75.00"}
 # A form sends an amount in dollars, and gets it in cents.
 _SENT_AS = {"amount_cents": "amount_dollars"}
 

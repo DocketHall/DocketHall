@@ -168,7 +168,7 @@ def test_notice_is_counted_to_the_start_of_the_meeting(admin_client, promised, b
         starts = datetime(2027, 3, 1, 18, tzinfo=city_timezone(conn))
         found = _short_notice(conn, {"meeting_date": starts.date(), "meeting_time": "18:00"}, starts - timedelta(hours=before))
     # Nothing in it changes while the clerk writes the reason.
-    assert found == (said and f"The meeting is on 1 Mar 2027, 18:00. That is less notice than the {said} the city gives before a meeting.")
+    assert found == (said and f"The meeting is on 1 Mar 2027, 6:00 PM. That is less notice than the {said} the city gives before a meeting.")
 
 
 def test_the_reason_for_short_notice_counts_although_time_passed_since_the_question(admin_client, monkeypatch):

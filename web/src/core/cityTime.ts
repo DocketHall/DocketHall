@@ -64,8 +64,8 @@ export function toCityInput(iso: string | null | undefined): string {
   return `${day}T${time}`;
 }
 
-/** "18:00" by the visitor's own clock, for a deadline that runs while they look at it. */
-export const viewerTime = (at: Date) => new Intl.DateTimeFormat('en-US', { hourCycle: 'h23', hour: '2-digit', minute: '2-digit' }).format(at);
+/** "6:00 PM" by the visitor's own clock, for a deadline that runs while they look at it. */
+export const viewerTime = (at: Date) => new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', hour12: true }).format(at).replace(/\s/g, ' ');
 
 /** "Wednesday", for a day such as "2027-01-06". */
 export const weekday = (day: string) => new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long' }).format(new Date(`${day}T00:00:00Z`));

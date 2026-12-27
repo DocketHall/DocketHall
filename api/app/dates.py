@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import calendar
 import re
-from datetime import UTC, date, datetime, tzinfo
+from datetime import UTC, date, datetime, time, tzinfo
 from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException
@@ -121,9 +121,14 @@ def long_date(day: date) -> str:
     return f"{day.day} {day:%b} {day.year}"
 
 
+def time_of_day(when: time | datetime) -> str:
+    """A time as people read it everywhere on the site, on paper and in emails, such as "2:30 PM"."""
+    return f"{when.hour % 12 or 12}:{when:%M} {'AM' if when.hour < 12 else 'PM'}"
+
+
 def date_and_time(when: datetime) -> str:
-    """A moment as people read it, such as "5 Mar 2027, 18:00", by the clock that `when` has."""
-    return f"{long_date(when)}, {when:%H:%M}"
+    """A moment as people read it, such as "5 Mar 2027, 6:00 PM", by the clock that `when` has."""
+    return f"{long_date(when)}, {time_of_day(when)}"
 
 
 def dates_in(text: str | None) -> str:
@@ -160,7 +165,7 @@ def parse_optional_timestamp(
 
 
 def in_words(value: date | str | None) -> str:
-    """A saved day as people read it, "12 Jan 2027", or a saved day and time in the city, "12 Jan 2027, 14:30".
+    """A saved day as people read it, "12 Jan 2027", or a saved day and time in the city, "12 Jan 2027, 2:30 PM".
 
     Text that is neither is given back as it is.
     """
@@ -179,7 +184,7 @@ def _in_zone(moment: datetime | str, zone: ZoneInfo) -> datetime:
 
 
 def moment_in_words(moment: datetime | str | None, zone: ZoneInfo) -> str:
-    """When something happened, by the clocks in the city: "24 Dec 2026, 13:23". Nothing gives ""."""
+    """When something happened, by the clocks in the city: "24 Dec 2026, 1:23 PM". Nothing gives ""."""
     return date_and_time(_in_zone(moment, zone)) if moment else ""
 
 

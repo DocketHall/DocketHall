@@ -89,7 +89,8 @@ def create_agenda_tool(args: dict, user: dict) -> ToolResult:
         meeting_time=text_arg(args, "meeting_time") or None,
     ), user)
     agenda_id, when = agenda["id"], f"{in_words(agenda['meeting_date'])}, {clock_in_words(agenda['meeting_time'])}"
-    shown = {k: agenda[k] for k in ("title", "body", "meeting_date", "meeting_time", "status", "rental_warning")}
+    shown = {k: agenda[k] for k in ("title", "body", "meeting_date", "status", "rental_warning")}
+    shown["meeting_time"] = clock_in_words(agenda["meeting_time"])
     return (
         {"ok": True, "agenda_id": agenda_id, **shown},
         {"summary": f"Created agenda #{agenda_id}: {agenda['title']} ({agenda['body']}, {when})", "route": f"/app/agendas/{agenda_id}"},
@@ -157,7 +158,7 @@ def list_agendas_tool(call: ToolCall) -> ToolResult:
                     "title": r["title"],
                     "body": r["body"],
                     "meeting_date": r["meeting_date"].isoformat() if r["meeting_date"] else None,
-                    "meeting_time": r["meeting_time"],
+                    "meeting_time": clock_in_words(r["meeting_time"]),
                     "status": r["status"],
                 }
                 for r in rows
@@ -231,7 +232,7 @@ def get_agenda_details_tool(call: ToolCall) -> ToolResult:
                 "title": ag["title"],
                 "body": ag["body"],
                 "meeting_date": ag["meeting_date"].isoformat() if ag["meeting_date"] else None,
-                "meeting_time": ag["meeting_time"],
+                "meeting_time": clock_in_words(ag["meeting_time"]),
                 "status": ag["status"],
                 "finalized_at": ag["finalized_at"].isoformat() if ag["finalized_at"] else None,
                 "minutes_status": ag["minutes_status"],

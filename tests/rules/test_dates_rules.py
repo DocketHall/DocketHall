@@ -16,6 +16,7 @@
 """Days and moments reach people through `app/dates.py`, and spreadsheets through `csv_moment`."""
 
 import ast
+import re
 
 from tests.support.paths import REPO
 
@@ -63,3 +64,51 @@ def test_no_iso_date_reaches_a_person():
     found = [f"{path.relative_to(_APP)}:{line}" for path in sorted(_APP.rglob("*.py"))
              for look in (_iso_in_text, _moments_in_rows) for line in look(path.read_text(encoding="utf-8"))]
     assert not found, "Use long_date(), in_words() or csv_moment()"
+
+
+_WEB = REPO / "web" / "src"
+# 14:30, 08:00: how people do not read a time. A length such as 1:02:30 is not one.
+_24_HOURS = r"(?<![\d:T-])(?:0\d|1[3-9]|2[0-3]):[0-5]\d(?![\d:])"
+
+
+def _saved_time_in_text(source: str) -> list[int]:
+    """Lines that put a saved time, such as `r["start_time"]`, in a sentence as it is."""
+    found = []
+    for node in ast.walk(ast.parse(source)):
+        if not isinstance(node, ast.JoinedStr) or " " not in "".join(str(p.value) for p in node.values if isinstance(p, ast.Constant)):
+            continue
+        for part in node.values:
+            value = getattr(part, "value", None)
+            name = getattr(value, "attr", "") or getattr(getattr(value, "slice", None), "value", "")
+            if isinstance(part, ast.FormattedValue) and str(name).endswith("_time"):
+                found.append(node.lineno)
+    return found
+
+
+def _written_with_24_hours(source: str) -> bool:
+    """A page that has its own way to write a time, shows a saved one as it is, or names one in its words."""
+    code = re.sub(r"/\*.*?\*/|(?<!:)//[^\n]*", "", source, flags=re.S)
+    own = r"hourCycle|hour12|timeStyle|toLocaleTimeString|getHours\("
+    as_saved = r">\s*\{[\w.?!]*_time\}|\$\{[\w.?!]*_time\}"
+    in_words = rf"""placeholder="[^"]*{_24_HOURS}|>[^<>{{}}\n]*{_24_HOURS}[^<>{{}}\n]*<"""
+    return bool(re.search(f"{own}|{as_saved}|{in_words}", code))
+
+
+def test_the_checks_see_a_time_with_24_hours():
+    assert _saved_time_in_text('f"From {r[\'start_time\']} on"') == [1] and _saved_time_in_text('f"At {a.meeting_time} on"') == [1]
+    assert not _saved_time_in_text('f"From {clock_in_words(r[\'start_time\'])} on"') and not _saved_time_in_text('f"{r[\'start_time\']}"')
+    for page in ("<td>{ev.start_time}</td>", "`At ${ev.start_time}`", 'placeholder="until 08:00"', "<p>Open at 14:30.</p>", "at.getHours()"):
+        assert _written_with_24_hours(page), page
+    for page in ("<td>{formatTime(ev.start_time)}</td>", "<p>Open at 2:30 PM.</p>", "useState('09:00')", 'placeholder="e.g. 12:30"'):
+        assert not _written_with_24_hours(page), page
+
+
+def test_a_time_reads_as_2_30_pm_everywhere():
+    server = {str(path.relative_to(_APP)): path.read_text(encoding="utf-8") for path in sorted(_APP.rglob("*.py"))}
+    # The value of a date and time box.
+    assert {name for name, text in server.items() if "%H:%M" in text or "%I:%M" in text} == {"dates.py", "modules/spots/periods.py"}, "Use time_of_day()"
+    assert [f"{name}:{line}" for name, text in server.items() for line in _saved_time_in_text(text)] == [], "Use clock_in_words()"
+    pages = {str(p.relative_to(_WEB)): p.read_text(encoding="utf-8") for p in sorted(_WEB.rglob("*.ts*")) if "__tests__" not in p.parts}
+    assert {name for name, text in pages.items() if _written_with_24_hours(text)} == {"core/cityTime.ts"}, "Use formatTime() or viewerTime()"
+    guides = [p for p in _APP.rglob("help_docs/*.md") if re.search(_24_HOURS, p.read_text(encoding="utf-8"))]
+    assert guides == [], "Write 2:30 PM"

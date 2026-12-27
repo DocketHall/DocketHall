@@ -29,7 +29,7 @@ _LATE = datetime(2026, 12, 25, 1, 30, tzinfo=UTC)
 
 
 def test_a_moment_in_the_evening_stays_on_its_day_in_the_city():
-    assert csv_moment(_LATE, ZoneInfo("America/Chicago")) == "2026-12-24 19:30"
+    assert csv_moment(_LATE, ZoneInfo("America/Chicago")) == "2026-12-24 7:30 PM"
     assert csv_moment(None, ZoneInfo("UTC")) == ""
 
 
@@ -44,4 +44,4 @@ def test_the_permits_file_uses_the_clocks_in_the_city(admin_client, applicant_cl
     sql("UPDATE permits SET issued_at = NULL WHERE id = %s", permit["id"])
     sql("UPDATE permit_activity_log SET created_at = %s WHERE permit_id = %s", _LATE, permit["id"])
     [line] = csv.DictReader(io.StringIO(admin_client.get("/api/permits/export.csv").text))
-    assert (line["Submitted At"], line["Issued At"], line["Payment Status"]) == ("2026-12-24 19:30", "", "Unpaid")
+    assert (line["Submitted At"], line["Issued At"], line["Payment Status"]) == ("2026-12-24 7:30 PM", "", "Unpaid")

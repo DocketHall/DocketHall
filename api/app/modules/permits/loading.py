@@ -373,7 +373,7 @@ def _planning_text(raw: dict[str, Any], key: str) -> str:
     if key.endswith("_date") and v:
         return date_text(v, f"{key.replace('_', ' ').title()} must be YYYY-MM-DD")
     if key == "hearing_time" and v and not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", v):
-        raise HTTPException(status_code=400, detail="Hearing Time must be a time such as 18:30")
+        raise HTTPException(status_code=400, detail="Hearing Time must be a time such as 18:30, on a 24-hour clock")
     return v
 
 

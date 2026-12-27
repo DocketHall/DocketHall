@@ -50,7 +50,7 @@ def printed(client, case) -> str:
     return " ".join(" ".join(p.extract_text() for p in PdfReader(io.BytesIO(res.content)).pages).split())
 
 
-@pytest.mark.parametrize(("happened", "shown"), [("2026-01-05T14:30", "5 Jan 2026, 14:30"), ("2026-01-05", "5 Jan 2026")])
+@pytest.mark.parametrize(("happened", "shown"), [("2026-01-05T14:30", "5 Jan 2026, 2:30 PM"), ("2026-01-05", "5 Jan 2026")])
 def test_the_notice_says_when_the_violation_happened(admin_client, case, happened, shown):
     assert ok(issue(admin_client, case, happened))["nov_violation_datetime"] == happened
     assert f"Date of Violation {shown}" in printed(admin_client, case)

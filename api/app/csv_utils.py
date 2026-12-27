@@ -27,6 +27,7 @@ from zoneinfo import ZoneInfo
 from fastapi import HTTPException, Response
 
 from .audit import record_audit
+from .dates import time_of_day
 
 _NEG_NUM_RE = re.compile(r"-\d+(?:\.\d+)?")
 
@@ -46,8 +47,9 @@ def csv_safe(val: Any) -> Any:
 
 
 def csv_moment(moment: datetime | None, zone: ZoneInfo) -> str:
-    """When something happened, by the clocks in the city, as a spreadsheet reads and sorts it: "2026-12-24 19:30"."""
-    return moment.astimezone(zone).replace(tzinfo=None).isoformat(" ", "minutes") if moment else ""
+    """When something happened, by the clocks in the city, as a spreadsheet reads and sorts it: "2026-12-24 7:30 PM"."""
+    local = moment.astimezone(zone) if moment else None
+    return f"{local:%Y-%m-%d} {time_of_day(local)}" if local else ""
 
 
 class _SafeCsvWriter:

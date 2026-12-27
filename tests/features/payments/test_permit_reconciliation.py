@@ -79,8 +79,8 @@ def test_the_file_says_how_a_permit_was_paid_and_when_by_the_clocks_in_the_city(
     sql("UPDATE permit_fee_entries SET payment_method = 'stripe', reference_number = 'cs_1' WHERE amount_cents IN (5000, 1000)")
     entry({"id": sql("SELECT id FROM permits WHERE permit_number = %s", partly)[0]}, "payment", 100, "2026-01-02 12:00+00")
     lines = {r["Reference #"]: (r["Paid At"], r["Payment Method"], r["Payment Ref"]) for r in exported(admin_client, bill_type="permit")}
-    assert lines[partly] == ("2026-02-01 23:30", "Online card payment", "cs_1")
-    assert lines[marked] == ("2026-03-05 06:00", "Check", "77")
+    assert lines[partly] == ("2026-02-01 11:30 PM", "Online card payment", "cs_1")
+    assert lines[marked] == ("2026-03-05 6:00 AM", "Check", "77")
     sql("UPDATE permit_fee_entries SET payment_method = 'cash', reference_number = 'back', paid_at = '2026-04-01' WHERE entry_type = 'refund'")
     [refunded] = [r for r in exported(admin_client, bill_type="permit") if r["Reference #"] == partly]
     assert (refunded["Payment Method"], refunded["Payment Ref"]) == ("Online card payment", "cs_1")

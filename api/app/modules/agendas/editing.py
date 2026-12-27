@@ -28,7 +28,7 @@ from fastapi import HTTPException
 
 from ...ask_first import ask_first
 from ...audit import record_audit
-from ...civic_time import city_today
+from ...civic_time import city_today, clock_in_words
 from ...dates import in_words, parse_optional_timestamp
 from ...db import pool
 from ...field_errors import field_error
@@ -178,10 +178,14 @@ def _new_details(before: _Details, body: AgendaPatch) -> _Details:
     )
 
 
+def _said(detail: str | date | None) -> str:
+    return in_words(detail) if isinstance(detail, date) else clock_in_words(detail or "")
+
+
 def _amendments(before: _Details, after: _Details) -> str:
     """Each changed detail with its old and new value, for the log."""
     return "; ".join(
-        f"{label}: {old or '(none)'} → {new or '(none)'}"
+        f"{label}: {_said(old) or '(none)'} → {_said(new) or '(none)'}"
         for label, old, new in zip(_DETAIL_LABELS, before, after, strict=True)
         if new != old
     )

@@ -78,7 +78,7 @@ test.describe('Whole tasks by clicking', () => {
 
     await staff.goto('/app/complaints-log');
     await button(staff, number).click();
-    await expect(staff.getByText('Date of Violation: 5 Jan 2026, 14:30')).toBeVisible();
+    await expect(staff.getByText('Date of Violation: 5 Jan 2026, 2:30 PM')).toBeVisible();
     await expect(staff.locator('main')).not.toContainText(`Neighbor ${id}`);
   });
 
@@ -143,7 +143,7 @@ test.describe('Whole tasks by clicking', () => {
     await expect(staff.getByText(/^Posted \/ Finalized:/)).toBeVisible();
 
     await resident.reload();
-    await expect(resident.getByRole('row', { name: new RegExp(title) })).toContainText('18:30');
+    await expect(resident.getByRole('row', { name: new RegExp(title) })).toContainText('6:30 PM');
     const packet = await resident.getByRole('link', { name: new RegExp(`^Full Packet for ${title}`) }).getAttribute('href');
     const file = await resident.request.get(packet);
     expect(file.status()).toBe(200);

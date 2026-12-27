@@ -121,7 +121,7 @@ def test_residents_cannot_ask_for_the_hours_of_an_event(admin_client, anon_clien
     res = ask(anon_client, hall, start, end)
     if refused:
         assert (res.status_code, res.json()["detail"]) == (
-            409, f"Town Hall is in use for a city meeting or event from 18:00 to 20:00 on {in_words(day())}")
+            409, f"Town Hall is in use for a city meeting or event from 6:00 PM to 8:00 PM on {in_words(day())}")
     else:
         assert res.status_code == 201, res.text
 
@@ -144,9 +144,9 @@ def test_staff_cannot_approve_over_an_event_added_later(admin_client, anon_clien
     event(admin_client)
     res = approve(admin_client, made)
     assert (res.status_code, res.json()["detail"]) == (
-        409, f"Cannot approve: Town Hall is in use for “Parks Committee” from 18:00 to 20:00 on {in_words(day())}")
+        409, f"Cannot approve: Town Hall is in use for “Parks Committee” from 6:00 PM to 8:00 PM on {in_words(day())}")
     assert sql("SELECT status FROM facility_reservations WHERE id = %s", made["id"]) == ("pending",)
-    assert listed(admin_client) == {made["id"]: "Overlaps “Parks Committee” from 18:00 to 20:00"}
+    assert listed(admin_client) == {made["id"]: "Overlaps “Parks Committee” from 6:00 PM to 8:00 PM"}
 
 
 def test_only_requests_and_bookings_still_to_come_show_a_clash(admin_client, anon_client, hall):
@@ -171,7 +171,7 @@ def test_a_council_meeting_takes_the_usual_meeting_place(admin_client, anon_clie
     ok(admin_client.post("/api/agendas", json={
         "title": "Regular Meeting", "body": "City Council", "meeting_date": day(), "meeting_time": "6:00 PM"}), 201)
     res = ask(anon_client, hall, "20:00", "21:00")
-    assert res.json()["detail"] == f"Town Hall is in use for a city meeting or event from 18:00 to 21:00 on {in_words(day())}"
+    assert res.json()["detail"] == f"Town Hall is in use for a city meeting or event from 6:00 PM to 9:00 PM on {in_words(day())}"
     assert ask(anon_client, hall, "21:00", "22:00").status_code == 201
     assert ask(anon_client, hall, event_date=day(31)).status_code == 201
 
@@ -262,7 +262,7 @@ def test_a_full_day_rental_cannot_be_asked_for_on_a_meeting_night(admin_client, 
     meeting_place("Town Hall")
     meet(admin_client)
     res = ask(anon_client, hall)
-    assert res.json()["detail"] == f"Town Hall is in use for a city meeting or event from 18:00 to 21:00 on {in_words(day())}"
+    assert res.json()["detail"] == f"Town Hall is in use for a city meeting or event from 6:00 PM to 9:00 PM on {in_words(day())}"
 
 
 def test_a_full_day_request_made_before_the_meeting_cannot_be_approved(admin_client, anon_client, hall):
@@ -271,7 +271,7 @@ def test_a_full_day_request_made_before_the_meeting_cannot_be_approved(admin_cli
     meet(admin_client)
     res = approve(admin_client, made)
     assert (res.status_code, res.json()["detail"]) == (
-        409, f"Cannot approve: Town Hall is in use for “Regular Meeting” from 18:00 to 21:00 on {in_words(day())}")
+        409, f"Cannot approve: Town Hall is in use for “Regular Meeting” from 6:00 PM to 9:00 PM on {in_words(day())}")
 
 
 def test_staff_are_told_when_a_meeting_is_put_over_a_rental(admin_client, anon_client, hall):
@@ -298,7 +298,7 @@ def test_staff_are_told_when_a_meeting_is_put_over_a_rental(admin_client, anon_c
 
 
 UNPLACED = (
-    "“Regular Meeting” meets that day from 18:00 to 21:00, and no Meeting Location is set. "
+    "“Regular Meeting” meets that day from 6:00 PM to 9:00 PM, and no Meeting Location is set. "
     "Check where it meets, and set the Meeting Location in the agenda preferences."
 )
 
