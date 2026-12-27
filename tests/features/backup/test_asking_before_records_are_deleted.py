@@ -14,8 +14,11 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 
+import dataclasses
+
 import pytest
 
+from app.module_parts import RetentionRule
 from tests.features.backup.test_deleting_old_records import ALL, YEARS, keep_for
 from tests.support.payments import ok, sql
 from tests.support.questions import agree
@@ -77,3 +80,20 @@ def test_a_period_that_was_off_asks_when_it_starts(admin_client):
 def test_a_restore_asks_before_anything_is_read(admin_client):
     asked = admin_client.post("/api/backup/import", files={"file": ("b.zip", b"not an archive", "application/zip")})
     assert asked.status_code == 409 and asked.json()["question"]["title"] == "Replace everything with this archive?"
+
+
+def test_a_module_with_a_rule_of_its_own_asks_too():
+    """What asks is read from the modules, so that a new one cannot start to delete without a question."""
+    from app import registry
+    from app.backup.old_records import deletes_more
+
+    def years(number, on=True):
+        return {"retention_enabled": on, "retention_plots_years": number}
+
+    assert not deletes_more(years(5), years(0))
+    rule = RetentionRule("retention_plots_years", "plots_pruned", "old plots", lambda conn, years: (0, []))
+    module = dataclasses.replace(registry.get_all_registered_modules()[0], id="garden_plots", retention=[rule])
+    with pytest.MonkeyPatch.context() as patched:
+        patched.setitem(registry._REGISTERED, "garden_plots", module)
+        assert deletes_more(years(5), years(0)) and deletes_more(years(5), years(6)) and deletes_more(years(5), years(5, on=False))
+        assert not deletes_more(years(5), years(5)) and not deletes_more(years(0), years(5))

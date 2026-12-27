@@ -19,7 +19,7 @@ from ..audit import delete_old_entries
 from ..registry import get_all_registered_modules
 from ..rows import Conn
 
-_RETENTION_PERIODS = ("retention_complaints_years", "retention_foia_years", "retention_audit_years")
+_AUDIT_LOG = "retention_audit_years"
 
 
 def delete_old_records(conn: Conn, cfg: dict) -> tuple[dict[str, int], list[str]]:
@@ -32,7 +32,7 @@ def delete_old_records(conn: Conn, cfg: dict) -> tuple[dict[str, int], list[str]
         if years > 0:
             pruned[rule.counted_as], keys = rule.delete(conn, years)
             keys_to_remove.extend(keys)
-    a_yrs = int(cfg.get("retention_audit_years") or 0)
+    a_yrs = int(cfg.get(_AUDIT_LOG) or 0)
     if a_yrs > 0:
         pruned["audit_pruned"] = delete_old_entries(conn, a_yrs)
     return pruned, keys_to_remove
@@ -54,5 +54,6 @@ def deletes_more(new: dict, old: dict) -> bool:
     """Whether these settings delete a record that the old ones would still keep."""
     if not new.get("retention_enabled"):
         return False
-    periods = [(int(new.get(key) or 0), int(old.get(key) or 0) if old.get("retention_enabled") else 0) for key in _RETENTION_PERIODS]
+    settings = [_AUDIT_LOG, *(r.setting for m in get_all_registered_modules() for r in m.retention)]
+    periods = [(int(new.get(key) or 0), int(old.get(key) or 0) if old.get("retention_enabled") else 0) for key in settings]
     return any(years and (not before or years < before) for years, before in periods)
