@@ -51,6 +51,7 @@ def complaint_exists(conn: Conn, complaint_id: int) -> bool:
 def orders_from_cases(conn: Conn, complaint_ids: list[int]) -> dict[int, list[dict]]:
     """The work orders made from each of these complaints, oldest first."""
     found: dict[int, list[dict]] = {}
+    # harmless: those of other complaints would be under their own number, where nobody looks
     for row in conn.execute(
         "SELECT id, work_order_number, status, source_complaint_id FROM public_works_orders WHERE source_complaint_id = ANY(%s) ORDER BY id",
         (complaint_ids,),

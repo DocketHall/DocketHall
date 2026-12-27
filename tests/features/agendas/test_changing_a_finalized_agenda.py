@@ -20,6 +20,8 @@ import pytest
 
 from tests.support.agendas import finalize, get_agenda, make_agenda, patch_agenda
 from tests.support.assistant import done, refused
+from tests.support.complaints import audits
+from tests.support.payments import ok
 from tests.support.questions import agree
 
 
@@ -46,6 +48,25 @@ def test_removing_captions_asks_for_a_new_check_until_the_agenda_is_final(admin_
         finalize(admin_client, agenda)
     after = agree(admin_client, "DELETE", url).json()
     assert (after["media_captions_name"], after["media_captions_confirmed"]) == ("", final)
+
+
+def test_only_a_change_to_a_final_agenda_is_in_its_history(admin_client):
+    agenda = make_agenda(admin_client, "Budget")
+    item = f"/api/agendas/{agenda['id']}/items/{agenda['items'][0]['id']}"
+    ok(admin_client.patch(item, json={"title": "Budget 2027"}))
+    assert audits("agenda.item_amended") == []
+    finalize(admin_client, agenda["id"])
+    ok(admin_client.patch(item, json={"title": "The Budget"}))
+    assert audits("agenda.item_amended") == [("admin", "agenda.item_amended", "agendas", str(agenda["id"]))]
+
+
+def test_a_city_that_named_no_categories_has_none_that_are_final(api_client):
+    from app.db import pool
+    from app.modules.agendas.finality import final_category_names
+
+    with pool.connection() as conn, conn.transaction(force_rollback=True):
+        conn.execute("DELETE FROM agenda_preferences")
+        assert final_category_names(conn) == []
 
 
 KEPT = "This agenda is finalized, so its items keep their order and sections. An administrator can reopen it."

@@ -816,6 +816,33 @@ def test_nobody_is_asked_or_told_about_a_program_that_is_over(admin_client, mail
     assert len(mail()) == before
 
 
+def test_a_program_still_counts_on_its_last_day(admin_client, mail):
+    from app.db import pool
+
+    number = program(admin_client)
+    made = ok(join(admin_client, number, email="sam@example.com"), 201)
+    with pool.connection() as conn:
+        sql("UPDATE recreation_programs SET start_date = %s WHERE id = %s", city_today(conn), number)
+    assert question(admin_client.patch(f"{URL}/registrations/{made['id']}", json={"status": "cancelled"}))["because"][1] == (
+        "sam@example.com is emailed that it is cancelled.")
+
+
+@pytest.mark.parametrize("fee", ["$0.00", "$0.01"])
+def test_the_mail_about_a_place_gives_a_fee_only_when_there_is_one(admin_client, mail, fee):
+    made = ok(join(admin_client, program(admin_client, fee_amount=fee), email="sam@example.com"), 201)
+    sql("UPDATE program_registrations SET status = 'waitlisted' WHERE id = %s", made["id"])
+    ok(admin_client.patch(f"{URL}/registrations/{made['id']}", json={"status": "confirmed"}))
+    assert ("Fee:" in mail()[-1][2]) is (fee == "$0.01")
+
+
+def test_a_receipt_goes_out_once_when_a_fee_is_marked_paid(admin_client, mail):
+    made = ok(join(admin_client, program(admin_client), email="sam@example.com"), 201)
+    receipt = f"[DocketHall] Payment receipt: program registration {made['registration_number']}"
+    for change, sent in (({"payment_status": "waived"}, 0), ({"payment_status": "paid"}, 1), ({"payment_status": "paid", "staff_notes": "Cash"}, 1)):
+        ok(admin_client.patch(f"{URL}/registrations/{made['id']}", json=change))
+        assert [subject for _, subject, _ in mail()].count(receipt) == sent
+
+
 def test_cancelling_or_deleting_a_program_says_how_many_are_told(admin_client, mail):
     number = program(admin_client, capacity=5)
     for name, email in (("Sam", "sam@example.com"), ("Kim", "kim@example.com"), ("Lee", "")):
@@ -833,6 +860,7 @@ def test_cancelling_or_deleting_a_program_says_how_many_are_told(admin_client, m
 
 def test_a_program_nobody_joined_is_cancelled_without_a_question(admin_client):
     number = program(admin_client)
+    enroll(program(admin_client), 1)
     assert ok(admin_client.patch(f"{URL}/{number}", json={"status": "cancelled"}))["status"] == "cancelled"
     assert question(admin_client.delete(f"{URL}/{number}"))["because"] == ["This cannot be undone."]
 
@@ -845,4 +873,5 @@ def test_whoever_let_a_place_run_out_is_told_at_an_address_they_confirmed(admin_
     before = len(mail())
     ok(anon_client.get(f"{URL}/public"))
     assert status(made) == "cancelled"
-    assert ["It was not paid or confirmed in time." in body for _, _, body in mail()[before:]] == [True] * verified
+    said = f"Your registration for Swim is cancelled.\nIt was not paid or confirmed in time.\n\nRegistration #: {made['registration_number']}\n"
+    assert [said in body for _, _, body in mail()[before:]] == [True] * verified

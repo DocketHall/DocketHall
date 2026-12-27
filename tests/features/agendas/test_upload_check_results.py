@@ -18,13 +18,13 @@ import io
 
 import pytest
 
-from tests.features.agendas.test_uploaded_agenda_files import _pdf
+from tests.support.platform import blank_pdf
 from tests.support.agendas import make_agenda
 from tests.support.payments import ok
 
 
 def _upload(client, url, **fields):
-    return client.post(url, files={"file": ("plan.pdf", io.BytesIO(_pdf()), "application/pdf")}, data=fields)
+    return client.post(url, files={"file": ("plan.pdf", io.BytesIO(blank_pdf()), "application/pdf")}, data=fields)
 
 
 @pytest.fixture

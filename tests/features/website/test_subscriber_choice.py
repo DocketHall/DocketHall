@@ -174,6 +174,31 @@ def test_editing_a_published_post_emails_nobody(admin_client, sent):
     assert to(sent, reader) == []
 
 
+def test_a_scheduled_post_asks_again_only_to_email_more_people(admin_client, sent):
+    subscribe("blog")
+    url = f"/api/blog/posts/{post(admin_client, is_published=False)['id']}"
+    later = {"is_published": True, "publish_at": "2090-01-01T18:00:00Z", "notify_subscribers": False}
+    quiet = question(admin_client.patch(url, json=later))
+    assert quiet["button"] == "Schedule" and "2090" in quiet["because"][0] and "This emails" not in str(quiet["because"])
+    assert ok(agree(admin_client, "PATCH", url, json=later))["notify_on_publish"] is False
+    ok(admin_client.patch(url, json={"lead_in": "Bring a chair"}))
+    loud = question(admin_client.patch(url, json={"notify_subscribers": True}))
+    assert loud["button"] == "Schedule and Email" and loud["because"][-1].startswith("This emails 1 person")
+    assert ok(agree(admin_client, "PATCH", url, json={"notify_subscribers": True}))["notify_on_publish"] is True
+    ok(admin_client.patch(url, json={"lead_in": "Bring two"}))
+
+
+def test_publishing_in_a_category_without_subscribers_promises_no_email(admin_client, sent):
+    reader = subscribe("blog")
+    made = post(admin_client, is_published=False)
+    sql("UPDATE blog_categories SET allow_subscriptions = FALSE WHERE id = %s", made["category_id"])
+    url, publish = f"/api/blog/posts/{made['id']}", {"is_published": True, "notify_subscribers": True}
+    asked = question(admin_client.patch(url, json=publish))
+    assert (asked["because"], asked["button"]) == (["Anyone can then read it on the city's website."], "Publish")
+    ok(agree(admin_client, "PATCH", url, json=publish))
+    assert to(sent, reader) == []
+
+
 def test_the_email_about_a_notice_has_its_details(admin_client, sent):
     reader = subscribe("notices")
     made = notice(admin_client, title="Paving bids", category="bid", summary="Two streets", body="Bring a sealed offer.",

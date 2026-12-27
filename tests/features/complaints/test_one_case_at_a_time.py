@@ -92,6 +92,7 @@ def test_only_a_visit_that_was_there_is_logged_as_deleted(admin_client, anon_cli
     number = visit(admin_client, complaint, inspect_date="2099-01-01")["reinspections"][0]["id"]
     url = f"/api/complaints/{complaint['id']}/reinspections"
     ok(admin_client.delete(f"{url}/999999"))
+    ok(admin_client.delete(f"/api/complaints/{file_complaint(anon_client)['id']}/reinspections/{number}"))  # not that case's
     assert audits("complaints.reinspection_deleted") == []
     assert ok(agree(admin_client, "DELETE", f"{url}/{number}"))["reinspections"] == []
     assert len(audits("complaints.reinspection_deleted")) == 1

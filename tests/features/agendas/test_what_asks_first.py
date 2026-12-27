@@ -15,11 +15,12 @@
 
 """What the staff of a meeting cannot take back asks first."""
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import pytest
 
 from tests.support.agendas import HELD, finalize, make_agenda, patch_agenda
+from tests.support.platform import blank_pdf
 from tests.support.mail import collect, to
 from tests.support.payments import ok, sql, uid
 from tests.support.questions import agree, question
@@ -96,6 +97,37 @@ def test_replacing_and_removing_captions(admin_client):
     ok(admin_client.patch(f"/api/agendas/{agenda}", json={**moved, "media_url": "https://example.com/third.mp4"}))
 
 
+def test_a_question_about_a_file_names_the_one_this_meeting_has(admin_client, monkeypatch):
+    monkeypatch.setattr("app.pdf_accessibility.companions.enforce_pdf_upload_policy", lambda *_, **__: None)
+    meetings = [f"/api/agendas/{make_agenda(admin_client)['id']}" for _ in range(2)]
+    for n, url in enumerate(meetings):  # the first file of each replaces nothing
+        patch_agenda(admin_client, url.rpartition("/")[2], media_url="https://example.com/meeting.mp4", media_type="video")
+        ok(admin_client.post(f"{url}/captions", files={"file": (f"{n}.vtt", CAPTIONS, "text/vtt")}))
+        ok(admin_client.post(f"{url}/packet-pdf", files={"file": (f"p{n}.pdf", blank_pdf(), "application/pdf")}))
+    for n, url in enumerate(meetings):
+        assert question(admin_client.delete(f"{url}/captions"))["title"] == f"Delete the caption file {n}.vtt?"
+        again = admin_client.post(f"{url}/packet-pdf", files={"file": ("new.pdf", blank_pdf(), "application/pdf")})
+        assert question(again)["title"] == f"Replace p{n}.pdf with new.pdf?"
+        assert question(admin_client.delete(f"{url}/packet-pdf"))["title"] == f"Delete the uploaded PDF p{n}.pdf?"
+
+
+def test_deleting_a_draft_says_what_becomes_of_its_items(admin_client):
+    agenda = make_agenda(admin_client, "Paving", "Parks")["id"]
+    assert question(admin_client.delete(f"/api/agendas/{agenda}"))["because"] == [
+        "2 item(s) that are on no other agenda move to Todos & Backlog.", FINAL]
+
+
+def test_deleting_a_proposal_counts_only_its_own_files(admin_client):
+    url = "/api/agendas/council/submissions"
+    first, second = (ok(admin_client.post(url, json={"title": title}), 201)["id"] for title in ("Crosswalk", "Bench"))
+    ok(admin_client.post(f"{url}/{second}/documents", files={"file": ("map.txt", b"Map", "text/plain")}), 201)
+    for number, title, said in ((first, "Crosswalk", [FINAL]), (second, "Bench", ["Deleted with it: 1 file.", FINAL])):
+        asked = question(admin_client.delete(f"{url}/{number}"))
+        assert (asked["title"], asked["because"]) == (f"Delete the proposal “{title}”?", said)
+    ok(agree(admin_client, "DELETE", f"{url}/{first}"))
+    assert sql("SELECT array_agg(id) FROM council_submissions") == ([second],)
+
+
 def test_taking_a_speaker_off_the_list(admin_client):
     agenda = make_agenda(admin_client)["id"]
     ok(admin_client.post(f"/api/agendas/{agenda}/speakers", json={"speaker_name": "Lee"}), 201)
@@ -113,13 +145,29 @@ def _in(days):
         return (city_today(conn) + timedelta(days=days)).isoformat()
 
 
-@pytest.mark.parametrize(("days", "late", "reason"), [(1, True, True), (30, False, False), (-3, True, False)])
+@pytest.mark.parametrize(("days", "late", "reason"), [(0, True, True), (1, True, True), (30, False, False), (-3, True, False)])
 def test_less_notice_than_promised_needs_a_reason_while_the_meeting_is_to_come(admin_client, days, late, reason):
     agenda = make_agenda(admin_client, meeting_date=_in(days), meeting_time="18:00")["id"]
     asked = question(admin_client.patch(f"/api/agendas/{agenda}", json={"status": "Finalized Agendas"}))
     assert any("posts agendas at least 72 hours before" in line for line in asked["because"]) is late
     assert bool(asked["reason"]) is reason
     finalize(admin_client, agenda)
+
+
+@pytest.mark.parametrize(("promised", "before", "said"), [
+    (72, 72, ""), (72, 71.5, "The meeting starts 71 hour(s) after that"), (72, 0, "The meeting starts 0 hour(s) after that"),
+    (72, -1, "The meeting is over"), (0, -1, ""),
+])
+def test_notice_is_counted_to_the_start_of_the_meeting(admin_client, promised, before, said):
+    from app.civic_time import city_timezone
+    from app.db import pool
+    from app.modules.agendas.publishing import _short_notice
+
+    ok(admin_client.put("/api/agendas/preferences", json={"posting_notice_hours": promised}))
+    with pool.connection() as conn:
+        starts = datetime(2027, 3, 1, 18, tzinfo=city_timezone(conn))
+        found = _short_notice(conn, {"meeting_date": starts.date(), "meeting_time": "18:00"}, starts - timedelta(hours=before))
+    assert found.startswith(said) and bool(found) is bool(said)
 
 
 @pytest.mark.parametrize(("days", "told"), [(30, 1), (-3, 0)])

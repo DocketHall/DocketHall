@@ -26,6 +26,7 @@ import pytest
 from fastapi import HTTPException
 
 from tests.support.assistant import ADMIN, sql
+from tests.support.payments import uid
 from tests.support.questions import agree
 
 
@@ -176,6 +177,17 @@ def test_a_question_reaches_the_person_who_confirms_and_the_same_confirmation_an
     assert agree(admin_client, "POST", "/api/ai/confirm", json=sent).json()["reply"] == "Done: Published"
     assert asking_tool == ["create_todo"]
     assert "already been used" in admin_client.post("/api/ai/confirm", json=sent).json()["detail"]
+
+
+def test_a_question_gives_back_only_the_action_it_is_about(admin_client, asking_tool):
+    from app.ai_assistant.queries import release_confirmation, use_confirmations
+
+    used, asked = ((9999999999, uid()) for _ in range(2))
+    use_confirmations([used, asked])
+    release_confirmation(asked[1])
+    use_confirmations([asked])
+    with pytest.raises(HTTPException, match="already been used"):
+        use_confirmations([used])
 
 
 def test_a_question_about_one_of_several_actions_is_reported_and_does_nothing(admin_client, asking_tool):

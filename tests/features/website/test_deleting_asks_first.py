@@ -42,12 +42,13 @@ def _insert(table, **values):
     ("calendar/events", {"title": "Parade", "event_date": "2099-07-04"}, "Delete “Parade” from the calendar?"),
 ])
 def test_the_question_names_what_is_deleted(admin_client, path, body, title):
-    made = ok(admin_client.post(f"/api/{path}", json=body), 201)
+    made, other = (ok(admin_client.post(f"/api/{path}", json=body), 201) for _ in range(2))
     url = f"/api/{path}/{made['id']}"
     asked = question(admin_client.delete(url))
     assert (asked["title"], asked["because"]) == (title, [FINAL])
     assert ok(agree(admin_client, "DELETE", url)) == {"deleted": True, "id": made["id"]}
     assert admin_client.delete(url).status_code == 404
+    assert question(admin_client.delete(f"/api/{path}/{other['id']}"))["title"] == title  # still there
 
 
 @pytest.mark.parametrize("shown", [True, False])
@@ -58,6 +59,37 @@ def test_the_question_says_when_residents_can_read_it(admin_client, shown):
     post = _insert("blog_posts", category_id=category, slug=uid(), title="Spring", is_published=shown)
     for url in (f"/api/pages/{page}", f"/api/notices/{notice}", f"/api/blog/posts/{post}"):
         assert question(admin_client.delete(url))["because"] == ([PUBLIC] if shown else []) + [FINAL], url
+
+
+def test_deleting_one_leaves_the_others(admin_client):
+    category = _insert("blog_categories", slug=uid(), name="Parks")
+    for path, table, values in (
+        ("pages", "city_pages", lambda: {"slug": uid().lower()}),
+        ("notices", "city_notices", lambda: {"category": "news"}),
+        ("blog/posts", "blog_posts", lambda: {"category_id": category, "slug": uid()}),
+    ):
+        first, second = (_insert(table, title="Spring", **values()) for _ in range(2))
+        ok(agree(admin_client, "DELETE", f"/api/{path}/{first}"))
+        assert sql(f"SELECT array_agg(id) FROM {table} WHERE id IN (%s, %s)", first, second) == ([second],), path
+
+
+@pytest.mark.parametrize("kind", ["categories", "posts"])
+def test_the_question_about_a_picture_names_the_one_that_goes(admin_client, kind):
+    ids = [_insert("blog_categories", slug=uid(), name=name) for name in ("Parks", "Roads")]
+    if kind == "posts":
+        ids = [_insert("blog_posts", category_id=ids[0], slug=uid(), title=title) for title in ("Spring", "Salt")]
+    urls = [f"/api/blog/{kind}/{number}/image" for number in ids]
+    for n, url in enumerate(urls):  # the first picture of each replaces nothing
+        ok(admin_client.post(url, files={"file": (f"{n}.png", picture(), "image/png")}))
+    for n, url in enumerate(urls):
+        assert question(admin_client.delete(url))["title"] == f"Delete the picture {n}.png?"
+
+
+def test_whether_a_post_is_public_depends_on_its_own_category(admin_client):
+    for shown in (True, False, True):
+        category = _insert("blog_categories", slug=uid(), name="Parks", is_public=shown)
+        post = _insert("blog_posts", category_id=category, slug=uid(), title="Spring", is_published=True)
+        assert question(admin_client.delete(f"/api/blog/posts/{post}"))["because"] == [PUBLIC] * shown + [FINAL]
 
 
 @pytest.mark.parametrize(("sent", "said"), [(0, []), (1, ["Deleted with it: 1 submission."]), (2, ["Deleted with it: 2 submissions."])])
@@ -82,6 +114,8 @@ def test_a_blog_category_says_what_goes_with_it(admin_client):
     url = f"/api/blog/categories/{category}"
     assert question(admin_client.delete(url))["because"] == [FINAL]
     first, _ = (_insert("blog_posts", category_id=category, slug=uid(), title="Spring", is_published=False) for _ in range(2))
+    _insert("blog_comments", author_name="Kim", body="Hi", post_id=_insert(
+        "blog_posts", category_id=_insert("blog_categories", slug=uid(), name="Roads"), slug=uid(), title="Salt"))
     comments = [_insert("blog_comments", post_id=first, author_name=name, body="Hi") for name in ("Pat", "Lee")]
     assert question(admin_client.delete(url))["because"] == ["Deleted with it: 2 posts and 2 comments.", FINAL]
     assert question(admin_client.delete(f"/api/blog/posts/{first}"))["because"] == ["Deleted with it: 2 comments.", FINAL]

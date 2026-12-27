@@ -270,6 +270,7 @@ def test_a_message_to_the_renter_is_refused_when_nobody_would_get_it(admin_clien
     for sent in ({}, {"status": "approved"}):
         res = change(admin_client, made, message_to_renter="Bring the key", **sent)
         assert (res.status_code, res.json()["detail"][0]["loc"][-1]) == (400, "message_to_renter")
+        assert "goes out with a new status" in res.text
     nobody = make_reservation(status="pending", email="")
     res = change(admin_client, nobody, status="approved", message_to_renter="Bring the key")
     assert res.status_code == 400 and "Contact the renter yourself" in res.text
@@ -522,6 +523,7 @@ def test_deleting_a_facility_names_what_goes_with_it_and_tells_those_still_to_co
 
 
 def test_an_empty_facility_is_deleted_after_one_plain_question(admin_client, hall):
+    make_reservation()  # at another one
     assert question(admin_client.delete(f"{URL}/facilities/{hall}"))["because"] == ["This cannot be undone."]
 
 

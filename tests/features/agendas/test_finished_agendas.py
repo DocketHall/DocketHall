@@ -66,6 +66,18 @@ def test_only_an_administrator_deletes_a_finished_agenda(admin_client, clerk, ki
     ok(agree(admin_client, "DELETE", f"/api/agendas/{finished['id']}"))
 
 
+def test_one_finished_agenda_leaves_another_open(admin_client, anon_client, clerk):
+    """Drafts on both sides, so that it does not matter which one the database finds first."""
+    drafts = [make_agenda(admin_client, "Budget")["id"]]
+    for kind in ("packet", "minutes"):
+        finish(admin_client, make_agenda(admin_client, "Budget"), kind)
+        drafts.append(make_agenda(admin_client, "Budget")["id"])
+    for draft in drafts:
+        assert anon_client.get(f"/api/agendas/public/{draft}/packet.pdf").status_code == 403
+        ok(clerk.post(f"/api/agendas/{draft}/items", json={"title": "Paving"}), 201)
+    assert clerk.post("/api/agendas/999999/items", json={"title": "Paving"}).status_code == 404
+
+
 def test_a_draft_does_not_replace_approved_minutes(admin_client):
     agenda = make_agenda(admin_client, "Budget")
     patch_agenda(admin_client, agenda["id"], meeting_date=HELD, minutes_status="approved", minutes_notes="Final")

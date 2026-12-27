@@ -154,8 +154,6 @@ def _explanation(row: Row) -> str:
 
 def email_requester(row: Row, *, conn: Conn) -> str:
     """Tell the requester their request was answered (packet ready, fulfilled or denied). Says whether they were emailed."""
-    if not row["requester_email"]:
-        return was_told("", None)
     headline, happened, reason_to_ask = _ANSWERS[row["status"]]
     parts = (
         f"Hello{' ' + row['requester_name'] if row['requester_name'] else ''},",

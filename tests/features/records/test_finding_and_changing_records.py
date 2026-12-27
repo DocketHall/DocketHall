@@ -113,6 +113,8 @@ def test_a_deleted_record_takes_its_files_with_it(admin_client):
     record, before = make(admin_client, "Lease"), stored()
     ok(admin_client.post(f"/api/records/{record}/files", files={"file": ("p.txt", b"text", "text/plain")}), 201)
     assert len(stored() - before) == 1
+    for number, title in ((make(admin_client, "Deed"), "Deed"), (record, "Lease")):
+        assert title in question(admin_client.delete(f"/api/records/{number}"))["title"]
     assert ok(agree(admin_client, "DELETE", f"/api/records/{record}")) == {"deleted": True, "id": record}
     assert stored() == before
     assert audits("records.deleted") == [("admin", "records.deleted", "repository_documents", str(record))]
@@ -126,6 +128,13 @@ def test_a_deleted_request_takes_its_packet_with_it(admin_client, anon_client):
     for name in ("one.txt", "two.txt"):  # the second replaces the first
         ok(agree(admin_client, "POST", f"{url}/fulfillment-file", files={"file": (name, b"text", "text/plain")}))
         assert len(stored() - before) == 1
+    ok(anon_client.post("/api/records/requests/public", json={"requester_name": "Kim", "subject": "Minutes"}), 201)
+    other = f"/api/records/requests/{ok(admin_client.get('/api/records/requests'))[0]['id']}/fulfillment-file"
+    ok(admin_client.post(other, files={"file": ("other.txt", b"text", "text/plain")}))  # a first file replaces nothing
+    for address, name in ((other, "other.txt"), (f"{url}/fulfillment-file", "two.txt")):
+        again = admin_client.post(address, files={"file": ("new.txt", b"text", "text/plain")})
+        assert question(again)["title"] == f"Replace {name} with new.txt?"
+    ok(agree(admin_client, "DELETE", other.removesuffix("/fulfillment-file")))
     assert ok(agree(admin_client, "DELETE", url)) == {"deleted": True, "id": number}
     assert stored() == before
     assert admin_client.delete(url).status_code == 404

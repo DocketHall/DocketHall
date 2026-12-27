@@ -34,7 +34,7 @@ MISSING_ID = 99999999
 PASSWORD = "Correct-Horse-Battery-9"
 
 
-def _blank_pdf() -> bytes:
+def blank_pdf() -> bytes:
     from pypdf import PdfWriter
 
     out, page = io.BytesIO(), PdfWriter()
@@ -43,7 +43,7 @@ def _blank_pdf() -> bytes:
     return out.getvalue()
 
 
-PDF = _blank_pdf()
+PDF = blank_pdf()
 
 
 class Operation:
