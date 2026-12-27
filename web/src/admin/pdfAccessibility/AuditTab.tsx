@@ -25,7 +25,7 @@ import RepairResult from './RepairResult.jsx';
 import type { AuditView } from './useAuditActions.js';
 
 export default function AuditTab(props: AuditView) {
-  const { loadAudit, loadingAudit, auditErr, auditSummary, auditItems } = props;
+  const { loadAudit, loadingAudit, waitingForScan, auditErr, auditSummary, auditItems } = props;
   return (
     <div className="card">
       <div className="between gap-below">
@@ -49,6 +49,11 @@ export default function AuditTab(props: AuditView) {
 
       <AuditFilters {...props} />
 
+      {waitingForScan && (
+        <p role="status" className="muted">
+          Another scan is running, perhaps from a page that you closed. This one starts by itself when there is room.
+        </p>
+      )}
       {auditErr && <div role="alert" className="text-error gap-below">{auditErr}</div>}
 
       {!loadingAudit && !!auditSummary?.total_available && auditSummary.total_available > 0 && (

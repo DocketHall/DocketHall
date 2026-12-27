@@ -60,6 +60,52 @@ afterEach(() => {
 const bodyOf = (method, part) => JSON.parse(calls.find((c) => c.method === method && c.url.includes(part)).body);
 const openDoc = async () => fireEvent.click(await screen.findByRole('button', { name: 'Web version: Doc 1' }));
 
+describe('opened while another scan runs', () => {
+  const busy = () => jsonResponse({ detail: 'PDF compliance checker is busy. Please retry shortly.' }, 503);
+  const scans = () => calls.filter((c) => c.url.includes('/api/pdf/audit?')).length;
+  const pass = (ms) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it('says that it waits, and shows the files when there is room', async () => {
+    const free = routes[0][2];
+    routes[0][2] = busy;
+    render(<PdfAccessibilityPage canManageSettings />);
+    await pass(0);
+    expect(screen.getByText(/^Another scan is running/)).toHaveAttribute('role', 'status');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    routes[0][2] = free;
+    await pass(10_000);
+    expect(screen.getByText('Doc 1')).toBeInTheDocument();
+    expect(screen.queryByText(/^Another scan is running/)).not.toBeInTheDocument();
+    expect(scans()).toBe(2);
+  });
+
+  it('gives up after two minutes, and does not ask for a page that was closed', async () => {
+    routes[0][2] = busy;
+    const { unmount } = render(<PdfAccessibilityPage canManageSettings />);
+    await pass(100_000);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    await pass(10_000);
+    expect(screen.getByRole('alert')).toHaveTextContent('PDF compliance checker is busy');
+    expect(screen.queryByText(/^Another scan is running/)).not.toBeInTheDocument();
+    expect(scans()).toBe(12);
+    fireEvent.click(screen.getByRole('button', { name: 'Rescan PDFs' }));
+    await pass(0);
+    unmount();
+    await pass(60_000);
+    expect(scans()).toBe(13);
+  });
+
+  it('shows another failure at once', async () => {
+    routes[0][2] = () => jsonResponse({ detail: 'The storage is down' }, 500);
+    render(<PdfAccessibilityPage canManageSettings />);
+    await pass(0);
+    expect(screen.getByRole('alert')).toHaveTextContent('The storage is down');
+    expect(scans()).toBe(1);
+  });
+});
+
 describe('PDF accessibility companions', () => {
   it('reviews the saved version, not a fresh conversion, and approves exactly that version', async () => {
     routes.push(['GET', '/api/pdf/companions/record/1', () => jsonResponse(COMPANION)]);
@@ -346,8 +392,8 @@ describe('PDF accessibility staff actions', () => {
     });
 
     it('says when the check failed, and can run it again', async () => {
-      await openPage({ [`GET ${AUDIT}`]: refuse('PDF compliance checker is busy. Please retry shortly.', 503) });
-      expect(screen.getByRole('alert')).toHaveTextContent('PDF compliance checker is busy');
+      await openPage({ [`GET ${AUDIT}`]: refuse('The files could not be read.', 500) });
+      expect(screen.getByRole('alert')).toHaveTextContent('The files could not be read');
       expect(screen.queryByText(/No stored PDFs/)).not.toBeInTheDocument();
       answers[`GET ${AUDIT}`] = audit([row()]);
       press('Rescan PDFs');

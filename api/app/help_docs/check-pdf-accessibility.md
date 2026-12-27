@@ -38,7 +38,7 @@ Automatic checks can find nothing in a file that a screen reader user still cann
 ### Find and fix files
 
 1. Open [**PDF Accessibility**](/app/pdf-accessibility).
-2. On the **Stored Files** tab, select **Rescan PDFs**.
+2. On the **Stored Files** tab, select **Rescan PDFs**. If another scan is still running, the page says so and starts by itself when there is room.
 3. Read the findings. Select **Check More PDFs** to go further.
 4. Select **Fix metadata and OCR** beside a PDF to set the title and add text to scanned pages. This does not add headings or table structure. A message shows what changed and what is still wrong.
    - A language you enter must be a real code, such as en-US or es. A fix does not guess the document's language, and it does not make headings or bookmarks.
