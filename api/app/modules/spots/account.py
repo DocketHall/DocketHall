@@ -22,6 +22,7 @@ from ...money import format_cents
 from ...dates import long_date, time_of_day
 from ...civic_time import city_timezone
 from ...module_parts import AccountItem, AccountPage
+from ...rows import Row
 from . import queries
 from .links import period_link_name, unpaid_order_path
 
@@ -30,7 +31,7 @@ def _day(value: datetime) -> str:
     return long_date(value)
 
 
-def _order_href(row: dict) -> str:
+def _order_href(row: Row) -> str:
     if not row["has_page"]:
         return ""
     if row["status"] == "awaiting_payment":
