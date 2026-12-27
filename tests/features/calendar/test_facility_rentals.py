@@ -407,7 +407,8 @@ def test_without_card_payment_an_approval_gives_the_citys_payment_page(admin_cli
 def test_the_payment_page_is_given_the_fee_and_the_deposit(admin_client, mail):
     take_payments(enabled=False, page="https://secure.cpteller.com/terminal/portal/?op=X")
     body, number = approved_mail(admin_client, mail, fee="$80.00 + $50.00 deposit")
-    assert f"portal/?op=X&Account=~{number}&Comments={number}&Amount=130.00 and check that the amount is $130.00" in body.replace("%7E", "~")
+    assert f"portal/?op=X&Account=~{number}&Comments={number}&Amount=130.00" in body.replace("%7E", "~")
+    assert "and check that the amount is $130.00" in body
 
 
 def test_an_approval_does_not_send_anyone_to_a_page_that_is_hidden(admin_client, mail, monkeypatch):
