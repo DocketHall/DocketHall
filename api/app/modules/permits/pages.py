@@ -49,7 +49,7 @@ def search(conn: Conn, words: str) -> list[dict]:
     """Permit types and uses open for application."""
     results: list[dict] = []
     for r in conn.execute(
-        "SELECT t.name AS type_name, u.name AS use_name, u.fee_amount, u.fee_note, u.upfront_fee_cents, u.requires_plans, "
+        "SELECT u.id, t.name AS type_name, u.name AS use_name, u.fee_amount, u.fee_note, u.upfront_fee_cents, u.requires_plans, "
         "t.pricing_mode, t.base_fee_cents, t.state_surcharge_cents FROM permit_uses u "
         "JOIN permit_types t ON t.id = u.permit_type_id "
         "WHERE t.is_active = TRUE AND u.is_active = TRUE AND concat_ws(' ', t.name, u.name) ILIKE ALL(%s) "
@@ -65,6 +65,7 @@ def search(conn: Conn, words: str) -> list[dict]:
             "title": f"{r['type_name']} — {r['use_name']}",
             "subtitle": f"Fee: {fee}" if fee else "Apply online",
             "tab": "permits",
+            "slug": str(r["id"]),
         })
     return results
 

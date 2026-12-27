@@ -50,14 +50,17 @@ export default {
       movedTo: (search: URLSearchParams) => (search.has('confirm_registration') && Number(search.get('program')) > 0
         ? { tab: 'reserve', slug: `program-${Number(search.get('program'))}` }
         : null),
+      opensItems: true,
       Page: CalendarPublicTab,
-      props: ({ me, switches, tabAllowed, selectTab }: {
+      props: ({ me, slug, switches, tabAllowed, selectTab }: {
         me: unknown;
+        slug: string;
         switches: Record<string, Record<string, boolean>>;
         tabAllowed: (tab: string) => boolean;
         selectTab: (tab: string) => void;
       }) => ({
         me,
+        day: slug,
         features: { ...switches.calendar, ...switches.reservations },
         mode: 'calendar',
         onBrowseRentals: tabAllowed('reserve') ? () => selectTab('reserve') : null,

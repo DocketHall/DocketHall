@@ -51,6 +51,20 @@ describe('reservations and programs', () => {
     await screen.findByText('RES-9');
   };
 
+  it('opens at the day in the address, and at the next one', async () => {
+    const event = (event_date, title) => ({ kind: 'event', uid: `event-${title}`, title, event_date });
+    routes['/api/calendar/public'] = reply({ facilities: [], booked_slots: [], items: [event('2019-07-04', 'Parade'), event('2031-03-05', 'Fair')] });
+    const { rerender } = render(<CalendarPublicTab mode="calendar" day="2019-07-04" />);
+    const heading = await screen.findByRole('heading', { name: /4 Jul 2019/ });
+    expect(heading.parentElement).toHaveTextContent('Parade');
+    rerender(<CalendarPublicTab mode="calendar" day="2031-03-05" />);
+    expect((await screen.findByRole('heading', { name: /5 Mar 2031/ })).parentElement).toHaveTextContent('Fair');
+    expect(requests('/api/calendar/public').map(([url]) => url.split('=')[1])).toEqual(['2019-07', '2031-03']);
+    fireEvent.click(screen.getByRole('button', { name: 'Next month' }));
+    expect(await screen.findByText('April 2031')).toBeInTheDocument();
+    expect(screen.queryByText(/^That day was not found/)).toBeNull();
+  });
+
   it('offers payment for an approved reservation', async () => {
     await reservationLookup({});
     routes['/api/payments/checkout'] = reply({ detail: 'Payments are paused' }, 503);

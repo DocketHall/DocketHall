@@ -67,8 +67,9 @@ export default {
       category: 'services',
       launcher: { order: 10, label: 'Permits' },
       hero: { order: 10, label: 'Apply for a Permit', primary: true },
+      opensItems: true,
       Page: PermitsPublicTab,
-      props: ({ me, onRequireAuth }: ComponentProps<typeof PermitsPublicTab>) => ({ me, onRequireAuth }),
+      props: ({ me, onRequireAuth, slug }: ComponentProps<typeof PermitsPublicTab>) => ({ me, onRequireAuth, slug }),
     },
   ],
   footer: [

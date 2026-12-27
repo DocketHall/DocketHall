@@ -15,11 +15,12 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
 import ServiceIcon from '../../core/ServiceIcon.jsx';
 import LoadError from '../../core/LoadError.jsx';
+import NotFoundNote from '../../core/NotFoundNote.jsx';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
 import { safeHttpUrl } from '../../core/safeUrl.js';
 import { usePublicResource } from '../../core/usePublicResource.js';
@@ -36,13 +37,25 @@ const EMPTY_CATALOG: PublicCatalog = { settings: {}, types: [], uses: [] };
 interface PermitsPublicTabProps {
   me?: UserPayload | null;
   onRequireAuth: (target: string, signUp: boolean, message: string) => void;
+  /** The ID of the permit use to open the page at. */
+  slug?: string;
 }
 
-export default function PermitsPublicTab({ me, onRequireAuth }: PermitsPublicTabProps) {
+export default function PermitsPublicTab({ me, onRequireAuth, slug = '' }: PermitsPublicTabProps) {
   const catalogRes = usePublicResource('/api/permits/public/catalog', { fallback: 'The permit catalog could not be loaded.' });
   const catalog: PublicCatalog = catalogRes.data || EMPTY_CATALOG;
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
+
+  // An address such as /permits/12 opens the page at that permit, by filling in the search. Once for each address.
+  const asked = catalog.uses?.find((u) => String(u.id) === slug);
+  const opened = useRef('');
+  useEffect(() => {
+    if (!asked || opened.current === slug) return;
+    opened.current = slug;
+    setSearch(asked.name);
+    setTypeFilter(String(asked.permit_type_id));
+  }, [asked, slug]);
 
   const typesById = useMemo(() => {
     const map: Record<number, CatalogType> = {};
@@ -94,6 +107,7 @@ export default function PermitsPublicTab({ me, onRequireAuth }: PermitsPublicTab
             </select>
           </div>
         </div>
+        {Boolean(slug) && catalogRes.data && !asked && <NotFoundNote what="permit type" hint="The city may no longer offer it. Search for another." />}
         {catalogRes.error && <LoadError message={catalogRes.error} onRetry={catalogRes.reload} />}
         {catalogRes.data && (
         <p className="muted small-text gap-below flush-top" role="status" aria-live="polite">

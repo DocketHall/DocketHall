@@ -17,6 +17,7 @@
 
 import React from 'react';
 import LoadError from '../../../core/LoadError.jsx';
+import NotFoundNote from '../../../core/NotFoundNote.jsx';
 import { formatDateOnly, formatTime } from '../../../core/api.js';
 import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
 import MonthGrid from './MonthGrid.jsx';
@@ -113,7 +114,7 @@ function MonthEvents({ items }: { items?: CalendarItem[] }) {
 }
 
 export default function CalendarCard({ calendar, features }: { calendar: Calendar; features: Record<string, boolean> }) {
-  const { data, loading, loadError, loadMonth, shiftMonth, monthLabel } = calendar;
+  const { data, loading, loadError, loadMonth, shiftMonth, monthLabel, noSuchDay } = calendar;
 
   return (
     <div className="card">
@@ -128,6 +129,7 @@ export default function CalendarCard({ calendar, features }: { calendar: Calenda
         </div>
       </div>
 
+      {noSuchDay && <NotFoundNote what="day" hint="Choose a day in the calendar." />}
       {/* Stays put while a month loads: redrawn, its coloured chips would look like new messages. */}
       <CalendarLegend showReservations={features.reservations !== false} />
 

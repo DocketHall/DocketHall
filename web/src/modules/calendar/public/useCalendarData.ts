@@ -21,14 +21,17 @@ import { useResultAnnouncement } from '../../../public/useResultAnnouncement.js'
 import type { CalendarItem, Facility, PublicCalendar } from '../types.js';
 import { todayIso } from '../../../core/cityTime.js';
 
+/** Whether an address names a day that exists, such as 2027-03-05. */
+const isDay = (text: string) => /^\d{4}-\d\d-\d\d$/.test(text) && new Date(`${text}T00:00:00Z`).toJSON()?.slice(0, 10) === text;
+
 /** The month on screen (or the one facility of a request page), its facilities, and the day picked. */
-export function useCalendarData({ single, facilityId }: { single: boolean; facilityId: number | null }) {
-  const [month, setMonth] = useState(() => todayIso().slice(0, 7));
+export function useCalendarData({ single, facilityId, day }: { single: boolean; facilityId: number | null; day: string }) {
+  const [month, setMonth] = useState(() => (isDay(day) ? day : todayIso()).slice(0, 7));
   const [data, setData] = useState<PublicCalendar>({ facilities: [], items: [], booked_slots: [] });
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [facId, setFacId] = useState(facilityId ? String(facilityId) : '');
-  const [evDate, pickDate] = useState('');
+  const [evDate, pickDate] = useState(isDay(day) ? day : '');
 
   // One facility's answer covers every month, so turning the page there loads nothing.
   const url = single ? '/api/calendar/facilities/public' : `/api/calendar/public?month=${encodeURIComponent(month)}`;
@@ -65,6 +68,16 @@ export function useCalendarData({ single, facilityId }: { single: boolean; facil
     if (iso.length === 10 && year >= thisYear && year <= thisYear + 2) setMonth(iso.slice(0, 7));
   }, []);
 
+  // The next search hit opens another day on the page that is already there.
+  const [openedDay, setOpenedDay] = useState(day);
+  if (day !== openedDay) {
+    setOpenedDay(day);
+    if (isDay(day)) {
+      pickDate(day);
+      setMonth(day.slice(0, 7));
+    }
+  }
+
   function shiftMonth(delta: number) {
     const [y, m] = month.split('-').map(Number);
     const dt = new Date(y, m - 1 + delta, 1);
@@ -88,5 +101,5 @@ export function useCalendarData({ single, facilityId }: { single: boolean; facil
     return m;
   }, [data.items]);
 
-  return { month, data, loading, loadError, loadMonth, shiftMonth, monthLabel, weeks, itemsByDay, facId, setFacId, evDate, setEvDate };
+  return { month, data, loading, loadError, loadMonth, shiftMonth, monthLabel, noSuchDay: Boolean(day) && !isDay(day), weeks, itemsByDay, facId, setFacId, evDate, setEvDate };
 }

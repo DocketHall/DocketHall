@@ -35,5 +35,6 @@ def search(conn: Conn, words: str) -> list[dict]:
             "title": r["title"],
             "subtitle": " · ".join(x for x in (in_words(r["event_date"]), r["location"]) if x),
             "tab": "calendar",
+            "slug": r["event_date"].isoformat(),
         })
     return results

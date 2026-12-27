@@ -34,6 +34,7 @@ const LISTS = {
   'GET /api/notices': { items: [] },
   'GET /api/permits/public/catalog': { settings: {}, types: [], uses: [] },
   'GET /api/agendas/public': { items: [] },
+  'GET /api/calendar/public': { facilities: [], items: [], booked_slots: [] },
   'GET /api/permits/parcels/profile': { found: false, parcel: { parcel_id: 'nope' }, permits: [], inspections: [], surveys: [], compliance_programs: [], code_enforcement: [] },
 };
 
@@ -81,9 +82,10 @@ describe('a record that is not there', () => {
   it.each([
     ['agendas', '999', 'meeting'], ['agendas', 'abc', 'meeting'], ['complaints', '999', 'complaint'], ['complaints', 'nope', 'complaint'],
     ['gallery', 'nope', 'album'], ['notices', '999', 'notice'], ['forms', '999', 'form'], ['pages', 'nope', 'page'],
+    ['permits', '999', 'permit type'], ['calendar', '999', 'day'], ['calendar', '2027-02-30', 'day'],
   ])('/%s/%s', async (id, slug, what) => {
     const tab = PUBLIC_TABS.find((t) => t.id === id);
-    expect(await found(tab.Page, { ...tab.props({ slug, features: {}, switches: {}, publicFeatures: {} }), address: `/${id}/${slug}` })).toBe(`That ${what} was not found.`);
+    expect(await found(tab.Page, { ...tab.props({ slug, features: {}, switches: {}, publicFeatures: {}, tabAllowed: () => false }), address: `/${id}/${slug}` })).toBe(`That ${what} was not found.`);
     cleanup();
   });
 });
@@ -95,7 +97,7 @@ describe('a public page', () => {
     expect(isPublicTabAllowed(id, [tab.moduleId], {}, 'marker')).toBe(Boolean(tab.opensItems) && isPublicTabAllowed(id, [tab.moduleId], {}));
   });
 
-  it('such as the calendar has nothing at a longer address', () => {
-    expect(['calendar', 'permits', 'pay', 'help'].map((id) => isPublicTabAllowed(id, ['calendar', 'permits'], {}, '999'))).toEqual([false, false, false, false]);
+  it('such as the one for payments has nothing at a longer address', () => {
+    expect(['pay', 'help'].map((id) => isPublicTabAllowed(id, ['calendar', 'permits'], {}, '999'))).toEqual([false, false]);
   });
 });

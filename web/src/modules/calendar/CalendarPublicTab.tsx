@@ -33,18 +33,20 @@ import ProgramsPublicSection from './ProgramsPublicSection.jsx';
  * facilityId is null, which leaves only the status lookup).
  */
 export default function CalendarPublicTab({
-  me = null, features = {}, mode = 'all', facilityId = null, onBrowseRentals = null,
+  me = null, features = {}, mode = 'all', facilityId = null, day = '', onBrowseRentals = null,
 }: {
   me?: Parameters<typeof useReservationForm>[0]['me'];
   features?: Record<string, boolean>;
   mode?: string;
   facilityId?: number | null;
+  /** The day to open the calendar at, such as 2027-03-05. */
+  day?: string;
   onBrowseRentals?: (() => void) | null;
 }) {
   const single = mode === 'facility';
   const [busy, setBusy] = useState(false);
   const { paymentsEnabled, payMsg } = useCheckoutReturn(!single);
-  const calendar = useCalendarData({ single, facilityId });
+  const calendar = useCalendarData({ single, facilityId, day });
   const lookup = useReservationLookup(setBusy);
   const request = useReservationForm({ me, calendar, busy, setBusy, paymentsEnabled, setResLookupNum: lookup.setNumber });
   const { data, loadError, loadMonth } = calendar;
