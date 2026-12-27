@@ -198,7 +198,7 @@ def _require_no_conflict(conn: Conn, row: Row) -> None:
 def _read_changes(body: ReservationPatch, username: str) -> dict:
     changes = {
         name: value.strip() if name in ("fee_amount", "staff_notes") else value
-        for name, value in body.model_dump(exclude_none=True).items()
+        for name, value in body.model_dump(exclude_none=True, exclude={"message_to_renter"}).items()
     }
     if body.status:
         # A decision by staff ends the emailed link.
@@ -208,10 +208,23 @@ def _read_changes(body: ReservationPatch, username: str) -> dict:
     return {**changes, "reviewed_by": username, "updated_at": NOW}
 
 
+def _tell_renter(conn: Conn, res: dict, message: str, *, moved: bool) -> None:
+    """Email a new status with the message staff wrote, or refuse a message that no email would carry."""
+    if message and not moved:
+        raise field_error("A message to the renter goes out with a new status. Change the status too.", "message_to_renter")
+    told = bool(moved and res["requester_email"]) and tell_new_status(res, message=message, conn=conn)
+    if message and not told:
+        raise field_error(
+            "Your message cannot be emailed: there is no email address, or outgoing email is not set up. Contact the renter yourself.",
+            "message_to_renter",
+        )
+
+
 def edit_reservation(res_id: int, body: ReservationPatch, user: dict) -> dict:
     """Change a facility reservation, and tell the requester of a new status."""
     require_not_demo_mode("Updating reservations")
     approving = body.status == "approved"
+    message = body.message_to_renter.strip()
     with pool.connection() as conn, conn.transaction():
         before = _lock(conn, res_id, with_facility=approving)
         if body.status:
@@ -232,8 +245,7 @@ def edit_reservation(res_id: int, body: ReservationPatch, user: dict) -> dict:
                 conn, updated["requester_email"], f"reservation {updated['reservation_number']}",
                 parse_fee_cents(updated["fee_amount"]),
             )
-        if body.status and body.status != before["status"] and updated["requester_email"]:
-            tell_new_status(updated, conn=conn)
+        _tell_renter(conn, updated, message, moved=updated["status"] != before["status"])
         if approving:
             today = city_today(conn)
             # Read from before the approval: these are the requests that now lose the time.
@@ -243,7 +255,8 @@ def edit_reservation(res_id: int, body: ReservationPatch, user: dict) -> dict:
         "calendar.reservation_update",
         "facility_reservations",
         str(res_id),
-        f"Updated reservation {updated['reservation_number']} (status={updated['status']}, payment={updated['payment_status']})",
+        f"Updated reservation {updated['reservation_number']} (status={updated['status']}, payment={updated['payment_status']})"
+        + (f"; told the renter: {message}" if message else ""),
     )
     return updated
 

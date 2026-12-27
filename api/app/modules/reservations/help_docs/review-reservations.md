@@ -22,18 +22,18 @@ Staff with the **Manage City Calendar, Events & Reservations** permission. The r
 
 1. Open [**Reservations & Rentals**](/app/calendar-manage/reservations). Use the status list to show **Pending** requests.
 2. Read the facility, date, time, requester and notes.
-3. Select **Approve**, or open the ⋯ menu, select **Decline** and confirm.
+3. Select **Approve**, or open the ⋯ menu and select **Decline**. Check the details, write a **Message to the renter** if you have something to tell them, and confirm.
 4. When money arrives, set the payment list to **Paid**, or **Waived** if the city does not charge.
 5. To change the fee or add a note, open the menu at the end of the row and select **Edit Notes & Fee**.
-6. To cancel a booking, choose **Cancel Reservation** from the same menu, check the details and confirm. A fee marked **Paid** cannot be changed. Set the payment list to **Unpaid** first, and only if the money was not received. To give a reason, add the note first. The message says whether the person will be emailed. If it says to tell them yourself, do so.
+6. To cancel a booking, choose **Cancel Reservation** from the same menu, check the details and confirm. A fee marked **Paid** cannot be changed. Set the payment list to **Unpaid** first, and only if the money was not received. To give a reason, write it in **Message to the renter**. The question says whether the person will be emailed. If it says to tell them yourself, do so.
 
 ## What happens next
 
-- When the status changes, the requester is emailed, if email is set up. The email includes your staff notes, so write them for the requester to read. An approval with a fee still to pay says how to pay it: online, if the city takes payment online, or through City Hall.
+- When the status changes, the requester is emailed, if email is set up. The email includes your **Message to the renter**. It never includes **Staff Notes**: only staff see those. An approval with a fee still to pay says how to pay it: online, if the city takes payment online, or through City Hall.
 - Changing only the payment or the fee sends no email.
 - A **Pending** request holds its date: the public calendar shows the day as Pending, without a name, and nobody else can ask for it. Decline requests you will not accept, so the day opens again. The exception is a row that says "This request does not hold the date", because the contact details were not verified.
 - **Waiting for Email Confirmation** means the requester has not confirmed their email yet. The request does not hold the date.
-- **Approve** and payment changes save at once. Declining and cancelling ask first.
+- Payment changes save at once. Approving, declining and cancelling ask first, because they send an email.
 
 ## How to undo it
 

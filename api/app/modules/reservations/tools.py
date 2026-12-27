@@ -110,7 +110,8 @@ TOOLS: list[AssistantTool] = [
             "properties": {
                 "reservation_id": {"type": "INTEGER", "description": "Reservation ID from list_facility_reservations"},
                 "status": {"type": "STRING", "description": "'approved', 'declined' or 'cancelled', or 'pending' to reopen a declined request"},
-                "staff_notes": {"type": "STRING", "description": "Optional staff notes"},
+                "staff_notes": {"type": "STRING", "description": "Optional private note. Only staff see it"},
+                "message_to_renter": {"type": "STRING", "description": "Optional message to the person who asked, sent in the email about the new status"},
             },
             "required": ["reservation_id", "status"],
         },

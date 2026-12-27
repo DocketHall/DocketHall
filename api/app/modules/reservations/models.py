@@ -69,4 +69,7 @@ class ReservationPatch(BaseModel):
     status: Literal["pending", "approved", "declined", "cancelled"] | None = None
     payment_status: Literal["unpaid", "paid", "waived"] | None = None
     fee_amount: str | None = Field(None, max_length=64)
+    # Only staff read this one.
     staff_notes: str | None = Field(None, max_length=5000)
+    # Goes in the email about the new status, and nowhere else.
+    message_to_renter: str = Field("", max_length=2000)

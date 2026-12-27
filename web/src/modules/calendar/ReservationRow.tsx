@@ -29,6 +29,7 @@ import { mailIsSetUp } from '../../core/mailStatus.js';
 import { shownFee } from '../../core/money.js';
 
 const CONSEQUENCE: Record<string, string> = {
+  approved: 'The date is taken for this reservation.',
   cancelled: 'The date opens to others at once.',
   declined: 'The request will not hold the date.',
 };
@@ -40,36 +41,30 @@ export default function ReservationRow({ r, busyResId, patchReservation, setEdit
   setEditingRes: (editing: EditingReservation) => void;
   loadAll: () => Promise<void>;
 }) {
-  // Ending a reservation tells the person who asked for it, so say what is about to end.
-  async function endReservation(status: string, verb: string) {
+  // Every decision is emailed to the person who asked, so say so and take what staff want to tell them.
+  async function decide(status: string, verb: string, warning = '') {
+    const mail = r.requester_email ? await mailIsSetUp() : false;
     let told = 'No email address was given, so tell them yourself.';
-    if (r.requester_email) {
-      const mail = await mailIsSetUp();
-      if (mail) told = `${r.requester_email} is emailed about it.`;
-      else if (mail === false) told = 'Outgoing email is not set up, so tell them yourself.';
-      else told = 'Whether email is set up could not be checked, so tell them yourself.';
-    }
-    const agreed = await confirmAction({
+    if (mail) told = `${r.requester_email} is emailed about it.`;
+    else if (r.requester_email && mail === false) told = 'Outgoing email is not set up, so tell them yourself.';
+    else if (r.requester_email) told = 'Whether email is set up could not be checked, so tell them yourself.';
+    const paid = status !== 'approved' && r.payment_status === 'paid' ? ' The fee is marked paid, and this does not refund it.' : '';
+    const question = {
       title: `${verb} reservation ${r.reservation_number}?`,
-      message: `${r.facility_name} on ${formatDateOnly(r.event_date)}, for ${r.requester_name}. ${CONSEQUENCE[status]} ${told}${
-        r.payment_status === 'paid' ? ' The fee is marked paid, and this does not refund it.' : ''}`,
+      message: `${warning && `${warning} `}${r.facility_name} on ${formatDateOnly(r.event_date)}, for ${r.requester_name}. ${CONSEQUENCE[status]} ${told}${paid}`,
       confirmLabel: `${verb} Reservation`,
       cancelLabel: 'Go Back',
-    });
-    if (agreed) await patchReservation(r, { status }, `${r.reservation_number} ${status}`);
+    };
+    const answer = mail
+      ? await confirmAction({ ...question, promptLabel: 'Message to the renter (optional, sent in the email)', promptMaxLength: 2000 })
+      : await confirmAction(question);
+    if (answer === null || answer === false) return;
+    const message = typeof answer === 'string' ? answer.trim() : '';
+    await patchReservation(r, { status, ...(message && { message_to_renter: message }) }, `${r.reservation_number} ${status}`);
   }
 
   // A clash that staff can still approve is shown once more, at the moment of approving.
-  async function approve() {
-    const warning = [r.city_conflict, r.other_requests, r.holiday_note].filter(Boolean).join(' ');
-    if (warning && !(await confirmAction({
-      title: `Approve reservation ${r.reservation_number}?`,
-      message: warning,
-      confirmLabel: 'Approve Reservation',
-      cancelLabel: 'Go Back',
-    }))) return;
-    await patchReservation(r, { status: 'approved' }, `${r.reservation_number} approved`);
-  }
+  const approve = () => decide('approved', 'Approve', [r.city_conflict, r.other_requests, r.holiday_note].filter(Boolean).join(' '));
 
   return (
     <tr>
@@ -145,7 +140,7 @@ export default function ReservationRow({ r, busyResId, patchReservation, setEdit
                 ariaLabel: `Decline reservation ${r.reservation_number}`,
                 hidden: r.status !== 'pending',
                 disabled: busyResId === r.id,
-                onClick: () => endReservation('declined', 'Decline'),
+                onClick: () => decide('declined', 'Decline'),
               },
               {
                 label: 'Reopen Request',
@@ -175,7 +170,7 @@ export default function ReservationRow({ r, busyResId, patchReservation, setEdit
                 label: 'Cancel Reservation',
                 hidden: r.status === 'cancelled' || r.status === 'declined',
                 disabled: busyResId === r.id,
-                onClick: () => endReservation('cancelled', 'Cancel'),
+                onClick: () => decide('cancelled', 'Cancel'),
               },
               {
                 label: 'Delete',

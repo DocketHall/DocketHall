@@ -233,13 +233,13 @@ def test_the_office_is_told_when_nobody_checked_the_contact(anon_client, hall, m
 
 def test_the_requester_is_told_of_a_new_status_once(admin_client, mail):
     made = make_reservation(status="pending")
-    ok(change(admin_client, made, status="approved", staff_notes=" Bring the key back "))
+    ok(change(admin_client, made, status="approved", staff_notes="Broke a window", message_to_renter=" Bring the key back "))
     ok(change(admin_client, made, status="approved"))
     ok(change(admin_client, made, payment_status="waived"))
     ((to, subject, body),) = mail()
     assert (to, subject) == ("pat@example.com", f"[DocketHall] Reservation {made['number']} Approved")
     assert f"Your reservation ({made['number']}) for Hall on {said(0)} (Full Day / 24hrs) is approved." in body
-    assert "Fee: $80.00 (not paid yet)\nNote: Bring the key back" in body
+    assert "Fee: $80.00 (not paid yet)\n\nMessage from the city: Bring the key back\n\nHow to pay" in body and "window" not in body
     assert f"How to pay $80.00:\n- In person or by mail: contact City Hall and give reservation number {made['number']}." in body
     assert "/reserve/facility-" in body
 
@@ -253,12 +253,30 @@ def test_a_reopened_request_is_waiting_again(admin_client, mail):
 @pytest.mark.parametrize(("status", "said_so"), [("declined", "was declined."), ("cancelled", "is cancelled.")])
 def test_an_ended_reservation_mentions_its_fee_only_when_it_was_paid(admin_client, mail, status, said_so):
     for payment in ("unpaid", "waived", "paid"):
-        ok(change(admin_client, make_reservation(status="pending", payment_status=payment), status=status, staff_notes="Sorry"))
+        ok(change(admin_client, make_reservation(status="pending", payment_status=payment), status=status, staff_notes="Loud last time", message_to_renter="Sorry"))
     unpaid, waived, paid = (body for _, _, body in mail())
     for body in (unpaid, waived):
-        assert f"(Full Day / 24hrs) {said_so}\nNote: Sorry" in body and "Fee" not in body and "$80.00" not in body
-    assert f"(Full Day / 24hrs) {said_so}\nFee: $80.00 (paid)\nNote: Sorry" in paid
+        assert f"(Full Day / 24hrs) {said_so}\n\nMessage from the city: Sorry" in body and "Fee" not in body and "$80.00" not in body
+    assert f"(Full Day / 24hrs) {said_so}\nFee: $80.00 (paid)\n\nMessage from the city: Sorry" in paid
+    assert "Loud" not in unpaid + waived + paid
 
+
+def test_a_message_to_the_renter_is_refused_when_nobody_would_get_it(admin_client, mail):
+    made = make_reservation(status="approved")
+    for sent in ({}, {"status": "approved"}):
+        res = change(admin_client, made, message_to_renter="Bring the key", **sent)
+        assert (res.status_code, res.json()["detail"][0]["loc"][-1]) == (400, "message_to_renter")
+    nobody = make_reservation(status="pending", email="")
+    res = change(admin_client, nobody, status="approved", message_to_renter="Bring the key")
+    assert res.status_code == 400 and "Contact the renter yourself" in res.text
+    assert sql("SELECT status FROM facility_reservations WHERE id = %s", nobody["id"])[0] == "pending"
+    ok(change(admin_client, nobody, status="approved", message_to_renter="  "))
+    assert mail() == []
+
+
+def test_what_the_renter_was_told_is_in_the_log(admin_client, mail):
+    ok(change(admin_client, make_reservation(status="pending"), status="declined", message_to_renter="The roof leaks"))
+    assert "told the renter: The roof leaks" in sql("SELECT summary FROM core_audit_log WHERE action = 'calendar.reservation_update'")[0]
 
 def test_a_fee_typed_without_a_dollar_sign_is_shown_as_an_amount(admin_client, anon_client, mail, monkeypatch):
     monkeypatch.setenv("APP_BASE_URL", "https://city.example")

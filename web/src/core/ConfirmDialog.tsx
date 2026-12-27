@@ -255,23 +255,31 @@ function questionOptions(opts: ConfirmOptions, msg: string) {
     cancelLabel: opts.cancelLabel || 'Cancel',
     extraLabel: opts.extraLabel,
     danger: isDestructive,
+    promptLabel: opts.promptLabel,
+    promptRequired: opts.promptRequired,
+    promptMaxLength: opts.promptMaxLength,
   };
 }
 
 /**
  * Promise-based accessible replacement for window.confirm(). With `extraLabel` the dialog
- * has a third button, which resolves to 'extra'.
+ * has a third button, which resolves to 'extra'. With `promptLabel` it has a text box, and
+ * resolves to what was typed, or null when cancelled.
  * Falls back to window.confirm() only if called outside a mounted ConfirmDialogHost
  * (e.g. isolated component unit tests).
  */
-export function confirmAction(messageOrOptions?: string | (ConfirmOptions & { promptLabel?: undefined }) | null): Promise<Answer> {
+export function confirmAction(options: ConfirmOptions & { promptLabel: string }): Promise<string | null>;
+export function confirmAction(messageOrOptions?: string | (ConfirmOptions & { promptLabel?: undefined }) | null): Promise<Answer>;
+export function confirmAction(messageOrOptions?: string | ConfirmOptions | null): Promise<ConfirmResult> {
   const opts: ConfirmOptions = typeof messageOrOptions === 'string'
     ? { message: messageOrOptions }
     : (messageOrOptions || {});
   const msg = String(opts.message || '');
-  if (_hostHandler) return _hostHandler(questionOptions(opts, msg));
+  // What comes back depends on whether there is a prompt: see AskConfirm.
+  if (_hostHandler) return (_hostHandler as (options: ConfirmOptions) => Promise<ConfirmResult>)(questionOptions(opts, msg));
   if (typeof window !== 'undefined' && typeof window.confirm === 'function') {
-    return Promise.resolve(Boolean(window.confirm(msg)));
+    const agreed = window.confirm(msg);
+    return Promise.resolve(opts.promptLabel ? (agreed ? '' : null) : agreed);
   }
   return Promise.resolve(false);
 }

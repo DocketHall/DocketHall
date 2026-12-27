@@ -240,6 +240,7 @@ def decide_facility_reservation_tool(args: dict, user: dict) -> tuple[dict, dict
         ReservationPatch.model_validate({
             "status": _asked_status(args),
             "staff_notes": text_arg(args, "staff_notes") or None,
+            "message_to_renter": text_arg(args, "message_to_renter"),
         }),
         user,
     )

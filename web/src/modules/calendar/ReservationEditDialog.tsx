@@ -85,7 +85,8 @@ export default function ReservationEditDialog({
           </div>
           <div className="field">
             <label htmlFor="res-edit-notes">Staff Notes</label>
-            <textarea id="res-edit-notes" rows={3} value={editingRes.staff_notes} onChange={(e) => { const { value } = e.target; setEditingRes((f) => ({ ...f!, staff_notes: value })); }} />
+            <p id="res-edit-notes-hint" className="field-hint">Only staff see these. To tell the renter something, use the message box when you approve, decline or cancel.</p>
+            <textarea id="res-edit-notes" aria-describedby="res-edit-notes-hint" rows={3} value={editingRes.staff_notes} onChange={(e) => { const { value } = e.target; setEditingRes((f) => ({ ...f!, staff_notes: value })); }} />
           </div>
           <FormError error={resErr} fields={{ fee_amount: 'res-edit-fee', staff_notes: 'res-edit-notes' }} />
           <div className="actions actions-end">

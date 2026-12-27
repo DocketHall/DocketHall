@@ -147,6 +147,18 @@ describe('events and lists', () => {
     expect(JSON.parse(calls('PATCH')[0][1].body)).toEqual({ status });
   });
 
+  it('sends the renter a message with the decision, and shows staff notes to staff only', async () => {
+    reservations = [reservation(7, { requester_name: 'Pat Doe', requester_email: 'pat@example.com', event_date: '2099-05-05', staff_notes: 'Broke a window' })];
+    show('reservations');
+    fireEvent.click(await screen.findByRole('button', { name: 'Approve reservation RES-7' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).not.toHaveTextContent('Broke a window');
+    fireEvent.change(within(dialog).getByLabelText('Message to the renter (optional, sent in the email)'), { target: { value: ' Bring the key back ' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Approve Reservation' }));
+    await waitFor(() => expect(calls('PATCH')).toHaveLength(1));
+    expect(JSON.parse(calls('PATCH')[0][1].body)).toEqual({ status: 'approved', message_to_renter: 'Bring the key back' });
+  });
+
   it('does not promise an email while email is not set up', async () => {
     mailOn = false;
     reservations = [reservation(7, { requester_name: 'Pat Doe', requester_email: 'pat@example.com', event_date: '2099-05-05' })];
@@ -155,6 +167,7 @@ describe('events and lists', () => {
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveTextContent('Outgoing email is not set up, so tell them yourself.');
     expect(dialog).not.toHaveTextContent('is emailed');
+    expect(within(dialog).queryByRole('textbox')).toBeNull();
   });
 
   it('offers only to reopen a declined request', async () => {
@@ -237,7 +250,7 @@ describe('approving a reservation', () => {
       return {};
     });
 
-    render(<CalendarManagePage />);
+    render(<ToastProvider><CalendarManagePage /></ToastProvider>);
 
     await waitFor(() => {
       expect(screen.getByText('RES-2026-0012')).toBeInTheDocument();
@@ -245,6 +258,7 @@ describe('approving a reservation', () => {
     });
 
     fireEvent.click(screen.getByRole('button', { name: /approve/i }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Approve Reservation' }));
 
     await waitFor(() => {
       expect(mockApi).toHaveBeenCalledWith(

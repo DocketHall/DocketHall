@@ -32,6 +32,7 @@ A rule is written once, on the server where that is possible, and everything els
 | What a search finds: each typed word, in any order, with % and _ as typed | `each_word` in `api/app/search_words.py`; `find_entries` in `api/app/audit.py` for the audit log |
 | The shape of a username | `api/app/auth/usernames.py` |
 | A web address that staff type in for a link | `web_address` in `api/app/web_addresses.py` |
+| What staff write for each other never reaches the public; a message to somebody has a field of its own | `tell_new_status` in `reservations/reservation_mail.py`; checked everywhere by `tests/rules/test_private_notes.py` |
 
 When you change a rule:
 

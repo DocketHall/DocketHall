@@ -121,14 +121,15 @@ def _fee_line(res: dict) -> str:
     return f"\nFee: {shown_fee(res['fee_amount'])} ({PAYMENT_WORDS[res['payment_status']]})"
 
 
-def tell_new_status(res: dict, *, conn: Conn) -> None:
-    send_direct_email(
+def tell_new_status(res: dict, *, message: str = "", conn: Conn) -> bool:
+    """Email the renter, with what staff wrote to them. False when no message could be sent. Staff notes never go in here."""
+    return bool(send_direct_email(
         [res["requester_email"]],
         f"[DocketHall] Reservation {res['reservation_number']} {res['status'].title()}",
         f"Your reservation ({res['reservation_number']}) for {res['facility_name']} on {reservation_when(res)} "
         f"{_WHAT_HAPPENED[res['status']]}."
         + _fee_line(res)
-        + (f"\nNote: {res['staff_notes']}" if res["staff_notes"] else "")
+        + (f"\n\nMessage from the city: {message}" if message else "")
         + (
             "\n\nYou have paid for this reservation. Cancelling it does not return the money by itself, and this "
             "email does not confirm a refund. Contact City Hall about your refund."
@@ -138,4 +139,4 @@ def tell_new_status(res: dict, *, conn: Conn) -> None:
         + _how_to_pay(conn, res),
         link_path=facility_path(res["facility_id"], res["facility_name"]),
         conn=conn,
-    )
+    ))

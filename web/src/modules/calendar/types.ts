@@ -122,6 +122,8 @@ export interface ReservationChange {
   payment_status?: string;
   fee_amount?: string;
   staff_notes?: string;
+  /** Sent in the email about the new status, so only with one. */
+  message_to_renter?: string;
 }
 
 /** What looking a reservation up by its number answers. */
