@@ -27,9 +27,9 @@ import { findNavItem } from './routes.js';
 
 function SubmenuItem({ it, mod, hash, activeSection, navigate, badges, features }: ModuleMenuProps & { it: NavItem }) {
   const cleanHash = hash.split('?')[0];
-  const isItemActive = findNavItem([mod], cleanHash, activeSection)?.item === it;
+  const isItemActive = !it.href && findNavItem([mod], cleanHash, activeSection)?.item === it;
   return (
-    <NavLink section={it.section} active={isItemActive} navigate={navigate}>
+    <NavLink section={it.section} href={it.href} active={isItemActive} navigate={navigate}>
       {<ServiceIcon id={it.icon || it.section} size={13} />}
       <span className="wrap-anywhere">{it.label}</span>
       {badges[it.badge!] > 0 && isFeatureOn(features, mod.id, it.badge!) && ( /* an item with no badge finds no count */
@@ -52,7 +52,8 @@ export default function ModuleMenu(props: ModuleMenuProps) {
     return (
       <NavLink
         section={it.section}
-        active={activeSection === it.section || cleanHash === it.section}
+        href={it.href}
+        active={!it.href && (activeSection === it.section || cleanHash === it.section)}
         navigate={navigate}
         title={it.label}
       >

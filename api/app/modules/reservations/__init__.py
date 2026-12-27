@@ -96,6 +96,15 @@ MODULE = CivicModule(
                 {"section": "calendar-manage/reservations", "label": "Reservations & Rentals", "permission": "calendar.manage"},
             ],
         },
+        {
+            "id": "reservations-resident",
+            "label": "Reservations & Rentals",
+            "section_title": "Member",
+            "items": [
+                {"section": "my-account/reservations", "label": "My Reservations", "icon": "reservations"},
+                {"section": "reserve", "label": "Reserve Facility / Program", "icon": "reservations", "href": "/reserve"},
+            ],
+        },
     ],
     public=PublicSite(cards=(PublicCard("reservations", "/reserve"),), search=search.search, search_tier=SERVICE),
     account=Account(lists=(AccountList("reservations", pages.account_reservations, pages.reservation_totals),), items=pages.account_registrations),

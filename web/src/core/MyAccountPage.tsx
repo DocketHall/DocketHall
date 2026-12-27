@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useContext, useMemo } from 'react';
+import React, { useContext, useEffect, useMemo, useRef } from 'react';
 import type { AccountPart, AccountUser, Navigate } from './componentTypes.js';
 import { tabPanelAttrs } from './a11y.js';
 import LoadingSkeleton from './LoadingSkeleton.jsx';
@@ -65,6 +65,14 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }: MyAcc
     [switchedOn, data],
   );
   const unpaidItems = useMemo(() => unpaidItemsOf(data, parts), [data, parts]);
+  const tabsRef = useRef<HTMLDivElement>(null);
+  const page = parts.find((part) => part.page?.id === tab)?.page;
+  const hasData = Boolean(data);
+
+  useEffect(() => {
+    if (!hasData || page || tab === 'all') return;
+    tabsRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+  }, [hasData, page, tab]);
 
   if (loading && !data) {
     return (
@@ -87,7 +95,6 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }: MyAcc
   const user = (data?.user || me || {}) as AccountUser; // the summary always says who it is for
   const displayName = [user.first_name, user.last_name].filter(Boolean).join(' ');
 
-  const page = parts.find((part) => part.page?.id === tab)?.page;
   if (page) {
     return (
       <div className="single-column">
@@ -137,10 +144,12 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }: MyAcc
 
       <ActivityTiles parts={parts} data={data} onNavigate={onNavigate} setTab={setTab} />
 
-      <AccountTabs tab={tab} setTab={setTab} parts={parts} data={data} />
+      <div ref={tabsRef}>
+        <AccountTabs tab={tab} setTab={setTab} parts={parts} data={data} />
 
-      <div {...tabPanelAttrs('account', tab)} className="single-column">
-        <AccountSections tab={tab} user={user} data={data} parts={parts} onNavigate={onNavigate} />
+        <div {...tabPanelAttrs('account', tab)} className="single-column">
+          <AccountSections tab={tab} user={user} data={data} parts={parts} onNavigate={onNavigate} />
+        </div>
       </div>
     </div>
   );

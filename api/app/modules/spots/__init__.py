@@ -18,7 +18,7 @@
 A module made for one city. ``docs/SPOT_RESERVATIONS_DESIGN.md`` describes it, and the web pages are in
 ``web/src/modules/spots``.
 """
-from ...module_parts import Account, BackupTable, Billing, Files, Jobs, PublicSite, SoldPermits, StoredFiles, TableLink
+from ...module_parts import Account, AccountList, BackupTable, Billing, Files, Jobs, PublicSite, SoldPermits, StoredFiles, TableLink
 from ...registry import CivicModule
 from ...search_words import SERVICE
 from . import account, orders, routes, schema, search, tools
@@ -92,6 +92,15 @@ MODULE = CivicModule(
             "permission": "calendar.manage",
             "items": [{"section": "spots", "label": "Pick-a-Spot", "icon": "spots", "permission": "calendar.manage"}],
         },
+        {
+            "id": "spots-resident",
+            "label": "Spot Rentals",
+            "section_title": "Member",
+            "items": [
+                {"section": "my-account/spots", "label": "My Spot Rentals", "icon": "spots"},
+                {"section": "reserve-spots", "label": "Reserve a Spot", "icon": "spots", "href": "/reserve"},
+            ],
+        },
     ],
     rate_limits=[
         ("GET", "/api/calendar/spots/public", 120, 60),
@@ -104,7 +113,7 @@ MODULE = CivicModule(
     ],
     # The attachment, sent with the order number (8 MB files). nginx_rate_limits.conf has a limit for it too.
     public_uploads=[(r"^/api/calendar/spots/public/orders/[^/]+/details/?$", 9 * 1024 * 1024)],
-    account=Account(items=account.account_items),
+    account=Account(lists=(AccountList("spot_orders", account.account_orders, account.order_totals),)),
     public=PublicSite(search=search.search, search_tier=SERVICE),
     assistant_tools=tools.TOOLS,
     billing=Billing(

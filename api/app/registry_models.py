@@ -44,6 +44,7 @@ class NavItemOut(PublicAnswer):
     badge: str | None = None
     permission: str | None = None
     feature: str | None = None
+    href: str | None = None
 
 
 class NavGroupOut(PublicAnswer):
