@@ -39,7 +39,7 @@ from .helpers import (
 )
 from .models import AgendaPatch
 from .publishing import (
-    finalize_agenda, named_finalized, notify_agenda_finalized, notify_agenda_withdrawn, require_meeting_date,
+    ask_to_publish, finalize_agenda, named_finalized, notify_agenda_finalized, require_meeting_date, withdraw_agenda,
 )
 from .services import loaded_agenda, rental_warning, require_configured_body
 
@@ -212,6 +212,14 @@ def _require_public_recording_ready(conn: Conn, agenda_id: int, before: _Recordi
         raise HTTPException(status_code=400, detail=now.problem)
 
 
+def _agree_to_schedule(conn: Conn, prev: Row, saved: Row, username: str) -> None:
+    """Ask before a new time to publish is saved. The scheduler cannot ask."""
+    goes_out = saved["scheduled_publish_at"]
+    if goes_out and goes_out != prev["scheduled_publish_at"]:
+        short_notice = ask_to_publish(conn, saved, goes_out=goes_out)
+        log_agenda_event(conn, saved["id"], "publishing scheduled", username, short_notice)
+
+
 def _record_amendment(conn: Conn, agenda_id: int, amended: str, username: str) -> None:
     log_agenda_event(conn, agenda_id, "details_amended", username, amended)
     record_audit(
@@ -262,14 +270,18 @@ def edit_agenda(agenda_id: int, body: AgendaPatch, user: dict) -> EditedAgenda:
             **details._asdict(), **_recording_changes(body, recording, url, kind), **_minutes_changes(body),
             **schedule, **_category_columns(category, amended),
         }
-        saved = require_row(queries.update_agenda(conn, agenda_id, changes, "scheduled_publish_at"))
+        saved = require_row(queries.update_agenda(conn, agenda_id, changes, "id, title, meeting_date, meeting_time, scheduled_publish_at"))
         if category.stays_final or saved["scheduled_publish_at"] is not None:
             _require_public_recording_ready(conn, agenda_id, recording, scheduling=bool(schedule))
+        _agree_to_schedule(conn, prev, saved, user["username"])
         if amended:
             _record_amendment(conn, agenda_id, amended, user["username"])
         agenda = _move(conn, agenda_id, prev["status"], category, user)
-        if category.reopens and prev["finalized_at"] is not None:  # Only then were subscribers told of it.
-            notify_agenda_withdrawn(conn, agenda)
+        if category.reopens:
+            withdraw_agenda(
+                conn, prev, title=f'Withdraw the agenda "{prev["title"]}"?', button="Withdraw",
+                because=["Residents can no longer read it on the city's website until it is finalized again."],
+            )
         rescheduled = (details.meeting_date, details.meeting_time) != (before.meeting_date, before.meeting_time)
         warning = rental_warning(conn, details.meeting_date, details.meeting_time) if rescheduled else ""
         agenda = {**agenda, "rental_warning": warning}

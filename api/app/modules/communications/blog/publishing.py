@@ -20,23 +20,28 @@ from datetime import datetime, UTC
 
 
 from . import queries
+from .... import announcements
 from .helpers import row_to_post
 from .plain_text import plain_text
 from ....audit import record_audit
 from ....auth.config import is_demo_mode
+from ....dates import parse_optional_timestamp
 from ....db import pool
 from ....mail import send_notification_email
 from ....registry import is_public_card_enabled
 from ....rows import Conn
-from ....subscriptions import count_recipients, notify_topic_subscribers
 
 _TOPIC = "blog"
 
 
-def recipients() -> int:
-    """How many subscribers would be told if a post were published now."""
-    with pool.connection() as conn:
-        return count_recipients(conn, _TOPIC)
+def ask_to_publish(conn: Conn, post: dict, *, emails: bool) -> None:
+    """Ask staff before a post goes out, now or on its date. Nobody can read one in a hidden category, or past its last day."""
+    if post["computed_status"] not in ("published", "scheduled") or not post["category_is_public"]:
+        return
+    announcements.ask_to_publish(
+        conn, _TOPIC, post["id"], f'"{post["title"]}"', emails=emails and post["category_allow_subscriptions"],
+        goes_out=parse_optional_timestamp(post["publish_at"]) if post["computed_status"] == "scheduled" else None,
+    )
 
 
 def announce(conn: Conn, post: dict, *, send_subscribers: bool, not_to: str = "") -> None:
@@ -53,14 +58,11 @@ def announce(conn: Conn, post: dict, *, send_subscribers: bool, not_to: str = ""
         conn=conn,
         not_to=not_to,
     )
-    if send_subscribers and post["category_allow_subscriptions"]:
-        notify_topic_subscribers(
-            _TOPIC,
-            f"[DocketHall] {post['category_name']}: {post['title']}",
-            "\n\n".join(part for part in (post["title"], post["lead_in"], plain_text(post["body"])) if part),
-            link_path=link_path,
-            conn=conn,
-        )
+    announcements.announce(
+        conn, _TOPIC, post["id"], f"[DocketHall] {post['category_name']}: {post['title']}",
+        "\n\n".join(part for part in (post["title"], post["lead_in"], plain_text(post["body"])) if part),
+        link_path=link_path, emails=send_subscribers and post["category_allow_subscriptions"],
+    )
 
 
 def run_scheduled_publishing() -> int:

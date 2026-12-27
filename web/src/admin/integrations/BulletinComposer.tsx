@@ -18,7 +18,6 @@
 import React, { useState } from 'react';
 import LiveStatus from '../../core/LiveStatus.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
-import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import FormError from '../../core/FormError.jsx';
 import RequiredMark from '../../core/RequiredMark.jsx';
 import { api } from '../../core/api.js';
@@ -42,7 +41,6 @@ export function BulletinComposer({ topics, showToast }: BulletinComposerProps) {
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!subject.trim() || !body.trim()) return;
-    if (!(await confirmAction('Send this email bulletin to all active subscribers in the selected group?'))) return;
     setSending(true);
     setMsg('');
     setError(null);

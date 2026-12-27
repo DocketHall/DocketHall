@@ -25,7 +25,7 @@ from . import queries
 from .attachments import ALT_REQUIRED, is_picture, uploaded_url
 from .listings import shown_notice
 from .models import NoticeIn, NoticePatch
-from .publishing import announce, require_confirmed
+from .publishing import announce, ask_to_publish
 from ....file_use import remove_unused_files
 from ....audit import record_audit
 from ....auth.config import require_not_demo_mode
@@ -45,13 +45,12 @@ def _publish_time(text: str | None) -> datetime | None:
     return parse_optional_timestamp(text, "publish_at must be an ISO-8601 date/time")
 
 
-def _starts_sending(prev: Row | None, row: Row, *, scheduled: bool) -> bool:
-    """Whether this change emails subscribers, or schedules it for later."""
-    if not row["notify_subscribers"] or (prev and prev["is_published"]):
-        return False
-    if row["is_published"]:
-        return True
-    return scheduled and not (prev and prev["scheduled_publish_at"] and prev["notify_subscribers"])
+def _goes_public(prev: Row, row: Row) -> bool:
+    """Whether this change publishes a notice or schedules it, or adds an email to what staff scheduled."""
+    if row["is_published"] or prev["is_published"]:
+        return row["is_published"] and not prev["is_published"]
+    adds_email = row["notify_subscribers"] and not prev["notify_subscribers"]
+    return row["scheduled_publish_at"] is not None and (prev["scheduled_publish_at"] is None or adds_email)
 
 
 def add_notice(body: NoticeIn, user: dict) -> dict:
@@ -79,8 +78,8 @@ def add_notice(body: NoticeIn, user: dict) -> dict:
         if body.is_published or publish_at:
             require_day_on_show(conn, publish_at, expires)
         row = queries.insert_notice(conn, values)
-        if _starts_sending(None, row, scheduled=publish_at is not None):
-            require_confirmed(conn, body.confirmed_recipients)
+        if body.is_published or publish_at:
+            ask_to_publish(conn, row)
         if body.is_published:
             announce(conn, row, "A new", not_to=user.get("email", ""))
     record_audit(user["username"], "notice.create", "city_notices", str(row["id"]), f"[{body.category}] {title}")
@@ -157,8 +156,8 @@ def edit_notice(notice_id: int, body: NoticePatch, user: dict) -> dict:
         changes |= {"scheduled_publish_at": schedule, **_attachment_changes(body, new_url, drop_file=drop_file)}
         row = require_row(queries.update_notice(conn, notice_id, changes))
         _check_last_day(conn, prev, row, changes)  # raising rolls the change back
-        if _starts_sending(prev, row, scheduled=schedule is not None):
-            require_confirmed(conn, body.confirmed_recipients)
+        if _goes_public(prev, row):
+            ask_to_publish(conn, row)
         if drop_file:
             mark_companion_stale_if_changed(conn, "notice", notice_id, "removed")
             originals = forget_originals(conn, "notice", [notice_id])

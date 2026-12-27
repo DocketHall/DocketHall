@@ -54,7 +54,7 @@ def insert_agenda(conn: Conn, values: dict, returning: str = "id") -> Row:
 def lock_agenda(conn: Conn, agenda_id: int) -> Row | None:
     """The agenda's own columns, locked until the transaction ends."""
     return conn.execute(
-        "SELECT title, body, meeting_date, meeting_time, status, finalized_at, minutes_status, "
+        "SELECT id, title, body, meeting_date, meeting_time, status, finalized_at, scheduled_publish_at, minutes_status, "
         "       uploaded_packet_key, uploaded_minutes_key "
         "FROM agendas WHERE id = %s FOR UPDATE",
         (agenda_id,),

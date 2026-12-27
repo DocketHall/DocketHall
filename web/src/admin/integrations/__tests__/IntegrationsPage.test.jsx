@@ -504,18 +504,13 @@ describe('subscribers and bulletins', () => {
     expect(screen.getByText('Agendas: 1')).toBeInTheDocument();
   });
 
-  it('sends a bulletin only after confirming, and keeps it when the server refuses', async () => {
+  it('sends a bulletin, and keeps it when the server refuses', async () => {
     const path = '/api/subscriptions/bulletin';
     const routes = await openTab('subscribers', { [`POST ${path}`]: new Error('Outgoing SMTP email is not configured/enabled') });
     type('Audience', 'records');
     type(/^Subject/, ' Hydrant flushing ');
     type(/^Message/, 'Monday on Elm St.');
     type(/^Optional Link/, '/#notices');
-    mockConfirm.mockResolvedValueOnce(false);
-    press('Send Email Bulletin');
-    await settle();
-    expect(mockConfirm).toHaveBeenCalledTimes(1);
-    expect(writes()).toEqual([]);
     press('Send Email Bulletin');
     expect(await screen.findByRole('alert')).toHaveTextContent('Outgoing SMTP email is not configured/enabled');
     expect(screen.getByLabelText(/^Message/)).toHaveValue('Monday on Elm St.');

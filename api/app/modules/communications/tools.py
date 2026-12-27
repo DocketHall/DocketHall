@@ -44,7 +44,7 @@ def _update_page_title(a: dict) -> str:
 TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="create_notice",
-        description="Create a NEW public notice, news item, bid, or job posting. Do not use to edit or publish an existing notice; use update_notice instead. This never emails subscribers: staff do that by publishing from the Notices screen.",
+        description="Create a NEW public notice, news item, bid, or job posting. Do not use to edit or publish an existing notice; use update_notice instead.",
         action=rest_action("create_notice", handlers.create_notice_tool),
         permissions=("notices.manage",),
         parameters={
@@ -82,7 +82,7 @@ TOOLS: list[AssistantTool] = [
     ),
     AssistantTool(
         name="update_notice",
-        description="Update, publish, or unpublish an existing City Notice by notice_id or title_match. A draft that is set to email subscribers can only be published from the Notices screen.",
+        description="Update, publish, or unpublish an existing City Notice by notice_id or title_match.",
         action=rest_action("update_notice", handlers.update_notice_tool),
         permissions=("notices.manage",),
         parameters={

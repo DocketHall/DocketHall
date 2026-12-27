@@ -18,12 +18,12 @@ from ...civic_time import city_today
 from ...offers import ArchivedRecord, RecordsArchive
 from ...rows import Conn
 from ...tool_helpers import require_screen_limits
-from .documents import require_dates_in_order, refuse_taken_number
+from .documents import get_record_or_404, publish_if_shown, refuse_taken_number, require_dates_in_order
 from .queries import insert_record, insert_record_file, number_record
 from .models import RecordCreateIn
 
 
-def archive_record(conn: Conn, record: ArchivedRecord, *, created_by: str) -> int:
+def _add(conn: Conn, record: ArchivedRecord, *, created_by: str) -> int:
     """Add an active record with its files, which are already in storage."""
     values = record._asdict()
     files = values.pop("files")
@@ -35,12 +35,21 @@ def archive_record(conn: Conn, record: ArchivedRecord, *, created_by: str) -> in
     return record_id
 
 
+def archive_record(conn: Conn, record: ArchivedRecord, *, created_by: str) -> int:
+    """Add an active record under the number it came with. Staff are asked first if it is public."""
+    record_id = _add(conn, record, created_by=created_by)
+    publish_if_shown(conn, get_record_or_404(conn, record_id))
+    return record_id
+
+
 def archive_with_number(conn: Conn, record: ArchivedRecord, *, created_by: str) -> tuple[int, str]:
     """The same, with the next number instead of one from elsewhere. Returns the ID and the number."""
     require_screen_limits(RecordCreateIn, title=record.title, category=record.category, notes=record.notes)
     year = city_today(conn).year
-    record_id = archive_record(conn, record, created_by=created_by)
-    return record_id, number_record(conn, record_id, year)
+    record_id = _add(conn, record, created_by=created_by)
+    number = number_record(conn, record_id, year)
+    publish_if_shown(conn, get_record_or_404(conn, record_id))
+    return record_id, number
 
 
 RECORDS_ARCHIVE = RecordsArchive(archive=archive_record, archive_with_number=archive_with_number)

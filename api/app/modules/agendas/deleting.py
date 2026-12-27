@@ -23,7 +23,7 @@ from fastapi import HTTPException
 from ...pdf_accessibility import companions as pdf_companions
 from ...rows import Conn
 from . import queries
-from .publishing import named_finalized
+from .publishing import named_finalized, withdraw_agenda
 
 
 @dataclass(frozen=True)
@@ -52,6 +52,15 @@ def delete_agenda(conn: Conn, agenda_id: int, user: dict) -> DeletedAgenda:
         )
     items = queries.agenda_items(conn, agenda_id)
     kept = [item["id"] for item in items if not queries.item_is_elsewhere(conn, agenda_id, item)]
+    lost = len(items) - len(kept)
+    withdraw_agenda(
+        conn, agenda, title=f'Delete the agenda "{agenda["title"]}"?', button="Delete",
+        because=[
+            f"{len(kept)} item(s) that are on no other agenda move to Todos & Backlog." if kept else "",
+            f"{lost} item(s) that are also elsewhere are deleted with it." if lost else "",
+            "This cannot be undone.",
+        ],
+    )
     keys = [key for key in (agenda["uploaded_packet_key"], agenda["uploaded_minutes_key"]) if key]
     for kind in ("agenda_packet", "agenda_minutes"):
         keys += pdf_companions.forget_originals(conn, kind, [agenda_id])

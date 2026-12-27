@@ -18,7 +18,6 @@
 import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { api, formatDate } from '../../../core/api.js';
 import RowActions from '../../../core/RowActions.jsx';
-import { confirmEmailing } from '../confirmEmailing.js';
 import { POLICY_LABELS, STATUS_BADGE } from './blogFields.js';
 import type { BlogPost } from './types.js';
 
@@ -87,8 +86,6 @@ export default function BlogPostRow({ p, startEditPost, closeDeletedPost, loadPo
             className="btn sm"
             aria-label={`${p.is_published ? 'Unpublish' : 'Publish'} post ${p.title}`}
             onClick={async () => {
-              const emails = !p.is_published && p.category_allow_subscriptions && p.category_is_public;
-              if (emails && (await confirmEmailing('blog')) === null) return;
               if (p.is_published && !(await confirmAction({
                 title: `Unpublish "${p.title}"?`,
                 message: 'Residents can no longer see it until you publish it again.',

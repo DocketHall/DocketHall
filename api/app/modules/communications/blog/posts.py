@@ -24,7 +24,7 @@ from psycopg.types.json import Jsonb
 from ....dates import parse_optional_date, parse_optional_timestamp
 from . import queries
 from .helpers import PostIn, PostPatch, row_to_post
-from .publishing import announce
+from .publishing import announce, ask_to_publish
 from .rules import normalize_tags, post_included_in_rss
 from ....file_use import remove_unused_files
 from ....audit import record_audit
@@ -90,6 +90,7 @@ def add_post(body: PostIn, user: dict) -> dict:
         values["include_in_rss"] = post_included_in_rss(_rss_policy(conn, body.category_id), body.include_in_rss)
         values["slug"] = queries.unique_slug(conn, "blog_posts", body.slug or title, "post")
         post = row_to_post(queries.post(conn, queries.insert_post(conn, values)))
+        ask_to_publish(conn, post, emails=body.notify_subscribers)
         announce(conn, post, send_subscribers=body.notify_subscribers, not_to=user.get("email", ""))
     record_audit(user["username"], "blog.post_create", "blog_posts", str(post["id"]), f"Created blog post '{title}' ({post['computed_status']})")
     return post
@@ -149,7 +150,11 @@ def edit_post(post_id: int, body: PostPatch, user: dict) -> dict:
         if pending != was_pending:
             queries.set_pending_announcement(conn, post_id, pending)
             post["notify_on_publish"] = pending == "subscribers"
-        if post["is_published"] and (not prev["is_published"] or was_pending or body.notify_subscribers):
+        # Staff agreed to what is scheduled, but not to publishing it now or to an email they have since added.
+        goes_out_now = post["computed_status"] == "published" and bool(was_pending or not prev["is_published"])
+        if goes_out_now or (pending and not was_pending) or (pending == "subscribers" and was_pending == "staff"):
+            ask_to_publish(conn, post, emails=bool(send_subscribers))
+        if goes_out_now:
             announce(conn, post, send_subscribers=send_subscribers, not_to=user.get("email", ""))
     record_audit(user["username"], "blog.post_update", "blog_posts", str(post_id), f"Updated blog post #{post_id}")
     return post

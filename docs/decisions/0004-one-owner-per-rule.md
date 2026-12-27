@@ -34,6 +34,7 @@ A rule is written once, on the server where that is possible, and everything els
 | A web address that staff type in for a link | `web_address` in `api/app/web_addresses.py` |
 | What staff write for each other never reaches the public; a message to somebody has a field of its own | `tell_new_status` in `reservations/reservation_mail.py`; checked everywhere by `tests/rules/test_private_notes.py` |
 | A file staff add to a complaint is confidential, and is made public only after a question | `_ask_to_publish` in `complaints/documents.py` |
+| Publishing asks first and says how many people it emails; subscribers are emailed once, the first time | `api/app/announcements.py` |
 
 When you change a rule:
 

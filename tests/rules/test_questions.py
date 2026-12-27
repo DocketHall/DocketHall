@@ -25,7 +25,6 @@ WEB = REPO / "web" / "src"
 # A flag a screen sends to get past a refusal means that the screen has to know the rule. Shorten this list, never add to it.
 _OLD_FLAGS = {
     ("backup/storage_admin.py", "force"),
-    ("modules/communications/notices/models.py", "confirmed_recipients"),
     ("modules/permits/models.py", "confirm"),
     ("modules/permits/models.py", "override_compliance"),
     ("modules/permits/models.py", "override_gates"),

@@ -116,6 +116,7 @@ _CORE_TABLES: list[BackupTable] = [
         set(),
         True,
     ),
+    ("first_publications", ["topic", "item_id", "published_at"], set(), False),
     (
         "user_notification_resolutions",
         ["user_id", "item_key", "resolved_at"],

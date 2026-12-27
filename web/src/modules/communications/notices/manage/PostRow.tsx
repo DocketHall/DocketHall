@@ -22,7 +22,6 @@ import { holdFocus } from '../../../../core/holdFocus.js';
 import RowActions from '../../../../core/RowActions.jsx';
 import FileCheckNote from '../../../../core/FileCheckNote.jsx';
 import { isOfficeFile } from '../../../../core/fileProblems.js';
-import { confirmEmailing } from '../../confirmEmailing.js';
 import { CATEGORY_LABELS } from './constants.js';
 import type { Notice } from '../../types.js';
 
@@ -77,8 +76,6 @@ export default function PostRow({ n, startEdit, openResponses, loadItems }: Post
             data-focus-key={`notice-publish-${n.id}`}
             onClick={async (e) => {
               const restore = holdFocus(e.currentTarget);
-              const confirmed = !n.is_published && n.notify_subscribers ? await confirmEmailing('notices') : 0;
-              if (confirmed === null) return;
               if (n.is_published && !(await confirmAction({
                 title: `Unpublish "${n.title}"?`,
                 message: 'Residents can no longer see it until you publish it again.',
@@ -86,7 +83,7 @@ export default function PostRow({ n, startEdit, openResponses, loadItems }: Post
               }))) return;
               await api(`/api/notices/${n.id}`, {
                 method: 'PATCH',
-                body: JSON.stringify({ is_published: !n.is_published, ...(confirmed && { confirmed_recipients: confirmed }) }),
+                body: JSON.stringify({ is_published: !n.is_published }),
               });
               await loadItems();
               announce(`${n.title} ${n.is_published ? 'unpublished' : 'published'}`);

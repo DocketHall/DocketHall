@@ -17,6 +17,8 @@
 
 import uuid
 
+from tests.support.questions import agree
+
 # A meeting that the public can still write about and sign up to speak at.
 COMING = "2090-03-01"
 # A meeting that has taken place, so its minutes can be approved.
@@ -34,7 +36,8 @@ def make_agenda(client, *item_titles, **fields):
 
 
 def patch_agenda(client, agenda_id, **fields):
-    res = client.patch(f"/api/agendas/{agenda_id}", json=fields)
+    """Change it, and say yes to publishing or withdrawing it, whatever the notice given."""
+    res = agree(client, "PATCH", f"/api/agendas/{agenda_id}", reason="Emergency meeting", json=fields)
     assert res.status_code == 200, res.text
     return res.json()
 

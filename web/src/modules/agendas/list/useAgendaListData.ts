@@ -44,7 +44,6 @@ export default function useAgendaListData({ backlogOn, proposalsOn, onBadge, set
   const [loaded, setLoaded] = useState(false);
   const [loadErr, setLoadErr] = useState('');
   const [subsErr, setSubsErr] = useState('');
-  const [notice, setNotice] = useState({ hours: 72, time: '' });
 
   const loadSubs = useCallback(async () => {
     if (!proposalsOn) return;
@@ -77,7 +76,6 @@ export default function useAgendaListData({ backlogOn, proposalsOn, onBadge, set
           { name: 'Finalized Agendas', warn_on_leave: true },
         ];
     setCategories(cats);
-    setNotice({ hours: Number(prefs.posting_notice_hours ?? 72), time: prefs.meeting_time || '' });
     if (prefs.meeting_time) {
       setMeetingTime(prev => prev || toTimeInputValue(prefs.meeting_time));
     }
@@ -108,6 +106,6 @@ export default function useAgendaListData({ backlogOn, proposalsOn, onBadge, set
 
   return {
     agendas, bodies, categories, templates, submissions, dueBacklogCount, loaded, loadErr, setLoadErr,
-    subsErr, notice, loadSubs, loadAll, loadFirst,
+    subsErr, loadSubs, loadAll, loadFirst,
   };
 }

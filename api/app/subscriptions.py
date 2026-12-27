@@ -29,6 +29,7 @@ from pydantic import BaseModel, Field
 from .web_addresses import web_address
 from .bounded_types import Email, Phone, RequiredText
 from .env import settings as env_settings
+from .ask_first import ask_first
 from .audit import record_audit
 from .auth.roles import has_permission
 from .auth.config import is_demo_mode, require_not_demo_mode
@@ -57,7 +58,7 @@ def _topics() -> dict[str, tuple[str, AlertTopic]]:
     return {topic.id: (m.id, topic) for m in modules_shown() for topic in m.alerts.topics}
 
 
-def _topic_label(topic_id: str) -> str:
+def topic_label(topic_id: str) -> str:
     return next((t.label for m in get_all_registered_modules() for t in m.alerts.topics if t.id == topic_id), topic_id)
 
 
@@ -120,7 +121,7 @@ def _one_click_headers(base: str, token: str) -> dict[str, str]:
 
 def _how_to_stop(topic: str, base: str, token: str, office: str) -> str:
     """The last line of every message to a subscriber. `office` is who to ask while there is no address to link to."""
-    about = "" if topic == "all" else f" from {_topic_label(topic)}"
+    about = "" if topic == "all" else f" from {topic_label(topic)}"
     if base:
         return f"Unsubscribe{about}: {_unsubscribe_url(base, token)}"
     return f"You signed up for these emails. To stop getting them{about}, contact {office}."
@@ -262,7 +263,7 @@ def _confirmation_lines(base: str, pending: list[tuple[int, str, str, bool]], co
     return [
         f"Someone asked for public email alerts ({base}) to be sent to this address:",
         "",
-        *(f"- {_topic_label(t)}" for _, t, _, _ in pending),
+        *(f"- {topic_label(t)}" for _, t, _, _ in pending),
         "",
         f"To start them, open this link and press Confirm: {base}/api/subscriptions/confirm?token={confirm_token}",
         "",
@@ -284,7 +285,7 @@ def _send_confirmation(email: str, subs: list[tuple[int, str, str, bool]], base:
     if active:
         lines += [""] if lines else []
         lines.append(f"You already receive these public email alerts ({base}):")
-        lines += [f"- {_topic_label(t)} (Unsubscribe: {_unsubscribe_url(base, tok)})" for _, t, tok, _ in active]
+        lines += [f"- {topic_label(t)} (Unsubscribe: {_unsubscribe_url(base, tok)})" for _, t, tok, _ in active]
     msg_body = "\n".join(lines)
 
     with pool.connection() as conn, conn.transaction():
@@ -339,7 +340,7 @@ def subscribe(body: SubscribeIn):
 
 
 def _topic_list(topics: list[str]) -> str:
-    return ", ".join(_topic_label(t) for t in topics)
+    return ", ".join(topic_label(t) for t in topics)
 
 
 def _confirm_link_invalid():
@@ -455,7 +456,7 @@ def list_subscribers(
             "id": r["id"],
             "email": r["email"],
             "topic": r["topic"],
-            "topic_label": _topic_label(r["topic"]),
+            "topic_label": topic_label(r["topic"]),
             "is_active": bool(r["is_active"]),
             "unsubscribed": r["unsubscribed"],
             "created_at": r["created_at"].isoformat() if r["created_at"] else None,
@@ -533,6 +534,12 @@ def send_email_bulletin(
     mod_id = _bulletin_module(topic, user)
     clean_link = web_address(body.link_path, "link_path", or_page=True)
     rows = _bulletin_recipients(topic)
+    ask_first(
+        "bulletin", f'Send the bulletin "{subj}" to {len(rows)} {"person" if len(rows) == 1 else "people"}?',
+        because=f"It goes to {'everyone signed up for any topic' if topic == 'all' else f'everyone signed up for {topic_label(topic)}'}. "
+                "A sent email cannot be recalled.",
+        button="Send Bulletin",
+    )
 
     base = email_base_url()
     extra_link = _full_bulletin_link(clean_link, base)

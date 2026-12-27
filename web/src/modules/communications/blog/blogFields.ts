@@ -109,7 +109,7 @@ export function postToForm(p: BlogPost): PostForm {
     is_published: Boolean(p.is_published),
     include_in_rss: Boolean(p.include_in_rss),
     comment_policy_override: p.comment_policy_override || 'inherit',
-    // A draft starts ticked, as a new post does. Once published, ticking it would send the email again.
+    // A draft starts ticked, as a new post does. Once published, it has been decided.
     notify_subscribers: p.is_published ? Boolean(p.notify_on_publish) : true,
     image_mode: p.image_decorative ? 'decorative' : (p.image_alt ? 'describe' : ''),
     image_alt: p.image_alt || '',
@@ -134,14 +134,6 @@ export function postPayload(form: PostForm) {
     comment_policy_override: form.comment_policy_override || 'inherit',
     notify_subscribers: Boolean(form.notify_subscribers && form.is_published),
   };
-}
-
-/** Whether saving emails the blog's subscribers, or sets it up for later, when that was not already so. */
-export function startsEmailing(form: PostForm, category: BlogCategory | undefined, original: BlogPost | null) {
-  const { is_published, notify_subscribers, publish_at } = postPayload(form);
-  if (!is_published || !notify_subscribers || !category?.allow_subscriptions || !category.is_public) return false;
-  if (!original?.is_published || !original.notify_on_publish) return true;
-  return publish_at !== postPayload(postToForm(original)).publish_at;
 }
 
 export function categoryToForm(c: BlogCategory): CategoryForm {

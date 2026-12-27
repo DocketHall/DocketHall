@@ -18,7 +18,6 @@
 import React from 'react';
 import { api, categoryBadgeClass, formatDate } from '../../../core/api.js';
 import { InlineEditable } from '../../../core/InlineEditable.jsx';
-import { confirmCategoryChange } from '../agendaStatus.js';
 import AgendaMoreActions from './AgendaMoreActions.jsx';
 import SelectThenApply from '../../../core/SelectThenApply.jsx';
 import type { ComponentProps, RefObject } from 'react';
@@ -32,13 +31,11 @@ interface OwnProps extends MenuProps {
   headingRef: RefObject<HTMLHeadingElement | null>;
   catNames: string[];
   configuredCategories: AgendaCategory[];
-  postingNoticeHours: number;
-  defaultMeetingTime: string;
 }
 
 /** Title, category, the PDF link for this stage and the More Actions menu. */
 export default function AgendaDetailHeader({
-  me = null, agenda, setAgenda, headingRef, catNames, configuredCategories, postingNoticeHours, defaultMeetingTime,
+  me = null, agenda, setAgenda, headingRef, catNames, configuredCategories,
   activeTab, loadAll, setSaveMsg, runOnce, askConfirm, onNavigate, handleStandalonePdfUpload,
 }: OwnProps) {
   return (
@@ -70,9 +67,6 @@ export default function AgendaDetailHeader({
           className="btn fit-width"
           value={agenda.status || ''}
           onApply={async (nextStatus: string) => {
-            if (!(await confirmCategoryChange({
-              agenda, nextStatus, categories: configuredCategories, noticeHours: postingNoticeHours, defaultMeetingTime,
-            }))) return;
             await runOnce(async () => setAgenda(await api(`/api/agendas/${agenda.id}`, {
               method: 'PATCH', body: JSON.stringify({ status: nextStatus }),
             })));

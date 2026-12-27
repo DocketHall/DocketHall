@@ -23,9 +23,11 @@ interface BlogPostOptionsProps {
   postForm: PostForm;
   setPostForm: Dispatch<SetStateAction<PostForm>>;
   selectedCategory: BlogCategory | null;
+  /** Published already, so whether to email was decided then. */
+  decided: boolean;
 }
 
-export default function BlogPostOptions({ postForm, setPostForm, selectedCategory }: BlogPostOptionsProps) {
+export default function BlogPostOptions({ postForm, setPostForm, selectedCategory, decided }: BlogPostOptionsProps) {
   return (
     <div className="cluster-section">
       <label className="check-option">
@@ -64,7 +66,7 @@ export default function BlogPostOptions({ postForm, setPostForm, selectedCategor
           {selectedCategory?.rss_policy === 'exclude' && ' (Excluded by Category)'}
         </span>
       </label>
-      {selectedCategory?.allow_subscriptions !== false && (
+      {!decided && selectedCategory?.allow_subscriptions !== false && (
         <label className="check-option">
           <input
             type="checkbox"

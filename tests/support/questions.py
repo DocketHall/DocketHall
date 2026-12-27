@@ -22,9 +22,10 @@ from urllib.parse import quote
 def agree(client, method: str, url: str, *, reason: str = "", **request):
     """Send, answer every question with yes (and `reason`), and return the last response."""
     answers: dict[str, dict[str, str]] = {}
-    res = client.request(method, url, **request)
+    headers = request.pop("headers", {})
+    res = client.request(method, url, headers=headers, **request)
     while res.status_code == 409 and (question := res.json().get("question")):
         assert question["key"] not in answers, f"asked again although answered: {res.text}"
         answers[question["key"]] = {"seen": question["seen"], "reason": reason}
-        res = client.request(method, url, headers={"X-Confirmed": quote(json.dumps(answers))}, **request)
+        res = client.request(method, url, headers={**headers, "X-Confirmed": quote(json.dumps(answers))}, **request)
     return res

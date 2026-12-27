@@ -84,10 +84,7 @@ describe('filters', () => {
   });
 });
 
-describe('finalizing, loading and due dates', () => {
-  const sent = (method) => mockApi.mock.calls
-    .filter(([, opts]) => opts?.method === method)
-    .map(([path, opts]) => [path, typeof opts.body === 'string' ? JSON.parse(opts.body) : opts.body]);
+describe('loading and due dates', () => {
   const CATEGORIES = [{ name: 'In-Progress Agendas', warn_on_leave: false }, { name: 'Finalized Agendas', warn_on_leave: true }];
   const agendas = [
     { id: 1, title: 'March Meeting', body: 'City Council', meeting_date: '2020-03-01', meeting_time: '18:00', status: 'In-Progress Agendas', item_count: 1 },
@@ -112,25 +109,6 @@ describe('finalizing, loading and due dates', () => {
   });
 
   afterEach(() => { vi.useRealTimers(); });
-
-  const finalizeFromList = async (title) => {
-    render(<AgendasListPage onNavigate={vi.fn()} />);
-    fireEvent.change(await screen.findByLabelText(`Category for ${title}`), { target: { value: 'Finalized Agendas' } });
-    await waitFor(() => expect(window.confirm).toHaveBeenCalled());
-    return window.confirm.mock.calls[0][0];
-  };
-
-  it('asks before finalizing and warns about the posting notice', async () => {
-    window.confirm.mockReturnValue(false);
-    const message = await finalizeFromList('March Meeting');
-    expect(message).toMatch(/notifies subscribers.*Open-Meeting Posting Warning.*72-hour/);
-    expect(sent('PATCH')).toEqual([]);
-  });
-
-  it('finalizes after confirmation, without a notice warning when there is enough time', async () => {
-    expect(await finalizeFromList('April Meeting')).not.toMatch(/Posting Warning/);
-    await waitFor(() => expect(sent('PATCH')).toEqual([['/api/agendas/2', { status: 'Finalized Agendas' }]]));
-  });
 
   it('shows a load failure with a retry instead of an empty list', async () => {
     routes['GET /api/agendas'] = () => { throw new Error('Agendas offline'); };
@@ -251,15 +229,10 @@ describe('agenda actions', () => {
     expect(await screen.findByText('Saved, but Hall is rented then (RES-7). Contact the renter or move the meeting.')).toBeInTheDocument();
   });
 
-  it('deletes an agenda only after confirmation and says where its items went', async () => {
+  it('deletes an agenda and says where its items went', async () => {
     routes['DELETE /api/agendas/1'] = () => { agendas = agendas.slice(1); return { moved_to_backlog: 2, folder: 'From: June Meeting' }; };
     await open('agendas', 'Open agenda June Meeting');
     fireEvent.click(button('Delete agenda June Meeting'));
-    await answer('Cancel');
-    expect(apiCalls(mockApi, 'DELETE', '/api/agendas/1')).toHaveLength(0);
-    await waitFor(() => expect(button('Delete agenda June Meeting')).not.toHaveAttribute('aria-disabled'));
-    fireEvent.click(button('Delete agenda June Meeting'));
-    await answer('Delete');
     expect(await screen.findByText('Removed agenda; moved 2 unique item(s) to Backlog folder "From: June Meeting"')).toBeInTheDocument();
     await waitFor(() => expect(listed()).not.toContain('June Meeting'));
   });
@@ -268,7 +241,6 @@ describe('agenda actions', () => {
     routes['DELETE /api/agendas/4'] = new ApiError('Only an administrator can delete a finalized agenda or approved minutes', 403);
     await open('agendas', 'Open agenda May Meeting');
     fireEvent.click(button('Delete agenda May Meeting'));
-    await answer('Delete');
     expect(await screen.findByRole('alert')).toHaveTextContent('Only an administrator can delete a finalized agenda');
     expect(listed()).toContain('May Meeting');
   });
@@ -277,7 +249,6 @@ describe('agenda actions', () => {
     routes['PATCH /api/agendas/4'] = new ApiError('Only an administrator can un-finalize a finalized agenda', 403);
     await open('agendas', 'Open agenda May Meeting');
     fill('Category for May Meeting', 'In-Progress Agendas');
-    fireEvent.submit((await screen.findByRole('dialog')).querySelector('form'));
     expect(await screen.findByRole('alert')).toHaveTextContent('May Meeting was not moved. Only an administrator can un-finalize');
     expect(screen.getByLabelText('Category for May Meeting')).toHaveValue('Finalized Agendas');
   });

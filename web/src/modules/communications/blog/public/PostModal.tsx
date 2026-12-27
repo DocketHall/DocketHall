@@ -135,7 +135,7 @@ export default function PostModal({
               />
               <span>Include in RSS</span>
             </label>
-            <label className="check-option">
+            {!postModal.original?.is_published && <label className="check-option">
               <input
                 type="checkbox"
                 className="keep-size"
@@ -144,7 +144,7 @@ export default function PostModal({
                 onChange={(e) => { const { checked } = e.target; setPostModal((m) => ({ ...m, notify_subscribers: checked })); }}
               />
               <span>Notify Subscribers</span>
-            </label>
+            </label>}
           </div>
           {modalErr && <div className="error-msg gap-below" role="alert">{modalErr}</div>}
           <div className="actions">

@@ -312,18 +312,11 @@ describe('running an agenda from its page', () => {
   });
 
   describe('category', () => {
-    it('publishes only after confirmation', async () => {
+    it('publishes, and leaves the question to the server', async () => {
       acceptChanges();
       await open();
       fill('Agenda Category', 'Finalized Agendas');
       fireEvent.click(button('Save: Agenda Category'));
-      expect(await screen.findByText(/publishes the packet and notifies subscribers/)).toBeInTheDocument();
-      await answer('Cancel');
-      expect(sentBodies(mockApi, 'PATCH', PAGE)).toEqual([]);
-      expect(screen.getByLabelText('Agenda Category')).toHaveValue('In-Progress Agendas');
-      fill('Agenda Category', 'Finalized Agendas');
-      fireEvent.click(button('Save: Agenda Category'));
-      await answer('Finalize');
       await waitFor(() => expect(screen.getByLabelText('Agenda Category')).toHaveValue('Finalized Agendas'));
       expect(sentBodies(mockApi, 'PATCH', PAGE)).toEqual([{ status: 'Finalized Agendas' }]);
     });
@@ -333,37 +326,16 @@ describe('running an agenda from its page', () => {
       await open();
       fill('Agenda Category', 'Finalized Agendas');
       fireEvent.click(button('Save: Agenda Category'));
-      await answer('Finalize');
       expect(await screen.findByRole('alert')).toHaveTextContent('Add an image description before publishing');
       expect(screen.getByLabelText('Agenda Category')).toHaveValue('In-Progress Agendas');
     });
 
-    it.each([
-      ['a coming meeting', '2090-06-20', true],
-      ['a past meeting', '2020-06-20', false],
-    ])('says whether subscribers are emailed when the agenda of %s is withdrawn', async (_, meeting_date, emailed) => {
-      finalize();
-      agenda.meeting_date = meeting_date;
-      await open();
-      fill('Agenda Category', 'In-Progress Agendas');
-      fireEvent.click(button('Save: Agenda Category'));
-      const dialog = await screen.findByRole('dialog');
-      expect(dialog.textContent.includes('Subscribers are emailed that the agenda has been withdrawn.')).toBe(emailed);
-      await answer('Cancel');
-    });
-
-    it('warns before a finalized agenda is reopened and shows a refusal', async () => {
+    it('shows why a finalized agenda was not reopened', async () => {
       finalize();
       routes[`PATCH ${PAGE}`] = new ApiError('Only an administrator can un-finalize a finalized agenda', 403);
       await open();
       fill('Agenda Category', 'In-Progress Agendas');
       fireEvent.click(button('Save: Agenda Category'));
-      expect(await screen.findByRole('dialog')).toHaveTextContent(/may affect published\/distributed materials/);
-      await answer('Cancel');
-      expect(sentBodies(mockApi, 'PATCH', PAGE)).toEqual([]);
-      fill('Agenda Category', 'In-Progress Agendas');
-      fireEvent.click(button('Save: Agenda Category'));
-      fireEvent.submit((await screen.findByRole('dialog')).querySelector('form'));
       expect(await screen.findByRole('alert')).toHaveTextContent('Only an administrator can un-finalize');
       expect(sentBodies(mockApi, 'PATCH', PAGE)).toEqual([{ status: 'In-Progress Agendas' }]);
       expect(screen.getByLabelText('Agenda Category')).toHaveValue('Finalized Agendas');

@@ -23,7 +23,6 @@ import { isAgendaFinalized } from './BacklogPage.jsx';
 import AgendaItemsTab from './AgendaItemsTab.jsx';
 import ImportAgendaDialog from './ImportAgendaDialog.jsx';
 import { announce } from '../../core/announce.js';
-import { confirmCategoryChange } from './agendaStatus.js';
 import { holdFocus } from '../../core/holdFocus.js';
 import { usePdfUpload } from '../../core/usePdfUpload.js';
 import { warnUploadCheck } from '../../core/warnPdf.js';
@@ -120,9 +119,6 @@ function AgendaDetail({ me = null, agendaId, tab = 'edit', onNavigate, onBadge }
   const publish = async () => {
     const nextStatus = configuredCategories.find((c) => c.warn_on_leave || c.name.toLowerCase().startsWith('finalized'))?.name
       || 'Finalized Agendas';
-    if (!(await confirmCategoryChange({
-      agenda, nextStatus, categories: configuredCategories, noticeHours: postingNoticeHours, defaultMeetingTime,
-    }))) return;
     await runOnce(async () => {
       setAgenda(await api(`/api/agendas/${agenda.id}`, { method: 'PATCH', body: JSON.stringify({ status: nextStatus }) }));
       announce('Agenda published');
@@ -147,8 +143,6 @@ function AgendaDetail({ me = null, agendaId, tab = 'edit', onNavigate, onBadge }
         headingRef={headingRef}
         catNames={catNames}
         configuredCategories={configuredCategories}
-        postingNoticeHours={postingNoticeHours}
-        defaultMeetingTime={defaultMeetingTime}
         activeTab={activeTab}
         loadAll={loadAll}
         setSaveMsg={setSaveMsg}

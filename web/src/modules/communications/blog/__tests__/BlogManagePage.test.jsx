@@ -18,6 +18,7 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { NotConfirmed } from '../../../../core/api.js';
 import { ToastProvider } from '../../../../core/toast.jsx';
 import BlogManagePage from '../BlogManagePage.jsx';
 import { findRowAction } from '../../../../test/rowMenu.js';
@@ -56,7 +57,6 @@ describe('BlogManagePage', () => {
         return post;
       }
       if (path === '/api/blog/categories') return [category];
-      if (path === '/api/blog/recipients') return { recipients: 3 };
       if (path.startsWith('/api/blog/posts')) {
         if (postsFail) throw new Error('Server unavailable');
         return listed;
@@ -118,7 +118,6 @@ describe('BlogManagePage', () => {
     fireEvent.change(screen.getByLabelText(/Featured Cover Image/), { target: { files: [new File(['x'], 'a.png', { type: 'image/png' })] } });
     fireEvent.click(screen.getByRole('radio', { name: 'Decorative (adds no information)' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save & Publish Post' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Publish and Email' }));
     expect(await screen.findByText(/image was not uploaded: Image is too large/)).toBeInTheDocument();
     imageFails = false;
     const retry = await screen.findByRole('button', { name: 'Save Changes' });
@@ -131,33 +130,24 @@ describe('BlogManagePage', () => {
     expect(writes().filter(([p]) => p === '/api/blog/posts/5/image')).toHaveLength(2);
   });
 
-  it('asks before a new post emails subscribers, and keeps the form when staff go back', async () => {
+  it.each([['scheduled', true], ['published', false]])('lets staff choose about the email until the post is out (%s)', async (computed_status, offered) => {
+    listed = [{ ...post, computed_status }];
+    show();
+    fireEvent.click(await findRowAction('Edit post Trail update'));
+    await screen.findByRole('button', { name: 'Save Changes' });
+    expect(Boolean(screen.queryByLabelText('Notify Blog Subscribers When Published'))).toBe(offered);
+  });
+
+  it('keeps the form when staff decide not to publish', async () => {
     show();
     await screen.findByRole('button', { name: 'Edit post Trail update' });
     fireEvent.click(screen.getByRole('button', { name: '+ New Post' }));
     fireEvent.change(screen.getByLabelText('Post Title (required)'), { target: { value: 'Parade' } });
+    mockApi.mockRejectedValueOnce(new NotConfirmed());
     fireEvent.click(screen.getByRole('button', { name: 'Save & Publish Post' }));
-    expect(await screen.findByRole('dialog', { name: 'Email 3 subscribers?' })).toHaveTextContent('signed up for blog posts');
-    fireEvent.click(screen.getByRole('button', { name: 'Go Back' }));
+    expect(await screen.findByText('Cancelled. Nothing was changed.')).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Save & Publish Post' })).toBeEnabled());
     expect(screen.getByLabelText('Post Title (required)')).toHaveValue('Parade');
-    expect(writes()).toHaveLength(0);
-    fireEvent.click(screen.getByLabelText('Notify Blog Subscribers When Published'));
-    fireEvent.click(screen.getByRole('button', { name: 'Save & Publish Post' }));
-    await waitFor(() => expect(writes()).toHaveLength(1));
-    expect(screen.queryByRole('dialog')).toBeNull();
-  });
-
-  it('asks before the list publishes a draft', async () => {
-    listed = [{ ...post, is_published: false, computed_status: 'draft', category_allow_subscriptions: true, category_is_public: true }];
-    show();
-    fireEvent.click(await findRowAction('Publish post Trail update'));
-    fireEvent.click(await screen.findByRole('button', { name: 'Go Back' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(writes()).toHaveLength(0);
-    fireEvent.click(await findRowAction('Publish post Trail update'));
-    fireEvent.click(await screen.findByRole('button', { name: 'Publish and Email' }));
-    await waitFor(() => expect(writes()).toHaveLength(1));
   });
 
   it('closes the editor of a post that is deleted', async () => {
@@ -188,7 +178,6 @@ describe('BlogManagePage', () => {
     fireEvent.change(screen.getByLabelText(/Featured Cover Image/), { target: { files: [new File(['x'], 'a.png', { type: 'image/png' })] } });
     fireEvent.click(screen.getByRole('radio', { name: 'Decorative (adds no information)' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save & Publish Post' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Publish and Email' }));
     await screen.findByText(/image was not uploaded/);
     fireEvent.click(await screen.findByRole('button', { name: 'Edit post Trail update' }));
     expect(screen.queryByText(/image was not uploaded/)).not.toBeInTheDocument();

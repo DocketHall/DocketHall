@@ -22,7 +22,6 @@ import AgendaQuickGuideModal from './AgendaQuickGuideModal.jsx';
 import BacklogPage from './BacklogPage.jsx';
 import { useFeature } from '../../core/features.js';
 import LoadError from '../../core/LoadError.jsx';
-import { confirmCategoryChange } from './agendaStatus.js';
 import { useUrlTab } from '../../core/useUrlTab.js';
 import { announce } from '../../core/announce.js';
 import FormError from '../../core/FormError.jsx';
@@ -66,7 +65,7 @@ export default function AgendasListPage({ me = null, onNavigate, onBadge, initia
   const form = useNewAgenda(onNavigate);
   const {
     agendas, bodies, categories, templates, submissions, dueBacklogCount, loaded, loadErr, setLoadErr,
-    subsErr, notice, loadSubs, loadAll, loadFirst,
+    subsErr, loadSubs, loadAll, loadFirst,
   } = useAgendaListData({
     backlogOn, proposalsOn, onBadge, setBody: form.setBody, setMeetingTime: form.setMeetingTime,
   });
@@ -75,9 +74,6 @@ export default function AgendasListPage({ me = null, onNavigate, onBadge, initia
   const handleStatusChange = async (a: AgendaSummary, nextCat: string) => {
     setStatusErr(null);
     if (nextCat === a.status) return;
-    if (!(await confirmCategoryChange({
-      agenda: a, nextStatus: nextCat, categories, noticeHours: notice.hours, defaultMeetingTime: notice.time,
-    }))) return;
     try {
       await api(`/api/agendas/${a.id}`, { method: 'PATCH', body: JSON.stringify({ status: nextCat }) });
       const restore = holdFocus();

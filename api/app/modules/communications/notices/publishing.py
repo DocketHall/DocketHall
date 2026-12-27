@@ -14,9 +14,8 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Telling people about a notice when it is published, and publishing scheduled ones on time."""
-from fastapi import HTTPException
-
 from . import queries
+from .... import announcements
 from ....audit import record_audit
 from ....auth.config import is_demo_mode
 from ....dates import long_date
@@ -24,25 +23,16 @@ from ....db import pool
 from ....mail import send_notification_email
 from ....registry import is_module_enabled
 from ....rows import Conn, Row
-from ....subscriptions import count_recipients, notify_topic_subscribers
 
 _TOPIC = "notices"
 
 
-def recipients() -> int:
-    """How many subscribers would be told if a notice were published now."""
-    with pool.connection() as conn:
-        return count_recipients(conn, _TOPIC)
-
-
-def require_confirmed(conn: Conn, confirmed: int) -> None:
-    """Refuse to send, or to schedule sending, to more people than staff were told and agreed to."""
-    count = count_recipients(conn, _TOPIC)
-    if count > confirmed:
-        raise HTTPException(
-            status_code=409,
-            detail=f"Publishing this emails {count} subscriber{'' if count == 1 else 's'}. Publish it again from the Notices screen to confirm.",
-        )
+def ask_to_publish(conn: Conn, notice: Row) -> None:
+    """Ask staff before a notice goes out, now or on its date."""
+    announcements.ask_to_publish(
+        conn, _TOPIC, notice["id"], f'"{notice["title"]}"', emails=notice["notify_subscribers"],
+        goes_out=notice["scheduled_publish_at"],
+    )
 
 
 def _details(notice: Row) -> str:
@@ -68,14 +58,10 @@ def announce(conn: Conn, notice: Row, article: str, *, not_to: str = "") -> None
         conn=conn,
         not_to=not_to,
     )
-    if notice["notify_subscribers"]:
-        notify_topic_subscribers(
-            _TOPIC,
-            f"[DocketHall] {notice['title']}",
-            _details(notice),
-            link_path=f"/#notices/{notice['id']}",
-            conn=conn,
-        )
+    announcements.announce(
+        conn, _TOPIC, notice["id"], f"[DocketHall] {notice['title']}", _details(notice),
+        link_path=f"/#notices/{notice['id']}", emails=notice["notify_subscribers"],
+    )
 
 
 def run_scheduled_publishing() -> int:

@@ -99,44 +99,12 @@ describe('posts and files', () => {
     expect(mockApi).not.toHaveBeenCalledWith('/api/notices/recipients');
   });
 
-  it('says how many people a new post emails, and sends only once staff agree', async () => {
+  it('sends whether subscribers are emailed, and leaves the question to the server', async () => {
     handlers['POST /api/notices'] = ({ body }) => notice(9, JSON.parse(body));
-    handlers['GET /api/notices/recipients'] = () => ({ recipients: 12 });
     fireEvent.click(await emailing());
     publish();
-    expect(await screen.findByText('Email 12 subscribers?')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Go Back' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Publish Post' })).toBeEnabled());
-    expect(writes()).toEqual([]);
-    publish();
-    fireEvent.click(await screen.findByRole('button', { name: 'Publish and Email' }));
     await waitFor(() => expect(writes()).toHaveLength(1));
-    expect(writes()[0][1]).toMatchObject({ is_published: true, notify_subscribers: true, confirmed_recipients: 12 });
-  });
-
-  it('shows why the number could not be read, and publishes nothing', async () => {
-    handlers['GET /api/notices/recipients'] = () => { throw new ApiError('Service unavailable', 503); };
-    fireEvent.click(await emailing());
-    publish();
-    expect(await screen.findByRole('alert')).toHaveTextContent('Service unavailable');
-    expect(writes()).toEqual([]);
-  });
-
-  it('asks before publishing a draft from the list, when it emails subscribers', async () => {
-    handlers['GET /api/notices'] = () => [notice(1, { is_published: false, notify_subscribers: true }), notice(2, { is_published: false })];
-    handlers['GET /api/notices/recipients'] = () => ({ recipients: 1 });
-    render(<><NoticesManagePage me={{ role: 'admin' }} /><ConfirmDialogHost /></>);
-    await screen.findByText('Notice 1');
-    fireEvent.click(rowAction('Publish notice Notice 2'));
-    await waitFor(() => expect(writes()).toEqual([['PATCH /api/notices/2', { is_published: true }]]));
-    fireEvent.click(rowAction('Publish notice Notice 1'));
-    expect(await screen.findByText('Email 1 subscriber?')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Go Back' }));
-    await waitFor(() => expect(screen.queryByText('Email 1 subscriber?')).toBeNull());
-    expect(writes()).toHaveLength(1);
-    fireEvent.click(rowAction('Publish notice Notice 1'));
-    fireEvent.click(await screen.findByRole('button', { name: 'Publish and Email' }));
-    await waitFor(() => expect(writes()[1]).toEqual(['PATCH /api/notices/1', { is_published: true, confirmed_recipients: 1 }]));
+    expect(writes()[0][1]).toMatchObject({ is_published: true, notify_subscribers: true });
   });
 
   it('drops a chosen file when another post is opened', async () => {

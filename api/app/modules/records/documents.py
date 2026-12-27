@@ -25,13 +25,13 @@ from psycopg.errors import UniqueViolation
 
 from ...file_use import remove_unused_files
 from ...dates import date_text, require_order
+from ... import announcements
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...civic_time import city_today
 from ...db import pool
 from ...pdf_accessibility import companions as pdf_companions
 from ...rows import Conn, Row
-from ...subscriptions import notify_topic_subscribers
 from .queries import (
     change_record,
     count_expiring,
@@ -196,15 +196,22 @@ def list_for_staff(
     return rows, count_expiring(conn, today)
 
 
-def _announce(conn: Conn, rec: dict) -> None:
-    """Tell subscribers about a record that has become public, and where to find it without a link."""
-    notify_topic_subscribers(
-        "records",
+def publish_if_shown(conn: Conn, rec: dict) -> None:
+    """For a record that is new or was hidden: ask before it becomes public, then tell subscribers where to find it."""
+    if not rec["is_public"] or rec["hidden_as_expired"]:
+        return
+    announcements.ask_to_publish(
+        conn, "records", rec["id"], f'the record "{rec["title"]}"',
+        because=[] if rec["files"] else [
+            "It has no file attached, so there is nothing to read. To attach one first, save it without publishing, add the file, then publish."
+        ],
+    )
+    announcements.announce(
+        conn, "records", rec["id"],
         f"[DocketHall] New Public Record Published: {rec['title']}",
         f"{rec['category']}: {rec['title']} has been published. "
         f"Find it under Public Records on the city's website by its number, {rec['doc_number']}.",
         link_path=f"/#records/{quote(rec['doc_number'], safe='')}",
-        conn=conn,
     )
 
 
@@ -237,8 +244,7 @@ def add_record(body: RecordCreateIn, user: dict) -> dict:
             number_record(conn, doc_id, city_today(conn).year)
         rec = get_record_or_404(conn, doc_id)
         record_audit(user["username"], "records.created", "repository_documents", doc_id, f"Created record {rec['doc_number']}: {rec['title']}", conn=conn)
-        if rec["is_public"]:
-            _announce(conn, rec)
+        publish_if_shown(conn, rec)
     return rec
 
 
@@ -274,8 +280,8 @@ def edit_record(doc_id: int, body: RecordPatchIn, user: dict) -> dict:
         if eff_date is not None or exp_date is not None:
             require_dates_in_order(rec["effective_date"], rec["expiration_date"])
         record_audit(user["username"], "records.updated", "repository_documents", doc_id, f"Updated record {rec['doc_number']}: {rec['title']}", conn=conn)
-        if not prev["is_public"] and rec["is_public"]:
-            _announce(conn, rec)
+        if not prev["is_public_now"]:
+            publish_if_shown(conn, rec)
     return rec
 
 

@@ -230,7 +230,6 @@ GET /api/blog/comments
 DELETE /api/blog/comments/{comment_id}
 PATCH /api/blog/comments/{comment_id}
 GET /api/blog/posts
-GET /api/blog/recipients
 POST /api/blog/posts
 DELETE /api/blog/posts/{post_id}
 PATCH /api/blog/posts/{post_id}
@@ -385,7 +384,6 @@ POST /api/notices
 DELETE /api/notices/{notice_id}
 GET /api/notices/{notice_id}
 PATCH /api/notices/{notice_id}
-GET /api/notices/recipients
 GET /api/notices/{notice_id}/attachment/accessibility
 POST /api/notices/{notice_id}/attachment
 GET /api/notices/{notice_id}/responses

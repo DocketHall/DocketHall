@@ -104,6 +104,27 @@ def _encrypt_stored_secrets(conn: Conn) -> None:
         conn.execute("UPDATE users SET totp_secret = %s WHERE id = %s", (encrypt_secret(row["totp_secret"]), row["id"]))
 
 
+# What was public before first publications were noted. A table is missing where the city lacks that module.
+_NOTE_WHAT_IS_PUBLIC = """
+DO $$
+DECLARE place RECORD;
+BEGIN
+    FOR place IN SELECT * FROM (VALUES
+        ('notices', 'city_notices', 'is_published'),
+        ('blog', 'blog_posts', 'is_published AND pending_announcement = '''''),
+        ('records', 'repository_documents', 'is_public'),
+        ('agendas', 'agendas', 'finalized_at IS NOT NULL')
+    ) AS v(topic, tbl, public) LOOP
+        IF to_regclass(place.tbl) IS NOT NULL THEN
+            EXECUTE format(
+                'INSERT INTO first_publications (topic, item_id) SELECT %L, id FROM %I WHERE ' || place.public
+                || ' ON CONFLICT DO NOTHING', place.topic, place.tbl);
+        END IF;
+    END LOOP;
+END $$
+"""
+
+
 # Changes to the shared tables, numbered from "0001". Never change one that has been released: add another.
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(
@@ -342,6 +363,20 @@ MIGRATIONS: tuple[Migration, ...] = (
         # Tells an address that asked to stop from one that never opened its confirmation link.
         "ALTER TABLE public_subscriptions ADD COLUMN unsubscribed_at TIMESTAMPTZ",
     ),
+    Migration(
+        "0017",
+        "first_publications",
+        # What the public could once read, so that publishing it again emails nobody a second time (announcements.py).
+        """
+        CREATE TABLE first_publications (
+            topic        TEXT NOT NULL,
+            item_id      BIGINT NOT NULL,
+            published_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+            PRIMARY KEY (topic, item_id)
+        )
+        """,
+    ),
+    Migration("0018", "note_what_is_public_already", _NOTE_WHAT_IS_PUBLIC, repeat_on_restore=True),
 )
 
 

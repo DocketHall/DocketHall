@@ -135,7 +135,7 @@ def find_record(conn: Conn, doc_id: int) -> Row | None:
 
 def lock_record(conn: Conn, doc_id: int) -> Row | None:
     return conn.execute(
-        "SELECT id, doc_number, title, is_public FROM repository_documents WHERE id = %s FOR UPDATE", (doc_id,)
+        f"SELECT id, doc_number, title, {PUBLIC_RECORDS} AS is_public_now FROM repository_documents WHERE id = %s FOR UPDATE", (doc_id,)
     ).fetchone()
 
 

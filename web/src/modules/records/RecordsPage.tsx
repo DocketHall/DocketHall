@@ -17,7 +17,6 @@
 
 import { useMemo, useEffect, useState } from 'react';
 import { useFeature } from '../../core/features.js';
-import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { api, hasPermission } from '../../core/api.js';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
 import { useToast } from '../../core/toast.jsx';
@@ -38,7 +37,7 @@ import { useRecordActions } from './useRecordActions.js';
 import { useRecordLists } from './useRecordLists.js';
 import { useSelectedRecord } from './useSelectedRecord.js';
 import {
-  EMPTY_FORM, PUBLISH_WITHOUT_FILE, RECORDS_NOTIFICATION_EVENTS, RECORDS_TABS, recordToForm, renewalDays, requestToEdit, CategoriesContext,
+  EMPTY_FORM, RECORDS_NOTIFICATION_EVENTS, RECORDS_TABS, recordToForm, renewalDays, requestToEdit, CategoriesContext,
 } from './recordFields.js';
 import type { FormEvent } from 'react';
 import type { UserPayload } from '../../core/types.js';
@@ -131,8 +130,6 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }: {
       setCreateError({ message: 'Title is required', detail: [{ loc: ['title'], msg: 'Title is required' }] });
       return;
     }
-    // A new record has no file yet: they are added once it is saved.
-    if (newForm.is_public && !(await confirmAction(PUBLISH_WITHOUT_FILE))) return;
     setSavingNew(true);
     try {
       const created = await api<RepositoryRecord>('/api/records', {

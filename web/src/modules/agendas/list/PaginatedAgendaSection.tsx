@@ -16,7 +16,6 @@
  */
 
 import React, { useState } from 'react';
-import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import DataTable from '../../../core/DataTable.jsx';
 import { api, formatDate, formatTime, formatDateOnly } from '../../../core/api.js';
 import Pagination, { usePagination } from '../../../core/Pagination.jsx';
@@ -114,7 +113,6 @@ export default function PaginatedAgendaSection({ sec, categories, onNavigate, on
                               disabled: busy,
                               onClick: () => runOnce(async () => {
                                 const restore = holdFocus();
-                                if (!(await confirmAction(`Delete agenda "${a.title}"? Unique items will be moved to the Backlog; duplicate/template items will be deleted.`))) return;
                                 const res = await api(`/api/agendas/${a.id}`, { method: 'DELETE' });
                                 if (res?.moved_to_backlog > 0) {
                                   showToast(`Removed agenda; moved ${res.moved_to_backlog} unique item(s) to Backlog folder "${res.folder}"`, 'ok');
