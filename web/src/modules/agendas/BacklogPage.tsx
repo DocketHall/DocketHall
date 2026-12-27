@@ -25,10 +25,10 @@ import LoadError from '../../core/LoadError.jsx';
 import { uploadFile } from '../../core/uploadFile.js';
 import { warnUploadCheck } from '../../core/warnPdf.js';
 import { useUrlTab } from '../../core/useUrlTab.js';
-import AddBacklogCard from './backlog/AddBacklogCard.jsx';
+import AddBacklogCard, { EMPTY_ITEM } from './backlog/AddBacklogCard.jsx';
 import BacklogFilterBar from './backlog/BacklogFilterBar.jsx';
 import BacklogItemCard from './backlog/BacklogItemCard.jsx';
-import useAddBacklogItem from './backlog/useAddBacklogItem.js';
+import { useTodoForm } from './backlog/useTodoForm.js';
 import useBacklogData from './backlog/useBacklogData.js';
 import useBacklogFilters from './backlog/useBacklogFilters.js';
 import type { AgendaDoc, BacklogItem } from './types.js';
@@ -55,7 +55,13 @@ export default function BacklogPage({ onNavigate, onBadge, embedded = false, onA
   const showToast = useToast();
   const filters = useBacklogFilters(items);
   const { folderOptions, filteredItems } = filters;
-  const form = useAddBacklogItem({ showToast, setTab, loadAll });
+  const newTodo = useTodoForm(EMPTY_ITEM, {
+    onSaved: async () => {
+      showToast('Added to Todos & Backlog', 'ok');
+      setTab('list');
+      await loadAll();
+    },
+  });
 
   const uploadDoc = async (itemId: number, file: File) => {
     const backlog = await uploadFile(`/api/agendas/backlog/${itemId}/documents`, file);
@@ -90,7 +96,7 @@ export default function BacklogPage({ onNavigate, onBadge, embedded = false, onA
         ]}
       />
 
-      {tab === 'add' && <AddBacklogCard form={form} bodies={bodies} />}
+      {tab === 'add' && <AddBacklogCard todo={newTodo} bodies={bodies} />}
 
       {tab === 'list' && (
       <div className="card">

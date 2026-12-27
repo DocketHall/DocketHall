@@ -474,7 +474,7 @@ describe('working on the items of an agenda', () => {
     expect(props.onOpenImportDialog).toHaveBeenCalled();
     fireEvent.click(button('Create Todo: Elm St paving'));
     const dialog = within(await screen.findByRole('dialog', { name: 'Create Todo from Item' }));
-    expect(dialog.getByLabelText('Todo Title (required)')).toHaveValue('Elm St paving');
+    expect(dialog.getByLabelText('Title (required)')).toHaveValue('Elm St paving');
     fireEvent.click(dialog.getByRole('button', { name: 'Create Todo' }));
     await waitFor(() => expect(props.onRefreshAgenda).toHaveBeenCalled());
     expect(sentBodies(mockApi, 'POST', '/api/agendas/backlog')[0]).toMatchObject({ source_agenda_id: 7, source_item_id: 3, target_body: 'Town Council' });

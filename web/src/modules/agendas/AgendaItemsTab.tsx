@@ -157,12 +157,14 @@ export default function AgendaItemsTab({
         />
       ))}
 
-      <CreateTodoModal
-        context={todoModalCtx}
-        bodies={configuredBodies}
-        onClose={() => setTodoModalCtx(null)}
-        onCreated={onRefreshAgenda}
-      />
+      {todoModalCtx && (
+        <CreateTodoModal
+          context={todoModalCtx}
+          bodies={configuredBodies}
+          onClose={() => setTodoModalCtx(null)}
+          onCreated={onRefreshAgenda}
+        />
+      )}
     </div>
   );
 }

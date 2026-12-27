@@ -341,13 +341,13 @@ describe('creating a todo from an agenda item', () => {
   const openModal = () => {
     const props = { onClose: vi.fn(), onCreated: vi.fn() };
     render(<ToastProvider><CreateTodoModal context={context} bodies={['Planning Board']} {...props} /></ToastProvider>);
-    fill('Notes', 'Call the engineer');
+    fill('Description / Notes', 'Call the engineer');
     return props;
   };
 
   it('starts from the item and links the todo to it', async () => {
     const { onClose, onCreated } = openModal();
-    expect(screen.getByLabelText('Todo Title (required)')).toHaveValue('Follow up: Bridge');
+    expect(screen.getByLabelText('Title (required)')).toHaveValue('Follow up: Bridge');
     fill('Assigned To (optional)', 'Pat');
     fill('Due / Pop-Up Date', '2030-08-01');
     fill('Recurrence', 'first_agenda_month');
@@ -366,7 +366,7 @@ describe('creating a todo from an agenda item', () => {
     const { onClose } = openModal();
     fireEvent.click(button('Create Todo'));
     expect(await screen.findByRole('alert')).toHaveTextContent('Item title is required');
-    expect(screen.getByLabelText('Notes')).toHaveValue('Call the engineer');
+    expect(screen.getByLabelText('Description / Notes')).toHaveValue('Call the engineer');
     expect(onClose).not.toHaveBeenCalled();
   });
 
