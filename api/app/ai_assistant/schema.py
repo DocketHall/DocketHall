@@ -24,6 +24,7 @@ CREATE TABLE ai_daily_usage (
     output_tokens      BIGINT NOT NULL DEFAULT 0,
     request_count      INTEGER NOT NULL DEFAULT 0,
     estimated_cost_usd DOUBLE PRECISION NOT NULL DEFAULT 0,
+    public_cost_usd    DOUBLE PRECISION NOT NULL DEFAULT 0,
     updated_at         TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
@@ -34,10 +35,4 @@ CREATE TABLE ai_consumed_confirm_tokens (
 CREATE INDEX ai_consumed_confirm_tokens_exp_idx ON ai_consumed_confirm_tokens (expires_at);
 """
 
-MIGRATIONS: tuple[Migration, ...] = (
-    Migration(
-        "0001",
-        "what residents' questions cost",
-        "ALTER TABLE ai_daily_usage ADD COLUMN public_cost_usd DOUBLE PRECISION NOT NULL DEFAULT 0",
-    ),
-)
+MIGRATIONS: tuple[Migration, ...] = ()

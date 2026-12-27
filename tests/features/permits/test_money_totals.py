@@ -131,23 +131,6 @@ def test_a_typed_fee_leaves_a_waived_permit_waived(admin_client, applicant_clien
     assert stored(permit) == "waived"
 
 
-def test_the_update_corrects_permits_marked_paid_with_a_balance(admin_client, applicant_client):
-    from app.db import pool
-    from app.modules.permits.migrations import MIGRATIONS
-
-    unpaid, part_paid, paid, free, waived = (make_permit(admin_client, applicant_client) for _ in range(5))
-    ok(entry(admin_client, part_paid, "payment", 40), 201)
-    ok(entry(admin_client, paid, "payment", 100), 201)
-    sql("UPDATE permits SET fee_amount = '' WHERE id = %s", free["id"])
-    sql("UPDATE permits SET payment_status = 'paid' WHERE id = ANY(%s)", [p["id"] for p in (unpaid, part_paid, paid, free)])
-    sql("UPDATE permits SET payment_status = 'waived' WHERE id = %s", waived["id"])
-    (update,) = [m for m in MIGRATIONS if m.name == "paid_only_when_the_ledger_says_so"]
-    with pool.connection() as conn:
-        update.up(conn)
-    assert [stored(p) for p in (unpaid, part_paid, paid, free, waived)] == ["unpaid", "unpaid", "paid", "paid", "waived"]
-    assert update.repeat_on_restore
-
-
 # ------------------------------------------------------------------ deleting
 
 

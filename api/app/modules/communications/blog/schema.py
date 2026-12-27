@@ -41,6 +41,7 @@ CREATE TABLE blog_categories (
     created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at          TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+CREATE UNIQUE INDEX blog_categories_name_any_case_uniq ON blog_categories (LOWER(name)) WHERE name <> '';
 
 CREATE TABLE blog_posts (
     id                      BIGSERIAL PRIMARY KEY,

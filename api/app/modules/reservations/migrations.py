@@ -15,29 +15,5 @@
 
 """Changes to the tables of facilities and programs since they were first released."""
 from ...migrations import Migration
-from ...unique_names import Name, OneOfEach
 
-MIGRATIONS = (
-    Migration(
-        "0001",
-        "confirm_registrations_by_email",
-        # client_key: whose limit an unfinished request counts toward (public_limits.visitor_key).
-        # confirm_expires_at: when a registration is dropped unless its emailed link is opened. Empty for those made
-        # before this, which keep the terms they were given.
-        """
-        ALTER TABLE facility_reservations ADD COLUMN client_key TEXT NOT NULL DEFAULT '';
-        ALTER TABLE program_registrations ADD COLUMN client_key TEXT NOT NULL DEFAULT '';
-        ALTER TABLE program_registrations ADD COLUMN confirm_expires_at TIMESTAMPTZ;
-        ALTER TABLE program_registrations ADD COLUMN contact_verified BOOLEAN NOT NULL DEFAULT FALSE;
-        """,
-    ),
-    # Two facilities with one name cannot be told apart in the list.
-    OneOfEach("0002", "one_facility_of_each_name", names=(Name("reservable_facilities", "name"),)),
-    Migration(
-        "0003",
-        "remember_that_it_was_approved",
-        # What a declined or cancelled reservation goes back to when it is restored: approved, or waiting for a decision.
-        # It was not kept before, so those that ended already go back to waiting, where staff look at them again.
-        "ALTER TABLE facility_reservations ADD COLUMN approved_before_end BOOLEAN NOT NULL DEFAULT FALSE;",
-    ),
-)
+MIGRATIONS: tuple[Migration, ...] = ()

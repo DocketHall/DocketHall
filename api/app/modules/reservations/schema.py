@@ -29,6 +29,7 @@ CREATE TABLE reservable_facilities (
     sort_order     INTEGER NOT NULL DEFAULT 0,
     created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+CREATE UNIQUE INDEX reservable_facilities_name_any_case_uniq ON reservable_facilities (LOWER(name)) WHERE name <> '';
 
 CREATE TABLE facility_reservations (
     id                 BIGSERIAL PRIMARY KEY,
@@ -55,9 +56,11 @@ CREATE TABLE facility_reservations (
     staff_notes        TEXT NOT NULL DEFAULT '',
     reviewed_by        TEXT NOT NULL DEFAULT '',
     contact_verified   BOOLEAN NOT NULL DEFAULT TRUE,
-    confirm_token_hash TEXT NOT NULL DEFAULT '',
-    confirm_expires_at TIMESTAMPTZ,
-    created_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
+    confirm_token_hash  TEXT NOT NULL DEFAULT '',
+    confirm_expires_at  TIMESTAMPTZ,
+    client_key          TEXT NOT NULL DEFAULT '',
+    approved_before_end BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at         TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX facility_res_date_idx ON facility_reservations (facility_id, event_date, status);
@@ -109,7 +112,10 @@ CREATE TABLE program_registrations (
     updated_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
     hold_expires_at     TIMESTAMPTZ,
     confirmed_at        TIMESTAMPTZ,
-    confirm_token_hash  TEXT NOT NULL DEFAULT ''
+    confirm_token_hash  TEXT NOT NULL DEFAULT '',
+    client_key          TEXT NOT NULL DEFAULT '',
+    confirm_expires_at  TIMESTAMPTZ,
+    contact_verified    BOOLEAN NOT NULL DEFAULT FALSE
 );
 CREATE INDEX idx_program_registrations_program ON program_registrations (program_id, status, created_at);
 CREATE INDEX idx_program_registrations_hold ON program_registrations (hold_expires_at) WHERE hold_expires_at IS NOT NULL;

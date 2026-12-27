@@ -83,8 +83,9 @@ CREATE TABLE public_subscriptions (
     token       TEXT NOT NULL UNIQUE,
     is_active   BOOLEAN NOT NULL DEFAULT TRUE,
     created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
-    phone       TEXT NOT NULL DEFAULT '',
-    sms_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+    phone           TEXT NOT NULL DEFAULT '',
+    sms_enabled     BOOLEAN NOT NULL DEFAULT FALSE,
+    unsubscribed_at TIMESTAMPTZ,
     UNIQUE (email, topic)
 );
 CREATE INDEX public_subs_topic_idx ON public_subscriptions (topic, is_active);
@@ -97,6 +98,13 @@ CREATE TABLE subscription_confirm_tokens (
     PRIMARY KEY (token_hash, subscription_id)
 );
 CREATE INDEX subscription_confirm_tokens_sub_idx ON subscription_confirm_tokens (subscription_id);
+
+CREATE TABLE first_publications (
+    topic        TEXT NOT NULL,
+    item_id      BIGINT NOT NULL,
+    published_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (topic, item_id)
+);
 """
 
 _CONFIRM_LINK_HOURS = 48

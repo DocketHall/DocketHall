@@ -54,9 +54,12 @@ CREATE TABLE municipal_bills (
     gl_account_code   TEXT NOT NULL DEFAULT '',
     statement_meta    JSONB NOT NULL DEFAULT '{}'::jsonb,
     mail_provider     TEXT NOT NULL DEFAULT '',
-    mail_job_id       TEXT NOT NULL DEFAULT '',
-    mail_status       TEXT NOT NULL DEFAULT '',
-    mailed_at         TIMESTAMPTZ
+    mail_job_id           TEXT NOT NULL DEFAULT '',
+    mail_status           TEXT NOT NULL DEFAULT '',
+    mailed_at             TIMESTAMPTZ,
+    dispute_contact_email TEXT NOT NULL DEFAULT '',
+    dispute_contact_phone TEXT NOT NULL DEFAULT '',
+    notice_held           BOOLEAN NOT NULL DEFAULT FALSE
 );
 CREATE INDEX municipal_bills_acct_idx ON municipal_bills (account_number);
 CREATE INDEX municipal_bills_email_idx ON municipal_bills (LOWER(payer_email));
@@ -68,7 +71,7 @@ CREATE TABLE bill_transactions (
     id             BIGSERIAL PRIMARY KEY,
     bill_id        BIGINT NOT NULL REFERENCES municipal_bills(id) ON DELETE CASCADE,
     kind           TEXT NOT NULL DEFAULT 'payment'
-        CONSTRAINT bill_transactions_kind_allowed CHECK (kind IN ('payment', 'refund', 'void')),
+        CONSTRAINT bill_transactions_kind_allowed CHECK (kind IN ('payment', 'refund', 'void', 'moved_out', 'moved_in')),
     amount_cents   INTEGER NOT NULL DEFAULT 0
         CONSTRAINT bill_transactions_amount_cents_not_negative CHECK (amount_cents >= 0),
     payment_method TEXT NOT NULL DEFAULT '',
@@ -113,6 +116,28 @@ CREATE TABLE unapplied_payments (
     status           TEXT NOT NULL DEFAULT 'open'
         CONSTRAINT unapplied_payments_status_allowed CHECK (status IN ('open', 'resolved')),
     resolution       TEXT NOT NULL DEFAULT '',
+    resolution_note  TEXT NOT NULL DEFAULT '',
+    resolved_by      TEXT NOT NULL DEFAULT '',
+    resolved_at      TIMESTAMPTZ,
+    created_at       TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE payment_reversals (
+    id               BIGSERIAL PRIMARY KEY,
+    stripe_id        TEXT NOT NULL UNIQUE,
+    kind             TEXT NOT NULL
+        CONSTRAINT payment_reversals_kind_allowed CHECK (kind IN ('dispute', 'refund', 'refund_failed')),
+    session_id       TEXT NOT NULL DEFAULT '',
+    item_type        TEXT NOT NULL DEFAULT '',
+    item_id          BIGINT NOT NULL DEFAULT 0,
+    bill_type        TEXT NOT NULL DEFAULT '',
+    reference_number TEXT NOT NULL DEFAULT '',
+    amount_cents     BIGINT NOT NULL DEFAULT 0
+        CONSTRAINT payment_reversals_amount_cents_not_negative CHECK (amount_cents >= 0),
+    currency         TEXT NOT NULL DEFAULT '',
+    reason           TEXT NOT NULL DEFAULT '',
+    status           TEXT NOT NULL DEFAULT 'open'
+        CONSTRAINT payment_reversals_status_allowed CHECK (status IN ('open', 'resolved')),
     resolution_note  TEXT NOT NULL DEFAULT '',
     resolved_by      TEXT NOT NULL DEFAULT '',
     resolved_at      TIMESTAMPTZ,

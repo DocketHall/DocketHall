@@ -15,31 +15,5 @@
 
 """Changes to the tables of complaints and code enforcement since they were first released."""
 from ...migrations import Migration
-from ...unique_names import Name, OneOfEach
 
-MIGRATIONS = (
-    Migration(
-        "0001",
-        "observed_violation_and_hearing_terms",
-        # nov_observed_violation: what the city found, in the words of staff. Empty for notices issued before this.
-        # nov_hearing_days: the days the notice gave to ask for a hearing. Every notice before this said 10.
-        """
-        ALTER TABLE complaints ADD COLUMN nov_observed_violation TEXT NOT NULL DEFAULT '';
-        ALTER TABLE complaints ADD COLUMN nov_hearing_days INTEGER NOT NULL DEFAULT 10;
-        ALTER TABLE complaint_settings ADD COLUMN hearing_body TEXT NOT NULL DEFAULT 'City Council';
-        ALTER TABLE complaint_settings ADD COLUMN hearing_request_days INTEGER NOT NULL DEFAULT 10;
-        ALTER TABLE complaint_settings ADD COLUMN hearing_instructions TEXT NOT NULL DEFAULT '';
-        """,
-    ),
-    # The one photo a resident may send with a 311 request. Only staff see it.
-    Migration(
-        "0002",
-        "service_request_photo",
-        """
-        ALTER TABLE public_works_orders ADD COLUMN photo_object_key TEXT NOT NULL DEFAULT '';
-        ALTER TABLE public_works_orders ADD COLUMN photo_filename TEXT NOT NULL DEFAULT '';
-        """,
-    ),
-    # A work order finds its asset by the tag, whatever the capitals.
-    OneOfEach("0003", "one_asset_tag_of_each", names=(Name("municipal_assets", "asset_tag"),)),
-)
+MIGRATIONS: tuple[Migration, ...] = ()

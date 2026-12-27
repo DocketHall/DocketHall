@@ -35,6 +35,14 @@ CREATE TABLE code_chapters (
     sort_order   INTEGER NOT NULL DEFAULT 0,
     is_published BOOLEAN NOT NULL DEFAULT TRUE
 );
+CREATE UNIQUE INDEX code_chapters_code_prefix_any_case_uniq ON code_chapters (LOWER(code_prefix)) WHERE code_prefix <> '';
+
+CREATE FUNCTION code_search_words(words TEXT) RETURNS tsvector LANGUAGE plpgsql IMMUTABLE AS $$
+BEGIN
+    RETURN to_tsvector('english'::regconfig, words);
+EXCEPTION WHEN program_limit_exceeded THEN
+    RETURN to_tsvector('english'::regconfig, left(words, 100000));
+END $$;
 
 CREATE TABLE code_sections (
     id             BIGSERIAL PRIMARY KEY,
@@ -51,13 +59,26 @@ CREATE TABLE code_sections (
     effective_date TEXT NOT NULL DEFAULT '',
     source_pdf_url TEXT NOT NULL DEFAULT '',
     object_key     TEXT NOT NULL DEFAULT '',
+    file_stored_at TIMESTAMPTZ,
     sort_order     INTEGER NOT NULL DEFAULT 0,
     is_published   BOOLEAN NOT NULL DEFAULT TRUE,
     updated_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+    public_search  tsvector GENERATED ALWAYS AS (
+        code_search_words(title || ' ' || body)
+    ) STORED,
     UNIQUE (chapter_id, section_number)
 );
 CREATE INDEX code_sections_chap_idx ON code_sections (chapter_id, sort_order, id);
 CREATE INDEX code_sections_parent_idx ON code_sections (parent_id, sort_order, id);
+CREATE INDEX code_sections_public_search_idx ON code_sections USING GIN (public_search);
+CREATE UNIQUE INDEX code_sections_section_number_any_case_uniq ON code_sections (chapter_id, LOWER(section_number)) WHERE section_number <> '';
+CREATE FUNCTION code_sections_file_stored_at() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    NEW.file_stored_at := now();
+    RETURN NEW;
+END $$;
+CREATE TRIGGER code_sections_file_stored_at BEFORE UPDATE OF object_key ON code_sections
+    FOR EACH ROW WHEN (NEW.object_key IS DISTINCT FROM OLD.object_key) EXECUTE FUNCTION code_sections_file_stored_at();
 
 CREATE TABLE code_revisions (
     id               BIGSERIAL PRIMARY KEY,
@@ -71,6 +92,17 @@ CREATE TABLE code_revisions (
     created_at       TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX code_revisions_sec_idx ON code_revisions (section_id, id DESC);
+
+CREATE FUNCTION pdf_withdraw_exemption() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    UPDATE pdf_triage_status
+    SET triage_status = 'active', exempt_reason = '', updated_by = 'system:no-longer-exempt', updated_at = now()
+    WHERE source_type = TG_ARGV[0] AND source_id = NEW.id AND triage_status = 'archived_exempt';
+    RETURN NEW;
+END $$;
+CREATE TRIGGER code_sections_no_longer_repealed AFTER UPDATE OF title ON code_sections
+    FOR EACH ROW WHEN (NEW.title !~* '(^\\W*|[;:.(–—]\\s*|\\[\\s*|\\s-\\s*)repealed(\\s*$|\\s*[.;:,)\\]]|\\s+(by|effective|on)\\y)')
+    EXECUTE FUNCTION pdf_withdraw_exemption('codification');
 """
 
 _SEED_CODE: list[tuple[str, str, list[tuple[str, str, str]]]] = [
