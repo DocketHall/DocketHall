@@ -18,11 +18,26 @@ from __future__ import annotations
 
 from fastapi import HTTPException
 
+from ...announcements import who_is_emailed
+from ...ask_first import ask_first
 from ...offers import AdoptedText, CodeAdoption
 from ...rows import Conn, returned_row
 from .queries import insert_revision
 from .published import section_publicly_visible
 from .services import announce_section_update, require_number_free, require_text_to_publish
+
+
+def _ask(conn: Conn, number: str, *, replaces: bool, visible: bool, new: bool) -> None:
+    """Ask before a vote changes the law that residents read: the meeting's page does not show the section it changes."""
+    if replaces or visible:
+        ask_first(
+            "adopt", f"Adopt this into City Code § {number}?", button="Adopt",
+            because=[
+                "The text you entered replaces the section's text. The old text stays in its revisions." if replaces else "",
+                f"The {'new ' if new else ''}section is public, so residents see this at once." if visible else "",
+                who_is_emailed(conn, "codification") if visible else "",
+            ],
+        )
 
 
 def adopt_into_code(conn: Conn, text: AdoptedText, *, edited_by: str) -> tuple[int, str]:
@@ -68,8 +83,14 @@ def adopt_into_code(conn: Conn, text: AdoptedText, *, edited_by: str) -> tuple[i
     })
     if text.is_published:
         require_text_to_publish(conn, section_id)
+    visible = section_publicly_visible(conn, section_id)
+    # Asking undoes what was just saved, so the question can say how it would be.
+    _ask(
+        conn, text.section_number, replaces=bool(previous_body.strip()) and new_body != previous_body, visible=visible,
+        new=not existing,
+    )
     # Subscribers hear of it as they do of an edit made in the City Code editor.
-    if section_publicly_visible(conn, section_id):
+    if visible:
         saved = returned_row(conn.execute("SELECT section_number, title FROM code_sections WHERE id = %s", (section_id,)))
         announce_section_update(
             {**saved, "announce": "updated" if was_visible else "added"}, conn=conn,

@@ -19,6 +19,8 @@ from __future__ import annotations
 
 import uuid
 
+from tests.support.questions import agree
+
 
 def test_public_agenda_and_council_endpoints(anon_client, admin_client):
     assert anon_client.get("/api/agendas/public").status_code == 200
@@ -157,7 +159,7 @@ def test_legislative_doc_template_and_adopt_to_code(admin_client):
         "/api/codification/chapters",
         json={"code_prefix": "880", "title": "Rental Licensing", "is_published": True},
     ).json()
-    adopt_res = admin_client.post(
+    adopt_res = agree(admin_client, "POST",
         f"/api/agendas/{ag_id}/items/{item_id}/adopt-to-code",
         json={
             "chapter_id": ch["id"],

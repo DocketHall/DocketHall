@@ -22,6 +22,7 @@ from app.modules.codification import services
 from tests.support.agendas import make_agenda
 from tests.support.backup import attach_pdf, make_chapter, make_section
 from tests.support.payments import ok, sql, uid
+from tests.support.questions import agree
 
 URL = "/api/codification/sections"
 ADD_TEXT = "Add the section's text or its PDF before you publish it."
@@ -108,7 +109,7 @@ def test_adopting_no_text_does_not_publish_an_empty_section(admin_client):
     adopted = {"chapter_id": chapter, "section_number": number, "ordinance_number": "7", "is_published": True}
     refused(admin_client.post(f"{item}/adopt-to-code", json=adopted))
     assert not is_public(section)
-    ok(admin_client.post(f"{item}/adopt-to-code", json={**adopted, "body": "Six feet."}))
+    ok(agree(admin_client, "POST", f"{item}/adopt-to-code", json={**adopted, "body": "Six feet."}))
     assert is_public(section)
 
 

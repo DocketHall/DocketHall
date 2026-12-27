@@ -38,6 +38,7 @@ Each section number can be used once in the whole code, because links and citati
 
 - A section added here starts as a draft. The public cannot see it. See [Amend and publish the city code](amend-and-publish-the-city-code.md).
 - A new section added from an agenda item is public at once, if its chapter is public. An existing section keeps its published or draft setting.
+- Adopting asks first when it replaces the text of a section, or when residents can see the section.
 - People subscribed to city code alerts are emailed when adoption adds or changes a section the public can see.
 
 ## How to undo it

@@ -31,6 +31,7 @@ from tests.support.accounts import choose_own_password
 from tests.support.rows import row
 from tests.support.agendas import HELD, finalize, get_agenda, make_agenda, patch_agenda
 from tests.support.paths import REPO
+from tests.support.questions import agree
 
 
 @pytest.fixture()
@@ -81,8 +82,8 @@ def chapter_id(admin_client):
     return res.json()["id"]
 
 def adopt(client, agenda, chapter_id, **fields):
-    return client.post(
-        f"/api/agendas/{agenda['id']}/items/{agenda['items'][0]['id']}/adopt-to-code",
+    return agree(
+        client, "POST", f"/api/agendas/{agenda['id']}/items/{agenda['items'][0]['id']}/adopt-to-code",
         json={"chapter_id": chapter_id, "section_number": "9.01", "ordinance_number": "ORD-1", **fields},
     )
 
