@@ -22,6 +22,7 @@ import json
 from fastapi import HTTPException, Request
 from psycopg import sql
 
+from ...ask_first import ask_first
 from ...civic_time import city_today
 from ...dates import in_words, parse_optional_date
 from ...field_errors import field_error
@@ -46,7 +47,7 @@ from .custom_fields import clean_custom_data
 from .models import PermitDraftPatchIn, PermitPatchIn, validate_estimate
 from .whose_permit import link_counter_applications
 from .surveys import file_permit_surveys
-from ...rows import Conn
+from ...rows import Conn, returned_row
 
 
 def check_changed_details(body: PermitDraftPatchIn | PermitPatchIn, cur: dict) -> None:
@@ -187,10 +188,28 @@ def save_permit_fields(conn: Conn, permit_id: int, body: PermitPatchIn, cur: dic
         recharge_after_value_change(conn, permit_id, user["username"])
 
 
+def _ask_before_confirming(conn: Conn, permit: dict) -> None:
+    """Confirming shows the applicant what the city has on file for the property. No screen takes that back."""
+    surveys = returned_row(conn.execute(
+        "SELECT COUNT(*) FROM property_surveys s JOIN permit_parcels p ON p.id = s.property_id WHERE LOWER(p.parcel_id) = LOWER(%s)",
+        (permit["parcel_id"],),
+    ))[0]
+    ask_first(
+        "permits.confirm_property", f"Confirm the property of permit {permit['permit_number']}?",
+        because=[
+            f"{permit['applicant_name'] or 'The applicant'} can then see every survey of parcel {permit['parcel_id'] or '(none given)'}. On file now: {surveys}.",
+            "Confirm it only for the owner, or for someone who works for the owner. This cannot be undone.",
+        ],
+        button="Confirm Property",
+    )
+
+
 def confirm_parcel(conn: Conn, permit_id: int, body: PermitPatchIn, cur: dict, user: dict) -> list[str]:
     """Record whether the parcel was confirmed, and describe the change."""
     changes: list[str] = []
     if body.parcel_verified is not None and body.parcel_verified != cur["parcel_verified"]:
+        if body.parcel_verified:
+            _ask_before_confirming(conn, cur)
         conn.execute(
             "UPDATE permits SET parcel_verified_by = %s WHERE id = %s",
             (user["username"] if body.parcel_verified else "", permit_id),

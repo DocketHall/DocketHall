@@ -174,7 +174,7 @@ def test_an_uploaded_drawing_is_given_no_survey_date(admin_client, applicant_cli
 def test_a_drawing_filed_when_the_parcel_is_confirmed_is_given_no_survey_date(admin_client, applicant_client):
     permit = make_permit(admin_client, applicant_client)
     ok(attach(applicant_client, permit, "Land Survey / Photos"), 201)
-    ok(admin_client.patch(f"/api/permits/{permit['id']}", json={"parcel_verified": True}))
+    ok(agree(admin_client, "PATCH", f"/api/permits/{permit['id']}", json={"parcel_verified": True}))
     assert sql("SELECT count(*), count(survey_date) FROM property_surveys") == (1, 0)
 
 

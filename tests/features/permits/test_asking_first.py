@@ -24,6 +24,7 @@ from tests.support.permits import attach, permit_with_status, set_status
 from tests.support.questions import agree
 
 HOLDER = "holder@example.com"
+PARCELS = "/api/permits/parcels"
 TOLD = f"{HOLDER} was emailed."
 
 
@@ -160,6 +161,22 @@ def test_deleting_a_category_says_how_many_items_go_with_it(admin_client):
     assert "Deleted with it: 1 item." in asked(admin_client.delete(url))[1]
     assert asked(admin_client.delete(f"/api/permits/admin/uses/{item}"))[0] == "Delete the item Pier?"
     ok(agree(admin_client, "DELETE", url))
+
+
+# ------------------------------------------------------------------ properties
+
+
+def test_confirming_a_property_says_what_the_applicant_will_see(admin_client, permit):
+    parcel = ok(admin_client.post(PARCELS, json={"parcel_id": "P-1", "address": "1 Elm St"}), 201)
+    ok(admin_client.post(f"{PARCELS}/{parcel['id']}/surveys", data={"survey_type": "boundary"},
+                         files={"file": ("survey.pdf", small_pdf(), "application/pdf")}), 201)
+    ok(admin_client.patch(permit["url"], json={"parcel_id": "P-1"}))
+    title, because = asked(admin_client.patch(permit["url"], json={"parcel_verified": True}))
+    assert title == f"Confirm the property of permit {permit['permit_number']}?" and "On file now: 1." in because[0]
+    assert ok(admin_client.get(permit["url"]))["parcel_verified"] is False
+    assert ok(agree(admin_client, "PATCH", permit["url"], json={"parcel_verified": True}))["parcel_verified"] is True
+    ok(admin_client.patch(permit["url"], json={"parcel_verified": True}))
+    ok(admin_client.patch(permit["url"], json={"parcel_verified": False}))
 
 
 # ------------------------------------------------------------------ many at once

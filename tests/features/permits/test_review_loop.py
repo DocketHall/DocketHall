@@ -76,7 +76,7 @@ def test_applicant_corrects_adds_a_document_and_sends_back(admin_client, applica
     permit = _apply(applicant_client, admin_client, project_description="Deck")
     url = f"/api/permits/{permit['id']}"
     assert applicant_client.patch(f"{url}/draft", json={"project_description": "Early"}).status_code == 400
-    _ok(admin_client.patch(url, json={"parcel_verified": True}))
+    _ok(agree(admin_client, "PATCH", url, json={"parcel_verified": True}))
     _ask_for_changes(admin_client, permit)
 
     upload = applicant_client.post(f"{url}/documents", data={"doc_category": "Site Plan"}, files={"file": ("plan.pdf", small_pdf(), "application/pdf")})

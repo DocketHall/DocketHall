@@ -213,7 +213,7 @@ def test_survey_access_needs_staff_to_confirm_the_parcel(admin_client, applicant
     ), 201)
     assert _sql("SELECT COUNT(*) FROM property_surveys WHERE property_id = %s", parcel["id"])[0] == 1
 
-    confirmed = _ok(admin_client.patch(f"/api/permits/{permit['id']}", json={"parcel_verified": True}))
+    confirmed = _ok(agree(admin_client, "PATCH", f"/api/permits/{permit['id']}", json={"parcel_verified": True}))
     assert confirmed["parcel_verified"] is True
     assert _ok(applicant_client.get(lookup))["count"] == 2  # the applicant's own survey is now on file too
     assert applicant_client.get(f"/api/permits/surveys/{survey_id}/download").status_code == 200
