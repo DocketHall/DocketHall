@@ -23,6 +23,7 @@ from urllib.parse import urlencode
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 
+from ..bounded_types import Email, Phone
 from ..dates import long_date
 from ..paging import PAGE_SIZE, Limit, Offset, cut_page
 from ..rows import Conn, Cursor, Row, returned_row
@@ -30,9 +31,7 @@ from ..audit import record_audit
 from ..auth.config import require_not_demo_mode
 from ..civic_time import city_timezone, is_business_day
 from ..db import pool
-from ..email_addresses import validate_optional_email
 from ..field_errors import field_error
-from ..phone_numbers import PHONE_ERROR, validate_optional_phone
 from ..notification_items import snippet
 from ..pdf.access import require_pdf_tools
 from ..public_limits import may_email_staff
@@ -65,8 +64,8 @@ class RemediationRequestCreateIn(BaseModel):
     document_title: str = Field(..., min_length=1, max_length=240)
     document_url: str = Field("", max_length=500)
     requester_name: str = Field("", max_length=160)
-    requester_email: str = Field("", max_length=240)
-    requester_phone: str = Field("", max_length=40)
+    requester_email: Email = ""
+    requester_phone: Phone = ""
     notes: str = Field("", max_length=1500)
 
 
@@ -130,14 +129,7 @@ def create_public_remediation_request(body: RemediationRequestCreateIn, request:
     doc_url = (body.document_url or "").strip()
     if doc_url and not (doc_url.startswith("/") or doc_url.startswith("http://") or doc_url.startswith("https://")):
         doc_url = ""
-    try:
-        email = validate_optional_email(body.requester_email)
-    except ValueError as exc:
-        raise field_error("Enter a valid email address, or leave it empty and give a phone number.", "requester_email") from exc
-    try:
-        phone = validate_optional_phone(body.requester_phone)
-    except ValueError as exc:
-        raise field_error(PHONE_ERROR, "requester_phone") from exc
+    email, phone = body.requester_email, body.requester_phone
     if not email and not phone:
         raise field_error("Give an email address or a phone number so that we can reply.", "requester_email", "requester_phone")
     with pool.connection() as conn, conn.transaction():

@@ -20,6 +20,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field, field_validator
 
+from ..bounded_types import Email
 from .. import audit, mail, rate_limit, tenancy
 from ..auth import session_queries
 from ..auth.config import require_not_demo_mode, session_token_hash
@@ -27,7 +28,7 @@ from ..auth.passwords import hash_password, validate_password_strength
 from ..auth.platform_support import platform_support_creds
 from ..auth.sessions import issue_email_verification_token, require_authenticated
 from ..db import pool
-from ..email_addresses import validate_optional_email
+from ..email_addresses import checked_email
 from ..registry import get_all_registered_modules
 from ..rows import Conn
 from . import account_writes
@@ -39,7 +40,7 @@ router = APIRouter(prefix="/api")
 
 
 class RegisterIn(BaseModel):
-    email: str = Field(default="", max_length=254)
+    email: Email = ""
     username: str = Field(default="", max_length=254)
     password: str = Field(..., max_length=1024)
     first_name: str = Field(..., max_length=100)
@@ -61,13 +62,6 @@ class EmailVerificationConfirmIn(BaseModel):
     token: str = Field(..., max_length=256)
 
 
-def _checked_address(value: str) -> str:
-    try:
-        return validate_optional_email(value)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail="Invalid email address format") from exc
-
-
 def _require_plain_username(username: str) -> None:
     if not re.match(r"^[a-zA-Z0-9._-]{2,64}$", username):
         raise HTTPException(
@@ -76,20 +70,17 @@ def _require_plain_username(username: str) -> None:
         )
 
 
-def _new_account_names(raw_email: str, raw_username: str) -> tuple[str, str]:
+def _new_account_names(email: str, raw_username: str) -> tuple[str, str]:
     """The username and the email address of a new account, from what was typed."""
-    if raw_email:
-        clean_email = _checked_address(raw_email)
-        if not raw_username:
-            return clean_email, clean_email
-        if raw_username.lower() != clean_email.lower():
+    if email:
+        if raw_username and raw_username.lower() != email.lower():
             _require_plain_username(raw_username)
-        return raw_username, clean_email
+        return raw_username or email, email
     if not raw_username:
         raise HTTPException(status_code=400, detail="Email address is required")
     if "@" in raw_username:
-        clean_email = _checked_address(raw_username)
-        return clean_email, clean_email
+        address = checked_email(raw_username)
+        return address, address
     _require_plain_username(raw_username)
     return raw_username, ""
 
@@ -159,7 +150,7 @@ def register(body: RegisterIn, response: Response, request: Request = None):  # 
     """Self-service registration for citizen/contractor permit applicants."""
     require_not_demo_mode("Self-service registration")
 
-    username, clean_email = _new_account_names((body.email or "").strip(), (body.username or "").strip())
+    username, clean_email = _new_account_names(body.email, (body.username or "").strip())
     validate_password_strength(body.password, username, role="applicant")
     support_user, _ = platform_support_creds()
     if support_user and username.lower() == support_user.lower():

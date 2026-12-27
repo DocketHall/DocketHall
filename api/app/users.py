@@ -24,6 +24,7 @@ from psycopg.errors import UniqueViolation
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
+from .bounded_types import Email
 from .audit import record_audit
 from .auth.roles import ROLE_PRESET_PERMISSIONS, effective_permissions
 from .auth.sessions import (
@@ -118,7 +119,7 @@ router = APIRouter(prefix="/api/users", tags=["users"])
 class CreateUserIn(BaseModel):
     username: str = Field("", max_length=254)
     role: UserRole
-    email: str = Field("", max_length=254)
+    email: Email = ""
     first_name: str = Field("", max_length=100)
     last_name: str = Field("", max_length=100)
     title: str = Field("", max_length=120)
@@ -128,7 +129,7 @@ class CreateUserIn(BaseModel):
 class UpdateUserIn(BaseModel):
     is_active: bool | None = None
     role: UserRole | None = None
-    email: str | None = Field(None, max_length=254)
+    email: Email | None = None
     first_name: str | None = Field(None, max_length=100)
     last_name: str | None = Field(None, max_length=100)
     title: str | None = Field(None, max_length=120)
@@ -168,7 +169,7 @@ def _name_conflict(exc: UniqueViolation) -> HTTPException:
 
 def _new_account_names(body: CreateUserIn) -> tuple[str, str]:
     """The username and email address of an account that an administrator adds."""
-    clean_email = checked_email(body.email)
+    clean_email = body.email
     username = body.username.strip() or clean_email
     if not username:
         raise HTTPException(status_code=400, detail="Username or email address is required")
@@ -341,7 +342,7 @@ def update_user(user_id: int, body: UpdateUserIn, admin: dict = Depends(require_
     try:
         with pool.connection() as conn, conn.transaction():
             existing = _lock_account_to_change(conn, user_id, body)
-            new_email = checked_email(body.email) if body.email is not None else None
+            new_email = body.email
             email_changed = new_email is not None and _takes_new_address(conn, existing, user_id, admin["id"], new_email)
             changes = _account_changes(body, existing["role"], new_email)
             if email_changed:

@@ -13,22 +13,30 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Reusable bounded Pydantic field types to prevent unbounded input DoS."""
+"""Field types for request models. Each limits the length, and those for contact details also check the form."""
 
 from __future__ import annotations
 
 import json
 from typing import Annotated, Any
 
-from pydantic import Field
+from pydantic import AfterValidator, Field
+
+from .email_addresses import validate_optional_email
+from .phone_numbers import validate_listed_phone, validate_optional_phone
 
 ShortStr = Annotated[str, Field(max_length=128)]
 NameStr = Annotated[str, Field(max_length=256)]
 TitleStr = Annotated[str, Field(max_length=512)]
 UrlStr = Annotated[str, Field(max_length=2048)]
-EmailStr = Annotated[str, Field(max_length=320)]
 TextStr = Annotated[str, Field(max_length=10_000)]
 LongTextStr = Annotated[str, Field(max_length=100_000)]
+
+# One address or number, trimmed. "" is accepted: whether one is needed is for each form to say.
+Email = Annotated[str, Field(max_length=254), AfterValidator(validate_optional_email)]
+Phone = Annotated[str, Field(max_length=60), AfterValidator(validate_optional_phone)]
+# A number the city publishes, which may be 911. A resident's may not.
+ListedPhone = Annotated[str, Field(max_length=64), AfterValidator(validate_listed_phone)]
 
 BoundedStrList = Annotated[list[ShortStr], Field(max_length=100)]
 BoundedUrlList = Annotated[list[UrlStr], Field(max_length=100)]

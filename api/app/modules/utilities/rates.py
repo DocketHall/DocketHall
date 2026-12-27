@@ -23,6 +23,7 @@ from psycopg import sql
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field, field_validator
 
+from ...bounded_types import ListedPhone
 from ...audit import record_audit
 from ...db import pool
 from ...money import format_dollars
@@ -274,9 +275,9 @@ class UtilitySettingsIn(RateSetIn):
     utility_name: str = Field("", max_length=200)
     utility_address_line1: str = Field("", max_length=200)
     utility_address_line2: str = Field("", max_length=200)
-    billing_phone: str = Field("", max_length=40)
-    water_emergency_phone: str = Field("", max_length=40)
-    sewer_emergency_phone: str = Field("", max_length=40)
+    billing_phone: ListedPhone = ""
+    water_emergency_phone: ListedPhone = ""
+    sewer_emergency_phone: ListedPhone = ""
     payable_to: str = Field("", max_length=200)
     remit_to_name: str = Field("", max_length=200)
     remit_to_address_line1: str = Field("", max_length=200)

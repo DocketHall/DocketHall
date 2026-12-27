@@ -370,7 +370,7 @@ def test_request_emails_confirmation_and_result(admin_client, anon_client, monke
     listed = admin_client.get("/api/pdf/remediation-requests").json()["items"]
     assert next(row for row in listed if row["id"] == phone["id"])["requester_phone"] == "555-0100"
     assert anon_client.post(url, json={"document_title": "Budget"}).status_code == 400
-    assert anon_client.post(url, json={"document_title": "Budget", "requester_email": "nope"}).status_code == 400
+    assert anon_client.post(url, json={"document_title": "Budget", "requester_email": "nope"}).status_code == 422
 
 
 def test_staff_see_the_due_day_of_the_city_not_of_the_database(admin_client, anon_client):

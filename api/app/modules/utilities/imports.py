@@ -37,7 +37,7 @@ from ...payments.mailing_addresses import split_city_line
 from ...payments.schema import normalize_date
 from .balances import BACKWARDS_READING, dropped_debt_message, drops_debt, lock_utility_accounts
 from .billed_periods import BilledUsage, Usage, usage_of_row
-from .common import INSIDE, OUTSIDE, _BAD_EMAIL, _SETTINGS_COLS, require_utilities_staff, row_to_settings
+from .common import INSIDE, OUTSIDE, _SETTINGS_COLS, require_utilities_staff, row_to_settings
 from .queries import is_outside_city
 from .rates import OutsideRatesMissing, ZeroRate, late_fee_label, calculate_utility_charges, rates_note
 from ...money import read_cents
@@ -181,7 +181,7 @@ def _check_utility_row(conn: Conn, row: dict, settings: dict, billed: BilledUsag
     if not account_number or not customer_name:
         raise _RowProblem("Missing account_number or customer_name")
     try:
-        customer_email = checked_email(row.get("customer_email", ""), _BAD_EMAIL)
+        customer_email = checked_email(row.get("customer_email", ""))
     except HTTPException:
         raise _RowProblem("Invalid customer_email") from None
     try:

@@ -22,16 +22,16 @@ from psycopg import sql
 from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field
 
+from ...bounded_types import Email
 from ...ask_first import ask_first
 from ...audit import record_audit
 from ...auth.roles import has_permission
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
-from ...email_addresses import checked_email
 from ...db import pool
 from ...field_errors import field_error
 from ...registry import is_public_card_enabled
-from .common import INSIDE, OUTSIDE, _ACCOUNT_COLS, _BAD_EMAIL, require_utilities_staff, row_to_account
+from .common import INSIDE, OUTSIDE, _ACCOUNT_COLS, require_utilities_staff, row_to_account
 from ...paging import PAGE_SIZE, Limit, Offset, cut_page
 from ...rows import Conn, returned_row
 
@@ -42,7 +42,7 @@ lifecycle_router = APIRouter()
 class UtilityAccountIn(BaseModel):
     account_number: str = Field(..., min_length=1, max_length=64)
     customer_name: str = Field(..., min_length=1, max_length=160)
-    customer_email: str = Field("", max_length=254)
+    customer_email: Email = ""
     mailing_address_line1: str = Field("", max_length=200)
     mailing_address_line2: str = Field("", max_length=200)
     mailing_city: str = Field("", max_length=100)
@@ -64,7 +64,7 @@ class UtilityAccountIn(BaseModel):
 
 class UtilityAccountPatchIn(BaseModel):
     customer_name: str | None = Field(None, max_length=160)
-    customer_email: str | None = Field(None, max_length=254)
+    customer_email: Email | None = None
     mailing_address_line1: str | None = Field(None, max_length=200)
     mailing_address_line2: str | None = Field(None, max_length=200)
     mailing_city: str | None = Field(None, max_length=100)
@@ -86,7 +86,7 @@ class UtilityAccountPatchIn(BaseModel):
 
 class AccountTransferIn(BaseModel):
     new_customer_name: str = Field(..., min_length=1, max_length=160)
-    new_customer_email: str = Field("", max_length=254)
+    new_customer_email: Email = ""
     new_mailing_address_line1: str = Field("", max_length=200)
     new_mailing_address_line2: str = Field("", max_length=200)
     new_mailing_city: str = Field("", max_length=100)
@@ -102,7 +102,7 @@ class AccountTransferIn(BaseModel):
 
 class AccountApplicationIn(BaseModel):
     customer_name: str = Field(..., min_length=1, max_length=160)
-    customer_email: str = Field("", max_length=200)
+    customer_email: Email = ""
     mailing_address_line1: str = Field("", max_length=200)
     mailing_address_line2: str = Field("", max_length=200)
     mailing_city: str = Field("", max_length=100)
@@ -129,7 +129,7 @@ def list_utility_accounts(response: Response, _: dict = Depends(require_utilitie
 @router.post("/accounts", status_code=201)
 def create_utility_account(body: UtilityAccountIn, user: dict = Depends(require_utilities_staff)):
     acct = body.account_number.strip().upper()
-    clean_email = checked_email(body.customer_email, _BAD_EMAIL)
+    clean_email = body.customer_email
     with pool.connection() as conn:
         try:
             with conn.transaction():
@@ -183,7 +183,7 @@ def update_utility_account(account_id: int, body: UtilityAccountPatchIn, user: d
             raise HTTPException(status_code=400, detail="Invalid account status")
         updates["status"] = clean_status
     if "customer_email" in updates:
-        updates["customer_email"] = checked_email(str(updates["customer_email"] or ""), _BAD_EMAIL)
+        updates["customer_email"] = updates["customer_email"] or ""
     sets = [sql.SQL("{} = %s").format(sql.Identifier(k)) for k in updates] + [sql.SQL("updated_at = now()")]
     vals = [v.strip() if isinstance(v, str) else v for v in updates.values()] + [account_id]
     with pool.connection() as conn, conn.transaction():
@@ -279,7 +279,7 @@ def transfer_utility_account(
                 (
                     new_acct_num,
                     body.new_customer_name.strip(),
-                    checked_email(body.new_customer_email, _BAD_EMAIL),
+                    body.new_customer_email,
                     body.new_mailing_address_line1.strip() or old_acct["service_address"],
                     body.new_mailing_address_line2.strip(),
                     body.new_mailing_city.strip() or old_acct["mailing_city"],
@@ -344,7 +344,7 @@ def apply_for_utility_account(
     is_mgr = has_permission(user, "utilities.manage")
     if not is_mgr and not is_public_card_enabled("utilities"):
         raise HTTPException(status_code=404, detail="Utility account applications are currently disabled")
-    clean_email = checked_email(body.customer_email or user.get("email") or "", _BAD_EMAIL)
+    clean_email = body.customer_email or user.get("email") or ""
     clean_addr = body.service_address.strip()
     acct_num = f"APP-{uuid.uuid4().hex[:8].upper()}"
     with pool.connection() as conn, conn.transaction():

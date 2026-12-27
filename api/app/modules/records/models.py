@@ -16,8 +16,7 @@
 """What staff and residents send."""
 from pydantic import BaseModel, Field, field_validator
 
-from ...email_addresses import validate_email_field
-from ...phone_numbers import validate_phone_field
+from ...bounded_types import Email, Phone
 
 
 class RecordCreateIn(BaseModel):
@@ -53,14 +52,12 @@ class RecordPatchIn(BaseModel):
 class FoiaRequestIn(BaseModel):
     # Every contact detail is optional: a city may not be allowed to ask who wants a record.
     requester_name: str = Field(default="", max_length=200)
-    requester_email: str = Field(default="", max_length=254)
-    requester_phone: str = Field(default="", max_length=40)
+    requester_email: Email = ""
+    requester_phone: Phone = ""
     subject: str = Field(..., max_length=300)
     description: str = Field(default="", max_length=5000)
     department: str = Field(default="City Clerk", max_length=120)
 
-    _validate_email = field_validator("requester_email")(validate_email_field)
-    _validate_phone = field_validator("requester_phone")(validate_phone_field)
 
     @field_validator("requester_name", "subject", "department")
     @classmethod

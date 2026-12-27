@@ -18,10 +18,9 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field
 
-from ...email_addresses import validate_email_field
-from ...phone_numbers import validate_phone_field
+from ...bounded_types import Email, Phone
 
 
 # A request waits as "unconfirmed" until its emailed link is opened. Staff choose among the others.
@@ -60,12 +59,10 @@ class PublicReservationIn(BaseModel):
     end_time: str = Field("", max_length=16)
     event_title: str = Field("", max_length=200)
     requester_name: str = Field(..., min_length=1, max_length=160)
-    requester_email: str = Field("", max_length=254)
-    requester_phone: str = Field("", max_length=60)
+    requester_email: Email = ""
+    requester_phone: Phone = ""
     notes: str = Field("", max_length=2000)
 
-    _validate_requester_email = field_validator("requester_email")(validate_email_field)
-    _validate_requester_phone = field_validator("requester_phone")(validate_phone_field)
 
 
 class ReservationPatch(BaseModel):

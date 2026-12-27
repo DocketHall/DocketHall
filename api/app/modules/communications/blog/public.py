@@ -212,12 +212,11 @@ def submit_public_comment(post_id: int, body: CommentIn, request: Request):
         }
 
     try:
-        author_name, author_email, text = validate_comment_input(
-            body.author_name, body.author_email, body.body
-        )
+        author_name, text = validate_comment_input(body.author_name, body.body)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
+    author_email = body.author_email.lower()
     user = current_user(request) or {}
     with pool.connection() as conn, conn.transaction():
         row = conn.execute(

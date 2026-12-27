@@ -20,9 +20,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
-from ...email_addresses import validate_email_field
+from ...bounded_types import Email, Phone
 from ...money import require_one_amount
-from ...phone_numbers import validate_phone_field
 from .schema import DEFAULT_HEARING_BODY, DEFAULT_HEARING_DAYS, DEFAULT_ORDINANCE_PRESETS, check_finite_coord
 
 
@@ -41,8 +40,8 @@ class ComplaintCreateIn(BaseModel):
     is_anonymous: bool = False
     is_real_property_complaint: bool = True
     complainant_name: str = Field(default="", max_length=200)
-    complainant_email: str = Field(default="", max_length=254)
-    complainant_phone: str = Field(default="", max_length=40)
+    complainant_email: Email = ""
+    complainant_phone: Phone = ""
     complainant_address: str = Field(default="", max_length=300)
     subject_property_address: str = Field(default="", max_length=300)
     subject_person_name: str = Field(default="", max_length=200)
@@ -52,8 +51,6 @@ class ComplaintCreateIn(BaseModel):
     latitude: float | None = Field(default=None, ge=-90.0, le=90.0, allow_inf_nan=False)
     longitude: float | None = Field(default=None, ge=-180.0, le=180.0, allow_inf_nan=False)
 
-    _validate_email = field_validator("complainant_email")(validate_email_field)
-    _validate_phone = field_validator("complainant_phone")(validate_phone_field)
 
     _check_finite_coord = field_validator("latitude", "longitude")(check_finite_coord)
 
@@ -113,12 +110,11 @@ class WorkOrderIn(BaseModel):
     assigned_crew: str = Field(default="", max_length=200)
     estimated_cost: str = Field(default="", max_length=64)
     reporter_name: str = Field(default="", max_length=200)
-    reporter_email: str = Field(default="", max_length=254)
+    reporter_email: Email = ""
     source_complaint_id: int | None = None
     latitude: float | None = Field(default=None, ge=-90.0, le=90.0, allow_inf_nan=False)
     longitude: float | None = Field(default=None, ge=-180.0, le=180.0, allow_inf_nan=False)
 
-    _validate_email = field_validator("reporter_email")(validate_email_field)
 
     _check_finite_coord = field_validator("latitude", "longitude")(check_finite_coord)
 
@@ -142,11 +138,10 @@ class PublicWorkOrderIn(BaseModel):
     location: str = Field(default="", max_length=300)
     description: str = Field(..., max_length=5000)
     reporter_name: str = Field(default="", max_length=200)
-    reporter_email: str = Field(default="", max_length=254)
+    reporter_email: Email = ""
     latitude: float | None = Field(default=None, ge=-90.0, le=90.0, allow_inf_nan=False)
     longitude: float | None = Field(default=None, ge=-180.0, le=180.0, allow_inf_nan=False)
 
-    _validate_email = field_validator("reporter_email")(validate_email_field)
 
     _check_finite_coord = field_validator("latitude", "longitude")(check_finite_coord)
 

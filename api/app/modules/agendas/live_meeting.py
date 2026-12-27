@@ -22,19 +22,18 @@ from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import HTMLResponse
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field
 
+from ...bounded_types import Email, Phone
 from ...civic_time import clock_in_words
 from ...dates import in_words
 from ...audit import record_audit
 from ...confirm_pages import email_link_page
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import current_user
-from ...email_addresses import validate_optional_email
 from ...field_errors import field_error
 from ...db import pool
 from ...mail import email_base_url, send_direct_email, send_notification_email
-from ...phone_numbers import validate_phone_field
 from ...public_limits import client_key, may_email_staff
 from ...public_names import comment_display_name, public_author_name
 from ...rate_limit import check_public_confirm_email_rate_limit, get_client_ip
@@ -52,17 +51,11 @@ class PublicSpeakerIn(BaseModel):
     agenda_item_id: int | None = None
     speaker_name: str = Field(..., min_length=1, max_length=140)
     organization: str = Field("", max_length=160)
-    email: str = Field("", max_length=200)
-    phone: str = Field("", max_length=60)
+    email: Email = ""
+    phone: Phone = ""
     stance: Literal["in_favor", "opposed", "neutral"] = "neutral"
     topic_note: str = Field("", max_length=500)
 
-    @field_validator("email")
-    @classmethod
-    def _check_email(cls, v: str) -> str:
-        return validate_optional_email(v)
-
-    _check_phone = field_validator("phone")(validate_phone_field)
 
 
 class StaffSpeakerIn(PublicSpeakerIn):

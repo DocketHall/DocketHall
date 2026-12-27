@@ -23,6 +23,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from psycopg import sql
 from pydantic import BaseModel, Field
 
+from ..bounded_types import Email, ListedPhone
 from ..rows import Conn
 from ..audit import record_audit
 from ..auth.config import require_not_demo_mode
@@ -42,8 +43,8 @@ class PdfAccessibilitySettingsIn(BaseModel):
     compliance_date: str | None = Field(None, max_length=10)
     contact_name: str | None = Field(None, max_length=160)
     contact_title: str | None = Field(None, max_length=160)
-    contact_phone: str | None = Field(None, max_length=40)
-    contact_email: str | None = Field(None, max_length=240)
+    contact_phone: ListedPhone | None = None
+    contact_email: Email | None = None
     remediation_target: str | None = Field(None, max_length=200)
 
 

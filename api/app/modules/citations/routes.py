@@ -17,16 +17,15 @@
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field
 
+from ...bounded_types import Email, Phone
 from ... import mail
 from ...db import pool
-from ...email_addresses import validate_email_field
 from ...field_errors import field_error
 from ...payments.bill_queries import contest_bill
 from ...payments.bills import load_verified_public_bill, row_to_bill
 from ...payments.models import PublicBillOut
-from ...phone_numbers import validate_phone_field
 from ...rate_limit import check_public_confirm_email_rate_limit
 from ...registry import require_public_card_enabled
 from .queries import was_contested
@@ -38,11 +37,9 @@ class ContestCitationIn(BaseModel):
     reference_number: str = Field(..., max_length=64)
     verify: str = Field(default="", max_length=64)
     reason: str = Field(default="", max_length=2000)
-    contact_email: str = Field(default="", max_length=254)
-    contact_phone: str = Field(default="", max_length=40)
+    contact_email: Email = ""
+    contact_phone: Phone = ""
 
-    _validate_contact_email = field_validator("contact_email")(validate_email_field)
-    _validate_contact_phone = field_validator("contact_phone")(validate_phone_field)
 
 
 @router.post("/public/bills/contest", dependencies=[Depends(require_public_card_enabled("citations"))], response_model=PublicBillOut, response_model_exclude_unset=True)

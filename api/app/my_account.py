@@ -26,15 +26,14 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field, field_validator
 
+from .bounded_types import Email, Phone
 from .paging import Limit, Offset, cut_pages
 from .audit import record_audit
 from .auth.sessions import verify_recent_reauth_for_user, issue_email_verification_token, require_authenticated
 from .auth.config import require_not_demo_mode
 from .auth.session_queries import drop_verification_tokens, verification_waiting
 from .user_queries import drop_reset_tokens
-from .email_addresses import validate_optional_email
 from .crypto import decrypt_secret
-from .phone_numbers import validate_phone_field
 from .db import pool
 from .module_answers import answer_of
 from .module_parts import AccountItem, AccountPage
@@ -51,12 +50,11 @@ router = APIRouter(prefix="/api/my-account", tags=["my-account"])
 
 
 class ProfileUpdateIn(BaseModel):
-    email: str | None = Field(None, max_length=254)
+    email: Email | None = None
     first_name: str | None = Field(None, max_length=100)
     last_name: str | None = Field(None, max_length=100)
-    phone: str | None = Field(None, max_length=40)
+    phone: Phone | None = None
 
-    _phone = field_validator("phone")(validate_phone_field)
 
 
 def _filled(value: str) -> str:
@@ -110,12 +108,7 @@ def update_my_profile(body: ProfileUpdateIn, request: Request, user: dict = Depe
     if not body.model_dump(exclude_none=True):
         raise HTTPException(status_code=400, detail="No profile fields to update")
     user_id = _own_account(user)
-    new_email: str | None = None
-    if body.email is not None:
-        try:
-            new_email = validate_optional_email(body.email or "")
-        except ValueError as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
+    new_email = body.email
     new_first = body.first_name.strip() if body.first_name is not None else None
     new_last = body.last_name.strip() if body.last_name is not None else None
 

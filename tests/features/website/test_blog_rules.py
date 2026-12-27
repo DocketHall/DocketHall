@@ -73,16 +73,11 @@ class BlogRulesTests(unittest.TestCase):
         self.assertIsNone(detect_safe_image_type(b"<html><script>alert(1)</script></html>"))
 
     def test_comment_validation(self):
-        name, email, body = validate_comment_input("  Jane Doe  ", "JANE@Example.COM ", " Great post! ")
-        self.assertEqual((name, email, body), ("Jane Doe", "jane@example.com", "Great post!"))
-        name2, email2, _ = validate_comment_input("Bob", "", "Hello residents")
-        self.assertEqual((name2, email2), ("Bob", ""))
+        self.assertEqual(validate_comment_input("  Jane Doe  ", " Great post! "), ("Jane Doe", "Great post!"))
         with self.assertRaises(ValueError):
-            validate_comment_input("", "", "Valid body")
+            validate_comment_input("", "Valid body")
         with self.assertRaises(ValueError):
-            validate_comment_input("Bob", "not-an-email", "Valid body")
-        with self.assertRaises(ValueError):
-            validate_comment_input("Bob", "", "x")
+            validate_comment_input("Bob", "x")
 
     def test_build_rss_xml(self):
         xml_str = build_rss_xml(

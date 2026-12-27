@@ -24,7 +24,6 @@ from psycopg.types.json import Jsonb
 
 from ... import mail
 from ...audit import record_audit
-from ...email_addresses import checked_email
 from ...db import pool
 from ...money import format_dollars, read_cents
 from ...payable import LateFeeRule
@@ -36,7 +35,7 @@ from ...payments.schema import normalize_date
 from ...rows import Conn, Row
 from . import queries
 from .balances import BACKWARDS_READING, dropped_debt_message, drops_debt
-from .common import _BAD_EMAIL, to_decimal, row_to_account, row_to_settings
+from .common import to_decimal, row_to_account, row_to_settings
 from .models import GenerateBillIn, MeterReadingIn
 from .rates import LineItemOverrideIn, late_fee_label, late_fee_on, RatesMissing, calculate_utility_charges, rates_note
 
@@ -86,7 +85,7 @@ def _customer(body: GenerateBillIn, account: dict | None, settings: dict) -> _Cu
     customer = _Customer(
         account_number=typed_or_stored(body.account_number, "account_number").upper(),
         name=typed_or_stored(body.customer_name, "customer_name"),
-        email=checked_email(typed_or_stored(body.customer_email, "customer_email"), _BAD_EMAIL),
+        email=typed_or_stored(body.customer_email, "customer_email"),
         mailing_address_line1=typed_or_stored(body.mailing_address_line1, "mailing_address_line1"),
         mailing_address_line2=typed_or_stored(body.mailing_address_line2, "mailing_address_line2"),
         service_address=typed_or_stored(body.service_address, "service_address"),

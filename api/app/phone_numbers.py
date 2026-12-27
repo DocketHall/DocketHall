@@ -13,7 +13,7 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Checks on email addresses that people type: one, or a list to forward to."""
+"""Checks on phone numbers: one that a person gives for themselves, and one that the city publishes."""
 from __future__ import annotations
 
 import re
@@ -39,6 +39,9 @@ def validate_optional_phone(raw: str) -> str:
     return clean
 
 
-def validate_phone_field(value: str | None) -> str | None:
-    """`validate_optional_phone` for a request model: `field_validator("phone")(validate_phone_field)`."""
-    return None if value is None else validate_optional_phone(value)
+def validate_listed_phone(raw: str) -> str:
+    """An optional number the city publishes. It may be short, such as 911, or spelled, such as 555-FOR-HELP."""
+    clean = (raw or "").strip()
+    if clean and sum(ch.isdigit() for ch in clean) < 3:
+        raise ValueError(PHONE_ERROR)
+    return clean

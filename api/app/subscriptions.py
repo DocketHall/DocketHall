@@ -26,12 +26,12 @@ from typing import Annotated
 from urllib.parse import urlencode
 from pydantic import BaseModel, Field
 
+from .bounded_types import Email, Phone
 from .env import settings as env_settings
 from .audit import record_audit
 from .auth.roles import has_permission
 from .auth.config import is_demo_mode, require_not_demo_mode
 from .auth.sessions import require_admin, require_permission
-from .email_addresses import validate_optional_email
 from .confirm_pages import email_link_page
 from .rate_limit import check_public_confirm_email_rate_limit
 from .db import pool
@@ -209,9 +209,9 @@ def _queue_topic(conn: Conn, topic: str, module_id: str, subject: str, body: str
 
 
 class SubscribeIn(BaseModel):
-    email: str = Field(..., max_length=254)
+    email: Email
     topics: list[Annotated[str, Field(max_length=500)]] = Field(..., max_length=20)
-    phone: str = Field(default="", max_length=32)
+    phone: Phone = ""
     sms_enabled: bool = False
 
 
@@ -219,16 +219,6 @@ class SubscribeIn(BaseModel):
 def list_public_topics():
     enabled = set(get_enabled_module_ids())
     return {"topics": [t for t in _topic_answers(_topics()) if t["module_id"] in enabled]}
-
-
-def _subscriber_address(raw: str) -> str:
-    try:
-        email = validate_optional_email(raw).lower()
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail="Please enter a valid email address") from exc
-    if not email:
-        raise HTTPException(status_code=400, detail="Please enter a valid email address")
-    return email
 
 
 def _chosen_topics(topics: list[str]) -> list[str]:
@@ -328,10 +318,11 @@ def _subscribe_answer(email: str, count: int, email_sent: bool, held_back: bool)
 
 @router.post("/subscribe", response_model=SubscribeOut, response_model_exclude_unset=True)
 def subscribe(body: SubscribeIn):
-    email = _subscriber_address(body.email)
+    email = body.email.lower()
+    if not email:
+        raise field_error("Please enter a valid email address", "email")
     chosen = _chosen_topics(body.topics)
-    phone = re.sub(r"[^0-9+]", "", (body.phone or "").strip())[:24]
-    subs, has_smtp = _save_unconfirmed(email, chosen, phone)
+    subs, has_smtp = _save_unconfirmed(email, chosen, re.sub(r"[^0-9+]", "", body.phone))
 
     base = email_base_url() if has_smtp else ""
     can_mail = bool(has_smtp and base)

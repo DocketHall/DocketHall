@@ -16,10 +16,9 @@
 """What the notice endpoints accept."""
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field
 
-from ....email_addresses import validate_email_field
-from ....phone_numbers import validate_phone_field
+from ....bounded_types import Email, Phone
 
 
 class NoticeIn(BaseModel):
@@ -61,10 +60,8 @@ class NoticePatch(BaseModel):
 
 class NoticeResponseIn(BaseModel):
     applicant_name: str = Field(..., max_length=200)
-    applicant_email: str = Field(default="", max_length=254)
-    applicant_phone: str = Field(default="", max_length=40)
+    applicant_email: Email = ""
+    applicant_phone: Phone = ""
     organization: str = Field(default="", max_length=200)
     cover_note: str = Field(default="", max_length=5000)
 
-    _validate_email = field_validator("applicant_email")(validate_email_field)
-    _validate_phone = field_validator("applicant_phone")(validate_phone_field)

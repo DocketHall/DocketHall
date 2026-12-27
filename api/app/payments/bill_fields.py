@@ -21,7 +21,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from ..email_addresses import validate_email_field
+from ..bounded_types import Email
 from ..field_errors import field_error
 from ..money import format_cents, parse_fee_cents, read_cents
 
@@ -78,7 +78,7 @@ class BillIn(BaseModel):
     bill_type: BillType = "utility"
     account_number: str = Field(default="", max_length=64)
     payer_name: str = Field(default="", max_length=160)
-    payer_email: str = Field(default="", max_length=254)
+    payer_email: Email = ""
     service_address: str = Field(default="", max_length=240)
     description: str = Field(default="", max_length=500)
     amount_due: str = Field(default="", max_length=32)
@@ -89,14 +89,13 @@ class BillIn(BaseModel):
     # Whether to email the payer now. Left out, every bill is emailed but a utility bill, which staff release.
     send_email: bool | None = None
 
-    _validate_payer_email = field_validator("payer_email")(validate_email_field)
 
 
 class BillPatchIn(BaseModel):
     bill_type: BillType | None = None
     account_number: str | None = Field(default=None, max_length=64)
     payer_name: str | None = Field(default=None, max_length=160)
-    payer_email: str | None = Field(default=None, max_length=254)
+    payer_email: Email | None = None
     service_address: str | None = Field(default=None, max_length=240)
     description: str | None = Field(default=None, max_length=500)
     amount_due: str | None = Field(default=None, max_length=32)
@@ -112,7 +111,6 @@ class BillPatchIn(BaseModel):
     gl_account_code: str | None = Field(default=None, max_length=64)
     line_items: list[BillLineItemIn] | None = Field(default=None, max_length=100)
 
-    _validate_payer_email = field_validator("payer_email")(validate_email_field)
 
 
 _PUBLIC_SAFE_META_KEYS = {

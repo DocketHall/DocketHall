@@ -22,6 +22,7 @@ from typing import Annotated, Literal
 from fastapi import HTTPException
 from pydantic import BaseModel, Field
 
+from ....bounded_types import Email
 from .queries import first_category_id as first_category_id  # The assistant imports it from here.
 from .rules import compute_post_status, effective_comment_policy, post_included_in_rss
 from ....public_names import public_author_name, public_byline
@@ -97,7 +98,7 @@ class PostPatch(BaseModel):
 
 class CommentIn(BaseModel):
     author_name: str = Field(..., max_length=120)
-    author_email: str = Field(default="", max_length=254)
+    author_email: Email = ""
     body: str = Field(..., max_length=4000)
     website: str = Field(default="", max_length=200)
 

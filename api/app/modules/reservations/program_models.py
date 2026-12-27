@@ -18,10 +18,9 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field
 
-from ...email_addresses import validate_optional_email
-from ...phone_numbers import validate_phone_field
+from ...bounded_types import Email, Phone
 
 
 class ProgramIn(BaseModel):
@@ -62,19 +61,13 @@ class PublicProgramRegisterIn(BaseModel):
     participant_name: str = Field("", max_length=160)
     participant_age: str = Field("", max_length=40)
     guardian_name: str = Field("", max_length=160)
-    contact_email: str = Field("", max_length=254)
-    contact_phone: str = Field("", max_length=60)
+    contact_email: Email = ""
+    contact_phone: Phone = ""
     emergency_contact: str = Field("", max_length=200)
     notes: str = Field("", max_length=2000)
     # Sent alone, from an emailed link, to confirm an earlier registration in this program.
     confirm_token: str = Field("", max_length=100)
 
-    _validate_phone = field_validator("contact_phone")(validate_phone_field)
-
-    @field_validator("contact_email")
-    @classmethod
-    def _check_contact_email(cls, v: str) -> str:
-        return validate_optional_email(v)
 
 
 class RegistrationPatch(BaseModel):

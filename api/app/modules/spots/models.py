@@ -18,11 +18,9 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field
 
-from ...email_addresses import validate_optional_email
-from ...bounded_types import EmailStr, NameStr, ShortStr, TextStr
-from ...phone_numbers import validate_phone_field
+from ...bounded_types import Email, NameStr, Phone, ShortStr, TextStr
 from ...reserve_links import LINK_NAME_MAX
 
 MAX_SPOTS_PER_ORDER = 50
@@ -115,15 +113,9 @@ class PeriodIn(BaseModel):
 
 class BuyerIn(BaseModel):
     name: str = Field(..., min_length=1, max_length=200)
-    email: EmailStr = ""
-    phone: ShortStr = ""
+    email: Email = ""
+    phone: Phone = ""
 
-    @field_validator("email")
-    @classmethod
-    def _email(cls, v: str) -> str:
-        return validate_optional_email(v)
-
-    _phone = field_validator("phone")(validate_phone_field)
 
 
 class HoldIn(BuyerIn):
