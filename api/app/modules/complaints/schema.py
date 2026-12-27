@@ -27,7 +27,6 @@ from ...civic_time import city_today
 from ...rows import Conn, returned_row
 
 
-MAX_COMPLAINT_DOC_BYTES = 25 * 1024 * 1024
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 VALID_CHANNELS = {"written", "oral", "anonymous"}
 VALID_STATUSES = {

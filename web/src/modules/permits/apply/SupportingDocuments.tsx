@@ -22,7 +22,8 @@ import DocumentChecklist from '../DocumentChecklist.jsx';
 import { documentChecklist } from './missingDocuments.js';
 import type { ChecklistItem, PermitUse } from '../detailTypes.js';
 import type { ApplicationForm } from './useApplicationFields.js';
-import { UPLOAD_TYPES } from '../../../core/uploadTypes.js';
+import FileInput from '../../../core/FileInput.jsx';
+import { useSizeCheck } from '../../../core/uploadKinds.js';
 
 export default function SupportingDocuments({ form, selectedUse }: { form: ApplicationForm; selectedUse?: PermitUse | null }) {
   const { queuedDocs, setQueuedDocs, draftDocs, performedBy, contractorCheck } = form;
@@ -30,8 +31,9 @@ export default function SupportingDocuments({ form, selectedUse }: { form: Appli
   const [docCategory, setDocCategory] = useState('Certificate of Insurance');
   const [dropActive, setDropActive] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const withinSize = useSizeCheck('permit_document');
 
-  const addFiles = (files: FileList | null | undefined) => {
+  const addFiles = (files: FileList | File[] | null) => {
     const list = Array.from(files || []);
     if (!list.length) return;
     setQueuedDocs(prev => [...prev, ...list.map(file => ({ file, category: docCategory }))]);
@@ -57,10 +59,9 @@ export default function SupportingDocuments({ form, selectedUse }: { form: Appli
       </Field>
       <div>
         <button type="button" className="btn sm" onClick={() => fileRef.current?.click()}>Select Files</button>
-        <input
+        <FileInput
           ref={fileRef}
-          type="file"
-          accept={UPLOAD_TYPES.permitDocument}
+          kind="permit_document"
           multiple
           hidden
           onChange={(e) => { addFiles(e.target.files); e.target.value = ''; }}
@@ -70,7 +71,7 @@ export default function SupportingDocuments({ form, selectedUse }: { form: Appli
         className={`drop-zone${dropActive ? ' file-drag-over' : ''}`}
         onDragOver={(e) => { e.preventDefault(); setDropActive(true); }}
         onDragLeave={() => setDropActive(false)}
-        onDrop={(e) => { e.preventDefault(); setDropActive(false); addFiles(e.dataTransfer?.files); }}
+        onDrop={(e) => { e.preventDefault(); setDropActive(false); addFiles(withinSize(e.dataTransfer?.files)); }}
       >
         Drag &amp; drop supporting documents here (tagged as &ldquo;{docCategory}&rdquo;)
       </div>

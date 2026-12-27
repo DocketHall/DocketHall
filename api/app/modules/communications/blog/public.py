@@ -23,7 +23,7 @@ from fastapi.responses import Response
 from psycopg import sql
 
 from ....search_words import each_word
-from ....storage import StoredFileResponse, open_stored_file
+from ....storage import WEB_PICTURE, open_stored_file, StoredFileResponse
 from ....auth.sessions import current_user
 from ....auth.roles import has_permission
 from ....images import detect_safe_image_type
@@ -37,7 +37,6 @@ from ....registry import require_public_card_enabled
 from ....mail import get_app_base_url, send_notification_email
 from .answers import PublicBlogOut, PublicBlogPostPageOut, SubmittedBlogCommentOut
 
-_MAX_IMAGE_BYTES = 10 * 1024 * 1024
 _SAFE_FILE_RE = re.compile(r"[^A-Za-z0-9._-]+")
 _MAX_COMMENTS_PER_POST = 500
 _MAX_COMMENTS_PER_VISITOR_AN_HOUR = 30  # people at a library or City Hall share one address
@@ -286,7 +285,7 @@ def _serve_blog_image(key: str, filename: str, is_visible: bool, request: Reques
         if not user or not has_permission(user, "blog.manage"):
             raise HTTPException(status_code=404, detail="Image not found")
     stored = open_stored_file(
-        key, _MAX_IMAGE_BYTES, missing="Image not found in storage", too_large="Image exceeds size limit"
+        key, WEB_PICTURE.max_bytes, missing="Image not found in storage", too_large="Image exceeds size limit"
     )
     detected = detect_safe_image_type(stored.head)
     media = detected[1] if detected else "application/octet-stream"

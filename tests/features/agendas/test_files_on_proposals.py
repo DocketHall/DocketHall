@@ -25,6 +25,7 @@ from tests.support.agendas import get_agenda, make_agenda
 from tests.support.complaints import staff
 from tests.support.payments import ok, sql
 from tests.support.questions import agree
+from tests.support.uploads import EMPTY, refusal
 from tests.support.website import audits, outgoing_mail, read_stored, stored
 
 URL = "/api/agendas/council/submissions"
@@ -113,7 +114,7 @@ def test_deciding_one_late_file_leaves_the_others_waiting(admin_client, member, 
 
 def test_an_empty_file_is_refused(member, proposal):
     refused = attach(member, proposal, "empty.txt", b"")
-    assert (refused.status_code, refused.json()["detail"]) == (400, "Uploaded file is empty")
+    assert refusal(refused) == EMPTY
 
 
 def test_an_office_file_is_checked_like_a_pdf(admin_client, member, proposal):

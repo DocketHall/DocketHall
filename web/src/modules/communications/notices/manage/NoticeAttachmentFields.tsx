@@ -17,7 +17,7 @@
 
 import { IMAGE_FILE_RE } from './constants.js';
 import type { NoticesVm } from './useNoticeEditing.js';
-import { UPLOAD_TYPES } from '../../../../core/uploadTypes.js';
+import FileInput from '../../../../core/FileInput.jsx';
 
 export default function NoticeAttachmentFields({ vm }: { vm: NoticesVm }) {
   const { form, setForm, fileInputKey, handleFileChosen, pdfWarn, attachFile, storedFile, baseForm, editingId } = vm;
@@ -46,11 +46,10 @@ export default function NoticeAttachmentFields({ vm }: { vm: NoticesVm }) {
           onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, attachment_url: value })); }}
         />
         <label htmlFor="notice-file">Upload notice attachment</label>
-        <input
+        <FileInput
           key={fileInputKey}
           id="notice-file"
-          type="file"
-          accept={UPLOAD_TYPES.noticeFile}
+          kind="notice_file"
           className="help-text"
           onChange={handleFileChosen}
         />

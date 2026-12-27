@@ -118,7 +118,6 @@ def csv_download(filename: str, lines: Iterable[Iterable[Any]], *, log: Download
     return Response(("\ufeff" + buf.getvalue()).encode("utf-8"), media_type="text/csv; charset=utf-8", headers=headers)
 
 
-MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 MAX_UPLOAD_ROWS = 5000
 
 
@@ -132,13 +131,8 @@ def _decoded(raw: bytes) -> str:
 def read_csv_upload(raw: bytes) -> list[dict[str, str]]:
     """The rows of an uploaded file, trimmed, by their headings in small letters. The first is row 2 of the file.
 
-    Read ``MAX_UPLOAD_BYTES + 1`` bytes of the upload, so that a longer one is noticed without all of it in memory.
     What a cell means, such as an amount or a date, is for the caller to decide.
     """
-    if not raw:
-        raise HTTPException(status_code=400, detail="Uploaded CSV file is empty")
-    if len(raw) > MAX_UPLOAD_BYTES:
-        raise HTTPException(status_code=413, detail=f"CSV file exceeds {MAX_UPLOAD_BYTES // (1024 * 1024)} MB limit")
     reader = csv.DictReader(io.StringIO(_decoded(raw), newline=""))
     rows: list[dict[str, str]] = []
     try:

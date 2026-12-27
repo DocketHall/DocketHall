@@ -24,7 +24,7 @@ import RequiredMark from '../../core/RequiredMark.jsx';
 import UploadResult from './UploadResult.jsx';
 import type { UploadCheck as UploadCheckResult } from './types.js';
 import type { useUploadActions, useUploadState } from './useUpload.js';
-import { UPLOAD_TYPES } from '../../core/uploadTypes.js';
+import FileInput from '../../core/FileInput.jsx';
 
 type UploadProps = ReturnType<typeof useUploadState> & ReturnType<typeof useUploadActions>;
 
@@ -110,7 +110,7 @@ export default function UploadTab(props: UploadProps) {
         <FormError error={uploadError} fields={{ file: 'pdf-a11y-file', title: 'pdf-a11y-title' }} />
         <div>
           <label htmlFor="pdf-a11y-file" className="muted hint-label">PDF File<RequiredMark /></label>
-          <input id="pdf-a11y-file" ref={fileRef} type="file" accept={UPLOAD_TYPES.pdf} required onChange={handleFileSelected} className="w-full" />
+          <FileInput id="pdf-a11y-file" ref={fileRef} kind="pdf_to_check" required onChange={handleFileSelected} className="w-full" />
         </div>
 
         <div role="status" className="muted small-text">{uploadChecking ? 'Running automatic checks…' : ''}</div>

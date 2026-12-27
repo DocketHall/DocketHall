@@ -27,10 +27,11 @@ from pypdf.generic import ArrayObject, DictionaryObject, NameObject, NumberObjec
 
 from app.pdf.check_tags import analyze_structure
 from app.pdf.ua import render_pdf_ua
-from app.pdf_accessibility import remediate, stored_files
+from app.pdf_accessibility import remediate
 from tests.support.integrations import stored
 from tests.support.payments import ok, sql
 from tests.support.questions import agree
+from tests.support.uploads import limit_size
 
 SIGNED = "has a digital signature"
 
@@ -151,12 +152,12 @@ def test_a_stored_signed_file_stays_as_it_is(admin_client):
     assert sql("SELECT count(*) FROM pdf_original_versions")[0] == 0
 
 
-@pytest.mark.parametrize(("limit", "message"), [(100, "Stored PDF exceeds"), (len(titled("")), "repaired file would be over")])
+@pytest.mark.parametrize(("limit", "message"), [(100, "Stored PDF exceeds"), (len(titled("")), "repaired file would not be")])
 def test_a_stored_file_too_large_to_repair_is_refused_without_a_question(admin_client, monkeypatch, limit, message):
     number = ok(agree(admin_client, "POST", "/api/notices", json={"title": "Agreement", "body": "Text"}), 201)["id"]
     ok(agree(admin_client, "POST", f"/api/notices/{number}/attachment", files={"file": ("a.pdf", titled(""), "application/pdf")},
              reason="A test run"))
-    monkeypatch.setattr(stored_files, "MAX_PDF_BYTES", limit)
+    limit_size(monkeypatch, "PDF_TO_CHECK", limit)
     refused = admin_client.post("/api/pdf/audit/remediate", json={"source_type": "notice", "source_id": number})
     assert refused.status_code == 413 and message in refused.json()["detail"]
 
@@ -167,10 +168,19 @@ def test_an_empty_signature_field_does_not_stop_a_repair():
 
 
 def test_a_repair_that_would_pass_the_size_limit_changes_nothing(monkeypatch):
-    monkeypatch.setattr(stored_files, "MAX_PDF_BYTES", 100)
+    limit_size(monkeypatch, "PDF_TO_CHECK", 100)
     with pytest.raises(HTTPException) as refused:
         remediate.remediate_pdf_bytes(titled(""), title="Agreement")
     assert refused.value.status_code == 413
+
+
+def test_a_repair_exactly_at_the_size_limit_is_kept(monkeypatch):
+    pdf = titled("")
+    run = remediate._run_repair_job
+    repaired = run("update_details", pdf, title="Agreement", language="", fallback_title="")
+    monkeypatch.setattr(remediate, "_run_repair_job", lambda job, *a, **kw: repaired if job == "update_details" else run(job, *a, **kw))
+    limit_size(monkeypatch, "PDF_TO_CHECK", len(repaired[1]))
+    assert remediate.remediate_pdf_bytes(pdf, title="Agreement")[0] == repaired[1]
 
 
 @pytest.mark.parametrize(("own", "used"), [("Water rate hearing", "Water rate hearing"), ("Microsoft Word - a.docx", "scan_0042.pdf"), ("", "scan_0042.pdf")])

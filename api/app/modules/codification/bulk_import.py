@@ -26,6 +26,7 @@ from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
 from ...db import pool
+from ...storage import CODE_IMPORT, CODE_PDF
 from .import_matching import resolve_target_chapter
 from .import_reading import (
     MAX_IMPORT_FILES,
@@ -38,7 +39,7 @@ from .import_reading import (
     use_reviewed_tree,
 )
 from .import_saving import commit_chapters_tree, new_stats, public_stats, source_pdfs
-from .schema import MAX_CODE_PDF_BYTES, MAX_ZIP_UNCOMPRESSED_BYTES, _SAFE_FILENAME_RE
+from .schema import MAX_ZIP_UNCOMPRESSED_BYTES, _SAFE_FILENAME_RE
 from ...ask_first import MIN_REASON
 from ...field_errors import field_error
 from .questions import ask_to_import
@@ -72,7 +73,7 @@ async def _read_uploads(files: list[UploadFile]) -> list[tuple[str, str, bytes]]
     for up in files:
         orig_label = (up.filename or "upload.pdf").strip() or "upload.pdf"
         safe_fname = _SAFE_FILENAME_RE.sub("_", orig_label) or "upload.pdf"
-        raw = await up.read(MAX_ZIP_UNCOMPRESSED_BYTES + 1 if orig_label.lower().endswith(".zip") else MAX_CODE_PDF_BYTES + 1)
+        raw = await up.read((CODE_IMPORT if orig_label.lower().endswith(".zip") else CODE_PDF).max_bytes + 1)
         cumulative_raw_bytes += len(raw)
         if cumulative_raw_bytes > MAX_ZIP_UNCOMPRESSED_BYTES:
             raise HTTPException(status_code=413, detail="Uploaded files exceed maximum cumulative import size limit")

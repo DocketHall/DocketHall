@@ -23,6 +23,7 @@ import pytest
 from app import storage
 from tests.support.agendas import make_agenda
 from tests.support.payments import make_permit, sql
+from tests.support.uploads import limit_size
 from tests.support.website import overwrite_stored
 
 TEXT = b"Minutes of the city council. " * 20_000
@@ -126,14 +127,12 @@ def test_a_file_that_is_not_what_it_says_is_only_downloaded(anon_client):
 
 
 def test_a_missing_or_oversized_file_is_refused(anon_client, monkeypatch):
-    from app.modules.records import files
-
     url, *_ = _record()
     assert anon_client.get(url).status_code == 404
     overwrite_stored("big", PDF)
-    monkeypatch.setattr(files, "MAX_REPO_FILE_BYTES", len(PDF) - 1)
+    limit_size(monkeypatch, "RECORD_FILE", len(PDF) - 1)
     assert anon_client.get(url).status_code == 413
-    monkeypatch.setattr(files, "MAX_REPO_FILE_BYTES", len(PDF))
+    limit_size(monkeypatch, "RECORD_FILE", len(PDF))
     assert anon_client.get(url).status_code == 200
 
 

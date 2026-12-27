@@ -23,6 +23,7 @@ import threading
 
 from fastapi import HTTPException
 
+from ..env import settings as env_settings
 
 _ACTIVE_TEXT_MARKERS = (
     b"<html",
@@ -64,35 +65,79 @@ def safe_inline_media_type(data: bytes, declared_ctype: str) -> tuple[str, str]:
     return ("application/octet-stream", "attachment")
 
 
-class UploadKind:
-    """The files that one kind of upload takes, and what is said about any other."""
+_MIB = 1024 * 1024
 
-    def __init__(self, *exts: str) -> None:
+
+class UploadKind:
+    """The files that one kind of upload takes, how large they may be, and what is said about any other."""
+
+    def __init__(self, *exts: str, max_bytes: int, not_offered: tuple[str, ...] = ()) -> None:
         self.exts = exts
+        self.max_bytes = max_bytes
+        # Taken only to say what to send instead (document_privacy.py).
+        self.not_offered = not_offered
+
+    @staticmethod
+    def _names(exts: list[str]) -> str:
+        names = [ext[1:].upper() for ext in exts if ext != ".jpeg"]
+        return f"{', '.join(names[:-1])} or {names[-1]}" if len(names) > 1 else names[0]
 
     @property
     def refusal(self) -> str:
-        names = [ext[1:].upper() for ext in self.exts if ext != ".jpeg"]
-        return f"Send a {', '.join(names[:-1])} or {names[-1]} file" if len(names) > 1 else f"Send a {names[0]} file"
+        return f"Send a {self._names(list(self.exts))} file"
+
+    @property
+    def size(self) -> str:
+        return f"{self.max_bytes // _MIB} MB or smaller"
+
+    @property
+    def too_large(self) -> str:
+        return f"The file must be {self.size}"
+
+    def for_the_browser(self) -> dict[str, str | int]:
+        """What a file box needs, to offer these files, say what it takes and refuse a larger one before it is sent."""
+        offered = [ext for ext in self.exts if ext not in self.not_offered]
+        return {
+            "accept": ",".join(offered), "types": self._names(offered), "size": self.size,
+            "max_bytes": self.max_bytes, "too_large": self.too_large,
+        }
 
 
 _PICTURES = (".png", ".jpg", ".jpeg", ".webp", ".gif")
 _GENERAL = (".pdf", *_PICTURES, ".heic", ".doc", ".docx", ".xls", ".xlsx", ".csv", ".txt")
 
-# The browser offers the same files: web/src/core/uploadTypes.ts, compared by tests/rules/test_upload_rules.py.
-ADDRESS_PROOF = UploadKind(".pdf", ".jpg", ".jpeg", ".png", ".webp", ".heic")
-AGENDA_FILE = UploadKind(".pdf", ".docx", ".xlsx", ".pptx", ".csv", ".png", ".jpg", ".jpeg", ".txt", ".md")
-COMPLAINT_FILE = UploadKind(*_GENERAL)
-CONTRACTOR_INSURANCE = UploadKind(".pdf", ".png", ".jpg", ".jpeg")
-NOTICE_FILE = UploadKind(".pdf", ".png", ".jpg", ".jpeg", ".webp", ".doc", ".docx", ".xls", ".xlsx", ".csv", ".txt")
-PDF_FILE = UploadKind(".pdf")
-PERMIT_DOCUMENT = UploadKind(*_GENERAL, ".dwg", ".dxf")
-RECORD_FILE = UploadKind(*_GENERAL, ".zip")
-SPOT_APPLICATION = UploadKind(".pdf", ".jpg", ".jpeg", ".png", ".webp", ".heic")
-WORK_ORDER_PHOTO = UploadKind(".jpg", ".jpeg", ".png", ".webp", ".heic")
+# The only list of what may be uploaded. Every file box of the web app gets its kind from here, by /api/branding.
+ADDRESS_PROOF = UploadKind(".pdf", ".jpg", ".jpeg", ".png", ".webp", ".heic", max_bytes=8 * _MIB)
+AGENDA_FILE = UploadKind(".pdf", ".docx", ".xlsx", ".pptx", ".csv", ".png", ".jpg", ".jpeg", ".txt", ".md", max_bytes=100 * _MIB)
+AGENDA_PDF = UploadKind(".pdf", max_bytes=100 * _MIB)
+BACKUP_ARCHIVE = UploadKind(".zip", ".enc", max_bytes=512 * _MIB)
+CAPTIONS = UploadKind(".vtt", max_bytes=2 * _MIB)
+CODE_IMPORT = UploadKind(".pdf", ".zip", max_bytes=100 * _MIB)
+CODE_PDF = UploadKind(".pdf", max_bytes=env_settings.max_code_pdf_bytes)
+COMPLAINT_FILE = UploadKind(*_GENERAL, max_bytes=25 * _MIB)
+# From residents: private details cannot be removed from these.
+COMPLAINT_EVIDENCE = UploadKind(*_GENERAL, max_bytes=25 * _MIB, not_offered=(".heic", ".doc", ".xls"))
+CONTRACTOR_INSURANCE = UploadKind(".pdf", ".png", ".jpg", ".jpeg", max_bytes=env_settings.max_permit_doc_bytes)
+NOTICE_FILE = UploadKind(
+    ".pdf", ".png", ".jpg", ".jpeg", ".webp", ".doc", ".docx", ".xls", ".xlsx", ".csv", ".txt", max_bytes=25 * _MIB,
+)
+PDF_TO_CHECK = UploadKind(".pdf", max_bytes=50 * _MIB)
+PERMIT_DOCUMENT = UploadKind(*_GENERAL, ".dwg", ".dxf", max_bytes=env_settings.max_permit_doc_bytes)
+RECORD_FILE = UploadKind(*_GENERAL, ".zip", max_bytes=env_settings.max_repo_file_bytes)
+SPOT_APPLICATION = UploadKind(".pdf", ".jpg", ".jpeg", ".png", ".webp", ".heic", max_bytes=8 * _MIB)
+SPREADSHEET = UploadKind(".csv", max_bytes=5 * _MIB)
+# A phone sends .jpg when .heic is not offered.
+WORK_ORDER_PHOTO = UploadKind(".jpg", ".jpeg", ".png", ".webp", ".heic", max_bytes=8 * _MIB, not_offered=(".heic",))
 # Pictures are known by their content, so a wrong file name does not matter.
-WEB_PICTURE = UploadKind(*_PICTURES)
-CITY_PICTURE = UploadKind(*_PICTURES, ".bmp", ".tif", ".tiff")
+WEB_PICTURE = UploadKind(*_PICTURES, max_bytes=10 * _MIB)
+CITY_LOGO = UploadKind(*_PICTURES, ".bmp", ".tif", ".tiff", max_bytes=5 * _MIB)
+CITY_BANNER = UploadKind(*_PICTURES, ".bmp", ".tif", ".tiff", max_bytes=10 * _MIB)
+
+
+def kinds_for_the_browser() -> dict[str, dict[str, str | int]]:
+    """Every kind, by its name in small letters."""
+    return {name.lower(): kind.for_the_browser() for name, kind in globals().items() if isinstance(kind, UploadKind)}
+
 
 _MEDIA_TYPES: dict[str, str] = {
     ".pdf": "application/pdf",

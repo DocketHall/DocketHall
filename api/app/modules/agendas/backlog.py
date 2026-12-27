@@ -36,9 +36,10 @@ from ...db import pool
 from ...pdf_accessibility import companions as pdf_companions
 from ...rows import Conn, Row, require_row, returned_row
 from ...storage import (
+    AGENDA_FILE,
     document_bucket,
     document_storage,
-    read_upload_limited,
+    read_upload,
     remove_storage_objects,
     safe_inline_media_type,
     staged_object,
@@ -67,7 +68,7 @@ from .models import (
     BacklogItemPatch,
     MoveItemIn,
 )
-from .schema import MAX_DOC_BYTES, _SAFE_NAME_RE
+from .schema import _SAFE_NAME_RE
 
 router = APIRouter()
 
@@ -313,9 +314,7 @@ async def upload_backlog_document(
     user: dict = Depends(get_staff_user),
 ):
     require_not_demo_mode("Uploading backlog documents")
-    data = await read_upload_limited(file, MAX_DOC_BYTES, "100 MB")
-    if not data:
-        raise HTTPException(status_code=400, detail="Uploaded file is empty")
+    data = await read_upload(file, AGENDA_FILE)
     safe_name, content_type = await run_in_threadpool(validate_doc, file.filename or "", data)
     doc_title = title.strip() or safe_name
     digest = hashlib.sha256(data).hexdigest()

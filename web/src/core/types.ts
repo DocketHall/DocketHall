@@ -20,6 +20,8 @@
  * folder's types.ts. See docs/TYPESCRIPT.md.
  */
 
+import type { UploadKinds } from './uploadKinds.js';
+
 /**
  * A value parsed from JSON that nothing has checked, typed as loosely as Response.json() itself. For answers
  * whose shape varies; where the route's answer is known, name its interface instead.
@@ -93,6 +95,7 @@ export interface BrandingAnswer {
   city_title: string;
   city_timezone: string;
   city_timezone_effective: string;
+  upload_kinds: UploadKinds;
   has_city_logo: boolean;
   has_hero_image: boolean;
   alert_enabled: boolean;

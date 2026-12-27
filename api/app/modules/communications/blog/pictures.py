@@ -34,10 +34,9 @@ from ....file_use import remove_unused_files
 from ....db import pool
 from ....images import clean_picture
 from ....rows import Conn, require_row
-from ....storage import document_bucket, document_storage, staged_object
+from ....storage import WEB_PICTURE, document_bucket, document_storage, read_upload, staged_object
 from ....tenancy import tenant_object_key
 
-_MAX_BYTES = 10 * 1024 * 1024
 _SAFE_FILE_RE = re.compile(r"[^A-Za-z0-9._-]+")
 
 
@@ -50,9 +49,7 @@ class Picture(NamedTuple):
 
 async def read_picture(file: UploadFile, prefix: str) -> Picture:
     """An uploaded picture without its metadata, and where to store it."""
-    raw = await file.read(_MAX_BYTES + 1)
-    if not raw or len(raw) > _MAX_BYTES:
-        raise HTTPException(status_code=400, detail="Image must be non-empty and under 10 MB")
+    raw = await read_upload(file, WEB_PICTURE)
     ext, media_type, data = await run_in_threadpool(clean_picture, raw)
     filename = _SAFE_FILE_RE.sub("_", os.path.basename(file.filename or f"image.{ext}")) or f"image.{ext}"
     return Picture(tenant_object_key(f"{prefix}/{uuid.uuid4().hex[:12]}-{filename}"), filename, media_type, data)

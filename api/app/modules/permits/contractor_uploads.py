@@ -27,14 +27,12 @@ from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...civic_time import city_today
 from ...db import pool
-from ...env import settings as env_settings
 from ...rows import Conn, Row, returned_row
-from ...storage import CONTRACTOR_INSURANCE, document_bucket, document_storage, staged_object, validate_document_upload
+from ...storage import CONTRACTOR_INSURANCE, document_bucket, document_storage, read_upload, staged_object, validate_document_upload
 from ...tenancy import tenant_object_key
 from .contractor_changes import refuse_barred_contractor, save_contractor, sync_contractor_active_coi
 from .contractors import _CONTRACTOR_COLS, attach_contractor_documents, row_to_contractor
 
-MAX_PERMIT_DOC_BYTES = env_settings.max_permit_doc_bytes
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 
 def _lock_contractor_for_upload(conn: Conn, contractor_id: int, *, max_docs: int | None, reject_suspended: bool) -> None:
@@ -88,11 +86,7 @@ async def store_contractor_document(
     reject_suspended: bool = False,
 ) -> dict:
     require_not_demo_mode("Uploading contractor documents")
-    data = await file.read(MAX_PERMIT_DOC_BYTES + 1)
-    if not data:
-        raise HTTPException(status_code=400, detail="Empty file")
-    if len(data) > MAX_PERMIT_DOC_BYTES:
-        raise HTTPException(status_code=413, detail=f"File exceeds {MAX_PERMIT_DOC_BYTES // (1024 * 1024)} MB limit")
+    data = await read_upload(file, CONTRACTOR_INSURANCE)
     orig_name = os.path.basename(file.filename or "coi.pdf")
     safe_name = _SAFE_FILENAME_RE.sub("_", orig_name) or "coi.pdf"
     ctype = await run_in_threadpool(validate_document_upload, orig_name, data, kind=CONTRACTOR_INSURANCE)

@@ -26,7 +26,7 @@ import FormError from '../../core/FormError.jsx';
 import ContractorProfileFields from './ContractorProfileFields.jsx';
 import ContractorRegistrationStatus from './ContractorRegistrationStatus.jsx';
 import type { ContractorProfileForm, ContractorRegistration } from './types.js';
-import { UPLOAD_TYPES } from '../../core/uploadTypes.js';
+import { FileButton } from '../../core/FileInput.jsx';
 import { inSentence } from '../../core/words.js';
 
 const EMPTY_PROFILE: ContractorProfileForm = {
@@ -62,16 +62,14 @@ function ProfileActions({ contractor, saving, uploadingCoi, onCoiUpload }: Actio
         {saving ? 'Saving…' : (contractor ? 'Save Registration Updates' : 'Submit Contractor Registration')}
       </BusyButton>
       {contractor && (
-        <label className="btn" style={{ cursor: uploadingCoi ? 'wait' : 'pointer', marginBottom: 0 }}>
+        <FileButton
+          className="btn"
+          kind="contractor_insurance"
+          busy={uploadingCoi}
+          onChange={onCoiUpload}
+        >
           {uploadingCoi ? 'Uploading COI…' : (contractor.coi_on_file ? 'Upload New COI' : 'Upload COI')}
-          <input
-            type="file"
-            accept={UPLOAD_TYPES.contractorInsurance}
-            className="sr-only"
-            aria-disabled={uploadingCoi || undefined}
-            onChange={(e) => { if (!uploadingCoi) onCoiUpload(e); }}
-          />
-        </label>
+        </FileButton>
       )}
     </div>
   );

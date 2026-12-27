@@ -27,7 +27,6 @@ from ...file_use import remove_unused_files
 from ...ask_first import ask_first, ask_to_delete, ask_to_replace
 from ...audit import record_audit
 from ...db import pool
-from ...env import settings as env_settings
 from ...pdf import check as pdf_check
 from ...pdf.check import _TENANT_CHECK_LIMITER, check_office_compliance, check_pdf_compliance
 from ...pdf_accessibility import companions as pdf_companions, exemptions
@@ -58,7 +57,6 @@ from .queries import (
 from .documents import get_record_or_404, readable_file
 from .requests import email_requester, request_answer
 
-MAX_REPO_FILE_BYTES = env_settings.max_repo_file_bytes
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 
 
@@ -69,7 +67,7 @@ def _safe_name(filename: str, otherwise: str) -> str:
 def _read(object_key: str) -> bytes:
     obj = get_object_or_404(document_bucket(), object_key, detail="File not found")
     try:
-        return read_object_limited(obj, MAX_REPO_FILE_BYTES, detail="File exceeds size limit")
+        return read_object_limited(obj, RECORD_FILE.max_bytes, detail="File exceeds size limit")
     finally:
         obj.close()
         obj.release_conn()
@@ -85,7 +83,7 @@ def _file_or_404(file_id: int) -> Row:
 
 def _send_file(row: Row, cache_control: str) -> Response:
     stored = open_stored_file(
-        row["object_key"], MAX_REPO_FILE_BYTES, missing="File not found", too_large="File exceeds size limit"
+        row["object_key"], RECORD_FILE.max_bytes, missing="File not found", too_large="File exceeds size limit"
     )
     media_type, disp = safe_inline_media_type(stored.head, row["content_type"])
     return StoredFileResponse(
@@ -251,7 +249,7 @@ def send_request_file(row: Row | None) -> Response:
         raise HTTPException(status_code=404, detail="Fulfillment file not available")
     return StoredFileResponse(
         open_stored_file(
-            row["fulfillment_object_key"], MAX_REPO_FILE_BYTES,
+            row["fulfillment_object_key"], RECORD_FILE.max_bytes,
             missing="Fulfillment file not available", too_large="Fulfillment file exceeds size limit",
         ),
         media_type="application/octet-stream",

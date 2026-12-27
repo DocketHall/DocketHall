@@ -18,8 +18,9 @@
 import { publicRequest } from './publicRequest.js';
 import type { BrandingPayload, JsonAnswer } from './types.js';
 import { setCityZone } from './cityTime.js';
+import { setUploadKinds } from './uploadKinds.js';
 
-type Theme = Partial<Pick<BrandingPayload, 'city_timezone_effective'>> & Pick<BrandingPayload,
+type Theme = Partial<Pick<BrandingPayload, 'city_timezone_effective' | 'upload_kinds'>> & Pick<BrandingPayload,
   'theme_primary' | 'theme_secondary' | 'theme_tint' | 'theme_bg' | 'theme_surface' | 'theme_header_bg' | 'theme_footer_bg'>;
 
 export const DEFAULT_THEME = {
@@ -177,10 +178,11 @@ export function sanitizeHexColor(raw: unknown, fallback: string): string {
   return /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(s) ? s : fallback;
 }
 
-/** Use the city's settings on this page: its colours and its time zone. */
+/** Use the city's settings on this page: its colours, its time zone and the files that it takes. */
 export function applyTheme(theme: Theme = {}) {
   if (typeof document === 'undefined') return;
   setCityZone(theme.city_timezone_effective);
+  setUploadKinds(theme.upload_kinds);
   const root = document.documentElement.style;
   const tint = sanitizeHexColor(theme.theme_tint, DEFAULT_THEME.theme_tint);
   const bg = sanitizeHexColor(theme.theme_bg, DEFAULT_THEME.theme_bg);

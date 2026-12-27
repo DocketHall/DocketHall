@@ -36,7 +36,7 @@ from ...auth.sessions import current_user, require_permission
 from ...db import pool
 from ...pdf_accessibility.exemptions import moved_to_archive
 from ...registry import is_public_card_enabled, require_public_card_enabled
-from ...storage import StoredFile, StoredFileResponse, safe_inline_media_type
+from ...storage import WEB_PICTURE, read_upload, safe_inline_media_type, StoredFile, StoredFileResponse
 from . import bulk_actions, bulk_import, bulk_workers, code_pdfs, pictures, queries, section_text, services, url_discovery
 from .models import ChapterIn, ChapterPatch, CodeOut, SectionIn, SectionPatch
 from .public_copy import public_code_json
@@ -164,9 +164,7 @@ async def upload_section_image(
     """Upload a PNG, JPEG, GIF, or WEBP image for embedding in a City Code section."""
     # audit-exempt: store_picture calls record_audit()
     require_not_demo_mode("Uploading code section images")
-    data = await file.read(pictures.MAX_PICTURE_BYTES + 1)
-    if not data or len(data) > pictures.MAX_PICTURE_BYTES:
-        raise HTTPException(status_code=400, detail="Image must be between 1 byte and 10 MB.")
+    data = await read_upload(file, WEB_PICTURE)
     return await run_in_threadpool(pictures.store_picture, section_id, data, user)
 
 

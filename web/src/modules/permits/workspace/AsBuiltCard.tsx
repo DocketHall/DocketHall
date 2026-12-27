@@ -22,7 +22,7 @@ import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 import { api, formatDate } from '../../../core/api.js';
 import type { Me, PermitDetail, ShowToast } from '../detailTypes.js';
-import { UPLOAD_TYPES } from '../../../core/uploadTypes.js';
+import FileInput from '../../../core/FileInput.jsx';
 import { inWords } from '../../../core/words.js';
 
 interface Card {
@@ -37,10 +37,9 @@ function ApplicantUpload({ permit, busy, setBusy, onUpdated, showToast }: Card) 
   return (
     <div>
       <FormError error={uploadError} />
-      <input
+      <FileInput
         id={`as-built-upload-${permit.id}`}
-        type="file"
-        accept={UPLOAD_TYPES.permitDocument}
+        kind="permit_document"
         hidden
         onChange={async (e) => {
           const file = e.target.files?.[0];

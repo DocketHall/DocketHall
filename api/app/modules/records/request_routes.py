@@ -25,9 +25,10 @@ from ...paging import cut_page
 from ...public_limits import enforce_visitor_limit
 from ...registry import require_public_card_enabled
 from ...rows import Row
+from ...storage import RECORD_FILE, read_upload
 from .queries import find_request, find_request_by_number, matching_requests
 from .answers import RecordsRequestReceiptOut, RecordsRequestStatusOut
-from .files import MAX_REPO_FILE_BYTES, send_request_file, store_request_file
+from .files import send_request_file, store_request_file
 from .models import FoiaRequestIn, FoiaRequestPatch
 from .requests import edit_foia_request, remove_request, request_answer, requests_as_csv, submit_request
 
@@ -86,9 +87,7 @@ async def upload_foia_fulfillment_file(
     user: dict = Depends(require_permission("records.manage")),
 ):
     require_not_demo_mode("Uploading FOIA fulfillment files")
-    raw = await file.read(MAX_REPO_FILE_BYTES + 1)
-    if not raw or len(raw) > MAX_REPO_FILE_BYTES:
-        raise HTTPException(status_code=400, detail="File empty or too large")
+    raw = await read_upload(file, RECORD_FILE)
     # audit-exempt: store_request_file calls record_audit()
     return await run_in_threadpool(store_request_file, req_id, file.filename, raw, user)
 

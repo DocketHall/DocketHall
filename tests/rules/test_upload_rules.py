@@ -20,46 +20,17 @@ import re
 
 import security_guard
 
+from app import body_guard
 from app.storage import file_types
 from tests.support.paths import REPO
+from tests.support.uploads import ROUTES
 
 APP = REPO / "api" / "app"
 WEB = REPO / "web" / "src"
 KINDS = {name: kind for name, kind in vars(file_types).items() if isinstance(kind, file_types.UploadKind)}
 
-# The kind of file that each route takes. For the others, reading the file is the check.
-ROUTES = {
-    "ask_to_verify": "ADDRESS_PROOF",
-    "upload_backlog_document": "AGENDA_FILE", "upload_council_submission_document": "AGENDA_FILE", "upload_document": "AGENDA_FILE",
-    "upload_branding_hero": "CITY_PICTURE", "upload_branding_logo": "CITY_PICTURE",
-    "upload_complaint_document": "COMPLAINT_FILE",
-    "upload_contractor_coi": "CONTRACTOR_INSURANCE", "upload_contractor_document": "CONTRACTOR_INSURANCE",
-    "upload_my_contractor_coi": "CONTRACTOR_INSURANCE",
-    "upload_notice_attachment": "NOTICE_FILE",
-    "upload_existing_agenda_packet_pdf": "PDF_FILE", "upload_existing_minutes_pdf": "PDF_FILE", "upload_section_pdf": "PDF_FILE",
-    "upload_historical_survey": "PERMIT_DOCUMENT", "upload_permit_document": "PERMIT_DOCUMENT",
-    "upload_foia_fulfillment_file": "RECORD_FILE", "upload_record_file": "RECORD_FILE",
-    "save_order_details": "SPOT_APPLICATION",
-    "upload_category_image": "WEB_PICTURE", "upload_photo": "WEB_PICTURE", "upload_post_image": "WEB_PICTURE",
-    "upload_section_image": "WEB_PICTURE",
-    "add_public_311_photo": "WORK_ORDER_PHOTO",
-    "import_archive": "a backup, opened", "upload_media_captions": "captions, read", "import_code_pdfs": "PDFs and ZIPs, each reported",
-    "import_bills_csv": "rows, each reported", "import_contractors_csv": "rows, each reported", "import_parcels_csv": "rows, each reported",
-    "import_historical_permits_csv": "rows, each reported", "import_utility_csv": "rows, each reported",
-    "check_uploaded_pdf": "a PDF tool, keeps nothing", "convert_uploaded_pdf_to_html": "a PDF tool, keeps nothing",
-    "remediate_uploaded_pdf": "a PDF tool, keeps nothing", "validate_uploaded_pdf_verapdf": "a PDF tool, keeps nothing",
-}
-
-# What the browser offers, and for which kind. The rest are files that the server reads without a kind.
-OFFERED = {
-    "addressProof": "ADDRESS_PROOF", "agendaFile": "AGENDA_FILE", "cityPicture": "CITY_PICTURE", "complaintFile": "COMPLAINT_FILE",
-    "complaintEvidence": "COMPLAINT_FILE", "contractorInsurance": "CONTRACTOR_INSURANCE", "noticeFile": "NOTICE_FILE", "pdf": "PDF_FILE",
-    "permitDocument": "PERMIT_DOCUMENT", "recordFile": "RECORD_FILE", "spotApplication": "SPOT_APPLICATION", "webPicture": "WEB_PICTURE",
-    "workOrderPhoto": "WORK_ORDER_PHOTO",
-}
-READ_WITHOUT_A_KIND = {"backup", "captions", "codeImport", "csv", "fieldPhoto", "map"}
-# Taken by the server only to say what to send instead (document_privacy.py).
-NOT_OFFERED = {"complaintEvidence": {".doc", ".xls", ".heic"}, "workOrderPhoto": {".heic"}}
+# A resident's file on a complaint: the same route, and fewer kinds in the box.
+OFFERED_ONLY = {"COMPLAINT_EVIDENCE"}
 
 
 def _python():
@@ -75,8 +46,8 @@ def _file_routes():
 
 
 def test_every_route_that_takes_a_file_says_what_kind():
-    assert sorted(_file_routes()) == sorted(ROUTES), "Check the file by a kind of storage/file_types.py, then list the route here."
-    assert {kind for kind in ROUTES.values() if kind.isupper()} == set(KINDS)
+    assert sorted(_file_routes()) == sorted(ROUTES), "Check the file by a kind of storage/file_types.py, then list the route in tests/support/uploads.py."
+    assert set(ROUTES.values()) | OFFERED_ONLY == set(KINDS)
 
 
 def test_only_these_look_at_the_first_bytes_of_a_file():
@@ -90,23 +61,63 @@ def test_only_these_look_at_the_first_bytes_of_a_file():
     }, "Use validate_document_upload or clean_picture."
 
 
-def test_the_browser_offers_the_files_that_the_server_takes():
-    text = (WEB / "core" / "uploadTypes.ts").read_text(encoding="utf-8")
-    offered = {name: set(exts.split(",")) for name, exts in re.findall(r"^  (\w+): '([^']+)',$", text, re.M)}
-    assert set(offered) == set(OFFERED) | READ_WITHOUT_A_KIND
-    for name, kind in OFFERED.items():
-        assert offered[name] == set(KINDS[kind].exts) - NOT_OFFERED.get(name, set()), name
+def test_an_upload_is_read_by_its_kind():
+    """So that the size comes from the list, and a file that is empty or too large gets one answer."""
+    reads = re.compile(r"\b(?:file|up|upload)(?:\.file)?\.read\(")
+    assert {name for name, text in _python().items() if reads.search(text)} == {
+        "storage/reading.py",
+        "backup/archive.py",  # written to disk in pieces
+        "modules/codification/bulk_import.py",  # many files at once, with a limit for all of them
+    }, "Use read_upload or read_upload_now with a kind of storage/file_types.py."
 
 
-def test_every_file_picker_offers_a_named_kind():
-    for page in WEB.rglob("*.tsx"):
-        text = page.read_text(encoding="utf-8")
-        assert len(re.findall(r'type="file"', text)) == len(re.findall(r"accept=\{UPLOAD_TYPES\.\w+\}", text)), page
-        assert not re.search(r"""accept=["']""", text), page
+def test_a_size_limit_for_uploads_is_only_in_the_list():
+    limits = {name for name, text in _python().items() if re.search(r"env_settings\.max_(?:repo_file|permit_doc|code_pdf)_bytes", text)}
+    assert limits == {"storage/file_types.py"}
+
+
+def _pages():
+    return {str(p.relative_to(WEB)): p.read_text(encoding="utf-8") for p in sorted([*WEB.rglob("*.tsx"), *WEB.rglob("*.ts")]) if "__tests__" not in p.parts}
+
+
+def test_the_largest_file_fits_in_the_body_of_a_request():
+    """The form around the file needs room too. A restore has a limit of its own."""
+    kinds = {name: kind.max_bytes for name, kind in vars(file_types).items() if isinstance(kind, file_types.UploadKind)}
+    assert kinds.pop("BACKUP_ARCHIVE") < body_guard.BACKUP_IMPORT_BODY_BYTES
+    assert max(kinds.values()) < body_guard.UPLOAD_BODY_BYTES
+
+
+def test_every_file_box_has_a_kind_of_the_server():
+    """core/FileInput.tsx then offers the right files, says how large they may be and refuses a larger one."""
+    boxes = {name for name, text in _pages().items() if re.search(r"""type(?:=|: )["']file["']""", text)}
+    assert boxes == {
+        "core/FileInput.tsx",
+        "modules/permits/property/MapToolbar.tsx",  # drawn in the browser and never sent
+    }, "Use FileInput or FileButton."
+    used: set[str] = set()
+    for name, text in _pages().items():
+        if name != "core/FileInput.tsx":
+            found = re.findall(r"""<File(?:Input|Button)\b(?:(?!/>|<File).)*?\bkind="(\w+)\"""", text, re.S)
+            assert len(found) == len(re.findall(r"<File(?:Input|Button)\b", text)), f"{name}: name the kind of file"
+            used.update(found)
+        used.update(re.findall(r"use(?:SizeCheck|UploadKind)\('(\w+)'\)", text))
+    assert used <= {name.lower() for name in KINDS}
+
+
+def test_dropped_files_are_held_to_the_same_size():
+    drops = {name for name, text in _pages().items() if re.search(r"dataTransfer\??\.files", text)}
+    assert drops and all("useSizeCheck(" in _pages()[name] for name in drops), "Pass dropped files through useSizeCheck."
+
+
+def test_no_page_writes_a_size_limit():
+    """An administrator can change some of them on the server."""
+    for name, text in _pages().items():
+        code = re.sub(r"/\*.*?\*/|//[^\n]*", "", text, flags=re.S)
+        assert not re.search(r"\b\d+ ?MB\b", code), f"{name}: the kind of file says its size"
 
 
 def test_a_refusal_names_the_files_that_are_taken():
-    assert file_types.PDF_FILE.refusal == "Send a PDF file"
+    assert file_types.AGENDA_PDF.refusal == "Send a PDF file"
     assert file_types.CONTRACTOR_INSURANCE.refusal == "Send a PDF, PNG or JPG file"
 
 
@@ -115,3 +126,15 @@ def test_whoever_runs_the_accessibility_checks_logs_an_override_when_the_file_is
     checks = {name for name, text in _python().items() if re.search(r"pdf_companions\.enforce_(?:pdf|document)_upload_policy\b", text)}
     logs = {name for name, text in _python().items() if "pdf_companions.record_override(" in text}
     assert checks and checks == logs, "Call pdf_companions.record_override() in the transaction that saves the file."
+
+
+def test_a_box_for_residents_leaves_out_what_the_server_cannot_clean():
+    """Private details cannot be removed from these. A phone sends .jpg when .heic is not offered."""
+    boxes = file_types.kinds_for_the_browser()
+    assert set(boxes) == {name.lower() for name in KINDS}
+    evidence, photo, staff = boxes["complaint_evidence"], boxes["work_order_photo"], boxes["complaint_file"]
+    assert set(str(staff["accept"]).split(",")) - set(str(evidence["accept"]).split(",")) == {".heic", ".doc", ".xls"}
+    assert photo == {
+        "accept": ".jpg,.jpeg,.png,.webp", "types": "JPG, PNG or WEBP", "size": "8 MB or smaller", "max_bytes": 8 * 1024 * 1024,
+        "too_large": "The file must be 8 MB or smaller",
+    }

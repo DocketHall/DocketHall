@@ -21,7 +21,6 @@ import re
 from ...civic_time import on_show
 from ...rows import Conn
 
-MAX_IMAGE_BYTES = 10 * 1024 * 1024
 SAFE_FILE_RE = re.compile(r"[^A-Za-z0-9._-]+")
 
 

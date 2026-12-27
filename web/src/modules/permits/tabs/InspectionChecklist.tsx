@@ -20,7 +20,7 @@ import React from 'react';
 import { api, formatSize } from '../../../core/api.js';
 import { useToast } from '../../../core/toast.jsx';
 import type { ChecklistEntry, Inspection, InspectionChanges, PermitDetail, PermitDocument } from '../detailTypes.js';
-import { UPLOAD_TYPES } from '../../../core/uploadTypes.js';
+import { FileButton } from '../../../core/FileInput.jsx';
 import { inWords } from '../../../core/words.js';
 import WordOptions from '../../../core/WordOptions.jsx';
 
@@ -105,37 +105,33 @@ export default function InspectionChecklist({
         <div className="divided stack-md">
           <div className="between">
             <strong>Field Photos &amp; Inspection Attachments</strong>
-            <label className="btn sm">
+            <FileButton
+              kind="permit_document"
+              busy={busy}
+              onChange={async (e) => {
+                const input = e.target;
+                const f = input.files?.[0];
+                if (!f) return;
+                const fd = new FormData();
+                fd.append('file', f);
+                fd.append('doc_category', 'Inspection Photo');
+                fd.append('title', `${ins.inspection_type}: ${f.name}`);
+                fd.append('inspection_id', String(ins.id));
+                setBusy(true);
+                try {
+                  const updated = await api<PermitDetail>(`/api/permits/${permit.id}/documents`, { method: 'POST', body: fd });
+                  onUpdated(updated);
+                  showToast('Field photo attached to inspection', 'ok');
+                } catch (err) {
+                  showToast((err as Error).message, 'error');
+                } finally {
+                  setBusy(false);
+                  input.value = '';
+                }
+              }}
+            >
               + Upload Field Photo / File
-              <input
-                type="file"
-                accept={UPLOAD_TYPES.permitDocument}
-                className="sr-only"
-                aria-disabled={busy || undefined}
-                onChange={async (e) => {
-                  if (busy) return;
-                  const input = e.target;
-                  const f = input.files?.[0];
-                  if (!f) return;
-                  const fd = new FormData();
-                  fd.append('file', f);
-                  fd.append('doc_category', 'Inspection Photo');
-                  fd.append('title', `${ins.inspection_type}: ${f.name}`);
-                  fd.append('inspection_id', String(ins.id));
-                  setBusy(true);
-                  try {
-                    const updated = await api<PermitDetail>(`/api/permits/${permit.id}/documents`, { method: 'POST', body: fd });
-                    onUpdated(updated);
-                    showToast('Field photo attached to inspection', 'ok');
-                  } catch (err) {
-                    showToast((err as Error).message, 'error');
-                  } finally {
-                    setBusy(false);
-                    input.value = '';
-                  }
-                }}
-              />
-            </label>
+            </FileButton>
           </div>
           {docs.filter((d) => d.inspection_id === ins.id).length === 0 ? (
             <span className="muted fine-print">No photos/files attached to this inspection yet.</span>

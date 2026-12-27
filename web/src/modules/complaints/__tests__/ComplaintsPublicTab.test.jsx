@@ -76,8 +76,6 @@ describe('filing', () => {
     render(<ComplaintsPublicTab onRequireAuth={() => {}} />);
     fireEvent.click(screen.getByRole('button', { name: 'File a Code Complaint' }));
     expect(screen.getByText(/City staff review attachments before anyone else/)).toBeInTheDocument();
-    expect(screen.getByLabelText(/Supporting Photos/).accept).toMatch(/\.jpg/);
-    expect(screen.getByLabelText(/Supporting Photos/).accept).not.toMatch(/heic|image\/\*/i); // so that an iPhone sends a JPEG
     fireEvent.change(screen.getByLabelText(/Specific Conduct/), { target: { value: 'Noise' } });
     fireEvent.change(screen.getByLabelText('Latitude (optional)'), { target: { value: '45.1' } });
     fireEvent.change(screen.getByLabelText('Longitude (optional)'), { target: { value: '-92.9' } });

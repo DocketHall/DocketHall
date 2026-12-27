@@ -18,10 +18,12 @@
 import React, { useState } from 'react';
 import LiveStatus from '../../core/LiveStatus.jsx';
 import type { BrandingImages } from './useBrandingImages.js';
-import { UPLOAD_TYPES } from '../../core/uploadTypes.js';
+import FileInput from '../../core/FileInput.jsx';
+import { useSizeCheck } from '../../core/uploadKinds.js';
 
 export default function LogoField({ images }: { images: BrandingImages }) {
   const { hasLogo, logoVer, logoLoadErr, setLogoLoadErr, uploadLogoFile, handleRemoveLogo } = images;
+  const withinSize = useSizeCheck('city_logo');
   const [dragOver, setDragOver] = useState(false);
   return (
   <div className="stack-md ruled gap-below">
@@ -44,10 +46,9 @@ export default function LogoField({ images }: { images: BrandingImages }) {
       <LiveStatus className="muted small-text">
         {hasLogo && logoLoadErr && 'Logo image unavailable — upload a replacement or remove.'}
       </LiveStatus>
-      <input
+      <FileInput
         id="pref-logo-file"
-        type="file"
-        accept={UPLOAD_TYPES.cityPicture}
+        kind="city_logo"
         onChange={async (e) => {
           const f = e.target.files?.[0];
           await uploadLogoFile(f);
@@ -68,11 +69,11 @@ export default function LogoField({ images }: { images: BrandingImages }) {
       onDrop={async (e) => {
         e.preventDefault();
         setDragOver(false);
-        const f = e.dataTransfer?.files?.[0];
+        const [f] = withinSize(e.dataTransfer?.files);
         if (f) await uploadLogoFile(f);
       }}
     >
-      Drag &amp; drop a city logo image (PNG, JPG, GIF, WEBP) here
+      Drag &amp; drop a city logo image here
     </div>
   </div>
   </div>

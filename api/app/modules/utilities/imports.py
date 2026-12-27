@@ -31,7 +31,8 @@ from ...ask_first import ask_first, counted
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...email_addresses import checked_email
-from ...csv_utils import MAX_UPLOAD_BYTES, csv_download, read_csv_upload
+from ...csv_utils import csv_download, read_csv_upload
+from ...storage import SPREADSHEET, read_upload
 from ...db import pool
 from ...payments import _BILL_COLS, row_to_bill
 from ...payments.bill_emails import waits_for_release
@@ -480,7 +481,7 @@ async def import_utility_csv(
     user: dict = Depends(require_utilities_staff),
 ):
     require_not_demo_mode("Importing utility billing CSV")
-    raw_bytes = await file.read(MAX_UPLOAD_BYTES + 1)
+    raw_bytes = await read_upload(file, SPREADSHEET)
 
     def _import_and_audit() -> dict:
         result = _save_utility_import(raw_bytes, user["username"])

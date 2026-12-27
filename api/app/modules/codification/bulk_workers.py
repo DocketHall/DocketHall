@@ -25,7 +25,7 @@ from fastapi.concurrency import run_in_threadpool
 from psycopg import sql
 from pydantic import BaseModel, Field
 
-from ...storage import document_bucket, document_storage
+from ...storage import CODE_PDF, document_bucket, document_storage
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
@@ -38,7 +38,6 @@ from .parser import (
     split_section_body_into_children,
 )
 from ...db import pool
-from .schema import MAX_CODE_PDF_BYTES
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -65,11 +64,11 @@ def _reextract_single_section(
     if obj_key:
         obj = document_storage().get_object(document_bucket(), obj_key)
         try:
-            raw_bytes = obj.read(MAX_CODE_PDF_BYTES + 1)
+            raw_bytes = obj.read(CODE_PDF.max_bytes + 1)
         finally:
             obj.close()
             obj.release_conn()
-        if len(raw_bytes) > MAX_CODE_PDF_BYTES:
+        if len(raw_bytes) > CODE_PDF.max_bytes:
             raise ValueError("Stored PDF exceeds size limit")
         fname = obj_key.rsplit("/", 1)[-1]
     elif src.startswith(("http://", "https://")):

@@ -74,7 +74,7 @@ Find the message you saw and follow the advice. If it is not listed, note what y
 
 | Message | What to do |
 | --- | --- |
-| Uploaded file exceeds 50 MB limit | Make the file smaller or split it |
+| "The file must be … MB or smaller" | Make the file smaller, or split it. The size that each box takes is written beside it |
 | File is too large | Make the file smaller |
 | Image dimensions exceed maximum allowed size | Reduce the picture's width and height |
 | This PDF is damaged and cannot be opened | Save or export the PDF again, then add the new copy |

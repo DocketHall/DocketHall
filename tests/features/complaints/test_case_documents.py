@@ -23,6 +23,7 @@ import pytest
 from tests.support.complaints import attach, audits, during, file_complaint, picture, stored
 from tests.support.payments import ok, sql
 from tests.support.questions import agree
+from tests.support.uploads import limit_size
 
 
 @pytest.fixture()
@@ -87,11 +88,9 @@ def test_the_public_needs_the_complaint_number_to_open_a_file(anon_client, compl
 
 
 def test_a_stored_file_over_the_size_limit_is_not_sent(admin_client, public_file, monkeypatch):
-    from app.modules.complaints import documents
-
-    monkeypatch.setattr(documents, "MAX_COMPLAINT_DOC_BYTES", len(b"evidence"))
+    limit_size(monkeypatch, "COMPLAINT_FILE", len(b"evidence"))
     assert admin_client.get(public_file).status_code == 200
-    monkeypatch.setattr(documents, "MAX_COMPLAINT_DOC_BYTES", len(b"evidence") - 1)
+    limit_size(monkeypatch, "COMPLAINT_FILE", len(b"evidence") - 1)
     assert admin_client.get(public_file).status_code == 413
 
 

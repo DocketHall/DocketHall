@@ -104,7 +104,7 @@ export default function CouncilPage({ onNavigate, staffView = false }: CouncilPa
     };
   }, []);
 
-  const uploadSubmissionFiles = async (subId: number, files: FileList | null) => {
+  const uploadSubmissionFiles = async (subId: number, files: FileList | File[] | null) => {
     const list = Array.from(files || []);
     if (!list.length) return;
     const failed = await uploadFiles(uploadFile, subId, list, warnStored);

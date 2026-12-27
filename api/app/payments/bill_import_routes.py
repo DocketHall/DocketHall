@@ -21,7 +21,8 @@ from fastapi.concurrency import run_in_threadpool
 
 from ..audit import record_audit
 from ..auth.config import require_not_demo_mode
-from ..csv_utils import MAX_UPLOAD_BYTES, csv_download
+from ..csv_utils import csv_download
+from ..storage import SPREADSHEET, read_upload
 from . import bill_imports
 from .bills import require_billing_staff
 from .models import BillImportOut
@@ -47,7 +48,7 @@ async def import_bills_csv(
     """Import a file. One that changes existing bills asks first, and nothing is saved until staff agree."""
     require_not_demo_mode("Importing bills CSV")
 
-    raw = await file.read(MAX_UPLOAD_BYTES + 1)
+    raw = await read_upload(file, SPREADSHEET)
 
     def _import_and_audit() -> dict:
         done = bill_imports.import_bills(raw, user, send_emails=send_emails)

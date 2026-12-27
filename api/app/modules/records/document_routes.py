@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Addresses for contracts, resolutions and other documents, for residents and staff."""
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
 
 from ...auth.config import require_not_demo_mode
@@ -23,9 +23,9 @@ from ...auth.sessions import require_permission
 from ...db import pool
 from ...paging import cut_page
 from ...registry import require_public_card_enabled
+from ...storage import RECORD_FILE, read_upload
 from . import documents, files
 from .answers import RecordFiltersOut, RecordOut
-from .files import MAX_REPO_FILE_BYTES
 from .models import RecordCreateIn, RecordPatchIn
 
 router = APIRouter(prefix="/api/records", tags=["records"])
@@ -114,11 +114,7 @@ async def upload_record_file(
 ):
     require_not_demo_mode("Uploading repository files")
     await run_in_threadpool(files.check_record_exists, doc_id)
-    raw = await file.read(MAX_REPO_FILE_BYTES + 1)
-    if len(raw) > MAX_REPO_FILE_BYTES:
-        raise HTTPException(status_code=413, detail="File exceeds 50 MB limit")
-    if not raw:
-        raise HTTPException(status_code=400, detail="Uploaded file is empty")
+    raw = await read_upload(file, RECORD_FILE)
     # audit-exempt: files.add_file calls record_audit()
     return await run_in_threadpool(
         files.add_file, doc_id, file.filename, raw, title=title, user=user

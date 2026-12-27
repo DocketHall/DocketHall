@@ -20,7 +20,7 @@ import React from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
 import ModalDialog from '../../../core/ModalDialog.jsx';
 import type { ImageInsert } from './useImageInsert.js';
-import { UPLOAD_TYPES } from '../../../core/uploadTypes.js';
+import FileInput from '../../../core/FileInput.jsx';
 
 export default function ImageDialog({ image }: { image: ImageInsert }) {
   const {
@@ -54,12 +54,11 @@ export default function ImageDialog({ image }: { image: ImageInsert }) {
           />
         </div>
         <div className="box-pad surface gap-below">
-          <strong className="option-title">Upload Image File (PNG, JPEG, GIF, WEBP)</strong>
+          <strong className="option-title">Upload Image File</strong>
           <div className="row">
-            <input
+            <FileInput
               aria-label="Upload image file"
-              type="file"
-              accept={UPLOAD_TYPES.webPicture}
+              kind="web_picture"
               className="grow"
               onChange={(e) => setImgFile(e.target.files?.[0] || null)}
             />

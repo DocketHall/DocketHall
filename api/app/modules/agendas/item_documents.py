@@ -34,14 +34,15 @@ from ...dates import in_words, passed_date
 from ...db import pool
 from ...pdf_accessibility import companions as pdf_companions
 from ...storage import (
-    StoredFile,
-    StoredFileResponse,
+    AGENDA_FILE,
     document_bucket,
     document_storage,
     open_stored_file,
-    read_upload_limited,
+    read_upload,
     safe_inline_media_type,
     staged_object,
+    StoredFile,
+    StoredFileResponse,
 )
 from ...tenancy import tenant_object_key
 from ...rows import returned_row
@@ -49,7 +50,7 @@ from .agenda_pdf import render_legislative_document_pdf, render_single_document_
 from .finality import require_agenda_not_finalized
 from .helpers import load_agenda, load_preferences, renumber_docs, touch_agenda, validate_doc, get_staff_user
 from .models import GenerateDocIn, TextDocIn
-from .schema import MAX_DOC_BYTES, _SAFE_NAME_RE
+from .schema import _SAFE_NAME_RE
 from .services import files_of
 
 
@@ -66,9 +67,7 @@ async def upload_document(
     user: dict = Depends(get_staff_user),
 ):
     require_not_demo_mode("Uploading agenda documents")
-    data = await read_upload_limited(file, MAX_DOC_BYTES, "100 MB")
-    if not data:
-        raise HTTPException(status_code=400, detail="Uploaded file is empty")
+    data = await read_upload(file, AGENDA_FILE)
     safe_name, content_type = await run_in_threadpool(validate_doc, file.filename or "", data)
     doc_title = title.strip() or safe_name
     digest = hashlib.sha256(data).hexdigest()

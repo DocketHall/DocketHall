@@ -24,6 +24,7 @@ from tests.support.agendas import finalize, make_agenda
 from tests.support.integrations import during, stored
 from tests.support.payments import ok, sql
 from tests.support.questions import agree
+from tests.support.uploads import limit_size
 
 AUDIT = "/api/pdf/audit"
 FINALIZE = "UPDATE agendas SET status = 'Finalized Agendas', finalized_at = now() WHERE id = %s"
@@ -111,7 +112,7 @@ def endless_file(monkeypatch):
         def close(self):
             pass
 
-    monkeypatch.setattr("app.pdf_accessibility.stored_files.MAX_PDF_BYTES", 1000)
+    limit_size(monkeypatch, "PDF_TO_CHECK", 1000)
     monkeypatch.setattr("app.storage.get_object_or_404", lambda *_, **__: Endless())
     return asked
 
@@ -132,7 +133,7 @@ def test_a_stored_file_over_the_limit_is_not_sent(admin_client, monkeypatch, use
     key = sql("SELECT attachment_key FROM city_notices WHERE id = %s", number)[0]
     sql("INSERT INTO pdf_original_versions (source_type, source_id, object_key, sha256, size_bytes) VALUES ('notice', %s, %s, '', 1)", number, key)
     storage.document_storage().put_object(storage.document_bucket(), key, io.BytesIO(b"x" * size), length=size)
-    monkeypatch.setattr("app.pdf_accessibility.stored_files.MAX_PDF_BYTES", 1000)
+    limit_size(monkeypatch, "PDF_TO_CHECK", 1000)
     assert admin_client.get(f"{AUDIT}/notice/{number}/{use}").status_code == status
 
 

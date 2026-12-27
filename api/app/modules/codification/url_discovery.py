@@ -29,11 +29,11 @@ from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
 from ...auth.sessions import require_permission
+from ...storage import CODE_PDF
 from .parser import (
     infer_section_info_from_filename,
 )
 from .schema import (
-    MAX_CODE_PDF_BYTES,
     MAX_HTML_BYTES,
     MAX_ZIP_FILES,
     MAX_ZIP_UNCOMPRESSED_BYTES,
@@ -156,7 +156,7 @@ def _open_public_url(url: str, max_bytes: int, timeout: int = 25) -> tuple[str, 
 
 
 def fetch_public_pdf_bytes(url: str) -> bytes:
-    _, raw = _open_public_url(url, MAX_CODE_PDF_BYTES, timeout=25)
+    _, raw = _open_public_url(url, CODE_PDF.max_bytes, timeout=25)
     if not raw.startswith(b"%PDF-"):
         raise ValueError("Downloaded resource is not a valid PDF")
     return raw
@@ -182,17 +182,14 @@ def _entry_name(info: zipfile.ZipInfo) -> str | None:
 
 def _read_zip_pdf(zf: zipfile.ZipFile, info: zipfile.ZipInfo, label: str, total_bytes: int, warnings: list[str]) -> bytes | None:
     """One PDF from the archive, or None with a warning when it cannot be used."""
-    if info.file_size > MAX_CODE_PDF_BYTES or total_bytes + info.file_size > MAX_ZIP_UNCOMPRESSED_BYTES:
+    if info.file_size > CODE_PDF.max_bytes or total_bytes + info.file_size > MAX_ZIP_UNCOMPRESSED_BYTES:
         warnings.append(f"{label}: skipped (exceeds zip extraction size limit)")
         return None
     try:
         with zf.open(info, "r") as fh:
-            data = fh.read(MAX_CODE_PDF_BYTES + 1)
+            data = fh.read()  # never more than the size the archive states, which was checked
     except (zipfile.BadZipFile, zlib.error, EOFError, OSError, RuntimeError, NotImplementedError):
         warnings.append(f"{label}: skipped (damaged, encrypted, or unsupported entry)")
-        return None
-    if len(data) > MAX_CODE_PDF_BYTES or total_bytes + len(data) > MAX_ZIP_UNCOMPRESSED_BYTES:
-        warnings.append(f"{label}: skipped (exceeds size limit)")
         return None
     if not data.startswith(b"%PDF-"):
         warnings.append(f"{label}: skipped (not a valid PDF)")

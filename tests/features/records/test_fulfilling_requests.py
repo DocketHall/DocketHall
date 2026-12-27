@@ -5,6 +5,7 @@ import pytest
 from tests.support.outbox import mail_settings
 from tests.support.payments import ok, sql
 from tests.support.questions import agree, question
+from tests.support.uploads import limit_size
 
 URL = "/api/records/requests"
 
@@ -79,23 +80,18 @@ def test_a_first_file_added_after_the_answer_is_emailed_once(admin_client, monke
 
 
 def test_a_file_that_cannot_be_an_answer_is_refused(admin_client, monkeypatch):
-    from app.modules.records import request_routes
-
     url = new_request(admin_client)
     damaged = "This PDF is damaged and cannot be opened. Save or export it again, then add the new copy."
     for name, raw, reason in (
         ("a.pdf", b"%PDF-1.7\nnot really", damaged),
         ("a.docx", b"not a document", "File is not a valid DOCX"),
         ("a.pptx", b"PK\x03\x04", "Send a PDF, PNG, JPG, WEBP, GIF, HEIC, DOC, DOCX, XLS, XLSX, CSV, TXT or ZIP file"),
-        ("a.txt", b"", "File empty or too large"),
-        ("a.txt", b"x" * 11, "File empty or too large"),
-        ("a.txt", b"x" * 10, ""),
     ):
-        with monkeypatch.context() as limit:
-            if name == "a.txt":
-                limit.setattr(request_routes, "MAX_REPO_FILE_BYTES", 10)
-            sent = admin_client.post(f"{url}/fulfillment-file", files={"file": (name, raw)})
-        assert (sent.status_code, sent.json().get("detail", "")) == (400 if reason else 200, reason)
+        sent = admin_client.post(f"{url}/fulfillment-file", files={"file": (name, raw)})
+        assert (sent.status_code, sent.json()["detail"]) == (400, reason)
+    limit_size(monkeypatch, "RECORD_FILE", 10)
+    for raw, status in ((b"", 400), (b"x" * 11, 413), (b"x" * 10, 200)):
+        assert admin_client.post(f"{url}/fulfillment-file", files={"file": ("a.txt", raw)}).status_code == status
 
 
 def test_staff_are_asked_once_before_a_file_that_some_people_cannot_read(admin_client, monkeypatch):

@@ -41,12 +41,12 @@ from ...images import clean_picture
 from ...civic_time import require_day_on_show
 from ...db import pool
 from ...slugs import slugify
-from ...storage import document_bucket, document_storage, staged_object
+from ...storage import WEB_PICTURE, document_bucket, document_storage, read_upload, staged_object
 from ...tenancy import tenant_object_key
 from ...paging import cut_page
 from ...rows import Conn, returned_row
 from ...two_editors import ask_before_overwriting
-from .records import ALBUM_COLS, ALBUM_COLS_A, MAX_IMAGE_BYTES, PHOTO_COLS, PHOTO_ON_SHOW, SAFE_FILE_RE, album_dict, photo_dict
+from .records import ALBUM_COLS, ALBUM_COLS_A, PHOTO_COLS, PHOTO_ON_SHOW, SAFE_FILE_RE, album_dict, photo_dict
 
 router = APIRouter(prefix="/api/gallery", tags=["gallery"])
 
@@ -257,9 +257,7 @@ async def upload_photo(
     user: dict = Depends(require_permission("gallery.manage")),
 ):
     require_not_demo_mode("Uploading gallery photos")
-    raw = await file.read(MAX_IMAGE_BYTES + 1)
-    if not raw or len(raw) > MAX_IMAGE_BYTES:
-        raise HTTPException(status_code=400, detail="Image must be non-empty and under 10 MB")
+    raw = await read_upload(file, WEB_PICTURE)
 
     def _store_photo(raw: bytes) -> dict:
         ext, ctype, raw = clean_picture(raw)

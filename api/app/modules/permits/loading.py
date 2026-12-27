@@ -21,7 +21,6 @@ from psycopg import sql
 from typing import Any
 
 from ...dates import date_text
-from ...env import settings as env_settings
 from ...auth.roles import has_permission
 from ...rows import Conn, Row
 from ...civic_time import city_today
@@ -39,7 +38,6 @@ from ...words import words_for
 from .workflow import effective_workflow_template
 from ...registry import is_feature_enabled, permit_types_sold_by_modules, permits_sold_by_modules
 
-MAX_PERMIT_DOC_BYTES = env_settings.max_permit_doc_bytes
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 
 

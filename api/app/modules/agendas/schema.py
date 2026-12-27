@@ -41,7 +41,6 @@ DEFAULT_CATEGORIES = [
 ]
 
 _SAFE_NAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
-MAX_DOC_BYTES = 100 * 1024 * 1024
 
 TABLES = """
 CREATE TABLE agendas (

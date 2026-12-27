@@ -35,9 +35,10 @@ from ...mail import send_notification_email
 from ...pdf_accessibility import companions as pdf_companions
 from ...rows import Conn, Row, returned_row
 from ...storage import (
+    AGENDA_FILE,
     document_bucket,
     document_storage,
-    read_upload_limited,
+    read_upload,
     remove_storage_objects,
     safe_inline_media_type,
     staged_object,
@@ -45,7 +46,7 @@ from ...storage import (
 from ...tenancy import tenant_object_key
 from .helpers import get_council_or_staff_user, get_staff_user, touch_agenda, validate_doc
 from .queries import delete_submission_document, lock_submission, submission_document
-from .schema import MAX_DOC_BYTES, _SAFE_NAME_RE
+from .schema import _SAFE_NAME_RE
 from .submission_rules import (
     DeclineSubmissionIn,
     attach_submission_doc_to_item,
@@ -200,9 +201,7 @@ async def upload_council_submission_document(
 ):
     """Attach a document to a council submission (requires staff approval if already accepted)."""
     require_not_demo_mode("Uploading council submission documents")
-    data = await read_upload_limited(file, MAX_DOC_BYTES, "100 MB")
-    if not data:
-        raise HTTPException(status_code=400, detail="Uploaded file is empty")
+    data = await read_upload(file, AGENDA_FILE)
     safe_name, content_type = await run_in_threadpool(validate_doc, file.filename or "document", data)
     doc_title = title.strip() or os.path.splitext(safe_name)[0].replace("_", " ").strip() or safe_name
     attachment = _Attachment(data, safe_name, content_type, doc_title, hashlib.sha256(data).hexdigest())

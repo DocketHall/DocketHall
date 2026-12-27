@@ -22,7 +22,7 @@ import { AdoptToCodeForm, ArchiveToRecordsForm, InlineTemplateDocForm, InlineTex
 import { IMAGE_DOC_RE } from './ImageDescription.jsx';
 import type { Agenda, AgendaItem, UpdateAgenda } from '../types.js';
 import type useItemUpload from './useItemUpload.js';
-import { UPLOAD_TYPES } from '../../../core/uploadTypes.js';
+import FileInput from '../../../core/FileInput.jsx';
 
 interface ItemAttachmentsProps {
   agenda: Agenda;
@@ -56,7 +56,7 @@ export default function ItemAttachments({ agenda, item, upload, onAgendaUpdated 
         </div>
         <div className="field">
           <label htmlFor={`item-file-${item.id}`} className="small-text">Attachment file (required)</label>
-          <input id={`item-file-${item.id}`} ref={fileInputRef} type="file" accept={UPLOAD_TYPES.agendaFile} aria-label={`Attachment file (required) for ${item.title}`} required onChange={(e) => setPickedImage(IMAGE_DOC_RE.test(e.target.files?.[0]?.name || ''))} />
+          <FileInput id={`item-file-${item.id}`} ref={fileInputRef} kind="agenda_file" aria-label={`Attachment file (required) for ${item.title}`} required onChange={(e) => setPickedImage(IMAGE_DOC_RE.test(e.target.files?.[0]?.name || ''))} />
         </div>
         {pickedImage && (
           <div className="field full-basis">
@@ -71,7 +71,7 @@ export default function ItemAttachments({ agenda, item, upload, onAgendaUpdated 
       </form>
 
       <div className="drop-zone">
-        Drag &amp; drop PDF, Word, Excel, PowerPoint, image, or text files onto this item to attach
+        Drag &amp; drop files onto this item to attach
       </div>
 
       <details className="gap-above-sm">

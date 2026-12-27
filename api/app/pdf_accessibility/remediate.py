@@ -35,7 +35,9 @@ from ..auth.config import require_not_demo_mode
 from ..auth.sessions import require_permission
 from ..db import pool
 from ..module_parts import StoredPdfKind
-from ..storage import StoredFileResponse, document_bucket, document_storage, open_stored_file, staged_object
+from ..storage import (
+    PDF_TO_CHECK, document_bucket, document_storage, open_stored_file, read_upload, staged_object, StoredFileResponse,
+)
 from ..tenancy import get_current_tenant_slug, strip_tenant_prefix, tenant_object_key
 from ..pdf import check as pdf_check
 from ..pdf.access import require_document_staff
@@ -182,8 +184,8 @@ def remediate_pdf_bytes(
     )
     if not text_added and not done["actions"]:
         return pdf_bytes, before, before, actions
-    if len(remediated_bytes) > stored_files.MAX_PDF_BYTES:
-        raise HTTPException(status_code=413, detail="The repaired file would be over 50 MB, so the file was not changed")
+    if len(remediated_bytes) > PDF_TO_CHECK.max_bytes:
+        raise HTTPException(status_code=413, detail=f"The repaired file would not be {PDF_TO_CHECK.size}, so the file was not changed")
     actions.extend(done["actions"])
     after = pdf_check.check_pdf_compliance(remediated_bytes, filename=done["title"])
     if not after.get("is_tagged"):
@@ -308,9 +310,7 @@ async def remediate_uploaded_pdf(
     """Remediate an uploaded PDF and return before/after compliance reports + remediated PDF."""
     # audit-exempt: stateless uploaded-PDF remediation
     require_not_demo_mode("Remediating PDFs")
-    data = await file.read(stored_files.MAX_PDF_BYTES + 1)
-    if len(data) > stored_files.MAX_PDF_BYTES:
-        raise HTTPException(status_code=413, detail="PDF exceeds 50 MB limit")
+    data = await read_upload(file, PDF_TO_CHECK)
 
     with _ocr_slot("remediation"):
         base_name = os.path.splitext(os.path.basename(file.filename or "document.pdf"))[0]
@@ -344,9 +344,7 @@ async def convert_uploaded_pdf_to_html(
     """Convert an uploaded PDF (with OCR fallback) into clean semantic HTML."""
     # audit-exempt: stateless uploaded-PDF HTML conversion
     require_not_demo_mode("Converting PDFs to web pages")
-    data = await file.read(stored_files.MAX_PDF_BYTES + 1)
-    if len(data) > stored_files.MAX_PDF_BYTES:
-        raise HTTPException(status_code=413, detail="PDF exceeds 50 MB limit")
+    data = await read_upload(file, PDF_TO_CHECK)
     with _ocr_slot("conversion"):
         base_name = os.path.splitext(os.path.basename(file.filename or "document.pdf"))[0]
         return await run_in_threadpool(pdf_to_accessible_html, data, title=title, fallback_title=base_name)
@@ -524,7 +522,7 @@ def remediate_stored_pdf(
 def _staff_pdf_response(object_key: str, filename: str) -> StoredFileResponse:
     """In pieces, so that slow downloads of large files do not fill the memory."""
     stored = open_stored_file(
-        object_key, stored_files.MAX_PDF_BYTES, missing="Stored PDF not found", too_large="Stored PDF exceeds 50 MB limit"
+        object_key, PDF_TO_CHECK.max_bytes, missing="Stored PDF not found", too_large="Stored PDF exceeds 50 MB limit"
     )
     safe = re.sub(r"[^A-Za-z0-9._-]+", "_", filename).strip("._") or "document.pdf"
     return StoredFileResponse(

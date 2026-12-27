@@ -19,7 +19,7 @@ import { formatSize } from '../../../core/api.js';
 import FileCheckNote from '../../../core/FileCheckNote.jsx';
 import type { useDocumentActions } from './useDocumentActions.js';
 import type { Complaint, ComplaintDocument } from '../types.js';
-import { UPLOAD_TYPES } from '../../../core/uploadTypes.js';
+import FileInput from '../../../core/FileInput.jsx';
 import { inWords } from '../../../core/words.js';
 import WordOptions from '../../../core/WordOptions.jsx';
 
@@ -69,9 +69,8 @@ export default function CaseDocuments({ selected, canDelete, docCategory, setDoc
           />
           <span>Confidential (exclude from public log)</span>
         </label>
-        <input aria-label="Upload complaint supporting documents"
-          type="file"
-          accept={UPLOAD_TYPES.complaintFile}
+        <FileInput aria-label="Upload complaint supporting documents"
+          kind="complaint_file"
           multiple
           aria-disabled={uploading || undefined}
           onClick={(e) => { if (uploading) e.preventDefault(); }}

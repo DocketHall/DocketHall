@@ -39,14 +39,11 @@ from ...registry import is_public_card_enabled
 from ...render_limits import render_gate
 from ...rows import Row
 from ...site_settings.queries import load_city_title
-from ...storage import (
-    StoredFile, document_bucket, document_storage, open_stored_file, staged_object,
-)
+from ...storage import CODE_PDF, document_bucket, document_storage, open_stored_file, staged_object, StoredFile
 from ...tenancy import get_current_tenant_slug, resolve_tenant_base_url, tenant_object_key
 from . import body_html, queries
 from .body_html import PrintedSize, code_body_html
 from .published import section_publicly_visible
-from .schema import MAX_CODE_PDF_BYTES
 from .tree import descendants_in_reading_order, load_tree
 
 logger = logging.getLogger(__name__)
@@ -319,7 +316,7 @@ def find_section(section_id: int, may_see_drafts: Callable[[], bool]) -> Section
 
 def open_uploaded_pdf(object_key: str) -> StoredFile:
     return open_stored_file(
-        object_key, MAX_CODE_PDF_BYTES, missing="Stored PDF not found", too_large="Stored PDF exceeds size limit"
+        object_key, CODE_PDF.max_bytes, missing="Stored PDF not found", too_large="Stored PDF exceeds size limit"
     )
 
 

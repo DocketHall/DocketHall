@@ -27,6 +27,7 @@ import type { Dispatch, FormEvent, Ref, SetStateAction } from 'react';
 import type { SavedAddress } from '../../core/savedAddresses.js';
 import type { PickedSpot, PublicSpot, PublicSpotMap, PublicSpotPeriod, SpotBuyer } from './types.js';
 import { CONTACT_NEEDED, EMAIL_LENGTH, PHONE_LENGTH } from '../../core/contactLimits.js';
+import { useUploadKind } from '../../core/uploadKinds.js';
 
 /** Who the spots are held for. */
 function HoldForm({ period, buyer, setBuyer, error, busy, onSubmit }: {
@@ -96,14 +97,15 @@ export default function SpotPickStep({
     });
   }
 
+  const file = useUploadKind('spot_application');
   return (
     <>
       <h3 ref={headingRef}>Choose your spots</h3>
       {period.residents_only && <ResidentsOnlyNote me={me} limit={period.household_limit} />}
       {period.attachment_required && (
         <p>
-          <strong>Have this ready before you hold a spot:</strong> {period.attachment_label || 'a required document'} (PDF or photo,
-          8 MB or smaller). You add it while the spot is held, and cannot finish without it.
+          <strong>Have this ready before you hold a spot:</strong> {period.attachment_label || 'a required document'}{' '}
+          ({file ? `${file.types}, ${file.size}` : 'a file'}). You add it while the spot is held, and cannot finish without it.
         </p>
       )}
       <SpotPicker

@@ -38,6 +38,7 @@ from ...storage import (
     PERMIT_DOCUMENT,
     document_bucket,
     document_storage,
+    read_upload,
     staged_object,
     validate_document_upload,
 )
@@ -53,7 +54,6 @@ from .reviewers import as_built_approvers, reviewers
 from .links import staff_permit_link
 from ...words import in_sentence
 
-MAX_PERMIT_DOC_BYTES = env_settings.max_permit_doc_bytes
 MAX_DOCS_PER_PERMIT = env_settings.max_docs_per_permit
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 _CATEGORY_WORDS = (
@@ -245,11 +245,7 @@ async def upload_permit_document(
 
     await run_in_threadpool(_preflight_permit)
 
-    raw = await file.read(MAX_PERMIT_DOC_BYTES + 1)
-    if len(raw) > MAX_PERMIT_DOC_BYTES:
-        raise HTTPException(status_code=413, detail="Uploaded file exceeds 50 MB limit")
-    if not raw:
-        raise HTTPException(status_code=400, detail="Uploaded file is empty")
+    raw = await read_upload(file, PERMIT_DOCUMENT)
     def _store_permit_doc() -> dict:
         orig_name = (file.filename or "document").strip() or "document"
         safe_name = _SAFE_FILENAME_RE.sub("_", orig_name).strip("._") or "document"

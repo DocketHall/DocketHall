@@ -24,7 +24,7 @@ import type { Agenda, FormMessage } from '../types.js';
 import type useMinutesPdf from './useMinutesPdf.js';
 import type useOrdinanceHistory from './useOrdinanceHistory.js';
 import type useSendForApproval from './useSendForApproval.js';
-import { UPLOAD_TYPES } from '../../../core/uploadTypes.js';
+import { FileButton } from '../../../core/FileInput.jsx';
 
 interface AttendanceCardProps {
   agenda: Agenda;
@@ -91,21 +91,17 @@ export default function AttendanceCard({
           <button type="button" className="btn sm" aria-expanded={showOrdinances} onClick={toggleOrdinances}>
             {showOrdinances ? 'Hide Ordinance History' : 'Ordinance Passage History'}
           </button>
-          <label className="btn sm" style={{ cursor: uploadingMinutes ? 'wait' : 'pointer', margin: 0 }}>
+          <FileButton
+            kind="agenda_pdf"
+            busy={uploadingMinutes}
+            onChange={async (e) => {
+              const file = e.target.files?.[0];
+              e.target.value = '';
+              await handleUploadMinutesPdf(file);
+            }}
+          >
             {uploadingMinutes ? 'Uploading…' : (agenda.has_uploaded_minutes ? 'Replace Pre-Made Minutes PDF' : 'Upload Pre-Made Minutes PDF')}
-            <input
-              type="file"
-              accept={UPLOAD_TYPES.pdf}
-              className="sr-only"
-              aria-disabled={uploadingMinutes || undefined}
-              onClick={(e) => { if (uploadingMinutes) e.preventDefault(); }}
-              onChange={async (e) => {
-                const file = e.target.files?.[0];
-                e.target.value = '';
-                await handleUploadMinutesPdf(file);
-              }}
-            />
-          </label>
+          </FileButton>
           {agenda.has_uploaded_minutes && (
             <BusyButton
               type="button"

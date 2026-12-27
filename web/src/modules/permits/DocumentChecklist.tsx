@@ -17,7 +17,7 @@
 
 
 import React, { useId } from 'react';
-import { UPLOAD_TYPES } from '../../core/uploadTypes.js';
+import FileInput from '../../core/FileInput.jsx';
 
 /** Each document asked for, whether it has been added, and a button to add it. */
 interface ChecklistItem {
@@ -51,10 +51,9 @@ export default function DocumentChecklist<T extends ChecklistItem>({ items, onFi
             {item.note && <span className="muted"> {item.note}</span>}
           </span>
           <div className="actions">
-            <input
+            <FileInput
               id={`${id}-${idx}`}
-              type="file"
-              accept={UPLOAD_TYPES.permitDocument}
+              kind="permit_document"
               multiple
               hidden
               onChange={(e) => {

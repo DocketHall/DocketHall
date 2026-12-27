@@ -22,7 +22,7 @@ import BusyButton from '../BusyButton.jsx';
 import FormError from '../FormError.jsx';
 import RequiredMark from '../RequiredMark.jsx';
 import MailOffNote from '../MailOffNote.jsx';
-import { UPLOAD_TYPES } from '../uploadTypes.js';
+import FileInput from '../FileInput.jsx';
 
 type ImportBillsFormProps = { ledger: Ledger } & Pick<BillTools,
   'csvRef' | 'sendImportEmails' | 'setSendImportEmails' | 'importing' | 'importError' | 'handleImportCsv'>;
@@ -33,7 +33,7 @@ export default function ImportBillsForm({ ledger, csvRef, sendImportEmails, setS
       <FormError error={importError} fields={{ file: 'bill-csv-file' }} />
       <div className="field field-lg">
         <label htmlFor="bill-csv-file">{`Import ${ledger.noun === 'citation' ? 'citation' : 'bill'}s from a CSV file`}<RequiredMark /></label>
-        <input id="bill-csv-file" ref={csvRef} type="file" accept={UPLOAD_TYPES.csv} required />
+        <FileInput id="bill-csv-file" ref={csvRef} kind="spreadsheet" required />
       </div>
       <label className="icon-label pad-below">
         <input type="checkbox" checked={sendImportEmails} onChange={e => setSendImportEmails(e.target.checked)} />

@@ -573,9 +573,9 @@ describe('running an agenda from its page', () => {
       Object.assign(agenda, { media_url: 'https://example.org/june', media_type: 'video' });
       acceptChanges();
       await open();
-      expect(screen.getByLabelText('Caption file (WebVTT, .vtt)')).toBeInTheDocument();
+      expect(screen.getByLabelText('Caption file (WebVTT)')).toBeInTheDocument();
       fill('Media Type', 'audio');
-      expect(screen.queryByLabelText('Caption file (WebVTT, .vtt)')).not.toBeInTheDocument();
+      expect(screen.queryByLabelText('Caption file (WebVTT)')).not.toBeInTheDocument();
       fill('Transcript (required to publish)', 'Call to order.');
       fireEvent.click(button('Save Details'));
       await screen.findByText('Saved.');
@@ -598,7 +598,7 @@ describe('running an agenda from its page', () => {
       routes[`POST ${PAGE}/captions`] = ({ body }) => { agenda = { ...agenda, media_captions_name: body.get('file').name }; return agenda; };
       routes[`DELETE ${PAGE}/captions`] = () => { agenda = { ...agenda, media_captions_name: '' }; return agenda; };
       await open();
-      fireEvent.change(screen.getByLabelText('Caption file (WebVTT, .vtt)'), { target: { files: [new File(['WEBVTT'], 'june.vtt')] } });
+      fireEvent.change(screen.getByLabelText('Caption file (WebVTT)'), { target: { files: [new File(['WEBVTT'], 'june.vtt')] } });
       expect(await screen.findByText('Caption file uploaded.')).toBeInTheDocument();
       expect(screen.getByText(/Current file: june\.vtt/)).toBeInTheDocument();
       fireEvent.click(button('Remove caption file'));
@@ -610,7 +610,7 @@ describe('running an agenda from its page', () => {
       Object.assign(agenda, { media_url: 'https://example.org/june.mp4', media_type: 'video' });
       routes[`POST ${PAGE}/captions`] = new ApiError('Caption files must be UTF-8 text', 400);
       await open();
-      fireEvent.change(screen.getByLabelText('Caption file (WebVTT, .vtt)'), { target: { files: [new File(['x'], 'june.vtt')] } });
+      fireEvent.change(screen.getByLabelText('Caption file (WebVTT)'), { target: { files: [new File(['x'], 'june.vtt')] } });
       expect(await screen.findByRole('alert')).toHaveTextContent('Caption files must be UTF-8 text');
     });
   });

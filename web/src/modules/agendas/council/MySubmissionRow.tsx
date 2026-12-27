@@ -23,7 +23,8 @@ import SubmissionFileLink from '../list/SubmissionFileLink.jsx';
 import type { Submission, SubmissionDoc } from '../types.js';
 import type { ShowToast } from '../../../core/toast.jsx';
 import { formatDateOnly } from '../../../core/format.js';
-import { UPLOAD_TYPES } from '../../../core/uploadTypes.js';
+import FileInput from '../../../core/FileInput.jsx';
+import { useSizeCheck } from '../../../core/uploadKinds.js';
 
 /** Staff may have declined the proposal, or removed the agenda item made from it. */
 const takesFiles = (s: Submission) => s.status !== 'declined' && !s.item_removed;
@@ -38,7 +39,7 @@ interface MySubmissionRowProps {
   submission: Submission;
   dragging: boolean;
   setDragRowId: (id: number | null) => void;
-  uploadSubmissionFiles: (subId: number, files: FileList | null) => Promise<void>;
+  uploadSubmissionFiles: (subId: number, files: FileList | File[] | null) => Promise<void>;
   showToast: ShowToast;
   removeFile: (submission: Submission, doc: SubmissionDoc, restore: () => void) => void;
   onEdit: (submission: Submission) => void;
@@ -48,6 +49,7 @@ interface MySubmissionRowProps {
 export default function MySubmissionRow({
   submission: s, dragging, setDragRowId, uploadSubmissionFiles, showToast, removeFile, onEdit, onDelete,
 }: MySubmissionRowProps) {
+  const withinSize = useSizeCheck('agenda_file');
   const reqText = s.target_agenda_title || formatDateOnly(s.target_date) || s.target_note || 'Any upcoming agenda';
   const docs = Array.isArray(s.documents) ? s.documents : [];
   return (
@@ -65,7 +67,7 @@ export default function MySubmissionRow({
           e.preventDefault();
           setDragRowId(null);
           try {
-            await uploadSubmissionFiles(s.id, e.dataTransfer.files);
+            await uploadSubmissionFiles(s.id, withinSize(e.dataTransfer.files));
           } catch (err) {
             // What a failed request or upload throws is an Error.
             showToast((err as Error).message, 'error');
@@ -112,10 +114,9 @@ export default function MySubmissionRow({
           </ul>
         )}
         {takesFiles(s) && (
-              <input
+              <FileInput
                 id={`sub-file-inp-${s.id}`}
-                type="file"
-                accept={UPLOAD_TYPES.agendaFile}
+                kind="agenda_file"
                 multiple
                 hidden
                 onChange={async (e) => {

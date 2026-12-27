@@ -22,7 +22,7 @@ import { useRentalWarning } from '../rentalWarning.js';
 import type { Dispatch, SetStateAction } from 'react';
 import type { UserPayload } from '../../../core/types.js';
 import type { Agenda, FormMessage } from '../types.js';
-import { UPLOAD_TYPES } from '../../../core/uploadTypes.js';
+import { FileButton } from '../../../core/FileInput.jsx';
 
 /** Whether something is in a dialog that a menu entry opened. Closing the menu would close that dialog too. */
 const inDialog = (node: EventTarget | null) => Boolean(node instanceof Element && node.closest('[role="dialog"]'));
@@ -109,20 +109,18 @@ export default function AgendaMoreActions({
           <PdfComplianceButton me={me} url={`/api/agendas/${agenda.id}/packet.pdf/compliance`} title="Packet PDF" label="Check Packet Accessibility" className="btn sm align-start" />
           <PdfComplianceButton me={me} url={`/api/agendas/${agenda.id}/packet.pdf/compliance?summary=1`} title="Summary PDF" label="Check Summary Accessibility" className="btn sm align-start" />
           <PdfComplianceButton me={me} url={`/api/agendas/${agenda.id}/minutes.pdf/compliance`} title="Minutes PDF" label="Check Minutes Accessibility" className="btn sm align-start" />
-          <label className="btn sm clickable align-start">
+          <FileButton
+            className="btn sm clickable align-start"
+            kind="agenda_pdf"
+            onChange={async (e) => {
+              const file = e.target.files?.[0];
+              e.target.value = '';
+              closeMore();
+              await handleStandalonePdfUpload('packet', file);
+            }}
+          >
             {agenda.has_uploaded_packet ? 'Replace Uploaded Agenda PDF' : 'Upload Existing Agenda PDF'}
-            <input
-              type="file"
-              accept={UPLOAD_TYPES.pdf}
-              className="sr-only"
-              onChange={async (e) => {
-                const file = e.target.files?.[0];
-                e.target.value = '';
-                closeMore();
-                await handleStandalonePdfUpload('packet', file);
-              }}
-            />
-          </label>
+          </FileButton>
           {agenda.has_uploaded_packet && (
             <button
               type="button"
@@ -137,20 +135,18 @@ export default function AgendaMoreActions({
               Revert to Assembled Agenda ({agenda.uploaded_packet_name || 'PDF'})
             </button>
           )}
-          <label className="btn sm clickable align-start">
+          <FileButton
+            className="btn sm clickable align-start"
+            kind="agenda_pdf"
+            onChange={async (e) => {
+              const file = e.target.files?.[0];
+              e.target.value = '';
+              closeMore();
+              await handleStandalonePdfUpload('minutes', file);
+            }}
+          >
             {agenda.has_uploaded_minutes ? 'Replace Uploaded Minutes PDF' : 'Upload Existing Minutes PDF'}
-            <input
-              type="file"
-              accept={UPLOAD_TYPES.pdf}
-              className="sr-only"
-              onChange={async (e) => {
-                const file = e.target.files?.[0];
-                e.target.value = '';
-                closeMore();
-                await handleStandalonePdfUpload('minutes', file);
-              }}
-            />
-          </label>
+          </FileButton>
           {agenda.has_uploaded_minutes && (
             <button
               type="button"

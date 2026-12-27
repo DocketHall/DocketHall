@@ -26,9 +26,9 @@ from ...db import pool
 from ...public_limits import within_limit
 from ...rate_limit import get_client_ip
 from ...registry import is_public_card_enabled, require_public_card_enabled
-from ...storage import StoredFileResponse, open_stored_file
+from ...storage import WEB_PICTURE, open_stored_file, StoredFileResponse
 from .answers import PhotoLikesOut, PublicAlbumOut, PublicAlbumPageOut
-from .records import ALBUM_COLS_A, MAX_IMAGE_BYTES, PHOTO_COLS, PHOTO_ON_SHOW, SAFE_FILE_RE, album_dict, photo_dict
+from .records import ALBUM_COLS_A, PHOTO_COLS, PHOTO_ON_SHOW, SAFE_FILE_RE, album_dict, photo_dict
 
 router = APIRouter(prefix="/api/gallery", tags=["gallery"])
 
@@ -106,7 +106,7 @@ def get_photo_image(photo_id: int, request: Request):
     if not row or not row["object_key"]:
         raise HTTPException(status_code=404, detail="Photo not found")
     stored = open_stored_file(
-        row["object_key"], MAX_IMAGE_BYTES,
+        row["object_key"], WEB_PICTURE.max_bytes,
         missing="Photo file not found in storage", too_large="Photo exceeds size limit",
     )
     safe_fn = SAFE_FILE_RE.sub("_", row["filename"] or f"photo-{photo_id}.jpg").strip("._") or f"photo-{photo_id}.jpg"

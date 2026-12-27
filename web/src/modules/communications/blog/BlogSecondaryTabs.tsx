@@ -33,7 +33,7 @@ import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 import RowActions from '../../../core/RowActions.jsx';
 import BlogCategoryList from './BlogCategoryList.jsx';
-import { UPLOAD_TYPES } from '../../../core/uploadTypes.js';
+import FileInput from '../../../core/FileInput.jsx';
 
 type PolicyOption = { value: string; label: string };
 type CategoryState = ReturnType<typeof useCategoryFormState>;
@@ -144,12 +144,11 @@ export function BlogCategoriesTab({
                 </div>
 
                 <div className="field gap-below">
-                  <label htmlFor="blog-cat-img">Category Banner Image (PNG, JPEG, GIF, WEBP)</label>
-                  <input
+                  <label htmlFor="blog-cat-img">Category Banner Image</label>
+                  <FileInput
                     key={catImageInputKey}
                     id="blog-cat-img"
-                    type="file"
-                    accept={UPLOAD_TYPES.webPicture}
+                    kind="web_picture"
                     className="keep-size"
                     onChange={(e) => setCatImageFile(e.target.files?.[0] || null)}
                   />

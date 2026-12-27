@@ -33,7 +33,7 @@ from ...mail import send_direct_email
 from ...offers import PermitSales
 from ...rows import Conn, Row, require_row
 from ...told import who_is_told
-from ...storage import get_object_or_404, read_object_limited
+from ...storage import SPOT_APPLICATION, get_object_or_404, read_object_limited
 from . import queries
 from .buying import attachment_bucket, bookings_for_order, clean_answers, create_held_order
 from .links import spot_order_page
@@ -41,7 +41,6 @@ from .models import CancelIn, PaymentIn, StaffOrderIn
 from .orders import KEEP_CONFIRMATION, PERMIT_SOURCE, confirm_order, expire_holds, paid_text
 from .periods import get_period
 
-MAX_ATTACHMENT_BYTES = 8 * 1024 * 1024
 
 
 def _staff_order_dict(conn: Conn, row: Row) -> dict:
@@ -166,7 +165,7 @@ def read_attachment(order_id: int) -> tuple[str, bytes]:
         raise HTTPException(status_code=404, detail="No attachment")
     obj = get_object_or_404(attachment_bucket(), row["attachment_key"])
     try:
-        return row["attachment_name"] or "attachment", read_object_limited(obj, MAX_ATTACHMENT_BYTES)
+        return row["attachment_name"] or "attachment", read_object_limited(obj, SPOT_APPLICATION.max_bytes)
     finally:
         obj.close()
 

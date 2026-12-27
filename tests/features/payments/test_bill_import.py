@@ -20,6 +20,7 @@ import pytest
 
 from app import registry
 from tests.support.payments import account, clerk, make_account, make_bill, meanwhile, ok, sql, upload, upload_confirmed
+from tests.support.uploads import EMPTY, limit_size, refusal
 
 URL = "/api/payments/bills/import-csv"
 COLUMNS = "reference_number,bill_type,account_number,payer_name,payer_email,amount_due,due_date\n"
@@ -128,7 +129,7 @@ def bills():
 
 def test_an_empty_file_is_refused_and_one_with_only_headings_adds_nothing(admin_client):
     res = upload(admin_client, URL, "")
-    assert (res.status_code, res.json()["detail"]) == (400, "Uploaded CSV file is empty")
+    assert refusal(res) == EMPTY
     assert audits() is None
     assert ok(upload(admin_client, URL, COLUMNS)) == {"created": 0, "updated": 0, "skipped": 0, "emailed": 0, "errors": []}
     assert audits() == ["created=0, updated=0, skipped=0, emailed=0"]
@@ -318,6 +319,6 @@ def test_bills_can_be_imported_without_the_module_that_keeps_the_accounts(admin_
 
 def test_a_file_of_exactly_the_largest_size_is_read(admin_client, monkeypatch):
     text = f"{COLUMNS}IMP-1,citation,,Pat,,35.00,2026-12-01\n"
-    monkeypatch.setattr("app.csv_utils.MAX_UPLOAD_BYTES", len(text.encode()))
+    limit_size(monkeypatch, "SPREADSHEET", len(text.encode()))
     assert ok(upload(admin_client, URL, text))["created"] == 1
     assert upload(admin_client, URL, text + "\n").status_code == 413

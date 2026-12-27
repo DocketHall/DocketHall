@@ -30,7 +30,7 @@ from ...auth.config import require_not_demo_mode
 from ...db import pool
 from ...pdf_accessibility import companions as pdf_companions
 from ...rows import Conn, Row
-from ...storage import PDF_FILE, document_bucket, document_storage, staged_object, validate_document_upload
+from ...storage import AGENDA_PDF, document_bucket, document_storage, read_upload_now, staged_object, validate_document_upload
 from ...tenancy import tenant_object_key
 from .finality import is_final, minutes_locked
 from .helpers import get_staff_user, log_agenda_event
@@ -81,12 +81,8 @@ def _require_replaceable(
 
 
 def _read_pdf(file: UploadFile) -> bytes:
-    raw = file.file.read(100 * 1024 * 1024 + 1)
-    if not raw:
-        raise HTTPException(status_code=400, detail="Uploaded PDF is empty")
-    if len(raw) > 100 * 1024 * 1024:
-        raise HTTPException(status_code=413, detail="Uploaded PDF exceeds 100 MB limit")
-    validate_document_upload(file.filename or "", raw, kind=PDF_FILE)
+    raw = read_upload_now(file, AGENDA_PDF)
+    validate_document_upload(file.filename or "", raw, kind=AGENDA_PDF)
     return raw
 
 

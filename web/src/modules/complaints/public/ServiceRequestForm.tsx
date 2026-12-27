@@ -27,7 +27,7 @@ import type { ChangeEvent } from 'react';
 import type { useServiceRequest } from './useServiceRequest.js';
 import { receiptNote } from '../../../core/receiptNote.js';
 import { useLinkedHeading } from '../../../core/useLinkedHeading.js';
-import { UPLOAD_TYPES } from '../../../core/uploadTypes.js';
+import FileInput from '../../../core/FileInput.jsx';
 import { inWords } from '../../../core/words.js';
 import { EMAIL_LENGTH } from '../../../core/contactLimits.js';
 
@@ -128,8 +128,8 @@ export default function ServiceRequestForm({ service, me = null }: { service: Se
               </Field>
             </div>
           </details>
-          <Field label="Photo (optional)" hint="One picture, up to 8 MB. Only city staff see it. The place and camera saved in it are removed.">
-            <input key={photoBox} id="pub-311-photo" name="photo" type="file" accept={UPLOAD_TYPES.workOrderPhoto} onChange={(e) => setPhoto(e.target.files?.[0] || null)} />
+          <Field label="Photo (optional)" hint="One picture. Only city staff see it. The place and camera saved in it are removed.">
+            <FileInput key={photoBox} id="pub-311-photo" name="photo" kind="work_order_photo" onChange={(e) => setPhoto(e.target.files?.[0] || null)} />
           </Field>
         </fieldset>
         <fieldset className="form-section">

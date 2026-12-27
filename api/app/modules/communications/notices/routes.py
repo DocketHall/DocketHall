@@ -18,7 +18,7 @@
 Each checks the request and the permission. The rules are in ``listings``, ``editing``, ``publishing``, ``attachments``
 and ``responses``, and the SQL in ``queries``.
 """
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import RedirectResponse, Response
 
@@ -30,7 +30,7 @@ from ....auth.config import require_not_demo_mode
 from ....auth.sessions import require_permission
 from .answers import NoticeResponseReceiptOut, PublicNoticeOut
 from ....registry import require_public_card_enabled
-from ....storage import StoredFileResponse
+from ....storage import NOTICE_FILE, read_upload, StoredFileResponse
 
 router = APIRouter(prefix="/api/notices", tags=["notices"])
 
@@ -100,9 +100,7 @@ async def upload_notice_attachment(
     user: dict = Depends(require_permission("notices.manage")),
 ):
     require_not_demo_mode("Uploading notice attachments")
-    raw = await file.read(attachments.MAX_BYTES + 1)
-    if not raw or len(raw) > attachments.MAX_BYTES:
-        raise HTTPException(status_code=400, detail="File must be non-empty and under 25 MB")
+    raw = await read_upload(file, NOTICE_FILE)
 
     def store() -> dict:
         notice = attachments.store_attachment(

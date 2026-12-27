@@ -22,6 +22,7 @@ from PIL import Image
 
 from tests.support.backup import attach_pdf, make_section
 from tests.support.payments import ok
+from tests.support.uploads import limit_size
 
 
 @pytest.fixture()
@@ -34,28 +35,23 @@ def picture(admin_client):
 
 
 def test_a_section_pdf_over_the_limit_is_not_sent(admin_client, anon_client, monkeypatch):
-    from app.modules.codification import code_pdfs
-
     section = make_section(admin_client)
     attach_pdf(section)
     url = f"/api/codification/sections/{section}/pdf"
     assert anon_client.get(url).status_code == 200
-    monkeypatch.setattr(code_pdfs, "MAX_CODE_PDF_BYTES", 10)
+    limit_size(monkeypatch, "CODE_PDF", 10)
     assert anon_client.get(url).status_code == 413
 
 
 def test_a_picture_over_the_limit_is_not_sent(anon_client, monkeypatch, picture):
-    from app.modules.codification import pictures
-
-    assert pictures.MAX_PICTURE_BYTES == 10 * 1024 * 1024
     assert anon_client.get(picture).status_code == 200
-    monkeypatch.setattr(pictures, "MAX_PICTURE_BYTES", 10)
+    limit_size(monkeypatch, "WEB_PICTURE", 10)
     assert anon_client.get(picture).status_code == 404
 
 
 @pytest.mark.parametrize(("limit", "drawn"), [
     ({}, True), ({"MAX_IMAGE_DIMENSION": 40, "MAX_IMAGE_PIXELS": 800}, True),
-    ({"MAX_IMAGE_DIMENSION": 39}, False), ({"MAX_IMAGE_PIXELS": 799}, False), ({"MAX_PICTURE_BYTES": 10}, False),
+    ({"MAX_IMAGE_DIMENSION": 39}, False), ({"MAX_IMAGE_PIXELS": 799}, False),
 ])
 def test_a_huge_picture_is_named_in_the_pdf_instead_of_drawn(monkeypatch, picture, limit, drawn):
     from app.modules.codification import pictures

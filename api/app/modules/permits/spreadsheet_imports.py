@@ -24,7 +24,8 @@ from ...civic_time import city_today
 from ...dates import parse_optional_date
 from ...ask_first import ask_first
 from ...audit import record_audit
-from ...csv_utils import MAX_UPLOAD_BYTES, csv_download, read_csv_upload
+from ...csv_utils import csv_download, read_csv_upload
+from ...storage import SPREADSHEET, read_upload_now
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
 from ...email_addresses import validate_optional_email
@@ -88,7 +89,7 @@ def import_parcels_csv(
     user: dict = Depends(require_permission("permits.manage")),
 ):
     require_not_demo_mode("Importing parcels CSV")
-    rows = read_csv_upload(file.file.read(MAX_UPLOAD_BYTES + 1))
+    rows = read_csv_upload(read_upload_now(file, SPREADSHEET))
     added = changed = 0
     skipped = 0
     errors: list[str] = []
@@ -214,7 +215,7 @@ def import_contractors_csv(
     user: dict = Depends(require_licensing_staff),
 ):
     require_not_demo_mode("Importing contractors CSV")
-    rows = read_csv_upload(file.file.read(MAX_UPLOAD_BYTES + 1))
+    rows = read_csv_upload(read_upload_now(file, SPREADSHEET))
     added = changed = 0
     skipped = 0
     errors: list[str] = []
@@ -349,7 +350,7 @@ def import_historical_permits_csv(
     user: dict = Depends(require_permission("permits.manage")),
 ):
     require_not_demo_mode("Importing historical permits CSV")
-    rows = read_csv_upload(file.file.read(MAX_UPLOAD_BYTES + 1))
+    rows = read_csv_upload(read_upload_now(file, SPREADSHEET))
     imported = 0
     skipped = 0
     errors: list[str] = []

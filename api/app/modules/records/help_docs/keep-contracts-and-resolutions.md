@@ -16,7 +16,7 @@ Staff with permission to view documents can read them. Permission to manage docu
 
 ## Before you start
 
-Have the document files and their dates. Each file can be up to 50 MB. Decide whether the record may be public, and remove anything private from its files.
+Have the document files and their dates. The page says how large a file may be. Decide whether the record may be public, and remove anything private from its files.
 
 ## Steps
 

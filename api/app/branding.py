@@ -24,13 +24,14 @@ from .auth.sessions import require_permission
 from .branding_models import BrandingOut
 from .site_settings import general, images
 from .site_settings.models import GeneralPreferencesIn
+from .storage import kinds_for_the_browser
 
 router = APIRouter(prefix="/api/branding", tags=["branding"])
 
 
 @router.get("", response_model=BrandingOut, response_model_exclude_unset=True)
 def get_branding():
-    return general.get_preferences_branding()
+    return {**general.get_preferences_branding(), "upload_kinds": kinds_for_the_browser()}
 
 
 class HomeTextIn(BaseModel):

@@ -24,7 +24,7 @@ import BusyButton from '../../../core/BusyButton.jsx';
 import FileCheckNote from '../../../core/FileCheckNote.jsx';
 import RequestAccessibleVersionButton from '../../../core/RequestAccessibleVersionButton.jsx';
 import type { ChecklistItem, Me, PermitDetail, PermitDocument } from '../detailTypes.js';
-import { UPLOAD_TYPES } from '../../../core/uploadTypes.js';
+import FileInput from '../../../core/FileInput.jsx';
 
 /** The round a new file most likely belongs to: the next one after a request for changes, once something was sent. */
 function suggestedRound(permit: PermitDetail) {
@@ -149,10 +149,9 @@ export default function PermitDocumentsTab({ permit, isManager, me = null, onUpd
           <option value={3}>Round 3 (v3)</option>
           <option value={4}>Round 4 (v4)</option>
         </select>
-        <input
+        <FileInput
           id={`ws-doc-file-${permit.id}`}
-          type="file"
-          accept={UPLOAD_TYPES.permitDocument}
+          kind="permit_document"
           multiple
           hidden
           onChange={async (e) => {

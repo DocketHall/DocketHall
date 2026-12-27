@@ -20,7 +20,6 @@ import zipfile
 from fastapi import HTTPException
 
 
-MAX_IMPORT_UPLOAD_BYTES = 512 * 1024 * 1024  # 512 MiB upload cap
 MAX_IMPORT_DECOMPRESSED_BYTES = 1024 * 1024 * 1024  # 1 GiB zip-bomb guard
 MAX_IMPORT_MANIFEST_BYTES = 16 * 1024 * 1024  # 16 MiB manifest.json cap
 MAX_IMPORT_TABLE_JSON_BYTES = 128 * 1024 * 1024  # 128 MiB per table JSON cap

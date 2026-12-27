@@ -24,7 +24,8 @@ import BacklogItemDocs from './BacklogItemDocs.jsx';
 import BacklogItemHeading from './BacklogItemHeading.jsx';
 import type { Dispatch, SetStateAction } from 'react';
 import type { AgendaSummary, BacklogItem } from '../types.js';
-import { UPLOAD_TYPES } from '../../../core/uploadTypes.js';
+import { FileButton } from '../../../core/FileInput.jsx';
+import { useSizeCheck } from '../../../core/uploadKinds.js';
 
 interface BacklogItemCardProps {
   it: BacklogItem;
@@ -41,6 +42,7 @@ interface BacklogItemCardProps {
 export default function BacklogItemCard({
   it, today, agendas, dragOverId, setDragOverId, uploadDoc, loadAll, onAgendasChanged, onNavigate,
 }: BacklogItemCardProps) {
+  const withinSize = useSizeCheck('agenda_file');
   const showToast = useToast();
   const isDone = it.todo_status === 'done';
   const isDue = !isDone && ((it.target_date && it.target_date <= today) || it.recurrence === 'every_agenda');
@@ -60,7 +62,7 @@ export default function BacklogItemCard({
         if (e.dataTransfer?.files?.length) {
           e.preventDefault();
           setDragOverId(null);
-          for (const f of Array.from(e.dataTransfer.files)) {
+          for (const f of withinSize(e.dataTransfer.files)) {
             // What a failed request or upload throws is an Error.
             try { await uploadDoc(it.id, f); } catch (err) { showToast(`"${f.name}" was not uploaded: ${(err as Error).message}`, 'error'); }
           }
@@ -96,22 +98,20 @@ export default function BacklogItemCard({
 
       <div className="drop-zone">
         Drag &amp; drop files here or{' '}
-        <label className="link-btn">
+        <FileButton
+          className="link-btn"
+          kind="agenda_file"
+          aria-label={`Browse files for ${it.title}`}
+          onChange={async (e) => {
+            const f = e.target.files?.[0];
+            if (f) {
+              try { await uploadDoc(it.id, f); } catch (err) { showToast(`"${f.name}" was not uploaded: ${(err as Error).message}`, 'error'); }
+            }
+            e.target.value = '';
+          }}
+        >
           browse
-          <input
-            type="file"
-            accept={UPLOAD_TYPES.agendaFile}
-            className="sr-only"
-            aria-label={`Browse files for ${it.title}`}
-            onChange={async (e) => {
-              const f = e.target.files?.[0];
-              if (f) {
-                try { await uploadDoc(it.id, f); } catch (err) { showToast(`"${f.name}" was not uploaded: ${(err as Error).message}`, 'error'); }
-              }
-              e.target.value = '';
-            }}
-          />
-        </label>
+        </FileButton>
       </div>
     </div>
   );

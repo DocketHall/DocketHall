@@ -25,7 +25,7 @@ import { EvidencePrivacy } from '../EvidenceUpload.jsx';
 import SentConfirmation from '../../../core/SentConfirmation.jsx';
 import type { Resident } from '../types.js';
 import type { useComplaintFiling } from './useComplaintFiling.js';
-import { UPLOAD_TYPES } from '../../../core/uploadTypes.js';
+import FileInput from '../../../core/FileInput.jsx';
 import { EMAIL_LENGTH, PHONE_LENGTH } from '../../../core/contactLimits.js';
 
 type Filing = ReturnType<typeof useComplaintFiling>;
@@ -180,7 +180,7 @@ export default function ComplaintForm({ me, onRequireAuth, filing, presets, head
       <fieldset className="form-section">
         <legend>Photos or documents</legend>
         <Field label="Supporting Photos or Documents (optional)">
-          <input key={fileInputKey} type="file" multiple accept={UPLOAD_TYPES.complaintEvidence} aria-describedby="pub-evidence-notice" onChange={(e) => setFiles(Array.from(e.target.files || []))} />
+          <FileInput key={fileInputKey} multiple kind="complaint_evidence" aria-describedby="pub-evidence-notice" onChange={(e) => setFiles(Array.from(e.target.files || []))} />
         </Field>
         <EvidencePrivacy id="pub-evidence-notice" confidential={filesConfidential} onChange={setFilesConfidential} />
       </fieldset>

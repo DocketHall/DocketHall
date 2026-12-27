@@ -41,7 +41,7 @@ from .rate_limit import rate_limiter
 from .registry import find_offers
 from .rows import Conn, Row
 from .storage import (
-    ADDRESS_PROOF, document_bucket, get_storage_client, open_stored_file, remove_storage_objects, staged_object, StoredFileResponse,
+    ADDRESS_PROOF, document_bucket, get_storage_client, open_stored_file, read_upload_now, remove_storage_objects, staged_object, StoredFileResponse,
     validate_document_upload,
 )
 from .ask_first import ask_first
@@ -49,7 +49,6 @@ from .ask_first import ask_first
 my_router = APIRouter(prefix="/api/my-account/addresses", tags=["my-account"])
 router = APIRouter(prefix="/api/residency", tags=["residency"])
 
-MAX_PROOF_BYTES = 8 * 1024 * 1024
 REQUESTS_PER_DAY = 10
 
 ProofKind = Literal["utility_bill", "lease", "tax_statement", "photo_id", "other"]
@@ -69,9 +68,7 @@ def _read_proof(file: UploadFile | None) -> tuple[str, bytes, str] | None:
     """The name, content and type of the file, if one was sent."""
     if file is None or not file.filename:
         return None
-    raw = file.file.read(MAX_PROOF_BYTES + 1)
-    if len(raw) > MAX_PROOF_BYTES:
-        raise field_error("The file must be 8 MB or smaller", "file", status_code=413)
+    raw = read_upload_now(file, ADDRESS_PROOF)
     name = os.path.basename(file.filename)[:200]
     try:
         return name, raw, validate_document_upload(name, raw, kind=ADDRESS_PROOF)
@@ -249,7 +246,7 @@ def read_proof(request_id: int, _: dict = Depends(require_permission("residents.
     if not row or not row["proof_file_key"]:
         raise HTTPException(status_code=404, detail="There is no file. It is deleted once a request is decided.")
     return StoredFileResponse(
-        open_stored_file(row["proof_file_key"], MAX_PROOF_BYTES),
+        open_stored_file(row["proof_file_key"], ADDRESS_PROOF.max_bytes),
         media_type="application/octet-stream",
         headers={
             "Content-Disposition": f"attachment; filename*=UTF-8''{urllib.parse.quote(row['proof_file_name'] or 'proof')}",

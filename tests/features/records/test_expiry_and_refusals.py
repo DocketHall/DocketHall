@@ -21,6 +21,7 @@ import pytest
 
 from tests.support.payments import ok, sql, uid
 from tests.support.questions import agree
+from tests.support.uploads import EMPTY, limit_size, refusal
 
 
 def make(admin, title, **over) -> int:
@@ -96,7 +97,7 @@ def test_subscribers_hear_of_a_record_only_when_it_becomes_public(admin_client, 
 def test_an_empty_file_is_refused(admin_client):
     record = make(admin_client, "Lease")
     res = admin_client.post(f"/api/records/{record}/files", files={"file": ("p.txt", b"", "text/plain")})
-    assert (res.status_code, res.json()["detail"]) == (400, "Uploaded file is empty")
+    assert refusal(res) == EMPTY
 
 
 def ask(anon_client) -> str:
@@ -122,6 +123,6 @@ def test_the_requester_is_told_as_soon_as_the_first_packet_is_ready(admin_client
 def test_a_packet_of_exactly_the_largest_size_is_taken(admin_client, anon_client, monkeypatch):
     ask(anon_client)
     url = f"/api/records/requests/{sql('SELECT id FROM public_records_requests')[0]}/fulfillment-file"
-    monkeypatch.setattr("app.modules.records.request_routes.MAX_REPO_FILE_BYTES", 7)
-    assert admin_client.post(url, files={"file": ("packet.txt", b"recordsx", "text/plain")}).status_code == 400
+    limit_size(monkeypatch, "RECORD_FILE", 7)
+    assert admin_client.post(url, files={"file": ("packet.txt", b"recordsx", "text/plain")}).status_code == 413
     ok(admin_client.post(url, files={"file": ("packet.txt", b"records", "text/plain")}))

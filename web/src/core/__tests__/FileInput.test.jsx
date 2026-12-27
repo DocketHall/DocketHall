@@ -1,0 +1,106 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import React from 'react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { expect, it, vi } from 'vitest';
+import Field from '../Field.jsx';
+import FileInput, { FileButton } from '../FileInput.jsx';
+import { ToastProvider } from '../toast.jsx';
+import { setUploadKinds, useSizeCheck } from '../uploadKinds.js';
+import { fileOf, pick, serveUploadKind } from '../../test/uploadKinds.js';
+
+const names = (e) => Array.from(e.target.files).map((file) => file.name);
+
+it('waits for the server, then offers what it takes and says how large a file may be', () => {
+  setUploadKinds({});
+  render(<Field label="Plan" hint="One sheet."><FileInput kind="plan" /></Field>);
+  const box = screen.getByLabelText('Plan');
+  expect(box).not.toHaveAttribute('accept');
+  expect(box).toHaveAccessibleDescription('One sheet.');
+  act(() => serveUploadKind('plan', { megabytes: 50 }));
+  expect(box).toHaveAttribute('accept', '.pdf,.png');
+  expect(box).toHaveAccessibleDescription('One sheet. PDF or PNG, 50 MB or smaller');
+  act(() => setUploadKinds(undefined)); // an answer without them, such as a saved colour
+  expect(box).toHaveAttribute('accept', '.pdf,.png');
+});
+
+it('takes a file at the limit, and empties the box for a larger one', () => {
+  serveUploadKind('plan');
+  const heard = vi.fn((e) => names(e));
+  render(<Field label="Plan"><FileInput kind="plan" multiple onChange={heard} /></Field>);
+  const box = screen.getByLabelText('Plan');
+  pick(box, fileOf('a.pdf', 8));
+  expect(heard).toHaveLastReturnedWith(['a.pdf']);
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  pick(box, fileOf('a.pdf', 1), fileOf('big.pdf', 8, 1), fileOf('huge.pdf', 9));
+  expect(screen.getByRole('alert')).toHaveTextContent('big.pdf, huge.pdf: The file must be 8 MB or smaller');
+  expect(box).toBeInvalid();
+  expect(box).toHaveAccessibleDescription(/big\.pdf/);
+  expect(heard).toHaveLastReturnedWith([]); // so that the form does not keep the file chosen before
+  pick(box, fileOf('b.pdf', 1));
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  expect(box).toBeValid();
+});
+
+it('sends nothing from a button when the file is too large or the page is busy', () => {
+  serveUploadKind('plan');
+  const send = vi.fn((e) => names(e));
+  const { rerender } = render(<FileButton kind="plan" onChange={send}>Upload Plan</FileButton>);
+  const box = screen.getByLabelText('Upload Plan');
+  expect(screen.getByText('8 MB or smaller')).toBeInTheDocument();
+  pick(box, fileOf('big.pdf', 9));
+  expect(send).not.toHaveBeenCalled();
+  expect(screen.getByRole('alert')).toHaveTextContent('big.pdf');
+  rerender(<FileButton kind="plan" onChange={send} busy>Upload Plan</FileButton>);
+  expect(box).toHaveAttribute('aria-disabled', 'true');
+  expect(fireEvent.click(box)).toBe(false);
+  pick(box, fileOf('a.pdf', 1));
+  expect(send).not.toHaveBeenCalled();
+  rerender(<FileButton kind="plan" onChange={send}>Upload Plan</FileButton>);
+  expect(fireEvent.click(box)).toBe(true);
+  pick(box, fileOf('a.pdf', 1));
+  expect(send).toHaveReturnedWith(['a.pdf']);
+});
+
+it('opens the camera of a phone, and says nothing twice', () => {
+  serveUploadKind('plan');
+  render(<><FileInput kind="plan" camera aria-label="Photo" /><FileInput kind="plan" quiet hidden aria-label="Folder" /></>);
+  expect(screen.getByLabelText('Photo')).toHaveAttribute('accept', 'image/*');
+  expect(screen.getByLabelText('Photo')).toHaveAttribute('capture', 'environment');
+  expect(screen.getByLabelText('Folder')).not.toHaveAttribute('capture');
+  expect(screen.getByLabelText('Folder')).not.toHaveAttribute('aria-describedby');
+  expect(screen.getAllByText(/8 MB or smaller/)).toHaveLength(1);
+});
+
+it('holds dropped files to the same size', async () => {
+  serveUploadKind('plan');
+  const took = vi.fn();
+  function Page() {
+    const withinSize = useSizeCheck('plan');
+    return <button type="button" onDrop={(e) => took(withinSize(e.dataTransfer.files))}>Drop here</button>;
+  }
+  render(<ToastProvider><Page /></ToastProvider>);
+  const drop = (...files) => fireEvent.drop(screen.getByText('Drop here'), { dataTransfer: { files } });
+  const small = fileOf('a.pdf', 8);
+  drop(small);
+  expect(took).toHaveBeenLastCalledWith([small]);
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  drop(small, fileOf('big.pdf', 9));
+  expect(took).toHaveBeenLastCalledWith([]);
+  await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('big.pdf: The file must be 8 MB or smaller'));
+});

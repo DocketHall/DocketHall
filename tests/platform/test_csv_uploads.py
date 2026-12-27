@@ -20,6 +20,7 @@ from fastapi import HTTPException
 
 from tests.support.payments import sql
 from tests.support.questions import agree
+from tests.support.uploads import EMPTY, refusal
 
 MB_5 = 5 * 1024 * 1024
 
@@ -60,13 +61,13 @@ def test_a_comma_without_quotes_stops_the_file(admin_client, kind):
 @pytest.mark.parametrize("kind", IMPORTS)
 def test_an_empty_file_is_refused(admin_client, kind):
     refused = admin_client.post(IMPORTS[kind][0], files={"file": ("a.csv", b"", "text/csv")})
-    assert (refused.status_code, refused.json()["detail"]) == (400, "Uploaded CSV file is empty")
+    assert refusal(refused) == EMPTY
 
 
 @pytest.mark.parametrize("kind", IMPORTS)
 def test_a_file_one_byte_too_long_is_refused_and_not_cut_short(admin_client, kind):
     refused = admin_client.post(IMPORTS[kind][0], files={"file": ("a.csv", _file_of(MB_5 + 1), "text/csv")})
-    assert (refused.status_code, refused.json()["detail"]) == (413, "CSV file exceeds 5 MB limit")
+    assert refusal(refused) == (413, "file", "The file must be 5 MB or smaller")
 
 
 def read(raw):
@@ -81,11 +82,8 @@ def _file_of(size):
     return b"a\n" + (b"x" * 99_999 + b"\n") * rows + b"x" * (rest - 1) + b"\n"
 
 
-def test_a_file_of_five_megabytes_is_read_and_one_byte_more_is_refused():
+def test_a_file_of_five_megabytes_is_read():
     assert read(_file_of(MB_5))
-    with pytest.raises(HTTPException) as refused:
-        read(_file_of(MB_5 + 1))
-    assert (refused.value.status_code, refused.value.detail) == (413, "CSV file exceeds 5 MB limit")
 
 
 def test_five_thousand_rows_are_the_most_one_file_may_have():

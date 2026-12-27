@@ -23,7 +23,7 @@ import FormError from '../../../core/FormError.jsx';
 import { useRentalWarning } from '../rentalWarning.js';
 import type useMeetingDetails from './useMeetingDetails.js';
 import type { Agenda, UpdateAgenda } from '../types.js';
-import { UPLOAD_TYPES } from '../../../core/uploadTypes.js';
+import FileInput from '../../../core/FileInput.jsx';
 
 interface MeetingDetailsFormProps extends ReturnType<typeof useMeetingDetails> {
   agenda: Agenda;
@@ -128,11 +128,10 @@ export default function MeetingDetailsForm({
           </div>
           {details.media_type !== 'audio' && (
             <div className="field">
-              <label htmlFor="detail-media-captions-file">Caption file (WebVTT, .vtt)</label>
-              <input
+              <label htmlFor="detail-media-captions-file">Caption file (WebVTT)</label>
+              <FileInput
                 id="detail-media-captions-file"
-                type="file"
-                accept={UPLOAD_TYPES.captions}
+                kind="captions"
                 aria-describedby="detail-captions-file-hint"
                 onChange={(e) => {
                   const input = e.target;

@@ -22,13 +22,19 @@ import ImportProblems from '../ImportProblems.jsx';
 import { collectDroppedFiles } from './importHelpers.js';
 import type { ImportRun } from './useImportRun.js';
 import type { PdfImport } from './usePdfImport.js';
-import { UPLOAD_TYPES } from '../../../core/uploadTypes.js';
+import FileInput from '../../../core/FileInput.jsx';
+import { useSizeCheck } from '../../../core/uploadKinds.js';
 
 // Lets the folder button pick a whole folder; React's types do not list `directory`
 const FOLDER_PICKER = { webkitdirectory: '', directory: '' };
 
 function DropZone({ upload, importBusy }: { upload: PdfImport; importBusy: boolean }) {
   const { isDragging, setIsDragging, queueFiles, queueFromInput } = upload;
+  const withinSize = useSizeCheck('code_import');
+  const queueDropped = (files: Iterable<File> | null | undefined) => {
+    const kept = withinSize(files);
+    if (kept.length || !Array.from(files || []).length) queueFiles(kept);
+  };
   return (
     <div
       className={`code-dropzone surface box-pad stack-md gap-below${isDragging ? ' dragging' : ''}`}
@@ -43,9 +49,9 @@ function DropZone({ upload, importBusy }: { upload: PdfImport; importBusy: boole
         const items = Array.from(e.dataTransfer?.items || []);
         if (items.some((it) => typeof it.webkitGetAsEntry === 'function')) {
           const nested = await Promise.all(items.map((it) => collectDroppedFiles(it.webkitGetAsEntry())));
-          queueFiles(nested.flat());
+          queueDropped(nested.flat());
         } else {
-          queueFiles(e.dataTransfer?.files || []);
+          queueDropped(e.dataTransfer?.files);
         }
       }}
     >
@@ -55,18 +61,17 @@ function DropZone({ upload, importBusy }: { upload: PdfImport; importBusy: boole
       <div className="muted small-text">
         Processes in streamed batches with live progress — ideal for migrating an entire municipality at once.
       </div>
-      <input
+      <FileInput
         id="codification-bulk-files"
-        type="file"
         multiple
-        accept={UPLOAD_TYPES.codeImport}
+        kind="code_import"
         hidden
         onChange={queueFromInput}
       />
-      <input
+      <FileInput
         id="codification-bulk-folder"
-        type="file"
-        accept={UPLOAD_TYPES.codeImport}
+        kind="code_import"
+        quiet
         multiple
         {...FOLDER_PICKER}
         hidden

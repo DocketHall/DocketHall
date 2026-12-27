@@ -20,6 +20,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import SpotsPublicSection from '../SpotsPublicSection.jsx';
 import SpotPeriodsPanel, { periodPayload } from '../SpotPeriodsPanel.jsx';
+import { serveUploadKind } from '../../../test/uploadKinds.js';
 
 const PERIOD = {
   id: 7, name: '2031 season', on_sale: true, price_cents: 4000, hold_minutes: 10, fields: [], waiver_text: '', pay_later_days: 0,
@@ -52,9 +53,10 @@ it.each([
 });
 
 it('names the document that is needed before anything is held', async () => {
+  serveUploadKind('spot_application');
   show(null, { ...PERIOD, residents_only: false, attachment_required: true, attachment_label: 'Proof of residency' });
   expect(await screen.findByText('Have this ready before you hold a spot:')).toBeInTheDocument();
-  expect(document.body).toHaveTextContent('Proof of residency (PDF or photo, 8 MB or smaller)');
+  expect(document.body).toHaveTextContent('Proof of residency (PDF or PNG, 8 MB or smaller)');
   expect(screen.queryByRole('button', { name: /hold for/i })).not.toBeInTheDocument();
 });
 

@@ -15,20 +15,17 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useState } from 'react';
+import React from 'react';
 import AddressPicker from '../../core/AddressPicker.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import Field from '../../core/Field.jsx';
 import FormError from '../../core/FormError.jsx';
-import { validationError } from '../../core/http.js';
 import SpotAnswerFields from './SpotAnswerFields.jsx';
 import { formatCents } from '../../core/money.js';
 import type { Dispatch, FormEvent, ReactNode, Ref, SetStateAction } from 'react';
 import type { SavedAddress } from '../../core/savedAddresses.js';
 import type { PublicSpotBooking, ShownSpotOrder, SpotDraft } from './types.js';
-import { UPLOAD_TYPES } from '../../core/uploadTypes.js';
-
-const MAX_FILE_BYTES = 8 * 1024 * 1024;
+import FileInput from '../../core/FileInput.jsx';
 
 /** What the city asks before it takes payment for the held spots. `draft` lives in the page, so it outlasts a hold. */
 export default function ApplicationForm({ me = null, order, draft, setDraft, busy, error, headingRef, clock, onSubmit, onRelease }: {
@@ -44,15 +41,12 @@ export default function ApplicationForm({ me = null, order, draft, setDraft, bus
   onRelease: () => void;
 }) {
   const { period, bookings } = order;
-  const [tooBig, setTooBig] = useState<Error | null>(null);
   const set = (patch: Partial<SpotDraft>) => setDraft((d) => ({ ...d, ...patch }));
   const name = (b: PublicSpotBooking) => `${b.map_name}, spot ${b.spot_label}`;
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    const refused = Boolean(draft.file && draft.file.size > MAX_FILE_BYTES);
-    setTooBig(refused ? validationError([{ loc: ['body', 'file'], msg: 'The file must be 8 MB or smaller' }]) : null);
-    if (!refused) onSubmit();
+    onSubmit();
   }
 
   return (
@@ -88,9 +82,9 @@ export default function ApplicationForm({ me = null, order, draft, setDraft, bus
       {period.attachment_required && (
         <Field label={period.attachment_label || 'Required document'}
           required={!order.details_complete && !draft.file}
-          hint={`PDF or photo, 8 MB or smaller.${draft.file ? ` We will use ${draft.file.name} unless you choose another file.` : order.details_complete ? ' We have your file. Choose another only to replace it.' : ''}`}
+          hint={draft.file ? `We will use ${draft.file.name} unless you choose another file.` : order.details_complete ? 'We have your file. Choose another only to replace it.' : undefined}
         >
-          <input name="file" type="file" accept={UPLOAD_TYPES.spotApplication} onChange={(e) => set({ file: e.target.files?.[0] || null })} />
+          <FileInput name="file" kind="spot_application" onChange={(e) => set({ file: e.target.files?.[0] || null })} />
         </Field>
       )}
       {period.waiver_text.trim() && (
@@ -102,7 +96,7 @@ export default function ApplicationForm({ me = null, order, draft, setDraft, bus
           </label>
         </div>
       )}
-      <FormError error={tooBig || error} />
+      <FormError error={error} />
       <div className="form-actions">
         <BusyButton type="submit" className="btn primary" busy={busy}>Continue</BusyButton>
         <BusyButton className="btn" busy={busy} onClick={onRelease}>Release these spots</BusyButton>

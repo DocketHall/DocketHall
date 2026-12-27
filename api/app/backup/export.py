@@ -31,7 +31,7 @@ from ..integration_queries import merge_provider_config
 from ..module_parts import ReadableCopy
 from ..registry import get_all_registered_modules
 from ..rows import Conn
-from ..storage import document_bucket, document_storage
+from ..storage import BACKUP_ARCHIVE, document_bucket, document_storage
 from ..tenancy import get_current_tenant_slug, tenant_object_key
 from .. import storage
 from . import zip_reading
@@ -354,9 +354,9 @@ def restore_problems(zip_path: str) -> list[str]:
         unpacked = sum(i.file_size for i in infos)
         manifest = json.loads(zip_reading.read_zip_member_bounded(zf, "manifest.json", zip_reading.MAX_IMPORT_TABLE_JSON_BYTES))
         size = os.path.getsize(zip_path)
-        if size > zip_reading.MAX_IMPORT_UPLOAD_BYTES:
+        if size > BACKUP_ARCHIVE.max_bytes:
             problems.append(
-                f"The archive is {size // mib} MB, over the {zip_reading.MAX_IMPORT_UPLOAD_BYTES // mib} MB limit for a restore."
+                f"The archive is {size // mib} MB, over the {BACKUP_ARCHIVE.max_bytes // mib} MB limit for a restore."
             )
         if unpacked > zip_reading.MAX_IMPORT_DECOMPRESSED_BYTES:
             problems.append(

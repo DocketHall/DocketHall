@@ -30,7 +30,7 @@ from ...db import pool
 from ...paging import PAGE_SIZE, Limit, Offset, cut_page
 from ...public_limits import enforce_visitor_limit
 from ...registry import is_public_card_enabled, require_public_card_enabled
-from ...storage import StoredFileResponse
+from ...storage import WORK_ORDER_PHOTO, read_upload, StoredFileResponse
 from . import listings, settings, work_orders
 from .answers import (
     ComplaintSettingsOut,
@@ -165,9 +165,7 @@ async def add_public_311_photo(
     """The photo that goes with a request just sent."""
     # audit-exempt: add_photo calls record_audit()
     require_not_demo_mode("Uploading photos")
-    raw = await file.read(work_orders.MAX_PHOTO_BYTES + 1)
-    if len(raw) > work_orders.MAX_PHOTO_BYTES:
-        raise HTTPException(status_code=413, detail="The photo is larger than 8 MB")
+    raw = await read_upload(file, WORK_ORDER_PHOTO)
     await run_in_threadpool(work_orders.add_photo, work_order_number, file.filename, raw, request)
     return {"added": True}
 

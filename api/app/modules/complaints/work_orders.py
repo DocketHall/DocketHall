@@ -56,7 +56,6 @@ from ...words import in_sentence
 
 WO_PRIORITIES = ("low", "normal", "high", "emergency")
 WO_STATUSES = ("open", "assigned", "in_progress", "completed", "cancelled")
-MAX_PHOTO_BYTES = 8 * 1024 * 1024
 
 
 def _row_to_wo(r: Row) -> dict:

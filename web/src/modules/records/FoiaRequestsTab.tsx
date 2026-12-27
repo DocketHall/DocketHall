@@ -29,7 +29,7 @@ import { requestToEdit } from './recordFields.js';
 import type { useToast } from '../../core/toast.jsx';
 import type { useRecordLists } from './useRecordLists.js';
 import type { EditingFoia, FoiaRequest } from './types.js';
-import { UPLOAD_TYPES } from '../../core/uploadTypes.js';
+import { FileButton } from '../../core/FileInput.jsx';
 import WordOptions from '../../core/WordOptions.jsx';
 
 export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showToast }: {
@@ -84,28 +84,25 @@ export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showT
                         </div>
                       )}
                       {canManage && (
-                        <label className="btn sm">
+                        <FileButton
+                          kind="record_file"
+                          onChange={async (e) => {
+                            const input = e.target;
+                            const f = input.files?.[0];
+                            if (!f) return;
+                            const fd = new FormData();
+                            fd.append('file', f);
+                            try {
+                              const updated = await api<FoiaRequest>(`/api/records/requests/${fr.id}/fulfillment-file`, { method: 'POST', body: fd });
+                              setFoiaItems((prev) => prev.map((x) => (x.id === fr.id ? updated : x)));
+                              showToast(withTold('Fulfillment packet uploaded', updated), 'ok');
+                            } finally {
+                              input.value = '';
+                            }
+                          }}
+                        >
                           {fr.fulfillment_filename ? 'Replace' : 'Upload Packet'}<span className="sr-only"> for {fr.request_number}</span>
-                          <input
-                            type="file"
-                            accept={UPLOAD_TYPES.recordFile}
-                            className="sr-only"
-                            onChange={async (e) => {
-                              const input = e.target;
-                              const f = input.files?.[0];
-                              if (!f) return;
-                              const fd = new FormData();
-                              fd.append('file', f);
-                              try {
-                                const updated = await api<FoiaRequest>(`/api/records/requests/${fr.id}/fulfillment-file`, { method: 'POST', body: fd });
-                                setFoiaItems((prev) => prev.map((x) => (x.id === fr.id ? updated : x)));
-                                showToast(withTold('Fulfillment packet uploaded', updated), 'ok');
-                              } finally {
-                                input.value = '';
-                              }
-                            }}
-                          />
-                        </label>
+                        </FileButton>
                       )}
                     </td>
                     <td>

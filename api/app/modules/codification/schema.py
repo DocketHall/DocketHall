@@ -20,7 +20,6 @@ import re
 from ...env import settings as env_settings
 from ...rows import Conn, returned_row
 
-MAX_CODE_PDF_BYTES = env_settings.max_code_pdf_bytes
 MAX_ZIP_FILES = env_settings.max_codification_zip_files
 MAX_ZIP_UNCOMPRESSED_BYTES = env_settings.max_codification_zip_bytes
 MAX_HTML_BYTES = 5 * 1024 * 1024

@@ -24,8 +24,10 @@ import pytest
 from fastapi import HTTPException, UploadFile
 
 from tests.support.backup import attach_pdf, make_chapter, make_section
+from tests.features.documents.test_stored_pdf_repair import text_pdf
 from tests.support.payments import ok, sql
 from tests.support.questions import agree
+from tests.support.uploads import limit_size
 
 URL = "/api/codification"
 SECRET = "refused by 10.0.0.7 with key sk-12345"
@@ -95,6 +97,22 @@ def test_the_unpacked_size_of_all_files_is_limited(admin_client, monkeypatch, fi
     out = ok(import_files(admin_client, *files))
     assert [f["filename"] for f in out["failed"]] == ["a.pdf"]
     assert out["warnings"] == ["b.pdf: skipped (exceeds cumulative import size limit)"]
+
+
+def test_a_pdf_over_its_own_limit_is_left_out(admin_client, monkeypatch):
+    limit_size(monkeypatch, "CODE_PDF", 20)
+    out = ok(import_files(admin_client, ("a.pdf", pdf(20)), ("b.pdf", pdf(21)), zipped("c.pdf"), zipped("d.pdf", size=21)))
+    assert [f["filename"] for f in out["failed"]] == ["a.pdf", "c.pdf"], "read, and found to be damaged"
+    assert out["warnings"] == ["b.pdf: skipped (The file must be 0 MB or smaller)", "code.zip/d.pdf: skipped (exceeds zip extraction size limit)"]
+
+
+def test_one_zip_may_not_unpack_to_more_than_an_import_holds(admin_client, monkeypatch):
+    from app.modules.codification import url_discovery
+
+    monkeypatch.setattr(url_discovery, "MAX_ZIP_UNCOMPRESSED_BYTES", 40)
+    out = ok(import_files(admin_client, zipped("a.pdf", "b.pdf", "c.pdf")))
+    assert [f["filename"] for f in out["failed"]] == ["a.pdf", "b.pdf"]
+    assert out["warnings"] == ["code.zip/c.pdf: skipped (exceeds zip extraction size limit)"]
 
 
 @pytest.mark.parametrize(("path", "body"), [
@@ -174,16 +192,21 @@ def test_a_demo_site_never_downloads_linked_pdfs(admin_client, monkeypatch, fetc
 
 
 def test_a_stored_pdf_over_the_limit_is_not_read(admin_client, monkeypatch):
-    from app.modules.codification import bulk_workers, section_text
-
     section = make_section(admin_client)
     attach_pdf(section)
-    for module in (section_text, bulk_workers):
-        monkeypatch.setattr(module, "MAX_CODE_PDF_BYTES", 10)
+    limit_size(monkeypatch, "CODE_PDF", 10)
     res = admin_client.post(f"{URL}/sections/{section}/extract-pdf")
     assert (res.status_code, res.json()["detail"]) == (400, "Stored PDF exceeds size limit")
     out = ok(agree(admin_client, "POST", f"{URL}/sections/bulk-action", json={"section_ids": [section], "action": "reextract"}))
     assert [f["error"] for f in out["failed"]] == ["Stored PDF exceeds size limit"]
+
+
+def test_a_stored_pdf_exactly_at_the_limit_is_read(admin_client, monkeypatch):
+    section, stored = make_section(admin_client), text_pdf()
+    attach_pdf(section, stored)
+    limit_size(monkeypatch, "CODE_PDF", len(stored))
+    ok(admin_client.post(f"{URL}/sections/{section}/extract-pdf"))
+    assert ok(agree(admin_client, "POST", f"{URL}/sections/bulk-action", json={"section_ids": [section], "action": "reextract"}))["failed"] == []
 
 
 @pytest.mark.parametrize(("name", "value", "status", "message"), [
@@ -253,7 +276,8 @@ def test_uploads_are_read_just_past_their_limit(monkeypatch):
     """One byte more shows that a file is too large, and no more than that is read."""
     from app.modules.codification import bulk_import
 
-    monkeypatch.setattr(bulk_import, "MAX_CODE_PDF_BYTES", 100)
+    limit_size(monkeypatch, "CODE_PDF", 100)
+    limit_size(monkeypatch, "CODE_IMPORT", 250)
     monkeypatch.setattr(bulk_import, "MAX_ZIP_UNCOMPRESSED_BYTES", 300)
 
     def read(*files):
@@ -261,8 +285,9 @@ def test_uploads_are_read_just_past_their_limit(monkeypatch):
         return [len(raw) for _, _, raw in asyncio.run(bulk_import._read_uploads(uploads))]
 
     assert read(("a.pdf", 500), ("b.pdf", 100)) == [101, 100]
-    assert read(("a.zip", 300)) == [300]
-    for files in ([("a.zip", 301)], [("a.zip", 201), ("b.pdf", 100)]):
-        with pytest.raises(HTTPException) as refused:
-            read(*files)
-        assert refused.value.status_code == 413
+    assert read(("a.zip", 250)) == [250]
+    assert read(("a.zip", 300)) == [251]
+    assert read(("a.zip", 200), ("b.pdf", 100)) == [200, 100]
+    with pytest.raises(HTTPException) as refused:
+        read(("a.zip", 201), ("b.pdf", 100))
+    assert refused.value.status_code == 413

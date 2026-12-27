@@ -20,6 +20,7 @@ import pytest
 from tests.support.payments import make_permit, ok, sql, uid
 from tests.support.permits import PDF, attach, catch_mail, make_contractor, permit_with_status, set_status, sign_up
 from tests.support.questions import agree
+from tests.support.uploads import EMPTY, refusal
 
 
 def call(function, *args):
@@ -207,7 +208,7 @@ def test_a_new_insurance_certificate_replaces_only_that_contractors(admin_client
 def test_an_empty_insurance_certificate_is_refused(admin_client):
     contractor = make_contractor(admin_client)["id"]
     res = admin_client.post(f"/api/permits/contractors/{contractor}/coi", files={"file": ("coi.pdf", b"", "application/pdf")})
-    assert (res.status_code, res.json()["detail"]) == (400, "Empty file")
+    assert refusal(res) == EMPTY
 
 
 def test_a_contractor_registers_a_license_number_that_is_not_taken(admin_client, applicant_client):
@@ -267,7 +268,7 @@ def test_only_the_permits_own_survey_files_go_on_its_parcel(admin_client, applic
 def test_an_empty_historical_survey_is_refused(admin_client):
     parcel = make_parcel(admin_client, "A-1", "1 First Rd")
     res = admin_client.post(f"/api/permits/parcels/{parcel}/surveys", files={"file": ("old.pdf", b"", "application/pdf")})
-    assert (res.status_code, res.json()["detail"]) == (400, "File is empty or exceeds max size")
+    assert refusal(res) == EMPTY
 
 
 def test_a_property_is_asked_for_by_number_or_address(admin_client):

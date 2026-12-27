@@ -17,7 +17,7 @@
 
 import pytest
 
-from app.storage.file_types import PDF_FILE
+from app.storage.file_types import AGENDA_PDF
 from tests.support.agendas import make_agenda
 from tests.support.assistant import sql
 from tests.support.payments import ok
@@ -37,7 +37,7 @@ def test_proof_of_insurance_is_a_document_or_a_picture(admin_client, name):
 
 
 def test_one_kind_of_file_is_named_alone():
-    assert PDF_FILE.refusal == "Send a PDF file"
+    assert AGENDA_PDF.refusal == "Send a PDF file"
 
 
 def test_a_photo_of_the_policy_is_taken(admin_client):

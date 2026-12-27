@@ -18,7 +18,7 @@
 import React from 'react';
 import LiveStatus from '../../core/LiveStatus.jsx';
 import type { BrandingImages } from './useBrandingImages.js';
-import { UPLOAD_TYPES } from '../../core/uploadTypes.js';
+import FileInput from '../../core/FileInput.jsx';
 
 export default function HeroField({ images }: { images: BrandingImages }) {
   const { hasHero, heroVer, heroLoadErr, setHeroLoadErr, uploadHeroFile, handleRemoveHero } = images;
@@ -38,10 +38,9 @@ export default function HeroField({ images }: { images: BrandingImages }) {
       <LiveStatus className="muted small-text">
         {hasHero && heroLoadErr && 'Hero banner image unavailable — upload a replacement or remove.'}
       </LiveStatus>
-      <input
+      <FileInput
         id="pref-hero-file"
-        type="file"
-        accept={UPLOAD_TYPES.cityPicture}
+        kind="city_banner"
         onChange={async (e) => {
           const f = e.target.files?.[0];
           await uploadHeroFile(f);
@@ -55,7 +54,7 @@ export default function HeroField({ images }: { images: BrandingImages }) {
       )}
     </div>
     <div className="muted help-text">
-      Recommended: wide landscape image (1600×500px or larger, WebP/JPEG/PNG, up to 10 MB).
+      Recommended: wide landscape image (1600×500px or larger).
     </div>
   </div>
   );

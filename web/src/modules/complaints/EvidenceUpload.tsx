@@ -20,7 +20,8 @@ import { publicFetch } from '../../core/publicFetch.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import type { Ref } from 'react';
 import type { Complaint, Thrown } from './types.js';
-import { UPLOAD_TYPES } from '../../core/uploadTypes.js';
+import FileInput from '../../core/FileInput.jsx';
+import Field from '../../core/Field.jsx';
 
 const EVIDENCE_NOTICE = 'City staff review attachments before anyone else can see them. Staff may add them to the public Complaint Log Book after review. The place and camera saved in a photo, and the author saved in a document, are removed. Check that nothing shown or written in the file, or its name, identifies you.';
 
@@ -86,10 +87,9 @@ export function AttachmentRetry({ complaint, failed, busy, onRetry, onReplace, o
           {failed.map((f, i) => <li key={`${f.file.name}-${i}`}>{f.file.name}: {f.message}</li>)}
         </ul>
       </div>
-      <label>
-        <div className="muted small-text">Choose different files (optional)</div>
-        <input type="file" multiple accept={UPLOAD_TYPES.complaintEvidence} aria-disabled={busy || undefined} onClick={(e) => { if (busy) e.preventDefault(); }} onChange={(e) => onReplace(Array.from(e.target.files || []))} />
-      </label>
+      <Field label="Choose different files (optional)">
+        <FileInput multiple kind="complaint_evidence" aria-disabled={busy || undefined} onClick={(e) => { if (busy) e.preventDefault(); }} onChange={(e) => onReplace(Array.from(e.target.files || []))} />
+      </Field>
       <div className="actions">
         <BusyButton type="button" className="btn primary" busy={busy} onClick={onRetry}>
           {busy ? 'Uploading…' : 'Try the Attachments Again'}

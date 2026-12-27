@@ -37,7 +37,9 @@ from ...document_privacy import PICTURES, without_private_details
 from ...pdf_accessibility.file_problems import file_problems, stored_file_problems
 from ...registry import is_public_card_enabled
 from ...rows import Conn, Row, require_row
+from ...field_errors import field_error
 from ...storage import (
+    COMPLAINT_EVIDENCE,
     COMPLAINT_FILE,
     StoredFile,
     document_bucket,
@@ -53,7 +55,7 @@ from .answers import FiledComplaintOut, PublicComplaintOut
 from .case_view import fetch_activity, fetch_docs, load_staff_case, serialize_private, serialize_public
 from .filing import hash_upload_token
 from .numbers import CASE_NUMBERS
-from .schema import _SAFE_FILENAME_RE, MAX_COMPLAINT_DOC_BYTES, VALID_DOC_CATEGORIES
+from .schema import _SAFE_FILENAME_RE, VALID_DOC_CATEGORIES
 from ...words import in_sentence
 
 MAX_PUBLIC_COMPLAINT_DOCS = 10
@@ -196,13 +198,14 @@ def add_document(
         is_confidential = not sender.needs_review
     category = category.strip().lower()
     name = safe_filename(os.path.basename(filename or "attachment"))
-    content_type = validate_document_upload(name, raw, kind=COMPLAINT_FILE)
+    kind = COMPLAINT_EVIDENCE if sender.needs_review else COMPLAINT_FILE
+    content_type = validate_document_upload(name, raw, kind=kind)
     is_picture = os.path.splitext(name)[1].lower() in PICTURES
     # Staff also add what a resident handed them, as evidence. Their own notices keep their author and signature.
     if is_picture or sender.needs_review or category == "evidence":
         raw = without_private_details(name, raw)
-        if len(raw) > MAX_COMPLAINT_DOC_BYTES:
-            raise HTTPException(status_code=413, detail="File exceeds 25 MB limit")
+        if len(raw) > kind.max_bytes:
+            raise field_error(kind.too_large, "file", status_code=413)
     if not is_confidential and not sender.needs_review:
         _ask_to_publish(name, lambda: file_problems(name, lambda: raw))
     object_key = tenant_object_key(f"complaints/{complaint_id}/{secrets.token_hex(8)}_{name}")
@@ -256,7 +259,7 @@ def open_document(doc_id: int, user: dict | None, complaint_number: str, request
     _check_reader(doc, user, complaint_number, request)
 
     stored = open_stored_file(
-        doc["object_key"], MAX_COMPLAINT_DOC_BYTES,
+        doc["object_key"], COMPLAINT_FILE.max_bytes,
         missing="Document file not found in storage", too_large="Stored document exceeds size limit",
     )
     media_type, disposition = safe_inline_media_type(stored.head, doc["content_type"])

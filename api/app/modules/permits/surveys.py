@@ -30,19 +30,18 @@ from ...auth.roles import has_permission
 from ...auth.sessions import require_permission
 from ...civic_time import CITY_TIMEZONE_SQL, city_timezone
 from ...db import pool
-from ...env import settings as env_settings
 from ...rows import Conn, returned_row
 from ...storage import (
     PERMIT_DOCUMENT,
     document_bucket,
     document_storage,
+    read_upload,
     staged_object,
     validate_document_upload,
 )
 from ...tenancy import tenant_object_key
 from .file_downloads import send_private_file
 
-MAX_PERMIT_DOC_BYTES = env_settings.max_permit_doc_bytes
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 router = APIRouter()
 
@@ -192,9 +191,7 @@ async def upload_historical_survey(
     if stype not in _VALID_SURVEY_TYPES:
         stype = "other"
     parsed_date = parse_optional_date(survey_date, "Survey date must be YYYY-MM-DD")
-    raw = await file.read(MAX_PERMIT_DOC_BYTES + 1)
-    if not raw or len(raw) > MAX_PERMIT_DOC_BYTES:
-        raise HTTPException(status_code=400, detail="File is empty or exceeds max size")
+    raw = await read_upload(file, PERMIT_DOCUMENT)
 
     def _store_survey() -> dict:
         with pool.connection() as conn:

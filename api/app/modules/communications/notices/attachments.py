@@ -39,7 +39,6 @@ from ....storage import (
 )
 from ....tenancy import tenant_object_key
 
-MAX_BYTES = 25 * 1024 * 1024
 ALT_REQUIRED = "Add an image description for the attached picture before publishing this notice"
 _PICTURE_EXTS = (".png", ".jpg", ".jpeg", ".webp", ".gif")
 _SAFE_FILE_RE = re.compile(r"[^A-Za-z0-9._-]+")
@@ -142,7 +141,7 @@ def public_file(notice_id: int) -> PublicFile | str:
     if page:
         return page
     stored = open_stored_file(
-        row["attachment_key"], MAX_BYTES,
+        row["attachment_key"], NOTICE_FILE.max_bytes,
         missing="Attachment file not found in storage", too_large="Attachment exceeds size limit",
     )
     unnamed = f"notice-{notice_id}.pdf"

@@ -36,15 +36,15 @@ from .env import settings as env_settings
 from .auth import sessions as auth_sessions
 from . import rate_limit, registry, tenancy
 from .rate_limit import client_rate_key
+from .storage import AGENDA_FILE, BACKUP_ARCHIVE
 
 logger = logging.getLogger(__name__)
 
 _MIB = 1024 * 1024
 BODY_BYTES = 1 * _MIB
-# A signed-in user's body on a route that takes a file.
-UPLOAD_BODY_BYTES = 100 * _MIB
-# The archive limit in backup/zip_reading.py plus multipart overhead.
-BACKUP_IMPORT_BODY_BYTES = 513 * _MIB
+# A signed-in user's body on a route that takes a file: the largest kind of storage/file_types.py, and room for the form around it.
+UPLOAD_BODY_BYTES = AGENDA_FILE.max_bytes + _MIB
+BACKUP_IMPORT_BODY_BYTES = BACKUP_ARCHIVE.max_bytes + _MIB
 # Screens where staff save more text than BODY_BYTES. The routes limit the text in characters, which can
 # take several bytes each.
 _STAFF_BODIES = (

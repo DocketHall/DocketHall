@@ -541,9 +541,9 @@ def test_ten_requests_a_day_are_taken_and_no_more(resident):
 
 
 def test_a_file_of_exactly_the_largest_size_is_taken(resident):
-    from app.residency_routes import MAX_PROOF_BYTES
+    from app.storage import ADDRESS_PROOF
 
-    file = ("bill.pdf", small_pdf(size=MAX_PROOF_BYTES), "application/pdf")
+    file = ("bill.pdf", small_pdf(size=ADDRESS_PROOF.max_bytes), "application/pdf")
     ok(send(resident, add(resident), file=file), 201)
 
 

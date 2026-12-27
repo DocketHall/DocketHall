@@ -23,7 +23,7 @@ import RequiredMark from '../../core/RequiredMark.jsx';
 import { useToast } from '../../core/toast.jsx';
 import type { FormErrors } from './types.js';
 import type { ArchiveForms } from './useArchiveForms.js';
-import { UPLOAD_TYPES } from '../../core/uploadTypes.js';
+import FileInput from '../../core/FileInput.jsx';
 
 interface ManualTabProps {
   isManagedLocked: boolean;
@@ -80,7 +80,7 @@ export default function ManualTab({ isManagedLocked, archive, formErrors, onRefr
         <FormError error={formErrors.restore} fields={{ file: 'backup-import-file', archive_password: 'backup-import-password' }} />
         <div className="field field-lg">
           <label htmlFor="backup-import-file">Restore from Archive (.zip)<RequiredMark /></label>
-          <input id="backup-import-file" ref={fileRef} type="file" accept={UPLOAD_TYPES.backup} required />
+          <FileInput id="backup-import-file" ref={fileRef} kind="backup_archive" required />
         </div>
         <div className="field narrow">
           <label htmlFor="backup-import-password">Archive Password (if encrypted)</label>

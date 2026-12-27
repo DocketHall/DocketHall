@@ -36,7 +36,7 @@ from ...pdf_accessibility.companions import mark_companion_stale_if_changed
 from ...rate_limit import is_rate_limiting_enabled, rate_limiter
 from ...two_editors import ask_before_overwriting
 from ...rows import Conn, Row, returned_row
-from ...storage import PDF_FILE, document_bucket, document_storage, staged_object, validate_document_upload
+from ...storage import CODE_PDF, document_bucket, document_storage, read_upload, staged_object, validate_document_upload
 from ...tenancy import get_current_tenant_slug, tenant_object_key
 from .queries import insert_revision
 from .import_saving import upsert_section_tree
@@ -48,7 +48,7 @@ from .parser import (
     parse_code_pdf,
     split_section_body_into_children,
 )
-from .schema import MAX_CODE_PDF_BYTES, _SAFE_FILENAME_RE
+from .schema import _SAFE_FILENAME_RE
 from .services import require_printable
 from .url_discovery import fetch_public_pdf_bytes
 from .questions import ask_to_split
@@ -291,10 +291,8 @@ async def upload_section_pdf(
     """Attach a PDF to a section. Its text fills an empty section; existing text is replaced only with ``replace_text``."""
     # audit-exempt: _save_section_pdf calls record_audit()
     require_not_demo_mode("Uploading code section PDFs")
-    raw = await file.read(MAX_CODE_PDF_BYTES + 1)
-    if len(raw) > MAX_CODE_PDF_BYTES:
-        raise HTTPException(status_code=413, detail="PDF exceeds 50 MB limit")
-    await run_in_threadpool(validate_document_upload, file.filename or "", raw, kind=PDF_FILE)
+    raw = await read_upload(file, CODE_PDF)
+    await run_in_threadpool(validate_document_upload, file.filename or "", raw, kind=CODE_PDF)
 
     orig_name = _SAFE_FILENAME_RE.sub("_", (file.filename or "section.pdf").strip()) or "section.pdf"
     return await run_in_threadpool(
@@ -349,11 +347,11 @@ async def extract_section_pdf_text(
         if obj_key:
             obj = document_storage().get_object(document_bucket(), obj_key)
             try:
-                pdf_bytes = obj.read(MAX_CODE_PDF_BYTES + 1)
+                pdf_bytes = obj.read(CODE_PDF.max_bytes + 1)
             finally:
                 obj.close()
                 obj.release_conn()
-            if len(pdf_bytes) > MAX_CODE_PDF_BYTES:
+            if len(pdf_bytes) > CODE_PDF.max_bytes:
                 raise ValueError("Stored PDF exceeds size limit")
         elif src_url.startswith(("https://", "http://")):
             pdf_bytes = fetch_public_pdf_bytes(src_url)

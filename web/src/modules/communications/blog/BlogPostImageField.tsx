@@ -18,7 +18,7 @@
 import { api } from '../../../core/api.js';
 import type { ShowToast } from '../../../core/toast.jsx';
 import type { usePostFormState } from './useBlogFormState.js';
-import { UPLOAD_TYPES } from '../../../core/uploadTypes.js';
+import FileInput from '../../../core/FileInput.jsx';
 
 /** The cover image of a post and its description for screen readers. */
 type PostState = ReturnType<typeof usePostFormState>;
@@ -35,12 +35,11 @@ export default function BlogPostImageField({
 }: BlogPostImageFieldProps) {
   return (
     <div className="field field-lg">
-      <label htmlFor="blog-post-img">Featured Cover Image (PNG, JPEG, GIF, WEBP)</label>
-      <input
+      <label htmlFor="blog-post-img">Featured Cover Image</label>
+      <FileInput
         key={postImageInputKey}
         id="blog-post-img"
-        type="file"
-        accept={UPLOAD_TYPES.webPicture}
+        kind="web_picture"
         onChange={(e) => setPostImageFile(e.target.files?.[0] || null)}
       />
       {editingPostObj?.has_image && (

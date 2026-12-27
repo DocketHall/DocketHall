@@ -26,6 +26,7 @@ from datetime import datetime, UTC
 import pytest
 from tests.support.rows import row
 from tests.support.questions import agree
+from tests.support.uploads import limit_size
 
 
 @pytest.fixture()
@@ -77,13 +78,20 @@ def test_saving_one_policy_form_keeps_the_other(admin_client, clean_policy):
 
 
 def test_archive_that_cannot_be_restored_is_reported(admin_client, clean_policy, monkeypatch):
-    from app.backup import zip_reading
-
     assert admin_client.get("/api/backup/export").status_code == 200
     assert not _policy(admin_client).get("last_backup_warning")
-    monkeypatch.setattr(zip_reading, "MAX_IMPORT_UPLOAD_BYTES", 10)
+    limit_size(monkeypatch, "BACKUP_ARCHIVE", 10)
     assert admin_client.get("/api/backup/export").status_code == 200
     assert "limit for a restore" in _policy(admin_client)["last_backup_warning"]
+
+
+def test_an_archive_exactly_at_the_limit_can_be_restored(admin_client, tmp_path, monkeypatch):
+    from app.backup.export import restore_problems
+
+    archive = tmp_path / "backup.zip"
+    archive.write_bytes(admin_client.get("/api/backup/export").content)
+    limit_size(monkeypatch, "BACKUP_ARCHIVE", archive.stat().st_size)
+    assert restore_problems(str(archive)) == []
 
 
 def test_offsite_archive_failure_is_recorded(admin_client, clean_policy, monkeypatch):

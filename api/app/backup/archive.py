@@ -31,11 +31,11 @@ from ..auth.sessions import require_admin, require_infra_admin, require_recent_r
 from ..db import pool
 from ..rows import Conn
 from ..site_settings.queries import load_backup_reminder, record_backup_time, save_preference_columns
-from . import zip_reading
 from .export import build_backup_zip, record_backup_warning, restore_problems
 from .restore import open_encrypted, restore_archive
 from .spool import SPOOL_PREFIX, spool_dir
 from ..ask_first import ask_first
+from ..storage import BACKUP_ARCHIVE
 
 
 router = APIRouter()
@@ -161,8 +161,8 @@ async def import_archive(
             total_written = 0
             while chunk := await file.read(1024 * 1024):
                 total_written += len(chunk)
-                if total_written > zip_reading.MAX_IMPORT_UPLOAD_BYTES:
-                    raise HTTPException(status_code=413, detail="Backup archive exceeds maximum upload size")
+                if total_written > BACKUP_ARCHIVE.max_bytes:
+                    raise HTTPException(status_code=413, detail=BACKUP_ARCHIVE.too_large)
                 tmp.write(chunk)
 
         return await run_in_threadpool(_restore_and_audit)
