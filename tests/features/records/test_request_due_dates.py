@@ -32,7 +32,7 @@ def saved():
     return sql("SELECT due_date FROM public_records_requests")[0]
 
 
-@pytest.mark.parametrize("date", ["soon", "2099-02-30", "02/01/2099"])
+@pytest.mark.parametrize("date", ["soon", "2099-02-30", "02/30/2099"])
 def test_something_that_is_not_a_date_is_refused(admin_client, request_number, date):
     assert admin_client.patch(f"/api/records/requests/{request_number}", json={"due_date": date}).status_code == 400
     assert saved() == "2099-01-31"

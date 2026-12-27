@@ -29,7 +29,7 @@ from ...module_parts import AssistantTool
 from ...money import format_cents, read_cents
 from ...payments.bill_queries import insert_numbered_bill
 from ...payments.bill_fields import check_due_date
-from ...payments.bills import BillIn, validate_optional_iso_date
+from ...payments.bills import BillIn, due_date_text
 from ...tool_call import ToolCall, ToolResult
 from ...untrusted_text import wrap_untrusted
 from .balances import carry_charge_forward
@@ -50,7 +50,7 @@ def _create_utility_bill(call: ToolCall) -> ToolResult:
         return {"ok": False, "error": "amount_due must be a finite value between $0.01 and $1,000,000"}, None
     amt = f"{amt_val:.2f}"
     try:
-        due = validate_optional_iso_date(str(args.get("due_date") or ""))
+        due = due_date_text(str(args.get("due_date") or ""))
         check_due_date(due, city_today(conn))
     except HTTPException as exc:
         return {"ok": False, "error": error_text(exc)}, None

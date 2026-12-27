@@ -18,12 +18,12 @@ import io
 import os
 import re
 import uuid
-from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from fastapi.concurrency import run_in_threadpool
 
+from ...dates import parse_optional_date
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.roles import has_permission
@@ -191,12 +191,7 @@ async def upload_historical_survey(
     stype = survey_type.strip().lower()
     if stype not in _VALID_SURVEY_TYPES:
         stype = "other"
-    parsed_date = None
-    if survey_date.strip():
-        try:
-            parsed_date = date.fromisoformat(survey_date.strip())
-        except ValueError:
-            raise HTTPException(status_code=400, detail="Survey date must be YYYY-MM-DD") from None
+    parsed_date = parse_optional_date(survey_date, "Survey date must be YYYY-MM-DD")
     raw = await file.read(MAX_PERMIT_DOC_BYTES + 1)
     if not raw or len(raw) > MAX_PERMIT_DOC_BYTES:
         raise HTTPException(status_code=400, detail="File is empty or exceeds max size")

@@ -20,9 +20,9 @@ from datetime import date
 
 from fastapi import HTTPException
 
+from ...dates import parse_optional_date, require_order
 from ...civic_time import city_today
 from ...db import pool
-from ...field_errors import field_error
 from ...money import require_fee
 from ...rows import Row
 from . import program_queries as queries
@@ -35,13 +35,7 @@ _SETTINGS = {"capacity", "is_public", "status"}
 
 
 def _read_date(typed: str | None, label: str) -> date | None:
-    text = (typed or "").strip()
-    if not text:
-        return None
-    try:
-        return date.fromisoformat(text)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=f"Invalid {label} (expected YYYY-MM-DD)") from exc
+    return parse_optional_date(typed, f"Invalid {label} (expected YYYY-MM-DD)")
 
 
 def _program_dict(r: Row) -> dict:
@@ -97,10 +91,8 @@ def list_programs(limit: int, offset: int) -> list[dict]:
 
 
 def _check_dates(start: date, end: date | None, deadline: date | None) -> None:
-    if end and end < start:
-        raise field_error("The end date is before the start date", "end_date")
-    if deadline and deadline > start:
-        raise field_error("The registration deadline is after the program starts", "registration_deadline")
+    require_order(start, end, "The end date is before the start date", "end_date")
+    require_order(deadline, start, "The registration deadline is after the program starts", "registration_deadline")
 
 
 def create_program(body: ProgramIn) -> dict:

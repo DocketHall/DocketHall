@@ -59,7 +59,7 @@ from .bill_fields import (
     check_new_citation,
     row_to_bill,
     validate_bill_amount,
-    validate_optional_iso_date,
+    due_date_text,
 )
 from .bill_kinds import find_bill_kind, public_bill_types
 from .bill_queries import BILL_COLS, find_bills, insert_bill, insert_numbered_bill
@@ -239,7 +239,7 @@ def create_bill(body: BillIn, user: dict = Depends(require_billing_staff)):
     require_bill_type_permission(user, body.bill_type)
     refuse_new_bills_while_off(body.bill_type)
     clean_amount_due = validate_bill_amount(body.amount_due, field_name="amount_due", allow_zero=False)
-    clean_due = validate_optional_iso_date(body.due_date, "due_date")
+    clean_due = due_date_text(body.due_date)
     line_items_json = json.dumps([li.model_dump() for li in (body.line_items or [])])
     kind = find_bill_kind(body.bill_type)
     prefix = kind.number_prefix if kind else "BILL"
@@ -332,7 +332,7 @@ def edit_bill(bill_id: int, body: BillPatchIn, user: dict) -> dict:
     """Change a bill. A changed payment is also kept in its transactions, and utility balances follow."""
     clean_due_amt = validate_bill_amount(body.amount_due, field_name="amount_due", allow_zero=False) if body.amount_due is not None else None
     clean_paid_amt = validate_bill_amount(body.amount_paid, field_name="amount_paid", allow_zero=True) if body.amount_paid is not None else None
-    clean_due_date = validate_optional_iso_date(body.due_date, "due_date")
+    clean_due_date = due_date_text(body.due_date)
     normalized_dispute = _read_dispute_status(body.dispute_status)
     with pool.connection() as conn, conn.transaction():
         existing = _lock_bill_for_edit(conn, bill_id, body, user)

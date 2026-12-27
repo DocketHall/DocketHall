@@ -507,7 +507,7 @@ class ToolRulesTests(unittest.TestCase):
             conn.execute.return_value.fetchone.return_value = row(id=9, bill_type="utility")
             out_due, _ = act(
                 "update_bill",
-                {"reference_number": "UTIL-1", "due_date": "12/31/2026"},
+                {"reference_number": "UTIL-1", "due_date": "12/32/2026"},
                 {"id": 1, "username": "admin", "role": "admin", "permissions": ["*"]},
             )
         self.assertFalse(out_due["ok"])

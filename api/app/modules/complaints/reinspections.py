@@ -16,14 +16,13 @@
 """Visits to check whether a violation was put right, and the dates open cases wait for."""
 from __future__ import annotations
 
-from datetime import date
 
 from fastapi import HTTPException
 
 from ...audit import record_audit
 from ...auth.roles import has_permission
 from ...civic_time import city_today
-from ...dates import in_words
+from ...dates import in_words, date_text, parse_date
 from ...db import pool
 from ...field_errors import field_error
 from ...rows import Conn
@@ -58,10 +57,7 @@ def waiting_cases(limit: int, offset: int) -> list[dict]:
 
 def _check_extension(new_deadline: str, today: str, nov_deadline: str, reinspection_date: str) -> str:
     """Validate and normalize the new date for a "Deadline Extended" entry."""
-    try:
-        parsed = date.fromisoformat(new_deadline).isoformat()
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail="Enter the new deadline (YYYY-MM-DD) to extend it") from exc
+    parsed = parse_date(new_deadline, "Enter the new deadline (YYYY-MM-DD) to extend it").isoformat()
     current = nov_deadline or reinspection_date
     if not current:
         raise HTTPException(status_code=400, detail="This case has no deadline or reinspection date to extend")
@@ -72,12 +68,7 @@ def _check_extension(new_deadline: str, today: str, nov_deadline: str, reinspect
 
 def _check_visited(typed: str, today: str) -> str:
     """The day of a visit that was made. Without one, it was today."""
-    if not typed:
-        return today
-    try:
-        visited = date.fromisoformat(typed).isoformat()
-    except ValueError:
-        raise field_error("Enter the date of the visit", "inspect_date") from None
+    visited = date_text(typed, "Enter the date of the visit", field="inspect_date") or today
     if visited > today:
         raise field_error("The result of a visit cannot be dated in the future", "inspect_date")
     return visited

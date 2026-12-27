@@ -81,10 +81,10 @@ def test_a_contractor_spreadsheet_records_the_insurance_date_and_a_blank_keeps_i
 def test_a_bad_insurance_date_is_reported_and_the_row_left_out(admin_client):
     answer = _import_contractors(
         admin_client, "license_number,business_name,insurance_expires_at",
-        "L-1,Oakridge Builders,12/31/2099", "L-2,Pat Homes,2099-12-31",
+        "L-1,Oakridge Builders,31/12/2099", "L-2,Pat Homes,2099-12-31",
     )
     assert (answer["imported"], answer["skipped"]) == (1, 1)
-    assert answer["errors"] == ["Row 2: invalid insurance_expires_at '12/31/2099', expected YYYY-MM-DD"]
+    assert answer["errors"] == ["Row 2: invalid insurance_expires_at '31/12/2099', expected YYYY-MM-DD"]
     assert sql("SELECT array_agg(license_number) FROM contractor_licenses")[0] == ["L-2"]
 
 

@@ -16,7 +16,7 @@
 """Adding, changing and removing a notice."""
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import datetime
 
 from fastapi import HTTPException
 
@@ -28,10 +28,9 @@ from .publishing import announce, require_confirmed
 from ....file_use import remove_unused_files
 from ....audit import record_audit
 from ....auth.config import require_not_demo_mode
-from ....civic_time import city_timezone, city_today
+from ....civic_time import require_day_on_show
 from ....dates import parse_optional_date, parse_optional_timestamp
 from ....db import pool
-from ....field_errors import field_error
 from .categories import require_notice_category
 from ....pdf.ua import is_placeholder_alt
 from ....pdf_accessibility.companions import forget_originals, mark_companion_stale_if_changed
@@ -57,13 +56,6 @@ def _checked_attachment_url(url: str) -> str:
 
 def _publish_time(text: str | None) -> datetime | None:
     return parse_optional_timestamp(text, "publish_at must be an ISO-8601 date/time")
-
-
-def _require_a_day_on_show(conn: Conn, last_day: date | None, starts: datetime | None) -> None:
-    """Refuse a last day that hides the notice before anyone could read it. Without `starts` it goes out now."""
-    first_day = starts.astimezone(city_timezone(conn)).date() if starts else city_today(conn)
-    if last_day and last_day < first_day:
-        raise field_error("The day to hide the post is before it is published.", "expires_at")
 
 
 def _starts_sending(prev: Row | None, row: Row, *, scheduled: bool) -> bool:
@@ -98,7 +90,7 @@ def add_notice(body: NoticeIn, user: dict) -> dict:
     }
     with pool.connection() as conn, conn.transaction():
         if body.is_published or publish_at:
-            _require_a_day_on_show(conn, expires, publish_at)
+            require_day_on_show(conn, publish_at, expires)
         row = queries.insert_notice(conn, values)
         if _starts_sending(None, row, scheduled=publish_at is not None):
             require_confirmed(conn, body.confirmed_recipients)
@@ -155,9 +147,9 @@ def _check_last_day(conn: Conn, prev: Row, row: Row, changes: dict) -> None:
     """Checked when staff publish, schedule or change a date, so that an old post can still have its text corrected."""
     schedule = changes["scheduled_publish_at"]
     if row["is_published"] and not prev["is_published"]:
-        _require_a_day_on_show(conn, row["expires_at"], changes.get("publish_at"))
+        require_day_on_show(conn, changes.get("publish_at"), row["expires_at"])
     elif {"publish_at", "expires_at"} & changes.keys() and (row["is_published"] or schedule):
-        _require_a_day_on_show(conn, row["expires_at"], schedule or row["publish_at"])
+        require_day_on_show(conn, schedule or row["publish_at"], row["expires_at"])
 
 
 def edit_notice(notice_id: int, body: NoticePatch, user: dict) -> dict:

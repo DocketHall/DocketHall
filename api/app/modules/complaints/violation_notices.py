@@ -21,7 +21,7 @@ from datetime import date, datetime, timedelta
 
 from fastapi import HTTPException
 
-from ...dates import date_and_time, in_words, long_date
+from ...dates import date_and_time, in_words, long_date, parse_date
 from ...audit import record_audit
 from ...auth.roles import has_permission
 from ...civic_time import city_now, city_timezone, city_today
@@ -44,10 +44,7 @@ VIOLATION_TIME_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}(T[0-9]{2}:[0-9]{2})?
 
 
 def _read_dates(deadline: str, happened: str) -> tuple[date, datetime]:
-    try:
-        due = date.fromisoformat(deadline)
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Deadline must be YYYY-MM-DD") from None
+    due = parse_date(deadline, "Deadline must be YYYY-MM-DD")
     if not VIOLATION_TIME_RE.fullmatch(happened):
         raise HTTPException(status_code=400, detail="Enter the date of the violation, and the time if it is known")
     try:
@@ -108,6 +105,7 @@ def issue_notice(complaint_id: int, body: NoticeOfViolationIn, user: dict) -> di
     observed = body.observed_violation
     happened = body.violation_datetime.strip()
     due, happened_at = _read_dates(deadline, happened)
+    deadline = due.isoformat()
 
     with pool.connection() as conn:
         _check_dates(conn, due, happened_at)

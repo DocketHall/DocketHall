@@ -17,9 +17,8 @@
 """What the assistant's tools for this module do. ``tools.py`` says who may use each."""
 from __future__ import annotations
 
-from datetime import date
 
-from ...dates import long_date
+from ...dates import long_date, parse_date, parse_optional_date
 from ... import audit
 from ...auth import config as auth_config
 from ...auth.roles import has_permission
@@ -33,7 +32,7 @@ from .queries import delete_event, insert_event, update_event
 def create_calendar_event_tool(call: ToolCall) -> ToolResult:
     conn, name, args, username = call.conn, call.name, call.args, call.username
     title = str(args.get("title") or "").strip()
-    ev_date = date.fromisoformat(str(args["event_date"]).strip())
+    ev_date = parse_date(str(args["event_date"]), "event_date must be a valid YYYY-MM-DD date")
     start_time = str(args.get("start_time") or "").strip()
     location = str(args.get("location") or "").strip()
     desc = str(args.get("description") or "").strip()
@@ -64,7 +63,7 @@ def list_calendar_events_tool(call: ToolCall) -> ToolResult:
     q = str(args.get("query") or "").strip()
     from_raw = str(args.get("from_date") or "").strip()
     # Without words or a day, what is still to come: the list is cut at 20, and past events would fill it.
-    from_d = date.fromisoformat(from_raw) if from_raw else None if q else city_today(conn)
+    from_d = parse_optional_date(from_raw, "from_date must be a valid YYYY-MM-DD date") or (None if q else city_today(conn))
     rows = meetings_and_events(conn, q, from_d, public_only=not has_permission(user, "calendar.manage"))
     upcoming = next_meeting(conn)
     return (
@@ -100,7 +99,7 @@ def update_calendar_event_tool(call: ToolCall) -> ToolResult:
         if args.get(k) is not None:
             changes[k] = str(args[k]).strip()
     if args.get("event_date"):
-        changes["event_date"] = date.fromisoformat(str(args["event_date"]).strip())
+        changes["event_date"] = parse_date(str(args["event_date"]), "event_date must be a valid YYYY-MM-DD date")
     if args.get("is_public") is not None:
         changes["is_public"] = bool(args["is_public"])
     if not changes:

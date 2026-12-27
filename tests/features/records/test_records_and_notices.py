@@ -445,7 +445,7 @@ class RecordsAndNoticesTests(unittest.TestCase):
         from fastapi import HTTPException
 
         with self.assertRaises(HTTPException) as ctx:
-            documents.optional_iso_date("12/01/2025", "expiration_date")
+            documents.optional_iso_date("2025-13-01", "expiration_date")
         self.assertEqual(ctx.exception.status_code, 400)
 
     def test_upload_record_file_cleans_up_storage_when_db_insert_fails(self):

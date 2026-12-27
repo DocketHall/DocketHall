@@ -20,6 +20,7 @@ from typing import Any
 
 from fastapi import HTTPException
 
+from ....dates import parse_optional_date
 from ....contact_answers import CONTACT_KINDS, check_contact_answer
 from ....field_errors import field_error
 from ....rows import Row
@@ -158,12 +159,9 @@ def known_answers(questions: list[dict[str, Any]], sent: dict[str, Any]) -> dict
 
 
 def _day(question: dict[str, Any], answer: Any) -> date | None:
-    typed = str(answer or "").strip()
-    if not typed:
-        return None
     try:
-        return date.fromisoformat(typed)
-    except ValueError as exc:
+        return parse_optional_date(answer)
+    except HTTPException as exc:
         raise field_error("Enter a valid date", ("responses", question["key"])) from exc
 
 

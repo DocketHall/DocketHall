@@ -14,12 +14,12 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """General ledger reconciliation report."""
-from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from psycopg import sql
 
+from ..dates import date_text
 from ..civic_time import CITY_TIMEZONE_SQL
 from ..auth.roles import has_permission
 from ..csv_utils import Downloaded, csv_download
@@ -36,16 +36,6 @@ from ..money import format_cents, parse_fee_cents
 from .models import ReconciliationOut
 
 router = APIRouter()
-
-
-def _parse_iso_date_param(raw: str, name: str) -> str:
-    cleaned = (raw or "").strip()
-    if not cleaned:
-        return ""
-    try:
-        return date.fromisoformat(cleaned).isoformat()
-    except ValueError:
-        raise HTTPException(status_code=400, detail=f"Invalid {name}: expected YYYY-MM-DD") from None
 
 
 _RECONCILIATION_TOTAL_COLS = ("bill_type", "gl_account_code", "payment_status", "amount_due_cents", "amount_paid_cents")
@@ -133,8 +123,8 @@ def _query_reconciliation_rows(
     totals: bool = False,
 ) -> list[dict]:
     """Every matching bill and fee, or with `totals` one row per GL code, status and amount with its `count`."""
-    clean_from = _parse_iso_date_param(date_from, "date_from")
-    clean_to = _parse_iso_date_param(date_to, "date_to")
+    clean_from = date_text(date_from, "Invalid date_from: expected YYYY-MM-DD")
+    clean_to = date_text(date_to, "Invalid date_to: expected YYYY-MM-DD")
     req_types = parse_bill_types(bill_type)
     allowed_bills = bill_types_allowed_for(user)
     fees_requested, req_bills = _fees_requested(user, req_types)

@@ -21,14 +21,14 @@ administrator can reopen it. Only an administrator changes minutes that are appr
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from datetime import date, datetime
 from typing import NamedTuple
 
 from fastapi import HTTPException
 
 from ...audit import record_audit
 from ...civic_time import city_today
-from ...dates import in_words
+from ...dates import in_words, parse_optional_timestamp
 from ...db import pool
 from ...field_errors import field_error
 from ...rows import Conn, Row, require_row
@@ -160,14 +160,8 @@ def _minutes_changes(body: AgendaPatch) -> dict:
 
 
 def _publish_time(text: str) -> datetime | None:
-    """The time in a request, in UTC unless it says otherwise. Blank text cancels the schedule."""
-    if not text.strip():
-        return None
-    try:
-        when = datetime.fromisoformat(text.strip().replace("Z", "+00:00"))
-    except ValueError:
-        raise HTTPException(status_code=400, detail="scheduled_publish_at must be an ISO-8601 date/time") from None
-    return when.replace(tzinfo=UTC) if when.tzinfo is None else when
+    """Blank text cancels the schedule."""
+    return parse_optional_timestamp(text, "scheduled_publish_at must be an ISO-8601 date/time")
 
 
 def _schedule_changes(conn: Conn, agenda_id: int, body: AgendaPatch) -> dict:

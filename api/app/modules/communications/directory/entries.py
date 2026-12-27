@@ -22,6 +22,7 @@ from urllib.parse import urlparse
 from fastapi import HTTPException, Response
 from pydantic import BaseModel
 
+from ....dates import require_order
 from . import shown
 from .models import (
     BoardMemberIn, BoardMemberPatch, ContactIn, ContactPatch, FaqIn, FaqPatch, LocationIn, LocationPatch,
@@ -176,8 +177,7 @@ def remove_resource(resource_id: int) -> str:
 
 
 def _check_term(start: str, end: str) -> None:
-    if start and end and end < start:  # the form sends both as YYYY-MM-DD, which sorts by date
-        raise field_error("The term ends before it starts.", "term_end")
+    require_order(start, end, "The term ends before it starts.", "term_end")
 
 
 def seats() -> list[dict]:

@@ -22,6 +22,7 @@ from typing import NamedTuple
 from fastapi import HTTPException
 from psycopg.types.json import Jsonb
 
+from ...dates import iso_date, date_text, require_order
 from ... import mail
 from ...audit import record_audit
 from ...db import pool
@@ -31,7 +32,6 @@ from ...payments import _BILL_COLS, online_pay_base, render_utility_batch_pdf, r
 from ...pdf_accessibility.status import other_format_html
 from ...payments.bill_emails import email_new_bill, waits_for_release
 from ...payments.bill_queries import insert_bill, mark_released, roll_over_earlier_statements
-from ...payments.schema import normalize_date
 from ...rows import Conn, Row
 from . import queries
 from .balances import BACKWARDS_READING, dropped_debt_message, drops_debt
@@ -214,9 +214,12 @@ def _customer_details(customer: _Customer, account: dict | None) -> dict:
 
 
 def _service_period(body: GenerateBillIn) -> str:
-    if not body.service_period_from and not body.service_period_to:
-        return ""
-    return f"From: {body.service_period_from} To: {body.service_period_to}".strip()
+    """As the CSV upload writes it. One date alone stands for both."""
+    start, end = (
+        date_text(getattr(body, field), "Enter the date as YYYY-MM-DD", field=field) for field in ("service_period_from", "service_period_to")
+    )
+    require_order(start, end, "The service period ends before it starts", "service_period_to")
+    return f"From: {start or end} To: {end or start}" if start or end else ""
 
 
 def _insert_statement(conn: Conn, customer: _Customer, charges: _Charges, statement_meta: dict, username: str) -> Row:
@@ -260,7 +263,7 @@ def generate_statement(body: GenerateBillIn, username: str) -> dict:
     The customer is not emailed until staff release the statement.
     """
     try:
-        due_date = normalize_date(body.due_date)
+        due_date = iso_date(body.due_date)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail="Invalid due_date; expected YYYY-MM-DD or MM/DD/YYYY") from exc
     with pool.connection() as conn, conn.transaction():

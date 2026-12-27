@@ -21,6 +21,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from ..dates import date_text
 from ..bounded_types import Email, RequiredText
 from ..field_errors import field_error
 from ..money import format_cents, parse_fee_cents, read_cents
@@ -40,7 +41,6 @@ MAX_CITATION_CENTS = 100_000_000  # $1,000,000, the most a fine set on a code ca
 _TOO_MUCH = "A citation can be at most $1,000,000"
 
 
-_ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _BAD_DATE = "Enter a valid date, such as 2026-12-31"
 _NO_AMOUNT = "Enter an amount above zero, such as $65.00"
 
@@ -198,17 +198,8 @@ def row_to_bill(r, include_private: bool = True) -> dict:
     return out
 
 
-def validate_optional_iso_date(raw: str | None, field_name: str = "due_date") -> str:
-    cleaned = (raw or "").strip()
-    if not cleaned:
-        return ""
-    if not _ISO_DATE_RE.match(cleaned):
-        raise field_error(_BAD_DATE, field_name)
-    try:
-        date.fromisoformat(cleaned)
-    except ValueError as exc:
-        raise field_error(_BAD_DATE, field_name) from exc
-    return cleaned
+def due_date_text(raw: str | None) -> str:
+    return date_text(raw, _BAD_DATE, field="due_date")
 
 
 def read_bill_amount(raw: str, *, allow_zero: bool = False) -> str:

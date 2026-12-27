@@ -326,14 +326,15 @@ class LateFeesTests(unittest.TestCase):
         self.assertEqual(res["applied"], 1)
         mock_send.assert_called_once()
 
-    def test_due_dates_must_be_real_iso_dates(self):
-        from app.payments.bills import validate_optional_iso_date
+    def test_a_due_date_must_be_a_real_date(self):
+        from app.payments.bill_fields import due_date_text
 
-        self.assertEqual(validate_optional_iso_date(""), "")
-        self.assertEqual(validate_optional_iso_date("2026-12-15"), "2026-12-15")
-        for bad in ("12/15/2026", "2026-02-30", "next friday"):
+        self.assertEqual(due_date_text(""), "")
+        for typed in ("2026-12-15", "12/15/2026"):
+            self.assertEqual(due_date_text(typed), "2026-12-15")
+        for bad in ("13/15/2026", "2026-02-30", "next friday"):
             with self.assertRaises(HTTPException) as ctx:
-                validate_optional_iso_date(bad)
+                due_date_text(bad)
             self.assertEqual(ctx.exception.status_code, 400)
 
     def test_decimal_helper_rejects_non_finite_and_models_validate_lists(self):

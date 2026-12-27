@@ -36,6 +36,7 @@ from ...auth.sessions import require_permission
 from ...auth.roles import has_permission
 from ...auth.config import require_not_demo_mode
 from ...images import clean_picture
+from ...civic_time import require_day_on_show
 from ...db import pool
 from ...slugs import slugify
 from ...storage import document_bucket, document_storage, staged_object
@@ -258,6 +259,7 @@ async def upload_photo(
         exp_dt = parse_optional_date(expires_at)
 
         with pool.connection() as conn:
+            require_day_on_show(conn, pub_ts, exp_dt)
             alb = conn.execute("SELECT id, title, cover_photo_id FROM photo_albums WHERE id = %s", (album_id,)).fetchone()
             if not alb:
                 raise HTTPException(status_code=404, detail="Album not found")
@@ -347,6 +349,8 @@ def update_photo(photo_id: int, body: PhotoPatch, user: dict = Depends(require_p
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Photo not found")
+        if pub_ts or exp_dt:
+            require_day_on_show(conn, row["publish_at"], row["expires_at"])
         alb = conn.execute("SELECT title FROM photo_albums WHERE id = %s", (row["album_id"],)).fetchone()
     record_audit(user["username"], "gallery.photo_updated", "photo_items", photo_id, f"Updated photo '{row['title']}'")
     return photo_dict(row, alb[0] if alb else "")

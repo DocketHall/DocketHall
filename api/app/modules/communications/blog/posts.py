@@ -21,16 +21,16 @@ from datetime import date, datetime, UTC
 from fastapi import HTTPException, Response
 from psycopg.types.json import Jsonb
 
+from ....dates import parse_optional_date, parse_optional_timestamp
 from . import queries
-from .helpers import PostIn, PostPatch, parse_expires_at, parse_publish_at, row_to_post
+from .helpers import PostIn, PostPatch, row_to_post
 from .publishing import announce
 from .rules import normalize_tags, post_included_in_rss
 from ....file_use import remove_unused_files
 from ....audit import record_audit
 from ....auth.config import require_not_demo_mode
-from ....civic_time import city_timezone
+from ....civic_time import require_day_on_show
 from ....db import pool
-from ....field_errors import field_error
 from ....paging import cut_page
 from ....rows import Conn
 
@@ -50,9 +50,13 @@ def _rss_policy(conn: Conn, category_id: int) -> str:
     return policy
 
 
-def _check_dates(conn: Conn, publish_at: datetime | None, expires_at: date | None) -> None:
-    if publish_at and expires_at and expires_at < publish_at.astimezone(city_timezone(conn)).date():
-        raise field_error("The stop date is before the post is published.", "expires_at")
+def _publish_time(text: str | None) -> datetime:
+    """No start date means now."""
+    return parse_optional_timestamp(text, "Invalid publish date '{value}'; expected ISO date or datetime") or datetime.now(UTC)
+
+
+def _stop_date(text: str | None) -> date | None:
+    return parse_optional_date(text, "Invalid stop date '{value}'; expected YYYY-MM-DD")
 
 
 def add_post(body: PostIn, user: dict) -> dict:
@@ -60,7 +64,7 @@ def add_post(body: PostIn, user: dict) -> dict:
     require_not_demo_mode("Creating blog posts")
     title = body.title
     now = datetime.now(UTC)
-    publish_at = parse_publish_at(body.publish_at) or now
+    publish_at = _publish_time(body.publish_at)
     pending = ""
     if body.is_published and publish_at > now:
         pending = "subscribers" if body.notify_subscribers else "staff"
@@ -74,7 +78,7 @@ def add_post(body: PostIn, user: dict) -> dict:
         "is_featured": body.is_featured,
         "is_published": body.is_published,
         "publish_at": publish_at,
-        "expires_at": parse_expires_at(body.expires_at),
+        "expires_at": _stop_date(body.expires_at),
         "comment_policy_override": body.comment_policy_override,
         "created_by": user["username"],
         "pending_announcement": pending,
@@ -83,7 +87,7 @@ def add_post(body: PostIn, user: dict) -> dict:
     }
     with pool.connection() as conn, conn.transaction():
         if body.publish_at:  # a stop date in the past alone files an old post away
-            _check_dates(conn, publish_at, values["expires_at"])
+            require_day_on_show(conn, publish_at, values["expires_at"])
         values["include_in_rss"] = post_included_in_rss(_rss_policy(conn, body.category_id), body.include_in_rss)
         values["slug"] = queries.unique_slug(conn, "blog_posts", body.slug or title, "post")
         post = row_to_post(queries.post(conn, queries.insert_post(conn, values)))
@@ -105,9 +109,9 @@ def _sent_changes(body: PostPatch) -> dict:
     # A date that was sent as null or blank is being cleared: no start date means "now",
     # no stop date means "never". A date that was not sent stays as it is.
     if "publish_at" in body.model_fields_set:
-        changes["publish_at"] = parse_publish_at(body.publish_at) or datetime.now(UTC)
+        changes["publish_at"] = _publish_time(body.publish_at)
     if "expires_at" in body.model_fields_set:
-        changes["expires_at"] = parse_expires_at(body.expires_at)
+        changes["expires_at"] = _stop_date(body.expires_at)
     return changes
 
 
@@ -130,7 +134,7 @@ def edit_post(post_id: int, body: PostPatch, user: dict) -> dict:
         queries.update_post(conn, post_id, {**changes, **_rss_changes(policy, body)})
         saved = queries.post(conn, post_id)
         if changes.get("publish_at") or changes.get("expires_at"):
-            _check_dates(conn, saved["publish_at"], saved["expires_at"])  # raising rolls the change back
+            require_day_on_show(conn, saved["publish_at"], saved["expires_at"])  # raising rolls the change back
         post = row_to_post(saved)
         was_pending = prev["pending_announcement"] or ""
         if "notify_subscribers" in body.model_fields_set:

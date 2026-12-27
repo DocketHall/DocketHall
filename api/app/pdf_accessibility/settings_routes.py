@@ -16,13 +16,13 @@
 """The routes for the publishing policy, the compliance date and the accessibility contact."""
 from __future__ import annotations
 
-from datetime import date
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
 from psycopg import sql
 from pydantic import BaseModel, Field
 
+from ..dates import parse_date
 from ..bounded_types import Email, ListedPhone
 from ..rows import Conn
 from ..audit import record_audit
@@ -74,10 +74,7 @@ def update_pdf_accessibility_settings(
         key: value.strip() for key in _CONTACT_KEYS if (value := getattr(body, key)) is not None
     }
     if body.compliance_date is not None:
-        try:
-            changes["compliance_date"] = date.fromisoformat(body.compliance_date.strip())
-        except ValueError as exc:
-            raise HTTPException(status_code=400, detail="compliance_date must be a date (YYYY-MM-DD)") from exc
+        changes["compliance_date"] = parse_date(body.compliance_date, "compliance_date must be a date (YYYY-MM-DD)")
     with pool.connection() as conn:
         conn.execute(
             "INSERT INTO pdf_accessibility_settings (id, publish_policy, remediation_sla_days, updated_by, updated_at) "

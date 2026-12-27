@@ -18,13 +18,13 @@ from __future__ import annotations
 
 import io
 import zipfile
-from datetime import date
 
 from defusedxml import ElementTree as ET
 from fastapi import HTTPException
 from psycopg import sql
 from pydantic import BaseModel, ValidationError
 
+from .dates import date_text
 from .audit import record_audit
 from .auth.roles import has_permission
 from .db import pool
@@ -159,13 +159,7 @@ def sent_args(args: dict, *keys: str) -> dict[str, str]:
 
 
 def date_arg(args: dict, key: str) -> str:
-    raw = text_arg(args, key)
-    if raw:
-        try:
-            date.fromisoformat(raw)
-        except ValueError as exc:
-            raise HTTPException(status_code=400, detail=f"{key} must be a valid YYYY-MM-DD date") from exc
-    return raw
+    return date_text(text_arg(args, key), f"{key} must be a valid YYYY-MM-DD date")
 
 
 def id_by_number(table: str, column: str, number: str, label: str) -> int:

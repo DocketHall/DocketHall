@@ -20,7 +20,7 @@ import re
 from collections.abc import Iterable
 from typing import NamedTuple
 
-from ...payments.schema import normalize_date
+from ...dates import iso_date
 from ...rows import Conn
 
 _SERVICE_PERIOD = re.compile(r"From:(.*?)To:(.*)")
@@ -38,7 +38,7 @@ class Usage(NamedTuple):
 
 def _period(start: str | None, end: str | None) -> Period | None:
     """These dates as YYYY-MM-DD. One date alone stands for both."""
-    start, end = normalize_date(start), normalize_date(end)
+    start, end = iso_date(start), iso_date(end)
     return (start or end, end or start) if start or end else None
 
 
@@ -66,8 +66,8 @@ def _usage_of_bill(meta: dict) -> Usage:
         if written:
             period = _period(*written.groups())
         else:
-            starts = [normalize_date(r.get("prev_date")) for r in readings]
-            ends = [normalize_date(r.get("cur_date")) for r in readings]
+            starts = [iso_date(r.get("prev_date")) for r in readings]
+            ends = [iso_date(r.get("cur_date")) for r in readings]
             period = _period(min(starts, default=""), max(ends, default=""))
     except ValueError:
         period = None

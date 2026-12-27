@@ -186,7 +186,8 @@ def test_a_statement_made_one_at_a_time_covers_its_readings(admin_client, rates)
 def test_free_text_on_an_older_statement_stops_no_upload(admin_client, rates):
     made = make_account(admin_client, "W-1")
     ok(admin_client.post("/api/utilities/generate-bill", json={
-        "account_id": made["id"], "service_period_from": "last spring", "total_consumption": 1000}), 201)
+        "account_id": made["id"], "service_period_from": "2099-01-01", "total_consumption": 1000}), 201)
+    sql("UPDATE municipal_bills SET statement_meta = statement_meta || '{\"service_period\": \"From: last spring To: \"}'")
     assert read_meters(admin_client, SPRING)["created_count"] == 1
 
 

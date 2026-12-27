@@ -17,13 +17,13 @@
 import json
 import secrets
 
+from ...dates import iso_date
 from ...audit import record_audit
 from ...field_errors import field_error
 from ...money import parse_fee_cents
 from ...offers import FineBilling
 from ...payments.bill_emails import email_waived
 from ...payments.bill_queries import change_charge, insert_bill, waive_fine
-from ...payments.schema import normalize_date
 from ...rows import Conn
 from .queries import locked_citation_of_complaint
 
@@ -49,7 +49,7 @@ def bill_fine(
     closed by staff, is not changed: the save is refused, so that the case and the bill cannot disagree.
     """
     try:
-        due_date = normalize_date(due_date)
+        due_date = iso_date(due_date)
     except ValueError:
         due_date = ""
     desc = f"Code Enforcement Citation ({ordinance_section})" if ordinance_section else f"Code Enforcement Citation ({complaint_number})"

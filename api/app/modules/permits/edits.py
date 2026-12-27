@@ -65,14 +65,7 @@ def _expiry_assignment(expires_at: str | None) -> tuple[sql.Composable, tuple]:
     """The extra SET clause and value for a new expiration date, empty when none was sent."""
     if expires_at is None:
         return sql.SQL(""), ()
-    exp_val = expires_at.strip()
-    if exp_val == "":
-        return sql.SQL(", expires_at = NULL"), ()
-    try:
-        date.fromisoformat(exp_val)
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Expiration date must be YYYY-MM-DD") from None
-    return sql.SQL(", expires_at = %s"), (exp_val,)
+    return sql.SQL(", expires_at = %s"), (parse_optional_date(expires_at, "Expiration date must be YYYY-MM-DD"),)
 
 
 def without_paid_status(body: PermitPatchIn, cur: dict) -> PermitPatchIn:

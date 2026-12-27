@@ -24,11 +24,11 @@ from fastapi import HTTPException
 from psycopg.errors import UniqueViolation
 
 from ...file_use import remove_unused_files
+from ...dates import date_text, require_order
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...civic_time import city_today
 from ...db import pool
-from ...field_errors import field_error
 from ...pdf_accessibility import companions as pdf_companions
 from ...rows import Conn, Row
 from ...subscriptions import notify_topic_subscribers
@@ -122,14 +122,7 @@ def get_record_or_404(conn: Conn, doc_id: int, *, include_internal: bool = True)
 
 
 def optional_iso_date(val: str | None, field_name: str) -> str:
-    clean = (val or "").strip()
-    if not clean:
-        return ""
-    try:
-        date.fromisoformat(clean)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=f"Invalid {field_name} (expected YYYY-MM-DD)") from exc
-    return clean
+    return date_text(val, f"Invalid {field_name} (expected YYYY-MM-DD)")
 
 
 @contextmanager
@@ -142,9 +135,7 @@ def refuse_taken_number(number: str) -> Iterator[None]:
 
 
 def require_dates_in_order(effective: str, expiration: str) -> None:
-    # Both are blank or YYYY-MM-DD, which sorts as dates do.
-    if effective and expiration and expiration < effective:
-        raise field_error("The expiration date cannot be before the effective date.", "expiration_date")
+    require_order(effective, expiration, "The expiration date cannot be before the effective date.", "expiration_date")
 
 
 def is_file_public(conn: Conn, file_id: int) -> bool:

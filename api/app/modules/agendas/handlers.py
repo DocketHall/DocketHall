@@ -17,13 +17,12 @@
 """What the assistant's tools for this module do. ``tools.py`` says who may use each."""
 from __future__ import annotations
 
-from datetime import date
 
 from fastapi import HTTPException
 
 from ...file_use import remove_unused_files
 from ...civic_time import clock_in_words
-from ...dates import long_date
+from ...dates import long_date, parse_date, parse_optional_date
 from ... import audit, db, registry
 from ...auth import config as auth_config, roles as auth_roles
 from ...auth.roles import has_permission
@@ -88,7 +87,7 @@ def create_agenda_tool(call: ToolCall) -> ToolResult:
     conn, name, args = call.conn, call.name, call.args
     title = str(args.get("title") or "").strip() or "Meeting Agenda"
     body = str(args.get("body") or "City Council").strip() or "City Council"
-    mdate = date.fromisoformat(str(args["meeting_date"]).strip())
+    mdate = parse_date(str(args["meeting_date"]), "meeting_date must be a valid YYYY-MM-DD date")
     mtime = str(args.get("meeting_time") or "6:30 PM").strip()
     require_configured_body(helpers.load_preferences(conn), body)
     require_screen_limits(AgendaIn, title=title, body=body, meeting_date=mdate, meeting_time=mtime)
@@ -181,7 +180,7 @@ def create_todo_tool(call: ToolCall) -> ToolResult:
     conn, name, args, username = call.conn, call.name, call.args, call.username
     title = str(args.get("title") or "").strip()
     due_raw = str(args.get("due_date") or "").strip()
-    due_val = date.fromisoformat(due_raw) if due_raw else None
+    due_val = parse_optional_date(due_raw, "due_date must be a valid YYYY-MM-DD date")
     notes = str(args.get("notes") or "").strip()
     require_screen_limits(BacklogItemIn, title=title, description=notes, assigned_to=username)
     todo_id = add_backlog_item(conn, {
@@ -409,7 +408,7 @@ def update_todo_tool(call: ToolCall) -> ToolResult:
         if args.get(k) is not None:
             changes[col] = str(args[k]).strip()
     if args.get("due_date"):
-        changes["target_date"] = date.fromisoformat(str(args["due_date"]).strip())
+        changes["target_date"] = parse_date(str(args["due_date"]), "due_date must be a valid YYYY-MM-DD date")
     if not changes:
         return {"ok": False, "error": "No fields provided to update"}, None
     require_screen_limits(BacklogItemPatch, **changes)
@@ -440,7 +439,7 @@ def propose_agenda_item_tool(call: ToolCall) -> ToolResult:
     sec = str(args.get("section") or "New Business").strip() or "New Business"
     motion = str(args.get("recommended_motion") or "").strip()
     fiscal = str(args.get("fiscal_impact") or "").strip()
-    tdate = date.fromisoformat(str(args["target_date"]).strip()) if args.get("target_date") else None
+    tdate = parse_optional_date(args.get("target_date"), "target_date must be a valid YYYY-MM-DD date")
     tnote = str(args.get("target_note") or "").strip()
     existing = queries.pending_submission_titled(conn, user["id"], title)
     if existing:
@@ -479,7 +478,7 @@ def update_council_submission_tool(call: ToolCall) -> ToolResult:
             changes[col] = val
     if args.get("target_date") is not None:
         raw_td = str(args["target_date"]).strip()
-        changes["target_date"] = date.fromisoformat(raw_td) if raw_td else None
+        changes["target_date"] = parse_optional_date(raw_td, "target_date must be a valid YYYY-MM-DD date")
     if not changes:
         return {"ok": False, "error": "No fields provided to update"}, None
     require_screen_limits(CouncilSubmissionPatch, **changes)

@@ -21,6 +21,7 @@ from datetime import datetime, UTC
 from fastapi import HTTPException
 from psycopg.types.json import Jsonb
 
+from ...dates import parse_optional_timestamp
 from ... import residency
 from ...file_use import remove_unused_files
 from ...civic_time import city_timezone
@@ -35,11 +36,11 @@ from .orders import expire_holds
 
 
 def _local(value: str, tz, label: str, field: str) -> datetime:
-    try:
-        parsed = datetime.fromisoformat(value.strip())
-    except ValueError:
-        raise field_error(f"{label} must be a date and time", field) from None
-    return parsed.replace(tzinfo=tz) if parsed.tzinfo is None else parsed
+    message = f"{label} must be a date and time"
+    parsed = parse_optional_timestamp(value, message, zone=tz, field=field)
+    if parsed is None:
+        raise field_error(message, field)
+    return parsed
 
 
 def _wall(value: datetime, tz) -> str:

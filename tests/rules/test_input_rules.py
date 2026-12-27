@@ -146,7 +146,7 @@ def test_the_message_about_an_empty_field_is_written_once():
 # Written only by the software, or put in one case before it is saved, so an exact comparison is enough.
 _EXACT = {
     "slug", "schema_name", "token", "session_id", "stripe_id", "complaint_number", "work_order_number", "request_number",
-    "reservation_number", "registration_number", "permit_number", "order_number", "reference_number", "email", "topic", "source_type",
+    "reservation_number", "registration_number", "permit_number", "order_number", "reference_number", "topic", "source_type",
     "source_permit_id", "target_permit_id", "link_type", "period_id", "map_id", "permit_type_id", "chapter_id", "source_id",
 }
 
@@ -157,3 +157,27 @@ def test_a_name_that_must_be_unique_is_so_whatever_its_capitals():
     together = [name.strip() for names in re.findall(r"^\s+UNIQUE \(([\w, ]+)\)", text, re.M) for name in names.split(",")]
     any_case = set(re.findall(r"UNIQUE INDEX[^;]*?\((?:LOWER|UPPER)\((\w+)\)\)", text)) | set(re.findall(r'one_of_each\(conn, "\w+", "(\w+)"', text))
     assert set(alone + together) - any_case == _EXACT & set(alone + together), "Make the index with unique_names.one_of_each."
+
+
+def test_typed_dates_and_times_are_read_in_one_place():
+    reads = re.compile(r"\b(?:fromisoformat|strptime)\(")
+    assert {name for name, text in _python().items() if reads.search(text)} == {
+        "dates.py",
+        # The time by the clock of the city, which has no zone, as the notice shows it.
+        "modules/complaints/violation_notices.py",
+        # Dates found in the text of an ordinance.
+        "modules/codification/parser/ocr_and_clean.py",
+        # What the software saved, or checked a moment before.
+        "backup/offsite.py", "backup/restore.py", "civic_time.py", "payments/bill_fields.py", "payments/bill_pdfs.py",
+        "modules/agendas/backlog_due.py", "modules/codification/services.py", "modules/communications/pages/accessibility_results.py",
+        "modules/permits/compliance_certificate.py", "modules/permits/edits.py", "modules/permits/loading.py", "modules/permits/printed.py",
+        "modules/permits/public_hearing.py", "modules/permits/report_common.py", "modules/records/documents.py",
+        "modules/spots/periods.py",
+    }, "Use the readers in dates.py."
+
+
+def test_an_end_is_compared_with_its_start_in_one_place():
+    own = re.compile(r"""raise field_error\(\s*f?["'][^"']*\bbefore (?:it|the)\b[^"']*(?:start|publish|effective|last one)""")
+    assert {name for name, text in _python().items() if own.search(text)} == {
+        "modules/calendar/editing.py",  # times of the day, and an evening may end after midnight
+    }, "Use require_order in dates.py."

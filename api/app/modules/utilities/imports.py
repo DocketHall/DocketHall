@@ -25,6 +25,7 @@ from fastapi.concurrency import run_in_threadpool
 from psycopg import sql
 from psycopg.types.json import Jsonb
 
+from ...dates import iso_date
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...email_addresses import checked_email
@@ -34,7 +35,6 @@ from ...payments import _BILL_COLS, row_to_bill
 from ...payments.bill_emails import waits_for_release
 from ...payments.bill_queries import insert_bill, roll_over_earlier_statements
 from ...payments.mailing_addresses import split_city_line
-from ...payments.schema import normalize_date
 from .balances import BACKWARDS_READING, dropped_debt_message, drops_debt, lock_utility_accounts
 from .billed_periods import BilledUsage, Usage, usage_of_row
 from .common import INSIDE, OUTSIDE, _SETTINGS_COLS, require_utilities_staff, row_to_settings
@@ -185,7 +185,7 @@ def _check_utility_row(conn: Conn, row: dict, settings: dict, billed: BilledUsag
     except HTTPException:
         raise _RowProblem("Invalid customer_email") from None
     try:
-        due_date = normalize_date(row.get("due_date", ""))
+        due_date = iso_date(row.get("due_date", ""))
     except ValueError:
         raise _RowProblem("Invalid due_date; expected YYYY-MM-DD or MM/DD/YYYY") from None
 

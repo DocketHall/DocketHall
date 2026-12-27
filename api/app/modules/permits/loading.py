@@ -20,6 +20,7 @@ from fastapi import HTTPException
 from psycopg import sql
 from typing import Any
 
+from ...dates import date_text
 from ...env import settings as env_settings
 from ...auth.roles import has_permission
 from ...rows import Conn, Row
@@ -361,10 +362,7 @@ def _planning_text(raw: dict[str, Any], key: str) -> str:
     """One text value of the planning data, cut to length. A date or a time must be written as one."""
     v = str(raw.get(key) or "").strip()[:_PLANNING_TEXT_LIMITS.get(key, 200)]
     if key.endswith("_date") and v:
-        try:
-            date.fromisoformat(v)
-        except ValueError:
-            raise HTTPException(status_code=400, detail=f"{key.replace('_', ' ').title()} must be YYYY-MM-DD") from None
+        return date_text(v, f"{key.replace('_', ' ').title()} must be YYYY-MM-DD")
     if key == "hearing_time" and v and not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", v):
         raise HTTPException(status_code=400, detail="Hearing Time must be a time such as 18:30")
     return v

@@ -146,14 +146,19 @@ def test_a_statement_needs_no_account(admin_client):
 
 @pytest.mark.parametrize(("body", "status", "problem"), [
     ({"due_date": "soon", "account_id": 999999}, 400, "Invalid due_date; expected YYYY-MM-DD or MM/DD/YYYY"),
-    ({"account_id": 999999, "customer_email": "bad"}, 404, "Utility account not found"),
-    ({"customer_email": "bad"}, 400, "Please enter a valid email address"),
+    ({"account_id": 999999}, 404, "Utility account not found"),
     ({"customer_name": "Pat", "payments": 5}, 400, "account_number and customer_name are required"),
     ({"account_number": "A-1", "customer_name": "  "}, 400, "account_number and customer_name are required"),
     ({"account_number": "A-1", "customer_name": "Pat", "payments": 0.01}, 400, "Calculated total due cannot be negative"),
 ])
 def test_a_refused_statement_saves_nothing(admin_client, body, status, problem):
     assert generate(admin_client, status=status, **body)["detail"] == problem
+    assert bills() == 0 and audits() is None
+
+
+def test_a_statement_is_not_made_for_a_wrong_email_address(admin_client):
+    problem, = generate(admin_client, status=422, account_number="A-1", customer_name="Pat", customer_email="bad")["detail"]
+    assert problem["loc"] == ["body", "customer_email"]
     assert bills() == 0 and audits() is None
 
 
@@ -240,4 +245,13 @@ def test_a_credit_larger_than_the_charges_is_kept(admin_client):
 @pytest.mark.parametrize("given", ["service_period_from", "service_period_to"])
 def test_a_service_period_with_one_end_is_still_printed(admin_client, given):
     bill = generate(admin_client, make_account(admin_client), line_items_override=WATER, **{given: "2026-09-01"})
-    assert "2026-09-01" in stored(bill)["statement_meta"]["service_period"]
+    assert stored(bill)["statement_meta"]["service_period"] == "From: 2026-09-01 To: 2026-09-01"
+
+
+@pytest.mark.parametrize(("dates", "field"), [
+    ({"service_period_from": "2026-09-02", "service_period_to": "2026-09-01"}, "service_period_to"),
+    ({"service_period_from": "last fall"}, "service_period_from"),
+])
+def test_a_statement_made_alone_has_a_real_service_period(admin_client, dates, field):
+    res = admin_client.post(GENERATE, json={"account_id": make_account(admin_client)["id"], "line_items_override": WATER, **dates})
+    assert (res.status_code, [d["loc"][-1] for d in res.json()["detail"]]) == (400, [field])

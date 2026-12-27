@@ -211,21 +211,14 @@ def import_contractors_csv(
                 skipped += 1
                 errors.append(f"Row {idx}: invalid status '{st}', expected one of: {', '.join(CONTRACTOR_STATUSES)}")
                 continue
-            exp_raw = (r.get("license_expires_at") or "").strip()
-            lic_exp = None
-            if exp_raw:
-                try:
-                    lic_exp = date.fromisoformat(exp_raw)
-                except ValueError:
-                    skipped += 1
-                    errors.append(f"Row {idx}: invalid license_expires_at '{exp_raw}'")
-                    continue
-            ins_raw = (r.get("insurance_expires_at") or "").strip()
             try:
-                ins_exp = parse_optional_date(ins_raw)
-            except HTTPException:
+                lic_exp, ins_exp = (
+                    parse_optional_date(r.get(name), f"invalid {name} '{{value}}', expected YYYY-MM-DD")
+                    for name in ("license_expires_at", "insurance_expires_at")
+                )
+            except HTTPException as exc:
                 skipped += 1
-                errors.append(f"Row {idx}: invalid insurance_expires_at '{ins_raw}', expected YYYY-MM-DD")
+                errors.append(f"Row {idx}: {exc.detail}")
                 continue
             try:
                 clean_email = validate_optional_email(r.get("email", ""))

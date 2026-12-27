@@ -24,6 +24,7 @@ from typing import NamedTuple, get_args
 
 from fastapi import HTTPException
 
+from ..dates import iso_date
 from ..audit import record_audit
 from ..csv_utils import read_csv_upload
 from ..email_addresses import validate_optional_email
@@ -39,7 +40,6 @@ from .bill_queries import (
 from .bill_access import BillType, refuse_new_bills_while_off
 from .bill_emails import email_new_bill
 from .bills import ALL_BILL_TYPES, _TERMINAL_BILL_STATUSES, read_bill_amount, require_bill_type_permission
-from .schema import normalize_date
 
 MAX_BILLS_CSV_EMAILS = 200
 
@@ -99,7 +99,7 @@ def _check_row(row: dict, bill_type: str) -> _ImportRow:
     except ValueError:
         raise _RowProblem("Invalid payer_email") from None
     try:
-        due_date = normalize_date(row.get("due_date") or "")
+        due_date = iso_date(row.get("due_date") or "")
     except ValueError:
         raise _RowProblem("Invalid due_date; expected YYYY-MM-DD or MM/DD/YYYY") from None
     return _ImportRow(

@@ -22,7 +22,7 @@ from typing import cast
 
 from fastapi import HTTPException
 
-from ...dates import long_date
+from ...dates import long_date, parse_date
 from ...email_addresses import validate_optional_email
 from ...civic_time import city_today
 from ...db import pool
@@ -170,7 +170,7 @@ def _read_hours(day: date, start: str, end: str) -> tuple[int, int] | str:
 def create_facility_reservation_tool(call: ToolCall) -> ToolResult:
     conn, name, args, username = call.conn, call.name, call.args, call.username
     fname_req = str(args.get("facility_name") or "").strip()
-    ev_date = date.fromisoformat(str(args["event_date"]).strip())
+    ev_date = parse_date(str(args["event_date"]), "event_date must be a valid YYYY-MM-DD date")
     if ev_date < city_today(conn):
         return {"ok": False, "error": "Reservation date cannot be in the past."}, None
     ev_title = str(args.get("event_title") or "Park / Facility Reservation").strip()

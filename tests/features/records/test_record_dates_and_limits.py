@@ -21,7 +21,7 @@ from tests.support.payments import ok, sql
 
 
 @pytest.mark.parametrize("field", ["effective_date", "expiration_date"])
-@pytest.mark.parametrize("value", ["12/01/2025", "2025-13-01", "soon"])
+@pytest.mark.parametrize("value", ["13/01/2025", "2025-13-01", "soon"])
 def test_a_date_that_cannot_be_read_is_refused(admin_client, field, value):
     assert admin_client.post("/api/records", json={"title": "Lease", field: value}).status_code == 400
     record = ok(admin_client.post("/api/records", json={"title": "Lease", field: "2025-12-01"}), 201)

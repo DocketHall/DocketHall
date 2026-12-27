@@ -23,7 +23,7 @@ from psycopg import sql
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...civic_time import city_today
-from ...dates import add_months, in_words, long_date, parse_optional_date
+from ...dates import add_months, in_words, long_date, parse_optional_date, require_order
 from ...db import pool
 from ...field_errors import field_error
 from ...mail import send_direct_email
@@ -60,8 +60,7 @@ def list_compliance_programs(
 def _check_dates(last: date | None, due: date | None, today: date) -> None:
     if last and last > today:
         raise field_error("The last inspection date cannot be in the future.", "last_inspected_date")
-    if last and due and due < last:
-        raise field_error("The next inspection cannot be due before the last one.", "next_inspection_date")
+    require_order(last, due, "The next inspection cannot be due before the last one.", "next_inspection_date")
 
 
 def add_compliance_program(body: ComplianceProgramIn, user: dict) -> dict:

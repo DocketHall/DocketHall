@@ -27,7 +27,7 @@ from ...field_errors import error_text
 from ...money import format_cents, read_cents
 from ...payments.bill_queries import insert_numbered_bill
 from ...payments.bill_fields import check_new_citation
-from ...payments.bills import BillIn, validate_optional_iso_date
+from ...payments.bills import BillIn, due_date_text
 from ...tool_call import ToolCall, ToolResult
 from ...tool_helpers import require_screen_limits
 from ...untrusted_text import wrap_untrusted
@@ -48,7 +48,7 @@ def create_citation_tool(call: ToolCall) -> ToolResult:
         return {"ok": False, "error": "amount_due must be a finite value between $0.01 and $1,000,000"}, None
     amt = f"{amt_val:.2f}"
     try:
-        due = validate_optional_iso_date(str(args.get("due_date") or ""))
+        due = due_date_text(str(args.get("due_date") or ""))
     except HTTPException as exc:
         return {"ok": False, "error": error_text(exc)}, None
     require_screen_limits(BillIn, payer_name=pname, service_address=addr, description=desc)
