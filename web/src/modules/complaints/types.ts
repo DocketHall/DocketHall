@@ -135,6 +135,8 @@ export interface Complaint extends ComplaintPayload {
   can_view_private?: boolean;
   /** Sent to staff only. */
   restricted_document_count?: number;
+  /** After a change of status: whether the person who complained was emailed. */
+  told?: string;
   /** Those made from this complaint. Sent to staff only. */
   work_orders?: Pick<WorkOrder, 'id' | 'work_order_number' | 'status'>[];
   /** Only in the answer to a public message from staff: whether the person who complained was emailed. */
@@ -174,6 +176,8 @@ export interface WorkOrder {
   latitude: number | null;
   longitude: number | null;
   has_photo?: boolean;
+  /** After a change of status: whether whoever reported it was emailed. */
+  told?: string;
 }
 
 /** What the public is told about a service request (WorkOrderStatusOut in answers.py). */

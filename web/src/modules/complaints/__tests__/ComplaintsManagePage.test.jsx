@@ -183,7 +183,7 @@ describe('editing cases', () => {
     await open(11);
     fireEvent.click(screen.getByRole('button', { name: /Issue Notice of Violation/i }));
     fireEvent.change(screen.getByLabelText(/Required Compliance Action/i), { target: { value: 'Mow' } });
-    const form = screen.getByRole('button', { name: /Confirm & Issue/i }).closest('form');
+    const form = screen.getByRole('button', { name: /^Issue This Notice$/i }).closest('form');
     fireEvent.submit(form);
     fireEvent.submit(form);
     expect(bodies('POST', '/api/complaints/11/nov')).toHaveLength(1);
@@ -201,7 +201,7 @@ describe('editing cases', () => {
     fireEvent.change(screen.getByLabelText(/Observed Violation/i), { target: { value: 'Tall grass' } });
     fireEvent.change(screen.getByLabelText(/Required Compliance Action/i), { target: { value: 'Mow' } });
     fireEvent.change(screen.getByLabelText(/Compliance Deadline/i), { target: { value: '2026-02-05' } });
-    fireEvent.submit(screen.getByRole('button', { name: /Confirm & Issue/i }).closest('form'));
+    fireEvent.submit(screen.getByRole('button', { name: /^Issue This Notice$/i }).closest('form'));
     await waitFor(() => expect(bodies('POST', '/api/complaints/11/nov')).toEqual([
       { issuing_official: [me.first_name, me.last_name].filter(Boolean).join(' '), violation_datetime: sent, observed_violation: 'Tall grass', required_action: 'Mow', compliance_deadline: '2026-02-05' },
     ]));
@@ -306,7 +306,7 @@ describe('enforcement', () => {
     fireEvent.change(screen.getByLabelText(/Compliance Deadline/i), { target: { value: '2026-12-15' } });
     fireEvent.change(screen.getByLabelText(/Observed Violation/i), { target: { value: 'Tall grass' } });
     fireEvent.change(screen.getByLabelText(/Date of Violation/i), { target: { value: '2026-01-05' } });
-    fireEvent.click(screen.getByRole('button', { name: /Confirm & Issue Notice of Violation/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Issue This Notice$/i }));
 
     await waitFor(() => {
       expect(mockApi).toHaveBeenCalledWith(
@@ -493,13 +493,8 @@ describe('staff work on complaints', () => {
       await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
     });
 
-    it('deletes a case only after confirming', async () => {
+    it('deletes a case, or says why not', async () => {
       const { table } = await openCase({}, { [`DELETE ${CASE}`]: new Error('Deleting complaints is off in the demo') });
-      window.confirm.mockReturnValueOnce(false);
-      press('Delete');
-      await settle();
-      expect(window.confirm).toHaveBeenCalledWith('Delete complaint COM-2026-0041?');
-      expect(writes()).toEqual([]);
       press('Delete');
       await waitFor(() => expect(mockToast).toHaveBeenCalledWith('Deleting complaints is off in the demo', 'error'));
       expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument();
@@ -535,25 +530,25 @@ describe('staff work on complaints', () => {
       const { change, table } = await openCase({}, { [`POST ${CASE}/nov`]: new Error('Compliance deadline cannot exceed 60 days from the Notice date') });
       press('Issue Notice of Violation');
       expect(screen.getByLabelText(/^Issuing Official/)).toHaveValue('Sam Reed');
-      press(/^Confirm & Issue/);
+      press(/^Issue This Notice$/);
       await settle();
       expect(writes()).toEqual([]);
       type(/^Date of Violation/, '2026-01-05');
       type(/^Compliance Deadline/, '2026-04-30');
       type(/^Required Compliance Action/, 'Keep the noise down');
       type(/^Observed Violation/, 'Music heard from the street');
-      press(/^Confirm & Issue/);
+      press(/^Issue This Notice$/);
       expect(await screen.findByRole('alert')).toHaveTextContent('cannot exceed 60 days');
       await settle();
       const blank = [{ type: 'string_too_short', loc: ['body', 'observed_violation'], msg: 'String should have at least 1 character' }];
       table[`POST ${CASE}/nov`] = new ApiError('Observed violation: this is required', 422, blank);
-      press(/^Confirm & Issue/);
+      press(/^Issue This Notice/);
       await waitFor(() => expect(screen.getByLabelText(/^Observed Violation/)).toHaveAttribute('aria-invalid', 'true'));
       expect(screen.getByRole('alert')).toHaveTextContent(/^Observed Violation.*: This is required$/);
       expect(screen.getByLabelText(/^Required Compliance Action/)).toHaveValue('Keep the noise down');
       expect(sent('POST', `${CASE}/nov`)).toMatchObject({ issuing_official: 'Sam Reed', violation_datetime: '2026-01-05', compliance_deadline: '2026-04-30', required_action: 'Keep the noise down' });
       change(`POST ${CASE}/nov`, { status: 'notice_of_violation' });
-      press(/^Confirm & Issue/);
+      press(/^Issue This Notice$/);
       await waitFor(() => expect(screen.getByLabelText('Status')).toHaveValue('notice_of_violation'));
       expect(screen.queryByLabelText(/^Required Compliance Action/)).not.toBeInTheDocument();
       await settle();
@@ -569,7 +564,7 @@ describe('staff work on complaints', () => {
       const said = screen.getByText('This case is not ready for a notice').closest('div');
       expect(within(said).getAllByRole('listitem').map((li) => li.textContent)).toEqual(needed);
       expect(screen.queryByLabelText(/^Issuing Official/)).not.toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: /^Confirm & Issue/ })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /^Issue This Notice$/ })).not.toBeInTheDocument();
       // Saving what was missing brings the form.
       change(`PATCH ${CASE}`, { code_section_id: 3, ordinance_section: '', subject_person_name: 'Sam Owner' });
       type('Ordinance Section', '4-2');
@@ -591,7 +586,7 @@ describe('staff work on complaints', () => {
       type(/^Compliance Deadline/, '2026-04-30');
       type(/^Observed Violation \(required/, 'x');
       type(/^Required Compliance Action/, 'Quiet');
-      press(/^Confirm & Issue/);
+      press(/^Issue This Notice$/);
       // An older notice, without the words: staff add them, and then it can be printed.
       const box = await screen.findByLabelText('Observed Violation (printed on the notice)');
       expect(link()).not.toBeInTheDocument();
@@ -630,13 +625,8 @@ describe('staff work on complaints', () => {
       expect(screen.getByLabelText('New compliance deadline (required)')).toHaveValue('2026-04-01');
     });
 
-    it('removes a reinspection only after confirming', async () => {
+    it('removes a reinspection', async () => {
       const { change } = await openCase({ reinspections: [{ id: 3, inspect_date: '2026-04-02', inspector: 'sam', outcome: 'scheduled', notes: '' }] });
-      window.confirm.mockReturnValueOnce(false);
-      press('Remove reinspection on 2 Apr 2026');
-      await settle();
-      expect(window.confirm).toHaveBeenCalledTimes(1);
-      expect(writes()).toEqual([]);
       change(`DELETE ${CASE}/reinspections/3`, { reinspections: [] });
       press('Remove reinspection on 2 Apr 2026');
       await waitFor(() => expect(screen.queryByRole('button', { name: /^Remove reinspection/ })).not.toBeInTheDocument());
@@ -671,13 +661,8 @@ describe('staff work on complaints', () => {
       expect(await screen.findByText('It has no tags.')).toBeInTheDocument();
     });
 
-    it('deletes a file only after confirming', async () => {
+    it('deletes a file', async () => {
       const { change } = await openCase({ documents: [doc] });
-      window.confirm.mockReturnValueOnce(false);
-      press('Delete document photo.jpg');
-      await settle();
-      expect(window.confirm).toHaveBeenCalledWith('Delete photo.jpg? The file cannot be recovered.');
-      expect(writes()).toEqual([]);
       change(`DELETE ${CASE}/documents/5`, { documents: [] });
       press('Delete document photo.jpg');
       await waitFor(() => expect(screen.queryByRole('link', { name: /^photo.jpg/ })).not.toBeInTheDocument());
@@ -843,16 +828,12 @@ describe('staff work on complaints', () => {
       expect(sent('PATCH', `${WO}/8`)).toBeUndefined();
     });
 
-    it('changes a status at once, and deletes only after confirming', async () => {
-      await openPage([], { [WO]: [order], [`PATCH ${WO}/8`]: { ...order, status: 'completed' }, [`DELETE ${WO}/8`]: { deleted: true, id: 8 } }, { initialTab: 'work_orders' });
+    it('changes a status at once and says who was emailed, and deletes', async () => {
+      await openPage([], { [WO]: [order], [`PATCH ${WO}/8`]: { ...order, status: 'completed', told: 'pat@example.com was emailed.' }, [`DELETE ${WO}/8`]: { deleted: true, id: 8 } }, { initialTab: 'work_orders' });
       fireEvent.change(await screen.findByLabelText('Status for work order WO-2026-0008'), { target: { value: 'completed' } });
       await waitFor(() => expect(screen.getByLabelText('Status for work order WO-2026-0008')).toHaveValue('completed'));
       expect(sent('PATCH', `${WO}/8`)).toEqual({ status: 'completed' });
-      window.confirm.mockReturnValueOnce(false);
-      press('Delete work order WO-2026-0008');
-      await settle();
-      expect(window.confirm).toHaveBeenCalledWith('Delete work order WO-2026-0008?');
-      expect(apiCalls(mockApi, 'DELETE', `${WO}/8`)).toHaveLength(0);
+      expect(mockToast).toHaveBeenCalledWith('Work order updated. pat@example.com was emailed.', 'ok');
       press('Delete work order WO-2026-0008');
       expect(await screen.findByText('No Public Works work orders yet.')).toBeInTheDocument();
       await settle();

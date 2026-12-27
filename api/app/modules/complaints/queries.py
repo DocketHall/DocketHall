@@ -386,11 +386,13 @@ def return_to_reinspection(conn: Conn, complaint_id: int) -> None:
     )
 
 
-def delete_reinspection(conn: Conn, complaint_id: int, reinspection_id: int) -> bool:
-    return conn.execute(
-        "DELETE FROM complaint_reinspections WHERE id = %s AND complaint_id = %s RETURNING id",
+def delete_reinspection(conn: Conn, complaint_id: int, reinspection_id: int) -> str | None:
+    """Delete it and return the day it was on."""
+    row = conn.execute(
+        "DELETE FROM complaint_reinspections WHERE id = %s AND complaint_id = %s RETURNING inspect_date",
         (reinspection_id, complaint_id),
-    ).fetchone() is not None
+    ).fetchone()
+    return row["inspect_date"] if row else None
 
 
 # ------------------------------------------------------------------ for other modules

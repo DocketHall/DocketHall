@@ -29,6 +29,7 @@ from fastapi import HTTPException, Request
 from ...file_use import remove_unused_files
 from ...env import constant_time_equal
 from ...ask_first import ask_first
+from ...ask_first import ask_to_delete
 from ...audit import record_audit
 from ...auth.roles import has_permission
 from ...db import pool
@@ -303,6 +304,7 @@ def set_visibility(complaint_id: int, doc_id: int, is_confidential: bool, user: 
 def delete_document(complaint_id: int, doc_id: int, user: dict) -> dict:
     with pool.connection() as conn, conn.transaction():
         doc = _lock_document(conn, complaint_id, doc_id, user)
+        ask_to_delete(f"the file {doc['filename']}")
         queries.delete_document(conn, doc_id)
         record_audit(
             user["username"],

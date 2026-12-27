@@ -20,6 +20,7 @@ import ModalDialog from '../../core/ModalDialog.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import { api } from '../../core/api.js';
+import { withTold } from '../../core/mailStatus.js';
 import { changedFields } from '../../core/formFields.js';
 import type { Dispatch, SetStateAction } from 'react';
 import type { Reservation, SavedReservation, ShowToast } from './types.js';
@@ -82,7 +83,7 @@ export default function ReservationEditDialog({
                   { fee_amount: editingRes.original.fee_amount || '', staff_notes: editingRes.original.staff_notes || '', status: '', message_to_renter: '' },
                 )),
               });
-              showToast([`Updated ${editingRes.reservation_number}.`, saved.told].filter(Boolean).join(' '), 'ok');
+              showToast(withTold(`Updated ${editingRes.reservation_number}`, saved), 'ok');
               setEditingRes(null);
               await loadAll();
             } catch (err) {

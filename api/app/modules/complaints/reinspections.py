@@ -19,6 +19,7 @@ from __future__ import annotations
 
 from fastapi import HTTPException
 
+from ...ask_first import ask_to_delete
 from ...audit import record_audit
 from ...auth.roles import has_permission
 from ...civic_time import city_today
@@ -127,14 +128,16 @@ def add_visit(complaint_id: int, body: ReinspectionIn, user: dict) -> dict:
             conn=conn,
         )
         row = queries.case_row(conn, complaint_id)
-        if row and row["status"] != dates["status"]:
-            tell_of_status(conn, row)
-        return load_staff_case(conn, complaint_id, has_permission(user, "complaints.view_private"), row=row)
+        told = tell_of_status(conn, row) if row and row["status"] != dates["status"] else ""
+        case = load_staff_case(conn, complaint_id, has_permission(user, "complaints.view_private"), row=row)
+        return {**case, "told": told}
 
 
 def delete_visit(complaint_id: int, reinspection_id: int, user: dict) -> dict:
     with pool.connection() as conn:
-        if queries.delete_reinspection(conn, complaint_id, reinspection_id):
+        inspect_date = queries.delete_reinspection(conn, complaint_id, reinspection_id)
+        if inspect_date is not None:
+            ask_to_delete(f"the reinspection on {in_words(inspect_date)}")
             record_audit(
                 user["username"],
                 "complaints.reinspection_deleted",

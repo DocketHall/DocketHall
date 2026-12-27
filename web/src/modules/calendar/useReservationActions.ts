@@ -17,6 +17,7 @@
 
 import { useState } from 'react';
 import { api } from '../../core/api.js';
+import { withTold } from '../../core/mailStatus.js';
 import { holdFocus } from '../../core/holdFocus.js';
 import type { Reservation, ReservationChange, SavedReservation, ShowToast } from './types.js';
 
@@ -30,7 +31,7 @@ export function useReservationActions({ loadAll, showToast }: { loadAll: () => P
     setBusyResId(r.id);
     try {
       const saved = await api<SavedReservation>(`/api/calendar/reservations/${r.id}`, { method: 'PATCH', body: JSON.stringify(patch) });
-      showToast([`${message}.`, saved.told].filter(Boolean).join(' '), 'ok');
+      showToast(withTold(message, saved), 'ok');
       await loadAll();
     } catch (err) {
       showToast((err as Error).message, 'error');

@@ -17,7 +17,7 @@
 
 
 import React, { useState } from 'react';
-import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import { withTold } from '../../core/mailStatus.js';
 import DataTable from '../../core/DataTable.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
@@ -65,7 +65,7 @@ export function WorkOrdersTab({ list, woList, setWoList, setEditingWo, canDelete
   return (
         <div className="card">
           <h2 className="flush-top">Public Works &amp; 311 Work Orders ({shown.length === woList.length ? woList.length : `${shown.length} of ${woList.length}`})</h2>
-          <p className="muted flush-top small-text">Changing a work order&rsquo;s status saves at once.</p>
+          <p className="muted flush-top small-text">Changing a work order&rsquo;s status saves at once. Whoever reported it is emailed when work starts, is completed or is cancelled.</p>
           {woList.length > 0 && (
             <div className="cluster-center">
               <input type="search" aria-label="Search work orders" placeholder="Search work orders…" value={search} onChange={(e) => setSearch(e.target.value)} className="min-lg" />
@@ -120,18 +120,12 @@ export function WorkOrdersTab({ list, woList, setWoList, setEditingWo, canDelete
                         value={wo.status}
                         onChange={async (e) => {
                           const status = e.target.value;
-                          if (status === 'cancelled' && !(wo.completion_notes || '').trim() && !(await confirmAction({
-                            title: `Cancel ${wo.work_order_number} without a reason?`,
-                            message: 'Whoever reported this sees your Completion / Staff Notes when they check the request, and there are none yet. To give a reason, go back, select Edit and write it first.',
-                            confirmLabel: 'Cancel Without a Reason',
-                            cancelLabel: 'Go Back',
-                          }))) return;
                           const updated = await api<WorkOrder>(`/api/complaints/work-orders/${wo.id}`, {
                             method: 'PATCH',
                             body: JSON.stringify({ status }),
                           });
                           setWoList((prev) => prev.map((x) => (x.id === wo.id ? updated : x)));
-                          showToast('Work order updated', 'ok');
+                          showToast(withTold('Work order updated', updated), 'ok');
                         }}
                       >
                         <option value="open">Open</option>
@@ -157,7 +151,6 @@ export function WorkOrdersTab({ list, woList, setWoList, setEditingWo, canDelete
                             data-focus-group="work-order"
                             onClick={async (e) => {
                               const restore = holdFocus(e.currentTarget);
-                              if (!(await confirmAction(`Delete work order ${wo.work_order_number}?`))) return;
                               await api(`/api/complaints/work-orders/${wo.id}`, { method: 'DELETE' });
                               setWoList((prev) => prev.filter((x) => x.id !== wo.id));
                               showToast('Work order deleted', 'ok');

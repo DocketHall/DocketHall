@@ -25,6 +25,7 @@ import pytest
 from tests.support.mailbox import working_mail
 from tests.support.payments import days_ago, make_account, make_bill, ok, sql, upload
 from tests.support.permits import pdf_text
+from tests.support.questions import agree
 
 BILLS = "/api/payments/bills"
 IMPORT = f"{BILLS}/import-csv"
@@ -261,6 +262,6 @@ def test_clearing_the_fine_of_a_case_tells_the_person_billed(admin_client, mail)
     ok(admin_client.patch(f"/api/complaints/{case['id']}", json={"citation_amount": "50"}))
     sql("UPDATE municipal_bills SET payer_email = 'vi@example.com' WHERE account_number = %s", case["complaint_number"])
     before = len(mail())
-    ok(admin_client.patch(f"/api/complaints/{case['id']}", json={"citation_amount": "0"}))
+    ok(agree(admin_client, "PATCH", f"/api/complaints/{case['id']}", json={"citation_amount": "0"}))
     [(to, title, text)] = mail()[before:]
     assert to == "vi@example.com" and "Citation waived" in title and "$50.00" in text

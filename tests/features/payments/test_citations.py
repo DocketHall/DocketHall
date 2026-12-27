@@ -25,6 +25,7 @@ from app.db import pool
 from app.modules.citations.bills import bill_fine
 
 from tests.support.payments import make_bill, ok, post_bill, sql, turn_off
+from tests.support.questions import agree
 
 
 def _uid() -> str:
@@ -209,7 +210,7 @@ def test_clearing_a_fine_waives_its_unpaid_bill_and_a_new_fine_is_billed_again(a
     url, complaint = _case_with_fine(admin_client)
     ok(admin_client.patch(url, json={"citation_amount": "20"}))
     assert _billed(complaint) == [("unpaid", 2000)]
-    ok(admin_client.patch(url, json={"citation_amount": cleared}))
+    ok(agree(admin_client, "PATCH", url, json={"citation_amount": cleared}))
     assert _billed(complaint) == [("waived", 2000)]
     ok(admin_client.patch(url, json={"citation_amount": "30"}))
     assert _billed(complaint) == [("waived", 2000), ("unpaid", 3000)]
@@ -235,7 +236,7 @@ def test_a_fine_whose_bill_staff_waived_can_be_cleared_but_not_changed(admin_cli
     url, complaint = _case_with_fine(admin_client)
     ok(admin_client.patch(f"/api/payments/bills/{_citation(complaint)[0]}", json={"payment_status": "waived"}))
     assert admin_client.patch(url, json={"citation_amount": "75"}).status_code == 409
-    ok(admin_client.patch(url, json={"citation_amount": ""}))
+    ok(agree(admin_client, "PATCH", url, json={"citation_amount": ""}))
     assert _billed(complaint) == [("waived", 5000)]
 
 

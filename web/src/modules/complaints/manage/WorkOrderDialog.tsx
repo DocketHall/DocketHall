@@ -20,6 +20,7 @@ import FormError from '../../../core/FormError.jsx';
 import ModalDialog from '../../../core/ModalDialog.jsx';
 import ModalHeader from '../../../core/ModalHeader.jsx';
 import { api } from '../../../core/api.js';
+import { withTold } from '../../../core/mailStatus.js';
 import { validationError } from '../../../core/http.js';
 import { ONE_AMOUNT_MESSAGE, isOneAmount } from '../../../core/money.js';
 import { editedFields } from '../../../core/recordForm.js';
@@ -66,7 +67,7 @@ export default function WorkOrderDialog({
       });
       setWoList((prev) => prev.map((x) => (x.id === editingWo.id ? updated : x)));
       setEditingWo(null);
-      showToast('Work order details saved', 'ok');
+      showToast(withTold('Work order details saved', updated), 'ok');
     } catch (err) {
       setError('wo', err);
     } finally {

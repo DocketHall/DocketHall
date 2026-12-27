@@ -26,7 +26,8 @@ from psycopg.errors import ForeignKeyViolation
 
 from ... import mail, webhooks
 from ...file_use import remove_unused_files
-from ...ask_first import ask_first
+from ...ask_first import ask_first, ask_to_delete
+from ...announcements import was_told, who_is_told
 from ...audit import record_audit
 from ...civic_time import city_today
 from ...db import pool
@@ -235,16 +236,27 @@ def _order_changes(body: WorkOrderPatch) -> dict:
     return {**changes, "updated_at": NOW}
 
 
-def _tell_reporter(conn: Conn, row: Row) -> None:
+def _ask_to_cancel(conn: Conn, row: Row) -> None:
+    ask_first(
+        "cancel_order", f"Cancel work order {row['work_order_number']}?", button="Cancel Work Order", danger=True,
+        because=[
+            who_is_told(conn, [row["reporter_email"]], "that the work was cancelled") if row["reporter_email"] else "",
+            "" if row["completion_notes"].strip() else
+            "There are no Completion / Staff Notes, so whoever reported it is not told why. To give a reason, write it there first.",
+        ],
+    )
+
+
+def _tell_reporter(conn: Conn, row: Row) -> bool:
     """Say how the request stands. Anyone can type someone else's address, so this repeats nothing the reporter typed."""
     headline, text = work_order_news(row["status"], row["work_order_number"], row["completion_notes"] or "")
-    mail.send_direct_email(
+    return bool(mail.send_direct_email(
         [row["reporter_email"]],
         f"[DocketHall] 311 Request {row['work_order_number']} — {headline}",
         f"Hello,\n\n{text}\n\nTo see its details, enter that number under Track 311 Work Order # on the city's website.",
         link_path=f"/#complaints/{row['work_order_number']}",
         conn=conn,
-    )
+    ))
 
 
 def edit_work_order(wo_id: int, body: WorkOrderPatch, user: dict) -> dict:
@@ -262,6 +274,8 @@ def edit_work_order(wo_id: int, body: WorkOrderPatch, user: dict) -> dict:
             row = require_row(queries.update_order(conn, wo_id, changes))
         except ForeignKeyViolation as exc:
             raise HTTPException(status_code=400, detail="Referenced municipal asset not found") from exc
+        if new_status == "cancelled":
+            _ask_to_cancel(conn, row)
         if new_status == "completed" and row["asset_record_id"]:
             queries.mark_maintained(conn, row["asset_record_id"])
         record_audit(
@@ -274,9 +288,10 @@ def edit_work_order(wo_id: int, body: WorkOrderPatch, user: dict) -> dict:
         )
         if new_status == "completed":
             webhooks.dispatch_webhook_event("work_order.completed", {"id": row["id"], "work_order_number": row["work_order_number"], "category": row["category"], "location": row["location"]}, conn=conn)
-        if row["reporter_email"] and "@" in row["reporter_email"] and new_status in ("in_progress", "completed", "cancelled"):
-            _tell_reporter(conn, row)
-    return _row_to_wo(row)
+        told = ""
+        if row["reporter_email"] and new_status in ("in_progress", "completed", "cancelled"):
+            told = was_told(row["reporter_email"], _tell_reporter(conn, row))
+    return {**_row_to_wo(row), "told": told}
 
 
 def add_photo(work_order_number: str, filename: str | None, raw: bytes, request: Request) -> None:
@@ -318,6 +333,7 @@ def delete_order(wo_id: int, user: dict) -> None:
         deleted = queries.delete_order(conn, wo_id)
         if deleted is None:
             raise HTTPException(status_code=404, detail="Work order not found")
+        ask_to_delete(f"work order {deleted['work_order_number']}", because=["Its photo is deleted too."] if deleted["photo_object_key"] else [])
         record_audit(
             user["username"],
             "complaints.wo_delete",

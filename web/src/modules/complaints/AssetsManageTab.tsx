@@ -18,7 +18,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useEditAddress } from '../../core/useEditAddress.js';
 import { useFeature } from '../../core/features.js';
-import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import { editedFields } from '../../core/recordForm.js';
@@ -141,7 +140,6 @@ export default function AssetsManageTab({ canDelete }: { canDelete: boolean }) {
 
   async function deleteAsset(a: Asset) {
     const restore = holdFocus();
-    if (!(await confirmAction(`Delete asset ${a.asset_tag} (${a.name})?`))) return;
     try {
       await api(`/api/complaints/assets/${a.id}`, { method: 'DELETE' });
       showToast('Asset deleted', 'ok');

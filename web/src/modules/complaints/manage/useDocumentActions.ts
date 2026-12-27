@@ -17,7 +17,6 @@
 
 import { useState } from 'react';
 import { api } from '../../../core/api.js';
-import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { holdFocus } from '../../../core/holdFocus.js';
 import type { useToast } from '../../../core/toast.jsx';
 import type { useCaseDrafts } from './useCaseDrafts.js';
@@ -72,7 +71,6 @@ export function useDocumentActions({ selection, drafts, loadAll, showToast }: {
 
   async function handleDeleteDoc(d: ComplaintDocument) {
     const restore = holdFocus();
-    if (!(await confirmAction({ message: `Delete ${d.filename}? The file cannot be recovered.`, confirmLabel: 'Delete', danger: true }))) return;
     applyCase(await api<Complaint>(`/api/complaints/${selected!.id}/documents/${d.id}`, { method: 'DELETE' }));
     showToast('Document deleted', 'ok');
     await loadAll();

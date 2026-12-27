@@ -58,6 +58,9 @@ export default function NovForm({ selected, novForm, setNovForm, onSubmit, busy,
       className="box-error box-pad list-grid"
     >
       <strong>Issue Notice of Violation</strong>
+      <p className="muted small-text flush">
+        This records the notice and makes its PDF. Print and deliver it yourself: the owner is not emailed. Whoever complained is emailed that a notice was issued.
+      </p>
       <div className="field-row">
         <label>
           <div className="muted small-text">Issuing Official (required)</div>
@@ -131,7 +134,7 @@ export default function NovForm({ selected, novForm, setNovForm, onSubmit, busy,
         />
       </label>
       <BusyButton type="submit" className="btn danger" busy={busy}>
-        {busy ? 'Issuing…' : 'Confirm & Issue Notice of Violation'}
+        {busy ? 'Issuing…' : 'Issue This Notice'}
       </BusyButton>
       <FormError error={error} />
     </form>

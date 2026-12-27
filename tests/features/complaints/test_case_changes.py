@@ -27,6 +27,7 @@ from app.dates import in_words
 from tests.support.complaints import audits, file_complaint
 from tests.support.modules import leave_out, switch_off
 from tests.support.payments import ok, sql
+from tests.support.questions import agree, question
 
 URL = "/api/complaints"
 
@@ -205,7 +206,7 @@ def test_a_visit_needs_a_known_outcome_and_can_be_deleted(admin_client, case):
     assert admin_client.post(f"{URL}/999999/reinspections", json={"outcome": "scheduled"}).status_code == 404
     visit = ok(admin_client.post(f"{case}/reinspections", json={"outcome": "scheduled"}), 201)["reinspections"][0]
     assert visit["inspect_date"] == day(0)
-    assert ok(admin_client.delete(f"{case}/reinspections/{visit['id']}"))["reinspections"] == []
+    assert ok(agree(admin_client, "DELETE", f"{case}/reinspections/{visit['id']}"))["reinspections"] == []
     ok(admin_client.delete(f"{case}/reinspections/{visit['id']}"))
     assert audits("complaints.reinspection_deleted") == [
         ("admin", "complaints.reinspection_deleted", "complaint_reinspections", str(visit["id"]))]
@@ -325,3 +326,13 @@ def test_the_stage_never_says_something_else_than_the_status(admin_client, case)
     assert refusal(enforcement_stage="citation") == (400, refused)
     opened = change(admin_client, case, status="investigating", enforcement_stage="citation")
     assert (opened["status"], opened["enforcement_stage"], opened["resolved_at"]) == ("investigating", "citation", "")
+
+
+def test_only_removing_a_fine_asks(admin_client, case):
+    for fine in ("150", "150", "175"):
+        ok(admin_client.patch(case, json={"citation_amount": fine}))
+    asked = question(admin_client.patch(case, json={"citation_amount": "0"}))
+    assert asked["title"].startswith("Remove the fine of $175.00 from complaint ")
+    assert ok(admin_client.get(case))["citation_amount"] == "$175.00"
+    ok(agree(admin_client, "PATCH", case, json={"citation_amount": ""}))
+    ok(admin_client.patch(case, json={"citation_amount": ""}))

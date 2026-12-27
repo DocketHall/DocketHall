@@ -35,7 +35,7 @@ Some fields are public. Keep anything that identifies the person who complained 
 
 - **Enforcement Stage** follows **Status** when a case closes or opens again. A closed case cannot be given another stage by hand.
 - **Create Work Order** sends the problem to a crew. The complaint then shows the order and its status, and a second order for the same complaint asks first.
-- If the complaint has an email address, the person is emailed when the status changes (by **Save Case**, a notice of violation or a visit that closes the case), with the final resolution if there is one, and when you send a message that is not internal.
+- If the complaint has an email address, the person is emailed when the status changes (by **Save Case**, a notice of violation or a visit that closes the case), with the final resolution if there is one, and when you send a message that is not internal. The message on the screen says whether they were emailed.
 - Staff are emailed about at most 20 new complaints and 20 new 311 requests an hour, and 5 of each from one internet connection. Every one is saved: look in **Complaint Queue** and [**Work Orders**](/app/complaints-manage/work_orders).
 - The place and camera saved in a photo are removed when it is added. So is the author's name saved in a PDF, .docx or .xlsx file that a resident sends, or that you add as **Evidence / Photo**. Files you add under another category keep theirs.
 - Files added before this was introduced were not changed. Before you make an old PDF, Office file or HEIC photo public, check its properties for a name or place.
@@ -45,7 +45,7 @@ Some fields are public. Keep anything that identifies the person who complained 
 
 ## How to undo it
 
-Change the fields and save again; set an earlier status to reopen. The old **Final Resolution** is then cleared and kept in the case history, unless you type a new one. Sent email cannot be recalled. A file that was public may already have been copied. **Delete** removes a complaint or file for good.
+Change the fields and save again; set an earlier status to reopen. The old **Final Resolution** is then cleared and kept in the case history, unless you type a new one. Sent email cannot be recalled. A file that was public may already have been copied. **Delete** removes a complaint or file for good, and asks first. Nobody is told that a complaint was deleted.
 
 ## If something goes wrong
 

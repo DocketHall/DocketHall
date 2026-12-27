@@ -655,7 +655,7 @@ def test_complaint_nov_reinspection_resolution_lifecycle(admin_client, anon_clie
     assert inv.json()["status"] == "investigating"
 
     dl_date = (date.today() + timedelta(days=14)).isoformat()
-    nov = admin_client.post(
+    nov = agree(admin_client, "POST",
         f"/api/complaints/{cid}/nov",
         json={
             "issuing_official": "Officer Smith",

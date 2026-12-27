@@ -58,14 +58,9 @@ describe('WorkOrdersTab', () => {
     expect(setEditingWo).toHaveBeenCalledWith(expect.objectContaining({ id: 5, priority: 'normal' }));
   });
 
-  it('deletes only after the question is answered yes', async () => {
+  it('takes a deleted order out of the list', async () => {
     vi.mocked(api).mockResolvedValue({});
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     render(<WorkOrders showToast={vi.fn()} setEditingWo={vi.fn()} />);
-    fireEvent.click(rowAction('Delete work order WO-5'));
-    await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
-    expect(api).not.toHaveBeenCalled();
-    confirm.mockReturnValue(true);
     fireEvent.click(rowAction('Delete work order WO-5'));
     expect(await screen.findByText('No Public Works work orders yet.')).toBeInTheDocument();
     expect(api).toHaveBeenCalledWith('/api/complaints/work-orders/5', { method: 'DELETE' });

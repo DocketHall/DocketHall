@@ -22,6 +22,7 @@ from datetime import date, timedelta
 from fastapi import HTTPException
 from psycopg.errors import UniqueViolation
 
+from ...ask_first import ask_to_delete
 from ...audit import record_audit
 from ...civic_time import city_today
 from ...dates import parse_optional_date
@@ -172,6 +173,7 @@ def delete_asset(asset_id: int, user: dict) -> None:
         tag = queries.delete_asset(conn, asset_id)
         if tag is None:
             raise HTTPException(status_code=404, detail="Asset not found")
+        ask_to_delete(f"asset {tag}", because=["Its work orders are kept."])
         record_audit(
             user["username"],
             "complaints.asset_delete",

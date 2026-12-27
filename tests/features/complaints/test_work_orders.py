@@ -23,7 +23,9 @@ import pytest
 from app.civic_time import city_today
 
 from tests.support.complaints import audits, during
+from tests.support.outbox import mail_settings
 from tests.support.payments import ok, sql
+from tests.support.questions import agree, question
 
 URL = "/api/complaints/work-orders"
 
@@ -67,7 +69,7 @@ def test_an_asset_deleted_at_the_same_moment_cannot_be_linked(admin_client, exis
 def test_changes_are_recorded(admin_client):
     order = make_order(admin_client)["id"]
     ok(admin_client.patch(f"{URL}/{order}", json={"assigned_crew": "Streets"}))
-    ok(admin_client.delete(f"{URL}/{order}"))
+    ok(agree(admin_client, "DELETE", f"{URL}/{order}"))
     assert audits("complaints.wo") == [
         ("admin", f"complaints.wo_{what}", "public_works_orders", str(order)) for what in ("create", "update", "delete")]
 
@@ -115,7 +117,7 @@ def test_the_email_to_a_reporter_repeats_nothing_they_typed(admin_client, anon_c
     typed = {key: f"Visit {key}.evil.example" for key in ("reporter_name", "location", "description", "category")}
     order = ok(anon_client.post(f"{URL}/public", json={**typed, "reporter_email": "pat@example.com"}), 201)
     told.clear()  # the receipt, which tests/features/complaints/test_receipts.py covers
-    ok(admin_client.patch(f"{URL}/{order['id']}", json={"status": status, "completion_notes": "Crew is booked"}))
+    ok(agree(admin_client, "PATCH", f"{URL}/{order['id']}", json={"status": status, "completion_notes": "Crew is booked"}))
     [(to, subject, body)] = told
     assert to == ["pat@example.com"]
     assert "evil.example" not in subject + body
@@ -175,3 +177,26 @@ def test_typing_a_tag_links_the_asset_and_clearing_it_unlinks_it(admin_client):
     assert change(assigned_crew="Streets") == ("Pump-2", pump)
     assert change(asset_record_id=hydrant) == ("HYD-1", hydrant)
     assert change(asset_id="") == ("", None)
+
+
+def test_cancelling_asks_and_every_change_says_who_was_emailed(admin_client, anon_client):
+    mail_settings()
+    order = ok(anon_client.post(f"{URL}/public", json={"description": "Hole", "reporter_email": "pat@example.com"}), 201)
+    url = f"{URL}/{order['id']}"
+    assert ok(admin_client.patch(url, json={"status": "assigned"}))["told"] == ""
+    assert ok(admin_client.patch(url, json={"status": "in_progress"}))["told"] == "pat@example.com was emailed."
+    no_notes = "There are no Completion / Staff Notes, so whoever reported it is not told why. To give a reason, write it there first."
+    asked = question(admin_client.patch(url, json={"status": "cancelled"}))
+    assert asked["title"] == f"Cancel work order {order['work_order_number']}?"
+    assert asked["because"] == ["pat@example.com is emailed that the work was cancelled.", no_notes]
+    assert question(admin_client.patch(url, json={"status": "cancelled", "completion_notes": "Twice"}))["because"] == asked["because"][:1]
+    assert sql("SELECT status FROM public_works_orders WHERE id = %s", order["id"]) == ("in_progress",)
+    assert ok(agree(admin_client, "PATCH", url, json={"status": "cancelled"}))["told"] == "pat@example.com was emailed."
+    assert ok(admin_client.patch(url, json={"status": "cancelled"}))["told"] == ""
+
+
+def test_a_work_order_that_staff_made_names_nobody_when_it_is_cancelled(admin_client):
+    order = ok(admin_client.post(URL, json={"description": "Hole", "completion_notes": "Twice"}), 201)
+    url = f"{URL}/{order['id']}"
+    ok(admin_client.patch(url, json={"completion_notes": "Twice"}))
+    assert question(admin_client.patch(url, json={"status": "cancelled"}))["because"] == []

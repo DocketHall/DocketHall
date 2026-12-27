@@ -22,6 +22,8 @@ from datetime import date, datetime, timedelta
 from fastapi import HTTPException
 
 from ...dates import date_and_time, in_words, long_date, parse_date
+from ...announcements import who_is_told
+from ...ask_first import ask_first
 from ...audit import record_audit
 from ...auth.roles import has_permission
 from ...civic_time import city_now, city_timezone, city_today
@@ -37,7 +39,7 @@ from ...writes import NOW
 from . import queries
 from .case_status import reopening_note, reopens, status_changes
 from .case_view import load_staff_case, serialize_public
-from .casework import tell_of_status
+from .casework import COMPLAINANT, tell_of_status
 from .city_code import linked_section
 from .models import NoticeOfViolationIn
 from .schema import load_complaint_settings
@@ -98,6 +100,23 @@ def _check_case(row: Row) -> None:
         )
 
 
+def _ask(conn: Conn, prev: Row, row: Row) -> None:
+    """Ask before a formal notice starts the deadlines of the law."""
+    replaced = (
+        f"It replaces the notice issued on {in_words(prev['nov_issued_at'].astimezone(city_timezone(conn)).date())}."
+        if prev["nov_issued_at"] else "A notice cannot be withdrawn here. You can only issue a corrected one."
+    )
+    ask_first(
+        "notice", f"Issue a Notice of Violation for complaint {row['complaint_number']}?", button="Issue Notice", danger=True,
+        because=[
+            f"The deadline to comply is {in_words(row['nov_compliance_deadline'])}. The city must deliver the notice itself.",
+            who_is_told(conn, [row["complainant_email"]], "that a notice was issued", who=COMPLAINANT)
+            if row["complainant_email"] else "",
+            replaced,
+        ],
+    )
+
+
 def issue_notice(complaint_id: int, body: NoticeOfViolationIn, user: dict) -> dict:
     official = body.issuing_official
     action = body.required_action
@@ -129,6 +148,7 @@ def issue_notice(complaint_id: int, body: NoticeOfViolationIn, user: dict) -> di
                 "nov_hearing_days": hearing_days,
             })
             _check_case(row)  # refusing here undoes the notice just recorded
+            _ask(conn, prev, row)
             if reopens(prev, row["status"]):
                 queries.add_activity(conn, complaint_id, "updated", user["username"], reopening_note(prev))
             queries.add_activity(
@@ -152,8 +172,8 @@ def issue_notice(complaint_id: int, body: NoticeOfViolationIn, user: dict) -> di
                 conn=conn,
                 not_to=user.get("email", ""),
             )
-            tell_of_status(conn, row)
-    return case
+            told = tell_of_status(conn, row)
+    return {**case, "told": told}
 
 
 def _in_words(saved: str) -> str:

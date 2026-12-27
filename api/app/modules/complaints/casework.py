@@ -16,16 +16,17 @@
 """Changing and deleting a case."""
 from __future__ import annotations
 
-
 from fastapi import HTTPException
 
 from ... import mail
 from ...file_use import remove_unused_files
+from ...announcements import was_told
+from ...ask_first import ask_first, ask_to_delete
 from ...audit import record_audit
 from ...auth.roles import has_permission
 from ...db import pool
 from ...field_errors import field_error
-from ...money import read_cents
+from ...money import format_cents, read_cents
 from ...offers import FineBilling
 from ...registry import find_offer
 from ...rows import Conn, Row
@@ -141,6 +142,13 @@ def _check_explained(row: Row, prev: Row) -> None:
         )
 
 
+def _ask_to_waive(number: str, fine_cents: int) -> None:
+    ask_first(
+        "waive_fine", f"Remove the fine of {format_cents(fine_cents)} from complaint {number}?", button="Remove Fine", danger=True,
+        because="Its citation bill, if there is one, is waived, so nobody has to pay it.",
+    )
+
+
 def _bill_fine(conn: Conn, row: Row, fine_cents: int, actor: str) -> None:
     """Bill the fine, even while citations are off. In an app without them, the case still keeps the fine.
 
@@ -175,18 +183,23 @@ def _what_changed(prev: Row, row: Row, *, status_changed: bool, hearing_requeste
     return "; ".join(parts)
 
 
-def tell_of_status(conn: Conn, row: Row) -> None:
-    """Email the person who complained, if they gave an address, what the case's status is now."""
+# Not every member of staff may see who complained.
+COMPLAINANT = "The person who complained"
+
+
+def tell_of_status(conn: Conn, row: Row) -> str:
+    """Email the person who complained, if they gave an address, what the case's status is now. Says whether it was sent."""
     if not row["complainant_email"]:
-        return
+        return "The person who complained gave no email address, so nobody was emailed."
     headline, text = complaint_news(row["status"], row["complaint_number"], row["final_resolution"] or "")
-    mail.send_direct_email(
+    sent = mail.send_direct_email(
         [row["complainant_email"]],
         f"[DocketHall] Code Complaint {row['complaint_number']}: {headline}",
         text,
         link_path=complaint_link(row),
         conn=conn,
     )
+    return was_told(row["complainant_email"], sent, who=COMPLAINANT)
 
 
 def edit_complaint(
@@ -221,6 +234,8 @@ def edit_complaint(
         # Re-saving the same fine must not reset a bill that has since gained a late fee.
         if fine_changes and (fine or 0) != (prev["citation_amount_cents"] or 0):
             _bill_fine(conn, row, fine or 0, user["username"])
+            if not fine:
+                _ask_to_waive(row["complaint_number"], prev["citation_amount_cents"])
         status_changed = row["status"] != prev["status"]  # asking for a hearing changes it too
         note = _what_changed(prev, row, status_changed=status_changed, hearing_requested=bool(body.hearing_requested))
         if reopened:
@@ -236,9 +251,8 @@ def edit_complaint(
             conn=conn,
         )
         result = load_staff_case(conn, complaint_id, has_permission(user, "complaints.view_private"), row=row)
-        if status_changed:
-            tell_of_status(conn, row)
-    return result
+        told = tell_of_status(conn, row) if status_changed else ""
+    return {**result, "told": told}
 
 
 def delete_case(complaint_id: int, user: dict) -> str:
@@ -253,6 +267,10 @@ def delete_case(complaint_id: int, user: dict) -> str:
                 status_code=403,
                 detail="This complaint has confidential attachments, or some nobody has reviewed. Ask someone who may view confidential complainant data to delete it.",
             )
+        count = "1 file" if len(files) == 1 else f"{len(files)} files"
+        ask_to_delete(f"complaint {number}", because=[
+            f"Its history, messages and reinspections{f' and {count}' if files else ''} are deleted too. The person who complained is not told.",
+        ])
         queries.delete_case(conn, complaint_id)
     remove_unused_files([f["object_key"] for f in files])
     return number

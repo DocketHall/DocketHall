@@ -19,6 +19,7 @@ import { useRef, useState } from 'react';
 import { usePagination } from '../../../core/Pagination.jsx';
 import { api } from '../../../core/api.js';
 import { fetchAllPages } from '../../../core/fetchAllPages.js';
+import { withTold } from '../../../core/mailStatus.js';
 import { holdFocus } from '../../../core/holdFocus.js';
 import { useToast } from '../../../core/toast.jsx';
 import type { Program, RegistrationChange, RosterRegistration } from '../types.js';
@@ -68,7 +69,8 @@ export default function useProgramRoster(loadPrograms: () => Promise<void>) {
         body: JSON.stringify(patch),
       });
       const promoted = res.promoted_registration_number;
-      showToast(['Registration updated.', res.told, promoted && `${promoted} got the place from the waitlist.`].filter(Boolean).join(' '), 'ok');
+      const told = [res.told, promoted && `${promoted} got the place from the waitlist.`].filter(Boolean).join(' ');
+      showToast(withTold('Registration updated', { told }), 'ok');
       if (rosterProg) await loadRoster(rosterProg.id);
       await loadPrograms();
     } catch (err) {

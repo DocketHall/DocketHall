@@ -25,6 +25,7 @@ from app.modules.complaints import enforcement
 from tests.support.clock import set_clock
 from tests.support.complaints import attach, file_complaint, stored
 from tests.support.payments import ok, sql
+from tests.support.questions import agree
 
 URL = "/api/complaints"
 
@@ -39,7 +40,7 @@ def case(admin_client):
 
 
 def issue(client, case, **over):
-    return client.post(f"{URL}/{case['id']}/nov", json={
+    return agree(client, "POST", f"{URL}/{case['id']}/nov", json={
         "issuing_official": "Code Officer", "required_action": "Mow", "observed_violation": "Tall grass",
         "violation_datetime": "2026-01-05", "compliance_deadline": day(14), **over})
 

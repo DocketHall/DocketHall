@@ -22,6 +22,7 @@ from app.modules.complaints.schema import VALID_STATUSES
 from app.modules.complaints.status_emails import complaint_news, work_order_news
 from tests.support.complaints import file_complaint, say, staff
 from tests.support.mail import collect, to
+from tests.support.outbox import mail_settings
 from tests.support.payments import ok, sql
 
 
@@ -60,3 +61,17 @@ def test_an_update_says_how_to_reply(admin_client, anon_client, api_app, monkeyp
     ok(say(admin_client, case, "We visited."), 201)
     (mail,) = to(sent, address)
     assert f"We visited.\n\nTo reply, {how}." in mail["body"]
+
+
+def test_a_change_of_status_says_whether_the_complainant_was_emailed_and_never_their_address(admin_client):
+    mail_settings()
+    case = file_complaint(admin_client, "", complainant_name="Robin", complainant_email="robin@example.com")
+    url, emailed = f"/api/complaints/{case['id']}", "The person who complained was emailed."
+    assert ok(admin_client.patch(url, json={"assigned_to": "Sam"}))["told"] == ""
+    assert ok(admin_client.patch(url, json={"status": "investigating"}))["told"] == emailed
+    done = {"outcome": "in_compliance", "resolve_if_compliant": True}
+    assert ok(admin_client.post(f"{url}/reinspections", json={"outcome": "non_compliant"}), 201)["told"] == ""
+    assert ok(admin_client.post(f"{url}/reinspections", json=done), 201)["told"] == emailed
+    nobody = file_complaint(admin_client, "", complainant_email="")
+    assert ok(admin_client.patch(f"/api/complaints/{nobody['id']}", json={"status": "investigating"}))["told"] == (
+        "The person who complained gave no email address, so nobody was emailed.")

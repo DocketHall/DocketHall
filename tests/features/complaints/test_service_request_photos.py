@@ -22,6 +22,7 @@ from PIL import Image
 from app import rate_limit
 from tests.support.payments import ok, sql
 from tests.support.platform import picture, sign_up, stored
+from tests.support.questions import agree
 
 PHOTO = "/api/complaints/work-orders/public/photo"
 ORDERS = "/api/complaints/work-orders"
@@ -106,7 +107,7 @@ def test_deleting_the_order_deletes_its_photo(admin_client, anon_client):
     order = request_sent(anon_client)
     ok(send(anon_client, order["work_order_number"]), 201)
     assert len(stored() - before) == 1
-    ok(admin_client.delete(f"{ORDERS}/{order['id']}"))
+    ok(agree(admin_client, "DELETE", f"{ORDERS}/{order['id']}"))
     assert stored() == before
 
 

@@ -24,6 +24,7 @@ from tests.support.agendas import COMING, finalize, make_agenda
 from tests.support.mail import collect, to
 from tests.support.payments import make_permit, ok, sql, uid
 from tests.support.permits import sign_up
+from tests.support.questions import agree
 
 EVENTS = ("agendas_public_comment", "agendas_council_submission", "agendas_finalized", "notices_published", "blog_published",
           "blog_comment_pending", "complaints_submitted", "complaints_escalated", "permits_submitted")
@@ -101,7 +102,7 @@ def issue_a_notice_of_violation(client, admin, resident):
 
     case = ok(admin.post("/api/complaints", json={
         "subject_property_address": "12 Elm St", "ordinance_section": "Sec. 4-2", "conduct_description": "Debris"}))["id"]
-    ok(client.post(f"/api/complaints/{case}/nov", json={
+    ok(agree(client, "POST", f"/api/complaints/{case}/nov", json={
         "issuing_official": "Code Officer", "required_action": "Remove it", "observed_violation": "Boards", "violation_datetime": "2026-01-05",
         "compliance_deadline": (city_today() + timedelta(days=14)).isoformat()}))
     return "Notice of Violation Issued"
