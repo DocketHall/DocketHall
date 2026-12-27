@@ -79,8 +79,8 @@ def _charge_late_fee(conn: Conn, row, fee_cents: int) -> str | None:
     """Add the fee to a bill. Gives what is now owed, or None when the bill no longer takes a fee."""
     cur_cents = row["amount_due_cents"] or 0
     new_total_cents = cur_cents + fee_cents
-    items = list(row["line_items"] or []) or [{"label": row["description"] or "Principal Balance", "amount": f"${cur_cents / 100:,.2f}"}]
-    items.append({"label": "Past-Due Late Fee", "amount": f"${fee_cents / 100:,.2f}"})
+    items = list(row["line_items"] or []) or [{"label": row["description"] or "Principal Balance", "amount": format_cents(cur_cents)}]
+    items.append({"label": "Past-Due Late Fee", "amount": format_cents(fee_cents)})
     updated = conn.execute(
         "UPDATE municipal_bills SET amount_due_cents = %s, line_items = %s::jsonb, late_fee_applied = TRUE, updated_at = now() "
         "WHERE id = %s AND late_fee_applied = FALSE AND payment_status IN ('unpaid', 'partial') RETURNING id",

@@ -10,13 +10,9 @@ describe('what is shown as waiting', () => {
     expect(outstandingReviewTags({ status, workflow_steps: steps })).toHaveLength(count);
   });
 
-  it.each([
-    ['$0.00', 0, 'Nothing due'],
-    ['$50.00', 5000, 'Unpaid'],
-    ['$0.00', 5000, 'Unpaid'],
-  ])('calls a fee of %s with %i cents owing %s', (fee_amount, balance_due_cents, word) => {
-    const permit = { status: 'approved', payment_status: 'unpaid', fee_amount, fee_summary: { balance_due_cents } };
+  it('says whether the fee is paid in the words of the server', () => {
+    const permit = { status: 'approved', payment_status: 'unpaid', payment_text: 'Partly paid', fee_amount: '$120.00', fee_summary: { balance_due_cents: 4000 } };
     render(<ApplicantStatus permit={permit} startPermitCheckout={vi.fn()} />);
-    expect(screen.getByText('Fee:').parentElement).toHaveTextContent(`${fee_amount} (${word})`);
+    expect(screen.getByText('Fee:').parentElement).toHaveTextContent('$120.00 (Partly paid)');
   });
 });

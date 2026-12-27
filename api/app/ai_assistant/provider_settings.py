@@ -17,6 +17,7 @@
 
 from fastapi import HTTPException
 
+from ..money import format_dollars
 from ..audit import record_audit
 from ..external_search import normalize_external_urls
 from . import queries
@@ -85,7 +86,7 @@ def save_config(body: AiConfigIn, username: str) -> dict:
         {"model": model, "daily_spend_limit_usd": limit, "external_search_urls": websites},
         username,
     )
-    record_audit(username, "ai.configure", "ai_config", model, f"Configured AI Assistant ({model}, cap=${limit:.2f}/day, {len(websites)} external sites)")
+    record_audit(username, "ai.configure", "ai_config", model, f"Configured AI Assistant ({model}, cap={format_dollars(limit)}/day, {len(websites)} external sites)")
     return {
         "configured": True,
         "gemini_configured": bool(gemini_key),

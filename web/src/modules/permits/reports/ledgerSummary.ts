@@ -15,6 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { formatMoney } from '../../../core/money.js';
 import type { LedgerConfig } from './constants.js';
 
 /** The sentence ending that names the columns the configured ledger carries. */
@@ -25,7 +26,7 @@ parts.push(activeCfg.include_city_fee_split ? `city fee (${Number((activeCfg.cit
 if (activeCfg.include_plan_check) {
   parts.push(activeCfg.include_plan_check_split ? `plan check (${Number((activeCfg.plan_check_split * 100).toFixed(2))}% split)` : 'plan check');
 }
-if (activeCfg.include_surcharge) parts.push(`state surcharge (${activeCfg.surcharge_rate}, min $${Number(activeCfg.min_surcharge ?? 1).toFixed(2)})`);
+if (activeCfg.include_surcharge) parts.push(`state surcharge (${activeCfg.surcharge_rate}, min ${formatMoney(activeCfg.min_surcharge ?? 1)})`);
 if (activeCfg.include_paid) parts.push('paid status');
 if (activeCfg.include_date_finaled) parts.push('date finaled');
 return parts.length ? ` with ${parts.join(', ')}.` : '.';

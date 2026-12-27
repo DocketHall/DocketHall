@@ -195,7 +195,7 @@ def escrow_notice(permit: dict) -> str:
     due = int((permit.get("fee_summary") or {}).get("escrow_due_cents") or 0)
     if due <= 0:
         return ""
-    return f"\n\nA refundable escrow deposit of ${due / 100:,.2f} is also required before the permit can be issued. Contact the city to pay it."
+    return f"\n\nA refundable escrow deposit of {format_cents(due)} is also required before the permit can be issued. Contact the city to pay it."
 
 
 def send_permit_payment_request(

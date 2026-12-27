@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import Response
 
+from ...money import format_dollars
 from ...audit import record_audit
 from ...auth.sessions import require_permission
 from ...civic_time import city_now
@@ -63,7 +64,7 @@ _CSV = _Style(
 )
 _PDF = _Style(
     "License #", "Issued", "Finaled",
-    money=lambda v: f"${v:,.2f}", paid=_paid_word, paid_total=lambda _v: "",
+    money=lambda v: format_dollars(v), paid=_paid_word, paid_total=lambda _v: "",
 )
 
 
@@ -176,7 +177,7 @@ def export_doli_report_pdf(
 
     subtitle = (
         f"{rep['period_label']} · Permits: {len(rep['rows'])} · "
-        f"Total Inspector Fees: ${t['total_inspector_fees']:,.2f}"
+        f"Total Inspector Fees: {format_dollars(t['total_inspector_fees'])}"
     )
     pdf_bytes = render_landscape_table_pdf(
         f"{rep['city_title']} — Building Inspector Permit & Fee Report",

@@ -24,6 +24,7 @@ import json
 
 from fastapi import HTTPException
 
+from ...money import format_cents
 from ...audit import record_audit
 from ...offers import PermitSales, SoldPermit
 from ...registry import permit_types_sold_by_modules
@@ -57,7 +58,7 @@ def issue_sold_permit(conn: Conn, sold: SoldPermit, *, actor: str) -> int | None
         (
             number_until_saved(), ptype["id"], ptype["name"], sold.use_name,
             sold.holder_name, sold.holder_email, sold.holder_phone, sold.address, sold.description, sold.accepted_terms,
-            f"${sold.price_cents / 100:,.2f}", ptype["kind"], json.dumps(sold.answers), sold.expires_on,
+            format_cents(sold.price_cents), ptype["kind"], json.dumps(sold.answers), sold.expires_on,
         ),
     ))[0]
     number = give_number(conn, permit_id)

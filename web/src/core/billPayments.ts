@@ -59,11 +59,6 @@ export function amountToCents(value: unknown) {
   return readCents(value) || 0;
 }
 
-/** Format cents as "1234.50", the form used in amount fields. */
-export function centsToAmount(cents: number) {
-  return (cents / 100).toFixed(2);
-}
-
 /** What is still owed on a bill, in cents. The server works it out: nothing on a bill that was paid, waived or replaced. */
 export function remainingCents(bill: { balance_due: string }) {
   return amountToCents(bill.balance_due);

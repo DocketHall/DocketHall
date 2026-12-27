@@ -17,7 +17,8 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../../core/api.js';
-import { amountToCents, centsToAmount, remainingCents } from '../../core/billPayments.js';
+import { amountToCents, remainingCents } from '../../core/billPayments.js';
+import { centsToAmount } from '../../core/money.js';
 import { formatCents } from '../../core/money.js';
 import { useToast } from '../../core/toast.jsx';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';

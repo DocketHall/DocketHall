@@ -83,3 +83,17 @@ def test_a_permit_reads_its_quoted_fee_in_one_way():
     permits = REPO / "api" / "app" / "modules" / "permits"
     readers = [path.name for path in sorted(permits.glob("*.py")) if "parse_fee_cents(" in path.read_text(encoding="utf-8")]
     assert readers == ["loading.py"], "Use quoted_fee_cents() from permits/fees.py"  # it only asks whether a listing names money
+
+
+def test_dollars_are_written_in_one_place():
+    """The browser copies used the reader's own language, so a German one showed $1.234,50 beside $1,234.50."""
+    python = re.compile(r":,\.2f|\$\{[^{}]*:\.2f")
+    web = re.compile(r"currency: 'USD'|minimumFractionDigits: 2|/ 100\)\.toFixed\(2\)|\$\$\{[^}]*toFixed\(2\)")
+    copies = [str(p.relative_to(API)) for p in sorted(API.rglob("*.py")) if python.search(p.read_text(encoding="utf-8"))]
+    copies += [str(p.relative_to(WEB)) for p in sorted(WEB.rglob("*.ts*")) if "__tests__" not in p.parts and web.search(p.read_text(encoding="utf-8"))]
+    assert copies == ["money.py", "core/money.ts"], "Use format_cents() or format_dollars(); in the browser formatCents() or formatMoney()"
+
+
+def test_whether_a_permit_is_paid_is_said_in_one_place():
+    page = (WEB / "modules" / "permits" / "workspace" / "ApplicantStatus.tsx").read_text(encoding="utf-8")
+    assert "permit.payment_text" in page and "payment_status" not in page

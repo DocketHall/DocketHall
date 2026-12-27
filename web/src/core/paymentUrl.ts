@@ -1,3 +1,4 @@
+import { centsToAmount } from './money.js';
 import { safeHttpUrl } from './safeUrl';
 
 /**
@@ -20,6 +21,6 @@ export function buildPaymentUrl(baseUrl: string | null | undefined, reference: s
     url.searchParams.set('Account', `~${reference}`);
     url.searchParams.set('Comments', reference);
   }
-  if (cents > 0) url.searchParams.set('Amount', (cents / 100).toFixed(2));
+  if (cents > 0) url.searchParams.set('Amount', centsToAmount(cents));
   return url.toString();
 }

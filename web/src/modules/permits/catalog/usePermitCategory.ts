@@ -18,7 +18,7 @@
 import { useEffect, useState } from 'react';
 import { amountError } from '../../../core/amountFields.js';
 import { api } from '../../../core/api.js';
-import { readCents } from '../../../core/money.js';
+import { centsToAmount, readCents } from '../../../core/money.js';
 import type { FormEvent } from 'react';
 import type { ChecklistDocument, PermitType, PermitUse, ShowToast } from '../detailTypes.js';
 
@@ -58,10 +58,10 @@ export function usePermitCategory({ permitType, uses, onReload, showToast, expan
   const [catReqFields, setCatReqFields] = useState(Array.isArray(permitType.required_fields) ? permitType.required_fields : []);
   const [catPricingMode, setCatPricingMode] = useState<string>(permitType.pricing_mode || 'quote_required');
   const [catBaseFee, setCatBaseFee] = useState(
-    permitType.base_fee_cents != null ? (Number(permitType.base_fee_cents) / 100).toFixed(2) : '',
+    permitType.base_fee_cents != null ? centsToAmount(Number(permitType.base_fee_cents)) : '',
   );
   const [catSurcharge, setCatSurcharge] = useState(
-    permitType.state_surcharge_cents ? (Number(permitType.state_surcharge_cents) / 100).toFixed(2) : '0.00',
+    permitType.state_surcharge_cents ? centsToAmount(Number(permitType.state_surcharge_cents)) : '0.00',
   );
   const [catAutoIssue, setCatAutoIssue] = useState(Boolean(permitType.auto_issue_on_payment));
   const [catRequiresAsBuilt, setCatRequiresAsBuilt] = useState(Boolean(permitType.requires_as_built));
@@ -92,10 +92,10 @@ export function usePermitCategory({ permitType, uses, onReload, showToast, expan
     setCatReqFields(Array.isArray(permitType.required_fields) ? permitType.required_fields : []);
     setCatPricingMode(permitType.pricing_mode || 'quote_required');
     setCatBaseFee(
-      permitType.base_fee_cents != null ? (Number(permitType.base_fee_cents) / 100).toFixed(2) : '',
+      permitType.base_fee_cents != null ? centsToAmount(Number(permitType.base_fee_cents)) : '',
     );
     setCatSurcharge(
-      permitType.state_surcharge_cents ? (Number(permitType.state_surcharge_cents) / 100).toFixed(2) : '0.00',
+      permitType.state_surcharge_cents ? centsToAmount(Number(permitType.state_surcharge_cents)) : '0.00',
     );
     setCatAutoIssue(Boolean(permitType.auto_issue_on_payment));
     setCatRequiresAsBuilt(Boolean(permitType.requires_as_built));

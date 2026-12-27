@@ -438,7 +438,7 @@ def list_bill_transactions(bill_id: int, user: dict = Depends(require_billing_st
         {
             "id": r["id"],
             "kind": r["kind"],
-            "amount": f"${r['amount_cents'] / 100:,.2f}",
+            "amount": format_cents(r['amount_cents']),
             "amount_cents": r["amount_cents"],
             "payment_method": r["payment_method"],
             "payment_ref": r["payment_ref"],
@@ -506,7 +506,7 @@ def apply_bill_payment(
     )
     follow_bill(conn, r, row)
     email_payment_receipt(conn, row["payer_email"] or "", bill_name(row["bill_type"], row["reference_number"]), pay_cents, method)
-    record_audit(actor_username, "bill.payment_recorded", "municipal_bills", str(bill_id), f"{row['reference_number']}: +${pay_cents / 100:,.2f} via {method}", conn=conn)
+    record_audit(actor_username, "bill.payment_recorded", "municipal_bills", str(bill_id), f"{row['reference_number']}: +{format_cents(pay_cents)} via {method}", conn=conn)
     return row
 
 

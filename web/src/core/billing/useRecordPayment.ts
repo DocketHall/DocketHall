@@ -19,7 +19,8 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import type { BillRecord } from '../componentTypes.js';
 import { api } from '../api.js';
-import { amountToCents, centsToAmount, remainingCents } from '../billPayments.js';
+import { amountToCents, remainingCents } from '../billPayments.js';
+import { centsToAmount } from '../money.js';
 import { useToast } from '../toast.jsx';
 
 /** The record-payment and refund dialog; `paymentBill` is the bill it is open for. */

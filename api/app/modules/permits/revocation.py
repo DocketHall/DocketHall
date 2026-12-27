@@ -17,6 +17,7 @@
 from __future__ import annotations
 
 from .activity import log_activity
+from ...money import format_cents
 from ...audit import record_audit
 from ...payments.bill_queries import restore_revocation_waivers, waive_for_revocation
 from ...rows import Conn, Row
@@ -48,7 +49,7 @@ def follow_permit_status(conn: Conn, permit_id: int, status: str, *, actor: str)
 
 def _audit_waived(conn: Conn, bills: list[Row], *, actor: str, why: str) -> None:
     for bill in bills:
-        kept = f"; ${bill['paid_cents'] / 100:,.2f} already paid stays recorded" if bill["paid_cents"] else ""
+        kept = f"; {format_cents(bill['paid_cents'])} already paid stays recorded" if bill["paid_cents"] else ""
         record_audit(
             actor, "bill.waived", "municipal_bills", str(bill["id"]), f"{bill['reference_number']}: {why}{kept}", conn=conn
         )

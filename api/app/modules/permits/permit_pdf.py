@@ -32,7 +32,7 @@ from ...pdf.ua import data_table_html, esc, kv_table_html, render_pdf_ua
 from ...tenancy import resolve_tenant_base_url
 from .certificates import qr_verification_html, verify_url
 from .loading import check_permit_access, get_permit_or_404
-from .printed import answer_text, code_words, contractor_text, day_text, moment_text, noted_list_html, pair_text, payment_text
+from .printed import answer_text, code_words, contractor_text, day_text, moment_text, noted_list_html, pair_text
 
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 router = APIRouter()
@@ -49,7 +49,7 @@ def _summary_rows(permit: dict, tz: ZoneInfo) -> list[tuple[str, str]]:
         ("Parcel ID / Owner", pair_text(permit["parcel_id"], permit["owner_name"], ("Parcel ID", "Owner"))),
         ("Contractor", contractor_text(permit["contractor_name"], permit["contractor_license"])),
         ("Estimated Value", money_text(permit["estimated_value"]) or "Not given"),
-        ("Fee / Payment", f"{money_text(permit['fee_amount']) or 'TBD'} ({payment_text(permit)})"),
+        ("Fee / Payment", f"{money_text(permit['fee_amount']) or 'TBD'} ({permit['payment_text']})"),
         ("Submitted", moment_text(permit["created_at"], tz) or "Not recorded"),
         ("Issued", moment_text(permit["issued_at"], tz) or "Not issued"),
         ("Expires", day_text(permit["expires_at"]) or "No expiration date"),

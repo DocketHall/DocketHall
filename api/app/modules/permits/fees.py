@@ -20,7 +20,7 @@ import re
 from fastapi import HTTPException
 from typing import Any
 
-from ...money import exact, round_dollars, read_cents
+from ...money import exact, round_dollars, read_cents, format_cents
 from .activity import log_activity
 from .schema import DEFAULT_VALUATION_BRACKETS, FINISHED_PERMIT_STATUSES, UNPAYABLE_PERMIT_STATUSES
 from ...rows import Conn, Row
@@ -206,6 +206,24 @@ def permit_fee_totals(permit: Row | dict, entries: list) -> dict[str, int]:
     return asked_for(compute_permit_ledger_cents(charged), permit["status"])
 
 
+def payment_text(permit: Row | dict, summary: dict[str, int]) -> str:
+    """Whether the permit is paid, in the words of every page and paper. `payment_status` stays "unpaid" until nothing is owed."""
+    if permit["payment_status"] == "refunded":
+        return "Refunded"
+    received = summary["payments_cents"] + summary["escrow_deposited_cents"] > 0
+    if summary["balance_due_cents"] + summary["escrow_due_cents"] > 0:
+        return "Partly paid" if received else "Unpaid"
+    if permit["status"] == "draft" and not received:
+        return "Nothing is due before you apply"
+    if summary["not_collected_cents"]:
+        return "Partly paid, the rest is not collected" if received else "Not collected"
+    if received or permit["payment_status"] == "paid":
+        return "Paid"
+    if summary["waivers_cents"] or permit["payment_status"] == "waived":
+        return "Waived"
+    return "Nothing due" if permit["fee_amount"].strip() else "No fee recorded"
+
+
 def fee_totals_by_permit(conn: Conn, permits: list[Row]) -> dict[int, dict[str, int]]:
     """`permit_fee_totals` of each of these permits, by ID."""
     entries: dict[int, list] = {p["id"]: [] for p in permits}
@@ -291,7 +309,7 @@ def override_assessed_fee(conn: Conn, permit_id: int, status: str, new_fee: str,
     # The state surcharge and plan check fees are reported separately, so the city's share cannot go below zero.
     fixed = sum(int(r["amount_cents"] or 0) for r in rows if r["entry_type"] == "fee" and r["category"] in ("state_surcharge", "plan_check"))
     if target <= 0 or target < fixed:
-        least = f" of at least ${fixed / 100:,.2f}" if fixed else ""
+        least = f" of at least {format_cents(fixed)}" if fixed else ""
         raise HTTPException(
             status_code=400,
             detail=f"Enter a fee amount{least}. To charge nothing, waive the fees under Fees & Escrow.",
@@ -299,7 +317,7 @@ def override_assessed_fee(conn: Conn, permit_id: int, status: str, new_fee: str,
     conn.execute(
         "INSERT INTO permit_fee_entries (permit_id, entry_type, category, description, amount_cents, recorded_by) "
         "VALUES (%s, 'adjustment', 'other', %s, %s, %s)",
-        (permit_id, f"Assessed fee changed from ${assessed / 100:,.2f} to ${target / 100:,.2f}", target - assessed, username),
+        (permit_id, f"Assessed fee changed from {format_cents(assessed)} to {format_cents(target)}", target - assessed, username),
     )
     sync_permit_fee_totals(conn, permit_id)
     return True
@@ -331,7 +349,7 @@ def sync_permit_fee_totals(conn: Conn, permit_id: int) -> None:
             )
         conn.execute(
             "UPDATE permits SET fee_amount = %s, payment_status = %s, updated_at = now() WHERE id = %s",
-            (f"${fees / 100:,.2f}", pay_status, permit_id),
+            (format_cents(fees), pay_status, permit_id),
         )
     else:
         conn.execute(
@@ -357,5 +375,5 @@ def remove_superseded_fees(conn: Conn, permit_id: int, username: str) -> None:
     if not removed:
         return
     log_activity(
-        conn, permit_id, "Fees Replaced", username, "; ".join(f"{r['description']} (${r['amount_cents'] / 100:,.2f})" for r in removed),
+        conn, permit_id, "Fees Replaced", username, "; ".join(f"{r['description']} ({format_cents(r['amount_cents'])})" for r in removed),
     )

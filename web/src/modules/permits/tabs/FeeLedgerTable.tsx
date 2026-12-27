@@ -25,9 +25,9 @@ import { useToast } from '../../../core/toast.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 import { validationError } from '../../../core/http.js';
-import { readCents } from '../../../core/money.js';
+import { centsToAmount, formatCents, readCents } from '../../../core/money.js';
 import RowActions from '../../../core/RowActions.jsx';
-import { FEE_CATEGORY_LABELS, formatLedgerCents as fmt } from './feeLedgerFormat.js';
+import { FEE_CATEGORY_LABELS } from './feeLedgerFormat.js';
 import MarkPaidForm from './MarkPaidForm.jsx';
 import type { FeeEntry, PermitDetail } from '../detailTypes.js';
 
@@ -125,7 +125,7 @@ export default function FeeLedgerTable({ permit, entries, isManager, busy, setBu
                   ) : '—'}
                 </td>
                 <td className="muted">{[fe.payment_method, fe.reference_number].filter(Boolean).join(' · ') || '—'}</td>
-                <td className="amount-cell">{fmt(fe.amount_cents)}</td>
+                <td className="amount-cell">{formatCents(fe.amount_cents)}</td>
                 {isManager && (
                   <td>
                     <RowActions label={`More actions for ledger entry ${fe.description}`}>
@@ -140,7 +140,7 @@ export default function FeeLedgerTable({ permit, entries, isManager, busy, setBu
                               setPayingEntryId(null);
                               setEditError(null);
                               setEditDesc(fe.description);
-                              setEditAmt((fe.amount_cents / 100).toFixed(2));
+                              setEditAmt(centsToAmount(fe.amount_cents));
                             }}
                           >
                             Adjust
@@ -156,7 +156,7 @@ export default function FeeLedgerTable({ permit, entries, isManager, busy, setBu
                             aria-label={`Waive fee ${fe.description}`}
                             busy={busy}
                             onClick={async () => {
-                              if (!(await confirmAction({ message: `Waive "${fe.description}" (${fmt(fe.amount_cents)})?`, confirmLabel: 'Waive Fee' }))) return;
+                              if (!(await confirmAction({ message: `Waive "${fe.description}" (${formatCents(fe.amount_cents)})?`, confirmLabel: 'Waive Fee' }))) return;
                               setBusy(true);
                               try {
                                 const updated = await api<PermitDetail>(`/api/permits/${permit.id}/fees/${fe.id}`, {
@@ -181,7 +181,7 @@ export default function FeeLedgerTable({ permit, entries, isManager, busy, setBu
                           aria-label={`Remove ledger entry ${fe.description}`}
                           busy={busy}
                           onClick={async () => {
-                            if (!(await confirmAction({ message: `Remove "${fe.description}" (${fmt(fe.amount_cents)}) from the ledger?`, confirmLabel: 'Remove', danger: true }))) return;
+                            if (!(await confirmAction({ message: `Remove "${fe.description}" (${formatCents(fe.amount_cents)}) from the ledger?`, confirmLabel: 'Remove', danger: true }))) return;
                             setBusy(true);
                             try {
                               onUpdated(await api<PermitDetail>(`/api/permits/${permit.id}/fees/${fe.id}`, { method: 'DELETE' }));

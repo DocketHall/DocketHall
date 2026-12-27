@@ -30,6 +30,7 @@ import urllib.request
 
 from fastapi import HTTPException
 
+from ..money import format_dollars
 from ..auth.config import is_demo_mode
 from ..db import pool
 from ..crypto import decrypt_secret
@@ -319,7 +320,7 @@ def enforce_daily_budget() -> None:
     if effective >= limit:
         raise HTTPException(
             status_code=429,
-            detail=f"Daily AI spend limit (${limit:.2f}/day) reached (today's estimated spend: ${spent:.4f}). An administrator can adjust the limit in Integrations.",
+            detail=f"Daily AI spend limit ({format_dollars(limit)}/day) reached (today's estimated spend: ${spent:.4f}). An administrator can adjust the limit in Integrations.",
         )
 
 
@@ -352,7 +353,7 @@ def _reserve_daily_budget(enforce: bool, public: bool = False):
         if spent + cur_inflight >= limit:
             raise HTTPException(
                 status_code=429,
-                detail=f"Daily AI spend limit (${limit:.2f}/day) reached (today's estimated spend: ${spent:.4f}). An administrator can adjust the limit in Integrations.",
+                detail=f"Daily AI spend limit ({format_dollars(limit)}/day) reached (today's estimated spend: ${spent:.4f}). An administrator can adjust the limit in Integrations.",
             )
         if public:
             public_inflight = _INFLIGHT_PUBLIC_USD.get(tkey, 0.0)

@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { moneyText } from '../../../core/money.js';
+import { centsToAmount, moneyText } from '../../../core/money.js';
 import { api, formatMoney } from '../../../core/api.js';
 import { upfrontFeeCents } from '../permitFees.js';
 import RowActions from '../../../core/RowActions.jsx';
@@ -56,8 +56,8 @@ export default function ItemRow({ u, vm }: { u: PermitUse; vm: PermitCategory })
               setUseDraft({
                 name: u.name || '',
                 fee_amount: u.fee_amount || '',
-                upfront_fee: u.upfront_fee_cents != null ? (u.upfront_fee_cents / 100).toFixed(2) : '',
-                escrow: u.escrow_cents ? (u.escrow_cents / 100).toFixed(2) : '',
+                upfront_fee: u.upfront_fee_cents != null ? centsToAmount(u.upfront_fee_cents) : '',
+                escrow: u.escrow_cents ? centsToAmount(u.escrow_cents) : '',
                 gl_account_code: u.gl_account_code || '',
                 requires_coi: Boolean(u.requires_coi),
                 requires_plans: Boolean(u.requires_plans),

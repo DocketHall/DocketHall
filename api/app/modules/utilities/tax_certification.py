@@ -206,7 +206,7 @@ def export_tax_certification_pdf(
         title += f", part {part} of {parts}"
         part_note = (
             f"<p><strong>Part {part} of {parts}: accounts {start + 1:,} to {start + len(listed):,} of {len(items):,}, "
-            f"totaling ${sum(it['total_certified'] for it in listed):,.2f}. The other parts are separate files.</strong></p>"
+            f"totaling {format_dollars(sum(it['total_certified'] for it in listed))}. The other parts are separate files.</strong></p>"
         )
     rows = [
         [
@@ -214,9 +214,9 @@ def export_tax_certification_pdf(
             it["service_address"] or "Not recorded",
             it["account_number"],
             it["customer_name"] or "Not recorded",
-            f"${it['utility_balance']:,.2f}",
-            f"${it['admin_fee']:,.2f}",
-            f"${it['total_certified']:,.2f}",
+            format_dollars(it['utility_balance']),
+            format_dollars(it['admin_fee']),
+            format_dollars(it['total_certified']),
         ]
         for it in listed
     ]
@@ -224,7 +224,7 @@ def export_tax_certification_pdf(
     body = (
         f'<p style="font-size:13pt;font-weight:bold;margin:0 0 2pt;">{esc(util_name)}</p>'
         f"<h1>Year-End Delinquent Utility Assessment Roll — {'Certified to Property Taxes' if is_certified else 'Pending Certification'} ({yr})</h1>"
-        f'<p class="meta">Submitted to: {esc(county)} &middot; Accounts: {len(items)} &middot; Total Assessment: ${total_sum:,.2f}</p>'
+        f'<p class="meta">Submitted to: {esc(county)} &middot; Accounts: {len(items)} &middot; Total Assessment: {format_dollars(total_sum)}</p>'
         f"{part_note}"
     )
     if rows:

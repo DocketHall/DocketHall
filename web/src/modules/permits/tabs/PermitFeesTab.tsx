@@ -21,7 +21,7 @@ import FeeSummaryCards from './FeeSummaryCards.jsx';
 import FeeCalculator from './FeeCalculator.jsx';
 import FeeEntryForm from './FeeEntryForm.jsx';
 import FeeLedgerTable from './FeeLedgerTable.jsx';
-import { formatLedgerCents as fmt } from './feeLedgerFormat.js';
+import { formatCents } from '../../../core/money.js';
 import type { FeeSummary, Me, PermitDetail } from '../detailTypes.js';
 
 export default function PermitFeesTab({ permit, me = null, isManager, paymentAsked = 0, onUpdated }: {
@@ -54,7 +54,7 @@ export default function PermitFeesTab({ permit, me = null, isManager, paymentAsk
           <FeeEntryForm permit={permit} paymentAsked={paymentAsked} busy={busy} setBusy={setBusy} onUpdated={onUpdated} />
           {!entries.length && Number(fs.fees_assessed_cents) > 0 && (
             <p className="muted flush-top">
-              This permit has a quoted fee of {fmt(fs.fees_assessed_cents)}. Itemized fees you add here replace the quote;
+              This permit has a quoted fee of {formatCents(fs.fees_assessed_cents)}. Itemized fees you add here replace the quote;
               payments and waivers are applied to it.
             </p>
           )}

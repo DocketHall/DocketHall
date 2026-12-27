@@ -32,6 +32,7 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
 from ..web_addresses import web_address
+from ..money import format_cents
 from ..env import constant_time_equal
 from ..rows import Conn
 from ..audit import record_audit
@@ -245,7 +246,7 @@ def _hold_unapplied_payment(
     )
     record_audit(
         "stripe", "payment.unapplied", item_type, str(item_id),
-        f"${amount_cents / 100:,.2f} {currency} received via {session_id} but not credited: {reason}", conn=conn,
+        f"{format_cents(amount_cents)} {currency} received via {session_id} but not credited: {reason}", conn=conn,
     )
     return reference, reason, bill_type
 
@@ -291,7 +292,7 @@ def _settle_captured_payment(
                 mail.send_notification_email(
                     "payment_unapplied",
                     f"[DocketHall] Online payment needs attention: {reference or item_type}",
-                    f"A payment of ${amount_cents / 100:,.2f} was received but could not be credited ({reason}).\n"
+                    f"A payment of {format_cents(amount_cents)} was received but could not be credited ({reason}).\n"
                     f"Payment session: {session_id}\nApply it to a bill or refund it in Stripe.",
                     link_path=f"/app/{bill_ledger_route(bill_type)}",
                     actor="",
@@ -336,7 +337,7 @@ def _email_receipt(item_type: str, item_id: int, cents: int, currency: str, paye
             mail.send_direct_email(
                 [item.email.strip() or payer_email.strip()],
                 f"[DocketHall] Payment receipt: {what}",
-                f"We received your card payment of ${cents / 100:,.2f} {currency.upper()} for {what} "
+                f"We received your card payment of {format_cents(cents)} {currency.upper()} for {what} "
                 f"on {in_words(city_today(conn))}.\n\nKeep this email as your receipt.",
                 conn=conn,
             )

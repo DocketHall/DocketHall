@@ -96,7 +96,7 @@ describe('the operational summary', () => {
     expect(cardOf('Total Permits').getByText('41')).toBeInTheDocument();
     expect(cardOf('Total Permits').getByText('12 open · 27 issued/closed')).toBeInTheDocument();
     expect(cardOf('Avg. Review Turnaround').getByText('6.5d')).toBeInTheDocument();
-    expect(cardOf('Avg. Review Turnaround').getByText('Est. Value: $1,250,000')).toBeInTheDocument();
+    expect(cardOf('Avg. Review Turnaround').getByText('Est. Value: $1,250,000.00')).toBeInTheDocument();
     expect(cardOf('Fees Collected').getByText('$10,000.50')).toBeInTheDocument();
     expect(cardOf('Fees Collected').getByText('Assessed: $12,345.67')).toBeInTheDocument();
     expect(cardOf('Outstanding Balance').getByText('$2,345.17')).toBeInTheDocument();

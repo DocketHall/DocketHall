@@ -30,6 +30,7 @@ from fastapi import HTTPException, Request
 from psycopg.errors import DeadlockDetected, ExclusionViolation
 
 from ...file_use import remove_unused_files
+from ...money import format_cents
 from ...dates import long_date
 from ... import residency, stripe_api
 from ...auth.sessions import current_user
@@ -510,7 +511,7 @@ def _send_payment_reminder(
 ) -> None:
     """Tell staff to expect a payment, and the buyer when it is due."""
     spots = ", ".join(f"{b['map_name']} #{b['spot_label']}" for b in order["bookings"])
-    owed = f"${order['total_cents'] / 100:,.2f}"
+    owed = format_cents(order['total_cents'])
     send_notification_email(
         "calendar_reservation_requested",
         f"[DocketHall] Spot reservation awaiting payment: {order['order_number']}",

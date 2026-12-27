@@ -24,7 +24,7 @@ from pydantic import BaseModel, Field
 from ...civic_time import city_timezone
 from ...money import exact, parse_estimate_dollars, round_dollars
 from ...rows import Conn, Row
-from .fees import compute_permit_ledger_cents, with_quoted_fee
+from .fees import permit_fee_totals, quoted_fee_cents
 from .report_common import get_city_title
 
 logger = logging.getLogger(__name__)
@@ -125,7 +125,7 @@ def _issued_permits(conn: Conn, start_date: datetime, end_date: datetime) -> lis
                p.contractor_name, p.contractor_license, p.property_address,
                COALESCE(p.issued_at, p.created_at) AS eff_date,
                p.estimated_value, p.fee_amount, p.payment_status,
-               p.closed_at
+               p.closed_at, p.status
         FROM permits p
         WHERE (p.status IN ('issued', 'closed') OR p.issued_at IS NOT NULL)
           AND COALESCE(p.issued_at, p.created_at) >= %s
@@ -190,21 +190,18 @@ def _surcharge(cfg: dict, sums: _Sorted, valuation: float, city_fee: float, plan
 def _ledger_row(r: Row, entries: list[_Fee], cfg: dict, tz: ZoneInfo) -> dict:
     cont_name = r["contractor_name"]
     eff_dt = r["eff_date"]
-    fee_amt = r["fee_amount"]
-    pay_st = r["payment_status"]
     closed_dt = r["closed_at"]
     valuation = round(parse_estimate_dollars(r["estimated_value"]), 2)
 
     sums = _sort_entries(entries)
-    city_fee = round(sums.city_cents / 100.0, 2) if sums.has_fee_entries else round(parse_estimate_dollars(fee_amt), 2)
+    city_fee = round(sums.city_cents / 100.0, 2) if sums.has_fee_entries else quoted_fee_cents(r["fee_amount"]) / 100
     plan_ck = round(sums.plan_cents / 100.0, 2)
     surcharge = _surcharge(cfg, sums, valuation, city_fee, plan_ck)
     city_75 = round_dollars(exact(city_fee) * exact(cfg["city_fee_split"]))
     plan_75 = round_dollars(exact(plan_ck) * exact(cfg["plan_check_split"]))
-    ledger = compute_permit_ledger_cents(with_quoted_fee(
-        [{"entry_type": e[0], "amount_cents": e[2], "status": e[4]} for e in entries], fee_amt, pay_st,
-    ))
-    is_paid = ledger["payments_cents"] > 0 and ledger["balance_due_cents"] == 0
+    ledger = permit_fee_totals(r, [{"entry_type": e[0], "amount_cents": e[2], "status": e[4]} for e in entries])
+    left = ledger["balance_due_cents"] + ledger["not_collected_cents"]  # harmless: one of the two is always 0
+    is_paid = ledger["payments_cents"] > 0 and left == 0
     paid = round(max(0, sums.paid_cents) / 100.0, 2)
 
     return {

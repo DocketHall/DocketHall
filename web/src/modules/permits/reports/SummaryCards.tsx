@@ -17,7 +17,7 @@
 
 import DataTable from '../../../core/DataTable.jsx';
 import EmptyState from '../../../core/EmptyState.jsx';
-import { fmtMoney } from './constants.js';
+import { formatCents, formatMoney } from '../../../core/money.js';
 import type { ReportSummary } from './usePermitReports.js';
 
 export default function SummaryCards({ data, onNavigate }: { data: ReportSummary; onNavigate: (hash: string) => void }) {
@@ -35,20 +35,20 @@ export default function SummaryCards({ data, onNavigate }: { data: ReportSummary
         <div className="card">
           <div className="muted figure-label">Avg. Review Turnaround</div>
           <div className="figure-value">{p.avg_turnaround_days != null ? `${p.avg_turnaround_days}d` : '—'}</div>
-          <div className="muted figure-detail">Est. Value: ${Number(p.total_estimated_value || 0).toLocaleString()}</div>
+          <div className="muted figure-detail">Est. Value: {formatMoney(p.total_estimated_value)}</div>
         </div>
         <div className="card">
           <div className="muted figure-label">Fees Collected</div>
-          <div className="figure-value in-good-standing">{fmtMoney(rv.payments_cents)}</div>
-          <div className="muted figure-detail">Assessed: {fmtMoney(rv.fees_assessed_cents)}</div>
+          <div className="figure-value in-good-standing">{formatCents(rv.payments_cents)}</div>
+          <div className="muted figure-detail">Assessed: {formatCents(rv.fees_assessed_cents)}</div>
         </div>
         <div className="card">
           <div className="muted figure-label">Outstanding Balance</div>
           <div className={`figure-value${rv.balance_due_cents > 0 ? ' needs-attention' : ''}`}>
-            {fmtMoney(rv.balance_due_cents)}
+            {formatCents(rv.balance_due_cents)}
           </div>
-          <div className="muted figure-detail">Escrow Held: {fmtMoney(rv.escrow_held_cents)}</div>
-          {(rv.not_collected_cents || 0) > 0 && <div className="muted figure-detail">Not Collected: {fmtMoney(rv.not_collected_cents)}</div>}
+          <div className="muted figure-detail">Escrow Held: {formatCents(rv.escrow_held_cents)}</div>
+          {(rv.not_collected_cents || 0) > 0 && <div className="muted figure-detail">Not Collected: {formatCents(rv.not_collected_cents)}</div>}
         </div>
       </div>
 

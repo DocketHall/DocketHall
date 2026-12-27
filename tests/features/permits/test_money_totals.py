@@ -214,3 +214,52 @@ def test_brackets_are_saved_only_in_order(admin_client, limits, said):
         assert saved == [b["max_valuation"] for b in before["valuation_brackets"]]
     else:
         assert res.status_code == 200 and saved == limits, res.text
+
+
+NOTHING = dict.fromkeys(("payments_cents", "escrow_deposited_cents", "balance_due_cents", "escrow_due_cents", "not_collected_cents", "waivers_cents"), 0)
+
+
+@pytest.mark.parametrize(("permit", "summary", "text"), [
+    ({}, {"balance_due_cents": 12000}, "Unpaid"),
+    ({}, {"balance_due_cents": 4000, "payments_cents": 8000}, "Partly paid"),
+    ({}, {"escrow_due_cents": 5000}, "Unpaid"),
+    ({}, {"escrow_due_cents": 5000, "escrow_deposited_cents": 100}, "Partly paid"),
+    ({}, {"payments_cents": 1}, "Paid"),
+    ({"payment_status": "paid"}, {}, "Paid"),
+    ({"payment_status": "refunded"}, {"balance_due_cents": 100}, "Refunded"),
+    ({}, {"waivers_cents": 100}, "Waived"),
+    ({"payment_status": "waived"}, {}, "Waived"),
+    ({"status": "denied"}, {"not_collected_cents": 100}, "Not collected"),
+    ({"status": "denied"}, {"not_collected_cents": 100, "payments_cents": 1}, "Partly paid, the rest is not collected"),
+    ({"status": "draft"}, {"not_collected_cents": 100}, "Nothing is due before you apply"),
+    ({"status": "draft"}, {"payments_cents": 100}, "Paid"),
+    ({}, {}, "Nothing due"),
+    ({"fee_amount": " "}, {}, "No fee recorded"),
+])
+def test_how_a_permit_is_said_to_be_paid(permit, summary, text):
+    from app.modules.permits.fees import payment_text
+
+    assert payment_text({"status": "approved", "payment_status": "unpaid", "fee_amount": "$1.00", **permit}, {**NOTHING, **summary}) == text
+
+
+def test_the_applicant_reads_the_same_as_the_paper(admin_client, applicant_client):
+    """The page said "Unpaid" where the PDF said "Partly paid"."""
+    permit = make_permit(admin_client, applicant_client, fee="$120.00")
+    ok(entry(admin_client, permit, "payment", 80), 201)
+    assert ok(applicant_client.get(f"/api/permits/{permit['id']}"))["payment_text"] == "Partly paid"
+    assert "Partly paid" in pdf_text(applicant_client.get(f"/api/permits/{permit['id']}/pdf").content)
+
+
+@pytest.mark.parametrize(("quoted", "status", "fee", "paid"), [
+    ("$50.00", "issued", 50.0, True), ("$50.00 + $100.00 deposit", "issued", 0.0, True), ("$60.00", "issued", 60.0, False),
+    ("$60.00", "revoked", 60.0, False)])
+def test_the_state_report_reads_a_quoted_fee_as_the_ledger_does(quoted, status, fee, paid):
+    """The city's fee and the paid mark beside it were worked out from two totals."""
+    from app.modules.permits.doli_ledger import DEFAULT_LEDGER_CONFIG, _ledger_row
+    from datetime import UTC
+
+    row = {"permit_number": "P-1", "permit_type_name": "Deck", "applicant_name": "Pat", "contractor_name": "", "contractor_license": "",
+           "property_address": "1 Elm St", "eff_date": None, "estimated_value": "", "fee_amount": quoted, "payment_status": "unpaid",
+           "closed_at": None, "status": status}
+    got = _ledger_row(row, [("payment", "Check", 5000, "other", "paid")], DEFAULT_LEDGER_CONFIG, UTC)
+    assert (got["city_fee"], got["is_paid"]) == (fee, paid)

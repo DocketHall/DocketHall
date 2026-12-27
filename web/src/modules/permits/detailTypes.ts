@@ -22,9 +22,8 @@
 
 import type { Dispatch, SetStateAction } from 'react';
 import type { UserPayload } from '../../core/types.js';
-import type { useToast } from '../../core/toast.jsx';
 
-export type ShowToast = ReturnType<typeof useToast>;
+export type { ShowToast } from '../../core/toast.jsx';
 
 /** The signed-in user, with what My Account adds. */
 export type Me = UserPayload & {
@@ -350,6 +349,7 @@ export interface PermitDetail {
   status: PermitStatus;
   fee_amount: string;
   payment_status: 'unpaid' | 'paid' | 'waived' | 'refunded';
+  payment_text: string; // the server's words, such as "Partly paid"
   review_notes: string;
   /** Blank for someone who does not manage permits, as is who it is assigned to. */
   reviewed_by: string;

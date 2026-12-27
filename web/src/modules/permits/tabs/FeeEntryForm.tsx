@@ -17,6 +17,7 @@
 
 import React, { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { api } from '../../../core/api.js';
+import { centsToAmount } from '../../../core/money.js';
 import { useToast } from '../../../core/toast.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
@@ -41,7 +42,7 @@ export default function FeeEntryForm({ permit, paymentAsked = 0, busy, setBusy, 
   function chooseType(type: string) {
     setFeeType(type);
     const owed = { payment: permit.fee_summary?.balance_due_cents, escrow_deposit: permit.fee_summary?.escrow_due_cents }[type];
-    setFeeAmt(Number(owed || 0) > 0 ? (Number(owed) / 100).toFixed(2) : '');
+    setFeeAmt(Number(owed || 0) > 0 ? centsToAmount(Number(owed)) : '');
   }
 
   const choosePayment = useEffectEvent(() => chooseType('payment'));

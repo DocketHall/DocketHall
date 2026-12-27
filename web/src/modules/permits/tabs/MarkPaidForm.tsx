@@ -17,6 +17,7 @@
 
 import React, { useState } from 'react';
 import { api } from '../../../core/api.js';
+import { centsToAmount } from '../../../core/money.js';
 import { useToast } from '../../../core/toast.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
@@ -28,7 +29,7 @@ export default function MarkPaidForm({ permit, fee, busy, setBusy, onUpdated, on
   permit: PermitDetail; fee: FeeEntry; busy: boolean; setBusy: (busy: boolean) => void; onUpdated: (permit: PermitDetail) => void; onClose: () => void;
 }) {
   const [error, setError] = useState<unknown>(null);
-  const [amount, setAmount] = useState((Number(fee.owed_cents) / 100).toFixed(2));
+  const [amount, setAmount] = useState(centsToAmount(Number(fee.owed_cents)));
   const [method, setMethod] = useState('');
   const [reference, setReference] = useState('');
   const showToast = useToast();

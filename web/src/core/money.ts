@@ -92,6 +92,11 @@ export function moneyText(text: string | null | undefined) {
   return clean && isOneAmount(clean) ? formatCents(readCents(clean)) : clean;
 }
 
+/** "1234.50" from 123450, as an amount field holds it. */
+export function centsToAmount(cents: number) {
+  return (cents / 100).toFixed(2);
+}
+
 /** "$1,234.50" from 123450. */
 export function formatCents(cents: number | string | null | undefined) {
   return formatMoney((Number(cents) || 0) / 100);

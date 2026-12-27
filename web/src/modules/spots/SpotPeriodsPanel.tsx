@@ -22,7 +22,7 @@ import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import Field from '../../core/Field.jsx';
 import FormError from '../../core/FormError.jsx';
 import { amountError } from '../../core/amountFields.js';
-import { formatCents, readCents } from '../../core/money.js';
+import { centsToAmount, formatCents, readCents } from '../../core/money.js';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import PageLinks from '../../core/PageLinks.jsx';
@@ -80,7 +80,7 @@ const EMPTY: PeriodForm = {
 
 function toForm(p: StaffSpotPeriod): PeriodForm {
   return {
-    ...EMPTY, ...p, price: (p.price_cents / 100).toFixed(2),
+    ...EMPTY, ...p, price: centsToAmount(p.price_cents),
     fields: p.fields.map((f) => ({ ...f, options: (f.options || []).join(', ') })),
   };
 }

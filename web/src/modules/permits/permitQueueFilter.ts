@@ -15,6 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { formatCents } from '../../core/money.js';
 import { permitExpiryInfo } from './MyPermitsPage.jsx';
 import { outstandingReviewTags } from './tabs/PermitWorkflowTab.jsx';
 import { CITY_ACTION_STATUSES, DECIDED_STATUSES, FINISHED_STATUSES } from './statuses.js';
@@ -85,10 +86,9 @@ export function permitFeeTotals(filtered: Pick<PermitRecord, 'fee_summary'>[]) {
     notCollected += Number(s?.not_collected_cents) || 0;
     overpaid += Number(s?.overpaid_cents) || 0;
   }
-  const fmt = (cents: number) => (cents / 100).toLocaleString(undefined, { style: 'currency', currency: 'USD' });
-  const parts = [`Paid: ${fmt(paid)}`, `Unpaid: ${fmt(unpaid)}`];
-  if (waived) parts.push(`Waived: ${fmt(waived)}`);
-  if (notCollected) parts.push(`Not collected: ${fmt(notCollected)}`);
-  if (overpaid) parts.push(`Less overpaid: ${fmt(overpaid)}`);
-  return { total: fmt(total), parts: parts.join(' · ') };
+  const parts = [`Paid: ${formatCents(paid)}`, `Unpaid: ${formatCents(unpaid)}`];
+  if (waived) parts.push(`Waived: ${formatCents(waived)}`);
+  if (notCollected) parts.push(`Not collected: ${formatCents(notCollected)}`);
+  if (overpaid) parts.push(`Less overpaid: ${formatCents(overpaid)}`);
+  return { total: formatCents(total), parts: parts.join(' · ') };
 }

@@ -29,7 +29,7 @@ from ...money import money_text, parse_fee_cents
 from . import related_records as related
 from .certificate_rule import certificate_state
 from .contractors import contractors_with_insurance
-from .fees import normalize_valuation_brackets, owed_on_fee_line, permit_fee_totals, quoted_fee_cents
+from .fees import normalize_valuation_brackets, owed_on_fee_line, permit_fee_totals, quoted_fee_cents, payment_text
 from .schema import _DEFAULT_PORTAL_SETTINGS, FINISHED_PERMIT_STATUSES, RENEWABLE_PERMIT_STATUSES, UNPAYABLE_PERMIT_STATUSES
 from .visit_rules import closing_issues
 from .whose_permit import entered_for_others
@@ -301,6 +301,7 @@ def hydrate_permits(conn: Conn, rows: list[Row], include_internal: bool = True) 
             "as_built_note": _revision_note(r["as_built_status"], logs_by_permit.get(r["id"], [])),
             "fee_entries": f_entries,
             "fee_summary": fee_summary,
+            "payment_text": payment_text(r, fee_summary),
             "unassessed_listed_fee": _unassessed_fee(r, f_entries, listed_fees),
             "watchers": watchers.get(r["id"], []) if include_internal else [],
         })

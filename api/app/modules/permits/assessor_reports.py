@@ -26,7 +26,7 @@ from ...civic_time import city_timezone
 from ...csv_utils import MOST_ROWS, Downloaded, csv_download, log_download, rows_that_fit
 from ...dates import in_words, parse_optional_date, shown_date
 from ...db import pool
-from ...money import parse_estimate_dollars
+from ...money import format_dollars, parse_estimate_dollars
 from ...pdf.file_names import named_for_title
 from ...rows import Conn
 from .report_common import BAD_DATE, fmt_mdy, get_city_title
@@ -196,7 +196,7 @@ def export_assessor_report_pdf(
     period_label = _assessor_period_label(sd, ed)
     subtitle = (
         f"Filter: {date_field} date ({in_words(start_date) or 'start'} to {in_words(end_date) or 'present'}) · "
-        f"Status: {status} · Total Permits: {len(rows)} · Total Project Value: ${total_val:,.2f}"
+        f"Status: {status} · Total Permits: {len(rows)} · Total Project Value: {format_dollars(total_val)}"
     )
     pdf_rows = [
         [
@@ -208,7 +208,7 @@ def export_assessor_report_pdf(
             shown_date(r["permit_date"]),
             r["owner_name"],
             r["owner_address"],
-            f"${r['project_value']:,.2f}",
+            format_dollars(r['project_value']),
             r["project_description"],
             shown_date(r["assessment_final_date"]),
         ]
@@ -223,7 +223,7 @@ def export_assessor_report_pdf(
             "Current Use Proposed Changes", "Assessment Final Date",
         ],
         pdf_rows,
-        totals=["Total", "", "", "", "", "", "", "", f"${total_val:,.2f}", "", ""],
+        totals=["Total", "", "", "", "", "", "", "", format_dollars(total_val), "", ""],
         read_limit_reached=cut,
     )
     log_download(_downloaded(user, rows, "PDF"))

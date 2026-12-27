@@ -57,23 +57,6 @@ def money_was_received(summary: dict) -> bool:
     return summary["payments_cents"] + summary["refunds_cents"] + summary["escrow_deposited_cents"] > 0
 
 
-def payment_text(permit: dict) -> str:
-    """Whether the permit is paid, from its ledger: ``payment_status`` stays "unpaid" until nothing is owed."""
-    summary = permit["fee_summary"]
-    if permit["payment_status"] == "refunded":
-        return "Refunded"
-    received = summary["payments_cents"] + summary["escrow_deposited_cents"] > 0
-    if summary["balance_due_cents"] + summary["escrow_due_cents"] > 0:
-        return "Partly paid" if received else "Unpaid"
-    if summary["not_collected_cents"]:
-        return "Partly paid, the rest is not collected" if received else "Not collected"
-    if received or permit["payment_status"] == "paid":
-        return "Paid"
-    if summary["waivers_cents"] or permit["payment_status"] == "waived":
-        return "Waived"
-    return "No fee recorded"
-
-
 def answer_text(answer: object) -> str:
     """An answer as it is printed. Zero is an answer; nothing is said in words, as a screen reader says a dash as "em dash"."""
     return "Not given" if answer is None or answer == "" else str(answer)

@@ -27,6 +27,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from ..bounded_types import RequiredText
+from ..money import format_cents
 from .. import stripe_api
 from ..audit import record_audit
 from ..db import pool
@@ -93,7 +94,7 @@ def _refund_settles_held_payment(conn: Conn, session_id: str, refund: dict) -> b
     ).fetchone()
     if not held or held["resolution"] == "apply_to_bill":
         return False
-    note = f"; ${int(refund['amount']) / 100:,.2f} refunded in Stripe ({refund['id']})"
+    note = f"; {format_cents(int(refund['amount']))} refunded in Stripe ({refund['id']})"
     conn.execute(
         "UPDATE unapplied_payments SET reason = reason || %s WHERE id = %s AND status = 'open' AND position(%s IN reason) = 0",
         (note, held["id"], note),
@@ -125,7 +126,7 @@ def _flag(conn: Conn, kind: str, session: dict, stripe_id: str, amount_cents: in
         what = {"dispute": "disputed with the card company", "refund": "refunded in Stripe", "refund_failed": "refund failed"}[kind]
         record_audit(
             "stripe", f"payment.{kind}_reported", item_type, str(item_id),
-            f"${amount_cents / 100:,.2f} {what} ({stripe_id})", conn=conn,
+            f"{format_cents(amount_cents)} {what} ({stripe_id})", conn=conn,
         )
 
 
@@ -190,7 +191,7 @@ def list_payment_reversals(user: dict = Depends(require_billing_staff)):
             "item_id": r["item_id"],
             "bill_type": r["bill_type"],
             "reference_number": r["reference_number"],
-            "amount": f"${r['amount_cents'] / 100:,.2f}",
+            "amount": format_cents(r['amount_cents']),
             "currency": r["currency"],
             "reason": r["reason"],
             "created_at": r["created_at"].isoformat(),

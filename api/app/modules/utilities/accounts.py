@@ -23,6 +23,7 @@ from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field
 
 from ...bounded_types import Email, RequiredText
+from ...money import format_dollars
 from ...ask_first import ask_first
 from ...audit import record_audit
 from ...auth.roles import has_permission
@@ -415,7 +416,7 @@ def approve_utility_account(
             if prior:
                 prior_label = f"{prior['account_number']} ({', '.join(x for x in (prior['customer_name'], prior['service_address'], prior['meter_id'] and f'meter {prior['meter_id']}') if x) or 'no customer name'})"
                 closed_prior_balance = float(prior["previous_balance"] or 0)
-                owes = [f"It has an unpaid balance of ${closed_prior_balance:,.2f}, which stays owed."] if closed_prior_balance > 0 else []
+                owes = [f"It has an unpaid balance of {format_dollars(closed_prior_balance)}, which stays owed."] if closed_prior_balance > 0 else []
                 ask_first(
                     "close_prior_account",
                     f"Close active account {prior_label}?",

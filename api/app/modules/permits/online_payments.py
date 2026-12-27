@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from fastapi import HTTPException
 
+from ...money import format_cents
 from ...payable import UNDERPAID, Charge, PayableItem, PayableKind
 from ...registry import is_module_enabled
 from ...rows import Conn
@@ -102,7 +103,7 @@ def _record_partial_permit_payment(
         (item_id, recorded_cents, session_id),
     )
     log_activity(
-        conn, item_id, "Partial Payment Received", "stripe", f"Partial payment (${recorded_cents / 100:,.2f}) received online via Stripe ({session_id})",
+        conn, item_id, "Partial Payment Received", "stripe", f"Partial payment ({format_cents(recorded_cents)}) received online via Stripe ({session_id})",
     )
     return True
 

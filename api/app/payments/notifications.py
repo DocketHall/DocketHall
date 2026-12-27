@@ -16,6 +16,7 @@
 """Action items about bills and payments for the notification bell."""
 from __future__ import annotations
 
+from ..money import format_cents
 from ..auth import roles as auth_roles
 from ..notification_items import snippet
 from .bills import bill_types_allowed_for, bill_ledger_route
@@ -41,7 +42,7 @@ def unapplied_payment_items(cur: Cursor, user: dict) -> list[dict]:
             "category": "billing",
             "badge": "Payment Not Credited",
             "severity": "urgent",
-            "title": f"${r['amount_cents'] / 100:,.2f} · {ref_num or r['item_type'].replace('_', ' ')}",
+            "title": f"{format_cents(r['amount_cents'])} · {ref_num or r['item_type'].replace('_', ' ')}",
             "detail": snippet(r["reason"]) or "Apply this payment to a bill or refund it in Stripe.",
             "route": f"#{bill_ledger_route(r['bill_type'])}",
             "created_at": created_at.isoformat() if created_at else "",
@@ -63,7 +64,7 @@ def payment_reversal_items(cur: Cursor, user: dict) -> list[dict]:
             "category": "billing",
             "badge": {"dispute": "Payment Disputed", "refund_failed": "Refund Failed"}.get(r["kind"], "Refunded in Stripe"),
             "severity": "urgent",
-            "title": f"${r['amount_cents'] / 100:,.2f} · {r['reference_number'] or r['item_type'].replace('_', ' ')}",
+            "title": f"{format_cents(r['amount_cents'])} · {r['reference_number'] or r['item_type'].replace('_', ' ')}",
             "detail": snippet(r["reason"]) or "Decide what this changes in DocketHall.",
             "route": f"#{bill_ledger_route(r['bill_type'])}",
             "created_at": r["created_at"].isoformat(),
@@ -95,7 +96,7 @@ def card_refund_items(cur: Cursor, user: dict) -> list[dict]:
             "category": "billing",
             "badge": "Card Not Refunded",
             "severity": "urgent",
-            "title": f"${r['amount_cents'] / 100:,.2f} · {r['reference_number']}",
+            "title": f"{format_cents(r['amount_cents'])} · {r['reference_number']}",
             "detail": "The refund is only recorded here. Refund the card in Stripe.",
             "route": f"#{bill_ledger_route(r['bill_type'])}",
             "created_at": r["created_at"].isoformat(),

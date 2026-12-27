@@ -17,6 +17,7 @@
 
 
 import React from 'react';
+import { formatCents } from '../../../core/money.js';
 import StatusBadge from '../../../core/StatusBadge.jsx';
 import type { ReactNode } from 'react';
 import type { PermitDetail } from '../detailTypes.js';
@@ -44,7 +45,7 @@ export default function PermitSummary({ permit, inspectionsEnabled }: { permit: 
         <div>
           <dt className="kicker">Fee Balance</dt>
           <dd className={balance > 0 ? 'flush strong text-error' : 'flush strong text-success'}>
-            ${(balance / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            {formatCents(balance)}
           </dd>
         </div>
         {inspectionsEnabled && <Fact term="Inspections">{inspections.length} recorded</Fact>}

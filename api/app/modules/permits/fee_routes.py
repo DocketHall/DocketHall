@@ -26,7 +26,7 @@ from ...auth.sessions import require_permission
 from ...civic_time import city_timezone, city_today
 from ...db import pool
 from ...field_errors import field_error
-from ...money import exact, format_cents, round_dollars
+from ...money import exact, format_cents, format_dollars, round_dollars
 from ...payment_receipts import ask_about_overpayment, email_payment_receipt
 from .activity import log_activity
 from .models import FEE_CATEGORIES, FEE_ENTRY_TYPES, FEE_ITEM_STATUSES, FeeEntryIn, FeeEntryPatch
@@ -50,7 +50,7 @@ from .notices import (
 from .whose_permit import resolve_applicant_email
 from .credit_notices import tell_applicant_of_credit, tell_applicant_of_edit
 from .loading import check_permit_access, get_permit_or_404, load_settings
-from .printed import day_text, local_day_text, money_was_received, payment_text
+from .printed import day_text, local_day_text, money_was_received
 from .schema import FINISHED_PERMIT_STATUSES
 from .status_changes import maybe_auto_issue_permit
 from ...pdf.letterhead import letterhead_html
@@ -171,7 +171,7 @@ def _require_escrow_covers_releases(conn: Conn, permit_id: int) -> None:
     over = totals["escrow_refunded_cents"] - totals["escrow_deposited_cents"]
     if over > 0:
         raise HTTPException(
-            status_code=400, detail=f"Escrow releases would be ${over / 100:,.2f} more than was deposited.",
+            status_code=400, detail=f"Escrow releases would be {format_cents(over)} more than was deposited.",
         )
 
 
@@ -190,7 +190,7 @@ def _pay_fee_line(
         raise HTTPException(status_code=400, detail="Nothing is owed on this fee")
     if cents > owed:
         raise field_error(
-            f"Only ${owed / 100:,.2f} is owed on this fee. Record a larger payment as Payment Received.",
+            f"Only {format_cents(owed)} is owed on this fee. Record a larger payment as Payment Received.",
             "amount_paid_dollars",
         )
     conn.execute(
@@ -218,7 +218,7 @@ def _announce_entry(
         "permits_activity",
         permit,
         f"Fee Ledger: {entry.entry_type.replace('_', ' ').title()}",
-        f"{entry.description} (${entry.cents / 100:,.2f})",
+        f"{entry.description} ({format_cents(entry.cents)})",
         username,
         request=request,
         conn=conn,
@@ -260,7 +260,7 @@ def record_fee_entry(
         if etype == "refund":
             received = get_permit_or_404(conn, permit_id)["fee_summary"]["payments_cents"]
             if cents > received:
-                raise HTTPException(status_code=400, detail=f"Refund is more than the ${received / 100:,.2f} received")
+                raise HTTPException(status_code=400, detail=f"Refund is more than the {format_cents(received)} received")
         entry_id = _insert_entry(conn, permit_id, entry, body, user["username"])
         if etype == "escrow_refund":
             _require_escrow_covers_releases(conn, permit_id)
@@ -273,8 +273,8 @@ def record_fee_entry(
         _send_receipt(conn, permit_id, paid_cents if paid_fee else (cents if etype == "payment" else 0), body.payment_method)
         if etype in ("payment", "waiver") or paid_fee:
             maybe_auto_issue_permit(conn, permit_id, user["username"])
-        log_activity(conn, permit_id, f"Ledger: {etype.replace('_', ' ').title()}", user["username"], f"{desc} (${cents / 100:,.2f})")
-        record_audit(user["username"], f"permits.fee_{etype}", "permits", permit_id, f"{desc} (${cents / 100:,.2f})", conn=conn)
+        log_activity(conn, permit_id, f"Ledger: {etype.replace('_', ' ').title()}", user["username"], f"{desc} ({format_cents(cents)})")
+        record_audit(user["username"], f"permits.fee_{etype}", "permits", permit_id, f"{desc} ({format_cents(cents)})", conn=conn)
         updated = get_permit_or_404(conn, permit_id, include_internal=True)
         _announce_entry(conn, updated, entry, user["username"], request)
     return updated
@@ -390,15 +390,15 @@ def update_fee_entry(
         if marks_paid:
             maybe_auto_issue_permit(conn, permit_id, user["username"])
         log_activity(
-            conn, permit_id, "Ledger Entry Updated", user["username"], f"{row['description']} (${row['amount_cents'] / 100:,.2f}, {row['status']})",
+            conn, permit_id, "Ledger Entry Updated", user["username"], f"{row['description']} ({format_cents(row['amount_cents'])}, {row['status']})",
         )
-        record_audit(user["username"], "permits.fee_updated", "permits", permit_id, f"{row['description']} (${row['amount_cents'] / 100:,.2f}, {row['status']})", conn=conn)
+        record_audit(user["username"], "permits.fee_updated", "permits", permit_id, f"{row['description']} ({format_cents(row['amount_cents'])}, {row['status']})", conn=conn)
         updated = get_permit_or_404(conn, permit_id, include_internal=True)
         notify_permit_staff(
             "permits_activity",
             updated,
             "Fee Ledger Entry Updated",
-            f"{row['description']} (${row['amount_cents'] / 100:,.2f}, {row['status'].replace('_', ' ')})",
+            f"{row['description']} ({format_cents(row['amount_cents'])}, {row['status'].replace('_', ' ')})",
             user["username"],
             request=request,
             conn=conn,
@@ -436,14 +436,14 @@ def delete_fee_entry(
         if takes_back_credit:
             reopen_paid_fees(conn, permit_id)
         sync_permit_fee_totals(conn, permit_id)
-        log_activity(conn, permit_id, "Ledger Entry Removed", user["username"], f"{description} (${amount_cents / 100:,.2f})")
-        record_audit(user["username"], "permits.fee_deleted", "permits", permit_id, f"{description} (${amount_cents / 100:,.2f})", conn=conn)
+        log_activity(conn, permit_id, "Ledger Entry Removed", user["username"], f"{description} ({format_cents(amount_cents)})")
+        record_audit(user["username"], "permits.fee_deleted", "permits", permit_id, f"{description} ({format_cents(amount_cents)})", conn=conn)
         updated = get_permit_or_404(conn, permit_id, include_internal=True)
         notify_permit_staff(
             "permits_activity",
             updated,
             "Fee Ledger Entry Removed",
-            f"{description} (${amount_cents / 100:,.2f})",
+            f"{description} ({format_cents(amount_cents)})",
             user["username"],
             request=request,
             conn=conn,
@@ -466,7 +466,7 @@ def get_permit_receipt_pdf(
         ("Applicant", permit["applicant_name"] or "Not recorded"),
         ("Property Address", permit["property_address"] or "Not recorded"),
         ("Permit Type / Use", f"{permit['permit_type_name']} — {permit['permit_use_name']}"),
-        ("Overall Payment Status", payment_text(permit)),
+        ("Overall Payment Status", permit["payment_text"]),
     ]
     entries = permit.get("fee_entries") or []
     summary = permit["fee_summary"]
@@ -481,7 +481,7 @@ def get_permit_receipt_pdf(
                 e["entry_type"].replace("_", " ").title(),
                 e["description"],
                 " / ".join(x for x in (e.get("payment_method"), e.get("reference_number")) if x) or "None",
-                f"${e['amount_cents'] / 100:,.2f}",
+                format_cents(e['amount_cents']),
             ]
             for e in entries
         ]
@@ -490,16 +490,16 @@ def get_permit_receipt_pdf(
             + data_table_html(["Date", "Type", "Description", "Method / Ref", "Amount"], t_rows, row_header=2)
         )
     sum_rows = [
-        ("Total Fees Assessed", f"${summary.get('fees_assessed_cents', 0) / 100:,.2f}"),
-        ("Waivers / Credits", f"${summary.get('waivers_cents', 0) / 100:,.2f}"),
-        ("Payments Received", f"${summary.get('payments_cents', 0) / 100:,.2f}"),
-        ("Balance Due", f"${summary.get('balance_due_cents', 0) / 100:,.2f}"),
-        *([("Not Collected", f"${summary['not_collected_cents'] / 100:,.2f}")] if summary["not_collected_cents"] else []),
-        *([("Overpaid", f"${summary['overpaid_cents'] / 100:,.2f}")] if summary.get("overpaid_cents") else []),
-        ("Escrow Still Due", f"${summary.get('escrow_due_cents', 0) / 100:,.2f}"),
-        ("Escrow Deposited", f"${summary.get('escrow_deposited_cents', 0) / 100:,.2f}"),
-        ("Escrow Refunded / Released", f"${summary.get('escrow_refunded_cents', 0) / 100:,.2f}"),
-        ("Current Escrow Held", f"${summary.get('escrow_held_cents', 0) / 100:,.2f}"),
+        ("Total Fees Assessed", format_cents(summary.get('fees_assessed_cents', 0))),
+        ("Waivers / Credits", format_cents(summary.get('waivers_cents', 0))),
+        ("Payments Received", format_cents(summary.get('payments_cents', 0))),
+        ("Balance Due", format_cents(summary.get('balance_due_cents', 0))),
+        *([("Not Collected", format_cents(summary['not_collected_cents']))] if summary["not_collected_cents"] else []),
+        *([("Overpaid", format_cents(summary['overpaid_cents']))] if summary.get("overpaid_cents") else []),
+        ("Escrow Still Due", format_cents(summary.get('escrow_due_cents', 0))),
+        ("Escrow Deposited", format_cents(summary.get('escrow_deposited_cents', 0))),
+        ("Escrow Refunded / Released", format_cents(summary.get('escrow_refunded_cents', 0))),
+        ("Current Escrow Held", format_cents(summary.get('escrow_held_cents', 0))),
     ]
     body = (
         f"{letterhead}<h1>{title}</h1>"
@@ -550,7 +550,7 @@ def calculate_permit_fees(
         basis_label = f"Valuation ${val:,.0f}"
     else:
         base_fee = round_dollars(exact(sqft) * exact(max(0.01, body.rate_per_sqft)))
-        basis_label = f"{sqft:,.0f} sq ft @ ${body.rate_per_sqft:.2f}/sq ft"
+        basis_label = f"{sqft:,.0f} sq ft @ {format_dollars(body.rate_per_sqft)}/sq ft"
 
     plan_review_fee = plan_review_share(base_fee, body.plan_review_pct)
     total_fee = round_dollars(base_fee + plan_review_fee)
@@ -568,14 +568,14 @@ def calculate_permit_fees(
         remove_superseded_fees(conn, permit_id, user["username"])
         add_calculated_fees(conn, permit_id, base_fee, plan_review_fee, basis_label, body.plan_review_pct, user["username"])
         sync_permit_fee_totals(conn, permit_id)
-        log_activity(conn, permit_id, "Calculated Fees Added", user["username"], f"Total ${total_fee:,.2f} ({basis_label})")
-        record_audit(user["username"], "permits.fee_calculated", "permits", permit_id, f"Total ${total_fee:,.2f} ({basis_label})", conn=conn)
+        log_activity(conn, permit_id, "Calculated Fees Added", user["username"], f"Total {format_dollars(total_fee)} ({basis_label})")
+        record_audit(user["username"], "permits.fee_calculated", "permits", permit_id, f"Total {format_dollars(total_fee)} ({basis_label})", conn=conn)
         updated = get_permit_or_404(conn, permit_id, include_internal=True)
         notify_permit_staff(
             "permits_activity",
             updated,
             "Calculated Fees Added",
-            f"Total ${total_fee:,.2f} ({basis_label})",
+            f"Total {format_dollars(total_fee)} ({basis_label})",
             user["username"],
             request=request,
             conn=conn,

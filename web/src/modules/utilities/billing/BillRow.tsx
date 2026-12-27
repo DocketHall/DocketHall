@@ -8,7 +8,8 @@
  */
 
 import { formatDateOnly } from '../../../core/api.js';
-import { BILL_STATUS_LABELS, OPEN_BILL_STATUSES, centsToAmount, remainingCents, billPdfLabel } from '../../../core/billPayments.js';
+import { BILL_STATUS_LABELS, OPEN_BILL_STATUSES, remainingCents, billPdfLabel } from '../../../core/billPayments.js';
+import { centsToAmount } from '../../../core/money.js';
 import RowActions from '../../../core/RowActions.jsx';
 import type { UtilityBill } from '../types.js';
 

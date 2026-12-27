@@ -20,7 +20,7 @@ import secrets
 from ...dates import iso_date
 from ...audit import record_audit
 from ...field_errors import field_error
-from ...money import parse_fee_cents
+from ...money import format_cents, parse_fee_cents
 from ...offers import FineBilling
 from ...payments.bill_emails import email_waived
 from ...payments.bill_queries import change_charge, insert_bill, waive_fine
@@ -53,7 +53,7 @@ def bill_fine(
     except ValueError:
         due_date = ""
     desc = f"Code Enforcement Citation ({ordinance_section})" if ordinance_section else f"Code Enforcement Citation ({complaint_number})"
-    line_items = [{"label": desc, "amount": f"${fine_cents / 100:,.2f}"}]
+    line_items = [{"label": desc, "amount": format_cents(fine_cents)}]
     existing = locked_citation_of_complaint(conn, complaint_number)
     if existing:
         items = existing["line_items"] if isinstance(existing["line_items"], list) else []

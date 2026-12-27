@@ -22,6 +22,7 @@ import urllib.parse
 
 from fastapi import HTTPException
 
+from ...money import format_cents
 from ... import registry, stripe_api, tenancy
 from ...file_use import remove_unused_files
 from ...civic_time import city_timezone
@@ -249,7 +250,7 @@ def _tell_cancelled(conn: Conn, order: dict, booking_id: int, refund: Refund, me
     spot = next(b for b in order["bookings"] if b["id"] == booking_id)
     lines = [f"City staff cancelled your reservation of {spot['map_name']} #{spot['spot_label']} ({order['order_number']})."]
     if refund.cents:
-        amount = f"${refund.cents / 100:,.2f}"
+        amount = format_cents(refund.cents)
         lines.append(
             f"{amount} was refunded to your card." if method == "stripe"
             else f"A refund of {amount} was recorded, reference {refund.reference}."
