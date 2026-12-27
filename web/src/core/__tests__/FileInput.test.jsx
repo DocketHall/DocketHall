@@ -39,7 +39,7 @@ it('waits for the server, then offers what it takes and says how large a file ma
   expect(box).toHaveAttribute('accept', '.pdf,.png');
 });
 
-it('takes a file at the limit, and empties the box for a larger one', () => {
+it('takes a file at the limit, and goes on without a larger one', () => {
   serveUploadKind('plan');
   const heard = vi.fn((e) => names(e));
   render(<Field label="Plan"><FileInput kind="plan" multiple onChange={heard} /></Field>);
@@ -51,10 +51,21 @@ it('takes a file at the limit, and empties the box for a larger one', () => {
   expect(screen.getByRole('alert')).toHaveTextContent('big.pdf, huge.pdf: The file must be 8 MB or smaller');
   expect(box).toBeInvalid();
   expect(box).toHaveAccessibleDescription(/big\.pdf/);
+  expect(heard).toHaveLastReturnedWith(['a.pdf']);
+  pick(box, fileOf('big.pdf', 9));
   expect(heard).toHaveLastReturnedWith([]); // so that the form does not keep the file chosen before
   pick(box, fileOf('b.pdf', 1));
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   expect(box).toBeValid();
+});
+
+it('holds some endings to a lower limit', () => {
+  serveUploadKind('import', { megabytes: 100, smaller: { accept: '.pdf', max_bytes: 50 * 1024 * 1024, too_large: 'The file must be 50 MB or smaller' } });
+  const heard = vi.fn((e) => names(e));
+  render(<FileInput kind="import" aria-label="Code" multiple onChange={heard} />);
+  pick(screen.getByLabelText('Code'), fileOf('a.pdf', 50), fileOf('B.PDF', 50, 1), fileOf('c.zip', 100), fileOf('d.zip', 100, 1));
+  expect(heard).toHaveLastReturnedWith(['a.pdf', 'c.zip']);
+  expect(screen.getByRole('alert')).toHaveTextContent('B.PDF: The file must be 50 MB or smaller. d.zip: The file must be 100 MB or smaller');
 });
 
 it('sends nothing from a button when the file is too large or the page is busy', () => {
@@ -66,6 +77,10 @@ it('sends nothing from a button when the file is too large or the page is busy',
   pick(box, fileOf('big.pdf', 9));
   expect(send).not.toHaveBeenCalled();
   expect(screen.getByRole('alert')).toHaveTextContent('big.pdf');
+  pick(box, fileOf('big.pdf', 9), fileOf('a.pdf', 1));
+  expect(send.mock.results.map((r) => r.value)).toEqual([['a.pdf']]);
+  expect(screen.getByRole('alert')).toHaveTextContent('big.pdf');
+  send.mockClear();
   rerender(<FileButton kind="plan" onChange={send} busy>Upload Plan</FileButton>);
   expect(box).toHaveAttribute('aria-disabled', 'true');
   expect(fireEvent.click(box)).toBe(false);
@@ -85,6 +100,7 @@ it('opens the camera of a phone, and says nothing twice', () => {
   expect(screen.getByLabelText('Folder')).not.toHaveAttribute('capture');
   expect(screen.getByLabelText('Folder')).not.toHaveAttribute('aria-describedby');
   expect(screen.getAllByText(/8 MB or smaller/)).toHaveLength(1);
+  expect(screen.getByLabelText('Photo')).toHaveAccessibleDescription('8 MB or smaller'); // it takes only pictures
 });
 
 it('holds dropped files to the same size', async () => {
@@ -101,6 +117,6 @@ it('holds dropped files to the same size', async () => {
   expect(took).toHaveBeenLastCalledWith([small]);
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   drop(small, fileOf('big.pdf', 9));
-  expect(took).toHaveBeenLastCalledWith([]);
+  expect(took).toHaveBeenLastCalledWith([small]);
   await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('big.pdf: The file must be 8 MB or smaller'));
 });

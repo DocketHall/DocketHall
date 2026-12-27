@@ -284,7 +284,7 @@ def test_uploads_are_read_just_past_their_limit(monkeypatch):
         uploads = [UploadFile(io.BytesIO(b"x" * size), filename=name) for name, size in files]
         return [len(raw) for _, _, raw in asyncio.run(bulk_import._read_uploads(uploads))]
 
-    assert read(("a.pdf", 500), ("b.pdf", 100)) == [101, 100]
+    assert read(("a.PDF", 500), ("b.pdf", 100)) == [101, 100]
     assert read(("a.zip", 250)) == [250]
     assert read(("a.zip", 300)) == [251]
     assert read(("a.zip", 200), ("b.pdf", 100)) == [200, 100]

@@ -23,7 +23,7 @@ import security_guard
 from app import body_guard
 from app.storage import file_types
 from tests.support.paths import REPO
-from tests.support.uploads import ROUTES
+from tests.support.uploads import ROUTES, limit_size
 
 APP = REPO / "api" / "app"
 WEB = REPO / "web" / "src"
@@ -136,5 +136,13 @@ def test_a_box_for_residents_leaves_out_what_the_server_cannot_clean():
     assert set(str(staff["accept"]).split(",")) - set(str(evidence["accept"]).split(",")) == {".heic", ".doc", ".xls"}
     assert photo == {
         "accept": ".jpg,.jpeg,.png,.webp", "types": "JPG, PNG or WEBP", "size": "8 MB or smaller", "max_bytes": 8 * 1024 * 1024,
-        "too_large": "The file must be 8 MB or smaller",
+        "too_large": "The file must be 8 MB or smaller", "smaller": None,
     }
+
+
+def test_the_code_import_box_says_both_limits(monkeypatch):
+    limit_size(monkeypatch, "CODE_PDF", 50 * 1024 * 1024)
+    box = file_types.kinds_for_the_browser()["code_import"]
+    assert box["size"] == "PDF 50 MB or smaller, ZIP 100 MB or smaller"
+    assert (box["max_bytes"], box["too_large"]) == (100 * 1024 * 1024, "The file must be 100 MB or smaller")
+    assert box["smaller"] == {"accept": ".pdf", "max_bytes": 50 * 1024 * 1024, "too_large": "The file must be 50 MB or smaller"}

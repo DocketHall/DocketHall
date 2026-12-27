@@ -21,9 +21,9 @@ import { setUploadKinds } from '../core/uploadKinds.js';
 const MB = 1024 * 1024;
 
 /** What the server says of one kind of file, as after `/api/branding`. */
-export function serveUploadKind(name, { accept = '.pdf,.png', types = 'PDF or PNG', megabytes = 8 } = {}) {
+export function serveUploadKind(name, { accept = '.pdf,.png', types = 'PDF or PNG', megabytes = 8, smaller = null } = {}) {
   const size = `${megabytes} MB or smaller`;
-  setUploadKinds({ [name]: { accept, types, size, max_bytes: megabytes * MB, too_large: `The file must be ${size}` } });
+  setUploadKinds({ [name]: { accept, types, size, max_bytes: megabytes * MB, too_large: `The file must be ${size}`, smaller } });
 }
 
 /** A file that says it has this many megabytes, and `extra` bytes. */
@@ -33,10 +33,18 @@ export function fileOf(name, megabytes, extra = 0) {
   return file;
 }
 
-/** Choose these files. As in a browser, the box is empty once its value is cleared. */
+/** The part of a browser's DataTransfer that puts files in a box, which jsdom does not have. */
+class Files {
+  files = [];
+
+  items = { add: (file) => this.files.push(file) };
+}
+
+/** Choose these files. As in a browser, the box is empty once its value is cleared, and a page may put other files in it. */
 export function pick(box, ...files) {
+  globalThis.DataTransfer ??= Files;
   let chosen = files;
-  Object.defineProperty(box, 'files', { configurable: true, get: () => chosen });
+  Object.defineProperty(box, 'files', { configurable: true, get: () => chosen, set: (others) => { chosen = others; } });
   Object.defineProperty(box, 'value', { configurable: true, get: () => '', set: () => { chosen = []; } });
   fireEvent.change(box);
 }

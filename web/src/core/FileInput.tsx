@@ -17,7 +17,7 @@
 
 import React, { useId, useState } from 'react';
 import type { ChangeEvent, ComponentProps, ReactNode } from 'react';
-import { tooLarge, useUploadKind } from './uploadKinds.js';
+import { sortBySize, useUploadKind } from './uploadKinds.js';
 
 type InputProps = Omit<ComponentProps<'input'>, 'type' | 'accept' | 'capture'>;
 
@@ -28,6 +28,14 @@ interface FileInputProps extends InputProps {
   camera?: boolean;
   /** The text about size and type is already beside another box for the same files. */
   quiet?: boolean;
+}
+
+/** Leave only these files in the box. */
+function keepOnly(box: HTMLInputElement, files: File[]) {
+  if (!files.length) { box.value = ''; return; }
+  const kept = new DataTransfer();
+  files.forEach((file) => kept.items.add(file));
+  box.files = kept.files;
 }
 
 /** What every file box does: offer the right files, say how large they may be, and refuse a larger one before it is sent. */
@@ -46,16 +54,16 @@ function useFileBox({ kind, camera, quiet, id, onChange, 'aria-describedby': des
     'aria-invalid': problem ? true : undefined,
     'aria-describedby': [describedBy, said && `${boxId}-rules`, problem && `${boxId}-problem`].filter(Boolean).join(' ') || undefined,
     onChange: (e: ChangeEvent<HTMLInputElement>) => {
-      const found = tooLarge(kind, e.target.files);
+      const { fit, problem: found } = sortBySize(kind, e.target.files);
       setProblem(found);
-      if (found) e.target.value = '';
+      if (found) keepOnly(e.target, fit);
       // A form hears that the box is empty now. A button that sends at once has nothing to do.
-      if (!found || !brief) onChange?.(e);
+      if (!found || fit.length || !brief) onChange?.(e);
     },
   };
   const note = (
     <>
-      {said && <span id={`${boxId}-rules`} className="field-hint">{brief ? rules.size : `${rules.types}, ${rules.size}`}</span>}
+      {said && <span id={`${boxId}-rules`} className="field-hint">{brief || camera ? rules.size : `${rules.types}, ${rules.size}`}</span>}
       {problem && <span id={`${boxId}-problem`} className="error-msg" role="alert">{problem}</span>}
     </>
   );

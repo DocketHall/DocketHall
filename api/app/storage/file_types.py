@@ -20,6 +20,7 @@ from collections.abc import Callable
 import io
 import os
 import threading
+from typing import Any
 
 from fastapi import HTTPException
 
@@ -71,9 +72,11 @@ _MIB = 1024 * 1024
 class UploadKind:
     """The files that one kind of upload takes, how large they may be, and what is said about any other."""
 
-    def __init__(self, *exts: str, max_bytes: int, not_offered: tuple[str, ...] = ()) -> None:
+    def __init__(self, *exts: str, max_bytes: int, not_offered: tuple[str, ...] = (), smaller: UploadKind | None = None) -> None:
         self.exts = exts
         self.max_bytes = max_bytes
+        # Some of the endings have the lower limit of this kind.
+        self.smaller = smaller
         # Taken only to say what to send instead (document_privacy.py).
         self.not_offered = not_offered
 
@@ -86,6 +89,11 @@ class UploadKind:
     def refusal(self) -> str:
         return f"Send a {self._names(list(self.exts))} file"
 
+    def limit_for(self, filename: str) -> int:
+        """How large a file of this name may be."""
+        smaller = self.smaller
+        return smaller.max_bytes if smaller and filename.lower().endswith(smaller.exts) else self.max_bytes
+
     @property
     def size(self) -> str:
         return f"{self.max_bytes // _MIB} MB or smaller"
@@ -94,12 +102,16 @@ class UploadKind:
     def too_large(self) -> str:
         return f"The file must be {self.size}"
 
-    def for_the_browser(self) -> dict[str, str | int]:
+    def for_the_browser(self) -> dict[str, Any]:
         """What a file box needs, to offer these files, say what it takes and refuse a larger one before it is sent."""
         offered = [ext for ext in self.exts if ext not in self.not_offered]
+        size, smaller = self.size, self.smaller
+        if smaller:
+            size = f"{self._names(list(smaller.exts))} {smaller.size}, {self._names([e for e in offered if e not in smaller.exts])} {size}"
         return {
-            "accept": ",".join(offered), "types": self._names(offered), "size": self.size,
+            "accept": ",".join(offered), "types": self._names(offered), "size": size,
             "max_bytes": self.max_bytes, "too_large": self.too_large,
+            "smaller": smaller and {"accept": ",".join(smaller.exts), "max_bytes": smaller.max_bytes, "too_large": smaller.too_large},
         }
 
 
@@ -112,8 +124,8 @@ AGENDA_FILE = UploadKind(".pdf", ".docx", ".xlsx", ".pptx", ".csv", ".png", ".jp
 AGENDA_PDF = UploadKind(".pdf", max_bytes=100 * _MIB)
 BACKUP_ARCHIVE = UploadKind(".zip", ".enc", max_bytes=512 * _MIB)
 CAPTIONS = UploadKind(".vtt", max_bytes=2 * _MIB)
-CODE_IMPORT = UploadKind(".pdf", ".zip", max_bytes=100 * _MIB)
 CODE_PDF = UploadKind(".pdf", max_bytes=env_settings.max_code_pdf_bytes)
+CODE_IMPORT = UploadKind(".pdf", ".zip", max_bytes=100 * _MIB, smaller=CODE_PDF)
 COMPLAINT_FILE = UploadKind(*_GENERAL, max_bytes=25 * _MIB)
 # From residents: private details cannot be removed from these.
 COMPLAINT_EVIDENCE = UploadKind(*_GENERAL, max_bytes=25 * _MIB, not_offered=(".heic", ".doc", ".xls"))
@@ -134,7 +146,7 @@ CITY_LOGO = UploadKind(*_PICTURES, ".bmp", ".tif", ".tiff", max_bytes=5 * _MIB)
 CITY_BANNER = UploadKind(*_PICTURES, ".bmp", ".tif", ".tiff", max_bytes=10 * _MIB)
 
 
-def kinds_for_the_browser() -> dict[str, dict[str, str | int]]:
+def kinds_for_the_browser() -> dict[str, dict[str, Any]]:
     """Every kind, by its name in small letters."""
     return {name.lower(): kind.for_the_browser() for name, kind in globals().items() if isinstance(kind, UploadKind)}
 

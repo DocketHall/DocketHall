@@ -20,14 +20,19 @@
 import { useSyncExternalStore } from 'react';
 import { useToast } from './toast.jsx';
 
-export interface UploadKind {
+interface SizeLimit {
+  max_bytes: number;
+  too_large: string;
+}
+
+export interface UploadKind extends SizeLimit {
   accept: string;
   /** "PDF, PNG or JPG" */
   types: string;
   /** "8 MB or smaller" */
   size: string;
-  max_bytes: number;
-  too_large: string;
+  /** Files of these endings have a lower limit than the others. */
+  smaller?: (SizeLimit & { accept: string }) | null;
 }
 
 export type UploadKinds = Record<string, UploadKind>;
@@ -52,19 +57,27 @@ export function useUploadKind(name: string): UploadKind | undefined {
   return useSyncExternalStore(watch, () => kinds[name]);
 }
 
-/** Why these files cannot be sent, or nothing. */
-export function tooLarge(name: string, files: Iterable<File> | null | undefined): string {
+/** The files that may be sent, and why the others may not. */
+export function sortBySize(name: string, files: Iterable<File> | null | undefined): { fit: File[]; problem: string } {
   const kind = kinds[name];
-  const large = kind ? Array.from(files || []).filter((file) => file.size > kind.max_bytes) : [];
-  return large.length ? `${large.map((file) => file.name).join(', ')}: ${kind!.too_large}` : '';
+  const fit: File[] = [];
+  const refused = new Map<string, string[]>();
+  for (const file of files || []) {
+    const { smaller } = kind || {};
+    const lower = smaller?.accept.split(',').some((ending) => file.name.toLowerCase().endsWith(ending));
+    const limit = lower ? smaller : kind;
+    if (!limit || file.size <= limit.max_bytes) fit.push(file);
+    else refused.set(limit.too_large, [...(refused.get(limit.too_large) || []), file.name]);
+  }
+  return { fit, problem: Array.from(refused, ([reason, names]) => `${names.join(', ')}: ${reason}`).join('. ') };
 }
 
-/** For files dropped on a page: gives them back, or says that one is too large and gives none. A FileInput asks by itself. */
+/** For files dropped on a page: gives back those that may be sent, and names the others. A FileInput asks by itself. */
 export function useSizeCheck(name: string): (files: Iterable<File> | null | undefined) => File[] {
   const showToast = useToast();
   return (files) => {
-    const problem = tooLarge(name, files);
+    const { fit, problem } = sortBySize(name, files);
     if (problem) showToast(problem, 'error');
-    return problem ? [] : Array.from(files || []);
+    return fit;
   };
 }
