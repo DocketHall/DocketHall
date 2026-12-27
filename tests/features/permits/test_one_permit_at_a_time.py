@@ -126,7 +126,7 @@ def test_an_applicant_is_emailed_only_about_what_staff_send_them(admin_client, a
     def emailed(client, about, **message):
         sent.clear()
         ok(client.post(f"/api/permits/{about['id']}/messages", json={"body": "Hello", **message}), 201)
-        return [to for to, subject, _ in sent if subject.startswith("[DocketHall] New Message on Permit")]
+        return [to for to, subject, _ in sent if subject.startswith("New Message on Permit")]
 
     assert len(emailed(admin_client, permit)) == 1
     assert emailed(admin_client, permit, is_internal=True) == []

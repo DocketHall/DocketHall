@@ -326,7 +326,7 @@ def schedule_inspection(permit_id: int, body: InspectionIn, user: dict, *, reque
         if is_mgr:
             sent = bool(applicant_email) and send_direct_email(
                 [applicant_email],
-                f"[DocketHall] {happened} — Permit {permit['permit_number']}",
+                f"{happened} — Permit {permit['permit_number']}",
                 _result_text(
                     f"An inspection ({body.inspection_type}) for permit {permit['permit_number']} ({permit['property_address']})",
                     result,
@@ -435,7 +435,7 @@ def edit_inspection(
         if notice:
             sent = bool(applicant_email) and send_direct_email(
                 [applicant_email],
-                f"[DocketHall] Inspection {'Confirmed' if confirmed else 'Updated (' + words_for('inspection_result', visit_state(row)) + ')'} — Permit {permit['permit_number']}",
+                f"Inspection {'Confirmed' if confirmed else 'Updated (' + words_for('inspection_result', visit_state(row)) + ')'} — Permit {permit['permit_number']}",
                 notice,
                 link_path=f"/app{own_permit_link(permit_id)}",
                 conn=conn,
@@ -487,7 +487,7 @@ def _tell_applicant_of_removal(conn: Conn, permit: dict, visit: Row) -> str:
     address = resolve_applicant_email(conn, permit)
     sent = bool(address) and send_direct_email(
         [address],
-        f"[DocketHall] Inspection Cancelled — Permit {permit['permit_number']}",
+        f"Inspection Cancelled — Permit {permit['permit_number']}",
         _result_text(_named(permit, visit), "cancelled", "", [], ""),
         link_path=f"/app{own_permit_link(permit['id'])}",
         conn=conn,

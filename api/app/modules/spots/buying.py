@@ -437,7 +437,7 @@ def _ask_to_confirm(conn: Conn, order: Row, period: Row, link_base: str) -> bool
     queries.wait_for_link(conn, order["id"], _hash_token(token), CONFIRM_LINK_MINUTES)
     return bool(send_direct_email(
         [email],
-        f"[DocketHall] Confirm your reservation: {order['order_number']}",
+        f"Confirm your reservation: {order['order_number']}",
         f"Someone used this address to reserve spots for {period['name']} and pay later.\n\n"
         f"To keep the spots, open this link and press Keep My Spots: {link_base}{confirm_link(token)}\n\n"
         f"The link works for up to {CONFIRM_LINK_MINUTES} minutes, unless you ask for more time on the reservation page. After that the spots go back on sale. "
@@ -513,7 +513,7 @@ def _send_payment_reminder(
     owed = format_cents(order['total_cents'])
     send_notification_email(
         "calendar_reservation_requested",
-        f"[DocketHall] Spot reservation awaiting payment: {order['order_number']}",
+        f"Spot reservation awaiting payment: {order['order_number']}",
         f"{spots}\n{owed} is due by {due_day}.",
         link_path="/app#spots",
         conn=conn,
@@ -522,7 +522,7 @@ def _send_payment_reminder(
     if email and (confirmed or check_public_confirm_email_rate_limit(email, "spot")):
         send_direct_email(
             [email],
-            f"[DocketHall] Pay by {due_day} to keep your spot: {order['order_number']}",
+            f"Pay by {due_day} to keep your spot: {order['order_number']}",
             f"{spots}\nPlease pay {owed} by {due_day}, or the spot goes back on sale.\n\n"
             + (
                 f"PAY ONLINE NOW\nOpen this link. Check that the amount is {owed} and the reference number is "

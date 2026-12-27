@@ -90,7 +90,7 @@ def tell_password_changed(conn: Conn, user_id: int, *, by_staff: bool = False) -
         return
     mail.send_direct_email(
         [row["email"]],
-        "[DocketHall] Your password was changed",
+        "Your password was changed",
         f"Hello{' ' + row['first_name'] if row['first_name'] else ''},\n\n"
         f"The password of your DocketHall account was just changed{' by city staff' if by_staff else ''}.\n\n"
         "If you did not expect this, use “Forgot password?” on the sign-in page now, and tell City Hall.",
@@ -107,7 +107,7 @@ def tell_email_changed(conn: Conn, before: Row) -> None:
         return
     mail.send_direct_email(
         [before["email"]],
-        "[DocketHall] Your account's email address was changed",
+        "Your account's email address was changed",
         f"The email address of the DocketHall account {before['username']} was just changed. Its messages no longer come here. "
         "The name that signs in stays the same.\n\nIf you did not expect this, tell City Hall.",
         conn=conn,

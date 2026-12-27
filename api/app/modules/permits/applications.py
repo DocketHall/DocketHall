@@ -194,7 +194,7 @@ def send_submission_emails(
         send_review_request_email(r_email, r_dept, result, user["username"], message=about, conn=conn)
     send_notification_email(
         "permits_submitted",
-        f"[DocketHall] New Permit Application {final_num}",
+        f"New Permit Application {final_num}",
         about,
         link_path=f"/app{staff_permit_link(permit_id)}",
         conn=conn,
@@ -205,7 +205,7 @@ def send_submission_emails(
     if applicant_email and applicant_notice_allowed(applicant_email):
         send_direct_email(
             [applicant_email],
-            f"[DocketHall] Permit Application Received: {final_num}",
+            f"Permit Application Received: {final_num}",
             _receipt_text(final_num, f"{type_name} — {use_name}", property_address, result, pay_ctx),
             link_path=f"/app{own_permit_link(permit_id)}",
             conn=conn,

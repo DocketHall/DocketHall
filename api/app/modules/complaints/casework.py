@@ -196,7 +196,7 @@ def tell_of_status(conn: Conn, row: Row) -> str:
     headline, text = complaint_news(row["status"], row["complaint_number"], row["final_resolution"] or "")
     sent = mail.send_direct_email(
         [row["complainant_email"]],
-        f"[DocketHall] Code Complaint {row['complaint_number']}: {headline}",
+        f"Code Complaint {row['complaint_number']}: {headline}",
         text,
         link_path=complaint_link(row),
         conn=conn,

@@ -257,7 +257,7 @@ def submit_public_comment(post_id: int, body: CommentIn, request: Request):
             if may_email_staff(request, "blog_comment_pending"):
                 send_notification_email(
                     "blog_comment_pending",
-                    f"[DocketHall] Blog Comment Awaiting Moderation: {row['title']}",
+                    f"Blog Comment Awaiting Moderation: {row['title']}",
                     f"A new resident comment was submitted by {author_name} on \"{row['title']}\":\n\n{text}",
                     link_path="/app#blog-manage/comments",
                     conn=conn,

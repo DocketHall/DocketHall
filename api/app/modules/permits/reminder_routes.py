@@ -84,7 +84,7 @@ def _contractor_reminder(c: dict) -> tuple[str, str, str]:
     issues = "; ".join(c["compliance_issues"]) if c["compliance_issues"] else "Credential expiring within 30 days"
     return (
         c["email"] or "",
-        f"[DocketHall] Contractor License / COI Renewal Reminder ({c['license_number']})",
+        f"Contractor License / COI Renewal Reminder ({c['license_number']})",
         f"Hello {c['contact_name'] or c['business_name']},\n\n"
         f"Our municipal licensing records show a missing, expired or soon to expire credential for {c['business_name']} ({c['license_number']}):\n"
         f"- Status: {issues}\n"
@@ -98,7 +98,7 @@ def _program_reminder(p: dict) -> tuple[str, str, str]:
     kind = "reinspection" if p["status"] == "non_compliant" else "inspection"
     return (
         p["local_agent_email"] or "",
-        f"[DocketHall] {p['program_type']} {kind.capitalize()} Due — {p['property_address']}",
+        f"{p['program_type']} {kind.capitalize()} Due — {p['property_address']}",
         f"Hello {p['local_agent_name'] or p['owner_name'] or 'Property Representative'},\n\n"
         f"This is a reminder that your {p['program_type']} compliance {kind} for {p['property_address']} "
         f"is {'overdue' if p['days_until_due'] < 0 else 'due soon'} (Due Date: {in_words(p['next_inspection_date']) or 'not set'}).\n\n"

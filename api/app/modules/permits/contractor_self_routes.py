@@ -143,7 +143,7 @@ def self_register_contractor(
         record_audit(user["username"], "permits.contractor_self_register", "contractor_licenses", str(c["id"]), f"{lic} ({biz})", conn=conn)
         send_notification_email(
             "permits_submitted",
-            f"[DocketHall] New Contractor Registration Pending Review: {biz}",
+            f"New Contractor Registration Pending Review: {biz}",
             f"Contractor {biz} (License {lic}) was submitted by {user['username']} and is pending staff approval.",
             link_path=f"/app{staff_contractor_link(c['id'])}",
             conn=conn,
@@ -152,7 +152,7 @@ def self_register_contractor(
         if c["email"]:
             send_direct_email(
                 [c["email"]],
-                "[DocketHall] We received your contractor registration",
+                "We received your contractor registration",
                 f"We received the contractor registration for {biz} (license {lic}). "
                 "City staff will review it, and we will email you when it is approved.\n\n"
                 "If you have not sent your Certificate of Insurance yet, open your registration and select Upload COI.",
@@ -192,7 +192,7 @@ def update_my_contractor_profile(
         if compliance_changed and may_email_staff_about(c["id"]):
             send_notification_email(
                 "permits_submitted",
-                f"[DocketHall] Contractor Registration Updated (Pending Review): {c['business_name']}",
+                f"Contractor Registration Updated (Pending Review): {c['business_name']}",
                 f"Contractor {c['business_name']} ({c['license_number']}) updated license/insurance details and is pending review.",
                 link_path=f"/app{staff_contractor_link(c['id'])}",
                 conn=conn,
@@ -249,7 +249,7 @@ async def upload_my_contractor_coi(
         await run_in_threadpool(
             send_notification_email,
             "permits_submitted",
-            f"[DocketHall] Contractor COI Uploaded (Pending Review): {c['business_name']}",
+            f"Contractor COI Uploaded (Pending Review): {c['business_name']}",
             f"Contractor {c['business_name']} ({c['license_number']}) uploaded a new Certificate of Insurance for verification.",
             link_path=f"/app{staff_contractor_link(cid)}",
             actor=user["username"],

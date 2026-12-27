@@ -63,7 +63,7 @@ def _tell_staff(conn: Conn, form: Row, answer: _Answer, request: Request) -> Non
         return
     send_notification_email(
         "forms_submitted",
-        f"[DocketHall] New Submission: {form['title']}",
+        f"New Submission: {form['title']}",
         f"A new response was submitted for '{form['title']}' by {answer.name or 'Anonymous'}.",
         link_path=f"/app#forms-manage/{form['id']}/submissions",
         conn=conn,

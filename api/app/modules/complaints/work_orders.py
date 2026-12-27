@@ -148,7 +148,7 @@ def add_public_request(body: PublicWorkOrderIn, request: Request) -> dict:
                 pin = f"\nMap pin: https://www.openstreetmap.org/?mlat={wo['latitude']}&mlon={wo['longitude']}&zoom=18"
             send_notification_email(
                 "complaints_work_order",
-                f"[DocketHall] New 311 Request: {wo['work_order_number']}",
+                f"New 311 Request: {wo['work_order_number']}",
                 f"Category: {wo['category']}\nLocation: {wo['location']}{pin}\nDescription: {wo['description']}",
                 link_path=f"/app{work_order_link(wo['id'])}",
                 conn=conn,
@@ -256,7 +256,7 @@ def _tell_reporter(conn: Conn, row: Row) -> bool:
     headline, text = work_order_news(row["status"], row["work_order_number"], row["completion_notes"] or "")
     return bool(mail.send_direct_email(
         [row["reporter_email"]],
-        f"[DocketHall] 311 Request {row['work_order_number']} — {headline}",
+        f"311 Request {row['work_order_number']} — {headline}",
         f"Hello,\n\n{text}\n\nTo see its details, enter that number under Track 311 Work Order # on the city's website.",
         link_path=f"/#complaints/{row['work_order_number']}",
         conn=conn,

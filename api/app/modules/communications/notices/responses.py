@@ -84,7 +84,7 @@ def submit(notice_id: int, body: NoticeResponseIn, *, request: Request) -> dict:
         if may_email_staff(request, "notices_responses"):
             send_notification_email(
                 "notices_responses",
-                f"[DocketHall] New {'Job Application' if is_job else 'Bid Plan-Holder'}: {posting['title']}",
+                f"New {'Job Application' if is_job else 'Bid Plan-Holder'}: {posting['title']}",
                 f"Submitted by {name} ({email or phone}).",
                 link_path=f"/app{_responses_link(notice_id)}",
                 conn=conn,

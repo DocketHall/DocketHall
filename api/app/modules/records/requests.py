@@ -95,7 +95,7 @@ def submit_request(body: FoiaRequestIn, request: Request) -> dict:
         if may_email_staff(request, "records_foia"):
             mail.send_notification_email(
                 "records_foia",
-                f"[DocketHall] New FOIA Request {full['request_number']}: {subj}",
+                f"New FOIA Request {full['request_number']}: {subj}",
                 f"Requester: {name or 'No name given'} ({body.requester_email or body.requester_phone or 'no contact details'})\nDue: {in_words(due)}\n\n{body.description.strip()}",
                 link_path=f"/app{request_link(req_id)}",
                 conn=conn,
@@ -152,7 +152,7 @@ def email_requester(row: Row, *, conn: Conn) -> str:
     )
     sent = mail.send_direct_email(
         [row["requester_email"]],
-        f"[DocketHall] Public Records Request {row['request_number']} — {headline}",
+        f"Public Records Request {row['request_number']} — {headline}",
         "\n\n".join(part for part in parts if part),
         link_path=f"/#records/{row['request_number']}",
         conn=conn,

@@ -79,7 +79,7 @@ def _load_and_confirm(conn: Conn, order_id: int) -> dict:
     if order["buyer_email"]:
         send_direct_email(
             [order["buyer_email"]],
-            f"[DocketHall] Payment received: {order['order_number']}",
+            f"Payment received: {order['order_number']}",
             "Your reservation is confirmed: "
             + ", ".join(f"{b['map_name']} #{b['spot_label']}" for b in order["bookings"])
             + f"\n{paid_text(conn, order_id)}\n\n{KEEP_CONFIRMATION}",
@@ -135,7 +135,7 @@ def _tell_released(conn: Conn, order: Row) -> None:
     if order["buyer_email"]:
         send_direct_email(
             [order["buyer_email"]],
-            f"[DocketHall] Reservation cancelled: {order['order_number']}",
+            f"Reservation cancelled: {order['order_number']}",
             f"City staff cancelled your reservation {order['order_number']}, which was not paid, and put its spots back on sale. "
             "You owe nothing for it. Contact City Hall with any questions.",
             conn=conn,
@@ -321,7 +321,7 @@ def _tell_cancelled(conn: Conn, order: dict, booking_id: int, refund: Refund, me
         lines.append("The permit that came with this spot is revoked.")
     send_direct_email(
         [order["buyer_email"]],
-        f"[DocketHall] Reservation cancelled: {order['order_number']}",
+        f"Reservation cancelled: {order['order_number']}",
         "\n\n".join(lines),
         link_path=spot_order_page(conn, order["id"]),
         conn=conn,

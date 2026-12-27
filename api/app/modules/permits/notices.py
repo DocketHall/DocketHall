@@ -84,7 +84,7 @@ def notify_permit_staff(
     body_lines = [f"{header} was updated by {actor}.", f"Update: {action_label}"]
     if details:
         body_lines.append(details)
-    subject = f"[DocketHall] Permit {pnum} — {action_label}"
+    subject = f"Permit {pnum} — {action_label}"
     body_text = "\n".join(body_lines)
     link = f"/app{staff_permit_link(permit['id'])}"
     send_notification_email(
@@ -218,7 +218,7 @@ def send_permit_payment_request(
     ]
     return send_direct_email(
         [applicant_email],
-        f"[DocketHall] Payment Request for Permit {pnum}: {amt_label}",
+        f"Payment Request for Permit {pnum}: {amt_label}",
         "\n\n".join(lines),
         link_path=f"/app{own_permit_link(permit['id'])}",
         conn=conn,

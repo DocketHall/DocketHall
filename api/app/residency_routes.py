@@ -258,7 +258,7 @@ def read_proof(request_id: int, _: dict = Depends(require_permission("residents.
 
 def _tell(conn: Conn, row: Row, subject: str, text: str) -> None:
     if row["email"]:
-        send_direct_email([row["email"]], f"[DocketHall] {subject}", text, link_path="/app/my-account", conn=conn)
+        send_direct_email([row["email"]], f"{subject}", text, link_path="/app/my-account", conn=conn)
 
 
 def _locked(conn: Conn, request_id: int, status: str, gone: str) -> Row:

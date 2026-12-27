@@ -53,14 +53,14 @@ def announce(conn: Conn, post: dict, *, send_subscribers: bool, actor: str) -> N
     summary_text = post["lead_in"] or post["title"]
     send_notification_email(
         "blog_published",
-        f"[DocketHall] New Blog Post: {post['title']}",
+        f"New Blog Post: {post['title']}",
         f"A blog article was published in {post['category_name']}: {post['title']}\n\n{summary_text}",
         link_path=link_path,
         conn=conn,
         actor=actor,
     )
     announcements.announce(
-        conn, TOPIC, post["id"], f"[DocketHall] {post['category_name']}: {post['title']}",
+        conn, TOPIC, post["id"], f"{post['category_name']}: {post['title']}",
         "\n\n".join(part for part in (post["title"], post["lead_in"], plain_text(post["body"])) if part),
         link_path=link_path, emails=send_subscribers and post["category_allow_subscriptions"],
     )

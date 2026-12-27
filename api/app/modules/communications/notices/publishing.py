@@ -59,14 +59,14 @@ def announce(conn: Conn, notice: Row, article: str, *, actor: str) -> None:
         return
     send_notification_email(
         "notices_published",
-        f"[DocketHall] {notice['title']}",
+        f"{notice['title']}",
         f"{article} {in_sentence('notice_category', notice['category'])} was published: {notice['title']}\n\n{notice['summary'] or ''}",
         link_path=f"/#notices/{notice['id']}",
         conn=conn,
         actor=actor,
     )
     announcements.announce(
-        conn, _TOPIC, notice["id"], f"[DocketHall] {notice['title']}", _details(notice),
+        conn, _TOPIC, notice["id"], f"{notice['title']}", _details(notice),
         link_path=f"/#notices/{notice['id']}", emails=notice["notify_subscribers"],
     )
 

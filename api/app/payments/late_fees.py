@@ -112,7 +112,7 @@ def _how_to_pay(row) -> str:
 def _late_fee_email(row, fee_cents: int, now_owed: str) -> LateFeeEmail:
     ref_num = row["reference_number"]
     paid = f", after the {format_cents(row['amount_paid_cents'])} already paid" if row["amount_paid_cents"] else ""
-    subj = f"[DocketHall] Past-Due Notice & Late Fee — {ref_num}"
+    subj = f"Past-Due Notice & Late Fee — {ref_num}"
     body_txt = f"Hello {row['payer_name'] or 'Resident'},\n\n{_bill_noun(row)} {ref_num} (originally due {in_words(row['due_date'])}) is past due. A late fee of {format_cents(fee_cents)} has been applied. New total due: {now_owed}{paid}.\n\n{_how_to_pay(row)}"
     return row["payer_email"], subj, body_txt, row["id"], ref_num
 
@@ -433,7 +433,7 @@ def _send_delinquency_notices(conn: Conn, bill_types: set[str], delinq_days: int
         ref_num = r["reference_number"]
         queued = mail.send_direct_email(
             [r["payer_email"]],
-            f"[DocketHall] Delinquency Notice — {ref_num}",
+            f"Delinquency Notice — {ref_num}",
             f"Hello {r['payer_name'] or 'Resident'},\n\n{_bill_noun(r)} {ref_num} (due {in_words(r['due_date'])}) has not been paid in full. "
             f"Current amount due: {format_cents(owed_cents(r))}. Please pay it now.\n\n{_how_to_pay(r)}",
             link_path=pay_link(ref_num),

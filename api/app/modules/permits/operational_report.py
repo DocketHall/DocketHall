@@ -198,7 +198,7 @@ def run_daily_compliance_digest(
         lines = _digest_lines(rep)
         queued = send_notification_email(
             "permits_updated",
-            "[DocketHall] Daily Municipal Compliance & Deadline Digest",
+            "Daily Municipal Compliance & Deadline Digest",
             "Daily operational summary of items needing attention:\n\n" + "\n".join(lines),
             link_path="/app#permits-reports",
             actor="",

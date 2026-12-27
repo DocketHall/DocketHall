@@ -60,7 +60,7 @@ def contest_public_citation(body: ContestCitationIn, request: Request):
             raise HTTPException(status_code=404, detail="Unpaid citation not found")
         mail.send_notification_email(
             "citations_contested",
-            f"[DocketHall] Citation Contested: {ref}",
+            f"Citation Contested: {ref}",
             f"Citation {ref} was contested online.\nReason: {reason}\nReply to: {contact}",
             link_path=f"/app{contest_link(row['id'])}",
             conn=conn,

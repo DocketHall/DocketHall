@@ -212,7 +212,7 @@ def _announce_upload(conn: Conn, updated: dict, doc: _Upload, approver_emails: l
     if approvers:
         send_direct_email(
             approvers,
-            f"[DocketHall] As-Built Drawing Submitted — Permit {updated['permit_number']}",
+            f"As-Built Drawing Submitted — Permit {updated['permit_number']}",
             f"An As-Built drawing ({doc.filename}) was uploaded for permit {updated['permit_number']} ({updated['property_address']}) and is ready for review.",
             link_path=f"/app{staff_permit_link(doc.permit_id)}",
             conn=conn,

@@ -135,4 +135,4 @@ def test_mail_sent_in_the_background_belongs_to_the_city_that_asked(city, monkey
     with tenancy.tenant_context("default", "public"):
         assert outbox.dispatch_due() == 0
     assert outbox.dispatch_due() == 1
-    assert seen == [(city[0], "From the new city")]
+    assert seen == [(city[0], "[Oakridge] From the new city")]

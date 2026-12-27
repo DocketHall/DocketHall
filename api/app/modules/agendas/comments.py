@@ -136,7 +136,7 @@ def submit_public_comment(
         if may_email_staff(request, "agendas_public_comment"):
             send_notification_email(
                 "agendas_public_comment",
-                f"[DocketHall] New Public Comment on Agenda #{agenda_id}",
+                f"New Public Comment on Agenda #{agenda_id}",
                 f"Author: {author_name}\nAccount: {user['username']}\nItem: {item_title or 'General Comment'}\nComment: {comment_text}",
                 link_path=f"/app#agendas/{agenda_id}",
                 conn=conn,

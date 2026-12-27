@@ -205,7 +205,7 @@ def publish_if_shown(conn: Conn, rec: dict) -> None:
     )
     announcements.announce(
         conn, "records", rec["id"],
-        f"[DocketHall] New Public Record Published: {rec['title']}",
+        f"New Public Record Published: {rec['title']}",
         f"{rec['category']}: {rec['title']} has been published. "
         f"Find it under Public Records on the city's website by its number, {rec['doc_number']}.",
         link_path=f"/#records/{quote(rec['doc_number'], safe='')}",

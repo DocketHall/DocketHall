@@ -33,7 +33,7 @@ def email_payment_receipt(conn: Conn, email: str, what: str, cents: int, method:
     how = f" by {in_sentence('payment_method', method.strip())}" if method.strip() else ""
     return was_told(email, mail.send_direct_email(
         [email],
-        f"[DocketHall] Payment receipt: {what}",
+        f"Payment receipt: {what}",
         f"We received your payment of {format_cents(cents)}{how} for {what}. It was recorded on {in_words(city_today(conn))}."
         "\n\nKeep this email as your receipt.",
         conn=conn,

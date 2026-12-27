@@ -58,7 +58,7 @@ def tell_applicant_of_credit(conn: Conn, permit: dict, kind: str, cents: int, *,
     lines.append("Contact City Hall if you have questions.")
     return was_told(email, send_direct_email(
         [email],
-        f"[DocketHall] Permit {permit['permit_number']}: {headline}",
+        f"Permit {permit['permit_number']}: {headline}",
         "\n\n".join(lines),
         link_path=f"/app{own_permit_link(permit['id'])}",
         conn=conn,

@@ -167,7 +167,7 @@ def _mark_accepted(
     )
     return email_submitter(
         conn, sub["submitted_by"],
-        f"[DocketHall] Agenda Item Proposal Accepted: {sub['title']}",
+        f"Agenda Item Proposal Accepted: {sub['title']}",
         f"Your proposed agenda item '{sub['title']}' has been accepted by {user['username']} "
         f"onto the agenda for {_meeting_named(conn, agenda_id)}. "
         "You do not need to do anything more. To add a file to it, open it under My Submissions.",
@@ -252,7 +252,7 @@ def decline_submission(sub_id: int, body: DeclineSubmissionIn, user: dict) -> di
             msg += f"\n\nReview note: {note}"
         msg += "\n\nYou can send in a new proposal, or ask the clerk if you have questions."
         told = email_submitter(
-            conn, sub["submitted_by"], f"[DocketHall] Agenda Item Proposal Declined: {sub['title']}", msg,
+            conn, sub["submitted_by"], f"Agenda Item Proposal Declined: {sub['title']}", msg,
             link_path="/app#council",
         )
     return {"status": "declined", "told": told}

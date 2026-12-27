@@ -339,7 +339,7 @@ def run_sla_escalation_digest() -> dict:
             ]
             queued = send_direct_email(
                 recipients,
-                f"[DocketHall SLA Escalation] {rule['label']} ({len(overdue)} overdue)",
+                f"SLA Escalation: {rule['label']} ({len(overdue)} overdue)",
                 f"{line}\n\n" + "\n".join(detail_lines),
                 link_path="/app#sla-rules",
             )
@@ -350,7 +350,7 @@ def run_sla_escalation_digest() -> dict:
     if summary_lines:
         recipient_count += send_notification_email(
             "sla_digest",
-            f"[DocketHall] Daily SLA & Overdue Escalation Digest ({res['summary']['overdue']} overdue)",
+            f"Daily SLA & Overdue Escalation Digest ({res['summary']['overdue']} overdue)",
             "Cross-module SLA & deadline summary:\n\n" + "\n".join(summary_lines),
             link_path="/app#sla-rules",
             actor="",

@@ -212,7 +212,7 @@ def _invitation(conn: Conn, user: Row, base_url: str) -> tuple[list[str], str, s
     first_name = user["first_name"]
     return (
         [user["email"]],
-        "[DocketHall] Your new account",
+        "Your new account",
         (
             f"Hello{' ' + first_name if first_name else ''},\n\n"
             f"The city made a DocketHall account for you. Your username is {user['username']}.\n"

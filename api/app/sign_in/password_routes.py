@@ -99,7 +99,7 @@ def _reset_email(conn: Conn, base_url: str, account: Row) -> tuple[list[str], st
     reset_url = f"{base_url}/#reset={raw_token}"  # a browser does not send what follows the #
     return (
         [uemail],
-        "[DocketHall] Password Reset Request",
+        "Password Reset Request",
         (
             f"Hello{' ' + first_name if first_name else ''},\n\n"
             "A password reset was requested for your account.\n"

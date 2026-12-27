@@ -71,7 +71,7 @@ def tell_staff(
     """
     mail.send_direct_email(
         [contact["contact_email"]],
-        f"[DocketHall] New request for an accessible version #{request_id}",
+        f"New request for an accessible version #{request_id}",
         f"Someone asked for an accessible version of a document. Request number: {request_id}.\n\n"
         f"Answer by {answer_by}.\n\n{_document_lines(conn, source_type, source_id, document_url)}",
         link_path="/app/pdf-accessibility/requests",

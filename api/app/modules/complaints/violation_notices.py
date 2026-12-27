@@ -166,7 +166,7 @@ def issue_notice(complaint_id: int, body: NoticeOfViolationIn, user: dict) -> di
             case = load_staff_case(conn, complaint_id, user, row=row)
             send_notification_email(
                 "complaints_escalated",
-                f"[DocketHall] Notice of Violation Issued: {case['complaint_number']}",
+                f"Notice of Violation Issued: {case['complaint_number']}",
                 f"A Notice of Violation was issued for complaint {case['complaint_number']} by {official}. Compliance deadline: {in_words(deadline)}.",
                 link_path=f"/app{staff_complaint_link(complaint_id)}",
                 conn=conn,

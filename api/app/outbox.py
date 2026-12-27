@@ -107,7 +107,7 @@ def enqueue(
         return
     if kind in ("email", "sms"):
         city = " ".join(load_city_title_or_name(conn).split())
-        subject = in_city_name(subject, city)
+        subject = _tagged(subject, city)
         payload = _signed(payload, city)
     conn.execute(
         "INSERT INTO core_outbox (kind, label, module_id, recipient, subject, payload, expires_at) "
@@ -118,21 +118,18 @@ def enqueue(
     _wake.set()
 
 
-def in_city_name(subject: str, city: str) -> str:
-    """The subject with the city's name in the tag that features write as [DocketHall]. Unchanged without a name."""
-    if city and subject.startswith("[DocketHall"):
-        return f"[{city}{subject.removeprefix('[DocketHall')}"
-    return subject
+def _tagged(text: str, city: str) -> str:
+    """A subject or a text message, with who it is from in front. Features leave this out."""
+    return f"[{city or 'DocketHall'}] {text}"
 
 
 def _signed(payload: dict, city: str) -> dict:
     """The message as the city sends it: its name on the subject, and at the end of an email."""
-    if not city:
-        return payload
     signed = dict(payload)
-    if "subject" in signed:
-        signed["subject"] = in_city_name(signed["subject"], city)
-    if "body" in signed:
+    for part in ("subject", "message"):
+        if part in signed:
+            signed[part] = _tagged(signed[part], city)
+    if city and "body" in signed:
         signed["body"] = f"{signed['body']}\n\n{city}"
     return signed
 

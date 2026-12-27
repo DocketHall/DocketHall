@@ -296,7 +296,7 @@ def _settle_captured_payment(
                 reference, reason, bill_type = held
                 mail.send_notification_email(
                     "payment_unapplied",
-                    f"[DocketHall] Online payment needs attention: {reference or in_sentence('paid_item', item_type)}",
+                    f"Online payment needs attention: {reference or in_sentence('paid_item', item_type)}",
                     f"A payment of {format_cents(amount_cents)} was received but could not be credited ({reason}).\n"
                     f"Payment session: {session_id}\nApply it to a bill or refund it in Stripe.",
                     link_path=f"/app/{bill_ledger_route(bill_type)}",
@@ -341,7 +341,7 @@ def _email_receipt(item_type: str, item_id: int, cents: int, currency: str, paye
             what = f"{in_sentence('paid_item', item_type)} {item.reference}"
             mail.send_direct_email(
                 [item.email.strip() or payer_email.strip()],
-                f"[DocketHall] Payment receipt: {what}",
+                f"Payment receipt: {what}",
                 f"We received your card payment of {format_cents(cents)} {currency.upper()} for {what} "
                 f"on {in_words(city_today(conn))}.\n\nKeep this email as your receipt.",
                 conn=conn,

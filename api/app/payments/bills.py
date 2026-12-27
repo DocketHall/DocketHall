@@ -370,7 +370,7 @@ def _email_decision(row: Row, before: Row, notes: str, *, conn: Conn) -> str:
     email = _who_contested(row)
     return was_told(email, mail.send_direct_email(
         [email],
-        f"[DocketHall] Decision on your contest: {ref}",
+        f"Decision on your contest: {ref}",
         "\n\n".join(["Hello,", *said]),
         link_path=pay_link(ref),
         conn=conn,

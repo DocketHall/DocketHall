@@ -215,5 +215,5 @@ def test_the_address_an_account_had_is_warned(admin_client, sent_emails, how, co
         ok(edit(admin_client, user, title="Clerk", **sent))
     else:
         ok(sign_in(user["username"]).put("/api/my-account/profile", json={"title": "Clerk", **sent}))
-    warned = [to for to, subject, _ in sent_emails if subject == "[DocketHall] Your account's email address was changed"]
+    warned = [to for to, subject, _ in sent_emails if subject == "Your account's email address was changed"]
     assert warned == ([[user["email"]]] if told else [])

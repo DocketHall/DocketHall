@@ -261,8 +261,8 @@ def test_each_saved_bill_with_an_address_is_emailed(admin_client, monkeypatch):
     data = ok(upload(admin_client, URL, rows, send_emails="true"))
     assert (data["created"], data["updated"], data["skipped"], data["emailed"]) == (3, 1, 2, 2)
     assert [(to, subject, over["link_path"]) for to, subject, _, over in mails] == [
-        (["pat@example.com"], "[DocketHall] New Municipal Citation \u2014 IMP/1", "/pay?ref=IMP%2F1"),
-        (["sam@example.com"], "[DocketHall] New Utility Bill \u2014 IMP-2", "/pay?ref=IMP-2"),  # listed twice, emailed once
+        (["pat@example.com"], "New Municipal Citation \u2014 IMP/1", "/pay?ref=IMP%2F1"),
+        (["sam@example.com"], "New Utility Bill \u2014 IMP-2", "/pay?ref=IMP-2"),  # listed twice, emailed once
     ]
     assert mails[0][2] == (
         "Hello Pat,\n\nThe city has issued citation IMP/1 for Parking. Amount due: $1,234.50. Due date: 1 Dec 2099.\n\n"

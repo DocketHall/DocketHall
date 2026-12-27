@@ -44,7 +44,7 @@ def sent(admin_client, monkeypatch):
     mails = []
 
     def send(_to, subject, *_a, conn=None, **_k):
-        kind = subject.split("] ")[1].split(" —")[0]
+        kind = subject.split(" —")[0]
         if not kind.startswith("New "):  # the notice of each bill made here is not what these tests are about
             mails.append((kind, conn is not None))
         return 1

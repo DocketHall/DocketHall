@@ -276,6 +276,6 @@ def test_somebody_who_gets_the_alerts_already_is_not_asked_to_confirm(anon_clien
         ):
             said.append(ok(anon_client.post("/api/subscriptions/subscribe", json={"email": "sub@example.com", "topics": topics}))["message"])
         subjects.append(mail.call_args.args[1])
-    assert subjects == ["[DocketHall] Your Public Email Alerts", "[DocketHall] Confirm Your Public Email Alert Subscription"]
+    assert subjects == ["Your Public Email Alerts", "Confirm Your Public Email Alert Subscription"]
     # What the visitor reads does not tell them which alerts the address has.
     assert all("New alerts start when you confirm them" in text for text in said)

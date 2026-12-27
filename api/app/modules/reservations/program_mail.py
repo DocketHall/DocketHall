@@ -164,7 +164,7 @@ def email_registrant(conn: Conn, registration: Row, program: Row, *, hold_days: 
 def tell_staff(conn: Conn, registration: Row, program: Row, *, duplicate: bool, actor: str) -> None:
     send_notification_email(
         "calendar_program_registration",
-        f"[DocketHall] New Program Registration: {registration['registration_number']} — {program['title']}",
+        f"New Program Registration: {registration['registration_number']} — {program['title']}",
         f"Participant: {registration['participant_name']}\nStatus: {words_for('registration_status', registration['status'])}\n"
         f"Contact: {registration['contact_email'] or registration['contact_phone']}"
         + ("\nPossible duplicate: this name and contact are already registered." if duplicate else ""),

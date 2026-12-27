@@ -207,3 +207,9 @@ def test_the_pages_of_a_sentence_can_be_read_back(pages):
 
 def test_a_sentence_without_pages_names_none():
     assert pages_said("Checked all 12 pages; none is an image without text.") == ""
+
+
+def test_who_an_email_is_from_is_put_on_its_subject_in_one_place():
+    app = REPO / "api" / "app"
+    found = {str(p.relative_to(app)) for p in app.rglob("*.py") if "[DocketHall" in p.read_text(encoding="utf-8")}
+    assert not found, "Leave it out: outbox.py puts the city's name in front of every subject."

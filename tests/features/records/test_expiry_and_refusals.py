@@ -91,7 +91,7 @@ def test_subscribers_hear_of_a_record_only_when_it_becomes_public(admin_client, 
     ok(admin_client.patch(f"/api/records/{hidden}", json={"tags": "land"}))
     assert told == []
     ok(agree(admin_client, "PATCH", f"/api/records/{hidden}", json={"is_public": True}))
-    assert told == ["[DocketHall] New Public Record Published: Hidden"]
+    assert told == ["New Public Record Published: Hidden"]
 
 
 def test_an_empty_file_is_refused(admin_client):

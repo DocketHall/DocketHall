@@ -241,7 +241,7 @@ def public_speaker_signup(agenda_id: int, body: PublicSpeakerIn, request: Reques
         if may_email_staff(request, "agendas_speaker_signup"):
             send_notification_email(
                 "agendas_speaker_signup",
-                f"[DocketHall] New Speaker Sign-up: {name}",
+                f"New Speaker Sign-up: {name}",
                 f"Agenda #{agenda_id}\nSpeaker: {name}\nStance: {words_for('speaker_stance', body.stance)}\nTopic: {body.topic_note.strip() or 'General'}",
                 link_path=f"/app#agendas/{agenda_id}/live",
                 conn=conn,

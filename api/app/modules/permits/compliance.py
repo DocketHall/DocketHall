@@ -191,7 +191,7 @@ def _tell_agent_of_failure(conn: Conn, program: dict) -> str:
     """Email what must be corrected, and by when, to the one address a program has. Answers whether they were emailed."""
     sent = send_direct_email(
         [program["local_agent_email"]],
-        f"[DocketHall] {program['program_type']} Inspection Not Passed — {program['property_address']}",
+        f"{program['program_type']} Inspection Not Passed — {program['property_address']}",
         f"Hello {program['local_agent_name'] or program['owner_name'] or 'Property Representative'},\n\n"
         f"{program['property_address']} did not pass its {program['program_type']} inspection on "
         f"{in_words(program['last_inspected_date'])}.\n\n"

@@ -97,7 +97,7 @@ def test_the_decision_email_says_the_new_amount_and_what_staff_wrote(admin_clien
     [mail] = sent
     ref = made["reference_number"]
     assert (mail["to"], mail["subject"], mail["link_path"]) == (
-        ["pat@example.com"], f"[DocketHall] Decision on your contest: {ref}", f"/pay?ref={ref}")
+        ["pat@example.com"], f"Decision on your contest: {ref}", f"/pay?ref={ref}")
     assert f"Citation {ref} was upheld: it still stands." in mail["body"]
     assert "The amount was reduced from $65.00 to $40.00." in mail["body"]
     assert "Notes from the city:\nThe sign was hard to read." in mail["body"]

@@ -200,7 +200,7 @@ def send_confirmation(order_id: int, *, conn: Conn) -> None:
         return
     mail.send_notification_email(
         "calendar_reservation_requested",
-        f"[DocketHall] Spot reservation paid: {number}",
+        f"Spot reservation paid: {number}",
         f"{summary}\nThe order is paid. Review its details and attachment.",
         link_path="/app#spots",
         conn=conn,
@@ -209,7 +209,7 @@ def send_confirmation(order_id: int, *, conn: Conn) -> None:
     if email:
         mail.send_direct_email(
             [email],
-            f"[DocketHall] Your reservation is confirmed: {number}",
+            f"Your reservation is confirmed: {number}",
             f"{summary}\nReference number: {number}\n{paid_text(conn, order_id)}\n\n{KEEP_CONFIRMATION}",
             link_path=page,
             conn=conn,

@@ -159,7 +159,7 @@ def test_the_approval_email_agrees_with_what_holds_a_permit(admin_client, monkey
         contractor = pending(admin_client, **papers)
         ok(admin_client.patch(f"{URL}/{contractor['id']}", json={"status": "active"}))
     (_, approved, may_work), (_, held, why) = mail
-    assert approved == "[DocketHall] Your contractor registration is approved"
+    assert approved == "Your contractor registration is approved"
     assert "You can now be chosen as the contractor on permit applications." in may_work
     assert "approved" not in held + why
     assert "permits cannot be issued to you yet:\n- No liability insurance on record\n" in why

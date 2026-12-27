@@ -45,33 +45,26 @@ def name_city(title, name=""):
 
 def test_the_city_is_named_on_the_subject_and_at_the_end(queued):
     name_city(" Oakridge \n City ")
-    subject, sent = queued("email", {"subject": "[DocketHall] Permit 7", "body": "Hello"}, "[DocketHall] Permit 7")
+    subject, sent = queued("email", {"subject": "Permit 7", "body": "Hello"}, "Permit 7")
     assert subject == sent["subject"] == "[Oakridge City] Permit 7"
     assert sent["body"] == "Hello\n\nOakridge City"
 
 
 def test_the_printed_city_name_is_used_without_a_title(queued):
     name_city("", "City of Oakridge")
-    subject, sent = queued("email", {"subject": "[DocketHall SLA Escalation] Late", "body": "Hi"}, "[DocketHall SLA Escalation] Late")
-    assert subject == sent["subject"] == "[City of Oakridge SLA Escalation] Late"
+    subject, sent = queued("email", {"subject": "Late", "body": "Hi"}, "Late")
+    assert subject == sent["subject"] == "[City of Oakridge] Late"
 
 
 def test_a_text_message_names_the_city(queued):
     name_city("Oakridge")
-    subject, sent = queued("sms", {"subject": "[DocketHall] News", "message": "x"}, "[DocketHall] News")
-    assert (subject, sent) == ("[Oakridge] News", {"subject": "[Oakridge] News", "message": "x"})
+    subject, sent = queued("sms", {"subject": "News", "message": "News: x"}, "News")
+    assert (subject, sent) == ("[Oakridge] News", {"subject": "[Oakridge] News", "message": "[Oakridge] News: x"})
 
 
-def test_other_subjects_are_left_alone(queued):
-    name_city("Oakridge")
-    subject, _ = queued("email", {"subject": "About DocketHall", "body": "x"}, "About DocketHall")
-    assert subject == "About DocketHall"
-
-
-def test_nothing_changes_without_a_city_name_or_for_webhooks(queued):
+def test_the_software_is_named_without_a_city_name_and_a_webhook_stays_as_it_is(queued):
     name_city("")
-    message = {"subject": "[DocketHall] News", "body": "x"}
-    assert queued("email", message, "[DocketHall] News") == ("[DocketHall] News", message)
+    assert queued("email", {"subject": "News", "body": "x"}, "News") == ("[DocketHall] News", {"subject": "[DocketHall] News", "body": "x"})
     name_city("Oakridge")
     hook = {"url": "https://hook.example", "body": "{}"}
-    assert queued("webhook", hook, "[DocketHall] event") == ("[DocketHall] event", hook)
+    assert queued("webhook", hook, "event") == ("event", hook)

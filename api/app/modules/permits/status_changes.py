@@ -267,7 +267,7 @@ def notify_permit_status_change(change: dict, *, payment_text: str = "", conn: C
         paragraphs.extend(change["issued_lines"])
     sent = send_direct_email(
         [change["applicant_email"]],
-        f"[DocketHall] Permit {change['permit_number']}: {headline}",
+        f"Permit {change['permit_number']}: {headline}",
         "\n\n".join(paragraphs),
         link_path=f"/app{own_permit_link(change['id'])}",
         conn=conn,
@@ -296,7 +296,7 @@ def _tell_applicant_about_missing_documents(conn: Conn, permit: dict) -> None:
     number = permit["permit_number"]
     send_direct_email(
         [email],
-        f"[DocketHall] Permit {number}: documents needed before it is issued",
+        f"Permit {number}: documents needed before it is issued",
         f"We received your payment for permit {number}, but the permit has not been issued yet.\n\n"
         f"Still needed: {', '.join(permit['missing_documents'])}.\n\n"
         "Add these on the permit's Documents tab. City staff will then review them and issue the permit.",

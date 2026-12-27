@@ -80,7 +80,7 @@ def email_new_bill(
         paragraphs.append(_how_to_contest(conn, reference_number))
     return bool(mail.send_direct_email(
         [email],
-        f"[DocketHall] {'Changed' if changed else 'New'} {words_for('bill_type', bill_type)} — {reference_number}",
+        f"{'Changed' if changed else 'New'} {words_for('bill_type', bill_type)} — {reference_number}",
         "\n\n".join(paragraphs),
         link_path=pay_link(reference_number),
         conn=conn,
@@ -105,7 +105,7 @@ def email_waived(conn: Conn, bill: Row, but: str = "") -> str:
     citation = bill["bill_type"] == "citation"
     return was_told(email, mail.send_direct_email(
         [email],
-        f"[DocketHall] {words_for('bill_type', bill['bill_type'])} waived — {ref}",
+        f"{words_for('bill_type', bill['bill_type'])} waived — {ref}",
         f"Hello {bill['payer_name'] or 'Resident'},\n\n"
         f"The city has waived {'citation' if citation else 'bill'} {ref}{about}. "
         f"You no longer owe the {format_cents(owed)} that was left to pay.{f' {but}' if but else ''}\n\n"

@@ -169,7 +169,7 @@ def test_alert_mail_offers_one_click_unsubscribe(anon_client, browser, outbox, m
     with tenant_context("default", "public"):
         subscriptions.notify_topic_subscribers("notices", "Subject", "Body")
     deliver()
-    mail = next(m for m in outbox if m["to"] == [email] and m["subject"] == "Subject")
+    mail = next(m for m in outbox if m["to"] == [email] and m["subject"] == "[DocketHall] Subject")
     token = _sql("SELECT token FROM public_subscriptions WHERE email = %s", (email,))[0][0]
     assert mail["headers"] == {
         "List-Unsubscribe": f"<https://city.example/api/subscriptions/unsubscribe?token={token}>",

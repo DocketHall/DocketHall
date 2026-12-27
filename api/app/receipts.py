@@ -30,5 +30,5 @@ def send_receipt(conn: Conn, email: str, subject: str, body: str, link_path: str
         return False
     if not check_public_confirm_email_rate_limit(email, purpose):
         return True
-    mail.send_direct_email([email], f"[DocketHall] {subject}", body, link_path=link_path, conn=conn)
+    mail.send_direct_email([email], f"{subject}", body, link_path=link_path, conn=conn)
     return False

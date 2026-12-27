@@ -129,13 +129,13 @@ def approval_email(contractor: dict) -> tuple[str, str]:
     who = f"{contractor['business_name']} (license {contractor['license_number']})"
     if contractor["compliant"]:
         return (
-            "[DocketHall] Your contractor registration is approved",
+            "Your contractor registration is approved",
             f"The city approved the contractor registration for {who}. "
             "You can now be chosen as the contractor on permit applications.",
         )
     issues = "\n".join(f"- {issue}" for issue in contractor["compliance_issues"])
     return (
-        "[DocketHall] Your contractor registration still needs something",
+        "Your contractor registration still needs something",
         f"The city reviewed the contractor registration for {who}, but permits cannot be issued to you yet:\n{issues}\n\n"
         "Open your registration to correct the dates or upload a current certificate. City staff will then review it again.",
     )

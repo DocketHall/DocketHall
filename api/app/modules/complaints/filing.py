@@ -120,7 +120,7 @@ def create_complaint_row(
         if allow_staff_channel or may_email_staff(request, "complaints_submitted"):
             send_notification_email(
                 "complaints_submitted",
-                f"[DocketHall] New Complaint {number}",
+                f"New Complaint {number}",
                 f"Complaint {number} ({shown_channel}) was filed"
                 + (f" regarding {address}" if address else "")
                 + ".\n\n(Complainant identity is kept confidential per applicable public-records law.)",

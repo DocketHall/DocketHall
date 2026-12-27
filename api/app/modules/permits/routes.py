@@ -375,7 +375,7 @@ def review_as_built(
         )
         sent = bool(applicant_email) and send_direct_email(
             [applicant_email],
-            f"[DocketHall] {subj_action} — Permit {updated['permit_number']}",
+            f"{subj_action} — Permit {updated['permit_number']}",
             told + (f"\n\nNotes from the city:\n{notes_txt}" if notes_txt else ""),
             link_path=f"/app{own_permit_link(permit_id)}",
             conn=conn,

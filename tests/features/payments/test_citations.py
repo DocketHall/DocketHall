@@ -317,7 +317,7 @@ def test_staff_are_emailed_about_a_contest(admin_client, anon_client, monkeypatc
     ok(anon_client.post(CONTEST, json={
         "reference_number": ref, "verify": "payer", "reason": "Not my car", "contact_email": "pat@example.com", "contact_phone": "651-555-0100",
     }))
-    message = ("citations_contested", f"[DocketHall] Citation Contested: {ref}", f"Citation {ref} was contested online.\nReason: Not my car\nReply to: pat@example.com, 651-555-0100")
+    message = ("citations_contested", f"Citation Contested: {ref}", f"Citation {ref} was contested online.\nReason: Not my car\nReply to: pat@example.com, 651-555-0100")
     assert sent == [(message, f"/app#citations-manage/contests?edit=contest-{bill['id']}", True)]
 
 

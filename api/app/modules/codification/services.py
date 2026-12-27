@@ -313,7 +313,7 @@ def announce_section_update(section: dict, *, conn: Conn) -> bool:
     label = f"§ {section['section_number']} — {section['title']}"
     notify_topic_subscribers(
         TOPIC,
-        f"[DocketHall] City Code {'Added' if added else 'Updated'}: {label}",
+        f"City Code {'Added' if added else 'Updated'}: {label}",
         f"Municipal Code Section {section['section_number']} ({section['title']}) "
         f"{'has been published' if added else 'was updated'}.",
         link_path=_code_link(section["section_number"]),
@@ -342,7 +342,7 @@ def announce_published_sections(conn: Conn, section_ids: set[int]) -> None:
         lines.append(f"- and {len(rows) - len(lines)} more")
     notify_topic_subscribers(
         TOPIC,
-        f"[DocketHall] City Code Added: {len(rows)} sections",
+        f"City Code Added: {len(rows)} sections",
         f"{len(rows)} Municipal Code sections have been published:\n\n" + "\n".join(lines),
         link_path=_code_link(chapters.pop()) if len(chapters) == 1 else "/#codification",
         conn=conn,

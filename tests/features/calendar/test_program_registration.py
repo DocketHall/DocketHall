@@ -216,8 +216,8 @@ def test_an_expired_hold_goes_to_the_waitlist_before_a_newcomer(admin_client, an
     assert audits("calendar.registration") == [
         ("system", "calendar.registration_expire", "program_registrations", str(held["id"]))]
     assert [(to, subject.split(":")[0]) for to, subject, _ in mail()[-3:]] == [
-        ("bo@example.com", "Waitlist Spot Open"),
-        ("cy@example.com", f"Program Registration {newcomer['registration_number']} — Swim"),
+        ("bo@example.com", "[DocketHall] Waitlist Spot Open"),
+        ("cy@example.com", f"[DocketHall] Program Registration {newcomer['registration_number']} — Swim"),
         ("office@example.com", "[DocketHall] New Program Registration")]
 
 
@@ -237,8 +237,8 @@ def test_a_cancelled_place_goes_to_the_one_who_waited_longest(admin_client, anon
     assert changed["promoted_registration_number"] == second["registration_number"]
     assert (status(second), status(third)) == ("confirmed", "waitlisted")
     (to, subject, body), lost = mail()[-2:]
-    assert (to, subject) == ("bo@example.com", f"Waitlist Spot Open: {second['registration_number']} — Swim")
-    assert lost[:2] == ("ann@example.com", f"Program Registration {first['registration_number']} Cancelled — Swim")
+    assert (to, subject) == ("bo@example.com", f"[DocketHall] Waitlist Spot Open: {second['registration_number']} — Swim")
+    assert lost[:2] == ("ann@example.com", f"[DocketHall] Program Registration {first['registration_number']} Cancelled — Swim")
     assert "Participant: Bo\n" in body
     assert "\nFee: $" in body and "(unpaid)" in body.lower()
     assert "Your spot is held for 7 days. Pay the fee online or at City Hall to keep it." in body
@@ -252,8 +252,8 @@ def test_a_place_goes_to_the_next_person_when_staff_move_someone_back_to_the_wai
     assert (changed["status"], changed["promoted_registration_number"]) == ("waitlisted", second["registration_number"])
     assert [status(r) for r in (first, second, third)] == ["waitlisted", "confirmed", "waitlisted"]
     assert [m[:2] for m in mail()[-2:]] == [
-        ("bo@example.com", f"Waitlist Spot Open: {second['registration_number']} — Swim"),
-        ("ann@example.com", f"Program Registration {first['registration_number']} Waitlisted — Swim"),
+        ("bo@example.com", f"[DocketHall] Waitlist Spot Open: {second['registration_number']} — Swim"),
+        ("ann@example.com", f"[DocketHall] Program Registration {first['registration_number']} Waitlisted — Swim"),
     ]
 
 
@@ -341,7 +341,7 @@ def test_a_paid_place_entered_by_staff_is_held_for_a_week(admin_client, mail):
         "confirmed", "unpaid", "$25.00", "Sam", "9", "Kim", "Shy", pid, "Swim", "Mondays", "2099-06-01", False]
     assert hold_days(made) == 7
     (to, subject, body), office = mail()
-    assert (to, subject) == ("kim@example.com", f"Program Registration {made['registration_number']} — Swim")
+    assert (to, subject) == ("kim@example.com", f"[DocketHall] Program Registration {made['registration_number']} — Swim")
     assert body == (
         f"Hello,\n\nRegistration Number: {made['registration_number']}\nProgram: Swim\nSchedule: Mondays\nStatus: Held\n"
         "Fee: $25.00 (unpaid)\n\nYour spot is held for 7 days. Pay the fee online or at City Hall to keep it.\n"
@@ -638,7 +638,7 @@ def test_cancelling_a_program_tells_everyone_with_an_email_and_takes_no_money(ad
 
     ok(agree(admin_client, "PATCH", f"{URL}/{number}", json={"status": "cancelled"}))
 
-    sent = {to: body for to, subject, body in mail()[before:] if subject.startswith("Program Cancelled")}
+    sent = {to: body for to, subject, body in mail()[before:] if subject.startswith("[DocketHall] Program Cancelled")}
     assert set(sent) == {"paid@example.com", "unpaid@example.com", "waiting@example.com"}
     assert "Contact City Hall about a refund" in sent["paid@example.com"]
     assert "Do not pay the fee" in sent["unpaid@example.com"]
@@ -753,7 +753,7 @@ def test_a_program_takes_registrations_through_its_deadline_day(admin_client, an
 def test_a_fee_typed_without_a_dollar_sign_is_shown_as_an_amount(admin_client, api_app, mail):
     parent = sign_up(api_app)
     ok(join(parent, program(admin_client, fee_amount="25"), email=parent.user["email"], phone=""), 201)
-    [body] = [text for _, subject, text in mail() if subject.startswith("Program Registration ")]
+    [body] = [text for _, subject, text in mail() if subject.startswith("[DocketHall] Program Registration ")]
     assert "Fee: $25.00 (unpaid)" in body
     lists = ok(parent.get("/api/my-account/summary"))["module_lists"]
     [detail] = [i["detail"] for m in lists if m["id"] == "reservations" for i in m["items"]]
@@ -775,7 +775,7 @@ def test_a_participant_is_told_of_a_new_status_once(admin_client, mail, start, a
     changed = ok(agree(admin_client, "PATCH", url, json={"status": after}))
     assert (changed["status"], changed["told"]) == (after, "sam@example.com was emailed.")
     ((to, title, body),) = mail()[before:]
-    assert (to, title) == ("sam@example.com", f"Program Registration {number} {subject} — Swim")
+    assert (to, title) == ("sam@example.com", f"[DocketHall] Program Registration {number} {subject} — Swim")
     assert said.format(number) in body
     again = ok(admin_client.patch(url, json={"status": after, "staff_notes": "Called"}))
     assert (again["told"], len(mail())) == ("", before + 1)
@@ -857,7 +857,7 @@ def test_cancelling_or_deleting_a_program_says_how_many_are_told(admin_client, m
     assert asked["because"] == ["Its registrations are deleted with it: 3.", told, "This cannot be undone."]
     ok(agree(admin_client, "DELETE", f"{URL}/{number}"))
     assert [(to, title.split(":")[0]) for to, title, _ in mail()[before:]] == [
-        ("sam@example.com", "Program Cancelled"), ("kim@example.com", "Program Cancelled")]
+        ("sam@example.com", "[DocketHall] Program Cancelled"), ("kim@example.com", "[DocketHall] Program Cancelled")]
 
 
 def test_a_program_nobody_joined_is_cancelled_without_a_question(admin_client):

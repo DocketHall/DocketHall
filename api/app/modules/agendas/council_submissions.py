@@ -195,7 +195,7 @@ def create_council_submission(
             proposer_email = (erow["email"] or "").strip() if erow else ""
         send_notification_email(
             "agendas_council_submission",
-            f"[DocketHall] New Council Submission: {title}",
+            f"New Council Submission: {title}",
             f"{user['username']} submitted a proposed agenda item: {title}.",
             link_path="/app#agendas/queue",
             conn=conn,
@@ -204,7 +204,7 @@ def create_council_submission(
         if proposer_email:
             send_direct_email(
                 [proposer_email],
-                f"[DocketHall] Agenda Item Proposal Received: {title}",
+                f"Agenda Item Proposal Received: {title}",
                 f"Your proposed agenda item '{title}' has been submitted and is waiting for the clerk's review. "
                 "You do not need to do anything now. We will email you when it is decided.",
                 link_path="/app#council",

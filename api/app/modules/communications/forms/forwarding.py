@@ -60,7 +60,7 @@ def _send(conn: Conn, form: Row, recipients: list[str], about: str, text: str) -
     """Queue one message. Returns the status of the answers in it."""
     queued = mail.send_direct_email(
         recipients,
-        f"[DocketHall] Form Submission: {form['title']} ({about})",
+        f"Form Submission: {form['title']} ({about})",
         f"Form: {form['title']}\n{text}",
         link_path=f"/app#forms-manage/{form['id']}/submissions",
         conn=conn,

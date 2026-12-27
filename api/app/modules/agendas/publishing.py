@@ -133,7 +133,7 @@ def _notify_finalized(agenda: dict, user: dict, *, conn: Conn) -> None:
     agenda_id = agenda["id"]
     send_notification_email(
         "agendas_finalized",
-        f"[DocketHall] Agenda Finalized: {agenda['title']}",
+        f"Agenda Finalized: {agenda['title']}",
         f"Agenda '{agenda['title']}' ({agenda['body']}, {in_words(agenda['meeting_date'])}) was finalized by {user['username']}.",
         link_path=f"/app#agendas/{agenda_id}",
         conn=conn,
@@ -141,7 +141,7 @@ def _notify_finalized(agenda: dict, user: dict, *, conn: Conn) -> None:
     )
     announcements.announce(
         conn, _TOPIC, agenda_id,
-        f"[DocketHall] New Meeting Agenda Published: {agenda['title']}",
+        f"New Meeting Agenda Published: {agenda['title']}",
         f"The agenda for {agenda['body']} ({agenda['title']}) has been published.\n\n{_when_and_where(conn, agenda)}",
         link_path=f"/#agendas/{agenda_id}",
     )
@@ -163,7 +163,7 @@ def withdraw_agenda(conn: Conn, agenda: Row, *, title: str, because: Sequence[st
         return
     notify_topic_subscribers(
         _TOPIC,
-        f"[DocketHall] Meeting Agenda Withdrawn: {agenda['title']}",
+        f"Meeting Agenda Withdrawn: {agenda['title']}",
         f"The city has withdrawn the agenda it published for {agenda['body']} ({agenda['title']}). "
         "A corrected agenda is not emailed again: look for it on the city's website. This does not say that the meeting is cancelled: "
         f"contact {city_hall(conn)} to ask.\n\n{_when_and_where(conn, agenda)}",

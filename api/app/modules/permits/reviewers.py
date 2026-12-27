@@ -100,7 +100,7 @@ def send_review_request_email(
         lines.append(f"\nMessage:\n{message}")
     send_direct_email(
         [target_email],
-        f"[DocketHall] Permit {pnum} — Review Requested",
+        f"Permit {pnum} — Review Requested",
         "\n".join(lines),
         link_path=f"/app{staff_permit_link(permit['id'])}",
         conn=conn,

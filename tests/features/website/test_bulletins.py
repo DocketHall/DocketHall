@@ -45,7 +45,7 @@ def test_staff_write_only_to_followers_of_what_they_manage(admin_client, sent, t
     for other in [*TOPICS, "all"]:
         res = agree(clerk, "POST", URL, json=bulletin(other))
         assert res.status_code == (200 if other == topic else 403), f"{other}: {res.text}"
-    assert [m["to"] for m in sent if m["subject"] == "Update"] == [[readers[topic]]]  # not the new clerk's own mail
+    assert [m["to"] for m in sent if m["subject"] == "[DocketHall] Update"] == [[readers[topic]]]  # not the new clerk's own mail
 
 
 def test_a_bulletin_says_how_to_stop_them(admin_client, sent, monkeypatch):

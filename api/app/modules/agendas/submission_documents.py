@@ -150,7 +150,7 @@ def _record_attachment(
     if approval_status == "pending":
         send_notification_email(
             "agendas_council_submission",
-            f"[DocketHall] File Waiting for Approval: {sub_locked['title']}",
+            f"File Waiting for Approval: {sub_locked['title']}",
             f"{user['username']} added the file '{file.filename}' to the accepted proposal '{sub_locked['title']}'. "
             "It is not on the agenda until staff approve it.",
             link_path="/app#agendas/queue",
@@ -335,7 +335,7 @@ def approve_council_submission_document(
             )
             told = email_submitter(
                 conn, locked["submitted_by"],
-                f"[DocketHall] File Approved: {locked['proposal']}",
+                f"File Approved: {locked['proposal']}",
                 f"The file '{locked['filename']}' was approved and added to your agenda item '{locked['proposal']}'.",
                 link_path="/app#council",
             )
@@ -378,7 +378,7 @@ def decline_council_submission_document(
         )
         told = email_submitter(
             conn, row["submitted_by"],
-            f"[DocketHall] File Declined: {row['proposal']}",
+            f"File Declined: {row['proposal']}",
             f"The file '{row['filename']}' was not added to your agenda item '{row['proposal']}'."
             + (f"\n\nReason: {note}" if note else " Ask the clerk if you need to know why."),
             link_path="/app#council",

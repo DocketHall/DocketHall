@@ -193,7 +193,7 @@ def renew_permit(
             )
         send_notification_email(
             "permits_submitted",
-            f"[DocketHall] Renewal Application {final_num} (from {src['permit_number']})",
+            f"Renewal Application {final_num} (from {src['permit_number']})",
             f"Renewal {final_num} ({t_row['name']} — {u_row['name']}) was submitted by {user['username']}.",
             link_path=f"/app{staff_permit_link(new_id)}",
             conn=conn,
@@ -209,7 +209,7 @@ def renew_permit(
             )
             send_direct_email(
                 [applicant_email],
-                f"[DocketHall] Renewal Application Received: {final_num}",
+                f"Renewal Application Received: {final_num}",
                 email_body,
                 link_path=f"/app{own_permit_link(new_id)}",
                 conn=conn,
@@ -452,7 +452,7 @@ def run_recurring_renewals(
             if send_emails and bills_ok and it["email"]:
                 pending_emails.append((
                     it["email"],
-                    f"[DocketHall] Renewal Notice and Bill — {it['reference']}",
+                    f"Renewal Notice and Bill — {it['reference']}",
                     f"Hello {it['entity_name']},\n\n"
                     f"Your {it['category_label']} ({it['reference']}) is due for renewal on {in_words(it['expires_at'])}.\n"
                     f"- Description: {it['description']}\n"

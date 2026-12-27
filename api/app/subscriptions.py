@@ -298,7 +298,7 @@ def _send_confirmation(email: str, subs: list[tuple[int, str, str, bool]], base:
             )
         return bool(send_direct_email(
             [email],
-            "[DocketHall] Confirm Your Public Email Alert Subscription" if pending else "[DocketHall] Your Public Email Alerts",
+            "Confirm Your Public Email Alert Subscription" if pending else "Your Public Email Alerts",
             msg_body,
             conn=conn,
             expires_in=timedelta(hours=_CONFIRM_LINK_HOURS),

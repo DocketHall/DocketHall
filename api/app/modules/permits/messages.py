@@ -94,7 +94,7 @@ def add_permit_message(permit_id: int, body: PermitMessageIn, user: dict, *, req
             own = bool(applicant_email) and applicant_email.lower() == own_address(conn, user["username"]).lower()
             sent = bool(applicant_email) and not own and send_direct_email(
                 [applicant_email],
-                f"[DocketHall] New Message on Permit {permit['permit_number']}",
+                f"New Message on Permit {permit['permit_number']}",
                 f"{staff_name(conn, user['id'])} sent a message about permit {permit['permit_number']} ({permit['property_address']}):\n\n{text}",
                 link_path=f"/app{own_permit_link(permit_id)}",
                 conn=conn,

@@ -86,7 +86,7 @@ def _tell_complainant(conn: Conn, row: Row, text: str) -> bool:
     return bool(
         mail.send_direct_email(
             [email],
-            f"[DocketHall] Update on Complaint {row['complaint_number']}",
+            f"Update on Complaint {row['complaint_number']}",
             f"City staff posted an update regarding complaint {row['complaint_number']}:\n\n{text}\n\nTo reply, {reply}.",
             link_path=complaint_link(row),
             conn=conn,
@@ -97,7 +97,7 @@ def _tell_complainant(conn: Conn, row: Row, text: str) -> bool:
 def _tell_staff(conn: Conn, row: Row, text: str, username: str) -> None:
     send_notification_email(
         "complaints_submitted",
-        f"[DocketHall] Resident Reply on Complaint {row['complaint_number']}",
+        f"Resident Reply on Complaint {row['complaint_number']}",
         f"The complainant posted a reply on complaint {row['complaint_number']}:\n\n{text}",
         link_path=f"/app{staff_complaint_link(row['id'])}",
         conn=conn,

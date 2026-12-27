@@ -45,7 +45,7 @@ def ask_to_confirm(res: dict, link: str, *, conn: Conn) -> bool:
     """Send the link that proves the address. False when no message could be sent."""
     return bool(send_direct_email(
         [res["requester_email"]],
-        f"[DocketHall] Confirm Your Reservation Request: {res['reservation_number']}",
+        f"Confirm Your Reservation Request: {res['reservation_number']}",
         f"Someone used this address to ask to reserve {res['facility_name']} on {reservation_when(res)} (Fee: {shown_fee(res['fee_amount'])}).\n\n"
         f"To send the request to city staff, open this link and press Confirm: {link}\n\n"
         f"The date is not held until you confirm. The link expires in {CONFIRM_LINK_HOURS} hours. "
@@ -60,7 +60,7 @@ def tell_staff(res: dict, *, actor: str, conn: Conn) -> None:
     )
     send_notification_email(
         "calendar_reservation_requested",
-        f"[DocketHall] New Facility Reservation Request {res['reservation_number']}: {res['facility_name']}",
+        f"New Facility Reservation Request {res['reservation_number']}: {res['facility_name']}",
         f"{res['requester_name']} requested to reserve {res['facility_name']} on {reservation_when(res)} "
         f"(Fee: {shown_fee(res['fee_amount'])}).{unverified}",
         link_path="/app#calendar-manage",
@@ -72,7 +72,7 @@ def tell_staff(res: dict, *, actor: str, conn: Conn) -> None:
 def say_received(res: dict, *, conn: Conn) -> None:
     send_direct_email(
         [res["requester_email"]],
-        f"[DocketHall] Reservation Request Received: {res['reservation_number']}",
+        f"Reservation Request Received: {res['reservation_number']}",
         f"We received your request ({res['reservation_number']}) to reserve {res['facility_name']} on {reservation_when(res)} "
         f"(Fee: {shown_fee(res['fee_amount'])}). City staff will review and confirm your reservation.",
         link_path=facility_path(res["facility_id"], res["facility_name"]),
@@ -131,7 +131,7 @@ def tell_new_status(res: dict, *, message: str = "", conn: Conn) -> bool:
     """Email the renter, with what staff wrote to them. False when no message could be sent. Staff notes never go in here."""
     return bool(send_direct_email(
         [res["requester_email"]],
-        f"[DocketHall] Reservation {res['reservation_number']} {words_for('reservation_status', res['status'])}",
+        f"Reservation {res['reservation_number']} {words_for('reservation_status', res['status'])}",
         f"Your reservation ({res['reservation_number']}) for {res['facility_name']} on {reservation_when(res)} "
         f"{_WHAT_HAPPENED[res['status']]}."
         + _fee_line(res)
