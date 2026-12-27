@@ -16,6 +16,7 @@
  */
 
 import DataTable from '../../../core/DataTable.jsx';
+import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 import { STANDARD_TIERED_BRACKETS } from './constants.js';
 import BracketRow from './BracketRow.jsx';
@@ -30,7 +31,7 @@ function withNewBracket(brackets: ValuationBracket[]) {
 }
 
 export default function ValuationBracketsCard({ vm }: { vm: CatalogAdmin }) {
-  const { handleSaveBrackets, settingsError, settings, setSettings } = vm;
+  const { savingBrackets, handleSaveBrackets, settingsError, settings, setSettings } = vm;
   return (
     <div className="card">
       <form onSubmit={handleSaveBrackets}>
@@ -83,7 +84,7 @@ export default function ValuationBracketsCard({ vm }: { vm: CatalogAdmin }) {
             </tbody>
           </DataTable>
         </div>
-        <button type="submit" className="btn primary">Save Valuation Brackets</button>
+        <BusyButton type="submit" className="btn primary" busy={savingBrackets}>{savingBrackets ? 'Saving…' : 'Save Valuation Brackets'}</BusyButton>
       </form>
     </div>
   );

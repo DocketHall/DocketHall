@@ -16,7 +16,8 @@
  */
 
 import React, { useState } from 'react';
-import type { FormEvent } from 'react';
+import { useSubmit } from '../useSubmit.js';
+import BusyButton from '../BusyButton.jsx';
 import type { SessionUser, Setter } from '../componentTypes.js';
 import ModalDialog from '../ModalDialog.jsx';
 import ModalHeader from '../ModalHeader.jsx';
@@ -75,8 +76,7 @@ function PasswordFields({ me, curPw, setCurPw, newPw, setNewPw, confirmPw, setCo
 export default function PasswordDialog(props: PasswordDialogProps) {
   const { me, onFirstChange, setMe, setPwOpen, curPw, setCurPw, newPw, setNewPw, confirmPw, setConfirmPw, pwMsg, setPwMsg } = props;
 
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
+  const [updating, submit] = useSubmit(async () => {
     setPwMsg({ text: '', isError: true });
     if (newPw !== confirmPw) {
       setPwMsg({ text: 'New passwords do not match.', isError: true });
@@ -94,7 +94,7 @@ export default function PasswordDialog(props: PasswordDialogProps) {
     } catch (err) {
       setPwMsg({ text: (err as Error).message, isError: true }); // api() throws errors
     }
-  };
+  });
 
   const close = onFirstChange ? undefined : () => setPwOpen(false);
   const signOut = async () => {
@@ -114,7 +114,7 @@ export default function PasswordDialog(props: PasswordDialogProps) {
         <div className="modal-footer">
           <CloseDialogButton />
           {onFirstChange && <button type="button" className="btn" onClick={signOut}>Sign Out</button>}
-          <button type="submit" className="btn primary">Update Password</button>
+          <BusyButton type="submit" className="btn primary" busy={updating}>{updating ? 'Updating…' : 'Update Password'}</BusyButton>
         </div>
       </form>
       </div>

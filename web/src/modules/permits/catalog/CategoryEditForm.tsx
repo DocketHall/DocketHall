@@ -16,12 +16,13 @@
  */
 
 import FormError from '../../../core/FormError.jsx';
+import BusyButton from '../../../core/BusyButton.jsx';
 import { PERMIT_FIELD_OPTIONS } from './constants.js';
 import type { PermitCategory } from './usePermitCategory.js';
 import WordOptions from '../../../core/WordOptions.jsx';
 
 export default function CategoryEditForm({ vm }: { vm: PermitCategory }) {
-  const { saveCat, categoryError, catName, setCatName, catKind, setCatKind, catExp, setCatExp, catDesc, setCatDesc, catPricingMode, setCatPricingMode, catBaseFee, setCatBaseFee, catSurcharge, setCatSurcharge, catAutoIssue, setCatAutoIssue, catRequiresAsBuilt, setCatRequiresAsBuilt, catAsBuiltRole, setCatAsBuiltRole, catAsBuiltReqText, setCatAsBuiltReqText, permitType, catReqFields, setCatReqFields, setEditingCat } = vm;
+  const { savingCat, saveCat, categoryError, catName, setCatName, catKind, setCatKind, catExp, setCatExp, catDesc, setCatDesc, catPricingMode, setCatPricingMode, catBaseFee, setCatBaseFee, catSurcharge, setCatSurcharge, catAutoIssue, setCatAutoIssue, catRequiresAsBuilt, setCatRequiresAsBuilt, catAsBuiltRole, setCatAsBuiltRole, catAsBuiltReqText, setCatAsBuiltReqText, permitType, catReqFields, setCatReqFields, setEditingCat } = vm;
   return (
     <form onSubmit={saveCat} className="stack">
       <FormError error={categoryError} />
@@ -118,7 +119,7 @@ export default function CategoryEditForm({ vm }: { vm: PermitCategory }) {
         </div>
       </div>
       <div className="actions">
-        <button type="submit" className="btn sm primary">Save Category Settings</button>
+        <BusyButton type="submit" className="btn sm primary" busy={savingCat}>{savingCat ? 'Saving…' : 'Save Category Settings'}</BusyButton>
         <button type="button" className="btn sm" onClick={() => setEditingCat(false)}>Cancel</button>
       </div>
     </form>

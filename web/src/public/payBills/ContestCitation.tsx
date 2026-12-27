@@ -163,7 +163,7 @@ export default function ContestCitation({ bill, verify, me = null, onClose, onCo
       </fieldset>
       <FormError error={error} />
       <div className="form-actions">
-        <button type="submit" className="btn primary">Continue</button>
+        <BusyButton type="submit" className="btn primary" busy={false}>Continue</BusyButton>
         <button type="button" className="btn" onClick={onClose}>Cancel</button>
       </div>
     </form>

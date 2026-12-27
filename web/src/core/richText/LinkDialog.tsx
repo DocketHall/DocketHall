@@ -16,6 +16,7 @@
  */
 
 import React, { useState } from 'react';
+import BusyButton from '../BusyButton.jsx';
 import type { FormEvent } from 'react';
 import type { ApplyEdit } from '../componentTypes.js';
 import ModalDialog from '../ModalDialog.jsx';
@@ -89,7 +90,7 @@ export default function LinkDialog({ fieldId, initialText, applyEdit, onClose }:
           {linkErr && <div role="alert" className="error-msg gap-below-sm">{linkErr}</div>}
           <div className="actions actions-end gap-above-sm">
             <CloseDialogButton />
-            <button type="submit" className="btn primary">Insert Link</button>
+            <BusyButton type="submit" className="btn primary" busy={false}>Insert Link</BusyButton>
           </div>
         </form>
       </div>

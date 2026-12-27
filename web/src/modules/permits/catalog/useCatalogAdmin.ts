@@ -16,13 +16,13 @@
  */
 
 import { useCallback, useRef, useState } from 'react';
+import { useSubmit } from '../../../core/useSubmit.js';
 import { api } from '../../../core/api.js';
 import { useToast } from '../../../core/toast.jsx';
 import { useUrlTab } from '../../../core/useUrlTab.js';
 import { usePageTitle } from '../../../core/pageTitle.js';
 import { useLoad } from '../../../core/useLoad.js';
 import { PERMIT_ADMIN_TABS } from './constants.js';
-import type { FormEvent } from 'react';
 import type { Catalog, PermitType, PermitUse, PortalSettings } from '../detailTypes.js';
 
 export type CatalogAdmin = ReturnType<typeof useCatalogAdmin>;
@@ -87,20 +87,13 @@ export function useCatalogAdmin(initialTab?: string) {
     }
   };
 
-  const handleSaveSettings = async (e: FormEvent) => {
-    e.preventDefault();
-    await saveSettings('Portal settings saved.');
-  };
-
-  const handleSaveBrackets = async (e: FormEvent) => {
-    e.preventDefault();
-    await saveSettings('Valuation fee brackets saved.');
-  };
+  const [savingSettings, handleSaveSettings] = useSubmit(() => saveSettings('Portal settings saved.'));
+  const [savingBrackets, handleSaveBrackets] = useSubmit(() => saveSettings('Valuation fee brackets saved.'));
 
   const [tab, setTab] = useUrlTab('preferences-permits', PERMIT_ADMIN_TABS, 'catalog', initialTab);
 
   const titles: Record<string, string> = { catalog: 'Catalog', portal: 'Portal Settings', notifications: 'Notifications' };
   usePageTitle(titles[tab]);
 
-  return { showToast, settingsLoadedRef, loadCatalog, saveSettings, handleSaveSettings, handleSaveBrackets, settings, setSettings, types, setTypes, uses, setUses, newTypeName, setNewTypeName, newTypeKind, setNewTypeKind, newTypeExpRule, setNewTypeExpRule, expandSignal, setExpandSignal, msg, setMsg, loadError, loadFirst, typeError, setTypeError, settingsError, setSettingsError, tab, setTab };
+  return { showToast, settingsLoadedRef, loadCatalog, savingSettings, handleSaveSettings, savingBrackets, handleSaveBrackets, settings, setSettings, types, setTypes, uses, setUses, newTypeName, setNewTypeName, newTypeKind, setNewTypeKind, newTypeExpRule, setNewTypeExpRule, expandSignal, setExpandSignal, msg, setMsg, loadError, loadFirst, typeError, setTypeError, settingsError, setSettingsError, tab, setTab };
 }

@@ -16,40 +16,42 @@
  */
 
 import { api } from '../../../core/api.js';
+import { useSubmit } from '../../../core/useSubmit.js';
+import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 import type { PermitCategory } from './usePermitCategory.js';
 
 export default function NewPermitItemForm({ vm }: { vm: PermitCategory }) {
   const { newItemName, setItemError, permitType, newItemFee, newItemGl, newItemCoi, newItemPlans, newItemSurvey, uses, setNewItemName, setNewItemFee, setNewItemGl, onReload, itemError, setNewItemCoi, setNewItemPlans, setNewItemSurvey } = vm;
+  const [adding, addItem] = useSubmit(async () => {
+    if (!newItemName.trim()) return;
+    setItemError(null);
+    try {
+      await api('/api/permits/admin/uses', {
+        method: 'POST',
+        body: JSON.stringify({
+          permit_type_id: permitType.id,
+          name: newItemName.trim(),
+          fee_amount: newItemFee.trim(),
+          gl_account_code: newItemGl.trim(),
+          requires_coi: newItemCoi,
+          requires_plans: newItemPlans,
+          requires_survey: newItemSurvey,
+          sort_order: uses.length + 1,
+        }),
+      });
+      setNewItemName('');
+      setNewItemFee('');
+      setNewItemGl('');
+      await onReload();
+    } catch (err) {
+      setItemError(err);
+    }
+  });
   return (
     <form
       className="row divided"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        if (!newItemName.trim()) return;
-        setItemError(null);
-        try {
-          await api('/api/permits/admin/uses', {
-            method: 'POST',
-            body: JSON.stringify({
-              permit_type_id: permitType.id,
-              name: newItemName.trim(),
-              fee_amount: newItemFee.trim(),
-              gl_account_code: newItemGl.trim(),
-              requires_coi: newItemCoi,
-              requires_plans: newItemPlans,
-              requires_survey: newItemSurvey,
-              sort_order: uses.length + 1,
-            }),
-          });
-          setNewItemName('');
-          setNewItemFee('');
-          setNewItemGl('');
-          await onReload();
-        } catch (err) {
-          setItemError(err);
-        }
-      }}
+      onSubmit={addItem}
     >
       <FormError error={itemError} />
       <label className="labelled-field">
@@ -89,7 +91,7 @@ export default function NewPermitItemForm({ vm }: { vm: PermitCategory }) {
         <input type="checkbox" checked={newItemSurvey} onChange={(e) => setNewItemSurvey(e.target.checked)} />
         Survey
       </label>
-      <button type="submit" className="btn sm primary">Add Item</button>
+      <BusyButton type="submit" className="btn sm primary" busy={adding}>{adding ? 'Adding…' : 'Add Item'}</BusyButton>
     </form>
   );
 }

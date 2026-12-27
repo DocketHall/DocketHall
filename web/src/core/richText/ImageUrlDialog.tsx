@@ -16,6 +16,7 @@
  */
 
 import React, { useState } from 'react';
+import BusyButton from '../BusyButton.jsx';
 import type { FormEvent } from 'react';
 import ModalDialog from '../ModalDialog.jsx';
 import CloseDialogButton from '../CloseDialogButton.jsx';
@@ -86,7 +87,7 @@ export default function ImageUrlDialog({ fieldId, onInsert, onClose }: ImageUrlD
           {imageUrlErr && <div role="alert" className="error-msg gap-below-sm">{imageUrlErr}</div>}
           <div className="actions actions-end gap-above-sm">
             <CloseDialogButton />
-            <button type="submit" className="btn primary">Insert Image</button>
+            <BusyButton type="submit" className="btn primary" busy={false}>Insert Image</BusyButton>
           </div>
         </form>
       </div>

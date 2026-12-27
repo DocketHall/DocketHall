@@ -17,11 +17,12 @@
 
 
 import React, { useState } from 'react';
+import { useSubmit } from '../../../core/useSubmit.js';
+import BusyButton from '../../../core/BusyButton.jsx';
 import { api } from '../../../core/api.js';
 import FormError from '../../../core/FormError.jsx';
 import { useUnsavedChanges } from '../../../core/unsavedChanges.js';
 import { flattenTreeSections } from '../codeHelpers.jsx';
-import type { FormEvent } from 'react';
 import type { ShowToast } from '../../../core/toast.jsx';
 import type { CodeChapter } from '../types.js';
 
@@ -45,8 +46,7 @@ export function useAddSectionForm({ within, newSecChapId, setNewSecChapId, loadC
   const [newSecTitle, setNewSecTitle] = useState('');
   useUnsavedChanges(Boolean(newSecNum.trim() || newSecTitle.trim()), { within });
 
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
+  const [adding, handleSubmit] = useSubmit(async () => {
     setAddSectionError(null);
     setAddWarnings([]);
     try {
@@ -66,7 +66,7 @@ export function useAddSectionForm({ within, newSecChapId, setNewSecChapId, loadC
     } catch (err) {
       setAddSectionError(err);
     }
-  };
+  });
 
   return {
     addSectionError,
@@ -79,6 +79,7 @@ export function useAddSectionForm({ within, newSecChapId, setNewSecChapId, loadC
     setNewSecNum,
     newSecTitle,
     setNewSecTitle,
+    adding,
     handleSubmit,
   };
 }
@@ -97,6 +98,7 @@ export default function AddSectionForm({ form, allChapters }: { form: SectionAdd
     setNewSecNum,
     newSecTitle,
     setNewSecTitle,
+    adding,
     handleSubmit,
   } = form;
   const selectedAddChapter = allChapters.find((c) => String(c.id) === String(newSecChapId));
@@ -106,7 +108,6 @@ export default function AddSectionForm({ form, allChapters }: { form: SectionAdd
     <form
       className="row row-end"
       data-no-unsaved
-     
       onSubmit={handleSubmit}
     >
       <FormError error={addSectionError} />
@@ -140,7 +141,7 @@ export default function AddSectionForm({ form, allChapters }: { form: SectionAdd
         <label htmlFor="codificationadminpage-new-section-title">New Section Title (required)</label>
         <input id="codificationadminpage-new-section-title" required placeholder="e.g. Stormwater Runoff" name="title" value={newSecTitle} onChange={(e) => setNewSecTitle(e.target.value)} />
       </div>
-      <button type="submit" className="btn sm primary">Add Section</button>
+      <BusyButton type="submit" className="btn sm primary" busy={adding}>{adding ? 'Adding…' : 'Add Section'}</BusyButton>
     </form>
   );
 }

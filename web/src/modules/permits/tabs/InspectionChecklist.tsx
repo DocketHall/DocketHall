@@ -16,6 +16,8 @@
  */
 
 import RowTextBox from '../../../core/RowTextBox.jsx';
+import { useSubmit } from '../../../core/useSubmit.js';
+import BusyButton from '../../../core/BusyButton.jsx';
 import React from 'react';
 import { api, formatSize } from '../../../core/api.js';
 import { useToast } from '../../../core/toast.jsx';
@@ -33,6 +35,13 @@ export default function InspectionChecklist({
   newCheckItem: string; setNewCheckItem: (item: string) => void; busy: boolean; setBusy: (busy: boolean) => void; onUpdated: (permit: PermitDetail) => void;
 }) {
   const showToast = useToast();
+  const [adding, addItem] = useSubmit(async () => {
+    if (!newCheckItem.trim()) return;
+    await patchInspection(ins, {
+      checklist: [...cl, { item: newCheckItem.trim(), status: 'pending', note: '' }],
+    }, { checklist: cl });
+    setNewCheckItem('');
+  });
 
   return (
     <tr>
@@ -82,14 +91,7 @@ export default function InspectionChecklist({
         {isManager && (
           <form
             className="row"
-            onSubmit={async (e) => {
-              e.preventDefault();
-              if (!newCheckItem.trim()) return;
-              await patchInspection(ins, {
-                checklist: [...cl, { item: newCheckItem.trim(), status: 'pending', note: '' }],
-              }, { checklist: cl });
-              setNewCheckItem('');
-            }}
+            onSubmit={addItem}
           >
             <label className="labelled-field">
               <span>Add custom checklist item</span>
@@ -99,7 +101,7 @@ export default function InspectionChecklist({
                 onChange={(e) => setNewCheckItem(e.target.value)}
               />
             </label>
-            <button type="submit" className="btn sm" aria-label={`Add Item to ${ins.inspection_type || 'inspection'} checklist`}>+ Add Item</button>
+            <BusyButton type="submit" className="btn sm" busy={adding} aria-label={`Add Item to ${ins.inspection_type || 'inspection'} checklist`}>+ Add Item</BusyButton>
           </form>
         )}
         <div className="divided stack-md">

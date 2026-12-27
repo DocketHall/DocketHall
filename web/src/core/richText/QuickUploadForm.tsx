@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import BusyButton from '../BusyButton.jsx';
 import type { GalleryPicker } from '../componentTypes.js';
 import FileInput from '../FileInput.jsx';
 
@@ -55,9 +56,9 @@ export default function QuickUploadForm({ fieldId, picker }: { fieldId: string; 
         />
       </div>
       {quickErr && <div role="alert" className="text-error help-text">{quickErr}</div>}
-      <button type="submit" className="btn sm primary" disabled={quickBusy}>
+      <BusyButton type="submit" className="btn sm primary" busy={quickBusy}>
         {quickBusy ? 'Uploading…' : 'Upload & Insert'}
-      </button>
+      </BusyButton>
     </form>
   );
 }

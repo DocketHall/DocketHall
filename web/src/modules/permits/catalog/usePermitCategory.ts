@@ -16,11 +16,11 @@
  */
 
 import { useEffect, useState } from 'react';
+import { useSubmit } from '../../../core/useSubmit.js';
 import { amountError } from '../../../core/amountFields.js';
 import { api } from '../../../core/api.js';
 import { changedFields } from '../../../core/formFields.js';
 import { centsToAmount, readCents } from '../../../core/money.js';
-import type { FormEvent } from 'react';
 import type { ChecklistDocument, PermitType, PermitUse, ShowToast } from '../detailTypes.js';
 
 /** A permit item as its row is being edited, with money as typed. */
@@ -124,8 +124,7 @@ export function usePermitCategory({ permitType, uses, onReload, showToast, expan
     setEditingCat(true);
   };
 
-  const saveCat = async (e: FormEvent) => {
-    e.preventDefault();
+  const [savingCat, saveCat] = useSubmit(async () => {
     setCategoryError(null);
     if (!catName.trim()) return;
     const fees = { base_fee_cents: readCents(catBaseFee), state_surcharge_cents: readCents(catSurcharge) || 0 };
@@ -159,7 +158,7 @@ export function usePermitCategory({ permitType, uses, onReload, showToast, expan
     } catch (err) {
       setCategoryError(err);
     }
-  };
+  });
 
-  return { permitType, uses, onReload, showToast, startEditCat, saveCat, itemError, setItemError, categoryError, setCategoryError, expanded, setExpanded, editingCat, setEditingCat, catName, setCatName, catDesc, setCatDesc, catKind, setCatKind, catExp, setCatExp, catReqFields, setCatReqFields, catPricingMode, setCatPricingMode, catBaseFee, setCatBaseFee, catSurcharge, setCatSurcharge, catAutoIssue, setCatAutoIssue, catRequiresAsBuilt, setCatRequiresAsBuilt, catAsBuiltReqText, setCatAsBuiltReqText, catAsBuiltRole, setCatAsBuiltRole, editingUseId, setEditingUseId, useDraft, setUseDraft, newItemName, setNewItemName, newItemFee, setNewItemFee, newItemGl, setNewItemGl, newItemCoi, setNewItemCoi, newItemPlans, setNewItemPlans, newItemSurvey, setNewItemSurvey };
+  return { permitType, uses, onReload, showToast, startEditCat, savingCat, saveCat, itemError, setItemError, categoryError, setCategoryError, expanded, setExpanded, editingCat, setEditingCat, catName, setCatName, catDesc, setCatDesc, catKind, setCatKind, catExp, setCatExp, catReqFields, setCatReqFields, catPricingMode, setCatPricingMode, catBaseFee, setCatBaseFee, catSurcharge, setCatSurcharge, catAutoIssue, setCatAutoIssue, catRequiresAsBuilt, setCatRequiresAsBuilt, catAsBuiltReqText, setCatAsBuiltReqText, catAsBuiltRole, setCatAsBuiltRole, editingUseId, setEditingUseId, useDraft, setUseDraft, newItemName, setNewItemName, newItemFee, setNewItemFee, newItemGl, setNewItemGl, newItemCoi, setNewItemCoi, newItemPlans, setNewItemPlans, newItemSurvey, setNewItemSurvey };
 }

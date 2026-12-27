@@ -16,12 +16,36 @@
  */
 
 import { api } from '../../../core/api.js';
+import { useSubmit } from '../../../core/useSubmit.js';
+import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 import PermitCategoryCard from './PermitCategoryCard.jsx';
 import type { CatalogAdmin } from './useCatalogAdmin.js';
 
 export default function PermitCategoriesCard({ vm }: { vm: CatalogAdmin }) {
   const { setExpandSignal, newTypeName, setTypeError, types, newTypeKind, newTypeExpRule, setNewTypeName, loadCatalog, typeError, setNewTypeKind, setNewTypeExpRule, uses, showToast, expandSignal } = vm;
+  const [adding, addCategory] = useSubmit(async () => {
+    setTypeError(null);
+    if (!newTypeName.trim()) {
+      setTypeError({ message: 'Type a name for the new category.', detail: [{ loc: ['name'], msg: 'Type a name for the new category.' }] });
+      return;
+    }
+    try {
+      await api('/api/permits/admin/types', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: newTypeName.trim(),
+          sort_order: types.length + 1,
+          kind: newTypeKind,
+          expiration_rule: newTypeExpRule,
+        }),
+      });
+      setNewTypeName('');
+      await loadCatalog();
+    } catch (err) {
+      setTypeError(err);
+    }
+  });
   return (
     <div className="card">
       <div className="between card-heading">
@@ -42,29 +66,7 @@ export default function PermitCategoriesCard({ vm }: { vm: CatalogAdmin }) {
 
       <form
         className="row ruled gap-below"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          setTypeError(null);
-          if (!newTypeName.trim()) {
-            setTypeError({ message: 'Type a name for the new category.', detail: [{ loc: ['name'], msg: 'Type a name for the new category.' }] });
-            return;
-          }
-          try {
-            await api('/api/permits/admin/types', {
-              method: 'POST',
-              body: JSON.stringify({
-                name: newTypeName.trim(),
-                sort_order: types.length + 1,
-                kind: newTypeKind,
-                expiration_rule: newTypeExpRule,
-              }),
-            });
-            setNewTypeName('');
-            await loadCatalog();
-          } catch (err) {
-            setTypeError(err);
-          }
-        }}
+        onSubmit={addCategory}
       >
         <FormError error={typeError} />
         <div className="field field-wide">
@@ -93,7 +95,7 @@ export default function PermitCategoriesCard({ vm }: { vm: CatalogAdmin }) {
             <option value="one_year">1 Year (365 days)</option>
           </select>
         </div>
-        <button type="submit" className="btn sm primary">+ Add Category</button>
+        <BusyButton type="submit" className="btn sm primary" busy={adding}>{adding ? 'Adding…' : '+ Add Category'}</BusyButton>
       </form>
 
       {types.map((t) => (

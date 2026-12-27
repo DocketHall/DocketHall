@@ -16,7 +16,7 @@
  */
 
 import { useEffect, useRef, useState } from 'react';
-import type React from 'react';
+import { useSubmit } from '../../core/useSubmit.js';
 import { api, holdSignInRedirect } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import { useUnsavedChanges } from '../../core/unsavedChanges.js';
@@ -42,8 +42,7 @@ export function useArchiveForms({ reminderDays, onRefreshBackupBanner, onRestore
     setDays(String(reminderDays ?? 0));
   }, [reminderDays]);
 
-  const handleReminderSave = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const [savingReminder, handleReminderSave] = useSubmit(async () => {
     const num = Number(days || 0);
     setFormError('reminder', null);
     try {
@@ -56,10 +55,9 @@ export function useArchiveForms({ reminderDays, onRefreshBackupBanner, onRestore
     } catch (err) {
       setFormError('reminder', err);
     }
-  };
+  });
 
-  const handleRestore = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const [restoring, handleRestore] = useSubmit(async () => {
     const file = fileRef.current?.files?.[0];
     if (!file) return;
     setFormError('restore', null);
@@ -90,9 +88,9 @@ export function useArchiveForms({ reminderDays, onRefreshBackupBanner, onRestore
     } finally {
       release();
     }
-  };
+  });
 
-  return { days, setDays, msg, missing, reenter, fileRef, passwordRef, handleReminderSave, handleRestore };
+  return { days, setDays, msg, missing, reenter, fileRef, passwordRef, savingReminder, handleReminderSave, restoring, handleRestore };
 }
 
 export type ArchiveForms = ReturnType<typeof useArchiveForms>;

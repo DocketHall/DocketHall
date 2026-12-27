@@ -83,9 +83,20 @@ const SPOKEN_CODE = {
   message: 'A screen reader would say the code. Use inWords() from core/words.js.',
 };
 
+const SUBMIT_BUTTON = [
+  {
+    selector: "JSXOpeningElement[name.name='button']:has(> JSXAttribute[name.name='type'][value.value='submit'])",
+    message: 'A second press would send the form again. Use BusyButton with the `busy` of core/useSubmit.js.',
+  },
+  {
+    selector: "JSXOpeningElement[name.name='BusyButton']:has(> JSXAttribute[name.name='type'][value.value='submit']):not(:has(> JSXAttribute[name.name='busy']))",
+    message: 'Give it the `busy` of core/useSubmit.js, or busy={false} where nothing is sent to the server.',
+  },
+];
+
 /** The files that own what the others may not write for themselves. */
-const OWNERS = ['src/core/safeUrl.{js,ts}', 'src/core/FilterChips.tsx', 'src/core/{ModalHeader,ModalDialog,ConfirmDialog,ReauthDialog}.tsx'];
-const ONE_OWNER = [...NEVER, HTTP_REGEX, ...COUNTED_FILTERS, ...CODE_WORDS, ...OWN_CLOCK, ...QUESTIONS, ...BY_ROLE, ROW_COPIES, ...DIALOG_CLOSE, SPOKEN_CODE];
+const OWNERS = ['src/core/safeUrl.{js,ts}', 'src/core/{FilterChips,SearchForm}.tsx', 'src/core/{ModalHeader,ModalDialog,ConfirmDialog,ReauthDialog}.tsx'];
+const ONE_OWNER = [...NEVER, HTTP_REGEX, ...COUNTED_FILTERS, ...CODE_WORDS, ...OWN_CLOCK, ...QUESTIONS, ...BY_ROLE, ROW_COPIES, ...DIALOG_CLOSE, SPOKEN_CODE, ...SUBMIT_BUTTON];
 
 export default [
   { ignores: ['dist/**', 'node_modules/**', 'scripts/**'] },

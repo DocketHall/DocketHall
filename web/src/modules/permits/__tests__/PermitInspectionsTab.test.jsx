@@ -191,7 +191,7 @@ describe('the field checklist', () => {
   it('adds an item', async () => {
     await show({ [`PATCH ${INSPECTIONS}/1`]: patched });
     click(/^Checklist/);
-    click('Add Item to Framing checklist');
+    await act(async () => click('Add Item to Framing checklist'));
     expect(mockApi).not.toHaveBeenCalled();
     type('Add custom checklist item', ' Straps ');
     click('Add Item to Framing checklist');

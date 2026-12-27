@@ -17,6 +17,8 @@
 
 import { changedFields } from '../../../core/formFields.js';
 import React, { useCallback, useState } from 'react';
+import { useSubmit } from '../../../core/useSubmit.js';
+import BusyButton from '../../../core/BusyButton.jsx';
 import { api } from '../../../core/api.js';
 import LoadError from '../../../core/LoadError.jsx';
 import { announce } from '../../../core/announce.js';
@@ -53,6 +55,41 @@ export default function DocumentTemplatesCard() {
   }, []);
   const { loading, loadError: loadErr, reload: load } = useLoad(fetchTemplates, 'The templates could not be loaded.');
 
+  const [saving, saveTemplate] = useSubmit(async () => {
+    if (!editing) return;
+    setErr('');
+    setMsg('');
+    try {
+      const opened = editing.original;
+      await api(`/api/agendas/doc-templates/${editing.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(changedFields(templatePayload(editing), templatePayload(opened))),
+        opened,
+      });
+      setEditing(null);
+      setMsg(`Saved "${editing.name}".`);
+      await load();
+    } catch (error) {
+      // What a failed request or upload throws is an Error.
+      setErr(error as Error);
+    }
+  });
+  const [creating, createTemplate] = useSubmit(async () => {
+    setCreateErr(null);
+    setMsg('');
+    try {
+      await api('/api/agendas/doc-templates', {
+        method: 'POST',
+        body: JSON.stringify({ name: newName.trim(), doc_kind: newKind, body_template: newBody }),
+      });
+      setNewName('');
+      setNewBody('');
+      setMsg('Created document template.');
+      await load();
+    } catch (error) {
+      setCreateErr(error as Error);
+    }
+  });
   return (
     <div className="card">
       <h2>Document Templates (Resolutions &amp; Ordinances)</h2>
@@ -68,25 +105,7 @@ export default function DocumentTemplatesCard() {
             <div key={t.id} className="surface box-pad">
               {editing?.id === t.id ? (
                 <form
-                  onSubmit={async (e) => {
-                    e.preventDefault();
-                    setErr('');
-                    setMsg('');
-                    try {
-                      const opened = editing.original;
-                      await api(`/api/agendas/doc-templates/${t.id}`, {
-                        method: 'PATCH',
-                        body: JSON.stringify(changedFields(templatePayload(editing), templatePayload(opened))),
-                        opened,
-                      });
-                      setEditing(null);
-                      setMsg(`Saved "${editing.name}".`);
-                      await load();
-                    } catch (error) {
-                      // What a failed request or upload throws is an Error.
-                      setErr(error as Error);
-                    }
-                  }}
+                  onSubmit={saveTemplate}
                 >
                   <h3 ref={editHeadingRef} tabIndex={-1} className="block-title">Edit {t.name}</h3>
                   <div className="row gap-below">
@@ -106,7 +125,7 @@ export default function DocumentTemplatesCard() {
                     <textarea id="agendaprefspage-template-body" rows={6} required value={editing.body_template} onChange={(e) => setEditing({ ...editing, body_template: e.target.value })} />
                   </div>
                   <div className="actions">
-                    <button type="submit" className="btn sm primary">Save Template</button>
+                    <BusyButton type="submit" className="btn sm primary" busy={saving}>{saving ? 'Saving…' : 'Save Template'}</BusyButton>
                     <button type="button" className="btn sm" onClick={() => setEditing(null)}>Cancel</button>
                   </div>
                   <FormError error={err} fields={{ name: 'agendaprefspage-name', doc_kind: 'agendaprefspage-kind', body_template: 'agendaprefspage-template-body' }} />
@@ -148,23 +167,7 @@ export default function DocumentTemplatesCard() {
         <summary className="strong">+ Create New Document Template</summary>
         <form
           className="gap-above-sm"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            setCreateErr(null);
-            setMsg('');
-            try {
-              await api('/api/agendas/doc-templates', {
-                method: 'POST',
-                body: JSON.stringify({ name: newName.trim(), doc_kind: newKind, body_template: newBody }),
-              });
-              setNewName('');
-              setNewBody('');
-              setMsg('Created document template.');
-              await load();
-            } catch (error) {
-              setCreateErr(error as Error);
-            }
-          }}
+          onSubmit={createTemplate}
         >
           <div className="row gap-below">
             <div className="field field-main">
@@ -182,7 +185,7 @@ export default function DocumentTemplatesCard() {
             <label htmlFor="agendaprefspage-template-body-2">Template Body (required)</label>
             <textarea id="agendaprefspage-template-body-2" rows={5} required placeholder="WHEREAS, ..." value={newBody} onChange={(e) => setNewBody(e.target.value)} />
           </div>
-          <button type="submit" className="btn sm primary">Create Template</button>
+          <BusyButton type="submit" className="btn sm primary" busy={creating}>{creating ? 'Creating…' : 'Create Template'}</BusyButton>
           <FormError error={createErr} fields={{ name: 'agendaprefspage-template-name', doc_kind: 'agendaprefspage-kind-2', body_template: 'agendaprefspage-template-body-2' }} />
         </form>
       </details>

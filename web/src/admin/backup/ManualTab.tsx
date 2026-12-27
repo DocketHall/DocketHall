@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import BusyButton from '../../core/BusyButton.jsx';
 import LiveStatus from '../../core/LiveStatus.jsx';
 import { downloadBackupArchive } from '../../core/api.js';
 import FormError from '../../core/FormError.jsx';
@@ -34,7 +35,7 @@ interface ManualTabProps {
 }
 
 export default function ManualTab({ isManagedLocked, archive, formErrors, onRefreshBackupBanner, refreshAfterJob }: ManualTabProps) {
-  const { days, setDays, msg, missing, reenter, fileRef, passwordRef, handleReminderSave, handleRestore } = archive;
+  const { days, setDays, msg, missing, reenter, fileRef, passwordRef, savingReminder, handleReminderSave, restoring, handleRestore } = archive;
   const showToast = useToast();
   return (
   <div className="card">
@@ -73,7 +74,7 @@ export default function ManualTab({ isManagedLocked, archive, formErrors, onRefr
           onChange={(e) => setDays(e.target.value)}
         />
       </div>
-      <button type="submit" className="btn sm">Save Reminder</button>
+      <BusyButton type="submit" className="btn sm" busy={savingReminder}>{savingReminder ? 'Saving…' : 'Save Reminder'}</BusyButton>
     </form>
     {!isManagedLocked && (
       <form id="backup-restore-form" className="row" onSubmit={handleRestore}>
@@ -86,7 +87,7 @@ export default function ManualTab({ isManagedLocked, archive, formErrors, onRefr
           <label htmlFor="backup-import-password">Archive Password (if encrypted)</label>
           <input id="backup-import-password" ref={passwordRef} type="password" autoComplete="new-password" maxLength={256} />
         </div>
-        <button type="submit" className="btn danger">Restore Archive</button>
+        <BusyButton type="submit" className="btn danger" busy={restoring}>{restoring ? 'Restoring…' : 'Restore Archive'}</BusyButton>
       </form>
     )}
     <LiveStatus id="backup-msg" className="ok-msg">{msg}</LiveStatus>

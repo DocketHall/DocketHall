@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import RequiredMark from '../../core/RequiredMark.jsx';
 import AccessSummary from './AccessSummary.jsx';
@@ -34,7 +35,7 @@ interface AddUserTabProps {
 export default function AddUserTab({ form, groupedPerms, permissionsCatalog }: AddUserTabProps) {
   const {
     role, setRole, newPerms, positions, typePermissions, position, setPosition,
-    customOpen, setCustomOpen, err, choosePosition, toggleNewPerm, handleCreate,
+    customOpen, setCustomOpen, err, choosePosition, toggleNewPerm, creating, handleCreate,
   } = form;
   return (
     <div className="card" data-no-unsaved>
@@ -70,7 +71,7 @@ export default function AddUserTab({ form, groupedPerms, permissionsCatalog }: A
         </div>
         <NewUserPermissions groupedPerms={groupedPerms} newPerms={newPerms} toggleNewPerm={toggleNewPerm} />
       </details>
-      <button type="submit" form="add-user-form" className="btn primary gap-above">Create User</button>
+      <BusyButton type="submit" form="add-user-form" className="btn primary gap-above" busy={creating}>{creating ? 'Creating…' : 'Create User'}</BusyButton>
     </div>
   );
 }
