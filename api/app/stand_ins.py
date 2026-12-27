@@ -12,7 +12,6 @@
 #
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
-"""The one rule for the shape of a username that is not an email address."""
 """The names that logs and records carry where no account did something, or where nobody may learn which one did.
 
 No account may be called so, and one from before this rule is never taken for the one a record names.

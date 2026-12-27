@@ -152,7 +152,9 @@ def test_a_stored_signed_file_stays_as_it_is(admin_client):
     assert sql("SELECT count(*) FROM pdf_original_versions")[0] == 0
 
 
-@pytest.mark.parametrize(("limit", "message"), [(100, "Stored PDF exceeds"), (len(titled("")), "repaired file would not be")])
+@pytest.mark.parametrize(("limit", "message"), [(100, "Stored PDF exceeds"), (len(titled("")), "repaired file would not be")],
+                         # The size of the file differs a little each time, and every worker must give the test the same name.
+                         ids=["stored", "repaired"])
 def test_a_stored_file_too_large_to_repair_is_refused_without_a_question(admin_client, monkeypatch, limit, message):
     number = ok(agree(admin_client, "POST", "/api/notices", json={"title": "Agreement", "body": "Text"}), 201)["id"]
     ok(agree(admin_client, "POST", f"/api/notices/{number}/attachment", files={"file": ("a.pdf", titled(""), "application/pdf")},
