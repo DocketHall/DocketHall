@@ -96,6 +96,15 @@ MODULE = CivicModule(
                 {"section": "utilities-manage/ledger", "label": "Statements & Ledger", "permission": "utilities.manage"},
             ],
         },
+        {
+            "id": "utilities-resident",
+            "label": "Utility Bills",
+            "section_title": "Member",
+            "items": [
+                {"section": "my-account/bills", "label": "My Bills & Citations", "icon": "utilities"},
+                {"section": "utilities-pay", "label": "Pay Utility Bill", "icon": "utilities", "href": "/utilities"},
+            ],
+        },
     ],
     rate_limits=[
         ("POST", "/api/utilities/accounts/apply", 15, 300),

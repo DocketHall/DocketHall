@@ -41,7 +41,7 @@ export default function AccountSections({ tab, user, data, parts, onNavigate }: 
         <own.Card key={moduleId} user={user} items={(data[own.list] || []) as never[] /* the module's card knows its rows */} />
       ))}
 
-      {(tab === 'all' || tab === 'bills') && <AccountBillsCard user={user} bills={data.bills || []} />}
+      {(tab === 'all' || tab === 'bills') && <AccountBillsCard user={user} bills={data.bills || []} enabledModules={data.enabled_modules} />}
 
       {(tab === 'all' || tab === 'forms') && <FormsAndAlertsCard user={user} parts={parts} data={data} />}
 

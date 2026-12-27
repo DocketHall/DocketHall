@@ -30,6 +30,14 @@ def _day(value: datetime) -> str:
     return long_date(value)
 
 
+def _order_href(row: dict) -> str:
+    if not row["has_page"]:
+        return ""
+    if row["status"] == "awaiting_payment":
+        return unpaid_order_path(row["order_number"], row["link_name"], row["name"])
+    return f"/reserve/{period_link_name(row['link_name'], row['name'])}"
+
+
 def account_items(page: AccountPage) -> list[AccountItem]:
     """Spots reserved with this account's address: paid for, or kept until they are paid for or confirmed."""
     if not page.email:
@@ -43,9 +51,31 @@ def account_items(page: AccountPage) -> list[AccountItem]:
             detail += f" Pay {format_cents(r['total_cents'])} by {_day(r['hold_expires_at'].astimezone(tz))}."
         elif r["status"] == "held":
             detail += f" To keep it, open the link we emailed you by {time_of_day(r['hold_expires_at'].astimezone(tz))}."
-        # The page closes with the season.
-        href = f"/reserve/{period_link_name(r['link_name'], r['name'])}" if r["has_page"] else ""
-        if href and r["status"] == "awaiting_payment":
-            href = unpaid_order_path(r["order_number"], r["link_name"], r["name"])
-        items.append(AccountItem(r["name"], detail, r["status"], href, "spot_status"))
+        items.append(AccountItem(r["name"], detail, r["status"], _order_href(r), "spot_status"))
     return items
+
+
+def account_orders(page: AccountPage) -> list[dict]:
+    """Structured spot reservation orders for the My Account Spot Rentals tab."""
+    if not page.email:
+        return []
+    tz = city_timezone(page.conn)
+    return [
+        {
+            "id": r["id"],
+            "order_number": r["order_number"],
+            "name": r["name"],
+            "spots": r["spots"],
+            "starts_at": r["starts_at"].astimezone(tz).isoformat(),
+            "ends_at": r["ends_at"].astimezone(tz).isoformat(),
+            "total_cents": r["total_cents"],
+            "status": r["status"],
+            "hold_expires_at": r["hold_expires_at"].astimezone(tz).isoformat() if r["hold_expires_at"] else None,
+            "href": _order_href(r),
+        }
+        for r in queries.orders_of_buyer(page.conn, page.email, page.limit, page.offset)
+    ]
+
+
+def order_totals(orders: list[dict]) -> dict[str, int]:
+    return {"spot_orders": len(orders)}

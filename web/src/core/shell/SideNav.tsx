@@ -109,7 +109,7 @@ export default function SideNav(props: SideNavProps) {
         <div className="ruled gap-below-sm">
           <NavLink
             section="my-account"
-            active={activeSection === 'my-account' && hash.split('?')[0] !== 'my-account/contractor'}
+            active={activeSection === 'my-account' && !hash.split('?')[0].startsWith('my-account/')}
             navigate={navigate}
           >
             <ServiceIcon id="account" size={15} />

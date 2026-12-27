@@ -53,11 +53,13 @@ class NavItem(TypedDict):
     # The staff screen it opens: its address after "/app/".
     section: str
     label: str
-    permission: str
+    permission: NotRequired[str]
     # The switch it is hidden with.
     feature: NotRequired[str]
     icon: NotRequired[str]
     badge: NotRequired[str]
+    # Optional public address (e.g. "/reserve") when the item opens outside "/app/".
+    href: NotRequired[str]
 
 
 class NavGroup(TypedDict):

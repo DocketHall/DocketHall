@@ -28,8 +28,10 @@ export default {
     { label: 'Facility Bookings', value: counts.reservations, detail: 'By account email', tab: 'reservations' },
   ],
   tab: { id: 'reservations', label: 'Reservations', list: 'reservations', Card: AccountCard },
+  links: () => [{ label: 'Reserve Facility / Program →', href: '/reserve' }],
+  manages: 'facility reservations & programs',
   matches: 'facility reservations',
-  shortcut: { label: 'Reserve Facility', href: '/reserve' },
+  shortcut: { label: 'Reserve & Rent', href: '/reserve' },
   unpaid: ({ reservations = [] }: { reservations?: AccountReservation[] }) => reservations
     .filter((r) => r.payment_status === 'unpaid' && ['approved', 'confirmed'].includes(r.status) && hasPayableFee(r.fee_amount))
     .map((r) => ({

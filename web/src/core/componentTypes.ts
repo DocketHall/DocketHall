@@ -73,7 +73,7 @@ export interface AccountPart {
   tab?: { id: string; label: string; list: string; Card: ComponentType<AccountCardProps> };
   page?: { id: string; label: string; title: string; text: string; Page: ComponentType<{ userEmail: string }> };
   forms?: { list: string; Card: ComponentType<AccountCardProps> };
-  links?: (data: AccountData) => { to: string; label: string }[];
+  links?: (data: AccountData) => { to?: string; href?: string; label: string }[];
   manages?: string;
   tiles?: (data: AccountData) => { label: string; value?: number; detail: string; to?: string; tab?: string }[];
   shortcut?: { href: string; label: string };
@@ -91,6 +91,7 @@ export interface NavItem {
   label: string;
   icon?: string;
   badge?: string;
+  href?: string;
 }
 
 /** A module's entries in the workspace menu. */

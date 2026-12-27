@@ -48,6 +48,14 @@ MODULE = CivicModule(
                 {"section": "citations-manage/reconciliation", "label": "GL Reconciliation", "permission": "citations.manage"},
             ],
         },
+        {
+            "id": "citations-resident",
+            "label": "Citations",
+            "section_title": "Member",
+            "items": [
+                {"section": "citations-pay", "label": "Pay / Contest Citation", "icon": "citations", "href": "/citations"},
+            ],
+        },
     ],
     rate_limits=[("POST", "/api/payments/public/bills/contest", 20, 60)],
     public=PublicSite(cards=(PublicCard("citations"),)),

@@ -25,6 +25,7 @@ interface NavLinkProps {
   navigate: Navigate;
   active?: boolean;
   title?: string;
+  href?: string;
   children: ReactNode;
 }
 
@@ -35,7 +36,16 @@ export const opensElsewhere = (e: MouseEvent) => e.metaKey || e.ctrlKey || e.shi
  * An entry of the workspace menu. It is a real link, so it can be opened in a new tab; an
  * ordinary click moves within the workspace, which first asks about unsaved changes.
  */
-export default function NavLink({ section, navigate, active = false, title, children }: NavLinkProps) {
+export default function NavLink({ section, navigate, active = false, title, href, children }: NavLinkProps) {
+  if (href) {
+    return (
+      <a href={href} className="nav-link" title={title}>
+        {children}
+        <span aria-hidden="true" className="muted small-text">↗</span>
+        <span className="sr-only"> (public site)</span>
+      </a>
+    );
+  }
   return (
     <a
       href={`/app/${section}`}

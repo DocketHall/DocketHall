@@ -24,18 +24,24 @@ import { formatCents } from '../money.js';
 import { statusBadge } from './statusBadge.jsx';
 import { inWords } from '../words.js';
 
-export default function AccountBillsCard({ user, bills }: { user: AccountUser; bills: AccountBill[] }) {
+export default function AccountBillsCard({ user, bills, enabledModules = [] }: { user: AccountUser; bills: AccountBill[]; enabledModules?: string[] }) {
   return (
     <div className="card">
       <div className="cluster-between">
         <h2 className="flush-top">My Utility Bills, Citations &amp; Fees ({bills.length})</h2>
-        <a className="btn sm" href="/pay">Look Up by Account / Citation # →</a>
+        <div className="cluster">
+          {enabledModules.includes('utilities') && <a className="btn sm" href="/utilities">Pay Utility Bill →</a>}
+          {enabledModules.includes('citations') && <a className="btn sm" href="/citations">Pay / Contest Citation →</a>}
+          <a className="btn sm" href="/pay">Look Up by Account / Citation # →</a>
+        </div>
       </div>
       {bills.length === 0 ? (
         <p className="muted">
-          {user.email
-            ? `No utility bills or citations matched to ${user.email}.`
-            : 'Add an email address above to link utility bills and citations, or look up by account/citation # on the public portal.'}
+          {!user.email
+            ? 'Add an email address above to link utility bills and citations, or look up by account/citation # on the public portal.'
+            : !user.email_verified
+              ? `Verify ${user.email} above to automatically link utility bills and citations, or look up by account/citation # now.`
+              : `No utility bills or citations matched to ${user.email}. You can also look up by account/citation # using the links above.`}
         </p>
       ) : (
         <div role="region" aria-label="My Utility Bills, Citations & Fees" tabIndex={0} className="scroll-x">

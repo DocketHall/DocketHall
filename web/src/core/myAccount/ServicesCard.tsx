@@ -31,14 +31,16 @@ export default function ServicesCard({ parts, data, onNavigate }: ServicesCardPr
   return (
     <div className="card cluster-between">
       <div>
-        <h2 className="card-title">Applications &amp; Requests</h2>
+        <h2 className="card-title">Applications, Reservations &amp; Services</h2>
         <p className="muted subtitle">
-          Manage {LISTED.format(parts.map((part) => part.manages))} on their own pages.
+          Manage {LISTED.format(parts.map((part) => part.manages))} here or on their own pages.
         </p>
       </div>
       <div className="cluster">
         {parts.flatMap((part) => part.links(data)).map((link) => (
-          <button key={link.to} type="button" className="btn sm" onClick={() => onNavigate(link.to)}>{link.label}</button>
+          link.href
+            ? <a key={link.label} className="btn sm" href={link.href}>{link.label}</a>
+            : <button key={link.to || link.label} type="button" className="btn sm" onClick={() => onNavigate(link.to!)}>{link.label}</button>
         ))}
       </div>
     </div>
