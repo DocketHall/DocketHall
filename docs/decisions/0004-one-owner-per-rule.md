@@ -27,7 +27,7 @@ A rule is written once, on the server where that is possible, and everything els
 | Which passwords people may choose | `api/app/auth/passwords.py`, `validate_password_strength` |
 | What a phone number and an email address look like | `Phone`, `ListedPhone` (one the city publishes) and `Email` in `api/app/bounded_types.py` |
 | Text that must be there is not only spaces | `RequiredText` in `api/app/bounded_types.py`; `REQUIRED` in `api/app/field_errors.py` where the need depends on something else |
-| Which files an upload takes, how large they may be, and what is said about others | the kinds in `api/app/storage/file_types.py`, read by `read_upload`. They reach the browser with `/api/branding`, and `FileInput`, `FileButton` and `useSizeCheck` use them |
+| Which files an upload takes, how large they may be, and what is said about others | the kinds in `api/app/storage/file_types.py`, read by `read_upload`. They reach the browser with `/api/branding`, and `FileInput`, `FileButton` and `useFileCheck` use them |
 | That a form needs an email address or a phone number, and the length of each | `require_contact` in `api/app/field_errors.py`, `Email` and `Phone` in `api/app/bounded_types.py`; the browser has the sentence and lengths in `web/src/core/contactLimits.ts` |
 | Names and numbers of which a city has only one, whatever the capitals | an index made by a `OneOfEach` migration (`api/app/unique_names.py`), which a restore of an older backup repeats |
 | Reading a typed date or time, and an end that is before its start | `api/app/dates.py`; `require_day_on_show` in `api/app/civic_time.py` for what is shown until a day |
@@ -62,7 +62,7 @@ A rule is written once, on the server where that is possible, and everything els
 | What a permit charges, received and still asks for | `permit_fee_totals` in `api/app/modules/permits/fees.py` |
 | What a bill still asks for, and which statuses are open | `api/app/payments/bill_status.py` |
 | What a permit, a renewal or a renewal bill costs today | `catalog_price` in `api/app/modules/permits/value_fees.py`; one bill or one application asks for it, `renewal_bills.py` |
-| Whether a permit's fee text is an amount or a description | `quoted_fee_cents` in `api/app/modules/permits/fees.py` |
+| Whether a permit's fee text is an amount or a description | `quoted_fee_cents` in `api/app/modules/permits/fees.py`. New ones are amounts (`require_listed_fee`); words have a field of their own, `fee_note` |
 | The price of a rental | `compute_reservation_fee` in `api/app/modules/reservations/reservation_rules.py`; the form's copy is tested with the same file, `tests/fixtures/rental_prices.json` |
 | That the lines of a bill add up to its total | `check_line_items` in `api/app/payments/bill_fields.py` |
 | Whether a permit is paid, in words | `payment_text` in `api/app/modules/permits/fees.py`, sent to the browser with the permit |
@@ -71,6 +71,9 @@ A rule is written once, on the server where that is possible, and everything els
 | Billed, collected and outstanding in the accounting report | Whoever keeps the record, as a `LedgerLine` (`api/app/payable.py`); the report only adds up |
 | One question for one action: where the server asks, the screen does not | `tests/rules/test_questions.py` finds a screen that does |
 | Asking before a saved key, password or secret is replaced or cleared | `api/app/saved_secrets.py` |
+| A number with its noun: "1 bill", "2 bills" | `counted` in `api/app/words.py`; in the browser `web/src/core/words.ts` |
+| That an address names a record that is not there | `NotFoundNote`, and `missing` from `useDetailFromUrl`, in `web/src/core/` |
+| Starting the review of a permit | `review_started` in `api/app/modules/permits/status_changes.py` |
 | What waits for a person, and how many | `notifications.pending_action_items`; the web app keeps one copy in `core/actionItems.ts` |
 | A filter that shows a number, and the rows it leaves | `core/filterChoices.ts` and `core/FilterChips.tsx` |
 | Words for a stored code, such as a status | `api/app/words.py`; the web app has a copy, `core/words.json`, which a test compares with it |

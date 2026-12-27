@@ -30,6 +30,7 @@ from .licensing_staff import require_licensing_staff
 from .notices import refuse_repeat
 from .queries import _COMP_COLS
 from ...dates import in_words
+from ...words import counted
 
 router = APIRouter()
 
@@ -71,7 +72,7 @@ def _send_reminders(reminders: list[tuple[str, str, str]], *, whom: str, limit: 
         email_is_on = mail.is_set_up(conn)
     if addressed and email_is_on:
         ask_first(
-            limit, f"Email a reminder to {len(addressed)} {whom} now?",
+            limit, f"Email a reminder to {counted(len(addressed), whom)} now?",
             because=f"Due as well, but without an email address: {skipped}." if skipped else "", button="Send Reminders",
         )
         refuse_repeat(limit, "These reminders were")
@@ -113,9 +114,9 @@ def send_contractor_renewal_reminders(
     require_not_demo_mode("Sending contractor renewal reminders")
     done = _send_reminders(
         [_contractor_reminder(c) for c in _contractors_to_remind()],
-        whom="contractor(s)", limit="permits_contractor_reminders", link_path="/app/my-account/contractor",
+        whom="contractor", limit="permits_contractor_reminders", link_path="/app/my-account/contractor",
     )
-    record_audit(user["username"], "permits.contractor_reminders", "contractor_licenses", "bulk", f"Sent {done['sent_count']} contractor reminder(s)")
+    record_audit(user["username"], "permits.contractor_reminders", "contractor_licenses", "bulk", f"Sent {counted(done['sent_count'], 'contractor reminder')}")
     return done
 
 
@@ -127,7 +128,7 @@ def send_compliance_program_reminders(
     require_not_demo_mode("Sending compliance program reminders")
     done = _send_reminders(
         [_program_reminder(p) for p in _programs_to_remind()],
-        whom="local agent(s)", limit="permits_compliance_reminders", link_path="/directory",
+        whom="local agent", limit="permits_compliance_reminders", link_path="/directory",
     )
-    record_audit(user["username"], "permits.compliance_reminders", "recurring_compliance_programs", "bulk", f"Sent {done['sent_count']} compliance reminder(s)")
+    record_audit(user["username"], "permits.compliance_reminders", "recurring_compliance_programs", "bulk", f"Sent {counted(done['sent_count'], 'compliance reminder')}")
     return done

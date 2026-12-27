@@ -27,6 +27,7 @@ from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
 from ...db import pool
 from ...storage import CODE_IMPORT
+from ...words import counted
 from ...storage.reading import undo_codes_in_name
 from .import_matching import resolve_target_chapter
 from .import_reading import (
@@ -136,7 +137,7 @@ async def import_code_pdfs(
                 "codification.import_pdfs",
                 "code_chapters",
                 target_chapter_id if target_chapter_id is not None else "all",
-                f"Imported {read.files_processed} PDF(s): created={stats['sections_created']}, updated={stats['sections_updated']}",
+                f"Imported {counted(read.files_processed, 'PDF')}: created={stats['sections_created']}, updated={stats['sections_updated']}",
                 conn=conn,
             )
         return _committed(read, stats)
@@ -214,7 +215,7 @@ def _import_urls_worker(body: ImportUrlsIn, user: dict) -> dict:
             "codification.import_urls",
             "code_chapters",
             body.target_chapter_id if body.target_chapter_id is not None else "all",
-            f"Imported {read.files_processed} URL PDF(s): created={stats['sections_created']}, updated={stats['sections_updated']}",
+            f"Imported {counted(read.files_processed, 'URL PDF')}: created={stats['sections_created']}, updated={stats['sections_updated']}",
             conn=conn,
         )
     return _committed(read, stats)

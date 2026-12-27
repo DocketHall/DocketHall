@@ -17,6 +17,7 @@
 
 import { useEffect, useRef } from 'react';
 import { announce } from './announce.js';
+import { counted } from './words.js';
 
 /**
  * Speak a result count after the visitor changes a search or filter (WCAG 4.1.3).
@@ -37,6 +38,6 @@ export function useResultAnnouncement(filterKey: string, message: string | null 
 }
 
 /** "1 meeting found", "3 meetings found". */
-export function countFound(n: number, one: string, many = `${one}s`) {
-  return `${n} ${n === 1 ? one : many} found`;
+export function countFound(n: number, one: string, many?: string) {
+  return `${counted(n, one, many)} found`;
 }

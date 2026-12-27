@@ -36,6 +36,7 @@ from .restore import open_encrypted, restore_archive
 from .spool import SPOOL_PREFIX, spool_dir
 from ..ask_first import ask_first
 from ..storage import BACKUP_ARCHIVE
+from ..words import counted
 
 
 router = APIRouter()
@@ -85,7 +86,7 @@ def update_backup_settings(body: BackupSettingsIn, admin: dict = Depends(require
         "backup.settings_updated",
         "backup",
         "settings",
-        f"Updated backup reminder interval to {body.reminder_days} day(s)",
+        f"Updated backup reminder interval to {counted(body.reminder_days, 'day')}",
     )
     return status
 

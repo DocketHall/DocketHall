@@ -43,6 +43,7 @@ from .stored_files import original_bytes, repaired_from
 from .stored_source import current_source, stored_source_key, validate_source_type
 from .web_versions import LANGUAGE_RE, TableHeaderCheck, is_unedited_conversion, require_edited
 from ..ask_first import ask_first
+from ..words import counted
 
 router = APIRouter(prefix="/api/pdf", tags=["pdf"])
 
@@ -355,7 +356,7 @@ def _require_content_handled(existing: Row, resolved_gaps: list[str]) -> None:
     if tables.missing:
         raise HTTPException(
             status_code=400,
-            detail=f"{tables.missing} table(s) in the web version have no header cells. Change the header cells to <th> and save.",
+            detail=f"{counted(tables.missing, 'table in the web version has', 'tables in the web version have')} no header cells. Change the header cells to <th> and save.",
         )
 
 
@@ -387,7 +388,7 @@ def approve_companion(
         require_edited(conn, existing, st, source_id)
         _require_content_handled(existing, body.resolved_gaps)
         if existing["gaps"]:
-            checklist_notes.append(f"Confirmed {len(existing['gaps'])} item(s) that did not convert were handled")
+            checklist_notes.append(f"Confirmed {counted(len(existing['gaps']), 'item')} that did not convert as handled")
         merged_notes = list(existing["review_notes"]) if isinstance(existing["review_notes"], list) else []
         merged_notes.extend(_dated(conn, checklist_notes))
         merged_notes = merged_notes[-_MAX_NOTES:]

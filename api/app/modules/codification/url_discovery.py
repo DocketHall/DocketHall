@@ -41,6 +41,7 @@ from .schema import (
 from ...auth import config as auth_config
 from ... import external_search, http_client
 from ...untrusted_text import storable_text
+from ...words import counted
 import logging
 import urllib.request
 
@@ -227,7 +228,7 @@ def unpack_pdf_zip(raw: bytes, zip_name: str, warnings: list[str]) -> list[tuple
     if not_pdfs:
         names = ", ".join(not_pdfs[:_MAX_NAMES_LISTED])
         more = f" and {len(not_pdfs) - _MAX_NAMES_LISTED} more" if len(not_pdfs) > _MAX_NAMES_LISTED else ""
-        warnings.append(f"{zip_name}: {len(not_pdfs)} file(s) skipped (only PDF files can be imported): {names}{more}")
+        warnings.append(f"{zip_name}: {counted(len(not_pdfs), 'file')} skipped (only PDF files can be imported): {names}{more}")
     return out
 
 
@@ -248,7 +249,7 @@ class DiscoverUrlsIn(BaseModel):
 def _within_limits(items: list[dict], warnings: list[str]) -> list[dict]:
     usable = [it for it in items if len(it["url"]) <= _MAX_ITEM_URL_CHARS]
     if len(usable) < len(items):
-        warnings.append(f"Skipped {len(items) - len(usable)} link(s) with an address over {_MAX_ITEM_URL_CHARS} characters")
+        warnings.append(f"Skipped {counted(len(items) - len(usable), 'link')} with an address over {_MAX_ITEM_URL_CHARS} characters")
     if len(usable) > _MAX_DISCOVERED_ITEMS:
         warnings.append(f"Showing the first {_MAX_DISCOVERED_ITEMS} of {len(usable)} PDF links")
     return usable[:_MAX_DISCOVERED_ITEMS]
@@ -274,7 +275,7 @@ def _public_links(items: list[dict], found_on_page: set[str], warnings: list[str
             kind = "discovered" if it["url"] in found_on_page else "or invalid"
             warnings.append(f"Skipped disallowed {kind} URL: {it['url']}")
     if unchecked:
-        warnings.append(f"Skipped {unchecked} link(s) because looking up their websites took too long. Try fewer at a time.")
+        warnings.append(f"Skipped {counted(unchecked, 'link')} because looking up their websites took too long. Try fewer at a time.")
     return public
 
 

@@ -49,7 +49,7 @@ TOOLS: list[AssistantTool] = [
         parameters={
             "type": "OBJECT",
             "properties": {
-                "query": {"type": "STRING", "description": "Search keyword(s)"},
+                "query": {"type": "STRING", "description": "Search keywords"},
             },
             "required": ["query"],
         },

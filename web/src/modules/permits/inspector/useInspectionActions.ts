@@ -22,6 +22,7 @@ import { downscaleImageFile, isConnectionError, dataUrlToBlob } from './storage.
 import type { ChangeEvent } from 'react';
 import type { ActiveInspection } from './useActiveInspection.js';
 import type { FieldPhoto, InspectionDraft } from './storage.js';
+import { counted } from '../../../core/words.js';
 
 export type InspectorView = ReturnType<typeof useInspectionActions>;
 
@@ -61,12 +62,12 @@ export function useInspectionActions(state: ActiveInspection) {
         }
       }
       const waiting = added.length - uploaded;
-      if (uploaded > 0) toast(`Uploaded ${uploaded} inspection photo(s)`);
+      if (uploaded > 0) toast(`Uploaded ${counted(uploaded, 'inspection photo')}`);
       if (failure) setFormError(failure);
       if (waiting > 0 && !stored) {
-        setFormError('This device could not store the photo(s). Keep this page open until they have been uploaded.');
+        setFormError('This device could not store the photos. Keep this page open until they have been uploaded.');
       } else if (waiting > 0 && !failure) {
-        toast(`Saved ${waiting} photo(s) on this device for upload`);
+        toast(`Saved ${counted(waiting, 'photo')} on this device for upload`);
       }
     } catch (err) {
       setFormError((err as Error).message || 'The photo could not be read');

@@ -26,6 +26,7 @@ import { announce } from '../../core/announce.js';
 import { replaceUrl } from '../../core/router.js';
 import type { SelectTab } from '../types.js';
 import type { SearchResult } from '../../core/componentTypes.js';
+import { counted } from '../../core/words.js';
 
 const PARAM = 'search';
 
@@ -57,7 +58,7 @@ export default function GlobalSearchBar({ onSelectTab }: { onSelectTab: SelectTa
       const found = Array.isArray(d.results) ? d.results : [];
       setSearched(term);
       setResults(found);
-      announce(`${found.length} search result${found.length === 1 ? '' : 's'}`, { topic: 'results' });
+      announce(counted(found.length, 'search result'), { topic: 'results' });
     } catch (err) {
       setResults(null);
       setHint(`Search is not available right now: ${err instanceof Error ? err.message : undefined}`);

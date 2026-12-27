@@ -56,6 +56,7 @@ from ...money import format_cents, read_cents
 from ...rows import Conn, Row, returned_row
 from ...dates import in_words
 from .links import own_permit_link, staff_permit_link
+from ...words import counted
 
 permit_router = APIRouter()
 router = APIRouter()
@@ -369,7 +370,7 @@ def _ask_before_billing(bills: list[dict], emailed: int) -> None:
         return
     total = sum(read_cents(bill["bill_amount"]) or 0 for bill in bills)
     ask_first(
-        "permits.renewal_bills", f"Create {len(bills)} renewal bill(s) for {format_cents(total)} in all?",
+        "permits.renewal_bills", f"Create {counted(len(bills), 'renewal bill')} for {format_cents(total)} in all?",
         because=f"People emailed a notice of their bill: {emailed}." if emailed else "Nobody is emailed.",
         button="Create Bills",
     )

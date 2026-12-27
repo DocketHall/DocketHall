@@ -18,6 +18,7 @@ import { EMPTY_SETTINGS, outsideRateErrors, settingsPayload } from './constants.
 import type { FormEvent } from 'react';
 import type { useUtilityData } from './useUtilityData.js';
 import type { CsvBatchResult, StatementBatch, Thrown, UtilityBill, UtilitySettings } from '../types.js';
+import { counted } from '../../../core/words.js';
 
 export type UtilityViewModel = ReturnType<typeof useUtilityData> & ReturnType<typeof useUtilityActions>;
 
@@ -68,7 +69,7 @@ export function useUtilityActions(data: ReturnType<typeof useUtilityData>) {
       const failed = data.errors?.length || 0;
       const created = data.new_accounts?.length || 0;
       showToast(
-        `Generated ${data.created_count} utility statements (${data.batch_id})${failed ? `; ${failed} row(s) not billed` : ''}${created ? `; ${created} new account(s) created` : ''}`,
+        `Generated ${counted(data.created_count, 'utility statement')} (${data.batch_id})${failed ? `; ${counted(failed, 'row')} not billed` : ''}${created ? `; ${counted(created, 'new account')} created` : ''}`,
         failed ? 'error' : 'ok',
       );
       if (csvInputRef.current) csvInputRef.current.value = '';
@@ -100,13 +101,13 @@ export function useUtilityActions(data: ReturnType<typeof useUtilityData>) {
           if (res.failed_count || !res.sent_count) break;
         } while (remaining > 0);
       } catch (err) {
-        throw new Error(`${(err as Thrown).message || 'Mail dispatch failed'}${sent ? ` (${sent} statement(s) were mailed first)` : ''}`);
+        throw new Error(`${(err as Thrown).message || 'Mail dispatch failed'}${sent ? ` (${counted(sent, 'statement was', 'statements were')} mailed first)` : ''}`);
       } finally {
         setMailProgress('');
         await loadBatchesAndBills();
       }
       showToast(
-        `Mailed ${sent} statement(s)${failed ? ` (${failed} failed)` : ''}${remaining ? `; ${remaining} not sent yet. Send again to continue.` : ''}`,
+        `Mailed ${counted(sent, 'statement')}${failed ? ` (${failed} failed)` : ''}${remaining ? `; ${remaining} not sent yet. Send again to continue.` : ''}`,
         failed || remaining ? 'error' : 'ok',
       );
     } catch (err) {
@@ -120,7 +121,7 @@ export function useUtilityActions(data: ReturnType<typeof useUtilityData>) {
   const sendEmails = async (url: string) => {
     try {
       const { emailed } = await api<{ emailed: number }>(url, { method: 'POST' });
-      showToast(`Emailed ${emailed} statement(s)`, 'ok');
+      showToast(`Emailed ${counted(emailed, 'statement')}`, 'ok');
     } catch (err) {
       showToast((err as Thrown).message || 'The statements were not emailed', 'error');
     }

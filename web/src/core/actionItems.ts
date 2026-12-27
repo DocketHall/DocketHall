@@ -26,6 +26,7 @@ import { confirmAction } from './ConfirmDialog.jsx';
 import { focusNextAfterRemoval } from './focusNext.js';
 import { focusElement } from './useViewFocus.js';
 import { useToast } from './toast.jsx';
+import { counted } from './words.js';
 
 const POLL_MS = 45000;
 const NOTHING = { items: [] as ActionItem[], more: false, loading: true, loadError: '' };
@@ -133,7 +134,7 @@ export function useActionItems(me: object | null | undefined, fallback: () => HT
   };
 
   const resolveAll = async (shown: ActionItem[], done: () => void) => {
-    const number = shown.length === 1 ? '1 action item' : `${shown.length} action items`;
+    const number = counted(shown.length, 'action item');
     if (!shown.length) return;
     await run('__all__', shown.map((it) => it.key), () => {
       done();

@@ -30,7 +30,7 @@ from ....notification_items import ActionItem, Bell
 from ....rows import Row
 from .models import SubmissionPatch
 from .questions import answer_text, questions_on
-from ....words import words_for
+from ....words import words_for, counted
 
 
 def _answers_in(row: Row) -> dict[str, Any]:
@@ -91,7 +91,7 @@ def as_csv(form_id: int, username: str) -> Response:
             r["submitter_phone"], words_for("form_response_status", r["status"]), *[answer_text(answers.get(q["key"], "")) for q in questions],
         ])
     return csv_download(f"form-{form_id}-submissions.csv", lines, cut_short=cut, log=Downloaded(
-        username, "form.submissions_export", "city_forms", str(form_id), f"Exported {len(rows)} submission(s) CSV for '{form['title']}'",
+        username, "form.submissions_export", "city_forms", str(form_id), f"Exported {counted(len(rows), 'submission')} CSV for '{form['title']}'",
     ))
 
 

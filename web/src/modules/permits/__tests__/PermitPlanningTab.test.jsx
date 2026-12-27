@@ -58,8 +58,8 @@ describe('the statutory review clock', () => {
   };
 
   it.each([
-    ['time left', { started: true, statutory_days: 60, deadline_date: '2026-05-01', days_remaining: 20, urgency: 'ok' }, '60-Day Rule · Due 1 May 2026 · 20 day(s) remaining'],
-    ['a missed deadline', { started: true, statutory_days: 120, deadline_date: '2026-05-01', days_remaining: -4, urgency: 'overdue' }, '120-Day Rule · Due 1 May 2026 · OVERDUE by 4 day(s)'],
+    ['time left', { started: true, statutory_days: 60, deadline_date: '2026-05-01', days_remaining: 20, urgency: 'ok' }, '60-Day Rule · Due 1 May 2026 · 20 days remaining'],
+    ['a missed deadline', { started: true, statutory_days: 120, deadline_date: '2026-05-01', days_remaining: -4, urgency: 'overdue' }, '120-Day Rule · Due 1 May 2026 · OVERDUE by 4 days'],
     ['a decided case', { started: true, statutory_days: 60, deadline_date: '2026-05-01', days_remaining: -4, urgency: 'completed' }, 'Due 1 May 2026 · Decision Completed'],
   ])('shows %s', (_, value, text) => {
     expect(clock(value, true)).toHaveTextContent(text);

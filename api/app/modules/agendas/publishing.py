@@ -22,7 +22,7 @@ from datetime import date, datetime, time, timedelta
 from fastapi import HTTPException
 
 from ... import announcements, webhooks
-from ...ask_first import ask_first, counted
+from ...ask_first import ask_first
 from ...audit import record_audit
 from ...auth.config import is_demo_mode
 from ...civic_time import city_now, city_timezone, city_today, clock_in_words, parse_clock
@@ -39,6 +39,7 @@ from .finality import named_finalized
 from .helpers import load_preferences, log_agenda_event, require_image_descriptions, require_media_accessibility
 from .services import loaded_agenda
 from ...dates import in_words
+from ...words import counted
 
 
 _TOPIC = "agendas"

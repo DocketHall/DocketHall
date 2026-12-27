@@ -24,6 +24,7 @@ import { savedPreview } from './previewContent.js';
 import CloseDialogButton from '../../core/CloseDialogButton.jsx';
 import { useDialog } from '../../core/ModalDialog.jsx';
 import type { PreviewProps } from './types.js';
+import { counted } from '../../core/words.js';
 
 type HeaderProps = PreviewProps & { title: React.ReactNode };
 
@@ -34,7 +35,7 @@ function Heading({ htmlPreview, companion, previewTarget, title }: HeaderProps) 
     <div>
       {title}
       <div className="muted small-text cluster-center">
-        <span>{htmlPreview.page_count} {htmlPreview.page_count === 1 ? 'page' : 'pages'}{htmlPreview.used_ocr ? ' · Text recognized from a scan' : ''}</span>
+        <span>{counted(htmlPreview.page_count, 'page')}{htmlPreview.used_ocr ? ' · Text recognized from a scan' : ''}</span>
         {companion && (
           <Tag tone={COMPANION_BADGES[companion.status] || 'warn'}>
             Web version: {WEB_VERSION_LABELS[companion.status] || companion.status}

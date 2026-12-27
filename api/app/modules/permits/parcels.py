@@ -31,6 +31,7 @@ from ...rows import Row
 from ...writes import insert_row, update_row
 from . import queries
 from .models import ParcelIn, ParcelPatch
+from ...words import counted
 
 router = APIRouter()
 
@@ -128,7 +129,7 @@ def delete_parcel(
             "permit_parcels",
             parcel_pk,
             f"Deleted parcel {row['parcel_id'] or ''} ({row['address'] or ''})".strip()
-            + (f" and {len(survey_keys)} survey record(s)" if survey_keys else ""),
+            + (f" and {counted(len(survey_keys), 'survey record')}" if survey_keys else ""),
             conn=conn,
         )
     # A survey uploaded on a permit shares its file with the permit's document, which stays.

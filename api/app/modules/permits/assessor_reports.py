@@ -31,6 +31,7 @@ from ...pdf.file_names import named_for_title
 from ...rows import Conn
 from .report_common import BAD_DATE, fmt_mdy, get_city_title
 from .report_pdf import render_landscape_table_pdf
+from ...words import counted
 
 router = APIRouter()
 
@@ -106,7 +107,7 @@ def _build_assessor_rows(
 
 
 def _downloaded(user: dict, rows: list[dict], kind: str) -> Downloaded:
-    return Downloaded(user["username"], "permits.report_export", "permits", "assessor", f"Exported the permit log as {kind} ({len(rows)} permit(s))")
+    return Downloaded(user["username"], "permits.report_export", "permits", "assessor", f"Exported the permit log as {kind} ({counted(len(rows), 'permit')})")
 
 
 @router.get("/reports/assessor")

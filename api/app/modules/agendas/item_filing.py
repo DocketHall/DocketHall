@@ -33,6 +33,7 @@ from .finality import is_council_finalized
 from .helpers import get_staff_user, log_agenda_event, touch_agenda
 from .models import AdoptToCodeIn
 from .schema import CopySource, _SAFE_NAME_RE
+from ...words import counted
 
 
 router = APIRouter()
@@ -270,7 +271,7 @@ def archive_agenda_item_to_records(
                 agenda_id,
                 "item_archived_to_records",
                 user["username"],
-                f"Archived '{rec_title}' to Public Records ({rec_cat}, {copied} file(s))",
+                f"Archived '{rec_title}' to Public Records ({rec_cat}, {counted(copied, 'file')})",
             )
             touch_agenda(conn, agenda_id)
     except BaseException:

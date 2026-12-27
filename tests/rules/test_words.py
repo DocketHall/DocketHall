@@ -19,8 +19,10 @@ import ast
 import json
 import re
 
+import pytest
 from app.modules.utilities.mailing import _MAIL_STATUSES
-from app.words import WORDS
+from app.pdf.check_report import named_pages, pages_said
+from app.words import WORDS, counted
 from tests.support.paths import REPO
 
 # Where each list of codes is kept. The words must cover every code that the database allows.
@@ -145,3 +147,56 @@ def test_no_menu_types_the_words_again():
         found += [f"{path.relative_to(web)}: {kind}" for kind, listed in WORDS.items()
                   if len(typed & {(code, words.lower()) for code, words in listed.items()}) > 1]
     assert not found, "Use WordOptions from core/"
+
+
+@pytest.mark.parametrize("said, words", [
+    (counted(0, "bill"), "0 bills"), (counted(1, "bill"), "1 bill"), (counted(1200, "bill"), "1,200 bills"),
+    (counted(1, "page has", "pages have"), "1 page has"), (counted(2, "page has", "pages have"), "2 pages have"),
+    (named_pages([3]), "page 3"), (named_pages([3, 3], "is", "are", word="Page"), "Page 3 is"),
+    (named_pages([2, 5, 6, 7], "is", "are"), "pages 2, 5-7 are"),
+])
+def test_a_number_and_its_noun_fit(said, words):
+    assert said == words
+
+
+# "bill(s)", and an "s" added by hand.
+_UNSURE_PLURAL = re.compile(r"(?<!http)(?<=[A-Za-z])\((?:s|es)\)(?![\w(])")
+_OWN_PLURAL = re.compile(r"""(['"])\1 if [^{}\n]+ else (['"])e?s\2|(['"])e?s\3 if [^{}\n]+ else (['"])\4""")
+
+
+def _texts(source):
+    """The strings of a program that are not descriptions of its code, with their lines."""
+    tree = ast.parse(source)
+    about = {id(node.value) for node in ast.walk(tree) if isinstance(node, ast.Expr)}
+    return [(node.lineno, node.value) for node in ast.walk(tree)
+            if isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in about]
+
+
+def test_the_check_sees_an_unsure_plural():
+    assert _UNSURE_PLURAL.search("3 bill(s)") and _UNSURE_PLURAL.search("2 address(es) left") and not _UNSURE_PLURAL.search("http(s) address")
+    assert _OWN_PLURAL.search("""page{'' if count == 1 else 's'}""") and _OWN_PLURAL.search("""page{'s' if count > 1 else ''}""")
+
+
+def test_no_text_leaves_the_plural_open():
+    """Say `counted(3, "bill")`. A label for one or more things takes the plural."""
+    app, found = REPO / "api/app", []
+    for path in sorted(app.rglob("*.py")):
+        source, name = path.read_text(encoding="utf-8"), path.relative_to(app).as_posix()
+        found += [f"{name}:{line}" for line, text in _texts(source) if _UNSURE_PLURAL.search(text)]
+        if name not in {"words.py", "pdf/check_report.py"}:  # The two owners.
+            found += [f"{name}:{number}" for number, line in enumerate(source.splitlines(), 1) if _OWN_PLURAL.search(line)]
+    for path in sorted(app.rglob("*.md")):
+        found += [f"{path.relative_to(app)}:{number}" for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
+                  if _UNSURE_PLURAL.search(line)]
+    assert not found, "Use counted() from app/words.py"
+
+
+@pytest.mark.parametrize("pages", [[3], [2, 5, 6, 7], [10, 12]])
+def test_the_pages_of_a_sentence_can_be_read_back(pages):
+    """A refused upload names the pages from the detail of the check."""
+    assert pages_said(f"{named_pages(pages, 'is', 'are', word='Page')} almost all picture.") == named_pages(pages)
+    assert pages_said(f"2 images have no description ({named_pages(pages)}).") == named_pages(pages)
+
+
+def test_a_sentence_without_pages_names_none():
+    assert pages_said("Checked all 12 pages; none is an image without text.") == ""

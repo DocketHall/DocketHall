@@ -36,7 +36,7 @@ describe('late fee preview and certified roll', () => {
     mockApi.mockReset();
   });
 
-  it.each([[4, 'Applied late fees to 4 overdue utility bill(s) (2 emailed)'], [0, 'No overdue utility bills need a late fee']])('says what applying late fees did to %s bills', async (applied, said) => {
+  it.each([[4, 'Applied late fees to 4 overdue utility bills (2 emailed)'], [0, 'No overdue utility bills need a late fee']])('says what applying late fees did to %s bills', async (applied, said) => {
     serve({ 'POST /api/utilities/apply-late-fees': { applied, emailed: 2 } });
     render(<ToastProvider><UtilityDelinquencyTab settings={{ late_fee_mode: 'both', late_fee_flat: 15, late_penalty_pct: 5 }} /></ToastProvider>);
     expect(await screen.findByText(/\$15\.00 \+ 5\.00% of unpaid balance/)).toBeInTheDocument();
@@ -62,7 +62,7 @@ describe('late fee preview and certified roll', () => {
     const left = await screen.findByRole('table', { name: 'Accounts without a parcel ID' });
     expect(left).toHaveTextContent('U-2');
     expect(left).not.toHaveTextContent('U-1');
-    fireEvent.click(screen.getByRole('button', { name: 'Certify 1 Account(s)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Certify 1 Account' }));
     expect(await screen.findByText(/Left out, with no parcel ID: U-2/)).toBeInTheDocument();
   });
 
@@ -133,7 +133,7 @@ describe('late fees and tax roll', () => {
       expect(mockApi).toHaveBeenCalledWith('/api/utilities/apply-late-fees', { method: 'POST' });
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Certify 1 Account(s)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Certify 1 Account' }));
     await waitFor(() => {
       expect(mockApi).toHaveBeenCalledWith(
         expect.stringContaining('/api/utilities/tax-certification/certify?year='),

@@ -19,6 +19,7 @@ import React from 'react';
 import TabList from '../../../core/TabList.jsx';
 import { useToast } from '../../../core/toast.jsx';
 import type { GeoFeature } from './mapData.js';
+import { counted } from '../../../core/words.js';
 
 export default function MapToolbar({ mapView, setMapView, mapRegion, setMapRegion, googleOpenUrl, setGeojsonFeatures }: {
   mapView: string; setMapView: (view: string) => void; mapRegion: string; setMapRegion: (region: string) => void;
@@ -72,7 +73,7 @@ export default function MapToolbar({ mapView, setMapView, mapRegion, setMapRegio
                 try {
                   const parsed = JSON.parse(await file.text());
                   setGeojsonFeatures(Array.isArray(parsed.features) ? parsed.features : []);
-                  showToast(`Loaded ${(parsed.features || []).length} GeoJSON parcel feature(s)`, 'ok');
+                  showToast(`Loaded ${counted((parsed.features || []).length, 'GeoJSON parcel feature')}`, 'ok');
                 } catch {
                   showToast('Invalid GeoJSON file', 'error');
                 }

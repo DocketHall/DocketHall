@@ -25,6 +25,7 @@ import type { ChangeEvent, Dispatch, FormEvent, SetStateAction } from 'react';
 import type { PaperSale, SpotAnswers, StaffSpotPeriod } from './types.js';
 import WordOptions from '../../core/WordOptions.jsx';
 import { EMAIL_LENGTH, PHONE_LENGTH } from '../../core/contactLimits.js';
+import { counted } from '../../core/words.js';
 
 /** Records an application brought in on paper, for the spots selected on the diagram. */
 export default function SpotPaperSaleForm({ period, chosen, spotLabels, sale, setSale, answers, setAnswers, saleError, busy, onSubmit }: {
@@ -86,7 +87,7 @@ export default function SpotPaperSaleForm({ period, chosen, spotLabels, sale, se
           <span>The signed application and the payment are both in hand<RequiredMark /></span>
         </label>
         <FormError error={saleError} />
-        <div className="form-actions"><BusyButton type="submit" className="btn primary" busy={busy}>Record {chosen.length} {chosen.length === 1 ? 'spot' : 'spots'}</BusyButton></div>
+        <div className="form-actions"><BusyButton type="submit" className="btn primary" busy={busy}>Record {counted(chosen.length, 'spot')}</BusyButton></div>
       </form>
     </div>
   );

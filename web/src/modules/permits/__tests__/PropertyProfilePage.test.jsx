@@ -362,7 +362,7 @@ describe('property records', () => {
       load('not a map');
       await message('Invalid GeoJSON file');
       load(JSON.stringify({ features: [{ properties: { PIN: 'P-2' }, geometry: { type: 'Polygon', coordinates: [[[0, 0], [1, 0], [1, 1], [0, 0]]] } }] }));
-      await message('Loaded 1 GeoJSON parcel feature(s)');
+      await message('Loaded 1 GeoJSON parcel feature');
       fireEvent.keyDown(screen.getByRole('button', { name: 'Select parcel P-2' }), { key: 'Enter' });
       expect(await opened('2 Oak St')).toBeInTheDocument();
       fireEvent.keyDown(screen.getByRole('button', { name: 'Open parcel P-1 1 Elm St (active permit)' }), { key: 'Enter' });

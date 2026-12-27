@@ -20,6 +20,7 @@ import { NotConfirmed } from '../../../core/http.js';
 import { isConnectionError } from './storage.js';
 import type { InspectionDraft } from './storage.js';
 import type { LoadedQueue } from './useQueueLoading.js';
+import { counted } from '../../../core/words.js';
 
 export type SyncedQueue = ReturnType<typeof useInspectionSync>;
 
@@ -80,7 +81,7 @@ export function useInspectionSync(state: LoadedQueue) {
     setSyncing(false);
     setSyncErrors(errors);
     if (synced > 0) {
-      toast(`Synced ${synced} saved item(s)`);
+      toast(`Synced ${counted(synced, 'saved item')}`);
       loadQueue();
     }
   };

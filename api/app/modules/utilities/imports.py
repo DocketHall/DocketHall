@@ -27,7 +27,7 @@ from psycopg import sql
 from psycopg.types.json import Jsonb
 
 from ...dates import iso_date
-from ...ask_first import ask_first, counted
+from ...ask_first import ask_first
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...email_addresses import checked_email
@@ -46,6 +46,7 @@ from .queries import is_outside_city
 from .rates import OutsideRatesMissing, ZeroRate, late_fee_label, calculate_utility_charges, credit_note, off_typed, rates_note
 from ...money import format_cents, format_dollars, read_cents, read_signed_cents
 from ...rows import Conn, returned_row
+from ...words import counted
 
 
 router = APIRouter()
@@ -491,7 +492,7 @@ async def import_utility_csv(
             "utility_batch",
             result["batch_id"],
             f"Imported {result['created_count']} utility statements in {result['batch_id']}"
-            + (f"; created {len(result['new_accounts'])} new account(s)" if result["new_accounts"] else ""),
+            + (f"; created {counted(len(result['new_accounts']), 'new account')}" if result["new_accounts"] else ""),
         )
         return result
 

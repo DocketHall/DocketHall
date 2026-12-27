@@ -48,6 +48,7 @@ from .paging import cut_page
 from .subscriptions_models import SubscribeOut, TopicsOut
 from .rows import Row, Conn, returned_row
 from .site_settings.contact import city_hall
+from .words import counted
 
 router = APIRouter(prefix="/api/subscriptions", tags=["subscriptions"])
 logger = logging.getLogger(__name__)
@@ -204,7 +205,7 @@ def _queue_topic(conn: Conn, topic: str, module_id: str, subject: str, body: str
             "sms",
             {"phones": phones, "topic": topic, "subject": subject, "message": f"{subject}: {body[:160]}"},
             label=f"subscription:{topic}",
-            recipient=f"{len(phones)} phone number(s)",
+            recipient=counted(len(phones), 'phone number'),
             subject=subject,
             module_id=module_id,
         )
@@ -306,7 +307,7 @@ def _send_confirmation(email: str, subs: list[tuple[int, str, str, bool]], base:
 
 def _subscribe_answer(email: str, count: int, email_sent: bool, held_back: bool) -> str:
     if email_sent:
-        return f"Confirmation email sent to {email} for {count} alert topic(s)."
+        return f"Confirmation email sent to {email} for {counted(count, 'alert topic')}."
     if held_back:
         return (
             f"We already sent several confirmation emails to {email}. "

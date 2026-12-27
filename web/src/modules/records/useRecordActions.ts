@@ -87,7 +87,7 @@ export function useRecordActions({ record, loadRecords, closeDetail, uploadFile,
         await warnPdf(file, showToast);
         applyRecord(await uploadFile(`/api/records/${selected.id}/files`, file, { title: file.name }));
       }
-      showToast('File(s) uploaded', 'ok');
+      showToast('Files uploaded', 'ok');
       await loadRecords();
     } catch (err) {
       showToast((err as Thrown).message || 'Failed to upload file', 'error');

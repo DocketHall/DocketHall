@@ -27,6 +27,7 @@ import PdfExportChecklist from './PdfExportChecklist.jsx';
 import PersonChecks from './PersonChecks.jsx';
 import RequestAccessibleVersionButton from './RequestAccessibleVersionButton.jsx';
 import { useToast } from './toast.jsx';
+import { counted } from './words.js';
 
 /** The answer of an accessibility check (api/app/pdf_accessibility/). */
 interface PdfReport {
@@ -111,7 +112,7 @@ export default function PdfComplianceButton({
               </Tag>
             </div>
             <div className="muted small-text gap-below">
-              <strong>{result.filename || title}</strong> &middot; {result.page_count} {result.page_count === 1 ? 'page' : 'pages'}
+              <strong>{result.filename || title}</strong> &middot; {counted(result.page_count, 'page')}
             </div>
             <p className="small-text gap-below-sm flush-top">
               Automatic checks cannot prove a document is accessible. A person still has to review it.

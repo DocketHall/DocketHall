@@ -33,7 +33,7 @@ from psycopg import sql
 
 from ... import http_client
 from ...answers import PublicAnswer
-from ...ask_first import ask_first, counted
+from ...ask_first import ask_first
 from ...audit import record_audit
 from ...auth.config import is_demo_mode, require_not_demo_mode
 from ...crypto import decrypt_config_secrets, decrypt_secret
@@ -48,6 +48,7 @@ from ...payments.mailing_addresses import split_city_line, unit_line
 from ...tenancy import is_multi_tenant
 from .common import require_utilities_staff
 from ...rows import Conn
+from ...words import counted
 
 
 logger = logging.getLogger(__name__)

@@ -496,7 +496,7 @@ describe('subscribers and bulletins', () => {
     expect(screen.getByLabelText(/^Message/)).toHaveValue('Monday on Elm St.');
     routes[`POST ${path}`] = { queued: true, recipient_count: 14 };
     press('Send Email Bulletin');
-    expect(await screen.findByText('Bulletin queued for 14 subscriber(s).')).toBeInTheDocument();
+    expect(await screen.findByText('Bulletin queued for 14 subscribers.')).toBeInTheDocument();
     expect(sentBody('POST', path)).toEqual({ topic: 'records', subject: 'Hydrant flushing', body: 'Monday on Elm St.', link_path: '/#notices' });
     expect(screen.getByLabelText(/^Subject/)).toHaveValue('');
   });

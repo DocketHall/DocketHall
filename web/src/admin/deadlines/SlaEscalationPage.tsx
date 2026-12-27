@@ -35,6 +35,7 @@ import SlaTabs from './SlaTabs.jsx';
 import LoadError from '../../core/LoadError.jsx';
 import SlaAlertsCard from './SlaAlertsCard.jsx';
 import type { DigestRun, SlaAlerts, SlaRule } from './types.js';
+import { counted } from '../../core/words.js';
 
 const SLA_TABS = ['alerts', 'rules'];
 const SLA_EVENTS = [
@@ -138,7 +139,7 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }: SlaEs
     try {
       const res = await api<DigestRun>('/api/sla/run-digest', { method: 'POST' });
       if (res.sent) {
-        toast(`Escalation digest queued for ${res.recipient_count} recipient(s) (${res.overdue_count} overdue, ${res.warning_count} approaching)`);
+        toast(`Escalation digest queued for ${counted(res.recipient_count, 'recipient')} (${res.overdue_count} overdue, ${res.warning_count} approaching)`);
       } else if (res.overdue_count || res.warning_count) {
         toast(await mailIsSetUp() === false
           ? 'No email was sent, because outgoing email is not set up.'

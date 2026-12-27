@@ -28,7 +28,7 @@ from ..auth.roles import has_permission
 from ..notification_items import ActionItem, Bell, snippet
 from ..pdf import check as pdf_check
 from ..pdf.check import OFFICE_EXTENSIONS, check_office_compliance, problem_in_words
-from ..pdf.check_report import format_page_list
+from ..pdf.check_report import named_pages
 from ..pdf.ocr import scans_with_unread_words
 from ..registry import find_stored_pdf_kind, stored_pdf_kinds
 from ..separate_process import UnreadablePdfError
@@ -162,7 +162,7 @@ def _with_unread_scans(report: dict[str, Any], pdf_bytes: bytes) -> dict[str, An
         return report
     if not scans:
         return report
-    detail = f"Page(s) {format_page_list(scans)} are scans with typed text on top, and nothing can read the words of the scan."
+    detail = f"{named_pages(scans, 'is a scan', 'are scans', word='Page')} with typed text on top, and nothing can read the words of the scan."
     checks = [{**c, "detail": detail} if c["id"] == "text" else c for c in report["checks"]]
     return {**report, "checks": checks, "strict_compliant": False, "strict_blockers": [*report["strict_blockers"], "text"]}
 

@@ -21,7 +21,7 @@ A complaint exists. Have the date of the violation, what the city saw, what must
 ## Steps
 
 1. Open [**Complaint Queue & Investigations**](/app/complaints-manage) and select the complaint.
-2. Fill in **Ordinance Section**: type a section number or words to pick it from the City Code, or write it in your own words. Fill in **Property / Location**, **Person(s) Involved** (the owner or person the notice names), or both. Select **Save Case**. The notice form opens only once the saved case has an ordinance and a property or a person.
+2. Fill in **Ordinance Section**: type a section number or words to pick it from the City Code, or write it in your own words. Fill in **Property / Location**, **People Involved** (the owner or person the notice names), or both. Select **Save Case**. The notice form opens only once the saved case has an ordinance and a property or a person.
 3. Select **Issue Notice of Violation**.
 4. Enter the issuing official (a name and title, not an email address or sign-in name), violation date and time, and compliance deadline. In **Observed Violation**, say what the city saw, in your own words. Do not copy the complaint: its words can reveal who complained. Enter the required action. Select **Issue This Notice**. You are asked first, because a notice cannot be withdrawn.
 5. Select **NOV / Citation PDF**, which appears once the notice is issued. Read it, and deliver it the way your city requires. The app does not send it to the property owner. It ends with how to get another format, from the accessibility contact or, without one, City Hall's phone number.

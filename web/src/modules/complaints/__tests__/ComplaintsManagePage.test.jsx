@@ -391,7 +391,7 @@ describe('staff work on complaints', () => {
       await openCase(hidden, {}, { me: { ...officer, permissions: ['complaints.manage'] } });
       expect(screen.getByText(/permission “View Confidential Complainant Identity & Private Data”/)).toBeInTheDocument();
       expect(screen.queryByText(/No name/)).not.toBeInTheDocument();
-      expect(screen.getByText(/2 confidential or unreviewed attachment\(s\) are hidden/)).toBeInTheDocument();
+      expect(screen.getByText(/2 confidential or unreviewed attachments are hidden/)).toBeInTheDocument();
     });
 
     it('says when nobody gave a name', async () => {
@@ -509,7 +509,7 @@ describe('staff work on complaints', () => {
     it('saves the property, the person and the ordinance, which a notice needs', async () => {
       const { change } = await openCase();
       type('Property / Location', '9 Oak Ave');
-      type('Person(s) Involved', 'Lee Owner');
+      type('People Involved', 'Lee Owner');
       type('Ordinance Section', 'Sec. 4-2');
       change(`PATCH ${CASE}`, { subject_property_address: '9 Oak Ave', subject_person_name: 'Lee Owner', ordinance_section: 'Sec. 4-2' });
       press('Save Case');
@@ -556,8 +556,8 @@ describe('staff work on complaints', () => {
 
     it.each([
       [{ ordinance_section: ' ' }, ['Ordinance Section']],
-      [{ subject_property_address: '', subject_person_name: '' }, ['Property / Location, or Person(s) Involved']],
-      [{ ordinance_section: '', subject_property_address: '' }, ['Ordinance Section', 'Property / Location, or Person(s) Involved']],
+      [{ subject_property_address: '', subject_person_name: '' }, ['Property / Location, or People Involved']],
+      [{ ordinance_section: '', subject_property_address: '' }, ['Ordinance Section', 'Property / Location, or People Involved']],
     ])('says what the case still needs instead of showing the notice form for %o', async (blank, needed) => {
       const { change } = await openCase(blank);
       press('Issue Notice of Violation');

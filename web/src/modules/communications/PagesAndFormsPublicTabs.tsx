@@ -43,6 +43,7 @@ import SentConfirmation from '../../core/SentConfirmation.jsx';
 import { receiptNote } from '../../core/receiptNote.js';
 import ContactHint from '../../core/ContactHint.jsx';
 import { EMAIL_LENGTH, PHONE_LENGTH } from '../../core/contactLimits.js';
+import { counted } from '../../core/words.js';
 
 interface TabProps {
   me?: Partial<UserPayload> | null;
@@ -297,7 +298,7 @@ function PollResultsPanel({ form, results }: { form: PublicForm; results: PollRe
   return (
     <div className="divided">
       <h3 className="panel-title">
-        Current Poll Results ({results.total_votes} {results.total_votes === 1 ? 'vote' : 'votes'})
+        Current Poll Results ({counted(results.total_votes, 'vote')})
       </h3>
       {Object.entries(results.tallies || {}).map(([key, counts]) => (
         <div key={key} className="stack-md gap-below">

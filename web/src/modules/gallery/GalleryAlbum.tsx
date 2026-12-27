@@ -21,6 +21,7 @@ import BusyButton from '../../core/BusyButton.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
 import type { Ref } from 'react';
 import type { AlbumDetail, Photo } from './types.js';
+import { counted } from '../../core/words.js';
 
 interface GalleryAlbumProps {
   openAlbum: (slugOrId: string) => void;
@@ -57,7 +58,7 @@ export default function GalleryAlbum({
             <span aria-hidden="true">←</span> All Albums
           </button>
           <h2 ref={albumHeadingRef} tabIndex={-1} className="card-title">{selectedAlbum.title}</h2>
-          <Tag>{Math.max(selectedAlbum.photo_count || 0, photos.length)} photo{photos.length === 1 ? '' : 's'}</Tag>
+          <Tag>{counted(Math.max(selectedAlbum.photo_count || 0, photos.length), 'photo')}</Tag>
         </div>
         <div className="actions">
           {photos.length > 0 && (

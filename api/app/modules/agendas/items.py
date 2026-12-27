@@ -49,6 +49,7 @@ from .models import (
     ReorderItemsIn,
 )
 from .schema import CopySource
+from ...words import counted
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -329,13 +330,13 @@ def _copy_section(agenda_id: int, target_agenda_id: int, section_name: str, user
             log_agenda_event(
                 conn,
                 agenda_id,
-                f'copied section "{section_name}" ({len(rows)} item(s)) to {target["title"]}',
+                f'copied section "{section_name}" ({counted(len(rows), 'item')}) to {target["title"]}',
                 user["username"],
             )
             log_agenda_event(
                 conn,
                 target_agenda_id,
-                f'received copy of section "{section_name}" ({len(rows)} item(s))',
+                f'received copy of section "{section_name}" ({counted(len(rows), 'item')})',
                 user["username"],
             )
             return load_agenda(conn, agenda_id)
@@ -405,14 +406,14 @@ def move_section(
         log_agenda_event(
             conn,
             agenda_id,
-            f'moved section "{section_name}" ({len(rows)} item(s)) to {target["title"]}',
+            f'moved section "{section_name}" ({counted(len(rows), 'item')}) to {target["title"]}',
             user["username"],
             " | ".join(cleared),
         )
         log_agenda_event(
             conn,
             body.target_agenda_id,
-            f'received section "{section_name}" ({len(rows)} item(s))',
+            f'received section "{section_name}" ({counted(len(rows), 'item')})',
             user["username"],
         )
         return load_agenda(conn, agenda_id)

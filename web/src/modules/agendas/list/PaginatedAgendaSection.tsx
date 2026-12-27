@@ -24,6 +24,7 @@ import ActionMenu from '../../../core/ActionMenu.jsx';
 import { useRentalWarning } from '../rentalWarning.js';
 import type { AgendaCategory, AgendaSummary } from '../types.js';
 import type { ShowToast } from '../../../core/toast.jsx';
+import { counted } from '../../../core/words.js';
 
 interface PaginatedAgendaSectionProps {
   sec: { name: string; rows: AgendaSummary[] };
@@ -115,7 +116,7 @@ export default function PaginatedAgendaSection({ sec, categories, onNavigate, on
                                 const restore = holdFocus();
                                 const res = await api(`/api/agendas/${a.id}`, { method: 'DELETE' });
                                 if (res?.moved_to_backlog > 0) {
-                                  showToast(`Removed agenda; moved ${res.moved_to_backlog} unique item(s) to Backlog folder "${res.folder}"`, 'ok');
+                                  showToast(`Removed agenda; moved ${counted(res.moved_to_backlog, 'unique item')} to Backlog folder "${res.folder}"`, 'ok');
                                 } else {
                                   showToast('Agenda removed', 'ok');
                                 }

@@ -4,6 +4,7 @@
  */
 
 import { feeCents, formatCents } from '../../../core/money.js';
+import { counted } from '../../../core/words.js';
 import type { Facility } from '../types.js';
 
 const minutes = (time: string) => {
@@ -25,7 +26,7 @@ export function rentalPrice(f: Pick<Facility, 'daily_fee' | 'hourly_fee' | 'depo
     const length = start && end ? minutes(end) - minutes(start) : 0;
     if (length <= 0) return null;
     base = Math.round((rate * length) / 60);
-    detail = `${length / 60} ${length === 60 ? 'hour' : 'hours'}`;
+    detail = counted(length / 60, 'hour');
     if (day && base > day) {
       base = day;
       detail = 'the full-day price, which is less than these hours at the hourly rate';

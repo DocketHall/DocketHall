@@ -29,7 +29,7 @@ type CaseBasis = Pick<Complaint, 'ordinance_section' | 'code_section_id' | 'subj
 function missingForNotice(c: CaseBasis): string[] {
   const missing: string[] = [];
   if (!c.ordinance_section?.trim() && !c.code_section_id) missing.push('Ordinance Section');
-  if (!c.subject_property_address?.trim() && !c.subject_person_name?.trim()) missing.push('Property / Location, or Person(s) Involved');
+  if (!c.subject_property_address?.trim() && !c.subject_person_name?.trim()) missing.push('Property / Location, or People Involved');
   return missing;
 }
 

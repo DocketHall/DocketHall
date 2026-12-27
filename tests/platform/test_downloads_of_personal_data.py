@@ -8,23 +8,21 @@ from tests.support.questions import agree
 
 
 @pytest.mark.parametrize(("url", "action", "about"), [
-    ("/api/permits/export.csv", "permits.export", "Exported 1 permit(s)"),
-    ("/api/permits/reports/assessor.csv?status=all_statuses", "permits.report_export", "the permit log as CSV (0 permit(s))"),
-    ("/api/permits/reports/assessor.pdf", "permits.report_export", "the permit log as PDF (0 permit(s))"),
-    ("/api/permits/reports/inspector.csv", "permits.report_export", "the inspection summary as CSV (1 permit(s))"),
-    ("/api/permits/reports/inspector.pdf", "permits.report_export", "the inspection summary as PDF (1 permit(s))"),
-    ("/api/permits/reports/doli.csv?year=2031", "permits.report_export", "as CSV (0 permit(s))"),
-    ("/api/permits/reports/doli.pdf?year=2031", "permits.report_export", "as PDF (0 permit(s))"),
-    ("/api/payments/reconciliation.csv", "payments.reconciliation_export", "reconciliation row(s) as CSV"),
-    ("/api/utilities/tax-certification.csv?year=2031", "utilities.tax_roll_export", "the 2031 delinquent utility roll as CSV (0 account(s))"),
-    ("/api/records/requests/export.csv", "records.foia_export", "Exported 1 records request(s)"),
+    ("/api/permits/export.csv", "permits.export", "Exported 1 permit"),
+    ("/api/permits/reports/assessor.csv?status=all_statuses", "permits.report_export", "the permit log as CSV (1 permit)"),
+    ("/api/permits/reports/assessor.pdf", "permits.report_export", "the permit log as PDF (0 permits)"),
+    ("/api/permits/reports/inspector.csv", "permits.report_export", "the inspection summary as CSV (1 permit)"),
+    ("/api/permits/reports/inspector.pdf", "permits.report_export", "the inspection summary as PDF (1 permit)"),
+    ("/api/permits/reports/doli.csv?year=2031", "permits.report_export", "as CSV (0 permits)"),
+    ("/api/permits/reports/doli.pdf?year=2031", "permits.report_export", "as PDF (0 permits)"),
+    ("/api/payments/reconciliation.csv", "payments.reconciliation_export", "Exported 1 reconciliation row as CSV"),
+    ("/api/utilities/tax-certification.csv?year=2031", "utilities.tax_roll_export", "the 2031 delinquent utility roll as CSV (0 accounts)"),
+    ("/api/records/requests/export.csv", "records.foia_export", "Exported 1 records request"),
 ])
 def test_a_download_is_logged_with_who_and_how_much(admin_client, url, action, about):
     make_permit(admin_client, admin_client)
     sql("UPDATE permits SET status = 'submitted'")
     sql("INSERT INTO public_records_requests (request_number, requester_name, subject) VALUES ('PRR-1', 'José', 'Minutes')")
-    if "all_statuses" in url:
-        about = about.replace("(0", "(1")
     res = admin_client.get(url)
     assert res.status_code == 200, res.text
     ((who, logged, _, _),) = audits(action)

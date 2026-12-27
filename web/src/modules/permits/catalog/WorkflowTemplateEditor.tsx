@@ -24,6 +24,7 @@ import { validationError } from '../../../core/http.js';
 import { announce } from '../../../core/announce.js';
 import { DEFAULT_WORKFLOW_STEPS } from './constants.js';
 import type { PermitType, StaffUser, TemplateStep } from '../detailTypes.js';
+import { counted } from '../../../core/words.js';
 
 export default function WorkflowTemplateEditor({ permitType, onSave }: {
   permitType: PermitType; onSave: (next: TemplateStep[], was: TemplateStep[]) => Promise<unknown>;
@@ -99,7 +100,7 @@ export default function WorkflowTemplateEditor({ permitType, onSave }: {
           type="button"
           className="btn sm"
           onClick={async () => {
-            if (steps.length && !(await confirmAction({ title: `Replace the ${steps.length} step(s) in this workflow with the default steps?`, message: 'New applications get the default steps. Permits already submitted keep theirs.', confirmLabel: 'Replace Steps', danger: true }))) return;
+            if (steps.length && !(await confirmAction({ title: `Replace the ${counted(steps.length, 'step')} in this workflow with the default steps?`, message: 'New applications get the default steps. Permits already submitted keep theirs.', confirmLabel: 'Replace Steps', danger: true }))) return;
             await save(DEFAULT_WORKFLOW_STEPS);
           }}
         >

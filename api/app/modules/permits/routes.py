@@ -57,7 +57,7 @@ from .edits import (
     save_permit_fields,
     send_permit_update_notices,
 )
-from ...words import words_for
+from ...words import words_for, counted
 
 router = APIRouter()
 
@@ -193,7 +193,7 @@ def export_permits_csv(
             csv_moment(r["submitted_at"], zone),
         ])
     return csv_download("permits_export.csv", lines, cut_short=cut, log=Downloaded(
-        user["username"], "permits.export", "permits", "", f"Exported {len(rows)} permit(s) as CSV",
+        user["username"], "permits.export", "permits", "", f"Exported {counted(len(rows), 'permit')} as CSV",
     ))
 
 

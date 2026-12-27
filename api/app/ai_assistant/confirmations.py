@@ -35,6 +35,7 @@ from .catalog import find_tool
 from .executor import execute_tool
 from .models import AiPendingActionIn
 from .proposals import action_details, resolve_action
+from ..words import counted
 
 logger = logging.getLogger(__name__)
 
@@ -165,5 +166,5 @@ def run_confirmed_actions(pending: list[AiPendingActionIn], user: dict) -> dict:
         parts.append("Done: " + "; ".join(a["summary"] for a in actions))
     if errors:
         parts.append("Errors: " + "; ".join(errors))
-    record_audit(user["username"], "ai.confirm", "ai_action", "", f"Confirmed {len(actions)} action(s), {len(errors)} error(s)")
+    record_audit(user["username"], "ai.confirm", "ai_action", "", f"Confirmed {counted(len(actions), 'action')}, {counted(len(errors), 'error')}")
     return {"reply": "\n".join(parts) or "No changes made.", "actions": actions}

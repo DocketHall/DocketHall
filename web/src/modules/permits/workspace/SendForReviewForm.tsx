@@ -102,7 +102,7 @@ export default function SendForReviewForm({
         <button type="button" className="btn sm" onClick={() => setSendReviewOpen(false)}>Cancel</button>
       </div>
       <div className="field form-block">
-        <span id="send-review-staff" className="field-label">Staff Member(s)<RequiredMark spoken /></span>
+        <span id="send-review-staff" className="field-label">Staff Members<RequiredMark spoken /></span>
         <StaffChoices staffUsers={staffUsers} sendUserIds={sendUserIds} setSendUserIds={setSendUserIds} />
       </div>
       <div className="row inline-entry">

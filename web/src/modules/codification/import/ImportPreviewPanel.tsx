@@ -24,6 +24,7 @@ import { PreviewTreeNode } from '../editor/PreviewTreeNode.jsx';
 import { sectionClashes } from './importHelpers.js';
 import type { ImportRun } from './useImportRun.js';
 import type { PreviewEditing } from './usePreviewEditing.js';
+import { counted } from '../../../core/words.js';
 
 const CLASH_ID = 'import-preview-clashes';
 
@@ -59,8 +60,8 @@ export default function ImportPreviewPanel({ run, editing, oneChapter, onCommit 
     <div className="surface box-pad gap-above">
       <div className="between wraps-row">
         <strong>
-          Interactive Tree Preview: {importPreview.files_processed} PDF(s), {importPreview.total_nodes || importPreview.total_sections} node(s)
-          {importPreview.ocr_files ? ` · OCR used on ${importPreview.ocr_files} PDF(s) (${importPreview.ocr_pages} pages)` : ''}
+          Interactive Tree Preview: {counted(importPreview.files_processed, 'PDF')}, {counted(importPreview.total_nodes || importPreview.total_sections, 'node')}
+          {importPreview.ocr_files ? ` · OCR used on ${counted(importPreview.ocr_files, 'PDF')} (${counted(importPreview.ocr_pages, 'page')})` : ''}
         </strong>
         <div className="actions">
           <BusyButton type="button" className="btn sm" busy={importBusy} onClick={() => setImportPreview(null)}>Dismiss</BusyButton>

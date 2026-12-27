@@ -258,8 +258,8 @@ describe('archiving to public records', () => {
     fireEvent.click(screen.getByLabelText('Publish to Public Records portal'));
     routes[`POST ${PATH}`] = { record_id: 9, title: 'Elm St paving', category: 'Contract', copied_files: 2 };
     click('Archive to Public Records');
-    expect(await screen.findByText('Archived "Elm St paving" to Public Records (Contract, 2 attached file(s) copied).', onPage)).toBeInTheDocument();
-    await waitFor(() => expect(spoken()).toHaveTextContent('Archived "Elm St paving" to Public Records (Contract, 2 attached file(s) copied).'));
+    expect(await screen.findByText('Archived "Elm St paving" to Public Records (Contract, 2 attached files copied).', onPage)).toBeInTheDocument();
+    await waitFor(() => expect(spoken()).toHaveTextContent('Archived "Elm St paving" to Public Records (Contract, 2 attached files copied).'));
     expect(sentBodies(mockApi, 'POST', PATH)).toEqual([{
       category: 'Contract', doc_number: 'ORD-1', title: 'Elm St paving', counterparty: 'Oakridge Paving',
       effective_date: '2030-06-04', expiration_date: '2031-06-04', is_public: false,

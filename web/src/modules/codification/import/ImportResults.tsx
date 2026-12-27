@@ -19,6 +19,7 @@
 import React from 'react';
 import ImportProblems from '../ImportProblems.jsx';
 import type { ImportSummary, SyncResult } from '../types.js';
+import { counted } from '../../../core/words.js';
 
 /** What the last import or linked PDF sync did. */
 export default function ImportResults({ importSummary, bulkResult }: { importSummary: ImportSummary | null; bulkResult: SyncResult | null }) {
@@ -26,13 +27,13 @@ export default function ImportResults({ importSummary, bulkResult }: { importSum
     <>
       {importSummary && (
         <div className="ok-msg gap-above" role="status">
-          Bulk import completed: <strong>{importSummary.files_processed}</strong> PDF(s) processed,{' '}
-          <strong>{importSummary.chapters_created}</strong> chapter(s) created,{' '}
-          <strong>{importSummary.sections_created + (importSummary.children_created || 0)}</strong> section/sub-section(s) created,{' '}
+          Bulk import completed: <strong>{counted(importSummary.files_processed, 'PDF')}</strong> processed,{' '}
+          <strong>{counted(importSummary.chapters_created, 'chapter')}</strong> created,{' '}
+          <strong>{counted(importSummary.sections_created + (importSummary.children_created || 0), 'section or sub-section', 'sections and sub-sections')}</strong> created,{' '}
           <strong>{importSummary.sections_updated + (importSummary.children_updated || 0)}</strong> updated
           {importSummary.published_skipped ? `, ${importSummary.published_skipped} left unchanged (already public)` : ''}
           {importSummary.sections_skipped ? `, ${importSummary.sections_skipped} skipped (already in the code)` : ''}
-          {importSummary.ocr_files ? ` (OCR on ${importSummary.ocr_files} files)` : ''}
+          {importSummary.ocr_files ? ` (OCR on ${counted(importSummary.ocr_files, 'file')})` : ''}
           {importSummary.failed.length ? `, ${importSummary.failed.length} failed` : ''}.
         </div>
       )}

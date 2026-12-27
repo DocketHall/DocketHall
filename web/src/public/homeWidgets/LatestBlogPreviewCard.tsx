@@ -22,6 +22,7 @@ import { formatDate } from '../../core/api.js';
 import ServiceIcon from '../../core/ServiceIcon.jsx';
 import RichTextContent from '../../core/RichTextContent.jsx';
 import MissingPart from './MissingPart.jsx';
+import { counted } from '../../core/words.js';
 
 /** A post as `/api/blog/public` sends it, with what this card shows. */
 interface PreviewPost {
@@ -148,7 +149,7 @@ export default function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 
                   ))}
                   {p.effective_comment_policy !== 'disabled' && (
                     <span className="muted small-text">
-                      {p.approved_comment_count} comment{p.approved_comment_count === 1 ? '' : 's'}
+                      {counted(p.approved_comment_count, 'comment')}
                     </span>
                   )}
                 </div>

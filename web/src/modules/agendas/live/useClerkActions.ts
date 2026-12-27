@@ -24,6 +24,7 @@ import { useToast } from '../../../core/toast.jsx';
 import { discardUnsavedChanges } from '../../../core/unsavedChanges.js';
 import type { Agenda, AgendaItem, UpdateAgenda } from '../types.js';
 import type { LiveBoardPatch } from './useBroadcast.js';
+import { pluralOf } from '../../../core/words.js';
 
 interface ClerkOptions {
   agenda: Agenda;
@@ -88,7 +89,7 @@ export default function useClerkActions({
     const unsaved = items.filter((it) => dirtyIds.includes(String(it.id))).map((it) => it.position);
     if (unsaved.length && !(await confirmAction({
       title: 'Make the draft without the unsaved votes and notes?',
-      message: `Not saved yet: ${unsaved.length === 1 ? 'item' : 'items'} ${unsaved.join(', ')}. They will not be in the draft, and they are lost when you leave this page.`,
+      message: `Not saved yet: ${pluralOf(unsaved.length, 'item')} ${unsaved.join(', ')}. They will not be in the draft, and they are lost when you leave this page.`,
       confirmLabel: 'Make Draft Without Them',
       danger: true,
     }))) return;

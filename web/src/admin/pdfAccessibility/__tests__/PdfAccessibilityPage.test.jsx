@@ -655,7 +655,7 @@ describe('PDF accessibility staff actions', () => {
     });
 
     it('needs a reason to keep the PDF public, and shows why approval was refused', async () => {
-      await openPage({ [`GET ${SAVED}`]: saved(), [`POST ${SAVED}/approve`]: refuse('1 table(s) in the web version have no header cells.') });
+      await openPage({ [`GET ${SAVED}`]: saved(), [`POST ${SAVED}/approve`]: refuse('2 tables in the web version have no header cells.') });
       await open();
       const approve = () => screen.getByRole('button', { name: /Approve & Publish/ });
       expect(approve()).toHaveAttribute('aria-disabled', 'true');
@@ -741,14 +741,14 @@ describe('PDF accessibility staff actions', () => {
     });
 
     it('says what is wrong with the file, and offers a tagged export only for a file without tags', async () => {
-      const stamp = { id: 'text', status: 'warn', label: 'Text', detail: 'Page(s) 1 are almost all picture.' };
+      const stamp = { id: 'text', status: 'warn', label: 'Text', detail: 'Page 1 is almost all picture.' };
       await openUpload({ [CHECK]: { compliant: false, summary: 'Non-Compliant', problems: ['It is locked with a password.'], checks: [] } });
       await pick();
       expect(screen.getByText('It is locked with a password.')).toBeInTheDocument();
       expect(screen.queryByText(/tagged export/)).not.toBeInTheDocument();
       answers[CHECK] = { compliant: true, summary: 'Needs Attention', is_tagged: true, problems: [], checks: [stamp] };
       await pick();
-      expect(screen.getByText('Page(s) 1 are almost all picture.')).toBeInTheDocument();
+      expect(screen.getByText('Page 1 is almost all picture.')).toBeInTheDocument();
       expect(screen.queryByText(/found no problems/)).not.toBeInTheDocument();
     });
 

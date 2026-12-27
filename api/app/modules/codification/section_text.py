@@ -52,6 +52,7 @@ from .schema import _SAFE_FILENAME_RE
 from .services import require_printable
 from .url_discovery import fetch_public_pdf_bytes
 from .questions import ask_to_split
+from ...words import counted
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -512,7 +513,7 @@ def split_section_into_children_endpoint(
                 "codification.section_split",
                 "code_sections",
                 section_id,
-                f"Split section {sec_num} into {len(children)} child section(s) (created={created}, updated={updated})",
+                f"Split section {sec_num} into {counted(len(children), 'child section')} (created={created}, updated={updated})",
                 conn=conn,
             )
 

@@ -17,7 +17,6 @@
 import json
 import logging
 import os
-import re
 import subprocess
 import sys
 import threading
@@ -32,6 +31,7 @@ from .check_office import OFFICE_EXTENSIONS
 from .check_report import NEEDS_REVIEW as NEEDS_REVIEW
 from .check_report import is_placeholder_alt as is_placeholder_alt
 from .check_report import is_placeholder_title as is_placeholder_title
+from .check_report import pages_said
 from .check_tags import analyze_structure as analyze_structure
 from .check_tags import table_needs_headers as table_needs_headers
 from .check_worker import image_only_pages as image_only_pages
@@ -87,9 +87,9 @@ _WARNINGS = {
 
 def problem_in_words(check: dict[str, str]) -> str:
     """One failed check in plain words, with the page numbers its detail gives."""
-    pages = re.search(r"page\(s\) (\d[\d, -]*)", check["detail"], re.I)
+    pages = pages_said(check["detail"])
     text = (_WARNINGS.get(check["id"]) if check["status"] == "warn" else None) or _PROBLEMS.get(check["id"]) or check["detail"]
-    return f"{text} See page {pages.group(1).strip()}." if pages else text
+    return f"{text} See {pages}." if pages else text
 
 
 def plain_problems(report: dict[str, Any]) -> list[str]:

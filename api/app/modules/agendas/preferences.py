@@ -38,6 +38,7 @@ from .models import (
 )
 from ...rows import Conn, returned_row
 from ...two_editors import ask_before_overwriting
+from ...words import counted
 
 router = APIRouter()
 
@@ -82,7 +83,7 @@ def _require_categories_in_use(conn: Conn, kept: set[str]) -> None:
         if cat_name not in kept:
             raise HTTPException(
                 status_code=400,
-                detail=f'Cannot remove category "{cat_name}" while {count} agenda(s) are assigned to it',
+                detail=f'Cannot remove category "{cat_name}" while {counted(count, "agenda is", "agendas are")} assigned to it',
             )
 
 

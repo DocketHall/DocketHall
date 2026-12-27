@@ -22,6 +22,7 @@ import type { ShowToast } from '../../../core/toast.jsx';
 import type { SectionValues, TreeSection } from '../types.js';
 import type { SaveStatus } from './useSaveStatus.js';
 import type { SectionForm } from './useSectionFields.js';
+import { counted } from '../../../core/words.js';
 
 /** Saving, splitting and reformatting the section. */
 interface SectionSaveOptions {
@@ -94,7 +95,7 @@ export function useSectionSave({ section, form, status, loadRevisions, onSaved, 
         setBody(text);
         fillBlankMetadata(res);
         noteSaved({ body: text, ordinance_ref: res.ordinance_ref || '', effective_date: res.effective_date || '' });
-        showToast(`Split into ${res.children_count} child section(s) (${res.scheme})`, 'ok');
+        showToast(`Split into ${counted(res.children_count, 'child section')} (${res.scheme})`, 'ok');
         await refreshAfterSave();
       } else {
         showToast('No sub-sections (e.g. 1., 2. or (a), (b)) detected to split', 'ok');

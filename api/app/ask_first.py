@@ -32,6 +32,7 @@ from urllib.parse import unquote
 
 from fastapi import HTTPException
 from starlette.types import ASGIApp, Receive, Scope, Send
+from .words import counted
 
 HEADER = "x-confirmed"
 
@@ -80,11 +81,6 @@ def ask_first(
         "reason": reason, "min_reason": MIN_REASON, "max_reason": MAX_REASON,
     }
     raise AskFirst(question, " ".join([title, *lines]))
-
-
-def counted(count: int, noun: str) -> str:
-    """How many there are, for a question: "1 bill", "1,200 bills"."""
-    return f"{count:,} {noun}{'' if count == 1 else 's'}"
 
 
 def ask_to_delete(what: str, *, because: Sequence[str] = ()) -> None:

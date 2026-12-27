@@ -39,6 +39,7 @@ from .helpers import get_council_or_staff_user
 from .finality import final_category_names
 from .queries import insert_submission, own_submissions, submissions_to_review, update_submission
 from .submission_rules import OPEN_COUNCIL_AGENDA_WHERE, require_target_agenda_available
+from ...words import counted
 
 
 router = APIRouter()
@@ -298,7 +299,7 @@ def delete_council_submission(sub_id: int, user: dict = Depends(get_council_or_s
             "council_submission.deleted",
             "council_submissions",
             sub_id,
-            f"Deleted pending council submission #{sub_id} ({len(keys)} attachment(s))",
+            f"Deleted pending council submission #{sub_id} ({counted(len(keys), 'attachment')})",
             conn=conn,
         )
     remove_unused_files(keys)

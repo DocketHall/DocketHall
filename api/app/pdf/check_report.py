@@ -59,6 +59,18 @@ def format_page_list(pages: list[int]) -> str:
     return ", ".join(str(lo) if lo == hi else f"{lo}-{hi}" for lo, hi in ranges)
 
 
+def named_pages(pages: list[int], one: str = "", many: str = "", *, word: str = "page") -> str:
+    """These pages in a sentence: "page 3", "pages 2, 5-7". With ("is", "are"), the verb that fits follows."""
+    single = len(set(pages)) == 1
+    return f"{word}{'' if single else 's'} {format_page_list(pages)} {one if single else many}".rstrip()
+
+
+def pages_said(detail: str) -> str:
+    """The pages that named_pages() put in a sentence: "page 3", "pages 2, 5-7", or "" when it names none."""
+    found = re.search(r"\bpages? \d+(?:-\d+)?(?:, \d+(?:-\d+)?)*", detail, re.IGNORECASE)
+    return found.group().lower() if found else ""
+
+
 def check_result(check_id: str, label: str, status: str, detail: str) -> dict[str, str]:
     return {"id": check_id, "label": label, "status": status, "detail": detail}
 

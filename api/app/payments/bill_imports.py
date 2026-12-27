@@ -23,7 +23,7 @@ from typing import NamedTuple, get_args
 from fastapi import HTTPException
 
 from .. import mail
-from ..ask_first import ask_first, counted
+from ..ask_first import ask_first
 from ..dates import iso_date
 from ..audit import record_audit
 from ..csv_utils import read_csv_upload
@@ -39,7 +39,7 @@ from .bill_queries import (
 )
 from .bill_access import BillType, refuse_new_bills_while_off
 from .bill_emails import email_new_bill
-from ..words import in_sentence
+from ..words import in_sentence, counted
 from .bill_status import SETTLED_BILL_STATUSES, owed_cents
 from .bills import ALL_BILL_TYPES, require_bill_type_permission
 
@@ -146,9 +146,13 @@ def _changes(before: Row, after: Row) -> list[dict]:
     ]
 
 
+# A question that names more is not read.
+_ROWS_NAMED = 20
+
+
 def _for_nobody(row_number: int, bill: _ImportRow, reference: str) -> str:
-    """What to say about a bill that names no payer, address or account, or ""."""
-    return "" if bill.payer_name or bill.service_address or bill.account_number else f"Row {row_number}, {reference}: no payer and no address."
+    """What to say about a bill that names nobody and nothing to send it to, or ""."""
+    return "" if bill.payer_name or bill.payer_email or bill.service_address or bill.account_number else f"Row {row_number}, {reference}: no payer and no address."
 
 
 def _ask_before_import(conn: Conn, bills: int, changed: list[dict], to_email: int, for_nobody: list[str]) -> None:
@@ -169,7 +173,8 @@ def _ask_before_import(conn: Conn, bills: int, changed: list[dict], to_email: in
                 + "; ".join(f"{c['field']}: {c['before'] or 'blank'} → {c['after'] or 'blank'}" for c in bill["changes"])
                 for bill in changed
             ),
-            *for_nobody,
+            *for_nobody[:_ROWS_NAMED],
+            f"{counted(len(for_nobody) - _ROWS_NAMED, 'more row')} without a payer or an address." if len(for_nobody) > _ROWS_NAMED else "",
         ],
         button="Import and change these bills" if changed else "Import and email" if emails else "Import",
         danger=bool(changed),

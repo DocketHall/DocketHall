@@ -114,7 +114,7 @@ def test_a_question_about_a_file_names_the_one_this_meeting_has(admin_client, mo
 def test_deleting_a_draft_says_what_becomes_of_its_items(admin_client):
     agenda = make_agenda(admin_client, "Paving", "Parks")["id"]
     assert question(admin_client.delete(f"/api/agendas/{agenda}"))["because"] == [
-        "2 item(s) that are on no other agenda move to Todos & Backlog.", FINAL]
+        "2 items that are on no other agenda will move to Todos & Backlog.", FINAL]
 
 
 def test_deleting_a_proposal_counts_only_its_own_files(admin_client):

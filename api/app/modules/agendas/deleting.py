@@ -26,6 +26,7 @@ from . import queries
 from .finality import is_final, minutes_locked
 from .publishing import withdraw_agenda
 from ...dates import long_date
+from ...words import counted
 
 
 @dataclass(frozen=True)
@@ -57,8 +58,8 @@ def delete_agenda(conn: Conn, agenda_id: int, user: dict) -> DeletedAgenda:
     withdraw_agenda(
         conn, agenda, title=f'Delete the agenda "{agenda["title"]}"?', button="Delete",
         because=[
-            f"{len(kept)} item(s) that are on no other agenda move to Todos & Backlog." if kept else "",
-            f"{lost} item(s) that are also elsewhere are deleted with it." if lost else "",
+            f"{counted(len(kept), 'item that is', 'items that are')} on no other agenda will move to Todos & Backlog." if kept else "",
+            f"{counted(lost, 'item that is', 'items that are')} also elsewhere will be deleted with it." if lost else "",
             "This cannot be undone.",
         ],
     )

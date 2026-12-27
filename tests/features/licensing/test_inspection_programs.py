@@ -84,7 +84,7 @@ def test_the_certificate_says_what_was_inspected(admin_client):
                    local_agent_name="Al Agent", local_agent_phone="555-010-0100")
     inspect(admin_client, made, "passed", inspector="Ida Inspector")
     text = pdf_text(admin_client.get(f"{URL}/{made['id']}/certificate").content)
-    for part in ("CertificateofCompliance—FIRESAFETY", f"COC-2028-{made['id']:04d}", "12ElmSt", "PAR-7/4unit(s)", "OliveOwner",
+    for part in ("CertificateofCompliance—FIRESAFETY", f"COC-2028-{made['id']:04d}", "12ElmSt", "PAR-7/4units", "OliveOwner",
                  "AlAgent(555-010-0100)", "31Jan2028(Passed)", "IdaInspector", "31Jan2029", "StatusActive"):
         assert part in text, part
 
@@ -233,7 +233,7 @@ def test_staff_see_how_many_reminders_go_out_before_they_do(admin_client, monkey
     mail = catch_mail(monkeypatch)
     mail_settings()
     question = admin_client.post(f"{URL}/send-reminders").json()["question"]
-    assert question["title"] == "Email a reminder to 2 local agent(s) now?"
+    assert question["title"] == "Email a reminder to 2 local agents now?"
     assert question["because"] == ["Due as well, but without an email address: 1."] and mail == []
     ok(agree(admin_client, "POST", f"{URL}/send-reminders"))
     assert sorted(to for (to,), _, _ in mail) == ["a@example.com", "b@example.com"]
@@ -246,7 +246,7 @@ def test_staff_see_how_many_contractors_would_be_reminded(admin_client):
     mail_settings()
     question = admin_client.post("/api/permits/contractors/send-reminders").json()["question"]
     assert (question["title"], question["because"]) == (
-        "Email a reminder to 1 contractor(s) now?", ["Due as well, but without an email address: 1."]
+        "Email a reminder to 1 contractor now?", ["Due as well, but without an email address: 1."]
     )
 
 

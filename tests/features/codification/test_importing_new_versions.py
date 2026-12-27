@@ -217,7 +217,7 @@ def test_every_skipped_file_is_named(admin_client):
     out = ok(import_files(admin_client, ("code.zip", code), ("notes.docx", zipped(document_dot_xml=b"<a/>")), ("old.doc", b"\xd0\xcf"), commit="false"))
     assert out["files_processed"] == 1
     assert out["warnings"] == [
-        "code.zip: 2 file(s) skipped (only PDF files can be imported): 303.docx, readme.txt",
+        "code.zip: 2 files skipped (only PDF files can be imported): 303.docx, readme.txt",
         "notes.docx: skipped (only PDF files can be imported)",
         "old.doc: skipped (only PDF files can be imported)",
     ]

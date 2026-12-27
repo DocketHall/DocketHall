@@ -19,6 +19,7 @@ import React from 'react';
 import EmptyState from '../../../core/EmptyState.jsx';
 import { HighlightText, getSearchSnippet } from '../codeHelpers.jsx';
 import type { CodeChapter, OpenSection, PageHeadingProps, TreeSection } from '../types.js';
+import { counted } from '../../../core/words.js';
 
 function SearchHit({ sec, q, openSection }: { sec: TreeSection; q: string; openSection: OpenSection }) {
   const snippet = getSearchSnippet(sec, q);
@@ -66,7 +67,7 @@ export default function SearchResultsView({
   return (
     <div>
       <ReaderHeading ref={headingRef} tabIndex={-1} className="feature-title flush-top">
-        Search Results ({searchMatchCount} {searchMatchCount === 1 ? 'section' : 'sections'})
+        Search Results ({counted(searchMatchCount, 'section')})
       </ReaderHeading>
       {!flatSearchHitsByChapter.length ? (
         <EmptyState>No code sections match “{q.trim()}”.</EmptyState>

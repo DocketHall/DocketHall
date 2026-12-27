@@ -368,7 +368,7 @@ class RoutesTests(unittest.TestCase):
         self.assertEqual(
             unexpected,
             [],
-            "Unauthenticated route(s) not in PUBLIC_AND_INLINE_AUTH_ROUTES — add an auth "
+            "Unauthenticated routes not in PUBLIC_AND_INLINE_AUTH_ROUTES — add an auth "
             f"dependency or explicitly audit and allowlist them: {unexpected}",
         )
         self.assertEqual(
@@ -414,7 +414,7 @@ class RoutesTests(unittest.TestCase):
         self.assertEqual(
             unexpected,
             [],
-            "Live app.routes found unauthenticated route(s) not in PUBLIC_AND_INLINE_AUTH_ROUTES: "
+            "Live app.routes found unauthenticated routes not in PUBLIC_AND_INLINE_AUTH_ROUTES: "
             f"{unexpected}",
         )
         self.assertEqual(

@@ -38,6 +38,7 @@ import { fieldsToPayload, toPayload } from './council/proposalFields.js';
 import useProposalDraft from './council/useProposalDraft.js';
 import type { FormEvent } from 'react';
 import type { FormMessage, Submission, SubmissionDoc, TargetAgenda, UploadCheck } from './types.js';
+import { counted } from '../../core/words.js';
 
 interface CouncilPageProps {
   onNavigate?: (hash: string) => void;
@@ -99,7 +100,7 @@ export default function CouncilPage({ onNavigate, staffView = false }: CouncilPa
     const list = Array.from(files || []);
     if (!list.length) return;
     const failed = await uploadFiles(uploadFile, subId, list, warnStored);
-    if (failed.length < list.length) showToast(`Uploaded ${list.length - failed.length} attachment(s)`, 'ok');
+    if (failed.length < list.length) showToast(`Uploaded ${counted(list.length - failed.length, 'attachment')}`, 'ok');
     if (failed.length) showToast(`Not uploaded: ${describeFailures(failed)}`, 'error');
     await loadData();
   };

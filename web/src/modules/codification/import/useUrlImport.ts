@@ -23,6 +23,7 @@ import type { ShowToast } from '../../../core/toast.jsx';
 import type { DiscoveredUrl, ImportPreview } from '../types.js';
 import type { ImportSettings } from './useImportOptions.js';
 import type { ImportRun } from './useImportRun.js';
+import { counted } from '../../../core/words.js';
 
 const URLS_PER_REQUEST = 3;
 
@@ -70,7 +71,7 @@ export function useUrlImport({ run, options, showToast, onRefresh }: UrlImportOp
       setDiscoveredUrls(items);
       setSelectedUrls(new Set(items.map((it) => it.url)));
       setDiscoverWarnings(res.warnings || []);
-      showToast(`Found ${items.length} PDF link(s)`, items.length ? 'ok' : 'error');
+      showToast(`Found ${counted(items.length, 'PDF link')}`, items.length ? 'ok' : 'error');
     } catch (err) {
       setImportError(err);
     } finally {
@@ -151,7 +152,7 @@ export function useUrlImport({ run, options, showToast, onRefresh }: UrlImportOp
         setImportPreview(merged);
         setPreviewBatches(null);
         // Without commit, the URLs were analyzed above.
-        showToast(`Preview ready: ${merged!.files_processed} URL PDF(s), ${merged!.total_nodes} node(s)`, 'ok');
+        showToast(`Preview ready: ${counted(merged!.files_processed, 'URL PDF')}, ${counted(merged!.total_nodes, 'node')}`, 'ok');
       } else {
         showToast(`URL import complete: ${summaryText(summary)}`, summary.failed.length ? 'error' : 'ok');
       }

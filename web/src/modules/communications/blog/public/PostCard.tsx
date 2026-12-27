@@ -20,6 +20,7 @@ import StatusBadge from '../../../../core/StatusBadge.jsx';
 import Tag from '../../../../core/Tag.jsx';
 import { formatDate } from '../../../../core/api.js';
 import type { BlogPost } from '../types.js';
+import { counted } from '../../../../core/words.js';
 
 interface PostCardProps {
   p: BlogPost;
@@ -67,7 +68,7 @@ export default function PostCard({ p, canEdit, onEdit, onRead }: PostCardProps) 
         <span className="muted small-text">
           {p.effective_comment_policy === 'disabled'
             ? 'Comments disabled'
-            : `${p.approved_comment_count} comment${p.approved_comment_count === 1 ? '' : 's'}`}
+            : counted(p.approved_comment_count, 'comment')}
         </span>
         <div className="actions">
           {canEdit && (

@@ -297,7 +297,7 @@ describe('what can be done to an account', () => {
     await settle();
     expect(mockConfirm.mock.calls[0][0]).toMatchObject({
       title: `Change ${pat.username} from Non-Administrative Staff to Read-Only?`,
-      message: expect.stringContaining('Their 2 extra module grant(s) will be removed.'),
+      message: expect.stringContaining('Their 2 extra module grants will be removed.'),
     });
     expect(writes()).toEqual([]);
     expect(select()).toHaveValue('non_admin_staff');
@@ -560,11 +560,11 @@ describe('extra module grants', () => {
   });
 
   it('keeps the choices open when saving is refused', async () => {
-    await openUsers([adminRow, pat], { 'PATCH /api/users/2': new Error('Invalid permission(s): permits.manage') });
+    await openUsers([adminRow, pat], { 'PATCH /api/users/2': new Error('Not a permission: permits.manage') });
     const dialog = await openGrants();
     fireEvent.click(dialog.getByLabelText('Manage permits'));
     fireEvent.click(dialog.getByRole('button', { name: 'Save Grants' }));
-    expect(await dialog.findByRole('alert')).toHaveTextContent('Invalid permission(s): permits.manage');
+    expect(await dialog.findByRole('alert')).toHaveTextContent('Not a permission: permits.manage');
     expect(dialog.getByLabelText('Manage permits')).toBeChecked();
     expect(mockToast).not.toHaveBeenCalled();
   });

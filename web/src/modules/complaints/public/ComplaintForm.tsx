@@ -60,7 +60,7 @@ function IncidentFields({ filing, presets, me }: { filing: Filing; presets: stri
         </Field>
       </div>
       <div className="field-row">
-        <Field label="Person(s) Involved (if known)">
+        <Field label="People Involved (if known)">
           <input className="input" name="subject_person_name" maxLength={200} value={subjectPerson} onChange={(e) => setSubjectPerson(e.target.value)} />
         </Field>
         <Field label="Ordinance Provision (if known)">

@@ -96,7 +96,7 @@ def test_the_bills_are_counted_and_added_up_before_they_are_made(admin_client):
     body = {"default_contractor_fee": "80.50"}
     mail_settings()
     question = admin_client.post("/api/permits/renewals/generate", json=body).json()["question"]
-    assert question["title"] == "Create 2 renewal bill(s) for $161.00 in all?"
+    assert question["title"] == "Create 2 renewal bills for $161.00 in all?"
     assert question["because"] == ["People emailed a notice of their bill: 1."]
     assert sql("SELECT (SELECT count(*) FROM municipal_bills), (SELECT count(*) FROM core_outbox)") == (0, 0)
     done = ok(agree(admin_client, "POST", "/api/permits/renewals/generate", json=body))

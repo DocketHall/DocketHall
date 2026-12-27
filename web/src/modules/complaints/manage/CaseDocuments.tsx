@@ -21,7 +21,7 @@ import FileCheckNote from '../../../core/FileCheckNote.jsx';
 import type { useDocumentActions } from './useDocumentActions.js';
 import type { Complaint, ComplaintDocument } from '../types.js';
 import FileInput from '../../../core/FileInput.jsx';
-import { inWords } from '../../../core/words.js';
+import { inWords, counted } from '../../../core/words.js';
 import WordOptions from '../../../core/WordOptions.jsx';
 
 function DocStatusBadges({ doc }: { doc: ComplaintDocument }) {
@@ -80,7 +80,7 @@ export default function CaseDocuments({ selected, canDelete, docCategory, setDoc
       </div>
       {(selected.restricted_document_count ?? 0) > 0 && (
         <p className="muted flush small-text">
-          {selected.restricted_document_count} confidential or unreviewed attachment(s) are hidden. Opening them requires
+          {counted(selected.restricted_document_count, 'confidential or unreviewed attachment is', 'confidential or unreviewed attachments are')} hidden. Opening one requires
           permission to view confidential complainant data.
         </p>
       )}

@@ -17,6 +17,7 @@
 
 Screens, papers, emails and the assistant all take their words from here. The web app has the same lists in
 ``web/src/core/words.json``; ``python -m app.words > web/src/core/words.json`` writes it, and a rule test compares them.
+The programs that read untrusted PDFs load this file too, so it must not import the application.
 """
 
 import json
@@ -163,6 +164,11 @@ def words_for(kind: str, code: object) -> str:
 def in_sentence(kind: str, code: object) -> str:
     """The same words in the middle of a sentence: "in progress", but "ACH" stays as it is."""
     return " ".join(word if word.isupper() and len(word) > 1 else word.lower() for word in words_for(kind, code).split(" "))
+
+
+def counted(count: int, one: str, many: str = "") -> str:
+    """How many there are: "1 bill", "1,200 bills". Give `many` when it is more than an "s" at the end: ("page has", "pages have")."""
+    return f"{count:,} {one if count == 1 else many or f'{one}s'}"
 
 
 if __name__ == "__main__":  # harmless: a developer runs it by hand, and a rule test compares the file it writes

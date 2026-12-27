@@ -24,7 +24,7 @@ from fastapi import HTTPException
 
 from ...money import format_cents
 from ... import registry, stripe_api, tenancy
-from ...ask_first import ask_first, counted
+from ...ask_first import ask_first
 from ...file_use import remove_unused_files
 from ...civic_time import city_timezone
 from ...db import pool
@@ -40,6 +40,7 @@ from .links import spot_order_page
 from .models import CancelIn, PaymentIn, StaffOrderIn
 from .orders import KEEP_CONFIRMATION, PERMIT_SOURCE, confirm_order, expire_holds, paid_text
 from .periods import get_period
+from ...words import counted
 
 
 

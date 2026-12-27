@@ -76,7 +76,7 @@ export default function SlaRuleForm({ rule: r, error, saving, onChange, onSave }
           />
         </div>
         <div className="field field-md">
-          <label htmlFor={`sla-email-${r.rule_key}`} className="muted hint-label">Manager Escalation Email(s)</label>
+          <label htmlFor={`sla-email-${r.rule_key}`} className="muted hint-label">Manager Escalation Emails</label>
           <input id={`sla-email-${r.rule_key}`} name="escalation_email"
             type="text"
             placeholder="clerk@city.gov, manager@city.gov"

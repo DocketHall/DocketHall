@@ -18,6 +18,7 @@
 import React from 'react';
 import Tag from '../../core/Tag.jsx';
 import type { Album } from './types.js';
+import { counted } from '../../core/words.js';
 
 interface GalleryAlbumListProps {
   albums: Album[];
@@ -44,7 +45,7 @@ export default function GalleryAlbumList({ albums, openAlbum }: GalleryAlbumList
           )}
           <div className="between">
             <h2 className="card-title">{alb.title}</h2>
-            <Tag>{alb.photo_count} photo{alb.photo_count === 1 ? '' : 's'}</Tag>
+            <Tag>{counted(alb.photo_count, 'photo')}</Tag>
           </div>
           {alb.description && <p className="muted small-text flush">{alb.description}</p>}
           <button

@@ -33,6 +33,7 @@ from .ocr_and_clean import (
     infer_section_info_from_filename,
     smart_title,
 )
+from ....words import counted
 
 
 def _is_toc_block(paragraph: str) -> bool:
@@ -258,7 +259,7 @@ def _left_out_warnings(filename: str, front_matter: list[str], empty_headings: l
     if front_matter:
         excerpt = front_matter[0] if len(front_matter[0]) <= 120 else f"{front_matter[0][:120]}…"
         warnings.append(
-            f"{label}: {len(front_matter)} paragraph(s) before the first chapter were not imported, "
+            f"{label}: {counted(len(front_matter), 'paragraph')} before the first chapter not imported, "
             f'starting with "{excerpt}". Add them by hand if they are part of the code.'
         )
     if empty_headings:

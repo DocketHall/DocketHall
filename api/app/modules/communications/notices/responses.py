@@ -31,6 +31,7 @@ from ....receipts import send_receipt
 from ....paging import cut_page
 from ....notification_items import ActionItem, Bell
 from ....rows import Row
+from ....words import counted
 
 _MAX_RESPONSES_PER_NOTICE = 500
 # People at a library or a job center share one address, so this is far more than one person needs.
@@ -145,7 +146,7 @@ def as_csv(notice_id: int, username: str) -> Response:
             csv_moment(r["created_at"], zone),
         ])
     return csv_download(f"notice-{notice_id}-responses.csv", lines, cut_short=cut, log=Downloaded(
-        username, "notice.responses_export", "city_notices", str(notice_id), f"Exported {len(rows)} response(s) as CSV",
+        username, "notice.responses_export", "city_notices", str(notice_id), f"Exported {counted(len(rows), 'response')} as CSV",
     ))
 
 

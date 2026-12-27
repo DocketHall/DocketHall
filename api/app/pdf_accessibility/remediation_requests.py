@@ -43,7 +43,7 @@ from .exemptions import is_public_document
 from .models import AccessibilityContactOut, RemediationRequestReceiptOut
 from .request_emails import send_receipt, send_result, tell_staff
 from .status import get_accessibility_contact
-from ..words import in_sentence
+from ..words import in_sentence, counted
 
 router = APIRouter(prefix="/api/pdf", tags=["pdf"])
 
@@ -167,7 +167,7 @@ def create_public_remediation_request(body: RemediationRequestCreateIn, request:
             ),
         ))
         due_text = f"{due:%A}, {long_date(due)}"
-        days_text = f"{sla_days} business day{'' if sla_days == 1 else 's'}"
+        days_text = counted(sla_days, 'business day')
         answer_by = f"{due_text} ({days_text}, not counting federal holidays)"
         emailed = bool(email) and recent < _MAX_CONFIRMATIONS_PER_ADDRESS_PER_DAY and send_receipt(conn, email, contact, row["id"], answer_by)
         if contact["contact_email"] and may_email_staff(request, "pdf_remediation_request"):

@@ -45,6 +45,7 @@ from . import body_html, queries
 from .body_html import PrintedSize, code_body_html
 from .published import section_publicly_visible
 from .tree import descendants_in_reading_order, load_tree
+from ...words import counted
 
 logger = logging.getLogger(__name__)
 
@@ -63,7 +64,7 @@ _DRAWN_BY = hashlib.sha256(b"".join(
 
 def _attached_pdf_html(section_id: int, label: str, count: int | None, base_url: str) -> str:
     """A section whose text exists only as a PDF gets a link: merging it would strip the book's tags."""
-    kind = "PDF" if count is None else f"PDF, {count} page{'' if count == 1 else 's'}"
+    kind = "PDF" if count is None else f"PDF, {counted(count, 'page')}"
     path = f"/api/codification/sections/{section_id}/pdf"
     intro = f"<p>The full text of this section is a separate file ({kind}).</p>"
     if not base_url:

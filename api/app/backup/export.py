@@ -38,6 +38,7 @@ from . import zip_reading
 from .kept_secrets import SECRET_KEY_RE, note_left_out
 from .spool import SPOOL_PREFIX, spool_dir
 from .tables import _ACCOUNT_TABLES, BACKUP_FORMAT, get_export_tables
+from ..words import counted
 
 
 logger = logging.getLogger(__name__)
@@ -372,9 +373,9 @@ def restore_problems(zip_path: str) -> list[str]:
     warnings = manifest.get("warnings") or []
     unlisted = sum(1 for w in warnings if str(w).startswith(_NOT_LISTED))
     if unlisted:
-        problems.append(f"{unlisted} folder(s) of stored files could not be listed, so their files may be missing; manifest.json names them.")
+        problems.append(f"{counted(unlisted, 'folder')} of stored files could not be listed, so their files may be missing; manifest.json names them.")
     if skipped := len(warnings) - unlisted:
-        problems.append(f"{skipped} stored file(s) could not be included; manifest.json lists them.")
+        problems.append(f"{counted(skipped, 'stored file')} could not be included; manifest.json lists them.")
     return problems
 
 

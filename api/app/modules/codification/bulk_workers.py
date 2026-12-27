@@ -33,7 +33,6 @@ from .queries import insert_revision
 from .parser import (
     clean_pdf_pages,
     extract_ordinance_metadata,
-    format_page_list,
     parse_code_pdf,
     split_section_body_into_children,
 )
@@ -48,6 +47,7 @@ from .import_saving import upsert_section_tree
 from .services import require_printable
 from ...rows import Row
 from .questions import ask_to_sync
+from ...pdf.check_report import named_pages
 
 def _reextract_single_section(
     row_tuple: Row,
@@ -86,7 +86,7 @@ def _reextract_single_section(
     if parsed.get("unread_pages"):
         if (cur_body or "").strip():
             raise ValueError(
-                f"Kept the existing text: PDF page(s) {format_page_list(parsed['unread_pages'])} could not be read"
+                f"Kept the existing text: PDF {named_pages(parsed['unread_pages'])} could not be read"
             )
         tree_stats["warnings"].extend(f"Section {sec_num}: {w}" for w in parsed.get("warnings") or [])
 

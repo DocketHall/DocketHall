@@ -26,6 +26,7 @@ import FileCheckNote from '../../../core/FileCheckNote.jsx';
 import RequestAccessibleVersionButton from '../../../core/RequestAccessibleVersionButton.jsx';
 import type { ChecklistItem, Me, PermitDetail, PermitDocument } from '../detailTypes.js';
 import FileInput from '../../../core/FileInput.jsx';
+import { counted } from '../../../core/words.js';
 
 /** The round a new file most likely belongs to: the next one after a request for changes, once something was sent. */
 function suggestedRound(permit: PermitDetail) {
@@ -77,7 +78,7 @@ export default function PermitDocumentsTab({ permit, isManager, me = null, onUpd
     }
     setUploading(false);
     if (failed.length) setUploadError(`Not uploaded: ${failed.join('; ')}`);
-    if (files.length > failed.length) showToast(`${files.length - failed.length} document(s) uploaded`, 'ok');
+    if (files.length > failed.length) showToast(`${counted(files.length - failed.length, 'document')} uploaded`, 'ok');
   };
 
   return (

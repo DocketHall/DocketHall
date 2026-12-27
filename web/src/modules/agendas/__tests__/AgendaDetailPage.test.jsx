@@ -370,8 +370,8 @@ describe('running an agenda from its page', () => {
 
     it('lists what is due and never offers to copy a repeating item', async () => {
       await open();
-      expect(screen.getByText('2 scheduled / backlog item(s) ready for this agenda')).toBeInTheDocument();
-      expect(screen.getByText(/Due: .*2090 · Assigned: Pat · New Business · 1 doc\(s\)/)).toBeInTheDocument();
+      expect(screen.getByText('2 scheduled / backlog items ready for this agenda')).toBeInTheDocument();
+      expect(screen.getByText(/Due: .*2090 · Assigned: Pat · New Business · 1 doc/)).toBeInTheDocument();
       expect(button('Copy: Repair the bridge')).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Copy: Approve minutes' })).not.toBeInTheDocument();
     });

@@ -37,6 +37,7 @@ from .models import (
 from .schema import REVIEW_PERMIT_STATUSES, WORKFLOW_STATUSES
 from .status_changes import move_permit, notify_permit_status_change, review_started
 from ...rows import Conn, Row, returned_row
+from ...words import counted
 
 router = APIRouter()
 
@@ -192,7 +193,7 @@ def update_permit_watchers(
                 "permits.watchers_updated",
                 "permits",
                 str(permit_id),
-                f"Updated watchers ({len(chosen)} user(s))",
+                f"Updated watchers ({counted(len(chosen), 'user')})",
                 conn=conn,
             )
         return get_permit_or_404(conn, permit_id, include_internal=True)

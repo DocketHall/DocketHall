@@ -29,7 +29,7 @@ from ..vote_rules import roll_call_words
 logger = logging.getLogger(__name__)
 # Raise this whenever a packet template or converter changes, so stored finalized packets are rendered again.
 # Approved minutes are deliberately left out of it (see _agenda_pdf_cache_key).
-PDF_RENDERER_VERSION = 22  # harmless: any new number has the stored packets drawn again
+PDF_RENDERER_VERSION = 23  # harmless: any new number has the stored packets drawn again
 # Roughly 1500 pages of text; later attachments are listed with a note instead of being copied in.
 _MAX_PACKET_HTML_CHARS = 4_000_000
 _DATA_URI_RE = re.compile(r'data:[^"]+')
@@ -63,6 +63,7 @@ from .doc_renderers import (
     text_blocks,
 )
 from .... import tenancy
+from ....words import counted
 
 def meeting_title(agenda: dict, kind: str, untitled: str = "Meeting Agenda") -> str:
     """For the title bar, with the date: every regular meeting of a body has the same name. A name may give it already."""
@@ -170,7 +171,7 @@ def attachment_file_path(agenda_id, doc_id) -> str:
 def _pdf_attachment_html(agenda: dict, doc: dict, data: bytes, base_url: str) -> str:
     """A PDF is linked, never merged: merging would strip the tags from the whole packet."""
     count = page_counts([data])[0]
-    kind = "PDF, page count unknown" if count is None else f"PDF, {count} page{'' if count == 1 else 's'}"
+    kind = "PDF, page count unknown" if count is None else f"PDF, {counted(count, 'page')}"
     title = escape_html(doc["title"] or doc["filename"])
     path = attachment_file_path(agenda.get("id"), doc.get("id"))
     out = [f"<p>This attachment is a separate file and is not copied into this packet ({kind}).</p>"]

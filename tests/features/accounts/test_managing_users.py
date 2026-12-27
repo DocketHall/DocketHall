@@ -201,4 +201,4 @@ def test_nobody_is_given_every_permission_by_name(admin_client):
     """"*" stands for everything an administrator may do, and is no permission to hand out."""
     user = make_user("admin_staff")
     for res in (new_account(admin_client, permissions=["*"]), edit(admin_client, user, permissions=["*"])):
-        assert res.status_code == 400 and "Invalid permission" in res.json()["detail"]
+        assert res.status_code == 400 and "Not a permission" in res.json()["detail"]

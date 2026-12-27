@@ -21,6 +21,7 @@ import { announce } from '../../../core/announce.js';
 import { flattenTreeSections } from '../codeHelpers.jsx';
 import type { Dispatch, SetStateAction } from 'react';
 import type { CodeChapter, ViewMode } from '../types.js';
+import { counted } from '../../../core/words.js';
 
 export function useCodeSearch(q: string, setViewMode: Dispatch<SetStateAction<ViewMode>>) {
   const [searchResults, setSearchResults] = useState<CodeChapter[] | null>(null);
@@ -74,7 +75,7 @@ export function useSearchMatches(q: string, searchResults: CodeChapter[] | null)
   useEffect(() => {
     if (!q.trim() || searchResults === null) return;
     // The delay outlasts the search debounce, so typing is not read letter by letter.
-    announce(`${searchMatchCount} matching section${searchMatchCount === 1 ? '' : 's'}`, { delay: 600, topic: 'results' });
+    announce(counted(searchMatchCount, 'matching section'), { delay: 600, topic: 'results' });
   }, [q, searchResults, searchMatchCount]);
 
   return { flatSearchHitsByChapter, searchMatchCount };

@@ -234,7 +234,7 @@ describe('agenda actions', () => {
     routes['DELETE /api/agendas/1'] = () => { agendas = agendas.slice(1); return { moved_to_backlog: 2, folder: 'From: June Meeting' }; };
     await open('agendas', 'Open agenda June Meeting');
     fireEvent.click(button('Delete agenda June Meeting'));
-    expect(await screen.findByText('Removed agenda; moved 2 unique item(s) to Backlog folder "From: June Meeting"')).toBeInTheDocument();
+    expect(await screen.findByText('Removed agenda; moved 2 unique items to Backlog folder "From: June Meeting"')).toBeInTheDocument();
     await waitFor(() => expect(listed()).not.toContain('June Meeting'));
   });
 

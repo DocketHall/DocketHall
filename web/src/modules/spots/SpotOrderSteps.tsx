@@ -24,6 +24,7 @@ import FormError from '../../core/FormError.jsx';
 import PayOnlineLink from './PayOnlineLink.jsx';
 import type { ReactNode, Ref } from 'react';
 import type { PublicSpotBooking, ShownSpotOrder } from './types.js';
+import { pluralOf } from '../../core/words.js';
 
 interface StepProps {
   order: ShownSpotOrder;
@@ -91,7 +92,7 @@ export function CheckAndPayStep({ order, headingRef, clock, stripeEnabled, error
       <h3 ref={headingRef}>Check your reservation and pay</h3>
       {clock}
       <dl className="spot-summary">
-        <dt>{order.bookings.length === 1 ? 'Spot' : 'Spots'}</dt>
+        <dt>{pluralOf(order.bookings.length, 'Spot')}</dt>
         <dd>{order.bookings.map((b) => <div key={b.id}>{b.map_name}, spot {b.spot_label} ({formatCents(b.price_cents)})</div>)}</dd>
         <dt>For</dt>
         <dd>{sale.name}: {span(sale)}</dd>

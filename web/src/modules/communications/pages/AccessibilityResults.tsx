@@ -22,6 +22,7 @@ import DataTable from '../../../core/DataTable.jsx';
 import LoadError from '../../../core/LoadError.jsx';
 import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
 import { formatDateOnly } from '../../../core/format.js';
+import { counted } from '../../../core/words.js';
 
 interface PdfCriterion {
   id: string;
@@ -125,7 +126,7 @@ export default function AccessibilityResults() {
                   <td>{c.level}</td>
                   <td><Badge result={c.result} /></td>
                   <td>
-                    {c.tested.length > 0 && `${sentence(c.tested.join(', '))}, on ${c.places} ${c.places === 1 ? 'page or task' : 'pages and tasks'}. `}
+                    {c.tested.length > 0 && `${sentence(c.tested.join(', '))}, on ${counted(c.places, 'page or task', 'pages and tasks')}. `}
                     {c.note}
                   </td>
                 </tr>

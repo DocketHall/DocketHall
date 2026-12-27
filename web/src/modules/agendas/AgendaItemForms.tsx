@@ -26,7 +26,7 @@ import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import type { Agenda, AgendaItem, DocumentTemplate, UpdateAgenda } from './types.js';
 import { useSpokenMessage } from '../../core/useSpokenMessage.js';
-import { inWords } from '../../core/words.js';
+import { inWords, counted } from '../../core/words.js';
 
 /** What each form for an item of an agenda is given. */
 interface ItemFormProps {
@@ -405,7 +405,7 @@ export function ArchiveToRecordsForm({ agenda, item, onArchived }: ItemFormProps
               is_public: isPublic,
             }),
           });
-          setStatusMsg(`Archived "${res.title}" to Public Records (${res.category}, ${res.copied_files} attached file(s) copied).`);
+          setStatusMsg(`Archived "${res.title}" to Public Records (${res.category}, ${counted(res.copied_files, 'attached file')} copied).`);
           onArchived(await api(`/api/agendas/${agenda.id}`));
         } catch (error) {
           setErr(error);

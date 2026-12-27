@@ -42,6 +42,7 @@ from .loading import compute_statutory_clock
 from .notices import refuse_repeat
 from .queries import _COMP_COLS
 from .schema import FINISHED_PERMIT_STATUSES
+from ...words import counted
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -177,7 +178,7 @@ def _digest_lines(rep: dict) -> list[str]:
     if is_feature_enabled("complaints", "nov_enforcement") and rep["code_enforcement"]["overdue"] is None:
         lines.append("• Code Enforcement Deadlines: unavailable, so check the cases in DocketHall")
     elif is_feature_enabled("complaints", "nov_enforcement") and rep["code_enforcement"]["overdue"]:
-        lines.append(f"• Code Enforcement Deadlines: {rep['code_enforcement']['overdue']} overdue NOV/reinspection case(s)")
+        lines.append(f"• Code Enforcement Deadlines: {counted(rep['code_enforcement']['overdue'], 'overdue NOV/reinspection case')}")
     return lines
 
 
@@ -205,8 +206,8 @@ def run_daily_compliance_digest(
         ) if lines else 0
         if ask and queued:
             ask_first(
-                "permits.digest", f"Email the daily digest to {queued} staff member(s) now?",
-                because=[f"It lists {len(lines)} item(s).", "They also get it every day by themselves."], button="Send Digest",
+                "permits.digest", f"Email the daily digest to {counted(queued, 'staff member')} now?",
+                because=[f"It lists {counted(len(lines), 'item')}.", "They also get it every day by themselves."], button="Send Digest",
             )
             refuse_repeat("permits_daily_digest", "The daily digest was")
     return {"sent": bool(queued), "items": len(lines), **({"summary": lines} if lines else {})}

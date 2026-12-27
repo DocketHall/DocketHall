@@ -41,7 +41,7 @@ from ..storage import (
 from ..tenancy import get_current_tenant_slug, strip_tenant_prefix, tenant_object_key
 from ..pdf import check as pdf_check
 from ..pdf.access import require_document_staff
-from ..pdf.check_report import format_page_list, is_placeholder_title
+from ..pdf.check_report import is_placeholder_title, named_pages
 from ..pdf.ocr import extract_pdf_document
 from ..pdf.limits import _PDF_OCR_SEMAPHORE, _TENANT_OCR_LIMITER
 from ..separate_process import PdfJobError, UnreadablePdfError, run_job
@@ -113,12 +113,12 @@ def _apply_ocr_text_layer(
     words_by_page = {idx: words for idx, words in words_by_page.items() if idx + 1 not in labels}
     if warnings is not None and labels:
         warnings.append(
-            f"The picture on page(s) {format_page_list(sorted(labels))} has a few words that were not added, because they would be "
+            f"The picture on {named_pages(sorted(labels))} has a few words that were not added, because they would be "
             "outside the document's tags. Check that the description of the picture gives them."
         )
     if warnings is not None and extracted.get("low_confidence_pages"):
         warnings.append(
-            f"OCR was not sure of the text on page(s) {format_page_list(extracted['low_confidence_pages'])}. "
+            f"OCR was not sure of the text on {named_pages(extracted['low_confidence_pages'])}. "
             "Compare them with the original."
         )
     if warnings is not None:
@@ -169,12 +169,12 @@ def remediate_pdf_bytes(
             if ocr_pages:
                 text_added = True
                 actions.append(
-                    f"Added searchable OCR text layer to page(s) {format_page_list(ocr_pages)}. "
-                    "This makes them searchable, not accessible."
+                    f"Added searchable OCR text layer to {named_pages(ocr_pages)}. "
+                    "The text can then be searched, but that does not make it accessible."
                     + (" The text is outside the document's tags, so a screen reader may skip it." if before.get("is_tagged") else "")
                 )
             if missing_pages:
-                actions.append(f"Page(s) {format_page_list(missing_pages)} still have no readable text and need manual work")
+                actions.append(f"{named_pages(missing_pages, 'still has', 'still have', word='Page')} no readable text, which needs manual work")
         except Exception:
             logger.warning("OCR text-layer remediation failed", exc_info=True)
             actions.append("OCR could not be completed, so scanned pages still have no searchable text")

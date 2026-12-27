@@ -17,6 +17,8 @@
 
 import pytest
 
+from app.dates import in_words
+from tests.support.days import day
 from tests.support.mail import collect, to
 from tests.support.payments import make_bill, make_permit, ok, sql
 from tests.support.pdf_files import small_pdf
@@ -47,7 +49,7 @@ def sent(api_client, monkeypatch):
 
 
 def visit(admin, permit, kind="Framing", **over):
-    body = {"inspection_type": kind, "scheduled_date": "2099-03-04", **over}
+    body = {"inspection_type": kind, "scheduled_date": day(), **over}
     return ok(admin.post(f"{permit['url']}/inspections", json=body), 201)["inspections"][-1]
 
 
@@ -104,7 +106,7 @@ def test_cancelling_a_visit_asks_and_passing_one_does_not(admin_client, permit, 
     planned = visit(admin_client, permit)
     url = f"{permit['url']}/inspections/{planned['id']}"
     title, because = asked(admin_client.patch(url, json={"result": "cancelled"}))
-    assert title == f"Cancel the Framing inspection on 4 Mar 2099 for permit {permit['permit_number']}?"
+    assert title == f"Cancel the Framing inspection on {in_words(day())} for permit {permit['permit_number']}?"
     assert because == [f"{HOLDER} is emailed that it is cancelled."]
     done = ok(agree(admin_client, "PATCH", url, json={"result": "cancelled"}))
     assert (done["inspections"][-1]["result"], done["told"]) == ("cancelled", TOLD)
@@ -232,7 +234,7 @@ def test_an_import_says_what_it_adds_changes_and_leaves_out(admin_client, path, 
 
 def test_an_import_of_past_permits_keeps_nothing_without_an_answer(admin_client):
     file = {"file": ("a.csv", "permit_number,applicant_name,fee_amount\nOLD-1,Pat,$10.00\n", "text/csv")}
-    assert asked(admin_client.post("/api/permits/import-csv", files=file))[0] == "Import 1 permit(s)?"
+    assert asked(admin_client.post("/api/permits/import-csv", files=file))[0] == "Import 1 permit?"
     assert sql("SELECT (SELECT count(*) FROM permits), (SELECT count(*) FROM permit_fee_entries)") == (0, 0)
     assert ok(agree(admin_client, "POST", "/api/permits/import-csv", files=file))["imported"] == 1
 

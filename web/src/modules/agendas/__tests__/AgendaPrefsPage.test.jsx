@@ -215,7 +215,7 @@ describe('changing agenda settings', () => {
   });
 
   it('keeps the changes when the server refuses to remove a category in use', async () => {
-    const refusal = 'Cannot remove category "Finalized Agendas" while 2 agenda(s) are assigned to it';
+    const refusal = 'Cannot remove category "Finalized Agendas" while 2 agendas are assigned to it';
     table[`PUT ${PREFS}`] = new ApiError(refusal, 400);
     await open('structure', 'Save Preferences');
     fill('Add section (e.g. Executive Session)', 'Closed Session');

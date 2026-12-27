@@ -102,7 +102,7 @@ def test_an_imported_batch_is_emailed_once_and_only_when_staff_release_it(admin_
     assert held(admin_client, batch) == 0
     assert agree(admin_client, "POST", url).status_code == 404 and len(sent) == 1
     assert list(sql("SELECT actor_username, target_type, target_id, summary FROM core_audit_log WHERE action = 'utilities.release_statements'")) == [
-        "admin", "utility_batch", batch["batch_id"], "Emailed 1 utility statement(s) to customers"]
+        "admin", "utility_batch", batch["batch_id"], "Emailed 1 utility statement to customers"]
 
 
 def test_releasing_one_batch_leaves_the_others_waiting(admin_client, sent):

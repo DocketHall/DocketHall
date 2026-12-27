@@ -336,8 +336,8 @@ describe('working on the items of an agenda', () => {
     it.each([
       [itemSelect, 'move:8', `${ITEMS}/1/move`, { target_agenda_id: 8, copy: false }, 'Moved "Minutes" to "July Meeting"'],
       [itemSelect, 'copy:8', `${ITEMS}/1/move`, { target_agenda_id: 8, copy: true }, 'Copied "Minutes" to "July Meeting"'],
-      [sectionSelect, 'move:8', '/api/agendas/7/sections/move', { section: 'Consent', target_agenda_id: 8, copy: false }, 'Moved section "Consent" (2 item(s)) to "July Meeting"'],
-      [sectionSelect, 'copy:8', '/api/agendas/7/sections/move', { section: 'Consent', target_agenda_id: 8, copy: true }, 'Copied section "Consent" (2 item(s)) to "July Meeting"'],
+      [sectionSelect, 'move:8', '/api/agendas/7/sections/move', { section: 'Consent', target_agenda_id: 8, copy: false }, 'Moved section "Consent" (2 items) to "July Meeting"'],
+      [sectionSelect, 'copy:8', '/api/agendas/7/sections/move', { section: 'Consent', target_agenda_id: 8, copy: true }, 'Copied section "Consent" (2 items) to "July Meeting"'],
     ])('sends the choice once its button is pressed: %s, %s', async (label, choice, path, body, done) => {
       routes[`POST ${path}`] = start;
       render(<Page />);
@@ -354,7 +354,7 @@ describe('working on the items of an agenda', () => {
         render(<Page />);
         fireEvent.change(screen.getAllByLabelText(sectionSelect)[1], { target: { value: 'move:8' } });
         fireEvent.click(button(`Move or Copy: ${sectionSelect}`));
-        expect(await screen.findByText('Moved section "Consent" (3 item(s)) to "July Meeting"')).toBeInTheDocument();
+        expect(await screen.findByText('Moved section "Consent" (3 items) to "July Meeting"')).toBeInTheDocument();
       } finally {
         start.items.pop();
       }

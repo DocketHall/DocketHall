@@ -132,7 +132,7 @@ class RenderGate:
             if len(self._failures) >= _MAX_FAILURES_KEPT:
                 self._failures.pop(next(iter(self._failures)))
             self._failures[key] = (count, time.monotonic() + pause)
-        logger.warning("PDF render failed %d time(s) for %s; public requests pause for %ds", count, key, pause)
+        logger.warning("PDF render failed (count: %d) for %s; public requests pause for %ds", count, key, pause)
 
 
 render_gate = RenderGate()

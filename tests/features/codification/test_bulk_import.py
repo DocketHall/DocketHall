@@ -207,7 +207,7 @@ class BulkImport2Tests(unittest.TestCase):
     def test_looking_up_links_stops_when_it_takes_too_long(self):
         res, lookups = self._links_to_many_websites(20, seconds=0)
         self.assertEqual((res["items"], lookups), ([], 0))
-        self.assertTrue(any("Skipped 20 link(s)" in w for w in res["warnings"]))
+        self.assertTrue(any("Skipped 20 links" in w for w in res["warnings"]))
 
     def test_import_code_pdfs_rejects_oversized_cumulative_upload_during_read(self):
         up1 = MagicMock(filename="a.pdf")

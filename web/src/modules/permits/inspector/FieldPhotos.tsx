@@ -20,6 +20,7 @@ import { announce } from '../../../core/announce.js';
 import type { ChangeEvent } from 'react';
 import type { FieldPhoto } from './storage.js';
 import FileInput from '../../../core/FileInput.jsx';
+import { counted } from '../../../core/words.js';
 
 export default function FieldPhotos({ busy, handlePhotoCapture, activePhotos, removePhoto }: {
   busy?: boolean; handlePhotoCapture: (e: ChangeEvent<HTMLInputElement>) => void; activePhotos: FieldPhoto[];
@@ -37,7 +38,7 @@ export default function FieldPhotos({ busy, handlePhotoCapture, activePhotos, re
       />
       {activePhotos.length > 0 && (
         <div className="muted small-text gap-above-sm">
-          {activePhotos.length} photo(s) on this device waiting to upload:
+          {counted(activePhotos.length, 'photo')} on this device waiting to upload:
           <ul className="list-grid sublist">
             {activePhotos.map((p) => (
               <li key={p.id}>

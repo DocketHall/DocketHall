@@ -60,7 +60,7 @@ def _validate_permissions(perms: list[str]) -> list[str]:
     cleaned = sorted({str(p).strip() for p in perms if str(p).strip()})
     invalid = [p for p in cleaned if p not in allowed]
     if invalid:
-        raise HTTPException(status_code=400, detail=f"Invalid permission(s): {', '.join(invalid)}")
+        raise HTTPException(status_code=400, detail=f"Not a permission: {', '.join(invalid)}")
     return cleaned
 
 UserRole = Literal["council_member", "admin_staff", "non_admin_staff", "applicant", "read_only"]

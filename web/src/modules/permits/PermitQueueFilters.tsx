@@ -21,6 +21,7 @@ import { FilterSelect } from '../../core/FilterChips.jsx';
 import { queueChoices } from './permitQueueFilter.js';
 import type { UserPayload } from '../../core/types.js';
 import type { PermitRecord } from './types.js';
+import { counted } from '../../core/words.js';
 
 /** Search, status filter, export link and the fee totals of what is shown. */
 interface PermitQueueFiltersProps {
@@ -60,7 +61,7 @@ export default function PermitQueueFilters({ search, setSearch, statusFilter, se
       </div>
       {loaded && (
         <div className="muted small-text gap-above-sm">
-          Showing <strong>{filtered.length}</strong> permit(s) · Assessed Fees: <strong>{feeTotals.total}</strong> ({feeTotals.parts})
+          Showing <strong>{counted(filtered.length, 'permit')}</strong> · Assessed Fees: <strong>{feeTotals.total}</strong> ({feeTotals.parts})
         </div>
       )}
     </div>

@@ -25,6 +25,7 @@ import LoadingSkeleton from './LoadingSkeleton.jsx';
 import BusyButton from './BusyButton.jsx';
 import ActionItemCard from './ActionItemCard.jsx';
 import ActionItemsFilters, { filterItems, NO_FILTER } from './ActionItemsFilters.jsx';
+import { pluralOf } from './words.js';
 
 export default function ActionItemsPage({ me, onNavigate }: { me?: object | null; onNavigate?: Navigate }) {
   const [filters, setFilters] = useState(NO_FILTER);
@@ -51,7 +52,7 @@ export default function ActionItemsPage({ me, onNavigate }: { me?: object | null
         headingRef={headingRef}
         subtitle={(loading || loadError) && !items.length ? '' : items.length === 0
               ? 'All caught up — no pending items require your attention.'
-              : `${pendingWords(items.length, more).replace(/^a/, 'A')} action item${items.length === 1 ? '' : 's'}${urgentCount > 0 ? ` (${urgentCount} urgent)` : ''}.`}
+              : `${pendingWords(items.length, more).replace(/^a/, 'A')} ${pluralOf(items.length, 'action item')}${urgentCount > 0 ? ` (${urgentCount} urgent)` : ''}.`}
         actions={(
           <>
             <BusyButton

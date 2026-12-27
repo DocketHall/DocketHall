@@ -21,6 +21,7 @@ import FormError from '../../../core/FormError.jsx';
 import { validationError } from '../../../core/http.js';
 import { VARIANCE_TEMPLATE_FIELDS } from './constants.js';
 import type { CustomField, PermitType } from '../detailTypes.js';
+import { counted } from '../../../core/words.js';
 
 const CONTACT_OPTIONS = (
   <optgroup label="About the person applying">
@@ -86,7 +87,7 @@ export default function CustomFieldsEditor({ permitType, onSave }: {
           type="button"
           className="btn sm"
           onClick={async () => {
-            if (fields.length && !(await confirmAction({ title: `Replace the ${fields.length} question(s) on this form with the variance template?`, message: 'The questions on it now are deleted.', confirmLabel: 'Replace Questions', danger: true }))) return;
+            if (fields.length && !(await confirmAction({ title: `Replace the ${counted(fields.length, 'question')} on this form with the variance template?`, message: 'The questions on it now are deleted.', confirmLabel: 'Replace Questions', danger: true }))) return;
             await save(VARIANCE_TEMPLATE_FIELDS);
           }}
         >

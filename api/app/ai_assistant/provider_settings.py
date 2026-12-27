@@ -45,7 +45,7 @@ def _try_key(key: str, model: str) -> None:
 
 
 def _check_keys(gemini_key: str, meta_key: str, model: str, *, new_gemini: bool, new_meta: bool) -> None:
-    """Verify whichever key(s) were supplied or selected as active."""
+    """Verify whichever keys were supplied or selected as active."""
     muse = is_muse_model(model)
     if muse or new_meta:
         _require_key(meta_key, "Meta AI API key is required")

@@ -25,7 +25,7 @@ from psycopg import sql
 from pydantic import BaseModel, Field
 
 from .. import mail
-from ..ask_first import ask_first, counted
+from ..ask_first import ask_first
 from ..audit import record_audit
 from ..auth.config import is_demo_mode, require_not_demo_mode
 from ..auth.sessions import require_permission
@@ -43,6 +43,7 @@ from .bills import BillType, _BILL_COLS, pay_link, require_bill_type_permission,
 from .models import BillingAutomationOut, LateFeesOut
 from ..rows import Conn
 from ..dates import in_words
+from ..words import counted
 
 
 router = APIRouter()
@@ -250,7 +251,7 @@ def apply_late_fees_impl(
     if deferred_emails is not None:
         deferred_emails.extend(pending_emails)
     if applied > 0:
-        record_audit(actor, "bill.apply_late_fees", "municipal_bills", "late_fees", f"Applied late fees to {applied} overdue bill(s)", conn=conn)
+        record_audit(actor, "bill.apply_late_fees", "municipal_bills", "late_fees", f"Applied late fees to {counted(applied, 'overdue bill')}", conn=conn)
     return applied
 
 
@@ -371,8 +372,8 @@ def update_billing_automation_settings(body: BillingAutomationIn, user: dict = D
     flat_fee = format_cents(flat_cents)
     record_audit(
         user["username"], "billing.automation_updated", "billing_automation", "1",
-        f"Automatic late fees {'on' if body.auto_late_fees_enabled else 'off'}: {flat_fee} or {body.percent_fee:g}% after {body.grace_days} day(s), "
-        f"emails {'on' if body.send_emails else 'off'}, reminders after {body.delinquency_notice_days} day(s)",
+        f"Automatic late fees {'on' if body.auto_late_fees_enabled else 'off'}: {flat_fee} or {body.percent_fee:g}% after {counted(body.grace_days, 'day')}, "
+        f"emails {'on' if body.send_emails else 'off'}, reminders after {counted(body.delinquency_notice_days, 'day')}",
     )
     return {**body.model_dump(), "flat_fee": flat_fee, "own_rules": _kinds_with_own_rule()}
 

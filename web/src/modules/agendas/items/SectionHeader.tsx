@@ -24,6 +24,7 @@ import { isAgendaFinalized } from '../backlog/agendaRules.js';
 import TransferSelect from './TransferSelect.jsx';
 import type { Dispatch, RefObject, SetStateAction } from 'react';
 import type { Agenda, AgendaItem, AgendaSummary, UpdateAgenda } from '../types.js';
+import { counted } from '../../../core/words.js';
 
 interface SectionHeaderProps {
   agenda: Agenda;
@@ -168,7 +169,7 @@ export default function SectionHeader({
           <h2 className="plain-heading">{group.section}</h2>
         </div>
         <span className="muted small-text">
-          ({group.items.length} {group.items.length === 1 ? 'item' : 'items'})
+          ({counted(group.items.length, 'item')})
         </span>
       </div>
 
@@ -177,7 +178,7 @@ export default function SectionHeader({
         className="section-move-select"
         placeholder="Move/Copy Section…"
         ariaLabel={`Move or copy section to another agenda: ${group.section}`}
-        subjectLabel={`section "${group.section}" (${groups.reduce((n, g) => (g.section === group.section ? n + g.items.length : n), 0)} item(s))`}
+        subjectLabel={`section "${group.section}" (${counted(groups.reduce((n, g) => (g.section === group.section ? n + g.items.length : n), 0), 'item')})`}
         onNavigate={onNavigate}
         copyOnly={final}
         onTransfer={async (targetId, copy) => {

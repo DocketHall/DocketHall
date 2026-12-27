@@ -32,6 +32,7 @@ from ..db import pool
 from ..pdf.access import require_pdf_tools
 from .companions import VALID_POLICIES, get_pdf_settings_row
 from .status import _CONTACT_KEYS, get_accessibility_contact, setup_warnings
+from ..words import counted
 
 router = APIRouter(prefix="/api/pdf", tags=["pdf"])
 
@@ -97,6 +98,6 @@ def update_pdf_accessibility_settings(
         "pdf.settings_update",
         "settings",
         "pdf_accessibility",
-        f"Set PDF publish policy to {policy}, SLA {sla_days} day(s)",
+        f"Set PDF publish policy to {policy}, SLA {counted(sla_days, 'day')}",
     )
     return out

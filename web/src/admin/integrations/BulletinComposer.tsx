@@ -23,6 +23,7 @@ import FormError from '../../core/FormError.jsx';
 import { api } from '../../core/api.js';
 import type { ShowToast } from '../../core/toast.jsx';
 import type { SubscriptionTopic } from './types.js';
+import { counted } from '../../core/words.js';
 
 interface BulletinComposerProps {
   topics: SubscriptionTopic[];
@@ -54,7 +55,7 @@ export function BulletinComposer({ topics, showToast }: BulletinComposerProps) {
           link_path: linkPath.trim(),
         }),
       });
-      const ok = `Bulletin queued for ${res.recipient_count} subscriber(s).`;
+      const ok = `Bulletin queued for ${counted(res.recipient_count, 'subscriber')}.`;
       setMsg(ok);
       showToast(ok, 'ok');
       setSubject('');

@@ -107,7 +107,7 @@ describe('BillingManagePage', () => {
     expect(Boolean(screen.queryByText(/No money goes back to the card/))).toBe(warned);
   });
 
-  it.each([[3, 'Applied late fees to 3 overdue bill(s) (2 emailed)'], [0, 'No overdue bills of type "Municipal Citation" need a late fee']])('says what applying late fees did to %s bills', async (applied, said) => {
+  it.each([[3, 'Applied late fees to 3 overdue bills (2 emailed)'], [0, 'No overdue bills of type "Municipal Citation" need a late fee']])('says what applying late fees did to %s bills', async (applied, said) => {
     const path = '/api/payments/bills/apply-late-fees';
     serve({ [`POST ${path}`]: { applied, emailed: 2 } });
     renderBilling({ initialTab: 'tools', fixedBillType: 'citation' });

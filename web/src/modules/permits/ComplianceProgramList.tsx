@@ -25,7 +25,7 @@ import RowActions from '../../core/RowActions.jsx';
 import { PROGRAM_TYPES } from './ComplianceProgramForm.jsx';
 import type { UserPayload } from '../../core/types.js';
 import type { ComplianceProgram } from './types.js';
-import { inWords } from '../../core/words.js';
+import { inWords, counted } from '../../core/words.js';
 import WordOptions from '../../core/WordOptions.jsx';
 
 type Viewer = Pick<UserPayload, 'permissions'> | null | undefined;
@@ -45,7 +45,7 @@ function ComplianceProgramRow({ p, me, load, onRecord, onEdit, onIssueAnyway }: 
   return (
     <tr>
       <td>
-        <div><strong>{p.property_address}</strong> ({p.unit_count} unit{p.unit_count === 1 ? '' : 's'})</div>
+        <div><strong>{p.property_address}</strong> ({counted(p.unit_count, 'unit')})</div>
         <Tag>{p.program_type}</Tag>
         {p.parcel_id && <span className="muted small-text gap-left">Parcel {p.parcel_id}</span>}
       </td>

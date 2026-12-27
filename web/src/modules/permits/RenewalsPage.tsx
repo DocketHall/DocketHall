@@ -29,7 +29,7 @@ import BusyButton from '../../core/BusyButton.jsx';
 import { useKeepFocus } from '../../core/useKeepFocus.js';
 import type { UpcomingRenewals } from './types.js';
 import MailOffNote from '../../core/MailOffNote.jsx';
-import { inWords } from '../../core/words.js';
+import { inWords, counted } from '../../core/words.js';
 
 const NOTHING: Omit<UpcomingRenewals, 'days_ahead'> = { summary: { total: 0, business_licenses: 0, compliance_programs: 0, contractors: 0 }, items: [] };
 
@@ -87,7 +87,7 @@ export default function RenewalsPage() {
           send_emails: sendEmails,
         }),
       });
-      toast(`Generated ${res.created_bills} renewal bill(s) and sent ${res.emailed} notice(s)`);
+      toast(`Generated ${counted(res.created_bills, 'renewal bill')} and sent ${counted(res.emailed, 'notice')}`);
       await load();
     } catch (err) {
       setGenerateError(err);

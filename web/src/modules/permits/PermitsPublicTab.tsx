@@ -28,6 +28,7 @@ import PermitInstructions from './public/PermitInstructions.jsx';
 import PermitUseCard from './public/PermitUseCard.jsx';
 import type { UserPayload } from '../../core/types.js';
 import type { CatalogType, PublicCatalog } from './types.js';
+import { counted } from '../../core/words.js';
 
 const EMPTY_CATALOG: PublicCatalog = { settings: {}, types: [], uses: [] };
 
@@ -98,7 +99,7 @@ export default function PermitsPublicTab({ me, onRequireAuth }: PermitsPublicTab
         {catalogRes.error && <LoadError message={catalogRes.error} onRetry={catalogRes.reload} />}
         {catalogRes.data && (
         <p className="muted small-text gap-below flush-top" role="status" aria-live="polite">
-          Showing {filteredUses.length} matching permit type{filteredUses.length === 1 ? '' : 's'}
+          Showing {counted(filteredUses.length, 'matching permit type')}
         </p>
         )}
         {catalogRes.loading ? (

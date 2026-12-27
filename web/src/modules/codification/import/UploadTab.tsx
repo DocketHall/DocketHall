@@ -24,6 +24,7 @@ import type { ImportRun } from './useImportRun.js';
 import type { PdfImport } from './usePdfImport.js';
 import FileInput from '../../../core/FileInput.jsx';
 import { useFileCheck } from '../../../core/uploadKinds.js';
+import { counted } from '../../../core/words.js';
 
 // Lets the folder button pick a whole folder; React's types do not list `directory`
 const FOLDER_PICKER = { webkitdirectory: '', directory: '' };
@@ -100,7 +101,7 @@ export default function UploadTab({ upload, run }: { upload: PdfImport; run: Imp
       {importFiles.length > 0 && (
         <div className="between box-pad-sm surface gap-below">
           <span className="small-text">
-            Ready: <strong>{importFiles.length}</strong> file(s) ({totalSelectedMb} MB)
+            Ready: <strong>{counted(importFiles.length, 'file')}</strong> ({totalSelectedMb} MB)
             {importFiles.slice(0, 3).map((f) => ` · ${f.name}`).join('')}
             {importFiles.length > 3 ? ` + ${importFiles.length - 3} more` : ''}
           </span>

@@ -34,6 +34,7 @@ import { usePermissionCatalog } from './usePermissionCatalog.js';
 import { useUsersList } from './useUsersList.js';
 import type { UserPayload } from '../../core/types.js';
 import type { CatalogPermission, DirectoryUser, TemporaryPassword } from './types.js';
+import { counted } from '../../core/words.js';
 
 const TAB_TITLES: Record<string, string> = { directory: 'Users Directory', add: 'Add User', security: 'Two-Factor Sign-In' };
 
@@ -77,7 +78,7 @@ export default function UsersPage({ me, permissionsCatalog = NO_PERMISSIONS, ini
     const grants = (u.permissions || []).length;
     const ok = await confirmAction({
       title: `Change ${u.username} from ${ROLE_LABELS[u.role] || u.role} to ${ROLE_LABELS[nextRole] || nextRole}?`,
-      message: `What they can see and do changes at once.${grants ? ` Their ${grants} extra module grant(s) will be removed.` : ''}`,
+      message: `What they can see and do changes at once.${grants ? ` Their ${counted(grants, 'extra module grant')} will be removed.` : ''}`,
       confirmLabel: 'Change User Type',
     });
     if (!ok) return;

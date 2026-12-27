@@ -22,6 +22,7 @@ import { holdFocus } from '../../../core/holdFocus.js';
 import { recurrenceLabel } from '../backlog/agendaRules.js';
 import type { Dispatch, SetStateAction } from 'react';
 import type { BacklogItem } from '../types.js';
+import { counted } from '../../../core/words.js';
 
 interface BacklogSuggestionsProps {
   backlogMatches: BacklogItem[];
@@ -35,7 +36,7 @@ export default function BacklogSuggestions({ backlogMatches, busy, setPopupDismi
     <div className="card box-warn gap-below">
       <div className="between gap-below">
         <strong className="text-warn">
-          {backlogMatches.length} scheduled / backlog item(s) ready for this agenda
+          {counted(backlogMatches.length, 'scheduled / backlog item')} ready for this agenda
         </strong>
         <button type="button" className="btn sm" aria-label="Dismiss backlog suggestions" onClick={(e) => { const restore = holdFocus(e.currentTarget); setPopupDismissed(true); restore(); }}>Dismiss</button>
       </div>
@@ -48,7 +49,7 @@ export default function BacklogSuggestions({ backlogMatches, busy, setPopupDismi
           if (it.target_date) parts.push(`Due: ${formatDateOnly(it.target_date)}`);
           if (it.assigned_to) parts.push(`Assigned: ${it.assigned_to}`);
           if (it.section) parts.push(it.section);
-          if (docCnt) parts.push(`${docCnt} doc(s)`);
+          if (docCnt) parts.push(counted(docCnt, 'doc'));
           return (
             <div key={it.id} className="between box-pad-sm panel">
               <div>

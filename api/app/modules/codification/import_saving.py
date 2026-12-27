@@ -44,6 +44,7 @@ from .import_matching import (
 )
 from .published import section_publicly_visible
 from .services import validate_parent_ref
+from ...words import counted
 
 _MAX_TREE_DEPTH = 10
 _MAX_TREE_NODES = 2000
@@ -346,6 +347,6 @@ def commit_chapters_tree(
     if kept:
         names = ", ".join(kept[:20]) + (f" and {len(kept) - 20} more" if len(kept) > 20 else "")
         stats["warnings"].append(
-            f"{len(kept)} published section(s) were left unchanged because \"Publish immediately\" is off: {names}. "
+            f"{counted(len(kept), 'published section was', 'published sections were')} left unchanged because \"Publish immediately\" is off: {names}. "
             "Turn it on to replace public text, or unpublish those sections first."
         )

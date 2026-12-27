@@ -58,7 +58,7 @@ describe('permit documents', () => {
     fireEvent.change(screen.getByLabelText('Revision Round'), { target: { value: '3' } });
     const files = [new File(['x'], 'a.pdf'), new File(['y'], 'b.pdf')];
     fireEvent.change(document.getElementById('ws-doc-file-42'), { target: { files } });
-    await message('2 document(s) uploaded');
+    await message('2 documents uploaded');
     const sent = apiCalls(mockApi, 'POST', DOCUMENTS).map(([, o]) => Object.fromEntries(o.body));
     expect(sent[0]).toEqual({ file: files[0], doc_category: 'As-Built', revision_round: '3' });
     expect(sent[1].file).toBe(files[1]);
@@ -75,7 +75,7 @@ describe('permit documents', () => {
     await show({ [`POST ${DOCUMENTS}`]: after }, { ...permit, status: 'needs_info', documents: [] });
     expect(screen.getByLabelText('Revision Round')).toHaveValue('1');
     fireEvent.change(document.getElementById('ws-doc-file-42'), { target: { files: [new File(['x'], 'a.pdf')] } });
-    await message('1 document(s) uploaded');
+    await message('1 document uploaded');
     expect(screen.getByLabelText('Revision Round')).toHaveValue('1');
   });
 

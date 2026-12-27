@@ -32,7 +32,7 @@ from ...rows import Conn, Row
 from .report_common import BAD_DATE
 from .report_pdf import render_landscape_table_pdf
 from .schema import CITY_ACTION_PERMIT_STATUSES
-from ...words import words_for
+from ...words import words_for, counted
 from ...dates import shown_date
 
 router = APIRouter()
@@ -147,7 +147,7 @@ def get_inspector_report(
 
 
 def _downloaded(user: dict, rows: list[dict], kind: str) -> Downloaded:
-    return Downloaded(user["username"], "permits.report_export", "permits", "inspector", f"Exported the inspection summary as {kind} ({len(rows)} permit(s))")
+    return Downloaded(user["username"], "permits.report_export", "permits", "inspector", f"Exported the inspection summary as {kind} ({counted(len(rows), 'permit')})")
 
 
 @router.get("/reports/inspector.csv")

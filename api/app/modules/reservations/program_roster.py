@@ -34,7 +34,7 @@ from .program_mail import Promotion, email_new_status, email_promotions
 from .program_models import RegistrationPatch
 from .program_places import is_current, promote_waitlist, sweep_expired_holds
 from .program_registration import registration_dict
-from ...words import in_sentence, words_for
+from ...words import in_sentence, words_for, counted
 
 _CSV_COLUMNS = {
     "registration_number": "Registration #", "participant_name": "Participant", "participant_age": "Age",
@@ -70,7 +70,7 @@ def roster_csv(program_id: int, username: str) -> Response:
         lines.append([*(_cell(r, column) for column in _CSV_COLUMNS), csv_moment(r["created_at"], zone)])
     safe_slug = re.sub(r"[^A-Za-z0-9_-]+", "_", title).strip("_") or f"program_{program_id}"
     return csv_download(f"{safe_slug}_roster.csv", lines, log=Downloaded(
-        username, "calendar.program_roster_export", "recreation_programs", str(program_id), f"Exported roster CSV ({len(rows)} row(s)) for '{title}'",
+        username, "calendar.program_roster_export", "recreation_programs", str(program_id), f"Exported roster CSV ({counted(len(rows), 'row')}) for '{title}'",
     ))
 
 

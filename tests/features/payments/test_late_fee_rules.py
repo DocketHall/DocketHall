@@ -306,7 +306,7 @@ def test_the_settings_name_the_bills_that_follow_their_own_rule(admin_client):
 def test_the_audit_log_says_what_the_automatic_fee_became(admin_client):
     automatic(admin_client, grace_days=7)
     summary = sql("SELECT summary FROM core_audit_log WHERE action = 'billing.automation_updated' ORDER BY id DESC LIMIT 1")[0]
-    assert summary.startswith("Automatic late fees on: $15.00 or 0% after 7 day(s)")
+    assert summary.startswith("Automatic late fees on: $15.00 or 0% after 7 days")
 
 
 def test_the_question_counts_only_open_bills_not_yet_charged(admin_client):

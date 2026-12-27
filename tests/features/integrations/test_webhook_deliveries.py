@@ -107,7 +107,7 @@ def test_only_known_events_can_be_chosen(admin_client, public_addresses):
     hook = make_hook(events='["permit.created"]')
     for events in (["permit.created", "no.such.event"], ["permit"]):
         for res in (admin_client.post(URL, json=body(events=events)), admin_client.patch(f"{URL}/{hook}", json={"events": events})):
-            assert res.status_code == 400 and "Invalid webhook event" in res.json()["detail"]
+            assert res.status_code == 400 and "Not a webhook event" in res.json()["detail"]
     assert admin_client.patch(f"{URL}/{hook}", json={"events": []}).status_code == 400
     assert ok(admin_client.patch(f"{URL}/{hook}", json={"events": ["complaint.created"]}))["events"] == ["complaint.created"]
 

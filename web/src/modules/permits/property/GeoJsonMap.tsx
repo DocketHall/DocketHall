@@ -19,6 +19,7 @@ import React from 'react';
 import { parcelStatus } from './mapGeometry.js';
 import type { MapParcel } from '../detailTypes.js';
 import type { GeoFeature, Projection } from './mapData.js';
+import { counted } from '../../../core/words.js';
 
 export default function GeoJsonMap({ geojsonFeatures, mapParcels, proj, openParcel }: {
   geojsonFeatures: GeoFeature[]; mapParcels: MapParcel[]; proj: Projection;
@@ -27,10 +28,10 @@ export default function GeoJsonMap({ geojsonFeatures, mapParcels, proj, openParc
   return (
     <>
     <p id="parcel-map-summary" className="sr-only">
-      GeoJSON parcel map displaying {geojsonFeatures.length} parcel feature{geojsonFeatures.length === 1 ? '' : 's'}.
+      GeoJSON parcel map displaying {counted(geojsonFeatures.length, 'parcel feature')}.
     </p>
     <svg role="group" aria-label="GeoJSON parcel map" aria-describedby="parcel-map-summary" viewBox="0 0 600 300" className="surface prm-map-svg">
-      <title>GeoJSON parcel map ({geojsonFeatures.length} parcel{geojsonFeatures.length === 1 ? '' : 's'})</title>
+      <title>GeoJSON parcel map ({counted(geojsonFeatures.length, 'parcel')})</title>
       {geojsonFeatures.map((f, idx) => {
         const rings = f.geometry?.type === 'Polygon' ? f.geometry.coordinates : (f.geometry?.type === 'MultiPolygon' ? f.geometry.coordinates.flat() : []);
         const props = f.properties || {};

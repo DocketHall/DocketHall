@@ -19,13 +19,14 @@ from __future__ import annotations
 from fastapi import HTTPException
 
 from ....announcements import ask_to_show, note_public
-from ....ask_first import ask_to_delete, counted, goes_too
+from ....ask_first import ask_to_delete, goes_too
 from . import queries
 from .helpers import CategoryIn, CategoryPatch, row_to_category
 from ....file_use import remove_unused_files
 from ....db import pool
 from ....rows import Conn, Row
 from .publishing import TOPIC
+from ....words import counted
 
 
 def _typed(body: CategoryIn | CategoryPatch) -> dict:

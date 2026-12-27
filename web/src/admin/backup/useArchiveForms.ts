@@ -21,6 +21,7 @@ import { api, holdSignInRedirect } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import { useUnsavedChanges } from '../../core/unsavedChanges.js';
 import type { SetFormError, RestoreResult } from './types.js';
+import { counted } from '../../core/words.js';
 
 /** The reminder interval and restoring from an archive. */
 export function useArchiveForms({ reminderDays, onRefreshBackupBanner, onRestored, setFormError }: {
@@ -51,7 +52,7 @@ export function useArchiveForms({ reminderDays, onRefreshBackupBanner, onRestore
         body: JSON.stringify({ reminder_days: num }),
       });
       await onRefreshBackupBanner?.();
-      showToast(num > 0 ? `Backup reminder set to every ${num} day(s)` : 'Backup reminder disabled', 'ok');
+      showToast(num > 0 ? `Backup reminder set to every ${counted(num, 'day')}` : 'Backup reminder disabled', 'ok');
     } catch (err) {
       setFormError('reminder', err);
     }

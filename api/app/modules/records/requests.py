@@ -42,7 +42,7 @@ from .documents import optional_iso_date
 from .models import FoiaRequestIn, FoiaRequestPatch
 from ...dates import in_words
 from .links import request_link
-from ...words import in_sentence, words_for
+from ...words import in_sentence, words_for, counted
 
 FOIA_STATUSES = ("submitted", "in_review", "ready", "fulfilled", "denied")
 
@@ -236,7 +236,7 @@ def requests_as_csv(username: str) -> Response:
             r["due_date"], words_for("records_request_status", r["status"]), r["requester_phone"],
         ])
     return csv_download("foia-requests.csv", lines, cut_short=cut, log=Downloaded(
-        username, "records.foia_export", "public_records_requests", "", f"Exported {len(rows)} records request(s) as CSV",
+        username, "records.foia_export", "public_records_requests", "", f"Exported {counted(len(rows), 'records request')} as CSV",
     ))
 
 

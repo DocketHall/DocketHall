@@ -18,13 +18,14 @@
 import { formatMoney } from '../../../core/api.js';
 import Tag from '../../../core/Tag.jsx';
 import type { PermitType, PermitUse } from '../detailTypes.js';
+import { counted } from '../../../core/words.js';
 
 export default function CategoryBadges({ permitType, uses }: { permitType: PermitType; uses: PermitUse[] }) {
   return (
     <>
       <strong>{permitType.name}</strong>
       <Tag className="gap-left">
-        {uses.length} {uses.length === 1 ? 'item' : 'items'}
+        {counted(uses.length, 'item')}
       </Tag>
       <Tag className="gap-left">
         {permitType.kind === 'annual_license' ? 'Annual License' : 'Zoning / Construction'}

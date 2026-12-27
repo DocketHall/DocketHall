@@ -21,7 +21,7 @@ import { api } from '../api.js';
 import { useToast } from '../toast.jsx';
 import type { Ledger } from './constants.js';
 import type { JsonAnswer } from '../types.js';
-import { inWords } from '../words.js';
+import { inWords, counted } from '../words.js';
 
 /** CSV import and late fees. Held by the page so that results survive a change of tab. */
 export function useBillTools({ ledger, loadBills }: { ledger: Ledger; loadBills: () => unknown }) {
@@ -77,7 +77,7 @@ export function useBillTools({ ledger, loadBills }: { ledger: Ledger; loadBills:
       });
       showToast(
         res.applied
-          ? `Applied late fees to ${res.applied} overdue bill(s) (${res.emailed} emailed)`
+          ? `Applied late fees to ${counted(res.applied, 'overdue bill')} (${res.emailed} emailed)`
           : `No overdue bills of type "${inWords('bill_type', lateFeeType)}" need a late fee`,
         'ok',
       );

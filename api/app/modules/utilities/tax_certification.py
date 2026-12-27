@@ -22,7 +22,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
 from psycopg import sql
 
-from ...ask_first import ask_first, counted
+from ...ask_first import ask_first
 from ...audit import record_audit
 from ...payments.carried_debt import certify_open_statements, not_yet_due_cents
 from ...auth.config import require_not_demo_mode
@@ -35,6 +35,7 @@ from .common import _ACCOUNT_COLS, _SETTINGS_COLS, require_utilities_staff, row_
 from .rates import late_fee_on
 from ...rows import Conn
 from ...pdf.file_names import named_for_title
+from ...words import counted
 
 
 router = APIRouter()
@@ -178,7 +179,7 @@ def export_tax_certification_csv(
             f"{it['total_certified']:.2f}",
         ])
     return csv_download(f"delinquent_utility_tax_roll_{yr}.csv", lines, log=Downloaded(
-        user["username"], "utilities.tax_roll_export", "utility_accounts", str(yr), f"Exported the {yr} delinquent utility roll as CSV ({len(items)} account(s))",
+        user["username"], "utilities.tax_roll_export", "utility_accounts", str(yr), f"Exported the {yr} delinquent utility roll as CSV ({counted(len(items), 'account')})",
     ))
 
 
@@ -309,7 +310,7 @@ def mark_tax_certification_applied(
     left_out = [it["account_number"] for it in no_parcel]
     record_audit(
         user["username"], "utilities.certify_tax_roll", "tax_year", str(yr),
-        f"Certified {certified_count} delinquent utility account(s) to {yr} property taxes"
+        f"Certified {counted(certified_count, 'delinquent utility account')} to {yr} property taxes"
         + (f"; left out {len(left_out)} without a parcel ID" if left_out else ""),
     )
     return {"year": yr, "certified_count": certified_count, "no_parcel": left_out}

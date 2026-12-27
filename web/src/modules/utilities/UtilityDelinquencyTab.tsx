@@ -25,6 +25,7 @@ import LateFeeAgingCard from './LateFeeAgingCard.jsx';
 import TaxRollRule from './TaxRollRule.jsx';
 import type { TaxRoll, Thrown, UtilitySettings } from './types.js';
 import { todayIso } from '../../core/cityTime.js';
+import { counted } from '../../core/words.js';
 
 // The most accounts the server puts in one tax roll PDF.
 const ACCOUNTS_PER_PDF = 3000;
@@ -64,7 +65,7 @@ export default function UtilityDelinquencyTab({ settings }: { settings: UtilityS
     try {
       const res = await api<{ applied: number; emailed: number }>('/api/utilities/apply-late-fees', { method: 'POST' });
       showToast(
-        res.applied ? `Applied late fees to ${res.applied} overdue utility bill(s) (${res.emailed} emailed)` : 'No overdue utility bills need a late fee',
+        res.applied ? `Applied late fees to ${counted(res.applied, 'overdue utility bill')} (${res.emailed} emailed)` : 'No overdue utility bills need a late fee',
         'ok',
       );
       await loadRoll();
@@ -88,7 +89,7 @@ export default function UtilityDelinquencyTab({ settings }: { settings: UtilityS
     try {
       const res = await api<{ certified_count: number; year: number; no_parcel?: string[] }>(`/api/utilities/tax-certification/certify?year=${encodeURIComponent(year)}`, { method: 'POST' });
       const leftOut = res.no_parcel?.length ? `. Left out, with no parcel ID: ${res.no_parcel.join(', ')}` : '';
-      showToast(`Certified ${res.certified_count} account(s) to ${res.year} property taxes${leftOut}`, 'ok');
+      showToast(`Certified ${counted(res.certified_count, 'account')} to ${res.year} property taxes${leftOut}`, 'ok');
       await loadRoll();
     } catch (err) {
       showToast((err as Thrown).message || 'Certification failed', 'error');
@@ -124,14 +125,14 @@ export default function UtilityDelinquencyTab({ settings }: { settings: UtilityS
               </a>
             ))}
             <BusyButton type="button" className="btn sm primary" busy={certifying || roll.count === 0} onClick={handleCertify}>
-              {certifying ? 'Certifying…' : `Certify ${roll.count} Account(s)`}
+              {certifying ? 'Certifying…' : `Certify ${counted(roll.count, 'Account')}`}
             </BusyButton>
           </div>
         </div>
 
         {!loading && (roll.certified_count ?? 0) > 0 && (
           <p className="flush gap-below">
-            {roll.certified_count} account(s) totaling {formatMoney(Number(roll.certified_total || 0))} already certified for {year}:{' '}
+            {counted(roll.certified_count, 'account')} totaling {formatMoney(Number(roll.certified_total || 0))} already certified for {year}:{' '}
             <CsvLink href={`/api/utilities/tax-certification.csv?year=${encodeURIComponent(year)}&roll=certified`}>Certified roll CSV</CsvLink>
             {rollPdfs(year, 'certified', roll.certified_count ?? 0).map(({ href, range }) => (
               <React.Fragment key={href}>

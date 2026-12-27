@@ -24,6 +24,7 @@ import { uploadFile } from '../../../core/uploadFile.js';
 import type { TreeSection } from '../types.js';
 import type { SaveStatus } from './useSaveStatus.js';
 import type { SectionForm } from './useSectionFields.js';
+import { counted } from '../../../core/words.js';
 
 /** Reading the section's text from its PDF, and attaching a new one. */
 interface SectionPdfOptions {
@@ -54,8 +55,8 @@ export function useSectionPdf({ section, form, status, refreshAfterSave, showToa
       if (res.text) {
         setBody(res.text);
         fillBlankMetadata(res);
-        if (!changeSummary.trim()) setChangeSummary(`Imported formatted text from PDF (${res.pages} ${res.pages === 1 ? 'page' : 'pages'}${res.used_ocr ? ', OCR' : ''})`);
-        showToast(`Extracted ${res.pages} ${res.pages === 1 ? 'page' : 'pages'}${res.used_ocr ? ' via OCR' : ''} — review and click Save Section`, 'ok');
+        if (!changeSummary.trim()) setChangeSummary(`Imported formatted text from PDF (${counted(res.pages, 'page')}${res.used_ocr ? ', OCR' : ''})`);
+        showToast(`Extracted ${counted(res.pages, 'page')}${res.used_ocr ? ' via OCR' : ''} — review and click Save Section`, 'ok');
       } else {
         showToast('No extractable text found in PDF', 'error');
       }

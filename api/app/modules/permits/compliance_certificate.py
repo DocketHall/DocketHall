@@ -35,7 +35,7 @@ from .compliance_rows import has_passed, row_to_comp_program
 from .licensing_staff import require_licensing_staff
 from .printed import agent_text, last_inspection_text, overdue_text
 from .queries import _COMP_COLS
-from ...words import in_sentence, words_for
+from ...words import in_sentence, words_for, counted
 from ...dates import in_words
 
 router = APIRouter()
@@ -66,7 +66,7 @@ def _render_certificate_pdf(p: dict, letterhead: str, check_url: str, today: dat
     tbl_rows = [
         ("Program Type", p["program_type"]),
         ("Property Address", p["property_address"]),
-        ("Parcel ID / Units", f"{p['parcel_id'] or 'Not recorded'} / {p['unit_count']} unit(s)"),
+        ("Parcel ID / Units", f"{p['parcel_id'] or 'Not recorded'} / {counted(p['unit_count'], 'unit')}"),
         ("Property Owner", p["owner_name"] or "Not recorded"),
         ("Local Agent", agent_text(p["local_agent_name"], p["local_agent_phone"])),
         ("Last Inspection", last_inspection_text(in_words(p["last_inspected_date"]), p["last_result"])),

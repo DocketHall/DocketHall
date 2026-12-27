@@ -36,7 +36,7 @@ from .bills import (
 )
 from ..money import format_cents
 from .models import ReconciliationOut
-from ..words import words_for
+from ..words import words_for, counted
 
 router = APIRouter()
 
@@ -204,5 +204,5 @@ def export_gl_reconciliation_csv(
             csv_moment(line.paid_at, zone), words_for("payment_method", line.payment_method), line.payment_ref,
         ])
     return csv_download("dockethall-gl-reconciliation.csv", lines, log=Downloaded(
-        user["username"], "payments.reconciliation_export", "municipal_bills", "", f"Exported {len(items)} reconciliation row(s) as CSV",
+        user["username"], "payments.reconciliation_export", "municipal_bills", "", f"Exported {counted(len(items), 'reconciliation row')} as CSV",
     ))

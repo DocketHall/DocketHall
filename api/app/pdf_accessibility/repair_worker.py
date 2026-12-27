@@ -42,6 +42,7 @@ from ..pdf.check_tags import (
 )
 from ..pdf.check_worker import barely_typed_pages, image_only_pages, recognised_pages
 from ..pdf.document_worker import serve
+from ..words import counted
 
 logger = logging.getLogger("pdf_repair_worker")
 
@@ -288,7 +289,7 @@ def _tagged_page_gaps(number: int, figures: list[dict], images: int) -> list[tup
     described = [f for f in figures if f["alt"] and not is_placeholder_alt(f["alt"])]
     if len(figures) > len(described):
         found.append((f"figures-{number}",
-                      f"Page {number}: {len(figures) - len(described)} image(s) have no usable description. Add them with a description."))
+                      f"Page {number}: {counted(len(figures) - len(described), 'image has', 'images have')} no usable description. Add each with a description."))
     if len(described) > images:
         found.append((f"drawings-{number}",
                       f"Page {number}: a chart or drawing was not copied. Check that its description says what it shows."))
@@ -302,7 +303,7 @@ def _untagged_page_gaps(number: int, page, images: int) -> list[tuple[str, str]]
     found: list[tuple[str, str]] = []
     if images:
         found.append((f"images-{number}",
-                      f"Page {number}: {images} image(s) were not converted. Add them with a description, or confirm they are decoration."))
+                      f"Page {number}: {counted(images, 'image was', 'images were')} not converted. Add each with a description, or confirm that it is decoration."))
     if number <= _MAX_TABLE_SCAN_PAGES and page.get_drawings():
         try:
             tables = [t for t in page.find_tables(strategy="lines_strict").tables if t.row_count >= 2 and t.col_count >= 2]
@@ -310,7 +311,7 @@ def _untagged_page_gaps(number: int, page, images: int) -> list[tuple[str, str]]
             logger.debug("Could not find tables on a page", exc_info=True)
             tables = []
         if tables:
-            found.append((f"tables-{number}", f"Page {number}: {len(tables)} table(s) were not converted. Rebuild each with header cells."))
+            found.append((f"tables-{number}", f"Page {number}: {counted(len(tables), 'table was', 'tables were')} not converted. Rebuild each with header cells."))
     return found
 
 

@@ -20,13 +20,14 @@ import React from 'react';
 import Tag from '../../../core/Tag.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import type { UrlImport } from './useUrlImport.js';
+import { counted } from '../../../core/words.js';
 
 function DiscoveredToolbar({ urls, importBusy }: { urls: UrlImport; importBusy: boolean }) {
   const { discoveredUrls, discoverPageTitle, urlFilter, setUrlFilter, selectedUrls, setSelectedUrls, runBatchedUrlImport } = urls;
   return (
     <div className="between wraps-row">
       <div>
-        <strong>{discoveredUrls.length} PDF Link(s) Discovered</strong>
+        <strong>{counted(discoveredUrls.length, 'PDF Link')} Discovered</strong>
         {discoverPageTitle && <span className="muted small-text gap-left">({discoverPageTitle})</span>}
       </div>
       <div className="actions">

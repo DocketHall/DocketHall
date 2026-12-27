@@ -157,7 +157,7 @@ describe('generating renewal bills', () => {
     expect(sentBodies(mockApi, 'POST', GENERATE)).toEqual([{
       days_ahead: 60, default_license_fee: '120.00', default_compliance_fee: '80.00', default_contractor_fee: '90.00', send_emails: true,
     }]);
-    await message('Generated 2 renewal bill(s) and sent 1 notice(s)');
+    await message('Generated 2 renewal bills and sent 1 notice');
     expect(generate()).toHaveAttribute('aria-disabled', 'true');
   });
 
@@ -171,7 +171,7 @@ describe('generating renewal bills', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Send Email Notices' }));
     fireEvent.click(generate());
     await waitFor(() => expect(sentBodies(mockApi, 'POST', GENERATE)).toEqual([expect.objectContaining({ days_ahead: 30, send_emails: false })]));
-    await message('Generated 1 renewal bill(s) and sent 0 notice(s)');
+    await message('Generated 1 renewal bill and sent 0 notices');
   });
 
   it('does nothing when every renewal already has a bill', async () => {

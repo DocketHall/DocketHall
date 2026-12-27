@@ -24,6 +24,7 @@ import zipfile
 import zlib
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
+import pymupdf
 import pytest
 from openpyxl import Workbook
 from PIL import Image
@@ -211,6 +212,14 @@ def test_a_packet_stops_copying_attachments_when_it_is_full(packet, monkeypatch)
     assert "First" in html and "Second" not in html
     assert html.count("Packet truncated") == 1
     assert "separate file" in html  # a PDF is only linked, so it is always listed
+
+
+def test_a_packet_says_how_long_a_linked_pdf_is(packet):
+    letter = pymupdf.open()
+    letter.new_page()
+    html = packet(("PDF", "a.pdf", letter.tobytes()), ("PDF", "b.pdf", b"%PDF-"))
+    assert html.count("this packet (PDF, 1 page).") == 1
+    assert html.count("this packet (PDF, page count unknown).") == 1
 
 
 def test_a_packet_is_full_at_four_million_letters(packet):

@@ -66,8 +66,8 @@ def test_a_tagged_file_gains_the_words_of_a_scan_but_not_the_labels_of_a_drawing
     out, _, _, actions = remediate.remediate_pdf_bytes(raw, title="Sample paper")
     first, second = texts(out)
     assert "SHEET" not in first and "footbridge" in second
-    assert said(actions, "The picture on page(s) 1 has a few words that were not added")
-    assert said(actions, "Added searchable OCR text layer to page(s) 2.")
+    assert said(actions, "The picture on page 1 has a few words that were not added")
+    assert said(actions, "Added searchable OCR text layer to page 2.")
 
 
 def test_an_untagged_file_gains_the_labels_too(monkeypatch):

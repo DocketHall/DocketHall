@@ -31,6 +31,7 @@ from ...pdf.ua import NO_DESCRIPTION_ALT, esc, is_placeholder_alt
 from ...storage import WEB_PICTURE, document_bucket, document_storage, open_stored_file, staged_object, StoredFile
 from ...tenancy import tenant_object_key
 from . import queries
+from ...words import counted
 
 logger = logging.getLogger(__name__)
 
@@ -59,7 +60,7 @@ def image_alt_warnings(body: str | None) -> list[str]:
     if not bad:
         return []
     shown = ", ".join(f'"{alt}"' if alt else "(empty)" for alt in bad[:5])
-    return [f"{len(bad)} image(s) need a real description of what they show. Current text: {shown}"]
+    return [f"{counted(len(bad), 'image needs', 'images need')} a real description that says what it shows. Current text: {shown}"]
 
 
 def _read_storage_limited(obj, max_bytes: int) -> bytes:

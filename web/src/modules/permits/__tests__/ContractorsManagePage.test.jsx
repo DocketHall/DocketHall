@@ -225,7 +225,7 @@ describe('renewal reminders', () => {
     show();
     await rowOf('Oakridge Builders');
     click('Send 30-Day Renewal Reminders');
-    await message('Sent 3 reminder(s) (2 missing email)');
+    await message('Sent 3 reminders (2 missing email)');
     expect(apiCalls(mockApi, 'POST', `${LIST}/send-reminders`)).toHaveLength(1);
   });
 
@@ -238,7 +238,7 @@ describe('renewal reminders', () => {
     await rowOf('Oakridge Builders');
     expect(await screen.findByText('Outgoing email is not set up, so no renewal reminders can be sent.')).toBeInTheDocument();
     click('Send 30-Day Renewal Reminders');
-    await message('Sent 0 reminder(s) (2 not sent: check outgoing email)');
+    await message('Sent 0 reminders (2 not sent: check outgoing email)');
   });
 
   it('shows why they were not sent', async () => {

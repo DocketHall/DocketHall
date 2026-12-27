@@ -24,6 +24,7 @@ import StorageSummaryCards from './StorageSummaryCards.jsx';
 import StorageFilesTable from './StorageFilesTable.jsx';
 import WaitingRemovals from './WaitingRemovals.jsx';
 import type { StorageItem, StorageSummary, StorageListing, PurgeResult, WaitingRemoval } from './types.js';
+import { counted } from '../../core/words.js';
 
 export default function StorageFilesPanel() {
   const showToast = useToast();
@@ -88,10 +89,10 @@ export default function StorageFilesPanel() {
         showToast('No orphaned files found to purge.', 'ok');
         return;
       }
-      const purged = `Purged ${res.deleted_count} orphaned file(s) (${formatBytes(res.freed_bytes)} freed).`;
+      const purged = `Purged ${counted(res.deleted_count, 'orphaned file')} (${formatBytes(res.freed_bytes)} freed).`;
       if (res.failed_count) {
         showToast(
-          `${purged} ${res.failed_count} file(s) could not be deleted and are still in storage. Select Purge Orphaned to try again. If it fails again, have your server administrator check the server log.`,
+          `${purged} Not deleted, and still in storage: ${counted(res.failed_count, 'file')}. Select Purge Orphaned to try again. If it fails again, have your server administrator check the server log.`,
           'error'
         );
       } else {

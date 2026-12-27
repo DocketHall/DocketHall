@@ -19,6 +19,7 @@ import { useContext } from 'react';
 import { CategoriesContext } from './recordFields.js';
 import type { useRecordLists } from './useRecordLists.js';
 import WordOptions from '../../core/WordOptions.jsx';
+import { counted } from '../../core/words.js';
 
 /** Renewal alert and the search and filter bar above the repository list. */
 export default function RepositoryFilters({ filters }: { filters: ReturnType<typeof useRecordLists>['filters'] }) {
@@ -34,8 +35,7 @@ export default function RepositoryFilters({ filters }: { filters: ReturnType<typ
           className="card box-warn between"
         >
           <div>
-            <strong>Renewal / Expiration Alert:</strong> {expiringCount} record
-            {expiringCount === 1 ? ' is' : 's are'} expired or approaching expiration.
+            <strong>Renewal / Expiration Alert:</strong> {counted(expiringCount, 'record is', 'records are')} expired or approaching expiration.
           </div>
           <button
             type="button"

@@ -34,6 +34,7 @@ from .published import publicly_visible_ids, with_all_below
 from .queries import sections_without_text
 from .services import announce_published_sections
 from .questions import ask_to_change_many
+from ...words import counted
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -83,7 +84,7 @@ def _set_published(conn: Conn, action: str, raw_ids: list[int], target_ids: list
         f"codification.bulk_{action}",
         "code_sections",
         f"{len(raw_ids)}_selected",
-        f"Bulk {action}: {affected} section(s) affected",
+        f"Bulk {action}: {counted(affected, 'section')} affected",
         conn=conn,
     )
     return _outcome(action, affected, failed=[
@@ -114,7 +115,7 @@ def _delete_sections(conn: Conn, raw_ids: list[int], user: dict) -> tuple[int, l
         "codification.bulk_delete",
         "code_sections",
         f"{len(raw_ids)}_selected",
-        f"Bulk delete: {deleted_count} root section(s) deleted ({len(obj_keys_to_remove)} stored object(s))",
+        f"Bulk delete: {counted(deleted_count, 'root section')} deleted ({counted(len(obj_keys_to_remove), 'stored object')})",
         conn=conn,
     )
     return deleted_count, obj_keys_to_remove
@@ -160,7 +161,7 @@ def _move_to_chapter(conn: Conn, action: str, target_chapter_id: int, raw_ids: l
         "codification.bulk_move_chapter",
         "code_chapters",
         target_chapter_id,
-        f"Bulk move_chapter to chapter #{target_chapter_id}: {affected} section(s) moved, {skipped} skipped, {len(failed)} failed",
+        f"Bulk move_chapter to chapter #{target_chapter_id}: {counted(affected, 'section')} moved, {skipped} skipped, {len(failed)} failed",
         conn=conn,
     )
     return _outcome(action, affected, skipped, failed)

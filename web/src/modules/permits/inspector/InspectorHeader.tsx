@@ -19,6 +19,7 @@ import BusyButton from '../../../core/BusyButton.jsx';
 import LoadError from '../../../core/LoadError.jsx';
 import Tag from '../../../core/Tag.jsx';
 import type { InspectorView } from './useInspectionActions.js';
+import { counted } from '../../../core/words.js';
 
 export default function InspectorHeader({ vm }: { vm: InspectorView }) {
   const { online, pendingIds, syncAll, syncing, loadQueue, loading, loadError, syncErrors } = vm;
@@ -37,7 +38,7 @@ export default function InspectorHeader({ vm }: { vm: InspectorView }) {
           </Tag>
           {pendingIds.size > 0 && (
             <BusyButton type="button" className="btn sm primary" onClick={syncAll} unavailable={!online || syncing}>
-              {syncing ? 'Syncing…' : `Sync ${pendingIds.size} Saved Visit(s)`}
+              {syncing ? 'Syncing…' : `Sync ${counted(pendingIds.size, 'Saved Visit')}`}
             </BusyButton>
           )}
           <BusyButton type="button" className="btn sm" onClick={loadQueue} busy={loading}>Refresh</BusyButton>

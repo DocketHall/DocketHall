@@ -91,7 +91,7 @@ def _validate_webhook_events(raw_events: list[str] | None, *, default_wildcard: 
     known = {"*", *(e["key"] for e in _webhook_events())}
     invalid = [e for e in cleaned if e not in known]
     if invalid:
-        raise HTTPException(status_code=400, detail=f"Invalid webhook event(s): {', '.join(invalid[:5])}")
+        raise HTTPException(status_code=400, detail=f"Not a webhook event: {', '.join(invalid[:5])}")
     return cleaned
 
 

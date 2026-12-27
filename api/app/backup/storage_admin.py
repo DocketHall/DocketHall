@@ -35,6 +35,7 @@ from ..module_parts import StoredFiles
 from ..registry import get_all_registered_modules
 from ..rows import Conn
 from ..ask_first import ask_first
+from ..words import counted
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -390,7 +391,7 @@ def purge_orphaned_storage(
         "backup.storage_purge",
         "storage_object",
         "orphans",
-        f"Purged {deleted_count} orphaned storage object(s) ({freed_bytes} bytes, grace={body.grace_hours}h)",
+        f"Purged {counted(deleted_count, 'orphaned storage object')} ({freed_bytes} bytes, grace={body.grace_hours}h)",
     )
     return {
         "deleted_count": deleted_count,

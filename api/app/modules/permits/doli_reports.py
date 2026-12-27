@@ -31,6 +31,7 @@ from ...pdf.file_names import named_for_title
 from .doli_ledger import LedgerConfigIn, build_doli_report, normalize_ledger_config
 from .report_common import fmt_mdy
 from .report_pdf import render_landscape_table_pdf
+from ...words import counted
 
 router = APIRouter()
 
@@ -138,7 +139,7 @@ def update_doli_report_config(
 
 
 def _downloaded(user: dict, rep: dict, kind: str) -> Downloaded:
-    summary = f"Exported the permit and fee report for {rep['period_label']} as {kind} ({len(rep['rows'])} permit(s))"
+    summary = f"Exported the permit and fee report for {rep['period_label']} as {kind} ({counted(len(rep['rows']), 'permit')})"
     return Downloaded(user["username"], "permits.report_export", "permits", "doli", summary)
 
 

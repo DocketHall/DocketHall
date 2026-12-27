@@ -137,8 +137,8 @@ describe('Field Inspector drafts and photos', () => {
 
     delete answers[DOCS];
     await open();
-    expect(await screen.findByText(/1 photo\(s\) on this device/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Sync 1 Saved Visit(s)' }));
+    expect(await screen.findByText(/1 photo on this device/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Sync 1 Saved Visit' }));
     await waitFor(() => expect(stored.size).toBe(0));
     expect(sentTo(DOCS)).toHaveLength(2);
   });
@@ -149,7 +149,7 @@ describe('Field Inspector drafts and photos', () => {
     addPhotos('a.jpg', 'b.jpg');
     await waitFor(() => expect([...stored.values()].map((p) => p.name)).toEqual(['b.jpg']));
     delete answers[DOCS];
-    const sync = await screen.findByRole('button', { name: 'Sync 1 Saved Visit(s)' });
+    const sync = await screen.findByRole('button', { name: 'Sync 1 Saved Visit' });
     fireEvent.click(sync);
     await waitFor(() => expect(stored.size).toBe(0));
     expect(sentTo(DOCS).map(([, o]) => o.body.get('title'))).toEqual(['a.jpg', 'b.jpg', 'b.jpg']);

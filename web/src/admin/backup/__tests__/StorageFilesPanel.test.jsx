@@ -105,7 +105,7 @@ describe('purge results', () => {
 
   it('says how many files could not be deleted and what to do', async () => {
     await purge(2);
-    expect(mockToast).toHaveBeenCalledWith(expect.stringMatching(/^Purged 1 .* 2 file\(s\) could not be deleted.*try again/), 'error');
+    expect(mockToast).toHaveBeenCalledWith(expect.stringMatching(/^Purged 1 .* Not deleted, and still in storage: 2 files.*try again/), 'error');
   });
 
   it('reports plain success when every file was deleted', async () => {

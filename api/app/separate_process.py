@@ -121,7 +121,7 @@ def _count_batch(batch: list[bytes]) -> list[int | None]:
     try:
         return run_job(WORKER, "page_counts", b"".join(batch), seconds=_COUNT_SECONDS, sizes=[len(pdf) for pdf in batch])[0]
     except (PdfJobError, UnreadablePdfError):
-        logger.warning("Could not count the pages of %d PDF(s)", len(batch), exc_info=True)
+        logger.warning("Could not count the pages of some PDFs (%d)", len(batch), exc_info=True)
         return [None] * len(batch)
 
 

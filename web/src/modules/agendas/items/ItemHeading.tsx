@@ -25,6 +25,7 @@ import BusyButton from '../../../core/BusyButton.jsx';
 import { holdFocus } from '../../../core/holdFocus.js';
 import type { RefObject } from 'react';
 import type { Agenda, AgendaDoc, AgendaItem, UpdateAgenda } from '../types.js';
+import { counted } from '../../../core/words.js';
 
 interface ItemHeadingProps {
   agenda: Agenda;
@@ -145,7 +146,7 @@ export default function ItemHeading({
           )}
           {collapsed && (
             <span className="muted gap-left small-text">
-              ({docs.length} {docs.length === 1 ? 'doc' : 'docs'})
+              ({counted(docs.length, 'doc')})
             </span>
           )}
         </div>

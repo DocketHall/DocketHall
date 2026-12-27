@@ -45,7 +45,7 @@ export default function CaseFields({ editForm, setEditForm, codeSections, codeSe
         />
       </label>
       <label>
-        <div className="muted small-text">Person(s) Involved</div>
+        <div className="muted small-text">People Involved</div>
         <input
           className="input"
           maxLength={200}

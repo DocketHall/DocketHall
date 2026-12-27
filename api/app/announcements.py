@@ -23,11 +23,12 @@ when they set the time.
 from collections.abc import Sequence
 from datetime import datetime
 
-from .ask_first import ask_first, counted
+from .ask_first import ask_first
 from .civic_time import city_timezone
 from .dates import date_and_time
 from .rows import Conn
 from .subscriptions import count_recipients, notify_topic_subscribers, topic_label
+from .words import counted
 
 # For a question about deleting something that residents can read.
 STILL_PUBLIC = "It is public now, and links to it stop working."

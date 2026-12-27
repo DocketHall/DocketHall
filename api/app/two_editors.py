@@ -42,9 +42,10 @@ from urllib.parse import unquote
 from psycopg import sql
 from psycopg.types.json import Json, Jsonb
 
-from .ask_first import ask_first, counted, sent_header
+from .ask_first import ask_first, sent_header
 from .audit import last_saved
 from .rows import Conn, Row
+from .words import counted
 
 HEADER = "x-opened"
 

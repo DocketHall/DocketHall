@@ -29,6 +29,7 @@ import CivicAppLauncher from './CivicAppLauncher.jsx';
 import { safeHttpUrl } from './safeUrl.js';
 import { FOOTER_LINKS } from './siteParts.js';
 import { todayIso } from './cityTime.js';
+import { counted } from './words.js';
 
 const ALERT_THEMES: Record<string, { bg: string; border: string; color: string }> = {
   danger: { bg: 'var(--cd-red-50)', border: 'var(--cd-red-500)', color: 'var(--cd-red-800)' },
@@ -433,7 +434,7 @@ export function HeaderSearchOverlay({ open, onClose, onSelectResult }: HeaderSea
         {/* Mounted before any result so that screen readers pick up changes. */}
         <div className="sr-only" role="status">
           {Array.isArray(results)
-            ? (results.length === 0 ? `No results found for “${searched}”.` : `${Math.min(results.length, 8)} result${results.length === 1 ? '' : 's'} shown`)
+            ? (results.length === 0 ? `No results found for “${searched}”.` : `${counted(Math.min(results.length, 8), 'result')} shown`)
             : ''}
         </div>
         {hint && <p id="header-omnibox-hint" role="alert" className="gap-above flush-bottom">{hint}</p>}

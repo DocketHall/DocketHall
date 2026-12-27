@@ -119,7 +119,7 @@ def test_real_scans_come_before_pages_that_may_be_photos(tesseract, monkeypatch)
     tesseract.says = lambda path, layout: sentences()
     result = ocr.extract_pdf_document(joined(page_of(STAMP, 1.0), page_of("", 1.0)))
     assert result["ocr_pages"] == [2] and result["stamped_pages"] == [1]
-    assert told(result, "Any words in the picture on page(s) 1 were not read") and result["unread_pages"] == []
+    assert told(result, "Any words in the picture on page 1 were not read") and result["unread_pages"] == []
 
 
 def ink_at_the_top(path: str) -> bool:
@@ -192,7 +192,7 @@ def test_a_photo_with_a_word_or_two_gains_nothing(tesseract):
     tesseract.says = lambda path, layout: sentences(1)
     result = ocr.extract_pdf_document(joined(page_of(TYPED * 4), page_of(STAMP, 1.0)))
     assert result["pages_text"][1] == STAMP and result["added_to_pages"] == result["ocr_pages"] == []
-    assert told(result, "few or no clear words in the picture on page(s) 2, so it added none")
+    assert told(result, "few or no clear words in the picture on page 2, so it added none")
 
 
 def test_marks_beside_the_text_are_mentioned_with_their_page(tesseract):
@@ -200,7 +200,7 @@ def test_marks_beside_the_text_are_mentioned_with_their_page(tesseract):
     picture.paste(0, (700, 200, 720, 220))
     tesseract.says = lambda path, layout: sentences(1) if layout == "3" else []
     result = ocr.extract_pdf_document(joined(page_of(TYPED * 4), page_of("", 1.0, picture=picture)))
-    assert told(result, "Page(s) 2 have marks beside the text")
+    assert told(result, "Page 2 has marks beside the text")
     tesseract.says = lambda path, layout: sentences(1)
     assert not told(ocr.extract_pdf_document(page_of("", 1.0)), "have marks beside the text")
 
@@ -228,7 +228,7 @@ def test_a_sideways_stamped_scan_is_turned_to_see_that_it_is_a_scan(tesseract):
     assert ocr.scans_with_unread_words(raw) == [2]
     assert all(seconds <= 21 for _, seconds in tesseract.asked)
     result = ocr.extract_pdf_document(raw)
-    assert result["unread_pages"] == [2] and told(result, "The scan of page(s) 2 is sideways or upside down")
+    assert result["unread_pages"] == [2] and told(result, "The scan of page 2 is sideways or upside down")
 
 
 def test_a_sideways_photo_with_a_few_words_is_only_a_photo(tesseract):
@@ -289,7 +289,7 @@ def test_unread_pages_are_told_apart_from_pages_that_may_be_photos():
     out = Extraction()
     out.stamped = {2}
     out.note_unread([1, 2, 3], "out of time.")
-    assert out.warnings == ["Any words in the picture on page(s) 2 were not read: out of time.", "Pages 1, 3 could not be read: out of time."]
+    assert out.warnings == ["Any words in the picture on page 2 were not read: out of time.", "Pages 1, 3 could not be read: out of time."]
     assert out.unread_pages == [1, 3] and out.notes == out.warnings[:1]
 
 

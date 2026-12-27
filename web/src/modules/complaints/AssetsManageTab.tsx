@@ -29,6 +29,7 @@ import AssetFormPanel from './AssetFormPanel.jsx';
 import AssetInventory from './AssetInventory.jsx';
 import type { FormEvent } from 'react';
 import type { Asset, AssetSummaryData, Thrown } from './types.js';
+import { counted } from '../../core/words.js';
 
 const EMPTY_ASSET = {
   asset_tag: '',
@@ -158,7 +159,7 @@ export default function AssetsManageTab({ canDelete }: { canDelete: boolean }) {
         method: 'POST',
         body: JSON.stringify({}),
       });
-      showToast(`Generated ${res.created_count || 0} preventive maintenance work order(s)`, 'ok');
+      showToast(`Generated ${counted(res.created_count || 0, 'preventive maintenance work order')}`, 'ok');
       await loadAssets();
     } catch (err) {
       showToast((err as Thrown).message || 'Failed to generate PM work orders', 'error');

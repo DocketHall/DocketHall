@@ -136,7 +136,7 @@ def test_a_page_with_a_few_words_has_text():
         doc.new_page().insert_text((60, 80), "Exhibit A")
         assert result(doc.tobytes(), "text")[0] == "pass"
         doc.new_page().insert_image((0, 0, 595, 842), stream=png(), keep_proportion=False)
-        assert result(doc.tobytes(), "text") == ("fail", "Page(s) 2 are pictures with no selectable text.")
+        assert result(doc.tobytes(), "text") == ("fail", "Page 2 is a picture with no selectable text.")
     with pymupdf.open() as doc:
         doc.new_page()
         assert result(doc.tobytes(), "text")[0] == "fail"
@@ -144,7 +144,7 @@ def test_a_page_with_a_few_words_has_text():
 
 def test_text_hidden_behind_a_picture_is_still_reported():
     status, detail = result(scan(hidden=SENTENCE), "text")
-    assert status == "warn" and "Page(s) 1" in detail and "OCR" in detail
+    assert status == "warn" and "Page 1" in detail and "OCR" in detail
     assert result(scan(visible="\n".join([SENTENCE] * 4)), "text")[0] == "pass"
     # A full page of picture with only a line of typed text is how a stamped scan looks
     assert result(scan(visible=SENTENCE), "text")[0] == "warn"
@@ -158,7 +158,7 @@ def test_marked_content_that_the_tag_tree_does_not_refer_to_is_not_tagged():
     good = tagged()
     assert result(good, "tag_content")[0] == "pass"
     status, detail = result(rewritten(good, b"/MCID 1>>", b"/MCID 77>>"), "tag_content")
-    assert status == "fail" and "Page(s) 1" in detail
+    assert status == "fail" and "Page 1" in detail
 
 
 def test_a_page_number_outside_the_tag_tree_does_no_harm():

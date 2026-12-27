@@ -198,7 +198,7 @@ function CaseDetail({ selected, headingRef, novOn, onClose }: CaseDetailProps) {
 
       <div className="list-grid small-text">
         <div><strong>Property / Location:</strong> {selected.subject_property_address || '—'}</div>
-        <div><strong>Person(s) Involved:</strong> {selected.subject_person_name || '—'}</div>
+        <div><strong>People Involved:</strong> {selected.subject_person_name || '—'}</div>
         <div><strong>Ordinance:</strong> {selected.ordinance_section || '—'}</div>
         <div><strong>Date Observed:</strong> {selected.date_observed || '—'}</div>
         <div><strong>Assisting Agency:</strong> {selected.assisting_agency || 'City Staff'}</div>

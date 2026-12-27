@@ -35,6 +35,7 @@ from . import work_order_queries as queries
 from .models import AssetIn, AssetPatch, WorkOrderIn
 from .work_orders import create_work_order_row
 from ...dates import long_date
+from ...words import counted
 
 _DATES = ("installed_date", "warranty_expires", "last_maintained_at")
 
@@ -207,7 +208,7 @@ def order_due_maintenance(user: dict) -> list[dict]:
             "complaints.pm_generate",
             "municipal_assets",
             "pm_batch",
-            f"Generated {len(created)} preventive maintenance work order(s)",
+            f"Generated {counted(len(created), 'preventive maintenance work order')}",
             conn=conn,
         )
     return created

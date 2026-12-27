@@ -40,3 +40,13 @@ export const PAID_BY = ['check', 'cash', 'ach', 'card', 'money_order', 'other'];
 
 /** Every code of a kind with its words, in the order of the list. */
 export const wordChoices = (kind: WordKind) => Object.entries(WORDS[kind]).map(([value, label]) => ({ value, label }));
+
+/** The noun that fits the number. Give `many` when it is more than an "s" at the end: ('row was', 'rows were'). */
+export function pluralOf(count: number | null | undefined, one: string, many = `${one}s`) {
+  return count === 1 ? one : many;
+}
+
+/** How many there are: "1 bill", "1,200 bills". */
+export function counted(count: number | null | undefined, one: string, many?: string) {
+  return `${(count ?? 0).toLocaleString('en-US')} ${pluralOf(count, one, many)}`;
+}

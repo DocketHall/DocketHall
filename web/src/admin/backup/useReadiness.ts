@@ -20,6 +20,7 @@ import { api } from '../../core/api.js';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { useToast } from '../../core/toast.jsx';
 import type { Readiness } from './types.js';
+import { counted } from '../../core/words.js';
 
 /** The launch checklist and the sample data loader. */
 export function useReadiness() {
@@ -50,7 +51,7 @@ export function useReadiness() {
     try {
       const res = await api<{ seeded: Record<string, number> }>('/api/backup/seed-demo', { method: 'POST' });
       const total = Object.values(res.seeded || {}).reduce((a, b) => a + b, 0);
-      showToast(total > 0 ? `Loaded ${total} sample item group(s)` : 'Sample data already present (nothing overwritten)', 'ok');
+      showToast(total > 0 ? `Loaded ${counted(total, 'sample item group')}` : 'Sample data already present (nothing overwritten)', 'ok');
       await loadReadiness();
     } catch (err) {
       showToast((err as Error).message || 'Failed to seed demo data', 'error');

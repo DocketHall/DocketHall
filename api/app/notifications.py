@@ -35,7 +35,8 @@ from .pdf_accessibility.companions import stale_companion_items
 from .pdf_accessibility.remediation_requests import remediation_request_items
 from .registry import get_enabled_modules
 from .rows import Conn, Cursor
-from .ask_first import ask_first, counted
+from .ask_first import ask_first
+from .words import counted
 
 router = APIRouter(prefix="/api/notifications", tags=["notifications"])
 
@@ -132,7 +133,7 @@ def _mail_items(bell: Bell) -> list[ActionItem]:
             "category": "mail",
             "badge": "Email not sent",
             "severity": "urgent",
-            "title": f"{failed['count']} email{'' if failed['count'] == 1 else 's'} could not be sent",
+            "title": f"{counted(failed['count'], 'email')} could not be sent",
             "detail": failed["last_error"],
             "route": "#integrations",
             "created_at": failed["created_at"].isoformat(),

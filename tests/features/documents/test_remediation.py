@@ -222,7 +222,7 @@ def test_remediation_makes_every_scanned_page_searchable(admin_client):
     assert res.status_code == 200, res.text
     pages = pdf_text(base64.b64decode(res.json()["pdf_base64"]))
     assert "Budget" in pages[0] and "Sidewalk" in pages[1] and "Library" in pages[2]
-    assert any("page(s) 1-3" in a for a in res.json()["actions_taken"])
+    assert any("pages 1-3" in a for a in res.json()["actions_taken"])
 
 
 def test_long_ocr_text_is_shrunk_to_fit_and_never_dropped(monkeypatch):
@@ -237,7 +237,7 @@ def test_ocr_layer_is_not_claimed_when_text_cannot_be_added(monkeypatch):
     monkeypatch.setattr(pdf_remediate, "extract_pdf_document", fake_extract("word " * 200_000))
     _, _, _, actions = pdf_remediate.remediate_pdf_bytes(scanned_pdf("x"))
     assert not any("Added searchable" in a for a in actions)
-    assert any("Page(s) 1 still have no readable text" in a for a in actions)
+    assert any("Page 1 still has no readable text" in a for a in actions)
 
 
 def test_remediation_keeps_the_documents_own_language():

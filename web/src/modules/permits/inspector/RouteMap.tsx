@@ -18,6 +18,7 @@
 import { formatDateOnly } from '../../../core/api.js';
 import type { MapParcel } from '../detailTypes.js';
 import type { QueuedInspection } from './storage.js';
+import { counted } from '../../../core/words.js';
 
 export default function RouteMap({ parcels, queue, openInspection }: {
   parcels: MapParcel[]; queue: QueuedInspection[]; openInspection: (ins: QueuedInspection) => void;
@@ -58,10 +59,10 @@ export default function RouteMap({ parcels, queue, openInspection }: {
       ) : (
         <>
         <p id="route-map-summary" className="sr-only">
-          Map showing {pts.length} scheduled inspection stop{pts.length === 1 ? '' : 's'}. Use the list below for keyboard selection.
+          Map showing {counted(pts.length, 'scheduled inspection stop')}. Use the list below for keyboard selection.
         </p>
         <svg role="group" aria-label="Scheduled inspections route map" aria-describedby="route-map-summary" viewBox="0 0 600 300" className="surface prm-map-svg">
-          <title>Scheduled inspections route map ({pts.length} stop{pts.length === 1 ? '' : 's'})</title>
+          <title>Scheduled inspections route map ({counted(pts.length, 'stop')})</title>
           <line aria-hidden="true" x1="20" y1="150" x2="580" y2="150" stroke="var(--cd-slate-200)" strokeDasharray="4 4" />
           <line aria-hidden="true" x1="300" y1="20" x2="300" y2="280" stroke="var(--cd-slate-200)" strokeDasharray="4 4" />
           {pts.length > 1 && (

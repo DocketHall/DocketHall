@@ -24,7 +24,7 @@ from psycopg.types.json import Jsonb
 
 from ...dates import iso_date, date_text, require_order
 from ... import mail
-from ...ask_first import ask_first, counted
+from ...ask_first import ask_first
 from ...audit import record_audit
 from ...db import pool
 from ...money import format_cents, format_dollars, read_cents
@@ -42,6 +42,7 @@ from .common import to_decimal, row_to_account, row_to_settings
 from .models import GenerateBillIn, MeterReadingIn
 from .billed_periods import service_period, statement_description
 from .rates import LineItemOverrideIn, late_fee_label, late_fee_on, RatesMissing, calculate_utility_charges, credit_note, line_items_total, off_typed, rates_note, use_credit
+from ...words import counted
 
 
 # ------------------------------------------------------------------ one statement
@@ -362,7 +363,7 @@ def release_statements(batch_id: str, bill_id: int | None, username: str) -> dic
         mark_released(conn, [r["id"] for r in rows])
         record_audit(
             username, "utilities.release_statements", "utility_batch" if batch_id else "municipal_bills", batch_id or str(bill_id),
-            f"Emailed {emailed} utility statement(s) to customers", conn=conn,
+            f"Emailed {counted(emailed, 'utility statement')} to customers", conn=conn,
         )
     return {"emailed": emailed}
 

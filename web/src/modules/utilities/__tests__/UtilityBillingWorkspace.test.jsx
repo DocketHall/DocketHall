@@ -159,7 +159,7 @@ describe('emails about new statements', () => {
     const button = screen.getByRole('button', { name: 'Email Residents (2)' });
     expect(posts()).toEqual([]);
     fireEvent.click(button);
-    await waitFor(() => expect(mockToast).toHaveBeenCalledWith('Emailed 2 statement(s)', 'ok'));
+    await waitFor(() => expect(mockToast).toHaveBeenCalledWith('Emailed 2 statements', 'ok'));
     expect(posts()).toEqual(['/api/utilities/batches/B2/email']);
     await waitFor(() => expect(screen.queryByText(/Nobody has been emailed yet/)).toBeNull());
     expect(screen.queryByText('2 not sent yet')).toBeNull();
@@ -210,7 +210,7 @@ describe('utility batches', () => {
       { sent_count: 200, failed_count: 0, remaining_count: 50 },
       { sent_count: 50, failed_count: 0, remaining_count: 0 },
     ]);
-    expect(mockToast).toHaveBeenCalledWith('Mailed 450 statement(s)', 'ok');
+    expect(mockToast).toHaveBeenCalledWith('Mailed 450 statements', 'ok');
   });
 
   it('speaks how far the mailing has got', async () => {

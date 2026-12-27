@@ -18,12 +18,13 @@
 import React from 'react';
 import { parcelStatus } from './mapGeometry.js';
 import type { MapParcel } from '../detailTypes.js';
+import { counted } from '../../../core/words.js';
 
 /** What is open on a parcel. Code cases that could not be counted are not shown as none. */
 function OpenCounts({ parcel }: { parcel: MapParcel }) {
   const permits = parcel.active_permits;
   const cases = parcel.open_code_cases;
-  const parts = [permits > 0 ? `${permits} active permit(s)` : '', (cases ?? 0) > 0 ? `${cases} open code case(s)` : ''].filter(Boolean);
+  const parts = [permits > 0 ? counted(permits, 'active permit') : '', (cases ?? 0) > 0 ? counted(cases ?? 0, 'open code case') : ''].filter(Boolean);
   return (
     <>
       {cases === null && <div className="muted small-text">Code cases unavailable</div>}

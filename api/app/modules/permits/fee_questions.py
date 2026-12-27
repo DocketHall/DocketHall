@@ -15,7 +15,7 @@
 
 """What staff are asked, or refused, before a permit's fees change."""
 
-from ...ask_first import ask_first, counted
+from ...ask_first import ask_first
 from ...field_errors import field_error
 from ...money import format_cents
 from ...payment_receipts import ask_about_overpayment, ask_to_waive
@@ -24,6 +24,7 @@ from ...told import who_is_told
 from .fees import quoted_fee_cents
 from .loading import get_permit_or_404
 from .whose_permit import resolve_applicant_email
+from ...words import counted
 
 
 def _still_owed(permit: dict) -> int:

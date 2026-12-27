@@ -19,11 +19,12 @@ A long import is sent in several requests. Its question gives no number, so that
 answer covers every request.
 """
 from ...announcements import ask_to_show, who_is_emailed
-from ...ask_first import ask_first, counted
+from ...ask_first import ask_first
 from ...rows import Conn, Row
 from ...subscriptions import count_recipients
 from . import queries
 from .published import publicly_visible_ids, with_all_below
+from ...words import counted
 
 _KEPT = "The text before the change stays in each section's revision history, but putting it back is done by hand, one section at a time."
 _NESTED = "This includes every sub-section nested underneath."

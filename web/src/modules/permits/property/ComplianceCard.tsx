@@ -21,7 +21,7 @@ import EmptyState from '../../../core/EmptyState.jsx';
 import StatusBadge from '../../../core/StatusBadge.jsx';
 import { formatDateOnly } from '../../../core/api.js';
 import type { PropertyProfile } from '../detailTypes.js';
-import { inWords } from '../../../core/words.js';
+import { inWords, counted } from '../../../core/words.js';
 
 export default function ComplianceCard({ profile }: { profile: PropertyProfile }) {
   return (
@@ -38,7 +38,7 @@ export default function ComplianceCard({ profile }: { profile: PropertyProfile }
           <tbody>
             {profile.compliance_programs.map((cp) => (
               <tr key={cp.id}>
-                <td><strong>{cp.program_type}</strong> ({cp.unit_count} unit{cp.unit_count === 1 ? '' : 's'})</td>
+                <td><strong>{cp.program_type}</strong> ({counted(cp.unit_count, 'unit')})</td>
                 <td>{cp.owner_name || '—'} {cp.local_agent_name ? `· Agent: ${cp.local_agent_name}` : ''}</td>
                 <td>{formatDateOnly(cp.next_inspection_date, '—')}</td>
                 <td>{inWords('compliance_result', cp.last_result)}</td>

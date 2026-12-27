@@ -22,7 +22,7 @@ from ...field_errors import field_error
 from ...rows import Row
 from .certificate_rule import latest_inspections
 from .inspection_checklists import inspects_permitted_work
-from ...words import in_sentence
+from ...words import in_sentence, counted
 
 # Put before what an applicant wrote, so that it is never taken for an inspector's words.
 APPLICANT_NOTE = "From the applicant: "
@@ -34,7 +34,7 @@ _ONCE_ISSUED = ("issued", "closed", "expired", "revoked")
 def visits_cancelled(permit: dict) -> str:
     """The line of a question before a change that cancels every visit still to come, or ""."""
     visits = sum(1 for visit in permit["inspections"] if visit["result"] == "scheduled")
-    return f"{visits} inspection{'s' if visits > 1 else ''} still to come will be cancelled." if visits else ""
+    return f"{counted(visits, 'inspection')} still to come will be cancelled." if visits else ""
 
 
 def visit_state(visit: Row | dict) -> str:

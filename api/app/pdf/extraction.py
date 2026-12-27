@@ -17,6 +17,7 @@
 from __future__ import annotations
 
 from .check_report import format_page_list
+from .check_report import named_pages
 
 
 class Extraction:
@@ -46,7 +47,7 @@ class Extraction:
 
     def note_unread(self, pages: list[int], reason: str) -> None:
         if maybe := [n for n in pages if n in self.stamped]:
-            self.note(f"Any words in the picture on page(s) {format_page_list(maybe)} were not read: {reason}")
+            self.note(f"Any words in the picture on {named_pages(maybe)} were not read: {reason}")
         if pages := [n for n in pages if n not in self.stamped]:
             self.unread_pages.extend(pages)
             label = "Page" if len(pages) == 1 else "Pages"

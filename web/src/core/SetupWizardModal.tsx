@@ -16,6 +16,7 @@ import BusyButton from './BusyButton.jsx';
 import FormError from './FormError.jsx';
 import CloseDialogButton from './CloseDialogButton.jsx';
 import LoadError from './LoadError.jsx';
+import { counted } from './words.js';
 
 const STEPS = [
   { key: 'identity', title: '1. City Identity' },
@@ -170,7 +171,7 @@ export default function SetupWizardModal({ open, onClose, onNavigate }: { open: 
       const res = await api('/api/pages/seed-legal-templates', { method: 'POST' });
       showToast(
         res.created?.length
-          ? `Created ${res.created.length} draft legal/accessibility ${res.created.length === 1 ? 'page' : 'pages'}. Review and publish them under City Pages.`
+          ? `Created ${counted(res.created.length, 'draft legal/accessibility page')}. Review and publish them under City Pages.`
           : 'Legal & accessibility pages already present',
         'ok',
       );
