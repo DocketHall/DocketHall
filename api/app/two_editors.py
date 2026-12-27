@@ -20,6 +20,12 @@ Before a save, `ask_before_overwriting` compares the marks of the fields being s
 changed one of them in between, the person is asked first and sees what the other text says. Without a yes nothing is
 saved, and the form keeps what was typed.
 
+Texts, amounts and dates are compared. Yes/no, places in a list and the numbers of other records are not: these are
+picked, not typed. Both sides write a number, a date or a moment the same way before they make its mark.
+
+A list is compared line by line where each line has a name, such as the items of a checklist (`_kept_lines`). Two people
+who change different lines are not asked, and both changes stay. So whoever saves a list saves what this gives back.
+
 Fields are compared, not the time of the last save. So a change to another field, a background job, or a second save by
 the same person asks nothing, and neither does saving the same text that the other person did. A request without the
 header, as a script or the assistant sends it, is not asked.
@@ -27,23 +33,29 @@ header, as a script or the assistant sends it, is not asked.
 A form marks what the server sent it. Where that is not the column as it is stored, such as a list that gets the default
 steps while it is empty, the caller gives `shown`: the same function that answers the form.
 
-`update_row` and `upsert_row` call this by themselves. Other statements that save what people typed call it first.
+`update_row` and `upsert_row` call this by themselves. Other statements that save what people typed call it first, and
+save the lists that it returns.
 """
 
 import json
 import re
 import zlib
 from collections.abc import Callable
+from datetime import date, datetime
 from decimal import Decimal
 from os.path import commonprefix
 from typing import Any
 from urllib.parse import unquote
+from zoneinfo import ZoneInfo
 
 from psycopg import sql
 from psycopg.types.json import Json, Jsonb
 
 from .ask_first import ask_first, sent_header
 from .audit import last_saved
+from .civic_time import city_timezone
+from .dates import box_text, in_words, moment_in_words, saved_moment
+from .money import format_cents, money_text
 from .rows import Conn, Row
 from .words import counted
 
@@ -54,11 +66,18 @@ _SHOWN = 240
 _BEFORE = 40
 _MAX_FIELDS = 3
 _MARK_LENGTH = 8
-# Never shown or compared, whatever a request says it had opened: secrets, and who did what to the record.
-_NOT_TYPED = re.compile("password|secret|token|_key|(updated|created|reviewed)_by$")
+# Never shown or compared, whatever a request says it had opened: secrets, who did what to the record and when, places
+# in a list, and the numbers of other records, which people pick from a menu.
+_NOT_TYPED = re.compile("password|secret|token|_key|(updated|created|reviewed)_(by|at)$|(?<!parcel)_id$|^(sort_order|position|queue_order|pos_row|pos_col)$")
+# What a line of a list is known by: the first of these that it has. The same names as in `openedText.ts`.
+_NAMED_BY = ("key", "item", "member", "step_name", "label", "name")
+# Lists whose lines only make sense together: a tally counts the votes, a bill is the sum of its lines, and each tier
+# begins where the one before it ends. These are compared as one, and the question names the lines.
+TOGETHER = frozenset({"minutes_roll_call", "line_items", "water_tiers", "valuation_brackets"})
 # For `logged`, when the log does not keep these changes, or the person may not know which member of staff it was.
 NOT_NAMED = ("", "")
 _TAG = re.compile(r"<[^<>]*>")
+_DAY = re.compile(r"\d{4}-\d\d-\d\d")
 
 
 def _steady_json(value: Any) -> str:
@@ -72,20 +91,42 @@ def _steady_json(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False)
 
 
-def mark(value: Any) -> str | None:
-    """The mark of one value, as `openedText.ts` makes it. None for a number, date or yes/no: those are not text."""
-    if isinstance(value, (list, dict)) and value:
-        value = _steady_json(value)
-    elif not value and not isinstance(value, (bool, int, float)):
-        value = ""
-    if not isinstance(value, str):
-        return None
-    text = value.replace("\r\n", "\n").strip(" \t\r\n")
+def _crc(text: str) -> str:
     return f"{zlib.crc32(text.encode(errors='replace')):08x}"
 
 
-def _as_stored(new: Any, stored: Any) -> Any:
-    """A list on its way to the database, as it will be read back."""
+def _digits(value: float | Decimal) -> str:
+    """A number as a browser writes it: 5, not 5.00."""
+    text = f"{Decimal(repr(value)) if isinstance(value, float) else Decimal(value):f}"
+    return (text.rstrip("0").rstrip(".") if "." in text else text) if value else "0"
+
+
+def _as_text(value: Any) -> Any:
+    """A number, a date or a moment as text, the same as `asText` in `openedText.ts`. Moments are compared to the minute."""
+    if isinstance(value, (int, float, Decimal)) and not isinstance(value, bool):
+        return _digits(value)
+    if moment := saved_moment(value):
+        return f"{box_text(moment)}Z"
+    return value.isoformat() if isinstance(value, date) else value
+
+
+def mark(value: Any) -> str | None:
+    """The mark of one value, as `openedText.ts` makes it. None for yes/no: nobody types that."""
+    if isinstance(value, bool):
+        return None
+    text = _as_text(value)
+    if isinstance(text, (list, dict)) and text:
+        text = _steady_json(text)
+    text = text or ""
+    return _crc(text.replace("\r\n", "\n").strip(" \t\r\n")) if isinstance(text, str) else None
+
+
+def _as_stored(new: Any, stored: Any, zone: ZoneInfo) -> Any:
+    """What is on its way to the database, as the form will get it: a list, an amount, or a moment by the clocks in the city."""
+    if isinstance(new, str) and isinstance(stored, str) and stored.startswith("$"):
+        return money_text(new)
+    if isinstance(new, datetime) and new.tzinfo and isinstance(stored, str) and not saved_moment(stored):
+        return box_text(new, zone)
     if isinstance(new, (Json, Jsonb)):
         return new.obj
     return json.loads(new) if isinstance(new, str) and new and isinstance(stored, (list, dict)) else new
@@ -104,14 +145,86 @@ def changed_since_opened(stored: Row | dict) -> list[str]:
     return sorted(name for name, mark in now.items() if mark not in (None, opened_marks()[name]))
 
 
-def _words(value: Any) -> str:
-    return " ".join(_TAG.sub(" ", value).split()) if isinstance(value, str) else ""
+def _line_name(line: Any) -> str:
+    """What this line of a list is known by, or ""."""
+    if isinstance(line, dict):
+        return next((line[name] for name in _NAMED_BY if line.get(name) and isinstance(line[name], str)), "")
+    return line if isinstance(line, str) else ""
 
 
-def _their_text(name: str, stored: Any, new: Any) -> str:
-    label = (name.partition(".")[2] or name).replace("_", " ").capitalize()  # "custom_data.roof" is the answer "roof"
-    theirs, mine = _words(stored), _words(new)
-    if not stored:
+def _lines(value: list | None) -> dict[str, Any] | None:
+    """The lines of a list by name. None when a line has no name or two have the same."""
+    lines = {_line_name(line): line for line in value or []}
+    return lines if len(lines) == len(value or []) and "" not in lines else None
+
+
+def _opened_lines(name: str) -> dict[str, str] | None:
+    """The marks of the lines that this list had when the form was opened, by the mark of their name and in their order."""
+    first = f"{name}#"
+    lines = {part.removeprefix(first): made for part, made in opened_marks().items() if part.startswith(first)}
+    return lines if lines or opened_marks()[name] == mark(None) else None
+
+
+def _in_order(kept: dict[str, Any], opened: list[str], theirs: list[str], mine: list[str]) -> list:
+    """The lines as the other person ordered them, unless this person moved one. A line only one of them has stays after its neighbour."""
+    both = [_crc(line) for line in mine if _crc(line) in opened]
+    moved = both != [line for line in opened if line in both]
+    first, second = (mine, theirs) if moved else (theirs, mine)
+    order = [line for line in first if line in kept]
+    for at, line in enumerate(second):
+        if line in kept and line not in order:
+            before = [other for other in second[:at] if other in order]
+            order.insert(order.index(before[-1]) + 1 if before else 0, line)
+    return [kept[line] for line in order]
+
+
+def _kept_lines(name: str, stored: list | None, new: list) -> tuple[list, dict[str, tuple[Any, Any]]] | None:
+    """What to save when two people changed one list, and the lines that both changed, as (theirs, mine).
+
+    None for a list that can only be compared as one.
+    """
+    opened, theirs, mine = _opened_lines(name), _lines(stored), _lines(new)
+    if name.rpartition(".")[2] in TOGETHER or opened is None or theirs is None or mine is None:
+        return None
+    kept, both = {}, {}
+    for line in theirs | mine:
+        before = opened.get(_crc(line))
+        now, sent = (mark(lines[line]) if line in lines else None for lines in (theirs, mine))
+        source = theirs if sent == before else mine
+        if source is mine and now not in (before, sent):
+            both[line] = (theirs.get(line), mine.get(line))
+        if line in source:
+            kept[line] = source[line]
+    return _in_order(kept, list(opened), list(theirs), list(mine)), both
+
+
+def _like(sent: Any, value: list) -> Any:
+    """The list, wrapped for the database as the one that was sent."""
+    if isinstance(sent, (Json, Jsonb)):
+        return type(sent)(value)
+    return json.dumps(value) if isinstance(sent, str) else value
+
+
+def _words(name: str, value: Any, zone: ZoneInfo) -> str:
+    """The value as people read it. "" when it cannot be said in a few words."""
+    if isinstance(value, dict):
+        said = (_words("", part, zone) for part in value.values() if isinstance(part, str) and part != _line_name(value))
+        return ", ".join(part for part in said if part)
+    if moment := saved_moment(value):
+        return moment_in_words(moment, zone)
+    text = value.isoformat() if isinstance(value, date) else value
+    if isinstance(text, str):
+        return in_words(text) if _DAY.match(text) else " ".join(_TAG.sub(" ", text).split())
+    if isinstance(text, (int, float, Decimal)) and not isinstance(text, bool):
+        return format_cents(int(text)) if name.endswith("_cents") else _digits(text)
+    return ""
+
+
+def _their_text(name: str, stored: Any, new: Any, zone: ZoneInfo, label: str = "") -> str:
+    # "custom_data.roof" is the answer "roof".
+    label = label or (name.partition(".")[2] or name).removesuffix("_cents").replace("_", " ").capitalize()
+    theirs, mine = _words(name, stored, zone), _words(name, new, zone)
+    if stored in (None, "", [], {}):
         return f"{label} is now empty."
     if not theirs or theirs == mine:
         return f"{label} was changed."
@@ -120,54 +233,87 @@ def _their_text(name: str, stored: Any, new: Any) -> str:
     return f"{label} now says: “{'…' if start else ''}{theirs[start:end]}{'…' if theirs[end:] else ''}”"
 
 
+def _line_text(line: str, theirs: Any, mine: Any, zone: ZoneInfo) -> str:
+    label = str((theirs or mine).get("label") or line) if isinstance(theirs or mine, dict) else line
+    return f"{label} was removed." if theirs is None else _their_text("", theirs, mine, zone, label)
+
+
+def _their_lines(name: str, stored: Any, new: Any, zone: ZoneInfo) -> list[str]:
+    """For a list that is saved as one: each line that the other person changed. Without names, the list itself."""
+    theirs = _lines(stored) if isinstance(stored, list) else None
+    opened = _opened_lines(name) if isinstance(new, list) else None
+    if theirs is None or opened is None:
+        return [_their_text(name, stored, new, zone)]
+    changed = [_line_text(line, value, None, zone) for line, value in theirs.items() if opened.get(_crc(line)) != mark(value)]
+    return changed or [_their_text(name, stored, new, zone)]
+
+
+def _with_amounts(row: Row | dict) -> dict:
+    """An amount is stored as `fee_cents`, and forms get and send it as `fee`."""
+    values = dict(row)
+    return {name.removesuffix("_cents"): format_cents(cents) for name, cents in values.items() if name.endswith("_cents")} | values
+
+
 def _where(where: dict) -> tuple[sql.Composable, list]:
     parts = [sql.SQL("{} IS NOT DISTINCT FROM %s").format(sql.Identifier(column)) for column in where]
     return sql.SQL(" AND ").join(parts), list(where.values())
 
 
 def _as_shown(stored: Row, shown: Callable[[Row], dict] | None) -> dict:
-    """The stored texts as the form got them. Dates and numbers are not compared and stay as they are."""
-    row = dict(stored)
-    answered = shown(stored) if shown else {}
-    return row | {name: answered[name] for name in answered.keys() & row.keys() if mark(row[name]) is not None}
+    """The stored values as the form got them. The time of the last change stays as it is, to find who made it."""
+    return _with_amounts(stored) | {name: value for name, value in (shown(stored) if shown else {}).items() if name != "updated_at"}
 
 
 def ask_before_overwriting(
     conn: Conn, table: str, changes: dict, where: dict, *, logged: tuple[str, str | int] | None = None,
     shown: Callable[[Row], dict] | None = None,
-) -> None:
+) -> dict:
     """Ask before `changes` replaces what somebody else wrote in this row since the person opened it.
+
+    Returns what to save: the changes, with the lines of a list that only the other person changed.
 
     Call it in the transaction that saves. The row stays locked, so nobody comes in between. `logged` is what the audit
     log calls the record, when that is not the table and the id; never the record that this row is a part of, whose
     entries can be about another part. `shown` makes of the stored row what the form got.
     """
-    if not opened_marks().keys() & changes.keys():  # harmless: only spares the query for what would ask nothing
-        return
+    if not opened_marks().keys() & _with_amounts(changes).keys():  # harmless: only spares the query for what would ask nothing
+        return changes
     condition, params = _where(where)
     stored = conn.execute(
         sql.SQL("SELECT * FROM {} WHERE {} FOR UPDATE").format(sql.Identifier(table), condition), params
     ).fetchone()
-    if stored is not None:
-        ask_about(conn, _as_shown(stored, shown), changes, logged or (table, next(iter(where.values()))), row=" ".join(map(str, (table, *where.values()))))
+    if stored is None:
+        return changes
+    return ask_about(conn, _as_shown(stored, shown), changes, logged or (table, next(iter(where.values()))), row=" ".join(map(str, (table, *where.values()))))
 
 
-def ask_about(conn: Conn, stored: dict, changes: dict, logged: tuple[str, str | int], *, row: str) -> None:
-    """The same for `stored` texts that the caller has locked and read. `row` tells the questions of one save apart."""
-    lost = {
-        name: _as_stored(changes[name], stored[name])
-        for name in changed_since_opened(stored)
-        if name in changes and mark(_as_stored(changes[name], stored[name])) != mark(stored[name])
-    }
-    if not lost:
-        return
-    texts = [_their_text(name, stored[name], new) for name, new in lost.items()]
+def ask_about(conn: Conn, stored: dict, changes: dict, logged: tuple[str, str | int], *, row: str) -> dict:
+    """The same for `stored` values that the caller has locked and read. `row` tells the questions of one save apart."""
+    save, sent, zone, texts = dict(changes), _with_amounts(changes), city_timezone(conn), []
+    for name in changed_since_opened(stored):
+        if name not in sent or isinstance(sent[name], sql.Composable):
+            continue
+        new = _as_stored(sent[name], stored[name], zone)
+        if mark(new) == mark(stored[name]):
+            continue
+        merged = _kept_lines(name, stored[name], new) if isinstance(new, list) else None
+        if merged is None:
+            texts += _their_lines(name, stored[name], new, zone)
+        else:
+            save[name] = _like(sent[name], merged[0])
+            texts += [_line_text(line, theirs, mine, zone) for line, (theirs, mine) in merged[1].items()]
+    if texts:
+        _ask(list(dict.fromkeys(texts)), "" if logged == NOT_NAMED else last_saved(conn, *logged, stored.get("updated_at")), row)
+    return save
+
+
+def _ask(texts: list[str], who: str, row: str) -> None:
     more = [f"{counted(len(texts) - _MAX_FIELDS, 'more field')} changed."] if len(texts) > _MAX_FIELDS else []
     ask_first(
         f"overwrite {row}",
         "This was changed after you opened it. Replace the other text with yours?",
         because=[
-            "" if logged == NOT_NAMED else last_saved(conn, *logged, stored.get("updated_at")),
+            who,
             *texts[:_MAX_FIELDS],
             *more,
             "Cancel keeps what you typed here. To read all of the other text, open this page in a second tab.",

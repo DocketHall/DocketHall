@@ -46,10 +46,10 @@ def _website() -> dict[str, Editor]:
         "community resource": ("city_community_resources", "/api/directory/resources", "name description"),
         "board member": ("city_board_members", "/api/directory/boards", "member_name notes"),
         "location": ("city_locations", "/api/directory/locations", "name description amenities"),
-        "notice": ("city_notices", "/api/notices", "title summary body"),
+        "notice": ("city_notices", "/api/notices", "title summary body expires_at publish_at"),
         "form": ("city_forms", "/api/forms", "title description"),
         "blog category": ("blog_categories", "/api/blog/categories", "name description header_text"),
-        "blog post": ("blog_posts", "/api/blog/posts", "title lead_in body"),
+        "blog post": ("blog_posts", "/api/blog/posts", "title lead_in body publish_at"),
         "photo album": ("photo_albums", "/api/gallery/albums", "title description"),
         "photo": ("photo_items", "/api/gallery/photos", "title alt_text caption"),
     }
@@ -63,8 +63,11 @@ def _website() -> dict[str, Editor]:
             "accessible_html_companions", "/api/pdf/companions/record/{repository_files}", "/api/pdf/companions/record/{repository_files}",
             ("html_content",), "PUT", {"title": "Plan", "language": "en"}),
         "request for a readable file": Editor("pdf_remediation_requests", "/api/pdf/remediation-requests", "/api/pdf/remediation-requests/{id}", ("resolution_note",), also={"status": "in_progress"}),
-        "deadline": Editor("core_sla_rules", "/api/sla/rules", "/api/sla/rules/{core_sla_rules.rule_key}", ("escalation_email",), key="rule_key"),
-        "bill": Editor("municipal_bills", "/api/payments/bills", "/api/payments/bills/{id}", ("notes", "dispute_notes")),
+        "accessibility settings": Editor("pdf_accessibility_settings", "/api/pdf/settings", "/api/pdf/settings", ("compliance_date", "contact_name"), "PUT", {"publish_policy": "strict"}),
+        "deadline": Editor("core_sla_rules", "/api/sla/rules", "/api/sla/rules/{core_sla_rules.rule_key}", ("escalation_email", "target_days"), key="rule_key"),
+        "bill": Editor("municipal_bills", "/api/payments/bills", "/api/payments/bills/{id}", ("notes", "dispute_notes", "amount_due", "due_date")),
+        "late fees": Editor("billing_automation_settings", "/api/payments/automation-settings", "/api/payments/automation-settings", ("flat_fee", "grace_days"), "PUT", {
+            "auto_late_fees_enabled": False, "grace_days": 10, "flat_fee": "$5.00", "percent_fee": 0, "delinquency_notice_days": 30, "send_emails": False}),
     }
 
 
@@ -72,7 +75,7 @@ def _meetings() -> dict[str, Editor]:
     url = "/api/agendas"
     item = ("title", "description", "presenter", "recommended_motion", "fiscal_impact", "minutes_action", "minutes_motion_by", "minutes_notes", "minutes_roll_call")
     return {
-        "meeting and minutes": Editor("agendas", f"{url}/{{id}}", f"{url}/{{id}}", ("title", "minutes_attendance", "minutes_notes", "media_transcript")),
+        "meeting and minutes": Editor("agendas", f"{url}/{{id}}", f"{url}/{{id}}", ("title", "minutes_attendance", "minutes_notes", "media_transcript", "scheduled_publish_at")),
         "agenda item": Editor("agenda_items", f"{url}/{{agendas}}", f"{url}/{{agendas}}/items/{{id}}", item),
         "agenda paper": Editor("agenda_documents", f"{url}/{{agendas}}", f"{url}/{{agendas}}/items/{{agenda_items}}/documents/{{id}}", ("title", "alt_text")),
         "backlog item": Editor("backlog_items", f"{url}/backlog", f"{url}/backlog/{{id}}", ("title", "description", "recommended_motion")),
@@ -88,39 +91,39 @@ def _permits() -> dict[str, Editor]:
     url = "/api/permits"
     permit = f"{url}/{{permits}}"
     return {
-        "permit": Editor("permits", f"{url}/{{id}}", f"{url}/{{id}}", ("review_notes", "project_description", "owner_name", "property_address")),
+        "permit": Editor("permits", f"{url}/{{id}}", f"{url}/{{id}}", ("review_notes", "project_description", "owner_name", "property_address", "expires_at", "estimated_value")),
         "permit application": Editor("permits", f"{url}/{{id}}", f"{url}/{{id}}/draft", ("project_description", "owner_name")),
         "review step": Editor("permit_workflow_steps", permit, f"{permit}/workflow/{{id}}", ("notes",)),
         "inspection": Editor("permit_inspections", permit, f"{permit}/inspections/{{id}}", ("notes",)),
-        "fee": Editor("permit_fee_entries", permit, f"{permit}/fees/{{id}}", ("description",)),
+        "fee": Editor("permit_fee_entries", permit, f"{permit}/fees/{{id}}", ("description", "amount_cents")),
         "parcel": Editor("permit_parcels", f"{url}/parcels", f"{url}/parcels/{{id}}", ("owner_name", "notes")),
-        "contractor": Editor("contractor_licenses", f"{url}/contractors", f"{url}/contractors/{{id}}", ("business_name", "address")),
-        "compliance program": Editor("recurring_compliance_programs", f"{url}/compliance-programs", f"{url}/compliance-programs/{{id}}", ("owner_name", "notes")),
-        "permit type": Editor("permit_types", f"{url}/admin/catalog", f"{url}/admin/types/{{id}}", ("name", "description")),
-        "permit item": Editor("permit_uses", f"{url}/admin/catalog", f"{url}/admin/uses/{{id}}", ("name",)),
+        "contractor": Editor("contractor_licenses", f"{url}/contractors", f"{url}/contractors/{{id}}", ("business_name", "address", "bond_expires_at", "bond_amount")),
+        "compliance program": Editor("recurring_compliance_programs", f"{url}/compliance-programs", f"{url}/compliance-programs/{{id}}", ("owner_name", "notes", "next_inspection_date")),
+        "permit type": Editor("permit_types", f"{url}/admin/catalog", f"{url}/admin/types/{{id}}", ("name", "description", "base_fee_cents")),
+        "permit item": Editor("permit_uses", f"{url}/admin/catalog", f"{url}/admin/uses/{{id}}", ("name", "fee_amount", "upfront_fee_cents")),
         "permit portal": Editor("permit_portal_settings", f"{url}/admin/catalog", f"{url}/admin/settings", ("general_instructions", "required_documents_note"), "PUT"),
     }
 
 
 def _records() -> dict[str, Editor]:
-    case = ("investigation_report", "internal_notes", "final_resolution")
+    case = ("investigation_report", "internal_notes", "final_resolution", "citation_amount", "reinspection_date")
     return {
         "complaint": Editor("complaints", "/api/complaints/{id}", "/api/complaints/{id}", case),
-        "work order": Editor("public_works_orders", "/api/complaints/work-orders", "/api/complaints/work-orders/{id}", ("completion_notes",)),
-        "asset": Editor("municipal_assets", "/api/complaints/assets", "/api/complaints/assets/{id}", ("name", "notes")),
-        "complaint settings": Editor("complaint_settings", "/api/complaints/settings", "/api/complaints/settings", ("hearing_instructions", "ordinance_presets"), "PUT"),
-        "records request": Editor("public_records_requests", "/api/records/requests", "/api/records/requests/{id}", ("response_notes",)),
-        "record": Editor("repository_documents", "/api/records", "/api/records/{id}", ("title", "notes", "tags")),
-        "event": Editor("calendar_events", "/api/calendar/events", "/api/calendar/events/{id}", ("title", "description")),
-        "facility": Editor("reservable_facilities", "/api/calendar/facilities", "/api/calendar/facilities/{id}", ("name", "description", "rules")),
+        "work order": Editor("public_works_orders", "/api/complaints/work-orders", "/api/complaints/work-orders/{id}", ("completion_notes", "estimated_cost")),
+        "asset": Editor("municipal_assets", "/api/complaints/assets", "/api/complaints/assets/{id}", ("name", "notes", "installed_date")),
+        "complaint settings": Editor("complaint_settings", "/api/complaints/settings", "/api/complaints/settings", ("hearing_instructions",), "PUT"),
+        "records request": Editor("public_records_requests", "/api/records/requests", "/api/records/requests/{id}", ("response_notes", "due_date", "fee_estimate")),
+        "record": Editor("repository_documents", "/api/records", "/api/records/{id}", ("title", "notes", "tags", "expiration_date")),
+        "event": Editor("calendar_events", "/api/calendar/events", "/api/calendar/events/{id}", ("title", "description", "event_date", "start_time")),
+        "facility": Editor("reservable_facilities", "/api/calendar/facilities", "/api/calendar/facilities/{id}", ("name", "description", "rules", "daily_fee", "deposit_amount")),
         "reservation": Editor("facility_reservations", "/api/calendar/reservations", "/api/calendar/reservations/{id}", ("staff_notes",)),
-        "program": Editor("recreation_programs", "/api/calendar/programs", "/api/calendar/programs/{id}", ("title", "description")),
+        "program": Editor("recreation_programs", "/api/calendar/programs", "/api/calendar/programs/{id}", ("title", "description", "registration_deadline", "capacity")),
         "registration for a program": Editor(
             "program_registrations", "/api/calendar/programs/{recreation_programs}/registrations", "/api/calendar/programs/registrations/{id}", ("staff_notes",)),
-        "season": Editor("spot_periods", "/api/calendar/spots/periods", "/api/calendar/spots/periods/{id}", ("name", "waiver_text", "pay_later_instructions"), "PUT", {
-            "name": "Season", "sales_open_at": "2020-01-01T00:00", "starts_at": "2040-05-31T19:00", "ends_at": "2040-06-30T19:00", "price_cents": 500, "map_ids": ["spot_maps"]}),
+        "season": Editor("spot_periods", "/api/calendar/spots/periods", "/api/calendar/spots/periods/{id}", ("name", "waiver_text", "pay_later_instructions", "sales_close_at", "price_cents"), "PUT", {
+            "name": "Season", "sales_open_at": "2020-01-01T00:00", "starts_at": "2040-05-31T19:00", "ends_at": "2040-06-30T19:00", "price_cents": 500, "household_limit": 0, "map_ids": ["spot_maps"]}),
         "utility account": Editor("utility_accounts", "/api/utilities/accounts", "/api/utilities/accounts/{id}", ("notes",)),
-        "utility settings": Editor("utility_billing_settings", "/api/utilities/settings", "/api/utilities/settings", ("promo_notice",), "PUT"),
+        "utility settings": Editor("utility_billing_settings", "/api/utilities/settings", "/api/utilities/settings", ("promo_notice", "water_min_charge"), "PUT"),
     }
 
 
@@ -135,7 +138,46 @@ OWN_FORMS = {
 LISTS = {
     "escalation_email": ("lee@example.test", "admin@example.test"),
     "minutes_roll_call": ([{"member": "Lee", "vote": "aye"}], [{"member": "Patel", "vote": "nay"}]),
-    "ordinance_presets": (["Noise"], ["Parking", "Weeds"]),
+}
+_DAYS, _TIMES, _AMOUNTS = ("2040-05-01", "2040-06-01"), ("2040-03-01T15:00:00Z", "2040-04-01T15:00:00Z"), ("$75.00", "$80.00")
+LISTS |= dict.fromkeys(("due_date", "expires_at", "bond_expires_at", "next_inspection_date", "expiration_date", "event_date", "registration_deadline", "reinspection_date", "compliance_date"), _DAYS)
+LISTS |= dict.fromkeys(("scheduled_publish_at", "publish_at"), _TIMES)
+LISTS |= dict.fromkeys(("amount_due", "amount_cents", "bond_amount", "fee_amount", "estimated_cost", "estimated_value", "fee_estimate", "daily_fee", "deposit_amount", "citation_amount", "flat_fee"), _AMOUNTS)
+LISTS |= dict.fromkeys(("base_fee_cents", "upfront_fee_cents", "price_cents"), (7500, 8000))
+LISTS |= dict.fromkeys(("target_days", "grace_days", "capacity", "water_min_charge"), (17, 19))
+LISTS |= {"installed_date": ("2019-05-01", "2019-06-01"), "start_time": ("17:00", "18:00"), "sales_close_at": ("2040-05-01T15:00", "2040-06-01T15:00")}
+
+# How the question says the first of them, where that is not how it is sent.
+SAID = {_DAYS[0]: "1 May 2040", _TIMES[0]: "1 Mar 2040", "2040-05-01T15:00": "1 May 2040, 15:00", "2019-05-01": "1 May 2019", 7500: "$75.00"}
+# A form sends an amount in dollars, and gets it in cents.
+_SENT_AS = {"amount_cents": "amount_dollars"}
+
+
+# What a form holds after a save of its own, where that is not what it sent.
+HELD = {"$75.00": 7500}
+
+
+def sent_as(name: str) -> str:
+    return _SENT_AS.get(name, name)
+
+
+# Every list whose lines are changed one by one: the form, the field, and three lines of it.
+_QUESTIONS = [{"key": name.lower(), "label": name, "type": "text"} for name in ("Roof", "Site", "Depth")]
+LINES = {
+    ("inspection", "checklist"): [{"item": name, "status": "pending", "note": ""} for name in ("Footing", "Año “Ties”", "Anchors")],
+    ("permit type", "custom_fields"): _QUESTIONS,
+    ("permit type", "workflow_template"): [{"step_name": name} for name in ("Zoning", "Fire", "Building")],
+    ("permit type", "required_fields"): ["property_address", "owner_name", "estimated_value"],
+    ("permit item", "extra_documents"): [{"name": name, "required": True} for name in ("Site plan", "Survey", "Photo")],
+    ("form", "fields"): _QUESTIONS,
+    ("season", "fields"): _QUESTIONS,
+    ("blog post", "tags"): ["parks", "water", "roads"],
+    ("agenda preferences", "bodies"): ["City Council", "Parks Board", "Planning"],
+    ("agenda preferences", "sections"): ["Opening", "Consent", "Closing"],
+    ("agenda preferences", "categories"): [{"name": name} for name in ("Drafts", "Ready", "In-Progress Agendas")],
+    ("complaint settings", "ordinance_presets"): ["Noise", "Weeds", "Parking"],
+    ("utility settings", "fixed_charges"): [{"label": name, "amount": 5} for name in ("Main", "Meter", "Storm")],
+    ("city settings", "home_hidden_cards"): ["agendas", "calendar", "records"],
 }
 
 
@@ -207,8 +249,9 @@ def opened(record: dict) -> dict[str, str]:
     """The header that a form sends which was opened with this record. The same as in `web/src/core/openedText.ts`."""
     from urllib.parse import quote
 
-    from app.two_editors import HEADER, mark
+    from app.two_editors import HEADER, _crc, _lines, mark
 
     parts = {f"{whole}.{name}": part for whole, value in record.items() if isinstance(value, dict) for name, part in value.items()}
+    parts |= {f"{name}#{_crc(line)}": part for name, value in (record | parts).items() if isinstance(value, list) for line, part in (_lines(value) or {}).items()}
     marks = {name: mark(_from_the_browser(value)) for name, value in (record | parts).items()}
     return {HEADER: ",".join(f"{quote(name)}:{made}" for name, made in marks.items() if made)}

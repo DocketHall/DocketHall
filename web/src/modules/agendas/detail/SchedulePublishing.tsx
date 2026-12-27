@@ -32,16 +32,18 @@ export default function SchedulePublishing({ agenda, setAgenda }: { agenda: Agen
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<unknown>('');
   const [message, setMessage] = useState('');
+  // The time that was set when the person began to choose another one.
+  const [setBefore, keepSetBefore] = useState(agenda.scheduled_publish_at);
   useSpokenMessage(message);
 
-  async function save(time: string, done: string) {
+  async function save(time: string, was: Agenda['scheduled_publish_at'], done: string) {
     const restore = holdFocus();
     setErr('');
     setMessage('');
     setBusy(true);
     try {
       setAgenda(await api(`/api/agendas/${agenda.id}`, {
-        method: 'PATCH', body: JSON.stringify({ scheduled_publish_at: time }),
+        method: 'PATCH', body: JSON.stringify({ scheduled_publish_at: time }), opened: { scheduled_publish_at: was },
       }));
       setWhen('');
       setMessage(done);
@@ -60,7 +62,7 @@ export default function SchedulePublishing({ agenda, setAgenda }: { agenda: Agen
       setErr('Choose a date and time that have not passed.');
       return;
     }
-    save(at.toISOString(), 'Publishing is scheduled.');
+    save(at.toISOString(), setBefore, 'Publishing is scheduled.');
   };
 
   return (
@@ -69,7 +71,7 @@ export default function SchedulePublishing({ agenda, setAgenda }: { agenda: Agen
       {agenda.scheduled_publish_at ? (
         <p>
           This agenda will be published on {formatDate(agenda.scheduled_publish_at)}.{' '}
-          <BusyButton type="button" className="btn sm" busy={busy} onClick={() => save('', 'The schedule is cancelled.')}>
+          <BusyButton type="button" className="btn sm" busy={busy} onClick={() => save('', agenda.scheduled_publish_at, 'The schedule is cancelled.')}>
             Cancel Schedule
           </BusyButton>
         </p>
@@ -79,7 +81,7 @@ export default function SchedulePublishing({ agenda, setAgenda }: { agenda: Agen
       <form onSubmit={schedule} className="actions wraps">
         <label className="labelled-field" htmlFor="agenda-publish-at">
           <span>Publish At<RequiredMark /></span>
-          <input id="agenda-publish-at" type="datetime-local" required value={when} onChange={(e) => setWhen(e.target.value)} />
+          <input id="agenda-publish-at" type="datetime-local" required value={when} onChange={(e) => { if (!when) keepSetBefore(agenda.scheduled_publish_at); setWhen(e.target.value); }} />
         </label>
         <BusyButton type="submit" className="btn sm" busy={busy}>Schedule Publishing</BusyButton>
       </form>

@@ -30,11 +30,11 @@ export default function useFacilityFees(load: () => Promise<void>) {
   // Refused fees in the table, by input id.
   const [feeErrors, setFeeErrors] = useState<Record<string, string>>({});
 
-  const saveFee = async (next: string, fac: Facility, key: FeeKey, label: string) => {
+  const saveFee = async (next: string, was: string, fac: Facility, key: FeeKey, label: string) => {
     const cell = `facility-${fac.id}-${key}`;
     setFeeErrors((errors) => ({ ...errors, [cell]: '' }));
     try {
-      await api(`/api/calendar/facilities/${fac.id}`, { method: 'PATCH', body: JSON.stringify({ [key]: next }) });
+      await api(`/api/calendar/facilities/${fac.id}`, { method: 'PATCH', body: JSON.stringify({ [key]: next }), opened: { [key]: was } });
       showToast(`Updated ${fac.name} ${label}`, 'ok');
     } catch (err) {
       // A fee the server cannot read stays in its box, with the reason under it, to be corrected.

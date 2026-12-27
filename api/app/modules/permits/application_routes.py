@@ -206,7 +206,7 @@ def update_draft_permit(
     with pool.connection() as conn, conn.transaction():
         cur = _lock_editable_draft(conn, permit_id, user)
         is_mgr = has_permission(user, "permits.manage")
-        ask_about_changes(conn, body, cur, ("permits", cur["permit_number"]) if is_mgr else NOT_NAMED)
+        body = ask_about_changes(conn, body, cur, ("permits", cur["permit_number"]) if is_mgr else NOT_NAMED)
         correcting = cur["status"] == "needs_info"
         t_row, u_row = _chosen_type_and_use(conn, body, cur, correcting)
         next_fee = _fee_after_edit(conn, cur, t_row, u_row, correcting)

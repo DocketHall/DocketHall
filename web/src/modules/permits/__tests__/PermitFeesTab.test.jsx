@@ -188,6 +188,7 @@ describe('changing a fee', () => {
     click('Save fee Plan review');
     expect(await screen.findByText('Second plan review')).toBeInTheDocument();
     expect(sentBodies(mockApi, 'PATCH', `${FEES}/1`)).toEqual([{ description: 'Second plan review', amount_dollars: '99.99' }]);
+    expect(apiCalls(mockApi, 'PATCH', `${FEES}/1`)[0][1].opened).toEqual({ description: 'Plan review', amount_cents: 12550 });
     await message('Fee item updated');
   });
 

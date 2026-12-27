@@ -66,15 +66,16 @@ def insert_row_if_new(conn: Conn, table: str, key: str, values: dict, returning:
 
 
 def upsert_row(
-    conn: Conn, table: str, key: str, values: dict, *, only_when_new: tuple[str, ...] = (), shown: Callable[[Row], dict] | None = None
+    conn: Conn, table: str, key: str, values: dict, *, only_when_new: tuple[str, ...] = (),
+    logged: tuple[str, str | int] | None = None, shown: Callable[[Row], dict] | None = None,
 ) -> None:
     """Insert the row, or change the one with this `key` value. `only_when_new` columns are not changed.
 
-    Asks first when that would replace what somebody else wrote since the person opened the form; `shown` is what the
-    form gets of a stored row, where that is not the row itself.
+    Asks first when that would replace what somebody else wrote since the person opened the form; `logged` and
+    `shown` are for that question, as in `ask_before_overwriting`.
     """
     changes = {column: values[column] for column in values if column not in only_when_new}
-    ask_before_overwriting(conn, table, changes, {key: values[key]}, shown=shown)
+    values = values | ask_before_overwriting(conn, table, changes, {key: values[key]}, logged=logged, shown=shown)
     placed = [_placed(value) for value in values.values()]
     changed = [column for column in values if column != key and column not in only_when_new]
     query = sql.SQL("INSERT INTO {} ({}) VALUES ({}) ON CONFLICT ({}) DO UPDATE SET {}").format(
@@ -96,7 +97,7 @@ def update_row(
     With nothing to change, the row is only read. Asks first when a change would replace what somebody else wrote
     since the person opened the form; `logged` and `shown` are for that question.
     """
-    ask_before_overwriting(conn, table, changes, where, logged=logged, shown=shown)
+    changes = ask_before_overwriting(conn, table, changes, where, logged=logged, shown=shown)
     params: list = []
     sets = []
     for column, value in changes.items():

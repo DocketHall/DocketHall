@@ -56,6 +56,19 @@ it('saves what was typed, in one request', async () => {
   expect(sent('POST')).toEqual([]);
 });
 
+it('says what the settings were, and after a save what was saved', async () => {
+  const opened = () => mockApi.mock.calls.filter(([, o]) => o?.method === 'PUT').map(([, o]) => o.opened);
+  await show();
+  type(/^Late Fee \(\$\)/, '15');
+  fireEvent.click(button('Save Late Fees'));
+  await waitFor(() => expect(screen.getByLabelText(/^Late Fee \(\$\)/)).toHaveValue('15.00'));
+  expect(opened()).toEqual([SAVED]);
+  await waitFor(() => expect(button('Save Late Fees')).toBeEnabled());
+  fireEvent.click(button('Save Late Fees'));
+  await waitFor(() => expect(opened()).toHaveLength(2));
+  expect(opened()[1].flat_fee).toBe('$15.00');
+});
+
 it('turns automatic fees off', async () => {
   saved = { ...SAVED, auto_late_fees_enabled: true };
   fireEvent.click(await show());

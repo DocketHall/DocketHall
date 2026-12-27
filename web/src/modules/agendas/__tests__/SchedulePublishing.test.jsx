@@ -29,6 +29,22 @@ describe('publishing an agenda later', () => {
     expect(sent()).toEqual([['/api/agendas/10', { scheduled_publish_at: new Date('2099-01-05T09:30').toISOString() }]]);
   });
 
+  it('says which time was set when the person began to choose, or when they cancel', async () => {
+    const earlier = '2099-01-05T09:30:00+00:00';
+    const opened = () => mockApi.mock.calls.map(([, options]) => options.opened);
+    mockApi.mockRejectedValue(new Error('Server busy'));
+    const { rerender } = show(earlier);
+    fireEvent.change(screen.getByLabelText('Publish At (required)'), { target: { value: '2099-02-05T09:30' } });
+    rerender(<SchedulePublishing agenda={{ id: 10, scheduled_publish_at: null }} setAgenda={setAgenda} />);
+    schedule('2099-03-05T09:30');
+    await waitFor(() => expect(opened()).toEqual([{ scheduled_publish_at: earlier }]));
+    rerender(<SchedulePublishing agenda={{ id: 10, scheduled_publish_at: earlier }} setAgenda={setAgenda} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel Schedule' }));
+    await waitFor(() => expect(opened()).toHaveLength(2));
+    expect(opened()[1]).toEqual({ scheduled_publish_at: earlier });
+    expect(await screen.findByRole('alert')).toHaveTextContent('Server busy');
+  });
+
   it('refuses a time that has passed', () => {
     show();
     schedule('2001-01-05T09:30');

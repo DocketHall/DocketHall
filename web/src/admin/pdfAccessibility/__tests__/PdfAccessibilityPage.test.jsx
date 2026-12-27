@@ -1009,6 +1009,7 @@ describe('PDF accessibility staff actions', () => {
         publish_policy: 'advisory', remediation_sla_days: 10, compliance_date: '2027-04-26', contact_name: 'Sam Fox', contact_title: 'Deputy clerk',
         contact_phone: '555-0100', contact_email: 'access@oakridge.example', remediation_target: 'End of 2027',
       });
+      expect(new Headers(requests('PUT', SETTINGS)[0].headers).get('X-Opened')).toBe(openedHeader(stored)['X-Opened']);
       answers[`PUT ${SETTINGS}`] = { ...stored, warnings: [] };
       press('Save Policy Settings');
       await waitFor(() => expect(screen.queryByText('Add the accessibility contact.')).not.toBeInTheDocument());

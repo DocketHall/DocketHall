@@ -21,7 +21,7 @@ from datetime import datetime, UTC
 from fastapi import HTTPException
 from psycopg.types.json import Jsonb
 
-from ...dates import parse_optional_timestamp
+from ...dates import box_text, parse_optional_timestamp
 from ... import residency
 from ...ask_first import ask_to_delete
 from ...file_use import remove_unused_files
@@ -44,10 +44,6 @@ def _local(value: str, tz, label: str, field: str) -> datetime:
     return parsed
 
 
-def _wall(value: datetime, tz) -> str:
-    return value.astimezone(tz).strftime("%Y-%m-%dT%H:%M")
-
-
 def _sales_end(period: Row) -> datetime:
     return min(period["sales_close_at"] or period["ends_at"], period["ends_at"])
 
@@ -62,10 +58,10 @@ def period_dict(conn: Conn, row: Row, tz) -> dict:
     return {
         "id": row["id"],
         "name": row["name"],
-        "sales_open_at": _wall(row["sales_open_at"], tz),
-        "sales_close_at": _wall(row["sales_close_at"], tz) if row["sales_close_at"] else "",
-        "starts_at": _wall(row["starts_at"], tz),
-        "ends_at": _wall(row["ends_at"], tz),
+        "sales_open_at": box_text(row["sales_open_at"], tz),
+        "sales_close_at": box_text(row["sales_close_at"], tz) if row["sales_close_at"] else "",
+        "starts_at": box_text(row["starts_at"], tz),
+        "ends_at": box_text(row["ends_at"], tz),
         "price_cents": row["price_cents"],
         "hold_minutes": row["hold_minutes"],
         "fields": row["fields"] or [],

@@ -13,7 +13,7 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Whoever can lose a long text to somebody else is asked: the server compares, and every form says what it had opened."""
+"""Whoever can lose a long text, an amount or a date to somebody else is asked: the server compares, and every form says what it had opened."""
 
 import re
 import typing
@@ -21,11 +21,12 @@ import typing
 from annotated_types import MaxLen
 from fastapi.routing import iter_route_contexts
 from tests.support.call_graph import APP, reaches
-from tests.support.two_editors import EDITORS, OWN_FORMS, saved_by, sent_models
+from tests.support.two_editors import EDITORS, LINES, OWN_FORMS, saved_by, sent_models
 from tests.support.web_source import WEB_SRC, source_files
 
 _LONG = 1000  # characters: a text that takes work to write
 _ADDRESS = re.compile("url|endpoint")
+_AMOUNT_OR_DATE = re.compile("amount|fee|price|cost|deposit|_cents$|_date$|_at$|_time$")
 _CALL = re.compile(r"\b(?:api|publicRequest|jsonReq)(?:<[^(]*>)?\(")
 
 # Saves with a body that is built elsewhere, and nothing in it is a text that somebody could lose.
@@ -36,9 +37,7 @@ _NO_TEXT = {
     "admin/integrations/useGoogleSettings.ts": "connection settings",
     "admin/integrations/useO365Settings.ts": "connection settings",
     "admin/integrations/useStripeSettings.ts": "connection settings",
-    "admin/lateFees/LateFeesPage.tsx": "amounts and switches",
     "admin/pdfAccessibility/useAuditActions.ts": "a status, with a reason that is typed anew each time",
-    "admin/pdfAccessibility/usePolicySettings.ts": "numbers and menus",
     "admin/residents/RulesTab.tsx": "numbers and switches",
     "admin/users/useGrants.ts": "permissions",
     "core/ModuleNotificationsCard.tsx": "who is emailed about what",
@@ -48,6 +47,7 @@ _NO_TEXT = {
     "modules/calendar/programs/useProgramRoster.ts": "one status menu",
     "modules/calendar/useReservationActions.ts": "one status",
     "modules/permits/PermitNextStep.tsx": "one status",
+    "modules/permits/tabs/MarkPaidForm.tsx": "a payment that is new each time",
     "modules/permits/RequestChangesForm.tsx": "a new message, which always takes the place of the last one",
     "modules/permits/reports/usePermitReports.ts": "columns of a report",
     "modules/spots/SpotMapsPanel.tsx": "menus, and places on a map",
@@ -63,24 +63,26 @@ def _length(annotation, metadata=()) -> int:
     return max(inside, default=0) if typing.get_origin(annotation) not in (list, dict) else 0
 
 
+def _saving_routes() -> dict[str, dict]:
+    """The fields that each route which changes a record can be sent."""
+    from app.main import app
+
+    return {
+        _name_of(route.endpoint): {name: field for model in sent_models(route.endpoint) for name, field in model.model_fields.items()}
+        for route in iter_route_contexts(app.routes) if (getattr(route, "methods", None) or set()) & {"PATCH", "PUT"}
+    }
+
+
 def _name_of(endpoint) -> str:
     return f"{endpoint.__module__.removeprefix('app.').replace('.', '/')}.py:{endpoint.__name__}"
 
 
 def _long_texts() -> dict[str, set[str]]:
     """For every route that changes a record, the long texts that its body can hold."""
-    from app.main import app
-
-    found = {}
-    for route in iter_route_contexts(app.routes):
-        if not getattr(route, "methods", None) or not route.methods & {"PATCH", "PUT"}:
-            continue
-        endpoint = route.endpoint
-        texts = {
-            name for model in sent_models(endpoint) for name, field in model.model_fields.items()
-            if _length(field.annotation, tuple(field.metadata)) >= _LONG and not _ADDRESS.search(name)
-        }
-        found[_name_of(endpoint)] = texts
+    found = {
+        route: {name for name, field in fields.items() if _length(field.annotation, tuple(field.metadata)) >= _LONG and not _ADDRESS.search(name)}
+        for route, fields in _saving_routes().items()
+    }
     return {name: texts for name, texts in found.items() if texts}
 
 
@@ -118,10 +120,40 @@ def test_the_server_compares_every_long_text_before_it_is_replaced():
     assert unasked == {}, "save with update_row(), or call ask_before_overwriting() first"
 
 
+def test_the_server_compares_every_amount_and_date_before_it_is_replaced():
+    unasked = {
+        route for route, fields in _saving_routes().items() if any(map(_AMOUNT_OR_DATE.search, fields))
+        and not reaches(route, "two_editors.py:ask_before_overwriting") and not reaches(route, "two_editors.py:ask_about")
+    }
+    assert unasked == {
+        "modules/permits/doli_reports.py:update_doli_report_config",  # shares and columns of a report
+        "pdf_accessibility/review_routes.py:upsert_pdf_triage",  # the date and the reason are given anew with each decision
+    }, "save with update_row(), or call ask_before_overwriting() first"
+
+
 def test_every_editor_is_tried_with_two_people_and_with_awkward_values():
     tried = {_name_of(saved_by(editor)) for editor in [*EDITORS.values(), *OWN_FORMS.values()]}
     # The settings of a sign-in service are stored as one value, which no form marks.
     assert _long_texts().keys() - tried == {"sso.py:update_o365_config"}, "add it to EDITORS in tests/support/two_editors.py"
+
+
+# Boxes that are ticked, or what the converter found: nobody writes these lines.
+_NOT_WRITTEN = {("season", "map_ids"), ("web version of a file", "review_notes")}
+
+
+def _is_list(annotation) -> bool:
+    return typing.get_origin(annotation) is list or any(map(_is_list, typing.get_args(annotation)))
+
+
+def test_every_list_is_compared_line_by_line_or_named_as_one():
+    from app.two_editors import TOGETHER
+
+    lists = {
+        (kind, name) for kind, editor in EDITORS.items() for model in sent_models(saved_by(editor))
+        for name, field in model.model_fields.items() if _is_list(field.annotation) and typing.get_origin(field.annotation) is not dict
+    }
+    assert {name for _, name in lists} >= TOGETHER, "take out what is no longer a list"
+    assert {(kind, name) for kind, name in lists if name not in TOGETHER} - _NOT_WRITTEN == LINES.keys(), "add three lines of it to LINES in tests/support/two_editors.py"
 
 
 def test_a_form_marks_the_record_that_the_server_sent():
@@ -140,7 +172,7 @@ def test_every_form_says_what_it_had_opened():
     long_texts, saves = set().union(*_long_texts().values()), _saves()
     assert len(saves) > 100
     silent = [(file, _names_sent(call)) for file, call in saves if not re.search(r"\bopened\b", call)]
-    wrong = {file: names for file, names in silent if file not in _NO_TEXT and (names is None or names & long_texts)}
+    wrong = {file: names for file, names in silent if file not in _NO_TEXT and (names is None or names & long_texts or any(map(_AMOUNT_OR_DATE.search, names)))}
     assert wrong == {}, "pass `opened` to api(): the record as the form was opened with it"
     assert _NO_TEXT.keys() <= {file for file, _ in silent}, "take out what is no longer needed"
 

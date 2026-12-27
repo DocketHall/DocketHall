@@ -39,7 +39,7 @@ export default function FeeLedgerTable({ permit, entries, isManager, busy, setBu
   const [editingEntryId, setEditingEntryId] = useState<number | null>(null);
   const [editAmt, setEditAmt] = useState('');
   const [editDesc, setEditDesc] = useState('');
-  const [openedDesc, setOpenedDesc] = useState('');
+  const [opened, setOpened] = useState<Partial<FeeEntry>>({});
   const [payingEntryId, setPayingEntryId] = useState<number | null>(null);
   const showToast = useToast();
 
@@ -108,7 +108,7 @@ export default function FeeLedgerTable({ permit, entries, isManager, busy, setBu
                             const updated = await api<PermitDetail>(`/api/permits/${permit.id}/fees/${fe.id}`, {
                               method: 'PATCH',
                               body: JSON.stringify({ description: editDesc.trim(), amount_dollars: editAmt }),
-                              opened: { description: openedDesc },
+                              opened,
                             });
                             setEditingEntryId(null);
                             onUpdated(updated);
@@ -152,7 +152,7 @@ export default function FeeLedgerTable({ permit, entries, isManager, busy, setBu
                               setPayingEntryId(null);
                               setEditError(null);
                               setEditDesc(fe.description);
-                              setOpenedDesc(fe.description);
+                              setOpened({ description: fe.description, amount_cents: fe.amount_cents });
                               setEditAmt(centsToAmount(fe.amount_cents));
                             }}
                           >

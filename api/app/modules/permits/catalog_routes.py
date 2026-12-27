@@ -169,12 +169,13 @@ def create_permit_type(body: PermitTypeIn, user: dict = Depends(require_permissi
 
 @router.patch("/admin/types/{type_id}")
 def update_permit_type(type_id: int, body: PermitTypePatch, user: dict = Depends(require_permission("permits.manage"))):
-    clean_req = clean_required_fields(body.required_fields)
-    clean_custom = clean_custom_fields(body.custom_fields)
-    clean_wf = clean_workflow_template(body.workflow_template)
     base_fee_set = "base_fee_cents" in body.model_fields_set
     with _saving_catalog_entry("type"), pool.connection() as conn:
-        ask_before_overwriting(conn, "permit_types", body.model_dump(exclude_none=True), {"id": type_id}, shown=permit_type_dict)
+        sent = {name: value for name, value in body.model_dump(exclude_unset=True).items() if value is not None or name == "base_fee_cents"}
+        save = ask_before_overwriting(conn, "permit_types", sent, {"id": type_id}, shown=permit_type_dict)
+        clean_req = clean_required_fields(save.get("required_fields"))
+        clean_custom = clean_custom_fields(save.get("custom_fields"))
+        clean_wf = clean_workflow_template(save.get("workflow_template"))
         _check_new_reviewers(conn, type_id, clean_wf or [])
         row = conn.execute(
             "UPDATE permit_types SET "
@@ -279,7 +280,8 @@ def create_permit_use(body: PermitUseIn, user: dict = Depends(require_permission
 def update_permit_use(use_id: int, body: PermitUsePatch, user: dict = Depends(require_permission("permits.manage"))):
     require_listed_fee(body.fee_amount or "", "fee_amount")
     with _saving_catalog_entry("use"), pool.connection() as conn:
-        ask_before_overwriting(conn, "permit_uses", body.model_dump(exclude_none=True), {"id": use_id})
+        sent = {name: value for name, value in body.model_dump(exclude_unset=True).items() if value is not None or name == "upfront_fee_cents"}
+        save = ask_before_overwriting(conn, "permit_uses", sent, {"id": use_id}, shown=catalog_item)
         row = conn.execute(
             sql.SQL("UPDATE permit_uses SET "
             "permit_type_id = COALESCE(%s, permit_type_id), "
@@ -315,7 +317,7 @@ def update_permit_use(use_id: int, body: PermitUsePatch, user: dict = Depends(re
                 "upfront_fee_cents" in body.model_fields_set,
                 body.upfront_fee_cents,
                 body.escrow_cents,
-                json.dumps([d.model_dump() for d in body.extra_documents]) if body.extra_documents is not None else None,
+                json.dumps(save["extra_documents"]) if "extra_documents" in save else None,
                 use_id,
             ),
         ).fetchone()

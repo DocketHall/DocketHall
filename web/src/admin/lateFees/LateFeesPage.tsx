@@ -66,7 +66,12 @@ export default function LateFeesPage() {
   const [form, setForm] = useState<LateFeeForm | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
-  const load = useCallback(async () => setForm(toForm(await api<LateFeeSettings>(URL))), []);
+  const [opened, setOpened] = useState<LateFeeSettings | null>(null);
+  const show = (saved: LateFeeSettings) => {
+    setOpened(saved);
+    setForm(toForm(saved));
+  };
+  const load = useCallback(async () => show(await api<LateFeeSettings>(URL)), []);
   const { loadError, reload } = useLoad(load, 'The late fee settings could not be loaded');
   // The fields, the only callers, are rendered once the form is loaded.
   const set = (patch: Partial<LateFeeForm>) => setForm((f) => ({ ...(f as LateFeeForm), ...patch }));
@@ -80,7 +85,7 @@ export default function LateFeesPage() {
       // The form that submits is rendered once loaded.
       const loaded = form as LateFeeForm;
       const body = toBody(loaded);
-      setForm(toForm(await api<LateFeeSettings>(URL, { method: 'PUT', body })));
+      show(await api<LateFeeSettings>(URL, { method: 'PUT', body, opened }));
       showToast(loaded.auto_late_fees_enabled ? 'Saved. Late fees are charged automatically.' : 'Saved. Automatic late fees are off.', 'ok');
     } catch (err) {
       setError(err);

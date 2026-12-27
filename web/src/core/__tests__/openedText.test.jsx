@@ -25,13 +25,23 @@ import { rebaseEdit, useRecordEdits, useRecordForm } from '../recordForm.js';
 afterEach(() => vi.restoreAllMocks());
 
 describe('what a save says about the record it changes', () => {
-  it('is one mark for each text, and none for numbers or for a name that is missing', async () => {
+  it('is one mark for each text or number, and none for yes/no or for a name that is missing', async () => {
     const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse({}));
     await api('/api/things/1', { method: 'PATCH', body: '{}', opened: { title: 'Paving', size: 4, on: true, gone: undefined, 'Año, 1': 'x' } });
-    expect(fetch.mock.calls[0][1].headers['X-Opened']).toBe(`title:${mark('Paving')},A%C3%B1o%2C%201:${mark('x')}`);
+    expect(fetch.mock.calls[0][1].headers['X-Opened']).toBe(`title:${mark('Paving')},size:${mark('4')},A%C3%B1o%2C%201:${mark('x')}`);
     await api('/api/things/1', { method: 'PATCH', body: '{}' });
     expect(fetch.mock.calls[1][1].headers).not.toHaveProperty('X-Opened');
-    expect(openedHeader({ size: 4 })).toEqual({});
+    expect(openedHeader({ on: true })).toEqual({});
+  });
+
+  it('has a mark for each line of a list, by its name', () => {
+    const marks = (list) => openedHeader({ list })['X-Opened'].split(',').map((part) => decodeURIComponent(part.split(':')[0]));
+    const line = { item: 'Ties', status: 'pass' };
+    expect(openedHeader({ list: [line, 'Año'] })['X-Opened']).toBe([
+      `list:${mark([line, 'Año'])}`, `list%23${mark('Ties')}:${mark(line)}`, `list%23${mark('Año')}:${mark('Año')}`].join(','));
+    // The first name that a line has counts. Lines without one, or with the same one, are only compared together.
+    expect(marks([{ label: 'Roof', key: 'roof' }, { name: 'Lee', step_name: '' }])).toEqual(['list', `list#${mark('roof')}`, `list#${mark('Lee')}`]);
+    for (const list of [[line, line], [line, { up_to: 3 }], [line, null], [line, 4], [line, ['Bolts']], []]) expect(marks(list)).toEqual(['list']);
   });
 });
 

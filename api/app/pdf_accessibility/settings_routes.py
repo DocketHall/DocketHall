@@ -19,7 +19,6 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
-from psycopg import sql
 from pydantic import BaseModel, Field
 
 from ..dates import parse_date
@@ -33,6 +32,7 @@ from ..pdf.access import require_pdf_tools
 from .companions import VALID_POLICIES, get_pdf_settings_row
 from .status import _CONTACT_KEYS, get_accessibility_contact, setup_warnings
 from ..words import counted
+from ..writes import NOW, upsert_row
 
 router = APIRouter(prefix="/api/pdf", tags=["pdf"])
 
@@ -77,21 +77,9 @@ def update_pdf_accessibility_settings(
     if body.compliance_date is not None:
         changes["compliance_date"] = parse_date(body.compliance_date, "compliance_date must be a date (YYYY-MM-DD)")
     with pool.connection() as conn:
-        conn.execute(
-            "INSERT INTO pdf_accessibility_settings (id, publish_policy, remediation_sla_days, updated_by, updated_at) "
-            "VALUES (1, %s, %s, %s, now()) "
-            "ON CONFLICT (id) DO UPDATE SET "
-            "  publish_policy = EXCLUDED.publish_policy, "
-            "  remediation_sla_days = EXCLUDED.remediation_sla_days, "
-            "  updated_by = EXCLUDED.updated_by, "
-            "  updated_at = now()",
-            (policy, sla_days, user["username"]),
-        )
-        for key, value in changes.items():
-            conn.execute(
-                sql.SQL("UPDATE pdf_accessibility_settings SET {} = %s WHERE id = 1").format(sql.Identifier(key)),
-                (value,),
-            )
+        upsert_row(conn, "pdf_accessibility_settings", "id", {
+            "id": 1, "publish_policy": policy, "remediation_sla_days": sla_days, **changes, "updated_by": user["username"], "updated_at": NOW,
+        }, logged=("settings", "pdf_accessibility"), shown=lambda _: _settings_view(conn))
         out = _settings_view(conn)
     record_audit(
         user["username"],

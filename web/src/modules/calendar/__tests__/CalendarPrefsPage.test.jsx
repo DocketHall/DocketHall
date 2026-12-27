@@ -104,6 +104,8 @@ describe('the facility list', () => {
     editFee(`${label} for Oakridge Pavilion`, ' $90.00 ');
     await waitFor(() => expect(mockToast).toHaveBeenCalledWith(message, 'ok'));
     expect(sentBody('PATCH', `${FACILITIES}/4`)).toEqual(body);
+    const [name] = Object.keys(body);
+    expect(calls('PATCH', `${FACILITIES}/4`)[0][1].opened).toEqual({ [name]: pavilion[name] });
     expect(calls('PATCH', `${FACILITIES}/5`)).toHaveLength(0);
     await settle();
   });

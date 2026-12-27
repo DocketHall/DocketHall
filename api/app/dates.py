@@ -95,6 +95,27 @@ def saved_date(raw: str | None) -> date | None:
         return None
 
 
+# A moment as an answer of the server has it, with its offset. The same pattern as in `web/src/core/openedText.ts`.
+_MOMENT = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d+)?)?(Z|[+-]\d\d:\d\d)")
+
+
+def saved_moment(value: object) -> datetime | None:
+    """A saved moment, also written as text, or None for anything else."""
+    if isinstance(value, datetime):
+        return value if value.tzinfo else None
+    if not isinstance(value, str) or not _MOMENT.fullmatch(value):
+        return None
+    try:
+        return datetime.fromisoformat(value)
+    except ValueError:
+        return None
+
+
+def box_text(moment: datetime, zone: tzinfo = UTC) -> str:
+    """A moment by the clock of `zone`, as the date and time box of a form holds it: "2027-01-12T14:30"."""
+    return f"{moment.astimezone(zone):%Y-%m-%dT%H:%M}"
+
+
 def long_date(day: date) -> str:
     """A date as people read it everywhere on the site, on paper and in emails, such as "5 Mar 2027"."""
     return f"{day.day} {day:%b} {day.year}"

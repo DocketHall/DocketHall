@@ -43,6 +43,7 @@ from .bill_status import LATE_FEE_LABEL, owed_cents
 from .bills import BillType, _BILL_COLS, pay_link, require_bill_type_permission, require_billing_staff
 from .models import BillingAutomationOut, LateFeesOut
 from ..rows import Conn
+from ..two_editors import ask_before_overwriting
 from ..dates import in_words
 from ..words import counted
 
@@ -347,6 +348,10 @@ def update_billing_automation_settings(body: BillingAutomationIn, user: dict = D
     require_not_demo_mode("Updating billing automation settings")
     flat_cents = _flat_fee_cents(body.flat_fee)
     with pool.connection() as conn, conn.transaction():
+        ask_before_overwriting(
+            conn, "billing_automation_settings", {**body.model_dump(exclude={"flat_fee"}), "flat_fee_cents": flat_cents}, {"id": 1},
+            logged=("billing_automation", "1"),
+        )
         if body.auto_late_fees_enabled:
             _ask_before_the_next_run(conn, LateFeeRule(flat_cents, body.percent_fee, body.grace_days), body.send_emails)
         conn.execute(

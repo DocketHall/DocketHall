@@ -183,6 +183,15 @@ describe('editing and comments', () => {
     expect(sent('PATCH')).toEqual([['/api/agendas/10', { meeting_date: '2099-02-01' }]]);
   });
 
+  it('says that the time was as it is saved, which the time box writes in another way', async () => {
+    agenda.meeting_time = '7:00 PM';
+    await open();
+    fill('Meeting Time', '20:00');
+    fireEvent.click(screen.getByRole('button', { name: 'Save Details' }));
+    await screen.findByText('Saved.');
+    expect(mockApi.mock.calls.find(([, o]) => o?.method === 'PATCH')[1].opened).toEqual({ meeting_time: '7:00 PM' });
+  });
+
   it('keeps unsaved details when something else on the agenda is saved', async () => {
     await open();
     fill('Meeting Date (required)', '2099-02-01');

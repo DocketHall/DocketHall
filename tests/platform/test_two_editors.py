@@ -25,7 +25,7 @@ from tests.support.one_of_each import one_of_each
 from tests.support.payments import make_permit, ok, sql
 from tests.support.permits import sign_up
 from tests.support.questions import agree, question, yes
-from tests.support.two_editors import AWKWARD, EDITORS, LISTS, MINE, OWN_FORMS, THEIRS, opened, said, saved_by, sent_models
+from tests.support.two_editors import AWKWARD, EDITORS, HELD, LINES, LISTS, MINE, OWN_FORMS, SAID, THEIRS, opened, said, saved_by, sent_as, sent_models
 
 TITLE = "This was changed after you opened it. Replace the other text with yours?"
 # The log keeps no entry of its own for these, or keeps it under the meeting or by another name.
@@ -53,7 +53,7 @@ class Form:
         return said(ok(person.get(self.read_url)), self.id, name, self.editor.key)
 
     def request(self, name, text, record=None) -> dict:
-        sent = {**self.also, name: text}
+        sent = {**self.also, sent_as(name): text}
         if record and self.editor.method == "PUT":  # these forms send all they hold, and say what each of those texts was
             record = {field: value for field, value in record.items() if field in sent}
         return {"json": sent, "headers": opened(record) if record else {}}
@@ -86,7 +86,7 @@ def test_the_second_to_save_is_asked_and_sees_the_other_text(kind, admin_client,
 
         asked = question(form.save(admin_client, name, mine, before))
         assert asked["title"] == TITLE, (name, asked)
-        assert isinstance(theirs, list) or (theirs if name in LISTS else THEIRS) in " ".join(asked["because"]), (name, asked)
+        assert isinstance(theirs, list) or (SAID.get(theirs, str(theirs)) if name in LISTS else THEIRS) in " ".join(asked["because"]), (name, asked)
         assert (lee.user["username"] in asked["because"][0]) is (kind not in _NOT_NAMED), (name, asked)
         assert form.open(admin_client, name)[name] == saved, name
 
@@ -108,7 +108,7 @@ def test_nobody_is_asked_who_replaces_nothing_unseen(kind, admin_client, lee, ma
             (lee, theirs, "now"),
             (lee, mine, "nothing"),  # as a script does
         ):
-            record = {"now": form.open(who, name), "before": before, "own save": {name: theirs}, "nothing": None}[opened_with]
+            record = {"now": form.open(who, name), "before": before, "own save": {name: HELD.get(theirs, theirs) if name.endswith("_cents") else theirs}, "nothing": None}[opened_with]
             res = form.save(who, name, text, record)
             if res.status_code == 409:
                 asked.append((name, text, res.json().get("question", res.text)))
@@ -129,15 +129,24 @@ def _columns_of_the_form(editor) -> dict[str, tuple[str, bool]]:
     return {row[0]: (row[1], row[2] == "YES") for row in rows if row[0] in sent}
 
 
+# Written in another way than the browser writes it.
+_AWKWARD_TYPES = {
+    "integer": "7", "bigint": "1250", "numeric": "12.50", "double precision": "44.0", "date": "2039-02-03",
+    "timestamp with time zone": "2039-02-03 23:05:06.789-06",
+}
+
+
 def _store(editor, record_id, filled: str) -> None:
     """Give every such column nothing, or an awkward value. What the database refuses stays as it is."""
     for name, (kind, nullable) in _columns_of_the_form(editor).items():
-        if name in editor.also or name == editor.key or name.endswith("_id"):
+        if name in editor.also or name == editor.key or name.endswith("_id") or name in ("position", "sort_order"):
             continue  # without these it cannot be saved
         if filled == "nothing":
             values = [None] if nullable else [""] if kind == "text" else [json.dumps(type(AWKWARD[name])())] if kind == "jsonb" else []
         elif kind == "jsonb":
             values = [json.dumps(AWKWARD[name])]  # a new list needs an entry there
+        elif kind in _AWKWARD_TYPES:
+            values = [_AWKWARD_TYPES[kind]]
         else:
             values = [" Año & “Søn”\r\n\r\nTwo  lines "] if name in editor.fields and name not in LISTS else []
         for value in values:
@@ -169,6 +178,32 @@ def test_what_the_form_was_opened_with_is_what_the_server_compares(kind, filled,
     ok(res)
 
 
+def test_votes_are_saved_as_one_because_the_tally_counts_them_and_the_question_names_the_member(admin_client, lee, made):
+    form = Form(EDITORS["agenda item"], made)
+    votes = [{"member": member, "vote": "aye"} for member in ("Lee", "Patel", "Kim", "Diaz")]
+    ok(form.agree(admin_client, "minutes_roll_call", votes))
+    before = form.open(admin_client, "minutes_roll_call")
+    ok(form.agree(lee, "minutes_roll_call", [votes[0], {"member": "Patel", "vote": "nay"}, *votes[2:]]))
+    asked = question(form.save(admin_client, "minutes_roll_call", [{"member": "Lee", "vote": "absent"}, *votes[1:]], before))
+    assert asked["because"][0] == "Patel now says: “nay”" and len(asked["because"]) == 2
+    ok(form.agree(lee, "minutes_roll_call", votes[:1]))
+    asked = question(form.save(admin_client, "minutes_roll_call", [], before))
+    assert asked["because"][0] == "Minutes roll call was changed."
+
+
+@pytest.mark.parametrize(("kind", "name"), LINES)
+def test_two_people_who_change_different_lines_of_a_list_are_not_asked_and_lose_nothing(kind, name, admin_client, lee, made):
+    form, (first, second, third) = Form(EDITORS[kind], made), LINES[kind, name]
+    ok(form.agree(admin_client, name, [first, second, third]))
+    before = form.open(admin_client, name)
+    assert len(before[name]) == 3
+    ok(form.agree(lee, name, before[name][1:], form.open(lee, name)))
+    res = form.save(admin_client, name, [before[name][0], before[name][2]], before)
+    assert res.status_code != 409 or res.json()["question"]["title"] != TITLE, res.text
+    ok(form.agree(admin_client, name, [before[name][0], before[name][2]], before))
+    assert form.open(admin_client, name)[name] == before[name][2:]
+
+
 def test_a_change_to_another_field_or_by_a_job_is_no_change_to_this_one(admin_client, lee, made):
     form = Form(EDITORS["page"], made)
     before = form.open(admin_client, "body")
@@ -177,6 +212,15 @@ def test_a_change_to_another_field_or_by_a_job_is_no_change_to_this_one(admin_cl
     ok(form.save(admin_client, "body", MINE, before))
     after = form.open(lee, "body")
     assert after["summary"] == THEIRS and after["body"] == MINE
+
+
+def test_the_same_amount_or_moment_typed_in_another_way_is_no_change(admin_client, lee, made):
+    for kind, name, theirs, mine in (("bill", "amount_due", "$1,075.00", "1075"), ("agenda paper", "title", "$5 a page", "$5 a page")):
+        form = Form(EDITORS[kind], made)
+        before = form.open(admin_client, name)
+        ok(form.agree(lee, name, theirs))
+        ok(form.save(admin_client, name, mine, before))
+        assert form.open(admin_client, name)[name] == theirs
 
 
 def test_one_save_of_two_records_can_be_agreed_to(admin_client, lee, made):

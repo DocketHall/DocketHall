@@ -11,7 +11,7 @@ A rule is written once, on the server where that is possible, and everything els
 | Rule | Owner |
 | --- | --- |
 | Asking the person before going on, with or without a written reason | `api/app/ask_first.py`; the web app shows the question by itself |
-| Two people edit the same record: a text that somebody else changed is not replaced without a yes | `api/app/two_editors.py`, which `update_row` calls by itself; a form passes the record as the server sent it when the person began as `opened` to `api()` (`web/src/core/openedText.ts`), and a loader that answers something else than the stored column is given as `shown` |
+| Two people edit the same record: a text, amount, date or line of a list that somebody else changed is not replaced without a yes | `api/app/two_editors.py`, which `update_row` calls by itself; a form passes the record as the server sent it when the person began as `opened` to `api()` (`web/src/core/openedText.ts`), and a loader that answers something else than the stored column is given as `shown` |
 | A spreadsheet to download: its marks for Excel, its limit, and its line in the audit log | `csv_download` in `api/app/csv_utils.py`; on screen `web/src/core/CsvLink.tsx` |
 | How often staff are emailed about what the public sends in | `may_email_staff` in `api/app/public_limits.py` |
 | Whether a photo, notice or blog post is on show today | `on_show` in `api/app/civic_time.py` |

@@ -127,11 +127,12 @@ def _choose_payment_status(conn: Conn, permit_id: int, body: PermitPatchIn, cur:
     set_status_without_ledger(conn, permit_id, body.payment_status)
 
 
-def ask_about_changes(conn: Conn, body: PermitPatchIn | PermitDraftPatchIn, cur: dict, logged: tuple[str, str]) -> None:
+def ask_about_changes[Sent: (PermitPatchIn, PermitDraftPatchIn)](conn: Conn, body: Sent, cur: dict, logged: tuple[str, str]) -> Sent:
     """Ask before this save replaces what somebody else wrote in the permit since the form was opened.
 
     The planning details and the answers to the application form are stored as one value each, and compared one by one.
     A form marks them as "custom_data.roof", because an answer can have the name of a detail of the permit.
+    Returns what to save: an answer that is a list also has the lines that only the other person changed.
     """
     stored, changes = dict(cur), body.model_dump(exclude_none=True, exclude={"custom_data", "planning_data"})
     for whole, clean in (("custom_data", clean_custom_data), ("planning_data", clean_planning_data)):
@@ -139,7 +140,12 @@ def ask_about_changes(conn: Conn, body: PermitPatchIn | PermitDraftPatchIn, cur:
         if sent is not None:
             stored |= {f"{whole}.{name}": value for name, value in (cur[whole] or {}).items()}
             changes |= {f"{whole}.{name}": value for name, value in clean(sent).items() if name in sent}
-    ask_about(conn, stored, changes, logged, row="permits")
+    save = ask_about(conn, stored, changes, logged, row="permits")
+    answers = {
+        whole: sent | {name: save[f"{whole}.{name}"] for name in sent if f"{whole}.{name}" in save}
+        for whole in ("custom_data", "planning_data") if (sent := getattr(body, whole, None)) is not None
+    }
+    return body.model_copy(update=answers)
 
 
 def with_answers(saved: dict | None, sent: dict | None) -> dict | None:
@@ -150,7 +156,7 @@ def with_answers(saved: dict | None, sent: dict | None) -> dict | None:
 def save_permit_fields(conn: Conn, permit_id: int, body: PermitPatchIn, cur: dict, user: dict) -> None:
     """Write the edited columns. The caller holds the permit's row lock."""
     check_changed_details(body, cur)
-    ask_about_changes(conn, body, cur, ("permits", cur["permit_number"]))
+    body = ask_about_changes(conn, body, cur, ("permits", cur["permit_number"]))
     custom, planning = with_answers(cur["custom_data"], body.custom_data), with_answers(cur["planning_data"], body.planning_data)
     if planning is not None:
         _check_hearing_dates(conn, clean_planning_data(planning), clean_planning_data(cur["planning_data"]))

@@ -40,7 +40,7 @@ describe('contested citations', () => {
     expect(screen.getByLabelText(/Adjusted Fine Amount/)).toHaveValue('1050.00');
     fireEvent.click(screen.getByRole('button', { name: 'Uphold Citation' }));
     await waitFor(() => expect(mockApi).toHaveBeenCalledWith('/api/payments/bills/1', {
-      method: 'PATCH', body: JSON.stringify({ dispute_status: 'upheld', dispute_notes: '' }), opened: { dispute_notes: expect.any(String) },
+      method: 'PATCH', body: JSON.stringify({ dispute_status: 'upheld', dispute_notes: '' }), opened: { dispute_notes: expect.any(String), amount_due: expect.any(String) },
     }));
   });
 
@@ -58,7 +58,7 @@ describe('contested citations', () => {
     expect(screen.getByLabelText(/Hearing Decision/)).toHaveValue('');
     fireEvent.click(screen.getByRole('button', { name: 'Uphold Citation' }));
     await waitFor(() => expect(mockApi).toHaveBeenCalledWith('/api/payments/bills/1', {
-      method: 'PATCH', body: JSON.stringify({ dispute_status: 'upheld' }), opened: { dispute_notes: expect.any(String) },
+      method: 'PATCH', body: JSON.stringify({ dispute_status: 'upheld' }), opened: { dispute_notes: expect.any(String), amount_due: expect.any(String) },
     }));
   });
 
@@ -69,7 +69,7 @@ describe('contested citations', () => {
     fireEvent.change(screen.getByLabelText(/Hearing Decision/), { target: { value: 'Upheld' } });
     fireEvent.click(screen.getByRole('button', { name: 'Uphold Citation' }));
     await waitFor(() => expect(mockApi).toHaveBeenCalledWith('/api/payments/bills/1', {
-      method: 'PATCH', body: JSON.stringify({ dispute_status: 'upheld', dispute_notes: 'Resident: Meter was broken\nDecision: Upheld' }), opened: { dispute_notes: expect.any(String) },
+      method: 'PATCH', body: JSON.stringify({ dispute_status: 'upheld', dispute_notes: 'Resident: Meter was broken\nDecision: Upheld' }), opened: { dispute_notes: expect.any(String), amount_due: expect.any(String) },
     }));
   });
 

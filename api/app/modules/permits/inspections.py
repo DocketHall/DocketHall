@@ -357,7 +357,6 @@ def edit_inspection(
     require_inspections_enabled()
     if body.result is not None and body.result not in INSPECTION_RESULTS:
         raise HTTPException(status_code=400, detail="Invalid inspection result")
-    checklist_json = json.dumps(clean_checklist(body.checklist)) if body.checklist is not None else None
     with pool.connection() as conn, conn.transaction():
         permit = get_permit_or_404(conn, permit_id)
         _refuse_visit_to_revoked(permit, body.result)
@@ -366,7 +365,8 @@ def edit_inspection(
             (insp_id, permit_id),
         ).fetchone()
         if before:
-            ask_before_overwriting(conn, "permit_inspections", body.model_dump(exclude_none=True), {"id": insp_id})
+            # A line of the checklist that somebody else answered in the meantime counts too.
+            body = body.model_copy(update=ask_before_overwriting(conn, "permit_inspections", body.model_dump(exclude_none=True), {"id": insp_id}))
             _check_change(conn, body, before, permit)
             if body.result == "cancelled" and before["result"] != "cancelled":
                 _ask_before_cancelling(conn, permit, before)
@@ -398,7 +398,7 @@ def edit_inspection(
                 body.inspector.strip() if body.inspector is not None else None,
                 body.result,
                 body.notes.strip() if body.notes is not None else None,
-                checklist_json,
+                json.dumps(clean_checklist(body.checklist)) if body.checklist is not None else None,
                 body.signature_data if body.signature_data is not None else None,
                 body.signed_by.strip() if body.signed_by is not None else None,
                 answered,

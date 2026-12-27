@@ -35,7 +35,9 @@ function savedDetails(agenda: Agenda | null) {
 
 /** The meeting details form: what has been typed, its save message and the caption actions. */
 export default function useMeetingDetails(agendaId: number, agenda: Agenda | null, setAgenda: UpdateAgenda) {
-  const { values: details, changed, opened, setValues: setDetails, markSaved } = useRecordEdits(agendaId, savedDetails(agenda), { within: `/app/agendas/${agendaId}` });
+  const { values: details, changed, opened: before, setValues: setDetails, markSaved } = useRecordEdits(agendaId, savedDetails(agenda), { within: `/app/agendas/${agendaId}` });
+  // The time box only takes "19:00", and the server knows the time as it is saved, such as "7:00 PM".
+  const opened = before.meeting_time === toTimeInputValue(agenda?.meeting_time) ? { ...before, meeting_time: agenda?.meeting_time } : before;
   const [saveMsg, setSaveMsg] = useState<FormMessage>({ text: '', isError: false, error: null });
   const changeCaptions = async (options: { method: string; body?: BodyInit }, done: string) => {
     setSaveMsg({ text: '', isError: false });

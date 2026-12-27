@@ -42,12 +42,37 @@ function crc32(text: string): string {
   return ((crc ^ -1) >>> 0).toString(16).padStart(8, '0');
 }
 
-/** The mark of one value. Numbers and yes/no are not text and get none. An empty list counts as no text. */
+const MOMENT = /^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d+)?)?(Z|[+-]\d\d:\d\d)$/;
+
+/** Numbers and texts, with a moment written in UTC to the minute, as `_as_text` on the server does. */
+function asText(value: string | number): string {
+  const moment = typeof value === 'string' && MOMENT.test(value) ? new Date(value) : null;
+  return moment && !Number.isNaN(moment.getTime()) ? `${moment.toISOString().slice(0, 16)}Z` : String(value);
+}
+
+/** The mark of one value. Yes/no gets none: nobody types that. An empty list counts as no text. */
 export function mark(value: JsonAnswer): string | null {
-  if (typeof value === 'number' || typeof value === 'boolean' || value === undefined) return null;
+  if (typeof value === 'boolean' || value === undefined) return null;
   const isEmpty = value === null || (typeof value === 'object' && !Object.keys(value).length);
-  const text = typeof value === 'object' && !isEmpty ? steadyJson(value) : (value ?? '');
-  return crc32(isEmpty ? '' : String(text).replaceAll('\r\n', '\n').replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, ''));
+  if (isEmpty) return crc32('');
+  const text = typeof value === 'object' ? steadyJson(value) : asText(value);
+  return crc32(text.replaceAll('\r\n', '\n').replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, ''));
+}
+
+/** What a line of a list is known by: the first of these that it has. The same names as in `two_editors.py`. */
+const NAMED_BY = ['key', 'item', 'member', 'step_name', 'label', 'name'];
+
+function lineName(line: JsonAnswer): string {
+  if (typeof line === 'string') return line;
+  if (!line || typeof line !== 'object' || Array.isArray(line)) return '';
+  return String(NAMED_BY.map((name) => line[name]).find((name) => name && typeof name === 'string') ?? '');
+}
+
+/** The marks of the lines of a list, so that two people can change different ones. None when two have the same name. */
+function lineMarks(name: string, lines: JsonAnswer[]): [string, string | null][] {
+  const names = lines.map(lineName);
+  if (names.includes('') || new Set(names).size < names.length) return [];
+  return lines.map((line, at) => [`${name}#${crc32(names[at]!)}`, mark(line)]);
 }
 
 /**
@@ -61,6 +86,8 @@ export function openedParts(whole: string, changed: object, opened: object | nul
 
 /** The header that says what the fields held. */
 export function openedHeader(opened: object): HeadersInit {
-  const marks = Object.entries(opened).map(([name, value]) => [name, mark(value)]).filter(([, made]) => made);
+  const marks = Object.entries(opened)
+    .flatMap(([name, value]) => [[name, mark(value)], ...(Array.isArray(value) ? lineMarks(name, value) : [])])
+    .filter(([, made]) => made);
   return marks.length ? { 'X-Opened': marks.map(([name, made]) => `${encodeURIComponent(name ?? '')}:${made}`).join(',') } : {};
 }

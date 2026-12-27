@@ -48,7 +48,7 @@ export default function FacilityRow({ fac, feeErrorProps, feeError, saveFee, loa
           {...feeErrorProps(fac, 'daily_fee')}
           className="input-xs"
           saved={fac.daily_fee}
-          onSave={(fee) => fee && saveFee(fee, fac, 'daily_fee', 'daily fee')}
+          onSave={(fee, was) => fee && saveFee(fee, was, fac, 'daily_fee', 'daily fee')}
         />
         {feeError(fac, 'daily_fee')}
       </td>
@@ -59,7 +59,7 @@ export default function FacilityRow({ fac, feeErrorProps, feeError, saveFee, loa
           className="input-xs"
           placeholder="None"
           saved={fac.hourly_fee}
-          onSave={(fee) => saveFee(fee, fac, 'hourly_fee', 'hourly fee')}
+          onSave={(fee, was) => saveFee(fee, was, fac, 'hourly_fee', 'hourly fee')}
         />
         {feeError(fac, 'hourly_fee')}
       </td>
@@ -70,7 +70,7 @@ export default function FacilityRow({ fac, feeErrorProps, feeError, saveFee, loa
           className="input-xs"
           placeholder="None"
           saved={fac.deposit_amount}
-          onSave={(fee) => saveFee(fee, fac, 'deposit_amount', 'deposit')}
+          onSave={(fee, was) => saveFee(fee, was, fac, 'deposit_amount', 'deposit')}
         />
         {feeError(fac, 'deposit_amount')}
       </td>

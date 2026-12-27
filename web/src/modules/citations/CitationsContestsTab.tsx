@@ -116,7 +116,7 @@ export default function CitationsContestsTab() {
       const payload: Partial<Pick<CitationBill, 'dispute_status' | 'dispute_notes' | 'payment_status' | 'amount_due'>> = { dispute_status: outcome };
       const notes = resolutionNotes.trim();
       const reason = contestReason(reviewing);
-      const was = reviewing.dispute_notes; // kept since the dialog was opened
+      const { dispute_notes, amount_due } = reviewing; // kept since the dialog was opened
       if (!reason) {
         payload.dispute_notes = notes;
       } else if (notes) {
@@ -131,7 +131,7 @@ export default function CitationsContestsTab() {
       const saved = await api<CitationBill>(`/api/payments/bills/${reviewing.id}`, {
         method: 'PATCH',
         body: JSON.stringify(payload),
-        opened: { dispute_notes: was },
+        opened: { dispute_notes, amount_due },
       });
       showToast(
         withTold(`Citation ${reviewing.reference_number} ${outcome === 'dismissed' ? 'dismissed & waived' : 'upheld'}`, saved),
