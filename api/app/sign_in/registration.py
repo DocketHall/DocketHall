@@ -14,12 +14,12 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Making an account and verifying its email address."""
-import re
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field
 
+from ..auth.usernames import require_plain_username
 from ..bounded_types import Email, RequiredText
 from .. import audit, mail, rate_limit, tenancy
 from ..auth import session_queries
@@ -55,26 +55,18 @@ class EmailVerificationConfirmIn(BaseModel):
     token: str = Field(..., max_length=256)
 
 
-def _require_plain_username(username: str) -> None:
-    if not re.match(r"^[a-zA-Z0-9._-]{2,64}$", username):
-        raise HTTPException(
-            status_code=400,
-            detail="Username must be 2-64 characters (letters, digits, ., _, -).",
-        )
-
-
 def _new_account_names(email: str, raw_username: str) -> tuple[str, str]:
     """The username and the email address of a new account, from what was typed."""
     if email:
         if raw_username and raw_username.lower() != email.lower():
-            _require_plain_username(raw_username)
+            require_plain_username(raw_username)
         return raw_username or email, email
     if not raw_username:
         raise HTTPException(status_code=400, detail="Email address is required")
     if "@" in raw_username:
         address = checked_email(raw_username)
         return address, address
-    _require_plain_username(raw_username)
+    require_plain_username(raw_username)
     return raw_username, ""
 
 

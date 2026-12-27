@@ -14,7 +14,6 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Admin user management endpoints."""
-import re
 import secrets
 from datetime import timedelta
 from typing import Annotated, Literal, get_args
@@ -24,6 +23,7 @@ from psycopg.errors import UniqueViolation
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
+from .auth.usernames import require_plain_username
 from .bounded_types import Email
 from .audit import record_audit
 from .auth.roles import ROLE_PRESET_PERMISSIONS, effective_permissions
@@ -64,7 +64,6 @@ def _validate_permissions(perms: list[str]) -> list[str]:
     return cleaned
 
 UserRole = Literal["council_member", "admin_staff", "non_admin_staff", "applicant", "read_only"]
-_USERNAME_RE = re.compile(r"^[a-zA-Z0-9._-]{2,64}$")
 
 
 _LOWER = "abcdefghjkmnpqrstuvwxyz"
@@ -177,11 +176,8 @@ def _new_account_names(body: CreateUserIn) -> tuple[str, str]:
         username = checked_email(username)
         if not clean_email:
             clean_email = username
-    elif not _USERNAME_RE.match(username):
-        raise HTTPException(
-            status_code=400,
-            detail="Username must be 2-64 characters (letters, digits, ., _, -) or a valid email address.",
-        )
+    else:
+        require_plain_username(username)
     if is_reserved_platform_username(username):
         raise HTTPException(status_code=400, detail="Username is reserved")
     return username, clean_email

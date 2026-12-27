@@ -192,3 +192,8 @@ def test_a_search_pattern_is_made_in_one_place():
         # The staff title that names a department.
         "modules/permits/notifications.py",
     }, "Search with concat_ws(...) ILIKE ALL(%s) and each_word from search_words.py."
+
+
+def test_a_username_is_checked_in_one_place():
+    own = re.compile(r"\{2,64\}")
+    assert {name for name, text in _python().items() if own.search(text) and "username" in text.lower()} == {"auth/usernames.py"}

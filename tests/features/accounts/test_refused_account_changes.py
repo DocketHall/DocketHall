@@ -32,7 +32,7 @@ def add(admin, **fields):
 
 def refused(res, status, words):
     assert res.status_code == status, res.text
-    assert words in res.json()["detail"]
+    assert words in res.text
 
 
 def test_a_new_password_is_fourteen_characters_long():
@@ -56,6 +56,20 @@ def test_the_list_of_users_is_paged_without_leaving_anyone_out(admin_client):
 ])
 def test_an_account_needs_a_plain_name(admin_client, username, words):
     refused(add(admin_client, username=username), 400, words)
+
+
+@pytest.mark.parametrize(("username", "status"), [("ab", 201), ("a" * 64, 201), ("a", 400), ("a" * 65, 400), ("pat\n", 201), ("pät", 400)])
+def test_signing_up_and_being_added_take_the_same_usernames(admin_client, anon_client, username, status):
+    answers = [
+        add(admin_client, username=username),
+        anon_client.post("/api/register", json={"first_name": "Pat", "username": username, "email": "pat@example.com", "password": "TestPassword123!"}),
+    ]
+    if status == 400:
+        assert [a.json()["detail"] for a in answers] == [[{
+            "loc": ["body", "username"], "msg": "Username must be 2-64 characters (letters, digits, ., _, -)", "type": "value_error",
+        }]] * 2
+    else:
+        assert answers[0].status_code == 201, answers[0].text
 
 
 def test_the_support_accounts_name_cannot_be_taken(admin_client, monkeypatch):

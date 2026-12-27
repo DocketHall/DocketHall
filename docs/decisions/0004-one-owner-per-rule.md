@@ -30,6 +30,7 @@ A rule is written once, on the server where that is possible, and everything els
 | Names and numbers of which a city has only one, whatever the capitals | an index made by `one_of_each` in `api/app/unique_names.py` |
 | Reading a typed date or time, and an end that is before its start | `api/app/dates.py`; `require_day_on_show` in `api/app/civic_time.py` for what is shown until a day |
 | What a search finds: each typed word, in any order, with % and _ as typed | `each_word` in `api/app/search_words.py`; `find_entries` in `api/app/audit.py` for the audit log |
+| The shape of a username | `api/app/auth/usernames.py` |
 
 When you change a rule:
 
