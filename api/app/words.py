@@ -126,6 +126,10 @@ WORDS: dict[str, dict[str, str]] = {
     },
     "compliance_status": _COMPLIANCE,
     "compliance_result": {"pending": "Pending", "passed": "Passed", "conditional": "Conditional", "failed": "Failed"},
+    "mail_status": {
+        "sending": "Sending", "mailed": "Mailed", "in_transit": "In Transit", "delivered": "Delivered", "returned": "Returned",
+        "failed": "Failed", "canceled": "Canceled",
+    },
     "utility_account_status": {"active": "Active", "pending": "Pending", "closed": "Closed"},
     "speaker_stance": {"neutral": "Neutral / Informational", "in_favor": "In Favor", "opposed": "Opposed"},
     "speaker_status": {

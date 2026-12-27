@@ -54,6 +54,7 @@ const STATUS_VARIANT_MAP: Partial<Record<string, Tone>> = {
   signed: 'ok',
   pass: 'ok',
   in_compliance: 'ok',
+  delivered: 'ok',
   // Info / Blue
   new: 'info',
   received: 'info',
@@ -68,6 +69,9 @@ const STATUS_VARIANT_MAP: Partial<Record<string, Tone>> = {
   in_progress: 'info',
   assigned: 'info',
   informal_resolution: 'info',
+  sending: 'info',
+  mailed: 'info',
+  in_transit: 'info',
   // Warn / Amber
   pending: 'warn',
   draft: 'warn',
@@ -107,6 +111,7 @@ const STATUS_VARIANT_MAP: Partial<Record<string, Tone>> = {
   revision_requested: 'danger',
   suspended: 'danger',
   non_compliant: 'danger',
+  returned: 'danger',
   // Neutral / Slate
   dismissed: 'neutral',
   archived: 'neutral',

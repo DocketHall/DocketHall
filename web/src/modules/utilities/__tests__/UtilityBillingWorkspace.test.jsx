@@ -238,6 +238,14 @@ describe('utility batches', () => {
     expect(mockToast).toHaveBeenCalledWith(expect.stringMatching(/Mailed 190 .*10 failed.*250 not sent yet/), 'error');
   });
 
+  it.each([
+    ['in_transit', 'In Transit', 'info'], ['delivered', 'Delivered', 'ok'], ['returned', 'Returned', 'danger'],
+  ])('says in words that a mailed bill is %s', async (mail_status, words, tone) => {
+    serve({ 'GET /api/payments/bills': [{ id: 3, reference_number: 'UTIL-3', amount_due: '$5.00', payment_status: 'unpaid', mail_status }] });
+    show(<UtilityBillingWorkspace initialTab="batch" />);
+    expect(await screen.findByText(words)).toHaveClass(tone);
+  });
+
   it('starts a payment at the remaining balance and lists rejected import rows', async () => {
     serve({
       'GET /api/payments/bills': [{ id: 3, reference_number: 'UTIL-3', account_number: 'A', amount_due: '$1,100.00', balance_due: '$1,000.00', amount_paid: '$100.00', payment_status: 'partial' },

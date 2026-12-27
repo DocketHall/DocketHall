@@ -254,6 +254,15 @@
     "conditional": "Conditional",
     "failed": "Failed"
   },
+  "mail_status": {
+    "sending": "Sending",
+    "mailed": "Mailed",
+    "in_transit": "In Transit",
+    "delivered": "Delivered",
+    "returned": "Returned",
+    "failed": "Failed",
+    "canceled": "Canceled"
+  },
   "utility_account_status": {
     "active": "Active",
     "pending": "Pending",

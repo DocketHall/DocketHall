@@ -8,7 +8,7 @@
  */
 
 import { formatDateOnly } from '../../../core/api.js';
-import Tag from '../../../core/Tag.jsx';
+import StatusBadge from '../../../core/StatusBadge.jsx';
 import { OPEN_BILL_STATUSES, remainingCents, billPdfLabel } from '../../../core/billPayments.js';
 import { centsToAmount } from '../../../core/money.js';
 import RowActions from '../../../core/RowActions.jsx';
@@ -36,13 +36,7 @@ export default function BillRow({ b, stripeEnabled, setPaymentBill, setPayAmount
       </td>
       <td>{/* A status with no label of its own is shown as it is. */}
         {inWords('bill_status', b.payment_status)}</td>
-      <td>
-        {b.mail_status ? (
-          <Tag tone={b.mail_status === 'delivered' ? 'ok' : (['failed', 'returned', 'canceled'].includes(b.mail_status) ? 'danger' : 'info')}>
-            {b.mail_status}
-          </Tag>
-        ) : '—'}
-      </td>
+      <td>{b.mail_status ? <StatusBadge kind="mail_status" status={b.mail_status} /> : '—'}</td>
       <td>
         <RowActions label={`More actions for bill ${b.reference_number}`}>
         {OPEN_BILL_STATUSES.includes(b.payment_status) && (

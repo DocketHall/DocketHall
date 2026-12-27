@@ -19,6 +19,7 @@ import ast
 import json
 import re
 
+from app.modules.utilities.mailing import _MAIL_STATUSES
 from app.words import WORDS
 from tests.support.paths import REPO
 
@@ -72,7 +73,7 @@ _CHECK = re.compile(r"CONSTRAINT (\w+)_allowed\s+CHECK \(\w+ IN \(([^)]*)\)")
 # Columns that hold a code and never words.
 _CODES = {
     "status", "payment_status", "payment_method", "dispute_status", "bill_type", "item_type", "entry_type", "result", "last_result",
-    "outcome", "stance", "enforcement_stage", "doc_kind", "as_built_status", "survey_type", "todo_status",
+    "outcome", "stance", "enforcement_stage", "doc_kind", "as_built_status", "survey_type", "todo_status", "mail_status",
 }
 
 
@@ -87,6 +88,11 @@ def test_every_code_the_database_allows_has_words():
             allowed.setdefault(name, set()).update(filter(None, re.findall(r"'([^']*)'", codes)))
     missing = {name: allowed[name] - set(WORDS[kind]) for name, kind in _STORED_IN.items()}
     assert not {name: codes for name, codes in missing.items() if codes}
+
+
+def test_every_status_of_a_mailed_bill_has_words():
+    """No list in the database limits these. "sending" is ours; the mail service reports the others."""
+    assert set(WORDS["mail_status"]) == {"sending", *_MAIL_STATUSES.values()}
 
 
 def _column(node: ast.AST) -> str:
