@@ -92,6 +92,18 @@ describe('FormError', () => {
     expect(phone).toHaveAccessibleDescription('Email: Give an email address or a phone number');
   });
 
+  it('marks a field that is itself called body, as the text of a message is', async () => {
+    const detail = [{ loc: ['body', 'body'], msg: 'String should have at least 1 character', type: 'string_too_short' }];
+    render(
+      <form>
+        <FormError error={new ApiError(formatApiError({ detail }), 422, detail)} />
+        <label>Message<textarea name="body" /></label>
+      </form>,
+    );
+    await waitFor(() => expect(screen.getByLabelText('Message')).toHaveAttribute('aria-invalid', 'true'));
+    expect(screen.getByRole('alert')).toHaveTextContent('Message: This is required');
+  });
+
   it('shows an error that names no field as one message', () => {
     render(<form><FormError error={new ApiError('The server is busy', 503, 'The server is busy')} /></form>);
     expect(screen.getByRole('alert')).toHaveTextContent('The server is busy');

@@ -97,6 +97,19 @@ it('asks for a name when creating an account, and sends it', async () => {
   expect(JSON.parse(sent.body)).toEqual({ first_name: 'Pat', last_name: 'Lee', email: 'pat@example.com', password: 'A-long-password-1' });
 });
 
+it('says beside the email box that an address is not valid', async () => {
+  globalThis.fetch.mockImplementation(async (path) => (path === '/api/register'
+    ? { ok: false, status: 422, json: async () => ({ detail: [{ type: 'value_error', loc: ['body', 'email'], msg: 'Value error, Please enter a valid email address' }] }) }
+    : { ok: true, status: 200, json: async () => ({}) }));
+  render(<AuthModal open initialRegister nextUrl="/app" reason="" onClose={() => {}} />);
+  for (const [label, value] of [[/^First Name/, 'Pat'], [/^Email Address/, 'pat@city'], [/^Password/, 'A-long-password-1']]) {
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  }
+  click('Create Account');
+  await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Email Address: Please enter a valid email address'));
+  expect(screen.getByLabelText(/^Email Address/)).toHaveAttribute('aria-invalid', 'true');
+});
+
 it('says how long the password must be for the account that the link is for', async () => {
   withResetLink(answer('', { min_length: 12 }));
   expect(await screen.findByLabelText(/^New Password \(at least 12 characters\)/)).toHaveAttribute('minlength', '12');

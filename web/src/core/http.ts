@@ -63,11 +63,19 @@ export function plainValidationMessage(msg: string): { text: string; stock: bool
   return { text, stock: false };
 }
 
-/** The field a validation error is about, from its `loc` path: `['body', 'date_observed']` gives "Date observed". */
+/**
+ * The key of the field a validation error is about, from its `loc` path, or "". The path starts with where the value
+ * was sent, so in `['body', 'body']` the second is a field, such as the text of a message.
+ */
+export function fieldFromLoc(loc: unknown): string {
+  const parts = (Array.isArray(loc) ? loc : []).filter((part): part is string => typeof part === 'string');
+  const named = parts[0] === 'body' || parts[0] === 'query' ? parts.slice(1) : parts;
+  return named[named.length - 1] || '';
+}
+
+/** That field in words: `['body', 'date_observed']` gives "Date observed". */
 export function fieldNameFromLoc(loc: unknown) {
-  const parts = (Array.isArray(loc) ? loc : [])
-    .filter((part): part is string => typeof part === 'string' && part !== 'body' && part !== 'query');
-  const last = parts[parts.length - 1] || '';
+  const last = fieldFromLoc(loc);
   const words = last.replace(/_/g, ' ').trim();
   return words ? words[0].toUpperCase() + words.slice(1) : '';
 }

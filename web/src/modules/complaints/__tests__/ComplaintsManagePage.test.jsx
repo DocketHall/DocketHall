@@ -533,7 +533,7 @@ describe('staff work on complaints', () => {
     });
 
     it('issues a notice of violation, or keeps the form when refused', async () => {
-      const { change } = await openCase({}, { [`POST ${CASE}/nov`]: new Error('Compliance deadline cannot exceed 60 days from the Notice date') });
+      const { change, table } = await openCase({}, { [`POST ${CASE}/nov`]: new Error('Compliance deadline cannot exceed 60 days from the Notice date') });
       press('Issue Notice of Violation');
       expect(screen.getByLabelText(/^Issuing Official/)).toHaveValue('Sam Reed');
       press(/^Confirm & Issue/);
@@ -545,6 +545,12 @@ describe('staff work on complaints', () => {
       type(/^Observed Violation/, 'Music heard from the street');
       press(/^Confirm & Issue/);
       expect(await screen.findByRole('alert')).toHaveTextContent('cannot exceed 60 days');
+      await settle();
+      const blank = [{ type: 'string_too_short', loc: ['body', 'observed_violation'], msg: 'String should have at least 1 character' }];
+      table[`POST ${CASE}/nov`] = new ApiError('Observed violation: this is required', 422, blank);
+      press(/^Confirm & Issue/);
+      await waitFor(() => expect(screen.getByLabelText(/^Observed Violation/)).toHaveAttribute('aria-invalid', 'true'));
+      expect(screen.getByRole('alert')).toHaveTextContent(/^Observed Violation.*: This is required$/);
       expect(screen.getByLabelText(/^Required Compliance Action/)).toHaveValue('Keep the noise down');
       expect(sent('POST', `${CASE}/nov`)).toMatchObject({ issuing_official: 'Sam Reed', violation_datetime: '2026-01-05', compliance_deadline: '2026-04-30', required_action: 'Keep the noise down' });
       change(`POST ${CASE}/nov`, { status: 'notice_of_violation' });
