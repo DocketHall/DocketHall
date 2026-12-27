@@ -16,6 +16,7 @@
  */
 
 import React, { useState } from 'react';
+import RequiredMark from '../RequiredMark.jsx';
 import type { FormEvent, Ref } from 'react';
 import type { AddressChecks } from '../componentTypes.js';
 import type { SavedAddress } from '../savedAddresses.js';
@@ -83,7 +84,7 @@ export default function VerifyAddressForm({ address, checks, headingRef, onSaved
       )}
       <label className="check">
         <input type="checkbox" name="lives_there" checked={livesThere} required={checks!.must_live_there /* the form is offered only when there are checks */} onChange={(e) => setLivesThere(e.target.checked)} />
-        <span>I live at this address{checks!.must_live_there ? ' (required)' : ''}</span>
+        <span>I live at this address{checks!.must_live_there && <RequiredMark />}</span>
       </label>
       <FormError error={error} />
       <div className="form-actions">

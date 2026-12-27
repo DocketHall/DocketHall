@@ -37,8 +37,8 @@ export default function ReinspectionForm({ selected, reinspForm, setReinspForm, 
       onSubmit={onSubmit}
     >
       <input
-        aria-label={reinspForm.outcome === 'extended' ? 'New compliance deadline (required)' : 'Inspect date'}
-        title={reinspForm.outcome === 'extended' ? 'New compliance deadline (required)' : 'Inspect date'}
+        aria-label={reinspForm.outcome === 'extended' ? 'New compliance deadline' : 'Inspect date'}
+        title={reinspForm.outcome === 'extended' ? 'New compliance deadline' : 'Inspect date'}
         type="date"
         required={reinspForm.outcome === 'extended'}
         className="input fit-width"

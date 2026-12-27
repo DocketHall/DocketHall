@@ -17,6 +17,7 @@
 
 
 import React, { useState } from 'react';
+import Field from '../../../core/Field.jsx';
 import { useSubmit } from '../../../core/useSubmit.js';
 import BusyButton from '../../../core/BusyButton.jsx';
 import { api } from '../../../core/api.js';
@@ -68,14 +69,12 @@ export default function AddChapterForm({ form }: { form: ChapterForm }) {
       onSubmit={handleSubmit}
     >
       <FormError error={addChapterError} />
-      <div className="field min-xs">
-        <label htmlFor="codificationadminpage-chapter-prefix">Chapter Prefix (required)</label>
-        <input id="codificationadminpage-chapter-prefix" required placeholder="e.g. 10XX" name="code_prefix" value={newPrefix} onChange={(e) => setNewPrefix(e.target.value)} />
-      </div>
-      <div className="field field-main">
-        <label htmlFor="codificationadminpage-new-chapter-title">New Chapter Title (required)</label>
-        <input id="codificationadminpage-new-chapter-title" required placeholder="e.g. Environmental Regulations" name="title" value={newChapTitle} onChange={(e) => setNewChapTitle(e.target.value)} />
-      </div>
+      <Field label="Chapter Prefix" className="min-xs" required>
+        <input id="codificationadminpage-chapter-prefix" placeholder="e.g. 10XX" name="code_prefix" value={newPrefix} onChange={(e) => setNewPrefix(e.target.value)} />
+      </Field>
+      <Field label="New Chapter Title" className="field-main" required>
+        <input id="codificationadminpage-new-chapter-title" placeholder="e.g. Environmental Regulations" name="title" value={newChapTitle} onChange={(e) => setNewChapTitle(e.target.value)} />
+      </Field>
       <BusyButton type="submit" className="btn sm primary" busy={adding}>{adding ? 'Adding…' : 'Add Chapter'}</BusyButton>
     </form>
   );

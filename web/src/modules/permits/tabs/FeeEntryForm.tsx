@@ -16,6 +16,7 @@
  */
 
 import React, { useEffect, useEffectEvent, useRef, useState } from 'react';
+import Field from '../../../core/Field.jsx';
 import { api } from '../../../core/api.js';
 import { withTold } from '../../../core/mailStatus.js';
 import { centsToAmount } from '../../../core/money.js';
@@ -108,14 +109,12 @@ export default function FeeEntryForm({ permit, paymentAsked = 0, busy, setBusy, 
           </select>
         </div>
       )}
-      <div className="field field-wide">
-        <label htmlFor={`fee-desc-${permit.id}`}>Description (required)</label>
-        <input id={`fee-desc-${permit.id}`} required placeholder="e.g. Application Fee, Engineering Review, Check Payment" name="description" value={feeDesc} onChange={(e) => setFeeDesc(e.target.value)} />
-      </div>
-      <div className="field field-short">
-        <label htmlFor={`fee-amt-${permit.id}`}>Amount ($) (required)</label>
-        <input id={`fee-amt-${permit.id}`} ref={amountRef} required inputMode="decimal" placeholder="0.00" name="amount_dollars" value={feeAmt} onChange={(e) => setFeeAmt(e.target.value)} />
-      </div>
+      <Field label="Description" className="field-wide" required>
+        <input id={`fee-desc-${permit.id}`} placeholder="e.g. Application Fee, Engineering Review, Check Payment" name="description" value={feeDesc} onChange={(e) => setFeeDesc(e.target.value)} />
+      </Field>
+      <Field label="Amount ($)" className="field-short" required>
+        <input id={`fee-amt-${permit.id}`} ref={amountRef} inputMode="decimal" placeholder="0.00" name="amount_dollars" value={feeAmt} onChange={(e) => setFeeAmt(e.target.value)} />
+      </Field>
       {MOVES_MONEY.includes(feeType) && (
         <div className="field field-grow">
           <label htmlFor={`fee-method-${permit.id}`}>Payment Method</label>

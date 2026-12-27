@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import RequiredMark from '../../../core/RequiredMark.jsx';
 import type { Dispatch, SetStateAction } from 'react';
 import type { ProgramDraft } from './programForm.js';
 import WordOptions from '../../../core/WordOptions.jsx';
@@ -25,7 +26,7 @@ export default function ProgramEnrollmentFields({ form, setForm }: { form: Progr
   return (
     <>
       <div>
-        <label htmlFor="programsmanagetab-start-date" className="muted hint-label">Start Date (required)</label>
+        <label htmlFor="programsmanagetab-start-date" className="muted hint-label">Start Date<RequiredMark /></label>
         <input id="programsmanagetab-start-date" type="date" required value={form.start_date} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, start_date: value })); }} />
       </div>
       <div>

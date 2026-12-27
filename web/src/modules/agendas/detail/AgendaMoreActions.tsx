@@ -185,7 +185,7 @@ export default function AgendaMoreActions({
               // A prompt resolves with the typed text, or null.
               const name = (await askConfirm({
                 title: 'Save as Template',
-                promptLabel: 'Template name (required)',
+                promptLabel: 'Template name',
                 promptRequired: true,
                 promptDefault: `${agenda.body || 'Meeting'} Template`,
                 confirmLabel: 'Save Template',

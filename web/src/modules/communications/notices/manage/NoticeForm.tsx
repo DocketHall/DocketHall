@@ -16,6 +16,7 @@
  */
 
 import { getLinkTextWarnings } from '../../../../core/a11y.js';
+import Field from '../../../../core/Field.jsx';
 import BusyButton from '../../../../core/BusyButton.jsx';
 import FormError from '../../../../core/FormError.jsx';
 import { guardNavigation } from '../../../../core/unsavedChanges.js';
@@ -29,16 +30,13 @@ export default function NoticeForm({ vm }: { vm: NoticesVm }) {
       <h2 ref={editHeadingRef} tabIndex={-1}>{editingId ? 'Edit Post' : 'Create News, Notice, Bid, or Job Posting'}</h2>
       <form onSubmit={handleSubmit}>
         <div className="row gap-below">
-          <div className="field field-main">
-            <label htmlFor="notice-title">Title (required)</label>
+          <Field label="Title" className="field-main" required>
             <input
-              id="notice-title"
-              required
-              placeholder="e.g. Public Hearing: Zoning Ordinance Amendment / Street Sweeping RFP"
+              id="notice-title" placeholder="e.g. Public Hearing: Zoning Ordinance Amendment / Street Sweeping RFP"
               value={form.title}
               onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, title: value })); }}
             />
-          </div>
+          </Field>
           <div className="field field-sm">
             <label htmlFor="notice-cat">Category</label>
             <select

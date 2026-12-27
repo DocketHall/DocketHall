@@ -17,6 +17,7 @@
 
 
 import React, { useState } from 'react';
+import Field from '../../../core/Field.jsx';
 import { useSubmit } from '../../../core/useSubmit.js';
 import BusyButton from '../../../core/BusyButton.jsx';
 import { api } from '../../../core/api.js';
@@ -133,14 +134,12 @@ export default function AddSectionForm({ form, allChapters }: { form: SectionAdd
           ))}
         </select>
       </div>
-      <div className="field min-xs">
-        <label htmlFor="codificationadminpage-section">Section # (required)</label>
-        <input id="codificationadminpage-section" required placeholder="e.g. 101.010" name="section_number" value={newSecNum} onChange={(e) => setNewSecNum(e.target.value)} />
-      </div>
-      <div className="field field-main">
-        <label htmlFor="codificationadminpage-new-section-title">New Section Title (required)</label>
-        <input id="codificationadminpage-new-section-title" required placeholder="e.g. Stormwater Runoff" name="title" value={newSecTitle} onChange={(e) => setNewSecTitle(e.target.value)} />
-      </div>
+      <Field label="Section #" className="min-xs" required>
+        <input id="codificationadminpage-section" placeholder="e.g. 101.010" name="section_number" value={newSecNum} onChange={(e) => setNewSecNum(e.target.value)} />
+      </Field>
+      <Field label="New Section Title" className="field-main" required>
+        <input id="codificationadminpage-new-section-title" placeholder="e.g. Stormwater Runoff" name="title" value={newSecTitle} onChange={(e) => setNewSecTitle(e.target.value)} />
+      </Field>
       <BusyButton type="submit" className="btn sm primary" busy={adding}>{adding ? 'Adding…' : 'Add Section'}</BusyButton>
     </form>
   );

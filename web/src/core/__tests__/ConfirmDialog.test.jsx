@@ -67,7 +67,7 @@ describe('ConfirmDialog', () => {
     const onResult = vi.fn();
     render(<ConfirmHarness onResult={onResult} promptRequired />);
     fireEvent.click(screen.getByRole('button', { name: 'Open Prompt' }));
-    const input = screen.getByLabelText('Template name');
+    const input = screen.getByLabelText(/^Template name/);
     for (const blank of ['', '   ']) {
       fireEvent.change(input, { target: { value: blank } });
       expect(input).toBeInvalid();

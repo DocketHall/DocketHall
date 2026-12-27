@@ -16,6 +16,7 @@
  */
 
 import { IMAGE_FILE_RE } from './constants.js';
+import RequiredMark from '../../../../core/RequiredMark.jsx';
 import type { NoticesVm } from './useNoticeEditing.js';
 import FileInput from '../../../../core/FileInput.jsx';
 
@@ -61,7 +62,7 @@ export default function NoticeAttachmentFields({ vm }: { vm: NoticesVm }) {
       </div>
       {(hasPicture || form.attachment_alt) && (
         <div className="field full-basis">
-          <label htmlFor="notice-alt">Image description{needsDescription ? ' (required)' : ''}</label>
+          <label htmlFor="notice-alt">Image description{needsDescription && <RequiredMark />}</label>
           <input
             id="notice-alt"
             required={needsDescription}

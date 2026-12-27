@@ -18,6 +18,7 @@
 /* The fields of the sign-in dialog for its current step: sign in, register, forgot or new password. */
 
 import React from 'react';
+import RequiredMark from '../core/RequiredMark.jsx';
 import type { RefObject } from 'react';
 import type { AuthMode } from './types.js';
 import { EMAIL_LENGTH } from '../core/contactLimits.js';
@@ -27,8 +28,6 @@ type Field =
 
 /** Each field's value and the way to set it, as `password` and `setPassword`. */
 type FieldProps = Record<Field, string> & { [F in Field as `set${Capitalize<F>}`]: (value: string) => void };
-
-const MARK = <span aria-hidden="true"> *</span>;
 
 export default function AuthFields({
   mode,
@@ -63,7 +62,7 @@ export default function AuthFields({
     <>
       {mode === 'forgot' ? (
         <div className="field">
-          <label htmlFor="auth-ident">Username or Email Address{MARK}</label>
+          <label htmlFor="auth-ident">Username or Email Address<RequiredMark /></label>
           <input
             id="auth-ident"
             required
@@ -76,7 +75,7 @@ export default function AuthFields({
       ) : mode === 'reset' ? (
         <>
           <div className="field">
-            <label htmlFor="auth-new-pw">New Password (at least {minLength} characters){MARK}</label>
+            <label htmlFor="auth-new-pw">New Password (at least {minLength} characters)<RequiredMark /></label>
             <input
               id="auth-new-pw"
               type="password"
@@ -88,7 +87,7 @@ export default function AuthFields({
             />
           </div>
           <div className="field">
-            <label htmlFor="auth-confirm-pw">Confirm New Password{MARK}</label>
+            <label htmlFor="auth-confirm-pw">Confirm New Password<RequiredMark /></label>
             <input
               id="auth-confirm-pw"
               type="password"
@@ -105,7 +104,7 @@ export default function AuthFields({
           {mode === 'register' && (
             <>
               <div className="field">
-                <label htmlFor="auth-first-name">First Name{MARK}</label>
+                <label htmlFor="auth-first-name">First Name<RequiredMark /></label>
                 <input
                   id="auth-first-name"
                   required
@@ -131,7 +130,7 @@ export default function AuthFields({
           )}
           {mode === 'register' ? (
             <div className="field">
-              <label htmlFor="auth-email">Email Address{MARK}</label>
+              <label htmlFor="auth-email">Email Address<RequiredMark /></label>
               <input
                 id="auth-email"
                 type="email"
@@ -145,7 +144,7 @@ export default function AuthFields({
             </div>
           ) : (
             <div className="field">
-              <label htmlFor="auth-username">Email or Username{MARK}</label>
+              <label htmlFor="auth-username">Email or Username<RequiredMark /></label>
               <input
                 id="auth-username"
                 required
@@ -158,7 +157,7 @@ export default function AuthFields({
           )}
           <div className="field">
             <label htmlFor="auth-password">
-              {mode === 'register' ? 'Password (at least 8 characters)' : 'Password'}{MARK}
+              {mode === 'register' ? 'Password (at least 8 characters)' : 'Password'}<RequiredMark />
             </label>
             <input
               id="auth-password"
@@ -172,7 +171,7 @@ export default function AuthFields({
           </div>
           {mode === 'login' && needsCode && (
             <div className="field">
-              <label htmlFor="auth-totp">Authenticator Code{MARK}</label>
+              <label htmlFor="auth-totp">Authenticator Code<RequiredMark /></label>
               <input
                 ref={totpRef}
                 id="auth-totp"

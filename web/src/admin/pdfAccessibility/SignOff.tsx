@@ -16,9 +16,9 @@
  */
 
 import React from 'react';
+import Field from '../../core/Field.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
-import RequiredMark from '../../core/RequiredMark.jsx';
 import { WEB_ONLY_TYPES } from './constants.js';
 import type { AuditItem, Companion, Gap, PreviewProps } from './types.js';
 
@@ -76,10 +76,9 @@ function Publication({ previewTarget, publication, setPublication, keepReason, s
         Keep both public
       </label>
       {publication === 'alongside' && (
-        <div className="field">
-          <label htmlFor="pdf-keep-reason">Technical or legal reason the PDF cannot be fixed or retired<RequiredMark /></label>
+        <Field label="Technical or legal reason the PDF cannot be fixed or retired" required>
           <textarea id="pdf-keep-reason" name="keep_pdf_reason" rows={2} value={keepReason} onChange={(e) => setKeepReason(e.target.value)} />
-        </div>
+        </Field>
       )}
     </fieldset>
   );

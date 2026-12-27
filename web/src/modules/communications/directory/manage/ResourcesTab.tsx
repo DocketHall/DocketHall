@@ -16,6 +16,7 @@
  */
 
 import DataTable from '../../../../core/DataTable.jsx';
+import Field from '../../../../core/Field.jsx';
 import Tag from '../../../../core/Tag.jsx';
 import EmptyState from '../../../../core/EmptyState.jsx';
 import { api } from '../../../../core/api.js';
@@ -38,10 +39,9 @@ export default function ResourcesTab({ vm }: { vm: DirectoryVm }) {
           <form onSubmit={saveResource}>
             <FormError error={resourceError} fields={{ name: 'res-name', category: 'res-cat', sort_order: 'res-sort', description: 'res-desc', address: 'res-addr', phone: 'res-phone', email: 'res-email', website_url: 'res-url', hours: 'res-hours' }} />
             <div className="row gap-below">
-              <div className="field field-main">
-                <label htmlFor="res-name">Business or Organization Name (required)</label>
-                <input id="res-name" required placeholder="e.g. Lakeview Hardware & Supply" value={resourceForm.name} onChange={(e) => { const { value } = e.target; setResourceForm((f) => ({ ...f, name: value })); }} />
-              </div>
+              <Field label="Business or Organization Name" className="field-main" required>
+                <input id="res-name" placeholder="e.g. Lakeview Hardware & Supply" value={resourceForm.name} onChange={(e) => { const { value } = e.target; setResourceForm((f) => ({ ...f, name: value })); }} />
+              </Field>
               <div className="field field-md">
                 <label htmlFor="res-cat">Category</label>
                 <select id="res-cat" value={resourceForm.category} onChange={(e) => { const { value } = e.target; setResourceForm((f) => ({ ...f, category: value })); }}>

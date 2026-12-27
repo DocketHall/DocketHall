@@ -16,6 +16,8 @@
  */
 
 import { useState, type ChangeEvent, type FormEvent } from 'react';
+import Field from '../../core/Field.jsx';
+import RequiredMark from '../../core/RequiredMark.jsx';
 import ModalHeader from '../../core/ModalHeader.jsx';
 import { api, todayIso } from '../../core/api.js';
 import { validationError } from '../../core/http.js';
@@ -81,7 +83,7 @@ export default function RecordInspectionDialog({ program, onClose, onSaved }: Re
         <ModalHeader id="record-inspection-title">Record Inspection</ModalHeader>
         <p className="muted flush-top">{program.program_type} — {program.property_address}</p>
         <div className="field gap-below">
-          <label htmlFor="record-inspection-result">Result (required)</label>
+          <label htmlFor="record-inspection-result">Result<RequiredMark /></label>
           <select id="record-inspection-result" name="result" required value={form.result} onChange={set('result')}>
             <option value="">Choose a result…</option>
             <WordOptions kind="compliance_result" only={['passed', 'conditional', 'failed']} />
@@ -89,10 +91,9 @@ export default function RecordInspectionDialog({ program, onClose, onSaved }: Re
           {form.result && <small className="muted">{RESULT_EFFECTS[form.result]}</small>}
         </div>
         <div className="row gap-below">
-          <div className="field field-sm">
-            <label htmlFor="record-inspection-date">Inspection Date (required)</label>
-            <input id="record-inspection-date" name="inspected_date" type="date" required max={todayIso()} value={form.inspected_date} onChange={set('inspected_date')} />
-          </div>
+          <Field label="Inspection Date" className="field-sm" required>
+            <input id="record-inspection-date" name="inspected_date" type="date" max={todayIso()} value={form.inspected_date} onChange={set('inspected_date')} />
+          </Field>
           <div className="field field-sm">
             <label htmlFor="record-inspection-inspector">Inspector</label>
             <input id="record-inspection-inspector" name="inspector" value={form.inspector} onChange={set('inspector')} />

@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import RequiredMark from '../../../../core/RequiredMark.jsx';
 import BusyButton from '../../../../core/BusyButton.jsx';
 import FormError from '../../../../core/FormError.jsx';
 import SentConfirmation from '../../../../core/SentConfirmation.jsx';
@@ -45,7 +46,7 @@ export default function NoticeResponseForm({ n, response }: { n: Notice; respons
       <ContactHint />
       <div className="row gap-sm">
         <label className="labelled-field">
-          <span>Full Name *</span>
+          <span>Full Name<RequiredMark /></span>
           <input name="applicant_name" maxLength={200} required autoComplete="name" value={respForm.applicant_name} onChange={(e) => { const { value } = e.target; setRespForm((f) => ({ ...f, applicant_name: value })); }} />
         </label>
         <label className="labelled-field">

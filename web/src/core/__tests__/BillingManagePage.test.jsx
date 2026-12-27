@@ -53,7 +53,7 @@ describe('BillingManagePage', () => {
     serve({ '/api/payments/bills': [BILL], [`POST ${path}`]: {} });
     renderBilling();
     fireEvent.click(await screen.findByRole('button', { name: 'Record Payment for bill UTIL-1' }));
-    const amount = screen.getByLabelText('Payment Amount *');
+    const amount = screen.getByLabelText('Payment Amount (required)');
     expect(amount).toHaveValue('1060.00');
     fireEvent.click(screen.getByRole('button', { name: 'Record Payment' }));
     await waitFor(() => expect(calls(path)).toHaveLength(1));
@@ -88,7 +88,7 @@ describe('BillingManagePage', () => {
     const cancel = screen.getByLabelText(/Also cancel this bill/);
     expect(cancel).not.toBeChecked();
     fireEvent.click(cancel);
-    fireEvent.change(screen.getByLabelText('Refund Amount *'), { target: { value: '10' } });
+    fireEvent.change(screen.getByLabelText('Refund Amount (required)'), { target: { value: '10' } });
     expect(cancel).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Record Refund' }));
     await waitFor(() => expect(calls('/api/payments/bills/1/refund')).toHaveLength(1));
@@ -123,8 +123,8 @@ describe('BillingManagePage', () => {
     await more('New Bill for This Payer', 'LIC-1');
     expect(await screen.findByLabelText('Payer Name')).toHaveValue('Pat');
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Create License Bill or Fee' })).toHaveFocus());
-    expect(screen.getByLabelText('Total Amount Due *')).toHaveValue('');
-    fireEvent.change(screen.getByLabelText('Total Amount Due *'), { target: { value: '75' } });
+    expect(screen.getByLabelText('Total Amount Due (required)')).toHaveValue('');
+    fireEvent.change(screen.getByLabelText('Total Amount Due (required)'), { target: { value: '75' } });
     fireEvent.click(within(screen.getByRole('tabpanel')).getByRole('button', { name: 'Create License Bill or Fee' }));
     const created = () => mockApi.mock.calls.find(([path, opts]) => path === '/api/payments/bills' && opts?.method === 'POST');
     await waitFor(() => expect(created()).toBeTruthy());
@@ -154,7 +154,7 @@ describe('BillingManagePage', () => {
     window.history.replaceState(null, '', '/app/citations-manage/create');
     serve({});
     const { unmount } = renderBilling({ initialTab: 'create', fixedBillType: 'citation', sectionKey: 'citations-manage' });
-    expect(await screen.findByLabelText('Description *')).toBeRequired();
+    expect(await screen.findByLabelText('Description (required)')).toBeRequired();
     expect(screen.getByLabelText('Due Date')).toHaveAttribute('min', todayIso());
     expect(screen.getByText(/property address\.$/)).toBeInTheDocument();
     unmount();
@@ -168,7 +168,7 @@ describe('BillingManagePage', () => {
   it('requires a bill type for late fees when the page shows every type', async () => {
     serve({});
     renderBilling({ initialTab: 'tools', fixedBillType: 'license' });
-    expect(await screen.findByLabelText('Bill Type *')).toBeRequired();
+    expect(await screen.findByLabelText('Bill Type (required)')).toBeRequired();
   });
 
   it('lists the rows an import rejected', async () => {

@@ -4,9 +4,9 @@
  */
 
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
+import Field from './Field.jsx';
 import type { FormEvent } from 'react';
 import { formatApiError, setReauthHandler } from './api.js';
-import RequiredMark from './RequiredMark.jsx';
 import DialogShell from './DialogShell.jsx';
 import BusyButton from './BusyButton.jsx';
 
@@ -147,17 +147,14 @@ export default function ReauthDialogHost() {
         <h2 id="reauth-title" className="flush-top">Confirm your password</h2>
         <p className="muted">For security, please confirm your password to continue with this change.</p>
         <form onSubmit={submit}>
-          <div className="field">
-            <label htmlFor={passwordId}>Password<RequiredMark /></label>
+          <Field label="Password" required>
             <input
               id={passwordId}
               type="password"
               autoComplete="current-password"
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-            />
-          </div>
+              onChange={(e) => setPassword(e.target.value)} />
+          </Field>
           {needsCode && (
             <div className="field">
               <label htmlFor={codeId}>Authenticator code</label>

@@ -17,6 +17,7 @@
 
 
 import FilterChips from '../../../core/FilterChips.jsx';
+import Field from '../../../core/Field.jsx';
 import StatusBadge from '../../../core/StatusBadge.jsx';
 import React, { type FormEventHandler } from 'react';
 import type { ShowToast } from '../../../core/toast.jsx';
@@ -77,16 +78,13 @@ export function BlogCategoriesTab({
               <form onSubmit={handleSaveCategory}>
                 <FormError error={formError} fields={{ name: 'blog-cat-name', comment_policy: 'blog-cat-comments', rss_policy: 'blog-cat-rss', sort_order: 'blog-cat-order', description: 'blog-cat-desc', header_text: 'blog-cat-header' }} />
                 <div className="row gap-below">
-                  <div className="field field-main">
-                    <label htmlFor="blog-cat-name">Blog Category Name (required)</label>
+                  <Field label="Blog Category Name" className="field-main" required>
                     <input
-                      id="blog-cat-name"
-                      required
-                      placeholder="e.g. Mayor's Corner, Public Works Updates"
+                      id="blog-cat-name" placeholder="e.g. Mayor's Corner, Public Works Updates"
                       value={catForm.name}
                       onChange={(e) => { const { value } = e.target; setCatForm((f) => ({ ...f, name: value })); }}
                     />
-                  </div>
+                  </Field>
                   <div className="field field-md">
                     <label htmlFor="blog-cat-comments">Comments Option</label>
                     <select

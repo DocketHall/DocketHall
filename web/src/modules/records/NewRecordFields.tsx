@@ -16,6 +16,7 @@
  */
 
 import { useContext } from 'react';
+import RequiredMark from '../../core/RequiredMark.jsx';
 import { CategoriesContext } from './recordFields.js';
 import type { RecordForm } from './recordFields.js';
 import WordOptions from '../../core/WordOptions.jsx';
@@ -65,7 +66,7 @@ export default function NewRecordFields({ newForm, setNewForm }: {
         </select>
       </label>
       <label>
-        <div className="muted small-text">Title (required)</div>
+        <div className="muted small-text">Title<RequiredMark /></div>
         <input
           className="input"
           required

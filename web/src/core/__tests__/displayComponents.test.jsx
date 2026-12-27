@@ -23,6 +23,7 @@ import EmptyState from '../EmptyState.jsx';
 import LoadingSkeleton from '../LoadingSkeleton.jsx';
 import StatusBadge from '../StatusBadge.jsx';
 import Tag from '../Tag.jsx';
+import RequiredMark from '../RequiredMark.jsx';
 
 describe('badges, breadcrumbs, loading and empty states', () => {
   it('Shared UI primitives render accessible semantics', () => {
@@ -47,5 +48,12 @@ describe('badges, breadcrumbs, loading and empty states', () => {
     expect(screen.getByText('PDF')).toHaveAttribute('class', 'badge pdf');
     expect(screen.getByText('?')).toHaveAttribute('class', 'badge neutral');
     expect(screen.getByTitle('Why')).toHaveAttribute('class', 'badge warn');
+  });
+
+  it('reads out that an answer is required only where the control cannot say it', () => {
+    const { rerender } = render(<fieldset><legend>Topics<RequiredMark /></legend></fieldset>);
+    expect(screen.getByRole('group', { name: 'Topics' })).toHaveTextContent('Topics (required)');
+    rerender(<fieldset><legend>Topics<RequiredMark spoken /></legend></fieldset>);
+    expect(screen.getByRole('group', { name: /Topics.*\(required\)/ })).toBeInTheDocument();
   });
 });

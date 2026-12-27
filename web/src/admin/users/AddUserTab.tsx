@@ -16,9 +16,9 @@
  */
 
 import React from 'react';
+import Field from '../../core/Field.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
-import RequiredMark from '../../core/RequiredMark.jsx';
 import AccessSummary from './AccessSummary.jsx';
 import { CUSTOM } from './constants.js';
 import NewUserPermissions from './NewUserPermissions.jsx';
@@ -44,14 +44,13 @@ export default function AddUserTab({ form, groupedPerms, permissionsCatalog }: A
         <FormError error={err} fields={{ email: 'new-email', first_name: 'new-first-name', last_name: 'new-last-name', title: 'new-title', role: 'new-role' }} />
           <NewUserFields form={form} />
         {positions.length > 0 && (
-          <div className="field">
-            <label htmlFor="new-position">Position<RequiredMark /></label>
-            <select id="new-position" required value={position} onChange={(e) => choosePosition(e.target.value)}>
+          <Field label="Position" required>
+            <select id="new-position" value={position} onChange={(e) => choosePosition(e.target.value)}>
               <option value="" disabled>Choose their job…</option>
               {positions.map(p => <option key={p.key} value={p.key}>{p.label}</option>)}
               <option value={CUSTOM}>Custom</option>
             </select>
-          </div>
+          </Field>
         )}
       </form>
       {position && position !== CUSTOM && (

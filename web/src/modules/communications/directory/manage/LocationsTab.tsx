@@ -16,6 +16,7 @@
  */
 
 import DataTable from '../../../../core/DataTable.jsx';
+import Field from '../../../../core/Field.jsx';
 import Tag from '../../../../core/Tag.jsx';
 import EmptyState from '../../../../core/EmptyState.jsx';
 import { api } from '../../../../core/api.js';
@@ -63,10 +64,9 @@ export default function LocationsTab({ vm }: { vm: DirectoryVm }) {
           >
             <FormError error={locationError} fields={{ name: 'loc-name', category: 'loc-cat', sort_order: 'loc-sort', address: 'loc-addr', hours: 'loc-hours', phone: 'loc-phone', email: 'loc-email', website_url: 'loc-url', latitude: 'loc-lat', longitude: 'loc-lng', amenities: 'loc-amenities', description: 'loc-desc' }} />
             <div className="row gap-below">
-              <div className="field field-main">
-                <label htmlFor="loc-name">Location Name (required)</label>
-                <input id="loc-name" required placeholder="e.g. Lakeside Park & Trailhead" value={locForm.name} onChange={(e) => { const { value } = e.target; setLocForm((f) => ({ ...f, name: value })); }} />
-              </div>
+              <Field label="Location Name" className="field-main" required>
+                <input id="loc-name" placeholder="e.g. Lakeside Park & Trailhead" value={locForm.name} onChange={(e) => { const { value } = e.target; setLocForm((f) => ({ ...f, name: value })); }} />
+              </Field>
               <div className="field field-sm">
                 <label htmlFor="loc-cat">Category</label>
                 <select id="loc-cat" value={locForm.category} onChange={(e) => { const { value } = e.target; setLocForm((f) => ({ ...f, category: value })); }}>

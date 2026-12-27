@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Field from '../../../core/Field.jsx';
 import type { Dispatch, SetStateAction } from 'react';
 
 /** The new facility as typed. */
@@ -33,10 +34,9 @@ export default function FacilityFields({ form, setForm }: { form: FacilityDraft;
   return (
     <>
       <div className="row">
-        <div className="field field-main">
-          <label htmlFor="calendarprefspage-facility-name">Facility Name (required)</label>
-          <input id="calendarprefspage-facility-name" required placeholder="e.g. Park Pavilion, Fire Hall" value={form.name} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, name: value })); }} />
-        </div>
+        <Field label="Facility Name" className="field-main" required>
+          <input id="calendarprefspage-facility-name" placeholder="e.g. Park Pavilion, Fire Hall" value={form.name} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, name: value })); }} />
+        </Field>
         <div className="field min-xs">
           <label htmlFor="calendarprefspage-daily-fee">Daily Fee</label>
           <input id="calendarprefspage-daily-fee" placeholder="$75.00" value={form.daily_fee} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, daily_fee: value })); }} />

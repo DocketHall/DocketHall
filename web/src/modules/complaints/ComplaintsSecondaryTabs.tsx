@@ -17,6 +17,7 @@
 
 
 import React, { useState } from 'react';
+import RequiredMark from '../../core/RequiredMark.jsx';
 import Tag from '../../core/Tag.jsx';
 import { withTold } from '../../core/mailStatus.js';
 import DataTable from '../../core/DataTable.jsx';
@@ -285,7 +286,7 @@ export function OralIntakeTab({ oralForm, setOralForm, handleLogOral, saving, er
             </label>
           </div>
           <label>
-            <div className="muted small-text">Conduct Description (required)</div>
+            <div className="muted small-text">Conduct Description<RequiredMark /></div>
             <textarea
               className="input"
               rows={3}

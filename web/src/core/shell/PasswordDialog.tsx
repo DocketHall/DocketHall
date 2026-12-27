@@ -16,6 +16,7 @@
  */
 
 import React, { useState } from 'react';
+import Field from '../Field.jsx';
 import { useSubmit } from '../useSubmit.js';
 import BusyButton from '../BusyButton.jsx';
 import type { SessionUser, Setter } from '../componentTypes.js';
@@ -56,18 +57,16 @@ type PasswordFieldsProps = Pick<PasswordDialogProps,
 function PasswordFields({ me, curPw, setCurPw, newPw, setNewPw, confirmPw, setConfirmPw, pwMsg }: PasswordFieldsProps) {
   return (
     <>
-      <div className="field">
-        <label htmlFor="cur-pw">Current password<RequiredMark /></label>
-        <input id="cur-pw" type="password" required autoComplete="current-password" aria-invalid={pwMsg.isError || undefined} aria-describedby={pwMsg.isError ? 'pw-dialog-msg' : undefined} value={curPw} onChange={(e) => setCurPw(e.target.value)} />
-      </div>
+      <Field label="Current password" required>
+        <input id="cur-pw" type="password" autoComplete="current-password" aria-invalid={pwMsg.isError || undefined} aria-describedby={pwMsg.isError ? 'pw-dialog-msg' : undefined} value={curPw} onChange={(e) => setCurPw(e.target.value)} />
+      </Field>
       <div className="field">
         <label htmlFor="new-pw">New password (at least {me?.min_password_length ?? 8} characters)<RequiredMark /></label>
         <input id="new-pw" type="password" required minLength={me?.min_password_length ?? 8} autoComplete="new-password" aria-invalid={pwMsg.isError || undefined} aria-describedby={pwMsg.isError ? 'pw-dialog-msg' : undefined} value={newPw} onChange={(e) => setNewPw(e.target.value)} />
       </div>
-      <div className="field">
-        <label htmlFor="confirm-pw">Confirm new password<RequiredMark /></label>
-        <input id="confirm-pw" type="password" required autoComplete="new-password" aria-invalid={pwMsg.isError || undefined} aria-describedby={pwMsg.isError ? 'pw-dialog-msg' : undefined} value={confirmPw} onChange={(e) => setConfirmPw(e.target.value)} />
-      </div>
+      <Field label="Confirm new password" required>
+        <input id="confirm-pw" type="password" autoComplete="new-password" aria-invalid={pwMsg.isError || undefined} aria-describedby={pwMsg.isError ? 'pw-dialog-msg' : undefined} value={confirmPw} onChange={(e) => setConfirmPw(e.target.value)} />
+      </Field>
     </>
   );
 }

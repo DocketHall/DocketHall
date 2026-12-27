@@ -16,6 +16,7 @@
  */
 
 import BusyButton from '../../../core/BusyButton.jsx';
+import Field from '../../../core/Field.jsx';
 import FormError from '../../../core/FormError.jsx';
 import { LICENSE_TYPES, EMPTY_FORM } from './constants.js';
 import ContractorDocs from './ContractorDocs.jsx';
@@ -31,14 +32,12 @@ export default function ContractorForm({ vm }: { vm: Contractors }) {
       <form onSubmit={handleSave}>
         <FormError error={saveError} fields={{ license_number: 'ctr-lic', business_name: 'ctr-biz', license_type: 'ctr-type', status: 'ctr-status', contact_name: 'ctr-contact', email: 'ctr-email', phone: 'ctr-phone', address: 'ctr-addr', license_expires_at: 'ctr-lic-exp', insurance_carrier: 'ctr-ins-co', insurance_policy_no: 'ctr-ins-pol', insurance_expires_at: 'ctr-ins-exp', bond_amount: 'ctr-bond-amt', bond_expires_at: 'ctr-bond-exp', notes: 'ctr-notes' }} />
         <div className="row gap-below">
-          <div className="field field-sm">
-            <label htmlFor="ctr-lic">License Number (required)</label>
-            <input id="ctr-lic" required placeholder="e.g. MN-GC-40821" value={form.license_number} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, license_number: value })); }} />
-          </div>
-          <div className="field field-main">
-            <label htmlFor="ctr-biz">Business / Contractor Name (required)</label>
-            <input id="ctr-biz" required placeholder="e.g. Northshore Builders LLC" value={form.business_name} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, business_name: value })); }} />
-          </div>
+          <Field label="License Number" className="field-sm" required>
+            <input id="ctr-lic" placeholder="e.g. MN-GC-40821" value={form.license_number} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, license_number: value })); }} />
+          </Field>
+          <Field label="Business / Contractor Name" className="field-main" required>
+            <input id="ctr-biz" placeholder="e.g. Northshore Builders LLC" value={form.business_name} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, business_name: value })); }} />
+          </Field>
           <div className="field field-sm">
             <label htmlFor="ctr-type">License Type</label>
             <select id="ctr-type" value={form.license_type} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, license_type: value })); }}>

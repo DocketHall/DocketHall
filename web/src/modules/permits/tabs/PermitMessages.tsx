@@ -16,6 +16,7 @@
  */
 
 import { withTold } from '../../../core/mailStatus.js';
+import RequiredMark from '../../../core/RequiredMark.jsx';
 import Tag from '../../../core/Tag.jsx';
 import React, { useMemo, useState } from 'react';
 import { api, formatDate, readableDates } from '../../../core/api.js';
@@ -142,8 +143,8 @@ export default function PermitMessages({ permit, isManager, busy, setBusy, onUpd
         <FormError error={messageError} />
         <div className="field">
           <label className="labelled-field">
-            <span>Write a message (required)</span>
-            <textarea aria-label="Write a message (required)" rows={2} required placeholder="Write a message (required)..." name="body" value={msgText} onChange={(e) => setMsgText(e.target.value)} />
+            <span>Write a message<RequiredMark /></span>
+            <textarea rows={2} required placeholder="Write a message..." name="body" value={msgText} onChange={(e) => setMsgText(e.target.value)} />
           </label>
         </div>
         <div className="between">

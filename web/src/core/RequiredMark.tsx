@@ -17,7 +17,10 @@
 
 import React from 'react';
 
-/** Visible "(required)" for a label. Screen readers already announce `required`. */
-export default function RequiredMark() {
-  return <span aria-hidden="true" className="required-mark"> (required)</span>;
+/**
+ * "(required)" after a label: the one way to say it, in words, so that no form has to explain a sign. Screen readers
+ * already announce a control's `required`. For a group of checkboxes, which has no such attribute, say `spoken`.
+ */
+export default function RequiredMark({ spoken = false }: { spoken?: boolean }) {
+  return <span aria-hidden={!spoken || undefined} className="required-mark"> (required)</span>;
 }

@@ -16,6 +16,7 @@
  */
 
 import FormError from '../../../core/FormError.jsx';
+import Field from '../../../core/Field.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import { PERMIT_FIELD_OPTIONS } from './constants.js';
 import type { PermitCategory } from './usePermitCategory.js';
@@ -27,10 +28,9 @@ export default function CategoryEditForm({ vm }: { vm: PermitCategory }) {
     <form onSubmit={saveCat} className="stack">
       <FormError error={categoryError} />
       <div className="row">
-        <div className="field field-wide">
-          <label htmlFor="permitcatalogadminpage-category-name">Category Name (required)</label>
-          <input id="permitcatalogadminpage-category-name" name="name" value={catName} onChange={(e) => setCatName(e.target.value)} required />
-        </div>
+        <Field label="Category Name" className="field-wide" required>
+          <input id="permitcatalogadminpage-category-name" name="name" value={catName} onChange={(e) => setCatName(e.target.value)} />
+        </Field>
         <div className="field field-grow">
           <label htmlFor="permitcatalogadminpage-form-style">Form Style</label>
           <select id="permitcatalogadminpage-form-style" name="kind" value={catKind} onChange={(e) => setCatKind(e.target.value)}>

@@ -245,7 +245,7 @@ describe('a visit that did not pass', () => {
   ])('asks for the reason before saving, keeping the note %j', async (notes, saved) => {
     await show({ [`PATCH ${INSPECTIONS}/1`]: patched }, initial(notes));
     type('Result of Framing', 'failed');
-    fireEvent.change(await screen.findByLabelText('Reason'), { target: { value: 'Studs too far apart' } });
+    fireEvent.change(await screen.findByLabelText(/^Reason/), { target: { value: 'Studs too far apart' } });
     await answer('Save and Email');
     await waitFor(() => expect(sentBodies(mockApi, 'PATCH', `${INSPECTIONS}/1`)).toEqual([{ result: 'failed', notes: saved }]));
   });

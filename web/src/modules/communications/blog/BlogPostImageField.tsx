@@ -16,6 +16,8 @@
  */
 
 import { api } from '../../../core/api.js';
+import Field from '../../../core/Field.jsx';
+import RequiredMark from '../../../core/RequiredMark.jsx';
 import type { ShowToast } from '../../../core/toast.jsx';
 import type { usePostFormState } from './useBlogFormState.js';
 import FileInput from '../../../core/FileInput.jsx';
@@ -66,7 +68,7 @@ export default function BlogPostImageField({
       )}
       {(postImageFile || editingPostObj?.has_image) && (
         <fieldset className="form-section list-grid gap-above-sm">
-          <legend className="small-strong">Cover image for screen reader users (required)</legend>
+          <legend className="small-strong">Cover image for screen reader users<RequiredMark /></legend>
           <label className="checkbox-row">
             <input type="radio" name="blog-img-mode" required className="keep-size" checked={postForm.image_mode === 'describe'} onChange={() => setPostForm((f) => ({ ...f, image_mode: 'describe' }))} />
             <span>Describe this image</span>
@@ -76,18 +78,15 @@ export default function BlogPostImageField({
             <span>Decorative (adds no information)</span>
           </label>
           {postForm.image_mode === 'describe' && (
-            <div className="field gap-above-sm">
-              <label htmlFor="blog-post-img-alt">Image description (required)</label>
+            <Field label="Image description" className="gap-above-sm" required>
               <input
                 id="blog-post-img-alt"
-                data-field="image_alt"
-                required
-                maxLength={500}
+                data-field="image_alt" maxLength={500}
                 placeholder="What the picture shows, including any text in it"
                 value={postForm.image_alt}
                 onChange={(e) => { const { value } = e.target; setPostForm((f) => ({ ...f, image_alt: value })); }}
               />
-            </div>
+            </Field>
           )}
         </fieldset>
       )}

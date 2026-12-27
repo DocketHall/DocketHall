@@ -99,9 +99,20 @@ const BADGE = {
   message: 'Use StatusBadge from core/ for the status of a record, so that it has the same words and color everywhere, and Tag for anything else.',
 };
 
+const REQUIRED_MARK = [
+  {
+    selector: ":matches(JSXText, Literal, TemplateElement):matches([value=/\\(required\\)/i], [value.raw=/\\(required\\)/i])",
+    message: 'Use Field with `required`, or RequiredMark, from core/. A screen reader would say "required" twice.',
+  },
+  {
+    selector: "JSXElement[openingElement.name.name=/^(label|legend|span)$/] > :matches(JSXText[value=/\\*\\s*$/], JSXExpressionContainer > ConditionalExpression > Literal[value=/\\s\\*$/])",
+    message: 'Use Field with `required`, or RequiredMark, from core/. A star has to be explained on every form.',
+  },
+];
+
 /** The files that own what the others may not write for themselves. */
-const OWNERS = ['src/core/safeUrl.{js,ts}', 'src/core/{FilterChips,SearchForm,Tag}.tsx', 'src/core/{ModalHeader,ModalDialog,ConfirmDialog,ReauthDialog}.tsx'];
-const ONE_OWNER = [...NEVER, HTTP_REGEX, ...COUNTED_FILTERS, ...CODE_WORDS, ...OWN_CLOCK, ...QUESTIONS, ...BY_ROLE, ROW_COPIES, ...DIALOG_CLOSE, SPOKEN_CODE, ...SUBMIT_BUTTON, BADGE];
+const OWNERS = ['src/core/safeUrl.{js,ts}', 'src/core/{FilterChips,SearchForm,Tag,RequiredMark}.tsx', 'src/core/{ModalHeader,ModalDialog,ConfirmDialog,ReauthDialog}.tsx'];
+const ONE_OWNER = [...NEVER, HTTP_REGEX, ...COUNTED_FILTERS, ...CODE_WORDS, ...OWN_CLOCK, ...QUESTIONS, ...BY_ROLE, ROW_COPIES, ...DIALOG_CLOSE, SPOKEN_CODE, ...SUBMIT_BUTTON, BADGE, ...REQUIRED_MARK];
 
 export default [
   { ignores: ['dist/**', 'node_modules/**', 'scripts/**'] },

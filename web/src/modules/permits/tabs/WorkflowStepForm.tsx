@@ -16,6 +16,7 @@
  */
 
 import React, { useState } from 'react';
+import Field from '../../../core/Field.jsx';
 import { api } from '../../../core/api.js';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
@@ -58,10 +59,9 @@ export default function WorkflowStepForm({ permit, staffUsers, busy, setBusy, on
       }}
     >
       <FormError error={stepError} />
-      <div className="field field-wide">
-        <label htmlFor="permitworkflowtab-review-step">Review Step (required)</label>
-        <input id="permitworkflowtab-review-step" placeholder="e.g. Zoning Review, Plan Check, Engineering" required name="step_name" value={wfName} onChange={(e) => setWfName(e.target.value)} />
-      </div>
+      <Field label="Review Step" className="field-wide" required>
+        <input id="permitworkflowtab-review-step" placeholder="e.g. Zoning Review, Plan Check, Engineering" name="step_name" value={wfName} onChange={(e) => setWfName(e.target.value)} />
+      </Field>
       <div className="field field-grow">
         <label htmlFor="permitworkflowtab-assignee">Assignee</label>
         <select id="permitworkflowtab-assignee"

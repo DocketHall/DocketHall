@@ -16,11 +16,11 @@
  */
 
 import React from 'react';
+import Field from '../Field.jsx';
 import type { Ledger } from '../componentTypes.js';
 import type { BillTools } from '../componentTypes.js';
 import BusyButton from '../BusyButton.jsx';
 import FormError from '../FormError.jsx';
-import RequiredMark from '../RequiredMark.jsx';
 import MailOffNote from '../MailOffNote.jsx';
 import FileInput from '../FileInput.jsx';
 
@@ -31,10 +31,9 @@ export default function ImportBillsForm({ ledger, csvRef, sendImportEmails, setS
   return (
     <form onSubmit={handleImportCsv} className="row">
       <FormError error={importError} fields={{ file: 'bill-csv-file' }} />
-      <div className="field field-lg">
-        <label htmlFor="bill-csv-file">{`Import ${ledger.noun === 'citation' ? 'citation' : 'bill'}s from a CSV file`}<RequiredMark /></label>
-        <FileInput id="bill-csv-file" ref={csvRef} kind="spreadsheet" required />
-      </div>
+      <Field label={`Import ${ledger.noun === 'citation' ? 'citation' : 'bill'}s from a CSV file`} className="field-lg" required>
+        <FileInput id="bill-csv-file" ref={csvRef} kind="spreadsheet" />
+      </Field>
       <label className="icon-label pad-below">
         <input type="checkbox" checked={sendImportEmails} onChange={e => setSendImportEmails(e.target.checked)} />
         Email notices

@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Field from '../../../core/Field.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 import type { SurveyUpload } from './useSurveyUpload.js';
@@ -54,10 +55,9 @@ export default function SurveyForm({ survey }: { survey: SurveyUpload }) {
           <label htmlFor="propertyprofilepage-notes-optional">Notes (optional)</label>
           <input id="propertyprofilepage-notes-optional" placeholder="e.g. 2019 lot line & impervious calc" name="notes" value={surveyNotes} onChange={(e) => setSurveyNotes(e.target.value)} />
         </div>
-        <div className="field field-md">
-          <label htmlFor="propertyprofilepage-survey-pdf-file">Survey PDF / File (required)</label>
-          <FileInput id="propertyprofilepage-survey-pdf-file" kind="permit_document" required onChange={(e) => setSurveyFile(e.target.files?.[0] || null)} />
-        </div>
+        <Field label="Survey PDF / File" className="field-md" required>
+          <FileInput id="propertyprofilepage-survey-pdf-file" kind="permit_document" onChange={(e) => setSurveyFile(e.target.files?.[0] || null)} />
+        </Field>
         <BusyButton type="submit" className="btn sm primary" busy={surveyBusy || !surveyFile}>
           {surveyBusy ? 'Uploading…' : 'Save Survey'}
         </BusyButton>

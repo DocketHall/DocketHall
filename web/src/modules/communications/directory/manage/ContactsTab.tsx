@@ -16,6 +16,7 @@
  */
 
 import DataTable from '../../../../core/DataTable.jsx';
+import Field from '../../../../core/Field.jsx';
 import Tag from '../../../../core/Tag.jsx';
 import EmptyState from '../../../../core/EmptyState.jsx';
 import { api } from '../../../../core/api.js';
@@ -37,10 +38,9 @@ export default function ContactsTab({ vm }: { vm: DirectoryVm }) {
           <form onSubmit={saveContact}>
             <FormError error={contactError} fields={{ name: 'dir-name', title_role: 'dir-role', department: 'dir-dept', email: 'dir-email', phone: 'dir-phone', office_hours: 'dir-hours', sort_order: 'dir-sort', notes: 'dir-notes' }} />
             <div className="row gap-below">
-              <div className="field field-md">
-                <label htmlFor="dir-name">Name (required)</label>
-                <input id="dir-name" required value={contactForm.name} onChange={(e) => { const { value } = e.target; setContactForm((f) => ({ ...f, name: value })); }} />
-              </div>
+              <Field label="Name" className="field-md" required>
+                <input id="dir-name" value={contactForm.name} onChange={(e) => { const { value } = e.target; setContactForm((f) => ({ ...f, name: value })); }} />
+              </Field>
               <div className="field field-md">
                 <label htmlFor="dir-role">Title / Role</label>
                 <input id="dir-role" placeholder="e.g. Mayor, City Clerk, Building Official" value={contactForm.title_role} onChange={(e) => { const { value } = e.target; setContactForm((f) => ({ ...f, title_role: value })); }} />

@@ -82,7 +82,7 @@ test.describe('Money and records', () => {
     await page.getByLabel('Search bills and citations').fill(ref);
     await page.getByRole('button', { name: `Record Payment for bill ${ref}` }).click();
     const dialog = page.getByRole('dialog', { name: new RegExp(`^Record Payment . ${ref}`) });
-    await expect(dialog.getByLabel('Payment Amount *')).toHaveValue('75.00');
+    await expect(dialog.getByLabel('Payment Amount (required)')).toHaveValue('75.00');
     await dialog.getByRole('button', { name: 'Record Payment', exact: true }).click();
     await expect(dialog).toBeHidden();
 

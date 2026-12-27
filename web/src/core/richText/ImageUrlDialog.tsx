@@ -16,6 +16,7 @@
  */
 
 import React, { useState } from 'react';
+import Field from '../Field.jsx';
 import BusyButton from '../BusyButton.jsx';
 import type { FormEvent } from 'react';
 import ModalDialog from '../ModalDialog.jsx';
@@ -63,27 +64,19 @@ export default function ImageUrlDialog({ fieldId, onInsert, onClose }: ImageUrlD
           <CloseDialogButton className="btn sm">Close</CloseDialogButton>
         </div>
         <form onSubmit={handleInsertImageUrlSubmit}>
-          <div className="field gap-below">
-            <label htmlFor={`${fieldId}-img-url`}>Image address on this site (/...) *</label>
-            <input aria-required="true"
-              id={`${fieldId}-img-url`}
+          <Field label="Image address on this site (/...)" className="gap-below" required>
+            <input id={`${fieldId}-img-url`}
               type="text"
               value={imageUrlInput}
-              onChange={(e) => { setImageUrlInput(e.target.value); setImageUrlErr(''); }}
-              required
-            />
-          </div>
-          <div className="field gap-below">
-            <label htmlFor={`${fieldId}-img-alt`}>Alternative (Alt) Text *</label>
-            <input aria-required="true"
-              id={`${fieldId}-img-alt`}
+              onChange={(e) => { setImageUrlInput(e.target.value); setImageUrlErr(''); }} />
+          </Field>
+          <Field label="Alternative (Alt) Text" className="gap-below" required>
+            <input id={`${fieldId}-img-alt`}
               type="text"
               placeholder="Describe the image for screen readers..."
               value={imageAltInput}
-              onChange={(e) => { setImageAltInput(e.target.value); setImageUrlErr(''); }}
-              required
-            />
-          </div>
+              onChange={(e) => { setImageAltInput(e.target.value); setImageUrlErr(''); }} />
+          </Field>
           {imageUrlErr && <div role="alert" className="error-msg gap-below-sm">{imageUrlErr}</div>}
           <div className="actions actions-end gap-above-sm">
             <CloseDialogButton />

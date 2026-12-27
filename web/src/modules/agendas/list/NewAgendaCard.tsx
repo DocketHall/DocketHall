@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Field from '../../../core/Field.jsx';
 import { toTimeInputValue } from '../../../core/api.js';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
@@ -44,20 +45,17 @@ export default function NewAgendaCard({ form, bodies, templates, onNavigate }: N
       </div>
       <form onSubmit={handleCreate}>
         <div className="row">
-          <div className="field field-main">
-            <label htmlFor="agenda-title">Meeting Name (required)</label>
-            <input id="agenda-title" required placeholder="e.g. Regular Meeting" value={title} onChange={(e) => setTitle(e.target.value)} />
-          </div>
-          <div className="field field-md">
-            <label htmlFor="agenda-body">Governing Body (required)</label>
-            <select id="agenda-body" required value={body} onChange={(e) => setBody(e.target.value)}>
+          <Field label="Meeting Name" className="field-main" required>
+            <input id="agenda-title" placeholder="e.g. Regular Meeting" value={title} onChange={(e) => setTitle(e.target.value)} />
+          </Field>
+          <Field label="Governing Body" className="field-md" required>
+            <select id="agenda-body" value={body} onChange={(e) => setBody(e.target.value)}>
               {bodies.map(b => <option key={b} value={b}>{b}</option>)}
             </select>
-          </div>
-          <div className="field">
-            <label htmlFor="agenda-date">Meeting Date (required)</label>
-            <input id="agenda-date" type="date" required value={meetingDate} onChange={(e) => setMeetingDate(e.target.value)} />
-          </div>
+          </Field>
+          <Field label="Meeting Date" required>
+            <input id="agenda-date" type="date" value={meetingDate} onChange={(e) => setMeetingDate(e.target.value)} />
+          </Field>
           <div className="field">
             <label htmlFor="agenda-time">Meeting Time</label>
             <input id="agenda-time" type="time" value={meetingTime} onChange={(e) => { setMeetingTime(e.target.value); setTimeTyped(e.target.value !== ''); }} />

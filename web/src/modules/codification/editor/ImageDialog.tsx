@@ -17,6 +17,7 @@
 
 
 import React from 'react';
+import Field from '../../../core/Field.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import ModalDialog from '../../../core/ModalDialog.jsx';
 import CloseDialogButton from '../../../core/CloseDialogButton.jsx';
@@ -36,15 +37,13 @@ export default function ImageDialog({ image }: { image: ImageInsert }) {
           <h2 className="flush">Insert Image / Diagram</h2>
           <CloseDialogButton className="btn sm">Close</CloseDialogButton>
         </div>
-        <div className="field gap-below">
-          <label htmlFor="code-img-alt">Alternative (Alt) Text (required)</label>
-          <input aria-required="true"
-            id="code-img-alt"
+        <Field label="Alternative (Alt) Text" className="gap-below" required>
+          <input id="code-img-alt"
             placeholder="Describe the diagram, map, or table for screen readers..."
             value={imgAlt}
             onChange={(e) => setImgAlt(e.target.value)}
           />
-        </div>
+        </Field>
         <div className="field gap-below">
           <label htmlFor="code-img-caption">Caption (optional)</label>
           <input

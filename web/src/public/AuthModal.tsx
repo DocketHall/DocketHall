@@ -202,9 +202,6 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
           </BusyButton>
         </div>
       </form>}
-      <div className="muted-small gap-above">
-        Fields marked with * are required.
-      </div>
       {/* Below the form: it is for city accounts, which most people here do not have. */}
       {o365Enabled && mode === 'login' && <MicrosoftSignIn safeNext={safeNext} />}
       <AuthStepLinks

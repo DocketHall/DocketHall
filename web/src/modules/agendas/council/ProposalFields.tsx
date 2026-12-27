@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Field from '../../../core/Field.jsx';
 import type { Submission, TargetAgenda } from '../types.js';
 import type { ProposalDraft } from './proposalFields.js';
 import { formatDateOnly } from '../../../core/format.js';
@@ -31,10 +32,9 @@ export default function ProposalFields({ fields, setField, editing, targets }: P
   return (
     <>
       <div className="row gap-below">
-        <div className="field field-main">
-          <label htmlFor="cs-title">Item Title (required)</label>
-          <input id="cs-title" required placeholder="e.g. Resolution Supporting Park Trail Grant" value={fields.title} onChange={(e) => setField('title', e.target.value)} />
-        </div>
+        <Field label="Item Title" className="field-main" required>
+          <input id="cs-title" placeholder="e.g. Resolution Supporting Park Trail Grant" value={fields.title} onChange={(e) => setField('title', e.target.value)} />
+        </Field>
         <div className="field field-sm">
           <label htmlFor="cs-section">Suggested Section (optional)</label>
           <input id="cs-section" placeholder="e.g. New Business" value={fields.section} onChange={(e) => setField('section', e.target.value)} />

@@ -18,11 +18,11 @@
 /* The form for writing or changing a help guide. The page holds what has been typed. */
 
 import React from 'react';
+import Field from './Field.jsx';
 import type { FormEvent, Ref } from 'react';
 import type { GuideForm, HelpGuide, Setter } from './componentTypes.js';
 import BusyButton from './BusyButton.jsx';
 import FormError from './FormError.jsx';
-import RequiredMark from './RequiredMark.jsx';
 import { AUDIENCE_LABELS } from './HelpDocsAudiences.js';
 
 interface HelpDocsEditorProps {
@@ -42,15 +42,12 @@ export default function HelpDocsEditor({ form, setForm, editingGuide, saving, sa
       <FormError error={saveError} fields={{ title: 'doc-title', category: 'doc-category', audience: 'doc-audience', slug: 'doc-slug', sort_order: 'doc-order', body: 'doc-body' }} />
       <h2 ref={headingRef} className="flush-top">{editingGuide ? 'Edit Guide' : 'New Guide'}</h2>
       <div className="row gap-below">
-        <div className="field field-main">
-          <label htmlFor="doc-title">Title<RequiredMark /></label>
+        <Field label="Title" className="field-main" required>
           <input
-            id="doc-title"
-            required
-            value={form.title}
+            id="doc-title" value={form.title}
             onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, title: value })); }}
           />
-        </div>
+        </Field>
         <div className="field field-sm">
           <label htmlFor="doc-category">Category</label>
           <input

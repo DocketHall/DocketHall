@@ -16,6 +16,7 @@
  */
 
 import { withTold } from '../../core/mailStatus.js';
+import RequiredMark from '../../core/RequiredMark.jsx';
 import React, { useId, useState } from 'react';
 import { api } from '../../core/api.js';
 import BusyButton from '../../core/BusyButton.jsx';
@@ -71,7 +72,7 @@ export default function RequestChangesForm<P = PermitRecord>({ permit, step = nu
     >
       <FormError error={error} />
       <div className="field">
-        <label htmlFor={id}>What must the applicant change? (required)</label>
+        <label htmlFor={id}>What must the applicant change?<RequiredMark /></label>
         <textarea
           id={id}
           rows={3}

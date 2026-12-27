@@ -16,6 +16,7 @@
  */
 
 import React, { type Dispatch, type SetStateAction } from 'react';
+import Field from '../../core/Field.jsx';
 import DataTable from '../../core/DataTable.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
 import { api } from '../../core/api.js';
@@ -73,10 +74,9 @@ export default function ParcelDirectory({
         }}
       >
         <FormError error={parcelError} fields={{ parcel_id: 'permitsreviewpage-parcel-id', address: 'permitsreviewpage-address', owner_name: 'permitsreviewpage-owner-name', building_name: 'permitsreviewpage-building', suite_name: 'permitsreviewpage-suite-unit', zoning_district: 'permitsreviewpage-zoning', latitude: 'permitsreviewpage-lat', longitude: 'permitsreviewpage-lon' }} />
-        <div className="field field-sm">
-          <label htmlFor="permitsreviewpage-parcel-id">Parcel ID (required)</label>
-          <input id="permitsreviewpage-parcel-id" required placeholder="e.g. 12-030-21" value={newParcel.parcel_id} onChange={(e) => { const { value } = e.target; setNewParcel(p => ({ ...p, parcel_id: value })); }} />
-        </div>
+        <Field label="Parcel ID" className="field-sm" required>
+          <input id="permitsreviewpage-parcel-id" placeholder="e.g. 12-030-21" value={newParcel.parcel_id} onChange={(e) => { const { value } = e.target; setNewParcel(p => ({ ...p, parcel_id: value })); }} />
+        </Field>
         <div className="field field-main">
           <label htmlFor="permitsreviewpage-address">Address</label>
           <input id="permitsreviewpage-address" placeholder="101 Main St" value={newParcel.address} onChange={(e) => { const { value } = e.target; setNewParcel(p => ({ ...p, address: value })); }} />

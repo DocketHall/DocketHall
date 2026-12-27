@@ -16,6 +16,7 @@
  */
 
 import DataTable from '../../../../core/DataTable.jsx';
+import Field from '../../../../core/Field.jsx';
 import Tag from '../../../../core/Tag.jsx';
 import EmptyState from '../../../../core/EmptyState.jsx';
 import { api } from '../../../../core/api.js';
@@ -36,10 +37,9 @@ export default function FaqsTab({ vm }: { vm: DirectoryVm }) {
           <form onSubmit={saveFaq}>
             <FormError error={faqError} fields={{ question: 'faq-q', category: 'faq-cat', sort_order: 'faq-sort', answer: 'faq-a' }} />
             <div className="row gap-below">
-              <div className="field field-main">
-                <label htmlFor="faq-q">Question (required)</label>
-                <input id="faq-q" required placeholder="e.g. When is brush pickup or garbage day?" value={faqForm.question} onChange={(e) => { const { value } = e.target; setFaqForm((f) => ({ ...f, question: value })); }} />
-              </div>
+              <Field label="Question" className="field-main" required>
+                <input id="faq-q" placeholder="e.g. When is brush pickup or garbage day?" value={faqForm.question} onChange={(e) => { const { value } = e.target; setFaqForm((f) => ({ ...f, question: value })); }} />
+              </Field>
               <div className="field field-sm">
                 <label htmlFor="faq-cat">Category</label>
                 <input id="faq-cat" placeholder="e.g. General, Permits, Utilities" value={faqForm.category} onChange={(e) => { const { value } = e.target; setFaqForm((f) => ({ ...f, category: value })); }} />

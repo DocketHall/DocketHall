@@ -16,6 +16,8 @@
  */
 
 import React, { type Dispatch, type FormEventHandler, type Ref, type SetStateAction } from 'react';
+import Field from '../../../core/Field.jsx';
+import RequiredMark from '../../../core/RequiredMark.jsx';
 import Tag from '../../../core/Tag.jsx';
 import type { QuickLink } from '../types.js';
 import type { LinkDraft } from './PagesManagePage.jsx';
@@ -65,16 +67,15 @@ export default function QuickLinksTab({
             <FormError error={linkError} fields={{ label: 'ql-lbl', url: 'ql-url', sort_order: 'ql-sort', description: 'ql-desc' }} />
             <div className="row gap-below">
               <div className="field field-md">
-                <label htmlFor="ql-lbl">Button Label (required)</label>
+                <label htmlFor="ql-lbl">Button Label<RequiredMark /></label>
                 <input id="ql-lbl" required placeholder="e.g. Pay Water Bill, Report Streetlight Outage" value={linkForm.label} onChange={(e) => { const { value } = e.target; setLinkForm((f) => ({ ...f, label: value })); }} />
                 {getLinkTextWarnings(linkForm.label, { isStandaloneLabel: true }).map((w) => (
                   <div key={w} className="muted text-warn subtitle" role="status">{w}</div>
                 ))}
               </div>
-              <div className="field field-main">
-                <label htmlFor="ql-url">Target URL or Portal Path (required)</label>
-                <input id="ql-url" required placeholder="e.g. /permits or https://..." value={linkForm.url} onChange={(e) => { const { value } = e.target; setLinkForm((f) => ({ ...f, url: value })); }} />
-              </div>
+              <Field label="Target URL or Portal Path" className="field-main" required>
+                <input id="ql-url" placeholder="e.g. /permits or https://..." value={linkForm.url} onChange={(e) => { const { value } = e.target; setLinkForm((f) => ({ ...f, url: value })); }} />
+              </Field>
               <div className="field input-xs">
                 <label htmlFor="ql-sort">Order</label>
                 <input id="ql-sort" type="number" value={linkForm.sort_order} onChange={(e) => { const { value } = e.target; setLinkForm((f) => ({ ...f, sort_order: value })); }} />

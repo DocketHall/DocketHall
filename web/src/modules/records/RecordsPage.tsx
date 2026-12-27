@@ -199,7 +199,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }: {
           setEditingFoia={setEditingFoia}
           savingFoia={savingFoia}
           setSavingFoia={setSavingFoia}
-          foiaItems={foiaItems}
+         
           setFoiaItems={setFoiaItems}
           showToast={showToast}
         />

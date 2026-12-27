@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
+import RequiredMark from './RequiredMark.jsx';
 import type { FormEvent, ReactNode } from 'react';
 import DialogShell from './DialogShell.jsx';
 import { setQuestionHandler } from './http.js';
@@ -125,7 +126,7 @@ function ConfirmDialog({
         <form onSubmit={handleSubmit}>
           {isPrompt && (
             <div className="field gap-below">
-              <label htmlFor={inputId}>{promptLabel}</label>
+              <label htmlFor={inputId}>{promptLabel}{promptRequired && <RequiredMark />}</label>
               <input
                 id={inputId}
                 type="text"

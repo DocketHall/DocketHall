@@ -21,7 +21,7 @@ Have your state license number, insurance policy details, bond details if any, a
 ## Steps
 
 1. Open [**Contractor Registration**](/app/my-account/contractor).
-2. Enter your **Business Name (required)** and **State License # (required)**.
+2. Enter your **Business Name** and **State License #**.
 3. Choose your **Trade / License Type**.
 4. Enter contact, license, insurance and bond details, with their expiry dates. The bond is one amount, such as $25,000, or empty.
 5. Select **Submit Contractor Registration**.

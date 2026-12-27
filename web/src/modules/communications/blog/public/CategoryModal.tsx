@@ -16,6 +16,7 @@
  */
 
 import React, { type FormEventHandler } from 'react';
+import Field from '../../../../core/Field.jsx';
 import type { CategoryModalForm, ModalSetter } from '../types.js';
 import BusyButton from '../../../../core/BusyButton.jsx';
 import ModalDialog from '../../../../core/ModalDialog.jsx';
@@ -42,15 +43,12 @@ export default function CategoryModal({ catModal, setCatModal, saveCatModal, mod
       <div className="modal-card md">
         <ModalHeader id="blog-cat-modal-title">Live Edit: Category &amp; Custom Text</ModalHeader>
         <form onSubmit={saveCatModal}>
-          <div className="field gap-below">
-            <label htmlFor="live-cat-name">Category Name *</label>
+          <Field label="Category Name" className="gap-below" required>
             <input
-              id="live-cat-name"
-              required
-              value={catModal.name}
+              id="live-cat-name" value={catModal.name}
               onChange={(e) => { const { value } = e.target; setCatModal((m) => ({ ...m, name: value })); }}
             />
-          </div>
+          </Field>
           <div className="field gap-below">
             <label htmlFor="live-cat-desc">Short Description</label>
             <input

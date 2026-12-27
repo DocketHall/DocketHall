@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import RequiredMark from '../../../core/RequiredMark.jsx';
 import type { Dispatch, SetStateAction } from 'react';
 import type { ProgramDraft } from './programForm.js';
 
@@ -28,7 +29,7 @@ export default function ProgramBasicFields({ form, setForm, categories }: {
   return (
     <>
       <div>
-        <label htmlFor="programsmanagetab-program-title" className="muted hint-label">Program Title (required)</label>
+        <label htmlFor="programsmanagetab-program-title" className="muted hint-label">Program Title<RequiredMark /></label>
         <input id="programsmanagetab-program-title" required value={form.title} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, title: value })); }} placeholder="e.g. Youth Soccer Clinic" />
       </div>
       <div>

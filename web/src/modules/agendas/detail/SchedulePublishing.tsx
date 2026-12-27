@@ -16,6 +16,7 @@
  */
 
 import React, { useState } from 'react';
+import RequiredMark from '../../../core/RequiredMark.jsx';
 import { api, formatDate } from '../../../core/api.js';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
@@ -77,7 +78,7 @@ export default function SchedulePublishing({ agenda, setAgenda }: { agenda: Agen
       )}
       <form onSubmit={schedule} className="actions wraps">
         <label className="labelled-field" htmlFor="agenda-publish-at">
-          <span>Publish At (required)</span>
+          <span>Publish At<RequiredMark /></span>
           <input id="agenda-publish-at" type="datetime-local" required value={when} onChange={(e) => setWhen(e.target.value)} />
         </label>
         <BusyButton type="submit" className="btn sm" busy={busy}>Schedule Publishing</BusyButton>

@@ -16,6 +16,7 @@
  */
 
 import { withTold } from '../../../core/mailStatus.js';
+import RequiredMark from '../../../core/RequiredMark.jsx';
 import React, { useState } from 'react';
 import { api, todayIso } from '../../../core/api.js';
 import { useToast } from '../../../core/toast.jsx';
@@ -74,7 +75,7 @@ export default function InspectionScheduling({ permit, isManager, busy, setBusy,
         >
           <FormError error={scheduleError} />
           <div className="field field-wide">
-            <label htmlFor="permitinspectionstab-inspection-type">Inspection Type (required)</label>
+            <label htmlFor="permitinspectionstab-inspection-type">Inspection Type<RequiredMark /></label>
             <input id="permitinspectionstab-inspection-type"
               list="dockethall-insp-types"
               required

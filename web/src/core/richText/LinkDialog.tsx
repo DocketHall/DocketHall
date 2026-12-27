@@ -16,6 +16,7 @@
  */
 
 import React, { useState } from 'react';
+import Field from '../Field.jsx';
 import BusyButton from '../BusyButton.jsx';
 import type { FormEvent } from 'react';
 import type { ApplyEdit } from '../componentTypes.js';
@@ -67,16 +68,12 @@ export default function LinkDialog({ fieldId, initialText, applyEdit, onClose }:
           <CloseDialogButton className="btn sm">Close</CloseDialogButton>
         </div>
         <form onSubmit={handleInsertLinkSubmit}>
-          <div className="field gap-below">
-            <label htmlFor={`${fieldId}-link-url`}>Link URL (https://..., /#..., or mailto:...) *</label>
-            <input aria-required="true"
-              id={`${fieldId}-link-url`}
+          <Field label="Link URL (https://..., /#..., or mailto:...)" className="gap-below" required>
+            <input id={`${fieldId}-link-url`}
               type="text"
               value={linkUrl}
-              onChange={(e) => { setLinkUrl(e.target.value); setLinkErr(''); }}
-              required
-            />
-          </div>
+              onChange={(e) => { setLinkUrl(e.target.value); setLinkErr(''); }} />
+          </Field>
           <div className="field gap-below">
             <label htmlFor={`${fieldId}-link-text`}>Descriptive Link Text</label>
             <input

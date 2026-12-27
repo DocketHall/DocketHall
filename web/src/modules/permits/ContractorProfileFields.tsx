@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Field from '../../core/Field.jsx';
 import type { ContractorProfileForm } from './types.js';
 import { EMAIL_LENGTH, PHONE_LENGTH } from '../../core/contactLimits.js';
 
@@ -40,24 +41,18 @@ function BusinessFields({ form, setForm, userEmail }: FieldsProps & { userEmail?
   return (
     <>
       <div className="row gap-below">
-        <div className="field field-md">
-          <label htmlFor="self-ctr-biz">Business Name (required)</label>
+        <Field label="Business Name" className="field-md" required>
           <input
-            id="self-ctr-biz"
-            required
-            value={form.business_name}
+            id="self-ctr-biz" value={form.business_name}
             onChange={(e) => setForm({ ...form, business_name: e.target.value })}
           />
-        </div>
-        <div className="field field-md">
-          <label htmlFor="self-ctr-lic">State License # (required)</label>
+        </Field>
+        <Field label="State License #" className="field-md" required>
           <input
-            id="self-ctr-lic"
-            required
-            value={form.license_number}
+            id="self-ctr-lic" value={form.license_number}
             onChange={(e) => setForm({ ...form, license_number: e.target.value })}
           />
-        </div>
+        </Field>
         <div className="field field-md">
           <label htmlFor="self-ctr-type">Trade / License Type</label>
           <select

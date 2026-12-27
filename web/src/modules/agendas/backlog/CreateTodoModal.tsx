@@ -16,6 +16,7 @@
  */
 
 import React, { useEffect, useState } from 'react';
+import Field from '../../../core/Field.jsx';
 import { api } from '../../../core/api.js';
 import ModalDialog from '../../../core/ModalDialog.jsx';
 import CloseDialogButton from '../../../core/CloseDialogButton.jsx';
@@ -100,10 +101,9 @@ export default function CreateTodoModal({ context, bodies = [], onClose, onCreat
         Create a tracked follow-up todo linked to this agenda item.
       </p>
       <form onSubmit={handleSubmit}>
-        <div className="field">
-          <label htmlFor="backlogpage-todo-title">Todo Title (required)</label>
-          <input id="backlogpage-todo-title" required value={title} onChange={(e) => setTitle(e.target.value)} />
-        </div>
+        <Field label="Todo Title" required>
+          <input id="backlogpage-todo-title" value={title} onChange={(e) => setTitle(e.target.value)} />
+        </Field>
         <div className="row gap-below">
           <div className="field field-sm">
             <label htmlFor="backlogpage-assigned-to-optional">Assigned To (optional)</label>

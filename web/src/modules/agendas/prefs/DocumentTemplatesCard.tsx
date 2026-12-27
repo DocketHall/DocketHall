@@ -17,6 +17,7 @@
 
 import { changedFields } from '../../../core/formFields.js';
 import React, { useCallback, useState } from 'react';
+import Field from '../../../core/Field.jsx';
 import Tag from '../../../core/Tag.jsx';
 import { useSubmit } from '../../../core/useSubmit.js';
 import BusyButton from '../../../core/BusyButton.jsx';
@@ -110,10 +111,9 @@ export default function DocumentTemplatesCard() {
                 >
                   <h3 ref={editHeadingRef} tabIndex={-1} className="block-title">Edit {t.name}</h3>
                   <div className="row gap-below">
-                    <div className="field field-main">
-                      <label htmlFor="agendaprefspage-name">Name (required)</label>
-                      <input id="agendaprefspage-name" required value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
-                    </div>
+                    <Field label="Name" className="field-main" required>
+                      <input id="agendaprefspage-name" value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
+                    </Field>
                     <div className="field field-sm">
                       <label htmlFor="agendaprefspage-kind">Kind</label>
                       <select id="agendaprefspage-kind" value={editing.doc_kind} onChange={(e) => setEditing({ ...editing, doc_kind: e.target.value })}>
@@ -121,10 +121,9 @@ export default function DocumentTemplatesCard() {
                       </select>
                     </div>
                   </div>
-                  <div className="field gap-below">
-                    <label htmlFor="agendaprefspage-template-body">Template Body (required)</label>
-                    <textarea id="agendaprefspage-template-body" rows={6} required value={editing.body_template} onChange={(e) => setEditing({ ...editing, body_template: e.target.value })} />
-                  </div>
+                  <Field label="Template Body" className="gap-below" required>
+                    <textarea id="agendaprefspage-template-body" rows={6} value={editing.body_template} onChange={(e) => setEditing({ ...editing, body_template: e.target.value })} />
+                  </Field>
                   <div className="actions">
                     <BusyButton type="submit" className="btn sm primary" busy={saving}>{saving ? 'Saving…' : 'Save Template'}</BusyButton>
                     <button type="button" className="btn sm" onClick={() => setEditing(null)}>Cancel</button>
@@ -171,10 +170,9 @@ export default function DocumentTemplatesCard() {
           onSubmit={createTemplate}
         >
           <div className="row gap-below">
-            <div className="field field-main">
-              <label htmlFor="agendaprefspage-template-name">Template Name (required)</label>
-              <input id="agendaprefspage-template-name" required placeholder="e.g. Budget Amendment Resolution" value={newName} onChange={(e) => setNewName(e.target.value)} />
-            </div>
+            <Field label="Template Name" className="field-main" required>
+              <input id="agendaprefspage-template-name" placeholder="e.g. Budget Amendment Resolution" value={newName} onChange={(e) => setNewName(e.target.value)} />
+            </Field>
             <div className="field field-sm">
               <label htmlFor="agendaprefspage-kind-2">Kind</label>
               <select id="agendaprefspage-kind-2" value={newKind} onChange={(e) => setNewKind(e.target.value)}>
@@ -182,10 +180,9 @@ export default function DocumentTemplatesCard() {
               </select>
             </div>
           </div>
-          <div className="field gap-below">
-            <label htmlFor="agendaprefspage-template-body-2">Template Body (required)</label>
-            <textarea id="agendaprefspage-template-body-2" rows={5} required placeholder="WHEREAS, ..." value={newBody} onChange={(e) => setNewBody(e.target.value)} />
-          </div>
+          <Field label="Template Body" className="gap-below" required>
+            <textarea id="agendaprefspage-template-body-2" rows={5} placeholder="WHEREAS, ..." value={newBody} onChange={(e) => setNewBody(e.target.value)} />
+          </Field>
           <BusyButton type="submit" className="btn sm primary" busy={creating}>{creating ? 'Creating…' : 'Create Template'}</BusyButton>
           <FormError error={createErr} fields={{ name: 'agendaprefspage-template-name', doc_kind: 'agendaprefspage-kind-2', body_template: 'agendaprefspage-template-body-2' }} />
         </form>

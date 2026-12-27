@@ -16,6 +16,7 @@
  */
 
 import BusyButton from '../../../core/BusyButton.jsx';
+import RequiredMark from '../../../core/RequiredMark.jsx';
 import FormError from '../../../core/FormError.jsx';
 import StatusBadge from '../../../core/StatusBadge.jsx';
 import CaseFields from './CaseFields.jsx';
@@ -84,7 +85,7 @@ export default function CaseForm({
 
       <label>
         <div className="muted small-text">
-          Final Resolution (PUBLIC Log Book){closing && ' (required)'}
+          Final Resolution (PUBLIC Log Book){closing && <RequiredMark />}
         </div>
         <textarea
           className="input"

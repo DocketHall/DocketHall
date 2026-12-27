@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Field from '../Field.jsx';
 import BusyButton from '../BusyButton.jsx';
 import type { GalleryPicker } from '../componentTypes.js';
 import FileInput from '../FileInput.jsx';
@@ -46,15 +47,13 @@ export default function QuickUploadForm({ fieldId, picker }: { fieldId: string; 
           />
         </div>
       </div>
-      <div className="field">
-        <label htmlFor={`${fieldId}-gal-alt`}>Alternative (Alt) Text *</label>
-        <input aria-required="true"
-          id={`${fieldId}-gal-alt`}
+      <Field label="Alternative (Alt) Text" required>
+        <input id={`${fieldId}-gal-alt`}
           placeholder="Describe the picture for screen readers..."
           value={quickAlt}
           onChange={(e) => setQuickAlt(e.target.value)}
         />
-      </div>
+      </Field>
       {quickErr && <div role="alert" className="text-error help-text">{quickErr}</div>}
       <BusyButton type="submit" className="btn sm primary" busy={quickBusy}>
         {quickBusy ? 'Uploading…' : 'Upload & Insert'}

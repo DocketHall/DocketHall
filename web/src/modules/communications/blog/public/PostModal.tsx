@@ -16,6 +16,7 @@
  */
 
 import React, { type FormEventHandler } from 'react';
+import Field from '../../../../core/Field.jsx';
 import type { BlogCategory, ModalSetter, PostModalForm } from '../types.js';
 import BusyButton from '../../../../core/BusyButton.jsx';
 import ModalDialog from '../../../../core/ModalDialog.jsx';
@@ -51,19 +52,14 @@ export default function PostModal({
         <ModalHeader id="blog-post-modal-title">{postModal.id ? 'Live Edit: Blog Post' : 'Live Edit: New Blog Post'}</ModalHeader>
         <form onSubmit={savePostModal}>
           <div className="row gap-below">
-            <div className="field field-main">
-              <label htmlFor="live-post-title">Post Title *</label>
+            <Field label="Post Title" className="field-main" required>
               <input
-                id="live-post-title"
-                required
-                value={postModal.title}
+                id="live-post-title" value={postModal.title}
                 onChange={(e) => { const { value } = e.target; setPostModal((m) => ({ ...m, title: value })); }}
               />
-            </div>
-            <div className="field field-sm">
-              <label htmlFor="live-post-cat">Category *</label>
-              <select aria-required="true"
-                id="live-post-cat"
+            </Field>
+            <Field label="Category" className="field-sm" required>
+              <select id="live-post-cat"
                 value={postModal.category_id}
                 onChange={(e) => { const { value } = e.target; setPostModal((m) => ({ ...m, category_id: value })); }}
               >
@@ -71,7 +67,7 @@ export default function PostModal({
                   <option key={c.id} value={c.id}>{c.name}</option>
                 ))}
               </select>
-            </div>
+            </Field>
           </div>
           <div className="row gap-below">
             <div className="field field-md">

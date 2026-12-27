@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Field from '../../../../core/Field.jsx';
 import BusyButton from '../../../../core/BusyButton.jsx';
 import FormError from '../../../../core/FormError.jsx';
 import SentConfirmation from '../../../../core/SentConfirmation.jsx';
@@ -45,17 +46,14 @@ export default function CommentForm({
     >
       <h3 className="card-title gap-below-sm">Leave a Comment</h3>
       <div className="row gap-below">
-        <div className="field field-md">
-          <label htmlFor="blog-cm-name">Your Name *</label>
+        <Field label="Your Name" className="field-md" required>
           <input
             id="blog-cm-name"
-            autoComplete="name"
-            required
-            maxLength={80}
+            autoComplete="name" maxLength={80}
             value={cName}
             onChange={(e) => setCName(e.target.value)}
           />
-        </div>
+        </Field>
         <div className="field field-md">
           <label htmlFor="blog-cm-email">Email (optional, never shown publicly)</label>
           <input
@@ -77,12 +75,9 @@ export default function CommentForm({
         value={cWebsite}
         onChange={(e) => setCWebsite(e.target.value)}
       />
-      <div className="field gap-below">
-        <label htmlFor="blog-cm-body">Comment *</label>
+      <Field label="Comment" className="gap-below" required>
         <textarea
-          id="blog-cm-body"
-          required
-          rows={3}
+          id="blog-cm-body" rows={3}
           maxLength={4000}
           placeholder={
             policy === 'moderated'
@@ -92,7 +87,7 @@ export default function CommentForm({
           value={cBody}
           onChange={(e) => setCBody(e.target.value)}
         />
-      </div>
+      </Field>
       <FormError
         error={cMsg.isError ? (cMsg.error || cMsg.text) : null}
         fields={{ author_name: 'blog-cm-name', author_email: 'blog-cm-email', body: 'blog-cm-body' }}

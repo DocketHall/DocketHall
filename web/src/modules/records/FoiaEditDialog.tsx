@@ -30,18 +30,20 @@ import type { EditingFoia, FoiaRequest } from './types.js';
 
 type ShowToast = ReturnType<typeof useToast>;
 
-export default function FoiaEditDialog({ editingFoia, setEditingFoia, savingFoia, setSavingFoia, foiaItems, setFoiaItems, showToast }: {
+export default function FoiaEditDialog({ editingFoia, setEditingFoia, savingFoia, setSavingFoia, setFoiaItems, showToast }: {
   editingFoia: EditingFoia;
   setEditingFoia: Dispatch<SetStateAction<EditingFoia | null>>;
   savingFoia: boolean;
   setSavingFoia: (saving: boolean) => void;
-  foiaItems: FoiaRequest[];
   setFoiaItems: Dispatch<SetStateAction<FoiaRequest[]>>;
   showToast: ShowToast;
 }) {
   const [error, setError] = useState<unknown>(null);
   // As it was when the dialog opened: the list may be loaded again while somebody types.
-  const [opened] = useState(() => Object.fromEntries(Object.keys(typed).map((k) => [k, saved[k as keyof typeof typed] || ''])));
+  const [opened] = useState(() => {
+    const { id: _id, request_number: _shown, ...fields } = editingFoia;
+    return fields;
+  });
   return (
     <ModalDialog
       ariaLabelledBy="edit-foia-title"

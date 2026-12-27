@@ -16,6 +16,7 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
+import Field from '../../core/Field.jsx';
 import type { FormEvent } from 'react';
 import { ApiError, formatApiError } from '../../core/api.js';
 import { validationError } from '../../core/http.js';
@@ -113,7 +114,7 @@ export default function NotifyMeCard({ t = (k) => k, me = null }: {
           </p>
           <form onSubmit={handleSubscribe}>
           <fieldset className="home-fieldset cluster-section">
-            <legend className="subheading">{t('Alert topics')}<RequiredMark /></legend>
+            <legend className="subheading">{t('Alert topics')}<RequiredMark spoken /></legend>
             {topics.map((tp, i) => (
               <label key={tp.id} className="check">
                 <input
@@ -127,20 +128,16 @@ export default function NotifyMeCard({ t = (k) => k, me = null }: {
             ))}
           </fieldset>
           <div className="row column-narrow">
-            <div className="field field-md">
-              <label htmlFor="notify-me-email">{t('Email address')} *</label>
+            <Field label={t('Email address')} className="field-md" required>
               <input
                 id="notify-me-email"
                 name="email"
                 type="email"
-                maxLength={EMAIL_LENGTH}
-                autoComplete="email"
-                required
-                placeholder={t('Enter your email address…')}
+                maxLength={EMAIL_LENGTH} autoComplete="email" placeholder={t('Enter your email address…')}
                 value={email}
                 onChange={(e) => { typed.current = true; setEmail(e.target.value); }}
               />
-            </div>
+            </Field>
             <BusyButton type="submit" className="btn primary" busy={busy}>
               {busy ? t('Subscribing…') : t('Subscribe')}
             </BusyButton>

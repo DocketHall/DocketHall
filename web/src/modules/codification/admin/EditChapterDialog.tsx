@@ -17,6 +17,7 @@
 
 
 import React, { useState } from 'react';
+import Field from '../../../core/Field.jsx';
 import { api } from '../../../core/api.js';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
@@ -31,9 +32,11 @@ export function useEditChapter({ loadCode, showToast }: { loadCode: () => Promis
   const [chapterError, setChapterError] = useState<unknown>(null);
   const [editingChapter, setEditingChapter] = useState<EditingChapter | null>(null);
   const [savingChapter, setSavingChapter] = useState(false);
+  const [saved, setSaved] = useState<EditingChapter | null>(null);
 
   const openChapter = (chapter: EditingChapter) => {
     setChapterError(null);
+    setSaved(chapter);
     setEditingChapter(chapter);
   };
 
@@ -49,6 +52,7 @@ export function useEditChapter({ loadCode, showToast }: { loadCode: () => Promis
           code_prefix: editingChapter!.code_prefix.trim(),
           title: editingChapter!.title.trim(),
         }),
+        // openChapter sets `saved` along with the chapter being edited.
         opened: { code_prefix: saved!.code_prefix, title: saved!.title },
       });
       showToast('Chapter updated', 'ok');
@@ -81,14 +85,12 @@ export default function EditChapterDialog({ edit }: { edit: ReturnType<typeof us
           className="stack"
         >
           <FormError error={chapterError} fields={{ code_prefix: 'chap-edit-prefix', title: 'chap-edit-title' }} />
-          <div className="field">
-            <label htmlFor="chap-edit-prefix">Chapter Prefix (required)</label>
-            <input id="chap-edit-prefix" required value={editingChapter.code_prefix} onChange={(e) => { const { value } = e.target; setEditingChapter((f) => ({ ...f!, code_prefix: value })); }} />
-          </div>
-          <div className="field">
-            <label htmlFor="chap-edit-title">Chapter Title (required)</label>
-            <input id="chap-edit-title" required value={editingChapter.title} onChange={(e) => { const { value } = e.target; setEditingChapter((f) => ({ ...f!, title: value })); }} />
-          </div>
+          <Field label="Chapter Prefix" required>
+            <input id="chap-edit-prefix" value={editingChapter.code_prefix} onChange={(e) => { const { value } = e.target; setEditingChapter((f) => ({ ...f!, code_prefix: value })); }} />
+          </Field>
+          <Field label="Chapter Title" required>
+            <input id="chap-edit-title" value={editingChapter.title} onChange={(e) => { const { value } = e.target; setEditingChapter((f) => ({ ...f!, title: value })); }} />
+          </Field>
           <div className="actions actions-end">
             <CloseDialogButton />
             <BusyButton type="submit" className="btn primary" busy={savingChapter}>{savingChapter ? 'Saving…' : 'Save Chapter'}</BusyButton>

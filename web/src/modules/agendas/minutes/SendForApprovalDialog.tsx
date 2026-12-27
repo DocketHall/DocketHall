@@ -16,6 +16,8 @@
  */
 
 import React from 'react';
+import Field from '../../../core/Field.jsx';
+import RequiredMark from '../../../core/RequiredMark.jsx';
 import ModalDialog from '../../../core/ModalDialog.jsx';
 import CloseDialogButton from '../../../core/CloseDialogButton.jsx';
 import { formatDateOnly } from '../../../core/api.js';
@@ -45,7 +47,7 @@ export default function SendForApprovalDialog({ approval }: SendForApprovalDialo
         </p>
         <form onSubmit={handleSendForApproval}>
           <div className="field gap-below">
-            <label htmlFor="send-minutes-target">Target Agenda (required)</label>
+            <label htmlFor="send-minutes-target">Target Agenda<RequiredMark /></label>
             {targetAgendas.length === 0 ? (
               <p className="muted small-text flush-top gap-below-sm">
                 No other agendas found. Create a subsequent agenda first.
@@ -79,15 +81,12 @@ export default function SendForApprovalDialog({ approval }: SendForApprovalDialo
               </datalist>
             )}
           </div>
-          <div className="field gap-below">
-            <label htmlFor="send-minutes-title">Agenda Item Title (required)</label>
+          <Field label="Agenda Item Title" className="gap-below" required>
             <input
-              id="send-minutes-title"
-              required
-              value={sendTitle}
+              id="send-minutes-title" value={sendTitle}
               onChange={(e) => setSendTitle(e.target.value)}
             />
-          </div>
+          </Field>
           <div className="field gap-below">
             <label htmlFor="send-minutes-motion">Recommended Motion</label>
             <input

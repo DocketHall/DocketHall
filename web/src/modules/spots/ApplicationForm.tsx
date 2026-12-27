@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import RequiredMark from '../../core/RequiredMark.jsx';
 import AddressPicker from '../../core/AddressPicker.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import Field from '../../core/Field.jsx';
@@ -92,7 +93,7 @@ export default function ApplicationForm({ me = null, order, draft, setDraft, bus
           <div className="spot-waiver" role="region" aria-label="Agreement" tabIndex={0}>{period.waiver_text}</div>
           <label className="check">
             <input type="checkbox" name="waiver_accepted" required checked={draft.accepted} onChange={(e) => set({ accepted: e.target.checked })} />
-            <span>I accept this agreement (required)</span>
+            <span>I accept this agreement<RequiredMark /></span>
           </label>
         </div>
       )}

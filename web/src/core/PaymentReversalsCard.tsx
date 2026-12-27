@@ -16,13 +16,13 @@
  */
 
 import React, { useCallback, useState } from 'react';
+import Field from './Field.jsx';
 import type { FormEvent } from 'react';
 import { api, formatDate } from './api.js';
 import DataTable from './DataTable.jsx';
 import { paidItemLabel } from './billPayments.js';
 import { useToast } from './toast.jsx';
 import BusyButton from './BusyButton.jsx';
-import RequiredMark from './RequiredMark.jsx';
 import FormError from './FormError.jsx';
 import { useLoad } from './useLoad.js';
 import LoadError from './LoadError.jsx';
@@ -130,10 +130,9 @@ export default function PaymentReversalsCard() {
         <form onSubmit={submit} className="stack gap-above column-narrow">
           <h3 className="flush">{paidItemLabel(handling)}: {handling.amount}</h3>
           <FormError error={error} fields={{ note: 'reversal-note' }} />
-          <div className="field">
-            <label htmlFor="reversal-note">What was done?<RequiredMark /></label>
-            <input id="reversal-note" required maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
-          </div>
+          <Field label="What was done?" required>
+            <input id="reversal-note" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
+          </Field>
           <div className="actions">
             <BusyButton type="submit" className="btn primary" busy={saving}>{saving ? 'Saving…' : 'Save'}</BusyButton>
             <BusyButton type="button" className="btn" busy={saving} onClick={() => setHandling(null)}>Cancel</BusyButton>

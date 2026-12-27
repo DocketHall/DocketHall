@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Field from '../Field.jsx';
 import type { PaymentState } from '../componentTypes.js';
 import BusyButton from '../BusyButton.jsx';
 import FormError from '../FormError.jsx';
@@ -46,10 +47,9 @@ export default function RecordPaymentDialog({ payment }: { payment: PaymentState
         </p>
         <form onSubmit={submitRecordPayment} className="stack">
           <FormError error={paymentError} fields={{ payment_amount: 'pay-modal-amount', refund_amount: 'pay-modal-amount', payment_method: 'pay-modal-method', payment_ref: 'pay-modal-ref', reason: 'pay-modal-reason' }} />
-          <div className="field">
-            <label htmlFor="pay-modal-amount">{paymentMode === 'refund' ? 'Refund Amount *' : 'Payment Amount *'}</label>
-            <input id="pay-modal-amount" required value={payAmount} onChange={(e) => setPayAmount(e.target.value)} placeholder="e.g. 75.00" />
-          </div>
+          <Field label={paymentMode === 'refund' ? 'Refund Amount' : 'Payment Amount'} required>
+            <input id="pay-modal-amount" value={payAmount} onChange={(e) => setPayAmount(e.target.value)} placeholder="e.g. 75.00" />
+          </Field>
           <div className="field">
             <label htmlFor="pay-modal-method">Method</label>
             <select id="pay-modal-method" value={payMethod} onChange={(e) => setPayMethod(e.target.value)}>

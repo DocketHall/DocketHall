@@ -16,6 +16,8 @@
  */
 
 import DataTable from '../../../../core/DataTable.jsx';
+import RequiredMark from '../../../../core/RequiredMark.jsx';
+import Field from '../../../../core/Field.jsx';
 import Tag from '../../../../core/Tag.jsx';
 import { api, formatDateOnly } from '../../../../core/api.js';
 import CreatePanel from '../../../../core/CreatePanel.jsx';
@@ -62,16 +64,15 @@ export default function BoardsTab({ vm }: { vm: DirectoryVm }) {
           >
             <FormError error={boardError} fields={{ board_name: 'directorymanagepage-board-commission', seat_name: 'directorymanagepage-seat-role', member_name: 'directorymanagepage-member-name', email: 'directorymanagepage-email', term_start: 'directorymanagepage-term-start', term_end: 'directorymanagepage-term-end', notes: 'directorymanagepage-notes', sort_order: 'directorymanagepage-order' }} />
             <div className="row gap-below">
-              <div className="field field-md">
-                <label htmlFor="directorymanagepage-board-commission">Board / Commission (required)</label>
-                <input id="directorymanagepage-board-commission" required placeholder="e.g. Planning Commission" value={boardForm.board_name} onChange={(e) => { const { value } = e.target; setBoardForm((f) => ({ ...f, board_name: value })); }} />
-              </div>
+              <Field label="Board / Commission" className="field-md" required>
+                <input id="directorymanagepage-board-commission" placeholder="e.g. Planning Commission" value={boardForm.board_name} onChange={(e) => { const { value } = e.target; setBoardForm((f) => ({ ...f, board_name: value })); }} />
+              </Field>
               <div className="field field-sm">
-                <label htmlFor="directorymanagepage-seat-role">Seat / Role{boardForm.is_vacant && !boardForm.member_name.trim() ? ' (required)' : ''}</label>
+                <label htmlFor="directorymanagepage-seat-role">Seat / Role{boardForm.is_vacant && !boardForm.member_name.trim() && <RequiredMark />}</label>
                 <input id="directorymanagepage-seat-role" required={boardForm.is_vacant && !boardForm.member_name.trim()} placeholder="e.g. Chair — Seat 1" value={boardForm.seat_name} onChange={(e) => { const { value } = e.target; setBoardForm((f) => ({ ...f, seat_name: value })); }} />
               </div>
               <div className="field field-md">
-                <label htmlFor="directorymanagepage-member-name">Member Name{boardForm.is_vacant ? '' : ' (required)'}</label>
+                <label htmlFor="directorymanagepage-member-name">Member Name{!boardForm.is_vacant && <RequiredMark />}</label>
                 <input id="directorymanagepage-member-name" required={!boardForm.is_vacant} placeholder={boardForm.is_vacant ? 'Leave blank if vacant' : 'e.g. Pat Lee'} value={boardForm.member_name} onChange={(e) => { const { value } = e.target; setBoardForm((f) => ({ ...f, member_name: value })); }} />
               </div>
             </div>

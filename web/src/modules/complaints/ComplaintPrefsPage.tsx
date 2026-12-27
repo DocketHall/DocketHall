@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
+import Field from '../../core/Field.jsx';
 import { useFeature } from '../../core/features.js';
 import { api } from '../../core/api.js';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
@@ -25,7 +26,6 @@ import { editedFields } from '../../core/recordForm.js';
 import LoadError from '../../core/LoadError.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
-import RequiredMark from '../../core/RequiredMark.jsx';
 import type { ChangeEvent, FormEvent } from 'react';
 import type { Edit, Thrown } from './types.js';
 
@@ -182,18 +182,15 @@ export default function ComplaintPrefsPage() {
                     onChange={setField('hearing_body')}
                   />
                 </div>
-                <div className="field field-sm">
-                  <label htmlFor="cp-hearing-days">Days to Ask for a Hearing<RequiredMark /></label>
+                <Field label="Days to Ask for a Hearing" className="field-sm" required>
                   <input
                     id="cp-hearing-days"
                     type="number"
                     min={1}
-                    max={365}
-                    required
-                    value={edit.form.hearing_request_days}
+                    max={365} value={edit.form.hearing_request_days}
                     onChange={setField('hearing_request_days')}
                   />
-                </div>
+                </Field>
               </div>
               <div className="field gap-below">
                 <label htmlFor="cp-hearing-how">How to Ask for a Hearing (printed on the notice)</label>

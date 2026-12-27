@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import RequiredMark from '../../core/RequiredMark.jsx';
 import CreatePanel from '../../core/CreatePanel.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
@@ -61,7 +62,7 @@ export default function AssetFormPanel({
               <input id="assetsmanagetab-asset-tag-auto-if-blank" className="input" value={form.asset_tag} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, asset_tag: value })); }} placeholder="e.g. HYD-014" />
             </div>
             <div>
-              <label htmlFor="assetsmanagetab-asset-name" className="muted hint-label">Asset Name (required)</label>
+              <label htmlFor="assetsmanagetab-asset-name" className="muted hint-label">Asset Name<RequiredMark /></label>
               <input id="assetsmanagetab-asset-name" className="input" required value={form.name} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, name: value })); }} placeholder="e.g. Oak & Main Fire Hydrant" />
             </div>
             <div>

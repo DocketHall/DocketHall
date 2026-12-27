@@ -16,6 +16,7 @@
  */
 
 import React, { type Dispatch, type FormEventHandler, type Ref, type SetStateAction } from 'react';
+import Field from '../../core/Field.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import { todayIso } from '../../core/api.js';
@@ -56,10 +57,9 @@ export default function ComplianceProgramForm({ form, setForm, editId, headingRe
               {PROGRAM_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
             </select>
           </div>
-          <div className="field field-main">
-            <label htmlFor="cp-addr">Property Address (required)</label>
-            <input id="cp-addr" required placeholder="e.g. 312 Cedar Lane" value={form.property_address} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, property_address: value })); }} />
-          </div>
+          <Field label="Property Address" className="field-main" required>
+            <input id="cp-addr" placeholder="e.g. 312 Cedar Lane" value={form.property_address} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, property_address: value })); }} />
+          </Field>
           <div className="field field-sm">
             <label htmlFor="cp-parcel">Parcel ID</label>
             <input id="cp-parcel" value={form.parcel_id} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, parcel_id: value })); }} />

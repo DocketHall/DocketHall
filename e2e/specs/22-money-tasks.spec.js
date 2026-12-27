@@ -10,7 +10,7 @@ test('staff create a bill, charge a late fee, take the payment and refund part o
   await staff.getByRole('tab', { name: /Create|New/ }).click();
   await staff.getByLabel('Reference # (optional)').fill(ref);
   await staff.getByLabel('Payer Name').fill(`Payer ${tag}`);
-  await staff.getByLabel('Total Amount Due *').fill('$80.00');
+  await staff.getByLabel('Total Amount Due (required)').fill('$80.00');
   await staff.getByLabel('Due Date').fill(daysFromNow(10));
   await staff.locator('form').getByRole('button', { name: /Create/ }).click();
   await expect.poll(async () => (await billNow(staff, ref))?.amount_due).toBe('$80.00');
@@ -19,7 +19,7 @@ test('staff create a bill, charge a late fee, take the payment and refund part o
   await send(staff, 'post', '/api/payments/bills/import-csv', undefined, { file: { name: 'bills.csv', mimeType: 'text/csv', buffer: Buffer.from(rows) } });
 
   await staff.getByRole('tab', { name: /Tools|Late/ }).click();
-  await staff.getByLabel('Bill Type *').selectOption({ label: 'License Renewal' });
+  await staff.getByLabel('Bill Type (required)').selectOption({ label: 'License Renewal' });
   await staff.getByLabel(/^Overdue Late Fee/).fill('12.50');
   await staff.getByRole('button', { name: 'Apply Late Fees to Overdue Bills' }).click();
   await staff.getByRole('dialog', { name: /^Apply .* late fees now\?$/ }).getByRole('button', { name: 'Apply late fees' }).click();
@@ -36,7 +36,7 @@ test('staff create a bill, charge a late fee, take the payment and refund part o
   await row.getByRole('button', { name: `More actions for bill ${ref}` }).click();
   await staff.getByRole('menuitem', { name: 'Refund' }).click();
   const dialog = staff.getByRole('dialog', { name: `Record Refund — ${ref}` });
-  await dialog.getByLabel('Refund Amount *').fill('12.50');
+  await dialog.getByLabel('Refund Amount (required)').fill('12.50');
   await dialog.getByLabel('Refund Reason (optional)').fill('Late fee forgiven');
   await dialog.getByRole('button', { name: /Refund/ }).click();
   await staff.getByRole('dialog', { name: /^Record a refund of \$12\.50 on / }).getByRole('button', { name: /refund/i }).click();

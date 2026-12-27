@@ -17,6 +17,8 @@
 
 
 import React, { useRef, useState } from 'react';
+import Field from '../../core/Field.jsx';
+import RequiredMark from '../../core/RequiredMark.jsx';
 import { isAgendaFinalized } from './backlog/agendaRules.js';
 import { api, formatDateOnly, todayIso } from '../../core/api.js';
 import { useConfirmDialog } from '../../core/ConfirmDialog.jsx';
@@ -68,14 +70,12 @@ export function InlineTextDocForm({ agendaId, itemId, onUploaded }: { agendaId: 
         }
       }}
     >
-      <div className="field gap-below">
-        <label htmlFor={`textdoc-title-${itemId}`}>Document title (required)</label>
-        <input id={`textdoc-title-${itemId}`} placeholder="Document title (e.g. Staff Report)" required value={title} onChange={(e) => setTitle(e.target.value)} />
-      </div>
-      <div className="field gap-below">
-        <label htmlFor={`textdoc-body-${itemId}`}>Document text content (required)</label>
-        <textarea id={`textdoc-body-${itemId}`} rows={3} placeholder="Enter text content (will be converted to PDF in the packet)..." required value={body} onChange={(e) => setBody(e.target.value)} />
-      </div>
+      <Field label="Document title" className="gap-below" required>
+        <input id={`textdoc-title-${itemId}`} placeholder="Document title (e.g. Staff Report)" value={title} onChange={(e) => setTitle(e.target.value)} />
+      </Field>
+      <Field label="Document text content" className="gap-below" required>
+        <textarea id={`textdoc-body-${itemId}`} rows={3} placeholder="Enter text content (will be converted to PDF in the packet)..." value={body} onChange={(e) => setBody(e.target.value)} />
+      </Field>
       <BusyButton type="submit" className="btn sm" busy={busy}>Add Text Document</BusyButton>
       <FormError error={err} fields={{ title: `textdoc-title-${itemId}`, content: `textdoc-body-${itemId}` }} />
     </form>
@@ -140,7 +140,7 @@ export function InlineTemplateDocForm({ agenda, item, onGenerated }: ItemFormPro
   async function handleSaveAsNewTemplate() {
     const name = await askConfirm({
       title: 'Save as New Template',
-      promptLabel: 'New template name (required)',
+      promptLabel: 'New template name',
       promptRequired: true,
       promptPlaceholder: 'e.g. Street Closure Resolution',
       promptDefault: title || 'Custom Template',
@@ -239,12 +239,11 @@ export function InlineTemplateDocForm({ agenda, item, onGenerated }: ItemFormPro
           <input id={`tpl-date-${item.id}`} type="date" value={effectiveDate} onChange={(e) => setEffectiveDate(e.target.value)} />
         </div>
       </div>
+      <Field label="Document Title" className="gap-below" required>
+        <input id={`tpl-title-${item.id}`} value={title} onChange={(e) => setTitle(e.target.value)} />
+      </Field>
       <div className="field gap-below">
-        <label htmlFor={`tpl-title-${item.id}`}>Document Title (required)</label>
-        <input id={`tpl-title-${item.id}`} required value={title} onChange={(e) => setTitle(e.target.value)} />
-      </div>
-      <div className="field gap-below">
-        <label htmlFor={`tpl-body-${item.id}`}>Body (supports {'{{city_name}}'}, {'{{doc_number}}'}, {'{{title}}'}, {'{{meeting_date}}'}, {'{{effective_date}}'}, {'{{passed_date}}'}, {'{{effective_clause}}'}, {'{{city_name_caps}}'}) (required)</label>
+        <label htmlFor={`tpl-body-${item.id}`}>Body (supports {'{{city_name}}'}, {'{{doc_number}}'}, {'{{title}}'}, {'{{meeting_date}}'}, {'{{effective_date}}'}, {'{{passed_date}}'}, {'{{effective_clause}}'}, {'{{city_name_caps}}'})<RequiredMark /></label>
         <textarea id={`tpl-body-${item.id}`} rows={7} required value={body} onChange={(e) => changeBody(e.target.value)} />
       </div>
       <div className="actions wraps">
@@ -328,23 +327,20 @@ export function AdoptToCodeForm({ agenda, item, onCodified }: ItemFormProps & { 
       }}
     >
       <div className="row gap-below">
-        <div className="field field-sm">
-          <label htmlFor={`agendaitemforms-code-chapter-${item.id}`}>Code Chapter (required)</label>
-          <select id={`agendaitemforms-code-chapter-${item.id}`} required value={chapterId} onClick={ensureChapters} onChange={(e) => setChapterId(e.target.value)}>
+        <Field label="Code Chapter" className="field-sm" required>
+          <select id={`agendaitemforms-code-chapter-${item.id}`} value={chapterId} onClick={ensureChapters} onChange={(e) => setChapterId(e.target.value)}>
             <option value="">-- Select chapter --</option>
             {chapters.map((c) => (
               <option key={c.id} value={c.id}>{c.code_prefix} — {c.title}</option>
             ))}
           </select>
-        </div>
-        <div className="field field-sm">
-          <label htmlFor={`agendaitemforms-section-number-${item.id}`}>Section Number (required)</label>
-          <input id={`agendaitemforms-section-number-${item.id}`} required placeholder="e.g. 301.05" value={sectionNumber} onChange={(e) => setSectionNumber(e.target.value)} />
-        </div>
-        <div className="field field-sm">
-          <label htmlFor={`agendaitemforms-ordinance-number-${item.id}`}>Ordinance Number (required)</label>
-          <input id={`agendaitemforms-ordinance-number-${item.id}`} required placeholder="e.g. ORD-2026-04" value={ordinanceNumber} onChange={(e) => setOrdinanceNumber(e.target.value)} />
-        </div>
+        </Field>
+        <Field label="Section Number" className="field-sm" required>
+          <input id={`agendaitemforms-section-number-${item.id}`} placeholder="e.g. 301.05" value={sectionNumber} onChange={(e) => setSectionNumber(e.target.value)} />
+        </Field>
+        <Field label="Ordinance Number" className="field-sm" required>
+          <input id={`agendaitemforms-ordinance-number-${item.id}`} placeholder="e.g. ORD-2026-04" value={ordinanceNumber} onChange={(e) => setOrdinanceNumber(e.target.value)} />
+        </Field>
       </div>
       <div className="row gap-below">
         <div className="field field-main">
@@ -442,10 +438,9 @@ export function ArchiveToRecordsForm({ agenda, item, onArchived }: ItemFormProps
         </div>
       </div>
       <div className="row gap-below">
-        <div className="field field-main">
-          <label htmlFor={`agendaitemforms-record-title-${item.id}`}>Record Title (required)</label>
-          <input id={`agendaitemforms-record-title-${item.id}`} required value={title} onChange={(e) => setTitle(e.target.value)} />
-        </div>
+        <Field label="Record Title" className="field-main" required>
+          <input id={`agendaitemforms-record-title-${item.id}`} value={title} onChange={(e) => setTitle(e.target.value)} />
+        </Field>
         <div className="field field-sm">
           <label htmlFor={`agendaitemforms-effective-date-2-${item.id}`}>Effective Date</label>
           <input id={`agendaitemforms-effective-date-2-${item.id}`} type="date" value={effectiveDate} onChange={(e) => setEffectiveDate(e.target.value)} />

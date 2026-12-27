@@ -17,6 +17,7 @@
 
 
 import { withTold } from '../../../core/mailStatus.js';
+import RequiredMark from '../../../core/RequiredMark.jsx';
 import React from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
@@ -101,7 +102,7 @@ export default function SendForReviewForm({
         <button type="button" className="btn sm" onClick={() => setSendReviewOpen(false)}>Cancel</button>
       </div>
       <div className="field form-block">
-        <span id="send-review-staff" className="field-label">Staff Member(s) *</span>
+        <span id="send-review-staff" className="field-label">Staff Member(s)<RequiredMark spoken /></span>
         <StaffChoices staffUsers={staffUsers} sendUserIds={sendUserIds} setSendUserIds={setSendUserIds} />
       </div>
       <div className="row inline-entry">

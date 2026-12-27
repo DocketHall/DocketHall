@@ -16,6 +16,7 @@
  */
 
 import CreatePanel from '../../core/CreatePanel.jsx';
+import Field from '../../core/Field.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import { EMPTY_ALBUM } from './galleryFields.js';
@@ -38,16 +39,13 @@ export default function AlbumForm({ editor, savedCount, busy, saveAlbum }: Album
         <form onSubmit={saveAlbum}>
           <FormError error={albumError} fields={{ title: 'gal-album-title', sort_order: 'gal-album-sort', description: 'gal-album-desc' }} />
           <div className="row">
-            <div className="field field-main">
-              <label htmlFor="gal-album-title">Album Title (required)</label>
+            <Field label="Album Title" className="field-main" required>
               <input
-                id="gal-album-title"
-                required
-                placeholder="e.g. Summer Concert Series 2026"
+                id="gal-album-title" placeholder="e.g. Summer Concert Series 2026"
                 value={albumForm.title}
                 onChange={(e) => { const { value } = e.target; setAlbumForm((f) => ({ ...f, title: value })); }}
               />
-            </div>
+            </Field>
             <div className="field input-xs">
               <label htmlFor="gal-album-sort">Sort Order</label>
               <input

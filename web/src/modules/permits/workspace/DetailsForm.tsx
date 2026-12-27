@@ -17,6 +17,7 @@
 
 
 import React from 'react';
+import Field from '../../../core/Field.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 import { api } from '../../../core/api.js';
@@ -34,10 +35,9 @@ interface Values {
 function ApplicantFields({ permit, details, setDetails }: Values & { permit: PermitDetail }) {
   return (
     <>
-      <div className="field">
-        <label htmlFor="permitdetailworkspace-applicant-name">Applicant Name (required)</label>
-        <input id="permitdetailworkspace-applicant-name" required value={details.applicant_name} onChange={(e) => { const { value } = e.target; setDetails(d => ({ ...d, applicant_name: value })); }} />
-      </div>
+      <Field label="Applicant Name" required>
+        <input id="permitdetailworkspace-applicant-name" value={details.applicant_name} onChange={(e) => { const { value } = e.target; setDetails(d => ({ ...d, applicant_name: value })); }} />
+      </Field>
       <div className="row">
         <div className="field field-grow">
           <label htmlFor="permitdetailworkspace-email">Email</label>

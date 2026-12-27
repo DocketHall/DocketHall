@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Field from '../../../core/Field.jsx';
 import { api } from '../../../core/api.js';
 import { announce } from '../../../core/announce.js';
 import BusyButton from '../../../core/BusyButton.jsx';
@@ -76,16 +77,14 @@ export default function MeetingDetailsForm({
         }
       }}
     >
-      <div className="field">
-        <label htmlFor="detail-body-select">Governing Body (required)</label>
-        <select id="detail-body-select" required value={details.body} onChange={(e) => setDetails({ body: e.target.value })}>
+      <Field label="Governing Body" required>
+        <select id="detail-body-select" value={details.body} onChange={(e) => setDetails({ body: e.target.value })}>
           {bodyOpts.map(b => <option key={b} value={b}>{b}</option>)}
         </select>
-      </div>
-      <div className="field">
-        <label htmlFor="detail-date-input">Meeting Date (required)</label>
-        <input id="detail-date-input" type="date" required value={details.meeting_date} onChange={(e) => setDetails({ meeting_date: e.target.value })} />
-      </div>
+      </Field>
+      <Field label="Meeting Date" required>
+        <input id="detail-date-input" type="date" value={details.meeting_date} onChange={(e) => setDetails({ meeting_date: e.target.value })} />
+      </Field>
       <div className="field">
         <label htmlFor="detail-time-input">Meeting Time</label>
         <input id="detail-time-input" type="time" aria-describedby={unreadableTime ? 'detail-time-hint' : undefined} value={details.meeting_time} onChange={(e) => setDetails({ meeting_time: e.target.value })} />

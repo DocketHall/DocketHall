@@ -16,6 +16,7 @@
  */
 
 import BusyButton from '../../../core/BusyButton.jsx';
+import RequiredMark from '../../../core/RequiredMark.jsx';
 import FormError from '../../../core/FormError.jsx';
 import { todayIso } from '../../../core/api.js';
 import type { FormEvent } from 'react';
@@ -63,7 +64,7 @@ export default function NovForm({ selected, novForm, setNovForm, onSubmit, busy,
       </p>
       <div className="field-row">
         <label>
-          <div className="muted small-text">Issuing Official (required)</div>
+          <div className="muted small-text">Issuing Official<RequiredMark /></div>
           <input
             className="input"
             required
@@ -74,7 +75,7 @@ export default function NovForm({ selected, novForm, setNovForm, onSubmit, busy,
           />
         </label>
         <label>
-          <div className="muted small-text">Date of Violation (required)</div>
+          <div className="muted small-text">Date of Violation<RequiredMark /></div>
           <input
             type="date"
             className="input"
@@ -95,7 +96,7 @@ export default function NovForm({ selected, novForm, setNovForm, onSubmit, busy,
           />
         </label>
         <label>
-          <div className="muted small-text">Compliance Deadline (≤ 60 days) (required)</div>
+          <div className="muted small-text">Compliance Deadline (≤ 60 days)<RequiredMark /></div>
           <input
             type="date"
             className="input"
@@ -107,7 +108,7 @@ export default function NovForm({ selected, novForm, setNovForm, onSubmit, busy,
         </label>
       </div>
       <label>
-        <div className="muted small-text">Observed Violation (required)</div>
+        <div className="muted small-text">Observed Violation<RequiredMark /></div>
         <textarea
           className="input"
           rows={3}
@@ -123,7 +124,7 @@ export default function NovForm({ selected, novForm, setNovForm, onSubmit, busy,
         Printed on the notice. Say what the city saw, in your own words. Do not copy the complaint: its words can reveal who complained.
       </p>
       <label>
-        <div className="muted small-text">Required Compliance Action (required)</div>
+        <div className="muted small-text">Required Compliance Action<RequiredMark /></div>
         <textarea
           className="input"
           rows={2}

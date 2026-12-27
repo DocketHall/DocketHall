@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Field from '../../../core/Field.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 import { MONTHS } from './agendaRules.js';
@@ -37,10 +38,9 @@ export default function AddBacklogCard({ form, bodies }: AddBacklogCardProps) {
       <h2>Add Todo or Backlog Item</h2>
       <form onSubmit={handleCreate}>
         <div className="row gap-below">
-          <div className="field field-main">
-            <label htmlFor="backlog-title">Title (required)</label>
-            <input id="backlog-title" required placeholder="e.g. Review Water Rates Ordinance" value={title} onChange={(e) => setTitle(e.target.value)} />
-          </div>
+          <Field label="Title" className="field-main" required>
+            <input id="backlog-title" placeholder="e.g. Review Water Rates Ordinance" value={title} onChange={(e) => setTitle(e.target.value)} />
+          </Field>
           <div className="field field-sm">
             <label htmlFor="backlog-assigned">Assigned To (optional)</label>
             <input id="backlog-assigned" placeholder="e.g. City Engineer" value={assignedTo} onChange={(e) => setAssignedTo(e.target.value)} />

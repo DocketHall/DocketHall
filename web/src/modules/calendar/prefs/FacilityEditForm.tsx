@@ -17,6 +17,7 @@
 
 import { changedFields } from '../../../core/formFields.js';
 import React, { useState } from 'react';
+import Field from '../../../core/Field.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 import { announce } from '../../../core/announce.js';
@@ -34,10 +35,9 @@ export default function FacilityEditForm({ fac, onClose, load }: { fac: Facility
   const [error, setError] = useState<unknown>(null);
   const id = (field: string) => `facility-${fac.id}-${field}`;
   const field = (name: keyof typeof form, label: string, required = false) => (
-    <div className="field field-lg">
-      <label htmlFor={id(name)}>{label}</label>
-      <input id={id(name)} required={required} value={form[name]} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, [name]: value })); }} />
-    </div>
+    <Field label={label} required={required} className="field-lg">
+      <input id={id(name)} value={form[name]} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, [name]: value })); }} />
+    </Field>
   );
 
   async function save(e: FormEvent) {
@@ -62,7 +62,7 @@ export default function FacilityEditForm({ fac, onClose, load }: { fac: Facility
   return (
     <form onSubmit={save} className="stack" aria-label={`Edit facility ${fac.name}`}>
       <div className="row">
-        {field('name', 'Facility Name (required)', true)}
+        {field('name', 'Facility Name', true)}
         {field('capacity', 'Capacity (optional)')}
       </div>
       <div className="row">

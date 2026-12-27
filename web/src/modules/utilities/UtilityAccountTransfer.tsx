@@ -8,6 +8,7 @@
  */
 
 import React, { useState } from 'react';
+import RequiredMark from '../../core/RequiredMark.jsx';
 import { api, formatMoney } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
@@ -92,7 +93,7 @@ export default function UtilityTransferForm({ transfer }: { transfer: ReturnType
         Closes outgoing account <code>{transferSource.account_number}</code> ({transferSource.customer_name}, balance {formatMoney(Number(transferSource.previous_balance || 0))}) and opens a new active account for the incoming resident.
       </p>
       <div className="row gap-below-sm">
-        <label className="field field-grow"><span>New Resident Name *</span><input name="new_customer_name" required value={transferForm.new_customer_name} onChange={(e) => setTransferForm({ ...transferForm, new_customer_name: e.target.value })} /></label>
+        <label className="field field-grow"><span>New Resident Name<RequiredMark /></span><input name="new_customer_name" required value={transferForm.new_customer_name} onChange={(e) => setTransferForm({ ...transferForm, new_customer_name: e.target.value })} /></label>
         <label className="field field-grow"><span>New Resident Email</span><input name="new_customer_email" type="email" maxLength={EMAIL_LENGTH} autoComplete="email" value={transferForm.new_customer_email} onChange={(e) => setTransferForm({ ...transferForm, new_customer_email: e.target.value })} /></label>
         <label className="field field-grow"><span>New Account # (optional)</span><input name="new_account_number" value={transferForm.new_account_number} onChange={(e) => setTransferForm({ ...transferForm, new_account_number: e.target.value })} placeholder="Auto-generated if blank" /></label>
       </div>

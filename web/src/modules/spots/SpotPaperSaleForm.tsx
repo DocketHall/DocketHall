@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import RequiredMark from '../../core/RequiredMark.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import Field from '../../core/Field.jsx';
 import FormError from '../../core/FormError.jsx';
@@ -82,7 +83,7 @@ export default function SpotPaperSaleForm({ period, chosen, spotLabels, sale, se
         ))}
         <label className="check">
           <input type="checkbox" name="application_received" required checked={sale.application_received} onChange={(e) => setSale({ ...sale, application_received: e.target.checked })} />
-          <span>The signed application and the payment are both in hand (required)</span>
+          <span>The signed application and the payment are both in hand<RequiredMark /></span>
         </label>
         <FormError error={saleError} />
         <div className="form-actions"><BusyButton type="submit" className="btn primary" busy={busy}>Record {chosen.length} {chosen.length === 1 ? 'spot' : 'spots'}</BusyButton></div>

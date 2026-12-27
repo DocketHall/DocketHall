@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import RequiredMark from '../../../../core/RequiredMark.jsx';
 import BusyButton from '../../../../core/BusyButton.jsx';
 import FormError from '../../../../core/FormError.jsx';
 import SentConfirmation from '../../../../core/SentConfirmation.jsx';
@@ -32,7 +33,7 @@ export default function SubscribeForm({ handleSubscribe, subEmail, setSubEmail, 
     >
       <div className="row inline-row">
         <label className="labelled-field">
-          <span>Enter your email for new blog post alerts (required)</span>
+          <span>Enter your email for new blog post alerts<RequiredMark /></span>
           <input
             type="email"
             maxLength={EMAIL_LENGTH}
