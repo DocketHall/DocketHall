@@ -24,7 +24,7 @@ Run `./scripts/deploy.sh` again to redeploy; it keeps your data.
 
 One check, `planted-bugs-in-changes`, makes small mistakes in the lines of `api/app` that you changed and fails if no test notices one in the code for money, sign-in or who sees what. Elsewhere it only warns. Add a test that does, or, where the mistake would make no difference to anyone, mark the line `# harmless: <reason>`. [`tests/README.md`](tests/README.md#planted-bugs) says more.
 
-Run the test files that your change touches before you push (see below). Leave the whole suites to CI. `scripts/install-hooks.sh` installs a pre-commit hook of fast checks, but `--no-verify` skips it.
+Run `./scripts/install-hooks.sh` once to turn on pre-commit verification. The hook runs the security guard, Ruff, `mypy`, `./scripts/test-docker.sh` (when Docker is available; otherwise `pytest -m "not db"`), and frontend lint/typecheck. Use `git commit --no-verify` only when you intentionally want to skip it and rely on CI.
 
 Keep a refactor in its own pull request, separate from fixes.
 

@@ -4,7 +4,7 @@
 
 ## Testing: GitHub runs it
 
-Commit with `git commit --no-verify`, push, and open a pull request. CI runs the lint, type checks, tests and build on every pull request. **Do not run the test suites locally before committing** unless the user asks.
+Run `./scripts/install-hooks.sh` to enable pre-commit verification, which runs `./scripts/test-docker.sh` when Docker is available. Use `git commit --no-verify` only when skipping local verification intentionally. CI runs the full lint, type checks, tests and build on every pull request.
 
 After pushing, check the pull request's checks and fix what fails. A branch with no pull request is not tested.
 

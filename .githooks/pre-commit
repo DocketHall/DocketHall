@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fast checks only, and optional: CI runs the full suites. See CONTRIBUTING.md.
+# Pre-commit checks, installed via scripts/install-hooks.sh. See CONTRIBUTING.md.
 set -euo pipefail
 
 ROOT="$(git rev-parse --show-toplevel)"
@@ -27,11 +27,14 @@ else
   echo "==> [pre-commit] mypy is not installed; CI will run it."
 fi
 
-if python3 -c 'import pytest, fastapi, psycopg' >/dev/null 2>&1; then
-  echo "==> [pre-commit] Backend tests that need no database"
+if command -v docker >/dev/null 2>&1; then
+  echo "==> [pre-commit] Backend tests (./scripts/test-docker.sh)"
+  ./scripts/test-docker.sh
+elif python3 -c 'import pytest, fastapi, psycopg' >/dev/null 2>&1; then
+  echo "==> [pre-commit] Docker is not installed; running backend tests that need no database"
   python3 -m pytest -m "not db" -q -p no:randomly
 else
-  echo "==> [pre-commit] Backend test packages are not installed (api/requirements-dev.txt); CI will run the tests."
+  echo "==> [pre-commit] Docker and backend test packages are not installed; CI will run the tests."
 fi
 
 if [ -d web/node_modules ]; then
