@@ -72,6 +72,11 @@ def _must_change_password(username: str, is_default_password: bool) -> bool:
 
 
 def current_user(request: Request) -> dict | None:
+    from .tokens import authenticate_token, extract_bearer_token
+
+    pat = extract_bearer_token(request)
+    if pat is not None:
+        return authenticate_token(request, pat)
     token = request.cookies.get(SESSION_COOKIE)
     if not token:
         return None
@@ -132,6 +137,17 @@ def require_authenticated(request: Request) -> dict:
     return user
 
 
+def require_session_authenticated(request: Request) -> dict:
+    """Require a cookie-backed session; refuse personal access tokens."""
+    user = require_authenticated(request)
+    if user.get("auth_method") == "pat":
+        raise HTTPException(
+            status_code=403,
+            detail="This action requires a signed-in browser session, not a personal access token.",
+        )
+    return user
+
+
 def require_admin(request: Request) -> dict:
     user = current_user(request)
     if not user:
@@ -155,6 +171,11 @@ def can_manage_infra(user: dict | None) -> bool:
 def require_infra_admin(request: Request) -> dict:
     """Allow local admins in self-hosted mode; require platform support when MANAGED_HOSTING=true or non-default tenant."""
     user = require_admin(request)
+    if user.get("auth_method") == "pat":
+        raise HTTPException(
+            status_code=403,
+            detail="Personal access tokens cannot be used for infrastructure administration.",
+        )
     if is_managed_hosting() and not user.get("is_platform_support"):
         raise HTTPException(status_code=403, detail="This setting is managed by your hosting provider.")
     if tenancy.is_multi_tenant() and (tenancy.get_current_tenant_slug() or "default") != "default" and not user.get("is_platform_support"):
@@ -180,6 +201,11 @@ def verify_recent_reauth_for_user(
     conn: Conn | None = None,
 ) -> dict:
     """Verify that the given authenticated session was recently password/TOTP-confirmed."""
+    if user.get("auth_method") == "pat":
+        raise HTTPException(
+            status_code=403,
+            detail="Personal access tokens cannot confirm sensitive actions. Sign in with a browser session.",
+        )
     token = request.cookies.get(SESSION_COOKIE)
     if not token:
         raise HTTPException(status_code=401, detail="Not authenticated")

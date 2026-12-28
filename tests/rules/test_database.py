@@ -37,6 +37,7 @@ API_APP = os.path.join(ROOT, "api", "app")
 
 EPHEMERAL_TABLES = {"core_help_feedback",
     "sessions",
+    "personal_access_tokens",
     "password_reset_tokens",
     "email_verification_tokens",
     "subscription_confirm_tokens",

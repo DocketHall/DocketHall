@@ -238,7 +238,7 @@ def _restore_database(
                 manifest, conn.execute("SELECT id, username, created_at FROM users").fetchall()
             )
         else:
-            conn.execute("TRUNCATE TABLE sessions, password_reset_tokens, oidc_states CASCADE")
+            conn.execute("TRUNCATE TABLE sessions, personal_access_tokens, password_reset_tokens, oidc_states CASCADE")
 
         # Which migrations have run describes these tables, not the archived rows, so it stays.
         export_tables = [entry for entry in export_tables if entry[0] != "schema_migrations"]

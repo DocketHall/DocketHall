@@ -25,6 +25,7 @@ import { usePageTitle } from './pageTitle.js';
 import AccountHeader from './myAccount/AccountHeader.jsx';
 import AccountSections from './myAccount/AccountSections.jsx';
 import AddressesCard from './myAccount/AddressesCard.jsx';
+import PersonalAccessTokensCard from './myAccount/PersonalAccessTokensCard.jsx';
 import AccountTabs from './myAccount/AccountTabs.jsx';
 import ActivityTiles from './myAccount/ActivityTiles.jsx';
 import ProfileCard from './myAccount/ProfileCard.jsx';
@@ -128,6 +129,8 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }: MyAcc
       <ProfileCard account={account} username={user.username} actions={actions} />
 
       <AddressesCard addresses={user.addresses || []} checks={data?.address_checks} onChange={account.setAddresses} />
+
+      {me?.personal_access_tokens_enabled && <PersonalAccessTokensCard />}
 
       {unpaidItems.length > 0 && (
         <UnpaidFeesCard

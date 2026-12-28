@@ -47,6 +47,7 @@ export interface AccountUser extends Omit<UserPayload, 'id' | 'email' | 'first_n
   /** A verification link that still works was emailed to this address. */
   verification_sent?: boolean;
   addresses?: SavedAddress[];
+  personal_access_tokens_enabled?: boolean;
 }
 
 /** A list a module supplies itself (`module_lists`; AccountItem in api/app/module_parts.py). "" where it has nothing to say. */
