@@ -58,6 +58,8 @@ ALWAYS_OPEN = """
     POST /api/password-reset/request
     POST /api/payments/checkout
     GET /api/payments/config
+    DELETE /api/mcp
+    GET /api/mcp
     GET /api/payments/public/bills/{reference_number}/receipt.pdf
     POST /api/payments/verify-session
     POST /api/payments/webhook

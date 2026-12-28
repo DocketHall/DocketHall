@@ -36,6 +36,7 @@ _UNDONE_BY = {
     "modules/communications/newsletters/routes.py:build_digest": "Creates an unsent draft that can be edited before sending",
     "modules/communications/newsletters/routes.py:update_digest": "Edits an unsent draft; sent digests are immutable",
     "modules/communications/newsletters/routes.py:test_digest": "Sends a test preview only to the signed-in staff user",
+    "mcp/routes.py:mcp_delete_not_allowed": "Always returns 405; stateless endpoint does not manage or delete sessions",
 }
 
 # A plain delete, for which the question needs nothing that only the server knows. The screen asks, with `confirmAction`.

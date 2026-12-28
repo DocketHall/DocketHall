@@ -61,6 +61,7 @@ AUTH_DEP_NAMES = {
     "get_council_or_staff_user",
     "require_ai_user",
     "require_billing_staff",
+    "_require_mcp_user",
     "_require_platform_token",
     "_require_sla_viewer",
     "_require_alert_manager",
@@ -75,6 +76,9 @@ PUBLIC_ROUTES: set[tuple[str, str]] = {
     # Health / readiness
     ("GET", "/api/health"),
     ("GET", "/api/ready"),
+    # Stateless MCP endpoint returns 405 for GET/DELETE
+    ("GET", "/api/mcp"),
+    ("DELETE", "/api/mcp"),
     # Auth / SSO / session lifecycle
     ("POST", "/api/login"),
     ("POST", "/api/logout"),

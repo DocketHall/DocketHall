@@ -88,6 +88,7 @@ ALLOWED = """
     POST /api/gallery/public/photos/{photo_id}/like
     POST /api/login
     POST /api/logout
+    DELETE /api/mcp
     POST /api/notices/public/{notice_id}/respond
     POST /api/notifications/resolve
     POST /api/notifications/resolve-all
@@ -183,7 +184,10 @@ def test_a_demo_site_refuses_every_change_that_is_not_listed(answers):
 
 
 def test_a_demo_site_deletes_nothing_and_stores_no_files(answers):
-    checked_only = {"POST /api/pdf/check", "POST /api/pdf/verapdf"}  # the file is read and thrown away
+    checked_only = {
+        "POST /api/pdf/check", "POST /api/pdf/verapdf",  # the file is read and thrown away
+        "DELETE /api/mcp",  # always returns 405; stateless endpoint
+    }
     kept_from = [(op, res) for op, res in answers if op.method == "DELETE" or op.file_fields]
     assert len(kept_from) > 100
     assert {op.name for op, res in kept_from if not _refused(res)} == checked_only
