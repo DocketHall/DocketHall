@@ -46,6 +46,11 @@ def flip(on, *switches):
             json.dumps({key: on}), module)
 
 
+@pytest.fixture(autouse=True)
+def experimental_switches_available(monkeypatch):
+    monkeypatch.setenv("ENABLE_EXPERIMENTAL_FEATURES", "true")
+
+
 def _closed(res) -> bool:
     return res.status_code in (403, 404) and any(words in res.text for words in ('" is disabled', "inspections are disabled", "is not enabled"))
 
