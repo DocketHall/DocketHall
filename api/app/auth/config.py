@@ -56,3 +56,15 @@ def require_not_demo_mode(action: str = "This action") -> None:
 
 def session_token_hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
+
+
+def _must_change_password(username: str, is_default_password: bool) -> bool:
+    """Whether to refuse everything else until a first or temporary password is replaced.
+
+    A server may let the built-in `admin` account keep its password. A temporary one that an administrator was shown for
+    somebody else is always replaced.
+    """
+    may_keep = username == "admin" and (
+        env_settings.allow_default_admin_password or env_settings.civicdesk_test_pg.strip() == "1"
+    )
+    return is_default_password and not (may_keep or is_demo_mode())

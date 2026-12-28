@@ -166,7 +166,7 @@ def test_the_message_about_an_empty_field_is_written_once():
 
 # Written only by the software, or put in one case before it is saved, so an exact comparison is enough.
 _EXACT = {
-    "slug", "schema_name", "token", "session_id", "stripe_id", "complaint_number", "work_order_number", "request_number",
+    "slug", "schema_name", "token", "token_hash", "session_id", "stripe_id", "complaint_number", "work_order_number", "request_number",
     "reservation_number", "registration_number", "permit_number", "order_number", "reference_number", "topic", "source_type",
     "source_permit_id", "target_permit_id", "link_type", "period_id", "map_id", "permit_type_id", "chapter_id", "source_id",
 }

@@ -61,7 +61,9 @@ from .auth import (
     roles as auth_roles,
     sessions as auth_sessions,
     token_routes,
+    tokens as auth_tokens,
 )
+from .registry import all_permissions_catalog
 from .ask_first import AskFirst, HeadersMiddleware
 from .db import pool
 from .env import settings as env_settings
@@ -157,6 +159,7 @@ app.include_router(tenancy.router)
 app.include_router(auth_routes.router)
 app.include_router(token_routes.router)
 app.include_router(token_routes.admin_router)
+auth_tokens.set_permissions_catalog_provider(all_permissions_catalog)
 app.include_router(audit_routes.router)
 app.include_router(users.router)
 app.include_router(branding.router)
