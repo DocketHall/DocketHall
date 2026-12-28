@@ -45,6 +45,8 @@ class Feature(TypedDict):
     default: bool
     # False: a new city starts with it off.
     new_install: NotRequired[bool]
+    # True: hidden on Modules screen and disabled unless ENABLE_EXPERIMENTAL_FEATURES is set.
+    experimental: NotRequired[bool]
     # Patterns of the addresses that it also turns off.
     routes: NotRequired[list[str]]
 

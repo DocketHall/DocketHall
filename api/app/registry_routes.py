@@ -121,6 +121,7 @@ def list_modules_admin(_: dict = Depends(require_admin)):
                     "enabled": all_feats.get(mod.id, {}).get(f["key"], bool(f.get("default", True))),
                 }
                 for f in mod.features
+                if registry.is_feature_available(f)
             ],
         }
         for mod in modules
@@ -155,7 +156,7 @@ def apply_module_preset(body: PresetApplyIn, admin: dict = Depends(require_admin
                 continue
             is_on = body.preset == "full" or body.preset in mod.presets
             if body.preset == "full":
-                feats_map = {f["key"]: True for f in mod.features}
+                feats_map = {f["key"]: registry.is_feature_available(f) for f in mod.features}
             else:
                 ov = mod.presets.get(body.preset, {})
                 feats_map = {f["key"]: bool(ov.get(f["key"], f.get("default", True))) for f in mod.features}
@@ -182,11 +183,16 @@ def change_module(module_id: str, body: ModuleToggleIn, admin: dict) -> None:
         mod = next((m for m in registry.modules_of_city(conn) if m.id == module_id), None)
         if not mod:
             raise HTTPException(status_code=404, detail="Module not found")
-        valid_keys = {f["key"] for f in mod.features}
+        features_by_key = {f["key"]: f for f in mod.features}
         applied: dict[str, bool] = {}
         if body.features is not None:
             for k, v in body.features.items():
-                if k in valid_keys:
+                if k in features_by_key:
+                    if v and not registry.is_feature_available(features_by_key[k]):
+                        raise HTTPException(
+                            status_code=403,
+                            detail="This experimental feature is disabled on this server",
+                        )
                     applied[k] = bool(v)
 
         new_enabled = save_module(conn, module_id, body.enabled, applied)

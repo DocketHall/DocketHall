@@ -189,7 +189,7 @@ MODULE = CivicModule(
         {"key": "bids", "label": "Bids, RFPs & Solicitations", "description": "Publish procurement solicitations and bid deadlines.", "default": True},
         {"key": "jobs", "label": "Job Postings", "description": "Publish municipal employment openings.", "default": True},
         {"key": "resources", "label": "Community Resources & Local Businesses", "description": "Directory of local businesses, nonprofits, utilities, and schools.", "default": True, "routes": [r"^/api/directory/resources(/|$)"]},
-        {"key": "newsletters", "label": "Newsletters, Digests & Group Emails", "description": "Compose branded weekly digests and email both mailing list members and DocketHall groups (users, roles, boards, and departments).", "default": False, "routes": [r"^/api/communications/newsletters(/|$)"]},
+        {"key": "newsletters", "label": "Newsletters, Digests & Group Emails", "description": "Compose branded weekly digests and email both mailing list members and DocketHall groups (users, roles, boards, and departments).", "default": False, "experimental": True, "routes": [r"^/api/communications/newsletters(/|$)"]},
     ],
     nav_groups=[
         {
