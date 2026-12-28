@@ -5,7 +5,7 @@ category: For residents
 audience: all
 type: howto
 sort_order: 111
-routes: []
+routes: [my-account/bills, utilities-pay]
 ---
 
 Look up your water, sewer or trash bill and pay it.

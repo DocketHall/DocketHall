@@ -5,7 +5,7 @@ category: For residents
 audience: all
 type: howto
 sort_order: 126
-routes: []
+routes: [my-account/spots, reserve-spots]
 ---
 
 Reserve a numbered spot, such as a rack or slip, for a season.
