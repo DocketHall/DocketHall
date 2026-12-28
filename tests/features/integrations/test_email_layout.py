@@ -213,3 +213,70 @@ def test_render_email_html_supports_shared_explicit_cta_button():
     assert "Click me" not in out_unsafe
     assert "javascript:" not in out_unsafe
 
+
+def test_resolve_link_action_derives_default_cta_for_workspace_and_public_links():
+    from app import mail
+
+    with mock.patch.object(mail, "email_base_url", return_value="https://city.example.gov"):
+        body, label, url = mail._resolve_link_action(
+            "Staff sent a message about your permit.",
+            "/app#my-permits/42",
+        )
+        assert body == (
+            "Staff sent a message about your permit.\n\n"
+            "Open it online (sign-in required): https://city.example.gov/app#my-permits/42"
+        )
+        assert label == "Open Permit"
+        assert url == "https://city.example.gov/app#my-permits/42"
+
+        # Caller override wins for action label while preserving plain-text link.
+        body_override, label_override, url_override = mail._resolve_link_action(
+            "Please reply with the missing site plan.",
+            "/app#my-permits/42",
+            action_label="View Permit & Reply",
+        )
+        assert "Open it online (sign-in required): https://city.example.gov/app#my-permits/42" in body_override
+        assert label_override == "View Permit & Reply"
+        assert url_override == "https://city.example.gov/app#my-permits/42"
+
+        # Staff route gets a staff-oriented label.
+        _, staff_label, staff_url = mail._resolve_link_action(
+            "Applicant replied.",
+            "/app#permits-review/42",
+        )
+        assert staff_label == "Review Permit"
+        assert staff_url == "https://city.example.gov/app#permits-review/42"
+
+        # Public route does not say sign-in required.
+        pub_body, pub_label, pub_url = mail._resolve_link_action(
+            "Complaint update.",
+            "/#complaints/CMP-100",
+        )
+        assert "Open it online: https://city.example.gov/#complaints/CMP-100" in pub_body
+        assert "sign-in required" not in pub_body
+        assert pub_label == "View Complaint"
+        assert pub_url == "https://city.example.gov/#complaints/CMP-100"
+
+    # When APP_BASE_URL is unset, no link or CTA is invented.
+    with mock.patch.object(mail, "email_base_url", return_value=""):
+        body_none, label_none, url_none = mail._resolve_link_action("Hello", "/app#my-permits/42")
+        assert body_none == "Hello"
+        assert label_none == ""
+        assert url_none == ""
+
+
+def test_render_email_html_converts_open_online_sign_in_line_into_clean_cta_note():
+    url = "https://city.example.gov/app#my-permits/42"
+    out = email_layout.render_email_html(
+        f"Staff sent a message:\n\nMissing site plan.\n\nOpen it online (sign-in required): {url}",
+        subject="[City of Birchwood] New Message on Permit P-42",
+        branding=BIRCHWOOD_BRANDING,
+        base_url="https://birchwood.dockethall.com",
+        action_label="View Permit & Reply",
+        action_url=url,
+    )
+    assert "View Permit &amp; Reply" in out
+    assert f'href="{url}"' in out
+    assert "Sign in required to open this page." in out
+    assert "Open it online (sign-in required):" not in out
+
