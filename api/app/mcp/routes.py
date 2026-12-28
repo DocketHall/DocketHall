@@ -61,7 +61,7 @@ def mcp_get_not_allowed():
 
 
 @router.delete("")
-def mcp_delete_not_allowed():
+def mcp_delete_not_allowed():  # audit-exempt: always returns 405; stateless endpoint does not mutate sessions
     return JSONResponse(
         status_code=405,
         headers={"Allow": "POST"},
