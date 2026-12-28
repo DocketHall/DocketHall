@@ -23,6 +23,7 @@ import { ROLE_LABELS as ROLE_NAMES, api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
 import { usePageTitle } from '../../core/pageTitle.js';
+import AccessTokensTab from './AccessTokensTab.jsx';
 import AddUserTab from './AddUserTab.jsx';
 import DirectoryTab from './DirectoryTab.jsx';
 import GrantsDialog from './GrantsDialog.jsx';
@@ -36,15 +37,15 @@ import type { UserPayload } from '../../core/types.js';
 import type { CatalogPermission, DirectoryUser, TemporaryPassword } from './types.js';
 import { counted } from '../../core/words.js';
 
-const TAB_TITLES: Record<string, string> = { directory: 'Users Directory', add: 'Add User', security: 'Two-Factor Sign-In' };
+const TAB_TITLES: Record<string, string> = { directory: 'Users Directory', add: 'Add User', security: 'Two-Factor Sign-In', tokens: 'Access Tokens' };
 
 interface UsersPageProps {
-  me?: UserPayload;
+  me?: UserPayload & { personal_access_tokens_enabled?: boolean };
   permissionsCatalog?: CatalogPermission[];
   initialTab?: string;
 }
 
-const USERS_TABS = ['directory', 'add', 'security'];
+const USERS_TABS = ['directory', 'add', 'security', 'tokens'];
 const ROLE_LABELS: Partial<Record<string, string>> = ROLE_NAMES;
 const NO_PERMISSIONS: CatalogPermission[] = []; // one array, so effects that depend on the catalog do not rerun
 
@@ -107,6 +108,7 @@ export default function UsersPage({ me, permissionsCatalog = NO_PERMISSIONS, ini
           ['directory', `Users Directory (${users.length})`],
           ['add', '+ Add User'],
           !me?.is_platform_support && ['security', 'Two-Factor Sign-In'],
+          me?.personal_access_tokens_enabled && ['tokens', 'Access Tokens'],
         ]}
       />
       <div {...tabPanelAttrs('users', tab)}>
@@ -122,6 +124,8 @@ export default function UsersPage({ me, permissionsCatalog = NO_PERMISSIONS, ini
           onChanged={loadUsers}
         />
       )}
+
+      {tab === 'tokens' && me?.personal_access_tokens_enabled && <AccessTokensTab />}
 
       {tab === 'directory' && (
         <DirectoryTab

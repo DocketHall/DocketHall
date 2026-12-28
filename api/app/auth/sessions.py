@@ -157,6 +157,17 @@ def require_admin(request: Request) -> dict:
     return user
 
 
+def require_session_admin(request: Request) -> dict:
+    """Require a cookie-backed admin session; refuse personal access tokens."""
+    user = require_admin(request)
+    if user.get("auth_method") == "pat":
+        raise HTTPException(
+            status_code=403,
+            detail="This action requires a signed-in browser session, not a personal access token.",
+        )
+    return user
+
+
 def can_manage_infra(user: dict | None) -> bool:
     """Whether this user passes require_infra_admin(). The UI hides controls the API would refuse."""
     if not user or user.get("role") != "admin":

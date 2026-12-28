@@ -66,6 +66,155 @@ const STATUS_TONE: Record<TokenRecord['status'], 'ok' | 'warn' | 'neutral'> = {
   revoked: 'neutral',
 };
 
+interface TokenCreateFormProps {
+  availableScopes: TokenScope[];
+  name: string;
+  setName: (value: string) => void;
+  accessMode: 'read' | 'read_write';
+  setAccessMode: (value: 'read' | 'read_write') => void;
+  expiresInDays: number;
+  setExpiresInDays: (value: number) => void;
+  selectedScopes: string[];
+  onToggleScope: (key: string) => void;
+  creating: boolean;
+  createError: unknown;
+  onSubmit: (e: FormEvent<HTMLFormElement>) => void;
+}
+
+function TokenCreateForm({
+  availableScopes,
+  name,
+  setName,
+  accessMode,
+  setAccessMode,
+  expiresInDays,
+  setExpiresInDays,
+  selectedScopes,
+  onToggleScope,
+  creating,
+  createError,
+  onSubmit,
+}: TokenCreateFormProps) {
+  return (
+    <form onSubmit={onSubmit} className="form-stack gap-above-sm">
+      <div className="field-row">
+        <Field label="Token name" required hint="Describe what app or script will use this token.">
+          <input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            maxLength={80}
+            placeholder="e.g. Local CLI or MCP client"
+            required
+          />
+        </Field>
+        <Field label="Access mode" hint="Read-only tokens cannot make changes, even with manage scopes.">
+          <select
+            value={accessMode}
+            onChange={(e) => setAccessMode(e.target.value as 'read' | 'read_write')}
+          >
+            <option value="read">Read-only (recommended)</option>
+            <option value="read_write">Read and write</option>
+          </select>
+        </Field>
+        <Field label="Expiration">
+          <select
+            value={expiresInDays}
+            onChange={(e) => setExpiresInDays(Number(e.target.value))}
+          >
+            {EXPIRY_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>{opt.label}</option>
+            ))}
+          </select>
+        </Field>
+      </div>
+
+      <fieldset>
+        <legend>Permission scopes</legend>
+        {availableScopes.length === 0 ? (
+          <p className="muted small-text flush">Your account has no permissions available to grant to a token.</p>
+        ) : (
+          <div className="cluster">
+            {availableScopes.map((scope) => (
+              <label key={scope.key} className="cluster-center small-text">
+                <input
+                  type="checkbox"
+                  checked={selectedScopes.includes(scope.key)}
+                  onChange={() => onToggleScope(scope.key)}
+                />
+                <span>{scope.label}</span>
+              </label>
+            ))}
+          </div>
+        )}
+      </fieldset>
+
+      <FormError error={createError} />
+      <div className="form-actions">
+        <BusyButton type="submit" className="btn primary" busy={creating}>
+          {creating ? 'Creating…' : 'Create Token'}
+        </BusyButton>
+      </div>
+    </form>
+  );
+}
+
+interface TokensTableProps {
+  tokens: TokenRecord[];
+  busyId: number | 'all' | null;
+  onRevoke: (token: TokenRecord) => void;
+}
+
+function TokensTable({ tokens, busyId, onRevoke }: TokensTableProps) {
+  return (
+    <div className="table-wrap gap-above-sm">
+      <table>
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Prefix</th>
+            <th>Access</th>
+            <th>Scopes</th>
+            <th>Expires</th>
+            <th>Last used</th>
+            <th>Status</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {tokens.map((token) => (
+            <tr key={token.id}>
+              <td>{token.name}</td>
+              <td><code>{token.token_prefix}…</code></td>
+              <td>{token.access_mode === 'read' ? 'Read-only' : 'Read & write'}</td>
+              <td className="small-text">{token.scopes.join(', ')}</td>
+              <td className="small-text">{token.expires_at ? formatDate(token.expires_at) : '—'}</td>
+              <td className="small-text">{token.last_used_at ? formatDate(token.last_used_at) : 'Never'}</td>
+              <td>
+                <Tag tone={STATUS_TONE[token.status]}>
+                  {token.status === 'active' ? 'Active' : token.status === 'expired' ? 'Expired' : 'Revoked'}
+                </Tag>
+              </td>
+              <td>
+                {token.status === 'active' && (
+                  <BusyButton
+                    type="button"
+                    className="btn sm danger"
+                    busy={busyId === token.id}
+                    aria-label={`Revoke ${token.name}`}
+                    onClick={() => onRevoke(token)}
+                  >
+                    Revoke
+                  </BusyButton>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export default function PersonalAccessTokensCard() {
   const showToast = useToast();
   const [data, setData] = useState<TokensResponse | null>(null);
@@ -118,12 +267,7 @@ export default function PersonalAccessTokensCard() {
     try {
       const res = await api<{ token: TokenRecord; secret: string }>('/api/my-account/tokens', {
         method: 'POST',
-        body: {
-          name: name.trim(),
-          scopes: selectedScopes,
-          access_mode: accessMode,
-          expires_in_days: expiresInDays,
-        },
+        body: { name: name.trim(), scopes: selectedScopes, access_mode: accessMode, expires_in_days: expiresInDays },
       });
       setNewSecret({ name: res.token.name, secret: res.secret });
       setName('');
@@ -190,23 +334,11 @@ export default function PersonalAccessTokensCard() {
         <div className="cluster">
           <Tag tone="warn">Experimental</Tag>
           {activeCount > 0 && (
-            <BusyButton
-              type="button"
-              className="btn sm danger"
-              busy={busyId === 'all'}
-              onClick={() => void handleRevokeAll()}
-            >
+            <BusyButton type="button" className="btn sm danger" busy={busyId === 'all'} onClick={() => void handleRevokeAll()}>
               Revoke All
             </BusyButton>
           )}
-          <button
-            type="button"
-            className="btn sm primary"
-            onClick={() => {
-              setCreateError(null);
-              setShowForm((prev) => !prev);
-            }}
-          >
+          <button type="button" className="btn sm primary" onClick={() => { setCreateError(null); setShowForm((prev) => !prev); }}>
             {showForm ? 'Cancel' : 'Create Token'}
           </button>
         </div>
@@ -214,84 +346,33 @@ export default function PersonalAccessTokensCard() {
 
       {newSecret && (
         <div className="tone-warn box-pad-sm gap-above-sm" role="status" aria-live="polite">
-          <div>
-            <strong>Copy your new token for {newSecret.name}</strong>
-          </div>
+          <div><strong>Copy your new token for {newSecret.name}</strong></div>
           <p className="small-text flush">
             For your security, you will not be able to see this token again after you leave or dismiss this banner.
           </p>
           <div className="cluster-center gap-above-sm">
             <code>{newSecret.secret}</code>
-            <button type="button" className="btn sm" onClick={() => void handleCopy()}>
-              Copy
-            </button>
-            <button type="button" className="btn sm" onClick={() => setNewSecret(null)}>
-              Done
-            </button>
+            <button type="button" className="btn sm" onClick={() => void handleCopy()}>Copy</button>
+            <button type="button" className="btn sm" onClick={() => setNewSecret(null)}>Done</button>
           </div>
         </div>
       )}
 
       {showForm && (
-        <form onSubmit={(e) => void handleCreate(e)} className="form-stack gap-above-sm">
-          <div className="field-row">
-            <Field label="Token name" required hint="Describe what app or script will use this token.">
-              <input
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                maxLength={80}
-                placeholder="e.g. Local CLI or MCP client"
-                required
-              />
-            </Field>
-            <Field label="Access mode" hint="Read-only tokens cannot make changes, even with manage scopes.">
-              <select
-                value={accessMode}
-                onChange={(e) => setAccessMode(e.target.value as 'read' | 'read_write')}
-              >
-                <option value="read">Read-only (recommended)</option>
-                <option value="read_write">Read and write</option>
-              </select>
-            </Field>
-            <Field label="Expiration">
-              <select
-                value={expiresInDays}
-                onChange={(e) => setExpiresInDays(Number(e.target.value))}
-              >
-                {EXPIRY_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>{opt.label}</option>
-                ))}
-              </select>
-            </Field>
-          </div>
-
-          <fieldset>
-            <legend>Permission scopes</legend>
-            {(data?.available_scopes || []).length === 0 ? (
-              <p className="muted small-text flush">Your account has no permissions available to grant to a token.</p>
-            ) : (
-              <div className="cluster">
-                {(data?.available_scopes || []).map((scope) => (
-                  <label key={scope.key} className="cluster-center small-text">
-                    <input
-                      type="checkbox"
-                      checked={selectedScopes.includes(scope.key)}
-                      onChange={() => toggleScope(scope.key)}
-                    />
-                    <span>{scope.label}</span>
-                  </label>
-                ))}
-              </div>
-            )}
-          </fieldset>
-
-          <FormError error={createError} />
-          <div className="form-actions">
-            <BusyButton type="submit" className="btn primary" busy={creating}>
-              {creating ? 'Creating…' : 'Create Token'}
-            </BusyButton>
-          </div>
-        </form>
+        <TokenCreateForm
+          availableScopes={data?.available_scopes || []}
+          name={name}
+          setName={setName}
+          accessMode={accessMode}
+          setAccessMode={setAccessMode}
+          expiresInDays={expiresInDays}
+          setExpiresInDays={setExpiresInDays}
+          selectedScopes={selectedScopes}
+          onToggleScope={toggleScope}
+          creating={creating}
+          createError={createError}
+          onSubmit={(e) => void handleCreate(e)}
+        />
       )}
 
       {loadError && <LoadError message={loadError} onRetry={() => void load()} />}
@@ -301,52 +382,7 @@ export default function PersonalAccessTokensCard() {
       )}
 
       {data && data.tokens.length > 0 && (
-        <div className="table-wrap gap-above-sm">
-          <table>
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th>Prefix</th>
-                <th>Access</th>
-                <th>Scopes</th>
-                <th>Expires</th>
-                <th>Last used</th>
-                <th>Status</th>
-                <th>Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.tokens.map((token) => (
-                <tr key={token.id}>
-                  <td>{token.name}</td>
-                  <td><code>{token.token_prefix}…</code></td>
-                  <td>{token.access_mode === 'read' ? 'Read-only' : 'Read & write'}</td>
-                  <td className="small-text">{token.scopes.join(', ')}</td>
-                  <td className="small-text">{token.expires_at ? formatDate(token.expires_at) : '—'}</td>
-                  <td className="small-text">{token.last_used_at ? formatDate(token.last_used_at) : 'Never'}</td>
-                  <td>
-                    <Tag tone={STATUS_TONE[token.status]}>
-                      {token.status === 'active' ? 'Active' : token.status === 'expired' ? 'Expired' : 'Revoked'}
-                    </Tag>
-                  </td>
-                  <td>
-                    {token.status === 'active' && (
-                      <BusyButton
-                        type="button"
-                        className="btn sm danger"
-                        busy={busyId === token.id}
-                        aria-label={`Revoke ${token.name}`}
-                        onClick={() => void handleRevoke(token)}
-                      >
-                        Revoke
-                      </BusyButton>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <TokensTable tokens={data.tokens} busyId={busyId} onRevoke={(token) => void handleRevoke(token)} />
       )}
     </div>
   );

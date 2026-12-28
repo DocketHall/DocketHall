@@ -392,6 +392,7 @@ permits.compliance_reminders
 permits.compliance_update
 
 [personal_access_tokens]
+token.admin_revoked
 token.created
 token.revoked
 token.revoked_all
