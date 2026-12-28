@@ -496,8 +496,8 @@ def test_a_buyer_is_given_the_payment_page_filled_in_on_screen_and_by_email(anon
     url = listed["payment_url"]
     query = parse_qs(urlsplit(url).query)
     number = order["order_number"]
-    assert [query[k] for k in ("op", "Amount", "Comments", "Email")] == [["abc"], ["40.00"], [number], [email]]
-    assert set(query) == {"op", "Amount", "Comments", "Account", "FirstName", "Email"}
+    assert [query[k] for k in ("op", "Amount", "Comments")] == [["abc"], ["40.00"], [number]]
+    assert set(query) == {"op", "Amount", "Comments", "Account"}
     assert listed["emails_payment_link"] is True
     (body,) = [body for to, _, body in mail() if to == email and url in body]
     # The link carries no name or address, so nobody is told that they are filled in.

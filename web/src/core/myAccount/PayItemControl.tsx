@@ -18,7 +18,7 @@
 import React from 'react';
 import type { AccountData, AccountUser, UnpaidItem } from '../componentTypes.js';
 import BusyButton from '../BusyButton.jsx';
-import { buildPaymentUrl, payerFromUser } from '../paymentUrl.js';
+import { buildPaymentUrl } from '../paymentUrl.js';
 
 /** Online checkout, the city's own payment site, or City Hall. */
 interface PayItemControlProps {
@@ -30,7 +30,7 @@ interface PayItemControlProps {
   handlePayOnline: (item: UnpaidItem) => void;
 }
 
-export default function PayItemControl({ item, data, user, payingKey, handlePayOnline }: PayItemControlProps) {
+export default function PayItemControl({ item, data, payingKey, handlePayOnline }: PayItemControlProps) {
   if (data?.stripe_enabled) {
     return (
     <BusyButton
@@ -49,7 +49,7 @@ export default function PayItemControl({ item, data, user, payingKey, handlePayO
     <a
       className="btn sm primary"
       aria-label={`Pay Online for ${item.label} (opens in new tab)`}
-      href={buildPaymentUrl(data.external_payment_url, item.reference_number, item.amount_cents, payerFromUser(user))}
+      href={buildPaymentUrl(data.external_payment_url, item.reference_number, item.amount_cents)}
       target="_blank"
       rel="noreferrer"
     >
