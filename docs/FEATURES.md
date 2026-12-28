@@ -2,7 +2,7 @@
 
 **[Live Demo](https://demo.dockethall.com/)** · **[Project Website](https://www.dockethall.com/)** · **[Self-Hosting Guide](SELF_HOSTING.md)** · **[Back to README](../README.md)**
 
-DocketHall pairs a WCAG 2.1 AA accessible **Public Services & Records Portal** with a modular **Staff & Council Workspace**. Modules can be enabled or disabled individually under **Administration → Manage Modules** without losing stored data.
+DocketHall pairs a **Public Services & Records Portal** with a modular **Staff & Council Workspace**, both built and tested for WCAG 2.1/2.2 AA and ADA Title II (see [Accessibility Statement](ACCESSIBILITY_STATEMENT.md)). Modules can be enabled or disabled individually under **Administration → Manage Modules** without losing stored data.
 
 ---
 
@@ -81,11 +81,21 @@ End-to-end permitting without third-party add-ons:
 
 ---
 
-## 6. Administration, Security & Data Ownership
+## 6. Accessibility & PDF/UA Tooling
+
+Built for WCAG 2.1/2.2 AA and ADA Title II (28 CFR Part 35, Subpart H), and checked by DocketHall's own automated, browser, VoiceOver, and AI-judge tests. See the [Accessibility Statement](ACCESSIBILITY_STATEMENT.md) for criterion-by-criterion results and known limitations:
+
+- **Accessible-by-Default Interface**: Skip links, arrow-key `role="tablist"` navigation, focus-trapped dialogs with `Escape` dismissal and trigger focus return, keyboard-scrollable data tables, session timeout warnings (**Stay Signed In**), reflow/zoom checks at 320px / 400% zoom, `prefers-reduced-motion` and `forced-colors` CSS support, and live contrast warnings for custom municipal colors in **General & Branding**.
+- **Tagged PDF/UA-1 Generation**: All 20 kinds of platform-generated PDFs (agenda packets, summaries, minutes, the full city code and individual sections, permits, receipts, certificates, violation notices, hearing letters, utility statements, reports, tax rolls, and form submissions) are produced as tagged WeasyPrint PDF/UA-1 output and checked with `veraPDF --flavour ua1` in CI.
+- **Upload Checking & Remediation (`/app/pdf-accessibility`)**: Under the default **strict** publishing rule, PDF, Word, Excel, and PowerPoint files added to meeting packets, notices, the city code, and public records are checked before publishing. Failing files are refused unless an administrator records an audited reason, approves a web version, or marks an older item `archived_exempt`. Staff can audit stored files, triage older documents, create companion web versions with side-by-side preview, and handle public requests for accessible versions.
+- **Published Self-Test Results**: DocketHall publishes its own automated, macOS VoiceOver, and AI-judge test results in the [Accessibility Statement](ACCESSIBILITY_STATEMENT.md) and [Matterhorn Protocol 1.1 results](../e2e/a11y/matterhorn/RESULTS.md). These are DocketHall's own tests on sample data — not an independent third-party audit, a VPAT 2.5 / Accessibility Conformance Report, or PDF/UA certification.
+
+---
+
+## 7. Administration, Security & Data Ownership
 
 - **Manage Modules**: Toggle modules on or off per city without losing data.
 - **Users, Roles & Audit Log**: Role-based access (`admin`, `council_member`, `admin_staff`, `non_admin_staff`, `applicant`, `read_only`) with per-user permission overrides and a full audit trail.
-- **WCAG 2.1 AA Guardrails**: Accessible semantic templates, required alt-text prompts, and built-in PDF accessibility checks.
 - **Full Backup, Offsite S3 & Restore**: Export and restore complete `.zip` archives (PostgreSQL + uploaded documents), or schedule automated S3/SeaweedFS offsite snapshots with downloadable snapshot history.
 
 | Modular Administration | Backup & Restore |
