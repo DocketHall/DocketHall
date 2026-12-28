@@ -166,7 +166,7 @@ interface TokensTableProps {
 
 function TokensTable({ tokens, busyId, onRevoke }: TokensTableProps) {
   return (
-    <div className="table-wrap gap-above-sm">
+    <div className="table-wrap gap-above-sm" role="region" aria-label="Personal access tokens" tabIndex={0}>
       <table>
         <thead>
           <tr>

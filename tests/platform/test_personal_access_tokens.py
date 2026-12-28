@@ -141,6 +141,24 @@ def test_token_status():
     assert tokens.token_status({"revoked_at": None, "expires_at": now + timedelta(days=1)}, now) == "active"
 
 
+def _assert_staff_without_pat_refused(api_client, pool):
+    from app.auth.passwords import hash_password
+
+    with pool.connection() as conn:
+        conn.execute(
+            "INSERT INTO users (username, password_hash, role, is_default_password, email_verified) "
+            "VALUES ('staff_no_pat', %s, 'admin_staff', FALSE, TRUE)",
+            (hash_password("StaffPass123!"),),
+        )
+    api_client.post("/api/logout")
+    assert api_client.post("/api/login", json={"username": "staff_no_pat", "password": "StaffPass123!"}).status_code == 200
+    assert api_client.get("/api/my-account/tokens").status_code == 403
+    assert api_client.post(
+        "/api/my-account/tokens",
+        json={"name": "Nope", "scopes": ["agendas.view"], "access_mode": "read", "expires_in_days": 30},
+    ).status_code == 403
+
+
 @pytest.mark.db
 def test_pat_lifecycle_and_enforcement(api_client, monkeypatch):
     from app.db import pool
@@ -158,21 +176,7 @@ def test_pat_lifecycle_and_enforcement(api_client, monkeypatch):
     assert me.json()["personal_access_tokens_enabled"] is True
 
     # User without tokens.use is refused on self-service list/create
-    from app.auth.passwords import hash_password
-
-    with pool.connection() as conn:
-        conn.execute(
-            "INSERT INTO users (username, password_hash, role, is_default_password, email_verified) "
-            "VALUES ('staff_no_pat', %s, 'admin_staff', FALSE, TRUE)",
-            (hash_password("StaffPass123!"),),
-        )
-    api_client.post("/api/logout")
-    assert api_client.post("/api/login", json={"username": "staff_no_pat", "password": "StaffPass123!"}).status_code == 200
-    assert api_client.get("/api/my-account/tokens").status_code == 403
-    assert api_client.post(
-        "/api/my-account/tokens",
-        json={"name": "Nope", "scopes": ["agendas.view"], "access_mode": "read", "expires_in_days": 30},
-    ).status_code == 403
+    _assert_staff_without_pat_refused(api_client, pool)
 
     # Log back in as admin (holds '*')
     api_client.post("/api/logout")
