@@ -19,6 +19,7 @@ Changing one is in ``document_edits``.
 """
 import hashlib
 import io
+import json
 import os
 import uuid
 
@@ -237,6 +238,7 @@ def generate_document_from_template(
         prefs = load_preferences(conn)
 
     city_name = (prefs.get("city_name") or prefs.get("city_title") or "Municipality").strip()
+    city_name_bare = city_name[8:].strip() if city_name.lower().startswith("city of ") else city_name
     meeting_date_str = str(ag_row["meeting_date"]) if ag_row["meeting_date"] else ""
     rendered_body = (
         raw_body
@@ -247,7 +249,7 @@ def generate_document_from_template(
         .replace("{{effective_date}}", in_words(eff_date or meeting_date_str) or "upon adoption")
         .replace("{{effective_clause}}", f"on {in_words(eff_date)}" if eff_date else "from and after its passage and publication")
         .replace("{{passed_date}}", passed_date(meeting_date_str))
-        .replace("{{city_name_caps}}", city_name.upper())
+        .replace("{{city_name_caps}}", city_name_bare.upper())
     )
 
     pdf_bytes = render_legislative_document_pdf(
@@ -267,6 +269,16 @@ def generate_document_from_template(
     safe_name = f"{slug[:60]}.pdf"
     digest = hashlib.sha256(pdf_bytes).hexdigest()
     object_key = tenant_object_key(f"agendas/{agenda_id}/{item_id}/{uuid.uuid4().hex[:12]}_{safe_name}")
+    source_meta = json.dumps({
+        "doc_kind": body.doc_kind,
+        "doc_number": doc_num,
+        "number_line": f"{body.doc_kind.upper()} NO. {doc_num or 'TBD'}",
+        "title": doc_title,
+        "body": rendered_body,
+        "signatory_primary": body.signatory_primary,
+        "signatory_secondary": body.signatory_secondary,
+        "attested": "Attested",
+    }).encode("utf-8")
     with (
         staged_object(
             document_storage(),
@@ -275,6 +287,14 @@ def generate_document_from_template(
             io.BytesIO(pdf_bytes),
             length=len(pdf_bytes),
             content_type="application/pdf",
+        ),
+        staged_object(
+            document_storage(),
+            document_bucket(),
+            f"{object_key}.source.json",
+            io.BytesIO(source_meta),
+            length=len(source_meta),
+            content_type="application/json",
         ),
         pool.connection() as conn,
         conn.transaction(),

@@ -39,13 +39,14 @@ export default function PacketStage({ agenda, me = null, setAgenda, onPublish }:
             <h2 className="flush-top gap-below-sm">Packet &amp; Publishing</h2>
             <p className="muted flush small-text">
               Review the packet order and check PDF accessibility, then publish the agenda.
-              An attached PDF stays a file of its own: the packet has a page with a link to it.
+              Template-generated documents appear inline in the accessible packet; use Print Full Packet PDF to merge all attached PDFs into one file for printing.
             </p>
           </div>
           <div className="actions">
             {!isAgendaFinalized(agenda) && <button type="button" className="btn sm primary" onClick={onPublish}>Publish Agenda</button>}
             <a className="btn sm" href={`/api/agendas/${agenda.id}/packet.pdf?summary=1`} target="_blank" rel="noreferrer">Summary PDF<span className="sr-only"> (opens in new tab)</span></a>
             <a className="btn sm" href={`/api/agendas/${agenda.id}/packet.pdf`} target="_blank" rel="noreferrer">Full Packet PDF<span className="sr-only"> (opens in new tab)</span></a>
+            <a className="btn sm" href={`/api/agendas/${agenda.id}/packet-print.pdf`} target="_blank" rel="noreferrer">Print Full Packet PDF<span className="sr-only"> (opens in new tab)</span></a>
             <a className="btn sm" href={`/api/agendas/${agenda.id}/packet.pdf?download=1`} target="_blank" rel="noreferrer">Download Packet<span className="sr-only"> (opens in new tab)</span></a>
             <PdfComplianceButton me={me} url={`/api/agendas/${agenda.id}/packet.pdf/compliance`} title="Packet PDF" label="Check Accessibility" className="btn sm" />
           </div>

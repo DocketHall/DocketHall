@@ -39,8 +39,12 @@ from ...render_limits import RenderGate, render_gate
 from ...tenancy import get_current_tenant_slug, tenant_object_key
 from ... import storage
 from .agenda_pdf import build_agenda_packet_pdf, build_minutes_pdf
-from .agenda_pdf.packet_and_minutes import meeting_title
-from .agenda_pdf.packet_and_minutes import PDF_RENDERER_VERSION, resolve_minutes_base_url
+from .agenda_pdf.packet_and_minutes import (
+    PDF_RENDERER_VERSION,
+    meeting_title,
+    merge_packet_with_attachments,
+    resolve_minutes_base_url,
+)
 from .finality import is_council_finalized, named_finalized
 from .helpers import load_agenda, load_preferences, get_agenda_viewer_user, get_staff_user
 from .schema import _SAFE_NAME_RE
@@ -477,6 +481,70 @@ def generate_agenda_pdf(
             )
         prefs = load_preferences(conn)
     return _or_please_wait(request, lambda: _build_packet_response(agenda, prefs, agenda_id, summary, download))
+
+
+def _build_print_packet_response(
+    agenda: dict,
+    prefs: dict,
+    agenda_id: int,
+    download: bool,
+    *,
+    public: bool = False,
+) -> Response:
+    base_bytes = _get_or_render_packet_bytes(agenda, prefs, summary=False, public=public)
+    merged = merge_packet_with_attachments(base_bytes, agenda, _fetch_storage_bytes)
+    filename = named_for(agenda.get("title") or f"agenda-{agenda_id}", "Print Packet")
+    disposition = "attachment" if download else "inline"
+    return Response(
+        content=merged,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'{disposition}; filename="{filename}"',
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "public, max-age=60" if public else "private, no-store",
+        },
+    )
+
+
+@router.get("/public/{agenda_id}/packet-print.pdf", dependencies=[Depends(require_public_card_enabled("agendas"))])
+def generate_public_print_packet_pdf(
+    request: Request,
+    agenda_id: int,
+    download: bool = False,
+):
+    with pool.connection() as conn:
+        agenda = load_agenda(conn, agenda_id)
+        if not agenda:
+            raise HTTPException(status_code=404, detail="Agenda not found")
+        if not is_council_finalized(conn, agenda_id):
+            raise HTTPException(status_code=403, detail="Access restricted to finalized agendas")
+        prefs = load_preferences(conn)
+    return _or_please_wait(
+        request,
+        lambda: _build_print_packet_response(agenda, prefs, agenda_id, download, public=True),
+    )
+
+
+@router.get("/{agenda_id}/packet-print.pdf")
+def generate_print_packet_pdf(
+    request: Request,
+    agenda_id: int,
+    download: bool = False,
+    user: dict = Depends(get_agenda_viewer_user),
+):
+    with pool.connection() as conn:
+        agenda = load_agenda(conn, agenda_id)
+        if not agenda:
+            raise HTTPException(status_code=404, detail="Agenda not found")
+        if not has_permission(user, "agendas.manage") and not is_council_finalized(conn, agenda_id):
+            raise HTTPException(
+                status_code=403, detail="Access restricted to finalized agendas"
+            )
+        prefs = load_preferences(conn)
+    return _or_please_wait(
+        request,
+        lambda: _build_print_packet_response(agenda, prefs, agenda_id, download, public=False),
+    )
 
 
 @router.get("/{agenda_id}/minutes.pdf")
