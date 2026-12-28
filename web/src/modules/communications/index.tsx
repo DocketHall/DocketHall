@@ -22,6 +22,7 @@ const NoticesManagePage = React.lazy(() => import('./notices/NoticesManagePage.j
 const DirectoryManagePage = React.lazy(() => import('./directory/DirectoryManagePage.jsx'));
 const PagesManagePage = React.lazy(() => import('./pages/PagesManagePage.jsx'));
 const FormsManagePage = React.lazy(() => import('./forms/FormsManagePage.jsx'));
+const NewslettersManagePage = React.lazy(() => import('./newsletters/NewslettersManagePage.jsx'));
 
 const matchTab = (prefix: string) => (hash: string) => {
   if (hash === prefix) return {};
@@ -61,7 +62,7 @@ const communicationsModule = {
   id: 'communications',
   menuEntries: { 'blog-admin': 'blog-manage' },
   advancedSections: ['directory-manage/boards'],
-  featurePages: [[/^blog-(manage|admin)(\/|$)/, 'blog']],
+  featurePages: [[/^blog-(manage|admin)(\/|$)/, 'blog'], [/^newsletters-manage(\/|$)/, 'newsletters']],
   prefNavItems: [],
   routes: [
     {
@@ -88,6 +89,11 @@ const communicationsModule = {
       match: matchForms,
       permission: 'forms.manage',
       component: FormsManagePage,
+    },
+    {
+      match: matchTab('newsletters-manage'),
+      permission: 'newsletters.manage',
+      component: NewslettersManagePage,
     },
   ],
 };

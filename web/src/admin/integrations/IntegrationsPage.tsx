@@ -89,7 +89,14 @@ export default function IntegrationsPage({ user = null, initialTab = '' }: Integ
 
       {tab === 'email' && <UnsentMessagesCard />}
 
-      {tab === 'subscribers' && <SubscribersTab subscribers={subscribers} loadError={loadErrors.subscribers} showToast={showToast} />}
+      {tab === 'subscribers' && (
+        <SubscribersTab
+          subscribers={subscribers}
+          loadError={loadErrors.subscribers}
+          showToast={showToast}
+          onReload={() => loadConfig(['subscribers'])}
+        />
+      )}
 
       {tab === 'payments' && <StripePaymentsCard showToast={showToast} />}
       {tab === 'print_mail' && !isManagedLocked && <PrintMailCard showToast={showToast} />}

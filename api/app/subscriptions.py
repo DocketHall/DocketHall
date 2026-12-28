@@ -449,6 +449,9 @@ def list_subscribers(
             "SELECT topic, COUNT(*) AS subscribers FROM public_subscriptions WHERE is_active = TRUE GROUP BY topic"
         ).fetchall()
         total = returned_row(conn.execute("SELECT COUNT(*) FROM public_subscriptions"))[0]
+        user_count = returned_row(conn.execute(
+            "SELECT COUNT(DISTINCT LOWER(BTRIM(email))) FROM users WHERE is_active = TRUE AND BTRIM(email) <> ''"
+        ))[0]
         rows = conn.execute(
             "SELECT id, email, topic, is_active, unsubscribed_at IS NOT NULL AS unsubscribed, created_at "
             "FROM public_subscriptions ORDER BY created_at DESC, id DESC LIMIT %s OFFSET %s",
@@ -473,7 +476,13 @@ def list_subscribers(
         }
         for r in rows
     ]
-    return {"topics": _topic_answers(topics), "counts": counts, "subscribers": subs, "total": int(total)}
+    return {
+        "topics": _topic_answers(topics),
+        "counts": counts,
+        "subscribers": subs,
+        "total": int(total),
+        "user_count": int(user_count),
+    }
 
 
 class BulletinIn(BaseModel):
@@ -486,8 +495,8 @@ class BulletinIn(BaseModel):
 def _bulletin_module(topic: str, user: dict) -> str:
     """The module of a bulletin's topic, after checking that this person may write to its subscribers."""
     mod_id = ""
-    req_perms = ["*"]  # everyone who signed up for anything can be written to only by an administrator
-    if topic != "all":
+    req_perms = ["*"]  # everyone who signed up for anything, or all user accounts, can be written to only by an administrator
+    if topic not in ("all", "users"):
         if topic not in (topics := _topics()):
             raise HTTPException(status_code=400, detail="Invalid subscriber topic")
         mod_id, about = topics[topic]
@@ -499,11 +508,22 @@ def _bulletin_module(topic: str, user: dict) -> str:
     return mod_id
 
 
+def active_user_emails(conn: Conn) -> list[str]:
+    """Distinct email addresses for all active DocketHall user accounts."""
+    rows = conn.execute(
+        "SELECT DISTINCT ON (LOWER(BTRIM(email))) BTRIM(email) AS email FROM users "
+        "WHERE is_active = TRUE AND BTRIM(email) <> '' ORDER BY LOWER(BTRIM(email)), id DESC"
+    ).fetchall()
+    return [r["email"] for r in rows]
+
+
 def _bulletin_recipients(topic: str) -> list[Row]:
     with pool.connection() as conn:
         if not get_smtp_config(conn):
             raise HTTPException(status_code=400, detail="Outgoing SMTP email is not configured/enabled")
-        if topic == "all":
+        if topic == "users":
+            rows = [{"email": em, "token": ""} for em in active_user_emails(conn)]
+        elif topic == "all":
             rows = conn.execute(
                 "SELECT DISTINCT ON (email) email, token FROM public_subscriptions "
                 "WHERE is_active = TRUE ORDER BY email, id DESC"
@@ -514,7 +534,12 @@ def _bulletin_recipients(topic: str) -> list[Row]:
                 (topic,),
             ).fetchall()
     if not rows:
-        raise HTTPException(status_code=400, detail="No active subscribers found for the selected topic")
+        detail = (
+            "No active DocketHall users with an email address found"
+            if topic == "users"
+            else "No active subscribers found for the selected topic"
+        )
+        raise HTTPException(status_code=400, detail=detail)
     return rows
 
 
@@ -529,6 +554,21 @@ def _full_bulletin_link(link: str, base: str) -> str:
 def _queue_bulletin(rows: list[Row], subject: str, message: str, link: str, base: str, topic: str, module_id: str) -> None:
     text = f"{message}\n\nMore details: {link}" if link else message
     with pool.connection() as conn, conn.transaction():
+        if topic == "users":
+            office = city_hall(conn)
+            body = f"{text}\n\n---\nYou received this message because you have an active account with {office}."
+            for reader in rows:
+                email = reader["email"]
+                outbox.enqueue(
+                    conn,
+                    "email",
+                    {"to": [email], "subject": subject, "body": body},
+                    label="subscription:users",
+                    recipient=email,
+                    subject=subject,
+                    module_id=module_id,
+                )
+            return
         _queue_subscriber_emails(conn, rows, base, subject, text, topic=topic, module_id=module_id)
 
 
@@ -544,10 +584,14 @@ def send_email_bulletin(
     mod_id = _bulletin_module(topic, user)
     clean_link = web_address(body.link_path, "link_path", or_page=True)
     rows = _bulletin_recipients(topic)
+    audience_desc = (
+        "everyone with an active DocketHall account"
+        if topic == "users"
+        else ("everyone signed up for any topic" if topic == "all" else f"everyone signed up for {topic_label(topic)}")
+    )
     ask_first(
         "bulletin", f'Send the bulletin "{subj}" to {len(rows)} {"person" if len(rows) == 1 else "people"}?',
-        because=f"It goes to {'everyone signed up for any topic' if topic == 'all' else f'everyone signed up for {topic_label(topic)}'}. "
-                "A sent email cannot be recalled.",
+        because=f"It goes to {audience_desc}. A sent email cannot be recalled.",
         button="Send Bulletin",
     )
 
