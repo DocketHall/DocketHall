@@ -38,7 +38,7 @@ PUBLIC = f"{URL}/reservations/public"
 
 def said(days=30):
     """The day as an email or page words it."""
-    when = date.today() + timedelta(days=days)
+    when = date.fromisoformat(day(days))
     return f"{when.day} {when:%b} {when.year}"
 
 
@@ -665,7 +665,7 @@ def test_a_paid_fee_keeps_the_amount_that_was_received(admin_client, hall):
 
 
 def test_hours_already_begun_today_and_very_short_ones_are_refused(admin_client, anon_client, hall, monkeypatch):
-    today = date.today()
+    today = date.fromisoformat(day(0))
     monkeypatch.setattr("app.modules.reservations.reservation_rules.city_now",
                         lambda *_: datetime(today.year, today.month, today.day, 12, 0))
     monkeypatch.setattr("app.modules.reservations.reservation_requests.city_today", lambda *_: today)

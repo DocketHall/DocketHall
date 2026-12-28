@@ -27,6 +27,7 @@ import pytest
 from tests.support.pdf_files import small_pdf
 from tests.support.payments import sql
 from tests.support.platform import stored
+from tests.support.days import day
 from tests.support.questions import agree
 
 from app.dates import in_words
@@ -280,7 +281,7 @@ def test_applicant_is_emailed_about_results_not_checklist_ticks(admin_client, se
     sent.clear()
     _ok(admin_client.patch(url, json={"notes": "Looks good", "result": "scheduled"}))
     assert not [m for m in sent if m["to"] == ["alex@example.com"]]
-    _ok(admin_client.patch(url, json={"scheduled_date": NEXT_YEAR}))
+    _ok(admin_client.patch(url, json={"scheduled_date": day(365)}))
     _ok(agree(admin_client, "PATCH", url, json={"scheduled_date": "", "result": "passed"}))
     mails = [m for m in sent if m["to"] == ["alex@example.com"]]
     assert len(mails) == 2 and in_words(NEXT_YEAR) in mails[0]["body"] and "passed" in mails[1]["body"]
