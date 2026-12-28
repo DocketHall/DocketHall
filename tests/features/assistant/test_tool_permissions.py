@@ -33,10 +33,12 @@ EVERYONE = []
 # Each tool needs every (module, any of these permissions) pair in its row.
 RULES = [
     ([AGENDAS],
-     "create_agenda add_agenda_item update_agenda_item add_agenda_item_attachment create_todo finalize_agenda list_backlog_todos "
+     "create_agenda add_agenda_item update_agenda_item add_agenda_item_attachment generate_document_from_template create_todo finalize_agenda list_backlog_todos "
      "delete_agenda_item merge_agenda_items update_todo assign_todo_to_agenda decide_council_submission"),
     ([("agendas", ["agendas.manage", "agendas.submit"])],
      "list_council_submissions propose_agenda_item update_council_submission"),
+    ([("agendas", ["agendas.manage", "agendas.submit", "agendas.view"])],
+     "list_document_templates get_document_template"),
     ([("agendas", ["agendas.manage", "agendas.view"])], "list_agendas get_agenda_details"),
     ([("agendas", EVERYONE)], "search_agendas"),
     ([AGENDAS, RECORDS], "archive_item_to_records"),
@@ -98,7 +100,7 @@ CLOSED_IN_DEMO = (
     "create_page update_page update_form create_directory_entry update_directory_entry create_faq update_faq "
     "create_calendar_event update_calendar_event create_facility decide_facility_reservation create_public_record "
     "update_public_record update_foia_request create_code_chapter create_code_section update_code_section "
-    "add_agenda_item_attachment add_contractor_license update_contractor_license"
+    "add_agenda_item_attachment generate_document_from_template add_contractor_license update_contractor_license"
 ).split()
 
 every_rule = pytest.mark.parametrize("needs,tools", [(n, t.split()) for n, t in RULES], ids=[t.split()[0] for _, t in RULES])
