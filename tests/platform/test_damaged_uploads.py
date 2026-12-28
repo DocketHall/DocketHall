@@ -62,6 +62,31 @@ def test_a_small_or_narrow_picture_is_taken(size):
     assert validate_document_upload("a.jpg", picture("JPEG", size), kind=COMPLAINT_FILE) == "image/jpeg"
 
 
+def flat_png(size) -> bytes:
+    """A picture of one colour, which compresses to a few kilobytes however large it is."""
+    out = io.BytesIO()
+    Image.new("1", size).save(out, format="PNG")
+    return out.getvalue()
+
+
+@pytest.mark.parametrize("size", [(10_001, 1), (1, 10_001), (5_001, 5_001)], ids=["too wide", "too tall", "too many pixels"])
+def test_a_small_file_of_a_huge_picture_is_refused_without_being_decoded(size, monkeypatch):
+    raw = flat_png(size)
+    assert len(raw) < 100_000
+
+    def decoded(*_, **__):
+        raise AssertionError("the picture was decoded")
+
+    monkeypatch.setattr(Image.Image, "load", decoded)
+    monkeypatch.setattr(ImageFile.ImageFile, "load", decoded)
+    error = refused("photo.png", raw)
+    assert error.status_code == 400 and "too large" in error.detail
+
+
+def test_a_picture_at_the_limit_is_taken():
+    assert validate_document_upload("photo.png", flat_png((5_000, 5_000)), kind=COMPLAINT_FILE) == "image/png"
+
+
 def test_a_busy_server_says_so_and_does_not_call_the_file_damaged(monkeypatch):
     def busy(*_, **__):
         raise separate_process.PdfJobError("The server is busy with other PDFs.", 503)

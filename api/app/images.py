@@ -20,7 +20,7 @@ import io
 
 from fastapi import HTTPException
 
-from .storage.file_types import WEB_PICTURE
+from .storage.file_types import MAX_IMAGE_DIMENSION, MAX_IMAGE_PIXELS, WEB_PICTURE
 
 
 def detect_safe_image_type(data: bytes) -> tuple[str, str] | None:
@@ -36,10 +36,6 @@ def detect_safe_image_type(data: bytes) -> tuple[str, str] | None:
     if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
         return ("webp", "image/webp")
     return None
-
-
-MAX_IMAGE_PIXELS = 25_000_000
-MAX_IMAGE_DIMENSION = 10_000
 
 
 # How each kind of file is written again, by extension.
