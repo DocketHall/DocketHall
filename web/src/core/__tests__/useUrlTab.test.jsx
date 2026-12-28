@@ -60,6 +60,29 @@ describe('useUrlTab', () => {
     expect(screen.getByTestId('active-tab').textContent).toBe('notifications');
   });
 
+  it('keeps the chosen tab when validTabs is a fresh array on each render', () => {
+    function InlineTabsHarness() {
+      const tabs = [...TABS];
+      const [tab, setTab] = useUrlTab('records-repo', tabs, tabs[0], 'repository');
+      return (
+        <div>
+          <span data-testid="active-tab">{tab}</span>
+          {tabs.map((t) => (
+            <button key={t} type="button" onClick={() => setTab(t)}>
+              {t}
+            </button>
+          ))}
+        </div>
+      );
+    }
+    render(<InlineTabsHarness />);
+    expect(screen.getByTestId('active-tab').textContent).toBe('repository');
+
+    fireEvent.click(screen.getByRole('button', { name: 'add' }));
+    expect(screen.getByTestId('active-tab').textContent).toBe('add');
+    expect(window.location.pathname).toBe('/app/records-repo/add');
+  });
+
   it('supports skipUrl when switching tab for an item-level URL', () => {
     window.history.replaceState(null, '', '/app/records-repo/42');
     function SkipHarness() {
