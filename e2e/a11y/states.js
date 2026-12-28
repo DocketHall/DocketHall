@@ -20,7 +20,7 @@ export const askAboutLateFees = (page) => page.route('**/api/payments/automation
 
 export const STATES = [
   ...pages('public', [
-    '/', '/code', '/blog', '/calendar', '/directory', '/agendas', '/permits', '/records', '/complaints', '/notices',
+    '/', '/codification', '/blog', '/calendar', '/directory', '/agendas', '/permits', '/records', '/complaints', '/notices',
     '/forms', '/pages', '/gallery', '/pay', '/utilities', '/citations', '/transparency', '/assistant', '/help', '/reserve',
     '/pages/accessibility-statement',
   ]),
