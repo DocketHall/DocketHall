@@ -306,7 +306,7 @@ def authenticate_token(request: Request, raw_token: str) -> dict | None:
     scoped_perms = intersect_permissions(user_effective, list(row["scopes"]) if row["scopes"] else [])
     last_used = row["last_used_at"]
     if last_used is None or last_used < datetime.now(UTC) - timedelta(minutes=1):
-        client_ip = request.client.host if getattr(request, "client", None) and request.client.host else ""
+        client_ip = request.client.host if request.client is not None and request.client.host else ""
         _touch_last_used(row["token_id"], client_ip)
     exp_at = row["expires_at"]
     return {
