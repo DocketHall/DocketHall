@@ -578,6 +578,16 @@ def test_an_unpaid_reservation_opens_from_the_account_and_the_email(api_app, ano
     assert any(link in body for to, _, body in mail() if to == "buyer@example.com")
 
 
+def test_an_unverified_account_does_not_see_phone_only_reservations(api_app, admin_client, rack):
+    period, spots = rack
+    ok(admin_client.post(f"{SPOTS}/orders", json={
+        "period_id": period, "spot_ids": [spots[0]], "name": "Phone Buyer", "phone": "651-555-0100",
+        "payment_method": "cash", "application_received": True}), 201)
+    buyer = sign_up(api_app)
+    sql("UPDATE users SET email = 'unverified@example.com', email_verified = FALSE WHERE id = %s", buyer.user["id"])
+    assert ok(buyer.get("/api/my-account/summary"))["spot_orders"] == []
+
+
 def test_staff_see_that_a_season_without_a_shown_map_is_hidden(admin_client, rack):
     period, _ = rack
     shown = lambda: next(p for p in ok(admin_client.get(f"{SPOTS}/periods")) if p["id"] == period)["has_shown_map"]  # noqa: E731
