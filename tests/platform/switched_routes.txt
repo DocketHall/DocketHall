@@ -160,6 +160,15 @@ GET /api/calendar/programs/{program_id}/registrations
 GET /api/calendar/programs/{program_id}/registrations/export
 PATCH /api/calendar/programs/registrations/{reg_id}
 
+[communications.newsletters]
+GET /api/communications/newsletters/audiences
+POST /api/communications/newsletters/send
+GET /api/communications/newsletters/digests
+POST /api/communications/newsletters/digests/build
+PUT /api/communications/newsletters/digests/{issue_id}
+POST /api/communications/newsletters/digests/{issue_id}/test
+POST /api/communications/newsletters/digests/{issue_id}/send
+
 [reservations.reservations]
 GET /api/calendar/reservations/public-lookup
 POST /api/calendar/reservations/public

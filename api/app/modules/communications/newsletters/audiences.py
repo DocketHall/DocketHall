@@ -16,9 +16,9 @@
 """Resolve mailing list members and DocketHall groups (roles, boards, departments)."""
 from __future__ import annotations
 
-from .... import subscriptions
+from .... import newsletter_digests, subscriptions
 from ....registry import get_enabled_module_ids
-from ....rows import Conn, returned_row
+from ....rows import Conn
 
 ROLE_LABELS: dict[str, str] = {
     "admin": "Admins",
@@ -34,13 +34,7 @@ def list_audiences(conn: Conn) -> dict[str, list[dict]]:
     """Return available mailing list audiences and DocketHall groups with recipient counts."""
     enabled = set(get_enabled_module_ids())
     topics = subscriptions._topics()
-    sub_counts_rows = conn.execute(
-        "SELECT topic, COUNT(*) AS n FROM public_subscriptions WHERE is_active = TRUE GROUP BY topic"
-    ).fetchall()
-    sub_counts = {r["topic"]: int(r["n"]) for r in sub_counts_rows}
-    all_subs = int(
-        returned_row(conn.execute("SELECT COUNT(DISTINCT LOWER(BTRIM(email))) FROM public_subscriptions WHERE is_active = TRUE"))[0]
-    )
+    all_subs, sub_counts = newsletter_digests.subscription_audience_counts(conn)
 
     lists: list[dict] = [{"id": "all", "label": "All Active Subscribers", "kind": "list", "count": all_subs}]
     for topic_id, (module_id, topic) in topics.items():
@@ -114,12 +108,6 @@ def audience_label(audience_id: str) -> str:
 
 def _audience_emails(conn: Conn, audience_id: str) -> list[tuple[str, str]]:
     """Return ``(email, unsubscribe_token)`` pairs for a single list or group id."""
-    if audience_id == "all":
-        rows = conn.execute(
-            "SELECT DISTINCT ON (LOWER(BTRIM(email))) BTRIM(email) AS email, token FROM public_subscriptions "
-            "WHERE is_active = TRUE ORDER BY LOWER(BTRIM(email)), id DESC"
-        ).fetchall()
-        return [(r["email"], r["token"]) for r in rows]
     if audience_id == "users":
         return [(em, "") for em in subscriptions.active_user_emails(conn)]
     if audience_id.startswith("role:"):
@@ -146,12 +134,7 @@ def _audience_emails(conn: Conn, audience_id: str) -> list[tuple[str, str]]:
             (dept,),
         ).fetchall()
         return [(r["email"], "") for r in rows]
-    rows = conn.execute(
-        "SELECT BTRIM(email) AS email, token FROM public_subscriptions "
-        "WHERE topic = %s AND is_active = TRUE ORDER BY id",
-        (audience_id,),
-    ).fetchall()
-    return [(r["email"], r["token"]) for r in rows]
+    return newsletter_digests.subscription_emails_for_topic(conn, audience_id)
 
 
 def resolve_recipients(conn: Conn, audience_ids: list[str]) -> list[tuple[str, str]]:

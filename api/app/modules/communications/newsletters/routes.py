@@ -17,7 +17,6 @@
 from __future__ import annotations
 
 from datetime import date
-import json
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -30,7 +29,6 @@ from ....auth.config import require_not_demo_mode
 from ....auth.sessions import require_permission
 from ....bounded_types import RequiredText
 from ....db import pool
-from ....rows import returned_row
 from ....site_settings.contact import city_hall
 from ....site_settings.queries import load_site_settings
 from ....web_addresses import web_address
@@ -134,7 +132,7 @@ def send_to_audiences(
             )
         record_audit(
             user["username"],
-            "newsletter.sent",
+            "subscription.bulletin_sent",
             "public_subscriptions",
             ",".join(selected)[:64],
             f"Sent '{body.subject}' to {counted(len(recipients), 'recipient')} ({labels})",
@@ -146,13 +144,10 @@ def send_to_audiences(
 @router.get("/digests")
 def list_digests(_: dict = Depends(require_permission("newsletters.manage"))):
     with pool.connection() as conn:
-        rows = conn.execute(
-            "SELECT * FROM newsletter_issues ORDER BY window_start DESC, id DESC LIMIT 50"
-        ).fetchall()
-    return {"digests": [newsletter_digests._issue_dict(r) for r in rows]}
+        return {"digests": newsletter_digests.list_digest_rows(conn)}
 
 
-@router.post("/digests/build")
+@router.post("/digests/build", dependencies=[Depends(newsletter_digests._not_in_demo("Creating weekly digest draft"))])
 def build_digest(
     body: DigestCreateIn,
     user: dict = Depends(require_permission("newsletters.manage")),
@@ -165,19 +160,18 @@ def build_digest(
     subject = body.subject.strip() or f"City Announcements and Meetings for {label}"
     sections = body.sections if body.sections is not None else newsletter_digests._default_sections(body.note)
     topic_str = body.topic.strip() or "all"
+    # audit-exempt: delegates to newsletter_digests.create_digest_draft which calls record_audit()
     with pool.connection() as conn, conn.transaction():
-        slug = newsletter_digests._make_slug(conn, body.window_start)
-        row = returned_row(conn.execute(
-            "INSERT INTO newsletter_issues (slug, topic, subject, subtitle, window_start, window_end, sections_json, created_by) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s::jsonb, %s) RETURNING *",
-            (slug, topic_str, subject, subtitle,
-             body.window_start, body.window_end, json.dumps(sections), user["username"]),
-        ))
-        record_audit(
-            user["username"], "subscription.digest_built", "newsletter_issues", str(row["id"]),
-            f"Built digest draft '{slug}'", conn=conn,
+        return newsletter_digests.create_digest_draft(
+            conn,
+            topic=topic_str,
+            subject=subject,
+            subtitle=subtitle,
+            window_start=body.window_start,
+            window_end=body.window_end,
+            sections=sections,
+            username=user["username"],
         )
-    return newsletter_digests._issue_dict(row)
 
 
 @router.put("/digests/{issue_id}")
@@ -187,26 +181,17 @@ def update_digest(
     user: dict = Depends(require_permission("newsletters.manage")),
 ):
     require_not_demo_mode("Updating weekly digest draft")
+    # audit-exempt: delegates to newsletter_digests.update_digest_draft which calls record_audit()
     with pool.connection() as conn, conn.transaction():
-        row = conn.execute("SELECT * FROM newsletter_issues WHERE id = %s FOR UPDATE", (issue_id,)).fetchone()
-        if not row:
-            raise HTTPException(status_code=404, detail="Digest not found")
-        if row["status"] == "sent":
-            raise HTTPException(status_code=400, detail="Sent digests are frozen for the public archive")
-        subject = body.subject.strip() if body.subject is not None else row["subject"]
-        subtitle = body.subtitle.strip() if body.subtitle is not None else row["subtitle"]
-        topic = body.topic.strip() if body.topic is not None else row["topic"]
-        sections = json.dumps(body.sections) if body.sections is not None else json.dumps(row["sections_json"])
-        updated = returned_row(conn.execute(
-            "UPDATE newsletter_issues SET subject = %s, subtitle = %s, topic = %s, sections_json = %s::jsonb, "
-            "updated_at = now() WHERE id = %s RETURNING *",
-            (subject, subtitle, topic, sections, issue_id),
-        ))
-        record_audit(
-            user["username"], "subscription.digest_updated", "newsletter_issues", str(issue_id),
-            f"Updated digest draft '{updated['slug']}'", conn=conn,
+        return newsletter_digests.update_digest_draft(
+            conn,
+            issue_id,
+            subject=body.subject,
+            subtitle=body.subtitle,
+            topic=body.topic,
+            sections=body.sections,
+            username=user["username"],
         )
-    return newsletter_digests._issue_dict(updated)
 
 
 @router.post("/digests/{issue_id}/test")
@@ -220,15 +205,14 @@ def test_digest(
     if not recipient:
         raise HTTPException(status_code=400, detail="Your account has no email address configured")
     with pool.connection() as conn:
-        row = conn.execute("SELECT * FROM newsletter_issues WHERE id = %s", (issue_id,)).fetchone()
-        if not row:
+        issue = newsletter_digests.get_digest_row(conn, issue_id)
+        if not issue:
             raise HTTPException(status_code=404, detail="Digest not found")
         smtp = mail_server.get_smtp_config(conn)
         if not smtp:
             raise HTTPException(status_code=400, detail="Outgoing email is not set up")
         branding = load_site_settings(conn)
     base_url = email_layout.resolve_email_base_url()
-    issue = newsletter_digests._issue_dict(row)
     archive_url = f"{base_url}/api/subscriptions/bulletins/{issue['slug']}"
     html_body = newsletter_digest_layout.render_digest_html(
         subject=issue["subject"], subtitle=issue["subtitle"], sections=issue["sections"],
@@ -254,7 +238,7 @@ def send_digest(
 ):
     require_not_demo_mode("Sending weekly digest")
     with pool.connection() as conn:
-        preview = conn.execute("SELECT subject, topic, status FROM newsletter_issues WHERE id = %s", (issue_id,)).fetchone()
+        preview = newsletter_digests.get_digest_row(conn, issue_id)
         if not preview:
             raise HTTPException(status_code=404, detail="Digest not found")
         if preview["status"] == "sent":
@@ -269,15 +253,14 @@ def send_digest(
         button="Send Digest",
     )
     with pool.connection() as conn, conn.transaction():
-        row = conn.execute("SELECT * FROM newsletter_issues WHERE id = %s FOR UPDATE", (issue_id,)).fetchone()
-        if not row:
+        issue = newsletter_digests.get_digest_row(conn, issue_id, for_update=True)
+        if not issue:
             raise HTTPException(status_code=404, detail="Digest not found")
-        if row["status"] == "sent":
+        if issue["status"] == "sent":
             raise HTTPException(status_code=400, detail="Digest has already been sent")
         if not mail_server.get_smtp_config(conn):
             raise HTTPException(status_code=400, detail="Outgoing email is not set up")
         branding = load_site_settings(conn)
-        issue = newsletter_digests._issue_dict(row)
         base_url = email_layout.resolve_email_base_url()
         archive_url = f"{base_url}/api/subscriptions/bulletins/{issue['slug']}"
         frozen_html = newsletter_digest_layout.render_digest_html(
@@ -319,13 +302,14 @@ def send_digest(
                 subject=issue["subject"],
                 module_id="communications",
             )
-        conn.execute(
-            "UPDATE newsletter_issues SET status = 'sent', sent_at = now(), sent_by = %s, recipient_count = %s, "
-            "rendered_html = %s, rendered_text = %s, updated_at = now() WHERE id = %s",
-            (user["username"], len(subs), frozen_html, frozen_text, issue_id),
-        )
-        record_audit(
-            user["username"], "subscription.digest_sent", "newsletter_issues", str(issue_id),
-            f"Queued digest '{issue['slug']}' for {counted(len(subs), 'recipient')}", conn=conn,
+        # audit-exempt: delegates to newsletter_digests.mark_digest_sent which calls record_audit()
+        newsletter_digests.mark_digest_sent(
+            conn,
+            issue_id,
+            username=user["username"],
+            recipient_count=len(subs),
+            frozen_html=frozen_html,
+            frozen_text=frozen_text,
+            slug=issue["slug"],
         )
     return {"ok": True, "slug": issue["slug"], "recipient_count": len(subs)}

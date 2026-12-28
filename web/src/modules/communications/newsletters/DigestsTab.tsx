@@ -174,14 +174,24 @@ export function DigestsTab({
         <strong className="flush">Create New Digest Draft</strong>
         <AudiencePicker audiences={audiences} selected={digestAudiences} onToggle={(id) => setDigestAudiences((prev) => toggleIn(prev, id))} />
         <div className="row">
-          <Field label="Start Date" required><input type="date" value={windowStart} onChange={(e) => setWindowStart(e.target.value)} /></Field>
-          <Field label="End Date" required><input type="date" value={windowEnd} onChange={(e) => setWindowEnd(e.target.value)} /></Field>
+          <Field label="Start Date" required>
+            <input type="date" value={windowStart} onChange={(e) => setWindowStart(e.target.value)} />
+          </Field>
+          <Field label="End Date" required>
+            <input type="date" value={windowEnd} onChange={(e) => setWindowEnd(e.target.value)} />
+          </Field>
         </div>
         <div className="row">
-          <Field label="Subject (optional)" className="field-main"><input placeholder="Auto-filled from date range if left blank" value={newSubject} onChange={(e) => setNewSubject(e.target.value)} /></Field>
-          <Field label="Subtitle (optional)" className="field-main"><input placeholder="Weekly Announcements & Meetings" value={newSubtitle} onChange={(e) => setNewSubtitle(e.target.value)} /></Field>
+          <Field label="Subject (optional)" className="field-main">
+            <input placeholder="Auto-filled from date range if left blank" value={newSubject} onChange={(e) => setNewSubject(e.target.value)} />
+          </Field>
+          <Field label="Subtitle (optional)" className="field-main">
+            <input placeholder="Weekly Announcements & Meetings" value={newSubtitle} onChange={(e) => setNewSubtitle(e.target.value)} />
+          </Field>
         </div>
-        <Field label="Did You Know? Note (optional)"><textarea rows={2} value={newNote} onChange={(e) => setNewNote(e.target.value)} /></Field>
+        <Field label="Did You Know? Note (optional)">
+          <textarea rows={2} value={newNote} onChange={(e) => setNewNote(e.target.value)} />
+        </Field>
         <div><BusyButton type="submit" className="btn sm primary" busy={busy === 'build'}>{busy === 'build' ? 'Creating…' : 'Create Digest Draft'}</BusyButton></div>
       </form>
 
@@ -216,7 +226,7 @@ export function DigestsTab({
               </div>
               <div className="cluster">
                 {d.status === 'sent' ? (
-                  <a className="btn sm" href={`/api/subscriptions/bulletins/${encodeURIComponent(d.slug)}`} target="_blank" rel="noreferrer">View Archive</a>
+                  <a className="btn sm" href={`/api/subscriptions/bulletins/${encodeURIComponent(d.slug)}`} target="_blank" rel="noreferrer">View Archive<span className="sr-only"> (opens in new tab)</span></a>
                 ) : (
                   <button type="button" className="btn sm" onClick={() => { setEditing(d); setDigestAudiences((d.topic || 'all').split(',').map((x) => x.trim()).filter(Boolean)); }}>
                     Edit Draft
