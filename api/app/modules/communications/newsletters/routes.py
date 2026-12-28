@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from datetime import date
 import json
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -40,7 +41,7 @@ router = APIRouter(prefix="/api/communications/newsletters", tags=["communicatio
 
 
 class GroupSendIn(BaseModel):
-    audiences: list[str] = Field(..., min_length=1, max_length=50)
+    audiences: list[Annotated[str, Field(max_length=200)]] = Field(..., min_length=1, max_length=50)
     subject: RequiredText = Field(..., max_length=200)
     body: RequiredText = Field(..., max_length=10000)
     link_path: str = Field("", max_length=500)
