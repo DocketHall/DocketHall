@@ -209,7 +209,7 @@ def update_digest(
             subject=body.subject,
             subtitle=body.subtitle,
             topic=body.topic,
-            sections=newsletter_digests.section_dicts(body.sections),
+            sections=newsletter_digests.section_dicts(body.sections) if body.sections is not None else None,
             username=user["username"],
         )
 
