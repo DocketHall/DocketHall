@@ -286,7 +286,12 @@ def _touch_last_used(token_id: int, client_ip: str) -> None:
         )
 
 
-def authenticate_token(request: Request, raw_token: str) -> dict | None:
+def authenticate_token(
+    request: Request,
+    raw_token: str,
+    *,
+    enforce_http_method: bool = True,
+) -> dict | None:
     """Validate a Bearer PAT and return a scoped user dict, or None when invalid/disabled."""
     if not tokens_enabled():
         return None
@@ -304,7 +309,7 @@ def authenticate_token(request: Request, raw_token: str) -> dict | None:
         return None
     if _must_change_password(row["username"], bool(row["is_default_password"])):
         raise HTTPException(status_code=403, detail="Choose your own password before using a personal access token.")
-    if row["access_mode"] == "read" and request.method not in READ_METHODS:
+    if enforce_http_method and row["access_mode"] == "read" and request.method not in READ_METHODS:
         raise HTTPException(status_code=403, detail="This personal access token is read-only.")
     explicit = list(row["permissions"]) if row["permissions"] else []
     user_effective = effective_permissions(row["role"], explicit)

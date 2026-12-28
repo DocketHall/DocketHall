@@ -48,7 +48,7 @@ LAYERS = {
         branding branding_models docs docs_models payments sla
     """,
     "app": """
-        ai_assistant audit_routes background backup city_modules main main_models middleware modules
+        ai_assistant audit_routes background backup city_modules main main_models mcp middleware modules
         my_account new_city notifications residency_routes search search_models sign_in sso sso_models sso_oidc startup updates upgrade_check users worker
     """,
 }
