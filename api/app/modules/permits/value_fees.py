@@ -30,6 +30,7 @@ from .fees import (
     remove_superseded_fees,
     sync_permit_fee_totals,
 )
+from .activity import log_activity
 from .doli_ledger import load_ledger_config
 from .loading import load_settings
 from .schema import UNDECIDED_PERMIT_STATUSES
@@ -144,10 +145,24 @@ def add_value_fee(conn: Conn, permit_id: int, fee: ValueFee, username: str) -> N
     add_calculated_fees(conn, permit_id, fee.base_fee, fee.plan_review_fee, fee.basis, fee.plan_review_pct, username)
 
 
-def recharge_after_value_change(conn: Conn, permit_id: int, username: str) -> None:
+def _worked_out_by_someone_else(conn: Conn, permit_id: int, username: str) -> bool:
+    """True when anyone but this person wrote one of the permit's calculated fee lines, as staff do with the calculator."""
+    return bool(
+        conn.execute(
+            "SELECT 1 FROM permit_fee_entries WHERE permit_id = %s AND entry_type = 'fee' "
+            "AND (description LIKE 'Calculated Permit Fee (%%' OR description LIKE 'Plan Review Fee (%%') "
+            "AND recorded_by <> %s LIMIT 1",
+            (permit_id, username),
+        ).fetchone()
+    )
+
+
+def recharge_after_value_change(conn: Conn, permit_id: int, username: str, *, by_staff: bool) -> None:
     """Work the fee out again when the value of an undecided application is corrected.
 
-    A fee staff have adjusted or waived is theirs to change.
+    A fee staff have adjusted or waived is theirs to change. So is one they worked out themselves: when the applicant
+    corrects the value, that fee is kept, and the permit's history asks staff to check it. A surcharge already paid is
+    left as it is.
     """
     row = conn.execute(
         "SELECT p.estimated_value, t.state_surcharge_cents, u.requires_plans FROM permits p "
@@ -159,12 +174,30 @@ def recharge_after_value_change(conn: Conn, permit_id: int, username: str) -> No
         "                AND (e.entry_type IN ('adjustment', 'waiver') OR e.status = 'waived'))",
         (permit_id, VALUATION_MODE, list(UNDECIDED_PERMIT_STATUSES)),
     ).fetchone()
-    fee = _value_fee(conn, row["estimated_value"], bool(row["requires_plans"])) if row else None
-    if row and fee:
-        add_value_fee(conn, permit_id, fee, username)
-        conn.execute(
-            "UPDATE permit_fee_entries SET amount_cents = %s, status = 'unpaid', paid_at = NULL "
-            "WHERE permit_id = %s AND entry_type = 'fee' AND category = 'state_surcharge' AND description = %s",
-            (_surcharge_by_value(conn, row["estimated_value"], int(row["state_surcharge_cents"] or 0)), permit_id, SURCHARGE_DESCRIPTION),
+    if not row:
+        return
+    if not by_staff and _worked_out_by_someone_else(conn, permit_id, username):
+        log_activity(
+            conn, permit_id, "Fee Kept", username,
+            "The estimated value was corrected. Staff worked out the fee, so it was not changed: check whether it should be.",
         )
+        return
+    fee = _value_fee(conn, row["estimated_value"], bool(row["requires_plans"]))
+    if fee:
+        add_value_fee(conn, permit_id, fee, username)
+        surcharge = _surcharge_by_value(conn, row["estimated_value"], int(row["state_surcharge_cents"] or 0))
+        lines = "WHERE permit_id = %s AND entry_type = 'fee' AND category = 'state_surcharge' AND description = %s "
+        conn.execute(
+            "UPDATE permit_fee_entries SET amount_cents = %s " + lines + "AND status = 'unpaid'",
+            (surcharge, permit_id, SURCHARGE_DESCRIPTION),
+        )
+        paid_otherwise = conn.execute(
+            "SELECT 1 FROM permit_fee_entries " + lines + "AND status = 'paid' AND amount_cents <> %s",
+            (permit_id, SURCHARGE_DESCRIPTION, surcharge),
+        ).fetchone()
+        if paid_otherwise:
+            log_activity(
+                conn, permit_id, "Surcharge Kept", username,
+                f"The state surcharge was already paid, so it was not changed. At the corrected value it would be {format_cents(surcharge)}.",
+            )
         sync_permit_fee_totals(conn, permit_id)

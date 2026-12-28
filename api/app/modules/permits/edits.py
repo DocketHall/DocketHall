@@ -233,7 +233,7 @@ def save_permit_fields(conn: Conn, permit_id: int, body: PermitPatchIn, cur: dic
     if email_changed:
         link_counter_applications(conn, permit_id=permit_id)
     if body.estimated_value is not None and body.estimated_value.strip() != cur["estimated_value"]:
-        recharge_after_value_change(conn, permit_id, user["username"])
+        recharge_after_value_change(conn, permit_id, user["username"], by_staff=True)
     _choose_payment_status(conn, permit_id, body, cur, user["username"])
 
 

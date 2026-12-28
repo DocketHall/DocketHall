@@ -184,6 +184,40 @@ def test_the_applicants_own_correction_bills_it_again(admin_client, applicant_cl
     assert changed["fee_amount"] == "$138.86"
 
 
+def test_the_applicants_correction_keeps_a_fee_staff_worked_out(admin_client, applicant_client):
+    permit = apply(applicant_client, choice(admin_client))
+    ok(agree(admin_client, "POST", f"{URL}/{permit['id']}/fees/calculate", json={
+        "valuation_dollars": 20000, "plan_review_pct": 25, "add_to_ledger": True}))
+    worked_out = fee_lines(seen(admin_client, permit))
+    assert ("Calculated Permit Fee (Valuation $20,000)", 32125) in worked_out
+    sql("UPDATE permits SET status = 'needs_info' WHERE id = %s", permit["id"])
+    changed = ok(applicant_client.patch(f"{URL}/{permit['id']}/draft", json={"estimated_value": "$3,000"}))
+    after = seen(admin_client, changed)
+    assert fee_lines(after) == worked_out
+    assert "Fee Kept" in [a["action"] for a in after["activity_log"]]
+
+
+def test_staff_correcting_the_value_works_out_their_own_fee_again(admin_client, applicant_client):
+    permit = apply(applicant_client, choice(admin_client))
+    ok(agree(admin_client, "POST", f"{URL}/{permit['id']}/fees/calculate", json={"valuation_dollars": 20000, "add_to_ledger": True}))
+    changed = edit(admin_client, permit, estimated_value="$3,000")
+    assert dict(fee_lines(changed))["Calculated Permit Fee (Valuation $3,000)"] == 8325
+
+
+def test_a_paid_surcharge_stays_paid_when_the_value_is_corrected(admin_client, applicant_client):
+    permit = apply(applicant_client, choice(admin_client))
+    sql("UPDATE permit_fee_entries SET status = 'paid', paid_at = now() WHERE permit_id = %s AND description = %s",
+        permit["id"], "State Building Permit Surcharge")
+    sql("UPDATE permits SET status = 'needs_info' WHERE id = %s", permit["id"])
+    ok(applicant_client.patch(f"{URL}/{permit['id']}/draft", json={"estimated_value": "$3,000"}))
+    lines = {e["description"]: e for e in seen(admin_client, permit)["fee_entries"] if e["entry_type"] == "fee"}
+    assert lines["Calculated Permit Fee (Valuation $3,000)"]["amount_cents"] == 8325
+    surcharge = lines["State Building Permit Surcharge"]
+    assert (surcharge["amount_cents"], surcharge["status"]) == (400, "paid") and surcharge["paid_at"]
+    (kept,) = [a for a in seen(admin_client, permit)["activity_log"] if a["action"] == "Surcharge Kept"]
+    assert "would be $1.50" in kept["note"]
+
+
 def test_saving_the_same_value_changes_no_fee(admin_client, applicant_client):
     permit = apply(applicant_client, choice(admin_client))
     edit(admin_client, permit, estimated_value="$8,000", applicant_name="Sam")
