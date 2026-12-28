@@ -31,15 +31,17 @@ export function useUrlTab(
   baseSection: string, validTabs: string[], defaultTab: string, initialTab: string | null | undefined = '',
   { guard = true }: { guard?: boolean } = {},
 ): [string, (next: string, options?: { skipUrl?: boolean }) => void] {
+  const validTabsKey = validTabs.join('\0');
   const resolveTab = useCallback(() => {
+    const allowed = validTabsKey ? validTabsKey.split('\0') : [];
     const clean = String(initialTab || '').trim();
-    if (clean && validTabs.includes(clean)) return clean;
+    if (clean && allowed.includes(clean)) return clean;
     if (typeof location !== 'undefined') {
       const m = location.pathname.match(new RegExp(`^/app/${baseSection}/([^/?#]+)`));
-      if (m && validTabs.includes(m[1])) return m[1];
+      if (m && allowed.includes(m[1])) return m[1];
     }
     return defaultTab;
-  }, [baseSection, defaultTab, initialTab, validTabs]);
+  }, [baseSection, defaultTab, initialTab, validTabsKey]);
 
   const [tab, setTabState] = useState(resolveTab);
 
@@ -54,7 +56,8 @@ export function useUrlTab(
 
   const setTab = useCallback(
     (next: string, { skipUrl = false }: { skipUrl?: boolean } = {}) => {
-      if (!validTabs.includes(next)) return;
+      const allowed = validTabsKey ? validTabsKey.split('\0') : [];
+      if (!allowed.includes(next)) return;
       const address = next === defaultTab ? `/app/${baseSection}` : `/app/${baseSection}/${next}`;
       const go = () => {
         setTabState(next);
@@ -74,7 +77,7 @@ export function useUrlTab(
       if (guard) guardNavigation(go, { to: address });
       else go();
     },
-    [baseSection, defaultTab, guard, validTabs],
+    [baseSection, defaultTab, guard, validTabsKey],
   );
 
   return [tab, setTab];
