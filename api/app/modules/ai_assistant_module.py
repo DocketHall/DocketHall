@@ -36,6 +36,9 @@ MODULE = CivicModule(
     tables=schema.TABLES,
     migrations=schema.MIGRATIONS,
     backup_tables=AI_ASSISTANT_BACKUP_TABLES,
+    permissions=[
+        {"key": "tokens.use", "label": "Use Personal Access Tokens"},
+    ],
     features=[
         {
             "key": "public_front_page",

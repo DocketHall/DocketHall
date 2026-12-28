@@ -71,13 +71,17 @@ def test_intersect_permissions_never_escalates_or_returns_wildcard():
 
 
 def test_validate_token_scopes_rejects_empty_wildcard_and_unheld():
-    user = {"permissions": ["agendas.view", "complaints.log"]}
+    user = {"permissions": ["agendas.view", "complaints.log", "tokens.use"]}
     with pytest.raises(HTTPException) as exc:
         tokens.validate_token_scopes(user, [])
     assert exc.value.status_code == 400
 
     with pytest.raises(HTTPException) as exc:
         tokens.validate_token_scopes(user, ["*"])
+    assert exc.value.status_code == 400
+
+    with pytest.raises(HTTPException) as exc:
+        tokens.validate_token_scopes(user, ["tokens.use"])
     assert exc.value.status_code == 400
 
     with pytest.raises(HTTPException) as exc:
@@ -88,6 +92,13 @@ def test_validate_token_scopes_rejects_empty_wildcard_and_unheld():
         "agendas.view",
         "complaints.log",
     ]
+
+
+def test_user_may_use_tokens_requires_permission():
+    assert tokens.user_may_use_tokens({"permissions": []}) is False
+    assert tokens.user_may_use_tokens({"permissions": ["agendas.view"]}) is False
+    assert tokens.user_may_use_tokens({"permissions": ["tokens.use"]}) is True
+    assert tokens.user_may_use_tokens({"permissions": ["*"]}) is True
 
 
 def test_authenticate_token_fails_closed_when_experimental_disabled(monkeypatch):
@@ -140,11 +151,32 @@ def test_pat_lifecycle_and_enforcement(api_client, monkeypatch):
     assert r.status_code == 200
     assert api_client.get("/api/my-account/tokens").status_code == 404
 
-    # Enabled -> visible on /api/me and routes work
+    # Enabled -> visible on /api/me and routes work for admin (holds '*')
     monkeypatch.setenv("ENABLE_EXPERIMENTAL_FEATURES", "true")
     me = api_client.get("/api/me")
     assert me.status_code == 200
     assert me.json()["personal_access_tokens_enabled"] is True
+
+    # User without tokens.use is refused on self-service list/create
+    from app.auth.passwords import hash_password
+
+    with pool.connection() as conn:
+        conn.execute(
+            "INSERT INTO users (username, password_hash, role, is_default_password, email_verified) "
+            "VALUES ('staff_no_pat', %s, 'admin_staff', FALSE, TRUE)",
+            (hash_password("StaffPass123!"),),
+        )
+    api_client.post("/api/logout")
+    assert api_client.post("/api/login", json={"username": "staff_no_pat", "password": "StaffPass123!"}).status_code == 200
+    assert api_client.get("/api/my-account/tokens").status_code == 403
+    assert api_client.post(
+        "/api/my-account/tokens",
+        json={"name": "Nope", "scopes": ["agendas.view"], "access_mode": "read", "expires_in_days": 30},
+    ).status_code == 403
+
+    # Log back in as admin (holds '*')
+    api_client.post("/api/logout")
+    assert api_client.post("/api/login", json={"username": "admin", "password": "admin"}).status_code == 200
 
     # Requires recent reauth to create (fresh login already has reauthenticated_at = now())
     created = api_client.post(
