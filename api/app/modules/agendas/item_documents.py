@@ -32,6 +32,7 @@ from ...ask_first import ask_to_delete
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...dates import in_words, passed_date
+from ...words import words_for
 from ...db import pool
 from ...pdf_accessibility import companions as pdf_companions
 from ...storage import (
@@ -272,7 +273,7 @@ def generate_document_from_template(
     source_meta = json.dumps({
         "doc_kind": body.doc_kind,
         "doc_number": doc_num,
-        "number_line": f"{body.doc_kind.upper()} NO. {doc_num or 'TBD'}",
+        "number_line": f"{words_for('agenda_document', body.doc_kind).upper()} NO. {doc_num or 'TBD'}",
         "title": doc_title,
         "body": rendered_body,
         "signatory_primary": body.signatory_primary,

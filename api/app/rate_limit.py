@@ -227,6 +227,7 @@ _PATTERNS = (
     ("GET", "/api/payments/public/bills/", "/receipt.pdf", "/api/payments/public/bills/receipt.pdf", 30, 60),
     ("GET", "/api/pdf/public/archive/", "/file", "/api/pdf/public/archive/file", 30, 60),
     ("GET", "/api/agendas/public/", "/packet.pdf", "/api/agendas/public/pdf", 20, 60),
+    ("GET", "/api/agendas/public/", "/packet-print.pdf", "/api/agendas/public/pdf", 20, 60),
     ("GET", "/api/agendas/public/", "/minutes.pdf", "/api/agendas/public/pdf", 20, 60),
     ("GET", "/api/agendas/public/", "/live-board", "/api/agendas/public/live-board", 60, 60),
     ("GET", "/api/agendas/public/", "/speakers", "/api/agendas/public/speakers", 60, 60),
