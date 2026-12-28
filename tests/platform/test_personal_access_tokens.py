@@ -27,7 +27,12 @@ from app.auth import sessions, tokens
 from app.auth.config import session_token_hash
 
 
-def _make_request(method: str = "GET", path: str = "/api/me", headers: dict[str, str] | None = None) -> Request:
+def _make_request(
+    method: str = "GET",
+    path: str = "/api/me",
+    headers: dict[str, str] | None = None,
+    client: tuple[str, int] | None = ("127.0.0.1", 12345),
+) -> Request:
     raw_headers = [(k.lower().encode("latin-1"), v.encode("latin-1")) for k, v in (headers or {}).items()]
     scope = {
         "type": "http",
@@ -35,7 +40,7 @@ def _make_request(method: str = "GET", path: str = "/api/me", headers: dict[str,
         "path": path,
         "query_string": b"",
         "headers": raw_headers,
-        "client": ("127.0.0.1", 12345),
+        "client": client,
         "scheme": "http",
     }
     return Request(scope)
@@ -418,10 +423,15 @@ def test_authenticate_token_checks_account_state_and_throttles_last_used(api_cli
     assert tokens.authenticate_token(req, "dh_pat_wrong") is None
     assert tokens.authenticate_token(req, exp_raw) is None
 
-    # First use records client IP
+    # First use records client IP; missing request.client records empty string instead of crashing
     assert tokens.authenticate_token(req, raw) is not None
     with pool.connection() as conn:
         assert conn.execute("SELECT last_used_ip FROM personal_access_tokens WHERE id = %s", (tok["id"],)).fetchone()["last_used_ip"] == "127.0.0.1"
+        conn.execute("UPDATE personal_access_tokens SET last_used_at = NULL, last_used_ip = 'stale' WHERE id = %s", (tok["id"],))
+    no_client_req = _make_request("GET", "/api/me", {"Authorization": f"Bearer {raw}"}, client=None)
+    assert tokens.authenticate_token(no_client_req, raw) is not None
+    with pool.connection() as conn:
+        assert conn.execute("SELECT last_used_ip FROM personal_access_tokens WHERE id = %s", (tok["id"],)).fetchone()["last_used_ip"] == ""
 
     # Within 1 minute (and at the exact 1-minute boundary), last_used_ip is NOT rewritten
     fixed_now = datetime.now(UTC)
