@@ -118,10 +118,20 @@ export default {
         </>
       ),
     },
+    newsletters: {
+      color: 'var(--cd-cyan-600)', bg: 'var(--cd-cyan-50)', border: 'var(--cd-cyan-200)',
+      glyph: (
+        <>
+          <rect x="2" y="4" width="20" height="16" rx="2" />
+          <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+        </>
+      ),
+    },
   },
   sectionIcons: {
     'blog-manage': 'blog', 'notices-manage': 'notices', 'directory-manage': 'directory', 'directory-manage/boards': 'council',
     'directory-manage/faqs': 'audit', 'pages-manage': 'pages', 'forms-manage': 'forms',
+    'newsletters-manage': 'newsletters',
   },
   actionLabels: { forms: 'Forms', blog: 'Blog', notices: 'Notices' },
   tabs: [

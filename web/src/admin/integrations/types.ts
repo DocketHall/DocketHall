@@ -184,39 +184,6 @@ export interface MailchimpImportResult {
   invalid: number;
 }
 
-export interface DigestItem {
-  title?: string;
-  when?: string;
-  location?: string;
-  status?: string;
-  body?: string;
-  url?: string;
-}
-
-export interface DigestSection {
-  kind: 'announcements' | 'events' | 'meetings' | 'note';
-  heading: string;
-  items: DigestItem[];
-}
-
-/** `/api/subscriptions/digests`. */
-export interface DigestIssue {
-  id: number;
-  slug: string;
-  topic: string;
-  subject: string;
-  subtitle: string;
-  window_start: string;
-  window_end: string;
-  sections: DigestSection[];
-  status: 'draft' | 'scheduled' | 'sent';
-  sent_at: string | null;
-  recipient_count: number;
-  created_by: string;
-  sent_by: string;
-  created_at: string;
-}
-
 export interface Webhook {
   id: number;
   name: string;
