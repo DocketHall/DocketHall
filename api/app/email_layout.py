@@ -29,6 +29,7 @@ _URL_RE = re.compile(r"https?://[^\s<>\"']+")
 _AMOUNT_RE = re.compile(r"\$\d[\d,]*(?:\.\d{2})?")
 _REF_RE = re.compile(r"^Reference number:\s*(.+)$", re.IGNORECASE)
 _PAY_HEADING_RE = re.compile(r"^PAY ONLINE NOW$", re.IGNORECASE)
+_OPEN_ONLINE_RE = re.compile(r"^Open it online(\s*\(sign-in required\))?:\s*", re.IGNORECASE)
 _DOCKETHALL_URL = "https://www.dockethall.com"
 
 
@@ -151,8 +152,17 @@ def _extract_block_cta(
 ) -> tuple[str, str, str, bool] | None:
     """Return (label, note, url, used_explicit) when a paragraph carries a CTA link."""
     if explicit_url and explicit_url in block:
-        note = "\n".join(ln for ln in lines if explicit_url not in ln and not _PAY_HEADING_RE.match(ln))
-        return explicit_label, note, explicit_url, True
+        note_lines: list[str] = []
+        for ln in lines:
+            if _PAY_HEADING_RE.match(ln):
+                continue
+            if explicit_url in ln:
+                open_match = _OPEN_ONLINE_RE.match(ln)
+                if open_match and open_match.group(1):
+                    note_lines.append("Sign in required to open this page.")
+                continue
+            note_lines.append(ln)
+        return explicit_label, "\n".join(note_lines), explicit_url, True
     url_match = _URL_RE.search(block)
     if not explicit_url and _PAY_HEADING_RE.match(lines[0]) and url_match:
         safe_url = _safe_http_url(url_match.group(0))

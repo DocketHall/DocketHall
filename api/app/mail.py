@@ -113,18 +113,84 @@ def get_app_base_url(request: Request) -> str:
     return email_base_url() or _local_base_url(request)
 
 
-def _with_link(body: str, link_path: str) -> str:
+_DEFAULT_ACTION_LABELS: tuple[tuple[str, str], ...] = (
+    ("/app#my-permits/", "Open Permit"),
+    ("/app/my-permits/", "Open Permit"),
+    ("/app#permits-review/", "Review Permit"),
+    ("/app/permits-review/", "Review Permit"),
+    ("/app#permits-reports", "View Permit Reports"),
+    ("/app#contractors", "Review Contractor"),
+    ("/app/my-account/contractor", "Manage Contractor Account"),
+    ("/app/my-account", "Open My Account"),
+    ("/app#my-complaints/", "Open Complaint"),
+    ("/app/my-complaints/", "Open Complaint"),
+    ("/app#complaints-manage/work_orders", "View Work Orders"),
+    ("/app#complaints-manage/", "Review Complaint"),
+    ("/app#complaints-manage", "View Complaints"),
+    ("/#complaints/", "View Complaint"),
+    ("/#complaints", "View Complaints"),
+    ("/app#agendas/queue", "Review Agenda Queue"),
+    ("/app#agendas/", "Open Agenda"),
+    ("/app#council", "View Council Submission"),
+    ("/app#citations-manage", "Review Citation"),
+    ("/app#forms-manage", "View Form Submissions"),
+    ("/#forms", "View Forms"),
+    ("/app#notices-manage/", "Open Notice"),
+    ("/#notices/", "View Notice"),
+    ("/app#blog-manage", "Review Blog Comment"),
+    ("/app#calendar-manage/programs", "Manage Programs"),
+    ("/app#calendar-manage", "Review Reservations"),
+    ("/app#spots", "Manage Spots"),
+    ("/app#records-repo/foia", "Review Records Request"),
+    ("/#records/", "View Records Request"),
+    ("/#records", "View Public Records"),
+    ("/app#sla-rules", "View Overdue Items"),
+    ("/app/pdf-accessibility/requests", "View Accessibility Requests"),
+    ("/pay", "View & Pay Online"),
+    ("/#pay", "View & Pay Online"),
+    ("/reserve/", "View Reservation"),
+    ("/directory", "Open Directory"),
+)
+
+
+def _default_action_label(path: str) -> str:
+    """Best-effort CTA button label for a DocketHall link path."""
+    lower = path.lower()
+    for prefix, label in _DEFAULT_ACTION_LABELS:
+        if lower.startswith(prefix):
+            return label
+    return "Open in DocketHall"
+
+
+def _resolve_link_action(
+    body: str,
+    link_path: str,
+    *,
+    action_label: str = "",
+    action_url: str = "",
+) -> tuple[str, str, str]:
+    """Append the plain-text link and derive a default HTML CTA button when possible."""
+    resolved_label = action_label.strip()
+    resolved_url = action_url.strip()
     if not link_path:
-        return body
+        return body, resolved_label, resolved_url
     base = email_base_url()
     if not base:
         logger.error("An email was queued without its link, because APP_BASE_URL is not set")
-        return body
+        return body, resolved_label, resolved_url
     path = link_path if link_path.startswith("/") else f"/{link_path}"
+    full_url = f"{base}{path}"
     # Only the workspace under /app asks who you are; every other page a message links to is public.
     needs_sign_in = path == "/app" or path.startswith(("/app/", "/app#", "/app?"))
     note = " (sign-in required)" if needs_sign_in else ""
-    return f"{body}\n\nOpen it online{note}: {base}{path}"
+    body_with_link = f"{body}\n\nOpen it online{note}: {full_url}"
+    if not resolved_url:
+        resolved_url = full_url
+        if not resolved_label:
+            resolved_label = _default_action_label(path)
+    elif not resolved_label:
+        resolved_label = _default_action_label(path)
+    return body_with_link, resolved_label, resolved_url
 
 
 def _queue_email(
@@ -184,7 +250,9 @@ def send_notification_email(
     just done, so ``actor`` is left out: the username of whoever did it, or "" when nobody signed in did.
     ``not_to`` is the addresses of those who get another message about the same event.
     """
-    body = _with_link(body, link_path)
+    body, action_label, action_url = _resolve_link_action(
+        body, link_path, action_label=action_label, action_url=action_url
+    )
 
     def queue(on: Conn) -> int:
         left_out = {address.strip().lower() for address in (own_address(on, actor), *not_to)}
@@ -224,7 +292,9 @@ def send_direct_email(
     cleaned = [e.strip() for e in to_emails if e and "@" in e]
     if not cleaned:
         return 0
-    body = _with_link(body, link_path)
+    body, action_label, action_url = _resolve_link_action(
+        body, link_path, action_label=action_label, action_url=action_url
+    )
     if conn is not None:
         return _queue_email(
             conn, cleaned, subject, body, label="direct_email", expires_in=expires_in,
