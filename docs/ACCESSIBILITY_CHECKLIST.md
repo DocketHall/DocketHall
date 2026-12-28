@@ -71,7 +71,7 @@ Each of these is rendered dynamically in React via tab selection or direct URL (
 - [x] **Permits Portal (`/permits`):**
   - [x] Skip link → Search Permit Type or Use, Filter By Permit Type, Rows Per Page, Pagination (`Prev`/`Next`), Apply Online links.
   - [x] **Check Permit Status (`PermitLookupCard`):** Enter Permit # or address, submit, verify results table.
-- [x] **Standalone City Code (`/code` — `code.html`):**
+- [x] **City Code (`/codification`, aliased from `/code`):**
   - [x] Skip link → Header links (`Permits Portal`, `Sign In`) → `CodeLibraryViewer` TOC, search, and section reader.
 
 ---
@@ -302,7 +302,7 @@ Automated tools (`axe-core`, Vitest, static checks) catch roughly 30–40% of is
 ### 5.3 Principle 3 — Understandable
 
 - [x] **3.1.1 Language of Page (A) & 3.1.2 Language of Parts (AA):**
-  - [x] `<html lang="...">` is set accurately on `index.html`, `portal.html`, and `code.html`; any inline foreign-language text uses a `lang` attribute.
+  - [x] `<html lang="...">` is set accurately on `index.html` and `app.html`; any inline foreign-language text uses a `lang` attribute.
 - [ ] **3.2.1 On Focus (A) & 3.2.2 On Input (A):**
   - [ ] Focusing an element never triggers unexpected navigation, modal opening, or form submission.
   - [ ] Changing a `<select>`, checkbox, or radio button (e.g., table filters, rows-per-page, Simple/Full mode, Resident/Staff toggle) does not unexpectedly navigate away or submit destructive actions without warning.

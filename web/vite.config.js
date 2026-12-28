@@ -4,7 +4,7 @@ import babel from '@rolldown/plugin-babel';
 import { resolve } from 'path';
 import resolveRenamedToTypeScript from './build-tools/resolveRenamedToTypeScript.js';
 
-const PUBLIC_ENTRY_STEMS = ['src/home', 'src/modules/codification/reader'];
+const PUBLIC_ENTRY_STEMS = ['src/home'];
 // Either extension, so that converting an entry to TypeScript keeps it public.
 const PUBLIC_ENTRIES = new Set(
   PUBLIC_ENTRY_STEMS.flatMap((stem) => ['.jsx', '.tsx'].map((extension) => resolve(__dirname, stem + extension))),
@@ -37,7 +37,7 @@ function trackPublicChunksPlugin() {
       }
     },
     generateBundle(_, bundle) {
-      for (const htmlName of ['index.html', 'code.html']) {
+      for (const htmlName of ['index.html']) {
         const asset = bundle[htmlName];
         if (asset && typeof asset.source === 'string' && asset.source.includes('/assets/app/')) {
           this.error(`Public entrypoint ${htmlName} must not reference auth-gated /assets/app/ chunks`);
@@ -62,7 +62,6 @@ export default defineConfig({
       input: {
         main: resolve(__dirname, 'index.html'),
         app: resolve(__dirname, 'app.html'),
-        code: resolve(__dirname, 'code.html'),
       },
       output: {
         manualChunks(id) {

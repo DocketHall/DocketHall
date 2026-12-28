@@ -133,7 +133,7 @@ export default function CodificationAdminPage({ me, initialTab = '', initialSect
     <section ref={keepRef} id="section-codification-admin">
       <div className="between gap-below">
         <h1 className="flush">City Code Editor</h1>
-        <a href="/code" target="_blank" rel="noreferrer" className="btn sm">Open Public Code Reader<span className="sr-only"> (opens in new tab)</span></a>
+        <a href="/codification" target="_blank" rel="noreferrer" className="btn sm">Open Public Code Reader<span className="sr-only"> (opens in new tab)</span></a>
       </div>
 
       <TabList

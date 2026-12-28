@@ -37,7 +37,6 @@ function scrollToAnchor(anchorId: string) {
 }
 
 interface CodeNavigationOptions {
-  standalone: boolean;
   initialSection: string;
   fullChapters: CodeChapter[];
   sectionById: Map<number, TreeSection>;
@@ -49,7 +48,6 @@ export type CodeNavigation = ReturnType<typeof useCodeNavigation>;
 
 /** Which page of the code is open, what is expanded, and the address that goes with it. */
 export function useCodeNavigation({
-  standalone,
   initialSection,
   fullChapters,
   sectionById,
@@ -69,7 +67,7 @@ export function useCodeNavigation({
   /** Show what the address bar names: a section, a chapter, or the overview. */
   const showFromUrl = useCallback((list: CodeChapter[]) => {
     const params = new URLSearchParams(window.location.search);
-    const target = readTarget(standalone, initialSection, params);
+    const target = readTarget(initialSection, params);
     const hashAnchor = window.location.hash.replace(/^#/, '');
     setInlineAllChildren(false);
     setNotFound(false);
@@ -89,7 +87,7 @@ export function useCodeNavigation({
       return;
     }
 
-    const chTarget = (standalone && (params.get('ch') || '').trim().toLowerCase()) || target;
+    const chTarget = (params.get('ch') || '').trim().toLowerCase() || target;
     const foundCh = findChapter(list, chTarget);
     setActiveSectionId(null);
     setActiveAnchorId('');
@@ -102,24 +100,24 @@ export function useCodeNavigation({
       setViewMode(qRef.current ? 'search' : 'overview');
       setActiveChapterId(null);
     }
-  }, [initialSection, standalone, qRef]);
+  }, [initialSection, qRef]);
 
   // Follow the address once the code has loaded, and again on Back and Forward
   useEffect(() => {
     if (!fullChapters.length) return undefined;
     showFromUrl(fullChapters);
     const onPop = () => {
-      if (!standalone && !window.location.pathname.startsWith('/codification')) return;
+      if (!window.location.pathname.startsWith('/codification')) return;
       showFromUrl(fullChapters);
       setFocusRequest((n) => n + 1);
     };
     return onLocationChange(onPop);
-  }, [fullChapters, showFromUrl, standalone, setFocusRequest]);
+  }, [fullChapters, showFromUrl, setFocusRequest]);
 
   const updateUrl = useCallback(
     (mode: ViewMode, chPrefix?: string, secNum?: string, anchorId: string | null = '') => {
-      pushCodeUrl(standalone, mode, chPrefix, secNum, anchorId);
-    }, [standalone]);
+      pushCodeUrl(mode, chPrefix, secNum, anchorId);
+    }, []);
 
   const openOverview = useCallback(() => {
     setNotFound(false);

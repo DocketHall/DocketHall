@@ -24,7 +24,7 @@ import { loadSignedInUser } from '../../core/signedIn.js';
 import { safeAppRedirectPath } from '../../core/safeUrl.js';
 import { onLocationChange, replaceUrl } from '../../core/router.js';
 import { withModulesOff } from '../../core/siteParts.js';
-import { cardOf, findTab, isPageName, isPublicTabAllowed, parsePublicLocation, publicPath } from './tabs.js';
+import { cardOf, findTab, findTabByAlias, isPageName, isPublicTabAllowed, parsePublicLocation, publicPath } from './tabs.js';
 import type { CatalogState, ModulePageInfo, PublicBranding, PublicFeatures, PublicUser } from '../types.js';
 
 /** What opening the starting page sets. */
@@ -52,6 +52,9 @@ function loadMe(params: URLSearchParams, setMe: (me: PublicUser | null) => void)
 
 function openStartingPage(list: string[], feats: PublicFeatures, { setActiveTab, setActiveItemSlug, setNotFound }: PageSetters) {
   let parsed: { tab: string; slug: string; fromHash: boolean } = parsePublicLocation(location.pathname, location.hash);
+  const wasHash = parsed.fromHash;
+  const aliased = findTabByAlias(parsed.tab);
+  if (aliased) parsed = { tab: aliased.id, slug: parsed.slug, fromHash: true };
   const moved = findTab(parsed.tab)?.movedTo?.(new URLSearchParams(location.search));
   if (moved) parsed = { ...moved, fromHash: true };
   if (isPageName(parsed.tab) && isPublicTabAllowed(parsed.tab, list, feats, parsed.slug)) {
@@ -60,7 +63,8 @@ function openStartingPage(list: string[], feats: PublicFeatures, { setActiveTab,
     if (parsed.fromHash) {
       const cleanUrl = publicPath(parsed.tab, parsed.slug);
       // Keep the query string: Stripe returns with ?payment=success&session_id=…
-      replaceUrl(`${cleanUrl}${location.search || ''}`);
+      // Keep the hash only when redirecting a path (not an old #tab hash link).
+      replaceUrl(`${cleanUrl}${location.search || ''}${wasHash ? '' : location.hash || ''}`);
     }
   } else {
     setActiveTab('overview');

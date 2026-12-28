@@ -65,13 +65,12 @@ function neighbours(ordered: TreeSection[], activeSection: TreeSection | null | 
 
 interface CodeLibraryViewerProps {
   branding?: { city_title?: string };
-  standalone?: boolean;
   initialSection?: string;
   me?: { email?: string } | null;
 }
 
-export default function CodeLibraryViewer({ branding = {}, standalone = false, initialSection = '', me = null }: CodeLibraryViewerProps) {
-  const ReaderHeading: 'h1' | 'h2' = standalone ? 'h1' : 'h2';
+export default function CodeLibraryViewer({ branding = {}, initialSection = '', me = null }: CodeLibraryViewerProps) {
+  const ReaderHeading: 'h1' | 'h2' = 'h2';
   const [sidebarOpen, setSidebarOpen] = useState(() => (
     typeof window !== 'undefined' ? window.innerWidth >= 860 : true
   ));
@@ -92,7 +91,6 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
     subsectionTocCache,
   } = useCodeTree();
   const nav = useCodeNavigation({
-    standalone,
     initialSection,
     fullChapters,
     sectionById,
@@ -127,7 +125,6 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
         totalNodeCount={totalNodeCount}
         q={q}
         setQ={setQ}
-        standalone={standalone}
       />
 
       {/* Main Split Workspace */}

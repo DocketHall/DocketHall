@@ -29,6 +29,8 @@ const SHARED_PAGES: Record<string, { heading: string; opensItems?: boolean }> = 
 
 export const findTab = (tabId: string) => PUBLIC_TABS.find((t) => t.id === tabId);
 
+export const findTabByAlias = (tabId: string) => PUBLIC_TABS.find((t) => t.aliases?.includes(tabId));
+
 /** The address of a public page, or of one thing on it. */
 export function publicPath(tabId: string, slug = '') {
   if (tabId === 'overview') return '/';

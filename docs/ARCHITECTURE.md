@@ -20,7 +20,7 @@ The product is DocketHall. `civicdesk` is its old name and is still used in sett
 
 ## A request
 
-nginx serves three HTML entry points: `web/index.html` (public site, `home.jsx`), `web/code.html` (City Code reader, `modules/codification/reader.jsx`) and `web/app.html` (signed-in workspace, `main.jsx`, `core/CoreShell.jsx` and the screens in `admin/`). It asks the API whether there is a session before it serves the workspace.
+nginx serves two HTML entry points: `web/index.html` (public site, `home.jsx`, including the City Code reader) and `web/app.html` (signed-in workspace, `main.jsx`, `core/CoreShell.jsx` and the screens in `admin/`). It asks the API whether there is a session before it serves the workspace.
 
 An API request then passes, in this order (`api/app/main.py`):
 
@@ -70,7 +70,7 @@ mypy finds a misspelt field or key. The server does not start when a module cont
 
 A module with `city_only=True` is made for particular cities. No other city has it or sees it on its Modules screen; `python -m app.city_modules give <module> --city <slug>` hands it out ([how](SELF_HOSTING.md#modules-made-for-one-city)). A city has it when `core_modules` has a row for it, so the choice is in the city's backups. Its tables exist in every city, empty where it is not used, so that every city's database has the same shape.
 
-In the web app, `web/src/core/registry.js` finds `web/src/modules/<name>/index.jsx` the same way and loads it when the server lists that module. The file has the module's routes and the permission each needs. Nothing outside a module's folder imports from it, so the web app still builds when the folder is deleted; shared code finds what modules supply with `import.meta.glob`. ESLint enforces it (`web/eslint-rules/moduleFolders.js`). The two exceptions are in `web/eslint.config.js`: Licensing uses pages of Permits, and Reservations uses pages of Calendar. The build also needs `modules/codification/`, which has the City Code reader that `web/code.html` starts. Code that several modules use belongs in `core/`, or in `public/` if only residents' pages use it.
+In the web app, `web/src/core/registry.js` finds `web/src/modules/<name>/index.jsx` the same way and loads it when the server lists that module. The file has the module's routes and the permission each needs. Nothing outside a module's folder imports from it, so the web app still builds when the folder is deleted; shared code finds what modules supply with `import.meta.glob`. ESLint enforces it (`web/eslint-rules/moduleFolders.js`). The two exceptions are in `web/eslint.config.js`: Licensing uses pages of Permits, and Reservations uses pages of Calendar. Code that several modules use belongs in `core/`, or in `public/` if only residents' pages use it.
 
 The rest of `web/src/` is in three folders:
 

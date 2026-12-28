@@ -279,7 +279,7 @@ export function MarkdownMessage({ text, allowStaffLinks = false, outsideSites = 
         const safeHref = normalizeSafeHref(href);
         if (!safeHref) return <>{children}</>;
         if (!mayLinkTo(safeHref, outsideSites)) return <AddressAsText href={safeHref}>{children}</AddressAsText>;
-        const newTab = isExternalHttpUrl(safeHref) || safeHref.startsWith('/code');
+        const newTab = isExternalHttpUrl(safeHref) || safeHref.startsWith('/code') || safeHref.startsWith('/codification');
         const host = outsideHost(safeHref, textOf(children));
         return (
           <a

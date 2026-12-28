@@ -48,49 +48,53 @@ async function goTo(url) {
 }
 
 describe('public City Code reader', () => {
-  it.each([
-    ['standalone', true, '/code', '/code?sec=101', '/code?ch=1XX'],
-    ['site tab', false, '/codification', '/codification/101', '/codification/1XX'],
-  ])('follows Back and Forward (%s)', async (_name, standalone, home, sectionUrl, chapterUrl) => {
-    window.history.replaceState(null, '', sectionUrl);
-    render(<CodeLibraryViewer standalone={standalone} />);
+  it('follows Back and Forward', async () => {
+    window.history.replaceState(null, '', '/codification/101');
+    render(<CodeLibraryViewer />);
     await sectionHeading('101');
-    await goTo(chapterUrl);
+    await goTo('/codification/1XX');
     await waitFor(() => expect(screen.getByRole('heading', { name: 'General' })).toHaveFocus());
-    await goTo(home);
+    await goTo('/codification');
     expect(await screen.findByRole('heading', { name: 'Municipal Code of Ordinances' })).toBeInTheDocument();
-    await goTo(sectionUrl);
+    await goTo('/codification/101');
     await sectionHeading('101');
   });
 
   it.each([
-    [true, '/code/999'], [true, '/code?sec=999'], [true, '/code?ch=999'], [false, '/codification/999'],
-  ])('says that what the address names was not found (standalone %s, %s)', async (standalone, url) => {
+    '/codification/999', '/codification?sec=999', '/codification?ch=999',
+  ])('says that what the address names was not found (%s)', async (url) => {
     window.history.replaceState(null, '', url);
-    render(<CodeLibraryViewer standalone={standalone} />);
+    render(<CodeLibraryViewer />);
     expect(await screen.findByText('That part of the City Code was not found.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /§ 101 Purpose/ }));
     await sectionHeading('101');
-    expect(window.location.pathname + window.location.search).toBe(standalone ? '/code?sec=101' : '/codification/101');
+    expect(window.location.pathname).toBe('/codification/101');
     fireEvent.click(screen.getAllByRole('button', { name: /Code/ })[0]);
     expect(screen.queryByText(/was not found/)).toBeNull();
   });
 
-  it('opens a section named after /code/', async () => {
-    window.history.replaceState(null, '', '/code/101');
-    render(<CodeLibraryViewer standalone />);
-    await sectionHeading('101');
+  it.each([
+    ['one section via ?sec=', '/codification?sec=101'],
+    ['one chapter via ?ch=', '/codification?ch=1XX'],
+  ])('opens %s', async (_name, url) => {
+    window.history.replaceState(null, '', url);
+    render(<CodeLibraryViewer />);
+    if (url.includes('sec=101')) {
+      await sectionHeading('101');
+    } else {
+      await screen.findByRole('heading', { name: 'General' });
+    }
   });
 
   it.each([
-    ['one section', '/code?sec=102'],
-    ['the whole chapter', '/code?ch=1XX'],
+    ['one section', '/codification?sec=102'],
+    ['the whole chapter', '/codification?ch=1XX'],
   ])('marks text that is not in effect yet (%s)', async (_view, url) => {
     const [first, second] = chapters[0].sections;
     Object.assign(first, { effective_date: '2020-01-02' });
     Object.assign(second, { effective_date: '2099-01-02' });
     window.history.replaceState(null, '', url);
-    render(<CodeLibraryViewer standalone />);
+    render(<CodeLibraryViewer />);
     expect(await screen.findByText('Not in effect yet.')).toBeInTheDocument();
     expect(screen.getAllByText('Not in effect yet.')).toHaveLength(1);
     delete first.effective_date;
@@ -98,38 +102,38 @@ describe('public City Code reader', () => {
   });
 
   it('moves focus to the heading of an opened section', async () => {
-    window.history.replaceState(null, '', '/code?sec=101');
-    render(<CodeLibraryViewer standalone />);
+    window.history.replaceState(null, '', '/codification/101');
+    render(<CodeLibraryViewer />);
     await sectionHeading('101');
     fireEvent.click(screen.getByRole('button', { name: /Sec\. 102: Penalty/ }));
     const opened = await sectionHeading('102');
     await waitFor(() => expect(opened).toHaveFocus());
-    expect(window.location.search).toBe('?sec=102');
+    expect(window.location.pathname).toBe('/codification/102');
   });
 
   it('fills in the contact details of someone whose sign-in is found after the page opens', async () => {
-    window.history.replaceState(null, '', '/code?sec=101');
-    const { rerender } = render(<CodeLibraryViewer standalone />);
+    window.history.replaceState(null, '', '/codification/101');
+    const { rerender } = render(<CodeLibraryViewer />);
     await sectionHeading('101');
-    rerender(<CodeLibraryViewer standalone me={{ email: 'pat@example.org' }} />);
+    rerender(<CodeLibraryViewer me={{ email: 'pat@example.org' }} />);
     fireEvent.click(screen.getByRole('button', { name: /accessible version of City Code Section 101/ }));
     expect(await screen.findByLabelText(/^Email/)).toHaveValue('pat@example.org');
   });
 
   it('leads to the document archive only for a section whose PDF is archived', async () => {
-    window.history.replaceState(null, '', '/code?sec=102');
-    render(<CodeLibraryViewer standalone />);
+    window.history.replaceState(null, '', '/codification/102');
+    render(<CodeLibraryViewer />);
     const [link] = await screen.findAllByRole('link', { name: /PDF in the document archive/ });
     expect(link).toHaveTextContent('for Section 102');
     expect(link).toHaveAttribute('href', '/entry-12');
-    await goTo('/code?sec=101');
+    await goTo('/codification/101');
     await sectionHeading('101');
     expect(screen.queryByRole('link', { name: /in the document archive/ })).toBeNull();
   });
 
   it('says the code could not be loaded, and retries', async () => {
     codeOk = false;
-    render(<CodeLibraryViewer standalone />);
+    render(<CodeLibraryViewer />);
     expect(await screen.findByRole('alert')).toHaveTextContent('could not be loaded');
     expect(screen.queryByText(/No published code chapters/)).toBeNull();
     codeOk = true;
@@ -139,7 +143,7 @@ describe('public City Code reader', () => {
   });
 
   it('does not report a failed search as no matches', async () => {
-    render(<CodeLibraryViewer standalone />);
+    render(<CodeLibraryViewer />);
     await screen.findAllByRole('button', { name: /General/ });
     codeOk = false;
     fireEvent.change(screen.getByLabelText('Search City Code'), { target: { value: 'fence' } });

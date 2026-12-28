@@ -54,6 +54,8 @@ export interface PublicTab {
   opensAlways?: boolean;
   /** Other text for the switches that are on. */
   wording?: (features: JsonAnswer) => object | null;
+  /** Old path names that open this page, e.g. `/code` for `/codification`. */
+  aliases?: string[];
   /** Where an old address leads. */
   movedTo?: (search: URLSearchParams) => { tab: string; slug: string } | null;
   /** It opens one thing by its address, `/<id>/<thing>`. Without this, such an address is not found. */

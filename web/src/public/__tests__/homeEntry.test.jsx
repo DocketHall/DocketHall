@@ -282,4 +282,15 @@ describe('public entry page', () => {
     await waitFor(() => expect(document.title).toContain('Testville'));
     expect(dialog.contains(document.activeElement)).toBe(true);
   });
+
+  it.each([
+    ['/code', '/codification'],
+    ['/code/101', '/codification/101'],
+    ['/code?sec=101#sub-a', '/codification?sec=101#sub-a'],
+    ['/code?ch=1XX', '/codification?ch=1XX'],
+  ])('opens %s on the City Code page as %s', async (from, expected) => {
+    modules = () => jsonResponse({ enabled: ['codification'], features: {} });
+    await openHome(from);
+    await waitFor(() => expect(location.pathname + location.search + location.hash).toBe(expected));
+  });
 });
