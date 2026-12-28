@@ -33,11 +33,11 @@ from .backlog import add_to_backlog, assign_backlog_item_to_agenda, change_backl
 from .council_submissions import (
     CouncilSubmissionIn, CouncilSubmissionPatch, create_council_submission, update_council_submission,
 )
-from .item_documents import create_text_document
+from .item_documents import create_text_document, generate_document_from_template
 from .item_filing import ArchiveToRecordsIn, archive_agenda_item_to_records
 from .item_updates import change_item
 from .items import delete_item
-from .models import AgendaIn, BacklogItemIn, BacklogItemPatch, ItemIn, ItemPatch, TextDocIn
+from .models import AgendaIn, BacklogItemIn, BacklogItemPatch, GenerateDocIn, ItemIn, ItemPatch, TextDocIn
 from .publishing import finalize_agenda
 from .routes import create_agenda
 from .services import add_item_to_agenda, merge_items
@@ -470,4 +470,27 @@ def get_document_template_tool(call: ToolCall) -> ToolResult:
             },
         },
         None,
+    )
+
+
+def generate_document_from_template_tool(args: dict, user: dict) -> ToolResult:
+    agenda_id = int(args["agenda_id"])
+    item_id = int(args["item_id"])
+    title = text_arg(args, "title")
+    doc_kind = text_arg(args, "doc_kind", "resolution").lower()
+    doc_number = text_arg(args, "doc_number")
+    body = GenerateDocIn.model_validate({
+        "doc_kind": doc_kind,
+        "doc_number": doc_number,
+        "title": title,
+        "body": text_arg(args, "body"),
+        "effective_date": text_arg(args, "effective_date"),
+        "signatory_primary": text_arg(args, "signatory_primary", "Mayor"),
+        "signatory_secondary": text_arg(args, "signatory_secondary", "City Clerk"),
+    })
+    generate_document_from_template(agenda_id, item_id, body, user)
+    label = f"{doc_number} — {title}" if doc_number else title
+    return (
+        {"ok": True, "agenda_id": agenda_id, "item_id": item_id, "doc_kind": doc_kind, "title": label},
+        {"summary": f"Generated {doc_kind} PDF '{label}' on agenda #{agenda_id}", "route": f"/app/agendas/{agenda_id}"},
     )

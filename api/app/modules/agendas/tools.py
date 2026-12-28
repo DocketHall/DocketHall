@@ -409,4 +409,32 @@ TOOLS: list[AssistantTool] = [
         },
         changes_data=False,
     ),
+    AssistantTool(
+        name="generate_document_from_template",
+        description=(
+            "Render a formatted legislative PDF (resolution, ordinance, proclamation, or memo) from template text "
+            "and attach it to an in-progress agenda item. Parses [center], [title], **bold**, and {{doc_number}} / "
+            "{{city_name}} / {{city_name_caps}} / {{passed_date}} / {{effective_clause}} placeholders and adds "
+            "signature lines automatically."
+        ),
+        action=rest_action("generate_document_from_template", handlers.generate_document_from_template_tool),
+        permissions=("agendas.manage",),
+        parameters={
+            "type": "OBJECT",
+            "properties": {
+                "agenda_id": {"type": "INTEGER", "description": "In-progress agenda ID"},
+                "item_id": {"type": "INTEGER", "description": "Agenda item ID on that agenda"},
+                "doc_kind": {"type": "STRING", "description": "One of: 'resolution', 'ordinance', 'proclamation', 'memo' (default 'resolution')"},
+                "doc_number": {"type": "STRING", "description": "Optional document number (e.g. '2027-01')"},
+                "title": {"type": "STRING", "description": "Document title"},
+                "body": {"type": "STRING", "description": "Template body text (from get_document_template, filled in)"},
+                "effective_date": {"type": "STRING", "description": "Optional effective date YYYY-MM-DD"},
+                "signatory_primary": {"type": "STRING", "description": "Primary signatory title (default 'Mayor')"},
+                "signatory_secondary": {"type": "STRING", "description": "Secondary signatory title (default 'City Clerk')"},
+            },
+            "required": ["agenda_id", "item_id", "title", "body"],
+        },
+        title=lambda a: f"Generate {a.get('doc_kind') or 'resolution'} PDF '{a.get('title', '')}' on agenda #{a.get('agenda_id', '')}",
+        defaults={"doc_kind": "resolution", "signatory_primary": "Mayor", "signatory_secondary": "City Clerk"},
+    ),
 ]
