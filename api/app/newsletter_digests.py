@@ -556,6 +556,12 @@ def view_digest_archive(slug: str):
     return HTMLResponse(content=row["rendered_html"])
 
 
+IMPORT_CONSENT_NEEDED = (
+    "Confirm that everyone in the file agreed to get these emails. "
+    "Imported addresses are not sent a confirmation email."
+)
+
+
 def _import_subscribers(parsed: dict, clean_topic: str, *, dry_run: bool, username: str) -> dict:
     with pool.connection() as conn, conn.transaction():
         to_add, already = subscriptions.import_subscribers(
@@ -577,14 +583,21 @@ async def import_mailchimp_csv(
     file: UploadFile = File(...),
     topic: str = Form("announcements", max_length=64),
     dry_run: bool = Form(True),
+    consent_confirmed: bool = Form(False),
     user: dict = Depends(require_admin),
 ):
     require_not_demo_mode("Importing subscribers")
     if not dry_run:
+        # Imported addresses skip the confirmation email that people who sign up themselves must answer.
+        if not consent_confirmed:
+            raise HTTPException(status_code=400, detail=IMPORT_CONSENT_NEEDED)
         ask_first(
             "import_subscribers",
             f'Import subscribers into "{topic.strip() or "announcements"}"?',
-            because="Imported addresses will start receiving emails for this topic immediately.",
+            because=(
+                "Imported addresses are added as active subscribers without a confirmation email, "
+                "and start receiving emails for this topic immediately."
+            ),
             button="Import Subscribers",
         )
     raw = await read_upload(file, file_types.SPREADSHEET)

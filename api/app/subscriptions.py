@@ -582,5 +582,5 @@ def import_subscribers(conn: Conn, topic: str, emails: list[str], *, dry_run: bo
     if not dry_run and to_add:
         for em in to_add:
             conn.execute("INSERT INTO public_subscriptions (email, topic, token, is_active) VALUES (%s, %s, %s, TRUE) ON CONFLICT (email, topic) DO NOTHING", (em, topic, secrets.token_urlsafe(24)))
-        record_audit(username, "subscription.csv_imported", "public_subscriptions", topic, f"Imported {counted(len(to_add), 'subscriber')} to '{topic}'", conn=conn)
+        record_audit(username, "subscription.csv_imported", "public_subscriptions", topic, f"Imported {counted(len(to_add), 'subscriber')} to '{topic}' without confirmation emails, after confirming they agreed", conn=conn)
     return len(to_add), len(emails) - len(to_add)

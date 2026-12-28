@@ -329,3 +329,22 @@ def test_each_person_may_send_five_emails_in_ten_minutes(admin_client, sent, mon
         assert agree(clerk, "POST", SEND, json=email("notices")).status_code == 200  # counted for each person
     finally:
         rate_limit.rate_limiter.reset()
+
+
+def test_importing_subscribers_needs_their_agreement_confirmed(admin_client):
+    from app.newsletter_digests import IMPORT_CONSENT_NEEDED
+
+    sql("INSERT INTO public_subscriptions (email, topic, token, is_active) VALUES ('gone@example.com', 'notices', 'tok-gone', FALSE)")
+    csv = b"Email Address,Status\nnew@example.com,subscribed\ngone@example.com,subscribed\n"
+
+    def send(**form):
+        return agree(admin_client, "POST", "/api/subscriptions/import-csv",
+                     files={"file": ("audience.csv", csv, "text/csv")}, data={"topic": "notices", **form})
+
+    assert ok(send())["new"] == 1  # a preview needs no confirmation and saves nothing
+    refused = send(dry_run="false")
+    assert refused.status_code == 400 and refused.json()["detail"] == IMPORT_CONSENT_NEEDED
+    assert sql("SELECT count(*) FROM public_subscriptions WHERE email = 'new@example.com'") == (0,)
+    ok(send(dry_run="false", consent_confirmed="true"))
+    assert sql("SELECT is_active FROM public_subscriptions WHERE email = 'new@example.com'") == (True,)
+    assert sql("SELECT is_active FROM public_subscriptions WHERE email = 'gone@example.com'") == (False,)  # stays unsubscribed

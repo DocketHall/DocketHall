@@ -36,6 +36,14 @@ Staff can email the mailing list of a module they manage, such as News, Notices 
 4. Select **Send Test Email** to preview the message in your own inbox.
 5. Select **Send Digest** and confirm the recipient count.
 
+### Import subscribers from Mailchimp
+
+1. Open the **Import CSV** tab and choose the topic and the Mailchimp export CSV.
+2. Select **Preview CSV Import** to see how many addresses would be added.
+3. Check the box to confirm that everyone in the file agreed to get these emails, then select **Import Subscribers**.
+
+Imported addresses become active subscribers right away. Unlike people who sign up on the website, they are not sent a confirmation email first. Someone who already unsubscribed from the topic is not added back.
+
 ## What happens next
 
 Messages are queued for delivery. Sent weekly digests are saved and linked with **View Archive**, a public page that subscribers can open in their browser. A digest sent only to DocketHall groups is for staff, so it is not published to the public archive and its emails have no browser link.
