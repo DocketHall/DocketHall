@@ -31,7 +31,7 @@ from .config import _must_change_password, session_token_hash
 from .roles import ROLE_PRESET_PERMISSIONS, effective_permissions, has_permission
 
 TOKEN_PREFIX = "dh_pat_"  # noqa: S105 - token format prefix, not a secret
-TOKEN_USE_PERMISSION = "tokens.use"
+TOKEN_USE_PERMISSION = "tokens.use"  # noqa: S105 - permission key, not a secret
 MCP_USE_PERMISSION = "mcp.use"  # noqa: S105 - permission key, not a secret
 TOKEN_DISPLAY_PREFIX_LEN = 14
 MAX_ACTIVE_TOKENS_PER_USER = 10
