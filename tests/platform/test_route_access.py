@@ -32,6 +32,7 @@ HELP = f"State who may use it in {TABLE.name}"
 # Refusals that are about what was sent or which features are on, not about who is asking.
 OTHER_REASONS = ("Invalid password", "Invalid username", "Public AI Assistant", "Print & Mail", "Invalid or expired confirmation")
 FILLS_THE_SITE = "POST /api/backup/seed-demo"  # asked only by those it refuses; its own tests run it
+BEARER_ONLY = {"POST /api/mcp"}  # accepts only Bearer PATs, not session cookies; tested in test_mcp_server.py
 
 
 def _read_table():
@@ -88,14 +89,14 @@ def _listed(*sections):
 
 
 def test_every_route_states_who_may_use_it(api_app):
-    routes = {op.name for op in operations(api_app, "GET", "POST", "PUT", "PATCH", "DELETE")} - {"POST /api/logout"}
+    routes = {op.name for op in operations(api_app, "GET", "POST", "PUT", "PATCH", "DELETE")} - {"POST /api/logout"} - BEARER_ONLY
     assert routes - set(WHO) == set(), HELP
     assert set(WHO) - routes == set(), "listed, but gone"
 
 
 def test_every_permission_opens_something(api_app):
-    # The last one only shows more of what complaints.manage opens.
-    assert _all_permissions() - {p for s in BY_PERMISSION for some in _permissions(s) for p in some} == {"complaints.log", "complaints.view_private"}
+    # complaints.view_private only shows more of what complaints.manage opens; mcp.use is Bearer-only.
+    assert _all_permissions() - {p for s in BY_PERMISSION for some in _permissions(s) for p in some} == {"complaints.log", "complaints.view_private", "mcp.use"}
 
 
 def test_a_visitor_can_use_only_what_is_for_everyone(admitted, anon_client):

@@ -96,6 +96,7 @@ _RULES: list[tuple[str, str, int, int]] = [
     ("DELETE", "/api/my-account/tokens/*", 20, 60),
     ("DELETE", "/api/admin/tokens/*", 20, 60),
     ("POST", "/api/mcp", 120, 60),
+    ("DELETE", "/api/mcp", 120, 60),
     ("POST", "/api/auth/totp", 10, 300),
     ("GET", "/api/auth/o365/login", 30, 60),
     ("GET", "/api/auth/o365/callback", 30, 60),

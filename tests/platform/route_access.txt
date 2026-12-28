@@ -8,6 +8,8 @@
 #   +self-hosted    refused to the city when a provider hosts the site
 
 [everyone]
+GET /api/mcp
+DELETE /api/mcp
 POST /api/docs/feedback
 GET /api/agendas/public
 GET /api/agendas/public/{agenda_id}

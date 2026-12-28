@@ -19,6 +19,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 
+from ..auth.config import require_not_demo_mode
 from ..auth.tokens import authenticate_token, extract_bearer_token, tokens_enabled
 from .protocol import PARSE_ERROR, handle_jsonrpc_message, jsonrpc_error
 
@@ -26,11 +27,12 @@ router = APIRouter(prefix="/api/mcp", tags=["mcp"])
 
 
 def _require_mcp_user(request: Request) -> dict:
-    if not tokens_enabled():
-        raise HTTPException(status_code=404, detail="MCP server is disabled on this server.")
+    require_not_demo_mode("MCP server requests")
     raw_token = extract_bearer_token(request)
     if raw_token is None:
         raise HTTPException(status_code=401, detail="Personal access token required.")
+    if not tokens_enabled():
+        raise HTTPException(status_code=404, detail="MCP server is disabled on this server.")
     user = authenticate_token(request, raw_token, enforce_http_method=False)
     if not user:
         raise HTTPException(status_code=401, detail="Invalid or expired personal access token.")
