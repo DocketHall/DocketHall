@@ -29,6 +29,7 @@ from ....auth.config import require_not_demo_mode
 from ....auth.sessions import require_permission
 from ....bounded_types import RequiredText
 from ....db import pool
+from ....public_limits import within_limit
 from ....site_settings.contact import city_hall
 from ....site_settings.queries import load_site_settings
 from ....web_addresses import web_address
@@ -60,6 +61,20 @@ class DigestEditIn(BaseModel):
     subtitle: str | None = Field(default=None, max_length=200)
     topic: str | None = Field(default=None, max_length=200)
     sections: list[newsletter_digests.DigestSectionIn] | None = Field(default=None, max_length=20)
+
+
+# How many emails to lists and groups, weekly digests included, one person may send in ten minutes.
+_SENDS_PER_PERSON = 5
+_SEND_WINDOW_SECONDS = 600
+
+
+def _count_send(user: dict) -> None:
+    """Counted for each person after they confirm, because everybody in City Hall may share one address."""
+    if not within_limit("newsletter_send", f"user:{user['username']}", _SENDS_PER_PERSON, _SEND_WINDOW_SECONDS):
+        raise HTTPException(
+            status_code=429,
+            detail="You have sent several emails in the last few minutes. Please wait a while and try again.",
+        )
 
 
 def _split_audiences(topic_str: str) -> list[str]:
@@ -99,6 +114,7 @@ def send_to_audiences(
         because=f"It goes to {labels}. A sent email cannot be recalled.",
         button="Send Email",
     )
+    _count_send(user)
 
     base = email_layout.resolve_email_base_url()
     extra_link = subscriptions._full_bulletin_link(clean_link, base)
@@ -257,6 +273,7 @@ def send_digest(
         because=f"It goes to {labels}. A sent weekly digest cannot be recalled.",
         button="Send Digest",
     )
+    _count_send(user)
     with pool.connection() as conn, conn.transaction():
         issue = newsletter_digests.get_digest_row(conn, issue_id, for_update=True)
         if not issue:
