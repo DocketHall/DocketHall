@@ -175,10 +175,17 @@ def test_correcting_the_value_bills_it_again(admin_client, applicant_client, sta
         ("Calculated Permit Fee (Valuation $3,000)", 8325), ("Plan Review Fee (65%)", 5411), ("State Building Permit Surcharge", 150)]
     assert changed["fee_amount"] == "$138.86"
     assert fee_lines(seen(admin_client, other)) == BILL
+    assert "Surcharge Kept" not in [a["action"] for a in seen(admin_client, changed)["activity_log"]]
 
 
 def test_the_applicants_own_correction_bills_it_again(admin_client, applicant_client):
-    permit = apply(applicant_client, choice(admin_client))
+    chosen = choice(admin_client)
+    other = apply(applicant_client, chosen, property_address="2 Main St")
+    ok(agree(admin_client, "POST", f"{URL}/{other['id']}/fees/calculate", json={"valuation_dollars": 20000, "add_to_ledger": True}))
+    permit = apply(applicant_client, chosen)
+    # A non-fee entry with a calculated name recorded by staff does not keep the applicant from re-billing.
+    ok(admin_client.post(f"{URL}/{permit['id']}/fees", json={
+        "entry_type": "escrow_deposit", "description": "Calculated Permit Fee (deposit)", "amount_dollars": 1}), 201)
     sql("UPDATE permits SET status = 'needs_info' WHERE id = %s", permit["id"])
     changed = ok(applicant_client.patch(f"{URL}/{permit['id']}/draft", json={"estimated_value": "$3,000"}))
     assert changed["fee_amount"] == "$138.86"
@@ -216,6 +223,15 @@ def test_a_paid_surcharge_stays_paid_when_the_value_is_corrected(admin_client, a
     assert (surcharge["amount_cents"], surcharge["status"]) == (400, "paid") and surcharge["paid_at"]
     (kept,) = [a for a in seen(admin_client, permit)["activity_log"] if a["action"] == "Surcharge Kept"]
     assert "would be $1.50" in kept["note"]
+
+
+def test_a_paid_surcharge_that_stays_the_same_amount_is_not_flagged_kept(admin_client, applicant_client):
+    permit = apply(applicant_client, choice(admin_client, state_surcharge_cents=400))
+    sql("UPDATE permit_fee_entries SET status = 'paid', paid_at = now() WHERE permit_id = %s AND description = %s",
+        permit["id"], "State Building Permit Surcharge")
+    sql("UPDATE permits SET status = 'needs_info' WHERE id = %s", permit["id"])
+    changed = ok(applicant_client.patch(f"{URL}/{permit['id']}/draft", json={"estimated_value": "$3,000"}))
+    assert "Surcharge Kept" not in [a["action"] for a in seen(admin_client, changed)["activity_log"]]
 
 
 def test_saving_the_same_value_changes_no_fee(admin_client, applicant_client):
@@ -295,13 +311,17 @@ def test_a_corrected_value_leaves_other_surcharges_alone(admin_client, applicant
 def test_a_corrected_value_changes_only_the_surcharge_itself(admin_client, applicant_client):
     permit = apply(applicant_client, choice(admin_client))
     name = "State Building Permit Surcharge"
-    for kind, category, status in (("fee", "other", "unpaid"), ("payment", "state_surcharge", "paid")):
+    for kind, category, status in (
+        ("fee", "other", "unpaid"),
+        ("payment", "state_surcharge", "paid"),
+        ("escrow_deposit", "state_surcharge", "unpaid"),
+    ):
         sql("INSERT INTO permit_fee_entries (permit_id, entry_type, category, description, amount_cents, status) "
             "VALUES (%s, %s, %s, %s, 100, %s)", permit["id"], kind, category, name, status)
     edit(admin_client, permit, estimated_value="$3,000")
     lines = sql("SELECT array_agg(entry_type || ' ' || category || ' ' || amount_cents ORDER BY id) FROM permit_fee_entries "
                 "WHERE permit_id = %s AND description = %s", permit["id"], name)[0]
-    assert lines == ["fee state_surcharge 150", "fee other 100", "payment state_surcharge 100"]
+    assert lines == ["fee state_surcharge 150", "fee other 100", "payment state_surcharge 100", "escrow_deposit state_surcharge 100"]
 
 
 @pytest.mark.parametrize(("value", "more", "shown"), [

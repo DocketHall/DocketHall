@@ -277,6 +277,9 @@ def test_a_digest_to_a_group_is_sent_only_by_an_administrator(admin_client, sent
 def test_a_digest_for_groups_alone_has_no_public_page(admin_client, anon_client, sent):
     sql("UPDATE users SET email = 'admin@example.com' WHERE username = 'admin'")
     subscribe("notices")
+    unsent = digest(admin_client, "notices", subject="Still a draft")
+    sql("UPDATE newsletter_issues SET rendered_html = '<p>draft</p>' WHERE id = %s", unsent["id"])
+    assert anon_client.get(f"/api/subscriptions/bulletins/{unsent['slug']}").status_code == 404
     staff_only = digest(admin_client, "role:admin", subject="Staff only")
     public = digest(admin_client, "notices,role:admin", subject="For everyone")
     assert [staff_only["archive_public"], public["archive_public"]] == [False, True]
@@ -312,6 +315,8 @@ def test_digest_sections_are_saved_with_every_field(admin_client):
     saved = ok(admin_client.put(f"{BASE}/digests/{draft['id']}", json={"sections": [events]}))
     hike = {"title": "Hike", "when": "Dec 23", "location": "", "status": "", "body": "", "url": ""}
     assert saved["sections"] == [{**events, "items": [hike]}]
+    saved_via_subs = ok(admin_client.put(f"/api/subscriptions/digests/{draft['id']}", json={"sections": [events]}))
+    assert saved_via_subs["sections"] == [{**events, "items": [hike]}]
 
 
 def test_each_person_may_send_five_emails_in_ten_minutes(admin_client, sent, monkeypatch):
@@ -362,3 +367,25 @@ def test_an_import_does_not_sign_up_again_someone_who_unsubscribed_long_ago(admi
                         data={"topic": "notices", "dry_run": "false", "consent_confirmed": "true"}))
     assert imported["new"] == 0
     assert sql("SELECT is_active FROM public_subscriptions WHERE email = 'gone@example.com'") == (False,)
+
+
+def test_mailchimp_csv_handles_empty_files_alternate_headers_and_missing_email_column(admin_client):
+    def upload(raw: bytes):
+        return admin_client.post(
+            "/api/subscriptions/import-csv",
+            files={"file": ("audience.csv", raw, "text/csv")},
+            data={"topic": "notices", "dry_run": "true"},
+        )
+
+    empty = ok(upload(b"Email Address,Status\n"))
+    assert (empty["valid"], empty["new"], empty["invalid"], empty["skipped_status"]) == (0, 0, 0, 0)
+
+    short_headers = ok(upload(b"Email,Email Status\na@example.com,subscribed\nb@example.com,unsubscribed\n"))
+    assert (short_headers["valid"], short_headers["skipped_status"]) == (1, 1)
+
+    status_header = ok(upload(b"Email Address,Status\nc@example.com,subscribed\nd@example.com,unsubscribed\n"))
+    assert (status_header["valid"], status_header["skipped_status"]) == (1, 1)
+
+    missing_email = upload(b"Name,Status\nAlice,subscribed\n")
+    assert missing_email.status_code == 400
+    assert "Email" in missing_email.json()["detail"]
