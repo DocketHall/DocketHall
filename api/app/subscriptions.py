@@ -522,7 +522,10 @@ def _bulletin_recipients(topic: str) -> list[Row]:
         if not get_smtp_config(conn):
             raise HTTPException(status_code=400, detail="Outgoing SMTP email is not configured/enabled")
         if topic == "users":
-            rows = [{"email": em, "token": ""} for em in active_user_emails(conn)]
+            rows = conn.execute(
+                "SELECT DISTINCT ON (LOWER(BTRIM(email))) BTRIM(email) AS email, '' AS token FROM users "
+                "WHERE is_active = TRUE AND BTRIM(email) <> '' ORDER BY LOWER(BTRIM(email)), id DESC"
+            ).fetchall()
         elif topic == "all":
             rows = conn.execute(
                 "SELECT DISTINCT ON (email) email, token FROM public_subscriptions "
