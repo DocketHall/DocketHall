@@ -139,6 +139,122 @@ def _issue_dict(row) -> dict:
     }
 
 
+def list_digest_rows(conn: Conn, limit: int = 50) -> list[dict]:
+    rows = conn.execute(
+        "SELECT * FROM newsletter_issues ORDER BY window_start DESC, id DESC LIMIT %s", (limit,)
+    ).fetchall()
+    return [_issue_dict(r) for r in rows]
+
+
+def get_digest_row(conn: Conn, issue_id: int, *, for_update: bool = False) -> dict | None:
+    suffix = " FOR UPDATE" if for_update else ""
+    row = conn.execute(f"SELECT * FROM newsletter_issues WHERE id = %s{suffix}", (issue_id,)).fetchone()
+    return _issue_dict(row) if row else None
+
+
+def subscription_audience_counts(conn: Conn) -> tuple[int, dict[str, int]]:
+    """Return ``(distinct_active_subscribers, {topic: count})``."""
+    sub_counts_rows = conn.execute(
+        "SELECT topic, COUNT(*) AS n FROM public_subscriptions WHERE is_active = TRUE GROUP BY topic"
+    ).fetchall()
+    all_subs = int(returned_row(conn.execute(
+        "SELECT COUNT(DISTINCT LOWER(BTRIM(email))) FROM public_subscriptions WHERE is_active = TRUE"
+    ))[0])
+    return all_subs, {r["topic"]: int(r["n"]) for r in sub_counts_rows}
+
+
+def subscription_emails_for_topic(conn: Conn, topic: str) -> list[tuple[str, str]]:
+    """Return ``(email, unsubscribe_token)`` pairs for ``'all'`` or a single topic."""
+    if topic == "all":
+        rows = conn.execute(
+            "SELECT DISTINCT ON (LOWER(BTRIM(email))) BTRIM(email) AS email, token FROM public_subscriptions "
+            "WHERE is_active = TRUE ORDER BY LOWER(BTRIM(email)), id DESC"
+        ).fetchall()
+    else:
+        rows = conn.execute(
+            "SELECT BTRIM(email) AS email, token FROM public_subscriptions "
+            "WHERE topic = %s AND is_active = TRUE ORDER BY id",
+            (topic,),
+        ).fetchall()
+    return [(r["email"], r["token"]) for r in rows]
+
+
+def create_digest_draft(
+    conn: Conn,
+    *,
+    topic: str,
+    subject: str,
+    subtitle: str,
+    window_start: date,
+    window_end: date,
+    sections: list[dict],
+    username: str,
+) -> dict:
+    slug = _make_slug(conn, window_start)
+    row = returned_row(conn.execute(
+        "INSERT INTO newsletter_issues (slug, topic, subject, subtitle, window_start, window_end, sections_json, created_by) "
+        "VALUES (%s, %s, %s, %s, %s, %s, %s::jsonb, %s) RETURNING *",
+        (slug, topic, subject, subtitle, window_start, window_end, json.dumps(sections), username),
+    ))
+    record_audit(
+        username, "subscription.digest_built", "newsletter_issues", str(row["id"]),
+        f"Built digest draft '{slug}'", conn=conn,
+    )
+    return _issue_dict(row)
+
+
+def update_digest_draft(
+    conn: Conn,
+    issue_id: int,
+    *,
+    subject: str | None = None,
+    subtitle: str | None = None,
+    topic: str | None = None,
+    sections: list[dict] | None = None,
+    username: str,
+) -> dict:
+    row = conn.execute("SELECT * FROM newsletter_issues WHERE id = %s FOR UPDATE", (issue_id,)).fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail="Digest not found")
+    if row["status"] == "sent":
+        raise HTTPException(status_code=400, detail="Sent digests are frozen for the public archive")
+    new_subject = subject.strip() if subject is not None else row["subject"]
+    new_subtitle = subtitle.strip() if subtitle is not None else row["subtitle"]
+    new_topic = topic.strip() if topic is not None else row["topic"]
+    new_sections = json.dumps(sections) if sections is not None else json.dumps(row["sections_json"])
+    updated = returned_row(conn.execute(
+        "UPDATE newsletter_issues SET subject = %s, subtitle = %s, topic = %s, sections_json = %s::jsonb, "
+        "updated_at = now() WHERE id = %s RETURNING *",
+        (new_subject, new_subtitle, new_topic, new_sections, issue_id),
+    ))
+    record_audit(
+        username, "subscription.digest_updated", "newsletter_issues", str(issue_id),
+        f"Updated digest draft '{updated['slug']}'", conn=conn,
+    )
+    return _issue_dict(updated)
+
+
+def mark_digest_sent(
+    conn: Conn,
+    issue_id: int,
+    *,
+    username: str,
+    recipient_count: int,
+    frozen_html: str,
+    frozen_text: str,
+    slug: str,
+) -> None:
+    conn.execute(
+        "UPDATE newsletter_issues SET status = 'sent', sent_at = now(), sent_by = %s, recipient_count = %s, "
+        "rendered_html = %s, rendered_text = %s, updated_at = now() WHERE id = %s",
+        (username, recipient_count, frozen_html, frozen_text, issue_id),
+    )
+    record_audit(
+        username, "subscription.digest_sent", "newsletter_issues", str(issue_id),
+        f"Queued digest '{slug}' for {counted(recipient_count, 'recipient')}", conn=conn,
+    )
+
+
 def parse_mailchimp_csv(raw: bytes) -> dict:
     """Parse a Mailchimp audience export CSV, keeping only valid, deduplicated subscribed emails."""
     rows = csv_utils.read_csv_upload(raw)

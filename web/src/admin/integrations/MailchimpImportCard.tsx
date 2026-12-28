@@ -17,6 +17,7 @@
 
 import React, { useRef, useState } from 'react';
 import BusyButton from '../../core/BusyButton.jsx';
+import FileInput from '../../core/FileInput.jsx';
 import FormError from '../../core/FormError.jsx';
 import LiveStatus from '../../core/LiveStatus.jsx';
 import { api } from '../../core/api.js';
@@ -103,11 +104,10 @@ export function MailchimpImportCard({ topics, showToast, onImported }: Mailchimp
           </div>
           <div className="field field-main">
             <label htmlFor="mc-file">Mailchimp Export CSV</label>
-            <input
+            <FileInput
               ref={fileRef}
               id="mc-file"
-              type="file"
-              accept=".csv,text/csv"
+              kind="spreadsheet"
               onChange={(e) => {
                 setHasFile(Boolean(e.target.files?.length));
                 setPreview(null);

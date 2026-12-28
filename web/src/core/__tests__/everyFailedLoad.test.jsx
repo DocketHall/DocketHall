@@ -18,7 +18,7 @@ const ADDRESSES = [
   'calendar-manage', 'calendar-manage/events', 'calendar-manage/programs', 'preferences-calendar', 'citations-manage',
   'codification-admin', 'codification-admin/sections/3',
   'blog-manage', 'blog-manage/categories', 'blog-manage/categories/3', 'blog-manage/comments', 'blog-manage/settings',
-  'notices-manage', 'notices-manage/41', 'directory-manage', 'pages-manage', 'forms-manage', 'forms-manage/64',
+  'notices-manage', 'notices-manage/41', 'directory-manage', 'pages-manage', 'forms-manage', 'forms-manage/64', 'newsletters-manage',
   'preferences-complaints', 'complaints-file', 'my-complaints', 'complaints-log', 'complaints-manage', 'complaints-manage/3',
   'complaints-manage/reinspection', 'complaints-manage/work_orders', 'complaints-manage/assets', 'gallery-manage', 'gallery-manage/3',
   'contractors', 'compliance-programs', 'renewals', 'permits-review/new', 'permits-apply', 'my-permits', 'permits-review',

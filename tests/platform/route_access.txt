@@ -221,6 +221,15 @@ POST /api/agendas/{agenda_id}/speakers
 DELETE /api/agendas/{agenda_id}/speakers/{speaker_id}
 PATCH /api/agendas/{agenda_id}/speakers/{speaker_id}
 
+[any of: newsletters.manage]
+GET /api/communications/newsletters/audiences
+POST /api/communications/newsletters/send
+GET /api/communications/newsletters/digests
+POST /api/communications/newsletters/digests/build
+PUT /api/communications/newsletters/digests/{issue_id}
+POST /api/communications/newsletters/digests/{issue_id}/test
+POST /api/communications/newsletters/digests/{issue_id}/send
+
 [any of: blog.manage]
 GET /api/blog/categories
 POST /api/blog/categories
