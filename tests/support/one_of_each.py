@@ -32,6 +32,7 @@ NAMED = [
     ("/api/agendas/backlog/for-agenda", {"agenda_id": "agendas"}),
     ("/api/agendas/backlog", {"item_id": "backlog_items", "doc_id": "backlog_documents"}),
     ("/api/agendas/council", {"sub_id": "council_submissions", "doc_id": "council_submission_documents"}),
+    ("/api/admin/tokens", {"token_id": "personal_access_tokens"}),
     ("/api/agendas/doc-templates", {"tpl_id": "document_templates"}),
     ("/api/agendas/templates", {"template_id": "agenda_templates"}),
     ("/api/agendas", {"agenda_id": "agendas", "item_id": "agenda_items", "doc_id": "agenda_documents",
@@ -52,7 +53,7 @@ NAMED = [
     ("/api/forms", {"form_id": "city_forms", "sub_id": "city_form_submissions"}),
     ("/api/gallery", {"album_id": "photo_albums", "album_ref": "photo_albums", "photo_id": "photo_items"}),
     ("/api/integrations", {"message_id": "core_outbox", "webhook_id": "outbound_webhooks"}),
-    ("/api/my-account", {"address_id": "user_addresses"}),
+    ("/api/my-account", {"address_id": "user_addresses", "token_id": "personal_access_tokens"}),
     ("/api/notices", {"notice_id": "city_notices"}),
     ("/api/pages", {"link_id": "city_quick_links", "page_id": "city_pages"}),
     ("/api/payments", {"bill_id": "municipal_bills", "reference_number": "municipal_bills.reference_number",
@@ -329,6 +330,8 @@ def one_of_each(owner, member) -> dict[str, object]:  # noqa: PLR0915
 
     # people and connections
     address = new("user_addresses", user_id=owner["id"], state="MN", zip_code="55000", connection="owner")
+    new("personal_access_tokens", user_id=owner["id"], name="CLI", token_prefix="dh_pat_test", token_hash=f"hash-{uid()}",
+        scopes='[]', access_mode="read", expires_at="2040-01-01T00:00:00Z")
     new("address_verifications", user_id=owner["id"], address_id=address, connection="owner", proof_file_key=_file(), proof_file_name="plan.pdf")
     made["ended_verifications"] = add("address_verifications", user_id=owner["id"], status="approved", connection="renter",
                                       expires_on="2040-01-01")
