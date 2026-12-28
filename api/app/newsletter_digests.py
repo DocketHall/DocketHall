@@ -26,13 +26,12 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import csv_utils, dates, email_layout, mail_server, newsletter_digest_layout, outbox, subscriptions
+from . import dates, email_layout, mail_server, newsletter_digest_layout, outbox, subscriptions
 from .ask_first import ask_first
 from .audit import record_audit
 from .auth.config import require_not_demo_mode
 from .auth.sessions import require_admin
 from .db import pool
-from .email_addresses import validate_optional_email
 from .rows import Conn, returned_row
 from .site_settings.queries import load_site_settings
 from .storage import file_types, read_upload
@@ -302,45 +301,6 @@ def mark_digest_sent(
     )
 
 
-def parse_mailchimp_csv(raw: bytes) -> dict:
-    """Parse a Mailchimp audience export CSV, keeping only valid, deduplicated subscribed emails."""
-    rows = csv_utils.read_csv_upload(raw)
-    if not rows:
-        return {"emails": [], "invalid": 0, "skipped_status": 0}
-    keys = set(rows[0].keys())
-    email_col = "email address" if "email address" in keys else ("email" if "email" in keys else "")
-    status_col = "status" if "status" in keys else ("email status" if "email status" in keys else "")
-    if not email_col:
-        raise ValueError("CSV must contain an 'Email Address' or 'Email' column.")
-
-    emails: list[str] = []
-    seen: set[str] = set()
-    invalid = 0
-    skipped_status = 0
-    for row in rows:
-        raw_email = (row.get(email_col) or "").strip()
-        if not raw_email:
-            continue
-        if status_col:
-            status_val = (row.get(status_col) or "").strip().lower()
-            if status_val and status_val != "subscribed":
-                skipped_status += 1
-                continue
-        try:
-            clean = validate_optional_email(raw_email)
-        except ValueError:
-            invalid += 1
-            continue
-        if not clean:
-            invalid += 1
-            continue
-        key = clean.lower()
-        if key not in seen:
-            seen.add(key)
-            emails.append(clean)
-    return {"emails": emails, "invalid": invalid, "skipped_status": skipped_status}
-
-
 @router.get("/digests")
 def list_digests(_: dict = Depends(require_admin)):
     with pool.connection() as conn:
@@ -589,7 +549,7 @@ async def import_mailchimp_csv(
         )
     raw = await read_upload(file, file_types.SPREADSHEET)
     try:
-        parsed = parse_mailchimp_csv(raw)
+        parsed = newsletter_digest_layout.parse_mailchimp_csv(raw)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
