@@ -19,6 +19,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import BusyButton from '../../core/BusyButton.jsx';
 import LoadError from '../../core/LoadError.jsx';
 import Tag from '../../core/Tag.jsx';
+import WordOptions from '../../core/WordOptions.jsx';
 import { api } from '../../core/api.js';
 import { formatDate } from '../../core/format.js';
 import { SEARCH_LENGTH, hasEveryWord } from '../../core/searchWords.js';
@@ -118,9 +119,7 @@ export default function AccessTokensTab() {
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value as 'all' | 'active' | 'expired' | 'revoked')}
           >
-            <option value="active">Active</option>
-            <option value="expired">Expired</option>
-            <option value="revoked">Revoked</option>
+            <WordOptions kind="contractor_status" only={['active', 'expired', 'revoked']} />
             <option value="all">All Statuses</option>
           </select>
         </div>

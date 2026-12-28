@@ -145,6 +145,8 @@ DELETE /api/my-account/addresses/{address_id}/verification
 POST /api/my-account/addresses/{address_id}/verification
 PUT /api/my-account/profile
 GET /api/my-account/summary
+DELETE /api/my-account/tokens/{token_id}
+POST /api/my-account/tokens/revoke-all
 POST /api/my-account/verify-email/request
 GET /api/notifications/mail-status
 GET /api/notifications/pending
@@ -698,7 +700,13 @@ GET /api/permits/contractors/{contractor_id}/permits
 POST /api/permits/renewals/generate
 GET /api/permits/renewals/upcoming
 
+[any of: tokens.use]
+GET /api/my-account/tokens
+POST /api/my-account/tokens +password
+
 [administrators]
+GET /api/admin/tokens
+DELETE /api/admin/tokens/{token_id}
 DELETE /api/ai/config +password +self-hosted
 PUT /api/ai/config +password +self-hosted
 GET /api/audit
