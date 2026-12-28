@@ -17,6 +17,7 @@
 
 import pytest
 
+from app import registry
 from tests.support.integrations import audits, staff
 from tests.support.payments import ok
 
@@ -42,3 +43,26 @@ def test_each_change_is_logged(admin_client):
         ("admin", "module.features_updated", "modules", "permits"),
         ("admin", "module.preset_applied", "modules", "full"),
     ]
+
+
+def _communications_feature_keys(admin_client) -> set[str]:
+    comms = next(m for m in ok(admin_client.get("/api/modules/admin")) if m["id"] == "communications")
+    return {f["key"] for f in comms["features"]}
+
+
+def test_experimental_features_are_hidden_unless_enabled(admin_client, monkeypatch):
+    monkeypatch.delenv("ENABLE_EXPERIMENTAL_FEATURES", raising=False)
+    assert "newsletters" not in _communications_feature_keys(admin_client)
+    res = admin_client.patch("/api/modules/admin/communications", json={"features": {"newsletters": True}})
+    assert res.status_code == 403
+    ok(admin_client.post(PRESET, json={"preset": "full"}))
+    assert registry.is_feature_enabled("communications", "newsletters") is False
+
+    monkeypatch.setenv("ENABLE_EXPERIMENTAL_FEATURES", "true")
+    assert "newsletters" in _communications_feature_keys(admin_client)
+    ok(admin_client.patch("/api/modules/admin/communications", json={"features": {"newsletters": True}}))
+    assert registry.is_feature_enabled("communications", "newsletters") is True
+
+    monkeypatch.setenv("ENABLE_EXPERIMENTAL_FEATURES", "false")
+    assert "newsletters" not in _communications_feature_keys(admin_client)
+    assert registry.is_feature_enabled("communications", "newsletters") is False

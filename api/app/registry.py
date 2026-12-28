@@ -376,6 +376,11 @@ def require_public_card_enabled(card_id: str):
     return _dep
 
 
+def is_feature_available(feature: Feature) -> bool:
+    """Whether a feature switch may be shown and enabled on this server."""
+    return not feature.get("experimental") or env_settings.enable_experimental_features
+
+
 def get_all_module_features() -> dict[str, dict[str, bool]]:
     stored: dict[str, dict] = {}
     try:
@@ -394,7 +399,11 @@ def get_all_module_features() -> dict[str, dict[str, bool]]:
     for mid, mod in _REGISTERED.items():
         mod_stored = stored.get(mid, {})
         out[mid] = {
-            f["key"]: bool(mod_stored[f["key"]]) if f["key"] in mod_stored else bool(f.get("default", True))
+            f["key"]: (
+                False
+                if not is_feature_available(f)
+                else bool(mod_stored[f["key"]]) if f["key"] in mod_stored else bool(f.get("default", True))
+            )
             for f in mod.features
         }
     return out

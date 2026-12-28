@@ -215,6 +215,7 @@ as a file instead, by naming it in the same variable with `_FILE` added.
 | `ALLOW_TENANT_HEADER` | `false` | Accept the `X-Tenant-Slug` header. For testing only |
 | `CITY_TIMEZONE` | *(empty)* | Time zone for a city that has not chosen one |
 | `ENABLED_MODULES` | *(unset)* | Comma-separated modules a new city starts with. Unset means all |
+| `ENABLE_EXPERIMENTAL_FEATURES` | *(empty)* | Show and allow enabling experimental features on the Modules screen. For testing only |
 | `SEED_SAMPLE_CODE` | `false` | Load a sample municipal code into the library of a new city |
 | `DEFAULT_FEE_SCHEDULE_URL` | *(empty)* | Fee schedule link a new permit portal starts with |
 | `DEFAULT_FEE_SCHEDULE_LABEL` | *(empty)* | Text of that link |
