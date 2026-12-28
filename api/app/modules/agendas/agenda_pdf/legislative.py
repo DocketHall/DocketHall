@@ -83,9 +83,9 @@ def _signature(name: str) -> str:
     return f'<div class="line"><span>{esc(name)}:</span><div data-tag="Form" title="Signature of {esc(name)}"></div></div>'
 
 
-def render_model_pdf(*, number_line: str, title: str, body: str, signatory_primary: str, signatory_secondary: str,
-                     attested: str, document_title: str) -> bytes:
-    """A resolution or ordinance as a Tagged PDF, with the model's signature lines under the text."""
+def render_model_body_html(*, number_line: str, title: str, body: str, signatory_primary: str,
+                           signatory_secondary: str, attested: str) -> str:
+    """HTML for a resolution or ordinance body with signature lines (reused by standalone PDF and inline packet)."""
     paragraphs = [p.strip() for p in re.split(r"\n\s*\n", body.strip()) if p.strip()]
     parts = [_paragraph(p) for p in paragraphs]
     if not any(part.startswith("<h1") for part in parts):
@@ -99,4 +99,18 @@ def render_model_pdf(*, number_line: str, title: str, body: str, signatory_prima
     parts.append(
         '<div class="signatures">' + _signature(signatory_primary) + f"<p>{esc(attested)}</p>" + _signature(signatory_secondary) + "</div>"
     )
-    return render_pdf_ua(document_title, "\n".join(parts), margin="1in", extra_css=_CSS)
+    return "\n".join(parts)
+
+
+def render_model_pdf(*, number_line: str, title: str, body: str, signatory_primary: str, signatory_secondary: str,
+                     attested: str, document_title: str) -> bytes:
+    """A resolution or ordinance as a Tagged PDF, with the model's signature lines under the text."""
+    html = render_model_body_html(
+        number_line=number_line,
+        title=title,
+        body=body,
+        signatory_primary=signatory_primary,
+        signatory_secondary=signatory_secondary,
+        attested=attested,
+    )
+    return render_pdf_ua(document_title, html, margin="1in", extra_css=_CSS)

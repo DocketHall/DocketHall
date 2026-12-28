@@ -14,6 +14,8 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Generate a combined PDF agenda packet (Table of Contents + items + supporting docs)."""
+import io
+import json
 import logging
 import re
 from collections.abc import Callable
@@ -29,7 +31,7 @@ from ..vote_rules import roll_call_words
 logger = logging.getLogger(__name__)
 # Raise this whenever a packet template or converter changes, so stored finalized packets are rendered again.
 # Approved minutes are deliberately left out of it (see _agenda_pdf_cache_key).
-PDF_RENDERER_VERSION = 24  # harmless: any new number has the stored packets drawn again
+PDF_RENDERER_VERSION = 25  # harmless: any new number has the stored packets drawn again
 # Roughly 1500 pages of text; later attachments are listed with a note instead of being copied in.
 _MAX_PACKET_HTML_CHARS = 4_000_000
 _DATA_URI_RE = re.compile(r'data:[^"]+')
@@ -42,7 +44,7 @@ MINUTES_DRAFT_END = "[End of auto-generated draft]"
 
 
 
-from .legislative import render_model_pdf
+from .legislative import render_model_body_html, render_model_pdf
 from .doc_renderers import (
     DRAFT_MINUTES,
     agenda_header_html,
@@ -264,12 +266,38 @@ def _cover_sheet_html(agenda: dict, prefs: dict, item: dict) -> list[str]:
     return parts
 
 
+def _inline_generated_doc_html(doc: dict, fetch_doc_bytes: Callable[[str], bytes]) -> str | None:
+    """If this PDF was generated from a template, return its tagged HTML body so it renders inline."""
+    object_key = (doc.get("object_key") or "").strip()
+    if not object_key:
+        return None
+    try:
+        raw = fetch_doc_bytes(f"{object_key}.source.json")
+        meta = json.loads(raw.decode("utf-8"))
+    except Exception:
+        return None
+    body_html = render_model_body_html(
+        number_line=str(meta.get("number_line") or ""),
+        title=str(meta.get("title") or doc.get("title") or ""),
+        body=str(meta.get("body") or ""),
+        signatory_primary=str(meta.get("signatory_primary") or "Mayor"),
+        signatory_secondary=str(meta.get("signatory_secondary") or "City Clerk"),
+        attested=str(meta.get("attested") or "Attested"),
+    )
+    return f'<div class="legislative-doc" style="font-family: \'Liberation Serif\', \'Times New Roman\', serif; font-size: 11.5pt; line-height: 1.2;">{body_html}</div>'
+
+
 def _embedded_attachment(
     agenda: dict, doc: dict, fetch_doc_bytes: Callable[[str], bytes], base_url: str, embedded_size: int
 ) -> tuple[str, int]:
     """What the packet shows for one attachment, and how much that adds towards the size limit."""
     try:
         block, text, heavy = None, 0, 0
+        if doc["doc_type"] == "PDF":
+            inline = _inline_generated_doc_html(doc, fetch_doc_bytes)
+            if inline is not None:
+                text, heavy = _sizes(inline)
+                return inline, text + heavy
         if embedded_size < _MAX_PACKET_HTML_CHARS or doc["doc_type"] == "PDF":
             block = _attachment_html(agenda, doc, fetch_doc_bytes(doc["object_key"]), base_url)
             text, heavy = _sizes(block)
@@ -283,6 +311,48 @@ def _embedded_attachment(
     except Exception:
         logger.warning("Failed to embed attachment %s (%s) into HTML packet", doc.get("filename"), doc.get("doc_type"), exc_info=True)
         return f'<p class="meta">Could not embed {escape_html(doc["doc_type"])} ({escape_html(doc["filename"])})</p>', 0
+
+
+def merge_packet_with_attachments(
+    packet_bytes: bytes,
+    agenda: dict,
+    fetch_doc_bytes: Callable[[str], bytes],
+) -> bytes:
+    """Concatenate the packet PDF and every attached PDF in item order for single-job printing.
+
+    Preserves 100% of each PDF's visual formatting and adds outline bookmarks per attachment.
+    """
+    from pypdf import PdfReader, PdfWriter
+
+    writer = PdfWriter()
+    packet_reader = PdfReader(io.BytesIO(packet_bytes))
+    writer.append(packet_reader)
+    writer.add_outline_item("Agenda Packet", 0)
+
+    for item in agenda.get("items", []):
+        for doc in item.get("documents", []):
+            if doc.get("doc_type") != "PDF":
+                continue
+            object_key = (doc.get("object_key") or "").strip()
+            if not object_key:
+                continue
+            try:
+                raw = fetch_doc_bytes(object_key)
+                reader = PdfReader(io.BytesIO(raw))
+                start_page = len(writer.pages)
+                writer.append(reader)
+                label = f"{item['position']}.{doc['position']} {doc.get('title') or doc.get('filename') or 'Attachment'}"
+                writer.add_outline_item(label, start_page)
+            except Exception:
+                logger.warning(
+                    "Could not merge PDF attachment %s into printable packet",
+                    doc.get("filename"),
+                    exc_info=True,
+                )
+
+    out = io.BytesIO()
+    writer.write(out)
+    return out.getvalue()
 
 
 def _render_full_html_packet(
