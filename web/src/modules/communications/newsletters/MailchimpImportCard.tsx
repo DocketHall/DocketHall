@@ -16,17 +16,17 @@
  */
 
 import React, { useRef, useState } from 'react';
-import BusyButton from '../../core/BusyButton.jsx';
-import FileInput from '../../core/FileInput.jsx';
-import FormError from '../../core/FormError.jsx';
-import LiveStatus from '../../core/LiveStatus.jsx';
-import { api } from '../../core/api.js';
-import type { ShowToast } from '../../core/toast.jsx';
-import { counted } from '../../core/words.js';
-import type { MailchimpImportResult, SubscriptionTopic } from './types.js';
+import BusyButton from '../../../core/BusyButton.jsx';
+import FileInput from '../../../core/FileInput.jsx';
+import FormError from '../../../core/FormError.jsx';
+import LiveStatus from '../../../core/LiveStatus.jsx';
+import { api } from '../../../core/api.js';
+import type { ShowToast } from '../../../core/toast.jsx';
+import { counted } from '../../../core/words.js';
+import type { AudienceOption, MailchimpImportResult } from './types.js';
 
 interface MailchimpImportCardProps {
-  topics: SubscriptionTopic[];
+  topics: AudienceOption[];
   showToast: ShowToast;
   onImported: () => void | Promise<void>;
 }

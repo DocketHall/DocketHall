@@ -24,10 +24,11 @@ import { usePageTitle } from '../../../core/pageTitle.js';
 import { useToast } from '../../../core/toast.jsx';
 import { useUrlTab } from '../../../core/useUrlTab.js';
 import { DigestsTab } from './DigestsTab.jsx';
+import { MailchimpImportCard } from './MailchimpImportCard.jsx';
 import { SendEmailTab } from './SendEmailTab.jsx';
 import type { AudienceData, DigestIssue } from './types.js';
 
-const TABS = ['send', 'digests'];
+const TABS = ['send', 'digests', 'import'];
 
 export default function NewslettersManagePage({ initialTab = '' }: { initialTab?: string }) {
   usePageTitle('Newsletters & Groups');
@@ -83,6 +84,7 @@ export default function NewslettersManagePage({ initialTab = '' }: { initialTab?
         tabs={[
           ['send', 'Send Email'],
           ['digests', `Weekly Digests (${digests.length})`],
+          ['import', 'Import CSV'],
         ]}
       />
 
@@ -97,6 +99,13 @@ export default function NewslettersManagePage({ initialTab = '' }: { initialTab?
             digestError={digestError}
             setDigestError={setDigestError}
             showToast={showToast}
+          />
+        )}
+        {tab === 'import' && (
+          <MailchimpImportCard
+            topics={audiences.lists.filter((l) => l.id !== 'all')}
+            showToast={showToast}
+            onImported={loadAudiences}
           />
         )}
       </div>

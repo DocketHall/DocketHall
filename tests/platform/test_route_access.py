@@ -71,7 +71,8 @@ def _refused(res):
 
 
 @pytest.fixture()
-def admitted(api_app, outside_calls_blocked):  # noqa: F811
+def admitted(api_app, outside_calls_blocked, monkeypatch):  # noqa: F811
+    monkeypatch.setattr("app.feature_gate.is_feature_enabled", lambda *_args, **_kwargs: True)
     routes = [op for op in operations(api_app, "GET", "POST", "PUT", "PATCH", "DELETE") if op.path != "/api/logout" and op.name != FILLS_THE_SITE]
 
     def ask(client, *sections):

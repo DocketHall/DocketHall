@@ -165,6 +165,7 @@ ALLOWED = """
 def answers(api_app, admin_client, monkeypatch):
     """Each operation that could change something, and what a demo site answers its administrator."""
     monkeypatch.setenv("DEMO_MODE", "true")
+    monkeypatch.setattr("app.feature_gate.is_feature_enabled", lambda *_args, **_kwargs: True)
     changes = operations(api_app, "POST", "PUT", "PATCH", "DELETE")
     changes.sort(key=lambda op: op.path == "/api/logout")  # last, because it ends the session
     return [(op, op.send(admin_client)) for op in changes]

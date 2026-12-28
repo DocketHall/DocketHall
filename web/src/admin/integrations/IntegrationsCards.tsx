@@ -16,6 +16,5 @@
  */
 
 export { BulletinComposer } from './BulletinComposer.jsx';
-export { MailchimpImportCard } from './MailchimpImportCard.jsx';
 export { PrintMailCard } from './PrintMailCard.jsx';
 export { StripePaymentsCard } from './StripePaymentsCard.jsx';
