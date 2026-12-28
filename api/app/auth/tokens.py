@@ -151,6 +151,47 @@ def list_tokens(conn: Conn, user_id: int) -> list[dict]:
     return [_serialize_token(row, now) for row in rows]
 
 
+def list_all_tokens(conn: Conn) -> list[dict]:
+    """List every personal access token across all accounts for admin review."""
+    rows = conn.execute(
+        "SELECT t.id, t.user_id, t.name, t.token_prefix, t.scopes, t.access_mode, "
+        "t.created_at, t.expires_at, t.last_used_at, t.last_used_ip, t.revoked_at, "
+        "u.username, u.email AS user_email, u.role AS user_role, u.is_active AS user_active "
+        "FROM personal_access_tokens t JOIN users u ON u.id = t.user_id "
+        "ORDER BY (t.revoked_at IS NULL AND t.expires_at > now()) DESC, t.created_at DESC, t.id DESC"
+    ).fetchall()
+    now = datetime.now(UTC)
+    return [
+        {
+            **_serialize_token(row, now),
+            "user_id": row["user_id"],
+            "username": row["username"],
+            "user_email": row["user_email"] or "",
+            "user_role": row["user_role"],
+            "user_active": bool(row["user_active"]),
+        }
+        for row in rows
+    ]
+
+
+def find_token_with_user(conn: Conn, token_id: int) -> Row | None:
+    return conn.execute(
+        "SELECT t.id, t.user_id, t.name, t.token_prefix, t.revoked_at, t.expires_at, u.username "
+        "FROM personal_access_tokens t JOIN users u ON u.id = t.user_id "
+        "WHERE t.id = %s",
+        (token_id,),
+    ).fetchone()
+
+
+def admin_revoke_token(conn: Conn, token_id: int) -> Row | None:
+    return conn.execute(
+        "UPDATE personal_access_tokens SET revoked_at = now() "
+        "WHERE id = %s AND revoked_at IS NULL "
+        "RETURNING id, user_id, name, token_prefix",
+        (token_id,),
+    ).fetchone()
+
+
 def count_active_tokens(conn: Conn, user_id: int) -> int:
     row = conn.execute(
         "SELECT COUNT(*) FROM personal_access_tokens "

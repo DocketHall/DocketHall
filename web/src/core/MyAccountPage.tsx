@@ -47,6 +47,10 @@ interface MyAccountPageProps {
 /** The address that messages may go to. */
 const confirmedEmail = (user: AccountUser) => (user.email_verified && user.email) || '';
 
+function TokensSection({ me }: { me?: AccountUser | null }) {
+  return me?.personal_access_tokens_enabled ? <PersonalAccessTokensCard /> : null;
+}
+
 export default function MyAccountPage({ me, onNavigate, initialTab = '' }: MyAccountPageProps) {
   const features = useContext(FeaturesContext);
   const switchedOn = useMemo<AccountPart[]>(() => partsFor(me, (moduleId: string, key: string) => isFeatureOn(features, moduleId, key)), [me, features]);
@@ -130,7 +134,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }: MyAcc
 
       <AddressesCard addresses={user.addresses || []} checks={data?.address_checks} onChange={account.setAddresses} />
 
-      {me?.personal_access_tokens_enabled && <PersonalAccessTokensCard />}
+      <TokensSection me={me} />
 
       {unpaidItems.length > 0 && (
         <UnpaidFeesCard

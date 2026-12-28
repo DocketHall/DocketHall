@@ -186,15 +186,21 @@ def test_pat_lifecycle_and_enforcement(api_client, monkeypatch):
     assert api_client.get("/api/my-account/tokens", headers=auth_headers).status_code == 403
     assert api_client.post("/api/session/extend", headers=auth_headers).status_code == 403
 
-    # Re-login and revoke the token (two-step ask_first flow)
+    # Re-login as admin and verify admin token-management view lists & revokes the token
     assert api_client.post("/api/login", json={"username": "admin", "password": "admin"}).status_code == 200
-    first_revoke = api_client.delete(f"/api/my-account/tokens/{token_id}")
-    assert first_revoke.status_code == 409
-    q = first_revoke.json()["question"]
+    # PAT cannot access admin token-management endpoints either
+    assert api_client.get("/api/admin/tokens", headers=auth_headers).status_code == 403
+    listed = api_client.get("/api/admin/tokens")
+    assert listed.status_code == 200
+    assert any(t["id"] == token_id and t["username"] == "admin" and "token_hash" not in t for t in listed.json()["tokens"])
+
     from app.ask_first import HEADER
 
+    first_admin_revoke = api_client.delete(f"/api/admin/tokens/{token_id}")
+    assert first_admin_revoke.status_code == 409
+    q = first_admin_revoke.json()["question"]
     confirmed = api_client.delete(
-        f"/api/my-account/tokens/{token_id}",
+        f"/api/admin/tokens/{token_id}",
         headers={HEADER: __import__("json").dumps({q["key"]: {"seen": q["seen"]}})},
     )
     assert confirmed.status_code == 200

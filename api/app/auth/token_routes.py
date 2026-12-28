@@ -16,6 +16,8 @@
 """Self-service Personal Access Token routes (gated by ENABLE_EXPERIMENTAL_FEATURES)."""
 from __future__ import annotations
 
+from typing import Annotated
+
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
@@ -25,16 +27,19 @@ from ..bounded_types import RequiredText
 from ..db import pool
 from ..words import counted
 from .config import require_not_demo_mode
-from .sessions import require_session_authenticated, verify_recent_reauth_for_user
+from .sessions import require_session_admin, require_session_authenticated, verify_recent_reauth_for_user
 from .tokens import (
     DEFAULT_EXPIRY_DAYS,
     MAX_ACTIVE_TOKENS_PER_USER,
     MAX_EXPIRY_DAYS,
     AccessMode,
+    admin_revoke_token,
     available_scopes_for,
     count_active_tokens,
     create_token,
     find_active_token_for_user,
+    find_token_with_user,
+    list_all_tokens,
     list_tokens,
     revoke_all_tokens,
     revoke_token,
@@ -43,6 +48,7 @@ from .tokens import (
 )
 
 router = APIRouter(prefix="/api/my-account/tokens", tags=["personal-access-tokens"])
+admin_router = APIRouter(prefix="/api/admin/tokens", tags=["personal-access-tokens"])
 
 
 def _require_tokens_enabled() -> None:
@@ -58,7 +64,7 @@ def _own_local_account(user: dict) -> int:
 
 class TokenCreateIn(BaseModel):
     name: RequiredText = Field(..., max_length=80)
-    scopes: list[str] = Field(..., min_length=1, max_length=50)
+    scopes: list[Annotated[str, Field(max_length=64)]] = Field(..., min_length=1, max_length=50)
     access_mode: AccessMode = "read"
     expires_in_days: int = Field(DEFAULT_EXPIRY_DAYS, ge=1, le=MAX_EXPIRY_DAYS)
 
@@ -167,3 +173,41 @@ def revoke_all_my_tokens(user: dict = Depends(require_session_authenticated)):
                 conn=conn,
             )
     return {"ok": True, "revoked": revoked}
+
+
+@admin_router.get("", dependencies=[Depends(_require_tokens_enabled)])
+def admin_list_tokens(user: dict = Depends(require_session_admin)):
+    _ = user
+    with pool.reading() as conn:
+        return {"tokens": list_all_tokens(conn)}
+
+
+@admin_router.delete("/{token_id}", dependencies=[Depends(_require_tokens_enabled)])
+def admin_revoke_user_token(token_id: int, user: dict = Depends(require_session_admin)):
+    require_not_demo_mode("Revoking personal access tokens")
+    with pool.connection() as conn, conn.transaction():
+        existing = find_token_with_user(conn, token_id)
+        if not existing:
+            raise HTTPException(status_code=404, detail="Token not found")
+        if existing["revoked_at"] is None:
+            ask_first(
+                "admin_revoke_token",
+                f"Revoke {existing['username']}'s token {existing['name']}?",
+                because=[
+                    f"Any app or script using {existing['token_prefix']}… will stop working immediately.",
+                    "This cannot be undone.",
+                ],
+                button="Revoke Token",
+                danger=True,
+            )
+        revoked = admin_revoke_token(conn, token_id)
+        if revoked:
+            audit.record_audit(
+                user["username"],
+                "token.admin_revoked",
+                "personal_access_tokens",
+                str(token_id),
+                f"Revoked {existing['username']}'s token '{revoked['name']}'",
+                conn=conn,
+            )
+    return {"ok": True}
