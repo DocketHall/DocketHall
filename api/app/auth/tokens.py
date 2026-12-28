@@ -28,9 +28,10 @@ from ..db import pool
 from ..env import settings as env_settings
 from ..rows import Conn, Row, returned_row
 from .config import session_token_hash
-from .roles import ROLE_PRESET_PERMISSIONS, effective_permissions
+from .roles import ROLE_PRESET_PERMISSIONS, effective_permissions, has_permission
 
 TOKEN_PREFIX = "dh_pat_"
+TOKEN_USE_PERMISSION = "tokens.use"
 TOKEN_DISPLAY_PREFIX_LEN = 14
 MAX_ACTIVE_TOKENS_PER_USER = 10
 DEFAULT_EXPIRY_DAYS = 90
@@ -42,6 +43,11 @@ AccessMode = Literal["read", "read_write"]
 def tokens_enabled() -> bool:
     """Personal access tokens are gated behind ENABLE_EXPERIMENTAL_FEATURES."""
     return env_settings.enable_experimental_features
+
+
+def user_may_use_tokens(user: dict) -> bool:
+    """Whether this user holds the permission required to create and use personal access tokens."""
+    return has_permission(user, TOKEN_USE_PERMISSION)
 
 
 def extract_bearer_token(request: Request) -> str | None:
@@ -83,6 +89,7 @@ def available_scopes_for(user: dict) -> list[dict[str, str]]:
     """Concrete permissions the user currently holds and may grant to a token."""
     user_perms = set(user.get("permissions") or [])
     labels = _all_known_permission_labels()
+    labels.pop(TOKEN_USE_PERMISSION, None)
     if "*" in user_perms:
         keys = sorted(labels)
     else:
@@ -290,6 +297,8 @@ def authenticate_token(request: Request, raw_token: str) -> dict | None:
         raise HTTPException(status_code=403, detail="This personal access token is read-only.")
     explicit = list(row["permissions"]) if row["permissions"] else []
     user_effective = effective_permissions(row["role"], explicit)
+    if not has_permission({"permissions": user_effective}, TOKEN_USE_PERMISSION):
+        return None
     scoped_perms = intersect_permissions(user_effective, list(row["scopes"]) if row["scopes"] else [])
     last_used = row["last_used_at"]
     if last_used is None or last_used < datetime.now(UTC) - timedelta(minutes=1):

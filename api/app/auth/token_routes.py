@@ -44,6 +44,7 @@ from .tokens import (
     revoke_all_tokens,
     revoke_token,
     tokens_enabled,
+    user_may_use_tokens,
     validate_token_scopes,
 )
 
@@ -69,9 +70,18 @@ class TokenCreateIn(BaseModel):
     expires_in_days: int = Field(DEFAULT_EXPIRY_DAYS, ge=1, le=MAX_EXPIRY_DAYS)
 
 
+def _require_token_permission(user: dict) -> None:
+    if not user_may_use_tokens(user):
+        raise HTTPException(
+            status_code=403,
+            detail="You do not have permission to create or use personal access tokens.",
+        )
+
+
 @router.get("", dependencies=[Depends(_require_tokens_enabled)])
 def get_my_tokens(user: dict = Depends(require_session_authenticated)):
     user_id = _own_local_account(user)
+    _require_token_permission(user)
     with pool.reading() as conn:
         tokens = list_tokens(conn, user_id)
     return {
@@ -87,6 +97,7 @@ def get_my_tokens(user: dict = Depends(require_session_authenticated)):
 def create_my_token(body: TokenCreateIn, request: Request, user: dict = Depends(require_session_authenticated)):
     require_not_demo_mode("Creating personal access tokens")
     _own_local_account(user)
+    _require_token_permission(user)
     verify_recent_reauth_for_user(request, user)
     scopes = validate_token_scopes(user, body.scopes)
     with pool.connection() as conn, conn.transaction():

@@ -35,6 +35,7 @@ import { unpaidItemsOf } from './myAccount/unpaidItems.js';
 import { useAccountActions } from './myAccount/useAccountActions.js';
 import { useAccountSummary } from './myAccount/useAccountSummary.js';
 import LoadError from './LoadError.jsx';
+import { hasPermission } from './roles.js';
 
 const SHARED_TITLES: Record<string, string> = { bills: 'Bills & Citations', forms: 'Forms & Alerts' };
 
@@ -48,7 +49,7 @@ interface MyAccountPageProps {
 const confirmedEmail = (user: AccountUser) => (user.email_verified && user.email) || '';
 
 function TokensSection({ me }: { me?: AccountUser | null }) {
-  return me?.personal_access_tokens_enabled ? <PersonalAccessTokensCard /> : null;
+  return me?.personal_access_tokens_enabled && hasPermission(me, 'tokens.use') ? <PersonalAccessTokensCard /> : null;
 }
 
 export default function MyAccountPage({ me, onNavigate, initialTab = '' }: MyAccountPageProps) {
