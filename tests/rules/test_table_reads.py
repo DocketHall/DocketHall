@@ -55,6 +55,7 @@ OF_EXEMPT = {
     "first_publications": "announcements",
     "payment_reversals": "payments",
     "user_addresses": "saved_contact",
+    "personal_access_tokens": "auth",
     "address_verifications": "residency",
     "residency_settings": "residency",
     "storage_removals": "storage",
