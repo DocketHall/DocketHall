@@ -16,7 +16,7 @@
 
 """Bookings, payments and deletions of the same facility or program that happen at the same moment."""
 
-from datetime import date
+from tests.support.days import day
 
 import pytest
 
@@ -51,7 +51,7 @@ def test_a_day_is_not_approved_for_two_people(admin_client, pair):
 def test_a_day_cannot_be_requested_while_it_is_given_to_someone_else(anon_client, pair):
     sql("DELETE FROM facility_reservations WHERE id = %s", pair["second"])
     ask = lambda: anon_client.post(f"{URL}/reservations/public", json={  # noqa: E731
-        "facility_id": pair["hall"], "event_date": date.today().isoformat(), "requester_name": "Sam", "requester_phone": "555-0100"})
+        "facility_id": pair["hall"], "event_date": day(0), "requester_name": "Sam", "requester_phone": "555-0100"})
     assert during(APPROVE, pair, ask)[0].status_code == 409
     assert sql("SELECT count(*) FROM facility_reservations") == (1,)
 
