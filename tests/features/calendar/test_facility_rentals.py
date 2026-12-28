@@ -472,7 +472,7 @@ def test_looking_up_a_number(anon_client):
     made = make_reservation()
     found = ok(anon_client.get(f"{URL}/reservations/public-lookup", params={"reservation_number": f" {made['number'].lower()} "}))
     assert found == {
-        "id": made["id"], "reservation_number": made["number"], "facility_name": "Hall", "event_date": date.today().isoformat(),
+        "id": made["id"], "reservation_number": made["number"], "facility_name": "Hall", "event_date": day(0),
         "rental_mode": "full_day", "start_time": "", "end_time": "", "event_title": "", "fee_amount": "$80.00",
         "payment_status": "unpaid", "status": "approved"}
     lookup = lambda number: refusal(anon_client.get(f"{URL}/reservations/public-lookup", params={"reservation_number": number}))  # noqa: E731
@@ -580,7 +580,7 @@ def test_the_bell_shows_requests_that_wait(admin_client):
     make_reservation(status="approved")
     items = [i for i in ok(admin_client.get("/api/notifications/pending"))["items"] if i["key"].startswith("reservation-")]
     assert [(i["key"], i["title"], i["detail"], i["route"]) for i in items] == [
-        (f"reservation-{made['id']}", f"{made['number']} · Hall ({in_words(date.today())})", "Requested by Pat", "#calendar-manage/reservations")]
+        (f"reservation-{made['id']}", f"{made['number']} · Hall ({in_words(day(0))})", "Requested by Pat", "#calendar-manage/reservations")]
 
 
 def test_a_search_shows_what_the_list_shows(admin_client):
