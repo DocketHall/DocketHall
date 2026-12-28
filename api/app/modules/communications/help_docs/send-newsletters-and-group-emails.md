@@ -38,7 +38,7 @@ Staff can email the mailing list of a module they manage, such as News, Notices 
 
 ## What happens next
 
-Messages are queued for delivery. Sent weekly digests are saved and linked with **View Archive**.
+Messages are queued for delivery. Sent weekly digests are saved and linked with **View Archive**, a public page that subscribers can open in their browser. A digest sent only to DocketHall groups is for staff, so it is not published to the public archive and its emails have no browser link.
 
 ## How to undo it
 

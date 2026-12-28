@@ -67,6 +67,26 @@ CREATE INDEX newsletter_issues_status_idx ON newsletter_issues (status, window_s
 
 _SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,80}$")
 
+# Audiences that are DocketHall accounts or staff, not people who signed up for a mailing list.
+GROUP_PREFIXES = ("role:", "board:", "dept:")
+
+
+def is_group_audience(audience_id: str) -> bool:
+    return audience_id == "users" or audience_id.startswith(GROUP_PREFIXES)
+
+
+def archive_is_public(topic: str) -> bool:
+    """Whether a sent digest gets a public archive page: not when it went only to DocketHall groups."""
+    audiences = [part.strip() for part in (topic or "").split(",") if part.strip()]
+    return not audiences or not all(is_group_audience(a) for a in audiences)
+
+
+def archive_url(base_url: str, issue: dict) -> str:
+    """The public page of a digest, or "" when it has none, so that its emails do not link to one."""
+    if not archive_is_public(issue["topic"]):
+        return ""
+    return f"{base_url}/api/subscriptions/bulletins/{issue['slug']}"
+
 
 class DigestBuildIn(BaseModel):
     window_start: date
@@ -131,6 +151,7 @@ def _issue_dict(row) -> dict:
         "window_end": row["window_end"].isoformat() if row["window_end"] else "",
         "sections": sections if isinstance(sections, list) else [],
         "status": row["status"],
+        "archive_public": archive_is_public(row["topic"]),
         "sent_at": row["sent_at"].isoformat() if row["sent_at"] else None,
         "recipient_count": int(row["recipient_count"] or 0),
         "created_by": row["created_by"],
@@ -369,14 +390,14 @@ def test_digest(issue_id: int, user: dict = Depends(require_admin)):
         branding = load_site_settings(conn)
     base_url = email_layout.resolve_email_base_url()
     issue = _issue_dict(row)
-    archive_url = f"{base_url}/api/subscriptions/bulletins/{issue['slug']}"
+    archive = archive_url(base_url, issue)
     html_body = newsletter_digest_layout.render_digest_html(
         subject=issue["subject"], subtitle=issue["subtitle"], sections=issue["sections"],
-        branding=branding, base_url=base_url, archive_url=archive_url,
+        branding=branding, base_url=base_url, archive_url=archive,
     )
     text_body = newsletter_digest_layout.render_digest_text(
         subject=issue["subject"], subtitle=issue["subtitle"], sections=issue["sections"],
-        archive_url=archive_url,
+        archive_url=archive,
     )
     host, port, sender, password, username = smtp
     sender_name = " ".join(str(branding.get("city_title") or "").split())
@@ -444,14 +465,14 @@ def send_digest(issue_id: int, user: dict = Depends(require_admin)):
         branding = load_site_settings(conn)
         issue = _issue_dict(row)
         base_url = email_layout.resolve_email_base_url()
-        archive_url = f"{base_url}/api/subscriptions/bulletins/{issue['slug']}"
+        archive = archive_url(base_url, issue)
         frozen_html = newsletter_digest_layout.render_digest_html(
             subject=issue["subject"], subtitle=issue["subtitle"], sections=issue["sections"],
-            branding=branding, base_url=base_url, archive_url=archive_url,
+            branding=branding, base_url=base_url, archive_url=archive,
         )
         frozen_text = newsletter_digest_layout.render_digest_text(
             subject=issue["subject"], subtitle=issue["subtitle"], sections=issue["sections"],
-            archive_url=archive_url,
+            archive_url=archive,
         )
         subs = _digest_recipients(conn, issue["topic"])
         for sub_email, sub_token in subs:
@@ -459,12 +480,12 @@ def send_digest(issue_id: int, user: dict = Depends(require_admin)):
             prefs_url = f"{base_url}/subscriptions" if sub_token else ""
             sub_html = newsletter_digest_layout.render_digest_html(
                 subject=issue["subject"], subtitle=issue["subtitle"], sections=issue["sections"],
-                branding=branding, base_url=base_url, archive_url=archive_url,
+                branding=branding, base_url=base_url, archive_url=archive,
                 unsubscribe_url=unsub_url, prefs_url=prefs_url,
             )
             sub_text = newsletter_digest_layout.render_digest_text(
                 subject=issue["subject"], subtitle=issue["subtitle"], sections=issue["sections"],
-                archive_url=archive_url, unsubscribe_url=unsub_url,
+                archive_url=archive, unsubscribe_url=unsub_url,
             )
             payload: dict = {
                 "to": [sub_email],
@@ -501,10 +522,10 @@ def view_digest_archive(slug: str):
         raise HTTPException(status_code=404, detail="Bulletin not found")
     with pool.connection() as conn:
         row = conn.execute(
-            "SELECT rendered_html FROM newsletter_issues WHERE slug = %s AND status = 'sent'",
+            "SELECT rendered_html, topic FROM newsletter_issues WHERE slug = %s AND status = 'sent'",
             (slug,),
         ).fetchone()
-    if not row or not row["rendered_html"]:
+    if not row or not row["rendered_html"] or not archive_is_public(row["topic"]):
         raise HTTPException(status_code=404, detail="Bulletin not found")
     return HTMLResponse(content=row["rendered_html"])
 
