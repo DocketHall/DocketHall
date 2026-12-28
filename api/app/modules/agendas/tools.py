@@ -382,4 +382,31 @@ TOOLS: list[AssistantTool] = [
         publishes="is_public",
         defaults={"category": "Resolution"},
     ),
+    AssistantTool(
+        name="list_document_templates",
+        description="List available legislative document templates (such as resolutions, ordinances, and memos).",
+        handler=handlers.list_document_templates_tool,
+        permissions=("agendas.manage", "agendas.submit", "agendas.view"),
+        parameters={
+            "type": "OBJECT",
+            "properties": {
+                "doc_kind": {"type": "STRING", "description": "Optional filter by document kind (e.g. 'resolution', 'ordinance')"},
+            },
+        },
+        changes_data=False,
+    ),
+    AssistantTool(
+        name="get_document_template",
+        description="Fetch the full text and placeholders of a legislative document template by template_id or name.",
+        handler=handlers.get_document_template_tool,
+        permissions=("agendas.manage", "agendas.submit", "agendas.view"),
+        parameters={
+            "type": "OBJECT",
+            "properties": {
+                "template_id": {"type": "INTEGER", "description": "Template ID from list_document_templates"},
+                "name": {"type": "STRING", "description": "Exact template name if template_id is unknown"},
+            },
+        },
+        changes_data=False,
+    ),
 ]
