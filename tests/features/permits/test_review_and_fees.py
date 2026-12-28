@@ -284,7 +284,7 @@ def test_applicant_is_emailed_about_results_not_checklist_ticks(admin_client, se
     _ok(admin_client.patch(url, json={"scheduled_date": day(365)}))
     _ok(agree(admin_client, "PATCH", url, json={"scheduled_date": "", "result": "passed"}))
     mails = [m for m in sent if m["to"] == ["alex@example.com"]]
-    assert len(mails) == 2 and in_words(NEXT_YEAR) in mails[0]["body"] and "passed" in mails[1]["body"]
+    assert len(mails) == 2 and in_words(day(365)) in mails[0]["body"] and "passed" in mails[1]["body"]
 
 
 def test_only_staff_enter_checklist_results(admin_client, applicant_client):
