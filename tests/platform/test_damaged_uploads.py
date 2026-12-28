@@ -69,22 +69,34 @@ def flat_png(size) -> bytes:
     return out.getvalue()
 
 
+@pytest.fixture
+def decoded(monkeypatch):
+    """The sizes of the pictures that Pillow decoded."""
+    sizes = []
+    for cls in (Image.Image, ImageFile.ImageFile):
+        def spy(self, _load=cls.load):
+            sizes.append(self.size)
+            return _load(self)
+        monkeypatch.setattr(cls, "load", spy)
+    return sizes
+
+
 @pytest.mark.parametrize("size", [(10_001, 1), (1, 10_001), (5_001, 5_001)], ids=["too wide", "too tall", "too many pixels"])
-def test_a_small_file_of_a_huge_picture_is_refused_without_being_decoded(size, monkeypatch):
+def test_a_small_file_of_a_huge_picture_is_refused_without_being_decoded(size, decoded):
     raw = flat_png(size)
     assert len(raw) < 100_000
-
-    def decoded(*_, **__):
-        raise AssertionError("the picture was decoded")
-
-    monkeypatch.setattr(Image.Image, "load", decoded)
-    monkeypatch.setattr(ImageFile.ImageFile, "load", decoded)
+    decoded.clear()  # making the file decoded it
     error = refused("photo.png", raw)
     assert error.status_code == 400 and "too large" in error.detail
+    assert size not in decoded
 
 
-def test_a_picture_at_the_limit_is_taken():
-    assert validate_document_upload("photo.png", flat_png((5_000, 5_000)), kind=COMPLAINT_FILE) == "image/png"
+@pytest.mark.parametrize("size", [(10_000, 1), (1, 10_000), (5_000, 5_000)], ids=["widest", "tallest", "most pixels"])
+def test_a_picture_at_the_limit_is_taken(size, decoded):
+    raw = flat_png(size)
+    decoded.clear()  # making the file decoded it
+    assert validate_document_upload("photo.png", raw, kind=COMPLAINT_FILE) == "image/png"
+    assert size in decoded
 
 
 def test_a_busy_server_says_so_and_does_not_call_the_file_damaged(monkeypatch):
