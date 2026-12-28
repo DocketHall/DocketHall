@@ -78,10 +78,11 @@ def _require_token_permission(user: dict) -> None:
         )
 
 
-@router.get("", dependencies=[Depends(_require_tokens_enabled)])
+@router.get("")
 def get_my_tokens(user: dict = Depends(require_session_authenticated)):
-    user_id = _own_local_account(user)
     _require_token_permission(user)
+    _require_tokens_enabled()
+    user_id = _own_local_account(user)
     with pool.reading() as conn:
         tokens = list_tokens(conn, user_id)
     return {
@@ -93,12 +94,13 @@ def get_my_tokens(user: dict = Depends(require_session_authenticated)):
     }
 
 
-@router.post("", status_code=201, dependencies=[Depends(_require_tokens_enabled)])
+@router.post("", status_code=201)
 def create_my_token(body: TokenCreateIn, request: Request, user: dict = Depends(require_session_authenticated)):
     require_not_demo_mode("Creating personal access tokens")
-    _own_local_account(user)
     _require_token_permission(user)
     verify_recent_reauth_for_user(request, user)
+    _require_tokens_enabled()
+    _own_local_account(user)
     scopes = validate_token_scopes(user, body.scopes)
     with pool.connection() as conn, conn.transaction():
         token_info, raw_token = create_token(
@@ -123,9 +125,10 @@ def create_my_token(body: TokenCreateIn, request: Request, user: dict = Depends(
     }
 
 
-@router.delete("/{token_id}", dependencies=[Depends(_require_tokens_enabled)])
+@router.delete("/{token_id}")
 def revoke_my_token(token_id: int, user: dict = Depends(require_session_authenticated)):
     require_not_demo_mode("Revoking personal access tokens")
+    _require_tokens_enabled()
     user_id = _own_local_account(user)
     with pool.connection() as conn, conn.transaction():
         existing = find_active_token_for_user(conn, user_id, token_id)
@@ -155,9 +158,10 @@ def revoke_my_token(token_id: int, user: dict = Depends(require_session_authenti
     return {"ok": True}
 
 
-@router.post("/revoke-all", dependencies=[Depends(_require_tokens_enabled)])
+@router.post("/revoke-all")
 def revoke_all_my_tokens(user: dict = Depends(require_session_authenticated)):
     require_not_demo_mode("Revoking personal access tokens")
+    _require_tokens_enabled()
     user_id = _own_local_account(user)
     with pool.connection() as conn, conn.transaction():
         active_count = count_active_tokens(conn, user_id)
@@ -180,22 +184,24 @@ def revoke_all_my_tokens(user: dict = Depends(require_session_authenticated)):
                 "token.revoked_all",
                 "personal_access_tokens",
                 str(user_id),
-                f"Revoked {revoked} personal access token(s)",
+                f"Revoked {counted(revoked, 'personal access token')}",
                 conn=conn,
             )
     return {"ok": True, "revoked": revoked}
 
 
-@admin_router.get("", dependencies=[Depends(_require_tokens_enabled)])
+@admin_router.get("")
 def admin_list_tokens(user: dict = Depends(require_session_admin)):
     _ = user
+    _require_tokens_enabled()
     with pool.reading() as conn:
         return {"tokens": list_all_tokens(conn)}
 
 
-@admin_router.delete("/{token_id}", dependencies=[Depends(_require_tokens_enabled)])
+@admin_router.delete("/{token_id}")
 def admin_revoke_user_token(token_id: int, user: dict = Depends(require_session_admin)):
     require_not_demo_mode("Revoking personal access tokens")
+    _require_tokens_enabled()
     with pool.connection() as conn, conn.transaction():
         existing = find_token_with_user(conn, token_id)
         if not existing:

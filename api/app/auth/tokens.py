@@ -104,9 +104,10 @@ def validate_token_scopes(user: dict, requested_scopes: list[str]) -> list[str]:
     allowed = {entry["key"] for entry in available_scopes_for(user)}
     invalid = [s for s in cleaned if s not in allowed]
     if invalid:
+        label = "scope" if len(invalid) == 1 else "scopes"
         raise HTTPException(
             status_code=400,
-            detail=f"You do not hold the requested permission scope(s): {', '.join(invalid)}",
+            detail=f"You do not hold the requested permission {label}: {', '.join(invalid)}",
         )
     return cleaned
 
