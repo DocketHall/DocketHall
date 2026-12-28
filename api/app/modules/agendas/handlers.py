@@ -422,3 +422,52 @@ def decide_council_submission_tool(args: dict, user: dict) -> tuple[dict, dict |
             "route": f"/app/agendas/{res['agenda_id']}",
         },
     )
+
+
+def list_document_templates_tool(call: ToolCall) -> ToolResult:
+    doc_kind = text_arg(call.args, "doc_kind")
+    rows = queries.document_templates(call.conn, doc_kind=doc_kind)
+    return (
+        {
+            "ok": True,
+            "templates": [
+                {
+                    "id": r["id"],
+                    "name": r["name"],
+                    "doc_kind": r["doc_kind"],
+                    "description": r["description"] or "",
+                    "is_system": bool(r["is_system"]),
+                }
+                for r in rows
+            ],
+        },
+        None,
+    )
+
+
+def get_document_template_tool(call: ToolCall) -> ToolResult:
+    raw_id = call.args.get("template_id")
+    name = text_arg(call.args, "name")
+    if raw_id is None and not name:
+        return {"ok": False, "error": "Provide template_id or name."}, None
+    template_id = int(raw_id) if raw_id is not None else None
+    row = queries.document_template(call.conn, template_id=template_id, name=name)
+    if not row:
+        return {"ok": False, "error": "Document template not found."}, None
+    body_text = row["body_template"] or ""
+    if not row["is_system"]:
+        body_text = wrap_untrusted(body_text)
+    return (
+        {
+            "ok": True,
+            "template": {
+                "id": row["id"],
+                "name": row["name"],
+                "doc_kind": row["doc_kind"],
+                "description": row["description"] or "",
+                "is_system": bool(row["is_system"]),
+                "body_template": body_text,
+            },
+        },
+        None,
+    )

@@ -179,6 +179,35 @@ def template(conn: Conn, template_id: int) -> Row | None:
     return conn.execute("SELECT name, items FROM agenda_templates WHERE id = %s", (template_id,)).fetchone()
 
 
+def document_templates(conn: Conn, doc_kind: str = "") -> list[Row]:
+    if doc_kind:
+        return conn.execute(
+            "SELECT id, name, doc_kind, description, is_system "
+            "FROM document_templates WHERE LOWER(doc_kind) = LOWER(%s) "
+            "ORDER BY is_system DESC, doc_kind, name, id",
+            (doc_kind,),
+        ).fetchall()
+    return conn.execute(
+        "SELECT id, name, doc_kind, description, is_system "
+        "FROM document_templates ORDER BY is_system DESC, doc_kind, name, id"
+    ).fetchall()
+
+
+def document_template(conn: Conn, template_id: int | None = None, name: str = "") -> Row | None:
+    if template_id is not None:
+        return conn.execute(
+            "SELECT id, name, doc_kind, description, body_template, is_system "
+            "FROM document_templates WHERE id = %s",
+            (template_id,),
+        ).fetchone()
+    return conn.execute(
+        "SELECT id, name, doc_kind, description, body_template, is_system "
+        "FROM document_templates WHERE LOWER(name) = LOWER(%s) "
+        "ORDER BY is_system DESC, id LIMIT 1",
+        (name,),
+    ).fetchone()
+
+
 def insert_template(conn: Conn, *, name: str, body: str, meeting_time: str, items: list[dict]) -> int:
     values = {"name": name, "body": body, "meeting_time": meeting_time, "items": Jsonb(items)}
     return insert_row(conn, "agenda_templates", values)["id"]
