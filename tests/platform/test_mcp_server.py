@@ -114,6 +114,9 @@ def test_gemini_schema_to_json_schema_converts_nested_types():
         "required": ["query"],
     }
 
+    passthrough = {"type": ["STRING", "NULL"], "items": ["STRING"]}
+    assert protocol.gemini_schema_to_json_schema(passthrough) == passthrough
+
 
 def test_authenticate_token_enforce_http_method_false_allows_read_only_on_post(monkeypatch):
     monkeypatch.setattr(tokens, "tokens_enabled", lambda: True)
@@ -210,14 +213,33 @@ def test_access_mode_and_admin_only_write_rules(monkeypatch):
         "list_users",
     ]
     assert "not available over MCP" in (protocol.check_mcp_tool_access("toggle_module", admin_rw_user) or "")
+    assert "Unknown or unauthorized tool" in (protocol.check_mcp_tool_access("no_such_tool", admin_rw_user) or "")
 
 
-def test_call_mcp_tool_handles_ask_first_and_errors(monkeypatch):
+def test_external_search_availability_requires_non_demo_and_configured_urls(monkeypatch):
+    monkeypatch.setattr(protocol, "is_demo_mode", lambda: True)
+    monkeypatch.setattr(protocol, "load_external_search_urls", lambda: ["https://example.gov"])
+    assert protocol._external_search_available() is False
+
+    monkeypatch.setattr(protocol, "is_demo_mode", lambda: False)
+    monkeypatch.setattr(protocol, "load_external_search_urls", lambda: [])
+    assert protocol._external_search_available() is False
+
+    monkeypatch.setattr(protocol, "load_external_search_urls", lambda: ["https://example.gov"])
+    assert protocol._external_search_available() is True
+
+
+def test_call_mcp_tool_handles_ask_first_and_errors(monkeypatch, caplog):
     write_tool = _fake_tool("dangerous_write", changes_data=True, permissions=("permits.manage",))
-    monkeypatch.setattr(protocol, "find_tool", lambda name: ("", write_tool) if name == "dangerous_write" else None)
+    read_tool = _fake_tool("read_tool", changes_data=False, permissions=("permits.manage",))
+    tools = {"dangerous_write": write_tool, "read_tool": read_tool}
+    monkeypatch.setattr(protocol, "find_tool", lambda name: ("", tools[name]) if name in tools else None)
     monkeypatch.setattr(protocol, "check_tool_access", lambda name, user: None)
 
+    executed = []
+
     def raise_ask_first(name, args, user):
+        executed.append(name)
         raise AskFirst({"key": "k", "title": "Are you sure?"}, "Confirmation required")
 
     monkeypatch.setattr(protocol, "execute_tool", raise_ask_first)
@@ -228,6 +250,25 @@ def test_call_mcp_tool_handles_ask_first_and_errors(monkeypatch):
     payload = json.loads(resp["content"][0]["text"])
     assert payload["confirmation_required"] is True
     assert payload["question"] == {"key": "k", "title": "Are you sure?"}
+
+    executed.clear()
+    read_only_user = {"username": "alice", "token_prefix": "dh_pat_abc", "token_access_mode": "read"}
+    denied_resp = protocol.call_mcp_tool("dangerous_write", {}, read_only_user)
+    assert denied_resp["isError"] is True
+    assert "read-only" in json.loads(denied_resp["content"][0]["text"])["error"]
+    assert executed == []
+
+    monkeypatch.setattr(protocol, "execute_tool", lambda name, args, u: ({"ok": False, "error": "boom"}, None))
+    caplog.clear()
+    with caplog.at_level("INFO", logger=protocol.logger.name):
+        fail_resp = protocol.call_mcp_tool("read_tool", {}, read_only_user)
+    assert fail_resp["isError"] is True
+    assert json.loads(fail_resp["content"][0]["text"])["error"] == "boom"
+    assert not any("mcp.tool_call" in rec.message for rec in caplog.records)
+
+    monkeypatch.setattr(protocol, "execute_tool", lambda name, args, u: ({"ok": True, "value": 1}, None))
+    ok_resp = protocol.call_mcp_tool("read_tool", {}, read_only_user)
+    assert ok_resp["isError"] is False
 
 
 def test_handle_jsonrpc_message_lifecycle(monkeypatch):
@@ -245,6 +286,39 @@ def test_handle_jsonrpc_message_lifecycle(monkeypatch):
     bad_resp = protocol.handle_jsonrpc_message({"jsonrpc": "2.0", "id": 3, "method": "unknown/method"}, user)
     assert bad_resp is not None
     assert bad_resp["error"]["code"] == protocol.METHOD_NOT_FOUND
+
+    assert protocol.handle_jsonrpc_message(["not-a-dict"], user)["error"]["code"] == protocol.INVALID_REQUEST
+    assert protocol.handle_jsonrpc_message({"jsonrpc": "1.0", "id": 4, "method": "ping"}, user)["error"]["code"] == protocol.INVALID_REQUEST
+    bad_method = protocol.handle_jsonrpc_message({"jsonrpc": "2.0", "id": 5, "method": ""}, user)
+    assert bad_method is not None and bad_method["id"] == 5 and bad_method["error"]["code"] == protocol.INVALID_REQUEST
+    bad_params = protocol.handle_jsonrpc_message({"jsonrpc": "2.0", "id": 6, "method": "ping", "params": []}, user)
+    assert bad_params is not None and bad_params["error"]["code"] == protocol.INVALID_PARAMS
+
+    read_tool = _fake_tool("search_permits", permissions=("permits.manage",))
+    monkeypatch.setattr(protocol, "all_tools", lambda: [read_tool])
+    monkeypatch.setattr(protocol, "find_tool", lambda name: ("", read_tool) if name == "search_permits" else None)
+    monkeypatch.setattr(protocol, "check_tool_access", lambda name, u: None)
+    monkeypatch.setattr(protocol, "_external_search_available", lambda: False)
+    monkeypatch.setattr(protocol, "execute_tool", lambda name, args, u: ({"ok": True, "args": args}, None))
+
+    list_resp = protocol.handle_jsonrpc_message({"jsonrpc": "2.0", "id": 7, "method": "tools/list"}, user)
+    assert list_resp is not None and [t["name"] for t in list_resp["result"]["tools"]] == ["search_permits"]
+
+    missing_name = protocol.handle_jsonrpc_message({"jsonrpc": "2.0", "id": 8, "method": "tools/call", "params": {"name": "  "}}, user)
+    assert missing_name is not None and missing_name["error"]["code"] == protocol.INVALID_PARAMS
+
+    bad_args = protocol.handle_jsonrpc_message(
+        {"jsonrpc": "2.0", "id": 9, "method": "tools/call", "params": {"name": "search_permits", "arguments": "bad"}},
+        user,
+    )
+    assert bad_args is not None and bad_args["error"]["code"] == protocol.INVALID_PARAMS
+
+    call_resp = protocol.handle_jsonrpc_message(
+        {"jsonrpc": "2.0", "id": 10, "method": "tools/call", "params": {"name": "search_permits"}},
+        user,
+    )
+    assert call_resp is not None and call_resp["result"]["isError"] is False
+    assert json.loads(call_resp["result"]["content"][0]["text"]) == {"ok": True, "args": {}}
 
 
 def test_mcp_routes_auth_gates(monkeypatch):
