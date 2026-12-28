@@ -15,6 +15,8 @@ Use **Newsletters & Groups** to email mailing list members and DocketHall groups
 
 Staff with the **Manage Newsletters, Digests & Group Emails** permission, or an administrator. Administrators can turn this feature on or off under Website & Communications feature switches.
 
+Staff can email the mailing list of a module they manage, such as News, Notices & Bids for someone who manages notices. Only an administrator can email **All Active Subscribers** or a DocketHall group (all users, a role, a board, or a department), so those choices appear only for administrators.
+
 ## Before you start
 
 - Outgoing email must be set up. See [Set up outgoing email](set-up-outgoing-email.md).

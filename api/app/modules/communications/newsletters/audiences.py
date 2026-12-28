@@ -16,7 +16,10 @@
 """Resolve mailing list members and DocketHall groups (roles, boards, departments)."""
 from __future__ import annotations
 
+from fastapi import HTTPException
+
 from .... import newsletter_digests, subscriptions
+from ....auth.roles import has_permission
 from ....registry import get_enabled_module_ids
 from ....rows import Conn
 
@@ -29,16 +32,42 @@ ROLE_LABELS: dict[str, str] = {
     "read_only": "Read-Only Users",
 }
 
+GROUP_PREFIXES = ("role:", "board:", "dept:")
 
-def list_audiences(conn: Conn) -> dict[str, list[dict]]:
-    """Return available mailing list audiences and DocketHall groups with recipient counts."""
+
+def is_group(audience_id: str) -> bool:
+    """Whether an audience is DocketHall accounts or staff (not people who signed up for a mailing list)."""
+    return audience_id == "users" or audience_id.startswith(GROUP_PREFIXES)
+
+
+def check_may_send(user: dict, audience_ids: list[str]) -> None:
+    """Refuse unless this person may write to every audience.
+
+    Every group, like everyone signed up for anything, is for an administrator alone. A single mailing list needs
+    its own module's permission, and its module must be on, as for a bulletin (`subscriptions.bulletin_module`).
+    """
+    for aid in audience_ids:
+        if is_group(aid):
+            if not has_permission(user, "*"):
+                raise HTTPException(status_code=403, detail="Only an administrator may email DocketHall groups")
+        else:
+            subscriptions.bulletin_module(aid, user)
+
+
+def _may_write_to(user: dict, permission: str) -> bool:
+    return has_permission(user, "*") or has_permission(user, permission)
+
+
+def list_audiences(conn: Conn, user: dict) -> dict[str, list[dict]]:
+    """Return the mailing lists and DocketHall groups this person may email, with recipient counts."""
     enabled = set(get_enabled_module_ids())
     topics = subscriptions._topics()
     all_subs, sub_counts = newsletter_digests.subscription_audience_counts(conn)
+    admin = has_permission(user, "*")
 
-    lists: list[dict] = [{"id": "all", "label": "All Active Subscribers", "kind": "list", "count": all_subs}]
+    lists: list[dict] = [{"id": "all", "label": "All Active Subscribers", "kind": "list", "count": all_subs}] if admin else []
     for topic_id, (module_id, topic) in topics.items():
-        if module_id in enabled:
+        if module_id in enabled and _may_write_to(user, topic.permission):
             lists.append({
                 "id": topic_id,
                 "label": topic.label,
@@ -46,6 +75,8 @@ def list_audiences(conn: Conn) -> dict[str, list[dict]]:
                 "count": sub_counts.get(topic_id, 0),
             })
 
+    if not admin:
+        return {"lists": lists, "groups": []}
     all_users = len(subscriptions.active_user_emails(conn))
     groups: list[dict] = [{"id": "users", "label": "All Active DocketHall Users", "kind": "group", "count": all_users}]
 
