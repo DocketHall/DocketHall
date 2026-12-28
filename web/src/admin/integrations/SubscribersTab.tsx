@@ -18,6 +18,7 @@
 import React from 'react';
 import Tag from '../../core/Tag.jsx';
 import { formatDate } from '../../core/api.js';
+import { useFeature } from '../../core/features.js';
 import DataTable from '../../core/DataTable.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
 import { BulletinComposer, MailchimpImportCard } from './IntegrationsCards.jsx';
@@ -34,6 +35,7 @@ interface SubscribersTabProps {
 
 export default function SubscribersTab({ subscribers, loadError, showToast, onReload }: SubscribersTabProps) {
   const { subData, subPg, subTotal, loadingSubs, loadMoreSubscribers, removeSubscriber } = subscribers;
+  const newslettersOn = useFeature('communications', 'newsletters');
   return (
     <div className="card">
       <div className="between gap-below">
@@ -53,11 +55,13 @@ export default function SubscribersTab({ subscribers, loadError, showToast, onRe
       </div>
 
       <BulletinComposer topics={subData.topics || []} userCount={subData.user_count} showToast={showToast} />
-      <MailchimpImportCard
-        topics={subData.topics || []}
-        showToast={showToast}
-        onImported={() => onReload?.()}
-      />
+      {newslettersOn && (
+        <MailchimpImportCard
+          topics={subData.topics || []}
+          showToast={showToast}
+          onImported={() => onReload?.()}
+        />
+      )}
 
       {!(subData.subscribers || []).length ? (
         !loadError && <EmptyState>No public subscribers yet.</EmptyState>
