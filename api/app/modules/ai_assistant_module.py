@@ -38,6 +38,7 @@ MODULE = CivicModule(
     backup_tables=AI_ASSISTANT_BACKUP_TABLES,
     permissions=[
         {"key": "tokens.use", "label": "Use Personal Access Tokens"},
+        {"key": "mcp.use", "label": "Use MCP Server"},
     ],
     features=[
         {

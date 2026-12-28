@@ -31,7 +31,8 @@ from .config import _must_change_password, session_token_hash
 from .roles import ROLE_PRESET_PERMISSIONS, effective_permissions, has_permission
 
 TOKEN_PREFIX = "dh_pat_"  # noqa: S105 - token format prefix, not a secret
-TOKEN_USE_PERMISSION = "tokens.use"  # noqa: S105 - permission key, not a secret
+TOKEN_USE_PERMISSION = "tokens.use"
+MCP_USE_PERMISSION = "mcp.use"  # noqa: S105 - permission key, not a secret
 TOKEN_DISPLAY_PREFIX_LEN = 14
 MAX_ACTIVE_TOKENS_PER_USER = 10
 DEFAULT_EXPIRY_DAYS = 90
@@ -48,6 +49,11 @@ def tokens_enabled() -> bool:
 def user_may_use_tokens(user: dict) -> bool:
     """Whether this user holds the permission required to create and use personal access tokens."""
     return has_permission(user, TOKEN_USE_PERMISSION)
+
+
+def user_may_use_mcp(user: dict) -> bool:
+    """Whether this user holds the permission required to use the MCP server."""
+    return has_permission(user, MCP_USE_PERMISSION)
 
 
 def extract_bearer_token(request: Request) -> str | None:
@@ -98,6 +104,7 @@ def available_scopes_for(user: dict) -> list[dict[str, str]]:
     user_perms = set(user.get("permissions") or [])
     labels = _all_known_permission_labels()
     labels.pop(TOKEN_USE_PERMISSION, None)
+    labels.pop(MCP_USE_PERMISSION, None)
     keys = sorted(labels) if "*" in user_perms else sorted(p for p in user_perms if p != "*" and p in labels)
     return [{"key": key, "label": labels[key]} for key in keys]
 
@@ -326,6 +333,7 @@ def authenticate_token(request: Request, raw_token: str) -> dict | None:
         "token_prefix": row["token_prefix"],
         "token_access_mode": row["access_mode"],
         "token_scopes": list(row["scopes"]) if row["scopes"] else [],
+        "mcp_allowed": user_may_use_mcp({"permissions": user_effective}),
         "permissions": scoped_perms,
         "session_expires_at": exp_at.isoformat() if hasattr(exp_at, "isoformat") else None,
     }
