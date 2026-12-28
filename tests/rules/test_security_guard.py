@@ -105,21 +105,19 @@ class SecurityGuardTests(unittest.TestCase):
 
     def test_security_guard_catches_unbounded_input_and_unsafe_links(self):
         sg = _load_security_guard()
-        with tempfile.TemporaryDirectory(dir=ROOT / "api" / "app") as tmpdir:
-            bad_py = Path(tmpdir) / "bad_sample.py"
-            bad_py.write_text(
-                "import urllib.request\n"
-                "from fastapi import Form\n"
-                "def upload(title: str = Form('')):\n"
-                "    with urllib.request.urlopen('https://example.com') as resp:\n"
-                "        for line in resp:\n"
-                "            pass\n",
-                encoding="utf-8",
-            )
-            findings = sg.check_file(bad_py)
-            joined = "\n".join(findings)
-            self.assertIn("unbounded Form(...) string", joined)
-            self.assertIn("unbounded `for ... in resp:`", joined)
+        # Checked in memory: a file written under api/app could vanish while another worker reads every file there.
+        bad_py = (
+            "import urllib.request\n"
+            "from fastapi import Form\n"
+            "def upload(title: str = Form('')):\n"
+            "    with urllib.request.urlopen('https://example.com') as resp:\n"
+            "        for line in resp:\n"
+            "            pass\n"
+        )
+        findings = sg.check_source(sg.Source("api/app/bad_sample.py", bad_py, ast.parse(bad_py)))
+        joined = "\n".join(findings)
+        self.assertIn("unbounded Form(...) string", joined)
+        self.assertIn("unbounded `for ... in resp:`", joined)
 
         with tempfile.TemporaryDirectory(dir=ROOT / "web" / "src") as tmpdir:
             bad_jsx = Path(tmpdir) / "BadComponent.jsx"
