@@ -327,7 +327,7 @@ def merge_packet_with_attachments(
     writer = PdfWriter()
     packet_reader = PdfReader(io.BytesIO(packet_bytes))
     writer.append(packet_reader)
-    writer.add_outline_item("Agenda Packet", 0)
+    writer.add_outline_item(title="Agenda Packet", page_number=0)
 
     for item in agenda.get("items", []):
         for doc in item.get("documents", []):
@@ -342,7 +342,7 @@ def merge_packet_with_attachments(
                 start_page = len(writer.pages)
                 writer.append(reader)
                 label = f"{item['position']}.{doc['position']} {doc.get('title') or doc.get('filename') or 'Attachment'}"
-                writer.add_outline_item(label, start_page)
+                writer.add_outline_item(title=label, page_number=start_page)
             except Exception:
                 logger.warning(
                     "Could not merge PDF attachment %s into printable packet",
