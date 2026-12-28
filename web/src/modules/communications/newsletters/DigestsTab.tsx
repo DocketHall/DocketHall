@@ -98,39 +98,12 @@ export function DigestsTab({
     }
   }
 
-  async function handleSaveDigest() {
-    if (!editing) return;
-    setBusy('save');
+  async function runAction(kind: 'save' | 'test' | 'send', fn: () => Promise<string>) {
+    setBusy(kind);
     setDigestError(null);
     setDigestMsg('');
     try {
-      const updated = await api<DigestIssue>(`/api/communications/newsletters/digests/${editing.id}`, {
-        method: 'PUT',
-        body: JSON.stringify({
-          subject: editing.subject,
-          subtitle: editing.subtitle,
-          topic: digestAudiences.join(',') || 'all',
-          sections: editing.sections,
-        }),
-      });
-      replaceDigest(updated);
-      setDigestMsg('Draft saved.');
-      showToast('Digest draft saved', 'ok');
-    } catch (err) {
-      setDigestError(err);
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  async function handleTestDigest() {
-    if (!editing) return;
-    setBusy('test');
-    setDigestError(null);
-    setDigestMsg('');
-    try {
-      const res = await api<{ ok: boolean; sent_to: string }>(`/api/communications/newsletters/digests/${editing.id}/test`, { method: 'POST' });
-      const ok = `Test digest sent to ${res.sent_to}.`;
+      const ok = await fn();
       setDigestMsg(ok);
       showToast(ok, 'ok');
     } catch (err) {
@@ -140,24 +113,26 @@ export function DigestsTab({
     }
   }
 
-  async function handleSendDigest() {
-    if (!editing) return;
-    setBusy('send');
-    setDigestError(null);
-    setDigestMsg('');
-    try {
-      const res = await api<{ ok: boolean; slug: string; recipient_count: number }>(`/api/communications/newsletters/digests/${editing.id}/send`, { method: 'POST' });
-      const ok = `Digest queued for ${counted(res.recipient_count, 'recipient')}.`;
-      setDigestMsg(ok);
-      showToast(ok, 'ok');
-      setEditing(null);
-      await loadDigests();
-    } catch (err) {
-      setDigestError(err);
-    } finally {
-      setBusy(null);
-    }
-  }
+  const handleSaveDigest = () => editing && runAction('save', async () => {
+    const updated = await api<DigestIssue>(`/api/communications/newsletters/digests/${editing.id}`, {
+      method: 'PUT',
+      body: JSON.stringify({ subject: editing.subject, subtitle: editing.subtitle, topic: digestAudiences.join(',') || 'all', sections: editing.sections }),
+    });
+    replaceDigest(updated);
+    return 'Draft saved.';
+  });
+
+  const handleTestDigest = () => editing && runAction('test', async () => {
+    const res = await api<{ ok: boolean; sent_to: string }>(`/api/communications/newsletters/digests/${editing.id}/test`, { method: 'POST' });
+    return `Test digest sent to ${res.sent_to}.`;
+  });
+
+  const handleSendDigest = () => editing && runAction('send', async () => {
+    const res = await api<{ ok: boolean; slug: string; recipient_count: number }>(`/api/communications/newsletters/digests/${editing.id}/send`, { method: 'POST' });
+    setEditing(null);
+    await loadDigests();
+    return `Digest queued for ${counted(res.recipient_count, 'recipient')}.`;
+  });
 
   return (
     <div className="card list-grid">
