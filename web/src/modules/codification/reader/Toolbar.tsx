@@ -31,7 +31,6 @@ interface ToolbarProps {
   totalNodeCount: number;
   q: string;
   setQ: (q: string) => void;
-  standalone: boolean;
 }
 
 export default function Toolbar({
@@ -42,7 +41,6 @@ export default function Toolbar({
   totalNodeCount,
   q,
   setQ,
-  standalone,
 }: ToolbarProps) {
   const me = useReaderAccount();
   return (
@@ -87,12 +85,7 @@ export default function Toolbar({
         <button type="button" className="btn sm" onClick={() => window.print()}>
           Print
         </button>
-        <RequestAccessibleVersionButton documentTitle="the full City Code" documentUrl="/code" sourceType="codification" me={me} />
-        {!standalone && (
-          <a className="btn sm primary" href="/code" target="_blank" rel="noreferrer">
-            Full-Screen Reader
-          <span className="sr-only"> (opens in new tab)</span></a>
-        )}
+        <RequestAccessibleVersionButton documentTitle="the full City Code" documentUrl="/codification" sourceType="codification" me={me} />
       </div>
     </div>
   );

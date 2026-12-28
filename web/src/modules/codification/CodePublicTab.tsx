@@ -25,5 +25,5 @@ interface CodePublicTabProps {
 }
 
 export default function CodePublicTab({ branding = {}, initialSection = '', me = null }: CodePublicTabProps) {
-  return <CodeLibraryViewer branding={branding} standalone={false} initialSection={initialSection} me={me} />;
+  return <CodeLibraryViewer branding={branding} initialSection={initialSection} me={me} />;
 }

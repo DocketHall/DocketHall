@@ -37,13 +37,14 @@ export default {
   tabs: [
     {
       id: 'codification',
+      aliases: ['code'],
       opensItems: true,
       order: 30,
       label: 'City Code',
       description: 'Search municipal code chapters, read ordinances, and download official section PDFs.',
       actionLabel: 'Search City Code →',
       category: 'meetings',
-      launcher: { order: 40, label: 'City Code', href: '/code' },
+      launcher: { order: 40, label: 'City Code', href: '/codification' },
       hero: { order: 50, label: 'City Code' },
       Page: CodePublicTab,
       props: ({ branding, slug, me }: { branding?: BrandingPayload; slug?: string; me?: UserPayload | null }) => (
@@ -52,6 +53,6 @@ export default {
     },
   ],
   footer: [
-    { column: 'City Government', order: 20, label: 'City Code', tab: 'codification', href: '/code', always: true },
+    { column: 'City Government', order: 20, label: 'City Code', tab: 'codification', href: '/codification', always: true },
   ],
 };

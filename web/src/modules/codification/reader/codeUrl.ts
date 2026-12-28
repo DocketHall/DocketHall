@@ -31,15 +31,9 @@ function numberInPath(page: string) {
 }
 
 /** The section (or chapter) number the address bar names, lower-cased. */
-export function readTarget(standalone: boolean, initialSection: string, params: URLSearchParams) {
-  let target = initialSection || '';
-  if (standalone) {
-    target = params.get('sec') || numberInPath('code') || initialSection || '';
-  } else {
-    target = numberInPath('codification') ?? target;
-  }
-  target = target.trim().toLowerCase();
-  return target;
+export function readTarget(initialSection: string, params: URLSearchParams) {
+  const target = numberInPath('codification') || params.get('sec') || initialSection || '';
+  return target.trim().toLowerCase();
 }
 
 export function findSection(list: CodeChapter[], target: string) {
@@ -59,35 +53,16 @@ export function findChapter(list: CodeChapter[], chTarget: string) {
 }
 
 /** Put what is on screen in the address bar. */
-export function pushCodeUrl(standalone: boolean, mode: ViewMode, chPrefix?: string, secNum?: string, anchorId: string | null = '') {
+export function pushCodeUrl(mode: ViewMode, chPrefix?: string, secNum?: string, anchorId: string | null = '') {
   if (typeof window === 'undefined') return;
-  if (!standalone) {
-    let target = '/codification';
-    if (mode === 'chapter' && chPrefix) {
-      target = `/codification/${encodeURIComponent(chPrefix)}`;
-    } else if (mode === 'section' && secNum) {
-      target = `/codification/${encodeURIComponent(secNum)}${anchorId ? `#${anchorId}` : ''}`;
-    }
-    const current = window.location.pathname + window.location.hash;
-    if (current !== target) {
-      pushUrl(target);
-    }
-    return;
-  }
-  const url = new URL(window.location.href);
-  url.pathname = url.pathname.replace(/^\/code\/.*$/, '/code');
-  url.searchParams.delete('ch');
-  url.searchParams.delete('sec');
-  url.hash = '';
+  let target = '/codification';
   if (mode === 'chapter' && chPrefix) {
-    url.searchParams.set('ch', chPrefix);
+    target = `/codification/${encodeURIComponent(chPrefix)}`;
   } else if (mode === 'section' && secNum) {
-    url.searchParams.set('sec', secNum);
-    if (anchorId) url.hash = `#${anchorId}`;
+    target = `/codification/${encodeURIComponent(secNum)}${anchorId ? `#${anchorId}` : ''}`;
   }
-  const nextUrl = url.pathname + url.search + url.hash;
-  const currentUrl = window.location.pathname + window.location.search + window.location.hash;
-  if (currentUrl !== nextUrl) {
-    pushUrl(nextUrl);
+  const current = window.location.pathname + window.location.hash;
+  if (current !== target) {
+    pushUrl(target);
   }
 }
