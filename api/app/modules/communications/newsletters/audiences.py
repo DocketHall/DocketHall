@@ -32,14 +32,6 @@ ROLE_LABELS: dict[str, str] = {
     "read_only": "Read-Only Users",
 }
 
-GROUP_PREFIXES = ("role:", "board:", "dept:")
-
-
-def is_group(audience_id: str) -> bool:
-    """Whether an audience is DocketHall accounts or staff (not people who signed up for a mailing list)."""
-    return audience_id == "users" or audience_id.startswith(GROUP_PREFIXES)
-
-
 def check_may_send(user: dict, audience_ids: list[str]) -> None:
     """Refuse unless this person may write to every audience.
 
@@ -47,7 +39,7 @@ def check_may_send(user: dict, audience_ids: list[str]) -> None:
     its own module's permission, and its module must be on, as for a bulletin (`subscriptions.bulletin_module`).
     """
     for aid in audience_ids:
-        if is_group(aid):
+        if newsletter_digests.is_group_audience(aid):
             if not has_permission(user, "*"):
                 raise HTTPException(status_code=403, detail="Only an administrator may email DocketHall groups")
         else:

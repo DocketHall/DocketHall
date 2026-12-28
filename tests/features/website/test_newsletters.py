@@ -272,3 +272,18 @@ def test_a_digest_to_a_group_is_sent_only_by_an_administrator(admin_client, sent
     assert agree(clerk, "POST", f"{BASE}/digests/{draft['id']}/send").status_code == 403
     assert not [m for m in sent if "Announcements" in m["subject"]]
     assert ok(admin_client.get(f"{BASE}/digests"))["digests"][0]["status"] == "draft"
+
+
+def test_a_digest_for_groups_alone_has_no_public_page(admin_client, anon_client, sent):
+    sql("UPDATE users SET email = 'admin@example.com' WHERE username = 'admin'")
+    subscribe("notices")
+    staff_only = digest(admin_client, "role:admin", subject="Staff only")
+    public = digest(admin_client, "notices,role:admin", subject="For everyone")
+    assert [staff_only["archive_public"], public["archive_public"]] == [False, True]
+    for draft in (staff_only, public):
+        ok(agree(admin_client, "POST", f"{BASE}/digests/{draft['id']}/send"))
+    assert anon_client.get(f"/api/subscriptions/bulletins/{staff_only['slug']}").status_code == 404
+    assert "For everyone" in anon_client.get(f"/api/subscriptions/bulletins/{public['slug']}").text
+    to_admin = {m["subject"].split("] ")[-1]: m["body"] for m in sent if m["to"] == ["admin@example.com"]}
+    assert "View in browser" not in to_admin["Staff only"] and staff_only["slug"] not in to_admin["Staff only"]
+    assert f"/api/subscriptions/bulletins/{public['slug']}" in to_admin["For everyone"]

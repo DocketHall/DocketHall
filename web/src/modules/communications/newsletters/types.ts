@@ -52,6 +52,8 @@ export interface DigestIssue {
   window_end: string;
   sections: DigestSection[];
   status: 'draft' | 'scheduled' | 'sent';
+  /** False when the digest goes only to DocketHall groups, so it has no public archive page. */
+  archive_public: boolean;
   sent_at: string | null;
   recipient_count: number;
   created_by: string;

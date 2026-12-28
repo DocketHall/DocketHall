@@ -214,7 +214,7 @@ def test_digest(
             raise HTTPException(status_code=400, detail="Outgoing email is not set up")
         branding = load_site_settings(conn)
     base_url = email_layout.resolve_email_base_url()
-    archive_url = f"{base_url}/api/subscriptions/bulletins/{issue['slug']}"
+    archive_url = newsletter_digests.archive_url(base_url, issue)
     html_body = newsletter_digest_layout.render_digest_html(
         subject=issue["subject"], subtitle=issue["subtitle"], sections=issue["sections"],
         branding=branding, base_url=base_url, archive_url=archive_url,
@@ -264,7 +264,7 @@ def send_digest(
             raise HTTPException(status_code=400, detail="Outgoing email is not set up")
         branding = load_site_settings(conn)
         base_url = email_layout.resolve_email_base_url()
-        archive_url = f"{base_url}/api/subscriptions/bulletins/{issue['slug']}"
+        archive_url = newsletter_digests.archive_url(base_url, issue)
         frozen_html = newsletter_digest_layout.render_digest_html(
             subject=issue["subject"], subtitle=issue["subtitle"], sections=issue["sections"],
             branding=branding, base_url=base_url, archive_url=archive_url,

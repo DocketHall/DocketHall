@@ -201,7 +201,11 @@ export function DigestsTab({
               </div>
               <div className="cluster">
                 {d.status === 'sent' ? (
-                  <a className="btn sm" href={`/api/subscriptions/bulletins/${encodeURIComponent(d.slug)}`} target="_blank" rel="noreferrer">View Archive<span className="sr-only"> (opens in new tab)</span></a>
+                  d.archive_public ? (
+                    <a className="btn sm" href={`/api/subscriptions/bulletins/${encodeURIComponent(d.slug)}`} target="_blank" rel="noreferrer">View Archive<span className="sr-only"> (opens in new tab)</span></a>
+                  ) : (
+                    <span className="muted">Staff only, not in the public archive</span>
+                  )
                 ) : (
                   <button type="button" className="btn sm" onClick={() => { setEditing(d); setDigestAudiences((d.topic || 'all').split(',').map((x) => x.trim()).filter(Boolean)); }}>
                     Edit Draft
