@@ -67,7 +67,8 @@ def _accepted(client, op, values):
     return [f"{op.name} {'.'.join(path)}" for path in values if not any(e[: len(names[path])] == names[path] for e in errors)]
 
 
-def test_no_field_takes_text_without_limit(routes, admin_client):
+def test_no_field_takes_text_without_limit(routes, admin_client, monkeypatch):
+    monkeypatch.setattr("app.feature_gate.is_feature_enabled", lambda *_args, **_kwargs: True)
     unlimited, accepted, checked = set(), [], 0
     for op in routes:
         texts = {p: s for p, s in op.fields() if s["type"] == "string" and not {"enum", "const", "format", "contentMediaType"} & set(s)}

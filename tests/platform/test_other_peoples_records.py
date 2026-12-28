@@ -155,6 +155,11 @@ def cities(api_client, monkeypatch, outside_calls_blocked):  # noqa: F811
         yield City("default", "public", 50_000), City(slug, schema, 5_000_000)
 
 
+@pytest.fixture(autouse=True)
+def _all_features_open(monkeypatch):
+    monkeypatch.setattr("app.feature_gate.is_feature_enabled", lambda *_args, **_kwargs: True)
+
+
 @pytest.mark.parametrize("asking", ["first", "second"])
 def test_a_city_reaches_no_record_of_another(cities, routes, asking):
     # A city on a shared server is refused what its provider manages, whatever the number.

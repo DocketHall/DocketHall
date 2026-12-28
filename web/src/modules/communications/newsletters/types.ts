@@ -59,6 +59,16 @@ export interface DigestIssue {
   created_at: string;
 }
 
+export interface MailchimpImportResult {
+  dry_run: boolean;
+  topic: string;
+  valid: number;
+  new: number;
+  already_subscribed: number;
+  skipped_status: number;
+  invalid: number;
+}
+
 export const SECTION_KIND_LABELS: Record<DigestSection['kind'], string> = {
   announcements: 'Announcements',
   events: 'Events',
