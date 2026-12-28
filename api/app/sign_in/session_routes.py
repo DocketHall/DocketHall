@@ -45,8 +45,9 @@ from ..auth.sessions import (
     current_user,
     is_known_device,
     remember_device,
-    require_authenticated,
+    require_session_authenticated,
 )
+from ..auth.tokens import tokens_enabled
 from ..db import pool
 from ..env import is_managed_hosting
 from ..rows import Row
@@ -253,7 +254,7 @@ def _reauthenticate_support(body: ReauthIn, response: Response, user: dict, toke
 
 
 @router.post("/reauth")
-def reauthenticate_session(body: ReauthIn, request: Request, response: Response, user: dict = Depends(require_authenticated)):
+def reauthenticate_session(body: ReauthIn, request: Request, response: Response, user: dict = Depends(require_session_authenticated)):
     """Confirm the current user's password to refresh recent-reauth timestamp on the session."""
 
     token = request.cookies.get(SESSION_COOKIE)
@@ -296,11 +297,12 @@ def me(request: Request):
         **user, **contact, "managed_hosting": is_managed_hosting(), "can_manage_infra": can_manage_infra(user),
         "does_staff_work": does_staff_work(user), "has_workspace": has_workspace(user), "browses_as_resident": browses_as_resident(user),
         "min_password_length": min_password_length(user["role"]),
+        "personal_access_tokens_enabled": tokens_enabled() and not user.get("is_platform_support"),
     }
 
 
 @router.post("/session/extend")
-def extend_session(request: Request, response: Response, user: dict = Depends(require_authenticated)):
+def extend_session(request: Request, response: Response, user: dict = Depends(require_session_authenticated)):
     """Extend the authenticated user's session TTL (WCAG 2.2.1 Timing Adjustable)."""
     token = request.cookies.get(SESSION_COOKIE)
     if not token:

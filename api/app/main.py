@@ -60,6 +60,7 @@ from .sign_in import routes as auth_routes
 from .auth import (
     roles as auth_roles,
     sessions as auth_sessions,
+    token_routes,
 )
 from .ask_first import AskFirst, HeadersMiddleware
 from .db import pool
@@ -154,6 +155,7 @@ app.middleware("http")(tenant_middleware)
 
 app.include_router(tenancy.router)
 app.include_router(auth_routes.router)
+app.include_router(token_routes.router)
 app.include_router(audit_routes.router)
 app.include_router(users.router)
 app.include_router(branding.router)

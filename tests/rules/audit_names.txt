@@ -391,6 +391,11 @@ permits.compliance_inspect
 permits.compliance_reminders
 permits.compliance_update
 
+[personal_access_tokens]
+token.created
+token.revoked
+token.revoked_all
+
 [repository_documents]
 records.created
 records.deleted
