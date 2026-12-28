@@ -158,6 +158,7 @@ def cities(api_client, monkeypatch, outside_calls_blocked):  # noqa: F811
 @pytest.fixture(autouse=True)
 def _all_features_open(monkeypatch):
     monkeypatch.setattr("app.feature_gate.is_feature_enabled", lambda *_args, **_kwargs: True)
+    monkeypatch.setenv("ENABLE_EXPERIMENTAL_FEATURES", "true")
 
 
 @pytest.mark.parametrize("asking", ["first", "second"])

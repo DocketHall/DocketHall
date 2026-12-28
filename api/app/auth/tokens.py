@@ -16,6 +16,7 @@
 """Personal access tokens: creation, hashing, scoping and Bearer authentication."""
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 import secrets
 from typing import Literal
@@ -23,11 +24,10 @@ from typing import Literal
 from fastapi import HTTPException, Request
 from psycopg.types.json import Jsonb
 
-from .. import rate_limit
 from ..db import pool
 from ..env import settings as env_settings
 from ..rows import Conn, Row, returned_row
-from .config import session_token_hash
+from .config import _must_change_password, session_token_hash
 from .roles import ROLE_PRESET_PERMISSIONS, effective_permissions, has_permission
 
 TOKEN_PREFIX = "dh_pat_"  # noqa: S105 - token format prefix, not a secret
@@ -70,11 +70,19 @@ def generate_token() -> tuple[str, str, str]:
     return raw, raw[:TOKEN_DISPLAY_PREFIX_LEN], session_token_hash(raw)
 
 
-def _all_known_permission_labels() -> dict[str, str]:
-    from ..registry import all_permissions_catalog
+_permissions_catalog_provider: Callable[[], list[dict]] | None = None
 
+
+def set_permissions_catalog_provider(provider: Callable[[], list[dict]]) -> None:
+    """Inject the registry's permission catalog without making auth import registry."""
+    global _permissions_catalog_provider
+    _permissions_catalog_provider = provider
+
+
+def _all_known_permission_labels() -> dict[str, str]:
     labels: dict[str, str] = {}
-    for entry in all_permissions_catalog():
+    catalog = _permissions_catalog_provider() if _permissions_catalog_provider is not None else []
+    for entry in catalog:
         key = str(entry.get("key") or "").strip()
         if key and key != "*":
             labels[key] = str(entry.get("label") or key)
@@ -287,8 +295,6 @@ def authenticate_token(request: Request, raw_token: str) -> dict | None:
         ).fetchone()
     if not row:
         return None
-    from .sessions import _must_change_password
-
     if _must_change_password(row["username"], bool(row["is_default_password"])):
         raise HTTPException(status_code=403, detail="Choose your own password before using a personal access token.")
     if row["access_mode"] == "read" and request.method not in READ_METHODS:
@@ -300,7 +306,8 @@ def authenticate_token(request: Request, raw_token: str) -> dict | None:
     scoped_perms = intersect_permissions(user_effective, list(row["scopes"]) if row["scopes"] else [])
     last_used = row["last_used_at"]
     if last_used is None or last_used < datetime.now(UTC) - timedelta(minutes=1):
-        _touch_last_used(row["token_id"], rate_limit.get_client_ip(request))
+        client_ip = request.client.host if getattr(request, "client", None) and request.client.host else ""
+        _touch_last_used(row["token_id"], client_ip)
     exp_at = row["expires_at"]
     return {
         "id": row["id"],
