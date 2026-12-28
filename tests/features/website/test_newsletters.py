@@ -312,3 +312,20 @@ def test_digest_sections_are_saved_with_every_field(admin_client):
     saved = ok(admin_client.put(f"{BASE}/digests/{draft['id']}", json={"sections": [events]}))
     hike = {"title": "Hike", "when": "Dec 23", "location": "", "status": "", "body": "", "url": ""}
     assert saved["sections"] == [{**events, "items": [hike]}]
+
+
+def test_each_person_may_send_five_emails_in_ten_minutes(admin_client, sent, monkeypatch):
+    from app import rate_limit
+
+    subscribe("notices")
+    clerk = staff_client(admin_client, "newsletters.manage", "notices.manage")
+    draft = digest(admin_client, "notices")
+    monkeypatch.setenv("RATE_LIMIT_ENABLED", "true")
+    rate_limit.rate_limiter.reset()
+    try:
+        assert [agree(admin_client, "POST", SEND, json=email("notices")).status_code for _ in range(6)] == [200] * 5 + [429]
+        assert agree(admin_client, "POST", f"{BASE}/digests/{draft['id']}/send").status_code == 429
+        assert ok(admin_client.get(f"{BASE}/digests"))["digests"][0]["status"] == "draft"
+        assert agree(clerk, "POST", SEND, json=email("notices")).status_code == 200  # counted for each person
+    finally:
+        rate_limit.rate_limiter.reset()

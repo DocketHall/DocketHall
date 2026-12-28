@@ -48,6 +48,7 @@ Draft digests can be edited before sending. Sent emails and digests cannot be re
 
 - Outgoing email is not set up: ask an administrator to configure SMTP under **Email & Integrations**.
 - No email addresses found: check that the selected mailing list has active subscribers or that the selected group has members with email addresses.
+- Told to wait a while: each person can send five emails or digests in ten minutes. Wait, then try again.
 
 ## Related
 
