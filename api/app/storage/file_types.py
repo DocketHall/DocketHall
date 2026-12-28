@@ -217,6 +217,10 @@ def _content_problem(ext: str, raw: bytes) -> str | None:
     return None
 
 
+# The largest picture that is opened at all, so that a small file cannot ask for a great deal of memory.
+MAX_IMAGE_PIXELS = 25_000_000
+MAX_IMAGE_DIMENSION = 10_000
+
 _DAMAGED_PDF = "This PDF is damaged and cannot be opened. Save or export it again, then add the new copy."
 _DAMAGED_PICTURE = "This picture is damaged or too large to open. Save it again, or take a new photo."
 
@@ -235,6 +239,12 @@ def _picture_opens(raw: bytes) -> bool:
         ImageFile.LOAD_TRUNCATED_IMAGES = False
         try:
             with Image.open(io.BytesIO(raw)) as img:
+                # Opening reads only the header. A small file can name a huge picture, so its size is checked before
+                # any of it is decoded.
+                width, height = img.size
+                fits = 0 < width <= MAX_IMAGE_DIMENSION and 0 < height <= MAX_IMAGE_DIMENSION
+                if not fits or width * height > MAX_IMAGE_PIXELS:
+                    return False
                 # A JPEG is read through at about an eighth of its size, so that a large photo takes little memory.
                 img.draft(img.mode, (max(1, img.width // 8), max(1, img.height // 8)))
                 img.load()
