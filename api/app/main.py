@@ -33,6 +33,7 @@ from . import (
     env,
     feature_gate,
     integrations,
+    mcp,
     my_account,
     notifications,
     observability,
@@ -189,6 +190,7 @@ app.include_router(registry_routes.router)
 app.include_router(search.router)
 app.include_router(updates.router)
 app.include_router(ai_assistant.router)
+app.include_router(mcp.router)
 
 
 def include_module(mod: registry.CivicModule) -> None:
