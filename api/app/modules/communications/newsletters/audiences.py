@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from .... import subscriptions
 from ....registry import get_enabled_module_ids
-from ....rows import Conn
+from ....rows import Conn, returned_row
 
 ROLE_LABELS: dict[str, str] = {
     "admin": "Admins",
@@ -39,7 +39,7 @@ def list_audiences(conn: Conn) -> dict[str, list[dict]]:
     ).fetchall()
     sub_counts = {r["topic"]: int(r["n"]) for r in sub_counts_rows}
     all_subs = int(
-        conn.execute("SELECT COUNT(DISTINCT LOWER(BTRIM(email))) FROM public_subscriptions WHERE is_active = TRUE").fetchone()[0]
+        returned_row(conn.execute("SELECT COUNT(DISTINCT LOWER(BTRIM(email))) FROM public_subscriptions WHERE is_active = TRUE"))[0]
     )
 
     lists: list[dict] = [{"id": "all", "label": "All Active Subscribers", "kind": "list", "count": all_subs}]
