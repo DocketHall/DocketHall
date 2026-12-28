@@ -35,6 +35,7 @@ export function MailchimpImportCard({ topics, showToast, onImported }: Mailchimp
   const fileRef = useRef<HTMLInputElement>(null);
   const [topic, setTopic] = useState(topics[0]?.id || 'announcements');
   const [hasFile, setHasFile] = useState(false);
+  const [consent, setConsent] = useState(false);
   const [busyMode, setBusyMode] = useState<'preview' | 'import' | null>(null);
   const [preview, setPreview] = useState<MailchimpImportResult | null>(null);
   const [msg, setMsg] = useState('');
@@ -56,6 +57,7 @@ export function MailchimpImportCard({ topics, showToast, onImported }: Mailchimp
       fd.append('file', file);
       fd.append('topic', selectedTopic);
       fd.append('dry_run', String(dryRun));
+      fd.append('consent_confirmed', String(consent));
       const res = await api<MailchimpImportResult>('/api/subscriptions/import-csv', {
         method: 'POST',
         body: fd,
@@ -69,6 +71,7 @@ export function MailchimpImportCard({ topics, showToast, onImported }: Mailchimp
         showToast(ok, 'ok');
         if (fileRef.current) fileRef.current.value = '';
         setHasFile(false);
+        setConsent(false);
         await onImported();
       }
     } catch (err) {
@@ -87,6 +90,8 @@ export function MailchimpImportCard({ topics, showToast, onImported }: Mailchimp
         <p className="muted subtitle flush">
           Upload a Mailchimp audience export CSV (with an <code>Email Address</code> or <code>Email</code> column).
           Only valid, deduplicated <code>subscribed</code> addresses are imported; unsubscribed and cleaned contacts are skipped.
+          Imported addresses are added as active subscribers right away. They are not sent the confirmation email that people who
+          sign up on the website must answer, and someone who unsubscribed from this topic here is not added back.
         </p>
         <FormError error={error} />
         <div className="row">
@@ -117,6 +122,10 @@ export function MailchimpImportCard({ topics, showToast, onImported }: Mailchimp
             />
           </div>
         </div>
+        <label className="check-row">
+          <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+          <span>Everyone in this file agreed to get these emails, and I understand they will not be sent a confirmation email.</span>
+        </label>
         <div className="cluster">
           <BusyButton
             type="button"
@@ -131,7 +140,7 @@ export function MailchimpImportCard({ topics, showToast, onImported }: Mailchimp
             type="button"
             className="btn sm primary"
             busy={busyMode === 'import'}
-            disabled={!hasFile || busyMode !== null}
+            disabled={!hasFile || !consent || busyMode !== null}
             onClick={() => submitCsv(false)}
           >
             {busyMode === 'import' ? 'Importing…' : 'Import Subscribers'}
