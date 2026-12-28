@@ -255,7 +255,15 @@ def test_mcp_routes_auth_gates(monkeypatch):
     client = TestClient(app)
 
     monkeypatch.setattr(routes, "tokens_enabled", lambda: False)
-    assert client.post("/api/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "ping"}).status_code == 404
+    assert client.post("/api/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "ping"}).status_code == 401
+    assert (
+        client.post(
+            "/api/mcp",
+            headers={"Authorization": "Bearer dh_pat_disabled"},
+            json={"jsonrpc": "2.0", "id": 1, "method": "ping"},
+        ).status_code
+        == 404
+    )
 
     monkeypatch.setattr(routes, "tokens_enabled", lambda: True)
     assert client.post("/api/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "ping"}).status_code == 401
