@@ -18,7 +18,8 @@ from __future__ import annotations
 
 import html
 
-from . import email_layout
+from . import csv_utils, email_layout
+from .email_addresses import validate_optional_email
 
 _STATUS_BADGES = {
     "cancelled": ("Cancelled", "#fee2e2", "#991b1b"),
@@ -226,3 +227,42 @@ def render_digest_text(
     if unsubscribe_url:
         lines.append(f"Unsubscribe: {unsubscribe_url}")
     return "\n".join(lines).strip()
+
+
+def parse_mailchimp_csv(raw: bytes) -> dict:
+    """Parse a Mailchimp audience export CSV, keeping only valid, deduplicated subscribed emails."""
+    rows = csv_utils.read_csv_upload(raw)
+    if not rows:
+        return {"emails": [], "invalid": 0, "skipped_status": 0}
+    keys = set(rows[0].keys())
+    email_col = "email address" if "email address" in keys else ("email" if "email" in keys else "")
+    status_col = "status" if "status" in keys else ("email status" if "email status" in keys else "")
+    if not email_col:
+        raise ValueError("CSV must contain an 'Email Address' or 'Email' column.")
+
+    emails: list[str] = []
+    seen: set[str] = set()
+    invalid = 0
+    skipped_status = 0
+    for row in rows:
+        raw_email = (row.get(email_col) or "").strip()
+        if not raw_email:
+            continue
+        if status_col:
+            status_val = (row.get(status_col) or "").strip().lower()
+            if status_val and status_val != "subscribed":
+                skipped_status += 1
+                continue
+        try:
+            clean = validate_optional_email(raw_email)
+        except ValueError:
+            invalid += 1
+            continue
+        if not clean:
+            invalid += 1
+            continue
+        key = clean.lower()
+        if key not in seen:
+            seen.add(key)
+            emails.append(clean)
+    return {"emails": emails, "invalid": invalid, "skipped_status": skipped_status}
