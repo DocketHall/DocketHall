@@ -30,8 +30,8 @@ from ..rows import Conn, Row, returned_row
 from .config import session_token_hash
 from .roles import ROLE_PRESET_PERMISSIONS, effective_permissions, has_permission
 
-TOKEN_PREFIX = "dh_pat_"
-TOKEN_USE_PERMISSION = "tokens.use"
+TOKEN_PREFIX = "dh_pat_"  # noqa: S105 - token format prefix, not a secret
+TOKEN_USE_PERMISSION = "tokens.use"  # noqa: S105 - permission key, not a secret
 TOKEN_DISPLAY_PREFIX_LEN = 14
 MAX_ACTIVE_TOKENS_PER_USER = 10
 DEFAULT_EXPIRY_DAYS = 90
@@ -90,10 +90,7 @@ def available_scopes_for(user: dict) -> list[dict[str, str]]:
     user_perms = set(user.get("permissions") or [])
     labels = _all_known_permission_labels()
     labels.pop(TOKEN_USE_PERMISSION, None)
-    if "*" in user_perms:
-        keys = sorted(labels)
-    else:
-        keys = sorted(p for p in user_perms if p != "*" and p in labels)
+    keys = sorted(labels) if "*" in user_perms else sorted(p for p in user_perms if p != "*" and p in labels)
     return [{"key": key, "label": labels[key]} for key in keys]
 
 

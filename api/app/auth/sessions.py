@@ -205,6 +205,31 @@ def db_user_id(user: dict | None) -> int | None:
     return uid if isinstance(uid, int) and uid > 0 else None
 
 
+def _verify_platform_recent_reauth(token: str, max_age_seconds: int) -> None:
+    # The confirmation time is signed into the token, so extending the session does not refresh it.
+    if not verify_platform_token(token):
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    try:
+        age = int(datetime.now(UTC).timestamp()) - platform_token_auth_time(token)
+    except Exception as exc:
+        raise HTTPException(status_code=403, detail="Recent password confirmation required.") from exc
+    if age > max_age_seconds:
+        raise HTTPException(
+            status_code=403,
+            detail="Recent password confirmation required. Please re-authenticate and retry.",
+        )
+
+
+def _fetch_session_reauthenticated_at(token_hash: str, conn: Conn | None) -> datetime | None:
+    sql = "SELECT reauthenticated_at FROM sessions WHERE token_hash = %s AND expires_at > now()"
+    if conn is not None:
+        row = conn.execute(sql, (token_hash,)).fetchone()
+    else:
+        with pool.connection() as own_conn:
+            row = own_conn.execute(sql, (token_hash,)).fetchone()
+    return row[0] if row else None
+
+
 def verify_recent_reauth_for_user(
     request: Request,
     user: dict,
@@ -221,38 +246,10 @@ def verify_recent_reauth_for_user(
     if not token:
         raise HTTPException(status_code=401, detail="Not authenticated")
     if token.startswith("ps."):
-        # The confirmation time is signed into the token, so extending the session does not refresh it.
-        if not verify_platform_token(token):
-            raise HTTPException(status_code=401, detail="Not authenticated")
-        try:
-            if int(datetime.now(UTC).timestamp()) - platform_token_auth_time(token) > max_age_seconds:
-                raise HTTPException(
-                    status_code=403,
-                    detail="Recent password confirmation required. Please re-authenticate and retry.",
-                )
-        except HTTPException:
-            raise
-        except Exception as exc:
-            raise HTTPException(status_code=403, detail="Recent password confirmation required.") from exc
+        _verify_platform_recent_reauth(token, max_age_seconds)
         return user
-    if conn is not None:
-        row = conn.execute(
-            "SELECT reauthenticated_at FROM sessions WHERE token_hash = %s AND expires_at > now()",
-            (session_token_hash(token),),
-        ).fetchone()
-    else:
-        with pool.connection() as own_conn:
-            row = own_conn.execute(
-                "SELECT reauthenticated_at FROM sessions WHERE token_hash = %s AND expires_at > now()",
-                (session_token_hash(token),),
-            ).fetchone()
-    if not row or not row[0]:
-        raise HTTPException(
-            status_code=403,
-            detail="Recent password confirmation required. Please re-authenticate and retry.",
-        )
-    age = (datetime.now(UTC) - row[0]).total_seconds()
-    if age > max_age_seconds:
+    reauth_at = _fetch_session_reauthenticated_at(session_token_hash(token), conn)
+    if not reauth_at or (datetime.now(UTC) - reauth_at).total_seconds() > max_age_seconds:
         raise HTTPException(
             status_code=403,
             detail="Recent password confirmation required. Please re-authenticate and retry.",
