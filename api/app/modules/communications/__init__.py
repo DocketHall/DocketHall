@@ -168,8 +168,8 @@ MODULE = CivicModule(
     description="Publish blog articles, news, bids & jobs, staff/board directory & FAQs, custom city pages, and online forms/polls.",
     position=90,
     presets={
-        "starter": {"blog": True, "bids": False, "jobs": False, "resources": False, "newsletters": True},
-        "standard": {"blog": True, "bids": True, "jobs": True, "resources": True, "newsletters": True},
+        "starter": {"blog": True, "bids": False, "jobs": False, "resources": False, "newsletters": False},
+        "standard": {"blog": True, "bids": True, "jobs": True, "resources": True, "newsletters": False},
     },
     routers=[notices.router, directory.router, pages.router, forms.router, blog.router, newsletters.router],
     tables="".join(part.TABLES for part in (notices_schema, directory_schema, pages_schema, forms_schema, blog_schema)),
@@ -189,7 +189,7 @@ MODULE = CivicModule(
         {"key": "bids", "label": "Bids, RFPs & Solicitations", "description": "Publish procurement solicitations and bid deadlines.", "default": True},
         {"key": "jobs", "label": "Job Postings", "description": "Publish municipal employment openings.", "default": True},
         {"key": "resources", "label": "Community Resources & Local Businesses", "description": "Directory of local businesses, nonprofits, utilities, and schools.", "default": True, "routes": [r"^/api/directory/resources(/|$)"]},
-        {"key": "newsletters", "label": "Newsletters, Digests & Group Emails", "description": "Compose branded weekly digests and email both mailing list members and DocketHall groups (users, roles, boards, and departments).", "default": True, "routes": [r"^/api/communications/newsletters(/|$)"]},
+        {"key": "newsletters", "label": "Newsletters, Digests & Group Emails", "description": "Compose branded weekly digests and email both mailing list members and DocketHall groups (users, roles, boards, and departments).", "default": False, "routes": [r"^/api/communications/newsletters(/|$)"]},
     ],
     nav_groups=[
         {
