@@ -1,0 +1,52 @@
+---
+slug: send-newsletters-and-group-emails
+title: Send newsletters and group emails
+category: Website & Communications
+audience: staff
+type: howto
+sort_order: 190
+module: communications
+routes: [newsletters-manage]
+---
+
+Use **Newsletters & Groups** to email mailing list members and DocketHall groups together, or to compose branded weekly digests for the public archive.
+
+## Who can do this
+
+Staff with the **Manage Newsletters, Digests & Group Emails** permission, or an administrator. Administrators can turn this feature on or off under Website & Communications feature switches.
+
+## Before you start
+
+- Outgoing email must be set up. See [Set up outgoing email](set-up-outgoing-email.md).
+
+## Steps
+
+1. Open [**Newsletters & Groups**](/app/newsletters-manage).
+2. On the **Send Email** tab, select one or more checkboxes under **Mailing Lists** and **DocketHall Groups**.
+3. Enter the **Subject**, **Message**, and an optional link.
+4. Select **Send Email** and confirm the recipient count. Duplicate addresses across selected lists and groups only receive one email.
+
+### Send a weekly digest
+
+1. Open the **Weekly Digests** tab.
+2. Under **Create New Digest Draft**, choose your **Mailing Lists** and **DocketHall Groups**, set the **Start Date** and **End Date**, and select **Create Digest Draft**.
+3. Add announcements, events, meetings, or notes and select **Save Draft**.
+4. Select **Send Test Email** to preview the message in your own inbox.
+5. Select **Send Digest** and confirm the recipient count.
+
+## What happens next
+
+Messages are queued for delivery. Sent weekly digests are saved and linked with **View Archive**.
+
+## How to undo it
+
+Draft digests can be edited before sending. Sent emails and digests cannot be recalled.
+
+## If something goes wrong
+
+- Outgoing email is not set up: ask an administrator to configure SMTP under **Email & Integrations**.
+- No email addresses found: check that the selected mailing list has active subscribers or that the selected group has members with email addresses.
+
+## Related
+
+- [Set up outgoing email](set-up-outgoing-email.md)

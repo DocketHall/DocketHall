@@ -84,6 +84,17 @@ def test_administrators_may_write_to_everyone_once_each(admin_client, sent):
     assert [m["to"] for m in sent] == [["both@example.com"]]
 
 
+def test_administrators_may_email_all_active_users(admin_client, sent):
+    clerk = staff_client(admin_client, "notices.manage")
+    sql("UPDATE users SET email = 'admin@example.com' WHERE username = 'admin'")
+    assert agree(clerk, "POST", URL, json=bulletin("users")).status_code == 403
+    res = ok(agree(admin_client, "POST", URL, json=bulletin("users")))
+    assert res["recipient_count"] >= 1
+    recipients = {m["to"][0] for m in sent if m["subject"] == "[DocketHall] Update"}
+    assert "admin@example.com" in recipients
+    assert any("active account with" in m["body"] for m in sent if m["to"] == ["admin@example.com"])
+
+
 @pytest.mark.parametrize(("topic", "module"), TOPICS.items())
 def test_no_bulletin_for_a_module_that_is_off(admin_client, sent, monkeypatch, topic, module):
     from app import subscriptions

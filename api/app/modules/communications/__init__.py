@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Website & Communications module (Blog, Notices/Bids/Jobs, Directory/FAQs, City Pages, Forms/Polls)."""
-from . import blog, directory, forms, notices, pages, parts, tools
+from . import blog, directory, forms, newsletters, notices, pages, parts, tools
 from .directory.seats import BODY_SEATS
 from .directory.queries import CITY_DEPARTMENTS, official_names
 from ...module_parts import (
@@ -168,10 +168,10 @@ MODULE = CivicModule(
     description="Publish blog articles, news, bids & jobs, staff/board directory & FAQs, custom city pages, and online forms/polls.",
     position=90,
     presets={
-        "starter": {"blog": True, "bids": False, "jobs": False, "resources": False},
-        "standard": {"blog": True, "bids": True, "jobs": True, "resources": True},
+        "starter": {"blog": True, "bids": False, "jobs": False, "resources": False, "newsletters": True},
+        "standard": {"blog": True, "bids": True, "jobs": True, "resources": True, "newsletters": True},
     },
-    routers=[notices.router, directory.router, pages.router, forms.router, blog.router],
+    routers=[notices.router, directory.router, pages.router, forms.router, blog.router, newsletters.router],
     tables="".join(part.TABLES for part in (notices_schema, directory_schema, pages_schema, forms_schema, blog_schema)),
     migrations=MIGRATIONS,
     add_demo_data=_add_demo_data,
@@ -182,12 +182,14 @@ MODULE = CivicModule(
         {"key": "directory.manage", "label": "Manage Staff/Council Directory & Public FAQs"},
         {"key": "pages.manage", "label": "Manage City Info Pages & Quick Links"},
         {"key": "forms.manage", "label": "Manage Custom Forms, Polls & Submissions"},
+        {"key": "newsletters.manage", "label": "Manage Newsletters, Digests & Group Emails"},
     ],
     features=[
         {"key": "blog", "label": "Municipal Blog & Community Articles", "description": "Publish rich-text blog posts, category custom text, RSS feeds, and moderated resident comments.", "default": True, "routes": [r"^/api/blog(/|$)"]},
         {"key": "bids", "label": "Bids, RFPs & Solicitations", "description": "Publish procurement solicitations and bid deadlines.", "default": True},
         {"key": "jobs", "label": "Job Postings", "description": "Publish municipal employment openings.", "default": True},
         {"key": "resources", "label": "Community Resources & Local Businesses", "description": "Directory of local businesses, nonprofits, utilities, and schools.", "default": True, "routes": [r"^/api/directory/resources(/|$)"]},
+        {"key": "newsletters", "label": "Newsletters, Digests & Group Emails", "description": "Compose branded weekly digests and email both mailing list members and DocketHall groups (users, roles, boards, and departments).", "default": True, "routes": [r"^/api/communications/newsletters(/|$)"]},
     ],
     nav_groups=[
         {
@@ -202,6 +204,7 @@ MODULE = CivicModule(
                 {"section": "directory-manage/faqs", "label": "Public FAQs", "permission": "directory.manage"},
                 {"section": "pages-manage", "label": "City Pages & Quick Links", "permission": "pages.manage"},
                 {"section": "forms-manage", "label": "Forms & Opinion Polls", "permission": "forms.manage"},
+                {"section": "newsletters-manage", "label": "Newsletters & Groups", "permission": "newsletters.manage", "feature": "newsletters"},
             ],
         },
     ],

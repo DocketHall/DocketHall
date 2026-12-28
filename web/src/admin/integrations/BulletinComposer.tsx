@@ -27,10 +27,11 @@ import { counted } from '../../core/words.js';
 
 interface BulletinComposerProps {
   topics: SubscriptionTopic[];
+  userCount?: number;
   showToast: ShowToast;
 }
 
-export function BulletinComposer({ topics, showToast }: BulletinComposerProps) {
+export function BulletinComposer({ topics, userCount, showToast }: BulletinComposerProps) {
   const [topic, setTopic] = useState('all');
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
@@ -54,7 +55,8 @@ export function BulletinComposer({ topics, showToast }: BulletinComposerProps) {
           link_path: linkPath.trim(),
         }),
       });
-      const ok = `Bulletin queued for ${counted(res.recipient_count, 'subscriber')}.`;
+      const who = topic === 'users' ? 'user' : 'subscriber';
+      const ok = `Bulletin queued for ${counted(res.recipient_count, who)}.`;
       setMsg(ok);
       showToast(ok, 'ok');
       setSubject('');
@@ -79,6 +81,7 @@ export function BulletinComposer({ topics, showToast }: BulletinComposerProps) {
             <label htmlFor="bul-topic">Audience</label>
             <select id="bul-topic" value={topic} onChange={(e) => setTopic(e.target.value)}>
               <option value="all">All Active Subscribers</option>
+              <option value="users">All Active DocketHall Users{typeof userCount === 'number' ? ` (${userCount})` : ''}</option>
               {topics.map((t) => (
                 <option key={t.id} value={t.id}>{t.label}</option>
               ))}

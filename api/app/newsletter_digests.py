@@ -271,6 +271,35 @@ def test_digest(issue_id: int, user: dict = Depends(require_admin)):
     return {"ok": True, "sent_to": recipient}
 
 
+def _digest_recipient_count(conn: Conn, topic: str) -> int:
+    if topic == "users":
+        return len(subscriptions.active_user_emails(conn))
+    if topic == "all":
+        return int(returned_row(conn.execute(
+            "SELECT count(DISTINCT email) AS n FROM public_subscriptions WHERE is_active = TRUE"
+        ))["n"])
+    return int(returned_row(conn.execute(
+        "SELECT count(*) AS n FROM public_subscriptions WHERE topic = %s AND is_active = TRUE",
+        (topic,),
+    ))["n"])
+
+
+def _digest_recipients(conn: Conn, topic: str) -> list[tuple[str, str]]:
+    if topic == "users":
+        return [(em, "") for em in subscriptions.active_user_emails(conn)]
+    if topic == "all":
+        rows = conn.execute(
+            "SELECT DISTINCT ON (email) email, token FROM public_subscriptions "
+            "WHERE is_active = TRUE ORDER BY email, id DESC"
+        ).fetchall()
+        return [(r["email"], r["token"]) for r in rows]
+    rows = conn.execute(
+        "SELECT email, token FROM public_subscriptions WHERE topic = %s AND is_active = TRUE ORDER BY id",
+        (topic,),
+    ).fetchall()
+    return [(r["email"], r["token"]) for r in rows]
+
+
 @router.post("/digests/{issue_id}/send")
 def send_digest(issue_id: int, user: dict = Depends(require_admin)):
     require_not_demo_mode("Sending weekly digest")
@@ -280,13 +309,11 @@ def send_digest(issue_id: int, user: dict = Depends(require_admin)):
             raise HTTPException(status_code=404, detail="Digest not found")
         if preview["status"] == "sent":
             raise HTTPException(status_code=400, detail="Digest has already been sent")
-        count_row = returned_row(conn.execute(
-            "SELECT count(*) AS n FROM public_subscriptions WHERE topic = %s AND is_active = TRUE",
-            (preview["topic"],),
-        ))
+        recipient_count = _digest_recipient_count(conn, preview["topic"])
+    who = "user" if preview["topic"] == "users" else "subscriber"
     ask_first(
         "digest",
-        f'Send "{preview["subject"]}" to {counted(int(count_row["n"]), "subscriber")}?',
+        f'Send "{preview["subject"]}" to {counted(recipient_count, who)}?',
         because="A sent weekly digest cannot be recalled.",
         button="Send Digest",
     )
@@ -310,13 +337,10 @@ def send_digest(issue_id: int, user: dict = Depends(require_admin)):
             subject=issue["subject"], subtitle=issue["subtitle"], sections=issue["sections"],
             archive_url=archive_url,
         )
-        subs = conn.execute(
-            "SELECT email, token FROM public_subscriptions WHERE topic = %s AND is_active = TRUE ORDER BY id",
-            (issue["topic"],),
-        ).fetchall()
-        for sub in subs:
-            unsub_url = subscriptions._unsubscribe_url(base_url, sub["token"])
-            prefs_url = f"{base_url}/subscriptions"
+        subs = _digest_recipients(conn, issue["topic"])
+        for sub_email, sub_token in subs:
+            unsub_url = subscriptions._unsubscribe_url(base_url, sub_token) if sub_token else ""
+            prefs_url = f"{base_url}/subscriptions" if sub_token else ""
             sub_html = newsletter_digest_layout.render_digest_html(
                 subject=issue["subject"], subtitle=issue["subtitle"], sections=issue["sections"],
                 branding=branding, base_url=base_url, archive_url=archive_url,
@@ -326,19 +350,21 @@ def send_digest(issue_id: int, user: dict = Depends(require_admin)):
                 subject=issue["subject"], subtitle=issue["subtitle"], sections=issue["sections"],
                 archive_url=archive_url, unsubscribe_url=unsub_url,
             )
+            payload: dict = {
+                "to": [sub_email],
+                "subject": issue["subject"],
+                "body": sub_text,
+                "html_body": sub_html,
+            }
+            if sub_token:
+                payload["headers"] = subscriptions._one_click_headers(base_url, sub_token)
+                payload["subscription_token"] = sub_token
             outbox.enqueue(
                 conn,
                 "email",
-                {
-                    "to": [sub["email"]],
-                    "subject": issue["subject"],
-                    "body": sub_text,
-                    "html_body": sub_html,
-                    "headers": subscriptions._one_click_headers(base_url, sub["token"]),
-                    "subscription_token": sub["token"],
-                },
+                payload,
                 label="newsletter_digest",
-                recipient=sub["email"],
+                recipient=sub_email,
                 subject=issue["subject"],
             )
         conn.execute(
@@ -348,7 +374,7 @@ def send_digest(issue_id: int, user: dict = Depends(require_admin)):
         )
         record_audit(
             user["username"], "subscription.digest_sent", "newsletter_issues", str(issue_id),
-            f"Queued digest '{issue['slug']}' for {counted(len(subs), 'subscriber')}", conn=conn,
+            f"Queued digest '{issue['slug']}' for {counted(len(subs), who)}", conn=conn,
         )
     return {"ok": True, "slug": issue["slug"], "recipient_count": len(subs)}
 

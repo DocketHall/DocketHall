@@ -500,6 +500,35 @@ describe('subscribers and bulletins', () => {
     expect(sentBody('POST', path)).toEqual({ topic: 'records', subject: 'Hydrant flushing', body: 'Monday on Elm St.', link_path: '/#notices' });
     expect(screen.getByLabelText(/^Subject/)).toHaveValue('');
   });
+
+  it('emails all active DocketHall users from the bulletin composer', async () => {
+    const path = '/api/subscriptions/bulletin';
+    await openTab('subscribers', {
+      [paths.subscribers]: { topics, counts: { agendas: 2 }, subscribers: [], total: 0, user_count: 5 },
+      [`POST ${path}`]: { queued: true, recipient_count: 5 },
+    });
+    expect(screen.getByRole('option', { name: 'All Active DocketHall Users (5)' })).toBeInTheDocument();
+    type('Audience', 'users');
+    type(/^Subject/, 'System Maintenance');
+    type(/^Message/, 'Brief downtime tonight.');
+    press('Send Email Bulletin');
+    expect(await screen.findByText('Bulletin queued for 5 users.')).toBeInTheDocument();
+    expect(sentBody('POST', path)).toEqual({ topic: 'users', subject: 'System Maintenance', body: 'Brief downtime tonight.', link_path: '' });
+  });
+
+  it('previews and imports subscribers from a Mailchimp CSV', async () => {
+    const path = '/api/subscriptions/import-csv';
+    const routes = await openTab('subscribers', {
+      [`POST ${path}`]: { dry_run: true, topic: 'agendas', valid: 3, new: 2, already_subscribed: 1, skipped_status: 1, invalid: 0 },
+    });
+    const file = new File(['Email Address,Status\na@example.com,subscribed\n'], 'audience.csv', { type: 'text/csv' });
+    fireEvent.change(screen.getByLabelText('Mailchimp Export CSV'), { target: { files: [file] } });
+    press('Preview CSV Import');
+    expect(await screen.findByText('Preview ready: 2 new subscribers would be added.')).toBeInTheDocument();
+    routes[`POST ${path}`] = { dry_run: false, topic: 'agendas', valid: 3, new: 2, already_subscribed: 1, skipped_status: 1, invalid: 0 };
+    press('Import Subscribers');
+    expect(await screen.findByText('Imported 2 new subscribers (1 already subscribed).')).toBeInTheDocument();
+  });
 });
 
 describe('Print & Mail', () => {

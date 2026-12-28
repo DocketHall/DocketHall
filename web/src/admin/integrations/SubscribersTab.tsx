@@ -20,7 +20,7 @@ import Tag from '../../core/Tag.jsx';
 import { formatDate } from '../../core/api.js';
 import DataTable from '../../core/DataTable.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
-import { BulletinComposer } from './IntegrationsCards.jsx';
+import { BulletinComposer, MailchimpImportCard } from './IntegrationsCards.jsx';
 import Pagination from '../../core/Pagination.jsx';
 import type { ShowToast } from '../../core/toast.jsx';
 import type { Subscribers as SubscribersState } from './useSubscribers.js';
@@ -29,9 +29,10 @@ interface SubscribersTabProps {
   subscribers: SubscribersState;
   loadError?: string;
   showToast: ShowToast;
+  onReload?: () => void | Promise<void>;
 }
 
-export default function SubscribersTab({ subscribers, loadError, showToast }: SubscribersTabProps) {
+export default function SubscribersTab({ subscribers, loadError, showToast, onReload }: SubscribersTabProps) {
   const { subData, subPg, subTotal, loadingSubs, loadMoreSubscribers, removeSubscriber } = subscribers;
   return (
     <div className="card">
@@ -51,7 +52,12 @@ export default function SubscribersTab({ subscribers, loadError, showToast }: Su
         </div>
       </div>
 
-      <BulletinComposer topics={subData.topics || []} showToast={showToast} />
+      <BulletinComposer topics={subData.topics || []} userCount={subData.user_count} showToast={showToast} />
+      <MailchimpImportCard
+        topics={subData.topics || []}
+        showToast={showToast}
+        onImported={() => onReload?.()}
+      />
 
       {!(subData.subscribers || []).length ? (
         !loadError && <EmptyState>No public subscribers yet.</EmptyState>

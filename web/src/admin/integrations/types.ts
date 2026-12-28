@@ -170,6 +170,51 @@ export interface SubscriberData {
   counts: Record<string, number>;
   subscribers: Subscriber[];
   total: number;
+  user_count?: number;
+}
+
+/** `POST /api/subscriptions/import-csv`. */
+export interface MailchimpImportResult {
+  dry_run: boolean;
+  topic: string;
+  valid: number;
+  new: number;
+  already_subscribed: number;
+  skipped_status: number;
+  invalid: number;
+}
+
+export interface DigestItem {
+  title?: string;
+  when?: string;
+  location?: string;
+  status?: string;
+  body?: string;
+  url?: string;
+}
+
+export interface DigestSection {
+  kind: 'announcements' | 'events' | 'meetings' | 'note';
+  heading: string;
+  items: DigestItem[];
+}
+
+/** `/api/subscriptions/digests`. */
+export interface DigestIssue {
+  id: number;
+  slug: string;
+  topic: string;
+  subject: string;
+  subtitle: string;
+  window_start: string;
+  window_end: string;
+  sections: DigestSection[];
+  status: 'draft' | 'scheduled' | 'sent';
+  sent_at: string | null;
+  recipient_count: number;
+  created_by: string;
+  sent_by: string;
+  created_at: string;
 }
 
 export interface Webhook {
