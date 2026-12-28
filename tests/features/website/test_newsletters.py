@@ -287,3 +287,28 @@ def test_a_digest_for_groups_alone_has_no_public_page(admin_client, anon_client,
     to_admin = {m["subject"].split("] ")[-1]: m["body"] for m in sent if m["to"] == ["admin@example.com"]}
     assert "View in browser" not in to_admin["Staff only"] and staff_only["slug"] not in to_admin["Staff only"]
     assert f"/api/subscriptions/bulletins/{public['slug']}" in to_admin["For everyone"]
+
+
+@pytest.mark.parametrize("section", [
+    {"kind": "script", "items": []},
+    {"kind": "events", "items": [{"title": "Hike", "onclick": "alert(1)"}]},
+    {"kind": "meetings", "items": [{"title": "Council", "status": "postponed"}]},
+    {"kind": "note", "items": [{"body": "B" * 4001}]},
+    {"kind": "note", "items": [{"body": "Hi"}] * 31},
+    {"kind": "note", "items": "Hi"},
+    {"kind": "note", "heading": "H", "items": [], "style": "color:red"},
+])
+def test_digest_sections_hold_only_known_kinds_and_fields(admin_client, section):
+    draft = digest(admin_client, "notices")
+    window = {"window_start": "2026-12-20", "window_end": "2026-12-26", "sections": [section]}
+    assert admin_client.put(f"{BASE}/digests/{draft['id']}", json={"sections": [section]}).status_code == 422
+    assert admin_client.post(f"{BASE}/digests/build", json=window).status_code == 422
+    assert admin_client.post("/api/subscriptions/digests/build", json=window).status_code == 422
+
+
+def test_digest_sections_are_saved_with_every_field(admin_client):
+    draft = digest(admin_client, "notices")
+    events = {"kind": "events", "heading": "Events", "items": [{"title": "Hike", "when": "Dec 23"}]}
+    saved = ok(admin_client.put(f"{BASE}/digests/{draft['id']}", json={"sections": [events]}))
+    hike = {"title": "Hike", "when": "Dec 23", "location": "", "status": "", "body": "", "url": ""}
+    assert saved["sections"] == [{**events, "items": [hike]}]

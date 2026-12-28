@@ -52,14 +52,14 @@ class DigestCreateIn(BaseModel):
     subject: str = Field(default="", max_length=200)
     subtitle: str = Field(default="", max_length=200)
     note: str = Field(default="", max_length=4000)
-    sections: list[dict] | None = Field(default=None, max_length=20)
+    sections: list[newsletter_digests.DigestSectionIn] | None = Field(default=None, max_length=20)
 
 
 class DigestEditIn(BaseModel):
     subject: str | None = Field(default=None, max_length=200)
     subtitle: str | None = Field(default=None, max_length=200)
     topic: str | None = Field(default=None, max_length=200)
-    sections: list[dict] | None = Field(default=None, max_length=20)
+    sections: list[newsletter_digests.DigestSectionIn] | None = Field(default=None, max_length=20)
 
 
 def _split_audiences(topic_str: str) -> list[str]:
@@ -159,7 +159,10 @@ def build_digest(
     label = newsletter_digests._date_label(body.window_start, body.window_end)
     subtitle = body.subtitle.strip() or f"Weekly Announcements & Meetings \u00b7 {label}"
     subject = body.subject.strip() or f"City Announcements and Meetings for {label}"
-    sections = body.sections if body.sections is not None else newsletter_digests._default_sections(body.note)
+    sections = (
+        newsletter_digests.section_dicts(body.sections) if body.sections is not None
+        else newsletter_digests._default_sections(body.note)
+    )
     topic_str = body.topic.strip() or "all"
     # audit-exempt: delegates to newsletter_digests.create_digest_draft which calls record_audit()
     with pool.connection() as conn, conn.transaction():
@@ -190,7 +193,7 @@ def update_digest(
             subject=body.subject,
             subtitle=body.subtitle,
             topic=body.topic,
-            sections=body.sections,
+            sections=newsletter_digests.section_dicts(body.sections),
             username=user["username"],
         )
 
