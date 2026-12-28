@@ -59,6 +59,8 @@ GET /api/permits/public/verify
 
 # JSON with no response model, and why.
 NO_MODEL = """
+GET /api/mcp
+DELETE /api/mcp
 GET /api/platform/tenants
 POST /api/platform/tenants
 PATCH /api/platform/tenants/{slug}
