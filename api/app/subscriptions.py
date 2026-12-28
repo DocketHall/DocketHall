@@ -486,7 +486,7 @@ class BulletinIn(BaseModel):
     link_path: str = Field("", max_length=500)
 
 
-def _bulletin_module(topic: str, user: dict) -> str:
+def bulletin_module(topic: str, user: dict) -> str:
     """The module of a bulletin's topic, after checking that this person may write to its subscribers."""
     mod_id = ""
     req_perms = ["*"]  # everyone who signed up for anything, or all user accounts, can be written to only by an administrator
@@ -544,7 +544,7 @@ def _queue_bulletin(rows: list[Row], subject: str, message: str, link: str, base
 def send_email_bulletin(body: BulletinIn, user: dict = Depends(_require_bulletin_writer)):
     require_not_demo_mode("Sending email bulletins")
     subj, msg_body, topic = body.subject, body.body, (body.topic or "all").strip()
-    mod_id, clean_link = _bulletin_module(topic, user), web_address(body.link_path, "link_path", or_page=True)
+    mod_id, clean_link = bulletin_module(topic, user), web_address(body.link_path, "link_path", or_page=True)
     rows = _bulletin_recipients(topic)
     audience_desc = "everyone with an active DocketHall account" if topic == "users" else ("everyone signed up for any topic" if topic == "all" else f"everyone signed up for {topic_label(topic)}")
     ask_first("bulletin", f'Send the bulletin "{subj}" to {len(rows)} {"person" if len(rows) == 1 else "people"}?', because=f"It goes to {audience_desc}. A sent email cannot be recalled.", button="Send Bulletin")

@@ -13,7 +13,7 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Coverage for Newsletters & Groups audience filtering, deduplication, and digest lifecycle."""
+"""Coverage for Newsletters & Groups: audience filtering, deduplication, permissions, and digest lifecycle."""
 
 from __future__ import annotations
 
@@ -21,12 +21,13 @@ import pytest
 
 from tests.support.payments import ok, sql
 from tests.support.questions import agree
-from tests.support.website import outgoing_mail, subscribe
+from tests.support.website import outgoing_mail, staff_client, subscribe
 
 BASE = "/api/communications/newsletters"
+SEND = f"{BASE}/send"
 
 
-@pytest.fixture()
+@pytest.fixture(autouse=True)
 def newsletters_on(monkeypatch):
     monkeypatch.setattr("app.feature_gate.is_feature_enabled", lambda *_args, **_kwargs: True)
 
@@ -214,3 +215,60 @@ def test_subscription_user_count_and_bulletin_skip_inactive_and_blank(admin_clie
     sent.clear()
     ok(agree(admin_client, "POST", "/api/subscriptions/bulletin", json={"topic": "notices", "subject": "Hi", "body": "One"}))
     assert [m["to"] for m in sent] == [["active-notice@example.com"]]
+
+
+def email(*audiences, **over):
+    return {"audiences": list(audiences), "subject": "Update", "body": "Hello", **over}
+
+
+def digest(client, topic, **over):
+    return ok(client.post(f"{BASE}/digests/build", json={
+        "window_start": "2026-12-20", "window_end": "2026-12-26", "topic": topic, **over}))
+
+
+def updates(sent):
+    return [m for m in sent if "Update" in m["subject"]]
+
+
+@pytest.mark.parametrize("audience", ["all", "users", "role:admin", "board:Planning Commission", "dept:Public Works"])
+def test_only_administrators_email_everyone_and_groups(admin_client, sent, audience):
+    clerk = staff_client(admin_client, "newsletters.manage", "notices.manage")
+    subscribe("notices")
+    assert agree(clerk, "POST", SEND, json=email(audience)).status_code == 403
+    assert agree(clerk, "POST", SEND, json=email("notices", audience)).status_code == 403
+    assert not updates(sent)
+
+
+def test_staff_email_only_the_lists_of_what_they_manage(admin_client, sent):
+    clerk = staff_client(admin_client, "newsletters.manage", "notices.manage")
+    reader = subscribe("notices")
+    subscribe("blog")
+    assert agree(clerk, "POST", SEND, json=email("blog")).status_code == 403
+    assert agree(clerk, "POST", SEND, json=email("weather")).status_code == 400  # no such list
+    assert ok(agree(clerk, "POST", SEND, json=email("notices")))["recipient_count"] == 1
+    assert [m["to"] for m in updates(sent)] == [[reader]]
+
+
+def test_administrators_email_groups(admin_client, sent):
+    sql("UPDATE users SET email = 'admin@example.com' WHERE username = 'admin'")
+    ok(agree(admin_client, "POST", SEND, json=email("role:admin")))
+    assert ["admin@example.com"] in [m["to"] for m in updates(sent)]
+
+
+def test_staff_see_only_the_lists_they_may_email(admin_client):
+    clerk = staff_client(admin_client, "newsletters.manage", "notices.manage")
+    theirs = ok(clerk.get(f"{BASE}/audiences"))
+    ids = [a["id"] for a in theirs["lists"]]
+    assert "notices" in ids and "blog" not in ids and "all" not in ids
+    assert theirs["groups"] == []
+    every = ok(admin_client.get(f"{BASE}/audiences"))
+    assert {"all", "notices", "blog"} <= {a["id"] for a in every["lists"]}
+    assert "users" in [g["id"] for g in every["groups"]]
+
+
+def test_a_digest_to_a_group_is_sent_only_by_an_administrator(admin_client, sent):
+    clerk = staff_client(admin_client, "newsletters.manage", "notices.manage")
+    draft = digest(clerk, "notices,users")
+    assert agree(clerk, "POST", f"{BASE}/digests/{draft['id']}/send").status_code == 403
+    assert not [m for m in sent if "Announcements" in m["subject"]]
+    assert ok(admin_client.get(f"{BASE}/digests"))["digests"][0]["status"] == "draft"

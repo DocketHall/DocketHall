@@ -44,21 +44,23 @@ export function AudiencePicker({
           ))}
         </div>
       </fieldset>
-      <fieldset className="field field-main surface box-pad">
-        <legend><strong>DocketHall Groups</strong></legend>
-        <div className="list-grid gap-above">
-          {audiences.groups.map((item) => (
-            <label key={item.id} className="check-row">
-              <input
-                type="checkbox"
-                checked={selected.includes(item.id)}
-                onChange={() => onToggle(item.id)}
-              />
-              <span>{item.label} <span className="muted">({item.count})</span></span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      {audiences.groups.length > 0 && (
+        <fieldset className="field field-main surface box-pad">
+          <legend><strong>DocketHall Groups</strong></legend>
+          <div className="list-grid gap-above">
+            {audiences.groups.map((item) => (
+              <label key={item.id} className="check-row">
+                <input
+                  type="checkbox"
+                  checked={selected.includes(item.id)}
+                  onChange={() => onToggle(item.id)}
+                />
+                <span>{item.label} <span className="muted">({item.count})</span></span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
     </div>
   );
 }

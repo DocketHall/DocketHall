@@ -67,9 +67,9 @@ def _split_audiences(topic_str: str) -> list[str]:
 
 
 @router.get("/audiences")
-def get_audiences(_: dict = Depends(require_permission("newsletters.manage"))):
+def get_audiences(user: dict = Depends(require_permission("newsletters.manage"))):
     with pool.connection() as conn:
-        return aud.list_audiences(conn)
+        return aud.list_audiences(conn, user)
 
 
 @router.post("/send")
@@ -82,6 +82,7 @@ def send_to_audiences(
     selected = list(dict.fromkeys(a.strip() for a in body.audiences if a.strip()))
     if not selected:
         raise HTTPException(status_code=400, detail="Choose at least one list or group.")
+    aud.check_may_send(user, selected)
 
     with pool.connection() as conn:
         if not mail_server.get_smtp_config(conn):
@@ -244,6 +245,7 @@ def send_digest(
         if preview["status"] == "sent":
             raise HTTPException(status_code=400, detail="Digest has already been sent")
         selected = _split_audiences(preview["topic"])
+        aud.check_may_send(user, selected)
         recipients = aud.resolve_recipients(conn, selected)
     labels = ", ".join(aud.audience_label(a) for a in selected)
     ask_first(
