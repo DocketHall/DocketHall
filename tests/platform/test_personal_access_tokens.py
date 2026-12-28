@@ -277,38 +277,42 @@ def test_pat_lifecycle_and_enforcement(api_client, monkeypatch):
     assert api_client.get("/api/me", headers=auth_headers).status_code == 401
 
 
-@pytest.mark.db
-def test_token_queries_scoping_revocation_and_limits(api_client, monkeypatch):
-    import json
-
-    from app.ask_first import HEADER
+def _seed_pat_user_pair(conn):
     from app.auth.passwords import hash_password
+
+    alice_id = conn.execute(
+        "INSERT INTO users (username, password_hash, role, permissions, is_default_password, email_verified) "
+        "VALUES ('alice_pat', %s, 'admin_staff', '[\"tokens.use\", \"agendas.view\"]'::jsonb, FALSE, TRUE) RETURNING id",
+        (hash_password("AlicePass123!"),),
+    ).fetchone()["id"]
+    bob_id = conn.execute(
+        "INSERT INTO users (username, password_hash, role, permissions, is_default_password, email_verified) "
+        "VALUES ('bob_pat', %s, 'admin_staff', '[\"tokens.use\", \"agendas.view\"]'::jsonb, FALSE, TRUE) RETURNING id",
+        (hash_password("BobPass123!"),),
+    ).fetchone()["id"]
+    alice = {"id": alice_id, "username": "alice_pat"}
+    bob = {"id": bob_id, "username": "bob_pat"}
+
+    a1, _ = tokens.create_token(conn, alice, name="A1", scopes=["agendas.view"], access_mode="read", expires_in_days=30)
+    a2, _ = tokens.create_token(conn, alice, name="A2", scopes=["agendas.view"], access_mode="read", expires_in_days=30)
+    a_rev, _ = tokens.create_token(conn, alice, name="ARev", scopes=["agendas.view"], access_mode="read", expires_in_days=30)
+    a_exp, _ = tokens.create_token(conn, alice, name="AExp", scopes=["agendas.view"], access_mode="read", expires_in_days=30)
+    b1, _ = tokens.create_token(conn, bob, name="B1", scopes=["agendas.view"], access_mode="read", expires_in_days=30)
+
+    old_revoked_at = datetime.now(UTC) - timedelta(days=2)
+    conn.execute("UPDATE personal_access_tokens SET revoked_at = %s WHERE id = %s", (old_revoked_at, a_rev["id"]))
+    conn.execute("UPDATE personal_access_tokens SET expires_at = now() - interval '1 hour' WHERE id = %s", (a_exp["id"],))
+    return alice, bob, a1, a2, a_rev, a_exp, b1, old_revoked_at
+
+
+@pytest.mark.db
+def test_token_queries_scoping_and_revocation(api_client, monkeypatch):
     from app.db import pool
 
     monkeypatch.setenv("ENABLE_EXPERIMENTAL_FEATURES", "true")
     with pool.connection() as conn:
-        alice_id = conn.execute(
-            "INSERT INTO users (username, password_hash, role, permissions, is_default_password, email_verified) "
-            "VALUES ('alice_pat', %s, 'admin_staff', '[\"tokens.use\", \"agendas.view\"]'::jsonb, FALSE, TRUE) RETURNING id",
-            (hash_password("AlicePass123!"),),
-        ).fetchone()["id"]
-        bob_id = conn.execute(
-            "INSERT INTO users (username, password_hash, role, permissions, is_default_password, email_verified) "
-            "VALUES ('bob_pat', %s, 'admin_staff', '[\"tokens.use\", \"agendas.view\"]'::jsonb, FALSE, TRUE) RETURNING id",
-            (hash_password("BobPass123!"),),
-        ).fetchone()["id"]
-        alice = {"id": alice_id, "username": "alice_pat"}
-        bob = {"id": bob_id, "username": "bob_pat"}
-
-        a1, _ = tokens.create_token(conn, alice, name="A1", scopes=["agendas.view"], access_mode="read", expires_in_days=30)
-        a2, _ = tokens.create_token(conn, alice, name="A2", scopes=["agendas.view"], access_mode="read", expires_in_days=30)
-        a_rev, _ = tokens.create_token(conn, alice, name="ARev", scopes=["agendas.view"], access_mode="read", expires_in_days=30)
-        a_exp, _ = tokens.create_token(conn, alice, name="AExp", scopes=["agendas.view"], access_mode="read", expires_in_days=30)
-        b1, _ = tokens.create_token(conn, bob, name="B1", scopes=["agendas.view"], access_mode="read", expires_in_days=30)
-
-        old_revoked_at = datetime.now(UTC) - timedelta(days=2)
-        conn.execute("UPDATE personal_access_tokens SET revoked_at = %s WHERE id = %s", (old_revoked_at, a_rev["id"]))
-        conn.execute("UPDATE personal_access_tokens SET expires_at = now() - interval '1 hour' WHERE id = %s", (a_exp["id"],))
+        alice, bob, a1, a2, a_rev, a_exp, b1, _ = _seed_pat_user_pair(conn)
+        alice_id, bob_id = alice["id"], bob["id"]
 
         # list_tokens / find_token_with_user / find_active_token_for_user / count_active_tokens isolation
         assert {t["id"] for t in tokens.list_tokens(conn, alice_id)} == {a1["id"], a2["id"], a_rev["id"], a_exp["id"]}
@@ -336,6 +340,20 @@ def test_token_queries_scoping_revocation_and_limits(api_client, monkeypatch):
         row_b1 = conn.execute("SELECT last_used_at FROM personal_access_tokens WHERE id = %s", (b1["id"],)).fetchone()
         assert row_a1["last_used_at"] is not None and row_a1["last_used_ip"] == "10.0.0.1"
         assert row_b1["last_used_at"] is None
+
+
+@pytest.mark.db
+def test_token_self_service_revoke_and_limits(api_client, monkeypatch):
+    import json
+
+    from app.ask_first import HEADER
+    from app.db import pool
+
+    monkeypatch.setenv("ENABLE_EXPERIMENTAL_FEATURES", "true")
+    with pool.connection() as conn:
+        alice, bob, a1, a2, a_rev, a_exp, _b1, old_revoked_at = _seed_pat_user_pair(conn)
+        alice_id, bob_id = alice["id"], bob["id"]
+        tokens.admin_revoke_token(conn, a2["id"])
 
     # Self-service DELETE skips ask_first for an already-revoked token, asks for an active one
     assert api_client.post("/api/login", json={"username": "alice_pat", "password": "AlicePass123!"}).status_code == 200
