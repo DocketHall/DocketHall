@@ -344,10 +344,7 @@ def parse_mailchimp_csv(raw: bytes) -> dict:
 @router.get("/digests")
 def list_digests(_: dict = Depends(require_admin)):
     with pool.connection() as conn:
-        rows = conn.execute(
-            "SELECT * FROM newsletter_issues ORDER BY window_start DESC, id DESC LIMIT 50"
-        ).fetchall()
-    return {"digests": [_issue_dict(r) for r in rows]}
+        return {"digests": list_digest_rows(conn)}
 
 
 @router.post("/digests/build", dependencies=[Depends(_not_in_demo("Creating weekly digest draft"))])
@@ -359,44 +356,34 @@ def build_digest(body: DigestBuildIn, user: dict = Depends(require_admin)):
     subtitle = body.subtitle.strip() or f"Weekly Announcements & Meetings \u00b7 {label}"
     subject = body.subject.strip() or f"City Announcements and Meetings for {label}"
     sections = section_dicts(body.sections) if body.sections is not None else _default_sections(body.note)
+    # audit-exempt: delegates to create_digest_draft which calls record_audit()
     with pool.connection() as conn, conn.transaction():
-        slug = _make_slug(conn, body.window_start)
-        row = returned_row(conn.execute(
-            "INSERT INTO newsletter_issues (slug, topic, subject, subtitle, window_start, window_end, sections_json, created_by) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s::jsonb, %s) RETURNING *",
-            (slug, body.topic.strip() or "announcements", subject, subtitle,
-             body.window_start, body.window_end, json.dumps(sections), user["username"]),
-        ))
-        record_audit(
-            user["username"], "subscription.digest_built", "newsletter_issues", str(row["id"]),
-            f"Built digest draft '{slug}'", conn=conn,
+        return create_digest_draft(
+            conn,
+            topic=body.topic.strip() or "announcements",
+            subject=subject,
+            subtitle=subtitle,
+            window_start=body.window_start,
+            window_end=body.window_end,
+            sections=sections,
+            username=user["username"],
         )
-    return _issue_dict(row)
 
 
 @router.put("/digests/{issue_id}")
 def update_digest(issue_id: int, body: DigestUpdateIn, user: dict = Depends(require_admin)):
     require_not_demo_mode("Updating weekly digest draft")
+    # audit-exempt: delegates to update_digest_draft which calls record_audit()
     with pool.connection() as conn, conn.transaction():
-        row = conn.execute("SELECT * FROM newsletter_issues WHERE id = %s FOR UPDATE", (issue_id,)).fetchone()
-        if not row:
-            raise HTTPException(status_code=404, detail="Digest not found")
-        if row["status"] == "sent":
-            raise HTTPException(status_code=400, detail="Sent digests are frozen for the public archive")
-        subject = body.subject.strip() if body.subject is not None else row["subject"]
-        subtitle = body.subtitle.strip() if body.subtitle is not None else row["subtitle"]
-        topic = body.topic.strip() if body.topic is not None else row["topic"]
-        sections = json.dumps(section_dicts(body.sections)) if body.sections is not None else json.dumps(row["sections_json"])
-        updated = returned_row(conn.execute(
-            "UPDATE newsletter_issues SET subject = %s, subtitle = %s, topic = %s, sections_json = %s::jsonb, "
-            "updated_at = now() WHERE id = %s RETURNING *",
-            (subject, subtitle, topic, sections, issue_id),
-        ))
-        record_audit(
-            user["username"], "subscription.digest_updated", "newsletter_issues", str(issue_id),
-            f"Updated digest draft '{updated['slug']}'", conn=conn,
+        return update_digest_draft(
+            conn,
+            issue_id,
+            subject=body.subject,
+            subtitle=body.subtitle,
+            topic=body.topic,
+            sections=section_dicts(body.sections) if body.sections is not None else None,
+            username=user["username"],
         )
-    return _issue_dict(updated)
 
 
 @router.post("/digests/{issue_id}/test")
