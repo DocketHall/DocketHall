@@ -52,10 +52,27 @@ def test_generate_token_format_and_hash_only():
 
 def test_extract_bearer_token_matches_only_pat_prefix():
     assert tokens.extract_bearer_token(_make_request()) is None
-    assert tokens.extract_bearer_token(_make_request(headers={"Authorization": "Basic abc"})) is None
+    assert tokens.extract_bearer_token(_make_request(headers={"Authorization": "Bearer"})) is None
+    assert tokens.extract_bearer_token(_make_request(headers={"Authorization": "Basic dh_pat_abc123"})) is None
     assert tokens.extract_bearer_token(_make_request(headers={"Authorization": "Bearer other_tok"})) is None
     assert tokens.extract_bearer_token(_make_request(headers={"Authorization": "Bearer dh_pat_abc123"})) == "dh_pat_abc123"
     assert tokens.extract_bearer_token(_make_request(headers={"Authorization": "bearer dh_pat_xyz"})) == "dh_pat_xyz"
+
+
+def test_known_permission_labels_skip_blank_wildcard_and_keep_catalog_labels(monkeypatch):
+    monkeypatch.setattr(
+        tokens,
+        "_permissions_catalog_provider",
+        lambda: [
+            {"key": "", "label": "Blank"},
+            {"key": "*", "label": "All"},
+            {"key": "agendas.view", "label": "View Agendas"},
+        ],
+    )
+    labels = tokens._all_known_permission_labels()
+    assert "" not in labels
+    assert "*" not in labels
+    assert labels["agendas.view"] == "View Agendas"
 
 
 def test_intersect_permissions_never_escalates_or_returns_wildcard():
@@ -72,21 +89,25 @@ def test_intersect_permissions_never_escalates_or_returns_wildcard():
 
 def test_validate_token_scopes_rejects_empty_wildcard_and_unheld():
     user = {"permissions": ["agendas.view", "complaints.log", "tokens.use"]}
+    admin = {"permissions": ["*"]}
     with pytest.raises(HTTPException) as exc:
         tokens.validate_token_scopes(user, [])
     assert exc.value.status_code == 400
 
     with pytest.raises(HTTPException) as exc:
-        tokens.validate_token_scopes(user, ["*"])
+        tokens.validate_token_scopes(admin, ["*"])
     assert exc.value.status_code == 400
+    assert "Wildcard" in exc.value.detail
 
     with pytest.raises(HTTPException) as exc:
         tokens.validate_token_scopes(user, ["tokens.use"])
     assert exc.value.status_code == 400
+    assert "permission scope:" in exc.value.detail
 
     with pytest.raises(HTTPException) as exc:
-        tokens.validate_token_scopes(user, ["permits.manage"])
+        tokens.validate_token_scopes(user, ["permits.manage", "users.manage"])
     assert exc.value.status_code == 400
+    assert "permission scopes:" in exc.value.detail
 
     assert tokens.validate_token_scopes(user, ["complaints.log", "agendas.view", "agendas.view"]) == [
         "agendas.view",
@@ -137,8 +158,18 @@ def test_pat_refused_for_reauth_and_session_only_and_infra_admin():
 def test_token_status():
     now = datetime.now(UTC)
     assert tokens.token_status({"revoked_at": now, "expires_at": now + timedelta(days=1)}, now) == "revoked"
+    assert tokens.token_status({"revoked_at": None, "expires_at": now}, now) == "expired"
     assert tokens.token_status({"revoked_at": None, "expires_at": now - timedelta(seconds=1)}, now) == "expired"
     assert tokens.token_status({"revoked_at": None, "expires_at": now + timedelta(days=1)}, now) == "active"
+
+
+def test_platform_support_cannot_manage_personal_access_tokens():
+    from app.auth.token_routes import _own_local_account
+
+    with pytest.raises(HTTPException) as exc:
+        _own_local_account({"id": 1, "is_platform_support": True})
+    assert exc.value.status_code == 400
+    assert _own_local_account({"id": 42, "is_platform_support": False}) == 42
 
 
 def _assert_staff_without_pat_refused(api_client, pool):
@@ -244,3 +275,167 @@ def test_pat_lifecycle_and_enforcement(api_client, monkeypatch):
     # Revoked PAT is rejected immediately
     api_client.post("/api/logout")
     assert api_client.get("/api/me", headers=auth_headers).status_code == 401
+
+
+@pytest.mark.db
+def test_token_queries_scoping_revocation_and_limits(api_client, monkeypatch):
+    import json
+
+    from app.ask_first import HEADER
+    from app.auth.passwords import hash_password
+    from app.db import pool
+
+    monkeypatch.setenv("ENABLE_EXPERIMENTAL_FEATURES", "true")
+    with pool.connection() as conn:
+        alice_id = conn.execute(
+            "INSERT INTO users (username, password_hash, role, permissions, is_default_password, email_verified) "
+            "VALUES ('alice_pat', %s, 'admin_staff', '[\"tokens.use\", \"agendas.view\"]'::jsonb, FALSE, TRUE) RETURNING id",
+            (hash_password("AlicePass123!"),),
+        ).fetchone()["id"]
+        bob_id = conn.execute(
+            "INSERT INTO users (username, password_hash, role, permissions, is_default_password, email_verified) "
+            "VALUES ('bob_pat', %s, 'admin_staff', '[\"tokens.use\", \"agendas.view\"]'::jsonb, FALSE, TRUE) RETURNING id",
+            (hash_password("BobPass123!"),),
+        ).fetchone()["id"]
+        alice = {"id": alice_id, "username": "alice_pat"}
+        bob = {"id": bob_id, "username": "bob_pat"}
+
+        a1, _ = tokens.create_token(conn, alice, name="A1", scopes=["agendas.view"], access_mode="read", expires_in_days=30)
+        a2, _ = tokens.create_token(conn, alice, name="A2", scopes=["agendas.view"], access_mode="read", expires_in_days=30)
+        a_rev, _ = tokens.create_token(conn, alice, name="ARev", scopes=["agendas.view"], access_mode="read", expires_in_days=30)
+        a_exp, _ = tokens.create_token(conn, alice, name="AExp", scopes=["agendas.view"], access_mode="read", expires_in_days=30)
+        b1, _ = tokens.create_token(conn, bob, name="B1", scopes=["agendas.view"], access_mode="read", expires_in_days=30)
+
+        old_revoked_at = datetime.now(UTC) - timedelta(days=2)
+        conn.execute("UPDATE personal_access_tokens SET revoked_at = %s WHERE id = %s", (old_revoked_at, a_rev["id"]))
+        conn.execute("UPDATE personal_access_tokens SET expires_at = now() - interval '1 hour' WHERE id = %s", (a_exp["id"],))
+
+        # list_tokens / find_token_with_user / find_active_token_for_user / count_active_tokens isolation
+        assert {t["id"] for t in tokens.list_tokens(conn, alice_id)} == {a1["id"], a2["id"], a_rev["id"], a_exp["id"]}
+        assert tokens.find_token_with_user(conn, b1["id"])["id"] == b1["id"]
+        assert tokens.find_token_with_user(conn, 999999) is None
+        assert tokens.find_active_token_for_user(conn, alice_id, a2["id"])["id"] == a2["id"]
+        assert tokens.find_active_token_for_user(conn, alice_id, b1["id"]) is None
+        assert tokens.count_active_tokens(conn, alice_id) == 2
+
+        # admin_revoke_token affects only the targeted active token
+        assert tokens.admin_revoke_token(conn, a_rev["id"]) is None
+        assert tokens.admin_revoke_token(conn, a2["id"])["id"] == a2["id"]
+        assert tokens.count_active_tokens(conn, alice_id) == 1
+        assert tokens.count_active_tokens(conn, bob_id) == 1
+
+        # revoke_token affects only the caller's targeted unrevoked token
+        assert tokens.revoke_token(conn, alice_id, a_rev["id"]) is None
+        assert tokens.revoke_token(conn, alice_id, b1["id"]) is None
+        assert tokens.count_active_tokens(conn, bob_id) == 1
+
+    # _touch_last_used updates only the targeted token (runs on its own connection)
+    tokens._touch_last_used(a1["id"], "10.0.0.1")
+    with pool.connection() as conn:
+        row_a1 = conn.execute("SELECT last_used_at, last_used_ip FROM personal_access_tokens WHERE id = %s", (a1["id"],)).fetchone()
+        row_b1 = conn.execute("SELECT last_used_at FROM personal_access_tokens WHERE id = %s", (b1["id"],)).fetchone()
+        assert row_a1["last_used_at"] is not None and row_a1["last_used_ip"] == "10.0.0.1"
+        assert row_b1["last_used_at"] is None
+
+    # Self-service DELETE skips ask_first for an already-revoked token, asks for an active one
+    assert api_client.post("/api/login", json={"username": "alice_pat", "password": "AlicePass123!"}).status_code == 200
+    assert api_client.delete(f"/api/my-account/tokens/{a_rev['id']}").status_code == 200
+    ask = api_client.delete(f"/api/my-account/tokens/{a1['id']}")
+    assert ask.status_code == 409
+    q = ask.json()["question"]
+    assert api_client.delete(
+        f"/api/my-account/tokens/{a1['id']}",
+        headers={HEADER: json.dumps({q["key"]: {"seen": q["seen"]}})},
+    ).status_code == 200
+    with pool.connection() as conn:
+        assert tokens.count_active_tokens(conn, alice_id) == 0
+        assert tokens.count_active_tokens(conn, bob_id) == 1
+
+    # revoke-all returns immediately with 0 when none are active
+    empty_revoke = api_client.post("/api/my-account/tokens/revoke-all")
+    assert empty_revoke.status_code == 200 and empty_revoke.json() == {"ok": True, "revoked": 0}
+
+    # Re-create an active token for Alice, verify revoke-all leaves expired, already-revoked, and Bob's untouched
+    with pool.connection() as conn:
+        tokens.create_token(conn, alice, name="A3", scopes=["agendas.view"], access_mode="read", expires_in_days=30)
+    ask_all = api_client.post("/api/my-account/tokens/revoke-all")
+    assert ask_all.status_code == 409
+    q_all = ask_all.json()["question"]
+    done_all = api_client.post(
+        "/api/my-account/tokens/revoke-all",
+        headers={HEADER: json.dumps({q_all["key"]: {"seen": q_all["seen"]}})},
+    )
+    assert done_all.status_code == 200 and done_all.json() == {"ok": True, "revoked": 1}
+    with pool.connection() as conn:
+        assert tokens.count_active_tokens(conn, bob_id) == 1
+        assert conn.execute("SELECT revoked_at FROM personal_access_tokens WHERE id = %s", (a_exp["id"],)).fetchone()["revoked_at"] is None
+        assert conn.execute("SELECT revoked_at FROM personal_access_tokens WHERE id = %s", (a_rev["id"],)).fetchone()["revoked_at"] == old_revoked_at
+
+        # Enforces MAX_ACTIVE_TOKENS_PER_USER exactly at the limit
+        for i in range(tokens.MAX_ACTIVE_TOKENS_PER_USER):
+            tokens.create_token(conn, alice, name=f"Cap{i}", scopes=["agendas.view"], access_mode="read", expires_in_days=30)
+        with pytest.raises(HTTPException) as exc:
+            tokens.create_token(conn, alice, name="Over", scopes=["agendas.view"], access_mode="read", expires_in_days=30)
+        assert exc.value.status_code == 409
+
+
+@pytest.mark.db
+def test_authenticate_token_checks_account_state_and_throttles_last_used(api_client, monkeypatch):
+    from app.auth.passwords import hash_password
+    from app.db import pool
+
+    monkeypatch.setenv("ENABLE_EXPERIMENTAL_FEATURES", "true")
+    with pool.connection() as conn:
+        uid = conn.execute(
+            "INSERT INTO users (username, password_hash, role, permissions, is_default_password, email_verified) "
+            "VALUES ('carol_pat', %s, 'admin_staff', '[\"tokens.use\", \"agendas.view\"]'::jsonb, FALSE, TRUE) RETURNING id",
+            (hash_password("CarolPass123!"),),
+        ).fetchone()["id"]
+        carol = {"id": uid, "username": "carol_pat"}
+        tok, raw = tokens.create_token(conn, carol, name="C1", scopes=["agendas.view"], access_mode="read", expires_in_days=30)
+        exp_tok, exp_raw = tokens.create_token(conn, carol, name="CExp", scopes=["agendas.view"], access_mode="read", expires_in_days=30)
+        conn.execute("UPDATE personal_access_tokens SET expires_at = now() - interval '1 hour' WHERE id = %s", (exp_tok["id"],))
+
+    req = _make_request("GET", "/api/me", {"Authorization": f"Bearer {raw}"})
+    assert tokens.authenticate_token(req, "dh_pat_wrong") is None
+    assert tokens.authenticate_token(req, exp_raw) is None
+
+    # First use records client IP
+    assert tokens.authenticate_token(req, raw) is not None
+    with pool.connection() as conn:
+        assert conn.execute("SELECT last_used_ip FROM personal_access_tokens WHERE id = %s", (tok["id"],)).fetchone()["last_used_ip"] == "127.0.0.1"
+
+    # Within 1 minute (and at the exact 1-minute boundary), last_used_ip is NOT rewritten
+    fixed_now = datetime.now(UTC)
+    with pool.connection() as conn:
+        conn.execute(
+            "UPDATE personal_access_tokens SET last_used_at = %s, last_used_ip = '10.1.1.1' WHERE id = %s",
+            (fixed_now - timedelta(minutes=1), tok["id"]),
+        )
+    monkeypatch.setattr(
+        tokens,
+        "datetime",
+        type("FrozenDateTime", (datetime,), {"now": classmethod(lambda cls, tz=None: fixed_now)}),
+    )
+    assert tokens.authenticate_token(req, raw) is not None
+    with pool.connection() as conn:
+        assert conn.execute("SELECT last_used_ip FROM personal_access_tokens WHERE id = %s", (tok["id"],)).fetchone()["last_used_ip"] == "10.1.1.1"
+    monkeypatch.undo()
+    monkeypatch.setenv("ENABLE_EXPERIMENTAL_FEATURES", "true")
+
+    # Default password requires changing password before PAT works
+    with pool.connection() as conn:
+        conn.execute("UPDATE users SET is_default_password = TRUE WHERE id = %s", (uid,))
+    with pytest.raises(HTTPException) as exc:
+        tokens.authenticate_token(req, raw)
+    assert exc.value.status_code == 403
+
+    # Losing tokens.use revokes access immediately
+    with pool.connection() as conn:
+        conn.execute("UPDATE users SET is_default_password = FALSE, permissions = '[\"agendas.view\"]'::jsonb WHERE id = %s", (uid,))
+    assert tokens.authenticate_token(req, raw) is None
+
+    # Deactivated user is rejected immediately
+    with pool.connection() as conn:
+        conn.execute("UPDATE users SET permissions = '[\"tokens.use\", \"agendas.view\"]'::jsonb, is_active = FALSE WHERE id = %s", (uid,))
+    assert tokens.authenticate_token(req, raw) is None
