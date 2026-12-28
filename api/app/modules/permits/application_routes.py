@@ -223,7 +223,7 @@ def update_draft_permit(
             if not is_mgr and changed_to != cur.get("contractor_id"):
                 refuse_expired_insurance(conn, changed_to)
             if body.estimated_value is not None and body.estimated_value.strip() != cur["estimated_value"]:
-                recharge_after_value_change(conn, permit_id, user["username"])
+                recharge_after_value_change(conn, permit_id, user["username"], by_staff=is_mgr)
             record_application_corrections(conn, cur, get_permit_or_404(conn, permit_id), user["username"])
         if is_mgr:
             after = get_permit_or_404(conn, permit_id)
