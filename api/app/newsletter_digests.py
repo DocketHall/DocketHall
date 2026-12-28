@@ -19,11 +19,12 @@ from __future__ import annotations
 from datetime import date
 import json
 import re
+from typing import Literal
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from . import csv_utils, dates, email_layout, mail_server, newsletter_digest_layout, outbox, subscriptions
 from .ask_first import ask_first
@@ -88,6 +89,31 @@ def archive_url(base_url: str, issue: dict) -> str:
     return f"{base_url}/api/subscriptions/bulletins/{issue['slug']}"
 
 
+class DigestItemIn(BaseModel):
+    """One announcement, event, meeting or note. Every field is shown escaped, and a link only if it is http(s)."""
+    model_config = ConfigDict(extra="forbid")
+
+    title: str = Field(default="", max_length=200)
+    when: str = Field(default="", max_length=200)
+    location: str = Field(default="", max_length=200)
+    status: Literal["", "special", "rescheduled", "cancelled"] = ""
+    body: str = Field(default="", max_length=4000)
+    url: str = Field(default="", max_length=500)
+
+
+class DigestSectionIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["announcements", "events", "meetings", "note"]
+    heading: str = Field(default="", max_length=200)
+    items: list[DigestItemIn] = Field(default_factory=list, max_length=30)
+
+
+def section_dicts(sections: list[DigestSectionIn] | None) -> list[dict] | None:
+    """Sections as they are stored, or None when a change leaves them as they are."""
+    return None if sections is None else [section.model_dump() for section in sections]
+
+
 class DigestBuildIn(BaseModel):
     window_start: date
     window_end: date
@@ -95,14 +121,14 @@ class DigestBuildIn(BaseModel):
     subject: str = Field(default="", max_length=200)
     subtitle: str = Field(default="", max_length=200)
     note: str = Field(default="", max_length=4000)
-    sections: list[dict] | None = Field(default=None, max_length=20)
+    sections: list[DigestSectionIn] | None = Field(default=None, max_length=20)
 
 
 class DigestUpdateIn(BaseModel):
     subject: str | None = Field(default=None, max_length=200)
     subtitle: str | None = Field(default=None, max_length=200)
     topic: str | None = Field(default=None, max_length=64)
-    sections: list[dict] | None = Field(default=None, max_length=20)
+    sections: list[DigestSectionIn] | None = Field(default=None, max_length=20)
 
 
 def _date_label(start: date, end: date) -> str:
@@ -332,7 +358,7 @@ def build_digest(body: DigestBuildIn, user: dict = Depends(require_admin)):
     label = _date_label(body.window_start, body.window_end)
     subtitle = body.subtitle.strip() or f"Weekly Announcements & Meetings \u00b7 {label}"
     subject = body.subject.strip() or f"City Announcements and Meetings for {label}"
-    sections = body.sections if body.sections is not None else _default_sections(body.note)
+    sections = section_dicts(body.sections) if body.sections is not None else _default_sections(body.note)
     with pool.connection() as conn, conn.transaction():
         slug = _make_slug(conn, body.window_start)
         row = returned_row(conn.execute(
@@ -360,7 +386,7 @@ def update_digest(issue_id: int, body: DigestUpdateIn, user: dict = Depends(requ
         subject = body.subject.strip() if body.subject is not None else row["subject"]
         subtitle = body.subtitle.strip() if body.subtitle is not None else row["subtitle"]
         topic = body.topic.strip() if body.topic is not None else row["topic"]
-        sections = json.dumps(body.sections) if body.sections is not None else json.dumps(row["sections_json"])
+        sections = json.dumps(section_dicts(body.sections)) if body.sections is not None else json.dumps(row["sections_json"])
         updated = returned_row(conn.execute(
             "UPDATE newsletter_issues SET subject = %s, subtitle = %s, topic = %s, sections_json = %s::jsonb, "
             "updated_at = now() WHERE id = %s RETURNING *",
