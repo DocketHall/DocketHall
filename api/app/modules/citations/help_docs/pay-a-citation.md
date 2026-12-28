@@ -5,7 +5,7 @@ category: For residents
 audience: all
 type: howto
 sort_order: 112
-routes: []
+routes: [citations-pay]
 ---
 
 Look up a parking or city code citation and pay it.

@@ -311,8 +311,7 @@ def test_my_account_lists_the_spots_reserved_with_a_confirmed_address(admin_clie
     assert sold.status_code == 201, sold.text
 
     def listed():
-        lists = admin_client.get("/api/my-account/summary").json()["module_lists"]
-        return [item for found in lists if found["id"] == "spots" for item in found["items"]]
+        return admin_client.get("/api/my-account/summary").json()["spot_orders"]
 
     [before] = sql("SELECT email, email_verified FROM users WHERE username = 'admin'")
     try:

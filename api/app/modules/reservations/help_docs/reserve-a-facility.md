@@ -5,7 +5,7 @@ category: For residents
 audience: all
 type: howto
 sort_order: 125
-routes: []
+routes: [my-account/reservations, reserve]
 ---
 
 Ask to rent a city space, such as a hall or park shelter.
