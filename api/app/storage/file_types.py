@@ -242,8 +242,7 @@ def _picture_opens(raw: bytes) -> bool:
                 # Opening reads only the header. A small file can name a huge picture, so its size is checked before
                 # any of it is decoded.
                 width, height = img.size
-                fits = 0 < width <= MAX_IMAGE_DIMENSION and 0 < height <= MAX_IMAGE_DIMENSION
-                if not fits or width * height > MAX_IMAGE_PIXELS:
+                if width > MAX_IMAGE_DIMENSION or height > MAX_IMAGE_DIMENSION or width * height > MAX_IMAGE_PIXELS:
                     return False
                 # A JPEG is read through at about an eighth of its size, so that a large photo takes little memory.
                 img.draft(img.mode, (max(1, img.width // 8), max(1, img.height // 8)))
