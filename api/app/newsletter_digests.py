@@ -109,9 +109,9 @@ class DigestSectionIn(BaseModel):
     items: list[DigestItemIn] = Field(default_factory=list, max_length=30)
 
 
-def section_dicts(sections: list[DigestSectionIn] | None) -> list[dict] | None:
-    """Sections as they are stored, or None when a change leaves them as they are."""
-    return None if sections is None else [section.model_dump() for section in sections]
+def section_dicts(sections: list[DigestSectionIn]) -> list[dict]:
+    """Sections as they are stored."""
+    return [section.model_dump() for section in sections]
 
 
 class DigestBuildIn(BaseModel):
