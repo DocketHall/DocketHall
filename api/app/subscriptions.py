@@ -248,8 +248,10 @@ def _save_unconfirmed(email: str, topics: list[str], phone: str) -> tuple[list[t
     subs: list[tuple[int, str, str, bool]] = []
     with pool.connection() as conn, conn.transaction():
         # Addresses nobody confirmed are dropped once their link has expired, rather than kept as personal data.
+        # Someone who unsubscribed is kept, so that an import of an older list does not sign them up again.
         conn.execute(
-            "DELETE FROM public_subscriptions s WHERE NOT is_active AND created_at < now() - make_interval(hours => %s) "
+            "DELETE FROM public_subscriptions s WHERE NOT is_active AND unsubscribed_at IS NULL "
+            "AND created_at < now() - make_interval(hours => %s) "
             "AND NOT EXISTS (SELECT 1 FROM subscription_confirm_tokens c WHERE c.subscription_id = s.id AND c.expires_at > now())",
             (_CONFIRM_LINK_HOURS,),
         )

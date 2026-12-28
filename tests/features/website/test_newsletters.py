@@ -348,3 +348,17 @@ def test_importing_subscribers_needs_their_agreement_confirmed(admin_client):
     ok(send(dry_run="false", consent_confirmed="true"))
     assert sql("SELECT is_active FROM public_subscriptions WHERE email = 'new@example.com'") == (True,)
     assert sql("SELECT is_active FROM public_subscriptions WHERE email = 'gone@example.com'") == (False,)  # stays unsubscribed
+
+
+def test_an_import_does_not_sign_up_again_someone_who_unsubscribed_long_ago(admin_client, anon_client):
+    sql("INSERT INTO public_subscriptions (email, topic, token, is_active, unsubscribed_at, created_at) "
+        "VALUES ('gone@example.com', 'notices', 'tok-gone', FALSE, now() - interval '30 days', now() - interval '1 year')")
+    sql("INSERT INTO public_subscriptions (email, topic, token, is_active, created_at) "
+        "VALUES ('never@example.com', 'notices', 'tok-never', FALSE, now() - interval '30 days')")
+    ok(anon_client.post("/api/subscriptions/subscribe", json={"email": "someone@example.com", "topics": ["notices"]}))
+    assert sql("SELECT count(*) FROM public_subscriptions WHERE email = 'never@example.com'") == (0,)  # never confirmed
+    csv = b"Email Address\ngone@example.com\n"
+    imported = ok(agree(admin_client, "POST", "/api/subscriptions/import-csv", files={"file": ("a.csv", csv, "text/csv")},
+                        data={"topic": "notices", "dry_run": "false", "consent_confirmed": "true"}))
+    assert imported["new"] == 0
+    assert sql("SELECT is_active FROM public_subscriptions WHERE email = 'gone@example.com'") == (False,)
