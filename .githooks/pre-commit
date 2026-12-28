@@ -10,21 +10,42 @@ if [ -x "$ROOT/.venv/bin/python" ]; then
   PATH="$ROOT/.venv/bin:$PATH"
 fi
 
-echo "==> [pre-commit] Security guard"
-python3 scripts/security_guard.py
-
-if command -v ruff >/dev/null 2>&1; then
-  echo "==> [pre-commit] Ruff"
-  ruff check api/app tests/ scripts/
-else
-  echo "==> [pre-commit] Ruff is not installed; CI will run it."
+has_modern_python=0
+if command -v python3 >/dev/null 2>&1 && python3 -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 12) else 1)' >/dev/null 2>&1; then
+  has_modern_python=1
 fi
 
-if command -v mypy >/dev/null 2>&1; then
-  echo "==> [pre-commit] Python types"
-  mypy
+run_static_in_docker=0
+if [ "$has_modern_python" -eq 0 ] && command -v docker >/dev/null 2>&1; then
+  run_static_in_docker=1
+fi
+
+if [ "$has_modern_python" -eq 1 ]; then
+  echo "==> [pre-commit] Security guard"
+  python3 scripts/security_guard.py
+
+  if command -v ruff >/dev/null 2>&1; then
+    echo "==> [pre-commit] Ruff"
+    ruff check api/app tests/ scripts/
+  else
+    echo "==> [pre-commit] Ruff is not installed; CI will run it."
+  fi
+
+  if command -v mypy >/dev/null 2>&1; then
+    echo "==> [pre-commit] Python types"
+    mypy
+  else
+    echo "==> [pre-commit] mypy is not installed; CI will run it."
+  fi
+elif [ "$run_static_in_docker" -eq 1 ]; then
+  echo "==> [pre-commit] Host python3 is older than 3.12; running security guard, ruff, and mypy in Docker"
+  if ! docker image inspect civicdesk-api-test:latest >/dev/null 2>&1; then
+    docker build -q -t civicdesk-api-test:latest --target dev api >/dev/null
+  fi
+  docker run --rm -v "$ROOT":/workspace -w /workspace civicdesk-api-test:latest \
+    sh -c 'python scripts/security_guard.py && ruff check api/app tests/ scripts/ && mypy'
 else
-  echo "==> [pre-commit] mypy is not installed; CI will run it."
+  echo "==> [pre-commit] Host python3 is older than 3.12 and Docker is not available; CI will run static checks."
 fi
 
 if command -v docker >/dev/null 2>&1; then
