@@ -685,6 +685,17 @@ def test_pat_forwarded_ip_and_audit_note(api_client, monkeypatch):
     with pool.connection() as conn:
         assert conn.execute("SELECT last_used_ip FROM personal_access_tokens WHERE id = %s", (tok["id"],)).fetchone()["last_used_ip"] == "203.0.113.42"
 
+    # Without the app's own way to find it, the address of the connection counts, if there is one
+    with monkeypatch.context() as alone:
+        alone.setattr(tokens, "_client_ip_provider", None)
+        for client, address in ((("198.51.100.7", 12345), "198.51.100.7"), (None, "")):
+            with pool.connection() as conn:
+                conn.execute("UPDATE personal_access_tokens SET last_used_at = NULL WHERE id = %s", (tok["id"],))
+            assert tokens.authenticate_token(_make_request(client=client), raw) is not None
+            with pool.connection() as conn:
+                row = conn.execute("SELECT last_used_ip FROM personal_access_tokens WHERE id = %s", (tok["id"],)).fetchone()
+            assert row["last_used_ip"] == address
+
     # What a request with the token does carries its prefix in the audit log. What happens outside a request does not.
     api_client.post("/api/logout")
     monkeypatch.setitem(api_client.headers, "Authorization", f"Bearer {raw}")
