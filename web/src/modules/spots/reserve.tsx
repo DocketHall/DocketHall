@@ -44,7 +44,10 @@ const spotRentals = {
   items: (answer?: { periods?: PublicSpotPeriod[] }) => pages(answer?.periods || []).map(({ slug, current }) => ({
     slug,
     name: current.name,
-    description: current.maps.map((m) => m.description).filter(Boolean).join(' '),
+    description: current.maps
+      .filter((m) => m.description)
+      .map((m) => (current.maps.length > 1 ? `${m.name}: ${m.description}` : m.description))
+      .join('\n'),
     price: `${formatCents(current.price_cents)} per spot`,
   })),
   Page: SpotRental,
