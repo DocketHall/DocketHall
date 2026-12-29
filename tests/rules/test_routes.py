@@ -210,7 +210,6 @@ PUBLIC_ROUTES: set[tuple[str, str]] = {
 # Routes that enforce conditional auth / card-flag / token checks inline via `current_user(request)`
 # rather than a FastAPI Depends(...) guard. Keep this list minimal and prefer explicit Depends(...).
 INLINE_AUTH_ROUTES: set[tuple[str, str]] = {
-    ("POST", "/api/change-password"),
     ("GET", "/api/me"),
     ("GET", "/api/modules"),
     ("GET", "/api/docs"),

@@ -73,8 +73,8 @@ def check_mcp_tool_access(name: str, user: dict) -> str | None:
     if not found:
         return f"Unknown or unauthorized tool: {name}"
     _module_id, tool = found
-    if tool.admin_only and tool.changes_data:
-        return f"Administrator write tool '{name}' is not available over MCP without an explicit permission scope."
+    if tool.admin_only:
+        return f"Administrator tool '{name}' is not available over MCP without an explicit permission scope."
     if tool.changes_data and user.get("token_access_mode") != "read_write":
         return "This personal access token is read-only."
     return check_tool_access(name, user)
@@ -124,12 +124,13 @@ def call_mcp_tool(name: str, arguments: dict[str, Any], user: dict) -> dict[str,
     try:
         result, _meta = execute_tool(name, arguments, user)
     except AskFirst as exc:
+        safe_question = {k: v for k, v in exc.question.items() if k != "seen"}
         return _tool_response(
             {
                 "ok": False,
                 "error": str(exc.detail),
                 "confirmation_required": True,
-                "question": exc.question,
+                "question": safe_question,
                 "hint": "This action requires confirmation in the DocketHall web app.",
             },
             is_error=True,

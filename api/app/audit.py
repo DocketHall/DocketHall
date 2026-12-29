@@ -14,6 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Platform-wide administration and compliance audit log."""
+from contextvars import ContextVar, Token
 import logging
 import re
 from datetime import datetime
@@ -31,6 +32,19 @@ from .search_words import each_word
 logger = logging.getLogger(__name__)
 
 _TARGET_TYPE_RE = re.compile(r"^[a-z0-9_.-]{1,64}$")
+_auth_note: ContextVar[str] = ContextVar("audit_auth_note", default="")
+
+
+def set_audit_auth_note(note: str) -> Token[str]:
+    return _auth_note.set(note)
+
+
+def reset_audit_auth_note(token: Token[str]) -> None:
+    _auth_note.reset(token)
+
+
+def mark_request_auth_note(note: str) -> None:
+    _auth_note.set(note)
 
 TABLES = """
 CREATE TABLE core_audit_log (
@@ -74,6 +88,10 @@ def record_audit(
             clean_summary = clean_target_type
             derived = clean_action.split(".", 1)[0].strip().lower()
             clean_target_type = derived if _TARGET_TYPE_RE.match(derived) else ""
+
+        note = _auth_note.get()
+        if note and f"[{note}]" not in clean_summary:
+            clean_summary = f"{clean_summary} [{note}]" if clean_summary else f"[{note}]"
 
         params = (
             clean_actor,

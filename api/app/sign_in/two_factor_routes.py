@@ -24,6 +24,7 @@ from .. import audit
 from ..auth import session_queries
 from ..auth.config import SESSION_COOKIE, require_not_demo_mode
 from ..auth.sessions import require_admin
+from ..auth.tokens import revoke_all_tokens
 from ..auth.two_factor import build_otpauth_uri, qr_svg, verify_totp_step
 from ..crypto import decrypt_secret, encrypt_secret
 from ..db import pool
@@ -95,6 +96,7 @@ def enable_totp(body: TotpVerifyIn, request: Request, user: dict = Depends(requi
             cur_tok = request.cookies.get(SESSION_COOKIE) or ""
             if cur_tok:
                 session_queries.end_other_sessions(conn, user["id"], cur_tok)
+            revoke_all_tokens(conn, user["id"])
             audit.record_audit(user["username"], "auth.totp_enabled", "users", str(user["id"]), "Enabled TOTP 2FA", conn=conn)
     except WrongCode:
         count_wrong_confirmation(user, request)

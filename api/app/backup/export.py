@@ -239,6 +239,30 @@ def _export_key_problem(key: str, current_slug: str) -> str | None:
     return None
 
 
+def _copy_template_sidecar(
+    zf: zipfile.ZipFile, storage_client, bucket: str, key: str, seen_keys: set[str], file_checksums: dict[str, str],
+) -> None:
+    """Copy a generated legislative PDF's `.source.json` sidecar if present."""
+    if not ((key.startswith("agendas/") or "/agendas/" in key) and key.lower().endswith(".pdf")):
+        return
+    sidecar_key = f"{key}.source.json"
+    if sidecar_key in seen_keys:
+        return
+    seen_keys.add(sidecar_key)
+    try:
+        sc_obj = storage_client.get_object(bucket, sidecar_key)
+        try:
+            sc_raw = storage.read_object_limited(sc_obj, 5 * 1024 * 1024)
+        finally:
+            sc_obj.close()
+            sc_obj.release_conn()
+        sc_arc = f"files/{sidecar_key}"
+        zf.writestr(sc_arc, sc_raw, compress_type=zipfile.ZIP_DEFLATED)
+        file_checksums[sc_arc] = hashlib.sha256(sc_raw).hexdigest()
+    except Exception:
+        logger.debug("No template sidecar found for %s", key, exc_info=True)
+
+
 def _write_stored_files(
     zf: zipfile.ZipFile, object_keys: list[str]
 ) -> tuple[dict[str, str], list[str]]:
@@ -277,6 +301,7 @@ def _write_stored_files(
             )
             zf.writestr(arc_path, raw, compress_type=compress)
             file_checksums[arc_path] = hashlib.sha256(raw).hexdigest()
+            _copy_template_sidecar(zf, storage_client, bucket, key, seen_keys, file_checksums)
         except Exception as exc:
             logger.warning("A stored file could not be added to the backup", exc_info=True)
             warnings.append(f"Missing storage object {key}: {exc}")

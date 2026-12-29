@@ -905,8 +905,8 @@ _NGINX_REQUIRED = (
         "missing rate-limit coverage for /api/records/public/files/{id}/download",
     ),
     (
-        ("agendas/public/[0-9]+/(packet|minutes)\\.pdf", "zone=heavy_pdf"),
-        "missing heavy_pdf rate-limit coverage for /api/agendas/public/{id}/(packet|minutes).pdf",
+        ("agendas/public/[0-9]+/(packet|packet-print|minutes)\\.pdf", "zone=heavy_pdf"),
+        "missing heavy_pdf rate-limit coverage for /api/agendas/public/{id}/(packet|packet-print|minutes).pdf",
     ),
     (
         ("location = /api/ai/public/command/stream", "proxy_buffering off;"),

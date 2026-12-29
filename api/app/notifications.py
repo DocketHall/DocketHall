@@ -85,7 +85,7 @@ def _payment_items(bell: Bell) -> list[ActionItem]:
         *payment_reversal_items(bell),
         *card_refund_items(bell),
     ]
-    if (bell.user.get("role") or "") == "admin":  # only an administrator can change the Stripe settings
+    if (bell.user.get("role") or "") == "admin" and bell.user.get("auth_method") != "pat":  # only an administrator can change the Stripe settings
         items += stripe_key_items(bell)
     return items
 
@@ -109,7 +109,7 @@ def _backup_items(bell: Bell) -> list[ActionItem]:
 
 def _mail_items(bell: Bell) -> list[ActionItem]:
     """Emails that go out without links, or not at all, for administrators."""
-    if (bell.user.get("role") or "") != "admin":
+    if (bell.user.get("role") or "") != "admin" or bell.user.get("auth_method") == "pat":
         return []
     items: list[ActionItem] = []
     if not mail.email_base_url():

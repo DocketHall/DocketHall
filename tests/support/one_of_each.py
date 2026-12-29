@@ -72,7 +72,6 @@ NAMED = [
     ("/api/residency/verified", {"request_id": "ended_verifications"}),
     ("/api/residency", {"request_id": "address_verifications"}),
     ("/api/subscriptions/bulletins", {"slug": "newsletter_issues.slug"}),
-    ("/api/subscriptions/digests", {"issue_id": "newsletter_issues"}),
     ("/api/communications/newsletters/digests", {"issue_id": "newsletter_issues"}),
     ("/api/subscriptions", {"sub_id": "public_subscriptions"}),
     ("/api/users", {"user_id": "users"}),

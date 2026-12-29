@@ -58,7 +58,7 @@ export function MailchimpImportCard({ topics, showToast, onImported }: Mailchimp
       fd.append('topic', selectedTopic);
       fd.append('dry_run', String(dryRun));
       fd.append('consent_confirmed', String(consent));
-      const res = await api<MailchimpImportResult>('/api/subscriptions/import-csv', {
+      const res = await api<MailchimpImportResult>('/api/communications/newsletters/import-csv', {
         method: 'POST',
         body: fd,
       });

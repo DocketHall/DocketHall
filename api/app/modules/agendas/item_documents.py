@@ -310,10 +310,10 @@ def generate_document_from_template(
             "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_documents WHERE agenda_item_id = %s",
             (item_id,),
         ))[0]
-        conn.execute(
+        doc_id = returned_row(conn.execute(
             "INSERT INTO agenda_documents "
             "(agenda_item_id, position, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
             (
                 item_id,
                 next_pos,
@@ -325,13 +325,21 @@ def generate_document_from_template(
                 object_key,
                 user["id"],
             ),
-        )
+        ))["id"]
         if doc_num:
             conn.execute(
                 "UPDATE agenda_items SET ordinance_number = %s WHERE id = %s AND agenda_id = %s",
                 (doc_num, item_id, agenda_id),
             )
         touch_agenda(conn, agenda_id)
+        record_audit(
+            user["username"],
+            "agenda.document_generated",
+            "agenda_documents",
+            doc_id,
+            f"Generated {body.doc_kind} '{label}' on item #{item_id} (agenda #{agenda_id})",
+            conn=conn,
+        )
         return load_agenda(conn, agenda_id)
 
 

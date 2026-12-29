@@ -61,14 +61,19 @@ def unused_files(conn: Conn, keys: list[str]) -> list[str]:
     """Those of these files that no record names. Ask after the rows are changed or deleted."""
     # Some rows name a file with the city's folder and some without it.
     plain = {key: strip_tenant_prefix(key) for key in keys if key}
-    either = [form for name in set(plain.values()) for form in (name, tenant_object_key(name))]
+    # Include parent PDF keys so `.source.json` sidecars stay as long as their PDF is referenced.
+    lookup = set(plain.values()) | {name.removesuffix(".source.json") for name in plain.values() if name.endswith(".source.json")}
+    either = [form for name in lookup for form in (name, tenant_object_key(name))]
     named = [
         sql.SQL("SELECT {0} FROM {1} WHERE {0} = ANY(%s)").format(sql.Identifier(files.column), sql.Identifier(files.table))
         for files in file_columns()
     ]
     rows = conn.execute(sql.SQL(" UNION ").join(named), [either] * len(named)).fetchall()
     used = {strip_tenant_prefix(row[0]) for row in rows} | _names_in_text(conn, list(plain.values()))
-    return [key for key, name in plain.items() if name not in used]
+    return [
+        key for key, name in plain.items()
+        if name not in used and not (name.endswith(".source.json") and name.removesuffix(".source.json") in used)
+    ]
 
 
 def remove_unused_files(keys: list[str]) -> None:

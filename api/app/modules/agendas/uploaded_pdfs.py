@@ -74,7 +74,7 @@ def _require_replaceable(
     conn: Conn, agenda: Row, user: dict, kind: str, change: str
 ) -> None:
     """Only an administrator changes the packet of a finalized agenda, or approved minutes."""
-    if kind == "packet" and user.get("role") != "admin" and is_final(conn, agenda):
+    if kind == "packet" and (user.get("role") != "admin" or user.get("auth_method") == "pat") and is_final(conn, agenda):
         raise HTTPException(status_code=409, detail=f"Finalized agenda packet PDF can only be {change} by an administrator")
     if kind == "minutes" and minutes_locked(agenda, user):
         raise HTTPException(status_code=409, detail=f"Approved minutes PDF can only be {change} by an administrator")

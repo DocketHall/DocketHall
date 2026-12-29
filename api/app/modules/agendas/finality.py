@@ -84,7 +84,7 @@ def require_agenda_not_finalized(
 
 def minutes_locked(agenda: Row | dict, user: dict) -> bool:
     """Whether the minutes are approved and this person is no administrator."""
-    return agenda["minutes_status"] == "approved" and user.get("role") != "admin"
+    return agenda["minutes_status"] == "approved" and (user.get("role") != "admin" or user.get("auth_method") == "pat")
 
 
 def require_minutes_unlocked(agenda: Row | dict, user: dict, change: str = "modify") -> None:

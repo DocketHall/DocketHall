@@ -25,13 +25,15 @@ An answer counts only for the question as it was shown. When the facts change in
 
 import hashlib
 import json
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import Any
 from urllib.parse import unquote
 
 from fastapi import HTTPException
 from starlette.types import ASGIApp, Receive, Scope, Send
+from .audit import reset_audit_auth_note, set_audit_auth_note
 from .words import counted
 
 HEADER = "x-confirmed"
@@ -123,6 +125,16 @@ def sent_header(name: str) -> str:
     return (_headers.get() or {}).get(name, "")
 
 
+@contextmanager
+def without_confirmations() -> Iterator[None]:
+    """Treat the active block as carrying no confirmation headers (e.g. non-browser MCP calls)."""
+    token = _headers.set({})
+    try:
+        yield
+    finally:
+        _headers.reset(token)
+
+
 class HeadersMiddleware:
     """Keeps the headers of a request where `sent_header` finds them, for that request only."""
 
@@ -134,7 +146,9 @@ class HeadersMiddleware:
             await self.app(scope, receive, send)
             return
         token = _headers.set({name.decode("latin-1"): value.decode("latin-1") for name, value in reversed(scope["headers"])})
+        audit_token = set_audit_auth_note("")
         try:
             await self.app(scope, receive, send)
         finally:
+            reset_audit_auth_note(audit_token)
             _headers.reset(token)

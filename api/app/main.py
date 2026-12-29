@@ -39,6 +39,7 @@ from . import (
     observability,
     outbox,
     payments,
+    rate_limit,
     registry,
     registry_routes,
     residency_routes,
@@ -161,6 +162,7 @@ app.include_router(auth_routes.router)
 app.include_router(token_routes.router)
 app.include_router(token_routes.admin_router)
 auth_tokens.set_permissions_catalog_provider(all_permissions_catalog)
+auth_tokens.set_client_ip_provider(rate_limit.get_client_ip)
 app.include_router(audit_routes.router)
 app.include_router(users.router)
 app.include_router(branding.router)
@@ -182,7 +184,6 @@ app.include_router(residency_routes.my_router)
 app.include_router(residency_routes.router)
 app.include_router(notifications.router)
 app.include_router(subscriptions.router)
-app.include_router(newsletter_digests.router)
 app.include_router(newsletter_digests.public_router)
 app.include_router(docs.router)
 app.include_router(backup.router)
