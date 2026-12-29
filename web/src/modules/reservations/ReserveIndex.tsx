@@ -22,7 +22,7 @@ function CardGroup({ heading, cards, onSelect }: { heading: string; cards: Renta
             <h3 className="panel-title wrap-anywhere">
               <a href={reservePath(c.slug)} onClick={(e) => { e.preventDefault(); onSelect(c.slug); }}>{c.name}</a>
             </h3>
-            {c.description && <p className="muted gap-below-sm flush-top">{c.description}</p>}
+            {c.description && <p className="muted gap-below-sm flush-top keep-lines">{c.description}</p>}
             <p className="strong flush-top flush-bottom">{c.price}</p>
           </div>
         ))}
