@@ -122,6 +122,7 @@ def finalized_agenda_list(conn: Conn, limit: int, offset: int) -> list[Row]:
         "       COUNT(d.id) AS doc_count, "
         "       a.media_captions_confirmed AND a.media_transcript <> '' AS has_transcript, "
         "       a.media_captions_confirmed AND a.media_captions_vtt <> '' AS has_captions, "
+        "       COALESCE(a.uploaded_packet_key, '') <> '' AS has_uploaded_packet, "
         "       COALESCE((SELECT jsonb_object_agg(s.kind, s.size_bytes) FROM agenda_pdf_sizes s "
         "                 WHERE s.agenda_id = a.id AND (s.kind <> 'minutes' OR a.minutes_status = 'approved')), '{}') AS pdf_sizes "
         "FROM agendas a "

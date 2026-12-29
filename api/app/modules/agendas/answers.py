@@ -43,6 +43,7 @@ class PublicAgendaSummaryOut(PublicAnswer):
     doc_count: int
     has_transcript: bool
     has_captions: bool
+    has_uploaded_packet: bool = False
     # Bytes of "summary", "packet" and "minutes", for those that are known.
     pdf_sizes: dict[str, int]
     # The meeting is today or later by the city's clock.
@@ -85,6 +86,7 @@ class PublicAgendaOut(PublicAnswer):
     media_transcript: str
     has_transcript: bool
     has_captions: bool
+    has_uploaded_packet: bool = False
     minutes_status: str
     items: list[PublicAgendaItemOut]
     public_comments: list[PublicAgendaCommentOut]

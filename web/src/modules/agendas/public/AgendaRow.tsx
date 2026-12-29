@@ -73,7 +73,9 @@ function AgendaDocumentLinks({ a, companionKeys, updatingKeys, archivedEntries }
   const oldMinutes = archivedEntries?.get(`agenda_minutes:${a.id}`);
   return (
     <>
-      <DocumentLink href={`${packet}?summary=1`} meeting={a.title} note={fileNote('.pdf', sizes.summary)}>Summary</DocumentLink>
+      {!a.has_uploaded_packet && (
+        <DocumentLink href={`${packet}?summary=1`} meeting={a.title} note={fileNote('.pdf', sizes.summary)}>Summary</DocumentLink>
+      )}
       {oldPacket
         ? <DocumentLink href={oldPacket} meeting={a.title}>Full Packet in the document archive</DocumentLink>
         : <DocumentLink className="btn sm primary" href={packet} meeting={a.title} note={fileNote('.pdf', sizes.packet)}>Full Packet</DocumentLink>}
