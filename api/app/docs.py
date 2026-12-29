@@ -34,7 +34,7 @@ from .bounded_types import RequiredText
 from .paging import Limit, Offset, cut_page
 from . import registry
 from .audit import record_audit
-from .auth.sessions import current_user, require_permission
+from .auth.sessions import current_user, is_full_admin, require_permission
 from .auth.roles import has_permission
 from .auth.config import is_demo_mode, require_not_demo_mode
 from .db import pool
@@ -240,7 +240,7 @@ def _without_editor_fields(guide: dict) -> dict:
 
 def _allowed_audiences_for_user(user: dict) -> tuple[str, ...]:
     role = (user or {}).get("role") or ""
-    if role == "admin" or has_permission(user, "settings.manage"):
+    if is_full_admin(user) or has_permission(user, "settings.manage"):
         return AUDIENCE_VALUES
     if role in ("admin_staff", "non_admin_staff"):
         return ("all", "public", "council", "staff")

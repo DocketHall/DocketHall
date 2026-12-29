@@ -19,6 +19,7 @@
 from ..stand_ins import PUBLIC
 from ..auth.config import is_demo_mode
 from ..auth.roles import has_permission
+from ..auth.sessions import is_full_admin
 from ..module_parts import AssistantTool
 from ..registry import (
     find_assistant_tool,
@@ -83,7 +84,7 @@ def _hidden(tool: AssistantTool, user: dict) -> str | None:
 def _lacks_permission(tool: AssistantTool, user: dict) -> str | None:
     if user.get("role") == "public":
         return None if tool.public else "This tool is not available on the public portal."
-    if tool.admin_only and user.get("role") != "admin":
+    if tool.admin_only and not is_full_admin(user):
         return "Administrator access is required for this action."
     if tool.permissions and not any(has_permission(user, p) for p in tool.permissions):
         return f"Insufficient permissions for '{tool.name}' (requires one of: {'; '.join(map(permission_label, tool.permissions))})."

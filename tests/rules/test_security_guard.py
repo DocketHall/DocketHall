@@ -449,3 +449,16 @@ def test_every_exception_for_sql_text_is_still_needed():
     sources = [sql_text.Parsed(p.relative_to(app).as_posix(), ast.parse(p.read_text(encoding="utf-8"))) for p in app.rglob("*.py")]
     used = {(p.rel, p.function) for p in sql_text.SqlTexts(sources).problems()}
     assert set(sql_text.SQL_TEXT_ALLOWLIST) <= used, "Take these out of SQL_TEXT_ALLOWLIST in scripts/sql_text.py"
+
+
+@pytest.mark.parametrize("snippet,expect_flagged", [
+    ('HTMLResponse("<h1>hi</h1>")', True),
+    ('HTMLResponse("<h1>hi</h1>", headers={"X-Content-Type-Options": "nosniff"})', True),
+    ('HTMLResponse("<h1>hi</h1>", headers={"Content-Security-Policy": "default-src \'none\'", "X-Content-Type-Options": "nosniff"})', False),
+    ('HEADERS = {"Content-Security-Policy": "default-src \'none\'", "X-Content-Type-Options": "nosniff"}\ndef f():\n    return HTMLResponse("<h1>hi</h1>", headers=HEADERS)', False),
+])
+def test_html_response_requires_csp_and_nosniff_headers(snippet, expect_flagged):
+    src = security_guard.Source("api/app/example.py", snippet, ast.parse(snippet))
+    findings = security_guard.check_html_response_headers(src)
+    assert bool(findings) is expect_flagged
+

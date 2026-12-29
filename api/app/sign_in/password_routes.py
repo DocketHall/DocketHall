@@ -25,7 +25,6 @@ from ..auth import session_queries
 from ..auth.config import require_not_demo_mode, session_token_hash
 from ..auth.passwords import hash_password, min_password_length, validate_password_strength
 from ..auth.sessions import require_session_authenticated
-from ..auth.tokens import revoke_all_tokens
 from ..auth.usernames import NAMED_ACCOUNT
 from ..db import pool
 from ..rows import Conn, Row
@@ -86,7 +85,6 @@ def change_password(
             raise HTTPException(status_code=400, detail="Current password is incorrect")
         # Rotate session token: revoke all existing sessions and PATs, then issue a fresh cookie.
         user_queries.end_sessions(conn, user["id"])
-        revoke_all_tokens(conn, user["id"])
         user_queries.drop_reset_tokens(conn, user["id"])
         new_token = session_queries.start_session(conn, user["id"])
 
@@ -225,7 +223,6 @@ def confirm_password_reset(body: PasswordResetConfirmIn):
         if verified_via_reset:
             session_queries.drop_verification_tokens(conn, uid)
         user_queries.end_sessions(conn, uid)
-        revoke_all_tokens(conn, uid)
 
     audit.record_audit(uname, "user.password_reset", "users", str(uid), "Completed self-service password reset")
     return {"ok": True, "username": uname}

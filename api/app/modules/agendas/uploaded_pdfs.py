@@ -27,6 +27,7 @@ from ...file_use import remove_unused_files
 from ...ask_first import ask_to_delete, ask_to_replace
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
+from ...auth.sessions import is_full_admin
 from ...db import pool
 from ...pdf_accessibility import companions as pdf_companions
 from ...rows import Conn, Row
@@ -74,7 +75,7 @@ def _require_replaceable(
     conn: Conn, agenda: Row, user: dict, kind: str, change: str
 ) -> None:
     """Only an administrator changes the packet of a finalized agenda, or approved minutes."""
-    if kind == "packet" and (user.get("role") != "admin" or user.get("auth_method") == "pat") and is_final(conn, agenda):
+    if kind == "packet" and not is_full_admin(user) and is_final(conn, agenda):
         raise HTTPException(status_code=409, detail=f"Finalized agenda packet PDF can only be {change} by an administrator")
     if kind == "minutes" and minutes_locked(agenda, user):
         raise HTTPException(status_code=409, detail=f"Approved minutes PDF can only be {change} by an administrator")

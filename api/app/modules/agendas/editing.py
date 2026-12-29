@@ -28,6 +28,7 @@ from fastapi import HTTPException
 
 from ...ask_first import ask_first
 from ...audit import record_audit
+from ...auth.sessions import is_full_admin
 from ...civic_time import city_today, clock_in_words
 from ...dates import in_words, parse_optional_timestamp
 from ...db import pool
@@ -254,7 +255,7 @@ def edit_agenda(agenda_id: int, body: AgendaPatch, user: dict) -> EditedAgenda:
         if not prev:
             raise HTTPException(status_code=404, detail="Agenda not found")
         category = _check_category(conn, prev, body)
-        if category.reopens and (user.get("role") != "admin" or user.get("auth_method") == "pat"):
+        if category.reopens and not is_full_admin(user):
             raise HTTPException(status_code=403, detail="Only an administrator can un-finalize a finalized agenda")
         _require_approved_minutes_unchanged(prev, body, user)
         url, kind = validate_media(body.media_url, body.media_type)

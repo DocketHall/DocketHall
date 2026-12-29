@@ -134,7 +134,7 @@ class BodyGuardMiddleware:
     def _signed_in_limit(self, scope, user: dict, multipart: bool) -> int:
         path = scope["path"].rstrip("/")
         if multipart and self._takes_file(scope):
-            is_import = path == "/api/backup/import" and user.get("role") == "admin" and user.get("auth_method") != "pat"
+            is_import = path == "/api/backup/import" and auth_sessions.is_full_admin(user)
             return BACKUP_IMPORT_BODY_BYTES if is_import else UPLOAD_BODY_BYTES
         if _is_staff(user):
             route = f"{scope['method']} {path}"

@@ -304,6 +304,23 @@ def test_digest_archive_rerenders_safely_with_security_headers(admin_client, ano
     assert resp.headers.get("vary") == "Host"
 
 
+def test_bulletin_archive_enforces_visitor_rate_limit(admin_client, anon_client, sent, monkeypatch):
+    from app import rate_limit
+
+    sql("UPDATE users SET email = 'admin@example.com' WHERE username = 'admin'")
+    subscribe("notices")
+    pub = digest(admin_client, "notices", subject="Rate Limit Update")
+    ok(agree(admin_client, "POST", f"{BASE}/digests/{pub['id']}/send"))
+
+    monkeypatch.setenv("RATE_LIMIT_ENABLED", "true")
+    monkeypatch.setattr("app.public_limits.is_rate_limiting_enabled", lambda: True)
+    rate_limit.rate_limiter._hits.clear() if hasattr(rate_limit.rate_limiter, "_hits") else None
+    headers = {"X-Forwarded-For": "198.51.100.77"}
+    statuses = [anon_client.get(f"/api/subscriptions/bulletins/{pub['slug']}", headers=headers).status_code for _ in range(61)]
+    assert statuses[0] == 200
+    assert 429 in statuses
+
+
 def test_subscription_digest_and_import_routes_obey_newsletters_switch(admin_client, monkeypatch):
     monkeypatch.setattr("app.feature_gate.is_feature_enabled", lambda *_args, **_kwargs: False)
     assert admin_client.get(f"{BASE}/digests").status_code == 404

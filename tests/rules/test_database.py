@@ -109,6 +109,20 @@ def _create_table_columns(body: str) -> set[str]:
     return cols
 
 
+_SERIAL_ID_RE = re.compile(r"^\s*id\s+(?:BIG)?SERIAL\b", re.IGNORECASE | re.MULTILINE)
+
+
+def _extract_serial_id_tables() -> set[str]:
+    serial_tables: set[str] = set()
+    for py_path in sorted(glob.glob(os.path.join(API_APP, "**", "*.py"), recursive=True)):
+        with open(py_path, encoding="utf-8") as f:
+            txt = f.read()
+        for m in _CREATE_TABLE_RE.finditer(txt):
+            if _SERIAL_ID_RE.search(m.group(2)):
+                serial_tables.add(m.group(1).lower())
+    return serial_tables
+
+
 def _extract_schema_columns() -> dict[str, set[str]]:
     tables: dict[str, set[str]] = {}
     for py_path in sorted(glob.glob(os.path.join(API_APP, "**", "*.py"), recursive=True)):
@@ -213,6 +227,25 @@ class DatabaseTests(unittest.TestCase):
                 scols = schema_cols[tname]
                 self.assertEqual(sorted(scols - bcols), [], f"{tname} missing columns in backup")
                 self.assertEqual(sorted(bcols - scols), [], f"{tname} has extra columns in backup")
+
+    def test_backup_serial_id_flags_match_schema(self):
+        core_tables = _extract_backup_var(os.path.join(API_APP, "backup", "tables.py"), "_CORE_TABLES")
+        entries: list[tuple[str, list[str], set[str], bool]] = list(core_tables)
+
+        folder = Path(API_APP) / "modules"
+        lists = [(p, f"{p.stem.removesuffix('_module').upper()}_BACKUP_TABLES") for p in sorted(folder.glob("*_module.py"))]
+        lists += [(p, "BACKUP_TABLES") for p in sorted(folder.glob("*/__init__.py")) if "BACKUP_TABLES" in p.read_text(encoding="utf-8")]
+        for path, var_name in lists:
+            entries.extend(_extract_backup_var(str(path), var_name))
+
+        serial_tables = _extract_serial_id_tables()
+        self.assertGreater(len(serial_tables), 20, "The check no longer finds SERIAL/BIGSERIAL id columns")
+        mismatches = [
+            f"{tname}: schema_serial={tname in serial_tables}, backup_has_serial={bool(has_serial)}"
+            for tname, _, _, has_serial in entries
+            if bool(has_serial) != (tname in serial_tables)
+        ]
+        self.assertEqual(mismatches, [], f"BACKUP_TABLES has_serial_id mismatches: {mismatches}")
 
     def test_migration_versions_are_unique_and_ordered(self):
         from app.migrations import FOLDED, MIGRATIONS

@@ -20,7 +20,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, Query
 
 from ..auth.config import is_demo_mode, require_not_demo_mode
-from ..auth.sessions import require_infra_admin, require_recent_reauth
+from ..auth.sessions import is_full_admin, require_infra_admin, require_recent_reauth
 from ..env import is_managed_hosting
 from ..registry import is_module_enabled
 from . import provider_settings
@@ -47,7 +47,7 @@ def get_ai_status(user: dict = Depends(require_ai_user)):
     today_spend, today_requests = get_today_usage()
     remaining = round(max(0.0, limit - today_spend), 6) if limit > 0 else None
     demo = is_demo_mode()
-    is_infra = user.get("role") == "admin" and user.get("auth_method") != "pat" and (not is_managed_hosting() or bool(user.get("is_platform_support")))
+    is_infra = is_full_admin(user) and (not is_managed_hosting() or bool(user.get("is_platform_support")))
     return {
         "enabled": is_module_enabled("ai_assistant"),
         "configured": bool(active_key),

@@ -557,6 +557,108 @@ def test_pat_revoked_on_password_and_account_security_events(api_client, monkeyp
 
 
 @pytest.mark.db
+def test_pat_revoked_on_self_service_reset_and_totp_enable(api_client, monkeypatch):
+    import secrets
+    from datetime import UTC, datetime
+
+    from app.auth import passwords as auth_passwords, two_factor as auth_two_factor
+    from app.auth.config import session_token_hash
+    from app.db import pool
+
+    monkeypatch.setenv("ENABLE_EXPERIMENTAL_FEATURES", "true")
+    with pool.connection() as conn:
+        uid = conn.execute(
+            "INSERT INTO users (username, password_hash, role, permissions, email, is_default_password, email_verified) "
+            "VALUES ('grace_pat', %s, 'admin_staff', '[\"tokens.use\", \"agendas.view\"]'::jsonb, 'grace@example.com', FALSE, TRUE) RETURNING id",
+            (auth_passwords.hash_password("GracePass123!"),),
+        ).fetchone()["id"]
+        tokens.create_token(conn, {"id": uid, "username": "grace_pat"}, name="Reset PAT", scopes=["agendas.view"], access_mode="read", expires_in_days=30)
+        raw_reset = secrets.token_urlsafe(32)
+        conn.execute(
+            "INSERT INTO password_reset_tokens (user_id, token_hash, email, expires_at) "
+            "VALUES (%s, %s, 'grace@example.com', now() + interval '30 minutes')",
+            (uid, session_token_hash(raw_reset)),
+        )
+
+    reset = api_client.post("/api/password-reset/confirm", json={"token": raw_reset, "new_password": "GraceNewPass456!"})
+    assert reset.status_code == 200, reset.text
+    with pool.connection() as conn:
+        assert tokens.count_active_tokens(conn, uid) == 0
+
+    # Enabling TOTP 2FA revokes active PATs on the account
+    assert api_client.post("/api/login", json={"username": "admin", "password": "admin"}).status_code == 200
+    admin_id = api_client.get("/api/me").json()["id"]
+    with pool.connection() as conn:
+        tokens.create_token(conn, {"id": admin_id, "username": "admin"}, name="Totp PAT", scopes=["agendas.view"], access_mode="read", expires_in_days=30)
+        assert tokens.count_active_tokens(conn, admin_id) >= 1
+
+    setup = api_client.post("/api/auth/totp/setup")
+    assert setup.status_code == 200, setup.text
+    secret = setup.json()["secret"]
+    code = auth_two_factor._totp_code(secret, int(datetime.now(UTC).timestamp()) // 30)
+    enabled = api_client.post("/api/auth/totp/enable", json={"code": code, "password": "admin"})
+    assert enabled.status_code == 200, enabled.text
+    with pool.connection() as conn:
+        assert tokens.count_active_tokens(conn, admin_id) == 0
+
+
+@pytest.mark.db
+def test_admin_pat_cannot_override_finalized_agendas_or_residency_verification(api_client, monkeypatch):
+    from app.ai_assistant.catalog import all_tools, check_tool_access
+    from app.auth.sessions import can_manage_infra
+    from app.db import pool
+    from tests.support.agendas import HELD, finalize, make_agenda
+    from tests.support.questions import agree
+
+    monkeypatch.setenv("ENABLE_EXPERIMENTAL_FEATURES", "true")
+    assert api_client.post("/api/login", json={"username": "admin", "password": "admin"}).status_code == 200
+    admin_id = api_client.get("/api/me").json()["id"]
+
+    # can_manage_infra and admin_only assistant tools reject admin PATs
+    assert can_manage_infra({"id": admin_id, "role": "admin", "auth_method": "pat"}) is False
+    admin_tool = next(t for t in all_tools() if t.admin_only)
+    assert check_tool_access(admin_tool.name, {"id": admin_id, "role": "admin", "permissions": ["*"], "auth_method": "pat"}) is not None
+
+    # Create a saved address for residency verification checks
+    with pool.connection() as conn:
+        addr_id = conn.execute(
+            "INSERT INTO user_addresses (user_id, label, line1, city, state, zip_code, connection) "
+            "VALUES (%s, 'VerifyHome', '456 Oak St', 'Test', 'MN', '55000', 'owner') RETURNING id",
+            (admin_id,),
+        ).fetchone()["id"]
+        _tok, rw_raw = tokens.create_token(
+            conn, {"id": admin_id, "username": "admin"}, name="Agenda RW",
+            scopes=["agendas.manage"], access_mode="read_write", expires_in_days=30,
+        )
+
+    # Create, finalize, and approve minutes for an agenda as the session admin
+    agenda = make_agenda(api_client, "PAT Finality Guard", meeting_date=HELD)
+    aid = agenda["id"]
+    finalize(api_client, aid)
+    minutes_ok = agree(api_client, "PATCH", f"/api/agendas/{aid}", json={"minutes_status": "approved", "minutes_notes": "Approved text."})
+    assert minutes_ok.status_code == 200, minutes_ok.text
+
+    api_client.post("/api/logout")
+    rw_headers = {"Authorization": f"Bearer {rw_raw}"}
+
+    # Residency verification routes reject PATs
+    assert api_client.post(f"/api/my-account/addresses/{addr_id}/verification", headers=rw_headers).status_code == 403
+    assert api_client.delete(f"/api/my-account/addresses/{addr_id}/verification", headers=rw_headers).status_code == 403
+
+    # Scoped admin PAT cannot perform admin-only finalized agenda / approved minutes overrides
+    assert api_client.delete(f"/api/agendas/{aid}", headers=rw_headers).status_code == 403
+    reopen = api_client.patch(f"/api/agendas/{aid}", json={"status": ""}, headers=rw_headers)
+    assert reopen.status_code == 403 and "un-finalize" in reopen.json()["detail"].lower()
+    assert api_client.patch(f"/api/agendas/{aid}", json={"minutes_notes": "Tampered"}, headers=rw_headers).status_code == 403
+    replace_pdf = api_client.post(
+        f"/api/agendas/{aid}/packet-pdf",
+        headers=rw_headers,
+        files={"file": ("override.pdf", b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n", "application/pdf")},
+    )
+    assert replace_pdf.status_code == 409 and "administrator" in replace_pdf.json()["detail"].lower()
+
+
+@pytest.mark.db
 def test_pat_forwarded_ip_and_audit_note(api_client, monkeypatch):
     from app.audit import mark_request_auth_note, record_audit
     from app.auth.passwords import hash_password
