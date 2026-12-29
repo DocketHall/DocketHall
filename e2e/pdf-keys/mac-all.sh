@@ -5,6 +5,14 @@ set -euo pipefail
 [ $# -eq 1 ] || { echo "usage: $0 <workdir>" >&2; exit 2; }
 HERE=$(cd "$(dirname "$0")" && pwd)
 WORK=$(cd "$1" && pwd)
+if [ "${VOICEOVER_DIRECT:-0}" = "1" ]; then
+  inside() { PYTHONDONTWRITEBYTECODE=1 python3 "$@"; }
+  mkdir -p "$WORK/mac-keys"
+  inside "$HERE/control.py" "$WORK/mac-keys/control-links.pdf"
+  "$HERE/mac.sh" "$WORK/mac-keys" "$WORK/mac-keys/control-links.pdf" "$WORK/samples/agenda_packet.pdf" "$WORK/samples/code_book.pdf"
+  inside "$HERE/mac_read.py" "$WORK/mac-keys"
+  exit 0
+fi
 docker build -q -t dockethall-pdf-keys:latest "$HERE" >/dev/null
 inside() {
   docker run --rm --network none --user "$(id -u):$(id -g)" -v "$HERE:/tool:ro" -v "$WORK:/work" -e PYTHONDONTWRITEBYTECODE=1 \

@@ -23,6 +23,24 @@ results name the commit they came from.
 veraPDF. Each merge into `main` or a `release/*` branch: every page is checked in a browser, with the saved answers of the
 AI judge. CI has no AI judge and no VoiceOver. New words do not fail it, and it does not say when a recording is old.
 
+**Full non-AI suite on `main` (`.github/workflows/wcag-suite.yml`).** On pushes to `main` and via manual
+`workflow_dispatch` (inputs `part`: `all` | `web` | `pdf`, and `fresh`: `true` | `false`), GitHub Actions runs the
+non-AI Linux and macOS checks (browser WCAG, PDF samples, layout/reflow, Chromium/Firefox keyboard matrix, Matterhorn
+checks, and—on macOS runners with SIP disabled—VoiceOver and Preview/Safari keyboard checks) and exports three separate
+artifacts to keep blind judging separate from answer keys:
+
+1. `a11y-judge-batches` — only `*/batch*/` folders and `JUDGE_README.md` (never `key.json`).
+2. `a11y-scoring-bundle` — `key.json` files, raw outputs, `commit.txt`, and `manifest.json`.
+3. `a11y-non-ai-results` — updated `voiceover-results.json`, `heard/`, `pdf_keyboard_answers.json`, and `WCAG_RESULTS.md`.
+
+Download the artifacts, judge each pending batch folder in a fresh session (writing `answers.json` inside each
+`batch*` folder), then import and score locally:
+
+```bash
+scripts/wcag-import-ci.sh <downloaded-artifacts-dir>
+scripts/wcag-run.sh all --check
+```
+
 ## May this commit be released?
 
 ```bash

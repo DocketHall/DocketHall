@@ -23,13 +23,18 @@ for file in "$SAMPLES"/*.pdf; do
   cp "$file" "$OUT/samples/$name.pdf"
 done
 SAMPLES="$OUT/samples"
-for _ in $(seq 90); do "$TART" exec "$VM" true 2>/dev/null && break; sleep 2; done
+if [ "${VOICEOVER_DIRECT:-0}" = "1" ]; then
+  # Chrome for Testing installed locally by Playwright on a throwaway macOS runner
+  CHROME="${VOICEOVER_CHROME:-$(ls -d "$HOME"/Library/Caches/ms-playwright/chromium-*/chrome-mac-*/*.app 2>/dev/null | tail -1 || true)}"
+else
+  for _ in $(seq 90); do "$TART" exec "$VM" true 2>/dev/null && break; sleep 2; done
+  # Chrome for Testing, which Playwright installed inside the machine
+  CHROME="${VOICEOVER_CHROME:-$("$TART" exec "$VM" /bin/zsh -c 'ls -d ~/Library/Caches/ms-playwright/chromium-*/chrome-mac-arm64/*.app 2>/dev/null | tail -1')}"
+fi
 # The kinds that residents and applicants receive
 PUBLIC="agenda_packet agenda_summary agenda_minutes resolution code_book code_section permit_summary permit_receipt certificate_of_occupancy utility_bill_receipt utility_statement compliance_certificate"
 TABLES="agenda_packet code_book certificate_of_occupancy utility_bill_receipt utility_statement compliance_certificate permit_receipt permit_summary"
-# Chrome for Testing, which Playwright installed inside the machine
-CHROME="${VOICEOVER_CHROME:-$("$TART" exec "$VM" /bin/zsh -c 'ls -d ~/Library/Caches/ms-playwright/chromium-*/chrome-mac-arm64/*.app 2>/dev/null | tail -1')}"
-[ -n "$CHROME" ] || { echo "Chrome for Testing is not in the machine. See e2e/a11y/PDF_TESTING.md, step 4." >&2; exit 1; }
+[ -n "$CHROME" ] || { echo "Chrome for Testing is not available. See e2e/a11y/PDF_TESTING.md, step 4." >&2; exit 1; }
 
 wanted=()
 run() { # app parts folder names...
