@@ -255,3 +255,52 @@ def test_generated_doc_sidecar_kept_by_storage_and_removed_with_doc(admin_client
     deleted = agree(admin_client, "DELETE", f"/api/agendas/{aid}/items/{item_id}/documents/{doc['id']}")
     assert deleted.status_code == 200
     assert sidecar not in {o.object_name for o in document_storage().list_objects(document_bucket(), recursive=True)}
+
+
+def test_public_print_packet_honors_archived_packet_and_reuses_cache(admin_client, anon_client, monkeypatch):
+    from app.modules.agendas import packet_merge
+    from tests.support.payments import sql
+    from tests.support.questions import agree
+
+    agenda = make_agenda(admin_client, "Cached Print Packet")
+    aid = agenda["id"]
+    item_id = agenda["items"][0]["id"]
+    attached = agree(
+        admin_client,
+        "POST",
+        f"/api/agendas/{aid}/items/{item_id}/documents",
+        reason="Test attachment for cached print packet verification",
+        files={"file": ("attach.pdf", _one_page_pdf("Cached Attachment"), "application/pdf")},
+        data={"title": "Cached Attachment"},
+    )
+    assert attached.status_code == 201, attached.text
+    finalize(admin_client, aid)
+
+    first = anon_client.get(f"/api/agendas/public/{aid}/packet-print.pdf")
+    assert first.status_code == 200
+    assert "host" in first.headers.get("vary", "").lower()
+
+    def _boom(*_args, **_kwargs):
+        raise AssertionError("should reuse cached print packet")
+
+    monkeypatch.setattr(packet_merge, "merge_packet_with_attachments", _boom)
+    second = anon_client.get(f"/api/agendas/public/{aid}/packet-print.pdf")
+    assert second.status_code == 200
+    assert second.content == first.content
+
+    uploaded = agree(
+        admin_client,
+        "POST",
+        f"/api/agendas/{aid}/packet-pdf",
+        reason="Test uploaded packet archive redirect",
+        files={"file": ("archived_packet.pdf", _one_page_pdf("Archived Official Packet"), "application/pdf")},
+    )
+    assert uploaded.status_code == 200, uploaded.text
+    sql(
+        "INSERT INTO pdf_triage_status (source_type, source_id, triage_status, exemption_type, exempt_reason) "
+        "VALUES ('agenda_packet', %s, 'archived_exempt', 'archived_web', 'Historic packet')",
+        aid,
+    )
+    archived = anon_client.get(f"/api/agendas/public/{aid}/packet-print.pdf", follow_redirects=False)
+    assert archived.status_code == 303
+    assert "location" in archived.headers

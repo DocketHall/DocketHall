@@ -75,15 +75,16 @@ AREAS: dict[str, tuple[list[str], list[str]]] = {
     ),
     "sign-in": (
         ["auth", "sign_in", "sso.py", "sso_oidc.py", "users.py", "lookup_guard.py", "rate_limit.py", "confirm_pages.py"],
-        ["features/accounts", "platform/test_rate_limits.py", "platform/test_lookup_limits.py",
+        ["features/accounts", "platform/test_personal_access_tokens.py", "platform/test_rate_limits.py", "platform/test_lookup_limits.py",
          "platform/test_lockout_cleanup.py", "platform/test_email_confirmation.py", "platform/test_forgetting_expired_rows.py",
          "features/payments/test_oversized_answers.py"],
     ),
     "who sees what": (
-        ["auth/roles.py", "tenancy.py", "tenant_state.py", "db.py", "storage", "feature_gate.py", "my_account.py", "residency.py",
+        ["auth/roles.py", "mcp", "tenancy.py", "tenant_state.py", "db.py", "storage", "feature_gate.py", "my_account.py", "residency.py",
          "residency_routes.py", "modules/complaints/messages.py", "modules/agendas/council_submissions.py",
          "modules/permits/loading.py", "modules/permits/certificates.py"],
         ["platform/test_other_peoples_records.py", "platform/test_city_separation.py", "platform/test_tenancy.py",
+         "platform/test_personal_access_tokens.py", "platform/test_mcp_server.py",
          "platform/test_tenant_history.py", "platform/test_storage.py", "platform/test_stored_files.py",
          "platform/test_object_keys.py", "platform/test_public_privacy.py", "platform/test_every_feature_switch.py",
          "platform/test_city_base_url.py", "platform/test_city_addresses.py", "platform/test_database_login.py",

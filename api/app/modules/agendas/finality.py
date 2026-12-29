@@ -22,6 +22,7 @@ minutes that are approved.
 from fastapi import HTTPException
 from psycopg import sql
 
+from ...auth.sessions import is_full_admin
 from ...rows import Conn, Row
 
 # What people who do not manage agendas may see. Both name the agendas table "a".
@@ -84,7 +85,7 @@ def require_agenda_not_finalized(
 
 def minutes_locked(agenda: Row | dict, user: dict) -> bool:
     """Whether the minutes are approved and this person is no administrator."""
-    return agenda["minutes_status"] == "approved" and (user.get("role") != "admin" or user.get("auth_method") == "pat")
+    return agenda["minutes_status"] == "approved" and not is_full_admin(user)
 
 
 def require_minutes_unlocked(agenda: Row | dict, user: dict, change: str = "modify") -> None:

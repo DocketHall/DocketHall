@@ -121,6 +121,11 @@ def _add_security_headers(response: Response, req_id: str) -> None:
 def _add_cache_headers(request: Request, response: Response) -> None:
     """Say who may keep the answer, where the route has not."""
     if "cache-control" in response.headers:
+        if "public" in response.headers["cache-control"].lower():
+            vary_parts = [p.strip() for p in response.headers.get("vary", "").split(",") if p.strip()]
+            if "host" not in {p.lower() for p in vary_parts}:
+                vary_parts.append("Host")
+                response.headers["Vary"] = ", ".join(vary_parts)
         return
     has_auth_hdr = bool(
         request.cookies.get(auth_config.SESSION_COOKIE)

@@ -195,3 +195,78 @@ def test_a_public_form_answers_by_email_in_one_place():
         "receipts.py", "subscriptions.py", "modules/reservations/program_mail.py", "modules/reservations/reservation_requests.py",
         "modules/spots/buying.py",
     }, "Use receipts.send_receipt"
+
+
+# Files allowed to inspect raw role == "admin" on stored/target rows (not caller privilege checks).
+_ROLE_ADMIN_ALLOWLIST = {
+    "auth/sessions.py",
+    "users.py",
+    "backup/restore_checks.py",
+    "modules/permits/reviewers.py",
+}
+
+
+def _operand_mentions_role(node: ast.AST) -> bool:
+    for part in ast.walk(node):
+        if isinstance(part, ast.Name) and part.id == "role":
+            return True
+        if isinstance(part, ast.Constant) and part.value == "role":
+            return True
+    return False
+
+
+def test_admin_privilege_is_checked_in_one_place():
+    """Caller admin checks must use auth.sessions.is_full_admin so scoped admin PATs are never treated as full admins."""
+    found = []
+    for name, tree in _trees().items():
+        if name in _ROLE_ADMIN_ALLOWLIST:
+            continue
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Compare):
+                continue
+            operands = [node.left, *node.comparators]
+            has_admin = any(isinstance(op, ast.Constant) and op.value == "admin" for op in operands)
+            if has_admin and any(_operand_mentions_role(op) for op in operands):
+                found.append(f"\n  {name}:{node.lineno}")
+    assert not found, f"Use auth.sessions.is_full_admin(user) instead of checking role == 'admin':{''.join(found)}"
+
+
+def test_ending_sessions_revokes_personal_access_tokens():
+    """Every path that ends all sessions (or all other sessions) for a user must also revoke their PATs."""
+    uq_tree = _trees()["user_queries.py"]
+    end_fn = next(n for n in uq_tree.body if isinstance(n, ast.FunctionDef) and n.name == "end_sessions")
+    end_src = ast.unparse(end_fn)
+    assert "DELETE FROM sessions" in end_src and "UPDATE personal_access_tokens" in end_src, (
+        "user_queries.end_sessions must delete sessions and revoke personal_access_tokens"
+    )
+    direct_deletes = [
+        name for name, tree in _trees().items()
+        if name not in {"user_queries.py", "auth/session_queries.py"}
+        and "DELETE FROM sessions WHERE user_id" in ast.unparse(tree)
+    ]
+    assert not direct_deletes, f"Use user_queries.end_sessions instead of deleting sessions directly: {direct_deletes}"
+    unrevoked = []
+    for name, tree in _trees().items():
+        for node in ast.walk(tree):
+            if (
+                isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)
+                and _calls(node, "end_other_sessions")
+                and not _calls(node, "revoke_all_tokens")
+            ):
+                unrevoked.append(f"\n  {name}:{node.name}")
+    assert not unrevoked, f"Call revoke_all_tokens alongside end_other_sessions:{''.join(unrevoked)}"
+
+
+def test_client_ip_is_read_in_one_place():
+    """Only rate_limit.get_client_ip, the auth/tokens.py fallback, and /api/ready may touch request.client.host."""
+    readers = set()
+    for name, tree in _trees().items():
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Attribute) or node.attr != "host":
+                continue
+            val = node.value
+            if (isinstance(val, ast.Name) and val.id == "client") or (isinstance(val, ast.Attribute) and val.attr == "client"):
+                readers.add(name)
+    assert readers == {"rate_limit.py", "auth/tokens.py", "main.py"}, (
+        f"Use rate_limit.get_client_ip instead of reading client.host directly: {sorted(readers)}"
+    )

@@ -563,6 +563,29 @@ def test_backup_export_includes_uploaded_minutes_pdf(admin_client):
     assert any(row["uploaded_minutes_key"] in n for n in names)
 
 
+def test_backup_export_includes_generated_agenda_doc_source_sidecar(admin_client):
+    """Generated agenda document .source.json sidecars are included in backup ZIP archives."""
+    from tests.support.agendas import make_agenda
+
+    ag = make_agenda(admin_client, "Backup Sidecar Agenda")
+    aid = ag["id"]
+    item_id = ag["items"][0]["id"]
+    made = admin_client.post(
+        f"/api/agendas/{aid}/items/{item_id}/generate-document",
+        json={"doc_kind": "resolution", "doc_number": "2027-42", "title": "Backup Sidecar", "body": "Body text."},
+    )
+    assert made.status_code == 201, made.text
+    doc = made.json()["items"][0]["documents"][0]
+    sidecar = f"{doc['object_key']}.source.json"
+
+    export = admin_client.get("/api/backup/export")
+    assert export.status_code == 200
+    with zipfile.ZipFile(io.BytesIO(export.content)) as zf:
+        names = zf.namelist()
+    assert f"files/{doc['object_key']}" in names
+    assert f"files/{sidecar}" in names
+
+
 def test_backup_export_import_roundtrip_and_demo_seed(admin_client):
     # Export full ZIP
     exp = admin_client.get("/api/backup/export")
@@ -881,7 +904,10 @@ class ExportAndRestoreTests(unittest.TestCase):
             tmp_path = export.build_backup_zip(include_users=False, exported_by="admin")
 
         try:
-            fake_storage.get_object.assert_called_once_with("bkt", "tenants/oakdale/agendas/a.pdf")
+            self.assertEqual(
+                [c.args for c in fake_storage.get_object.call_args_list],
+                [("bkt", "tenants/oakdale/agendas/a.pdf"), ("bkt", "tenants/oakdale/agendas/a.pdf.source.json")],
+            )
             with zipfile.ZipFile(tmp_path, "r") as zf:
                 names = zf.namelist()
                 manifest = json.loads(zf.read("manifest.json"))

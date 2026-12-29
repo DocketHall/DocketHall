@@ -753,6 +753,81 @@ def check_raw_threads(source: Source) -> list[str]:
     ]
 
 
+def _resolve_dict_keys(source: Source, expr: ast.Dict, seen: frozenset[tuple[str, str]]) -> set[str] | None:
+    keys: set[str] = set()
+    for key, value in zip(expr.keys, expr.values, strict=True):
+        if key is None:
+            nested = _resolve_header_keys(source, value, _seen=seen)
+            if nested is None:
+                return None
+            keys.update(nested)
+        elif isinstance(key, ast.Constant) and isinstance(key.value, str):
+            keys.add(key.value.lower())
+    return keys
+
+
+def _assigned_value(tree: ast.Module, name: str) -> ast.expr | None:
+    for stmt in tree.body:
+        if isinstance(stmt, ast.Assign) and any(isinstance(t, ast.Name) and t.id == name for t in stmt.targets):
+            return stmt.value
+        if isinstance(stmt, ast.AnnAssign) and isinstance(stmt.target, ast.Name) and stmt.target.id == name:
+            return stmt.value
+    return None
+
+
+def _imported_header_source(source: Source, name: str) -> tuple[Source, str] | None:
+    for stmt in source.tree.body:
+        if not (isinstance(stmt, ast.ImportFrom) and stmt.level > 0 and stmt.module):
+            continue
+        for alias in stmt.names:
+            if (alias.asname or alias.name) != name:
+                continue
+            base = (API_APP / source.rel).parent
+            for _ in range(stmt.level - 1):
+                base = base.parent
+            target_path = base / f"{stmt.module.replace('.', '/')}.py"
+            if target_path.is_file():
+                return read_source(target_path), alias.name
+    return None
+
+
+def _resolve_header_keys(
+    source: Source,
+    expr: ast.expr,
+    *,
+    _seen: frozenset[tuple[str, str]] = frozenset(),
+) -> set[str] | None:
+    if isinstance(expr, ast.Dict):
+        return _resolve_dict_keys(source, expr, _seen)
+    if not isinstance(expr, ast.Name) or (source.rel, expr.id) in _seen:
+        return None
+    next_seen = _seen | {(source.rel, expr.id)}
+    if (assigned := _assigned_value(source.tree, expr.id)) is not None:
+        return _resolve_header_keys(source, assigned, _seen=next_seen)
+    if (imported := _imported_header_source(source, expr.id)) is not None:
+        target_src, target_name = imported
+        return _resolve_header_keys(target_src, ast.Name(id=target_name), _seen=next_seen)
+    return None
+
+
+# 29. HTMLResponse must explicitly set CSP and X-Content-Type-Options (nginx skips security_headers.conf on /api/)
+_REQUIRED_HTML_HEADERS = frozenset({"content-security-policy", "x-content-type-options"})
+
+
+def check_html_response_headers(source: Source) -> list[str]:
+    findings: list[str] = []
+    for node in _calls(source.tree):
+        if _call_name(node).split(".")[-1] != "HTMLResponse":
+            continue
+        headers_kw = next((kw for kw in node.keywords if kw.arg == "headers"), None)
+        keys = _resolve_header_keys(source, headers_kw.value) if headers_kw is not None else None
+        if keys is None or not (keys >= _REQUIRED_HTML_HEADERS):
+            findings.append(
+                f"{source.rel}:{node.lineno}: HTMLResponse must set explicit Content-Security-Policy and X-Content-Type-Options headers"
+            )
+    return findings
+
+
 FILE_RULES = (
     check_backup_route_guards,
     check_download_nosniff,
@@ -776,6 +851,7 @@ FILE_RULES = (
     check_demo_mode_dependency,
     check_audited_mutations,
     check_raw_threads,
+    check_html_response_headers,
 )
 
 
@@ -1039,6 +1115,17 @@ def check_row_locks() -> list[str]:
     return findings
 
 
+def check_public_cache_vary_host() -> list[str]:
+    fn_seg = _find_function(_app_source("middleware/request_log.py"), "_add_cache_headers")
+    if fn_seg is None:
+        return ["api/app/middleware/request_log.py: missing _add_cache_headers()"]
+    if '"public"' not in fn_seg or '"Host"' not in fn_seg or '"Vary"' not in fn_seg:
+        return [
+            "api/app/middleware/request_log.py: _add_cache_headers() must add Vary: Host to every Cache-Control: public response"
+        ]
+    return []
+
+
 REPO_RULES = (
     check_app_rate_limit,
     check_nginx_rules,
@@ -1047,6 +1134,7 @@ REPO_RULES = (
     check_public_ai_audit,
     check_scheduled_jobs,
     check_row_locks,
+    check_public_cache_vary_host,
 )
 
 
@@ -1062,7 +1150,7 @@ def _checked_files() -> set[str]:
         | {rel for rel, *_ in _JOB_CHECKS}
         | {rel for rel, _ in _ROW_LOCK_CHECKS}
         | {"main.py", "rate_limit.py", "ai_assistant/providers.py", "ai_assistant/conversation.py",
-           "middleware/demo_mode.py"}
+           "middleware/demo_mode.py", "middleware/request_log.py"}
     )
     nginx_files = set(NGINX_CONFIGS) | set(_NGINX_INCLUDES.values())
     nginx_files |= {source for extras in _NGINX_OPTIONAL_INCLUDES.values() for source in extras.values()}

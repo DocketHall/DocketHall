@@ -37,7 +37,6 @@ from .auth.passwords import hash_password
 from .auth import session_queries
 from .auth.session_queries import drop_verification_tokens
 from .auth.config import require_not_demo_mode
-from .auth.tokens import revoke_all_tokens
 from .sign_in import account_writes
 from .email_addresses import checked_email
 from .field_errors import field_error
@@ -353,7 +352,6 @@ def change_account(user_id: int, body: UpdateUserIn, admin: dict) -> dict:
                 user_queries.drop_reset_tokens(conn, user_id)
             if body.is_active is False:
                 user_queries.end_sessions(conn, user_id)
-                revoke_all_tokens(conn, user_id)
     except UniqueViolation as exc:
         raise _name_conflict(exc) from exc
     updated = _row_to_user(require_row(row))  # locked above
@@ -386,7 +384,6 @@ def reset_password(user_id: int, request: Request, admin: dict = Depends(require
             (hash_password(password), user_id),
         )
         user_queries.end_sessions(conn, user_id)
-        revoke_all_tokens(conn, user_id)
         user_queries.drop_reset_tokens(conn, user_id)
         account_writes.tell_password_changed(conn, user_id, by_staff=True)
     record_audit(admin["username"], "user.password_reset", "users", target["id"], f"Reset password for '{target['username']}'")

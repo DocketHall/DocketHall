@@ -25,6 +25,7 @@ from fastapi import HTTPException
 from ..rows import Conn
 from ..audit import record_audit
 from ..auth.roles import has_permission
+from ..auth.sessions import is_full_admin
 from ..notification_items import ActionItem, Bell, snippet
 from ..pdf import check as pdf_check
 from ..pdf.check import OFFICE_EXTENSIONS, check_office_compliance, problem_in_words
@@ -111,7 +112,7 @@ def _problems(report: dict[str, Any]) -> list[str]:
 def _upload_refusal(report: dict[str, Any], user: dict) -> str:
     """Why a file was not accepted and what to do next, for the person who uploaded it."""
     last_resort = ""
-    if user.get("role") == "admin" and user.get("auth_method") != "pat":  # only an import refuses a file of theirs
+    if is_full_admin(user):  # only an import refuses a file of theirs
         last_resort = f"If it must go out as it is, import it again with a reason of at least {MIN_REASON} characters."
     elif _publishes_files(user):
         last_resort = "If it must go out as it is, ask an administrator to upload it."
@@ -125,7 +126,7 @@ def _upload_refusal(report: dict[str, Any], user: dict) -> str:
 
 def _go_past_the_checks(user: dict, filename: str, report: dict[str, Any], given: str | None) -> str:
     """Refuse a file that failed the checks. An administrator may accept it with a reason. Returns what to log, or "" if refused."""
-    if user.get("role") != "admin" or user.get("auth_method") == "pat":
+    if not is_full_admin(user):
         raise HTTPException(status_code=422, detail=_upload_refusal(report, user))
     if given is None:
         given = ask_first(

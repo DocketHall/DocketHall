@@ -111,6 +111,10 @@ A rule is written once, on the server where that is possible, and everything els
 | Which boards take proposals, and which of their meetings a proposal may ask for | `api/app/modules/agendas/preferences.py` and `submission_rules.py` |
 | The form for a new to-do of the clerk | `web/src/modules/agendas/backlog/TodoFields.tsx` and `useTodoForm.ts` |
 | Filling a public form when the server says who is signed in | `useLateContact` in `web/src/core/contactPrefill.ts` |
+| Whether a caller is acting directly as an administrator (not via a personal access token) | `is_full_admin` in `api/app/auth/sessions.py` |
+| Ending all sign-ins and personal access tokens for a user | `end_sessions` in `api/app/user_queries.py` |
+| Reading a visitor's IP address behind the proxy | `get_client_ip` in `api/app/rate_limit.py` |
+| Making sure every publicly cacheable response varies by `Host` | `_add_cache_headers` in `api/app/middleware/request_log.py` |
 
 When you change a rule:
 

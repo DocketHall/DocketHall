@@ -54,6 +54,26 @@ def clerk_client(admin_client, api_app):
     return client
 
 
+@pytest.mark.parametrize("cache_control,initial_vary,expected_vary", [
+    ("public, max-age=60", None, "Host"),
+    ("public, max-age=60", "Accept-Encoding", "Accept-Encoding, Host"),
+    ("public, max-age=60", "Host", "Host"),
+    ("private, no-store", None, None),
+])
+def test_public_cache_headers_always_vary_by_host(cache_control, initial_vary, expected_vary):
+    from starlette.requests import Request
+    from starlette.responses import Response
+
+    from app.middleware.request_log import _add_cache_headers
+
+    req = Request({"type": "http", "method": "GET", "path": "/api/example", "headers": []})
+    resp = Response(content=b"ok", headers={"Cache-Control": cache_control})
+    if initial_vary is not None:
+        resp.headers["Vary"] = initial_vary
+    _add_cache_headers(req, resp)
+    assert resp.headers.get("vary") == expected_vary
+
+
 def test_commenter_chooses_the_public_name_and_staff_see_the_account(admin_client, applicant_client):
     agenda = make_agenda(admin_client, "Item", meeting_date=COMING)
     finalize(admin_client, agenda["id"])
