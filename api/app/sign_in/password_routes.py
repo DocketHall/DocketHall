@@ -17,14 +17,15 @@
 from datetime import timedelta
 import logging
 
-from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
 from .. import audit, mail, rate_limit, tenancy, user_queries
 from ..auth import session_queries
 from ..auth.config import require_not_demo_mode, session_token_hash
 from ..auth.passwords import hash_password, min_password_length, validate_password_strength
-from ..auth.sessions import current_user
+from ..auth.sessions import require_session_authenticated
+from ..auth.tokens import revoke_all_tokens
 from ..auth.usernames import NAMED_ACCOUNT
 from ..db import pool
 from ..rows import Conn, Row
@@ -60,12 +61,14 @@ PASSWORD_RESET_TTL = timedelta(minutes=30)
 
 
 @router.post("/change-password")
-def change_password(body: ChangePasswordIn, request: Request, response: Response):
+def change_password(
+    body: ChangePasswordIn,
+    request: Request,
+    response: Response,
+    user: dict = Depends(require_session_authenticated),
+):
     """Allow any logged-in user to change only their own password."""
     require_not_demo_mode("Changing passwords")
-    user = current_user(request)
-    if not user:
-        raise HTTPException(status_code=401, detail="Not authenticated")
 
     refuse_confirming_if_locked(user, request)
     validate_password_strength(body.new_password, user["username"], role=user.get("role", "applicant"))
@@ -81,8 +84,9 @@ def change_password(body: ChangePasswordIn, request: Request, response: Response
     with pool.connection() as conn, conn.transaction():
         if not account_writes.change_password_hash(conn, user["id"], confirmed, password_hash, body.new_password):
             raise HTTPException(status_code=400, detail="Current password is incorrect")
-        # Rotate session token: revoke all existing sessions and issue a fresh cookie.
+        # Rotate session token: revoke all existing sessions and PATs, then issue a fresh cookie.
         user_queries.end_sessions(conn, user["id"])
+        revoke_all_tokens(conn, user["id"])
         user_queries.drop_reset_tokens(conn, user["id"])
         new_token = session_queries.start_session(conn, user["id"])
 
@@ -221,6 +225,7 @@ def confirm_password_reset(body: PasswordResetConfirmIn):
         if verified_via_reset:
             session_queries.drop_verification_tokens(conn, uid)
         user_queries.end_sessions(conn, uid)
+        revoke_all_tokens(conn, uid)
 
     audit.record_audit(uname, "user.password_reset", "users", str(uid), "Completed self-service password reset")
     return {"ok": True, "username": uname}

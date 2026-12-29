@@ -203,15 +203,15 @@ def test_access_mode_and_admin_only_write_rules(monkeypatch):
     monkeypatch.setattr(protocol, "_external_search_available", lambda: False)
 
     read_user = {"role": "admin_staff", "token_access_mode": "read", "permissions": ["permits.manage"]}
-    assert [t["name"] for t in protocol.list_mcp_tools(read_user)] == ["search_permits", "list_users"]
+    assert [t["name"] for t in protocol.list_mcp_tools(read_user)] == ["search_permits"]
     assert protocol.check_mcp_tool_access("update_permit", read_user) == "This personal access token is read-only."
 
     admin_rw_user = {"role": "admin", "token_access_mode": "read_write", "permissions": ["permits.manage"]}
     assert [t["name"] for t in protocol.list_mcp_tools(admin_rw_user)] == [
         "search_permits",
         "update_permit",
-        "list_users",
     ]
+    assert "not available over MCP" in (protocol.check_mcp_tool_access("list_users", admin_rw_user) or "")
     assert "not available over MCP" in (protocol.check_mcp_tool_access("toggle_module", admin_rw_user) or "")
     assert "Unknown or unauthorized tool" in (protocol.check_mcp_tool_access("no_such_tool", admin_rw_user) or "")
 
@@ -240,7 +240,7 @@ def test_call_mcp_tool_handles_ask_first_and_errors(monkeypatch, caplog):
 
     def raise_ask_first(name, args, user):
         executed.append(name)
-        raise AskFirst({"key": "k", "title": "Are you sure?"}, "Confirmation required")
+        raise AskFirst({"key": "k", "seen": "deadbeef01234567", "title": "Are you sure?"}, "Confirmation required")
 
     monkeypatch.setattr(protocol, "execute_tool", raise_ask_first)
 
@@ -250,6 +250,7 @@ def test_call_mcp_tool_handles_ask_first_and_errors(monkeypatch, caplog):
     payload = json.loads(resp["content"][0]["text"])
     assert payload["confirmation_required"] is True
     assert payload["question"] == {"key": "k", "title": "Are you sure?"}
+    assert "seen" not in payload["question"]
 
     executed.clear()
     read_only_user = {"username": "alice", "token_prefix": "dh_pat_abc", "token_access_mode": "read"}
@@ -394,3 +395,63 @@ def test_mcp_routes_auth_gates(monkeypatch):
 
     assert client.get("/api/mcp").status_code == 405
     assert client.delete("/api/mcp").status_code == 405
+
+
+def test_mcp_ignores_x_confirmed_header(monkeypatch):
+    from fastapi import FastAPI
+    from app.ask_first import HEADER, HeadersMiddleware, ask_first
+
+    app = FastAPI()
+    app.add_middleware(HeadersMiddleware)
+    app.include_router(routes.router)
+    client = TestClient(app)
+
+    monkeypatch.setattr(routes, "tokens_enabled", lambda: True)
+    monkeypatch.setattr(
+        routes,
+        "authenticate_token",
+        lambda req, tok, enforce_http_method=False: {
+            "id": 1,
+            "username": "alice",
+            "token_prefix": "dh_pat_abc",
+            "mcp_allowed": True,
+            "token_access_mode": "read_write",
+            "permissions": ["permits.manage"],
+        },
+    )
+
+    def _confirming_action(_args, _user):
+        ask_first("danger", "Proceed?", button="Yes", danger=True)
+        return {"ok": True}, None
+
+    tool = AssistantTool(
+        name="risky_tool",
+        description="Needs confirmation",
+        parameters={"type": "OBJECT", "properties": {}},
+        permissions=("permits.manage",),
+        changes_data=True,
+        action=_confirming_action,
+    )
+    from app.ai_assistant import executor
+
+    monkeypatch.setattr(protocol, "find_tool", lambda name: ("", tool) if name == "risky_tool" else None)
+    monkeypatch.setattr(protocol, "check_tool_access", lambda name, user: None)
+    monkeypatch.setattr(executor, "find_tool", lambda name: ("", tool) if name == "risky_tool" else None)
+    monkeypatch.setattr(executor, "check_tool_access", lambda name, user: None)
+
+    import hashlib
+    seen = hashlib.sha256(json.dumps(["danger", "Proceed?", []]).encode()).hexdigest()[:16]
+    resp = client.post(
+        "/api/mcp",
+        headers={
+            "Authorization": "Bearer dh_pat_valid",
+            HEADER: json.dumps({"danger": {"seen": seen}}),
+        },
+        json={"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "risky_tool", "arguments": {}}},
+    )
+    assert resp.status_code == 200
+    result = resp.json()["result"]
+    assert result["isError"] is True
+    body = json.loads(result["content"][0]["text"])
+    assert body["confirmation_required"] is True
+    assert "seen" not in body["question"]

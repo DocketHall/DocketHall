@@ -173,7 +173,7 @@ export interface SubscriberData {
   user_count?: number;
 }
 
-/** `POST /api/subscriptions/import-csv`. */
+/** `POST /api/communications/newsletters/import-csv`. */
 export interface MailchimpImportResult {
   dry_run: boolean;
   topic: string;

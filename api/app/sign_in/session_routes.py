@@ -291,8 +291,11 @@ def me(request: Request):
     user = current_user(request)
     if not user:
         raise HTTPException(status_code=401, detail="Not authenticated")
-    with pool.reading() as conn:
-        contact = saved_contact.contact_details(conn, user["id"])
+    if user.get("auth_method") == "pat":
+        contact: dict = {}
+    else:
+        with pool.reading() as conn:
+            contact = saved_contact.contact_details(conn, user["id"])
     return {
         **user, **contact, "managed_hosting": is_managed_hosting(), "can_manage_infra": can_manage_infra(user),
         "does_staff_work": does_staff_work(user), "has_workspace": has_workspace(user), "browses_as_resident": browses_as_resident(user),

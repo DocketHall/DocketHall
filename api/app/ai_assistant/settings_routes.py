@@ -47,7 +47,7 @@ def get_ai_status(user: dict = Depends(require_ai_user)):
     today_spend, today_requests = get_today_usage()
     remaining = round(max(0.0, limit - today_spend), 6) if limit > 0 else None
     demo = is_demo_mode()
-    is_infra = user.get("role") == "admin" and (not is_managed_hosting() or bool(user.get("is_platform_support")))
+    is_infra = user.get("role") == "admin" and user.get("auth_method") != "pat" and (not is_managed_hosting() or bool(user.get("is_platform_support")))
     return {
         "enabled": is_module_enabled("ai_assistant"),
         "configured": bool(active_key),

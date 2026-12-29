@@ -101,7 +101,8 @@ def remove_item(conn: Conn, agenda_id: int, item_id: int) -> tuple[str, list[str
 def files_of(conn: Conn, documents: list[Row]) -> list[str]:
     """The stored files of deleted documents and the originals kept for them, for ``remove_unused_files`` after commit."""
     keys = [d["object_key"] for d in documents if d["object_key"]]
-    return keys + pdf_companions.forget_originals(conn, "agenda_document", [d["id"] for d in documents])
+    sidecars = [f"{k}.source.json" for k in keys if k.lower().endswith(".pdf")]
+    return keys + sidecars + pdf_companions.forget_originals(conn, "agenda_document", [d["id"] for d in documents])
 
 
 def loaded_agenda(conn: Conn, agenda_id: int) -> dict:

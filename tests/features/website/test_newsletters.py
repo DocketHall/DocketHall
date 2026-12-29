@@ -266,12 +266,59 @@ def test_staff_see_only_the_lists_they_may_email(admin_client):
     assert "users" in [g["id"] for g in every["groups"]]
 
 
-def test_a_digest_to_a_group_is_sent_only_by_an_administrator(admin_client, sent):
+def test_a_digest_to_a_group_is_restricted_to_administrators(admin_client, sent):
     clerk = staff_client(admin_client, "newsletters.manage", "notices.manage")
-    draft = digest(clerk, "notices,users")
+    # Non-admin staff cannot create a draft targeting a group
+    assert clerk.post(f"{BASE}/digests/build", json={
+        "window_start": "2026-12-20", "window_end": "2026-12-26", "topic": "notices,users",
+    }).status_code == 403
+
+    draft = digest(admin_client, "notices,users", subject="Admin Only Draft")
+    # Non-admin staff cannot see, edit, test, or send the admin's group draft
+    visible_ids = [d["id"] for d in ok(clerk.get(f"{BASE}/digests"))["digests"]]
+    assert draft["id"] not in visible_ids
+    assert clerk.put(f"{BASE}/digests/{draft['id']}", json={"subject": "Hijacked"}).status_code == 403
+    assert clerk.post(f"{BASE}/digests/{draft['id']}/test").status_code == 403
     assert agree(clerk, "POST", f"{BASE}/digests/{draft['id']}/send").status_code == 403
-    assert not [m for m in sent if "Announcements" in m["subject"]]
+    assert not [m for m in sent if "Admin Only Draft" in m["subject"]]
     assert ok(admin_client.get(f"{BASE}/digests"))["digests"][0]["status"] == "draft"
+
+    # Non-admin staff cannot retarget a list draft to a group either
+    own_draft = digest(clerk, "notices", subject="List Only")
+    assert clerk.put(f"{BASE}/digests/{own_draft['id']}", json={"topic": "role:admin"}).status_code == 403
+
+
+def test_digest_archive_rerenders_safely_with_security_headers(admin_client, anon_client, sent):
+    sql("UPDATE users SET email = 'admin@example.com' WHERE username = 'admin'")
+    subscribe("notices")
+    pub = digest(admin_client, "notices", subject="Weekly Update")
+    ok(agree(admin_client, "POST", f"{BASE}/digests/{pub['id']}/send"))
+    sql("UPDATE newsletter_issues SET rendered_html = '<script>alert(1)</script>' WHERE id = %s", pub["id"])
+
+    resp = anon_client.get(f"/api/subscriptions/bulletins/{pub['slug']}")
+    assert resp.status_code == 200
+    assert "<script>" not in resp.text
+    assert "Weekly Update" in resp.text
+    assert "default-src 'none'" in resp.headers.get("content-security-policy", "")
+    assert resp.headers.get("x-content-type-options") == "nosniff"
+    assert resp.headers.get("vary") == "Host"
+
+
+def test_subscription_digest_and_import_routes_obey_newsletters_switch(admin_client, monkeypatch):
+    monkeypatch.setattr("app.feature_gate.is_feature_enabled", lambda *_args, **_kwargs: False)
+    assert admin_client.get(f"{BASE}/digests").status_code == 404
+    assert admin_client.post(
+        f"{BASE}/import-csv",
+        files={"file": ("a.csv", b"Email Address\na@example.com\n", "text/csv")},
+        data={"topic": "notices", "dry_run": "true"},
+    ).status_code == 404
+    # Legacy routes are removed (both match DELETE /api/subscriptions/{sub_id} -> 405 Method Not Allowed).
+    assert admin_client.get("/api/subscriptions/digests").status_code == 405
+    assert admin_client.post(
+        "/api/subscriptions/import-csv",
+        files={"file": ("a.csv", b"Email Address\na@example.com\n", "text/csv")},
+        data={"topic": "notices", "dry_run": "true"},
+    ).status_code == 405
 
 
 def test_a_digest_for_groups_alone_has_no_public_page(admin_client, anon_client, sent):
@@ -306,7 +353,7 @@ def test_digest_sections_hold_only_known_kinds_and_fields(admin_client, section)
     window = {"window_start": "2026-12-20", "window_end": "2026-12-26", "sections": [section]}
     assert admin_client.put(f"{BASE}/digests/{draft['id']}", json={"sections": [section]}).status_code == 422
     assert admin_client.post(f"{BASE}/digests/build", json=window).status_code == 422
-    assert admin_client.post("/api/subscriptions/digests/build", json=window).status_code == 422
+    assert admin_client.post("/api/subscriptions/digests/build", json=window).status_code == 404
 
 
 def test_digest_sections_are_saved_with_every_field(admin_client):
@@ -315,13 +362,12 @@ def test_digest_sections_are_saved_with_every_field(admin_client):
     saved = ok(admin_client.put(f"{BASE}/digests/{draft['id']}", json={"sections": [events]}))
     hike = {"title": "Hike", "when": "Dec 23", "location": "", "status": "", "body": "", "url": ""}
     assert saved["sections"] == [{**events, "items": [hike]}]
-    saved_via_subs = ok(admin_client.put(f"/api/subscriptions/digests/{draft['id']}", json={"sections": [events]}))
-    assert saved_via_subs["sections"] == [{**events, "items": [hike]}]
 
 
 def test_each_person_may_send_five_emails_in_ten_minutes(admin_client, sent, monkeypatch):
     from app import rate_limit
 
+    sql("UPDATE users SET email = 'admin@example.com' WHERE username = 'admin'")
     subscribe("notices")
     clerk = staff_client(admin_client, "newsletters.manage", "notices.manage")
     draft = digest(admin_client, "notices")
@@ -332,6 +378,7 @@ def test_each_person_may_send_five_emails_in_ten_minutes(admin_client, sent, mon
         assert agree(admin_client, "POST", f"{BASE}/digests/{draft['id']}/send").status_code == 429
         assert ok(admin_client.get(f"{BASE}/digests"))["digests"][0]["status"] == "draft"
         assert agree(clerk, "POST", SEND, json=email("notices")).status_code == 200  # counted for each person
+        assert [admin_client.post(f"{BASE}/digests/{draft['id']}/test").status_code for _ in range(11)] == [200] * 10 + [429]
     finally:
         rate_limit.rate_limiter.reset()
 
@@ -343,7 +390,7 @@ def test_importing_subscribers_needs_their_agreement_confirmed(admin_client):
     csv = b"Email Address,Status\nnew@example.com,subscribed\ngone@example.com,subscribed\n"
 
     def send(**form):
-        return agree(admin_client, "POST", "/api/subscriptions/import-csv",
+        return agree(admin_client, "POST", f"{BASE}/import-csv",
                      files={"file": ("audience.csv", csv, "text/csv")}, data={"topic": "notices", **form})
 
     assert ok(send())["new"] == 1  # a preview needs no confirmation and saves nothing
@@ -363,7 +410,7 @@ def test_an_import_does_not_sign_up_again_someone_who_unsubscribed_long_ago(admi
     ok(anon_client.post("/api/subscriptions/subscribe", json={"email": "someone@example.com", "topics": ["notices"]}))
     assert sql("SELECT count(*) FROM public_subscriptions WHERE email = 'never@example.com'") == (0,)  # never confirmed
     csv = b"Email Address\ngone@example.com\n"
-    imported = ok(agree(admin_client, "POST", "/api/subscriptions/import-csv", files={"file": ("a.csv", csv, "text/csv")},
+    imported = ok(agree(admin_client, "POST", f"{BASE}/import-csv", files={"file": ("a.csv", csv, "text/csv")},
                         data={"topic": "notices", "dry_run": "false", "consent_confirmed": "true"}))
     assert imported["new"] == 0
     assert sql("SELECT is_active FROM public_subscriptions WHERE email = 'gone@example.com'") == (False,)
@@ -372,7 +419,7 @@ def test_an_import_does_not_sign_up_again_someone_who_unsubscribed_long_ago(admi
 def test_mailchimp_csv_handles_empty_files_alternate_headers_and_missing_email_column(admin_client):
     def upload(raw: bytes):
         return admin_client.post(
-            "/api/subscriptions/import-csv",
+            f"{BASE}/import-csv",
             files={"file": ("audience.csv", raw, "text/csv")},
             data={"topic": "notices", "dry_run": "true"},
         )

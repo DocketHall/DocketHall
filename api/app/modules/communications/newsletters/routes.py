@@ -19,19 +19,20 @@ from __future__ import annotations
 from datetime import date
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
 from .... import email_layout, mail_server, newsletter_digest_layout, newsletter_digests, outbox, subscriptions
 from ....ask_first import ask_first
 from ....audit import record_audit
 from ....auth.config import require_not_demo_mode
-from ....auth.sessions import require_permission
+from ....auth.sessions import require_admin, require_permission
 from ....bounded_types import RequiredText
 from ....db import pool
-from ....public_limits import within_limit
 from ....site_settings.contact import city_hall
 from ....site_settings.queries import load_site_settings
+from ....storage import file_types, read_upload
 from ....web_addresses import web_address
 from ....words import counted
 from . import audiences as aud
@@ -63,22 +64,16 @@ class DigestEditIn(BaseModel):
     sections: list[newsletter_digests.DigestSectionIn] | None = Field(default=None, max_length=20)
 
 
-# How many emails to lists and groups, weekly digests included, one person may send in ten minutes.
-_SENDS_PER_PERSON = 5
-_SEND_WINDOW_SECONDS = 600
-
-
-def _count_send(user: dict) -> None:
-    """Counted for each person after they confirm, because everybody in City Hall may share one address."""
-    if not within_limit("newsletter_send", f"user:{user['username']}", _SENDS_PER_PERSON, _SEND_WINDOW_SECONDS):
-        raise HTTPException(
-            status_code=429,
-            detail="You have sent several emails in the last few minutes. Please wait a while and try again.",
-        )
-
-
 def _split_audiences(topic_str: str) -> list[str]:
     return [part.strip() for part in (topic_str or "all").split(",") if part.strip()]
+
+
+def _may_access_audiences(user: dict, topic_str: str) -> bool:
+    try:
+        aud.check_may_send(user, _split_audiences(topic_str))
+    except HTTPException:
+        return False
+    return True
 
 
 @router.get("/audiences")
@@ -114,7 +109,7 @@ def send_to_audiences(
         because=f"It goes to {labels}. A sent email cannot be recalled.",
         button="Send Email",
     )
-    _count_send(user)
+    newsletter_digests.count_digest_send(user)
 
     base = email_layout.resolve_email_base_url()
     extra_link = subscriptions._full_bulletin_link(clean_link, base)
@@ -159,9 +154,10 @@ def send_to_audiences(
 
 
 @router.get("/digests")
-def list_digests(_: dict = Depends(require_permission("newsletters.manage"))):
+def list_digests(user: dict = Depends(require_permission("newsletters.manage"))):
     with pool.connection() as conn:
-        return {"digests": newsletter_digests.list_digest_rows(conn)}
+        rows = newsletter_digests.list_digest_rows(conn)
+    return {"digests": [d for d in rows if _may_access_audiences(user, d["topic"])]}
 
 
 @router.post("/digests/build", dependencies=[Depends(newsletter_digests._not_in_demo("Creating weekly digest draft"))])
@@ -172,6 +168,8 @@ def build_digest(
     require_not_demo_mode("Creating weekly digest draft")
     if body.window_end < body.window_start:
         raise HTTPException(status_code=400, detail="window_end must be on or after window_start")
+    topic_str = body.topic.strip() or "all"
+    aud.check_may_send(user, _split_audiences(topic_str))
     label = newsletter_digests._date_label(body.window_start, body.window_end)
     subtitle = body.subtitle.strip() or f"Weekly Announcements & Meetings \u00b7 {label}"
     subject = body.subject.strip() or f"City Announcements and Meetings for {label}"
@@ -179,7 +177,6 @@ def build_digest(
         newsletter_digests.section_dicts(body.sections) if body.sections is not None
         else newsletter_digests._default_sections(body.note)
     )
-    topic_str = body.topic.strip() or "all"
     # audit-exempt: delegates to newsletter_digests.create_digest_draft which calls record_audit()
     with pool.connection() as conn, conn.transaction():
         return newsletter_digests.create_digest_draft(
@@ -201,8 +198,14 @@ def update_digest(
     user: dict = Depends(require_permission("newsletters.manage")),
 ):
     require_not_demo_mode("Updating weekly digest draft")
+    if body.topic is not None:
+        aud.check_may_send(user, _split_audiences(body.topic))
     # audit-exempt: delegates to newsletter_digests.update_digest_draft which calls record_audit()
     with pool.connection() as conn, conn.transaction():
+        existing = newsletter_digests.get_digest_row(conn, issue_id, for_update=True)
+        if not existing:
+            raise HTTPException(status_code=404, detail="Digest not found")
+        aud.check_may_send(user, _split_audiences(existing["topic"]))
         return newsletter_digests.update_digest_draft(
             conn,
             issue_id,
@@ -228,10 +231,12 @@ def test_digest(
         issue = newsletter_digests.get_digest_row(conn, issue_id)
         if not issue:
             raise HTTPException(status_code=404, detail="Digest not found")
+        aud.check_may_send(user, _split_audiences(issue["topic"]))
         smtp = mail_server.get_smtp_config(conn)
         if not smtp:
             raise HTTPException(status_code=400, detail="Outgoing email is not set up")
         branding = load_site_settings(conn)
+    newsletter_digests.count_digest_test(user)
     base_url = email_layout.resolve_email_base_url()
     archive_url = newsletter_digests.archive_url(base_url, issue)
     html_body = newsletter_digest_layout.render_digest_html(
@@ -273,7 +278,7 @@ def send_digest(
         because=f"It goes to {labels}. A sent weekly digest cannot be recalled.",
         button="Send Digest",
     )
-    _count_send(user)
+    newsletter_digests.count_digest_send(user)
     with pool.connection() as conn, conn.transaction():
         issue = newsletter_digests.get_digest_row(conn, issue_id, for_update=True)
         if not issue:
@@ -335,3 +340,38 @@ def send_digest(
             slug=issue["slug"],
         )
     return {"ok": True, "slug": issue["slug"], "recipient_count": len(subs)}
+
+
+@router.post("/import-csv")
+async def import_mailchimp_csv(
+    file: UploadFile = File(...),
+    topic: str = Form("announcements", max_length=64),
+    dry_run: bool = Form(True),
+    consent_confirmed: bool = Form(False),
+    user: dict = Depends(require_admin),
+):
+    require_not_demo_mode("Importing subscribers")
+    if not dry_run:
+        # Imported addresses skip the confirmation email that people who sign up themselves must answer.
+        if not consent_confirmed:
+            raise HTTPException(status_code=400, detail=newsletter_digests.IMPORT_CONSENT_NEEDED)
+        ask_first(
+            "import_subscribers",
+            f'Import subscribers into "{topic.strip() or "announcements"}"?',
+            because=(
+                "Imported addresses are added as active subscribers without a confirmation email, "
+                "and start receiving emails for this topic immediately."
+            ),
+            button="Import Subscribers",
+        )
+    raw = await read_upload(file, file_types.SPREADSHEET)
+    try:
+        parsed = newsletter_digest_layout.parse_mailchimp_csv(raw)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    clean_topic = topic.strip() or "announcements"
+    # audit-exempt: delegates to subscriptions.import_subscribers which calls record_audit() on non-dry-run imports
+    return await run_in_threadpool(
+        newsletter_digests.import_subscribers, parsed, clean_topic, dry_run=dry_run, username=user["username"]
+    )

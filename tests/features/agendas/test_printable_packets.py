@@ -150,5 +150,108 @@ def test_print_packet_access_follows_finalization_and_manage_permission(admin_cl
     assert manager.get(f"/api/agendas/{aid}/packet-print.pdf").status_code == 200
 
     finalize(admin_client, aid)
-    assert anon_client.get(f"/api/agendas/public/{aid}/packet-print.pdf").status_code == 200
+    pub_resp = anon_client.get(f"/api/agendas/public/{aid}/packet-print.pdf")
+    assert pub_resp.status_code == 200
+    assert pub_resp.headers.get("vary") == "Host"
+    cd = pub_resp.headers.get("content-disposition", "")
+    assert cd.count("filename=") == 1
     assert viewer.get(f"/api/agendas/{aid}/packet-print.pdf").status_code == 200
+
+
+def test_public_print_packet_hides_attachments_on_uploaded_packet_and_archived_docs(admin_client, anon_client):
+    from tests.support.payments import sql
+    from tests.support.questions import agree
+
+    agenda = make_agenda(admin_client, "Redacted Packet")
+    aid = agenda["id"]
+    item_id = agenda["items"][0]["id"]
+
+    attached = agree(
+        admin_client,
+        "POST",
+        f"/api/agendas/{aid}/items/{item_id}/documents",
+        reason="Test attachment for printable packet verification",
+        files={"file": ("secret_raw.pdf", _one_page_pdf("Withheld Raw Attachment"), "application/pdf")},
+        data={"title": "Raw Attachment"},
+    )
+    assert attached.status_code == 201, attached.text
+    doc_id = attached.json()["items"][0]["documents"][0]["id"]
+
+    uploaded = agree(
+        admin_client,
+        "POST",
+        f"/api/agendas/{aid}/packet-pdf",
+        reason="Test replacement packet for printable packet verification",
+        files={"file": ("published_packet.pdf", _one_page_pdf("Replacement Official Packet"), "application/pdf")},
+    )
+    assert uploaded.status_code == 200, uploaded.text
+    finalize(admin_client, aid)
+
+    pub_resp = anon_client.get(f"/api/agendas/public/{aid}/packet-print.pdf")
+    assert pub_resp.status_code == 200
+    text = _pdf_text(pub_resp.content)
+    assert "Replacement Official Packet" in text
+    assert "Withheld Raw Attachment" not in text
+
+    # Revert to assembled packet and mark the attachment as archived_web; public print packet omits it.
+    reverted = admin_client.delete(f"/api/agendas/{aid}/packet-pdf")
+    assert reverted.status_code in (200, 409)
+    sql("UPDATE agendas SET uploaded_packet_key = '' WHERE id = %s", aid)
+    sql(
+        "INSERT INTO pdf_triage_status (source_type, source_id, triage_status, exemption_type, exempt_reason) "
+        "VALUES ('agenda_document', %s, 'archived_exempt', 'archived_web', 'Historic reference')",
+        doc_id,
+    )
+    pub_resp_archived = anon_client.get(f"/api/agendas/public/{aid}/packet-print.pdf")
+    assert pub_resp_archived.status_code == 200
+    assert "Withheld Raw Attachment" not in _pdf_text(pub_resp_archived.content)
+
+
+def test_merge_packet_with_attachments_enforces_page_limit(monkeypatch):
+    import pytest
+    from fastapi import HTTPException
+    from app.modules.agendas import packet_merge
+
+    monkeypatch.setattr(packet_merge, "MAX_PRINT_PACKET_PAGES", 1)
+    base = _one_page_pdf("Base")
+    extra = _one_page_pdf("Extra")
+    agenda = {"items": [{"position": 1, "documents": [{"id": 1, "position": 1, "doc_type": "PDF", "object_key": "k1"}]}]}
+    with pytest.raises(HTTPException) as exc:
+        packet_merge.merge_packet_with_attachments(base, agenda, lambda _k: extra)
+    assert exc.value.status_code == 413
+
+
+def test_generated_doc_sidecar_kept_by_storage_and_removed_with_doc(admin_client):
+    from app import file_use
+    from app.backup import storage_admin
+    from app.db import pool
+    from app.storage import document_bucket, document_storage
+
+    agenda = make_agenda(admin_client, "Sidecar Check")
+    aid = agenda["id"]
+    item_id = agenda["items"][0]["id"]
+    made = admin_client.post(
+        f"/api/agendas/{aid}/items/{item_id}/generate-document",
+        json={"doc_kind": "resolution", "doc_number": "2027-99", "title": "Sidecar Test", "body": "Body text."},
+    )
+    assert made.status_code == 201, made.text
+    doc = made.json()["items"][0]["documents"][0]
+    sidecar = f"{doc['object_key']}.source.json"
+
+    with pool.connection() as conn:
+        assert file_use.unused_files(conn, [sidecar]) == []
+        refs, _ = storage_admin._collect_referenced_keys(conn)
+        assert sidecar in refs
+        # Audit entry recorded for generation
+        row = conn.execute(
+            "SELECT action FROM core_audit_log WHERE action = 'agenda.document_generated' AND target_id = %s",
+            (str(doc["id"]),),
+        ).fetchone()
+        assert row is not None
+
+    # Deleting the document cleans up the sidecar as well
+    from tests.support.questions import agree
+
+    deleted = agree(admin_client, "DELETE", f"/api/agendas/{aid}/items/{item_id}/documents/{doc['id']}")
+    assert deleted.status_code == 200
+    assert sidecar not in {o.object_name for o in document_storage().list_objects(document_bucket(), recursive=True)}

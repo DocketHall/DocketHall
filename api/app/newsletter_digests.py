@@ -21,23 +21,19 @@ import json
 import re
 from typing import Literal
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
-from fastapi.concurrency import run_in_threadpool
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import dates, email_layout, mail_server, newsletter_digest_layout, outbox, subscriptions
-from .ask_first import ask_first
+from . import dates, email_layout, newsletter_digest_layout, subscriptions
 from .audit import record_audit
 from .auth.config import require_not_demo_mode
-from .auth.sessions import require_admin
 from .db import pool
+from .public_limits import enforce_visitor_limit, within_limit
 from .rows import Conn, returned_row
 from .site_settings.queries import load_site_settings
-from .storage import file_types, read_upload
 from .words import counted
 
-router = APIRouter(prefix="/api/subscriptions", tags=["subscriptions"])
 public_router = APIRouter(prefix="/api/subscriptions", tags=["subscriptions"])
 
 TABLES = """
@@ -66,6 +62,37 @@ CREATE INDEX newsletter_issues_status_idx ON newsletter_issues (status, window_s
 """
 
 _SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,80}$")
+_SENDS_PER_PERSON = 5
+_TESTS_PER_PERSON = 10
+_SEND_WINDOW_SECONDS = 600
+_ARCHIVE_HEADERS = {
+    "Content-Security-Policy": (
+        "default-src 'none'; img-src 'self' https: http:; style-src 'unsafe-inline'; "
+        "base-uri 'none'; frame-ancestors 'self'"
+    ),
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Cache-Control": "public, max-age=60",
+    "Vary": "Host",
+}
+
+
+def count_digest_send(user: dict) -> None:
+    """Limit each person to five newsletter/digest sends in ten minutes (counted after confirming)."""
+    if not within_limit("newsletter_send", f"user:{user['username']}", _SENDS_PER_PERSON, _SEND_WINDOW_SECONDS):
+        raise HTTPException(
+            status_code=429,
+            detail="You have sent several emails in the last few minutes. Please wait a while and try again.",
+        )
+
+
+def count_digest_test(user: dict) -> None:
+    """Limit each person to ten test preview emails in ten minutes."""
+    if not within_limit("newsletter_test", f"user:{user['username']}", _TESTS_PER_PERSON, _SEND_WINDOW_SECONDS):
+        raise HTTPException(
+            status_code=429,
+            detail="You have sent several test emails in the last few minutes. Please wait a while and try again.",
+        )
 
 # Audiences that are DocketHall accounts or staff, not people who signed up for a mailing list.
 GROUP_PREFIXES = ("role:", "board:", "dept:")
@@ -111,23 +138,6 @@ class DigestSectionIn(BaseModel):
 def section_dicts(sections: list[DigestSectionIn]) -> list[dict]:
     """Sections as they are stored."""
     return [section.model_dump() for section in sections]
-
-
-class DigestBuildIn(BaseModel):
-    window_start: date
-    window_end: date
-    topic: str = Field(default="announcements", max_length=64)
-    subject: str = Field(default="", max_length=200)
-    subtitle: str = Field(default="", max_length=200)
-    note: str = Field(default="", max_length=4000)
-    sections: list[DigestSectionIn] | None = Field(default=None, max_length=20)
-
-
-class DigestUpdateIn(BaseModel):
-    subject: str | None = Field(default=None, max_length=200)
-    subtitle: str | None = Field(default=None, max_length=200)
-    topic: str | None = Field(default=None, max_length=64)
-    sections: list[DigestSectionIn] | None = Field(default=None, max_length=20)
 
 
 def _date_label(start: date, end: date) -> str:
@@ -301,206 +311,26 @@ def mark_digest_sent(
     )
 
 
-@router.get("/digests")
-def list_digests(_: dict = Depends(require_admin)):
-    with pool.connection() as conn:
-        return {"digests": list_digest_rows(conn)}
-
-
-@router.post("/digests/build", dependencies=[Depends(_not_in_demo("Creating weekly digest draft"))])
-def build_digest(body: DigestBuildIn, user: dict = Depends(require_admin)):
-    require_not_demo_mode("Creating weekly digest draft")
-    if body.window_end < body.window_start:
-        raise HTTPException(status_code=400, detail="window_end must be on or after window_start")
-    label = _date_label(body.window_start, body.window_end)
-    subtitle = body.subtitle.strip() or f"Weekly Announcements & Meetings \u00b7 {label}"
-    subject = body.subject.strip() or f"City Announcements and Meetings for {label}"
-    sections = section_dicts(body.sections) if body.sections is not None else _default_sections(body.note)
-    # audit-exempt: delegates to create_digest_draft which calls record_audit()
-    with pool.connection() as conn, conn.transaction():
-        return create_digest_draft(
-            conn,
-            topic=body.topic.strip() or "announcements",
-            subject=subject,
-            subtitle=subtitle,
-            window_start=body.window_start,
-            window_end=body.window_end,
-            sections=sections,
-            username=user["username"],
-        )
-
-
-@router.put("/digests/{issue_id}")
-def update_digest(issue_id: int, body: DigestUpdateIn, user: dict = Depends(require_admin)):
-    require_not_demo_mode("Updating weekly digest draft")
-    # audit-exempt: delegates to update_digest_draft which calls record_audit()
-    with pool.connection() as conn, conn.transaction():
-        return update_digest_draft(
-            conn,
-            issue_id,
-            subject=body.subject,
-            subtitle=body.subtitle,
-            topic=body.topic,
-            sections=section_dicts(body.sections) if body.sections is not None else None,
-            username=user["username"],
-        )
-
-
-@router.post("/digests/{issue_id}/test")
-def test_digest(issue_id: int, user: dict = Depends(require_admin)):
-    # audit-exempt: sends a test preview only to the signed-in admin without changing stored state
-    require_not_demo_mode("Sending test digest")
-    recipient = (user.get("email") or "").strip()
-    if not recipient:
-        raise HTTPException(status_code=400, detail="Your account has no email address configured")
-    with pool.connection() as conn:
-        row = conn.execute("SELECT * FROM newsletter_issues WHERE id = %s", (issue_id,)).fetchone()
-        if not row:
-            raise HTTPException(status_code=404, detail="Digest not found")
-        smtp = mail_server.get_smtp_config(conn)
-        if not smtp:
-            raise HTTPException(status_code=400, detail="Outgoing email is not set up")
-        branding = load_site_settings(conn)
-    base_url = email_layout.resolve_email_base_url()
-    issue = _issue_dict(row)
-    archive = archive_url(base_url, issue)
-    html_body = newsletter_digest_layout.render_digest_html(
-        subject=issue["subject"], subtitle=issue["subtitle"], sections=issue["sections"],
-        branding=branding, base_url=base_url, archive_url=archive,
-    )
-    text_body = newsletter_digest_layout.render_digest_text(
-        subject=issue["subject"], subtitle=issue["subtitle"], sections=issue["sections"],
-        archive_url=archive,
-    )
-    host, port, sender, password, username = smtp
-    sender_name = " ".join(str(branding.get("city_title") or "").split())
-    mail_server.send_smtp_mail(
-        host, port, sender, password, [recipient], f"[TEST] {issue['subject']}", text_body,
-        html_body=html_body, sender_name=sender_name, smtp_username=username,
-    )
-    return {"ok": True, "sent_to": recipient}
-
-
-def _digest_recipient_count(conn: Conn, topic: str) -> int:
-    if topic == "users":
-        return len(subscriptions.active_user_emails(conn))
-    if topic == "all":
-        return int(returned_row(conn.execute(
-            "SELECT count(DISTINCT email) AS n FROM public_subscriptions WHERE is_active = TRUE"
-        ))["n"])
-    return int(returned_row(conn.execute(
-        "SELECT count(*) AS n FROM public_subscriptions WHERE topic = %s AND is_active = TRUE",
-        (topic,),
-    ))["n"])
-
-
-def _digest_recipients(conn: Conn, topic: str) -> list[tuple[str, str]]:
-    if topic == "users":
-        return [(em, "") for em in subscriptions.active_user_emails(conn)]
-    if topic == "all":
-        rows = conn.execute(
-            "SELECT DISTINCT ON (email) email, token FROM public_subscriptions "
-            "WHERE is_active = TRUE ORDER BY email, id DESC"
-        ).fetchall()
-        return [(r["email"], r["token"]) for r in rows]
-    rows = conn.execute(
-        "SELECT email, token FROM public_subscriptions WHERE topic = %s AND is_active = TRUE ORDER BY id",
-        (topic,),
-    ).fetchall()
-    return [(r["email"], r["token"]) for r in rows]
-
-
-@router.post("/digests/{issue_id}/send")
-def send_digest(issue_id: int, user: dict = Depends(require_admin)):
-    require_not_demo_mode("Sending weekly digest")
-    with pool.connection() as conn:
-        preview = conn.execute("SELECT subject, topic, status FROM newsletter_issues WHERE id = %s", (issue_id,)).fetchone()
-        if not preview:
-            raise HTTPException(status_code=404, detail="Digest not found")
-        if preview["status"] == "sent":
-            raise HTTPException(status_code=400, detail="Digest has already been sent")
-        recipient_count = _digest_recipient_count(conn, preview["topic"])
-    who = "user" if preview["topic"] == "users" else "subscriber"
-    ask_first(
-        "digest",
-        f'Send "{preview["subject"]}" to {counted(recipient_count, who)}?',
-        because="A sent weekly digest cannot be recalled.",
-        button="Send Digest",
-    )
-    with pool.connection() as conn, conn.transaction():
-        row = conn.execute("SELECT * FROM newsletter_issues WHERE id = %s FOR UPDATE", (issue_id,)).fetchone()
-        if not row:
-            raise HTTPException(status_code=404, detail="Digest not found")
-        if row["status"] == "sent":
-            raise HTTPException(status_code=400, detail="Digest has already been sent")
-        if not mail_server.get_smtp_config(conn):
-            raise HTTPException(status_code=400, detail="Outgoing email is not set up")
-        branding = load_site_settings(conn)
-        issue = _issue_dict(row)
-        base_url = email_layout.resolve_email_base_url()
-        archive = archive_url(base_url, issue)
-        frozen_html = newsletter_digest_layout.render_digest_html(
-            subject=issue["subject"], subtitle=issue["subtitle"], sections=issue["sections"],
-            branding=branding, base_url=base_url, archive_url=archive,
-        )
-        frozen_text = newsletter_digest_layout.render_digest_text(
-            subject=issue["subject"], subtitle=issue["subtitle"], sections=issue["sections"],
-            archive_url=archive,
-        )
-        subs = _digest_recipients(conn, issue["topic"])
-        for sub_email, sub_token in subs:
-            unsub_url = subscriptions._unsubscribe_url(base_url, sub_token) if sub_token else ""
-            prefs_url = f"{base_url}/subscriptions" if sub_token else ""
-            sub_html = newsletter_digest_layout.render_digest_html(
-                subject=issue["subject"], subtitle=issue["subtitle"], sections=issue["sections"],
-                branding=branding, base_url=base_url, archive_url=archive,
-                unsubscribe_url=unsub_url, prefs_url=prefs_url,
-            )
-            sub_text = newsletter_digest_layout.render_digest_text(
-                subject=issue["subject"], subtitle=issue["subtitle"], sections=issue["sections"],
-                archive_url=archive, unsubscribe_url=unsub_url,
-            )
-            payload: dict = {
-                "to": [sub_email],
-                "subject": issue["subject"],
-                "body": sub_text,
-                "html_body": sub_html,
-            }
-            if sub_token:
-                payload["headers"] = subscriptions._one_click_headers(base_url, sub_token)
-                payload["subscription_token"] = sub_token
-            outbox.enqueue(
-                conn,
-                "email",
-                payload,
-                label="newsletter_digest",
-                recipient=sub_email,
-                subject=issue["subject"],
-            )
-        conn.execute(
-            "UPDATE newsletter_issues SET status = 'sent', sent_at = now(), sent_by = %s, recipient_count = %s, "
-            "rendered_html = %s, rendered_text = %s, updated_at = now() WHERE id = %s",
-            (user["username"], len(subs), frozen_html, frozen_text, issue_id),
-        )
-        record_audit(
-            user["username"], "subscription.digest_sent", "newsletter_issues", str(issue_id),
-            f"Queued digest '{issue['slug']}' for {counted(len(subs), who)}", conn=conn,
-        )
-    return {"ok": True, "slug": issue["slug"], "recipient_count": len(subs)}
-
-
 @public_router.get("/bulletins/{slug}", response_class=HTMLResponse)
-def view_digest_archive(slug: str):
+def view_digest_archive(slug: str, request: Request):
+    enforce_visitor_limit(request, "digest_archive", 60, 60)
     if not _SLUG_RE.match(slug):
         raise HTTPException(status_code=404, detail="Bulletin not found")
     with pool.connection() as conn:
         row = conn.execute(
-            "SELECT rendered_html, topic FROM newsletter_issues WHERE slug = %s AND status = 'sent'",
+            "SELECT * FROM newsletter_issues WHERE slug = %s AND status = 'sent'",
             (slug,),
         ).fetchone()
+        branding = load_site_settings(conn) if row else {}
     if not row or not row["rendered_html"] or not archive_is_public(row["topic"]):
         raise HTTPException(status_code=404, detail="Bulletin not found")
-    return HTMLResponse(content=row["rendered_html"])
+    # Re-render from structured sections so restored/tampered rendered_html can never execute scripts.
+    issue = _issue_dict(row)
+    safe_html = newsletter_digest_layout.render_digest_html(
+        subject=issue["subject"], subtitle=issue["subtitle"], sections=issue["sections"],
+        branding=branding, base_url=email_layout.resolve_email_base_url(),
+    )
+    return HTMLResponse(content=safe_html, headers=_ARCHIVE_HEADERS)
 
 
 IMPORT_CONSENT_NEEDED = (
@@ -509,7 +339,7 @@ IMPORT_CONSENT_NEEDED = (
 )
 
 
-def _import_subscribers(parsed: dict, clean_topic: str, *, dry_run: bool, username: str) -> dict:
+def import_subscribers(parsed: dict, clean_topic: str, *, dry_run: bool, username: str) -> dict:
     with pool.connection() as conn, conn.transaction():
         to_add, already = subscriptions.import_subscribers(
             conn, clean_topic, parsed["emails"], dry_run=dry_run, username=username,
@@ -523,36 +353,3 @@ def _import_subscribers(parsed: dict, clean_topic: str, *, dry_run: bool, userna
         "skipped_status": parsed["skipped_status"],
         "invalid": parsed["invalid"],
     }
-
-
-@router.post("/import-csv")
-async def import_mailchimp_csv(
-    file: UploadFile = File(...),
-    topic: str = Form("announcements", max_length=64),
-    dry_run: bool = Form(True),
-    consent_confirmed: bool = Form(False),
-    user: dict = Depends(require_admin),
-):
-    require_not_demo_mode("Importing subscribers")
-    if not dry_run:
-        # Imported addresses skip the confirmation email that people who sign up themselves must answer.
-        if not consent_confirmed:
-            raise HTTPException(status_code=400, detail=IMPORT_CONSENT_NEEDED)
-        ask_first(
-            "import_subscribers",
-            f'Import subscribers into "{topic.strip() or "announcements"}"?',
-            because=(
-                "Imported addresses are added as active subscribers without a confirmation email, "
-                "and start receiving emails for this topic immediately."
-            ),
-            button="Import Subscribers",
-        )
-    raw = await read_upload(file, file_types.SPREADSHEET)
-    try:
-        parsed = newsletter_digest_layout.parse_mailchimp_csv(raw)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-
-    clean_topic = topic.strip() or "announcements"
-    # audit-exempt: delegates to subscriptions.import_subscribers which calls record_audit() on non-dry-run imports
-    return await run_in_threadpool(_import_subscribers, parsed, clean_topic, dry_run=dry_run, username=user["username"])

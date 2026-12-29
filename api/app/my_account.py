@@ -29,7 +29,7 @@ from pydantic import BaseModel, Field, field_validator
 from .bounded_types import Email, Phone, RequiredText
 from .paging import Limit, Offset, cut_pages
 from .audit import record_audit
-from .auth.sessions import verify_recent_reauth_for_user, issue_email_verification_token, require_authenticated
+from .auth.sessions import verify_recent_reauth_for_user, issue_email_verification_token, require_session_authenticated
 from .auth.config import require_not_demo_mode
 from .auth.session_queries import drop_verification_tokens, verification_waiting
 from .auth.usernames import address_taken
@@ -96,7 +96,7 @@ def _own_account(user: dict) -> int:
 
 
 @router.put("/profile")
-def update_my_profile(body: ProfileUpdateIn, request: Request, user: dict = Depends(require_authenticated)):
+def update_my_profile(body: ProfileUpdateIn, request: Request, user: dict = Depends(require_session_authenticated)):
     require_not_demo_mode("Updating account profile")
     if not body.model_dump(exclude_none=True):
         raise HTTPException(status_code=400, detail="No profile fields to update")
@@ -152,7 +152,7 @@ def _not_in_a_demo() -> None:
 
 
 @router.post("/addresses", status_code=201, dependencies=[Depends(_not_in_a_demo)])
-def add_my_address(body: AddressIn, user: dict = Depends(require_authenticated)):
+def add_my_address(body: AddressIn, user: dict = Depends(require_session_authenticated)):
     """Each change answers with every address of the account, as making one the mailing address changes another."""
     user_id = _own_account(user)
     with pool.connection() as conn, conn.transaction():
@@ -169,7 +169,7 @@ def add_my_address(body: AddressIn, user: dict = Depends(require_authenticated))
 
 
 @router.put("/addresses/{address_id}", dependencies=[Depends(_not_in_a_demo)])
-def change_my_address(address_id: int, body: AddressIn, user: dict = Depends(require_authenticated)):
+def change_my_address(address_id: int, body: AddressIn, user: dict = Depends(require_session_authenticated)):
     user_id = _own_account(user)
     with pool.connection() as conn, conn.transaction():
         saved_contact.lock_account(conn, user_id)
@@ -183,7 +183,7 @@ def change_my_address(address_id: int, body: AddressIn, user: dict = Depends(req
 
 
 @router.delete("/addresses/{address_id}", dependencies=[Depends(_not_in_a_demo)])
-def delete_my_address(address_id: int, user: dict = Depends(require_authenticated)):
+def delete_my_address(address_id: int, user: dict = Depends(require_session_authenticated)):
     user_id = _own_account(user)
     with pool.connection() as conn, conn.transaction():
         saved_contact.lock_account(conn, user_id)
@@ -197,7 +197,7 @@ def delete_my_address(address_id: int, user: dict = Depends(require_authenticate
 
 
 @router.post("/verify-email/request")
-def request_my_email_verification(user: dict = Depends(require_authenticated)):
+def request_my_email_verification(user: dict = Depends(require_session_authenticated)):
     require_not_demo_mode("Email verification")
     if user.get("is_platform_support"):
         raise HTTPException(status_code=400, detail="Platform support sessions do not have a local profile email")
@@ -288,7 +288,7 @@ def _own_items(read: Callable[[AccountPage], list[AccountItem]], page: AccountPa
 
 @router.get("/summary")
 def get_my_account_summary(
-    response: Response, limit: Limit = 50, offset: Offset = 0, user: dict = Depends(require_authenticated),
+    response: Response, limit: Limit = 50, offset: Offset = 0, user: dict = Depends(require_session_authenticated),
 ):
     can_match_email = bool(user.get("email_verified"))
     raw_user_email = (user.get("email") or "").strip()

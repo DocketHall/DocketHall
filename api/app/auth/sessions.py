@@ -143,12 +143,22 @@ def require_session_authenticated(request: Request) -> dict:
     return user
 
 
+def is_full_admin(user: dict | None) -> bool:
+    """Whether this caller is an administrator acting directly (not via a scoped PAT)."""
+    return bool(user and user.get("role") == "admin" and user.get("auth_method") != "pat")
+
+
 def require_admin(request: Request) -> dict:
     user = current_user(request)
     if not user:
         raise HTTPException(status_code=401, detail="Not authenticated")
     if user["role"] != "admin":
         raise HTTPException(status_code=403, detail="Admin access required")
+    if user.get("auth_method") == "pat":
+        raise HTTPException(
+            status_code=403,
+            detail="Personal access tokens cannot access administrator-only endpoints.",
+        )
     return user
 
 
@@ -165,7 +175,7 @@ def require_session_admin(request: Request) -> dict:
 
 def can_manage_infra(user: dict | None) -> bool:
     """Whether this user passes require_infra_admin(). The UI hides controls the API would refuse."""
-    if not user or user.get("role") != "admin":
+    if user is None or not is_full_admin(user):
         return False
     if user.get("is_platform_support"):
         return True

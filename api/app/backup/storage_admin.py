@@ -71,6 +71,11 @@ def _add_column_refs(conn: Conn, refs: dict[str, list[str]]) -> None:
                 _add_ref(refs, r["key"], label)
                 with suppress(ValueError):  # Some rows name the file without the city's folder.
                     _add_ref(refs, tenant_object_key(r["key"]), label)
+                if files.table == "agenda_documents" and files.column == "object_key" and r["key"].lower().endswith(".pdf"):
+                    sidecar = f"{r['key']}.source.json"
+                    _add_ref(refs, sidecar, label)
+                    with suppress(ValueError):
+                        _add_ref(refs, tenant_object_key(sidecar), label)
         except UndefinedTable:
             logger.debug("Skipping unbootstrapped table in storage ref query %s", sql_query, exc_info=True)
 

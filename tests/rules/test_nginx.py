@@ -63,7 +63,7 @@ class NginxTests(unittest.TestCase):
         demo = read_nginx_config("web/nginx.demo.conf")
 
         self.assertIn("zone=heavy_pdf:", prod)
-        self.assertIn("agendas/public/[0-9]+/(packet|minutes)\\.pdf", prod)
+        self.assertIn("agendas/public/[0-9]+/(packet|packet-print|minutes)\\.pdf", prod)
         self.assertIn("limit_req zone=heavy_pdf", prod)
 
         for name, cfg in (("web/nginx.conf", prod), ("web/nginx.demo.conf", demo)):

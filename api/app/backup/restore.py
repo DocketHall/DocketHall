@@ -304,7 +304,7 @@ def restore_archive(tmp_path: str, user: dict, ask: Callable[[], None]) -> dict:
         manifest, names, unpacked = restore_checks.read_manifest(zf)
         # Verify binary checksums before modifying state (streaming to avoid memory spikes)
         file_keys_to_restore, unpacked = restore_checks.verify_stored_files(zf, manifest, names, unpacked)
-        has_users = ("data/users.json" in names) and (user["role"] == "admin")
+        has_users = ("data/users.json" in names) and (user["role"] == "admin") and user.get("auth_method") != "pat"
         export_tables = get_export_tables()
         tables = restore_checks.check_archived_tables(zf, manifest, names, export_tables, has_users, unpacked)
         restore_checks.refuse_too_old(tables)

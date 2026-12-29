@@ -47,7 +47,7 @@ def delete_agenda(conn: Conn, agenda_id: int, user: dict) -> DeletedAgenda:
     agenda = queries.lock_agenda(conn, agenda_id)
     if not agenda:
         raise HTTPException(status_code=404, detail="Agenda not found")
-    if minutes_locked(agenda, user) or (is_final(conn, agenda) and user.get("role") != "admin"):
+    if minutes_locked(agenda, user) or (is_final(conn, agenda) and (user.get("role") != "admin" or user.get("auth_method") == "pat")):
         raise HTTPException(
             status_code=403,
             detail="Only an administrator can delete a finalized agenda or approved minutes",

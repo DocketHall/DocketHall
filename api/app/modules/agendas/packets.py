@@ -190,7 +190,7 @@ def _cached_or_rendered_pdf(
                     packet_queue.made_after_all(agenda["id"])
         return pdf_bytes
 
-    gate = packet_gate if kind == "packet" else render_gate
+    gate = packet_gate if kind.startswith("packet") else render_gate
     return gate.run(f"{get_current_tenant_slug() or 'default'}:{key}", render_and_store, public=public)
 
 
@@ -488,6 +488,10 @@ register_print_packet_routes(
     get_or_render_packet_bytes=_get_or_render_packet_bytes,
     fetch_storage_bytes=_fetch_storage_bytes,
     or_please_wait=_or_please_wait,
+    stored_pdf=_stored_pdf,
+    cached_or_rendered_pdf=_cached_or_rendered_pdf,
+    pdf_response=_pdf_response,
+    open_file=_open_file,
 )
 
 

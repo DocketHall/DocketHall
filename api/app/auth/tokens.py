@@ -24,6 +24,7 @@ from typing import Literal
 from fastapi import HTTPException, Request
 from psycopg.types.json import Jsonb
 
+from ..audit import mark_request_auth_note
 from ..db import pool
 from ..env import settings as env_settings
 from ..rows import Conn, Row, returned_row
@@ -77,12 +78,19 @@ def generate_token() -> tuple[str, str, str]:
 
 
 _permissions_catalog_provider: Callable[[], list[dict]] | None = None
+_client_ip_provider: Callable[[Request], str] | None = None
 
 
 def set_permissions_catalog_provider(provider: Callable[[], list[dict]]) -> None:
     """Inject the registry's permission catalog without making auth import registry."""
     global _permissions_catalog_provider
     _permissions_catalog_provider = provider
+
+
+def set_client_ip_provider(provider: Callable[[Request], str]) -> None:
+    """Inject rate_limit.get_client_ip without making auth import rate_limit."""
+    global _client_ip_provider
+    _client_ip_provider = provider
 
 
 def _all_known_permission_labels() -> dict[str, str]:
@@ -318,8 +326,13 @@ def authenticate_token(
     scoped_perms = intersect_permissions(user_effective, list(row["scopes"]) if row["scopes"] else [])
     last_used = row["last_used_at"]
     if last_used is None or last_used < datetime.now(UTC) - timedelta(minutes=1):
-        client_ip = request.client.host if request.client is not None and request.client.host else ""
+        if _client_ip_provider is not None:
+            resolved_ip = _client_ip_provider(request)
+            client_ip = "" if resolved_ip == "unknown" else resolved_ip
+        else:
+            client_ip = request.client.host if request.client is not None and request.client.host else ""
         _touch_last_used(row["token_id"], client_ip)
+    mark_request_auth_note(f"PAT {row['token_prefix']}…")
     exp_at = row["expires_at"]
     return {
         "id": row["id"],

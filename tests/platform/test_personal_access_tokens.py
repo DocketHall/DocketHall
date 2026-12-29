@@ -467,3 +467,128 @@ def test_authenticate_token_checks_account_state_and_throttles_last_used(api_cli
     with pool.connection() as conn:
         conn.execute("UPDATE users SET permissions = '[\"tokens.use\", \"agendas.view\"]'::jsonb, is_active = FALSE WHERE id = %s", (uid,))
     assert tokens.authenticate_token(req, raw) is None
+
+
+@pytest.mark.db
+def test_admin_pat_cannot_bypass_scopes_or_session_only_routes(api_client, monkeypatch):
+    from app.db import pool
+
+    monkeypatch.setenv("ENABLE_EXPERIMENTAL_FEATURES", "true")
+    assert api_client.post("/api/login", json={"username": "admin", "password": "admin"}).status_code == 200
+    admin_id = api_client.get("/api/me").json()["id"]
+    with pool.connection() as conn:
+        conn.execute(
+            "INSERT INTO user_addresses (user_id, label, line1, city, state, zip_code, connection) "
+            "VALUES (%s, 'Home', '123 Main St', 'Test', 'MN', '55000', 'owner')",
+            (admin_id,),
+        )
+        conn.execute("UPDATE users SET phone = '555-0100' WHERE id = %s", (admin_id,))
+        _read_tok, read_raw = tokens.create_token(
+            conn, {"id": admin_id, "username": "admin"}, name="Read Scoped", scopes=["agendas.view"], access_mode="read", expires_in_days=30,
+        )
+        _rw_tok, rw_raw = tokens.create_token(
+            conn, {"id": admin_id, "username": "admin"}, name="RW Scoped", scopes=["agendas.view"], access_mode="read_write", expires_in_days=30,
+        )
+
+    api_client.post("/api/logout")
+    read_headers = {"Authorization": f"Bearer {read_raw}"}
+    rw_headers = {"Authorization": f"Bearer {rw_raw}"}
+
+    # /api/me works for PAT identity check without exposing saved contact details
+    pat_me = api_client.get("/api/me", headers=read_headers)
+    assert pat_me.status_code == 200
+    assert pat_me.json().get("addresses", []) == []
+    assert pat_me.json().get("phone", "") == ""
+
+    # Admin-only endpoints reject scoped admin PATs (both read and read_write)
+    for hdrs in (read_headers, rw_headers):
+        assert api_client.get("/api/users", headers=hdrs).status_code == 403
+        assert api_client.get("/api/audit", headers=hdrs).status_code == 403
+        assert api_client.get("/api/my-account/summary", headers=hdrs).status_code == 403
+        assert api_client.put("/api/my-account/profile", json={"first_name": "X"}, headers=hdrs).status_code == 403
+        assert api_client.post("/api/my-account/addresses", json={}, headers=hdrs).status_code == 403
+        assert api_client.post(
+            "/api/change-password",
+            json={"current_password": "admin", "new_password": "NewStrongPassword!9"},
+            headers=hdrs,
+        ).status_code == 403
+    assert api_client.patch("/api/modules/admin/agendas", json={"enabled": False}, headers=rw_headers).status_code == 403
+    assert api_client.post("/api/auth/totp/setup", headers=rw_headers).status_code == 403
+
+
+@pytest.mark.db
+def test_pat_revoked_on_password_and_account_security_events(api_client, monkeypatch):
+    from app.auth.passwords import hash_password
+    from app.db import pool
+
+    monkeypatch.setenv("ENABLE_EXPERIMENTAL_FEATURES", "true")
+    with pool.connection() as conn:
+        uid = conn.execute(
+            "INSERT INTO users (username, password_hash, role, permissions, email, is_default_password, email_verified) "
+            "VALUES ('eve_pat', %s, 'admin_staff', '[\"tokens.use\", \"agendas.view\"]'::jsonb, 'eve@example.com', FALSE, TRUE) RETURNING id",
+            (hash_password("EvePass123!"),),
+        ).fetchone()["id"]
+        eve = {"id": uid, "username": "eve_pat"}
+        t1, _ = tokens.create_token(conn, eve, name="T1", scopes=["agendas.view"], access_mode="read", expires_in_days=30)
+
+    # Password change revokes active PATs
+    assert api_client.post("/api/login", json={"username": "eve_pat", "password": "EvePass123!"}).status_code == 200
+    assert api_client.post(
+        "/api/change-password",
+        json={"current_password": "EvePass123!", "new_password": "EveNewPass456!"},
+    ).status_code == 200
+    with pool.connection() as conn:
+        assert tokens.count_active_tokens(conn, uid) == 0
+        assert conn.execute("SELECT revoked_at FROM personal_access_tokens WHERE id = %s", (t1["id"],)).fetchone()["revoked_at"] is not None
+        tokens.create_token(conn, eve, name="T2", scopes=["agendas.view"], access_mode="read", expires_in_days=30)
+
+    # Admin reset-password revokes active PATs
+    api_client.post("/api/logout")
+    assert api_client.post("/api/login", json={"username": "admin", "password": "admin"}).status_code == 200
+    assert api_client.post(f"/api/users/{uid}/reset-password").status_code == 200
+    with pool.connection() as conn:
+        assert tokens.count_active_tokens(conn, uid) == 0
+        tokens.create_token(conn, eve, name="T3", scopes=["agendas.view"], access_mode="read", expires_in_days=30)
+
+    # Admin disabling user revokes active PATs
+    assert api_client.patch(f"/api/users/{uid}", json={"is_active": False}).status_code == 200
+    with pool.connection() as conn:
+        assert tokens.count_active_tokens(conn, uid) == 0
+
+
+@pytest.mark.db
+def test_pat_forwarded_ip_and_audit_note(api_client, monkeypatch):
+    from app.audit import mark_request_auth_note, record_audit
+    from app.auth.passwords import hash_password
+    from app.db import pool
+
+    monkeypatch.setenv("ENABLE_EXPERIMENTAL_FEATURES", "true")
+    with pool.connection() as conn:
+        uid = conn.execute(
+            "INSERT INTO users (username, password_hash, role, permissions, is_default_password, email_verified) "
+            "VALUES ('frank_pat', %s, 'admin_staff', '[\"tokens.use\", \"complaints.manage\"]'::jsonb, FALSE, TRUE) RETURNING id",
+            (hash_password("FrankPass123!"),),
+        ).fetchone()["id"]
+        frank = {"id": uid, "username": "frank_pat"}
+        tok, raw = tokens.create_token(
+            conn, frank, name="Valid", scopes=["complaints.manage"], access_mode="read_write",
+            expires_in_days=7,
+        )
+
+    # Behind trusted loopback proxy, X-Forwarded-For is recorded as last_used_ip
+    fwd_req = _make_request("GET", "/api/me", {"Authorization": f"Bearer {raw}", "X-Forwarded-For": "203.0.113.42"})
+    assert tokens.authenticate_token(fwd_req, raw) is not None
+    with pool.connection() as conn:
+        assert conn.execute("SELECT last_used_ip FROM personal_access_tokens WHERE id = %s", (tok["id"],)).fetchone()["last_used_ip"] == "203.0.113.42"
+
+    # Audit log includes PAT prefix attribution when set on request context
+    mark_request_auth_note(f"PAT {tok['token_prefix']}…")
+    try:
+        record_audit("frank_pat", "complaints.updated", "complaints", "1", "Updated case")
+    finally:
+        mark_request_auth_note("")
+    with pool.connection() as conn:
+        summary = conn.execute(
+            "SELECT summary FROM core_audit_log WHERE actor_username = 'frank_pat' ORDER BY id DESC LIMIT 1"
+        ).fetchone()["summary"]
+    assert f"[PAT {tok['token_prefix']}…]" in summary

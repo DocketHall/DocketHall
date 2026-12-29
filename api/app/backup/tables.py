@@ -124,7 +124,7 @@ _CORE_TABLES: list[BackupTable] = [
             "created_by", "sent_by", "created_at", "updated_at",
         ],
         set(),
-        False,
+        True,
     ),
     ("first_publications", ["topic", "item_id", "published_at"], set(), False),
     (

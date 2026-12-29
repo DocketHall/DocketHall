@@ -168,6 +168,7 @@ POST /api/communications/newsletters/digests/build
 PUT /api/communications/newsletters/digests/{issue_id}
 POST /api/communications/newsletters/digests/{issue_id}/test
 POST /api/communications/newsletters/digests/{issue_id}/send
+POST /api/communications/newsletters/import-csv
 
 [reservations.reservations]
 GET /api/calendar/reservations/public-lookup

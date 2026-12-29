@@ -30,7 +30,7 @@ from .dates import long_date
 from . import residency, saved_contact, tenancy
 from .audit import record_audit
 from .auth.config import require_not_demo_mode
-from .auth.sessions import require_authenticated, require_permission
+from .auth.sessions import require_permission, require_session_authenticated
 from .civic_time import city_timezone
 from .db import pool
 from .field_errors import field_error
@@ -106,7 +106,7 @@ def ask_to_verify(
     lives_there: Annotated[bool, Form()] = False,
     in_person: Annotated[bool, Form()] = False,
     file: Annotated[UploadFile | None, File()] = None,
-    user: dict = Depends(require_authenticated),
+    user: dict = Depends(require_session_authenticated),
 ):
     """Send proof of an address, or say that it will be shown at city hall."""
     require_not_demo_mode("Verifying an address")
@@ -131,7 +131,7 @@ def ask_to_verify(
 
 
 @my_router.delete("/{address_id}/verification")
-def withdraw_request(address_id: int, user: dict = Depends(require_authenticated)):
+def withdraw_request(address_id: int, user: dict = Depends(require_session_authenticated)):
     require_not_demo_mode("Verifying an address")
     user_id = _own_account(user)
     with pool.connection() as conn, conn.transaction():

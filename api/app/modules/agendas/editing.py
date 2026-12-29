@@ -254,7 +254,7 @@ def edit_agenda(agenda_id: int, body: AgendaPatch, user: dict) -> EditedAgenda:
         if not prev:
             raise HTTPException(status_code=404, detail="Agenda not found")
         category = _check_category(conn, prev, body)
-        if category.reopens and user.get("role") != "admin":
+        if category.reopens and (user.get("role") != "admin" or user.get("auth_method") == "pat"):
             raise HTTPException(status_code=403, detail="Only an administrator can un-finalize a finalized agenda")
         _require_approved_minutes_unchanged(prev, body, user)
         url, kind = validate_media(body.media_url, body.media_type)

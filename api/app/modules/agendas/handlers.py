@@ -433,9 +433,9 @@ def list_document_templates_tool(call: ToolCall) -> ToolResult:
             "templates": [
                 {
                     "id": r["id"],
-                    "name": r["name"],
+                    "name": r["name"] if r["is_system"] else wrap_untrusted(r["name"]),
                     "doc_kind": r["doc_kind"],
-                    "description": r["description"] or "",
+                    "description": (r["description"] or "") if r["is_system"] else wrap_untrusted(r["description"] or ""),
                     "is_system": bool(r["is_system"]),
                 }
                 for r in rows
@@ -462,9 +462,9 @@ def get_document_template_tool(call: ToolCall) -> ToolResult:
             "ok": True,
             "template": {
                 "id": row["id"],
-                "name": row["name"],
+                "name": row["name"] if row["is_system"] else wrap_untrusted(row["name"]),
                 "doc_kind": row["doc_kind"],
-                "description": row["description"] or "",
+                "description": (row["description"] or "") if row["is_system"] else wrap_untrusted(row["description"] or ""),
                 "is_system": bool(row["is_system"]),
                 "body_template": body_text,
             },
