@@ -125,9 +125,10 @@ export interface Agenda extends AgendaBase {
 export interface AgendaSummary extends AgendaBase {
   item_count: number;
   doc_count: number;
-  /** The council and public lists send these three; `/api/agendas` does not. */
+  /** The council and public lists send these; `/api/agendas` does not. */
   has_transcript?: boolean;
   has_captions?: boolean;
+  has_uploaded_packet?: boolean;
   /** Bytes of "summary", "packet" and "minutes", for those that are known. */
   pdf_sizes?: Record<string, number>;
   /** The public list says whether the meeting is today or later by the city's clock. */
