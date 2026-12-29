@@ -60,6 +60,7 @@ def finalized_list(limit: int, offset: int) -> list[dict]:
             **_listed(r),
             "has_transcript": bool(r["has_transcript"]),
             "has_captions": bool(r["has_captions"]),
+            "has_uploaded_packet": bool(r["has_uploaded_packet"]),
             "pdf_sizes": r["pdf_sizes"],
             "upcoming": bool(r["meeting_date"]) and r["meeting_date"] >= today,
         }
