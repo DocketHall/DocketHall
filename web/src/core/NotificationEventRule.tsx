@@ -86,9 +86,9 @@ export default function NotificationEventRule({ moduleId, event: ev, rule, users
       </div>
 
       <div role="group" aria-label={`Notify DocketHall Users: ${ev.label}`}>
-        <div className="card-subject">
+        <h3 className="card-subject flush-top">
           Notify DocketHall Users
-        </div>
+        </h3>
         <div className="muted help-text gap-below-sm">
           {ev.everyone
             ? 'With no one ticked and no address entered, everyone with permission for this module is emailed.'
