@@ -136,10 +136,10 @@ test.describe('staff forms that say they saved', evidenceFor('4.1.2', '4.1.3'), 
     const submit = page.getByRole('button', { name: 'Submit Item' });
     report(await hearControl(page, speech, submit, /Submit Item/i, /button/i));
 
-    // Spaces get past the browser's own check, so the server refuses them.
+    // Spaces fail the blank-field check, announce the error and focus the field to fix.
     await title.fill('   ');
-    report(missing('4.1.3', await speech.during(press(page, submit), FOR_A_MESSAGE), /Item title is required/i));
-    await expect(page.getByRole('alert').filter({ hasText: 'Item title is required' }), 'focus goes to the message').toBeFocused();
+    report(missing('4.1.3', await speech.during(press(page, submit), FOR_A_MESSAGE), /Item Title: This is required/i));
+    await expect(title, 'focus goes to the field to fix').toBeFocused();
 
     const name = `Listening proposal ${Date.now()}`;
     await title.fill(name);
@@ -182,8 +182,8 @@ test.describe('staff forms that say they saved', evidenceFor('4.1.2', '4.1.3'), 
     report(await hearControl(page, speech, save, /Save Template/i, /button/i));
 
     await field.fill('   ');
-    report(missing('4.1.3', await speech.during(press(page, save), FOR_A_MESSAGE), /Template name and body cannot be empty/i));
-    await expect(page.getByRole('alert').filter({ hasText: 'cannot be empty' }), 'focus goes to the message').toBeFocused();
+    report(missing('4.1.3', await speech.during(press(page, save), FOR_A_MESSAGE), /Name: This is required/i));
+    await expect(field, 'focus goes to the field to fix').toBeFocused();
     await field.fill(name);
     report(missing('4.1.3', await speech.during(press(page, save), FOR_A_MESSAGE), /Saved .*Listening template/i));
     await expect(edit, 'focus goes back to the button that opened the form').toBeFocused();
