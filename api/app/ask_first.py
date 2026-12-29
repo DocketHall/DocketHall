@@ -33,7 +33,7 @@ from urllib.parse import unquote
 
 from fastapi import HTTPException
 from starlette.types import ASGIApp, Receive, Scope, Send
-from .audit import reset_audit_auth_note, set_audit_auth_note
+from .audit import reset_audit_auth_note, start_audit_auth_note
 from .words import counted
 
 HEADER = "x-confirmed"
@@ -146,7 +146,7 @@ class HeadersMiddleware:
             await self.app(scope, receive, send)
             return
         token = _headers.set({name.decode("latin-1"): value.decode("latin-1") for name, value in reversed(scope["headers"])})
-        audit_token = set_audit_auth_note("")
+        audit_token = start_audit_auth_note()
         try:
             await self.app(scope, receive, send)
         finally:

@@ -608,6 +608,7 @@ def test_admin_pat_cannot_override_finalized_agendas_or_residency_verification(a
     from app.auth.sessions import can_manage_infra
     from app.db import pool
     from tests.support.agendas import HELD, finalize, make_agenda
+    from tests.support.pdf_files import small_pdf
     from tests.support.questions import agree
 
     monkeypatch.setenv("ENABLE_EXPERIMENTAL_FEATURES", "true")
@@ -653,27 +654,28 @@ def test_admin_pat_cannot_override_finalized_agendas_or_residency_verification(a
     replace_pdf = api_client.post(
         f"/api/agendas/{aid}/packet-pdf",
         headers=rw_headers,
-        files={"file": ("override.pdf", b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n", "application/pdf")},
+        files={"file": ("override.pdf", small_pdf(), "application/pdf")},
     )
     assert replace_pdf.status_code == 409 and "administrator" in replace_pdf.json()["detail"].lower()
 
 
 @pytest.mark.db
 def test_pat_forwarded_ip_and_audit_note(api_client, monkeypatch):
-    from app.audit import mark_request_auth_note, record_audit
+    from app.audit import record_audit
     from app.auth.passwords import hash_password
     from app.db import pool
+    from tests.support.agendas import make_agenda
 
     monkeypatch.setenv("ENABLE_EXPERIMENTAL_FEATURES", "true")
     with pool.connection() as conn:
         uid = conn.execute(
             "INSERT INTO users (username, password_hash, role, permissions, is_default_password, email_verified) "
-            "VALUES ('frank_pat', %s, 'admin_staff', '[\"tokens.use\", \"complaints.manage\"]'::jsonb, FALSE, TRUE) RETURNING id",
+            "VALUES ('frank_pat', %s, 'admin_staff', '[\"tokens.use\", \"agendas.manage\"]'::jsonb, FALSE, TRUE) RETURNING id",
             (hash_password("FrankPass123!"),),
         ).fetchone()["id"]
         frank = {"id": uid, "username": "frank_pat"}
         tok, raw = tokens.create_token(
-            conn, frank, name="Valid", scopes=["complaints.manage"], access_mode="read_write",
+            conn, frank, name="Valid", scopes=["agendas.manage"], access_mode="read_write",
             expires_in_days=7,
         )
 
@@ -683,14 +685,15 @@ def test_pat_forwarded_ip_and_audit_note(api_client, monkeypatch):
     with pool.connection() as conn:
         assert conn.execute("SELECT last_used_ip FROM personal_access_tokens WHERE id = %s", (tok["id"],)).fetchone()["last_used_ip"] == "203.0.113.42"
 
-    # Audit log includes PAT prefix attribution when set on request context
-    mark_request_auth_note(f"PAT {tok['token_prefix']}…")
-    try:
-        record_audit("frank_pat", "complaints.updated", "complaints", "1", "Updated case")
-    finally:
-        mark_request_auth_note("")
+    # What a request with the token does carries its prefix in the audit log. What happens outside a request does not.
+    api_client.post("/api/logout")
+    monkeypatch.setitem(api_client.headers, "Authorization", f"Bearer {raw}")
+    make_agenda(api_client)
+    record_audit("system", "agenda.created", "agendas", "1", "Outside a request")
     with pool.connection() as conn:
-        summary = conn.execute(
-            "SELECT summary FROM core_audit_log WHERE actor_username = 'frank_pat' ORDER BY id DESC LIMIT 1"
-        ).fetchone()["summary"]
-    assert f"[PAT {tok['token_prefix']}…]" in summary
+        summaries = [row["summary"] for row in conn.execute(
+            "SELECT summary FROM core_audit_log WHERE action = 'agenda.created' ORDER BY id"
+        ).fetchall()]
+    assert len(summaries) == 2
+    assert summaries[0].endswith(f" [PAT {tok['token_prefix']}…]")
+    assert summaries[1] == "Outside a request"

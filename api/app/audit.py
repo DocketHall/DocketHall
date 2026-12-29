@@ -32,19 +32,26 @@ from .search_words import each_word
 logger = logging.getLogger(__name__)
 
 _TARGET_TYPE_RE = re.compile(r"^[a-z0-9_.-]{1,64}$")
-_auth_note: ContextVar[str] = ContextVar("audit_auth_note", default="")
+# How the request being handled signed in, when that belongs in its audit entries. A holder and not the text itself: sign-in
+# runs in a worker thread with a copy of the context, where a new value would be lost but a changed holder is seen.
+_auth_note: ContextVar[list[str] | None] = ContextVar("audit_auth_note", default=None)
 
 
-def set_audit_auth_note(note: str) -> Token[str]:
-    return _auth_note.set(note)
+def start_audit_auth_note() -> Token[list[str] | None]:
+    """Begin a request that has no note yet. Give the result to `reset_audit_auth_note` when it ends."""
+    return _auth_note.set([""])
 
 
-def reset_audit_auth_note(token: Token[str]) -> None:
+def reset_audit_auth_note(token: Token[list[str] | None]) -> None:
     _auth_note.reset(token)
 
 
 def mark_request_auth_note(note: str) -> None:
-    _auth_note.set(note)
+    """Add `note` to each audit entry of the request being handled. Outside a request it does nothing."""
+    holder = _auth_note.get()
+    if holder is not None:
+        holder[0] = note
+
 
 TABLES = """
 CREATE TABLE core_audit_log (
@@ -89,7 +96,7 @@ def record_audit(
             derived = clean_action.split(".", 1)[0].strip().lower()
             clean_target_type = derived if _TARGET_TYPE_RE.match(derived) else ""
 
-        note = _auth_note.get()
+        note = (_auth_note.get() or [""])[0]
         if note and f"[{note}]" not in clean_summary:
             clean_summary = f"{clean_summary} [{note}]" if clean_summary else f"[{note}]"
 
