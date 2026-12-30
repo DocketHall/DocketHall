@@ -33,7 +33,7 @@ export default function DeadlineFields({ planForm, setPlanForm, clock }: {
   const total = typed > 0 ? typed : clock?.type_days_extended;
   return (
     <>
-      <div className="row form-row">
+      <div className="row form-row align-top">
         <div className="field field-md">
           <label htmlFor="permitplanningtab-decision-days">Days to Decide on This Permit</label>
           <input id="permitplanningtab-decision-days" inputMode="numeric" maxLength={10} aria-describedby="permitplanningtab-decision-days-hint" value={planForm.decision_days} onChange={(e) => { const { value } = e.target; setPlanForm((f) => ({ ...f, decision_days: value })); }} />

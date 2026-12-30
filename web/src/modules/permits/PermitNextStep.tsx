@@ -101,7 +101,7 @@ function nextStepText(next: NextStep, permit: NextStepPermit, clear: boolean) {
 const LATER: NextStep['kind'][] = ['visits', 'results', 'as_built', 'close'];
 
 interface PermitNextStepProps {
-  permit: NextStepPermit & Pick<PermitDetail, 'id' | 'review_notes' | 'statutory_clock'>;
+  permit: NextStepPermit & Pick<PermitDetail, 'id' | 'review_notes' | 'statutory_clock' | 'applicant_email'>;
   username?: string;
   inspectionsEnabled?: boolean;
   onUpdated: (permit: PermitDetail) => void;
@@ -195,7 +195,9 @@ function NextStepPanel({ next, permit, onUpdated, onOpenFees, onOpenTab }: Omit<
       <div className="between wraps">
         <div>
           <strong>Next step:</strong> {nextStepText(next, permit, clear)}
-          {['approve', 'issue', 'waiting'].includes(next.kind) && ' The applicant is emailed when you go on.'}
+          {['approve', 'issue', 'waiting'].includes(next.kind) && (permit.applicant_email
+            ? ' The applicant is emailed when you go on.'
+            : ' No email address was given, so tell the applicant yourself.')}
           {unassessed && ` This item lists a fee of ${unassessed}, and none has been assessed. Add it under Fees & Escrow if it applies.`}
           {permit.fee_on_bill && ` ${permit.fee_on_bill.text}`}
         </div>

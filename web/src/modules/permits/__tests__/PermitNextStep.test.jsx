@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ApplicantChangesPanel from '../ApplicantChangesPanel.jsx';
 import { timeLeft } from '../decisionDeadline.js';
@@ -24,6 +24,15 @@ const show = (permit, props = {}) => render(<PermitNextStep permit={{ id: 5, wor
 const panel = () => screen.getByRole('region', { name: 'Next step' });
 
 describe('staff next step', () => {
+  it('says whether the applicant hears of it by email', async () => {
+    show({ status: 'approved', applicant_email: 'pat@example.com' });
+    await waitFor(() => expect(panel()).toHaveTextContent('The applicant is emailed when you go on.'));
+    cleanup();
+    show({ status: 'approved', applicant_email: '' });
+    await waitFor(() => expect(panel()).toHaveTextContent('No email address was given, so tell the applicant yourself.'));
+    expect(panel()).not.toHaveTextContent('is emailed');
+  });
+
   it('follows a permit from review to issuance', () => {
     const due = { balance_due_cents: 5000 };
     expect(nextStep({ status: 'submitted', workflow_steps: [step(1, 'in_progress'), step(2, 'pending')] })).toMatchObject({ kind: 'review', step: { id: 1 } });

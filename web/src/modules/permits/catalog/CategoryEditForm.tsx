@@ -74,16 +74,16 @@ export default function CategoryEditForm({ vm }: { vm: PermitCategory }) {
           <span>Auto-issue on payment</span>
         </label>
       </div>
-      <div className="row">
+      <div className="row align-top">
         <div className="field field-md">
           <label htmlFor="permitcatalogadminpage-decision-days">Days to Decide</label>
-          <input id="permitcatalogadminpage-decision-days" name="decision_days" inputMode="numeric" maxLength={10} placeholder="60" aria-describedby="permitcatalogadminpage-decision-days-hint" value={catDays} onChange={(e) => setCatDays(e.target.value)} />
-          <span id="permitcatalogadminpage-decision-days-hint" className="muted fine-print">Calendar days from a complete application. Leave blank for no deadline.</span>
+          <input id="permitcatalogadminpage-decision-days" name="decision_days" inputMode="numeric" maxLength={10} placeholder="e.g. 60" aria-describedby="permitcatalogadminpage-decision-days-hint" value={catDays} onChange={(e) => setCatDays(e.target.value)} />
+          <span id="permitcatalogadminpage-decision-days-hint" className="muted fine-print">From a complete application. Blank is no deadline.</span>
         </div>
         <div className="field field-md">
           <label htmlFor="permitcatalogadminpage-decision-days-extended">Total Days if Extended</label>
-          <input id="permitcatalogadminpage-decision-days-extended" name="decision_days_extended" inputMode="numeric" maxLength={10} placeholder="120" aria-describedby="permitcatalogadminpage-decision-days-extended-hint" value={catDaysExtended} onChange={(e) => setCatDaysExtended(e.target.value)} />
-          <span id="permitcatalogadminpage-decision-days-extended-hint" className="muted fine-print">Counted from the same day. Leave blank if it cannot be extended.</span>
+          <input id="permitcatalogadminpage-decision-days-extended" name="decision_days_extended" inputMode="numeric" maxLength={10} placeholder="e.g. 120" aria-describedby="permitcatalogadminpage-decision-days-extended-hint" value={catDaysExtended} onChange={(e) => setCatDaysExtended(e.target.value)} />
+          <span id="permitcatalogadminpage-decision-days-extended-hint" className="muted fine-print">From the same day. Blank is no extension.</span>
         </div>
       </div>
       <div className="panel box-pad-sm stack-md">
