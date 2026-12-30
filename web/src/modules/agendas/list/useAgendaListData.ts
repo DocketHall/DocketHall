@@ -18,22 +18,19 @@
 import { useCallback, useState } from 'react';
 import { useAssistantChanges } from '../../../core/assistantChanges.js';
 import { useLoad } from '../../../core/useLoad.js';
-import { api, toTimeInputValue } from '../../../core/api.js';
+import { api } from '../../../core/api.js';
 import { fetchAllPages } from '../../../core/fetchAllPages.js';
 import { dueCount } from '../backlog/dueCount.js';
 import type { AgendaCategory, AgendaSummary, MeetingTemplate, Submission } from '../types.js';
-import type { Dispatch, SetStateAction } from 'react';
 
 interface ListSource {
   backlogOn: boolean;
   proposalsOn: boolean;
   onBadge?: (name: string, count: number) => void;
-  setBody: Dispatch<SetStateAction<string>>;
-  setMeetingTime: Dispatch<SetStateAction<string>>;
 }
 
 /** Agendas, preferences, templates and proposals, loaded together and refreshed after AI actions. */
-export default function useAgendaListData({ backlogOn, proposalsOn, onBadge, setBody, setMeetingTime }: ListSource) {
+export default function useAgendaListData({ backlogOn, proposalsOn, onBadge }: ListSource) {
   const [agendas, setAgendas] = useState<AgendaSummary[]>([]);
   const [bodies, setBodies] = useState<string[]>([]);
   const [proposalBodies, setProposalBodies] = useState<string[]>([]);
@@ -71,7 +68,6 @@ export default function useAgendaListData({ backlogOn, proposalsOn, onBadge, set
     const bList = Array.isArray(prefs.bodies) ? prefs.bodies : [];
     setBodies(bList);
     setProposalBodies(prefs.proposal_bodies || []);
-    setBody(prev => (prev && bList.includes(prev) ? prev : (bList[0] || '')));
     const cats = Array.isArray(prefs.categories) && prefs.categories.length
       ? prefs.categories.map((c: AgendaCategory) => ({ name: c.name, warn_on_leave: !!c.warn_on_leave }))
       : [
@@ -79,9 +75,6 @@ export default function useAgendaListData({ backlogOn, proposalsOn, onBadge, set
           { name: 'Finalized Agendas', warn_on_leave: true },
         ];
     setCategories(cats);
-    if (prefs.meeting_time) {
-      setMeetingTime(prev => prev || toTimeInputValue(prefs.meeting_time));
-    }
     setTemplates(Array.isArray(tpls) ? tpls : []);
 
     const bl = Array.isArray(backlog) ? backlog : [];
@@ -92,7 +85,7 @@ export default function useAgendaListData({ backlogOn, proposalsOn, onBadge, set
     setLoaded(true);
 
     await loadSubs();
-  }, [loadSubs, backlogOn, onBadge, setBody, setMeetingTime]);
+  }, [loadSubs, backlogOn, onBadge]);
 
   const { loading, loadError, reload } = useLoad(loadAll, 'Agendas could not be loaded.');
   useAssistantChanges(loadAll);

@@ -225,13 +225,10 @@ def recent_meetings(conn: Conn, body: str, limit: int) -> list[Row]:
     ).fetchall()
 
 
-def next_draft(conn: Conn, body: str, after: date, final_names: list[str]) -> Row | None:
-    """The first meeting of a board after a day whose agenda is not published yet."""
-    return conn.execute(
-        "SELECT id, title, meeting_date, meeting_time, (SELECT COUNT(*) FROM agenda_items i WHERE i.agenda_id = agendas.id) AS item_count "
-        f"FROM agendas WHERE body = %s AND meeting_date > %s AND {AGENDA_IS_OPEN} ORDER BY meeting_date, id LIMIT 1",
-        (body, after, final_names),
-    ).fetchone()
+def meeting_days(conn: Conn, body: str) -> set[date]:
+    """The days that a board has an agenda for, published or not."""
+    rows = conn.execute("SELECT DISTINCT meeting_date FROM agendas WHERE body = %s AND meeting_date IS NOT NULL", (body,)).fetchall()
+    return {row["meeting_date"] for row in rows}
 
 
 def items_of_body(conn: Conn, body: str, item_ids: list[int]) -> list[Row]:

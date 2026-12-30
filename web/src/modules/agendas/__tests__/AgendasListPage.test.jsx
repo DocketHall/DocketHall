@@ -257,36 +257,42 @@ describe('agenda actions', () => {
     expect(screen.getAllByRole('columnheader', { name: 'Post By' })).toHaveLength(1);
   });
 
-  describe('the next meeting', () => {
+  describe('a new agenda', () => {
     const NEXT = '/api/agendas/next-meeting';
-    const suggested = (fields) => ({
-      last: { id: 4, title: 'May Meeting', meeting_date: '2090-05-01' }, title: 'June Meeting', meeting_date: '2090-06-05', meeting_time: '6:00 PM',
-      draft: null, minutes: { id: 4, title: 'May Meeting', meeting_date: '2090-05-01' },
+    const NOTHING = { title: '', meeting_date: '', meeting_time: '18:00', items_from: '', items: [], minutes: null };
+    const MET = {
+      title: 'August Meeting', meeting_date: '2090-08-05', meeting_time: '6:00 PM', items_from: 'May Meeting',
+      minutes: { id: 4, title: 'May Meeting', meeting_date: '2090-05-01' },
       items: [
         { id: 31, title: 'Call to Order', section: '', standing: true }, { id: 32, title: 'Approve minutes', section: 'Consent', standing: true },
         { id: 33, title: 'Dog park', section: '', standing: false },
       ],
-      ...fields,
-    });
-    const start = async (found) => {
-      routes[`${NEXT}?body=Town%20Council`] = found;
+    };
+    const start = async (council = NOTHING, planning = NOTHING) => {
+      routes[`${NEXT}?body=Town%20Council`] = council;
+      routes[`${NEXT}?body=Planning%20Board`] = planning;
       await open('agendas', 'Open agenda June Meeting');
-      fireEvent.click(button('Start Next Meeting'));
-      return within(await screen.findByRole('dialog', { name: 'Start Next Meeting' }));
+      fireEvent.click(button('New Agenda'));
+      await screen.findByRole('dialog', { name: 'New Agenda' });
+      await waitFor(() => expect(button('Create Agenda')).not.toHaveAttribute('aria-disabled'));
+    };
+    const name = (title = 'Plat Hearing', date = '2090-09-01') => {
+      fill('Meeting Name (required)', title);
+      fill('Meeting Date (required)', date);
     };
 
     it('starts with the items that come back, and adds the last minutes', async () => {
       routes[`POST ${NEXT}`] = { id: 12 };
       routes['POST /api/agendas/4/minutes/send-for-approval'] = {};
-      const dialog = await start(suggested());
-      expect(await dialog.findByLabelText('Call to Order')).toBeChecked();
-      expect(dialog.getByLabelText(/^Approve minutes/)).not.toBeChecked();
-      expect(dialog.getByLabelText('Dog park')).not.toBeChecked();
-      fireEvent.click(dialog.getByLabelText('Dog park'));
-      fireEvent.click(dialog.getByRole('button', { name: 'Start Agenda' }));
+      await start(MET);
+      expect(screen.getByLabelText('Call to Order')).toBeChecked();
+      expect(screen.getByLabelText(/^Approve minutes/)).not.toBeChecked();
+      expect(screen.getByLabelText('Dog park')).not.toBeChecked();
+      fireEvent.click(screen.getByLabelText('Dog park'));
+      fireEvent.click(button('Create Agenda'));
       await waitFor(() => expect(onNavigate).toHaveBeenCalledWith('#agendas/12'));
       expect(sentBodies(mockApi, 'POST', NEXT)).toEqual([{
-        title: 'June Meeting', body: 'Town Council', meeting_date: '2090-06-05', meeting_time: '18:00', item_ids: [31, 33], agenda_id: null,
+        title: 'August Meeting', body: 'Town Council', meeting_date: '2090-08-05', meeting_time: '18:00', item_ids: [31, 33],
       }]);
       expect(sentBodies(mockApi, 'POST', '/api/agendas/4/minutes/send-for-approval')).toEqual([{ target_agenda_id: 12 }]);
     });
@@ -294,91 +300,102 @@ describe('agenda actions', () => {
     it('opens the agenda, and says when the minutes were not added', async () => {
       routes[`POST ${NEXT}`] = { id: 12 };
       routes['POST /api/agendas/4/minutes/send-for-approval'] = new ApiError('No minutes', 409);
-      const dialog = await start(suggested({ draft: { id: 12, title: 'June', item_count: 0 } }));
-      fireEvent.click(await dialog.findByRole('button', { name: 'Start Agenda' }));
-      expect(await screen.findByText('The agenda was started, but the minutes were not added: No minutes')).toBeInTheDocument();
+      await start(MET);
+      fireEvent.click(button('Create Agenda'));
+      expect(await screen.findByText('The agenda was created, but the minutes were not added: No minutes')).toBeInTheDocument();
       expect(onNavigate).toHaveBeenCalledWith('#agendas/12');
-      expect(sentBodies(mockApi, 'POST', NEXT)[0].agenda_id).toBe(12);
     });
 
-    it('opens an agenda that is started already', async () => {
-      const dialog = await start(suggested({ draft: { id: 1, title: 'June Meeting', item_count: 3 } }));
-      fireEvent.click(await dialog.findByRole('button', { name: 'Open It' }));
+    it('points to the agenda that the board has for that day, and lets another be made', async () => {
+      routes[`POST ${NEXT}`] = { id: 12 };
+      await start({ ...MET, minutes: null });
+      expect(screen.queryByRole('button', { name: 'Open It' })).not.toBeInTheDocument();
+      fill('Meeting Date (required)', '2090-06-01');
+      expect(screen.getByText(/Town Council already has an agenda for this day: June Meeting/)).toBeInTheDocument();
+      fireEvent.click(button('Open It'));
       expect(onNavigate).toHaveBeenCalledWith('#agendas/1');
+      fireEvent.click(button('Create Agenda'));
+      await waitFor(() => expect(onNavigate).toHaveBeenCalledWith('#agendas/12'));
     });
 
-    it('says so for a board without a meeting, and shows a refusal', async () => {
-      routes[`${NEXT}?body=Planning%20Board`] = suggested({ minutes: null });
-      routes[`POST ${NEXT}`] = new ApiError('That agenda has items by now.', 409);
-      const dialog = await start({ last: null });
-      expect(await dialog.findByText(/Town Council has no published meeting to start from/)).toBeInTheDocument();
-      fireEvent.change(dialog.getByLabelText('Governing Body'), { target: { value: 'Planning Board' } });
-      fireEvent.click(await dialog.findByRole('button', { name: 'Start Agenda' }));
-      expect(await dialog.findByRole('alert')).toHaveTextContent('That agenda has items by now.');
-      expect(onNavigate).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('a new agenda', () => {
-    const start = async () => {
-      await open('create', 'Create Agenda');
-      fill('Meeting Name (required)', ' Plat Hearing ');
-      fill('Meeting Date (required)', '2090-09-01');
-    };
-
-    it('takes the body and time of the template and opens the new agenda', async () => {
+    it('is made for a board that has not met, blank', async () => {
       routes['POST /api/agendas'] = { id: 12 };
-      await start();
-      expect(screen.getByLabelText('Meeting Time')).toHaveValue('18:00');
-      fill('Start From Template', '5');
+      await start(MET);
+      fill('Governing Body (required)', 'Planning Board');
+      await waitFor(() => expect(button('Create Agenda')).not.toHaveAttribute('aria-disabled'));
+      expect(screen.getByLabelText('Meeting Name (required)')).toHaveValue('');
+      expect(screen.queryByLabelText('Call to Order')).not.toBeInTheDocument();
+      name(' Plat Hearing ');
       fireEvent.click(button('Create Agenda'));
       await waitFor(() => expect(onNavigate).toHaveBeenCalledWith('#agendas/12'));
       expect(sentBodies(mockApi, 'POST', '/api/agendas')).toEqual([{
-        title: 'Plat Hearing', body: 'Planning Board', meeting_date: '2090-09-01', meeting_time: '19:30', template_id: 5,
+        title: 'Plat Hearing', body: 'Planning Board', meeting_date: '2090-09-01', meeting_time: '18:00', template_id: null,
       }]);
+    });
+
+    it('takes the items and time of a template of that board instead of the last meeting', async () => {
+      routes['POST /api/agendas'] = { id: 12 };
+      await start(MET, { ...MET, minutes: null });
+      expect(screen.queryByRole('option', { name: /Hearing/ })).not.toBeInTheDocument();
+      fill('Governing Body (required)', 'Planning Board');
+      await waitFor(() => expect(screen.getByLabelText('Start With')).toHaveValue('last'));
+      fill('Start With', '5');
+      expect(screen.queryByLabelText('Call to Order')).not.toBeInTheDocument();
+      fireEvent.click(button('Create Agenda'));
+      await waitFor(() => expect(onNavigate).toHaveBeenCalledWith('#agendas/12'));
+      expect(sentBodies(mockApi, 'POST', '/api/agendas')).toEqual([{
+        title: 'August Meeting', body: 'Planning Board', meeting_date: '2090-08-05', meeting_time: '19:30', template_id: 5,
+      }]);
+    });
+
+    it('keeps what was typed when the board or the template changes, until a time is cleared', async () => {
+      await start(MET, MET);
+      name('Special');
+      fill('Meeting Time', '17:15');
+      fill('Governing Body (required)', 'Planning Board');
+      await waitFor(() => expect(screen.getByLabelText('Start With')).toHaveValue('last'));
+      fill('Start With', '5');
+      expect(screen.getByLabelText('Meeting Name (required)')).toHaveValue('Special');
+      expect(screen.getByLabelText('Meeting Time')).toHaveValue('17:15');
+      fill('Meeting Time', '');
+      expect(screen.getByLabelText('Meeting Time')).toHaveValue('');
+      fill('Start With', '5');
+      expect(screen.getByLabelText('Meeting Time')).toHaveValue('19:30');
+    });
+
+    it('can still be made when the last meeting did not load', async () => {
+      routes['POST /api/agendas'] = { id: 12 };
+      await start(new Error('Suggestions offline'));
+      expect(screen.getByText('Suggestions offline')).toBeInTheDocument();
+      name();
+      fireEvent.click(button('Create Agenda'));
+      await waitFor(() => expect(onNavigate).toHaveBeenCalledWith('#agendas/12'));
     });
 
     it('says when the new meeting takes a place that is rented', async () => {
       routes['POST /api/agendas'] = { id: 12, rental_warning: 'Hall is rented then (RES-7)' };
       await start();
+      name();
       fireEvent.click(button('Create Agenda'));
       expect(await screen.findByText('Saved, but Hall is rented then (RES-7). Contact the renter or move the meeting.')).toBeInTheDocument();
-    });
-
-    it('keeps a meeting time typed before the template was chosen', async () => {
-      routes['POST /api/agendas'] = { id: 12 };
-      await start();
-      fill('Meeting Time', '17:15');
-      fill('Start From Template', '5');
-      expect(screen.getByLabelText('Meeting Time')).toHaveValue('17:15');
-      expect(screen.getByLabelText('Governing Body (required)')).toHaveValue('Planning Board');
-    });
-
-    it('keeps the governing body chosen before the template was', async () => {
-      await start();
-      const body = screen.getByLabelText('Governing Body (required)');
-      const chosen = [...body.options].map((o) => o.value).find((value) => value && value !== 'Planning Board');
-      fill('Governing Body (required)', chosen);
-      fill('Start From Template', '5');
-      expect(body).toHaveValue(chosen);
-    });
-
-    it('lets the template set the time again once a typed one is cleared', async () => {
-      await start();
-      fill('Meeting Time', '17:15');
-      fill('Meeting Time', '');
-      fill('Start From Template', '5');
-      expect(screen.getByLabelText('Meeting Time')).toHaveValue('19:30');
     });
 
     it('keeps what was typed when the server refuses', async () => {
       routes['POST /api/agendas'] = new ApiError('Body must be one of the configured agenda bodies', 400);
       await start();
+      name();
       fireEvent.click(button('Create Agenda'));
       expect(await screen.findByRole('alert')).toHaveTextContent('Body must be one of the configured agenda bodies');
-      expect(screen.getByLabelText('Meeting Name (required)')).toHaveValue(' Plat Hearing ');
-      expect(sentBodies(mockApi, 'POST', '/api/agendas')[0].template_id).toBeNull();
+      expect(screen.getByLabelText('Meeting Name (required)')).toHaveValue('Plat Hearing');
       expect(onNavigate).not.toHaveBeenCalled();
+    });
+
+    it('has its own address, and leaves the list when it closes', async () => {
+      routes[`${NEXT}?body=Town%20Council`] = NOTHING;
+      await open('create', 'Create Agenda');
+      fireEvent.click(button('Close'));
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(button('Open agenda June Meeting')).toBeInTheDocument();
     });
   });
 

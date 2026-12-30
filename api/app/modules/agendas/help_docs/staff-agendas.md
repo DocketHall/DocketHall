@@ -15,8 +15,8 @@ Open [**Agenda Preferences**](/app/preferences-agenda) to set your boards, stand
 
 ## Build the agenda
 
-1. Open [**Manage Agendas**](/app/agendas) and select **Start Next Meeting**, or **+ New Agenda** for a first meeting.
-2. Enter the meeting name, board and date, then select **Create Agenda**.
+1. Open [**Manage Agendas**](/app/agendas) and select **New Agenda**.
+2. Choose the board and check the name, date and items that it suggests, then select **Create Agenda**.
 3. On **Build & Items**, add items and attach files. Drag items to reorder them.
 
 The [**Submission Backlog**](/app/agendas/queue) holds proposals and recurring items until you move them onto an agenda.

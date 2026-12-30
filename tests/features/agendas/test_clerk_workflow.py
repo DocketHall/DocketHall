@@ -113,9 +113,11 @@ def test_the_next_meeting_is_on_the_same_weekday_of_the_month(was, then):
     assert str(same_weekday_next_month(dt.date.fromisoformat(was))) == then
 
 
-def test_a_board_without_a_published_meeting_has_nothing_to_go_by(clerk):
+def test_a_board_without_a_published_meeting_starts_with_the_usual_time(clerk):
     make_agenda(clerk, "Paving", body="Parks Committee")
-    assert suggestion(clerk, "Parks Committee") == {"last": None}
+    usual = ok(clerk.get("/api/agendas/preferences"))["meeting_time"]
+    assert suggestion(clerk, "Parks Committee") == {
+        "title": "", "meeting_date": "", "meeting_time": usual, "items_from": "", "items": [], "minutes": None}
 
 
 def test_the_next_agenda_starts_with_the_items_that_come_back(clerk):
@@ -125,7 +127,7 @@ def test_the_next_agenda_starts_with_the_items_that_come_back(clerk):
         finalize(clerk, agenda["id"])
     found = suggestion(clerk)
     then = str(same_weekday_next_month(dt.date.fromisoformat(day(20))))
-    assert (found["title"], found["meeting_date"], found["meeting_time"], found["draft"]) == (f"Regular Meeting {then}", then, "18:30", None)
+    assert (found["title"], found["meeting_date"], found["meeting_time"], found["items_from"]) == (f"Regular Meeting {then}", then, "18:30", last["title"])
     assert [(i["title"], i["standing"]) for i in found["items"]] == [("Call to Order", True), ("Sewer update", True), ("Dog park", False)]
     made = ok(clerk.post("/api/agendas/next-meeting", json={
         "body": "City Council", "title": found["title"], "meeting_date": then, "meeting_time": "18:30",
@@ -134,19 +136,17 @@ def test_the_next_agenda_starts_with_the_items_that_come_back(clerk):
     assert made["finalized_at"] is None and made["id"] not in (first["id"], last["id"])
 
 
-def test_an_empty_agenda_that_is_there_is_filled(clerk):
+def test_an_agenda_in_progress_does_not_stand_in_the_way_of_another(clerk):
     last = make_agenda(clerk, "Call to Order", meeting_date=day(5))
     finalize(clerk, last["id"])
-    empty = make_agenda(clerk, title="March", meeting_date=day(33))
+    following = suggestion(clerk)["meeting_date"]
+    started = make_agenda(clerk, "Paving", meeting_date=following)
     found = suggestion(clerk)
-    assert found["draft"] == {"id": empty["id"], "title": "March", "item_count": 0} and found["meeting_date"] == day(33)
-    sent = {"body": "City Council", "title": "March", "meeting_date": day(33), "agenda_id": empty["id"], "item_ids": [found["items"][0]["id"]]}
-    assert ok(clerk.post("/api/agendas/next-meeting", json=sent), 201)["id"] == empty["id"]
-    assert clerk.post("/api/agendas/next-meeting", json=sent).status_code == 409
-    other = make_agenda(clerk, body="Parks Committee", meeting_date=day(33))
-    assert clerk.post("/api/agendas/next-meeting", json={**sent, "agenda_id": other["id"]}).status_code == 400
-    assert clerk.post("/api/agendas/next-meeting", json={**sent, "agenda_id": last["id"]}).status_code == 400
-    foreign = clerk.post("/api/agendas/next-meeting", json={**sent, "agenda_id": other["id"], "body": "Parks Committee"})
+    assert found["meeting_date"] == str(same_weekday_next_month(dt.date.fromisoformat(following))), "The day after the one that is taken"
+    sent = {"body": "City Council", "title": "Extra", "meeting_date": following, "item_ids": [found["items"][0]["id"]]}
+    assert ok(clerk.post("/api/agendas/next-meeting", json=sent), 201)["id"] != started["id"]
+    assert len(get_agenda(clerk, started["id"])["items"]) == 1
+    foreign = clerk.post("/api/agendas/next-meeting", json={**sent, "body": "Parks Committee"})
     assert foreign.status_code == 404, "Items of another board are not copied"
 
 

@@ -123,7 +123,7 @@ test.describe('Whole tasks by clicking', () => {
   test('an agenda is written and published, and the public can read it', async () => {
     const title = `Special Meeting ${tag()}`;
     await staff.goto('/app/agendas');
-    await tab(staff, /New Agenda/).click();
+    await button(staff, 'New Agenda').click();
     await staff.getByLabel(/^Meeting Name/).fill(title);
     await staff.getByLabel(/^Meeting Date/).fill(daysFromNow(10));
     await staff.getByLabel(/^Meeting Time/).fill('18:30');

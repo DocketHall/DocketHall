@@ -407,13 +407,13 @@ export interface Readiness {
   notice_hours: number;
 }
 
-/** What `/api/agendas/next-meeting` suggests. Everything else is there only with `last`. */
+/** What `/api/agendas/next-meeting` suggests for a new agenda of a board. */
 export interface NextMeeting {
-  last: { id: number; title: string; meeting_date: string } | null;
   title: string;
   meeting_date: string;
   meeting_time: string;
-  draft: { id: number; title: string; item_count: number } | null;
+  /** The meeting that `items` are from. */
+  items_from: string;
   items: { id: number; title: string; section: string; standing: boolean }[];
   minutes: { id: number; title: string; meeting_date: string } | null;
 }

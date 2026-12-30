@@ -21,11 +21,9 @@ Staff with permission to manage agendas. Agendas must be turned on.
 
 ## Steps
 
-If the board has met before, open [**Manage Agendas**](/app/agendas) and select **Start Next Meeting**. Check the date, tick the items to bring over and select **Start Agenda**. Items that usually come back are ticked already. If the last minutes wait for approval, an item for them can be added too. Then go on with step 4.
-
-1. For a first meeting, open [**Manage Agendas**](/app/agendas) and select **+ New Agenda**.
-2. Fill in **Meeting Name**, **Governing Body** and **Meeting Date**. Set **Meeting Time** if needed.
-3. To reuse a past layout, pick one in **Start From Template**. It fills in its meeting time unless you have typed one.
+1. Open [**Manage Agendas**](/app/agendas) and select **New Agenda**.
+2. Choose the **Governing Body**. If it has met before, the name, date and time of its next meeting are filled in. Check them, or fill in **Meeting Name** and **Meeting Date** yourself. If the board already has an agenda for that day, a note says so, and you can open that one instead.
+3. Under **Start With**, keep the items from the last meeting, or pick a template or a blank agenda. Items that usually come back are ticked already. If the last minutes wait for approval, an item for them can be added too.
 4. Select **Create Agenda**.
 5. On **Build & Items**, fill in **Section** and **Item Title**, and choose a **File** if there is one. A summary, presenter, recommended motion and fiscal impact are under **More details**.
 6. Select **Add Item**. It goes at the end of its section. If the last item is the adjournment, a new item goes before it. The section stays filled in for the next item.

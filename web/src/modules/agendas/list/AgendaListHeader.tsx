@@ -16,26 +16,20 @@
  */
 
 import React from 'react';
-import type { AgendaSummary } from '../types.js';
 
 interface AgendaListHeaderProps {
   title: string;
-  agendas: AgendaSummary[];
-  onStartNext: () => void;
+  onNewAgenda: () => void;
   onOpenGuide: () => void;
   onNavigate: (hash: string) => void;
 }
 
-export default function AgendaListHeader({ title, agendas, onStartNext, onOpenGuide, onNavigate }: AgendaListHeaderProps) {
-  // Some board has a published meeting to start the next one from.
-  const canStartNext = agendas.some((a) => a.finalized_at);
+export default function AgendaListHeader({ title, onNewAgenda, onOpenGuide, onNavigate }: AgendaListHeaderProps) {
   return (
     <div className="between gap-below">
       <h1 className="flush">{title}</h1>
       <div className="actions">
-        {canStartNext && (
-          <button type="button" className="btn primary" onClick={onStartNext}>Start Next Meeting</button>
-        )}
+        <button type="button" className="btn primary" onClick={onNewAgenda}>New Agenda</button>
         <button type="button" className="btn sm" onClick={() => onNavigate('#preferences-agenda')}>
           Boards &amp; Templates
         </button>
