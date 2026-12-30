@@ -95,7 +95,7 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
   }
 
   /** Whether it was saved. */
-  async function trySave(fields: FieldValues, done: string) {
+  async function trySave(fields: FieldValues, done: string, byItself = false) {
     setMsg({ text: '', isError: false });
     setSavingMeta(true);
     try {
@@ -104,7 +104,7 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
       return true;
     } catch (err) {
       // What a failed request or upload throws is an Error.
-      setMsg({ text: (err as Error).message, isError: true, error: err });
+      setMsg({ text: (err as Error).message, isError: true, error: err, byItself });
       return false;
     } finally {
       setSavingMeta(false);
@@ -121,7 +121,7 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
     await trySave(changed, 'Saved.');
   };
   // What is approved changes only when somebody presses a button.
-  const autosave = useAutosave(changed, agenda.minutes_status !== 'approved', () => trySave(changed, 'Saved.'));
+  const autosave = useAutosave(changed, agenda.minutes_status !== 'approved', () => trySave(changed, 'Saved.', true));
   const setStatus = (status: string) => trySave({ ...changed, minutes_status: status }, status === 'approved' ? 'The minutes are approved.' : 'The minutes are a draft again.');
 
   const items = agenda.items || [];

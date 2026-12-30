@@ -121,6 +121,7 @@ export default function AttendanceCard({
         <MinutesTools agenda={agenda} history={history} pdf={pdf} />
         <FormError
           error={msg.isError ? (msg.error || msg.text) : null}
+          takeFocus={!msg.byItself}
           fields={{ minutes_attendance: 'minutes-attendance', minutes_notes: 'minutes-notes' }}
         />
       </form>

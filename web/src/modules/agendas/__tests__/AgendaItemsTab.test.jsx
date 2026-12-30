@@ -88,6 +88,24 @@ describe('an agenda that is final', () => {
       />
     </ToastProvider>,
   );
+
+  it('takes the focus to the form for a late item', async () => {
+    show({ status: 'Finalized Agendas', finalized_at: '2026-06-01T00:00:00Z', meeting_date: '2090-06-20' });
+    const opener = screen.getByRole('button', { name: 'Add a Late Item' });
+    opener.focus();
+    fireEvent.click(opener);
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Add a Late Item' })).toHaveFocus());
+  });
+
+  it('takes no dropped files where it offers no upload', () => {
+    show({ status: 'Finalized Agendas', finalized_at: '2026-06-01T00:00:00Z' });
+    const card = document.getElementById('agenda-item-1');
+    const drop = new Event('drop', { bubbles: true, cancelable: true });
+    drop.dataTransfer = { files: [new File(['x'], 'memo.pdf')], types: ['Files'] };
+    fireEvent(card, drop);
+    expect(drop.defaultPrevented).toBe(false);
+    expect(mockApi).not.toHaveBeenCalled();
+  });
   const MOVING = ['Remove Item: Minutes', 'Move to Backlog: Minutes', 'Move item "Minutes" up', 'Move section "Consent" down'];
   const names = () => {
     if (!screen.queryByRole('menu')) fireEvent.click(screen.getByRole('button', { name: 'More actions for item Minutes' }));

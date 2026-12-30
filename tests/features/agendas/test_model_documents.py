@@ -7,7 +7,7 @@ from pypdf import PdfReader
 
 from app.dates import passed_date
 from app.modules.agendas.agenda_pdf import render_legislative_document_pdf
-from app.modules.agendas.agenda_pdf.legislative import _paragraph
+from app.modules.agendas.agenda_pdf.legislative import _paragraph, render_model_body_html
 from tests.support.questions import agree
 
 
@@ -38,6 +38,22 @@ def test_each_kind_of_paragraph_is_set_as_the_model_sets_it():
     assert _paragraph("- salt\n- sand") == "<ul><li>salt</li><li>sand</li></ul>"
 
 
+@pytest.mark.parametrize(("body", "heading"), [
+    ("[center]**NO. 7**[/center]\n\n[title]About snow[/title]", '<h4><span class="number">NO. 7</span> About snow</h4>'),
+    ("[center]**NO. 7**[/center]\n\n[title-left]About snow[/title-left]",
+     '<h4 style="text-align:left"><span class="number">NO. 7</span> About snow</h4>'),
+    ("[center]OAKRIDGE[/center]\n\n[center]NO. 7[/center]\n\n[title]About snow[/title]",
+     '<h4><span class="number">OAKRIDGE</span> <span class="number">NO. 7</span> About snow</h4>'),
+    ("It snows.", '<h4><span class="number">RESOLUTION NO. 7</span> Snow</h4>'),
+    ("[center]NO. 7[/center]\n\nIt snows.\n\n[title]About snow[/title]", '<p class="number">NO. 7</p>'),
+])
+def test_the_number_and_the_title_are_one_heading(body, heading):
+    html = render_model_body_html(
+        number_line="RESOLUTION NO. 7", title="Snow", body=body, signatory_primary="Mayor", signatory_secondary="City Clerk",
+        attested="Attested", heading_level=4)
+    assert html.split("\n")[0] == heading
+
+
 @pytest.mark.parametrize(("body", "read"), [
     ("It snows.", "RESOLUTION NO. 7 SNOW It snows."),
     ("[center]NUMBER 7[/center]\n\nIt snows.", "NUMBER 7 SNOW It snows."),
@@ -47,12 +63,12 @@ def test_a_template_with_no_title_line_is_given_one_under_the_number(body, read)
     assert words(pdf).startswith(read)
 
 
-@pytest.mark.parametrize(("kind", "attested"), [("resolution", "Attested City Clerk:"), ("ordinance", "Attested: City Clerk:")])
+@pytest.mark.parametrize(("kind", "attested"), [("resolution", "Attested City Clerk (signature):"), ("ordinance", "Attested: City Clerk (signature):")])
 def test_the_template_is_the_whole_document_above_the_signature_lines(kind, attested):
     pdf = render_legislative_document_pdf(
         city_name="Oakridge", doc_kind=kind, doc_number="7", title="Snow", meeting_date="2026-12-15",
         body="[center]**NUMBER 7**[/center]\n\n[title]About snow[/title]\n\nIt snows.")
-    assert words(pdf) == f"NUMBER 7 ABOUT SNOW It snows. Mayor: {attested} Page 1"
+    assert words(pdf) == f"NUMBER 7 ABOUT SNOW It snows. Mayor (signature): {attested} Page 1"
 
 
 def test_a_generated_ordinance_fills_in_the_models_blanks(admin_client):

@@ -71,6 +71,11 @@ def generate_samples(out_dir: pathlib.Path) -> list[pathlib.Path]:
     samples["agenda_packet_revised_with_logo.pdf"] = build_agenda_packet_pdf(
         changed, {**files, "logo.png": fixtures.png_bytes()}.__getitem__, preferences={**prefs, "city_logo_key": "logo.png"}
     )
+    # Resolutions, ordinances and web versions that the packet shows in place of their PDFs
+    inline_agenda, inline_files = fixtures.agenda_with_inline_documents()
+    samples["agenda_packet_with_inline_documents.pdf"] = build_agenda_packet_pdf(
+        inline_agenda, inline_files.__getitem__, preferences=prefs
+    )
     for name, filename, data in (
         ("attachment_pptx_chart.pdf", "water.pptx", fixtures.pptx_chart_bytes()),
         ("attachment_docx_not_shown.pdf", "water.docx", fixtures.docx_chart_bytes()),

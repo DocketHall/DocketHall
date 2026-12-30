@@ -1,23 +1,22 @@
 ##### Preview
 === full read-through ===
 [open] Preview resolution.pdf – 1 page window document group has keyboard focus
-[h] heading level 1 SNOW REMOVAL CONTRACT
-[prev] RESOLUTION NO. 2027-01
+[h] heading level 1 RESOLUTION NO. 2027-01 SNOW REMOVAL CONTRACT
+[prev] heading level 1 RESOLUTION NO. 2027-01 SNOW REMOVAL CONTRACT
 --- from the top ---
-[next] heading level 1 SNOW REMOVAL CONTRACT
 [next] WHEREAS the city plows its streets;
 [next] NOW, THEREFORE, the contract is approved.
-[next] Mayor:
+[next] Mayor (signature):
 [next] Attested
-[next] City Clerk:
+[next] City Clerk (signature):
 === title: window chooser ===
 [open] Preview resolution.pdf – 1 page window document group has keyboard focus
 [windows] resolution.pdf – 1 page window 1 window 1 system dialog
 === rotor lists ===
 [open] Preview resolution.pdf – 1 page window document group has keyboard focus
-[h] heading level 1 SNOW REMOVAL CONTRACT
+[h] heading level 1 RESOLUTION NO. 2027-01 SNOW REMOVAL CONTRACT
 [rotor] Heading menu
-[adown] 1: SNOW REMOVAL CONTRACT
+[adown] 1: RESOLUTION NO. 2027-01 SNOW REMOVAL CONTRACT
 [aright] Link menu / No items in Link menu
 [aright] Image menu / No items in Image menu
 [aright] Table menu / No items in Table menu
@@ -25,7 +24,7 @@
 [aright] Window Spots menu
 [aright] Heading menu
 (rotor menus offered: Heading menu, Link menu, Image menu, Table menu, Text Field menu, Window Spots menu)
-[esc] Closing Heading menu / heading level 1 SNOW REMOVAL CONTRACT
+[esc] Closing Heading menu / heading level 1 RESOLUTION NO. 2027-01 SNOW REMOVAL CONTRACT
 === table moves ===
 [open] Preview resolution.pdf – 1 page window document group has keyboard focus
 --- table 1 ---
@@ -40,7 +39,7 @@
 [next] Share button
 [next] actions available You are currently on a button, inside of a toolbar. To click this button, press Control -Option -Space. To Move previous, Move next, and Remove from toolbar, press Control -Option -Command -Space first to bring up the action menu. To navigate items on this toolbar, press Control -Option, and then Up Arrow, Down Arrow, Left Arrow, or Right Arrow. To exit this toolbar, press Control -Option -Shift -Up Arrow. / New Tab button
 [next] Tab Overview button
-[next] Tab Overview button / actions available You are currently on a button, inside of a toolbar. To click this button, press Control -Option -Space. To Move previous and Remove from toolbar, press Control -Option -Command -Space first to bring up the action menu. To navigate items on this toolbar, press Control -Option, and then Up Arrow, Down Arrow, Left Arrow, or Right Arrow. To exit this toolbar, press Control -Option -Shift -Up Arrow.
+[next] actions available You are currently on a button, inside of a toolbar. To click this button, press Control -Option -Space. To Move previous and Remove from toolbar, press Control -Option -Command -Space first to bring up the action menu. To navigate items on this toolbar, press Control -Option, and then Up Arrow, Down Arrow, Left Arrow, or Right Arrow. To exit this toolbar, press Control -Option -Shift -Up Arrow. / Tab Overview button
 [next] Tab Overview button
 (page 1 was not found)
 === title: window chooser ===
@@ -48,12 +47,12 @@
 [windows] resolution.pdf window 1 window 1 system dialog
 [esc] web content
 === rotor lists ===
-[open] Safari UntitledSearch or enter website name window is selected smart search field edit text has alternate items
+[open] Safari UntitledSearch or enter website name window smart search field edit text has alternate items
 [next] Reload this page button
 [next] Share button
 [next] New Tab button / actions available You are currently on a button, inside of a toolbar. To click this button, press Control -Option -Space. To Move previous, Move next, and Remove from toolbar, press Control -Option -Command -Space first to bring up the action menu. To navigate items on this toolbar, press Control -Option, and then Up Arrow, Down Arrow, Left Arrow, or Right Arrow. To exit this toolbar, press Control -Option -Shift -Up Arrow.
 [next] Tab Overview button
-[next] Tab Overview button / actions available You are currently on a button, inside of a toolbar. To click this button, press Control -Option -Space. To Move previous and Remove from toolbar, press Control -Option -Command -Space first to bring up the action menu. To navigate items on this toolbar, press Control -Option, and then Up Arrow, Down Arrow, Left Arrow, or Right Arrow. To exit this toolbar, press Control -Option -Shift -Up Arrow.
+[next] actions available You are currently on a button, inside of a toolbar. To click this button, press Control -Option -Space. To Move previous and Remove from toolbar, press Control -Option -Command -Space first to bring up the action menu. To navigate items on this toolbar, press Control -Option, and then Up Arrow, Down Arrow, Left Arrow, or Right Arrow. To exit this toolbar, press Control -Option -Shift -Up Arrow. / Tab Overview button
 [next] Tab Overview button
 [h] Heading not found
 [rotor] Window Spots menu
@@ -61,31 +60,31 @@
 [esc] Closing Window Spots menu / Tab Overview button
 --- Item Chooser, typed: heading ---
 [chooser] actions available You are currently on a button, inside of a toolbar. To click this button, press Control -Option -Space. To Move previous and Remove from toolbar, press Control -Option -Command -Space first to bring up the action menu. To navigate items on this toolbar, press Control -Option, and then Up Arrow, Down Arrow, Left Arrow, or Right Arrow. To exit this toolbar, press Control -Option -Shift -Up Arrow. / Item Chooser menu
-[type] SNOW REMOVAL CONTRACT heading level 1 / SNOW REMOVAL CONTRACT heading level 1 / SNOW REMOVAL CONTRACT heading level 1 / SNOW REMOVAL CONTRACT heading level 1 / SNOW REMOVAL CONTRACT heading level 1 / SNOW REMOVAL CONTRACT heading level 1 / SNOW REMOVAL CONTRACT heading level 1
-[adown] SNOW REMOVAL CONTRACT heading level 1
+[type] RESOLUTION NO. 2027-01 SNOW REMOVAL CONTRACT heading level 1 / RESOLUTION NO. 2027-01 SNOW REMOVAL CONTRACT heading level 1 / RESOLUTION NO. 2027-01 SNOW REMOVAL CONTRACT heading level 1 / RESOLUTION NO. 2027-01 SNOW REMOVAL CONTRACT heading level 1 / RESOLUTION NO. 2027-01 SNOW REMOVAL CONTRACT heading level 1 / RESOLUTION NO. 2027-01 SNOW REMOVAL CONTRACT heading level 1 / RESOLUTION NO. 2027-01 SNOW REMOVAL CONTRACT heading level 1
+[adown] RESOLUTION NO. 2027-01 SNOW REMOVAL CONTRACT heading level 1
 [esc] Closing Item Chooser menu / Tab Overview button
 --- Item Chooser, typed: link ---
-[chooser] actions available You are currently on a button, inside of a toolbar. To click this button, press Control -Option -Space. To Move previous and Remove from toolbar, press Control -Option -Command -Space first to bring up the action menu. To navigate items on this toolbar, press Control -Option, and then Up Arrow, Down Arrow, Left Arrow, or Right Arrow. To exit this toolbar, press Control -Option -Shift -Up Arrow. / Item Chooser menu
-[type] RESOLUTION NO. 2027-01 / Add page to Reading List button / Loading more items… / No items in Item Chooser menu / Loading more items… / No items in Item Chooser menu
+[chooser] Item Chooser menu / actions available You are currently on a button, inside of a toolbar. To click this button, press Control -Option -Space. To Move previous and Remove from toolbar, press Control -Option -Command -Space first to bring up the action menu. To navigate items on this toolbar, press Control -Option, and then Up Arrow, Down Arrow, Left Arrow, or Right Arrow. To exit this toolbar, press Control -Option -Shift -Up Arrow.
+[type] RESOLUTION NO. 2027-01 SNOW REMOVAL CONTRACT heading level 1 / Add page to Reading List button / Loading more items… / No items in Item Chooser menu / Loading more items… / No items in Item Chooser menu
 [adown] No items in Item Chooser menu
 [esc] Closing Item Chooser menu / Tab Overview button
 --- Item Chooser, typed: table ---
-[chooser] Item Chooser menu / actions available You are currently on a button, inside of a toolbar. To click this button, press Control -Option -Space. To Move previous and Remove from toolbar, press Control -Option -Command -Space first to bring up the action menu. To navigate items on this toolbar, press Control -Option, and then Up Arrow, Down Arrow, Left Arrow, or Right Arrow. To exit this toolbar, press Control -Option -Shift -Up Arrow.
-[type] RESOLUTION NO. 2027-01 / Tab Group picker menu button / Tab Group picker menu button / Loading more items… / No items in Item Chooser menu / Loading more items… / No items in Item Chooser menu
+[chooser] actions available You are currently on a button, inside of a toolbar. To click this button, press Control -Option -Space. To Move previous and Remove from toolbar, press Control -Option -Command -Space first to bring up the action menu. To navigate items on this toolbar, press Control -Option, and then Up Arrow, Down Arrow, Left Arrow, or Right Arrow. To exit this toolbar, press Control -Option -Shift -Up Arrow. / Item Chooser menu
+[type] RESOLUTION NO. 2027-01 SNOW REMOVAL CONTRACT heading level 1 / Tab Group picker menu button / Tab Group picker menu button / Loading more items… / No items in Item Chooser menu / Loading more items… / No items in Item Chooser menu
 [adown] No items in Item Chooser menu
 [esc] Closing Item Chooser menu / Tab Overview button
 --- Item Chooser, typed: image ---
-[chooser] Item Chooser menu / actions available You are currently on a button, inside of a toolbar. To click this button, press Control -Option -Space. To Move previous and Remove from toolbar, press Control -Option -Command -Space first to bring up the action menu. To navigate items on this toolbar, press Control -Option, and then Up Arrow, Down Arrow, Left Arrow, or Right Arrow. To exit this toolbar, press Control -Option -Shift -Up Arrow.
-[type] RESOLUTION NO. 2027-01 / image / image / image / image
+[chooser] actions available You are currently on a button, inside of a toolbar. To click this button, press Control -Option -Space. To Move previous and Remove from toolbar, press Control -Option -Command -Space first to bring up the action menu. To navigate items on this toolbar, press Control -Option, and then Up Arrow, Down Arrow, Left Arrow, or Right Arrow. To exit this toolbar, press Control -Option -Shift -Up Arrow. / Item Chooser menu
+[type] RESOLUTION NO. 2027-01 SNOW REMOVAL CONTRACT heading level 1 / image / image / image / image
 [adown] image
 [esc] Closing Item Chooser menu / Tab Overview button
 (next heading, next link and next picture: not pressed)
 === table moves ===
 [open] Safari UntitledSearch or enter website name window smart search field edit text has alternate items
 [next] Reload this page button
-[next] Share button / actions available You are currently on a button, inside of a toolbar. To click this button, press Control -Option -Space. To Move previous, Move next, and Remove from toolbar, press Control -Option -Command -Space first to bring up the action menu. To navigate items on this toolbar, press Control -Option, and then Up Arrow, Down Arrow, Left Arrow, or Right Arrow. To exit this toolbar, press Control -Option -Shift -Up Arrow.
-[next] New Tab button
-[next] Tab Overview button
+[next] Share button
+[next] actions available You are currently on a button, inside of a toolbar. To click this button, press Control -Option -Space. To Move previous, Move next, and Remove from toolbar, press Control -Option -Command -Space first to bring up the action menu. To navigate items on this toolbar, press Control -Option, and then Up Arrow, Down Arrow, Left Arrow, or Right Arrow. To exit this toolbar, press Control -Option -Shift -Up Arrow. / New Tab button
+[next] actions available You are currently on a button, inside of a toolbar. To click this button, press Control -Option -Space. To Move previous, Move next, and Remove from toolbar, press Control -Option -Command -Space first to bring up the action menu. To navigate items on this toolbar, press Control -Option, and then Up Arrow, Down Arrow, Left Arrow, or Right Arrow. To exit this toolbar, press Control -Option -Shift -Up Arrow. / Tab Overview button
 [next] actions available You are currently on a button, inside of a toolbar. To click this button, press Control -Option -Space. To Move previous and Remove from toolbar, press Control -Option -Command -Space first to bring up the action menu. To navigate items on this toolbar, press Control -Option, and then Up Arrow, Down Arrow, Left Arrow, or Right Arrow. To exit this toolbar, press Control -Option -Shift -Up Arrow. / Tab Overview button
 [next] Tab Overview button
 --- table 1 ---
@@ -95,7 +94,7 @@
 
 ##### Chrome
 === full read-through ===
-[open] Google Chrome for Testing resolution.pdf - Google Chrome for Testing window web content has keyboard focus
+[wait] Google Chrome for Testing resolution.pdf - Google Chrome for Testing window web content has keyboard focus / frame 0
 [h] heading level 3 RESOLUTION NO. 2027-01 SNOW REMOVAL CONTRACT
 [prev] Page 1 region
 [prev] end of banner
@@ -108,16 +107,15 @@
 [next] end of banner
 [next] Page 1 region
 [next] heading level 3 RESOLUTION NO. 2027-01 SNOW REMOVAL CONTRACT
-[next] WHEREAS the city plows its streets; NOW, THEREFORE, the contract is approved.
-[next] Mayor: Attested City Clerk:
+[next] WHEREAS the city plows its streets; NOW, THEREFORE, the contract is approved. Mayor (signature): Attested City Clerk (signature):
 [next] Page 1
 [next] end of Page 1 region
 [next] end of PDF document containing 1 page group
 === title: window chooser ===
-[open] Google Chrome for Testing resolution.pdf - Google Chrome for Testing window web content has keyboard focus
+[open] Google Chrome for Testing resolution.pdf - Google Chrome for Testing window frame has keyboard focus / Finished loading PDF Finished loading PDF Finished loading PDF
 [windows] RESOLUTION NO. 2027-01 — Snow removal contract - Google Chrome for Testing window 1 window 1 system dialog
 === rotor lists ===
-[open] Google Chrome for Testing resolution.pdf - Google Chrome for Testing window web content has keyboard focus / Finished loading PDF Finished loading PDF Finished loading PDF
+[open] Google Chrome for Testing resolution.pdf - Google Chrome for Testing window frame has keyboard focus / Finished loading PDF Finished loading PDF Finished loading PDF
 [h] heading level 3 RESOLUTION NO. 2027-01 SNOW REMOVAL CONTRACT
 [rotor] Headings menu
 [adown] 3: RESOLUTION NO. 2027-01 SNOW REMOVAL CONTRACT

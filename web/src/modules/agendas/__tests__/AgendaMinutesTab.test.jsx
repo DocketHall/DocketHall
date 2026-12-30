@@ -321,6 +321,20 @@ describe('votes and unsaved notes', () => {
       expect(sent('PATCH')).toHaveLength(1);
     });
 
+    it.each([
+      ['the attendance', 'PATCH /api/agendas/10', () => screen.getByLabelText(/^Attendance/)],
+      ['an item', 'PATCH /api/agendas/10/items/1', () => within(card('1. Item 1')).getByLabelText('Minutes / Discussion Notes')],
+    ])('says that %s was refused, and leaves the clerk where they type', async (_name, address, field) => {
+      routes[address] = () => { throw new Error('Too long'); };
+      await show();
+      field().focus();
+      fireEvent.change(field(), { target: { value: 'Present: Lee' } });
+      await pause();
+      expect(await screen.findByRole('alert')).toHaveTextContent('Too long');
+      await pause();
+      expect(field()).toHaveFocus();
+    });
+
     it('leaves approved minutes alone until a button is pressed', async () => {
       agenda.minutes_status = 'approved';
       await show();

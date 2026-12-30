@@ -41,7 +41,7 @@ export default function PacketStage({ agenda, categories, me = null, setAgenda, 
     <>
       {final ? (
         <div className="card gap-below">
-          <h2 className="flush-top gap-below-sm">Published</h2>
+          <h2 id="agenda-published" className="flush-top gap-below-sm">Published</h2>
           <p className="flush-top">Residents can read this agenda on the city&rsquo;s website.</p>
           <a className="btn" href={packet} target="_blank" rel="noreferrer">Full Packet PDF<span className="sr-only"> (opens in new tab)</span></a>
         </div>

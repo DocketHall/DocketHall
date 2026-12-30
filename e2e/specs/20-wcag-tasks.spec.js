@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { prepare } from '../a11y/checks.js';
 import { saveEvidence } from '../a11y/evidence.js';
+import { FORM_TASKS } from '../a11y/formTasks.js';
 import { comparePages, GOOD_PAGES, PAGE_FAULTS, TASKS } from '../a11y/tasks.js';
 import { loginAsAdmin } from '../fixtures/auth.js';
 
@@ -11,7 +12,7 @@ test.describe('WCAG checks on whole tasks', () => {
     if (as === 'staff') await loginAsAdmin(page);
   };
 
-  for (const { id, as, criteria, run, faults } of TASKS) {
+  for (const { id, as, criteria, run, faults } of [...TASKS, ...FORM_TASKS]) {
     test(id, async ({ page }) => {
       test.setTimeout(300_000);  // one of them opens every staff page in turn, which takes a busy computer minutes
       await start(page, as);

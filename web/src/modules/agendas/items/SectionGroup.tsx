@@ -17,6 +17,7 @@
 
 import React from 'react';
 import { api } from '../../../core/api.js';
+import { isAgendaFinalized } from '../backlog/agendaRules.js';
 import ItemCard from './ItemCard.jsx';
 import SectionHeader from './SectionHeader.jsx';
 import type { ComponentProps, Dispatch, SetStateAction } from 'react';
@@ -49,34 +50,35 @@ export default function SectionGroup({
   const secKey = group.section ? `${agenda.id}:${group.section}` : '';
   const isSecCollapsed = !!(secKey && collapsedSections.has(secKey));
   const grpId = `sec-group-${gIdx}`;
+  const final = isAgendaFinalized(agenda);
   return (
     <div
       id={grpId}
       className={`section-group${secOverIdx?.idx === gIdx ? (secOverIdx.pos === 'top' ? ' drag-over-top' : ' drag-over-bottom') : ''}`}
-      onDragStart={(e) => {
+      onDragStart={final ? undefined : (e) => {
         if (dragItemRef.current !== null || dragDocRef.current !== null) return;
         dragSectionRef.current = gIdx;
         e.dataTransfer.effectAllowed = 'move';
         e.dataTransfer.setData('text/plain', `section:${gIdx}`);
         document.getElementById(grpId)?.classList.add('dragging');
       }}
-      onDragEnd={() => {
+      onDragEnd={final ? undefined : () => {
         const el = document.getElementById(grpId);
         if (el) { el.draggable = false; el.classList.remove('dragging'); }
         dragSectionRef.current = null;
         setSecOverIdx(null);
       }}
-      onDragOver={(e) => {
+      onDragOver={final ? undefined : (e) => {
         if (dragSectionRef.current === null || dragSectionRef.current === gIdx) return;
         e.preventDefault();
         e.dataTransfer.dropEffect = 'move';
         const rect = e.currentTarget.getBoundingClientRect();
         setSecOverIdx({ idx: gIdx, pos: e.clientY - rect.top < rect.height / 2 ? 'top' : 'bottom' });
       }}
-      onDragLeave={(e) => {
+      onDragLeave={final ? undefined : (e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node) && secOverIdx?.idx === gIdx) setSecOverIdx(null);
       }}
-      onDrop={async (e) => {
+      onDrop={final ? undefined : async (e) => {
         if (dragSectionRef.current === null || dragSectionRef.current === gIdx) return;
         e.preventDefault();
         e.stopPropagation();

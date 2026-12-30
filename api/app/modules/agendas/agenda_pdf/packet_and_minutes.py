@@ -28,7 +28,7 @@ from ..vote_rules import roll_call_words
 logger = logging.getLogger(__name__)
 # Raise this whenever a packet template or converter changes, so stored finalized packets are rendered again.
 # Approved minutes are deliberately left out of it (see _agenda_pdf_cache_key).
-PDF_RENDERER_VERSION = 28  # harmless: any new number has the stored packets drawn again
+PDF_RENDERER_VERSION = 29  # harmless: any new number has the stored packets drawn again
 # Roughly 1500 pages of text; later attachments are listed with a note instead of being copied in.
 _MAX_PACKET_HTML_CHARS = 4_000_000
 _DATA_URI_RE = re.compile(r'data:[^"]+')

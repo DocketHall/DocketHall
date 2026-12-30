@@ -1,0 +1,129 @@
+##### Preview
+=== full read-through ===
+[open] Preview agenda underscore packet underscore with underscore inline underscore documents.pdf – Page 1 of 5 window document group has keyboard focus
+[h] heading level 1 City Council Regular Meeting
+[prev] Exampleville — City Council
+--- from the top ---
+[next] heading level 1 City Council Regular Meeting
+[next] Date:
+[next] 1 Mar 2027
+[next] Time:
+[next] 6:30 PM
+[next] Finalized:
+[next] 20 Feb 2027
+[next] heading level 2 Table of Contents
+[next] heading level 3 NEW BUSINESS
+[next] level 1 link 1. Variance request
+[next] (page 2)
+[next] level 1 link 1.1 Approving the Lake Street variance [ PDF]
+[next] (page 3)
+[next] level 1 link 1.2 Setbacks on Lake Street [ PDF]
+[next] (page 4)
+[next] level 1 link 1.3 Neighbor survey [ PDF]
+[next] (page 5)
+[next] Page 2 Exampleville — City Council — New Business — AGENDA ITEM 1
+[next] heading level 2 1. Variance request
+[next] Lake Street variance.
+[next] Presenter:
+[next] Planner
+[next] Recommended Motion:
+[next] Approve.
+[next] Fiscal Impact:
+[next] None
+[next] Page 3 heading level 3 1.1 Approving the Lake Street variance
+[next] heading level 4 RESOLUTION NO. 2027-01 APPROVING THE LAKE STREET VARIANCE
+[next] WHEREAS the owner asked for a smaller setback; and
+[next] WHEREAS the neighbors were told by mail;
+[next] NOW, THEREFORE, BE IT RESOLVED that the variance is approved.
+[next] Mayor (signature):
+[next] Attested
+[next] City Clerk (signature):
+[next] Page 4 heading level 3 1.2 Setbacks on Lake Street
+[next] heading level 4 ORDINANCE NO. 2027-02 SETBACKS ON LAKE STREET
+[next] The City Council ordains:
+[next] heading level 5 Section 1. Setback.
+[next] The setback on Lake Street is 12 feet.
+[next] heading level 5 Section 2. Effective date.
+[next] This ordinance takes effect 30 days after it is published.
+[next] Mayor (signature):
+[next] Attested
+[next] City Clerk (signature):
+[next] Page 5 heading level 3 1.3 Neighbor survey
+[next] This attachment is a separate file and is not copied into this packet (PDF, 1 page).
+[next] link Open Neighbor survey (PDF, 1 page)
+[next] https://oakridge.example.gov/api/agendas/public/7/documents/3/file
+[next] Accessible web version:
+[next] heading level 4 Neighbor survey
+[next] Most neighbors agree.
+[next] heading level 5 Answers
+[next] table No selection.
+[in] In table No selection. Answer column 1, row 1
+[next] Neighbors column 2, row 1
+[next] AnswerFor
+[next] Neighbors9
+[next] AnswerAgainst
+[next] Neighbors2
+[next] 2 column 2, row 3
+[out] Out of table
+[next] table No selection.
+=== title: window chooser ===
+[open] Preview agenda underscore packet underscore with underscore inline underscore documents.pdf – Page 1 of 5 window document group has keyboard focus
+[windows] agenda underscore packet underscore with underscore inline underscore documents.pdf – Page 1 of 5 window 1 window 1 system dialog
+=== rotor lists ===
+[open] Preview agenda underscore packet underscore with underscore inline underscore documents.pdf – Page 1 of 5 window document group has keyboard focus
+[h] heading level 1 City Council Regular Meeting
+[rotor] Heading menu / On item 1: City Council Regular Meeting
+[adown] 2: Table of Contents
+[adown] 3: NEW BUSINESS
+[adown] 2: 1. Variance request
+[adown] 3: 1.1 Approving the Lake Street variance
+[adown] 4: RESOLUTION NO. 2027-01 APPROVING THE LAKE STREET VARIANCE
+[adown] 3: 1.2 Setbacks on Lake Street
+[adown] 4: ORDINANCE NO. 2027-02 SETBACKS ON LAKE STREET
+[adown] 5: Section 1. Setback.
+[adown] 5: Section 2. Effective date.
+[adown] 3: 1.3 Neighbor survey
+[adown] 4: Neighbor survey
+[adown] 5: Answers
+[aright] Link menu / On item 1. Variance request
+[adown] 1.1 Approving the Lake Street variance [ PDF]
+[adown] 1.2 Setbacks on Lake Street [ PDF]
+[adown] 1.3 Neighbor survey [ PDF]
+[adown] Open Neighbor survey (PDF, 1 page)
+[aright] Image menu / No items in Image menu
+[aright] Table menu / On item on page 4
+[adown] on page 4
+[aright] Text Field menu / No items in Text Field menu
+[aright] Window Spots menu
+[aright] Content Chooser menu / No items in Content Chooser menu
+[aright] Heading menu / On item 1: City Council Regular Meeting
+(rotor menus offered: Heading menu, Link menu, Image menu, Table menu, Text Field menu, Window Spots menu, Content Chooser menu)
+[esc] Closing Heading menu / heading level 1 City Council Regular Meeting
+=== table moves ===
+[open] Preview agenda underscore packet underscore with underscore inline underscore documents.pdf – Page 1 of 5 window document group has keyboard focus
+--- table 1 ---
+[t] Page 5 containing
+[in] In Page 5 containing heading level 3 1.3 Neighbor survey 9 items heading level 3 1.3 Neighbor survey
+(could not go into it)
+--- table 2 ---
+[t] table No selection.
+[in] In table No selection. Answer column 1, row 1
+[down] For
+[down] Against
+[down] Against column 1, row 3
+[next] Neighbors2
+[moveUp] For9
+[moveUp] Neighbors
+[moveUp] Neighbors column 2, row 1
+[next] AnswerFor
+[down] Against
+[down] Against column 1, row 3
+[prev] Neighbors9
+[prev] AnswerFor
+[prev] Neighbors column 2, row 1
+[moveUp] Neighbors column 2, row 1
+[out] Out of table
+--- table 3 ---
+[t] Last table table
+(no further table found)
+=== end ===

@@ -76,9 +76,12 @@ function visibleLabel(el: HTMLElement | null) {
  * is blamed), at the next attempt, and when somebody opens another tab or page. A plain string goes only
  * for the last reason, since the same string set again would not be seen as a new answer.
  *
- * `error` is an ApiError, Error or string; `fields` maps API field names to element ids.
+ * `error` is an ApiError, Error or string; `fields` maps API field names to element ids. Set `takeFocus` to false for
+ * what was sent without a press, such as an autosave: the person may be typing. The message is still announced.
  */
-export default function FormError({ error, fields }: { error?: unknown; fields?: Record<string, string> }) {
+export default function FormError({ error, fields, takeFocus = true }: {
+  error?: unknown; fields?: Record<string, string>; takeFocus?: boolean;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const id = useId();
   const thrown = error as Thrown; // whatever was caught: every property is checked before use
@@ -162,7 +165,7 @@ export default function FormError({ error, fields }: { error?: unknown; fields?:
     };
   }, [error, id, hidden]);
   useEffect(() => {
-    if (!error || !ref.current) return undefined;
+    if (!error || !takeFocus || !ref.current) return undefined;
     // When the message and the focus come together, VoiceOver sometimes drops the message.
     const before = document.activeElement;
     const timer = setTimeout(() => {
@@ -170,7 +173,7 @@ export default function FormError({ error, fields }: { error?: unknown; fields?:
       if (document.activeElement === before || document.activeElement === document.body) focusRef.current?.focus();
     }, FOCUS_DELAY);
     return () => clearTimeout(timer);
-  }, [error, id]);
+  }, [error, id, takeFocus]);
 
   if (!message) return null;
   if (!lines.length) {

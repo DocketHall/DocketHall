@@ -334,6 +334,15 @@ describe('running an agenda from its page', () => {
       expect(sentBodies(mockApi, 'PATCH', PAGE)).toEqual([{ status: 'Finalized Agendas' }]);
     });
 
+    it('takes the focus to what was published, since the button is gone', async () => {
+      acceptChanges();
+      await open('contents');
+      await screen.findByText(/Nothing is missing/);
+      button('Publish Agenda').focus();
+      fireEvent.click(button('Publish Agenda'));
+      await waitFor(() => expect(screen.getByRole('heading', { name: 'Published' })).toHaveFocus());
+    });
+
     it('shows why the server refused', async () => {
       routes[`PATCH ${PAGE}`] = new ApiError('Add an image description before publishing: item 1 "Map"', 400);
       await publish();
