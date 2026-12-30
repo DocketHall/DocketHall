@@ -30,7 +30,7 @@ To add or remove items or files (administrator):
 
 1. Open the meeting, choose **In-Progress Agendas** in the category list at the top and select **Save** beside it. Confirm the warning.
 2. Make your changes.
-3. Choose **Finalized Agendas** again and select **Finalize**.
+3. Choose **Finalized Agendas** in the category list, select **Save** beside it, then select **Finalize**.
 
 To withdraw the agenda for a cancelled meeting (administrator):
 
@@ -40,8 +40,8 @@ To withdraw the agenda for a cancelled meeting (administrator):
 ## What happens next
 
 - A correction made while the agenda is public marks it **Amended**. The **Status Log** records changes. Subscribers are not emailed about a correction.
-- Withdrawing removes the agenda from the public list. Subscribers are emailed that it was withdrawn, unless the meeting's day has passed. The email does not say that the meeting is cancelled. Emails already sent are not recalled.
-- Finalizing again publishes it again and sends the publication emails again. The **Amended** mark from earlier changes is cleared, so say in the title or a notice what changed.
+- Withdrawing the agenda, or reopening it to change its items, removes it from the public list. Subscribers are emailed that it was withdrawn, unless the meeting's day has passed. The email does not say that the meeting is cancelled. Emails already sent are not recalled.
+- Finalizing again publishes it again. Subscribers are not emailed a second time. The staff addresses set up for this notice are. The **Amended** mark from earlier changes is cleared, so say in the title or a notice what changed.
 
 ## How to undo it
 

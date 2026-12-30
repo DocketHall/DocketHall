@@ -31,7 +31,7 @@ You see your place in the speaker queue. It is the number beside your name in th
 
 ## How to undo it
 
-You cannot remove your sign-up or comment yourself. Contact the City Clerk.
+Until you are called to speak, you can cancel your sign-up with the link in your email, or with **Cancel My Sign-Up** while the page is still open. You cannot remove a written comment yourself. Contact the City Clerk.
 
 ## If something goes wrong
 

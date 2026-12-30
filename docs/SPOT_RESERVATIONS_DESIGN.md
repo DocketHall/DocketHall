@@ -123,7 +123,7 @@ venues with many hundreds of seats.
 
 ## Code layout
 
-- Part of the Calendar & Rentals module, behind its own feature switch.
+- A module of its own (`spots`), given to particular cities. It uses the calendar's permission, `calendar.manage`.
 - New tables. `reservable_facilities` and `facility_reservations` are unchanged.
 - Tables are added to the module's backup list.
 - Payments gain a `spot_order` item type.

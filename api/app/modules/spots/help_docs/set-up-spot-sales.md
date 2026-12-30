@@ -12,7 +12,7 @@ Draw a map of numbered spots, such as storage racks or seats, and put them on sa
 
 ## Who can do this
 
-Staff with the **Manage City Calendar, Events & Reservations** permission. The **Pick-a-Spot Reservations** module must be turned on under [**Manage Modules**](/app/modules).
+Staff with the **Manage City Calendar, Events & Reservations** permission. The **Pick-a-Spot Reservations** module must be turned on under [**Manage Modules**](/app/modules). Not every city has this module. If it is not listed there, ask whoever runs your server.
 
 ## Before you start
 
@@ -27,7 +27,7 @@ Staff with the **Manage City Calendar, Events & Reservations** permission. The *
 4. Check the diagram. Select a spot to block it from sale.
 5. Choose **Shown to the public**. If each spot needs a permit, choose it under **Issue this permit with each spot**. Only staff who also have the **Review Permits & Manage Permit Catalog** permission can choose or change it, because every sale then issues that permit without a review. Other staff can sell spots on the map.
 6. Select **Seasons & Sales**. Fill in **Name**, **Sales open**, **Sales close**, **Starts**, **Ends** and **Price per spot ($)**.
-7. Set **Hold while filling in (minutes)**. Buyers can ask for the same time again, up to two hours in all. Set **Days to pay by check or in person** above 0 to allow paying later.
+7. Set **Hold while filling in (minutes)**. Buyers can ask for the same time again, up to two hours in all. Set **Days to pay by check or in person** above 0 to allow paying later. Then write **Where and how to pay later (shown to the buyer)**. It also goes in the email that asks for payment. If you leave it empty, buyers are told to contact City Hall and give their reference number.
 8. To sell only to residents, check **Residents only**. Online buyers then sign in and need an address that the city has verified. [Turn that on first](verify-resident-addresses.md). To share spots out, set **Most spots for one household**. It counts everyone at the same address. Asking for a document or an address alone does not keep others out: anyone can type an address from another city and reserve before you see the proof.
 9. Check the maps on sale, add any questions and agreement text, check **Turned on** and select **Save**.
 10. In the sale's ⋯ menu, select **View page** or **Copy link** to check or share the sale page.

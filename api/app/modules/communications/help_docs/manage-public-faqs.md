@@ -37,7 +37,7 @@ Edit the question and clear **Visible on Public Portal**, or select **Delete** o
 
 ## If something goes wrong
 
-- "Question is required": fill in the question.
+- "Question: This is required": fill in the question.
 - An FAQ does not show: check that it is visible.
 
 ## Related

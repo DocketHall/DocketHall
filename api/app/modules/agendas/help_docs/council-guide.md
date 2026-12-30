@@ -13,9 +13,9 @@ Read the packet for a meeting, and ask for an item to be put on an agenda.
 
 1. Open [**Finalized Agendas**](/app/finalized-agendas) in the left menu.
 2. Choose what you need for the meeting:
-   - **Summary** is a short overview of the items.
-   - **Full Packet** is the whole packet in one PDF.
-   - **Download** saves the packet so you can read it offline.
+   - **Summary** is a short overview of the items. It is not shown when the city uploaded its own packet.
+   - **Full Packet** is the agenda with its items and supporting papers. An attached PDF can be a link in it, which opens as a file of its own.
+   - **Download** saves the packet so you can read it offline. Save any linked PDFs too.
    - **Minutes** opens the meeting minutes. A draft is labeled as one.
 
 ## Propose an agenda item

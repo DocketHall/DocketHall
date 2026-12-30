@@ -38,7 +38,7 @@ Edit the seat and clear **Visible on Public Portal**, or select **Delete** on it
 
 ## If something goes wrong
 
-- "Board / Commission name is required": fill in the name.
+- "Board / Commission: This is required": fill in the name.
 - "Enter the member's name, or mark the seat as vacant": every seat needs one or the other.
 - A member still shows after leaving: edit the seat and check **Vacant Seat (Seeking Applicants)**.
 

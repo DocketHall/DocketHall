@@ -22,9 +22,9 @@ The agenda must be finalized. Agendas still being prepared are not shown here.
 
 1. Open [**Finalized Agendas**](/app/finalized-agendas).
 2. Find the meeting. You can use **Search** or **Governing Body**.
-3. Select **Summary** for a short overview of the items.
-4. Select **Full Packet** for everything in one PDF.
-5. Select **Download** to save the packet and read it offline.
+3. Select **Summary** for a short overview of the items. It is not shown when the city uploaded its own packet.
+4. Select **Full Packet** for the agenda with its items and supporting papers. An attached PDF can be a link in it, which opens as a file of its own.
+5. Select **Download** to save the packet and read it offline. Save any linked PDFs too.
 6. Select **Minutes** for the minutes. **Minutes (Draft)** means they are not approved yet.
 7. If there is a recording, select **Watch Video** or **Listen Audio**.
 

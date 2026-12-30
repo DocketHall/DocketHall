@@ -23,7 +23,7 @@ Staff with permission to manage the city code.
 
 1. Open [**City Code Editor**](/app/codification-admin) and select **Bulk Import & Codify Studio**.
 2. Choose a **Target Chapter**, or leave it on automatic detection.
-3. Leave **Publish immediately** and **Overwrite existing** unchecked, as they are at first, so you can review before anything changes. Check **OCR fallback** for scanned pages.
+3. Leave **Publish immediately** and **Overwrite existing** unchecked, as they are at first, so you can review before anything changes. Leave **OCR fallback** checked, so that scanned pages are read too.
 4. For files, stay on **Upload PDFs / Folder / .zip**. Use **Select PDF / .zip Files** or **Select Folder**, then **Analyze & Preview Tree**.
 5. For a website, select **Crawl Website / Bulk URLs**, enter the address and select **Scan Webpage for PDFs**. Choose the links, then select **Analyze Selected**.
 6. In the preview, correct section numbers and titles. Use **Flatten into 1 Doc** or **Remove** where the split is wrong.
@@ -38,7 +38,7 @@ Staff with permission to manage the city code.
 
 - New sections are saved as drafts, unless you chose to publish immediately.
 - Check **Overwrite existing** only when you mean to replace sections you already have. Sections that are already public are left unchanged when you import drafts, and the result lists them.
-- An import that overwrites or publishes asks you first, once for all your files.
+- An import that overwrites or publishes asks you first, once for all your files. Subscribers are not emailed about an import.
 
 - The number and title come from the heading in the PDF. The file name is used only when the PDF has no clear section heading.
 - When new text replaces old text and the new PDF cannot be attached, the old PDF is removed. Residents then download a PDF made from the new text. If the text is the same, the old PDF stays.

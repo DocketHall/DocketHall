@@ -40,13 +40,13 @@ Have your fee schedule, the documents you require and your review order ready. U
 - Active categories and items appear to applicants.
 - With **Days to Decide**, each application shows its deadline and staff are warned before it. A change here also moves the deadline of applications that still wait for a decision, and you are asked first. A permit with its own number of days keeps it.
 - New submissions get the review steps and any upfront fee you set up.
-- With **By Project Value**, the applicant must give a project value. They are billed the bracket fee for it, a state surcharge if the category has one and, when the item needs **Plans**, a 65% plan review fee. An item with its own plain amount, or **Charged on submission ($)**, is billed that instead. Correcting the value before approval works the fee out again, unless staff have adjusted or waived it.
+- With **By Project Value**, the applicant must give a project value. They are billed the bracket fee for it, a state surcharge if the category has one and, when the item needs **Plans**, a 65% plan review fee. An item with its own plain amount, or **Charged on submission ($)**, is billed that instead. Correcting the value before approval works the fee out again, unless staff have adjusted or waived it. When the applicant corrects the value, a fee that staff worked out is kept too: see [Record permit payments, fees and escrow](permit-payments-and-fees.md).
 - The state surcharge of a **By Project Value** permit is the value times **Default Surcharge Rate**, and at least the category's **State Surcharge ($)**. The rate is under **Configure** in the inspector's report; see [Permit reports and revenue](permit-reports.md). Set it to 0 if your state charges a flat amount. If your state charges a lower rate on part of a large project, correct the amount under **Fees & Escrow**.
 - With **Fixed Instant** and **Auto-issue on payment**, a paid application can be issued with no one touching it. It is held for staff when something else blocks issuance, such as an unfinished review step you set up or a required document that is missing. The payment is recorded, the applicant is emailed about missing documents, and staff issue the permit once they arrive.
 
 ## How to undo it
 
-Edit the category or item again. **Remove Category** and **Delete** take entries out of the catalog; if the app refuses, it says why. Removed entries cannot be brought back, so you would add them again. **Reset to Default** replaces the review steps, and **Load Variance Template** replaces the custom questions.
+Edit the category or item again. **Remove Category** and **Delete** take entries out of the catalog, a category with all its items. You are asked first. Permits already applied for stay, but cannot be renewed. Removed entries cannot be brought back, so you would add them again. **Reset to Default** replaces the review steps, and **Load Variance Template** replaces the custom questions.
 
 ## If something goes wrong
 

@@ -23,7 +23,7 @@ Nothing to do.
 1. Go to [Agendas & Minutes](/agendas). Upcoming meetings come first, with the next one named.
 2. For earlier ones, select **Show past meetings**.
 3. Narrow the list by board, year or search words.
-4. Select **Summary** or **Full Packet** to read the agenda, or **Download Packet** to save it. The size is shown once it is known.
+4. Select **Summary** or **Full Packet** to read the agenda, or **Download Packet** to save it. The size is shown once it is known. An attached PDF can be a link in the packet, which opens as a file of its own.
 5. Select **Minutes**, where shown, to read what happened.
 6. Select **Watch Video** or **Listen Audio**, where shown.
 7. Select **Items & Comments** to see the items and public comments.
@@ -41,6 +41,7 @@ Nothing to undo.
 ## If something goes wrong
 
 - "No finalized agendas are currently published.": clear the filters, or check back later.
+- No **Summary** link: the city uploaded its own packet. Select **Full Packet**.
 - No **Minutes** link: minutes show only after they are approved.
 - You need a different format: select **Request an accessible version**, choose the document, and give an email address or a phone number. Keep the request number shown beside the button.
 

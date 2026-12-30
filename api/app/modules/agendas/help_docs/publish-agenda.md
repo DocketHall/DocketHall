@@ -23,7 +23,7 @@ Staff with permission to manage agendas.
 
 1. Open [**Manage Agendas**](/app/agendas) and select the meeting.
 2. Select the **Packet & Publish** stage.
-3. Select **Full Packet PDF** and read it through. Check the order of items and that every attachment is there. An attached PDF stays a file of its own, so that people who use a screen reader can still read it: the packet has a page with a link to it, and includes any approved **Web version** inline. After publishing, this is what the public sees.
+3. Select **Full Packet PDF** and read it through. Check the order of items and that every attachment is there. An attached PDF stays a file of its own, so that people who use a screen reader can still read it: the packet has a page with a link to it, and includes any approved **Web version** inline. A document made from a template is shown in the packet itself. After publishing, this is what the public sees. To print everything, select **Print Full Packet PDF**: it puts the attached PDFs at the end of one file.
 4. Select **Check Accessibility** and fix what it reports.
 5. Select **Publish Agenda**. (You can also choose **Finalized Agendas** in the **Agenda Category** list at the top of the page and select **Save**.)
 6. Read the question and agree. It says how many subscribers are emailed. If the meeting is closer than your posting notice period, you must write why. The reason is kept in the agenda's log.
@@ -43,7 +43,7 @@ On the **Packet & Publish** stage, set **Publish At** and select **Schedule Publ
 
 ## How to undo it
 
-Only an administrator can do this. Choose another category, such as **In-Progress Agendas**, and agree to the question. The agenda leaves the public list, and unless the meeting's day has passed, subscribers are emailed that it was withdrawn. Emails that were already sent cannot be recalled, and people may have saved the packet. Publishing the agenda again emails nobody, so tell people another way what changed.
+Only an administrator can do this. Choose another category, such as **In-Progress Agendas**, and agree to the question. The agenda leaves the public list, and unless the meeting's day has passed, subscribers are emailed that it was withdrawn. Emails that were already sent cannot be recalled, and people may have saved the packet. Publishing the agenda again does not email subscribers, so tell people another way what changed.
 
 ## If something goes wrong
 
@@ -51,6 +51,7 @@ Only an administrator can do this. Choose another category, such as **In-Progres
 - The category list has no **Finalized Agendas**: your city uses different category names. They are listed under [**Agenda Preferences**](/app/preferences-agenda).
 - You are asked why there is less notice: check your city's posting rules before you go on.
 - The notification bell says "Packet Not Made": the packet could not be made after several tries. Attach long reports and photos as PDF files, then open **Full Packet PDF** again.
+- "Printable packet exceeds the size or page limit": the attached PDFs are too much for one file. Print them one at a time.
 - No emails arrive: an administrator can open [**Email & Integrations**](/app/integrations) and look at **Unsent Messages**.
 
 ## Related

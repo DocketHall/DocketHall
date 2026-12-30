@@ -39,7 +39,7 @@ Edit the entry and clear **Visible on Public Portal** to hide it. **Delete**, on
 
 ## If something goes wrong
 
-- "Website URL must be a valid http:// or https:// URL": include `https://`.
+- "Enter a web address that starts with https:// or http://": include `https://`.
 - No resources tab: the **Community Resources & Local Businesses** feature is off.
 - "Try Again" at the top: part of the page did not load. Retry before editing.
 

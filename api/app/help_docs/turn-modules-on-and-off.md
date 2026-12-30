@@ -28,7 +28,7 @@ Decide which programs you will run this year. You can add more later.
 
 ## What happens next
 
-The menus and the public website change to match. Some features start off in a new city, such as recreation programs and the public assistant.
+The menus and the public website change to match. Some features start off in a new city, such as recreation programs and the public assistant. Newsletters are experimental: you see that feature only if the person who runs the server turned on experimental features, and it also starts off.
 
 ## How to undo it
 

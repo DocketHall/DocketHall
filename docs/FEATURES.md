@@ -6,16 +6,16 @@ DocketHall pairs a **Public Services & Records Portal** with a modular **Staff &
 
 ---
 
-## 1. Public Municipal Portal (`/`, `/permits`, `/code`)
+## 1. Public Municipal Portal (`/`, `/permits`, `/codification`)
 
 Every public section and published record has a clean, bookmarkable URL:
 - **Public Services Overview (`/`)**: Global search, customizable welcome banner, urgent emergency alert bar, city blog feed preview, **Transparency Snapshot** bar, and **Public Email Alerts** (self-service citizen subscriptions with one-click unsubscribe links).
 - **Permits & Fees (`/permits`)**: Resident-friendly permit catalog with fees, required documents, permit status lookup, and one-click application launch.
-- **Standalone City Code (`/code`)**: Searchable chapters and nested sections with highlighted snippets, clickable cross-references (e.g. `§ 618.040`), section permalinks, per-section PDFs, and a **Full-Code Compiled PDF** with Table of Contents.
+- **City Code (`/codification`, also `/code`)**: Searchable chapters and nested sections with highlighted snippets, clickable cross-references (e.g. `§ 618.040`), section permalinks, per-section PDFs, and a **Full-Code Compiled PDF** with Table of Contents.
 
 ![Public Municipal Portal](screenshots/public-home.png)
 
-| Public Permits & Fees (`/permits`) | Searchable City Code (`/code`) |
+| Public Permits & Fees (`/permits`) | Searchable City Code (`/codification`) |
 | --- | --- |
 | ![Public Permits Portal](screenshots/public-permits.png) | ![City Code Viewer](screenshots/public-code.png) |
 
@@ -28,7 +28,7 @@ Built for city clerks to assemble packets quickly and satisfy open-meeting notic
 - **Multi-Format Packet Compilation**: Combine `.pdf`, `.docx`, `.xlsx`, `.pptx`, `.csv`, `.txt`, `.md`, `.png`, and `.jpg` attachments (or upload a pre-assembled single agenda PDF) with optional item cover sheets, continuous page numbers, and **Tagged PDF/UA accessibility** checks.
 - **Live Meeting Mode**: Step-by-step in-meeting view with a **Public Comment Speaker Timer** (`2m` / `3m` / `5m`), **Call to Order / Adjourn** timestamping, and live **Motion / Second / Roll-Call Voting** that compiles straight into Draft Minutes.
 - **Draft & Attested Minutes**: Generates watermarked `DRAFT` PDFs until marked **Approved**, which adds an **Official Clerk Attestation** & verification block.
-- **Todos, Backlog & Cloning**: Reusable **Agenda Templates**, agenda **Cloning**, **Todos & Backlog** (including recurring monthly/quarterly/annual items), and **Councilmember Item Submissions**.
+- **Backlog & Cloning**: Reusable **Agenda Templates**, agenda **Cloning**, **Submission Backlog** (including recurring monthly/quarterly/annual items), and **Councilmember Item Submissions**.
 
 | Agendas & Packet Management | Agenda Detail & Live Meeting Tools |
 | --- | --- |
@@ -57,7 +57,7 @@ End-to-end permitting without third-party add-ons:
 ## 4. Contractor Licensing & Compliance Programs (`licensing`)
 
 - **Contractor Registry**: Track contractor licenses, liability insurance, and surety bonds—flagging expired or non-compliant contractors on applications and blocking issuance until resolved.
-- **Recurring Compliance Programs**: Manage Rental, Short-Term Rental (STR), Fire, and Backflow inspection programs with automated 30-day renewal reminders and generated Compliance Certificates.
+- **Recurring Compliance Programs**: Manage Rental, Short-Term Rental (STR), Fire, and Backflow inspection programs, with renewal bills made and emailed automatically 60 days ahead, reminders that staff can send for inspections due within 30 days, and generated Compliance Certificates.
 
 | Contractor Licensing | Compliance Programs |
 | --- | --- |
@@ -70,9 +70,12 @@ End-to-end permitting without third-party add-ons:
 - **City Code (`codification`)**: Chapter & section tree editor, bulk import & codify studio (PDF/URL/sync), full revision history, and compiled Full-Code PDF generation.
 - **Public Records & FOIA (`records`)**: Searchable repository for contracts, resolutions, ordinances, and agreements (including direct promotion from finalized agenda items), expiration/renewal alerts, and a **FOIA / Data Requests** workflow.
 - **Complaints, 311 & Work Orders (`complaints`)**: Anonymous, resident, and staff oral complaint intake, confidential complainant data isolation, investigation workbench, reinspection & Notice of Violation (NOV) deadline queue, and 311 Public Works work orders.
-- **Calendar & Facility Reservations (`calendar`)**: Municipal meeting/event calendar, facility catalog, online reservation requests, and `.ics` calendar feeds.
+- **City Calendar (`calendar`)**: Municipal meeting and event calendar with `.ics` calendar feeds.
+- **Reservations & Rentals (`reservations`)**: Facility catalog, online reservation requests, and recreation programs with registration and waitlists.
+- **Photo Gallery (`gallery`)**: Public photo albums.
+- **Ask City Hall (`ai_assistant`)**: AI assistant for residents and staff. A person confirms every change it proposes.
 - **Pick-a-Spot Reservations** (a module given to [particular cities](SELF_HOSTING.md#modules-made-for-one-city)): Residents choose numbered spots from a diagram (storage racks, pavilions, seats), pay online or by check, and get a permit when the map calls for one.
-- **Communications Suite (`communications` — `blog`, `notices`, `pages`, `forms`, `directory`)**: City Blog with RSS (`/api/blog/rss.xml`), Public Notices/Bids/Jobs, Custom Pages & Quick Links, Dynamic Forms & Opinion Polls, and City Directory & FAQs.
+- **Website & Communications (`communications`)**: City Blog with RSS (`/api/blog/rss.xml`), Public Notices/Bids/Jobs, Custom Pages & Quick Links, Dynamic Forms & Opinion Polls, and City Directory & FAQs.
 - **Utility Billing (`utilities`) & Municipal Citations (`citations`)**: Manage water/sewer/trash bills, municipal code/parking citations, online payments, and hearing/contest requests.
 
 | Utility & Citation Billing | Mobile-Responsive Workspace |

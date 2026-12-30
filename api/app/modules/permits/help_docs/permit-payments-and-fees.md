@@ -22,8 +22,8 @@ Have the amount and the check or receipt number. A denied, closed, revoked, with
 
 1. Open [**Permit Review Queue**](/app/permits-review), select **Manage** and open **Fees & Escrow**.
 2. To charge from project value or floor area, fill in the calculator and select **Calculate & Add to Ledger**. It replaces the fees already worked out from the value, after listing them and asking you to confirm. **Plan Review %** starts at 0 when the permit asks for no plans.
-3. **Record Payment** beside **Next step** opens this tab with **Entry Type** already on **Payment Received** and the balance due in **Amount ($)**. If the payment was all the permit was waiting for, the message says that the permit was issued. To add one line, choose **Entry Type**, enter a **Description** and an **Amount ($)**, add **Method** and **Ref / Check #**, and select **+ Add Fee / Entry**. The types are:
-   - **Fee Assessed**: a new charge.
+3. **Record Payment** beside **Next step** opens this tab with **Entry Type** already on **Payment Received** and the balance due in **Amount ($)**. If the payment was all the permit was waiting for, the message says that the permit was issued. To add one line, choose **Entry Type**, enter a **Description** and an **Amount ($)**, add the **Ref / Check #** and, for money received or returned, the **Payment Method**, and select **+ Add Fee / Entry**. The types are:
+   - **Fee Assessed**: a new charge. Choose its **Category** too.
    - **Payment Received**: money taken at the counter or by mail.
    - **Fee Waiver / Credit**: an amount you forgive.
    - **Escrow Deposit**: a refundable deposit received.
@@ -39,13 +39,14 @@ Have the amount and the check or receipt number. A denied, closed, revoked, with
 ## What happens next
 
 - A fee shows as paid once nothing is owed on it, even if a waiver covered part of it. A permit shows as paid only when recorded payments cover its fees. **Payment Status** on **Overview & Review** cannot be set to **Paid** by hand. Setting it to **Waived** waives everything still owed and adds that waiver to the ledger. To charge the fee again, remove the waiver. The receipt's **Payments Received** counts only money, so a refund cannot be more than that.
-- The balance updates. A new fee, added by hand or with **Calculate & Add to Ledger**, emails the applicant a payment request when the city can take payment and there is a balance.
+- The balance updates. A new fee, added by hand or with **Calculate & Add to Ledger**, emails the applicant a payment request when there is a balance. Recording a payment emails them a receipt.
+- When the estimated value of a permit priced **By Project Value** is corrected before the permit is approved, the fee is worked out again, unless staff have adjusted or waived it. If the applicant corrects the value and staff worked out the fee or entered the application, the fee stays as it is. The permit's activity log then says "Fee Kept": check whether the fee should change. A state surcharge that is already paid also stays, and the log says "Surcharge Kept" with what it would be.
 - When an item lists a fee but **Charged on submission ($)** is 0, the permit is charged nothing by itself. **Next step** says so until a fee is added.
 - A refund, a waiver or an escrow deposit or release emails the applicant, with the balance now due. So does correcting or removing one.
 - Staff who follow permit activity are told.
 - When a permit is denied, withdrawn, revoked or cancelled, the city no longer asks for what was unpaid. **Balance Due** is $0.00 and the amount is under **Not Collected**. If the applicant still pays for work already done, such as a plan review, record the payment as usual. Closing the permit instead makes the balance due again.
 - A payment can issue a fixed-fee permit automatically. See [Set up permit types](set-up-permit-types.md).
-- Issuance stays blocked while escrow is due.
+- While escrow is due, the permit can be issued only by giving a reason.
 - Where online card payment is set up, the applicant can pay from the permit and the payment is recorded for you. This includes a closed or expired permit with a balance, but not a denied, withdrawn, revoked or cancelled one.
 
 ## How to undo it

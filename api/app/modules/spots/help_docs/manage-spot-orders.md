@@ -12,7 +12,7 @@ Record paper applications, take payments for numbered spots, and cancel or refun
 
 ## Who can do this
 
-Staff with the **Manage City Calendar, Events & Reservations** permission. The **Pick-a-Spot Reservations** module must be turned on under [**Manage Modules**](/app/modules).
+Staff with the **Manage City Calendar, Events & Reservations** permission. The **Pick-a-Spot Reservations** module must be turned on under [**Manage Modules**](/app/modules). Not every city has this module. If it is not listed there, ask whoever runs your server.
 
 ## Before you start
 

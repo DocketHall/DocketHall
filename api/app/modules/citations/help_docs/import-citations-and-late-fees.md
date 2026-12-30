@@ -55,7 +55,7 @@ There is no single undo. Delete wrongly imported unpaid citations one at a time 
 
 ## If something goes wrong
 
-- "Insufficient permissions for utility billing": a row has a blank or `utility` bill type. Nothing was imported. Fix the file and try again.
+- "Insufficient permissions for utility billing": a row has the `utility` bill type. Nothing was imported. Fix the file and try again.
 - "Invalid due_date": use 2026-12-31 or 12/31/2026.
 - "No overdue bills ... need a late fee": nothing qualifies.
 

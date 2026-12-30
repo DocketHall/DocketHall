@@ -29,7 +29,7 @@ Reports use what is recorded on permits, so enter payments, issue dates and insp
 
 ## What happens next
 
-Downloads stay on your computer and may contain names and addresses, so store them with care. The screen shows only the first 25 rows of long reports. A CSV file has them all, up to 10,000. A PDF lists the first 2,000 permits, or fewer when their descriptions are very long, and says so when there are more. A report reads at most 10,000 permits, and its PDF says so when it reaches that limit. The digest goes to the people chosen for permit update notices, and is also sent once a day by itself when there is something to report.
+Downloads stay on your computer and may contain names and addresses, so store them with care. The screen shows only the first 25 rows of long reports. A CSV file has them all. A PDF lists the first 2,000 permits, or fewer when their descriptions are very long, and says so when there are more. **Assessor Permit Log** and **Active Building Inspection Summary** read at most 10,000 permits, and their PDF says so when it reaches that limit. The digest goes to the people chosen for permit update notices, and is also sent once a day by itself when there is something to report.
 
 ## How to undo it
 
@@ -38,7 +38,7 @@ Exports change nothing. A sent digest cannot be recalled. **Reset Defaults** put
 ## If something goes wrong
 
 - "No issued permits found for …": pick another year or period.
-- "Daily compliance digest was recently sent.": wait a few minutes.
+- "The daily digest was recently sent.": wait a few minutes.
 - "The digest was not sent.": [set up outgoing email](set-up-outgoing-email.md), and choose who gets permit update notices on [**Permit Preferences**](/app/preferences-permits).
 - A code enforcement figure says **Unavailable**: the cases could not be counted. It does not mean that there are none.
 

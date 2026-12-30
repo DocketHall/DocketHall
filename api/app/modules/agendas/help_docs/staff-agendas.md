@@ -27,4 +27,4 @@ See [Publish a meeting agenda](publish-agenda.md).
 
 ## After the meeting
 
-Open the **Minutes** stage to record attendance, motions and votes. The minutes stay marked as a draft until you mark them **Approved**.
+Open the **Meeting & Minutes** stage to record attendance, motions and votes. The minutes stay marked as a draft until you mark them **Approved**.

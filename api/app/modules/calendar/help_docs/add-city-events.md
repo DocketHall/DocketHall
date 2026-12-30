@@ -41,7 +41,8 @@ Edit the event and clear **Public Event**, or select **Delete** on its row to re
 
 ## If something goes wrong
 
-- "Event title is required": give the event a title.
+- "Event Title: This is required": give the event a title.
+- "The event ends before it starts.": correct the times.
 - A time shows "Saved as": it was stored as words. Pick a time to replace it.
 - The event is not public: its visibility shows **Internal**.
 

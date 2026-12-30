@@ -31,7 +31,7 @@ Staff with permission to manage agendas. Agendas must be turned on.
 8. For an image, write an **Image description**. The agenda cannot be published without it.
 9. To type a short report instead, open **Or add inline text / notes as a PDF document**. To start from your wording, open **Draft Resolution / Ordinance from Template (PDF)**.
 10. Drag items, or use the arrow buttons, to put them in order.
-11. Select **Packet & Publish**, then **Full Packet PDF**, and read it through.
+11. Select **Packet & Publish**, then **Full Packet PDF**, and read it through. Attached PDFs are links in it. For one file to print, with the attached PDFs at the end, select **Print Full Packet PDF**.
 
 To start from a past meeting, open the ⋯ menu next to it in the list and select **Clone**. The copy has the items but not their attached files, and a message says how many files stayed behind.
 
