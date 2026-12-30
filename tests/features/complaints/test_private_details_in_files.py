@@ -278,6 +278,39 @@ def test_a_photo_packed_again_inside_a_pdf_is_cleaned_and_still_opens(anon_clien
     Image.open(io.BytesIO(kept._data)).load()
 
 
+def test_text_packed_twice_in_a_pdf_can_still_be_read(anon_client, complaint):
+    import base64
+    import zlib
+
+    from pypdf import PdfReader, PdfWriter
+    from pypdf.generic import ArrayObject, DictionaryObject, NameObject, StreamObject
+
+    text = StreamObject()
+    text._data = base64.a85encode(zlib.compress(b"BT /F1 12 Tf 10 100 Td (Kept text) Tj ET")) + b"~>"
+    text[NameObject("/Filter")] = ArrayObject([NameObject("/ASCII85Decode"), NameObject("/FlateDecode")])
+    font = DictionaryObject({NameObject(f"/{key}"): NameObject(f"/{value}") for key, value in (("Type", "Font"), ("Subtype", "Type1"), ("BaseFont", "Helvetica"))})
+    writer = PdfWriter()
+    page = writer.add_blank_page(200, 200)
+    page[NameObject("/Resources")] = DictionaryObject({NameObject("/Font"): DictionaryObject({NameObject("/F1"): writer._add_object(font)})})
+    page[NameObject("/Contents")] = writer._add_object(text)
+    raw = io.BytesIO()
+    writer.write(raw)
+    kept = sent(anon_client, complaint, raw.getvalue(), "text.pdf")
+    assert PdfReader(io.BytesIO(kept)).pages[0].extract_text().strip() == "Kept text"
+
+
+def test_a_png_photo_with_nothing_after_it_is_kept_whole(anon_client, complaint):
+    from PIL import Image
+
+    png, raw = io.BytesIO(), io.BytesIO()
+    Image.new("RGB", (8, 4), (1, 2, 3)).save(png, format="PNG")
+    with zipfile.ZipFile(raw, "w") as parts:
+        parts.writestr("[Content_Types].xml", "<Types/>")
+        parts.writestr("word/media/image1.png", png.getvalue())
+    with zipfile.ZipFile(io.BytesIO(sent(anon_client, complaint, raw.getvalue(), "a.docx"))) as parts:
+        assert parts.read("word/media/image1.png") == png.getvalue()
+
+
 def test_word_files_lose_what_png_photos_and_the_cover_page_say(anon_client, complaint):
     from PIL import Image, PngImagePlugin
 

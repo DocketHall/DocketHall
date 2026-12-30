@@ -174,6 +174,27 @@ def test_an_applicant_is_told_of_the_as_built_drawing(applicant_client, permit, 
     assert "as-built drawing" in told(applicant_client, permit)
 
 
+@pytest.mark.parametrize("state", ["under_review", "approved"])
+def test_an_as_built_drawing_that_was_sent_is_not_asked_for_again(applicant_client, permit, state):
+    set_status(permit, "issued")
+    sql("UPDATE permit_types SET requires_as_built = TRUE WHERE id = (SELECT permit_type_id FROM permits WHERE id = %s) RETURNING id", permit["id"])
+    sql("UPDATE permits SET as_built_status = %s WHERE id = %s RETURNING id", state, permit["id"])
+    assert "as-built drawing" not in told(applicant_client, permit)
+
+
+def test_inspections_are_not_mentioned_where_the_city_makes_none(applicant_client, permit):
+    set_status(permit, "issued")
+    sql("""UPDATE core_modules SET features = features || '{"inspections": false}'::jsonb WHERE module_id = 'permits' RETURNING 1""")
+    assert told(applicant_client, permit) == "You can do the work. The city closes the permit when it is done."
+
+
+def test_a_cancelled_inspection_is_still_to_be_asked_for(applicant_client, permit):
+    set_status(permit, "issued")
+    a_visit(permit, "Framing", "passed")
+    a_visit(permit, "Final", "cancelled")
+    assert told(applicant_client, permit) == "Do the work, and ask for its inspections on the Inspections tab."
+
+
 def test_a_license_holder_has_nothing_to_do(applicant_client, permit):
     set_status(permit, "issued")
     sql("UPDATE permits SET permit_kind = 'annual_license' WHERE id = %s RETURNING id", permit["id"])

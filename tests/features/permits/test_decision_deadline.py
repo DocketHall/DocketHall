@@ -25,6 +25,7 @@ from tests.support.clock import set_clock
 from tests.support.payments import make_permit, ok, sql, uid
 from tests.support.permits import set_status
 from tests.support.questions import agree, question
+from tests.support.two_editors import opened
 
 NOON = "2026-03-11T18:00:00+00:00"  # Wednesday, March 11, in the city
 TYPES = "/api/permits/admin/types"
@@ -380,3 +381,14 @@ def test_a_clock_that_runs_keeps_its_days_when_the_city_is_upgraded(admin_client
     assert clock(admin_client, running)["deadline_date"] == "2026-06-29"
     assert clock(admin_client, never)["applies"] is False
     assert clock(admin_client, own)["deadline_date"] == "2026-04-15"
+
+
+@pytest.mark.parametrize(("theirs", "mine"), [
+    ({"base_fee_cents": 5000}, {"base_fee_cents": None}), ({"decision_days": 90}, {"decision_days": None, "decision_days_extended": None}),
+])
+def test_clearing_what_somebody_else_just_changed_asks_first(admin_client, theirs, mine):
+    kind = a_type(admin_client)
+    ok(admin_client.patch(f"{TYPES}/{kind['id']}", json={"base_fee_cents": 4000}))
+    before = next(t for t in ok(admin_client.get("/api/permits/catalog"))["types"] if t["id"] == kind["id"])
+    ok(admin_client.patch(f"{TYPES}/{kind['id']}", json=theirs))
+    question(admin_client.patch(f"{TYPES}/{kind['id']}", json=mine, headers=opened(before)))

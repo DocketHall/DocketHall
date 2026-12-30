@@ -632,6 +632,14 @@ def test_a_damaged_attachment_is_left_out_of_the_print_packet():
     assert [item.title for item in merged.outline] == ["Agenda Packet", "1.2 good"]
 
 
+def test_a_packet_is_never_made_without_the_agenda_itself():
+    import pytest
+    from app.separate_process import UnreadablePdfError
+
+    with pytest.raises(UnreadablePdfError):
+        merge_packet_with_attachments(b"%PDF-1.7 junk", _packet_of("good"), lambda _key: _one_page_pdf("Good one"))
+
+
 def test_attachments_are_joined_outside_the_web_server(monkeypatch):
     import pypdf
 
