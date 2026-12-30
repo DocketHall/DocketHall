@@ -607,3 +607,61 @@ def test_staff_see_that_a_season_without_a_shown_map_is_hidden(admin_client, rac
         "name": "Next season", "sales_open_at": "2020-03-01T08:00", "starts_at": "2031-04-01T00:00", "ends_at": "2031-10-31T23:59",
         "price_cents": 4000, "map_ids": [other]}), 201)
     assert shown() is False  # the map of another season does not count
+
+
+def pays_online(order):
+    from app.db import pool
+    from app.modules.spots.online_payments import _spot_order_charge
+
+    with pool.connection() as conn:
+        return _spot_order_charge(conn, order["id"], order["order_number"], None, "https://city.example")
+
+
+def test_starting_to_pay_keeps_only_that_order_longer(anon_client, rack):
+    period, spots = rack
+    mine, other = ready(anon_client, period, spots[:1]), ready(anon_client, period, spots[1:2])
+    sql("UPDATE spot_orders SET hold_expires_at = now() + interval '5 minutes'")
+    assert pays_online(mine).cents == 4000
+    assert minutes_held(mine) > 30 and minutes_held(other) <= 5
+
+
+def test_an_order_that_ran_out_cannot_be_paid_online(anon_client, rack):
+    from fastapi import HTTPException
+
+    period, spots = rack
+    order = ready(anon_client, period, spots[:1])
+    sql("UPDATE spot_orders SET hold_expires_at = now() - interval '1 minute'")
+    with pytest.raises(HTTPException) as refused:
+        pays_online(order)
+    assert (refused.value.status_code, "hold has ended" in refused.value.detail) == (404, True)
+
+
+def test_each_buyer_is_told_of_their_own_order(anon_client, rack):
+    from app.db import pool
+    from app.modules.spots.online_payments import _describe_spot_order
+    from app.modules.spots.orders import order_email
+
+    period, spots = rack
+    orders = [ready(anon_client, period, [spot], f"buyer{n}@example.com") for n, spot in enumerate(spots[:2])]
+    sql("UPDATE spot_orders SET status = 'cancelled' WHERE id = %s", orders[1]["id"])
+    with pool.connection() as conn:
+        assert [order_email(conn, o["id"])[:2] for o in orders] == [(f"buyer{n}@example.com", o["order_number"]) for n, o in enumerate(orders)]
+        assert [_describe_spot_order(conn, o["id"]).status for o in orders] == ["unpaid", "cancelled"]
+
+
+def test_a_paper_order_needs_the_signed_application(admin_client, rack):
+    period, spots = rack
+    order = {"period_id": period, "spot_ids": spots[:1], "name": "Pat", "phone": "651-555-0142", "payment_method": "cash"}
+    refused = admin_client.post(f"{SPOTS}/orders", json={**order, "application_received": False})
+    assert refused.status_code == 400 and refused.json()["detail"][0]["loc"] == ["body", "application_received"]
+    assert sql("SELECT count(*) FROM spot_orders")[0] == 0
+
+
+def test_an_application_must_have_the_address_a_season_asks_for(admin_client, anon_client, rack):
+    period, spots = rack
+    order = ok(hold(anon_client, period, spots[:1]), 201)
+    sql("UPDATE spot_periods SET address_required = TRUE")
+    url = f"{ORDERS}/{order['order_number']}/details"
+    refused = anon_client.post(url, data={"payload": "{}"})
+    assert refused.status_code == 400 and refused.json()["detail"][0]["loc"] == ["body", "address"]
+    ok(anon_client.post(url, data={"payload": '{"address": "1 Main St"}'}))

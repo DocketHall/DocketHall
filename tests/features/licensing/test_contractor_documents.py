@@ -67,3 +67,16 @@ def test_permit_staff_open_only_the_certificate_of_a_contractor_on_a_permit(admi
 
     assert opened(clerk("permits.manage")) == [200, 404]
     assert opened(clerk("permits.manage", "licensing.manage")) == [200, 200]
+
+
+def test_a_file_is_opened_and_changed_only_through_its_own_contractor(admin_client):
+    mine, other = (make_contractor(admin_client)["id"] for _ in range(2))
+    upload(admin_client, mine, "bond.pdf", "Surety Bond")
+    documents = upload(admin_client, mine, "coi.pdf")["documents"]
+    for document in documents:
+        opened = admin_client.get(f"{URL}/{mine}/documents/{document['id']}/download")
+        assert opened.status_code == 200 and document["filename"] in opened.headers["content-disposition"]
+        assert admin_client.get(f"{URL}/{other}/documents/{document['id']}/download").status_code == 404
+        assert admin_client.patch(f"{URL}/{other}/documents/{document['id']}/supersede").status_code == 404
+    [listed] = [c for c in ok(admin_client.get(URL)) if c["id"] == mine]
+    assert [d["is_superseded"] for d in listed["documents"]] == [False, False]

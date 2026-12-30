@@ -24,7 +24,7 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 from tests.support.paths import REPO
-from tests.support.payments import make_permit, sql
+from tests.support.payments import make_permit, ok, sql
 from tests.support.rows import row
 from tests.support.questions import agree
 
@@ -437,3 +437,80 @@ def test_fee_entry_guards_cover_overpay_escrow_reopen_and_finished_permits(admin
     assert "Target Fee" in sql(
         "SELECT summary FROM core_audit_log WHERE action = 'permits.fee_updated' ORDER BY id DESC LIMIT 1"
     )[0]
+
+
+def _patch_fee(admin, permit, number, **change):
+    return agree(admin, "PATCH", f"/api/permits/{permit['id']}/fees/{number}", json=change)
+
+
+def _numbers(permit):
+    return sql("SELECT array_agg(id ORDER BY id) FROM permit_fee_entries WHERE permit_id = %s", permit["id"])[0]
+
+
+def test_a_fee_is_marked_paid_by_its_own_permits_ledger_and_alone(admin_client, applicant_client):
+    _ledger_permit(admin_client, applicant_client, ("fee", 1000, "paid"), ("payment", 90000, "paid"))
+    mine = _ledger_permit(admin_client, applicant_client, ("fee", 5000, "unpaid", "First"), ("fee", 3000, "unpaid", "Second"))
+    ok(_patch_fee(admin_client, mine, _numbers(mine)[0], status="paid", amount_paid_dollars=50, payment_method="check"))
+    assert [(name, status) for kind, name, _, status in _entries(mine) if kind == "fee"] == [("First", "paid"), ("Second", "unpaid")]
+
+
+def test_the_amount_paid_is_given_exactly_when_a_fee_is_marked_paid(admin_client, applicant_client):
+    permit = _ledger_permit(admin_client, applicant_client, ("fee", 5000))
+    [fee] = _numbers(permit)
+    for change, words in (({"status": "paid"}, "Enter the amount paid"),
+                          ({"notes": "Called", "amount_paid_dollars": 50}, "An amount paid is only for a fee being marked paid")):
+        refused = _patch_fee(admin_client, permit, fee, **change)
+        assert refused.status_code == 400 and words in refused.text
+    assert _entries(permit) == [["fee", "Fee", 5000, "unpaid"]]
+
+
+def test_escrow_is_released_only_from_the_permits_own_deposit(admin_client, applicant_client):
+    _ledger_permit(admin_client, applicant_client, ("escrow_deposit", 50000, "paid"))
+    mine = _ledger_permit(admin_client, applicant_client, ("escrow_deposit", 10000, "paid"))
+    url = f"/api/permits/{mine['id']}/fees"
+    release = {"entry_type": "escrow_refund", "description": "Release"}
+    assert agree(admin_client, "POST", url, json={**release, "amount_dollars": 150}).status_code == 400
+    ok(agree(admin_client, "POST", url, json={**release, "amount_dollars": 60}), 201)
+    lowered = _patch_fee(admin_client, mine, _numbers(mine)[0], amount_dollars=50)
+    assert lowered.status_code == 400 and "more than was deposited" in lowered.text
+
+
+def test_a_fee_is_owed_again_once_the_waiver_that_covered_it_is_deleted(admin_client, applicant_client):
+    permit = _ledger_permit(admin_client, applicant_client, ("fee", 10000, "paid"), ("waiver", 10000, "waived", "Waiver"))
+    ok(agree(admin_client, "DELETE", f"/api/permits/{permit['id']}/fees/{_numbers(permit)[1]}"))
+    assert _entries(permit) == [["fee", "Fee", 10000, "unpaid"]]
+
+
+@pytest.mark.parametrize(("existing", "cents", "status", "waives"), [
+    ({"entry_type": "waiver", "status": "waived"}, 1500, None, 500),
+    ({"entry_type": "waiver", "status": "waived"}, None, None, 0),
+    ({"entry_type": "fee", "status": "unpaid"}, None, "waived", 1000),
+    ({"entry_type": "fee", "status": "waived"}, None, "waived", 0),
+    ({"entry_type": "fee", "status": "unpaid"}, 1500, None, 0),
+])
+def test_what_a_change_waives_is_only_what_it_adds(existing, cents, status, waives):
+    from app.modules.permits.fee_routes import _newly_waived
+
+    assert _newly_waived({**existing, "amount_cents": 1000}, cents, status) == waives
+
+
+def test_the_calculator_names_the_quoted_fee_that_it_would_replace(admin_client, applicant_client):
+    permit = make_permit(admin_client, applicant_client)
+    sql("DELETE FROM permit_fee_entries WHERE permit_id = %s", permit["id"])
+    asked = admin_client.post(f"/api/permits/{permit['id']}/fees/calculate", json={"valuation_dollars": 1000, "add_to_ledger": True})
+    assert asked.status_code == 409 and "$100.00" in asked.json()["detail"]
+
+
+@pytest.mark.parametrize(("status", "payment_status", "totals", "words"), [
+    ("draft", "unpaid", {}, "Nothing is due before you apply"),
+    ("draft", "unpaid", {"payments_cents": 500}, "Paid"),
+    ("submitted", "unpaid", {}, "Nothing due"),
+    ("submitted", "waived", {}, "Waived"),
+    ("submitted", "unpaid", {"waivers_cents": 500}, "Waived"),
+])
+def test_how_a_permit_with_nothing_owed_says_so(status, payment_status, totals, words):
+    from app.modules.permits.fees import payment_text
+
+    nothing = dict.fromkeys(("payments_cents", "escrow_deposited_cents", "balance_due_cents", "escrow_due_cents", "not_collected_cents",
+                             "waivers_cents", "fees_assessed_cents"), 0)
+    assert payment_text({"status": status, "payment_status": payment_status, "fee_amount": "$5.00"}, {**nothing, **totals}) == words

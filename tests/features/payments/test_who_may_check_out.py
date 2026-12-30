@@ -20,7 +20,7 @@ from app.modules.reservations import online_payments as calendar_payments
 from app.payments import bill_checkout, bill_kinds
 from app.modules.permits import online_payments as permit_payments
 from fastapi import HTTPException
-from tests.support.payments import clerk, make_bill
+from tests.support.payments import clerk, make_bill, make_registration, make_reservation
 from tests.support.rows import row
 
 VERIFIED = {"id": 5, "email": "Pat@Example.com", "email_verified": True, "permissions": []}
@@ -199,3 +199,38 @@ def test_calendar_fees_are_paid_by_number_owner_or_calendar_staff(public_cards):
     _calendar(VERIFIED, reservation, "")
     _calendar({"permissions": ["calendar.manage"]}, reservation, "")
     assert _status(lambda: _calendar({"permissions": ["calendar.manage"]}, None, "")) == 404
+
+
+def _charge(kind, number, reference):
+    from app.db import pool
+    from app.modules.reservations.online_payments import CALENDAR_PAYMENTS
+
+    [payable] = [p for p in CALENDAR_PAYMENTS if p.item_type == kind]
+    with pool.connection() as conn:
+        return payable.charge(conn, number, reference, None, "https://city.example")
+
+
+def test_each_rental_is_charged_and_named_as_itself(api_client):
+    from app.db import pool
+    from app.payments.bill_checkout import payable_kind
+
+    halls = [make_reservation("$80.00"), make_reservation("$25.00")]
+    assert [_charge("reservation", h["id"], h["number"]).cents for h in halls] == [8000, 2500]
+    with pool.connection() as conn:
+        assert [payable_kind("reservation").describe(conn, h["id"]).reference for h in halls] == [h["number"] for h in halls]
+
+
+def test_a_free_rental_is_not_paid_for_online(api_client):
+    hall = make_reservation("$0.00")
+    assert _status(lambda: _charge("reservation", hall["id"], hall["number"])) == 400
+
+
+def test_each_registration_is_named_as_itself(admin_client, anon_client):
+    from app.db import pool
+    from app.payments.bill_checkout import payable_kind
+
+    made = [make_registration(admin_client, anon_client) for _ in range(2)]
+    with pool.connection() as conn:
+        describe = payable_kind("program_registration").describe
+        assert [describe(conn, r["id"]).reference for r in made] == [r["number"] for r in made]
+        assert describe(conn, 999999) is None

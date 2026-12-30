@@ -379,3 +379,16 @@ def test_the_notices_name_what_is_owed(admin_client, monkeypatch, bill_type, nou
     assert all("Look up and pay online with Reference #" in b and b.endswith("Or contact City Hall to pay.") for b in bodies)
     assert any(f"{noun} {bill['reference_number']} (originally due" in b for b in bodies)
     assert any(f"{noun} {charged['reference_number']} (due" in b and "has not been paid in full" in b for b in bodies)
+
+
+@pytest.mark.parametrize("status", ["paid", "waived"])
+def test_a_bill_settled_while_the_fees_are_charged_gets_none(admin_client, status):
+    from app.db import pool
+    from app.payments.late_fees import _charge_late_fee
+
+    bill = make_bill(admin_client)
+    with pool.connection() as conn:
+        listed = conn.execute("SELECT * FROM municipal_bills WHERE id = %s", (bill["id"],)).fetchone()
+        conn.execute("UPDATE municipal_bills SET payment_status = %s WHERE id = %s", (status, bill["id"]))
+        assert _charge_late_fee(conn, listed, 500) is None
+    assert sql("SELECT amount_due_cents, late_fee_applied FROM municipal_bills WHERE id = %s", bill["id"]) == (10000, False)

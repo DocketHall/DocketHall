@@ -304,3 +304,13 @@ def test_a_non_refund_failed_event_does_not_overwrite_an_existing_reversal(admin
         _flag(conn, "refund", session, "re_keep", 4000, "usd", "original reason")
         _flag(conn, "dispute", session, "re_keep", 4000, "usd", "should not overwrite")
     assert sql("SELECT kind, reason FROM payment_reversals WHERE stripe_id = 're_keep'") == ("refund", "original reason")
+
+
+def test_a_held_payment_in_another_currency_is_not_applied_to_a_bill(admin_client, anon_client):
+    bill = make_bill(admin_client)
+    ok(deliver(anon_client, event("bill", bill["id"], 10000, currency="cad")))
+    [held] = ok(admin_client.get("/api/payments/unapplied"))
+    refused = agree(admin_client, "POST", f"/api/payments/unapplied/{held['id']}/resolve",
+                    json={"action": "apply_to_bill", "reference_number": bill["reference_number"]})
+    assert (refused.status_code, refused.json()["detail"]) == (409, "This payment was made in CAD. Refund it in Stripe.")
+    assert bill_state(bill) == ("unpaid", None)

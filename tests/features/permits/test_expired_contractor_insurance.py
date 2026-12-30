@@ -67,3 +67,9 @@ def test_a_correction_cannot_name_them_but_keeps_one_already_named(admin_client,
     assert sql("SELECT contractor_id FROM permits WHERE id = %s", permit["id"]) == (named["id"],)
     sql("UPDATE contractor_licenses SET insurance_expires_at = '2020-01-01' WHERE id = %s", named["id"])
     ok(applicant_client.patch(f"{URL}/{permit['id']}/draft", json={"project_name": "Deck"}))
+
+
+def test_the_expired_insurance_of_another_contractor_stops_nobody(admin_client, applicant_client):
+    lapsed(admin_client)
+    insured = make_contractor(admin_client)
+    ok(applicant_client.post(URL, json=application(choice(admin_client), contractor_id=insured["id"])), 201)
