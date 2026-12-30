@@ -50,7 +50,7 @@ Encrypted snapshots end in `.zip.enc`. Keep the archive password in a password m
 
 Offsite snapshots do not include user accounts or the addresses people saved under **My Account**. Restoring one keeps the accounts that are on that installation. Keep full archives as well.
 
-Restore uploads are limited to 512 MiB. For a larger city, use the server backup scripts. See [Install, upgrade and back up the server](operate-dockethall.md).
+Restore uploads are limited to 512 MiB. For a larger city, use the server backups and `./scripts/restore-server.sh`. See [Install, upgrade and back up the server](operate-dockethall.md).
 
 ## How to undo it
 

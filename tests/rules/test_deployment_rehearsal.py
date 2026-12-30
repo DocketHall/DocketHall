@@ -1,0 +1,254 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""The server scripts do not report success for work they did not do. Docker and the firewall are stubs."""
+
+"""What a rehearsal on real servers found: rolling back, restoring, and noticing that the site is down."""
+
+import hashlib
+import os
+import re
+import subprocess
+import tarfile
+from pathlib import Path
+
+import pytest
+
+from tests.support.paths import REPO
+
+SCRIPTS = REPO / "scripts"
+
+
+def stub(folder: Path, name: str, body: str) -> None:
+    folder.mkdir(exist_ok=True)
+    (folder / name).write_text(f"#!/usr/bin/env bash\n{body}\n", encoding="utf-8")
+    (folder / name).chmod(0o755)
+
+
+def run(folder: Path, command: list, cwd: Path | None = None, **env: str) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        [str(c) for c in command], capture_output=True, text=True, cwd=cwd,
+        env={"PATH": f"{folder}:{os.environ['PATH']}", **env},
+    )
+
+
+def calls(tmp_path: Path) -> str:
+    file = tmp_path / "calls"
+    return file.read_text(encoding="utf-8") if file.exists() else ""
+
+
+def test_every_script_that_the_guides_run_can_be_run():
+    guides = [REPO / "docs/SELF_HOSTING.md", *(REPO / "api/app/help_docs").glob("*.md")]
+    named = {name for g in guides for name in re.findall(r"\./(scripts/[a-z0-9-]+\.sh)", g.read_text(encoding="utf-8"))}
+    assert {"scripts/install-vps.sh", "scripts/restore-server.sh"} <= named
+    assert [n for n in sorted(named) if not os.access(REPO / n, os.X_OK)] == []
+
+
+def test_the_installer_refuses_a_processor_without_images(tmp_path):
+    installer = (SCRIPTS / "install-vps.sh").read_text(encoding="utf-8")
+    check = 'if [ "$CIVICDESK_REGISTRY" = "ghcr.io' + installer.split('if [ "$CIVICDESK_REGISTRY" = "ghcr.io', 1)[1].split("\nfi\n", 1)[0] + "\nfi\n"
+    settings = {"CIVICDESK_REGISTRY": "ghcr.io/dockethall/", "CIVICDESK_PULL_ONLY": "true"}
+    for machine, changed, code in (("x86_64", {}, 0), ("aarch64", {}, 1), ("aarch64", {"CIVICDESK_PULL_ONLY": "false"}, 0)):
+        stub(tmp_path / "bin", "uname", f"echo {machine}")
+        assert run(tmp_path / "bin", ["bash", "-c", check], **settings | changed).returncode == code, (machine, changed)
+
+
+def deploy_services(tmp_path: Path, on_deploy: str, running: bool = True) -> list[str]:
+    """The services that deploy.sh updates once more after "docker stack deploy"."""
+    text = (SCRIPTS / "deploy.sh").read_text(encoding="utf-8")
+    steps = "service_spec() {" + text.split("service_spec() {", 1)[1].split("\necho\necho", 1)[0]
+    if running:
+        (tmp_path / "spec").write_text("old", encoding="utf-8")
+    stub(tmp_path / "bin", "docker", f"""
+case "$1 $2" in
+  "service inspect") cat "{tmp_path}/spec" ;;
+  "stack deploy") {on_deploy} ;;
+  "service update") echo "${{@: -1}}" >> "{tmp_path}/calls" ;;
+esac""")
+    proc = run(tmp_path / "bin", ["bash", "-c", "set -euo pipefail\nSTACK_NAME=s; DEPLOY_FLAGS=(--detach=true); STACK_FILES=(-c x); IMAGE_api=a; IMAGE_web=w\n" + steps])
+    assert proc.returncode == 0, proc.stderr
+    return calls(tmp_path).split()
+
+
+def test_a_new_version_is_deployed_with_one_update_so_docker_can_roll_back(tmp_path):
+    assert deploy_services(tmp_path, f'echo new > "{tmp_path}/spec"') == []
+
+
+def test_a_rebuilt_image_of_the_same_name_is_still_put_into_service(tmp_path):
+    assert deploy_services(tmp_path, "true") == ["s_api", "s_worker", "s_web"]
+
+
+def put_back(tmp_path: Path, rollback: str) -> subprocess.CompletedProcess:
+    """The updater's step after the api went back to "old" by itself and the web stayed on the new version."""
+    text = (SCRIPTS / "upgrade.sh").read_text(encoding="utf-8")
+    step = "put_back() {" + text.split("put_back() {", 1)[1].split("\n}\n", 1)[0] + "\n}\n"
+    for name, version in (("api", "old"), ("web", "new"), ("worker", "new")):
+        (tmp_path / f"s_{name}").write_text(version, encoding="utf-8")
+    stub(tmp_path / "bin", "docker", f"""
+svc="${{@: -1}}"
+case "$*" in
+  *UpdateStatus*) [ "$svc" = s_api ] && echo rollback_completed || echo completed ;;
+  *ContainerSpec.Image*) echo "reg/x:sha-$(cat "{tmp_path}/$svc")" ;;
+  "service rollback"*) echo "$svc" >> "{tmp_path}/calls"; {rollback} ;;
+  "service ls"*) echo "s_api 1/1"; echo "s_web 1/1" ;;
+esac""")
+    return run(tmp_path / "bin", ["bash", "-c", step + "FULL_COMMIT=new; put_back s"], CIVICDESK_UPGRADE_TIMEOUT="0", CIVICDESK_UPGRADE_POLL_SECONDS="0")
+
+
+def test_the_web_goes_back_with_the_api(tmp_path):
+    proc = put_back(tmp_path, f'echo old > "{tmp_path}/$svc"')
+    assert proc.returncode == 0, proc.stderr
+    assert calls(tmp_path).split() == ["s_web", "s_worker"]
+
+
+def test_a_version_that_did_not_come_back_is_not_said_to_be_running(tmp_path):
+    proc = put_back(tmp_path, "exit 1")
+    assert proc.returncode != 0
+    assert "s_web" in proc.stderr
+
+
+def test_a_second_backup_on_one_day_keeps_the_first(tmp_path):
+    for name in ("backup-offsite.sh", "document-storage.sh"):
+        text = (SCRIPTS / name).read_text(encoding="utf-8")
+        (tmp_path / name).write_text(text.replace("/var/backups", str(tmp_path / "b")).replace("/var/lock", str(tmp_path)), encoding="utf-8")
+    stub(tmp_path / "bin", "docker", """
+case "$1 $2" in
+  "ps -q") echo cid ;;
+  "service inspect") echo STORAGE_BACKEND=local ;;
+  "exec cid") echo dump ;;
+  "cp "*) mkdir -p "$3" ;;
+esac""")
+    stub(tmp_path / "bin", "restic", f'echo "$*" >> "{tmp_path}/calls"')
+    proc = run(tmp_path / "bin", ["bash", tmp_path / "backup-offsite.sh"], RESTIC_REPOSITORY="r", RESTIC_PASSWORD="p")
+    assert proc.returncode == 0, proc.stderr
+    assert "forget --tag civicdesk --keep-daily 14 --keep-within 7d --prune" in calls(tmp_path)
+
+
+def test_storage_does_not_reserve_space_it_does_not_use():
+    assert "-master.volumePreallocate=false" in (REPO / "docker-stack.yml").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(("ready", "code", "pinged"), [("echo ready", 0, True), ("echo degraded; exit 1", 1, False)])
+def test_the_health_check_asks_for_the_database_and_calls_only_when_all_is_well(tmp_path, ready, code, pinged):
+    stub(tmp_path / "bin", "docker", f"""
+case "$1 $2" in
+  "service ls") for s in api web db; do echo "civicdesk_$s 1/1"; sleep 0.1; done ;;  # a reader that stops early would end the script
+  "ps -q") echo cid ;;
+  "exec cid") {ready} ;;
+esac""")
+    stub(tmp_path / "bin", "curl", f"""echo "$*" >> "{tmp_path}/calls"; echo '{{"status":"ok"}}'""")
+    (tmp_path / "health.env").write_text("HEALTH_PING_URL=https://ping.example.org/x\n", encoding="utf-8")
+    proc = run(tmp_path / "bin", ["bash", SCRIPTS / "health-check.sh"], HEALTH_ENV_FILE=str(tmp_path / "health.env"), DISK_WARN_PCT="101")
+    assert proc.returncode == code, proc.stderr
+    assert calls(tmp_path).split().count("https://ping.example.org/x") == int(pinged)
+    assert ("database" in proc.stderr) == bool(code)
+
+
+def make_backup(folder: Path, inside: str = "records/a.txt", key: bool = True) -> Path:
+    folder.mkdir()
+    (folder / "postgres.dump").write_text("dump", encoding="utf-8")
+    document = folder / "document"
+    document.write_text("text", encoding="utf-8")
+    with tarfile.open(folder / "storage_data.tar.gz", "w:gz") as tar:
+        tar.add(document, arcname=f"./{inside}")
+    document.unlink()
+    if key:
+        (folder / "secrets_encryption_key.key").write_text("the-old-key\n", encoding="utf-8")
+    sums = [f"{hashlib.sha256(f.read_bytes()).hexdigest()}  {f.name}\n" for f in sorted(folder.iterdir())]
+    (folder / "SHA256SUMS").write_text("".join(sums), encoding="utf-8")
+    return folder
+
+
+def restore(tmp_path: Path, *args: str, pg_restore: str = "cat >/dev/null", check: int = 0) -> subprocess.CompletedProcess:
+    """Run the script in a copy of the scripts folder, with a Docker that writes down what it is told."""
+    folder = tmp_path / "scripts"
+    folder.mkdir()
+    text = (SCRIPTS / "restore-server.sh").read_text(encoding="utf-8").replace("/etc/civicdesk", str(tmp_path / "etc"))
+    (folder / "restore-server.sh").write_text(text, encoding="utf-8")
+    (folder / "document-storage.sh").write_text((SCRIPTS / "document-storage.sh").read_text(encoding="utf-8"), encoding="utf-8")
+    (tmp_path / "etc").mkdir()
+    stub(folder, "check-stored-data.sh", f"exit {check}")
+    stub(folder, "deploy.sh", f'echo "deploy $STORAGE_BACKEND" >> "{tmp_path}/calls"')
+    stub(folder, "health-check.sh", "exit 0")
+    stub(tmp_path / "bin", "docker", f"""
+echo "$*" >> "{tmp_path}/calls"
+case "$*" in
+  "ps -q"*) case "$*" in *_db*) echo db ;; *) grep -q "scale.*_api=0" "{tmp_path}/calls" || echo api ;; esac ;;
+  *PublishedPort*) echo "8080 " ;;
+  "service inspect"*) echo STORAGE_BACKEND=local ;;
+  *pg_restore*) {pg_restore} ;;
+  "secret create"*) echo "key $(cat)" >> "{tmp_path}/calls" ;;
+  "run "*) cat >/dev/null ;;
+esac""")
+    return run(tmp_path / "bin", ["bash", "scripts/restore-server.sh", *args], cwd=tmp_path, RESTORE_WORK_DIR=str(tmp_path / "work"))
+
+
+def replaced(tmp_path: Path) -> bool:
+    return any(done in calls(tmp_path) for done in ("scale", "secret rm", "EXISTS civicdesk WITH", "RENAME", "deploy"))
+
+
+def test_a_restore_sets_the_old_key_and_the_owner_of_the_files(tmp_path):
+    make_backup(tmp_path / "backup")
+    proc = restore(tmp_path, "--yes", "backup")  # named from the folder it is called in
+    assert proc.returncode == 0, proc.stderr
+    done = calls(tmp_path)
+    order = [done.index(step) for step in (
+        "pg_restore", "service scale", "secret rm secrets_encryption_key", "key the-old-key", "RENAME TO civicdesk", "chown -R 10001:", "deploy local",
+    )]
+    assert order == sorted(order)
+    assert (tmp_path / "etc" / "secrets_encryption_key.key").read_text(encoding="utf-8") == "the-old-key\n"
+    assert list((tmp_path / "work").iterdir()) == []
+
+
+@pytest.mark.parametrize(("backup", "options", "told"), [
+    ({"key": False}, {}, "--key FILE"),
+    ({"inside": "filerldb2/x"}, {}, "STORAGE_BACKEND=s3"),
+    ({}, {"pg_restore": "exit 1"}, "could not be restored"),
+    ({}, {"check": 3}, "cannot use this backup"),
+    ({}, {"check": 1}, "could not check it"),
+])
+def test_a_backup_that_cannot_be_used_changes_nothing(tmp_path, backup, options, told):
+    make_backup(tmp_path / "backup", **backup)
+    proc = restore(tmp_path, "--yes", "backup", **options)
+    assert proc.returncode != 0
+    assert told in proc.stderr
+    assert "Nothing was changed" in proc.stderr
+    assert not replaced(tmp_path)
+
+
+@pytest.mark.parametrize(("args", "code"), [(["image"], 0), (["image", "civicdesk_restore"], 1)])
+def test_only_an_upgrade_goes_on_when_the_records_cannot_be_checked(tmp_path, args, code):
+    stub(tmp_path / "bin", "docker", """
+case "$1" in
+  ps) echo api ;;
+  inspect) echo POSTGRES_PASSWORD_FILE=/run/secrets/x ;;
+  exec) echo password ;;
+  run) exit 1 ;;
+esac""")
+    proc = run(tmp_path / "bin", ["bash", SCRIPTS / "check-stored-data.sh", *args])
+    assert proc.returncode == code, proc.stderr
+    assert "could not be checked" in proc.stderr
+
+
+def test_a_damaged_backup_and_a_missing_yes_change_nothing(tmp_path):
+    folder = make_backup(tmp_path / "backup")
+    proc = restore(tmp_path, "backup")
+    assert proc.returncode != 0
+    assert "Not confirmed" in proc.stderr
+    (folder / "postgres.dump").write_text("other", encoding="utf-8")
+    proc = run(tmp_path / "bin", ["bash", tmp_path / "scripts/restore-server.sh", "--yes", folder], RESTORE_WORK_DIR=str(tmp_path / "work"))
+    assert proc.returncode != 0
+    assert "damaged" in proc.stderr
+    assert not replaced(tmp_path)

@@ -28,7 +28,7 @@
 # Optional env:
 #   STACK_NAME             Docker Swarm stack name (default: civicdesk)
 #   BACKUP_DIR             Local snapshot directory (default: /var/backups/civicdesk/<stack>)
-#   BACKUP_RETENTION_DAYS  Retention in days (default: 14)
+#   BACKUP_RETENTION_DAYS  Retention in days (default: 14); restic also keeps every backup of the last 7 days
 #   RESTIC_REPOSITORY      restic repo (e.g. s3:s3.us-west-004.backblazeb2.com/bucket/civicdesk)
 #   RESTIC_PRUNE           Run restic forget --prune after backup (default: true)
 #   BACKUP_RCLONE_REMOTE   Optional rclone destination for snapshot mode
@@ -37,6 +37,7 @@
 #                          up the documents there; this backup then holds no documents
 #
 # The backup fails when it cannot include the documents.
+# scripts/restore-server.sh puts a backup back.
 set -euo pipefail
 umask 077
 
@@ -50,55 +51,38 @@ if [ -n "${BACKUP_GPG_PASSPHRASE_FILE:-}" ] && [ -r "${BACKUP_GPG_PASSPHRASE_FIL
   BACKUP_GPG_PASSPHRASE="$(tr -d '\r\n' < "$BACKUP_GPG_PASSPHRASE_FILE")"
 fi
 
-DB_CID="$(docker ps -q --filter "label=com.docker.swarm.service.name=${STACK_NAME}_db" | head -n 1)"
-API_CID="$(docker ps -q --filter "label=com.docker.swarm.service.name=${STACK_NAME}_api" | head -n 1)"
-SEAWEEDFS_CID="$(docker ps -q --filter "label=com.docker.swarm.service.name=${STACK_NAME}_seaweedfs" | head -n 1)"
+DB_CID="$(docker ps -q --filter "label=com.docker.swarm.service.name=${STACK_NAME}_db" | sed -n 1p)"
+API_CID="$(docker ps -q --filter "label=com.docker.swarm.service.name=${STACK_NAME}_api" | sed -n 1p)"
+SEAWEEDFS_CID="$(docker ps -q --filter "label=com.docker.swarm.service.name=${STACK_NAME}_seaweedfs" | sed -n 1p)"
 
 if [ -z "$DB_CID" ]; then
   echo "ERROR: No running container found for ${STACK_NAME}_db" >&2
   exit 1
 fi
-# Where the documents are, from the service's settings: these can be read even
-# while its container is down or on another node.
-if ! API_ENV="$(docker service inspect --format '{{range .Spec.TaskTemplate.ContainerSpec.Env}}{{println .}}{{end}}' "${STACK_NAME}_api")"; then
-  echo "ERROR: Could not read the settings of ${STACK_NAME}_api, so where its documents are is unknown." >&2
-  exit 1
-fi
-api_setting() { printf '%s\n' "$API_ENV" | sed -n "s/^$1=//p" | head -n 1; }
-# As the app decides it: "local", or else S3 at S3_ENDPOINT (SeaweedFS when empty).
-BACKEND="$(api_setting STORAGE_BACKEND | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')"
-ENDPOINT="$(api_setting S3_ENDPOINT | tr -d '[:space:]')"
-ENDPOINT_HOST="${ENDPOINT#*://}"
-ENDPOINT_HOST="${ENDPOINT_HOST%%[:/]*}"
-
-case "$BACKEND" in
+# shellcheck source=scripts/document-storage.sh
+. "$(dirname "${BASH_SOURCE[0]}")/document-storage.sh"
+find_document_storage || exit 1
+case "$DOCUMENTS" in
   local)
-    DOCUMENTS=local
     if [ -z "$API_CID" ]; then
       echo "ERROR: Documents are stored by ${STACK_NAME}_api, which is not running on this node. No backup was made." >&2
       exit 1
     fi
     ;;
-  *)
-    case "$ENDPOINT_HOST" in
-      ""|seaweedfs|tasks.seaweedfs|"${STACK_NAME}_seaweedfs")
-        DOCUMENTS=seaweedfs
-        if [ -z "$SEAWEEDFS_CID" ]; then
-          echo "ERROR: Documents are stored in ${STACK_NAME}_seaweedfs, which is not running on this node. No backup was made." >&2
-          exit 1
-        fi
-        ;;
-      *)
-        DOCUMENTS=external
-        if [ "${BACKUP_DOCUMENTS_ELSEWHERE:-false}" != "true" ]; then
-          echo "ERROR: Documents are stored at ${ENDPOINT_HOST}, which this script cannot copy. No backup was made." >&2
-          echo "       Back up the documents with that provider, then set BACKUP_DOCUMENTS_ELSEWHERE=true" >&2
-          echo "       to back up the database alone." >&2
-          exit 1
-        fi
-        echo "WARNING: This backup will NOT hold the documents, which are stored at ${ENDPOINT_HOST}." >&2
-        ;;
-    esac
+  seaweedfs)
+    if [ -z "$SEAWEEDFS_CID" ]; then
+      echo "ERROR: Documents are stored in ${STACK_NAME}_seaweedfs, which is not running on this node. No backup was made." >&2
+      exit 1
+    fi
+    ;;
+  external)
+    if [ "${BACKUP_DOCUMENTS_ELSEWHERE:-false}" != "true" ]; then
+      echo "ERROR: Documents are stored at ${ENDPOINT_HOST}, which this script cannot copy. No backup was made." >&2
+      echo "       Back up the documents with that provider, then set BACKUP_DOCUMENTS_ELSEWHERE=true" >&2
+      echo "       to back up the database alone." >&2
+      exit 1
+    fi
+    echo "WARNING: This backup will NOT hold the documents, which are stored at ${ENDPOINT_HOST}." >&2
     ;;
 esac
 
@@ -172,8 +156,9 @@ if [ -n "$RESTIC_REPOSITORY" ]; then
   restic backup --tag "$STACK_NAME" "$STAGE"
 
   if [ "$RESTIC_PRUNE" = "true" ]; then
-    echo "==> Pruning snapshots (keep ${BACKUP_RETENTION_DAYS} daily)"
-    restic forget --tag "$STACK_NAME" --keep-daily "$BACKUP_RETENTION_DAYS" --prune
+    echo "==> Pruning snapshots (keep ${BACKUP_RETENTION_DAYS} daily, and all of the last 7 days)"
+    # --keep-daily alone keeps one a day: trying a failed upgrade again would delete the backup from before the first try.
+    restic forget --tag "$STACK_NAME" --keep-daily "$BACKUP_RETENTION_DAYS" --keep-within 7d --prune
   fi
   echo "==> Incremental backup complete${DONE_NOTE}"
   exit 0

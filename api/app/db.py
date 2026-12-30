@@ -177,6 +177,8 @@ _raw_pool: ConnectionPool[Conn] = ConnectionPool(
     max_size=env_settings.db_pool_max_size,
     timeout=env_settings.db_pool_timeout,
     open=False,
+    # Replaces connections that a restart of the database has closed, so that nobody gets an error for them.
+    check=ConnectionPool.check_connection,
     kwargs={"row_factory": named_rows},
 )
 

@@ -224,7 +224,7 @@ wait_for_stack() {  # stack
     services=("${stack}_api" "${stack}_web")
     # The worker is optional: watched only when this stack runs one.
     replicas="$(docker service ls --filter "label=com.docker.stack.namespace=${stack}" --format '{{.Name}} {{.Replicas}}' \
-      | awk -v s="${stack}_worker" '$1==s {print $2; exit}')"
+      | awk -v s="${stack}_worker" '$1==s && !found++ {print $2}')"
     if [ -n "$replicas" ] && [ "${replicas##*/}" != "0" ]; then services+=("${stack}_worker"); fi
     for svc in "${services[@]}"; do
       state="$(docker service inspect --format '{{if .UpdateStatus}}{{.UpdateStatus.State}}{{end}}' "$svc" 2>/dev/null || true)"
@@ -236,15 +236,15 @@ wait_for_stack() {  # stack
       esac
       image="$(docker service inspect --format '{{.Spec.TaskTemplate.ContainerSpec.Image}}' "$svc" 2>/dev/null || true)"
       replicas="$(docker service ls --filter "label=com.docker.stack.namespace=${stack}" --format '{{.Name}} {{.Replicas}}' \
-        | awk -v s="$svc" '$1==s {print $2; exit}')"
+        | awk -v s="$svc" '$1==s && !found++ {print $2}')"
       if [ "$state" != "completed" ] || [[ "$image" != *":sha-${FULL_COMMIT}"* ]] \
         || [ "${replicas%%/*}" != "${replicas##*/}" ] || [ "${replicas%%/*}" = "0" ]; then
         pending="${pending} ${svc}(${state:-starting}, ${replicas:-0/0})"
       fi
     done
     if [ -z "$pending" ]; then
-      cid="$(docker ps -q --filter "label=com.docker.swarm.service.name=${stack}_api" --filter status=running | head -n 1)"
-      commit="$(docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$cid" 2>/dev/null | sed -n 's/^CIVICDESK_COMMIT=//p' | head -n 1 || true)"
+      cid="$(docker ps -q --filter "label=com.docker.swarm.service.name=${stack}_api" --filter status=running | sed -n 1p)"
+      commit="$(docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$cid" 2>/dev/null | sed -n 's/^CIVICDESK_COMMIT=//p' | sed -n 1p || true)"
       if [ "${#commit}" -ge 7 ] && [[ "$FULL_COMMIT" == "$commit"* ]]; then
         return 0
       fi
@@ -259,6 +259,37 @@ wait_for_stack() {  # stack
   done
 }
 
+# After a service went back to its previous version, take the others back as well, so that the web and api match.
+# Returns non-zero unless the previous version is then in service.
+put_back() {  # stack
+  local stack="$1" deadline=$((SECONDS + ${CIVICDESK_UPGRADE_TIMEOUT:-300}))
+  local svc state image replicas pending
+  for svc in api web worker; do
+    state="$(docker service inspect --format '{{if .UpdateStatus}}{{.UpdateStatus.State}}{{end}}' "${stack}_${svc}" 2>/dev/null || true)"
+    image="$(docker service inspect --format '{{.Spec.TaskTemplate.ContainerSpec.Image}}' "${stack}_${svc}" 2>/dev/null || true)"
+    if [[ "$state" != rollback* ]] && [[ "$image" == *":sha-${FULL_COMMIT}"* ]]; then
+      docker service rollback --detach=true "${stack}_${svc}" >/dev/null 2>&1 || true
+    fi
+  done
+  while :; do
+    pending=""
+    for svc in api web; do
+      image="$(docker service inspect --format '{{.Spec.TaskTemplate.ContainerSpec.Image}}' "${stack}_${svc}" 2>/dev/null || true)"
+      replicas="$(docker service ls --filter "label=com.docker.stack.namespace=${stack}" --format '{{.Name}} {{.Replicas}}' \
+        | awk -v s="${stack}_${svc}" '$1==s && !found++ {print $2}')"
+      if [[ "$image" == *":sha-${FULL_COMMIT}"* ]] || [ "${replicas%%/*}" != "${replicas##*/}" ] || [ "${replicas%%/*}" = "0" ]; then
+        pending="${pending} ${stack}_${svc}"
+      fi
+    done
+    [ -n "$pending" ] || return 0
+    if [ "$SECONDS" -ge "$deadline" ]; then
+      echo "ERROR: The previous version is not running:${pending}" >&2
+      return 1
+    fi
+    sleep "${CIVICDESK_UPGRADE_POLL_SECONDS:-5}"
+  done
+}
+
 CIVICDESK_ENV_FILE="$ENV_FILE" CIVICDESK_UPGRADE_COMMIT="$FULL_COMMIT" ./scripts/deploy.sh || {
   code=$?
   [ "$code" -ne 3 ] || fail "The new version cannot use the stored data as it is; the upgrade log says why. Nothing was deployed and the site keeps running."
@@ -266,7 +297,12 @@ CIVICDESK_ENV_FILE="$ENV_FILE" CIVICDESK_UPGRADE_COMMIT="$FULL_COMMIT" ./scripts
 }
 write_status "running" "Waiting for containers to become healthy..." "$NEW_COMMIT"
 PRIMARY_STACK="${STACK_NAME:-civicdesk}"
-wait_for_stack "$PRIMARY_STACK" || fail "The new version did not start; Docker kept or restored the previous containers."
+wait_for_stack "$PRIMARY_STACK" || {
+  if put_back "$PRIMARY_STACK"; then
+    fail "The new version did not start, so the previous one was put back."
+  fi
+  fail "The new version did not start, and the previous one is not running either. On the server, run ${INSTALL_DIR}/scripts/deploy.sh to start it again."
+}
 update_persisted_tag "$ENV_FILE" "sha-${FULL_COMMIT}"
 
 # Each secondary city is deployed from its own env file in a clean environment:
@@ -300,6 +336,7 @@ for stack_env in "$STACKS_DIR"/*.env; do
     update_persisted_tag "$stack_env" "sha-${FULL_COMMIT}"
   else
     echo "ERROR: Upgrade of stack '${stack_slug}' failed." >&2
+    put_back "$stack_slug" || true
     FAILED_STACKS="${FAILED_STACKS} ${stack_slug}"
   fi
 done
