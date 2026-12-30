@@ -29,8 +29,8 @@ MAX_PRINT_PACKET_BYTES = 150 * 1024 * 1024
 MAX_PRINT_PACKET_PAGES = 1500
 
 
-def inline_generated_doc_html(doc: dict, fetch_doc_bytes: Callable[[str], bytes]) -> str | None:
-    """If this PDF was generated from a template, return its tagged HTML body so it renders inline."""
+def _load_generated_source(doc: dict, fetch_doc_bytes: Callable[[str], bytes]) -> dict | None:
+    """Return the parsed sidecar metadata of a template-generated PDF, or None."""
     object_key = (doc.get("object_key") or "").strip()
     if not object_key:
         return None
@@ -39,6 +39,14 @@ def inline_generated_doc_html(doc: dict, fetch_doc_bytes: Callable[[str], bytes]
         meta = json.loads(raw.decode("utf-8"))
     except Exception:
         return None
+    return meta if isinstance(meta, dict) else None
+
+
+def inline_generated_doc_html(doc: dict, fetch_doc_bytes: Callable[[str], bytes]) -> str | None:
+    """If this PDF was generated from a template, return its tagged HTML body so it renders inline."""
+    meta = _load_generated_source(doc, fetch_doc_bytes)
+    if meta is None:
+        return None
     body_html = render_model_body_html(
         number_line=str(meta.get("number_line") or ""),
         title=str(meta.get("title") or doc.get("title") or ""),
@@ -46,12 +54,9 @@ def inline_generated_doc_html(doc: dict, fetch_doc_bytes: Callable[[str], bytes]
         signatory_primary=str(meta.get("signatory_primary") or "Mayor"),
         signatory_secondary=str(meta.get("signatory_secondary") or "City Clerk"),
         attested=str(meta.get("attested") or "Attested"),
+        heading_level=4,
     )
-    return (
-        '<div class="legislative-doc" style="font-family: \'Liberation Serif\', '
-        '\'Times New Roman\', serif; font-size: 11.5pt; line-height: 1.2;">'
-        f"{body_html}</div>"
-    )
+    return f'<div class="legislative-doc">{body_html}</div>'
 
 
 def merge_packet_with_attachments(
@@ -82,6 +87,8 @@ def merge_packet_with_attachments(
                 continue
             object_key = (doc.get("object_key") or "").strip()
             if not object_key:
+                continue
+            if _load_generated_source(doc, fetch_doc_bytes) is not None:
                 continue
             try:
                 raw = fetch_doc_bytes(object_key)
