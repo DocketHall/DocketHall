@@ -424,9 +424,8 @@ def test_inline_generated_doc_uses_nested_headings_and_packet_includes_legislati
     )
     assert block is not None
     assert block.startswith('<div class="legislative-doc">')
-    assert "<h4>" in block and "<h1>" not in block
+    assert '<h4><span class="number">RESOLUTION NO. 2027-01</span> ' in block and "<h1>" not in block
     assert "<h5>" in block and "<h2>" not in block
-    assert 'class="number"' in block
     assert 'class="signatures"' in block
     assert 'class="line"' in block
 

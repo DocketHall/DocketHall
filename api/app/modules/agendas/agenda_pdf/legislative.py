@@ -17,7 +17,7 @@
 
 The template holds every word above the signatures. A paragraph says how it is set:
 
-    [center]**RESOLUTION NO. 7**[/center]   the number line
+    [center]**RESOLUTION NO. 7**[/center]   the number line, which is part of the heading when the title follows
     [title]A Resolution ...[/title]         the title: centered bold capitals
     [title-left]An Ordinance ...[/title-left]  the long title of an amendment or a code
     **Section 1.**                          bold alone on its line: a section heading
@@ -33,6 +33,7 @@ from ....pdf.ua import esc, esc_lines, render_pdf_ua
 _WRAPPED = re.compile(r"\[(center|title|title-left)\](.*?)(?:\[/\1\])?", re.DOTALL | re.IGNORECASE)
 _HEADING = re.compile(r"\*\*([^*\n]+)\*\*")
 _BOLD = re.compile(r"\*\*(.+?)\*\*")
+_NUMBER = '<p class="number">'
 # A blank of the model that nobody has filled in yet, printed bold and red as the model prints it.
 _BLANK = re.compile(r"\[insert\b[^\]]*\]", re.IGNORECASE)
 
@@ -52,7 +53,7 @@ def _legislative_rules(scope: str = "") -> str:
     {p_sel}p {{ margin: 0 0 12pt; }}
     {title_sel} {{ font-size: 12pt; line-height: 1.15; text-transform: uppercase; text-align: center; color: #000; margin: 0 0 12pt; }}
     {section_sel} {{ font-size: 12pt; line-height: 1.15; color: #000; border: 0; padding: 0; margin: 12pt 0 3pt; break-after: avoid; }}
-    {p_sel}.number {{ text-align: center; margin: 0 0 3pt; }}
+    {p_sel}.number {{ display: inline-block; width: 100%; text-align: center; text-transform: none; margin: 0 0 3pt; }}
     {p_sel}.indent {{ text-indent: 0.5in; }}
     {p_sel}.passed {{ margin: 0 0 30pt; }}
     {p_sel}.blank {{ color: #c00000; font-weight: bold; }}
@@ -76,7 +77,7 @@ def _paragraph(text: str, *, title_tag: str = "h1", section_tag: str = "h2") -> 
     if wrapped:
         kind, inner = wrapped.group(1).lower(), wrapped.group(2).strip()
         if kind == "center":
-            return f'<p class="number">{_marked(esc_lines(inner))}</p>'
+            return f"{_NUMBER}{_marked(esc_lines(inner))}</p>"
         align = ' style="text-align:left"' if kind == "title-left" else ""
         return f"<{title_tag}{align}>{_marked(esc_lines(inner.replace('**', '')))}</{title_tag}>"
     heading = _HEADING.fullmatch(text)
@@ -92,8 +93,23 @@ def _paragraph(text: str, *, title_tag: str = "h1", section_tag: str = "h2") -> 
     return f"<p{css}>{_marked(esc_lines(text))}</p>"
 
 
+def _join_number_to_title(parts: list[str], title_tag: str) -> list[str]:
+    """The number lines at the top look like the title below them, so a screen reader must meet one heading, not text and a heading."""
+    count = 0
+    while count < len(parts) and parts[count].startswith(_NUMBER):
+        count += 1
+    if not count or count == len(parts) or not parts[count].startswith(f"<{title_tag}"):
+        return parts
+    opening, title = parts[count].split(">", 1)
+    # The heading is bold already.
+    numbers = [re.sub(r"</?strong>", "", part[len(_NUMBER):-len("</p>")]) for part in parts[:count]]
+    lines = "".join(f'<span class="number">{number}</span> ' for number in numbers)
+    return [f"{opening}>{lines}{title}", *parts[count + 1:]]
+
+
 def _signature(name: str) -> str:
-    return f'<div class="line"><p>{esc(name)}:</p><div data-tag="Form" title="Signature of {esc(name)}"></div></div>'
+    """A line to sign on. The word is printed because PDF viewers do not tell a screen reader about the line, though it is tagged."""
+    return f'<div class="line"><p>{esc(name)} (signature):</p><div data-tag="Form" title="Signature of {esc(name)}"></div></div>'
 
 
 def render_model_body_html(*, number_line: str, title: str, body: str, signatory_primary: str,
@@ -106,11 +122,12 @@ def render_model_body_html(*, number_line: str, title: str, body: str, signatory
     if not any(part.startswith(f"<{title_tag}") for part in parts):
         # A template of the city's own with no title line still needs a number and a main heading.
         headed = [f"<{title_tag}>{esc(title)}</{title_tag}>"]
-        if not (parts and parts[0].startswith('<p class="number">')):
-            headed.insert(0, f'<p class="number"><strong>{esc(number_line)}</strong></p>')
+        if not (parts and parts[0].startswith(_NUMBER)):
+            headed.insert(0, f"{_NUMBER}<strong>{esc(number_line)}</strong></p>")
             parts = headed + parts
         else:
             parts[1:1] = headed
+    parts = _join_number_to_title(parts, title_tag)
     parts.append(
         '<div class="signatures">' + _signature(signatory_primary) + f"<p>{esc(attested)}</p>" + _signature(signatory_secondary) + "</div>"
     )
