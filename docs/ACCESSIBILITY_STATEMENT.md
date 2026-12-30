@@ -3,13 +3,13 @@
 **Application:** DocketHall Municipal Operations & Civic Portal  
 **Conformance Standard:** WCAG 2.1/2.2 Level AA  
 **Regulatory Alignment:** ADA Title II (28 CFR Part 35, Subpart H) Web & Mobile App Accessibility Rule  
-**Last Reviewed:** December 25, 2026
+**Last Reviewed:** December 30, 2026
 
 ---
 
 ## 1. Conformance Status
 
-DocketHall's core application UI (Public Portal `/`, `/permits`, `/code`, and Authenticated Resident & Staff Workspace `/app`) **partially conforms to WCAG 2.1 Level AA**: it is designed for WCAG 2.1/2.2 AA and ADA Title II, and some content does not yet meet the standard. Known limitations:
+DocketHall's core application UI (Public Portal `/`, `/permits`, `/codification` (aliased from `/code`), and Authenticated Resident & Staff Workspace `/app`) **partially conforms to WCAG 2.1 Level AA**: it is designed for WCAG 2.1/2.2 AA and ADA Title II, and some content does not yet meet the standard. Known limitations:
 
 - Some uploaded files, such as PDFs, scans and Word, Excel and PowerPoint files, may have no text, structure or image descriptions, above all older ones.
 - Captions for externally hosted video depend on the city's review; audio description is not provided by the application.
@@ -22,10 +22,10 @@ DocketHall's core application UI (Public Portal `/`, `/permits`, `/code`, and Au
 - **Color Contrast & Motion (WCAG 1.4.3 / 1.4.11):** Default theme and built-in presets are unit-tested against WCAG 2.2 AA contrast thresholds; `GeneralPrefsPage` displays live WCAG 2.1 AA contrast warnings for custom municipal colors; `prefers-reduced-motion` is respected in CSS and JavaScript. `forced-colors: active` is respected in CSS only.
 - **Form Semantics & Live Regions (WCAG 1.3.5 / 3.3.1 / 4.1.2 / 4.1.3):** Explicit `<label>` associations, `autoComplete` tokens on sign-in fields and on most fields where people enter their own name, email, phone or address (many fields that staff fill in about other people have none), `aria-invalid` + `aria-describedby` error linkage, assertive error alerts (`role="alert"`), and polite status announcements (`role="status"`).
 - **Automated Regression Guards:** CI runs `eslint`, `tsc --noEmit` and `vitest`, which includes static WCAG invariant checks (`web/src/test/rules/`) and `axe-core` WCAG 2.1/2.2 AA checks of some screens, without color contrast (`web/src/core/__tests__/axeAudit.test.jsx`). The optional pre-commit hook runs `eslint` and `tsc`, but not `vitest`, those static checks or `axe-core`. After each merge into `main` or a release branch, CI repeats the checks made in a browser. CI does not run VoiceOver, which is run by hand, and does not ask the AI model again: it reuses the model's saved answers. For the PDFs DocketHall makes, CI runs the script checks and veraPDF, but not the keyboard, orientation or reflow tests. See [Test Results](#3-test-results-for-each-criterion).
-- **Built-in PDF Accessibility Tooling:** Platform-generated PDFs use tagged WeasyPrint PDF/UA-1 output (including inline XLSX/PPTX attachments and a made-up sample of every kind checked with `veraPDF --flavour ua1` in CI). PDF, Word, Excel and PowerPoint files added to meeting packets, city notices, the city code and public records are checked. Under the **strict** publishing rule, the default, a failing file is refused. An administrator can accept most such files by giving a reason, which is recorded in the audit log. An approved web version or an `archived_exempt` mark also lets the same file be uploaded again to the same notice, code section, packet or minutes. A city can choose to accept failing files instead. Under either rule, old `.doc`, `.xls` and `.ppt` files, and PDFs that are too damaged or complex to check, are refused in those places. A locked PDF cannot be checked, and counts as a failing file. When a bulk import of the city code includes a refused PDF, its text can still be imported, but the file is not attached. Permit, complaint, contractor, property survey and records-request files get warnings for staff and are never refused for accessibility. Pictures, text, CSV, ZIP, drawing and caption files, proof-of-address files and parking or spot order attachments are not checked. Neither are files on other websites that a notice or a code section links to. On `/app/pdf-accessibility`, staff check stored files, make web versions of PDFs, sort old documents and answer requests for accessible versions. What each person sees depends on their permissions.
+- **Built-in PDF Accessibility Tooling:** Platform-generated PDFs use tagged WeasyPrint PDF/UA-1 output (including inline XLSX/PPTX attachments, template-generated resolutions and ordinances rendered inline inside the accessible packet PDF, and a made-up sample of every kind checked with `veraPDF --flavour ua1` in CI). PDF, Word, Excel and PowerPoint files added to meeting packets, city notices, the city code and public records are checked. Under the **strict** publishing rule, the default, a failing file is refused. An administrator can accept most such files by giving a reason, which is recorded in the audit log. An approved web version or an `archived_exempt` mark also lets the same file be uploaded again to the same notice, code section, packet or minutes. A city can choose to accept failing files instead. Under either rule, old `.doc`, `.xls` and `.ppt` files, and PDFs that are too damaged or complex to check, are refused in those places. A locked PDF cannot be checked, and counts as a failing file. When a bulk import of the city code includes a refused PDF, its text can still be imported, but the file is not attached. Permit, complaint, contractor, property survey and records-request files get warnings for staff and are never refused for accessibility. Pictures, text, CSV, ZIP, drawing and caption files, proof-of-address files and parking or spot order attachments are not checked. Neither are files on other websites that a notice or a code section links to. On `/app/pdf-accessibility`, staff check stored files, make web versions of PDFs, sort old documents and answer requests for accessible versions. What each person sees depends on their permissions.
 
 ### Known Limitations
-- **Uploaded PDFs:** A PDF that someone uploads does not become PDF/UA-1. A packet links to it and does not copy it in. The code book prints each section's text, and links to an uploaded PDF only where a section has no text. An uploaded PDF relies on an accessible export from the program that made it, or on an approved web version. DocketHall's test results do not cover it.
+- **Uploaded PDFs:** A PDF that someone uploads does not become PDF/UA-1. The accessible packet links to uploaded PDFs and does not copy them in, whereas template-generated resolutions and ordinances render inline inside the tagged packet PDF. The separate printable full packet (`packet-print.pdf`) merges uploaded PDFs into one file for printing and is not covered by DocketHall's PDF/UA test results. The code book prints each section's text, and links to an uploaded PDF only where a section has no text. An uploaded PDF relies on an accessible export from the program that made it, or on an approved web version. DocketHall's test results do not cover it.
 - **English only:** DocketHall's PDFs support English only. Text in another language is not marked as such.
 - **Third-Party Embeds & External Services:** Optional payment portals, maps, and external video platforms are governed by their respective providers' accessibility statements.
 - **Independent Audit Pending:** Automated tests and internal checks do not replace an independent third-party assistive-technology audit and VPAT 2.5 (ACR).
@@ -48,7 +48,7 @@ Each Level A and AA criterion of WCAG 2.2 has a result here. WCAG 2.1 AA, which 
 **How they were tested**
 - **In a browser:** scripts open the public, resident, clerk, council and administrator pages, use them by keyboard and pointer, and measure what is shown.
 - **With VoiceOver:** scripts press the keys and check what VoiceOver says, on macOS with Safari's engine.
-- **By reading it:** an AI model, Claude Opus 5.6, judged whether words and pictures make sense. No person has checked its answers.
+- **By reading it:** AI models (Claude Opus 5.6 and Gemini) judged whether words and pictures make sense. No person has checked their answers.
 
 A criterion passes only when every page is clean and the tests caught every fault planted for it. What was tested only in part counts as not tested.
 
@@ -61,7 +61,7 @@ A criterion passes only when every page is clean and the tests caught every faul
 Do not edit the tables by hand. `scripts/generate_a11y_evidence.py --publish` writes them, together with the results that DocketHall shows on a city's accessibility statement.
 
 <!-- test results: written by scripts/generate_a11y_evidence.py --publish -->
-Tested on 2026-12-25 (UTC), at commit `5346758a`.
+Tested on 2026-12-30 (UTC), at commit `8861af2da`.
 
 | Level A and AA criteria | Passed | Did not pass | Does not apply | Not tested | Total |
 |---|---|---|---|---|---|
@@ -145,7 +145,7 @@ What was tried: scripts pressed Tab, Shift+Tab, Enter and the scrolling keys in 
 
 <!-- Do not edit the tables below by hand. -->
 <!-- PDF test results: written by scripts/generate_a11y_evidence.py --pdf-samples ... --publish -->
-Results put together on 2026-12-26 (UTC), on made-up sample data. Scripts checked the PDFs at commit `8cbdf8882`. An AI model, Claude Opus 5.6, judged their pages and tags, and read a written record of what VoiceOver on macOS 26.6.2 (all 41 samples in Preview, and 12 of them in Safari and Chrome for Testing too) said. The model's answers, and any recording, may have been made with earlier versions of the software. They count only for samples whose words, tags and colors have not changed since, and a change in layout alone may not be noticed. No person has checked these PDFs or the model's answers.
+Results put together on 2026-12-30 (UTC), on made-up sample data. Scripts checked the PDFs at commit `8861af2da`. An AI model, Claude Opus 5.6 and Gemini, judged their pages and tags, and read a written record of what VoiceOver on macOS 26.6.2 (all 41 samples in Preview, and 12 of them in Safari and Chrome for Testing too) said. The model's answers, and any recording, may have been made with earlier versions of the software. They count only for samples whose words, tags and colors have not changed since, and a change in layout alone may not be noticed. No person has checked these PDFs or the model's answers.
 
 Kinds of PDF (20): Agenda packets; Agenda summaries; Meeting minutes; Attachments that DocketHall turns into PDFs; Resolutions, ordinances, proclamations and memos; The full city code; Single sections of the city code; Permit summaries; Permit receipts and fee statements; Certificates of occupancy; Certificates of compliance; Violation notices; Hearing letters to neighbors; Bill receipts; Utility statements; Inspector permit and fee reports; Assessor permit logs; Building inspection summaries; Delinquent utility tax rolls; Form submissions.
 

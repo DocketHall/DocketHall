@@ -7,19 +7,19 @@
 --- from the top ---
 [next] 1 Town Sq · Oakridge, MN 55000 · 651-555-0100
 [next] heading level 1 Notice of Public Hearing — Zoning & Land Use
-[next] Date: December 25, 2026
+[next] Date: 29 Dec 2026
 [next] To:
 [next] Pat Neighbor
 [next] 12 Elm St (Parcel: P-12)
 [next] Dear Pat Neighbor,
 [next] Please take notice that an application (
 [next] PRM-2026-0003
-[next] — Type C065686E: Use C065686E) has been filed for the property
-[next] located at
-[next] 47380 Pay St
+[next] — Type 57BCA21F: Use 57BCA21F) has been filed for the
+[next] property located at
+[next] 30017 Pay St
 [next] . The zoning district is not recorded.
 [next] Hearing:
-[next] January 12, 2027 at 6:30 PM
+[next] 12 Jan 2099, 6:30 PM
 [next] Place:
 [next] Council Chambers
 [next] 1 Town Sq
@@ -34,19 +34,19 @@
 [next] Page 2 City of Oakridge
 [next] 1 Town Sq · Oakridge, MN 55000 · 651-555-0100
 [next] heading level 1 Notice of Public Hearing — Zoning & Land Use
-[next] Date: December 25, 2026
+[next] Date: 29 Dec 2026
 [next] To:
 [next] Sam Neighbor
 [next] 14 Elm St (Parcel: P-14)
 [next] Dear Sam Neighbor,
 [next] Please take notice that an application (
 [next] PRM-2026-0003
-[next] — Type C065686E: Use C065686E) has been filed for the property
-[next] located at
-[next] 47380 Pay St
+[next] — Type 57BCA21F: Use 57BCA21F) has been filed for the
+[next] property located at
+[next] 30017 Pay St
 [next] . The zoning district is not recorded.
 [next] Hearing:
-[next] January 12, 2027 at 6:30 PM
+[next] 12 Jan 2099, 6:30 PM
 [next] Place:
 [next] Council Chambers
 [next] 1 Town Sq
@@ -74,7 +74,7 @@
 [next] table No selection.
 === title: window chooser ===
 [open] Preview hearing underscore letters.pdf – Page 1 of 3 window document group has keyboard focus
-[windows] hearing underscore letters.pdf – Page 1 of 3 window 1 window 1 system dialog
+[windows] hearing underscore letters.pdf – Page 1 of 3 window 1 window
 === rotor lists ===
 [open] Preview hearing underscore letters.pdf – Page 1 of 3 window document group has keyboard focus
 [h] heading level 1 Notice of Public Hearing — Zoning & Land Use

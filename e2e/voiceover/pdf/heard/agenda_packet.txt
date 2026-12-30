@@ -6,11 +6,11 @@
 --- from the top ---
 [next] heading level 1 City Council Regular Meeting
 [next] Date:
-[next] 2027-03-01
+[next] 1 Mar 2027
 [next] Time:
 [next] 6:30 PM
 [next] Finalized:
-[next] 2027-02-20
+[next] 20 Feb 2027
 [next] heading level 2 Table of Contents
 [next] heading level 3 NEW BUSINESS
 [next] level 1 link 1. Variance request
@@ -125,7 +125,7 @@
 [next] Map of the proposed trail from City Hall to the lake image
 === title: window chooser ===
 [open] Preview agenda underscore packet.pdf – Page 1 of 9 window document group has keyboard focus
-[windows] agenda underscore packet.pdf – Page 1 of 9 window 1 window 1 system dialog
+[windows] agenda underscore packet.pdf – Page 1 of 9 window 1 window
 === rotor lists ===
 [open] Preview agenda underscore packet.pdf – Page 1 of 9 window document group has keyboard focus
 [h] heading level 1 City Council Regular Meeting
@@ -251,11 +251,11 @@
 [in] In Page 1 containing Exampleville — City Council 26 items Exampleville — City Council
 [next] heading level 1 City Council Regular Meeting
 [next] Date:
-[next] 2027-03-01
+[next] 1 Mar 2027
 [next] Time:
 [next] 6:30 PM
 [next] Finalized:
-[next] 2027-02-20
+[next] 20 Feb 2027
 [next] heading level 2 Table of Contents
 [next] heading level 3 NEW BUSINESS
 [next] level 1 link 1. Variance request
@@ -395,7 +395,7 @@
 [next] Page 9 containing heading level 3 1.7 Trail map
 === title: window chooser ===
 [open] Safari Untitled window image
-[windows] agenda underscore packet.pdf window 1 window 1 system dialog / web content
+[windows] agenda underscore packet.pdf window 1 window / web content
 === rotor lists ===
 [open] Safari Untitled window image / web content
 [next] toolbar
@@ -429,10 +429,10 @@
 [adown] 1.1 Comprehensive plan [ PDF] level 1
 [adown] 1.2 Staff report [ DOCX] level 1
 [adown] 1.3 Drainage slides [ PPTX] level 1
-[adown] 1.4 Budget [ XLSX] level 1 link
+[adown] 1.4 Budget [ XLSX] level 1
 [adown] 1.5 Fees [ CSV] level 1
 [adown] 1.6 Note [ TEXT] level 1
-[adown] 1.7 Trail map [ PNG] level 1 link
+[adown] 1.7 Trail map [ PNG] level 1
 [adown] Open Comprehensive plan (PDF, 1 page)
 [esc] Closing Item Chooser menu / heading level 1 City Council Regular Meeting
 --- Item Chooser, typed: table ---
@@ -525,7 +525,7 @@
 
 ##### Chrome
 === full read-through ===
-[open] Google Chrome for Testing agenda underscore packet.pdf - Google Chrome for Testing window web content
+[open] Login Items, App Background Activity, Software from “Cirrus Labs, Inc.” can run in the background. You can manage background activity in Login Items & Extensions. group To open the notifications menu, press Control -Option -N. / Tips, See what’s new in macOS Tahoe, Discover more ways to personalize with the new design, work across devices, and boost productivity on Mac. group To open the notifications menu, press Control -Option -N. / “Google Chrome for Testing” Notifications, Notifications may include alerts, sounds, and icon badges. group To open the notifications menu, press Control -Option -N. / Login Items, App Background Activity, Software from “Cirrus Labs, Inc.” can run in the background. You can manage background activity in Login Items & Extensions. group To open the notifications menu, press Control -Option -N. / “Google Chrome for Testing” Notifications, Notifications may include alerts, sounds, and icon badges. group To open the notifications menu, press Control -Option -N. / Tips, See what’s new in macOS Tahoe, Discover more ways to personalize with the new design, work across devices, and boost productivity on Mac. group To open the notifications menu, press Control -Option -N. / “Google Chrome for Testing” Notifications, Notifications may include alerts, sounds, and icon badges. group To open the notifications menu, press Control -Option -N. / Login Items, App Background Activity, Software from “Cirrus Labs, Inc.” can run in the background. You can manage background activity in Login Items & Extensions. group To open the notifications menu, press Control -Option -N. / “Google Chrome for Testing” Notifications, Notifications may include alerts, sounds, and icon badges. group To open the notifications menu, press Control -Option -N. / “Google Chrome for Testing” Notifications, Notifications may include alerts, sounds, and icon badges. group To open the notifications menu, press Control -Option -N. / Tips, See what’s new in macOS Tahoe, Discover more ways to personalize with the new design, work across devices, and boost productivity on Mac. group To open the notifications menu, press Control -Option -N. / Google Chrome for Testing agenda underscore packet.pdf - Google Chrome for Testing window Tab search button / web content / frame 0 / Finished loading PDF Finished loading PDF Finished loading PDF
 [h] heading level 4 Exampleville — City Council
 [prev] Page 1 region
 [prev] end of banner
@@ -539,7 +539,7 @@
 [next] Page 1 region
 [next] heading level 4 Exampleville — City Council
 [next] heading level 1 City Council Regular Meeting
-[next] Date: 2027-03-01 Time: 6:30 PM Finalized: 2027-02-20
+[next] Date: 1 Mar 2027 Time: 6:30 PM Finalized: 20 Feb 2027
 [next] heading level 3 Table of Contents
 [next] heading level 4 NEW BUSINESS
 [next] link 1. Variance request
@@ -664,10 +664,10 @@
 [next] end of Page 9 region
 [next] end of PDF document containing 9 pages group
 === title: window chooser ===
-[open] Google Chrome for Testing agenda underscore packet.pdf - Google Chrome for Testing window frame 0 has keyboard focus / Finished loading PDF Finished loading PDF Finished loading PDF / Finished loading PDF Finished loading PDF Finished loading PDF
-[windows] City Council Regular Meeting — Packet (2027-03-01) - Google Chrome for Testing window 1 window 1 system dialog
+[open] Google Chrome for Testing agenda underscore packet.pdf - Google Chrome for Testing window Tab search button / web content / frame 0 / Finished loading PDF Finished loading PDF Finished loading PDF
+[windows] City Council Regular Meeting — Packet (1 Mar 2027) - Google Chrome for Testing window 1 window
 === rotor lists ===
-[open] Google Chrome for Testing agenda underscore packet.pdf - Google Chrome for Testing window frame 0 has keyboard focus / Finished loading PDF Finished loading PDF Finished loading PDF / Finished loading PDF Finished loading PDF Finished loading PDF
+[open] Google Chrome for Testing agenda underscore packet.pdf - Google Chrome for Testing window web content has keyboard focus
 [h] heading level 4 Exampleville — City Council
 [rotor] Links menu / On item 1. Variance request
 [adown] 1.1 Comprehensive plan [ PDF]
@@ -730,7 +730,7 @@
 
 ##### Chrome, table moves
 === table moves ===
-[open] Google Chrome for Testing agenda underscore packet.pdf - Google Chrome for Testing window web content has keyboard focus / Finished loading PDF Finished loading PDF Finished loading PDF
+[open] Google Chrome for Testing agenda underscore packet.pdf - Google Chrome for Testing window frame has keyboard focus / Finished loading PDF Finished loading PDF Finished loading PDF
 [h] heading level 4 Exampleville — City Council
 [prev] Page 1 region
 [prev] end of banner
@@ -743,7 +743,7 @@
 [next] Page 1 region
 [next] heading level 4 Exampleville — City Council
 [next] heading level 1 City Council Regular Meeting
-[next] Date: 2027-03-01 Time: 6:30 PM Finalized: 2027-02-20
+[next] Date: 1 Mar 2027 Time: 6:30 PM Finalized: 20 Feb 2027
 [next] heading level 3 Table of Contents
 [next] heading level 4 NEW BUSINESS
 [next] link 1. Variance request

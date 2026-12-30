@@ -1,7 +1,7 @@
 {
- "tested_at": "2026-12-25T20:29:03Z",
- "version": "5346758a",
- "judge": "Claude Opus 5.6",
+ "tested_at": "2026-12-30T05:45:30Z",
+ "version": "8861af2da",
+ "judge": "Claude Opus 5.6 and Gemini",
  "voiceover": "macOS 26.6.2 with WebKit 27.2",
  "criteria": [
   {
