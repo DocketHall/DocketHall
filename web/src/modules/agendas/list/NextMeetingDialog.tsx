@@ -81,7 +81,7 @@ export default function NextMeetingDialog({ bodies, onClose, onNavigate }: NextM
                 </Field>
               </div>
               {found.minutes && (
-                <label className="checkbox-row gap-below">
+                <label className="check-option gap-below">
                   <input type="checkbox" className="fit-width" checked={next.withMinutes} onChange={(e) => next.setWithMinutes(e.target.checked)} />
                   <span>Add an item to approve the minutes of {formatDateOnly(found.minutes.meeting_date)}</span>
                 </label>
@@ -90,12 +90,14 @@ export default function NextMeetingDialog({ bodies, onClose, onNavigate }: NextM
                 <fieldset className="panel box-pad gap-below">
                   <legend className="strong small-text">Bring over from {found.last.title}</legend>
                   <p className="muted small-text flush-top">Items that usually come back are ticked. Attached files are not copied.</p>
-                  {found.items.map((i) => (
-                    <label key={i.id} className="checkbox-row">
-                      <input type="checkbox" className="fit-width" checked={chosen.has(i.id)} onChange={() => next.toggle(i.id)} />
-                      <span>{i.title}{i.section && <span className="muted"> ({i.section})</span>}</span>
-                    </label>
-                  ))}
+                  <div className="stack-sm">
+                    {found.items.map((i) => (
+                      <label key={i.id} className="check-option">
+                        <input type="checkbox" className="fit-width" checked={chosen.has(i.id)} onChange={() => next.toggle(i.id)} />
+                        <span>{i.title}{i.section && <span className="muted"> ({i.section})</span>}</span>
+                      </label>
+                    ))}
+                  </div>
                 </fieldset>
               )}
               <div className="actions">

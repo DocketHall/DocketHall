@@ -121,7 +121,7 @@ export default function AddItemCard({ agenda, onAgendaUpdated, onOpenImportDialo
           <Field label="Item Title" className="field-main" required>
             <input id="item-title" placeholder="e.g. Approval of Minutes" value={fields.title} onChange={set('title')} />
           </Field>
-          <div className="field">
+          <div className="field full-basis">
             <label htmlFor="item-new-file">File (optional)</label>
             <FileInput id="item-new-file" ref={fileRef} kind="agenda_file" onChange={(e) => setFile(e.target.files?.[0] || null)} />
           </div>

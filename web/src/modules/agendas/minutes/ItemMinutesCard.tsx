@@ -130,7 +130,7 @@ export default function ItemMinutesCard({ agendaId, item, rosterMembers, attenda
         <div className="gap-below box-pad surface">
           <div className="between wraps-row">
             <div className="small-text"><h4 className="plain-heading">Roll-Call Votes</h4></div>
-            <div className="inline-group">
+            <div className="inline-group align-end">
               {rollCall.length > 0 && (
                 <button type="button" className="btn sm" aria-label={`All Ayes: item ${item.position}`} onClick={() => setValues(allAyes(values, rollCall, attendance, { fillOutcome: true }))}>All Ayes</button>
               )}

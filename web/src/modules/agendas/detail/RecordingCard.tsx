@@ -104,7 +104,7 @@ export default function RecordingCard({ agenda, details, setDetails, saveMsg, ch
               )}
             </div>
           )}
-          <label className="checkbox-row">
+          <label className="check-option">
             <input
               type="checkbox"
               data-field="media_captions_confirmed"
