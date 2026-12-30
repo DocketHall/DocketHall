@@ -18,7 +18,7 @@ Run `./scripts/deploy.sh` again to redeploy; it keeps your data.
 ## Sending a change
 
 1. Work on a branch.
-2. Commit with `git commit --no-verify`.
+2. Commit. If you turned on the hook described below, it checks the change first.
 3. Push and open a pull request.
 4. Let CI run the lint, type checks, tests and build, then fix what fails. A branch with no pull request is not tested.
 
@@ -57,7 +57,7 @@ Browser tests are in `e2e/`. Specs numbered 20 to 29 each finish a staff task; t
 - Never hide an error: handle it, log it, or show it.
 - Search for an existing helper before writing one.
 - Never add to the lists of lint, type or coverage exceptions.
-- A change to a screen updates its guide in `api/app/help_docs/`. Bold is only for on-screen names.
+- A change to a screen updates its guide in `api/app/help_docs/`, or in `help_docs/` of its module. Bold is only for on-screen names.
 - Python dependencies: edit `api/requirements*.in`, then run `./scripts/lock-requirements.sh`.
 
 Existing code does not meet all of these yet; the [engineering checklist](docs/ENGINEERING_CHECKLIST.md) tracks that.

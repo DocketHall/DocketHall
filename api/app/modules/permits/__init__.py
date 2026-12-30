@@ -50,6 +50,7 @@ BACKUP_TABLES: list[BackupTable] = [
             "custom_fields", "workflow_template", "sort_order", "is_active",
             "pricing_mode", "base_fee_cents", "state_surcharge_cents", "auto_issue_on_payment",
             "requires_as_built", "as_built_requirements_text", "as_built_approver_role",
+            "decision_days", "decision_days_extended",
         ],
         {"required_fields", "custom_fields", "workflow_template"},
         True,
@@ -279,7 +280,7 @@ MODULE = CivicModule(
         groups=("permits",),
         webhooks={"permit.created": "Permit Application Submitted", "permit.status_changed": "Permit Status Updated / Issued"},
         bell=BellItems(pages.action_items),
-        deadlines=(pages.DEADLINE,),
+        deadlines=(pages.DEADLINE, pages.DECISION_DEADLINE),
     ),
     billing=Billing(payables=(PERMIT_PAYMENTS,), fee_lines=PERMIT_FEE_LINES, payment_page=pages.payment_page),
     files=Files(

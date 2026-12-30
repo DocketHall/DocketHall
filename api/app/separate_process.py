@@ -62,13 +62,15 @@ class UnreadablePdfError(Exception):
     """The file is damaged, or is not a PDF."""
 
 
-def _run(worker: str, job: str, data: bytes, seconds: float, options: dict[str, Any]) -> subprocess.CompletedProcess[bytes]:
+def _run(
+    worker: str, job: str, data: bytes, seconds: float, options: dict[str, Any], most_bytes: int
+) -> subprocess.CompletedProcess[bytes]:
     try:
         return run_limited(
-            [sys.executable, "-B", "-m", worker, str(math.ceil(seconds)), str(_MEMORY_BYTES), str(_ANSWER_BYTES)],
+            [sys.executable, "-B", "-m", worker, str(math.ceil(seconds)), str(_MEMORY_BYTES), str(most_bytes)],
             b"".join((json.dumps({"job": job, "options": options}).encode("ascii"), b"\n", data)),
             seconds=seconds,
-            most_bytes=_ANSWER_BYTES + _LINE_ROOM_BYTES,
+            most_bytes=most_bytes + _LINE_ROOM_BYTES,
             cwd=Path(__file__).parents[1],
             env=minimal_env(),
         )
@@ -78,9 +80,11 @@ def _run(worker: str, job: str, data: bytes, seconds: float, options: dict[str, 
 
 
 def run_job(
-    worker: str, job: str, data: bytes = b"", *, seconds: float | None = None, wait_for_slot: bool = True, **options: Any
+    worker: str, job: str, data: bytes = b"", *, seconds: float | None = None, wait_for_slot: bool = True,
+    most_bytes: int | None = None, **options: Any
 ) -> tuple[Any, bytes]:
     """Do one job of a worker module: its answer, with text that can be saved, and the file it made if any. ``options`` must be plain JSON values.
+    ``most_bytes`` is the most to send and the most to get back, when it is not the usual limit.
 
     Raises ``PdfJobError`` when it was stopped by a limit, ``UnreadablePdfError`` when the file cannot be read,
     and ``ValueError`` when the document breaks a rule. Only a caller that holds an OCR slot may skip the wait.
@@ -88,7 +92,7 @@ def run_job(
     if wait_for_slot and not _slots.acquire(timeout=_WAIT_SECONDS):
         raise PdfJobError("The server is busy with other PDFs. Please try again shortly.", 503)
     try:
-        proc = _run(worker, job, data, seconds or JOB_SECONDS, options)
+        proc = _run(worker, job, data, seconds or JOB_SECONDS, options, most_bytes or _ANSWER_BYTES)
     finally:
         if wait_for_slot:
             _slots.release()

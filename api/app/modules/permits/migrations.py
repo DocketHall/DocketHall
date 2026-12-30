@@ -16,4 +16,24 @@
 """Changes to the permit tables since they were first released."""
 from ...migrations import Migration
 
-MIGRATIONS: tuple[Migration, ...] = ()
+MIGRATIONS: tuple[Migration, ...] = (
+    Migration(
+        version="0001",
+        name="days_to_decide",
+        # Every permit used to have 60 days, or 120 once extended, from its complete date. Those whose clock runs keep
+        # that as their own numbers. Which types have a deadline is for the city to say.
+        up="""
+        ALTER TABLE permit_types ADD COLUMN IF NOT EXISTS decision_days INTEGER
+            CONSTRAINT permit_types_decision_days_allowed CHECK (decision_days BETWEEN 1 AND 730);
+        ALTER TABLE permit_types ADD COLUMN IF NOT EXISTS decision_days_extended INTEGER
+            CONSTRAINT permit_types_decision_days_extended_allowed CHECK (
+                decision_days_extended IS NULL
+                OR (decision_days IS NOT NULL AND decision_days_extended > decision_days AND decision_days_extended <= 730)
+            );
+        UPDATE permits
+        SET planning_data = planning_data || '{"decision_days": 60, "decision_days_extended": 120}'::jsonb
+        WHERE COALESCE(planning_data->>'complete_date', '') <> '' AND planning_data->'decision_days' IS NULL;
+        """,
+        repeat_on_restore=True,
+    ),
+)

@@ -18,8 +18,20 @@ import re
 from typing import Any
 
 
-_UNTRUSTED_CLOSE_TAG_RE = re.compile(r"</\s*untrusted_document_content\s*>", re.IGNORECASE)
-_UNTRUSTED_OPEN_TAG_RE = re.compile(r"<\s*untrusted_document_content\s*>", re.IGNORECASE)
+# A model may take anything close to a marker for one: with spaces, attributes, invisible characters or no end.
+_UNSEEN = "[\u00ad\u034f\u061c\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufe00-\ufe0f\ufeff]"
+_GAP = rf"(?:[\s_\-]|{_UNSEEN}){{0,20}}"
+_MARKER_RE = re.compile(
+    rf"[<\uff1c\ufe64\u2039\u3008]{_GAP}(?P<slash>[/\\\uff0f\u2044\u2215]?){_GAP}"
+    + _GAP.join(f"{_UNSEEN}{{0,20}}".join(word) for word in ("untrusted", "document", "content"))
+    + r"(?:[^<>\uff1e\n]{0,200}[>\uff1e\ufe65\u203a\u3009])?",
+    re.IGNORECASE,
+)
+
+
+def without_markers(text: str) -> str:
+    """Text in which nothing passes for the marks that ``wrap_untrusted`` puts around it."""
+    return _MARKER_RE.sub(lambda found: f"[{'/' if found['slash'] else ''}untrusted_document_content]", text)
 
 
 def wrap_untrusted(text: object) -> str:
@@ -27,9 +39,7 @@ def wrap_untrusted(text: object) -> str:
     raw = str(text or "")
     if not raw:
         return ""
-    safe = _UNTRUSTED_CLOSE_TAG_RE.sub("[/untrusted_document_content]", raw)
-    safe = _UNTRUSTED_OPEN_TAG_RE.sub("[untrusted_document_content]", safe)
-    return f"<untrusted_document_content>\n{safe}\n</untrusted_document_content>"
+    return f"<untrusted_document_content>\n{without_markers(raw)}\n</untrusted_document_content>"
 
 
 # PostgreSQL holds no NUL, and half of a surrogate pair cannot be written as UTF-8.

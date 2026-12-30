@@ -27,6 +27,7 @@ from tests.support.questions import agree
 DEFAULTS = [
     ("complaint_resolution", "311 / Complaint Target Resolution", "complaints", 14, 3),
     ("foia_deadline", "FOIA / Public Records Statutory Deadline", "records", 10, 3),
+    ("permit_decision", "Permit Decision Deadline", "permits", 60, 14),
     ("permit_review", "Permit Review Stalled Threshold", "permits", 14, 3),
 ]
 
@@ -162,12 +163,12 @@ def test_a_city_starts_with_these_rules_and_keeps_its_changes(admin_client):
     sql("DELETE FROM core_sla_rules WHERE rule_key = 'permit_review'")
     ok(admin_client.patch("/api/sla/rules/foia_deadline", json={"target_days": 5, "warning_days": 1}))
     startup.bootstrap_tenant_schema("default", "public")
-    assert rules() == [DEFAULTS[0], (*DEFAULTS[1][:3], 5, 1), DEFAULTS[2]]
+    assert rules() == [DEFAULTS[0], (*DEFAULTS[1][:3], 5, 1), *DEFAULTS[2:]]
 
 
 def test_whoever_manages_the_settings_sees_the_rules_of_modules_that_are_off(admin_client):
     sql("UPDATE core_modules SET enabled = FALSE WHERE module_id = 'permits'")
-    assert len(ok(admin_client.get("/api/sla/rules"))["rules"]) == 3
+    assert len(ok(admin_client.get("/api/sla/rules"))["rules"]) == len(DEFAULTS)
     assert ok(admin_client.patch("/api/sla/rules/permit_review", json={"target_days": 20}))["target_days"] == 20
     assert ok(staff(admin_client.app, "permits.manage").get("/api/sla/rules"))["rules"] == []
 

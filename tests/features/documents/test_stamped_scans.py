@@ -214,6 +214,27 @@ def test_a_stamped_scan_is_accepted_with_a_warning_when_ocr_is_busy(policy, monk
         ocr._TENANT_OCR_LIMITER.release("default")
 
 
+def draft_check(raw: bytes) -> dict:
+    with pool.connection() as conn:
+        return companions.check_draft_pdf_upload(conn, raw, filename="a.pdf")
+
+
+def test_a_stamped_scan_on_a_draft_agenda_needs_a_fix_before_strict_publishing(policy, monkeypatch):
+    policy("strict")
+    monkeypatch.setattr(companions, "scans_with_unread_words", lambda _: [1])
+    raw = tagged(letter())
+    assert check_pdf_compliance(raw)["strict_compliant"]  # only OCR can tell that something is wrong with it
+    check = draft_check(raw)
+    assert (check["reason"], check["compliant"]) == ("needs_fix_before_publish", False)
+
+
+def test_advisory_accepts_a_stamped_scan_on_a_draft_agenda_without_ocr(policy, monkeypatch):
+    policy("advisory")
+    monkeypatch.setattr(companions, "scans_with_unread_words", lambda _: pytest.fail("OCR is not needed here"))
+    check = draft_check(tagged(letter()))
+    assert (check["reason"], check["compliant"]) == ("", True)
+
+
 def test_ocr_does_not_hold_up_other_uploads_or_the_warnings_for_staff(policy, monkeypatch):
     policy("strict")
     monkeypatch.setattr(companions, "scans_with_unread_words", lambda _: pytest.fail("OCR was started"))

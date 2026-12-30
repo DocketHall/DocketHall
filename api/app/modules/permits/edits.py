@@ -19,17 +19,18 @@
 
 from datetime import date
 import json
-from fastapi import HTTPException, Request
+from fastapi import Request
 from psycopg import sql
 
 from ...ask_first import ask_first
-from ...civic_time import city_today
 from ...dates import in_words, parse_optional_date
 from ...field_errors import field_error
 from ...money import format_cents, money_text, require_plain_amount
 from ...phone_numbers import validate_optional_phone
 from ...told import was_told
 from .activity import log_activity
+from .application_queries import forget_parcel_check
+from .decision_deadline import check_dates
 from .loading import clean_planning_data, get_permit_or_404
 from .notices import (
     build_payment_context,
@@ -49,8 +50,8 @@ from .status_changes import notify_permit_status_change
 from .custom_fields import clean_custom_data
 from .models import FeeEntryIn, PermitDraftPatchIn, PermitPatchIn, validate_estimate
 from .whose_permit import link_counter_applications
-from .surveys import file_permit_surveys
-from ...rows import Conn, returned_row
+from .surveys import file_permit_surveys, surveys_of_property
+from ...rows import Conn
 from ...two_editors import ask_about
 from ...words import in_sentence
 
@@ -70,11 +71,17 @@ def check_changed_details(body: PermitDraftPatchIn | PermitPatchIn, cur: dict) -
             raise field_error(str(exc), field) from None
 
 
-def _expiry_assignment(expires_at: str | None) -> tuple[sql.Composable, tuple]:
-    """The extra SET clause and value for a new expiration date, empty when none was sent."""
-    if expires_at is None:
-        return sql.SQL(""), ()
-    return sql.SQL(", expires_at = %s"), (parse_optional_date(expires_at, "Expiration date must be YYYY-MM-DD"),)
+def _read_permit_days(body: PermitPatchIn) -> tuple[date | None, date | None]:
+    """The expiration date and the assessment final date as typed. None is a blank one, or one that was not sent."""
+    return (
+        parse_optional_date(body.expires_at, "Expiration date must be YYYY-MM-DD", field="expires_at"),
+        parse_optional_date(body.assessment_final_date, "Assessment final date must be YYYY-MM-DD", field="assessment_final_date"),
+    )
+
+
+def _if_new(day: date | None, saved: str | None) -> date | None:
+    """The day, when it is not the one the permit has: that one may stay, however old."""
+    return day if day and day.isoformat() != saved else None
 
 
 def without_paid_status(body: PermitPatchIn, cur: dict) -> PermitPatchIn:
@@ -91,22 +98,6 @@ def without_paid_status(body: PermitPatchIn, cur: dict) -> PermitPatchIn:
             "payment_status",
         )
     return body.model_copy(update={"payment_status": None})
-
-
-_HEARING_DATES = (
-    ("public_hearing_date", "Public Hearing Date"),
-    ("planning_commission_date", "Planning Commission Date"),
-    ("council_hearing_date", "Council Hearing Date"),
-)
-
-
-def _check_hearing_dates(conn: Conn, new: dict, old: dict) -> None:
-    """A hearing is not set for a day that has passed. A date already saved may stay as it is."""
-    today = city_today(conn)
-    for key, label in _HEARING_DATES:
-        day = new.get(key)
-        if day and day != old.get(key) and date.fromisoformat(day) < today:
-            raise HTTPException(status_code=400, detail=f"{label} has passed. Choose today or a later date.")
 
 
 def _choose_payment_status(conn: Conn, permit_id: int, body: PermitPatchIn, cur: dict, username: str) -> None:
@@ -158,13 +149,18 @@ def save_permit_fields(conn: Conn, permit_id: int, body: PermitPatchIn, cur: dic
     check_changed_details(body, cur)
     body = ask_about_changes(conn, body, cur, ("permits", cur["permit_number"]))
     custom, planning = with_answers(cur["custom_data"], body.custom_data), with_answers(cur["planning_data"], body.planning_data)
-    if planning is not None:
-        _check_hearing_dates(conn, clean_planning_data(planning), clean_planning_data(cur["planning_data"]))
+    expires, final_date = _read_permit_days(body)
+    check_dates(
+        conn, cur, clean_planning_data(planning) if planning is not None else None, clean_planning_data(cur["planning_data"]),
+        expires=_if_new(expires, cur["expires_at"]), final=_if_new(final_date, cur["assessment_final_date"]),
+    )
     next_cid, next_cname, next_clicense = next_contractor_link(conn, body, cur, user)
-    exp_clause, exp_params = _expiry_assignment(body.expires_at)
+    exp_clause: sql.Composable = sql.SQL("")
+    exp_params: tuple = ()
+    if body.expires_at is not None:
+        exp_clause, exp_params = sql.SQL(", expires_at = %s"), (expires,)
     email_changed = body.applicant_email is not None and body.applicant_email != (cur.get("applicant_email") or "")
     if body.assessment_final_date is not None:
-        final_date = parse_optional_date(body.assessment_final_date, "Assessment final date must be YYYY-MM-DD")
         conn.execute("UPDATE permits SET assessment_final_date = %s WHERE id = %s", (final_date, permit_id))
     if body.assigned_to is not None and body.assigned_to.strip() != cur["assigned_to"]:
         require_reviewers(conn, *(name.strip() for name in body.assigned_to.split(",")))
@@ -239,14 +235,13 @@ def save_permit_fields(conn: Conn, permit_id: int, body: PermitPatchIn, cur: dic
 
 def _ask_before_confirming(conn: Conn, permit: dict) -> None:
     """Confirming shows the applicant what the city has on file for the property. No screen takes that back."""
-    surveys = returned_row(conn.execute(
-        "SELECT COUNT(*) FROM property_surveys s JOIN permit_parcels p ON p.id = s.property_id WHERE LOWER(p.parcel_id) = LOWER(%s)",
-        (permit["parcel_id"],),
-    ))[0]
+    surveys = surveys_of_property(conn, permit["id"])
+    parcel, address = (permit["parcel_id"] or "").strip(), (permit["property_address"] or "").strip()
+    place = f"parcel {parcel}" if parcel else f"the address {address or '(none given)'}"
     ask_first(
         "permits.confirm_property", f"Confirm the property of permit {permit['permit_number']}?",
         because=[
-            f"{permit['applicant_name'] or 'The applicant'} can then see every survey of parcel {permit['parcel_id'] or '(none given)'}. On file now: {surveys}.",
+            f"{permit['applicant_name'] or 'The applicant'} can then see every survey of {place}. On file now: {surveys}.",
             "Confirm it only for the owner, or for someone who works for the owner. This cannot be undone.",
         ],
         button="Confirm Property",
@@ -256,9 +251,16 @@ def _ask_before_confirming(conn: Conn, permit: dict) -> None:
 def confirm_parcel(conn: Conn, permit_id: int, body: PermitPatchIn, cur: dict, user: dict) -> list[str]:
     """Record whether the parcel was confirmed, and describe the change."""
     changes: list[str] = []
-    if body.parcel_verified is not None and body.parcel_verified != cur["parcel_verified"]:
+    now = get_permit_or_404(conn, permit_id)
+    confirmed = cur["parcel_verified"]
+    if confirmed and moved_property(cur, now):
+        # It was confirmed for another property.
+        forget_parcel_check(conn, permit_id)
+        confirmed = False
+        changes.append("Parcel Not Confirmed")
+    if body.parcel_verified is not None and body.parcel_verified != confirmed:
         if body.parcel_verified:
-            _ask_before_confirming(conn, cur)
+            _ask_before_confirming(conn, now)
         conn.execute(
             "UPDATE permits SET parcel_verified_by = %s WHERE id = %s",
             (user["username"] if body.parcel_verified else "", permit_id),
@@ -267,6 +269,13 @@ def confirm_parcel(conn: Conn, permit_id: int, body: PermitPatchIn, cur: dict, u
             file_permit_surveys(conn, get_permit_or_404(conn, permit_id), user["username"])
         changes.append("Parcel Confirmed" if body.parcel_verified else "Parcel Not Confirmed")
     return changes
+
+
+def moved_property(before: dict, after: dict) -> bool:
+    """Whether the permit is now for another parcel or address."""
+    return any(
+        (before[key] or "").strip().lower() != (after[key] or "").strip().lower() for key in ("parcel_id", "property_address")
+    )
 
 
 _DETAIL_FIELDS = (

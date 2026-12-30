@@ -24,6 +24,7 @@ Have your fee schedule, the documents you require and your review order ready. U
 2. To add a category, fill in **New Permit Category**, choose **Form Style** and **Auto-Expiration on Issue**, and select **+ Add Category**.
 3. On the category, select **Edit Category & Form**. Choose **Pricing Mode**: **Quote Required**, **Fixed Instant**, **Base + Review** or **By Project Value**. Enter **Base Fee ($)** and **State Surcharge ($)** if they apply. **By Project Value** takes no base fee.
 4. In the same form, check what you need under **Required Standard Fields**. Turn on **Require approved As-Built drawing before closing** if a drawing is needed, and pick the **Approver Role**. Select **Save Category Settings**.
+   - If the city must decide on this kind of permit within a number of days, fill in **Days to Decide**, such as 60. If the city can extend that, fill in **Total Days if Extended**, such as 120: both count from the day the application is complete. Leave them blank for a kind of permit with no deadline. Ask your city attorney which kinds have one.
 5. Under **Custom Form Questions**, add your own questions with **+ Add Question**. These save as soon as you add them.
 6. Under **Review Workflow Template**, add the review steps in order with **+ Add Step**. These also save at once. Removing a step asks first; permits already submitted keep theirs.
 7. Select **Expand** on the category. Add each kind of work with **Add Item**: its name, fee, GL code, and whether it needs **COI**, **Plans** or **Survey**. When you edit an item, tick **Gives occupancy certificate** for work that makes a building ready to live in; other items give a certificate of completion.
@@ -37,18 +38,20 @@ Have your fee schedule, the documents you require and your review order ready. U
 ## What happens next
 
 - Active categories and items appear to applicants.
+- With **Days to Decide**, each application shows its deadline and staff are warned before it. A change here also moves the deadline of applications that still wait for a decision, and you are asked first. A permit with its own number of days keeps it.
 - New submissions get the review steps and any upfront fee you set up.
-- With **By Project Value**, the applicant must give a project value. They are billed the bracket fee for it, a state surcharge if the category has one and, when the item needs **Plans**, a 65% plan review fee. An item with its own plain amount, or **Charged on submission ($)**, is billed that instead. Correcting the value before approval works the fee out again, unless staff have adjusted or waived it.
+- With **By Project Value**, the applicant must give a project value. They are billed the bracket fee for it, a state surcharge if the category has one and, when the item needs **Plans**, a 65% plan review fee. An item with its own plain amount, or **Charged on submission ($)**, is billed that instead. Correcting the value before approval works the fee out again, unless staff have adjusted or waived it. When the applicant corrects the value, a fee that staff worked out is kept too: see [Record permit payments, fees and escrow](permit-payments-and-fees.md).
 - The state surcharge of a **By Project Value** permit is the value times **Default Surcharge Rate**, and at least the category's **State Surcharge ($)**. The rate is under **Configure** in the inspector's report; see [Permit reports and revenue](permit-reports.md). Set it to 0 if your state charges a flat amount. If your state charges a lower rate on part of a large project, correct the amount under **Fees & Escrow**.
 - With **Fixed Instant** and **Auto-issue on payment**, a paid application can be issued with no one touching it. It is held for staff when something else blocks issuance, such as an unfinished review step you set up or a required document that is missing. The payment is recorded, the applicant is emailed about missing documents, and staff issue the permit once they arrive.
 
 ## How to undo it
 
-Edit the category or item again. **Remove Category** and **Delete** take entries out of the catalog; if the app refuses, it says why. Removed entries cannot be brought back, so you would add them again. **Reset to Default** replaces the review steps, and **Load Variance Template** replaces the custom questions.
+Edit the category or item again. **Remove Category** and **Delete** take entries out of the catalog, a category with all its items. You are asked first. Permits already applied for stay, but cannot be renewed. Removed entries cannot be brought back, so you would add them again. **Reset to Default** replaces the review steps, and **Load Variance Template** replaces the custom questions.
 
 ## If something goes wrong
 
 - "A permit type with this name already exists" or "A permit use with this name already exists": choose another name.
+- "Enter the days to decide first": an extended number needs **Days to Decide** too, and must be larger.
 - "Only one valuation bracket may have an open-ended upper limit": fill in **Max Valuation ($)** on all brackets but the top one.
 - "Enter a web address that starts with https:// or http://": paste the full address.
 - "Bracket 2 must have a higher Max Valuation than bracket 1": put the brackets in order. Nothing was saved.

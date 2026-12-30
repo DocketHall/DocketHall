@@ -12,7 +12,7 @@ The log book is the public list of complaints and how they ended. Check it when 
 
 ## Who can do this
 
-Signed-in users can open it in the app, and the public can read it on the city website while the complaints page is turned on.
+Signed-in users can open it in the app, and the public can read it on the city website. Both work only while the public complaints page is turned on.
 
 ## Before you start
 

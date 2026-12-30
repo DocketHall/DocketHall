@@ -28,7 +28,7 @@ import AddUserTab from './AddUserTab.jsx';
 import DirectoryTab from './DirectoryTab.jsx';
 import GrantsDialog from './GrantsDialog.jsx';
 import PasswordBanner from './PasswordBanner.jsx';
-import TwoFactorCard from './TwoFactorCard.jsx';
+import TwoFactorCard from '../../core/myAccount/TwoFactorCard.jsx';
 import { useGrants } from './useGrants.js';
 import { useNewUserForm } from './useNewUserForm.js';
 import { usePermissionCatalog } from './usePermissionCatalog.js';

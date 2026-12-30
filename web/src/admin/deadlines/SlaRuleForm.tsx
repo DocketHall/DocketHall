@@ -55,16 +55,18 @@ export default function SlaRuleForm({ rule: r, error, saving, onChange, onSave }
         </label>
       </div>
       <div className="row">
-        <div className="field field-md">
-          <label htmlFor={`sla-target-${r.rule_key}`} className="muted hint-label">Target (Calendar Days)</label>
-          <input id={`sla-target-${r.rule_key}`} name="target_days"
-            type="number"
-            min={1}
-            max={365}
-            value={r.target_days}
-            onChange={(e) => onChange({ target_days: e.target.value })}
-          />
-        </div>
+        {r.days_set_in ? <p className="muted field-md">{r.days_set_in}</p> : (
+          <div className="field field-md">
+            <label htmlFor={`sla-target-${r.rule_key}`} className="muted hint-label">Target (Calendar Days)</label>
+            <input id={`sla-target-${r.rule_key}`} name="target_days"
+              type="number"
+              min={1}
+              max={365}
+              value={r.target_days}
+              onChange={(e) => onChange({ target_days: e.target.value })}
+            />
+          </div>
+        )}
         <div className="field field-md">
           <label htmlFor={`sla-warn-${r.rule_key}`} className="muted hint-label">Warning Window (Days Before)</label>
           <input id={`sla-warn-${r.rule_key}`} name="warning_days"

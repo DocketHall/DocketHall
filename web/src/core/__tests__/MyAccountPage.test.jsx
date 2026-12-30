@@ -54,6 +54,23 @@ describe('payment links and contractor view', () => {
     subscriptions: [],
   };
 
+  it('offers two-factor sign-in to staff, and to whoever still has it on', async () => {
+    mockApi.mockResolvedValue(sampleAccount);
+    const heading = () => screen.queryByRole('heading', { name: 'Two-Factor Sign-In for Your Account' });
+    const { rerender } = render(<MyAccountPage me={sampleAccount.user} onNavigate={vi.fn()} />);
+    expect(await screen.findByText('Open Permits')).toBeInTheDocument();
+    expect(heading()).not.toBeInTheDocument();
+    rerender(<MyAccountPage me={{ ...sampleAccount.user, does_staff_work: true, is_platform_support: true }} onNavigate={vi.fn()} />);
+    expect(heading()).not.toBeInTheDocument();
+    rerender(<MyAccountPage me={{ ...sampleAccount.user, does_staff_work: true }} onNavigate={vi.fn()} />);
+    expect(heading()).toBeInTheDocument();
+    rerender(<MyAccountPage me={{ ...sampleAccount.user, totp_enabled: true }} onNavigate={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText(/^Password/), { target: { value: 'pw' } });
+    fireEvent.change(screen.getByLabelText(/^6-digit code/), { target: { value: '123456' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Turn Off Two-Factor Sign-In' }));
+    await waitFor(() => expect(heading()).not.toBeInTheDocument());
+  });
+
   it('shows permits only to those who may apply for them', async () => {
     mockApi.mockResolvedValue(sampleAccount);
     const { unmount } = render(<MyAccountPage me={sampleAccount.user} onNavigate={vi.fn()} />);

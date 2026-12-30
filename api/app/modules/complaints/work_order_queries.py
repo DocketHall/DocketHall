@@ -114,11 +114,19 @@ def delete_order(conn: Conn, order_id: int) -> Row | None:
     ).fetchone()
 
 
+# Whether a request may still be given its photo: it has none, and was just sent.
+_TAKES_PHOTO = "photo_object_key = '' AND created_at > now() - interval '1 hour'"
+
+
+def takes_photo(conn: Conn, order_id: int) -> bool:
+    return conn.execute(f"SELECT 1 FROM public_works_orders WHERE id = %s AND {_TAKES_PHOTO}", (order_id,)).fetchone() is not None
+
+
 def add_photo(conn: Conn, order_id: int, key: str, filename: str) -> bool:
     """Give a request just sent its photo. False when it has one already, or was sent too long ago."""
     return conn.execute(
         "UPDATE public_works_orders SET photo_object_key = %s, photo_filename = %s "
-        "WHERE id = %s AND photo_object_key = '' AND created_at > now() - interval '1 hour' RETURNING id",
+        f"WHERE id = %s AND {_TAKES_PHOTO} RETURNING id",
         (key, filename, order_id),
     ).fetchone() is not None
 

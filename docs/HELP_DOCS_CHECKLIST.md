@@ -6,13 +6,15 @@
 
 ## Approval gates
 
+Boxes checked against the code on 2026-12-30.
+
 Steps 2 to 4 were approved together on 2026-12-22, so there is no stop between them. The gate checks still apply.
 
 | Step | What it delivers | Status |
 | --- | --- | --- |
 | **1. Foundation** | Guides as files, a better viewer, tests, wrong names fixed, two sample guides | Approved 2026-12-22 |
-| 2. Access | Public `/help` page, a "?" on every screen | Approved, in progress |
-| 3. Content | All the guides | Approved, in progress |
+| 2. Access | Public `/help` page, a "?" on every screen | Mostly done; see the open boxes |
+| 3. Content | All the guides | Written; Gate 3 is open |
 | 4. Extras | Screenshots, AI assistant, public docs site | Approved, in progress |
 
 ## Where things stood before step 1
@@ -157,14 +159,14 @@ To agree on voice and depth before writing the rest.
 
 ## Step 2: Access
 
-- [ ] Public help page at `/help`: no sign-in, only `all` and `public` guides, searchable, works on a phone.
-- [ ] Link it from the public header or footer, and from the resident account menu.
-- [ ] A "?" on every workspace screen that opens that screen's guide, chosen by `routes`.
+- [x] Public help page at `/help`: no sign-in, only `all` and `public` guides, searchable, works on a phone.
+- [x] Link it from the public header or footer, and from the resident account menu.
+- [x] A "?" on every workspace screen that opens that screen's guide, chosen by `routes`.
 - [ ] The same on public pages.
 - [ ] A visible **Help** entry in the workspace navigation, in addition to the account menu.
-- [ ] Better search: match words in any order, rank titles first, show a snippet.
+- [x] Better search: match words in any order, rank titles first, show a snippet.
 - [ ] Error messages and empty states link to the guide that fixes them.
-- [ ] Turned-off modules and features hide their guides.
+- [x] Turned-off modules and features hide their guides.
 - [ ] Point `GettingStartedCard` and the agenda quick guide at the guides, so the text lives in one place.
 - [ ] Grow the glossary and use `TermTip` where jargon appears.
 
@@ -178,119 +180,119 @@ To agree on voice and depth before writing the rest.
 
 ## Step 3: Content
 
-Work in the order below. Each group can be its own pull request. The lists come from the menus and module settings, so correct them as each screen is exercised.
+Work in the order below. Each group can be its own pull request. A tick means that a guide for it exists, not that somebody did the task in the running app (Gate 3). The lists come from the menus and module settings, so correct them as each screen is exercised.
 
 ### 3a. Residents
 
-- [ ] Create an account, sign in, reset a password, update your details
-- [ ] Apply for a permit *(sample written in step 1)*
-- [ ] Track a permit, answer a request for changes, schedule or see inspections
-- [ ] Pay a permit fee, utility bill or citation; find a receipt
-- [ ] Contest a citation or request a hearing
-- [ ] Report a problem (service request) and file a code complaint, including anonymous and confidential filing
-- [ ] Check on a report under **My Reports**
-- [ ] Reserve a facility; buy or pick a spot from a diagram; change or cancel
-- [ ] Register for a program
-- [ ] Register as a contractor and keep insurance and licenses current
-- [ ] Request public records
-- [ ] Find meetings, agendas and minutes; sign up to speak
-- [ ] Search the city code
-- [ ] Subscribe to and unsubscribe from alerts; add the calendar to your own
-- [ ] Fill in a form or answer a poll
-- [ ] Ask City Hall (the public AI assistant), and what it cannot do
+- [x] Create an account, sign in, reset a password, update your details
+- [x] Apply for a permit *(sample written in step 1)*
+- [x] Track a permit, answer a request for changes, schedule or see inspections
+- [x] Pay a permit fee, utility bill or citation; find a receipt
+- [x] Contest a citation or request a hearing
+- [x] Report a problem (service request) and file a code complaint, including anonymous and confidential filing
+- [x] Check on a report under **My Reports**
+- [x] Reserve a facility; buy or pick a spot from a diagram; change or cancel
+- [x] Register for a program
+- [x] Register as a contractor and keep insurance and licenses current
+- [x] Request public records
+- [x] Find meetings, agendas and minutes; sign up to speak
+- [x] Search the city code
+- [x] Subscribe to and unsubscribe from alerts; add the calendar to your own
+- [x] Fill in a form or answer a poll
+- [x] Ask City Hall (the public AI assistant), and what it cannot do
 
 ### 3b. Administrators
 
-- [ ] Set up a new city: one checklist, in order
-- [ ] General and branding (name, logo, colors, alert banner, footer)
-- [ ] Users, roles and permissions, including a table of who can do what
-- [ ] Single sign-on
-- [ ] Turn modules and features on and off
-- [ ] Email and integrations, webhooks
-- [ ] Online payments and billing
-- [ ] AI assistant setup, and what is sent to the provider
-- [ ] SLA and escalations
-- [ ] PDF accessibility
-- [ ] Audit log
-- [ ] Backup and restore, and how to test a restore
-- [ ] Yearly and staff-turnover tasks
+- [x] Set up a new city: one checklist, in order
+- [x] General and branding (name, logo, colors, alert banner, footer)
+- [x] Users, roles and permissions, including a table of who can do what
+- [x] Single sign-on
+- [x] Turn modules and features on and off
+- [x] Email and integrations, webhooks
+- [x] Online payments and billing
+- [x] AI assistant setup, and what is sent to the provider
+- [x] SLA and escalations
+- [x] PDF accessibility
+- [x] Audit log
+- [x] Backup and restore, and how to test a restore
+- [x] Yearly and staff-turnover tasks
 
 ### 3c. Clerk and council
 
-- [ ] First-day tutorial for a clerk
-- [ ] Agenda preferences and templates
-- [ ] Build an agenda and packet; import an agenda
-- [ ] Publish a meeting agenda *(sample written in step 1)*; amend or cancel one
-- [ ] Work the submission backlog
-- [ ] Run a live meeting: roll call, motions, votes, speaker queue
-- [ ] Write, approve and publish minutes
-- [ ] Action items
-- [ ] Council: read a packet, propose an item, vote in a live meeting
-- [ ] City code: add, import, amend and publish; fix import problems
-- [ ] Contracts and resolutions
-- [ ] Answer a records request
+- [x] First-day tutorial for a clerk
+- [x] Agenda preferences and templates
+- [x] Build an agenda and packet; import an agenda
+- [x] Publish a meeting agenda *(sample written in step 1)*; amend or cancel one
+- [x] Work the submission backlog
+- [x] Run a live meeting: roll call, motions, votes, speaker queue
+- [x] Write, approve and publish minutes
+- [x] Action items
+- [x] Council: read a packet, propose an item, vote in a live meeting
+- [x] City code: add, import, amend and publish; fix import problems
+- [x] Contracts and resolutions
+- [x] Answer a records request
 
 ### 3d. Permits, inspections and licensing
 
-- [ ] First-day tutorials for a permit reviewer and an inspector
-- [ ] Permit preferences: types, fees, fields, required documents
-- [ ] Review queue: assign, request changes, approve, deny, issue, close
-- [ ] Payments, fee adjustments, escrow and refunds
-- [ ] Field Inspector Mode, including working offline
-- [ ] Property and parcel profiles
-- [ ] Reports and revenue
-- [ ] Contractors and licenses
-- [ ] Rental and fire compliance
-- [ ] Recurring renewals
-- [ ] License and other fees
+- [x] First-day tutorials for a permit reviewer and an inspector
+- [x] Permit preferences: types, fees, fields, required documents
+- [x] Review queue: assign, request changes, approve, deny, issue, close
+- [x] Payments, fee adjustments, escrow and refunds
+- [x] Field Inspector Mode, including working offline
+- [x] Property and parcel profiles
+- [x] Reports and revenue
+- [x] Contractors and licenses
+- [x] Rental and fire compliance
+- [x] Recurring renewals
+- [x] License and other fees
 
 ### 3e. Complaints and work
 
-- [ ] 311 and code preferences
-- [ ] Complaint queue and investigations
-- [ ] Notices of violation and hearings
-- [ ] Work orders
-- [ ] Assets and preventive maintenance
-- [ ] Complaint log book, and what is withheld
+- [x] 311 and code preferences
+- [x] Complaint queue and investigations
+- [x] Notices of violation and hearings
+- [x] Work orders
+- [x] Assets and preventive maintenance
+- [x] Complaint log book, and what is withheld
 
 ### 3f. Finance: utilities and citations
 
-- [ ] First-day tutorial for finance
-- [ ] Rates and city rules
-- [ ] Accounts and transfers
-- [ ] Meter readings, billing and CSV import
-- [ ] Late fees and tax roll
-- [ ] Statements and ledger
-- [ ] Issue a citation and use the ledger
-- [ ] Contests and hearings
-- [ ] Citation CSV import and late fees
-- [ ] GL reconciliation
+- [x] First-day tutorial for finance
+- [x] Rates and city rules
+- [x] Accounts and transfers
+- [x] Meter readings, billing and CSV import
+- [x] Late fees and tax roll
+- [x] Statements and ledger
+- [x] Issue a citation and use the ledger
+- [x] Contests and hearings
+- [x] Citation CSV import and late fees
+- [x] GL reconciliation
 
 ### 3g. Website, calendar and reservations
 
-- [ ] Blog and articles, comment moderation
-- [ ] News, notices, bids and jobs
-- [ ] Directory, locations, boards and commissions, public FAQs
-- [ ] City pages and quick links
-- [ ] Forms and opinion polls
-- [ ] Albums and photos
-- [ ] City events and programs
-- [ ] Reservable facilities, spot maps, sale periods and orders
-- [ ] Review reservations and rentals
+- [x] Blog and articles, comment moderation
+- [x] News, notices, bids and jobs
+- [x] Directory, locations, boards and commissions, public FAQs
+- [x] City pages and quick links
+- [x] Forms and opinion polls
+- [x] Albums and photos
+- [x] City events and programs
+- [x] Reservable facilities, spot maps, sale periods and orders
+- [x] Review reservations and rentals
 
 ### 3h. Reference and operators
 
-- [ ] Each settings screen: every field, its default and its effect
-- [ ] Statuses for permits, complaints, agendas, citations and bills, and what moves between them
-- [ ] Emails the system sends: trigger and recipient
-- [ ] Error messages and what to do
-- [ ] Glossary
-- [ ] Keyboard shortcuts and accessibility features
-- [ ] Operators: install, upgrade, back up, restore, troubleshoot (build on `docs/SELF_HOSTING.md`; link, do not copy)
+- [x] Each settings screen: every field, its default and its effect
+- [x] Statuses for permits, complaints, agendas, citations and bills, and what moves between them
+- [x] Emails the system sends: trigger and recipient
+- [x] Error messages and what to do
+- [x] Glossary
+- [x] Keyboard shortcuts and accessibility features
+- [x] Operators: install, upgrade, back up, restore, troubleshoot (build on `docs/SELF_HOSTING.md`; link, do not copy)
 
 ### Gate 3: review before step 4
 
-- [ ] The list of uncovered screens is empty.
+- [x] The list of uncovered screens is empty.
 - [ ] Every how-to was performed in the app with the right role.
 - [ ] Findings from writing are listed for you to triage.
 - [ ] Someone who has not used DocketHall completes three tasks using only the guides: one resident, one clerk, one administrator.
@@ -300,10 +302,10 @@ Work in the order below. Each group can be its own pull request. The lists come 
 
 ## Step 4: Extras
 
-- [ ] Script that regenerates screenshots from the demo city (`playwright-core` is already a dependency).
-- [ ] AI assistant tool that searches the guides, answers from them and links the source, limited to the reader's audience.
+- [x] Script that regenerates screenshots from the demo city (`web/scripts/help-screenshots.mjs`). No guide has a screenshot yet.
+- [x] AI assistant tool that searches the guides, answers from them and links the source, limited to the reader's audience.
 - [ ] Publish the same files on dockethall.com.
-- [ ] "Was this helpful?" on each guide, and a log of searches that found nothing.
+- [x] "Was this helpful?" on each guide, and a log of searches that found nothing.
 - [ ] Short videos, only for tasks that text handles badly, each with captions and a transcript.
 - [ ] Translations, if a city needs them.
 

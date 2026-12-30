@@ -36,7 +36,7 @@ export const DEFAULT_POLICY: BackupPolicy = {
   s3_access_key: '',
   s3_secret_key: '',
   s3_secure: true,
-  encrypt_archives: false,
+  encrypt_archives: true,
   archive_password: '',
   // Typed twice, because nobody can open a backup made with a mistyped password. Never sent.
   archive_password_confirm: '',

@@ -18,6 +18,8 @@ from __future__ import annotations
 
 from fastapi import HTTPException
 
+from ...auth.roles import has_permission
+from ...auth.sessions import in_person
 from ...stand_ins import STRIPE, SYSTEM
 from ...money import format_cents
 from ...payable import UNDERPAID, Charge, PayableItem, PayableKind
@@ -93,7 +95,7 @@ def _permit_charge(conn: Conn, item_id: int, _reference_number: str, user: dict 
     """A permit's balance, for its applicant or permit staff."""
     if not is_module_enabled("permits"):
         raise HTTPException(status_code=404, detail="Permits module is disabled")
-    if not user:
+    if not user or not (in_person(user) or has_permission(user, "permits.manage")):
         raise HTTPException(status_code=401, detail="Sign in required to pay permit fee")
     row = conn.execute(
         "SELECT id, permit_number, permit_type_name, permit_use_name, fee_amount, payment_status, applicant_user_id, status "

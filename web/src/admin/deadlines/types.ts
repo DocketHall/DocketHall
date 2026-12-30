@@ -28,6 +28,8 @@ export interface SlaRule {
   enabled: boolean;
   updated_by: string;
   updated_at: string;
+  /** Where the days are set, when each piece of work has its own deadline and `target_days` does not count. */
+  days_set_in?: string;
 }
 
 export interface SlaSummary {

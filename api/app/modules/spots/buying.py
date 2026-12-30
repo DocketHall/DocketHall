@@ -33,7 +33,7 @@ from ...file_use import remove_unused_files
 from ...money import format_cents
 from ...dates import long_date
 from ... import residency, stripe_api
-from ...auth.sessions import current_user
+from ...auth.sessions import current_user, in_person
 from ...civic_time import city_timezone, city_today
 from ...db import pool
 from ...env import settings as env_settings
@@ -221,13 +221,11 @@ def _seconds_left(order: Row) -> int:
 
 
 def _payment_url(base_url: str, order: Row) -> str:
-    """The city's payment page, with this order's amount, reference number, and payer details where supported."""
-    payer = {
-        "name": order["buyer_name"],
-        "email": order["buyer_email"],
-        "phone": order["buyer_phone"],
-    }
-    return build_external_payment_url(base_url, order["order_number"], order["total_cents"], payer=payer)
+    """The city's payment page, with this order's amount and reference number, and the buyer's name where supported.
+
+    Anyone with the order number is shown this address, so it does not hold the buyer's email address or phone number.
+    """
+    return build_external_payment_url(base_url, order["order_number"], order["total_cents"], payer={"name": order["buyer_name"]})
 
 
 def _order_dict(conn: Conn, number: str) -> dict:
@@ -306,7 +304,7 @@ def hold_spots(body: HoldIn, request: Request) -> dict:
             status_code=400, detail=f"Choose at most {MAX_SPOTS_ONLINE} spots at a time. For a larger group, contact city hall."
         )
     client_key = visitor_key(request)
-    user = current_user(request)
+    user = in_person(current_user(request))
     with pool.connection() as conn, conn.transaction():
         card_payments = card_payments and not stripe_api.key_rejected(conn)
         period = get_period(conn, body.period_id)
@@ -460,7 +458,7 @@ def promise_to_pay(number: str, request: Request) -> dict:
     Only a buyer who can be reached keeps them for days. Unless they are signed in with that address, they first open an
     emailed link. Where the city sends no mail nobody can be asked, so each client keeps only a few this way.
     """
-    user = current_user(request)
+    user = in_person(current_user(request))
     link_base = email_base_url()
     with pool.connection() as conn, conn.transaction():
         client_key = _find(conn, number)["client_key"]

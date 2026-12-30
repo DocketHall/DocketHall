@@ -33,7 +33,7 @@ To publish several drafts, check their boxes on **Code Tree & Editor** and selec
 ## What happens next
 
 - Published text appears on the public [city code](/code).
-- People subscribed to city code alerts are emailed the first time a section becomes public, and when its public text changes. Publishing it again after **Set Draft** emails nobody. Sections published together with **Publish** are listed in one email. After a save that sends an email, the email box is unchecked, so that further corrections do not email everyone again. Email must be set up.
+- People subscribed to city code alerts are emailed the first time a section becomes public, and when its public text changes. Publishing it again after **Set Draft** emails nobody. Neither does publishing a hidden chapter, or an import that publishes its sections. Sections published together with **Publish** are listed in one email. After a save that sends an email, the email box is unchecked, so that further corrections do not email everyone again. Email must be set up.
 - The change is listed under **City Code Revision History** with your name. So is publishing or unpublishing a section. Publishing or hiding a whole chapter is not listed there.
 - The **Effective Date** does not hold the text back. Until that date, the section is marked "Not in effect yet". To keep the current text on the website until then, make the change on that day.
 

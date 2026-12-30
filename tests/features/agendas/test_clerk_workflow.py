@@ -22,6 +22,7 @@ from PIL import Image
 
 from app.modules.agendas.next_meeting import same_weekday_next_month
 from tests.support.agendas import finalize, get_agenda, make_agenda, patch_agenda
+from tests.support.clock import set_clock
 from tests.support.complaints import audits, staff
 from tests.support.days import day
 from tests.support.payments import ok, sql
@@ -103,11 +104,33 @@ def test_a_deadline_that_has_passed_is_late_and_no_items_is_only_a_note(clerk):
     assert found["late"] is True and found["problems"] == [] and found["notes"] == ["This agenda has no items yet."]
 
 
+def test_the_deadline_itself_is_still_in_time(clerk, monkeypatch):
+    agenda = make_agenda(clerk, "Paving", meeting_time="18:30")
+    deadline = dt.datetime.fromisoformat(ready(clerk, agenda)["post_by"])
+    set_clock(monkeypatch, deadline.isoformat())
+    assert ready(clerk, agenda)["late"] is False
+    set_clock(monkeypatch, (deadline + dt.timedelta(seconds=1)).isoformat())
+    assert ready(clerk, agenda)["late"] is True
+
+
+def test_an_uploaded_packet_needs_no_items(clerk):
+    agenda = make_agenda(clerk)
+    sql("UPDATE agendas SET uploaded_packet_key = 'x' WHERE id = %s", agenda["id"])
+    assert ready(clerk, agenda)["notes"] == []
+
+
+def test_the_list_says_when_to_post_until_the_day_of_the_meeting_is_over(clerk):
+    today, yesterday = (make_agenda(clerk, meeting_date=day(offset))["id"] for offset in (0, -1))
+    listed = {a["id"]: a["post_by"] for a in ok(clerk.get("/api/agendas"))}
+    assert listed[today] and listed[yesterday] is None
+
+
 # ------------------------------------------------------------------ the next meeting
 
 
 @pytest.mark.parametrize(("was", "then"), [
     ("2027-01-12", "2027-02-09"), ("2026-12-08", "2027-01-12"), ("2027-03-31", "2027-04-28"), ("2027-06-29", "2027-07-27"),
+    ("2027-01-07", "2027-02-04"), ("2027-01-14", "2027-02-11"),  # the last days of a first and a second week
 ])
 def test_the_next_meeting_is_on_the_same_weekday_of_the_month(was, then):
     assert str(same_weekday_next_month(dt.date.fromisoformat(was))) == then
@@ -150,6 +173,61 @@ def test_an_agenda_in_progress_does_not_stand_in_the_way_of_another(clerk):
     assert foreign.status_code == 404, "Items of another board are not copied"
 
 
+def test_a_meeting_can_be_suggested_for_today(clerk, monkeypatch):
+    set_clock(monkeypatch, "2027-02-09T15:00:00+00:00")
+    finalize(clerk, make_agenda(clerk, meeting_date="2027-01-12")["id"])
+    assert suggestion(clerk)["meeting_date"] == "2027-02-09"
+
+
+def test_only_a_dated_meeting_of_the_board_that_is_held_leads_to_the_next(clerk):
+    last = make_agenda(clerk, "Call to Order", title="Regular Meeting", meeting_date=day(5))
+    others = {
+        "of another board": make_agenda(clerk, "Plat", title="Hearing", body="Parks Committee", meeting_date=day(8)),
+        "cancelled": make_agenda(clerk, "Budget", title="Special Meeting", meeting_date=day(9)),
+        "without a day": make_agenda(clerk, "Retreat", title="Workshop"),
+    }
+    for agenda in (last, *others.values()):
+        finalize(clerk, agenda["id"])
+    ok(agree(clerk, "POST", f"/api/agendas/{others['cancelled']['id']}/cancel", reason="No quorum tonight"))
+    sql("UPDATE agendas SET meeting_date = NULL WHERE id = %s", others["without a day"]["id"])
+    found = suggestion(clerk)
+    then = str(same_weekday_next_month(dt.date.fromisoformat(day(5))))
+    assert (found["title"], found["meeting_date"], [i["title"] for i in found["items"]]) == ("Regular Meeting", then, ["Call to Order"])
+    make_agenda(clerk, body="Parks Committee", meeting_date=then)
+    assert suggestion(clerk)["meeting_date"] == then, "Another board may meet on the same day"
+
+
+def held_with_minutes(client, offset):
+    agenda = make_agenda(client, "Call to Order", meeting_date=day(offset))
+    finalize(client, agenda["id"])
+    patch_agenda(client, agenda["id"], minutes_attendance="Present: Lee")
+    return agenda
+
+
+def test_the_minutes_of_a_meeting_held_today_are_offered(clerk):
+    held = held_with_minutes(clerk, 0)
+    assert suggestion(clerk)["minutes"]["id"] == held["id"]
+
+
+def test_what_was_done_about_other_minutes_does_not_count(clerk):
+    earlier, held = held_with_minutes(clerk, -40), held_with_minutes(clerk, -10)
+    coming = make_agenda(clerk, meeting_date=day(20))
+    ok(clerk.post(f"/api/agendas/{earlier['id']}/minutes/send-for-approval", json={"target_agenda_id": coming["id"]}), 201)
+    assert suggestion(clerk)["minutes"]["id"] == held["id"]
+    ok(clerk.post(f"/api/agendas/{held['id']}/minutes/send-for-approval", json={"target_agenda_id": coming["id"]}), 201)
+    assert suggestion(clerk)["minutes"] is None
+    sql("UPDATE agenda_items SET agenda_id = NULL WHERE source_agenda_id = %s", held["id"])
+    assert suggestion(clerk)["minutes"]["id"] == held["id"], "It was taken off the agenda again"
+
+
+def test_a_motion_recorded_at_another_meeting_gives_this_one_no_minutes(clerk):
+    earlier, held = (make_agenda(clerk, "Paving", meeting_date=day(offset)) for offset in (-40, -10))
+    for agenda in (earlier, held):
+        finalize(clerk, agenda["id"])
+    sql("UPDATE agenda_items SET minutes_action = 'Approved' WHERE id = %s", earlier["items"][0]["id"])
+    assert suggestion(clerk)["minutes"] is None
+
+
 def test_recorded_minutes_are_offered_until_they_are_sent_or_approved(clerk):
     held = make_agenda(clerk, "Call to Order", meeting_date=day(-10))
     finalize(clerk, held["id"])
@@ -167,7 +245,8 @@ def test_recorded_minutes_are_offered_until_they_are_sent_or_approved(clerk):
 def test_a_clerk_adds_a_late_item_with_its_file(clerk):
     agenda = make_agenda(clerk, "Paving")
     before = agenda["items"][0]["id"]
-    assert clerk.post(f"/api/agendas/{agenda['id']}/late-items", json={"title": "Early"}).status_code == 409
+    early = clerk.post(f"/api/agendas/{agenda['id']}/late-items", json={"title": "Early"})
+    assert early.status_code == 409 and "not published yet" in early.json()["detail"]
     finalize(clerk, agenda["id"])
     asked = clerk.post(f"/api/agendas/{agenda['id']}/late-items", json={"title": "Emergency repair"})
     assert asked.status_code == 409 and len(get_agenda(clerk, agenda["id"])["items"]) == 1
@@ -192,6 +271,22 @@ def test_a_late_pdf_meets_the_rule_for_public_files_at_once(clerk):
     assert next(i for i in get_agenda(clerk, agenda["id"])["items"] if i["id"] == item)["documents"] == []
 
 
+def test_a_late_item_takes_files_only_through_its_own_agenda(clerk):
+    agenda, other = make_agenda(clerk), make_agenda(clerk)
+    for published in (agenda, other):
+        finalize(clerk, published["id"])
+    item = ok(add_late(clerk, agenda), 201)["new_item_id"]
+    refused = upload(clerk, other["id"], item)
+    assert refused.status_code == 400 and "cannot be changed" in refused.json()["detail"]
+
+
+def test_the_day_of_the_meeting_is_not_too_late(clerk):
+    today = make_agenda(clerk, meeting_date=day(0))
+    finalize(clerk, today["id"])
+    ok(add_late(clerk, today), 201)
+    ok(agree(clerk, "POST", f"/api/agendas/{today['id']}/cancel", reason="No quorum tonight"))
+
+
 def test_nothing_is_added_once_the_meeting_is_over_or_cancelled(clerk):
     held = make_agenda(clerk, meeting_date=day(-1))
     finalize(clerk, held["id"])
@@ -208,9 +303,10 @@ def test_nothing_is_added_once_the_meeting_is_over_or_cancelled(clerk):
 def test_a_cancelled_meeting_stays_public_and_takes_no_speakers(clerk, anon_client):
     agenda = make_agenda(clerk, "Paving", title="June")
     url = f"/api/agendas/{agenda['id']}"
-    assert clerk.post(f"{url}/cancel").status_code == 409, "Nobody was told of it"
+    untold = clerk.post(f"{url}/cancel")
+    assert untold.status_code == 409 and "not been told" in untold.json()["detail"]
     finalize(clerk, agenda["id"])
-    assert clerk.post(f"{url}/uncancel").status_code == 409
+    assert clerk.post(f"{url}/uncancel").json()["detail"] == "This meeting is not cancelled."
     assert ok(agree(clerk, "POST", f"{url}/cancel", reason="No quorum tonight"))["cancelled_at"]
     assert clerk.post(f"{url}/cancel").json()["detail"] == "This meeting is already cancelled."
     seen = ok(anon_client.get(f"/api/agendas/public/{agenda['id']}"))
@@ -223,6 +319,19 @@ def test_a_cancelled_meeting_stays_public_and_takes_no_speakers(clerk, anon_clie
     assert "Cancelled: June" in str(month)
     assert ok(agree(clerk, "POST", f"{url}/uncancel"))["cancelled_at"] is None
     assert ok(anon_client.get(f"/api/agendas/public/{agenda['id']}"))["speakers_open"] is True
+
+
+def test_the_live_board_opens_on_the_day_unless_the_meeting_is_cancelled(clerk, anon_client):
+    today, coming = make_agenda(clerk, meeting_date=day(0)), make_agenda(clerk, meeting_date=day(5))
+    for agenda in (today, coming):
+        finalize(clerk, agenda["id"])
+
+    def board_open(agenda):
+        return ok(anon_client.get(f"/api/agendas/public/{agenda['id']}"))["live_board_open"]
+
+    assert (board_open(today), board_open(coming)) == (True, False)
+    ok(agree(clerk, "POST", f"/api/agendas/{today['id']}/cancel", reason="No quorum tonight"))
+    assert board_open(today) is False
 
 
 def test_a_past_meeting_is_not_cancelled_and_reopening_forgets_it(clerk, admin_client):

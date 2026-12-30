@@ -26,7 +26,7 @@ The permit exists. Applicants can also ask for an inspection once their permit i
 4. Mark each checklist item **Pass**, **Fail** or **N/A**.
 5. Add photos with the photo control. Online, they upload right away. Offline, they wait on the device.
 6. Write in **Field Notes & Corrections**. Fill in **Signed By (Inspector / Representative)**, then draw the signature, or type a name and select **Apply Typed Signature**. The signature is optional.
-7. Choose the **Inspection Result** and select **Submit Result**. Check the checklist first: the result you choose is saved whatever the items say. To finish the visit later, leave **Not finished yet** and select **Save Offline Draft**. A draft is never sent, whatever result it shows: open the visit again and select **Submit Result** when it is finished. **Failed** and **Partial** need a reason: a checklist item marked **Fail**, or notes that say what must be corrected.
+7. Choose the **Inspection Result** and select **Submit Result**. Check the checklist first: you are asked before **Passed** is saved with items that are not marked **Pass** or **N/A**. Any other result is saved whatever the items say. To finish the visit later, leave **Not finished yet** and select **Save Offline Draft**. A draft is never sent, whatever result it shows: open the visit again and select **Submit Result** when it is finished. **Failed** and **Partial** need a reason: a checklist item marked **Fail**, or notes that say what must be corrected.
 8. With no connection, submit as usual. The visit stays on the device, marked **Waiting to Sync**. Drafts are marked **Offline Draft**. If you go back to the queue with changes you have not saved, you are asked first.
 9. When you are back online with the page open, the visits you submitted are sent. You can also select the **Sync** button. If you are asked about open checklist items then and select **Cancel**, the visit becomes a draft again.
 
@@ -35,7 +35,7 @@ The permit exists. Applicants can also ask for an inspection once their permit i
 - The result appears on the permit, and staff who follow activity are told.
 - The applicant is emailed when an inspection is scheduled by staff and when its result or time changes. For a **Failed** or **Partial** result the email lists the items marked **Fail** and the field notes, and says to make the corrections and ask for a new inspection. When you choose **Failed** or **Partial** on the permit's **Inspections** tab and nothing is recorded yet, **What must be corrected?** asks for the reason before anything is saved or sent. A visit saved without a date is called planned in the email, not scheduled.
 - When a permit is denied, withdrawn or revoked, its scheduled inspections are cancelled and leave the list of visits. They stay on the permit's **Inspections** tab, and no separate email is sent about them. If the permit is reinstated, schedule them again.
-- When the latest inspection of every type has passed, an issued permit is ready to close.
+- When the latest inspection of every type has passed, a final one included, an issued permit is ready to close.
 
 ## How to undo it
 

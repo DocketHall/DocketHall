@@ -30,23 +30,23 @@ Staff with the **Issue & Manage Municipal Citations** permission. The citations 
 
 Later, in the ledger, select **Record Payment** to take money. The menu at the end of the row has:
 
-- **Mark Paid**: records the remaining balance as paid by cash or check.
+- **Mark Paid**: records the remaining balance as paid by cash or check. For this and **Record Payment**, the payer is emailed a receipt, if the citation has an email address.
 - **Refund**: records money you gave back. Choose **Also cancel this bill (nothing more is owed)** for a full refund that should not be owed again.
-- **Waive**: cancels an unpaid balance. The payer is emailed, if the citation has an email address.
-- **Reopen**: makes a paid, waived or refunded bill owed again. A reason is required.
+- **Waive**: cancels a citation on which nothing has been paid. The payer is emailed, if the citation has an email address.
+- **Reopen**: makes a paid, waived or refunded bill owed again. A reason is required. For a citation paid online, use **Refund** instead.
 - **New Bill for This Payer**: starts a new citation with the same name, email, address and GL code.
 - **Delete**: only for an unpaid bill with no payments.
 
 ## What happens next
 
-- Issuing a citation does not email or mail it. Deliver the notice yourself.
+- If you gave a payer email and outgoing email is set up, issuing the citation emails it to the payer. Nothing is mailed on paper: deliver the notice yourself.
 - It can be paid online if your city has online payments set up, or at city hall.
 - Without a due date, late fees are never added to it.
 - Citations can also be created from code enforcement cases. The person named on the case becomes the payer.
 
 ## How to undo it
 
-**Waive** it, or **Delete** it if no payment was ever recorded. A deleted citation cannot be restored.
+**Waive** it if nothing has been paid on it, or **Delete** it if no payment was ever recorded. A deleted citation cannot be restored.
 
 ## If something goes wrong
 

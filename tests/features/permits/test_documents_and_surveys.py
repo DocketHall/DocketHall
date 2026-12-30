@@ -18,7 +18,7 @@ import pytest
 
 from tests.support.payments import make_permit, ok, sql, uid
 from tests.support.permits import PDF, attach, catch_mail, permit_with_status, sign_up, stored_files
-from tests.support.questions import agree
+from tests.support.questions import agree, question
 
 
 def make_parcel(admin, parcel_id):
@@ -200,3 +200,67 @@ def test_a_permits_drawing_is_filed_on_its_parcel_as_what_it_is(admin_client, ap
     with pool.connection() as conn, conn.transaction():
         assert file_permit_surveys(conn, get_permit_or_404(conn, permit["id"]), "clerk") == 1
     assert sql("SELECT survey_type FROM property_surveys WHERE permit_id = %s", permit["id"])[0] == filed_as
+
+
+def test_confirming_a_parcel_opens_no_other_parcel_at_the_address(admin_client, applicant_client):
+    first, second = (make_parcel(admin_client, f"P-{uid()}") for _ in range(2))
+    sql("UPDATE permit_parcels SET address = '1 Shared Rd' WHERE id IN (%s, %s)", first["id"], second["id"])
+    mine, other = (ok(add_survey(admin_client, p["id"]), 201)["id"] for p in (first, second))
+    permit = permit_with_status(admin_client, applicant_client, "approved", parcel_id=first["parcel_id"], property_address="1 Shared Rd")
+    url = f"/api/permits/{permit['id']}"
+    asked = question(admin_client.patch(url, json={"parcel_verified": True}))["because"][0]
+    assert f"parcel {first['parcel_id']}" in asked and "On file now: 1." in asked
+
+    def opens():
+        return [applicant_client.get(f"/api/permits/surveys/{n}/download").status_code == 200 for n in (mine, other)]
+
+    ok(agree(admin_client, "PATCH", url, json={"parcel_verified": True}))
+    assert opens() == [True, False]
+    # Without a parcel number the address is what is confirmed, and the question says so.
+    assert ok(admin_client.patch(url, json={"parcel_id": ""}))["parcel_verified"] is False
+    assert opens() == [False, False]
+    asked = question(admin_client.patch(url, json={"parcel_verified": True}))["because"][0]
+    assert "the address 1 Shared Rd" in asked and "On file now: 2." in asked
+    ok(agree(admin_client, "PATCH", url, json={"parcel_verified": True}))
+    assert opens() == [True, True]
+
+
+@pytest.mark.parametrize("change", [{"parcel_id": "P-ELSEWHERE"}, {"property_address": "9 Elsewhere Rd"}])
+def test_another_property_has_to_be_confirmed_again(admin_client, applicant_client, change):
+    permit = permit_with_status(admin_client, applicant_client, "approved", parcel_id=f"P-{uid()}")
+    url = f"/api/permits/{permit['id']}"
+    ok(agree(admin_client, "PATCH", url, json={"parcel_verified": True}))
+    assert ok(admin_client.patch(url, json={"project_name": "Deck"}))["parcel_verified"] is True
+    assert "Confirm the property" in question(admin_client.patch(url, json={**change, "parcel_verified": True}))["title"]
+    assert ok(admin_client.patch(url, json=change))["parcel_verified"] is False
+
+
+def test_a_draft_moved_to_another_property_is_no_longer_confirmed(admin_client, applicant_client):
+    permit = permit_with_status(admin_client, applicant_client, "draft", parcel_id=f"P-{uid()}")
+    sql("UPDATE permits SET parcel_verified_by = 'admin' WHERE id = %s", permit["id"])
+    ok(applicant_client.patch(f"/api/permits/{permit['id']}/draft", json={"parcel_id": "P-ELSEWHERE"}))
+    assert sql("SELECT parcel_verified_by FROM permits WHERE id = %s", permit["id"]) == ("",)
+
+
+def test_applicants_do_not_see_staff_sign_in_names(admin_client, applicant_client):
+    permit = permit_with_status(admin_client, applicant_client, "submitted")
+    url = f"/api/permits/{permit['id']}"
+    mine = ok(applicant_client.get("/api/me"))["username"]
+    clerk = f"clerk_{uid()}".lower()
+    sql("INSERT INTO users (username, password_hash, role, first_name, last_name) VALUES (%s, 'x', 'admin_staff', 'Dana', 'Reed')", clerk)
+    for client in (applicant_client, admin_client):
+        ok(attach(client, permit), 201)
+        ok(client.post(f"{url}/messages", json={"body": "Hello"}), 201)
+    sql("INSERT INTO permit_messages (permit_id, sender_username, sender_role, body) VALUES (%s, %s, 'admin_staff', 'Hi')", permit["id"], clerk)
+    sql("INSERT INTO permit_inspections (permit_id, inspection_type, inspector) VALUES (%s, 'Framing', %s), (%s, 'Final', 'Bo of Acme')",
+        permit["id"], clerk, permit["id"])
+    sql("UPDATE permits SET as_built_approved_by = %s WHERE id = %s", clerk, permit["id"])
+
+    seen = ok(applicant_client.get(url))
+    assert [d["uploaded_by"] for d in seen["documents"]] == [mine, "City Staff"]
+    assert [m["sender_username"] for m in seen["messages"]] == [mine, "City Staff", "Dana Reed"]
+    assert [v["inspector"] for v in seen["inspections"]] == ["Dana Reed", "Bo of Acme"]
+    assert seen["as_built_approved_by"] == "Dana Reed" and clerk not in str(seen)
+    [news] = [i for i in ok(applicant_client.get("/api/notifications/pending"))["items"] if i["badge"] == "New Message"]
+    assert news["detail"] == "From Dana Reed: Hi"
+    assert [m["sender_username"] for m in ok(admin_client.get(url))["messages"]] == [mine, "admin", clerk]

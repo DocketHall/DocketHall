@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useContext, useEffect, useMemo, useRef } from 'react';
+import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { AccountPart, AccountUser, Navigate } from './componentTypes.js';
 import { tabPanelAttrs } from './a11y.js';
 import LoadingSkeleton from './LoadingSkeleton.jsx';
@@ -28,6 +28,7 @@ import AddressesCard from './myAccount/AddressesCard.jsx';
 import PersonalAccessTokensCard from './myAccount/PersonalAccessTokensCard.jsx';
 import AccountTabs from './myAccount/AccountTabs.jsx';
 import ActivityTiles from './myAccount/ActivityTiles.jsx';
+import TwoFactorCard from './myAccount/TwoFactorCard.jsx';
 import ProfileCard from './myAccount/ProfileCard.jsx';
 import UnpaidFeesCard from './myAccount/UnpaidFeesCard.jsx';
 import { isInstalled, partsFor } from './myAccount/accountParts.js';
@@ -50,6 +51,14 @@ const confirmedEmail = (user: AccountUser) => (user.email_verified && user.email
 
 function TokensSection({ me }: { me?: AccountUser | null }) {
   return me?.personal_access_tokens_enabled && hasPermission(me, 'tokens.use') ? <PersonalAccessTokensCard /> : null;
+}
+
+/** Offered to staff. Someone who is staff no longer can still turn it off. */
+function TwoFactorSection({ me }: { me?: AccountUser | null }) {
+  const [changedTo, setChangedTo] = useState<boolean | null>(null);
+  const enabled = changedTo ?? Boolean(me?.totp_enabled);
+  if (!me || me.is_platform_support || !(me.does_staff_work || enabled)) return null;
+  return <TwoFactorCard enabled={enabled} loaded onChanged={async () => setChangedTo(!enabled)} />;
 }
 
 export default function MyAccountPage({ me, onNavigate, initialTab = '' }: MyAccountPageProps) {
@@ -134,6 +143,8 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }: MyAcc
       <ProfileCard account={account} username={user.username} actions={actions} />
 
       <AddressesCard addresses={user.addresses || []} checks={data?.address_checks} onChange={account.setAddresses} />
+
+      <TwoFactorSection me={me} />
 
       <TokensSection me={me} />
 

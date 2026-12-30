@@ -45,7 +45,7 @@ def test_a_deadline_is_still_today_at_11pm_in_the_city(admin_client, applicant_c
     permit = make_permit(admin_client, applicant_client)
     complete = (deadline - dt.timedelta(days=60)).isoformat()  # the 60-day decision clock ends on the deadline
     sql("UPDATE permits SET planning_data = %s::jsonb WHERE id = %s RETURNING id",
-        json.dumps({"complete_date": complete}), permit["id"])
+        json.dumps({"complete_date": complete, "decision_days": 60}), permit["id"])
     program = ok(admin_client.post("/api/permits/compliance-programs", json={
         "program_type": "Rental Housing", "property_address": "1 Deadline Way",
         "next_inspection_date": deadline.isoformat()}), 201)

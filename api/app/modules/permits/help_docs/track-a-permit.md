@@ -23,11 +23,11 @@ Know your permit number, if you have more than one application.
 1. Open [**My Permits**](/app/my-permits).
 2. Find your application. Under its status the list names **Missing documents** and the **Amount due**, if any.
 3. Select **Open**.
-4. Read the status near the top. **Overview & Review** shows staff notes and fees.
+4. Read the status near the top. **Overview & Review** shows staff notes and fees, and **What happens next** says whether you have something to do. **Planning & Zoning**, if it is there, shows hearing dates and the **Decision Deadline**. The deadline has a date only once the city has found your application complete.
 5. Select **Status & Messages** to read messages.
 6. To ask a question, type it and select **Send Message**.
 
-To get a permit's PDF in another form, select **Request an accessible version**. It is beside **PDF** in [**My Permits**](/app/my-permits) and beside **Permit PDF** on an open permit. On an open permit you also choose which document: the summary, the receipt or fee statement, or, once there is one, the certificate of occupancy.
+To get a permit's PDF in another form, select **Request an accessible version**. It is beside **PDF** in [**My Permits**](/app/my-permits) and beside **Permit PDF** on an open permit. On an open permit you also choose which document: the summary, the receipt or fee statement, or, once there is one, the certificate of occupancy or completion.
 
 Without signing in, go to [Check Permit Status](/permits#permit-status) and search by permit number or property address.
 

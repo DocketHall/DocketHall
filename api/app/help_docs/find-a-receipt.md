@@ -50,7 +50,7 @@ Nothing to undo.
 ## If something goes wrong
 
 - A payment is missing: payments made at City Hall or on another site show after staff record them. Contact City Hall.
-- You need a receipt for a reservation, program or spot: the site does not offer one. Ask City Hall.
+- You need a receipt for a reservation, program or spot: the site has no PDF of one. If you gave an email address and the city has email set up, look for the email sent when your payment was recorded. Otherwise ask City Hall.
 
 ## Related
 

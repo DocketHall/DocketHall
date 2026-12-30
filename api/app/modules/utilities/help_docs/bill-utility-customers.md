@@ -41,7 +41,7 @@ Staff with the **Manage Utility Accounts & Billing Statements** permission. The 
 - The upload does not email anyone. **Recent Statement Batches** shows how many emails are not sent yet. **Email Residents** sends one email to each customer who has an address on file and still owes something, and does not send it twice. To email a single customer, select **Email Resident** beside the bill. A statement gets no late fee and no reminder while it waits for its email, unless it was mailed on paper. If its due date has passed when you send it, you are asked first and told how many are past due.
 - While the city takes payments online and residents can look up utility bills, each statement gives the address to pay it.
 - A statement with nothing to pay is marked **Paid**.
-- Mailing skips accounts marked paperless, accounts without a complete mailing address and statements already mailed.
+- Mailing skips accounts marked paperless, accounts without a complete mailing address, statements with nothing left to pay and statements already mailed.
 - The mail service reports where each letter is. A letter it cancels shows **Canceled**. It was not sent, and DocketHall does not send it again, so print that statement and mail it yourself.
 
 To record a payment from this screen, select **Record Payment** beside the bill, fill in **Method** and **Check / Reference #**, then select **Confirm Payment**. The message says whether the customer was emailed a receipt.
@@ -63,9 +63,8 @@ A batch cannot be undone as a whole. An unpaid bill with no payments can be dele
 - "Outgoing email is not set up": ask an administrator to set it up, then select **Email Residents** again.
 - "Calculated total due cannot be negative": check the payments, adjustments and balance.
 - "No rates are entered for accounts outside the city": [enter them](set-utility-rates.md), then upload those rows again.
-- "Print & Mail is not configured": ask an administrator to set it up.
+- "Print & Mail integration is not enabled": ask an administrator to set it up.
 - Each statement says how to get another format, from the accessibility contact in [**PDF Accessibility**](/app/pdf-accessibility) or, without one, City Hall's phone number.
-- The statements PDF holds at most 200 statements. For a larger batch, split your CSV into files of 200 rows or fewer.
 
 ## Related
 

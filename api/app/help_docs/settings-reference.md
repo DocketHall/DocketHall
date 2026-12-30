@@ -16,23 +16,23 @@ Screen: [**General & Branding**](/app/preferences-general).
 
 | Setting | Starts as | Effect |
 | --- | --- | --- |
-| City Title | Blank | Shown at the top of each page |
+| City Title | Blank | Shown at the top of each page and of each email. Also the sender name on emails |
 | City Time Zone | Server default | Sets today's date and due dates |
-| City Logo | None | Website, agenda packets, permit PDFs |
+| City Logo | None | Website, emails, agenda packets, permit PDFs |
 | Public Portal Hero Banner Image | None | Picture at the top of the public front page |
-| Office Address | Blank | Printed under the city's name on permit papers and city letters |
+| Office Address | Blank | Printed under the city's name on permit papers and city letters, and at the end of emails |
 | Office Phone | Blank | Printed beside the office address |
 | Public Records Law Name (optional) | Blank | Shown on the public form for requesting records |
-| Footer Contact / Office Hours Text | Blank | Public footer |
+| Footer Contact / Office Hours Text | Blank | Public footer and the end of emails |
 | Important Numbers (one name and phone number per line) | Blank | Public footer, after 911 |
-| Main City Website URL (optional) and Website Link Label (optional) | Blank | Link back to your city's main site |
+| Main City Website URL (optional) and Website Link Label (optional) | Blank | Link back to your city's main site. Also at the end of emails |
 | Contact / Directory URL and label | Blank | Link in the public header |
 | Portal Welcome Heading (blank uses default) | Default | Front page heading |
 | Custom Portal Page Text (blank uses default intro) | Default | Front page introduction |
 | Show urgent alert banner on Public Portal | Off | Shows the banner |
 | Severity | Emergency (Red) | Banner color and urgency |
 | Title, message and link of the alert | Blank | Banner content |
-| Color Theme colors | DocketHall blue on a light background | Website colors. A blank footer color matches the main color |
+| Color Theme colors | DocketHall blue on a light background | Website and email colors. A blank footer color matches the main color |
 | Public Home Page Service Cards | All checked | Which services the front page offers |
 
 ## Outgoing email and integrations
@@ -44,13 +44,14 @@ Screen: [**Email & Integrations**](/app/integrations).
 | SMTP Host | smtp.gmail.com | Mail server |
 | SMTP Port | 587 | Mail server port |
 | Sender Email (From Address), username, password | Blank | How messages are sent |
-| Enable outgoing email notifications | Set by you | Turns sending on or off |
+| Enable outgoing email notifications | Checked, but nothing is sent until you save a mail account | Turns sending on or off |
 | Stripe Secret Key, Webhook Signing Secret | Blank | Online payments |
 | Currency | USD | USD or CAD |
 | External Payment Portal URL | Blank | Where residents pay if Stripe is off |
 | Enable Stripe online payments | Off | Turns Stripe on |
 | Mail Vendor | Lob Letters API | Who prints and mails utility bills |
-| API Endpoint URL, API Key, return address | Blank | Print and mail account |
+| API Endpoint URL | https://api.lob.com/v1/letters | Print and mail account |
+| API Key, return address | Blank | Print and mail account |
 | Address Placement | Insert Blank Address Page (recommended) | Where the mailing address is printed |
 | Enable automated Print & Mail dispatch for utility batches | Off | Sends batches to the vendor |
 | Print in color | Off | Color printing |
@@ -60,7 +61,7 @@ Screen: [**Email & Integrations**](/app/integrations).
 | Auto-provision new accounts for verified domain logins | Off | Creates accounts at first sign-in |
 | Default Role for Auto-Provisioned Users | Non-Administrative Staff | Type given to those accounts |
 | Google Cloud API key and project | Blank | Saved for future use; no current effect |
-| AI Model | gemini-3.5-flash-lite | Model the assistant uses |
+| AI Model | gemini-3.8-flash | Model the assistant uses |
 | Daily Spend Cap (USD, 0 = unlimited) | 1.00 | Stops AI use for the day. Residents' questions stop at half |
 | AI API keys and External Websites for AI Search (optional) | Blank | AI access and extra search sites |
 
@@ -75,6 +76,7 @@ Screen: [**SLA & Escalations**](/app/sla-rules).
 | Records requests | 10 | 3 |
 | Complaint resolution | 14 | 3 |
 | Stalled permit review | 14 | 3 |
+| Permit Decision Deadline | Set on each permit category | 14 |
 
 Each rule starts enabled with **Auto-escalate** on and no manager address. These numbers are not legal advice.
 
@@ -87,7 +89,8 @@ Screen: [**PDF Accessibility**](/app/pdf-accessibility), tab **Policy & SLA**.
 | Publishing guardrail for PDFs and Office files | Strict | These rules apply to files added to agendas, notices, the city code or public records. Strict refuses files that fail the checks, except PDFs saved to a draft agenda (which must be fixed or given a web version before publishing). An administrator can accept most failing files by giving a reason. Advisory accepts files that fail the checks. Both settings refuse old .doc, .xls and .ppt files. Neither setting refuses permit, complaint or records-request files for accessibility |
 | Remediation request turnaround SLA (business days) | 5 (1 to 30) | Time allowed for a resident's request. Weekends and federal holidays do not count |
 | Compliance date | 26 Apr 2028 | From when your documents must be accessible. The ADA rule gives this date to governments with fewer than 50,000 people and to special district governments. Larger ones have 26 Apr 2027. Ask your city attorney |
-| Accessibility contact | Blank | Printed on violation notices, hearing letters, certificates and utility statements, to say how to get another format. Until there is a phone number or email, they give City Hall's phone number. With neither, nothing is printed |
+| Accessibility contact name, Contact job title, Contact phone, Contact email | Blank | Printed on violation notices, hearing letters, certificates and utility statements, to say how to get another format. Until there is a phone number or email, they give City Hall's phone number. With neither, nothing is printed. The email address also gets each new request for an accessible version |
+| When older documents will be fixed (shown to residents) | Blank | Shown to residents |
 
 ## Resident addresses
 
@@ -113,8 +116,10 @@ Screen: [**Backup & Restore**](/app/preferences-backup).
 | Destination | Local SeaweedFS Object Bucket | Where snapshots go |
 | Object Prefix | backups/ | Folder name |
 | Snapshots to Retain | 30 | How many are kept |
+| Encrypt Offsite Backups | On | Locks each snapshot with the archive password |
+| Archive Password | Blank | Needed while encryption is on. At least 12 characters |
 | Enable Automated Retention Policy Enforcement | Off | Deletes old records for good |
-| Retention years for complaints, records requests and audit entries | Set by you; 0 keeps | Age at which closed items are deleted |
+| Retention years for complaints, records requests and audit entries | 0, which keeps them | Age at which closed items are deleted |
 
 ## Agendas
 
@@ -141,10 +146,10 @@ Screen: [**Permit Preferences**](/app/preferences-permits).
 | General Instructions, Required Documents Checklist | Shown to applicants |
 | Fee schedule label and address | Link to your fee schedule |
 | Payment Instructions, External Payment URL (optional) | How applicants pay |
-| Permit categories: form style, expiration, pricing mode, fees, required fields, As-Built rule | How each permit type works |
-| Building Permit Valuation Fee Brackets | Used by the fee calculator |
+| Permit categories: form style, expiration, pricing mode, fees, state surcharge, automatic issue on payment, required fields, As-Built rule, days to decide | How each permit type works |
+| Building Permit Valuation Fee Brackets | Used by the fee calculator, and by categories priced by project value |
 
-Pricing modes are quote required, fixed, and base plus review. Expiration can be none, December 31, or 365 days after issue.
+Pricing modes are quote required, fixed, base plus review, and by project value. Expiration can be none, December 31, or 365 days after issue.
 
 ## 311 and code enforcement
 

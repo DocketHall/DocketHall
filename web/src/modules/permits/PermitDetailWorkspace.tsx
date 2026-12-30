@@ -23,6 +23,7 @@ import { useToast } from '../../core/toast.jsx';
 import { amountDue as amountDueOn } from './permitFees.js';
 import ApplicantChangesPanel from './ApplicantChangesPanel.jsx';
 import PermitNextStep from './PermitNextStep.jsx';
+import { hasPlanning } from './decisionDeadline.js';
 import { outstandingReviewTags } from './tabs/PermitWorkflowTab.jsx';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import { usePageTitle } from '../../core/pageTitle.js';
@@ -63,7 +64,9 @@ export default function PermitDetailWorkspace({ permit, me, isManager = false, i
   const within = `/app/${section}`;
   const drafts = useWorkspaceDrafts(within);
   const [picked, setTab] = useUrlTab(section, PERMIT_TABS, 'overview');
-  const tab = picked === 'inspections' && !inspectionsEnabled ? 'overview' : picked;
+  const planningShown = isManager || hasPlanning(permit);
+  const shown: Record<string, boolean> = { inspections: inspectionsEnabled, planning: planningShown };
+  const tab = shown[picked] === false ? 'overview' : picked;
   const headingRef = useViewFocus(permit.id, { focusOnMount: true });
   const keepRef = useKeepFocus();
   const { paymentAsked, askPayment } = usePaymentAsked(tab, setTab);
@@ -116,7 +119,7 @@ export default function PermitDetailWorkspace({ permit, me, isManager = false, i
         setTab={setTab}
       />
 
-      {isManager && <PermitNextStep key={permit.id} permit={permit} onUpdated={onUpdated} onOpenFees={askPayment} />}
+      {isManager && <PermitNextStep key={permit.id} permit={permit} username={me?.username} inspectionsEnabled={inspectionsEnabled} onUpdated={onUpdated} onOpenFees={askPayment} onOpenTab={setTab} />}
       {!isManager && permit.status === 'needs_info' && (
         <ApplicantChangesPanel permit={permit} onUpdated={onUpdated} onOpenDocuments={() => setTab('documents')} />
       )}
@@ -127,7 +130,7 @@ export default function PermitDetailWorkspace({ permit, me, isManager = false, i
 
       </div>
 
-      <PermitAlerts permit={permit} tab={tab} setTab={setTab} />
+      <PermitAlerts isManager={isManager} permit={permit} tab={tab} setTab={setTab} />
 
       {readyForCloseout && <CloseoutNotice inspectionsEnabled={inspectionsEnabled} permit={permit} busy={busy} setBusy={setBusy} onUpdated={onUpdated} showToast={showToast} />}
 
@@ -145,7 +148,7 @@ export default function PermitDetailWorkspace({ permit, me, isManager = false, i
         />
       )}
 
-      <PermitTabList permit={permit} tab={tab} setTab={setTab} isManager={isManager} inspectionsEnabled={inspectionsEnabled} />
+      <PermitTabList planningShown={planningShown} permit={permit} tab={tab} setTab={setTab} isManager={isManager} inspectionsEnabled={inspectionsEnabled} />
 
       <div className="permit-apply-layout">
       <div className="shrinkable">

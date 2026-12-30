@@ -47,7 +47,7 @@ Find the citation under **Resolved (Upheld / Dismissed)** and review it again. T
 
 - The list is empty: check the filter. **All Dispute Activity** shows everything.
 - "$… was already paid on this bill, so it cannot ask for less.": refund the difference first, then lower the fine.
-- The amount cannot be changed: a paid citation cannot have its amount or payment status changed.
+- "The amount and payment status cannot be changed": the citation is paid in full, so its fine cannot be changed and it cannot be dismissed here. You can still uphold it at the same amount. If the city returns the money, use **Refund** in the ledger.
 
 ## Related
 

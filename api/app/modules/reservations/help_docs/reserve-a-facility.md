@@ -31,9 +31,9 @@ Choose a date no more than a year ahead. Have an email address or phone number.
 
 ## What happens next
 
-This is a request. City staff approve or decline it, and email you. To check, enter the number on the same page and select **Check Status**. After approval, pay there if online payment is offered.
+This is a request. City staff approve or decline it, and email you. To check, enter the number on the same page and select **Check Status**. After approval, pay there if online payment is offered. The approval email says how to pay.
 
-Reservations that use your verified email also show on [**My Account**](/app/my-account).
+Reservations that use your verified email also show on [**My Account**](/app/my-account), under **Reservations**. When you are signed in, **My Reservations** in the menu opens them. If the city takes payment online, you can also pay an approved one on **My Account**.
 
 ## How to undo it
 

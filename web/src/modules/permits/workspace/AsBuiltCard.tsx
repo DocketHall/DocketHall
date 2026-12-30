@@ -123,7 +123,7 @@ export default function AsBuiltCard({ permit, me = null, isManager, busy, setBus
           <StatusBadge kind="as_built_status" status={permit.as_built_status || 'pending_submission'} />
           {permit.as_built_approved_by && (
             <span className="muted aside-link fine-print">
-              Approved by @{permit.as_built_approved_by} on {formatDate(permit.as_built_approved_at)}
+              Approved by {permit.as_built_approved_by} on {formatDate(permit.as_built_approved_at)}
             </span>
           )}
           {permit.as_built_note && (

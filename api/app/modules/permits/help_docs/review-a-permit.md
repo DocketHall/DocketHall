@@ -20,18 +20,31 @@ The application has been submitted. To enter one for someone at the counter, sel
 
 ## Steps
 
-1. Open [**Permit Review Queue**](/app/permits-review) and select **Manage** on the permit.
+1. Open [**Permit Review Queue**](/app/permits-review) and select **Manage** on the permit. **Decide By** in the list is the last day for the city to decide, if the permit has a deadline. To see those permits with the soonest first, set **Status** to **Has a Decision Deadline**.
 2. Check **Overview & Review**, **Documents** and **Planning & Zoning**. To fix a typing mistake, select **Edit Details**, then **Save Details**. A new phone number or **Estimated Value** must be one the city can use, such as $15,000; older entries stay as they are until you change them.
    - **Accessibility warning** beside a document means that some people could not read it. Open the warning to see why, and ask for a corrected file if it matters. No upload is refused for this.
 3. To assign it, select **Request Review**, pick one or more staff members, add a message if you like and select **Send & Notify**. A permit that is closed, denied or otherwise finished has no **Request Review**. You can also add steps under **Workflow & Messages** with **Add Step**.
 4. When a review step is done, select **Approve This Step** in the **Next step** box, or set the step's status in the workflow table.
-5. If something is wrong, select **Ask Applicant for Changes** (or **Revisions Required** on a step), say what must change and select **Send Request**. The permit becomes **Needs Info**.
-6. When the review is finished, select **Approve Application** or **Approve and Request Payment**. Neither is offered while a required document is missing.
+5. If something is wrong, select **Ask Applicant for Changes** (or **Revisions Required** on a step), say what must change and select **Send Request**. The permit becomes **Needs Info**. To go on without waiting for the applicant, select **Resume Review**.
+6. When the review is finished, select **Approve Application** or **Approve and Request Payment**. Anything still in the way, such as a missing required document, is listed in the box with a button that opens the tab where you settle it. You can go on without it only by giving a reason.
 7. When money is due, record it first under **Fees & Escrow**. The permit shows as paid once the recorded payments cover the fee. See [Record permit payments, fees and escrow](permit-payments-and-fees.md).
 8. Select **Issue Permit**.
-9. To deny instead, set **Status** to **Denied** on **Overview & Review**, explain why in **Review Notes (visible to applicant)**, which a denial requires, and select **Save Review**.
-10. Applicants can withdraw their own application until the permit is issued, and you are told. When one asks you to do it, set **Status** to **Withdrawn** and select **Save Review**. You are asked first, as for **Denied**: the applicant is emailed, and scheduled inspections are cancelled. Money already recorded stays on the permit, and the city no longer asks for the rest. A **Denied** application cannot be withdrawn.
-11. To close a finished permit, select **Mark Permit Closed**, shown when every inspection has passed. Otherwise set **Status** to **Closed** and select **Save Review**. If an inspection did not pass, is still to be made or was cancelled and not done again, or no final inspection is recorded, you are told and must confirm it. If the permit never had an inspection, you are told so, and can still close it.
+9. To deny instead, select **Deny Application** in the **Next step** box, explain why and select **Deny Application** again. The applicant is emailed your reason.
+10. Applicants can withdraw their own application until the permit is issued, and you are told. When one asks you to do it, open **More details (status, fee, dates)**, set **Status** to **Withdrawn** and select **Save Review**. You are asked first, as for **Denied**: the applicant is emailed, and scheduled inspections are cancelled. Money already recorded stays on the permit, and the city no longer asks for the rest. A **Denied** application cannot be withdrawn.
+11. After the permit is issued, the **Next step** box says when an inspection waits to be confirmed or has no result, and when an as-built drawing waits for a decision.
+12. To close a finished permit, select **Mark Permit Closed**, shown when every inspection has passed, a final one included. Otherwise select **Close Permit** in the **Next step** box. If an inspection did not pass, is still to be made or was cancelled and not done again, or no final inspection is recorded, you are told and must confirm it. If the permit never had an inspection, you are told so, and can still close it.
+
+To correct a status, the fee, the payment status or a date, open **More details (status, fee, dates)** on **Overview & Review**, change it and select **Save Review**. You are asked about an expiration date that has passed or is more than 10 years away.
+
+### Keep the deadline to decide
+
+A permit has a deadline when its category does, or when you give it one. It is at the top of the permit until the city approves or denies it.
+
+1. Under **Decide by**, enter the **Day the application was complete** and select **Save Complete Date**. Until then the days count from the day the application was submitted, which gives the earlier deadline. To correct the day later, open **Planning & Zoning**.
+2. To give this permit its own number of days, select **Change Deadline**. If it has no deadline yet, open **Planning & Zoning** yourself. There, fill in **Days to Decide on This Permit** and **Total Days if Extended**. Blank means the days of its category, and 0 means no deadline.
+3. To extend it, send the applicant your notice first. Then check **Extension Notice Sent**, enter the **Extension Notice Date** and select **Save Planning & Zoning**. A notice sent after the deadline is refused.
+
+You are warned in Action Items and in the daily digest before the deadline. The digest counts deadlines that are 14 days away or less. For Action Items, an administrator sets how many days before under [**SLA & Escalations**](/app/sla-rules). DocketHall counts the days; whether a law applies to this permit, and what the notice must say, is for the city to decide.
 
 ### Print hearing letters for neighbors
 
@@ -64,7 +77,7 @@ The permit goes back to **Approved** or **Issued**, as it was, and the bills tha
 
 ## What happens next
 
-- The applicant is emailed when the status changes. A request for changes or a denial includes your notes. An approval includes them too, unless they are a request for changes that has been answered.
+- The applicant is emailed when the status changes. If the permit has no email address, the **Next step** box says so: tell the applicant yourself. A request for changes or a denial includes your notes. An approval includes them too, unless they are a request for changes that has been answered.
 - Once the application is sent back or moves on from **Needs Info**, the request for changes is taken off the permit. Its words stay in the permit's activity log.
 - The permit PDF shows the expiration date, if there is one. An approval includes how to pay, when a fee is due.
 - A colleague you send it to is emailed a link. A **Submitted** permit moves to **Under Review**.
@@ -80,11 +93,13 @@ The permit goes back to **Approved** or **Issued**, as it was, and the bills tha
 
 ## How to undo it
 
-Set **Status** back and select **Save Review**. To undo a revocation, reinstate the permit as above. Email already sent cannot be recalled. **Delete Permit** removes the permit with its documents, fees and history for good; to keep the record, use **Withdrawn** or **Closed**. A permit with a payment, refund or escrow on record cannot be deleted.
+Under **More details (status, fee, dates)**, set **Status** back and select **Save Review**. To undo a revocation, reinstate the permit as above. Email already sent cannot be recalled. **Delete Permit** removes the permit with its documents, fees and history for good; to keep the record, use **Withdrawn** or **Closed**. A permit with a payment, refund or escrow on record cannot be deleted.
 
 ## If something goes wrong
 
 - "Approve permit … anyway?", "Issue permit … anyway?" or "Close permit … anyway?": the question lists everything in the way. A missing required document or an unfinished review step holds an approval. A prerequisite permit, escrow and contractor compliance also hold the issue. An unpaid balance and unfinished inspections hold the closing. Settle them, or give a reason and go on. Staff can read the reason in the permit's activity log and the audit log; applicants cannot. Issuing the permit later asks again.
+- "Use these dates on permit …?": a date is possible but unlikely, such as a hearing after the deadline to decide. Check it, then go on or cancel.
+- "The deadline was …, and a notice sent after it extends nothing.": check the date of the notice. If the applicant agreed to more time, enter this permit's own number of days.
 - The default step, **Staff Review & Approval**, holds nothing until it is assigned to somebody. Other steps do until they are finished.
 - "Waiting on approved As-Built drawing.": it must be approved before closing.
 - "This permit is revoked. Its status changes only when it is reinstated, with a reason.": see above.

@@ -153,7 +153,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
             </ApplicationSection>
 
             <ApplicationSection section="property" title="Property">
-              <LocationFields {...fields} me={forSomeoneElse ? null : me} showParcel={showProperty} surveyNotice={surveyNotice} />
+              <LocationFields {...fields} me={forSomeoneElse ? null : me} showParcel={showProperty} surveyNotice={surveyNotice} error={form.err} />
             </ApplicationSection>
 
             {showProperty && (
@@ -164,7 +164,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
             )}
 
             <ApplicationSection section="project" title="Project">
-              <ProjectDetails {...fields} showValue={showProperty} selectedType={selectedType} />
+              <ProjectDetails {...fields} showValue={showProperty} selectedType={selectedType} error={form.err} />
             </ApplicationSection>
 
             <ApplicationSection section="documents" title="Supporting Documents">

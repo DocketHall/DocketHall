@@ -380,8 +380,8 @@ class DeadlineRule:
     # Unfinished work, oldest first and at most 500. It is given a function that turns the time something started
     # into the last day the rule allows.
     open_cases: Callable[[Conn, Callable[[datetime], date]], list[OpenCase]]
-    # A switch in the module's ``features``. Nothing is late while it is off.
-    feature: str = ""
+    feature: str = ""  # A switch in the module's ``features``. Nothing is late while it is off.
+    days_set_in: str = ""  # Where the days are set, when each piece of work has its own deadline and these do not count.
 
 
 @dataclass(frozen=True)

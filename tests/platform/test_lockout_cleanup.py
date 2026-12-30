@@ -21,6 +21,34 @@ from types import SimpleNamespace
 from tests.support.payments import sql
 
 
+def test_a_short_limit_does_not_erase_a_long_one(api_client, monkeypatch):
+    from app import rate_limit
+
+    clock = SimpleNamespace(now=10_000.0, monotonic=lambda: clock.now)
+    clock.time = clock.monotonic
+    monkeypatch.setattr(rate_limit, "time", clock)
+    monkeypatch.setattr(rate_limit, "is_shared_rate_limiting_enabled", lambda: True)
+    long = rate_limit.LoginAttemptTracker(max_failures=2, account_max_failures=2, lockout_sec=6 * 3600)
+    short = rate_limit.LoginAttemptTracker(max_failures=5, lockout_sec=300)
+    long.record_failure("lookup", "203.0.113.1")
+    clock.now = 13_600.0
+    short.record_failure("pat", "203.0.113.1")
+    assert long.record_failure("lookup", "203.0.113.1") == 6 * 3600
+    clock.now = 20_000.0
+    short.record_failure("pat", "203.0.113.1")
+    assert long.is_locked("lookup", "203.0.113.1") > 0
+
+    def kept():
+        return sql("SELECT count(*) FROM public.login_lockout_state WHERE scope_key LIKE %s", "%lookup%")[0]
+
+    clock.now = 13_600.0 + 6 * 3600  # to the second when it ends
+    short.record_failure("pat", "203.0.113.1")
+    assert kept() == 2
+    clock.now += 5
+    short.record_failure("pat", "203.0.113.1")
+    assert kept() == 0
+
+
 def test_only_old_failures_are_forgotten(api_client, monkeypatch):
     from app import rate_limit
 

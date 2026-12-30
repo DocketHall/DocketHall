@@ -48,8 +48,8 @@ To remove items, change their order, or withdraw the agenda (administrator):
 - A correction made while the agenda is public marks it **Amended**. The **Status Log** records changes. Subscribers are not emailed about a correction.
 - A late item is public at once and marks the agenda **Amended**. Subscribers are emailed. The reason is kept in the **Status Log** for staff.
 - The agenda of a cancelled meeting stays public, marked **Cancelled**, also on the calendar. Comments and speaker sign-up close, and subscribers are emailed. The reason is kept in the log and is not public. The packet PDF does not say that the meeting is cancelled.
-- Withdrawing removes the agenda from the public list. Subscribers are emailed that it was withdrawn, unless the meeting's day has passed. The email does not say that the meeting is cancelled. Emails already sent are not recalled.
-- Publishing again emails nobody. The **Amended** mark from earlier changes is cleared, so say in the title or a notice what changed.
+- Withdrawing the agenda, or taking it off the website to change its items, removes it from the public list. Subscribers are emailed that it was withdrawn, unless the meeting's day has passed. The email does not say that the meeting is cancelled. Emails already sent are not recalled.
+- Publishing again makes it public again. Subscribers are not emailed a second time. The staff addresses set up for this notice are. The **Amended** mark from earlier changes is cleared, so say in the title or a notice what changed.
 
 ## How to undo it
 

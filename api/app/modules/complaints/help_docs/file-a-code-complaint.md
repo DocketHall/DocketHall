@@ -30,7 +30,7 @@ Photos and files: the place and camera saved in a photo, and the author's name s
 4. Leave the real property box checked if the complaint is about how a property is used.
 5. Enter the **Property / Location Involved** and the **Date Observed**.
 6. Describe what happened under **Specific Conduct Complained About**.
-7. Add photos or documents if you have them. If one identifies you, check **Keep my attachments confidential**.
+7. Add photos or documents if you have them, at most 10 files of 25 MB each. If one identifies you, check **Keep my attachments confidential**.
 8. Select **Submit Complaint (No Fee)**.
 9. Write down the complaint number.
 

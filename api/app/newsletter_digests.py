@@ -104,8 +104,8 @@ def is_group_audience(audience_id: str) -> bool:
 
 def archive_is_public(topic: str) -> bool:
     """Whether a sent digest gets a public archive page: not when it went only to DocketHall groups."""
-    audiences = [part.strip() for part in (topic or "").split(",") if part.strip()]
-    return not audiences or not all(is_group_audience(a) for a in audiences)
+    audiences = [part.strip() for part in (topic or "all").split(",") if part.strip()]
+    return any(not is_group_audience(a) for a in audiences)
 
 
 def archive_url(base_url: str, issue: dict) -> str:

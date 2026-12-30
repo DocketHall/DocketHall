@@ -49,7 +49,7 @@ Change the status back, or use **Replace** to upload a different file, which del
 
 - The requester cannot download: set the status to ready or fulfilled.
 - No email: check that the request has an address. An administrator can check [**Email & Integrations**](/app/integrations).
-- You can see requests but not change them: you need permission to manage documents.
+- You do not see the requests: you need permission to manage documents. Permission to view documents is not enough.
 
 ## Related
 

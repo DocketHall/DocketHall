@@ -20,7 +20,7 @@ The product is DocketHall. `civicdesk` is its old name and is still used in sett
 
 ## A request
 
-nginx serves two HTML entry points: `web/index.html` (public site, `home.jsx`, including the City Code reader) and `web/app.html` (signed-in workspace, `main.jsx`, `core/CoreShell.jsx` and the screens in `admin/`). It asks the API whether there is a session before it serves the workspace.
+nginx serves two HTML entry points: `web/index.html` (public site, `home.tsx`, including the City Code reader) and `web/app.html` (signed-in workspace, `main.tsx`, `core/CoreShell.tsx` and the screens in `admin/`). It asks the API whether there is a session before it serves the workspace.
 
 An API request then passes, in this order (`api/app/main.py`):
 
@@ -70,36 +70,36 @@ mypy finds a misspelt field or key. The server does not start when a module cont
 
 A module with `city_only=True` is made for particular cities. No other city has it or sees it on its Modules screen; `python -m app.city_modules give <module> --city <slug>` hands it out ([how](SELF_HOSTING.md#modules-made-for-one-city)). A city has it when `core_modules` has a row for it, so the choice is in the city's backups. Its tables exist in every city, empty where it is not used, so that every city's database has the same shape.
 
-In the web app, `web/src/core/registry.js` finds `web/src/modules/<name>/index.jsx` the same way and loads it when the server lists that module. The file has the module's routes and the permission each needs. Nothing outside a module's folder imports from it, so the web app still builds when the folder is deleted; shared code finds what modules supply with `import.meta.glob`. ESLint enforces it (`web/eslint-rules/moduleFolders.js`). The two exceptions are in `web/eslint.config.js`: Licensing uses pages of Permits, and Reservations uses pages of Calendar. Code that several modules use belongs in `core/`, or in `public/` if only residents' pages use it.
+In the web app, `web/src/core/registry.ts` finds `web/src/modules/<name>/index.tsx` the same way and loads it when the server lists that module. The file has the module's routes and the permission each needs. Nothing outside a module's folder imports from it, so the web app still builds when the folder is deleted; shared code finds what modules supply with `import.meta.glob`. ESLint enforces it (`web/eslint-rules/moduleFolders.js`). The two exceptions are in `web/eslint.config.js`: Licensing uses pages of Permits, and Reservations uses pages of Calendar. Code that several modules use belongs in `core/`, or in `public/` if only residents' pages use it.
 
 The rest of `web/src/` is in three folders:
 
 - `core/` has what several modules use (requests, dialogs, tables, form parts, rich text, the billing screen) and what the workspace needs to start: the shell, routing, and the pages everyone signed in has, which are Action Items, My Account and Help.
-- `admin/<screen>/` has the screens of site administration, such as users, backups and integrations. `admin/routes.js` says who may open each and loads it when it is opened. Only `main.jsx` imports from `admin/`; ESLint enforces that too. It hands the screens to the shell, so residents' pages never load them.
+- `admin/<screen>/` has the screens of site administration, such as users, backups and integrations. `admin/routes.ts` says who may open each and loads it when it is opened. Only `main.tsx` imports from `admin/`; ESLint enforces that too. It hands the screens to the shell, so residents' pages never load them.
 - `public/` has the public pages that belong to no single module.
 
 Two more files in that folder load without being asked for by name:
 
-- `site.jsx` has what every page may show: icons, links in the footer and menus, a floating button on the public site, and the public pages of the older modules, loaded when they are opened. See `web/src/core/siteParts.js`. A module made for one city uses `public.page` for its page instead, because these pages are offered in every city's settings.
-- `account.jsx` has what the module adds to My Account. See `web/src/core/myAccount/accountParts.js`.
+- `site.tsx` has what every page may show: icons, links in the footer and menus, a floating button on the public site, and the public pages of the older modules, loaded when they are opened. See `web/src/core/siteParts.ts`. A module made for one city uses `public.page` for its page instead, because these pages are offered in every city's settings.
+- `account.tsx` has what the module adds to My Account. See `web/src/core/myAccount/accountParts.ts`.
 
 A module can also add to these shared screens and jobs, each through a field of `CivicModule`. `public.cards` is the field `cards` of its group `public`:
 
 | To add | Set |
 | --- | --- |
 | A section of the home page that closes with the module, with its address for the assistant and previews of links to it | `public.cards` |
-| A page on the city's website, with a card on the home page | `public.page`, and `web/src/modules/<name>/PublicPage.jsx`. It is at `/services/<name>` |
+| A page on the city's website, with a card on the home page | `public.page`, and `web/src/modules/<name>/PublicPage.tsx`. It is at `/services/<name>` |
 | Results in the public search | `public.search` |
-| Something to rent on the Reservations & Rentals page | `web/src/modules/<name>/reserve.jsx`; see `web/src/modules/reservations/moduleRentals.js` |
+| Something to rent on the Reservations & Rentals page | `web/src/modules/<name>/reserve.tsx`; see `web/src/modules/reservations/moduleRentals.ts` |
 | Figures on the public transparency page, or a table on the performance page | `public.figures`, `public.performance` |
 | Names that nobody else may comment under | `public.official_names` |
-| A list on a resident's My Account page | `account.items`. For a design of its own, `account.lists`, each with its totals, drawn by `web/src/modules/<name>/account.jsx` |
+| A list on a resident's My Account page | `account.items`. For a design of its own, `account.lists`, each with its totals, drawn by `web/src/modules/<name>/account.tsx` |
 | Something to do when a person verifies their email address | `account.email_verified`, in the same transaction |
 | A topic people can sign up to be emailed about | `alerts.topics` |
 | A choice of who is emailed about an event | `alerts.groups`; name the events `<group>_<event>`. Choosing takes `<group>.manage`, or the permission in `alerts.chosen_with` |
 | Events for outbound webhooks | `alerts.webhooks` |
 | Messages that are not sent once the module is off | `alerts.own_events` |
-| Items under the staff bell | `alerts.bell`, and `actionLabels` in `site.jsx` |
+| Items under the staff bell | `alerts.bell`, and `actionLabels` in `site.tsx` |
 | Work that is late after some days, for the deadline alerts and their daily email | `alerts.deadlines`. A fault here fails the whole list, so that nobody is told nothing is late |
 | Things residents pay for online | `billing.payables` |
 | Types of bill it issues: who handles them, whether residents may look them up, late fees, and accounts whose balance follows them | `billing.bill_kinds`, read through `payments/bill_kinds.py` and `payments/account_balances.py`. `payments/` keeps the bills |
@@ -125,11 +125,12 @@ Code every city needs, such as sign-in, users, payments and backups, is not a mo
 
 Some areas of that shared code are split by job; import each name from the module that owns it:
 
-- `auth/`: `config.py` (cookies, demo mode), `roles.py`, `passwords.py`, `two_factor.py`, `platform_support.py`, `sessions.py` (who is signed in and what a request requires), and `schema.py`. The sign-in, registration and password routes are in `sign_in/`.
-- `modules/permits/`: `loading.py` and `related_records.py` (reading), `queries.py` (the lists and lookups shared by the screens and the assistant), `applications.py` (applying and submitting), `custom_fields.py` (a type's own fields), `edits.py` (what staff change), `fees.py`, `contractors.py`, `workflow.py`, `status_changes.py` and `notices.py`. The routes are in `routes.py` and the `*_routes.py` files, put together in `all_routes.py`. The assistant's checks of a permit are in `ai_reviews.py`, with their routes in `ai_review_routes.py`.
+- `auth/`: `config.py` (cookies, demo mode), `roles.py`, `passwords.py`, `two_factor.py`, `platform_support.py`, `sessions.py` (who is signed in and what a request requires), `tokens.py` (personal access tokens, with their routes in `token_routes.py`), and `schema.py`. The sign-in, registration and password routes are in `sign_in/`.
+- `modules/permits/`: `loading.py` and `related_records.py` (reading), `queries.py` (the lists and lookups shared by the screens and the assistant), `applications.py` (applying and submitting), `custom_fields.py` (a type's own fields), `edits.py` (what staff change), `fees.py`, `contractors.py`, `workflow.py`, `status_changes.py`, `decision_deadline.py` (how long the city has to decide) and `notices.py`. The routes are in `routes.py` and the `*_routes.py` files, put together in `all_routes.py`. The assistant's checks of a permit are in `ai_reviews.py`, with their routes in `ai_review_routes.py`.
 - `ai_assistant/`: `conversation.py` (asks the model and runs its tools), `providers.py` (calls the model, within the daily budget), `provider_formats.py` (each provider's request and reply), `prompts.py` (what the model is told), `streaming.py` (sends the answer as it comes), `confirmations.py` (signs and runs proposed changes), `provider_settings.py`, and `queries.py` for its SQL. The routes are in `routes.py` and `settings_routes.py`. A feature that wants a report written uses `staff_reports.py` and nothing else from it.
+- `mcp/`: an experimental MCP server at `/api/mcp`, which lets an outside AI program use the assistant's tools with a personal access token. Both are off unless `ENABLE_EXPERIMENTAL_FEATURES` is set.
 - Webhooks: `webhooks.py` is the settings and queues events; `webhook_delivery.py` sends them.
-- Stripe: `stripe_api.py` holds the settings and sends requests; `payments/` starts a checkout and records what Stripe collected. What can be paid for is in each feature's `online_payments.py` (bills: `payments/bill_checkout.py`), or a module's own folder, listed in `CivicModule.payables` using the types in `payable.py`.
+- Stripe: `stripe_api.py` holds the settings and sends requests; `payments/` starts a checkout and records what Stripe collected. What can be paid for is in each feature's `online_payments.py` (bills: `payments/bill_checkout.py`), or a module's own folder, listed in `billing.payables` of its `CivicModule` using the types in `payable.py`.
 - Permits that come with a purchase, such as a rental, are issued and revoked through the `PermitSales` offer (`modules/permits/sold_permits.py`).
 - A file somebody else may later open: `document_privacy.without_private_details` removes the place of a photo and the author of a document, or refuses the file and says what to send instead.
 - A program that reads a file somebody sent is started with `child_process.run_limited`: it is stopped when it takes too long or answers with too much, and it is the first to go when memory runs out.
@@ -217,13 +218,13 @@ To send a message, add it to the outbox on the same connection as the change tha
 | --- | --- |
 | A route for an existing feature | That feature's package or file in `api/app/`; its router is already registered |
 | A new optional feature | `api/app/modules/<name>/` and `web/src/modules/<name>/`; see [Modules](#modules) |
-| A staff screen | `web/src/modules/<name>/`, listed in its `index.jsx` |
-| A site administration screen | `web/src/admin/<screen>/`, listed in `admin/routes.js`, with its menu entry in `core/shell/AdminMenu.jsx` and its name in `core/routeMeta.js` |
-| A public page of a module | `web/src/modules/<name>/`, listed in its `site.jsx` or named `PublicPage.jsx` |
-| A public page every city has, or that several modules share, such as paying a bill | `web/src/public/`, reached from `home.jsx` |
+| A staff screen | `web/src/modules/<name>/`, listed in its `index.tsx` |
+| A site administration screen | `web/src/admin/<screen>/`, listed in `admin/routes.ts`, with its menu entry in `core/shell/AdminMenu.tsx` and its name in `core/routeMeta.ts` |
+| A public page of a module | `web/src/modules/<name>/`, listed in its `site.tsx` or named `PublicPage.tsx` |
+| A public page every city has, or that several modules share, such as paying a bill | `web/src/public/`, reached from `home.tsx` |
 | A shared component or helper | `web/src/core/`, which imports neither modules nor `admin/` |
 | A schema change | A migration, in the module's own `migrations` or in `api/app/migrations.py` |
-| A change to a screen | Also its guide in `api/app/help_docs/` |
+| A change to a screen | Also its guide: in `api/app/modules/<name>/help_docs/` for a module, otherwise in `api/app/help_docs/` |
 | A test | See [`tests/README.md`](../tests/README.md) and [`web/src/test/README.md`](../web/src/test/README.md) |
 
 ## Decisions

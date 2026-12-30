@@ -33,7 +33,7 @@ An administrator.
 
 If email is set up and the account has an email address, the person gets an invitation with a link to choose their password. The link works for 3 days and also confirms their address. After that they can use **Forgot password?** on the sign-in page. If they sign in with the temporary password instead, DocketHall shows **Choose Your Own Password**. They cannot do anything else until they have. Someone who signs in with Microsoft 365 instead is not asked, and the temporary password stops working.
 
-Under each name the list shows the last sign-in. Creating an account on the public website counts as one.
+The **Status** column shows each person's last sign-in. Creating an account on the public website counts as one.
 
 To change access later, use **Edit Grants** in the list and choose a **Position**, or pick another type in the **User Type** column and press **Change**. Permissions included in the person's role are already checked. If you have changed permissions by hand, choosing a **Position** replaces them, and DocketHall asks first. Changing the type removes extra permissions.
 
@@ -43,7 +43,9 @@ The Actions menu in each row offers these:
 - **Disable**: signs the person out at once and blocks sign-in. **Enable** reverses it.
 - **Send Verification Email**: asks the person to confirm their email address.
 
-The **Two-Factor Sign-In** tab turns on a second sign-in code for your own administrator account. You need an authenticator app.
+If the server has experimental features turned on, the **Access Tokens** tab lists the personal access tokens that people made for scripts and other programs. You can revoke any of them there. Disabling an account or resetting its password also revokes its tokens.
+
+The **Two-Factor Sign-In** tab turns on a second sign-in code for your own administrator account. You need an authenticator app. Other staff turn it on for themselves under [**My Account**](/app/my-account). Ask everyone who handles payments or settings to do so.
 
 If you change somebody's email address, they sign in with the new one from then on. The old one no longer works, and nobody else can use it for an account when it was also their username.
 

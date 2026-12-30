@@ -17,6 +17,7 @@
 
 import React, { useState } from 'react';
 import Field from '../../../core/Field.jsx';
+import MoreDetails from '../../../core/MoreDetails.jsx';
 import CustomFieldsRenderer from '../CustomFieldsRenderer.jsx';
 import { projectValueProblem } from '../permitFees.js';
 import { permitName, prerequisiteChoices } from './prerequisites.js';
@@ -41,11 +42,11 @@ function PrerequisiteField({ form, labels }: { form: ApplicationForm; labels: La
   );
 }
 
-export default function ProjectDetails({ form, isReq, labels, isAnnualLicense, showValue, selectedType }: {
-  form: ApplicationForm; isReq: (field: string) => boolean; labels: Labels; isAnnualLicense: boolean; showValue?: boolean; selectedType?: PermitType | null;
+export default function ProjectDetails({ form, isReq, labels, isAnnualLicense, showValue, selectedType, error }: {
+  form: ApplicationForm; isReq: (field: string) => boolean; labels: Labels; isAnnualLicense: boolean; showValue?: boolean; selectedType?: PermitType | null; error?: unknown;
 }) {
   const {
-    correcting, projectName, projectDesc, estValue, customData,
+    correcting, prerequisitePermitId, projectName, projectDesc, estValue, customData,
     setProjectName, setProjectDesc, setEstValue, setCustomData,
   } = form;
   // Said on leaving the field, not while the amount is still being typed.
@@ -82,6 +83,7 @@ export default function ProjectDetails({ form, isReq, labels, isAnnualLicense, s
           />
         </Field>
       )}
+      <MoreDetails label="More details (project name, permit that comes first)" open={Boolean(projectName || prerequisitePermitId)} error={error} fields={['project_name', 'prerequisite_permit_id']}>
       <Field label={`${labels.project_name} (optional, groups related permits)`}>
         <input
           id="perm-project-name"
@@ -93,6 +95,7 @@ export default function ProjectDetails({ form, isReq, labels, isAnnualLicense, s
         />
       </Field>
       {!correcting && <PrerequisiteField form={form} labels={labels} />}
+      </MoreDetails>
 
       {(selectedType?.custom_fields || []).length > 0 && (
         <CustomFieldsRenderer

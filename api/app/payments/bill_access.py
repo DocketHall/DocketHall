@@ -29,6 +29,7 @@ from ..db import pool
 from ..env import constant_time_equal
 from ..lookup_guard import BillGuard
 from ..money import read_cents
+from ..payable import is_verified_owner
 from ..registry import is_module_enabled
 from ..rows import Conn, Row
 from .bill_fields import BillType
@@ -185,8 +186,7 @@ _guard = BillGuard()
 
 def _owns_bill(user: dict | None, row: Row) -> bool:
     """The signed-in customer whose verified email address is on the bill."""
-    email = ((user or {}).get("email") or "").strip().lower()
-    return bool(email and (user or {}).get("email_verified") and email == (row["payer_email"] or "").strip().lower())
+    return is_verified_owner(user, row["payer_email"])
 
 
 def may_open_online(user: dict | None, row: Row, public_types: set[str]) -> bool:
