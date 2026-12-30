@@ -152,7 +152,7 @@ esac""")
     (tmp_path / "health.env").write_text("HEALTH_PING_URL=https://ping.example.org/x\n", encoding="utf-8")
     proc = run(tmp_path / "bin", ["bash", SCRIPTS / "health-check.sh"], HEALTH_ENV_FILE=str(tmp_path / "health.env"), DISK_WARN_PCT="101")
     assert proc.returncode == code, proc.stderr
-    assert ("ping.example.org" in calls(tmp_path)) == pinged
+    assert calls(tmp_path).split().count("https://ping.example.org/x") == int(pinged)
     assert ("database" in proc.stderr) == bool(code)
 
 
