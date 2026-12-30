@@ -180,7 +180,7 @@ MODULE = CivicModule(
             "permission": "agendas.manage",
             "items": [
                 {"section": "agendas", "label": "Manage Agendas", "permission": "agendas.manage"},
-                {"section": "agendas/queue", "label": "Submission Backlog", "permission": "agendas.manage", "badge": "backlog", "feature": "backlog"},
+                {"section": "agendas/queue", "label": "Proposals", "permission": "agendas.manage", "badge": "council_submissions", "feature": "council_submissions"},
                 {"section": "preferences-agenda", "label": "Agenda Preferences", "permission": "agendas.manage"},
             ],
         },

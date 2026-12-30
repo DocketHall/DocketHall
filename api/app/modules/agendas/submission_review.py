@@ -228,7 +228,10 @@ def accept_council_submission(
 
 
 def decline_submission(sub_id: int, body: DeclineSubmissionIn, user: dict) -> dict:
-    """Decline a pending submission and tell its author."""
+    """Decline a pending submission and tell its author why."""
+    note = body.review_note.strip()
+    if not note:
+        raise field_error("Give a short reason. It is sent to the person who proposed the item.", "review_note")
     with pool.connection() as conn, conn.transaction():
         sub = conn.execute(
             "SELECT status, title, submitted_by FROM council_submissions WHERE id = %s FOR UPDATE", (sub_id,)
@@ -237,7 +240,6 @@ def decline_submission(sub_id: int, body: DeclineSubmissionIn, user: dict) -> di
             raise HTTPException(status_code=404, detail="Submission not found")
         if sub["status"] != "pending":
             raise HTTPException(status_code=400, detail="Submission has already been reviewed")
-        note = body.review_note.strip()
         conn.execute(
             "UPDATE council_submissions "
             "SET status = 'declined', review_note = %s, reviewed_by = %s, "
@@ -254,8 +256,7 @@ def decline_submission(sub_id: int, body: DeclineSubmissionIn, user: dict) -> di
             conn=conn,
         )
         msg = f"Your proposed agenda item '{sub['title']}' was declined by {user['username']}."
-        if note:
-            msg += f"\n\nReview note: {note}"
+        msg += f"\n\nReason: {note}"
         msg += "\n\nYou can send in a new proposal, or ask the clerk if you have questions."
         told = email_submitter(
             conn, sub["submitted_by"], f"Agenda Item Proposal Declined: {sub['title']}", msg,

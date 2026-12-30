@@ -47,5 +47,5 @@ You cannot bring a resolved item back from this screen. The record itself is unc
 
 ## Related
 
-- [Work the submission backlog](work-the-submission-backlog.md)
+- [Decide on proposals](work-the-submission-backlog.md)
 - [Answer a records request](answer-a-records-request.md)

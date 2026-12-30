@@ -29,7 +29,7 @@ Open [**Manage Agendas**](/app/agendas), make an agenda with a test name, and ad
 
 ## 4. Follow a meeting from start to finish
 
-1. [Work the submission backlog](work-the-submission-backlog.md) for items people have proposed.
+1. [Decide on proposals](work-the-submission-backlog.md) that people have sent in.
 2. [Build an agenda and packet](build-an-agenda.md).
 3. [Publish a meeting agenda](publish-agenda.md).
 4. [Run a live meeting](run-a-live-meeting.md).

@@ -239,7 +239,8 @@ export default function SubmissionRow({ sub, agendas, proposalBodies, categories
                   const reason = await askConfirm({
                     title: `Decline the proposal "${sub.title}"?`,
                     message: 'The person who proposed it is emailed. This cannot be undone. They would have to send in a new proposal.',
-                    promptLabel: 'Reason (optional, sent with the email)',
+                    promptLabel: 'Reason, sent with the email',
+                    promptRequired: true,
                     confirmLabel: 'Decline',
                     danger: true,
                   });

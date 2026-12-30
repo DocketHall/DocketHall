@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { expectNumbersToMatchRows } from '../../../test/filters.js';
 import { apiCalls, sentBodies, serveApi } from '../../../test/api.js';
@@ -130,7 +130,8 @@ describe('loading and due dates', () => {
     ];
     render(<AgendasListPage onNavigate={vi.fn()} />);
     await screen.findByRole('button', { name: 'Open agenda March Meeting' });
-    expect(screen.getByRole('tab', { name: /Backlog & Proposals/ })).toHaveTextContent(/Proposals1$/);
+    fireEvent.click(screen.getByRole('tab', { name: 'Proposals' }));
+    expect(await screen.findByText('To-do list (1 due)')).toBeInTheDocument();
     if (new Date().getTimezoneOffset() > 240) expect(utcDay).toBe('2026-12-21');
   });
 });
@@ -472,8 +473,9 @@ describe('agenda actions', () => {
       expect(apiCalls(mockApi, 'POST', path)).toHaveLength(0);
       await waitFor(() => expect(button(name)).not.toHaveAttribute('aria-disabled'));
       fireEvent.click(button(name));
+      fireEvent.change(await screen.findByLabelText(/^Reason/), { target: { value: 'No money' } });
       await answer('Decline');
-      expect(await screen.findByText('No pending council or staff proposals.')).toBeInTheDocument();
+      expect(await screen.findByText('No proposals are waiting.')).toBeInTheDocument();
       expect(apiCalls(mockApi, 'POST', path)).toHaveLength(1);
     });
 
@@ -486,8 +488,30 @@ describe('agenda actions', () => {
       fireEvent.click(button(name));
       fireEvent.change(await screen.findByLabelText(/^Reason/), { target: { value: ' Already funded ' } });
       await answer('Decline');
-      await screen.findByText('No pending council or staff proposals.');
+      await screen.findByText('No proposals are waiting.');
       expect(sentBodies(mockApi, 'POST', path)).toEqual([{ review_note: 'Already funded' }]);
+    });
+
+    it('declines a proposal only with a reason', async () => {
+      await open('queue', ACCEPT);
+      fireEvent.click(button('Decline Fix the park'));
+      expect(await screen.findByLabelText(/^Reason, sent with the email/)).toBeRequired();
+    });
+
+    it('folds the to-do list away while proposals wait, unless it was asked for', async () => {
+      const list = () => screen.getByRole('tablist', { name: 'Backlog filter tabs', hidden: true }).closest('details');
+      await open('queue', ACCEPT);
+      expect(list().open).toBe(false);
+      cleanup();
+      window.history.replaceState(null, '', '/app/agendas/queue/add');
+      await open('queue', ACCEPT);
+      expect(list().open).toBe(true);
+      cleanup();
+      window.history.replaceState(null, '', '/app/agendas/queue');
+      subs = [];
+      render(<ToastProvider><AgendasListPage onNavigate={onNavigate} initialTab="queue" /></ToastProvider>);
+      await screen.findByText('No proposals are waiting.');
+      expect(list().open).toBe(true);
     });
 
     it('opens the files of a proposal', async () => {
@@ -547,8 +571,8 @@ describe('switched-off agenda features', () => {
 
   it('shows only council proposals when the backlog is off', async () => {
     show({ backlog: false }, 'queue');
-    expect(await screen.findByRole('heading', { name: 'Council & Staff Proposals' })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'Council Proposals' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Proposals' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Proposals' })).toBeInTheDocument();
     expect(screen.queryByRole('tablist', { name: 'Backlog filter tabs' })).not.toBeInTheDocument();
     expect(asked('/api/agendas/backlog')).toBe(false);
   });
@@ -577,7 +601,8 @@ describe('numbers', () => {
       ],
       '/api/agendas/preferences': { bodies: ['City Council'], sections: [], categories: [{ name: 'Drafts', warn_on_leave: false }, { name: 'Finals', warn_on_leave: true }] },
       '/api/agendas/backlog': backlog,
-      '/api/agendas/templates': [], '/api/agendas/submissions': [],
+      '/api/agendas/templates': [],
+      '/api/agendas/council/submissions': [1, 2].map((id) => ({ id, title: `Bench ${id}`, status: 'pending', documents: [] })),
     });
     const onBadge = vi.fn();
     render(<AgendasListPage onNavigate={vi.fn()} onBadge={onBadge} />);
@@ -587,7 +612,7 @@ describe('numbers', () => {
     await expectNumbersToMatchRows(group, shown);
     fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'budget' } });
     await expectNumbersToMatchRows(group, shown);
-    expect(onBadge).toHaveBeenCalledWith('backlog', 2);
-    expect(screen.getByRole('tab', { name: /\(2\)|2$/ })).toBeInTheDocument();
+    expect(onBadge).toHaveBeenCalledWith('council_submissions', 2);
+    expect(screen.getByRole('tab', { name: /^Proposals ?2$/ })).toBeInTheDocument();
   });
 });

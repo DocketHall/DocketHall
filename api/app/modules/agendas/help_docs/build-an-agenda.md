@@ -62,5 +62,5 @@ To copy a whole meeting, open the ⋯ menu next to it in the list and select **C
 ## Related
 
 - [Bring in items or an existing agenda](import-an-agenda.md)
-- [Work the submission backlog](work-the-submission-backlog.md)
+- [Decide on proposals](work-the-submission-backlog.md)
 - [Publish a meeting agenda](publish-agenda.md)

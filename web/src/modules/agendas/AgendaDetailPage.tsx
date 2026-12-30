@@ -50,7 +50,6 @@ interface PageProps {
   agendaId: number;
   tab?: string;
   onNavigate: (hash: string) => void;
-  onBadge?: (name: string, count: number) => void;
 }
 
 /** Remounted per agenda, so a late response or unsaved edit never carries over to another one. */
@@ -58,12 +57,12 @@ export default function AgendaDetailPage(props: PageProps) {
   return <AgendaDetail key={props.agendaId} {...props} />;
 }
 
-function AgendaDetail({ me = null, agendaId, tab = 'edit', onNavigate, onBadge }: PageProps) {
+function AgendaDetail({ me = null, agendaId, tab = 'edit', onNavigate }: PageProps) {
   const {
     agenda, setAgenda, loading, loadError, reload, agendasList, configuredBodies, configuredSections,
     configuredCategories, defaultMeetingTime, postingNoticeHours, backlogMatches,
     popupDismissed, setPopupDismissed, loadAll,
-  } = useAgendaDetail(agendaId, onBadge);
+  } = useAgendaDetail(agendaId);
   const [busy, setBusy] = useState(false);
 
   const {

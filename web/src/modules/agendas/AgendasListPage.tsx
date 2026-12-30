@@ -18,7 +18,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useToast } from '../../core/toast.jsx';
 import AgendaQuickGuideModal from './AgendaQuickGuideModal.jsx';
-import BacklogPage from './BacklogPage.jsx';
 import { useFeature } from '../../core/features.js';
 import LoadError from '../../core/LoadError.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
@@ -30,7 +29,7 @@ import AgendaListHeader from './list/AgendaListHeader.jsx';
 import AgendaListTabs from './list/AgendaListTabs.jsx';
 import NewAgendaDialog from './list/NewAgendaDialog.jsx';
 import PaginatedAgendaSection from './list/PaginatedAgendaSection.jsx';
-import ProposalsCard from './list/ProposalsCard.jsx';
+import QueueTab from './list/QueueTab.jsx';
 import QuickStartCard from './list/QuickStartCard.jsx';
 import { queueName } from './list/queueName.js';
 import useAgendaFilters from './list/useAgendaFilters.js';
@@ -51,7 +50,7 @@ export default function AgendasListPage({ onNavigate, onBadge, initialTab = 'age
   const backlogOn = useFeature('agendas', 'backlog');
   const proposalsOn = useFeature('agendas', 'council_submissions');
   const queueOn = backlogOn || proposalsOn;
-  const queueLabel = queueName(backlogOn, proposalsOn);
+  const queueLabel = queueName(proposalsOn);
   const tabs = useMemo(() => AGENDA_LIST_TABS.filter((t) => t !== 'queue' || queueOn), [queueOn]);
   const [tab, setTab] = useUrlTab('agendas', tabs, 'agendas', initialTab);
   const showToast = useToast();
@@ -74,7 +73,7 @@ export default function AgendasListPage({ onNavigate, onBadge, initialTab = 'age
   return (
     <section id="section-agendas">
       <AgendaListHeader
-        title={tab === 'queue' ? (backlogOn ? 'Submission Backlog' : queueLabel) : 'Manage Agendas'}
+        title={tab === 'queue' ? queueLabel : 'Manage Agendas'}
         onNewAgenda={() => setTab('create')}
         onOpenGuide={() => setGuideOpen(true)}
         onNavigate={onNavigate}
@@ -93,7 +92,7 @@ export default function AgendasListPage({ onNavigate, onBadge, initialTab = 'age
         agendaCount={agendas.length}
         queueOn={queueOn}
         queueLabel={queueLabel}
-        queueCount={submissions.length + dueBacklogCount}
+        queueCount={proposalsOn ? submissions.length : dueBacklogCount}
       />
 
       {!loaded && (loadError
@@ -101,21 +100,19 @@ export default function AgendasListPage({ onNavigate, onBadge, initialTab = 'age
         : <div className="card muted" role="status">Loading agendas…</div>)}
 
       {loaded && tab === 'queue' && (
-        <>
-          {proposalsOn && (
-            <ProposalsCard
-              submissions={submissions}
-              subsErr={subsErr}
-              agendas={agendas}
-              proposalBodies={proposalBodies}
-              categories={categories}
-              loadAll={loadAll}
-              loadSubs={loadSubs}
-              onNavigate={onNavigate}
-            />
-          )}
-          {backlogOn && <BacklogPage embedded onNavigate={onNavigate} onBadge={onBadge} onAgendasChanged={loadAll} />}
-        </>
+        <QueueTab
+          backlogOn={backlogOn}
+          proposalsOn={proposalsOn}
+          submissions={submissions}
+          subsErr={subsErr}
+          dueCount={dueBacklogCount}
+          agendas={agendas}
+          proposalBodies={proposalBodies}
+          categories={categories}
+          loadAll={loadAll}
+          loadSubs={loadSubs}
+          onNavigate={onNavigate}
+        />
       )}
 
       {loaded && tab !== 'queue' && (

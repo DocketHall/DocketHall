@@ -48,13 +48,15 @@ export default function useAgendaListData({ backlogOn, proposalsOn, onBadge }: L
     if (!proposalsOn) return;
     try {
       const subs = await api('/api/agendas/council/submissions');
-      setSubmissions(Array.isArray(subs) ? subs : []);
+      const waiting = Array.isArray(subs) ? subs : [];
+      setSubmissions(waiting);
+      onBadge?.('council_submissions', waiting.length);
       setSubsErr('');
     } catch (err) {
       // What a failed request or upload throws is an Error.
       setSubsErr((err as Error).message || 'Proposals could not be loaded.');
     }
-  }, [proposalsOn]);
+  }, [proposalsOn, onBadge]);
 
   const loadAll = useCallback(async () => {
     const [ags, prefs, tpls, backlog] = await Promise.all([
@@ -78,14 +80,12 @@ export default function useAgendaListData({ backlogOn, proposalsOn, onBadge }: L
     setTemplates(Array.isArray(tpls) ? tpls : []);
 
     const bl = Array.isArray(backlog) ? backlog : [];
-    const due = dueCount(bl);
-    onBadge?.('backlog', due);
-    setDueBacklogCount(due);
+    setDueBacklogCount(dueCount(bl));
 
     setLoaded(true);
 
     await loadSubs();
-  }, [loadSubs, backlogOn, onBadge]);
+  }, [loadSubs, backlogOn]);
 
   const { loading, loadError, reload } = useLoad(loadAll, 'Agendas could not be loaded.');
   useAssistantChanges(loadAll);

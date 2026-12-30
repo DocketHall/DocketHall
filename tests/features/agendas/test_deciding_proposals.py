@@ -84,7 +84,7 @@ def test_the_proposal_that_was_accepted_is_the_one_on_the_agenda(admin_client, m
 
 ACTIONS = {
     "accept": lambda admin, member, url, agenda: admin.post(f"{url}/accept", json={"agenda_id": agenda["id"]}),
-    "decline": lambda admin, member, url, agenda: admin.post(f"{url}/decline", json={}),
+    "decline": lambda admin, member, url, agenda: admin.post(f"{url}/decline", json={"review_note": "No"}),
     "edit": lambda admin, member, url, agenda: member.patch(url, json={"title": "Other"}),
     "delete": lambda admin, member, url, agenda: agree(member, "DELETE", url),
 }
@@ -134,3 +134,12 @@ def test_a_clerks_own_proposals_are_only_their_own(admin_client, member, proposa
     assert listed(admin_client, "?mine=true") == listed(admin_client, "?mine=true&limit=1") == [own]
     assert len(listed(admin_client, "?limit=1")) == 1
     assert listed(member) == listed(member, "?mine=true") == [n for n in everybodys if n != own]
+
+
+@pytest.mark.parametrize("sent", [{}, {"review_note": "  "}])
+def test_a_proposal_is_declined_only_with_a_reason(admin_client, proposal, sent):
+    refused = admin_client.post(f"{URL}/{proposal}/decline", json=sent)
+    assert refused.status_code == 400 and refused.json()["detail"][0]["loc"][-1] == "review_note"
+    assert sql("SELECT status FROM council_submissions") == ("pending",)
+    ok(admin_client.post(f"{URL}/{proposal}/decline", json={"review_note": " No money "}))
+    assert sql("SELECT status, review_note FROM council_submissions") == ("declined", "No money")

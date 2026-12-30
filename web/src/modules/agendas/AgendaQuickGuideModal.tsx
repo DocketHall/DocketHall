@@ -51,7 +51,7 @@ export default function AgendaQuickGuideModal({ onClose, onNavigate }: AgendaQui
               )}.
             </li>
             <li><strong>Build Faster with Templates:</strong> Build one standard meeting structure and click <strong>Save as Template</strong> (or let <strong>New Agenda</strong> bring over the last meeting&rsquo;s items) so future agendas take seconds.</li>
-            <li><strong>Add Items &amp; Attachments:</strong> Add agenda items, attach PDFs/Office docs/images, or pull scheduled annual items from <strong>Submission Backlog</strong>.</li>
+            <li><strong>Add Items &amp; Attachments:</strong> Add agenda items, attach PDFs/Office docs/images, or pull scheduled annual items from the to-do list under <strong>Proposals</strong>.</li>
             <li><strong>Publish:</strong> Open <strong>Packet &amp; Publish</strong>, fix what the checklist names and select <strong>Publish Agenda</strong>. Subscribers get an email. Afterward, only a late item can be added, with a reason, and a change to an item&rsquo;s wording marks the agenda <strong>Amended</strong>.</li>
             <li><strong>Record Minutes &amp; Media:</strong> Enter attendance, motions, and votes in the <strong>Minutes</strong> tab (drafts carry a red <code>DRAFT</code> watermark until marked <strong>Approved</strong>) and attach a Video/Audio recording link.</li>
           </ul>

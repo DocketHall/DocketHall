@@ -355,7 +355,7 @@ TOOLS: list[AssistantTool] = [
                 "submission_id": {"type": "INTEGER", "description": "Submission ID"},
                 "decision": {"type": "STRING", "description": "'accept' or 'decline'"},
                 "agenda_id": {"type": "INTEGER", "description": "Required when decision is 'accept'"},
-                "review_note": {"type": "STRING", "description": "Optional review note"},
+                "review_note": {"type": "STRING", "description": "Required when decision is 'decline': the reason, which the person who proposed it reads"},
             },
             "required": ["submission_id", "decision"],
         },

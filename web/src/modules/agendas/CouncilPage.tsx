@@ -42,7 +42,7 @@ import { counted } from '../../core/words.js';
 
 interface CouncilPageProps {
   onNavigate?: (hash: string) => void;
-  /** Opened from the staff's Submission Backlog, which it leads back to. */
+  /** Opened from the staff's Proposals, which it leads back to. */
   staffView?: boolean;
 }
 

@@ -74,8 +74,7 @@ const card = (title) => button(`Delete backlog item ${title}`).closest('.item-ca
 
 describe('what the backlog shows', () => {
   it('lists open items with their status, repetition, due date, assignee and documents', async () => {
-    const onBadge = vi.fn();
-    await open({ onBadge });
+    await open();
     expect(titles()).toEqual(['Repair the bridge', 'Approve minutes', 'Budget hearing']);
     expect(screen.getByRole('tab', { name: 'Todos & Backlog (3)' })).toBeInTheDocument();
     const bridge = within(card('Repair the bridge'));
@@ -87,7 +86,6 @@ describe('what the backlog shows', () => {
       .toHaveAttribute('href', '/api/agendas/backlog/documents/40/download');
     expect(within(card('Approve minutes')).getByText('Due')).toBeInTheDocument();
     expect(within(card('Budget hearing')).getByText('Open')).toBeInTheDocument();
-    expect(onBadge).toHaveBeenCalledWith('backlog', 2);
   });
 
   it.each([
