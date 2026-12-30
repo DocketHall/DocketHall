@@ -95,6 +95,8 @@ def test_the_files_and_tests_of_each_area_exist(area):
     code, tests = plant_bugs.AREAS[area]
     assert [p for p in code if not (plant_bugs.ROOT / "api/app" / p).exists()] == []
     assert [p for p in tests if not (plant_bugs.ROOT / "tests" / p).exists()] == []
+    assert set(plant_bugs.tests_of(area)) == {f"tests/{p}" for p in (*tests, "platform/test_demo_restrictions.py")}
+    assert all((plant_bugs.ROOT / p).exists() for p in plant_bugs.tests_of(area))
 
 
 def test_the_report_counts_what_no_test_noticed_and_leaves_out_what_broke():

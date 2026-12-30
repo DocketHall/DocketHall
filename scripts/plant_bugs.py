@@ -213,6 +213,9 @@ AREAS: dict[str, tuple[list[str], list[str]]] = {
          "platform/test_city_separation.py", "platform/test_demo_restrictions.py"],
     ),
 }
+# Tests that ask every route, whatever part of the app it belongs to, so every area is tried with them too.
+TESTS_OF_EVERY_ROUTE = ["platform/test_demo_restrictions.py"]
+
 # Where a bug that gets past stops a pull request. Elsewhere it is only reported.
 BLOCKING_AREAS = ("money", "sign-in", "who sees what")
 
@@ -1035,6 +1038,11 @@ def blocks(path: str) -> bool:
     return any(path == target or path.startswith(f"{target}/") for target in targets)
 
 
+def tests_of(area: str) -> list[str]:
+    """The files and folders with the tests that should notice."""
+    return [f"tests/{test}" for test in dict.fromkeys([*AREAS[area][1], *TESTS_OF_EVERY_ROUTE])]
+
+
 def area_files(area: str) -> list[str]:
     found: list[str] = []
     # A file named by itself in another area belongs to that one, whose tests check it.
@@ -1116,7 +1124,7 @@ def main() -> None:
             print(f"{bug.path}:{bug.line} {bug.what}")
         print(f"{len(bugs)} bugs")
         return
-    tests, results = run(bugs, given.tests or [f"tests/{t}" for t in AREAS[area][1]], given.processes, given.minutes)
+    tests, results = run(bugs, given.tests or tests_of(area), given.processes, given.minutes)
     _say(given, area, week, tests, results, len(bugs))
 
 
