@@ -35,6 +35,7 @@ from ....pdf.lists import typed_html
 from ....pdf.typesetting import typeset
 from ....pdf.ua import columns_caption, divider, names_the_rows, rows_that_fit
 from ..office_files import MAX_PART_BYTES, check_unpacked_size
+from .legislative import INLINE_LEGISLATIVE_CSS
 from .office_html import Budget, docx_html
 from .pptx_html import pptx_slide_html
 
@@ -222,6 +223,7 @@ def html_to_pdf_bytes(
       transform: rotate(-32deg);
       z-index: -1;
     }}
+    {INLINE_LEGISLATIVE_CSS}
   </style>
 </head>
 <body>

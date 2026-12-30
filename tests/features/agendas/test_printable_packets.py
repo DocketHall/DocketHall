@@ -304,3 +304,160 @@ def test_public_print_packet_honors_archived_packet_and_reuses_cache(admin_clien
     archived = anon_client.get(f"/api/agendas/public/{aid}/packet-print.pdf", follow_redirects=False)
     assert archived.status_code == 303
     assert "location" in archived.headers
+
+
+def test_merge_packet_with_attachments_skips_inlined_generated_pdfs():
+    base = _one_page_pdf("Base Packet")
+    gen_pdf = _one_page_pdf("Generated Resolution Standalone")
+    bad_sidecar_pdf = _one_page_pdf("Bad Sidecar Attachment")
+    uploaded_pdf = _one_page_pdf("Uploaded Exhibit")
+    agenda = {
+        "items": [
+            {
+                "position": 1,
+                "documents": [
+                    {"position": 1, "doc_type": "PDF", "object_key": "gen-1", "title": "Generated Res"},
+                    {"position": 2, "doc_type": "PDF", "object_key": "bad-1", "title": "Bad Sidecar PDF"},
+                    {"position": 3, "doc_type": "PDF", "object_key": "pdf-1", "title": "Uploaded Exhibit"},
+                ],
+            }
+        ]
+    }
+    files = {
+        "gen-1": gen_pdf,
+        "gen-1.source.json": json.dumps({"title": "Generated Res", "body": "Body"}).encode("utf-8"),
+        "bad-1": bad_sidecar_pdf,
+        "bad-1.source.json": b"[]",
+        "pdf-1": uploaded_pdf,
+    }
+
+    merged = merge_packet_with_attachments(base, agenda, files.__getitem__)
+    reader = PdfReader(io.BytesIO(merged))
+    assert len(reader.pages) == 3
+    full_text = " ".join(p.extract_text() or "" for p in reader.pages)
+    assert "Generated Resolution Standalone" not in full_text
+    assert "Bad Sidecar Attachment" in full_text
+    assert "Uploaded Exhibit" in full_text
+    outline_titles = [item.title for item in reader.outline if hasattr(item, "title")]
+    assert outline_titles == ["Agenda Packet", "1.2 Bad Sidecar PDF", "1.3 Uploaded Exhibit"]
+
+
+def test_print_packet_does_not_duplicate_generated_document_and_keeps_uploaded_pdf(admin_client):
+    from tests.support.questions import agree
+
+    agenda = make_agenda(admin_client, "Culvert Bidding")
+    aid = agenda["id"]
+    item_id = agenda["items"][0]["id"]
+    unique_phrase = "UniqueCulvertPhrase2027"
+
+    made = admin_client.post(
+        f"/api/agendas/{aid}/items/{item_id}/generate-document",
+        json={
+            "doc_kind": "resolution",
+            "doc_number": "2027-42",
+            "title": "Culvert Award",
+            "body": (
+                "[center]**RESOLUTION NO. {{doc_number}}**[/center]\n\n"
+                "[title]{{title}}[/title]\n\n"
+                "**Section 1.**\n\n"
+                f"WHEREAS, {unique_phrase} authorizes advertisement for bids."
+            ),
+        },
+    )
+    assert made.status_code == 201, made.text
+
+    attached = agree(
+        admin_client,
+        "POST",
+        f"/api/agendas/{aid}/items/{item_id}/documents",
+        reason="Standalone uploaded exhibit for print packet deduplication test",
+        files={"file": ("exhibit_a.pdf", _one_page_pdf("Uploaded Exhibit A"), "application/pdf")},
+        data={"title": "Exhibit A"},
+    )
+    assert attached.status_code == 201, attached.text
+
+    packet_resp = admin_client.get(f"/api/agendas/{aid}/packet.pdf")
+    print_resp = admin_client.get(f"/api/agendas/{aid}/packet-print.pdf")
+    assert packet_resp.status_code == 200
+    assert print_resp.status_code == 200
+
+    packet_reader = PdfReader(io.BytesIO(packet_resp.content))
+    print_reader = PdfReader(io.BytesIO(print_resp.content))
+    assert len(print_reader.pages) == len(packet_reader.pages) + 1
+
+    print_text = _pdf_text(print_resp.content)
+    assert print_text.count(unique_phrase) == 1
+    assert "Uploaded Exhibit A" in print_text
+
+    outline_titles = [item.title for item in print_reader.outline if hasattr(item, "title")]
+    assert "Agenda Packet" in outline_titles
+    assert "1.2 Exhibit A" in outline_titles
+    assert not any(t.startswith("1.1 ") for t in outline_titles)
+
+    comp = admin_client.get(f"/api/agendas/{aid}/packet.pdf/compliance")
+    assert comp.status_code == 200
+    assert comp.json()["compliant"] is True
+    assert comp.json()["score"] == 100
+
+
+def test_inline_generated_doc_uses_nested_headings_and_packet_includes_legislative_styles(monkeypatch, tmp_path):
+    from app.modules.agendas.agenda_pdf import doc_renderers
+    from app.modules.agendas.agenda_pdf.legislative import INLINE_LEGISLATIVE_CSS
+    from scripts.validate_pdf_ua_tree import validate_pdf
+
+    meta = {
+        "number_line": "RESOLUTION NO. 2027-01",
+        "title": "Snow Routes",
+        "body": (
+            "[center]**RESOLUTION NO. 2027-01**[/center]\n\n"
+            "[title]A Resolution Establishing Snow Routes[/title]\n\n"
+            "**Section 1.**\n\n"
+            "Routes are adopted."
+        ),
+        "signatory_primary": "Mayor",
+        "signatory_secondary": "City Clerk",
+        "attested": "Attested",
+    }
+    block = inline_generated_doc_html(
+        {"doc_type": "PDF", "object_key": "gen-1", "title": "Snow Routes"},
+        lambda _key: json.dumps(meta).encode("utf-8"),
+    )
+    assert block is not None
+    assert block.startswith('<div class="legislative-doc">')
+    assert "<h4>" in block and "<h1>" not in block
+    assert "<h5>" in block and "<h2>" not in block
+    assert 'class="number"' in block
+    assert 'class="signatures"' in block
+    assert 'class="line"' in block
+
+    captured = []
+    real_typeset = doc_renderers.typeset
+
+    def spy_typeset(html: str) -> bytes:
+        captured.append(html)
+        return real_typeset(html)
+
+    monkeypatch.setattr(doc_renderers, "typeset", spy_typeset)
+
+    agenda = {
+        "id": 1,
+        "title": "Winter Meeting",
+        "items": [
+            {
+                "position": 1,
+                "title": "Snow Routes",
+                "documents": [
+                    {"id": 1, "position": 1, "title": "2027-01 — Snow Routes", "filename": "2027-01.pdf", "doc_type": "PDF", "object_key": "gen-1"},
+                ],
+            }
+        ],
+    }
+    pdf = packet_and_minutes.build_agenda_packet_pdf(
+        agenda,
+        lambda _key: json.dumps(meta).encode("utf-8"),
+    )
+    assert captured and INLINE_LEGISLATIVE_CSS in captured[0]
+    pdf_path = tmp_path / "packet.pdf"
+    pdf_path.write_bytes(pdf)
+    report = validate_pdf(pdf_path, use_verapdf=False)
+    assert report["skipped_headings"] == []

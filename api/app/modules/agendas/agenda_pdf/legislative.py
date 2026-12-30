@@ -37,38 +37,51 @@ _BOLD = re.compile(r"\*\*(.+?)\*\*")
 _BLANK = re.compile(r"\[insert\b[^\]]*\]", re.IGNORECASE)
 
 # Liberation Serif has the measurements of Times New Roman.
-_CSS = """
+_PAGE_CSS = """
     @page { @bottom-right { content: "Page " counter(page); font: 7.5pt "Liberation Sans", Arial, sans-serif; color: #000; } }
-    body { font-family: "Liberation Serif", "Times New Roman", serif; font-size: 12pt; line-height: 1.15; color: #000; }
-    p { margin: 0 0 12pt; }
-    h1 { font-size: 12pt; line-height: 1.15; text-transform: uppercase; text-align: center; color: #000; margin: 0 0 12pt; }
-    h2 { font-size: 12pt; line-height: 1.15; color: #000; border: 0; padding: 0; margin: 12pt 0 3pt; break-after: avoid; }
-    .number { text-align: center; margin: 0 0 3pt; }
-    .indent { text-indent: 0.5in; }
-    .passed { margin: 0 0 30pt; }
-    .blank { color: #c00000; font-weight: bold; }
-    .signatures { break-inside: avoid; }
-    .line { display: flex; align-items: flex-end; gap: 1pt; width: 4.75in; margin: 0 0 12pt; }
-    .line span { overflow-wrap: anywhere; min-width: 0; max-width: 3in; }
-    .line div { flex: 1; border-bottom: 0.75pt solid #000; height: 18pt; }
 """
+
+
+def _legislative_rules(scope: str = "") -> str:
+    root = scope or "body"
+    p_sel = f"{scope} " if scope else ""
+    title_sel = f"{scope} h1, {scope} h4" if scope else "h1"
+    section_sel = f"{scope} h2, {scope} h5" if scope else "h2"
+    return f"""
+    {root} {{ font-family: "Liberation Serif", "Times New Roman", serif; font-size: 12pt; line-height: 1.15; color: #000; }}
+    {p_sel}p {{ margin: 0 0 12pt; }}
+    {title_sel} {{ font-size: 12pt; line-height: 1.15; text-transform: uppercase; text-align: center; color: #000; margin: 0 0 12pt; }}
+    {section_sel} {{ font-size: 12pt; line-height: 1.15; color: #000; border: 0; padding: 0; margin: 12pt 0 3pt; break-after: avoid; }}
+    {p_sel}.number {{ text-align: center; margin: 0 0 3pt; }}
+    {p_sel}.indent {{ text-indent: 0.5in; }}
+    {p_sel}.passed {{ margin: 0 0 30pt; }}
+    {p_sel}.blank {{ color: #c00000; font-weight: bold; }}
+    {p_sel}.signatures {{ break-inside: avoid; }}
+    {p_sel}.line {{ display: flex; align-items: flex-end; gap: 1pt; width: 4.75in; margin: 0 0 12pt; }}
+    {p_sel}.line span {{ overflow-wrap: anywhere; min-width: 0; max-width: 3in; }}
+    {p_sel}.line div {{ flex: 1; border-bottom: 0.75pt solid #000; height: 18pt; }}
+"""
+
+
+INLINE_LEGISLATIVE_CSS = _legislative_rules(".legislative-doc")
+_CSS = f"{_PAGE_CSS}\n{_legislative_rules()}"
 
 
 def _marked(escaped: str) -> str:
     return _BLANK.sub(lambda m: f'<span class="blank">{m.group()}</span>', _BOLD.sub(r"<strong>\1</strong>", escaped))
 
 
-def _paragraph(text: str) -> str:
+def _paragraph(text: str, *, title_tag: str = "h1", section_tag: str = "h2") -> str:
     wrapped = _WRAPPED.fullmatch(text)
     if wrapped:
         kind, inner = wrapped.group(1).lower(), wrapped.group(2).strip()
         if kind == "center":
             return f'<p class="number">{_marked(esc_lines(inner))}</p>'
         align = ' style="text-align:left"' if kind == "title-left" else ""
-        return f"<h1{align}>{_marked(esc_lines(inner.replace('**', '')))}</h1>"
+        return f"<{title_tag}{align}>{_marked(esc_lines(inner.replace('**', '')))}</{title_tag}>"
     heading = _HEADING.fullmatch(text)
     if heading:
-        return f"<h2>{_marked(esc(heading.group(1)))}</h2>"
+        return f"<{section_tag}>{_marked(esc(heading.group(1)))}</{section_tag}>"
     css = ""
     if text.lower().startswith("[indent]"):
         css, text = ' class="indent"', text[8:].strip()
@@ -84,13 +97,15 @@ def _signature(name: str) -> str:
 
 
 def render_model_body_html(*, number_line: str, title: str, body: str, signatory_primary: str,
-                           signatory_secondary: str, attested: str) -> str:
+                           signatory_secondary: str, attested: str, heading_level: int = 1) -> str:
     """HTML for a resolution or ordinance body with signature lines (reused by standalone PDF and inline packet)."""
+    title_tag = f"h{heading_level}"
+    section_tag = f"h{heading_level + 1}"
     paragraphs = [p.strip() for p in re.split(r"\n\s*\n", body.strip()) if p.strip()]
-    parts = [_paragraph(p) for p in paragraphs]
-    if not any(part.startswith("<h1") for part in parts):
+    parts = [_paragraph(p, title_tag=title_tag, section_tag=section_tag) for p in paragraphs]
+    if not any(part.startswith(f"<{title_tag}") for part in parts):
         # A template of the city's own with no title line still needs a number and a main heading.
-        headed = [f"<h1>{esc(title)}</h1>"]
+        headed = [f"<{title_tag}>{esc(title)}</{title_tag}>"]
         if not (parts and parts[0].startswith('<p class="number">')):
             headed.insert(0, f'<p class="number"><strong>{esc(number_line)}</strong></p>')
             parts = headed + parts
