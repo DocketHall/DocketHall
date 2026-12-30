@@ -152,6 +152,15 @@ def test_a_wrong_number_is_answered_and_counted_like_a_wrong_detail(admin_client
         assert pay(anon_client, bills[0], reference_number=f"NONE-{n}", verify="Payer") == wrong_detail
     assert pay(anon_client, bills[0], verify="Payer")[0] == 429
     assert pay(anon_client, bills[1])[0] == 429
+    assert pay(anon_client, bills[0], reference_number="NONE", verify="Payer")[0] == 429
+
+
+def test_the_second_detail_for_a_receipt_can_be_guessed_only_so_often(admin_client, anon_client):
+    bill = make_bill(admin_client, bill_type="utility", payer_name="Jane Doe")
+    url = f"/api/payments/public/bills/{bill['reference_number']}/receipt.pdf"
+    tried = [anon_client.get(url, params={"verify": f"Nobody{n}"}).status_code for n in range(20)]
+    assert tried[0] == 404 and tried[-1] == 429
+    assert anon_client.get(url, params={"verify": "Doe"}).status_code == 429
 
 
 def test_a_settled_bill_is_not_described_without_the_second_detail(admin_client, anon_client, pay):
@@ -181,6 +190,9 @@ def test_calendar_fees_are_paid_by_number_owner_or_calendar_staff(public_cards):
     )
     _calendar(None, reservation, "res-1")
     assert _status(lambda: _calendar(None, reservation, "RES-2")) == 404
+    for other in ("settings.manage", "utilities.manage"):  # staff, but not of the calendar or of these payments
+        assert _status(lambda staff={"permissions": [other]}: _calendar(staff, reservation, "")) == 404
+    _calendar({"permissions": ["billing.manage"]}, reservation, "")
     assert _status(lambda: _calendar(None, None, "RES-1")) == 404
     public_cards(False)
     assert _status(lambda: _calendar(None, reservation, "RES-1")) == 404

@@ -23,7 +23,7 @@ import pytest
 from fastapi import HTTPException
 
 from app.auth import passwords, two_factor
-from tests.support.accounts import PASSWORD, make_user, sign_in, user_field
+from tests.support.accounts import PASSWORD, browser, make_user, sign_in, user_field
 from tests.support.payments import ok
 
 SECRET = base64.b32encode(b"an-authenticator-key").decode()
@@ -137,3 +137,64 @@ def test_someone_who_left_the_staff_can_still_turn_two_factor_off(api_client):
     code = two_factor._totp_code(SECRET, int(time.time()) // 30)
     ok(client.post("/api/auth/totp/disable", json={"password": PASSWORD, "code": code}))
     assert user_field(user["id"], "totp_enabled") is False
+
+
+def _confirm(client, _user):
+    return client.post("/api/reauth", json={"password": PASSWORD})
+
+
+def _turn_on_two_factor(client, _user):
+    secret = ok(client.post("/api/auth/totp/setup"))["secret"]
+    return client.post("/api/auth/totp/enable", json={"code": two_factor._totp_code(secret, int(time.time()) // 30), "password": PASSWORD})
+
+
+def _turn_off_two_factor(client, user):
+    from app.crypto import encrypt_secret
+    from tests.support.payments import sql
+
+    sql("UPDATE users SET totp_enabled = TRUE, totp_secret = %s WHERE id = %s", encrypt_secret(SECRET), user["id"])
+    return client.post("/api/auth/totp/disable", json={"code": two_factor._totp_code(SECRET, int(time.time()) // 30), "password": PASSWORD})
+
+
+@pytest.mark.parametrize("get_it_right", [_confirm, _turn_on_two_factor, _turn_off_two_factor])
+def test_the_right_password_forgets_earlier_mistakes(api_client, lockouts, get_it_right):
+    user = make_user("admin")
+    client = sign_in(user["username"])
+
+    def almost_too_many():
+        return {client.post("/api/reauth", json={"password": "wrong"}).status_code for _ in range(lockouts.login_tracker.max_failures - 1)}
+
+    assert almost_too_many() == {401}
+    ok(get_it_right(client, user))
+    assert almost_too_many() == {401}, "Those before count no more"
+
+
+@pytest.mark.parametrize("support", [False, True])
+def test_signing_in_forgets_earlier_mistakes(api_client, lockouts, support_account, support):
+    account = support_account if support else {"username": make_user()["username"], "password": PASSWORD}
+
+    def almost_too_many():
+        wrong = {**account, "password": "wrong"}
+        return {browser().post("/api/login", json=wrong).status_code for _ in range(lockouts.login_tracker.max_failures - 1)}
+
+    assert almost_too_many() == {401}
+    ok(browser().post("/api/login", json=account))
+    assert almost_too_many() == {401}, "Those before count no more"
+
+
+def test_support_confirming_its_password_forgets_earlier_mistakes(api_client, lockouts, support_account):
+    client = browser()
+    ok(client.post("/api/login", json=support_account))
+
+    def almost_too_many():
+        return {client.post("/api/reauth", json={"password": "wrong"}).status_code for _ in range(lockouts.login_tracker.max_failures - 1)}
+
+    assert almost_too_many() == {401}
+    ok(client.post("/api/reauth", json={"password": support_account["password"]}))
+    assert almost_too_many() == {401}, "Those before count no more"
+
+
+@pytest.mark.parametrize("username", ["two words", "a<b>c"])
+def test_a_plain_username_is_needed_also_without_an_address(anon_client, username):
+    refused = anon_client.post("/api/register", json={"first_name": "Pat", "username": username, "password": PASSWORD})
+    assert refused.status_code == 400 and "Username" in refused.text
