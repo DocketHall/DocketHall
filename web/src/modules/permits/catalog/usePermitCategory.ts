@@ -62,7 +62,16 @@ const categoryPayload = (type: PermitType) => ({
   requires_as_built: Boolean(type.requires_as_built),
   as_built_requirements_text: type.as_built_requirements_text || '',
   as_built_approver_role: type.as_built_approver_role || 'city_engineer',
+  decision_days: type.decision_days ?? null,
+  decision_days_extended: type.decision_days_extended ?? null,
 });
+
+/** A number of days as typed. The server explains what is not a whole number. */
+const readDays = (typed: string) => {
+  const text = typed.trim();
+  if (!text) return null;
+  return /^\d+$/.test(text) ? Number(text) : text;
+};
 
 export function usePermitCategory({ permitType, uses, onReload, showToast, expandSignal }: PermitCategoryProps) {
   const [itemError, setItemError] = useState<unknown>(null);
@@ -86,6 +95,8 @@ export function usePermitCategory({ permitType, uses, onReload, showToast, expan
   const [catRequiresAsBuilt, setCatRequiresAsBuilt] = useState(Boolean(permitType.requires_as_built));
   const [catAsBuiltReqText, setCatAsBuiltReqText] = useState(permitType.as_built_requirements_text || '');
   const [catAsBuiltRole, setCatAsBuiltRole] = useState<string>(permitType.as_built_approver_role || 'city_engineer');
+  const [catDays, setCatDays] = useState(String(permitType.decision_days ?? ''));
+  const [catDaysExtended, setCatDaysExtended] = useState(String(permitType.decision_days_extended ?? ''));
 
   const [editingUseId, setEditingUseId] = useState<number | null>(null);
   const [useDraft, setUseDraft] = useState<ItemDraft | null>(null);
@@ -122,6 +133,8 @@ export function usePermitCategory({ permitType, uses, onReload, showToast, expan
     setCatRequiresAsBuilt(Boolean(permitType.requires_as_built));
     setCatAsBuiltReqText(permitType.as_built_requirements_text || '');
     setCatAsBuiltRole(permitType.as_built_approver_role || 'city_engineer');
+    setCatDays(String(permitType.decision_days ?? ''));
+    setCatDaysExtended(String(permitType.decision_days_extended ?? ''));
     setExpanded(true);
     setEditingCat(true);
   };
@@ -147,6 +160,8 @@ export function usePermitCategory({ permitType, uses, onReload, showToast, expan
         requires_as_built: catRequiresAsBuilt,
         as_built_requirements_text: catAsBuiltReqText.trim(),
         as_built_approver_role: catAsBuiltRole,
+        decision_days: readDays(catDays),
+        decision_days_extended: readDays(catDaysExtended),
       };
       await api(`/api/permits/admin/types/${permitType.id}`, {
         method: 'PATCH',
@@ -161,5 +176,5 @@ export function usePermitCategory({ permitType, uses, onReload, showToast, expan
     }
   });
 
-  return { permitType, uses, onReload, showToast, startEditCat, savingCat, saveCat, itemError, setItemError, categoryError, setCategoryError, expanded, setExpanded, editingCat, setEditingCat, catName, setCatName, catDesc, setCatDesc, catKind, setCatKind, catExp, setCatExp, catReqFields, setCatReqFields, catPricingMode, setCatPricingMode, catBaseFee, setCatBaseFee, catSurcharge, setCatSurcharge, catAutoIssue, setCatAutoIssue, catRequiresAsBuilt, setCatRequiresAsBuilt, catAsBuiltReqText, setCatAsBuiltReqText, catAsBuiltRole, setCatAsBuiltRole, editingUseId, setEditingUseId, useDraft, setUseDraft, newItemName, setNewItemName, newItemFee, setNewItemFee, newItemNote, setNewItemNote, newItemGl, setNewItemGl, newItemCoi, setNewItemCoi, newItemPlans, setNewItemPlans, newItemSurvey, setNewItemSurvey };
+  return { permitType, uses, onReload, showToast, startEditCat, savingCat, saveCat, itemError, setItemError, categoryError, setCategoryError, expanded, setExpanded, editingCat, setEditingCat, catName, setCatName, catDesc, setCatDesc, catKind, setCatKind, catExp, setCatExp, catReqFields, setCatReqFields, catPricingMode, setCatPricingMode, catBaseFee, setCatBaseFee, catSurcharge, setCatSurcharge, catAutoIssue, setCatAutoIssue, catRequiresAsBuilt, setCatRequiresAsBuilt, catAsBuiltReqText, setCatAsBuiltReqText, catAsBuiltRole, setCatAsBuiltRole, catDays, setCatDays, catDaysExtended, setCatDaysExtended, editingUseId, setEditingUseId, useDraft, setUseDraft, newItemName, setNewItemName, newItemFee, setNewItemFee, newItemNote, setNewItemNote, newItemGl, setNewItemGl, newItemCoi, setNewItemCoi, newItemPlans, setNewItemPlans, newItemSurvey, setNewItemSurvey };
 }

@@ -20,7 +20,8 @@ import LoadError from '../../core/LoadError.jsx';
 import Tag from '../../core/Tag.jsx';
 import DataTable from '../../core/DataTable.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
-import { formatDateOnly, todayIso } from '../../core/api.js';
+import { formatDateOnly } from '../../core/api.js';
+import { isPastDay } from './visitDays.js';
 import type { ScheduledInspection } from './types.js';
 
 /** The scheduled inspections across all permits. */
@@ -62,7 +63,7 @@ export default function DailyInspectionQueue({ inspQueue, loadError, onRetry, on
                 <tr key={iq.id}>
                   <td>
                     <strong>{formatDateOnly(iq.scheduled_date, 'TBD')}</strong>
-                    {iq.scheduled_date && iq.scheduled_date < todayIso() && <div><Tag tone="danger">Overdue</Tag></div>}
+                    {isPastDay(iq) && <div><Tag tone="danger">Overdue</Tag></div>}
                     {iq.requested_window && <div className="muted small-text">{iq.requested_window}</div>}
                   </td>
                   <td>

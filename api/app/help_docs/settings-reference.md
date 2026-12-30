@@ -75,6 +75,7 @@ Screen: [**SLA & Escalations**](/app/sla-rules).
 | Records requests | 10 | 3 |
 | Complaint resolution | 14 | 3 |
 | Stalled permit review | 14 | 3 |
+| Permit Decision Deadline | Set on each permit category | 14 |
 
 Each rule starts enabled with **Auto-escalate** on and no manager address. These numbers are not legal advice.
 
@@ -141,7 +142,7 @@ Screen: [**Permit Preferences**](/app/preferences-permits).
 | General Instructions, Required Documents Checklist | Shown to applicants |
 | Fee schedule label and address | Link to your fee schedule |
 | Payment Instructions, External Payment URL (optional) | How applicants pay |
-| Permit categories: form style, expiration, pricing mode, fees, required fields, As-Built rule | How each permit type works |
+| Permit categories: form style, expiration, pricing mode, fees, required fields, As-Built rule, days to decide | How each permit type works |
 | Building Permit Valuation Fee Brackets | Used by the fee calculator |
 
 Pricing modes are quote required, fixed, and base plus review. Expiration can be none, December 31, or 365 days after issue.

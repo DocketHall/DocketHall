@@ -23,6 +23,7 @@ from pydantic import BaseModel, Field, field_validator
 from ...bounded_types import PHONE_LENGTH, Email, Phone, RequiredText, TypedCents, validate_jsonb_payload
 from ...money import read_cents, require_one_amount
 from ...payments.bill_fields import PaymentMethodIfAny
+from .decision_deadline import MOST_DAYS
 
 class ValuationBracketIn(BaseModel):
     max_valuation: float | None = Field(default=None, gt=0.0, le=1_000_000_000.0, allow_inf_nan=False)
@@ -60,6 +61,9 @@ class PermitTypeIn(BaseModel):
     requires_as_built: bool = False
     as_built_requirements_text: str = Field(default="", max_length=20000)
     as_built_approver_role: Literal["building_inspector", "city_engineer", "zoning_admin", "clerk"] = "city_engineer"
+    # How long the city has to decide, and how long once an extension notice was sent. None is no deadline.
+    decision_days: int | None = Field(default=None, ge=1, le=MOST_DAYS)
+    decision_days_extended: int | None = Field(default=None, ge=1, le=MOST_DAYS)
 
     @field_validator("custom_fields", "workflow_template")
     @classmethod
@@ -84,6 +88,8 @@ class PermitTypePatch(BaseModel):
     requires_as_built: bool | None = None
     as_built_requirements_text: str | None = Field(default=None, max_length=20000)
     as_built_approver_role: Literal["building_inspector", "city_engineer", "zoning_admin", "clerk"] | None = None
+    decision_days: int | None = Field(default=None, ge=1, le=MOST_DAYS)
+    decision_days_extended: int | None = Field(default=None, ge=1, le=MOST_DAYS)
 
     @field_validator("custom_fields", "workflow_template")
     @classmethod

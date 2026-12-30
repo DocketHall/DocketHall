@@ -51,25 +51,55 @@ const click = (name) => fireEvent.click(screen.getByRole('button', { name }));
 
 beforeEach(() => { mockApi.mockReset(); });
 
-describe('the statutory review clock', () => {
+describe('the deadline to decide', () => {
   const clock = (statutory_clock, isManager) => {
     show({ ...permit, statutory_clock }, isManager);
-    return screen.getByText('Statutory Review Clock:').parentElement;
+    return screen.getByText('Decision Deadline:').parentElement;
   };
+  const running = { applies: true, started: true, counted_from: 'complete', start_date: '2026-03-02', statutory_days: 60, deadline_date: '2026-05-01', days_remaining: 20, urgency: 'ok' };
 
   it.each([
-    ['time left', { started: true, statutory_days: 60, deadline_date: '2026-05-01', days_remaining: 20, urgency: 'ok' }, '60-Day Rule · Due 1 May 2026 · 20 days remaining'],
-    ['a missed deadline', { started: true, statutory_days: 120, deadline_date: '2026-05-01', days_remaining: -4, urgency: 'overdue' }, '120-Day Rule · Due 1 May 2026 · OVERDUE by 4 days'],
-    ['a decided case', { started: true, statutory_days: 60, deadline_date: '2026-05-01', days_remaining: -4, urgency: 'completed' }, 'Due 1 May 2026 · Decision Completed'],
+    ['time left', running, '1 May 2026 · 20 days left · 60 days from 2 Mar 2026, the day the application was complete.'],
+    ['a missed deadline', { ...running, extended: true, statutory_days: 120, days_remaining: -4, urgency: 'overdue' }, 'Overdue by 4 days · 120 days, extended, from 2 Mar 2026'],
+    ['a decided case', { ...running, days_remaining: -4, urgency: 'completed' }, '1 May 2026 · Decided'],
+    ['a case counted from its submission', { ...running, counted_from: 'submitted' }, 'the day it was submitted, until the city finds it complete.'],
+    ['a draft', { applies: true, started: false, days_allowed: 60, urgency: 'not_started' }, '60 days, once the application is submitted.'],
+    ['none', { applies: false, started: false, urgency: 'not_started' }, 'None. Set one for this permit below'],
   ])('shows %s', (_, value, text) => {
     expect(clock(value, true)).toHaveTextContent(text);
   });
 
-  it.each([
-    ['staff', true, 'Not started — set the Application Complete Date below to start the 60-day statutory review clock.'],
-    ['applicants', false, 'Not started — city staff will start the 60-day statutory review clock once the application is marked complete.'],
-  ])('tells %s how it starts', (_, isManager, text) => {
-    expect(clock({ started: false, statutory_days: 60, deadline_date: '', days_remaining: null, urgency: 'not_started' }, isManager)).toHaveTextContent(text);
+  it('gives an applicant no date while it can still move', () => {
+    const box = clock({ ...running, days_allowed: 60, counted_from: 'submitted' }, false);
+    expect(box).toHaveTextContent('60 days, once the city finds the application complete.');
+    expect(box).not.toHaveTextContent('1 May 2026');
+  });
+
+  it('tells an applicant when there is none', () => {
+    expect(clock({ applies: false, started: false, urgency: 'not_started' }, false)).toHaveTextContent('Decision Deadline: None for this permit.');
+  });
+
+  it('takes the permit\'s own days as typed, and says what blank means', async () => {
+    serve({ [`PATCH ${SAVE}`]: saved });
+    show({ ...permit, planning_data: { ...planning, decision_days: 0 }, statutory_clock: { ...running, type_days: 60, type_days_extended: 120 } });
+    expect(screen.getByLabelText('Days to Decide on This Permit')).toHaveValue('0');
+    expect(screen.getByText('Leave blank for the 60 days of its permit type. 0 means no deadline.')).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Extension Notice Sent (120 Days in Total)' })).toBeInTheDocument();
+    type('Days to Decide on This Permit', '90');
+    type('Total Days if Extended', '150');
+    expect(screen.getByRole('checkbox', { name: 'Extension Notice Sent (150 Days in Total)' })).toBeInTheDocument();
+    click('Save Planning & Zoning');
+    await message('Planning & Zoning details saved');
+    expect(sentBodies(mockApi, 'PATCH', SAVE)).toEqual([{ planning_data: { decision_days: '90', decision_days_extended: '150' } }]);
+  });
+
+  it.each([['decision_days', 'Days to Decide on This Permit'], ['decision_days_extended', 'Total Days if Extended']])('marks %s when it is refused', async (name, label) => {
+    serve({ [`PATCH ${SAVE}`]: Object.assign(new Error('Enter a whole number'), { detail: [{ loc: ['body', name], msg: 'Enter a whole number' }] }) });
+    show();
+    type(label, 'soon');
+    click('Save Planning & Zoning');
+    await screen.findByRole('alert');
+    expect(screen.getByLabelText(label)).toBeInvalid();
   });
 });
 
@@ -77,7 +107,7 @@ describe('planning case details', () => {
   it('sends what was changed and leaves the rest of the case alone', async () => {
     serve({ [`PATCH ${SAVE}`]: saved });
     show({ ...permit, planning_data: { ...planning, agenda_backlog_id: 9 } });
-    type('Application Complete Date (Starts 60-Day Clock)', '2026-03-05');
+    type('Application Complete Date (Starts the Days to Decide)', '2026-03-05');
     type('Zoning District', 'R-2');
     type('Abutting Neighbor Notice Sent', '2026-03-11');
     type('Planning Commission Date', '2026-04-02');
@@ -87,7 +117,7 @@ describe('planning case details', () => {
     type('Hearing Place', 'Town Hall');
     type('Send Written Comments To', 'PO Box 1');
     type('Conditions of Approval / Findings', 'Plant two hedges');
-    fireEvent.click(screen.getByRole('checkbox', { name: /60-Day Statutory Extension Notice Sent/ }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /Extension Notice Sent/ }));
     type('Extension Notice Date', '2026-04-15');
     click('Save Planning & Zoning');
     await message('Planning & Zoning details saved');

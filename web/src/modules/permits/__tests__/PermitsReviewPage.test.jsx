@@ -103,6 +103,24 @@ describe('reviewing a permit', () => {
     mockApi.mockReset();
   });
 
+  it('says when to decide, and lists the soonest first', async () => {
+    const due = (id, deadline_date, days_remaining, urgency, over = {}) => ({
+      ...samplePermit, id, permit_number: `PRM-${id}`, statutory_clock: { started: true, applies: true, deadline_date, days_remaining, urgency }, ...over,
+    });
+    mockApi.mockImplementation(async (path) => (path === '/api/permits' ? [
+      due(1, '2027-02-20', 52, 'ok'), due(2, '2027-01-05', 6, 'warning'), due(3, '2026-12-20', -10, 'overdue'),
+      due(4, '2026-12-01', -29, 'completed', { status: 'approved' }), { ...samplePermit, id: 5, permit_number: 'PRM-5' },
+    ] : []));
+    render(<PermitsReviewPage onNavigate={vi.fn()} />);
+    const rows = () => screen.getAllByRole('row').slice(1).map((row) => [row.cells[0].textContent, row.cells[6].textContent]);
+    await screen.findByRole('button', { name: 'PRM-1' });
+    expect(Object.fromEntries(rows())).toEqual({
+      'PRM-1': '20 Feb 2027', 'PRM-2': '5 Jan 20276 days left', 'PRM-3': '20 Dec 2026Overdue by 10 days', 'PRM-4': '—', 'PRM-5': '—',
+    });
+    fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'statutory_clock' } });
+    expect(rows().map(([number]) => number)).toEqual(['PRM-3', 'PRM-2', 'PRM-1']);
+  });
+
   it('reviews a submitted permit, issues it, schedules an inspection, and marks it passed', async () => {
     let currentPermit = { ...samplePermit };
 

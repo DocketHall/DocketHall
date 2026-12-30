@@ -142,9 +142,9 @@ class PlanningDataTests(unittest.TestCase):
 @pytest.mark.parametrize(("status", "urgency"), [("issued", "completed"), ("denied", "completed"), ("closed", "completed"), ("revoked", "completed"),
                                                ("withdrawn", "completed"), ("expired", "completed"), ("cancelled", "completed"), ("submitted", "ok")])
 def test_the_decision_clock_stops_once_a_permit_is_decided(status, urgency):
-    from app.modules.permits.loading import compute_statutory_clock
+    from app.modules.permits.decision_deadline import DecisionDays, compute_statutory_clock
 
-    clock = compute_statutory_clock({"complete_date": "2026-03-02"}, status, date(2026, 3, 3))
+    clock = compute_statutory_clock({"complete_date": "2026-03-02"}, status, date(2026, 3, 3), DecisionDays(60, 120))
     assert clock["urgency"] == urgency
 
 
@@ -152,10 +152,10 @@ def test_the_decision_clock_stops_once_a_permit_is_decided(status, urgency):
     (date(2026, 4, 16), "ok"), (date(2026, 4, 17), "warning"), (date(2026, 5, 1), "warning"), (date(2026, 5, 2), "overdue"),
 ])
 def test_the_decision_clock_warns_for_the_last_two_weeks(today, urgency):
-    from app.modules.permits.loading import compute_statutory_clock
+    from app.modules.permits.decision_deadline import DecisionDays, compute_statutory_clock
 
     # Sixty days after March 2 is May 1.
-    assert compute_statutory_clock({"complete_date": "2026-03-02"}, "submitted", today)["urgency"] == urgency
+    assert compute_statutory_clock({"complete_date": "2026-03-02"}, "submitted", today, DecisionDays(60, 120))["urgency"] == urgency
 
 
 @pytest.mark.parametrize("given", [{}, {"abutting_owners": None}, {"abutting_owners": "Pat Lee"}])

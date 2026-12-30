@@ -63,6 +63,23 @@ describe('choosing and submitting', () => {
     expect(callsTo('/api/permits/88/submit', 'POST')).toHaveLength(1);
   });
 
+  it('asks openly for a building only where the city needs one', async () => {
+    const shown = async (required_fields) => {
+      serve({ 'GET /api/permits/catalog': { ...catalog, types: [{ ...catalog.types[0], required_fields }] } });
+      const { unmount } = render(<PermitApplyPage initialTypeId={1} initialUseId={11} onNavigate={vi.fn()} />);
+      await screen.findByRole('option', { name: 'Building' });
+      const inside = screen.getByLabelText(/^Building Name/).closest('details');
+      const project = screen.getByLabelText(/^Project Name/).closest('details');
+      expect(project.open).toBe(false);
+      fireEvent.change(screen.getByLabelText(/^Project Name/), { target: { value: 'Yard' } });
+      expect(project.open).toBe(true);
+      unmount();
+      return inside;
+    };
+    expect((await shown([])).open).toBe(false);
+    expect(await shown(['building_name'])).toBeNull();
+  });
+
   it('waits for the applicant to choose a permit', async () => {
     serve({ 'GET /api/permits/catalog': { ...catalog, uses: [...catalog.uses, { id: 12, permit_type_id: 1, name: 'Shed' }] } });
     render(<PermitApplyPage onNavigate={vi.fn()} />);

@@ -23,6 +23,7 @@ import csv
 import io
 
 from app.db import pool
+from tests.support.questions import agree
 
 
 def _issued_permit(client, address: str, fee: str, value: str = "1000.00") -> int:
@@ -134,7 +135,7 @@ def test_assessment_final_date_is_saved_and_reported(admin_client):
 
     # Issuing sets an expiration date, which must not stand in for the assessment date.
     assert reported() == ""
-    res = admin_client.patch(f"/api/permits/{pid}", json={"assessment_final_date": "2031-03-15"})
+    res = agree(admin_client, "PATCH", f"/api/permits/{pid}", json={"assessment_final_date": "2031-03-15"})
     assert res.status_code == 200, res.text
     assert res.json()["assessment_final_date"] == "2031-03-15"
     assert reported() == "2031-03-15"

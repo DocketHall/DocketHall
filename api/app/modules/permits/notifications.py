@@ -20,7 +20,8 @@ from ...search_words import containing
 from ...money import money_text
 from ...dates import in_words
 from ...public_names import STAFF_BYLINE, names_for_public
-from ...notification_items import ActionItem, Bell, permit_label, snippet
+from ...notification_items import MOST_OF_A_KIND, ActionItem, Bell, permit_label, snippet
+from ...sla import evaluate_sla_alerts
 from .visit_rules import visit_state
 from .schema import FINISHED_PERMIT_STATUSES
 from .links import own_permit_link, staff_contractor_link, staff_permit_link
@@ -180,6 +181,31 @@ def routed_step_items(bell: Bell) -> list[ActionItem]:
             "created_at": created_at.isoformat() if created_at else "",
         })
     return items
+
+
+# The deadline rule in pages.py. A city's own settings are saved under this name.
+DECISION_RULE = "permit_decision"
+
+
+def decision_items(bell: Bell) -> list[ActionItem]:
+    """Applications that must be decided soon, or should have been. How soon is set under SLA & Escalations."""
+    alerts = evaluate_sla_alerts(bell.cur.connection, {DECISION_RULE})["alerts"]
+    if len(alerts) > MOST_OF_A_KIND:
+        bell.cut_short = True
+    return [
+        {
+            # An overdue one comes back for whoever put the warning away.
+            "key": f"permit-decision-{a['record_id']}-{a['severity']}",
+            "category": "permits",
+            "badge": "Decision Overdue" if a["severity"] == "overdue" else "Decide Soon",
+            "severity": "urgent",
+            "title": permit_label(a["reference"], a["title"], a["detail"]),
+            "detail": f"The deadline to decide {'was' if a['severity'] == 'overdue' else 'is'} {in_words(a['due_date'])}.",
+            "route": a["link_hash"],
+            "created_at": a["due_date"],
+        }
+        for a in alerts[:MOST_OF_A_KIND]
+    ]
 
 
 def submitted_permit_items(bell: Bell) -> list[ActionItem]:

@@ -22,7 +22,7 @@ from tests.support.complaints import limit_rates, staff
 from tests.support.payments import ok, sql
 from tests.support.questions import agree
 
-RULES = {"records": "foia_deadline", "complaints": "complaint_resolution", "permits": "permit_review"}
+RULES = {"records": {"foia_deadline"}, "complaints": {"complaint_resolution"}, "permits": {"permit_review", "permit_decision"}}
 LATE = {
     "records": "public_records_requests (request_number, created_at, requester_name, subject) SELECT 'LATE-' || n, {ago}, 'Pat', 'Minutes'",
     "complaints": "complaints (complaint_number, created_at) SELECT 'LATE-' || n, {ago}",
@@ -64,10 +64,10 @@ def mail(monkeypatch):
 def test_staff_see_only_the_deadlines_of_their_own_modules(admin_client, api_app, module):
     add_late(*RULES)
     clerk = staff(api_app, f"{module}.manage")
-    assert alerts(clerk) == ({module}, {RULES[module]})
-    assert rules(clerk) == {RULES[module]}
-    assert alerts(admin_client) == (set(RULES), set(RULES.values()))
-    assert rules(admin_client) == set(RULES.values())
+    assert alerts(clerk) == ({module}, RULES[module])
+    assert rules(clerk) == RULES[module]
+    assert alerts(admin_client) == (set(RULES), set().union(*RULES.values()))
+    assert rules(admin_client) == set().union(*RULES.values())
 
 
 @pytest.mark.parametrize("module", RULES)
@@ -76,8 +76,8 @@ def test_a_module_that_is_off_has_no_deadlines(admin_client, api_app, module):
     clerk = staff(api_app, *(f"{name}.manage" for name in RULES))
     turn_off(module)
     left = {name: rule for name, rule in RULES.items() if name != module}
-    assert alerts(admin_client) == (set(left), set(left.values()))
-    assert rules(clerk) == set(left.values())
+    assert alerts(admin_client) == (set(left), set().union(*left.values()))
+    assert rules(clerk) == set().union(*left.values())
 
 
 def test_the_digest_leaves_out_a_module_turned_off_meanwhile(admin_client, mail, monkeypatch):

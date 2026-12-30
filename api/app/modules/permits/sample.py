@@ -85,12 +85,16 @@ _SEED_CATALOG: list[tuple[str, str, list[tuple[str, bool, bool, bool]]]] = [
 ]
 
 
+# An example, not advice: a city says itself which of its types have a deadline.
+_DAYS_TO_DECIDE = {"Variance Application": (60, 120), "Conditional Use Permit": (60, 120)}
+
+
 def add_demo_data(conn: Conn) -> None:
     for t_idx, (t_name, t_desc, uses) in enumerate(_SEED_CATALOG):
         conn.execute(
-            "INSERT INTO permit_types (name, description, sort_order) "
-            "VALUES (%s, %s, %s) ON CONFLICT DO NOTHING",
-            (t_name, t_desc, t_idx + 1),
+            "INSERT INTO permit_types (name, description, sort_order, decision_days, decision_days_extended) "
+            "VALUES (%s, %s, %s, %s, %s) ON CONFLICT DO NOTHING",
+            (t_name, t_desc, t_idx + 1, *_DAYS_TO_DECIDE.get(t_name, (None, None))),
         )
         t_id = returned_row(conn.execute(
             "SELECT id FROM permit_types WHERE name = %s", (t_name,)

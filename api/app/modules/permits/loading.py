@@ -15,23 +15,27 @@
 
 """Reading the catalog, settings and permits with their related records."""
 import re
-from datetime import date, timedelta
+from datetime import date
+from zoneinfo import ZoneInfo
 from fastapi import HTTPException
 from psycopg import sql
 from typing import Any
 
 from ...dates import date_text
+from ...field_errors import field_error
 from ...auth.roles import has_permission
 from ...rows import Conn, Row
-from ...civic_time import city_today
+from ...civic_time import city_date_text, city_timezone, city_today
 from ...money import parse_fee_cents
 from . import related_records as related
 from .certificate_rule import certificate_state
+from .decision_deadline import compute_statutory_clock, read_days, type_days
 from .contractors import contractors_with_insurance
 from .fees import listed_fee_words, normalize_valuation_brackets, owed_on_fee_line, permit_fee_totals, quoted_fee_cents, payment_text
 from .holder_rules import why_not_cancel, why_not_withdraw
 from .renewal_bills import fees_on_bills
 from .schema import _DEFAULT_PORTAL_SETTINGS, FINISHED_PERMIT_STATUSES, GRANTED_PERMIT_STATUSES, RENEWABLE_PERMIT_STATUSES, UNPAYABLE_PERMIT_STATUSES
+from .status_emails import what_next
 from .visit_rules import closing_issues
 from .whose_permit import entered_for_others
 from .reviewers import as_built_deciders, reviewers
@@ -83,6 +87,8 @@ def permit_type_dict(r: Row) -> dict:
         "requires_as_built": bool(r["requires_as_built"]),
         "as_built_requirements_text": r["as_built_requirements_text"] or "",
         "as_built_approver_role": r["as_built_approver_role"] or "city_engineer",
+        "decision_days": r["decision_days"],
+        "decision_days_extended": r["decision_days_extended"],
     }
 
 
@@ -111,7 +117,7 @@ def load_catalog(conn: Conn, active_only: bool) -> dict:
             "SELECT id, name, description, sort_order, is_active, kind, expiration_rule, "
             "       required_fields, custom_fields, workflow_template, "
             "       pricing_mode, base_fee_cents, state_surcharge_cents, auto_issue_on_payment, "
-            "       requires_as_built, as_built_requirements_text, as_built_approver_role "
+            "       requires_as_built, as_built_requirements_text, as_built_approver_role, decision_days, decision_days_extended "
             "FROM permit_types {}ORDER BY sort_order ASC, name ASC"
         ).format(where)
     ).fetchall()
@@ -169,8 +175,9 @@ def _unassessed_fee(r: Row, f_entries: list[dict], listed_fees: dict[int, str], 
     return listed if parse_fee_cents(listed) else ""
 
 
-def _permit_fields(r: Row, include_internal: bool, type_info: dict, today: date) -> dict:
+def _permit_fields(r: Row, include_internal: bool, type_info: dict, today: date, zone: ZoneInfo) -> dict:
     """The values that come from the permit row itself and its type."""
+    submitted = city_date_text(r["submitted_at"].isoformat() if r["submitted_at"] else "", zone)
     return {
         "id": r["id"],
         "permit_number": r["permit_number"],
@@ -225,7 +232,7 @@ def _permit_fields(r: Row, include_internal: bool, type_info: dict, today: date)
         "as_built_approver_role": type_info.get("as_built_approver_role", "city_engineer"),
         "as_built_approver_job": words_for("as_built_approver", type_info.get("as_built_approver_role") or "city_engineer"),
         "certificate_override_at": r["certificate_override_at"].isoformat() if r["certificate_override_at"] else None,
-        "statutory_clock": compute_statutory_clock(r["planning_data"], r["status"], today),
+        "statutory_clock": compute_statutory_clock(r["planning_data"], r["status"], today, type_days(type_info), submitted),
     }
 
 
@@ -254,7 +261,7 @@ def hydrate_permits(conn: Conn, rows: list[Row], include_internal: bool = True) 
     occupancy = related.occupancy_uses(conn, sorted({r["permit_use_id"] for r in rows if r["permit_use_id"]}))
     insured = contractors_with_insurance(conn, sorted({r["contractor_id"] for r in rows if r["contractor_id"]}))
 
-    today = city_today(conn)
+    today, zone = city_today(conn), city_timezone(conn)
     inspections_on = is_feature_enabled("permits", "inspections")
     out = []
     for r in rows:
@@ -276,7 +283,7 @@ def hydrate_permits(conn: Conn, rows: list[Row], include_internal: bool = True) 
         for visit in inspections:
             visit["can_cancel"] = not include_internal and not why_not_cancel(visit["state"], visit["scheduled_date"], today)
         out.append({
-            **_permit_fields(r, include_internal, type_meta.get(r["permit_type_id"], {}), today),
+            **_permit_fields(r, include_internal, type_meta.get(r["permit_type_id"], {}), today, zone),
             "renewal_revoked": r["id"] in renewal_revoked,
             "purchased": include_internal and r["id"] in purchased,
             "can_withdraw": not include_internal and not why_not_withdraw(r["status"], r["id"] in purchased),
@@ -306,6 +313,7 @@ def hydrate_permits(conn: Conn, rows: list[Row], include_internal: bool = True) 
             "unassessed_listed_fee": _unassessed_fee(r, f_entries, listed_fees, fee_on_bill),
             "watchers": watchers.get(r["id"], []) if include_internal else [],
         })
+        out[-1]["what_next"] = what_next(out[-1], inspections_on)
     if not include_internal:
         related.without_sign_in_names(conn, out)
     return out
@@ -327,39 +335,6 @@ def _visible_planning_data(raw: Any, include_internal: bool) -> dict:
     return data
 
 
-def compute_statutory_clock(planning_data: dict | None, status: str, today: date) -> dict:
-    pd = planning_data if isinstance(planning_data, dict) else {}
-    comp_raw = str(pd.get("complete_date") or "").strip()
-    if not comp_raw:
-        return {"started": False, "statutory_days": 60, "deadline_date": "", "days_remaining": None, "urgency": "not_started"}
-    try:
-        comp_d = date.fromisoformat(comp_raw)
-    except ValueError:
-        return {"started": False, "statutory_days": 60, "deadline_date": "", "days_remaining": None, "urgency": "not_started"}
-    extended = bool(pd.get("extended_60_days"))
-    stat_days = 120 if extended else 60
-    deadline = comp_d + timedelta(days=stat_days)
-    is_final = status == "issued" or status in FINISHED_PERMIT_STATUSES
-    days_rem = (deadline - today).days
-    if is_final:
-        urgency = "completed"
-    elif days_rem < 0:
-        urgency = "overdue"
-    elif days_rem <= 14:
-        urgency = "warning"
-    else:
-        urgency = "ok"
-    return {
-        "started": True,
-        "complete_date": comp_raw,
-        "extended_60_days": extended,
-        "statutory_days": stat_days,
-        "deadline_date": deadline.isoformat(),
-        "days_remaining": days_rem,
-        "urgency": urgency,
-    }
-
-
 _PLANNING_TEXT_KEYS = (
     "complete_date", "extension_notice_date", "zoning_district",
     "planning_commission_date", "public_hearing_date",
@@ -373,9 +348,9 @@ def _planning_text(raw: dict[str, Any], key: str) -> str:
     """One text value of the planning data, cut to length. A date or a time must be written as one."""
     v = str(raw.get(key) or "").strip()[:_PLANNING_TEXT_LIMITS.get(key, 200)]
     if key.endswith("_date") and v:
-        return date_text(v, f"{key.replace('_', ' ').title()} must be YYYY-MM-DD")
+        return date_text(v, f"{key.replace('_', ' ').title()} must be YYYY-MM-DD", field=key)
     if key == "hearing_time" and v and not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", v):
-        raise HTTPException(status_code=400, detail="Hearing Time must be a time such as 18:30, on a 24-hour clock")
+        raise field_error("Hearing Time must be a time such as 18:30, on a 24-hour clock", key)
     return v
 
 
@@ -400,7 +375,11 @@ def clean_planning_data(raw: dict[str, Any] | None) -> dict[str, Any]:
     if not isinstance(raw, dict):
         return {}
     out: dict[str, Any] = {k: _planning_text(raw, k) for k in _PLANNING_TEXT_KEYS}
+    # The name is from when every extension was 60 days: it says that an extension notice was sent.
     out["extended_60_days"] = bool(raw.get("extended_60_days"))
+    # A permit's own numbers of days; blank is those of its type, and 0 is no deadline.
+    out["decision_days"] = read_days(raw.get("decision_days"), "decision_days", least=0)
+    out["decision_days_extended"] = read_days(raw.get("decision_days_extended"), "decision_days_extended")
     if raw.get("agenda_backlog_id"):
         out["agenda_backlog_id"] = int(raw["agenda_backlog_id"])
     out["abutting_owners"] = _abutting_owners(raw.get("abutting_owners"))
