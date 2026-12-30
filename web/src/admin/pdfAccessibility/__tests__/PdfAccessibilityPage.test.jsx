@@ -203,7 +203,7 @@ describe('PDF accessibility audit, requests and settings', () => {
     expect(screen.queryByRole('button', { name: 'Save Policy Settings' })).toBeNull();
     ok = true;
     fireEvent.click(within(alert).getByRole('button', { name: 'Try Again' }));
-    expect(await screen.findByLabelText(/Publishing guardrail/)).toHaveValue('strict');
+    expect(await screen.findByLabelText('Publishing guardrail for PDFs and Office files')).toHaveValue('strict');
   });
 });
 
@@ -990,7 +990,7 @@ describe('PDF accessibility staff actions', () => {
     it('saves the policy and contact, and keeps them typed when refused', async () => {
       await openSettings({ [`PUT ${SETTINGS}`]: refuse('compliance_date must be a date (YYYY-MM-DD)') });
       expect(screen.getByText('Add the accessibility contact.')).toBeInTheDocument();
-      type(/^Publishing guardrail/, 'advisory');
+      type('Publishing guardrail for PDFs and Office files', 'advisory');
       type(/^Remediation request turnaround/, '10');
       type('Accessibility contact name', 'Sam Fox');
       type('Contact job title', 'Deputy clerk');

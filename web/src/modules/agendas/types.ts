@@ -38,6 +38,9 @@ export interface AgendaDoc {
   created_at: string;
   /** Sent with an agenda, not with the backlog. */
   alt_text?: string;
+  /** Sent with an agenda for PDF attachments. */
+  has_web_version?: boolean;
+  needs_accessibility_fix?: boolean;
   /** Only on the file just uploaded to the backlog. An upload to an agenda answers it beside the agenda. */
   upload_check?: UploadCheck | null;
 }

@@ -129,10 +129,10 @@ def _agenda_pdf_cache_key(agenda: dict, prefs: dict, kind: str) -> str:
     # legal question), so their key stays exactly as it was. Everything else picks up template fixes.
     if kind != "minutes" or agenda.get("minutes_status") != "approved":
         payload["renderer"] = PDF_RENDERER_VERSION
-    if kind == "packet":
+    if kind == "packet" or kind.startswith("packet_print"):
         payload["base_url"] = resolve_minutes_base_url()  # attachment links are absolute
         payload["attachments"] = [
-            [d.get("id"), d.get("alt_text") or "", d.get("accessible_url") or ""]
+            [d.get("id"), d.get("alt_text") or "", d.get("accessible_url") or "", d.get("accessible_updated_at") or ""]
             for it in (agenda.get("items") or [])
             for d in (it.get("documents") or [])
         ]
@@ -141,7 +141,7 @@ def _agenda_pdf_cache_key(agenda: dict, prefs: dict, kind: str) -> str:
 
 
 def _add_accessible_urls(agenda: dict) -> None:
-    """Note which PDF attachments have an approved web version, so the packet can link to it."""
+    """Note which PDF attachments have an approved web version, so the packet can link and inline it."""
     pdf_docs = {
         d["id"]: d
         for it in (agenda.get("items") or [])
@@ -151,9 +151,11 @@ def _add_accessible_urls(agenda: dict) -> None:
     if not pdf_docs:
         return
     with pool.connection() as conn:
-        published = pdf_companions.with_web_version(conn, "agenda_document", list(pdf_docs))
-    for doc_id in published:
+        published = pdf_companions.approved_web_versions(conn, "agenda_document", list(pdf_docs))
+    for doc_id, info in published.items():
         pdf_docs[doc_id]["accessible_url"] = f"/api/pdf/public/companions/agenda_document/{doc_id}"
+        pdf_docs[doc_id]["accessible_html"] = info["html_content"]
+        pdf_docs[doc_id]["accessible_updated_at"] = info["updated_at"]
 
 
 def _cached_or_rendered_pdf(
@@ -483,9 +485,25 @@ def generate_agenda_pdf(
     return _or_please_wait(request, lambda: _build_packet_response(agenda, prefs, agenda_id, summary, download))
 
 
+def _render_print_base_bytes(agenda: dict, prefs: dict, skip_doc_ids: set[int]) -> bytes:
+    """Build the base packet for print mode, with print wording and pagination prefix."""
+    printed = _as_printed(agenda, summary=False)
+    return build_agenda_packet_pdf(
+        printed,
+        _fetch_storage_bytes,
+        include_item_cover_sheets=prefs["include_item_cover_sheets"],
+        include_page_numbers=prefs["include_page_numbers"],
+        preferences=prefs,
+        summary_only=False,
+        for_print=True,
+        skip_print_doc_ids=skip_doc_ids,
+    )
+
+
 register_print_packet_routes(
     router,
-    get_or_render_packet_bytes=_get_or_render_packet_bytes,
+    render_print_base=_render_print_base_bytes,
+    as_printed=lambda agenda: _as_printed(agenda, summary=False),
     fetch_storage_bytes=_fetch_storage_bytes,
     or_please_wait=_or_please_wait,
     stored_pdf=_stored_pdf,

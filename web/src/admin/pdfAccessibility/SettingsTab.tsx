@@ -34,7 +34,7 @@ function PolicyFields({ policy, setPolicy, slaDays, setSlaDays }: PolicyFieldsPr
     <>
       <div>
         <label htmlFor="pdf-publish-policy" className="muted hint-label">
-          Publishing guardrail for untagged PDFs
+          Publishing guardrail for PDFs and Office files
         </label>
         <select id="pdf-publish-policy" value={policy} onChange={(e) => setPolicy(e.target.value)} className="w-full">
           <option value="advisory">Advisory: warn, but allow publishing</option>

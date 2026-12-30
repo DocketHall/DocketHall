@@ -119,6 +119,8 @@ export default function DocumentRow({ me = null, agenda, item, d, docs, docOverI
           }))}
         />{' '}
         <span className="muted">({d.filename}, {formatSize(d.size_bytes)})</span>
+        {d.needs_accessibility_fix && <> <Tag tone="warn">Needs accessibility fix</Tag></>}
+        {d.has_web_version && <> <Tag tone="ok">Web version</Tag></>}
       </div>
       <div className="actions">
         <BusyButton
@@ -183,6 +185,9 @@ export default function DocumentRow({ me = null, agenda, item, d, docs, docOverI
         )}
         <a className="btn sm" aria-label={`View PDF: ${d.title} (opens in new tab)`} href={`/api/agendas/${agenda.id}/documents/${d.id}/pdf`} target="_blank" rel="noreferrer">View PDF<span className="sr-only"> (opens in new tab)</span></a>
         <PdfComplianceButton me={me} url={`/api/agendas/${agenda.id}/documents/${d.id}/compliance`} title={d.title || d.filename} label="Check PDF" />
+        {d.needs_accessibility_fix && (
+          <a className="btn sm" aria-label={`Fix accessibility: ${d.title}`} href="/app/pdf-accessibility">Fix Accessibility</a>
+        )}
         {d.doc_type !== 'PDF' && (
           <a className="btn sm" aria-label={`Original: ${d.title} (opens in new tab)`} href={`/api/agendas/${agenda.id}/documents/${d.id}/download`} target="_blank" rel="noreferrer">Original<span className="sr-only"> (opens in new tab)</span></a>
         )}

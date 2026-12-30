@@ -30,6 +30,7 @@ from ...civic_time import city_now, city_timezone, city_today, clock_in_words, p
 from ...db import pool
 from ...field_errors import field_error
 from ...mail import send_notification_email
+from ...pdf_accessibility import companions as pdf_companions
 from ...registry import is_module_enabled
 from ...rows import Conn, Row
 from ...site_settings.contact import city_hall
@@ -37,7 +38,10 @@ from ...subscriptions import notify_topic_subscribers
 from ...writes import NOW
 from . import packet_queue, queries
 from .finality import named_finalized
-from .helpers import load_preferences, log_agenda_event, require_image_descriptions, require_media_accessibility
+from .helpers import (
+    load_preferences, log_agenda_event, require_document_accessibility, require_image_descriptions,
+    require_media_accessibility,
+)
 from .services import loaded_agenda
 from ...dates import in_words
 from ...words import counted
@@ -102,13 +106,17 @@ def finalize_agenda(
     if prev["finalized_at"] is not None or named_finalized(prev["status"]):
         return loaded_agenda(conn, agenda_id), False
     note = ""
+    pdf_overrides: list[tuple[int, str]] = []
     if by_staff:
         require_meeting_date(prev["meeting_date"])
         require_image_descriptions(conn, agenda_id)
         require_media_accessibility(conn, agenda_id)
+        pdf_overrides = require_document_accessibility(conn, agenda_id, user)
         note = ask_to_publish(conn, prev)
     next_status = status or _finalized_category(conn)
     queries.update_agenda(conn, agenda_id, {"status": next_status, "finalized_at": NOW, "scheduled_publish_at": None})
+    for doc_id, override in pdf_overrides:
+        pdf_companions.record_override(conn, user, "agenda_document", doc_id, {"override": override})
     log_agenda_event(conn, agenda_id, f"moved to {next_status}", user["username"], note)
     packet_queue.add(conn, agenda_id)
     loaded = loaded_agenda(conn, agenda_id)

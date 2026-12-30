@@ -80,7 +80,8 @@ def _load_print_agenda(agenda_id: int, *, require_final: bool) -> tuple[dict, di
 def register_print_packet_routes(
     router: APIRouter,
     *,
-    get_or_render_packet_bytes: Callable[..., bytes],
+    render_print_base: Callable[[dict, dict, set[int]], bytes],
+    as_printed: Callable[[dict], dict],
     fetch_storage_bytes: Callable[[str], bytes],
     or_please_wait: Callable[[Request, Callable[[], Response]], Response],
     stored_pdf: Callable[[dict, dict, str], StoredFile | None],
@@ -103,18 +104,18 @@ def register_print_packet_routes(
             return pdf_response(open_file(uploaded_key), b"", headers)
 
         archived_ids = _archived_pdf_ids(agenda) if public else set()
-        cache_agenda = _without_docs(agenda, archived_ids)
+        cache_agenda = as_printed(_without_docs(agenda, archived_ids))
         kind = "packet_print_public" if public else "packet_print"
         stored = stored_pdf(cache_agenda, prefs, kind)
         made = b""
         if stored is None:
-            # Render the base packet before acquiring packet_gate again for the merged print PDF.
-            base_bytes = get_or_render_packet_bytes(agenda, prefs, summary=False, public=public)
             made = cached_or_rendered_pdf(
                 cache_agenda,
                 prefs,
                 kind,
-                lambda: merge_packet_with_attachments(base_bytes, agenda, fetch_storage_bytes, skip_doc_ids=archived_ids),
+                lambda: merge_packet_with_attachments(
+                    render_print_base(agenda, prefs, archived_ids), agenda, fetch_storage_bytes, skip_doc_ids=archived_ids,
+                ),
                 public,
             )
             stored = stored_pdf(cache_agenda, prefs, kind)

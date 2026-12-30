@@ -16,6 +16,7 @@
 """What the application asks about web versions: the policy for uploads, which files have a web page, and the originals kept."""
 from __future__ import annotations
 
+from collections.abc import Callable
 import hashlib
 import logging
 from typing import Any
@@ -214,6 +215,92 @@ def enforce_pdf_upload_policy(
     }
 
 
+def check_draft_pdf_upload(
+    conn: Conn,
+    pdf_bytes: bytes,
+    *,
+    filename: str = "",
+) -> dict[str, Any]:
+    """Check a PDF uploaded to a draft agenda without blocking staff from saving and fixing it before publishing."""
+    report = pdf_check.check_pdf_compliance(pdf_bytes, filename=filename)
+    policy = get_pdf_settings_row(conn)["publish_policy"]
+    if policy == "strict" and report.get("barely_typed_pages"):
+        report = _with_unread_scans(report, pdf_bytes)
+    passed = bool(report.get("strict_compliant")) if policy == "strict" else bool(report.get("compliant"))
+    return {
+        "policy": policy,
+        "reason": "needs_fix_before_publish" if policy == "strict" and not passed else "",
+        "override": "",
+        "compliant": passed,
+        "score": report.get("score", 0),
+    }
+
+
+def require_pdfs_ready_to_publish(
+    conn: Conn,
+    user: dict,
+    source_type: str,
+    docs: list[dict[str, Any]],
+    fetch_bytes: Callable[[str], bytes],
+) -> tuple[list[tuple[int, str]], list[int]]:
+    """Block publishing under strict policy while any attached PDF fails checks without a web version or exemption.
+
+    Returns ``(overrides_to_record, doc_ids_that_now_pass)``.
+    """
+    if get_pdf_settings_row(conn)["publish_policy"] != "strict" or not docs:
+        return [], []
+    failing: list[tuple[dict[str, Any], dict[str, Any]]] = []
+    passed_ids: list[int] = []
+    for doc in docs:
+        if doc.get("accessibility_ok") is True:
+            continue
+        res = check_pdf_publish_policy(
+            conn, source_type, doc["id"], is_tagged=False, source_sha256=doc["sha256"],
+        )
+        if res["allowed"]:
+            continue
+        raw = fetch_bytes(doc["object_key"])
+        report = pdf_check.check_pdf_compliance(raw, filename=doc["filename"])
+        if report.get("barely_typed_pages"):
+            report = _with_unread_scans(report, raw)
+        if report.get("strict_compliant"):
+            passed_ids.append(doc["id"])
+            continue
+        failing.append((doc, report))
+    if not failing:
+        return [], passed_ids
+    names = [f'item {doc["item_position"]} "{doc["title"] or doc["filename"]}"' for doc, _ in failing]
+    problems = list(dict.fromkeys(p for _, report in failing for p in _problems(report)))
+    if not is_full_admin(user):
+        raise HTTPException(
+            status_code=422,
+            detail=" ".join([
+                f"Cannot publish while attached PDFs fail the accessibility checks: {', '.join(names[:10])}.",
+                *problems,
+                "Fix the file, run Fix metadata and OCR or publish a Web version in PDF Accessibility, or ask an administrator to publish with a reason.",
+            ]),
+        )
+    summary = failing[0][0]["filename"] if len(failing) == 1 else f"{len(failing)} attached PDFs"
+    given = ask_first(
+        "publish_unreadable",
+        f"Accept “{summary}” although some residents may not be able to read it?",
+        button="Accept the File",
+        danger=True,
+        reason="Why it must go out as it is",
+        because=[
+            *names[:10],
+            *problems,
+            "It is better to correct it in the program that made it or publish a web version before publishing.",
+        ],
+    )
+    reason = given.strip()
+    overrides = [
+        (doc["id"], f"Accepted “{doc['filename']}”, which failed the accessibility checks: {reason}")
+        for doc, _ in failing
+    ]
+    return overrides, passed_ids
+
+
 def enforce_document_upload_policy(
     conn: Conn,
     user: dict,
@@ -261,15 +348,34 @@ def web_only_url(conn: Conn, source_type: str, source_id: int) -> str:
     return f"/api/pdf/public/companions/{source_type}/{source_id}?format=html" if row else ""
 
 
-def with_web_version(conn: Conn, source_type: str, source_ids: list[int]) -> set[int]:
-    """Which of these files have an approved web version to link from the usual pages."""
+def archived_document_ids(conn: Conn, source_type: str, source_ids: list[int]) -> set[int]:
+    """Which of these files are archived and found only in the Document archive."""
+    return exemptions.archived_ids(conn, source_type, source_ids) if source_ids else set()
+
+
+def approved_web_versions(conn: Conn, source_type: str, source_ids: list[int]) -> dict[int, dict[str, str]]:
+    """Approved web versions for these files (excluding archived ones), keyed by source_id."""
+    if not source_ids:
+        return {}
     rows = conn.execute(
-        "SELECT source_id FROM accessible_html_companions "
+        "SELECT source_id, html_content, updated_at FROM accessible_html_companions "
         "WHERE source_type = %s AND status = 'approved' AND source_id = ANY(%s)",
         (source_type, source_ids),
     ).fetchall()
-    found = {r["source_id"] for r in rows}
-    return found - exemptions.archived_ids(conn, source_type, source_ids)
+    archived = exemptions.archived_ids(conn, source_type, source_ids)
+    return {
+        r["source_id"]: {
+            "html_content": r["html_content"] or "",
+            "updated_at": r["updated_at"].isoformat() if r["updated_at"] else "",
+        }
+        for r in rows
+        if r["source_id"] not in archived
+    }
+
+
+def with_web_version(conn: Conn, source_type: str, source_ids: list[int]) -> set[int]:
+    """Which of these files have an approved web version to link from the usual pages."""
+    return set(approved_web_versions(conn, source_type, source_ids))
 
 
 def public_file_states(conn: Conn, source_type: str, source_ids: list[int]) -> dict[int, dict[str, Any]]:
