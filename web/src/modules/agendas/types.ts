@@ -387,6 +387,8 @@ export interface FormMessage {
   text: string;
   isError: boolean;
   error?: unknown;
+  /** Nobody pressed a button for it, so it leaves the focus alone. */
+  byItself?: boolean;
 }
 
 /** Takes a changed agenda, or works one out from the agenda on screen. */

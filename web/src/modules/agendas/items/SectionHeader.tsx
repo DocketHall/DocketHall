@@ -63,14 +63,14 @@ export default function SectionHeader({
         borderLeft: '4px solid var(--cd-blue-700)',
         borderRadius: '4px',
       }}
-      onDragOver={(e) => {
+      onDragOver={final ? undefined : (e) => {
         if (dragItemRef.current === null) return;
         e.preventDefault();
         e.dataTransfer.dropEffect = 'move';
         setSecHeaderDropIdx(gIdx);
       }}
-      onDragLeave={() => { if (secHeaderDropIdx === gIdx) setSecHeaderDropIdx(null); }}
-      onDrop={async (e) => {
+      onDragLeave={final ? undefined : () => { if (secHeaderDropIdx === gIdx) setSecHeaderDropIdx(null); }}
+      onDrop={final ? undefined : async (e) => {
         if (dragItemRef.current === null) return;
         e.preventDefault();
         e.stopPropagation();

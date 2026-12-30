@@ -19,6 +19,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { CreateTodoModal, isAgendaFinalized } from './BacklogPage.jsx';
 import AddItemCard from './items/AddItemCard.jsx';
 import { meetingIsOver } from './postBy.js';
+import { useViewFocus } from '../../core/useViewFocus.js';
 import SectionGroup from './items/SectionGroup.jsx';
 import type { UserPayload } from '../../core/types.js';
 import type { Agenda, AgendaItem, AgendaSummary, TodoContext, UpdateAgenda } from './types.js';
@@ -53,6 +54,7 @@ export default function AgendaItemsTab({
   const [secHeaderDropIdx, setSecHeaderDropIdx] = useState<number | null>(null);
 
   const [addingLate, setAddingLate] = useState(false);
+  const lateHeadingRef = useViewFocus(addingLate && 'late');
 
   const dragItemRef = useRef<number | null>(null);
   const dragDocRef = useRef<{ itemId: number; docId: number } | null>(null);
@@ -92,7 +94,7 @@ export default function AgendaItemsTab({
               <button type="button" className="btn gap-above-sm" onClick={() => setAddingLate(true)}>Add a Late Item</button>
             )}
           </div>
-          {addingLate && <AddItemCard late agenda={agenda} onAgendaUpdated={(next) => { onAgendaUpdated(next); setAddingLate(false); }} />}
+          {addingLate && <AddItemCard late headingRef={lateHeadingRef} agenda={agenda} onAgendaUpdated={(next) => { onAgendaUpdated(next); setAddingLate(false); }} />}
         </>
       ) : (
         <AddItemCard agenda={agenda} onAgendaUpdated={onAgendaUpdated} onOpenImportDialog={onOpenImportDialog} />

@@ -26,7 +26,7 @@ import { uploadFile } from '../../../core/uploadFile.js';
 import { warnUploadCheck } from '../../../core/warnPdf.js';
 import MoreDetails from '../MoreDetails.jsx';
 import { IMAGE_DOC_RE } from './ImageDescription.jsx';
-import type { FormEvent } from 'react';
+import type { FormEvent, RefObject } from 'react';
 import type { Agenda, UpdateAgenda } from '../types.js';
 import { announce } from '../../../core/announce.js';
 
@@ -36,12 +36,13 @@ interface AddItemCardProps {
   onOpenImportDialog?: () => void;
   /** The agenda is published: the server asks why, and tells subscribers. */
   late?: boolean;
+  headingRef?: RefObject<HTMLHeadingElement | null>;
 }
 
 const BLANK = { title: '', description: '', presenter: '', recommended_motion: '', fiscal_impact: '', revision_status: '' };
 
 /** Section, title and a file are enough for most items. The section stays for the next one. */
-export default function AddItemCard({ agenda, onAgendaUpdated, onOpenImportDialog, late = false }: AddItemCardProps) {
+export default function AddItemCard({ agenda, onAgendaUpdated, onOpenImportDialog, late = false, headingRef }: AddItemCardProps) {
   const [section, setSection] = useState('');
   const [fields, setFields] = useState(BLANK);
   const [file, setFile] = useState<File | null>(null);
@@ -104,7 +105,7 @@ export default function AddItemCard({ agenda, onAgendaUpdated, onOpenImportDialo
   return (
     <div className="card">
       <div className="between gap-below">
-        <h2 className="flush">{late ? 'Add a Late Item' : 'Add an Item'}</h2>
+        <h2 ref={headingRef} className="flush">{late ? 'Add a Late Item' : 'Add an Item'}</h2>
         {onOpenImportDialog && (
           <button type="button" className="link-btn small-text" onClick={onOpenImportDialog}>
             Import from Another Agenda…

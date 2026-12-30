@@ -58,7 +58,7 @@ export default function ItemMinutesCard({ agendaId, item, rosterMembers, attenda
   }
 
   /** Whether it was saved. */
-  const save = async () => {
+  const save = async (byItself = false) => {
     setBusy(true);
     setMsg({ text: '', isError: false });
     try {
@@ -74,13 +74,13 @@ export default function ItemMinutesCard({ agendaId, item, rosterMembers, attenda
       return true;
     } catch (err) {
       // What a failed request or upload throws is an Error.
-      setMsg({ text: (err as Error).message, isError: true, error: err });
+      setMsg({ text: (err as Error).message, isError: true, error: err, byItself });
       return false;
     } finally {
       setBusy(false);
     }
   };
-  const autosave = useAutosave(changed, !locked, save);
+  const autosave = useAutosave(changed, !locked, () => save(true));
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -198,6 +198,7 @@ export default function ItemMinutesCard({ agendaId, item, rosterMembers, attenda
         <div>
           <FormError
             error={msg.isError ? (msg.error || msg.text) : null}
+            takeFocus={!msg.byItself}
             fields={{ minutes_action: `agendaminutestab-action-taken-${item.id}`, minutes_motion_by: `agendaminutestab-motion-by-${item.id}`, minutes_second_by: `agendaminutestab-seconded-by-${item.id}`, minutes_vote: `agendaminutestab-vote-tally-${item.id}`, minutes_notes: `agendaminutestab-minutes-discussion-notes-${item.id}`, ordinance_number: `agendaminutestab-ord-res-${item.id}` }}
           />
         </div>

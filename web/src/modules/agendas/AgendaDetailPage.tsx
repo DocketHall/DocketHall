@@ -126,6 +126,7 @@ function AgendaDetail({ me = null, agendaId, tab = 'edit', onNavigate }: PagePro
     await runOnce(async () => {
       setAgenda(await api(`/api/agendas/${agenda.id}`, { method: 'PATCH', body: JSON.stringify({ status: nextStatus }) }));
       announce('Agenda published');
+      goTo('agenda-published');  // the button is gone
     });
   };
 
