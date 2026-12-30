@@ -269,6 +269,13 @@ jobs:
           CIVICDESK_LIVE_URL: http://localhost:8080
           A11Y_EVIDENCE_DIR: a11y-results  # outside test-results, which each run of Playwright empties
         run: npx playwright test --project wcag --workers 4
+      # Quick, and a page that is missing there would first be noticed after the merge.
+      - name: Check that the accessibility tests know every page in the menus
+        if: github.event_name == 'pull_request'
+        working-directory: e2e
+        env:
+          CIVICDESK_LIVE_URL: http://localhost:8080
+        run: npx playwright test --project wcag --no-deps --grep "every page in the menus is on the list"
       - name: Run the other browser tests
         if: ${{ !cancelled() && steps.playwright.outcome == 'success' }}
         working-directory: e2e
