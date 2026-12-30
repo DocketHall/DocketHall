@@ -62,21 +62,12 @@ function outcomeText(votes: RollCallVote[]) {
   return n.aye > n.nay ? 'Passed' : 'Failed';
 }
 
-/**
- * Field changes for pressing one member's vote button (pressing the same vote again removes it).
- * The tally, and the outcome if `fillOutcome`, follow the votes until the clerk types something else.
- */
-export function voteChange(
-  values: { minutes_vote?: string; minutes_action?: string },
-  rows: RollCallVote[],
-  member: string,
-  vote: string,
-  { fillOutcome = false } = {},
-) {
+interface Outcome { minutes_vote?: string; minutes_action?: string }
+
+/** The tally, and the outcome if `fillOutcome`, follow the votes until the clerk types something else. */
+function votesChange(values: Outcome, rows: RollCallVote[], next: RollCallVote[], fillOutcome: boolean) {
   const before = rows.filter((r) => r.vote);
-  const after = rows
-    .map((r) => (r.member === member ? { ...r, vote: r.vote === vote ? '' : vote } : r))
-    .filter((r) => r.vote);
+  const after = next.filter((r) => r.vote);
   const patch: Partial<ItemMinutes> & { minutes_roll_call: RollCallVote[] } = { minutes_roll_call: after };
   const tally = values.minutes_vote || '';
   if (!tally || tally === tallyText(before) || tally === shortTally(before)) patch.minutes_vote = tallyText(after);
@@ -84,6 +75,23 @@ export function voteChange(
   if (fillOutcome && (!action || action === outcomeText(before))) patch.minutes_action = outcomeText(after);
   return patch;
 }
+
+/** Field changes for pressing one member's vote button. Pressing the same vote again removes it. */
+export function voteChange(values: Outcome, rows: RollCallVote[], member: string, vote: string, { fillOutcome = false } = {}) {
+  return votesChange(values, rows, rows.map((r) => (r.member === member ? { ...r, vote: r.vote === vote ? '' : vote } : r)), fillOutcome);
+}
+
+/** "Present: Lee, Patel. Absent: Ruiz." as the names after "Absent". */
+const absentText = (attendance: string) => (/absent\s*:([^\n;]*)/i.exec(attendance)?.[1] || '').split(/present\s*:/i)[0].toLowerCase();
+
+/** Field changes for "All Ayes": everyone votes aye but those who are absent, by their vote or by the attendance. */
+export function allAyes(values: Outcome, rows: RollCallVote[], attendance = '', { fillOutcome = false } = {}) {
+  const away = absentText(attendance);
+  return votesChange(values, rows, rows.map((r) => ({ ...r, vote: r.vote === 'absent' || away.includes(nameKey(r.member)) ? 'absent' : 'aye' })), fillOutcome);
+}
+
+/** The attendance when nobody is missing, for the clerk to correct. */
+export const everyonePresent = (members: string[]) => `Present: ${members.join(', ')}. Absent: none.`;
 
 /** Saved minutes fields of an item, by API field name. */
 export function itemMinutes(item: AgendaItem | null | undefined): ItemMinutes {

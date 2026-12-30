@@ -62,7 +62,7 @@ def test_a_member_has_at_most_25_proposals_waiting(api_app, admin_client):
         ok(member.get("/api/me"))["username"])
     assert [proposes(member), proposes(member), proposes(another)] == [201, 429, 201]
     decided = ok(member.get(URL))[0]["id"]
-    ok(admin_client.post(f"{URL}/{decided}/decline", json={}))
+    ok(admin_client.post(f"{URL}/{decided}/decline", json={"review_note": "No"}))
     assert [proposes(member), proposes(member)] == [201, 429]
 
 

@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import { voteChange } from '../rollCall.js';
+import { allAyes, voteChange } from '../rollCall.js';
 import type { RollCallVote } from '../types.js';
 import type { ItemMinutes } from '../rollCall.js';
 
@@ -24,14 +24,18 @@ interface RollCallVotesProps {
   rollCall: RollCallVote[];
   values: ItemMinutes;
   setValues: (patch: Partial<ItemMinutes>) => void;
+  attendance?: string;
 }
 
-export default function RollCallVotes({ rollCall, values, setValues }: RollCallVotesProps) {
+export default function RollCallVotes({ rollCall, values, setValues, attendance }: RollCallVotesProps) {
   return (
     <>
       {rollCall.length > 0 && (
         <div className="gap-below">
-          <div className="strong small-text">Roll-Call Vote</div>
+          <div className="between gap-below-sm">
+            <div className="strong small-text">Roll-Call Vote</div>
+            <button type="button" className="btn sm" onClick={() => setValues(allAyes(values, rollCall, attendance))}>All Ayes</button>
+          </div>
           <div className="stack-sm">
             {rollCall.map((rc) => (
               <div key={rc.member} className="between box-pad-sm panel">

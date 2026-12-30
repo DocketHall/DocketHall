@@ -69,6 +69,16 @@ describe('public agendas', () => {
     expect(screen.getByRole('table', { name: 'Past meeting agendas and minutes' })).toHaveTextContent('Old Meeting');
   });
 
+  it('marks a cancelled meeting, and names the one after it as next', async () => {
+    routes['/api/agendas/public'] = () => jsonResponse({ items: [
+      row(2, 'Morning Meeting', { meeting_date: '2099-04-01', upcoming: true, cancelled_at: '2099-03-01T00:00:00Z' }),
+      row(3, 'Later Meeting', { meeting_date: '2099-05-01', upcoming: true }),
+    ] });
+    render(<AgendasPublicTab />);
+    expect((await screen.findByText('Next meeting:')).parentElement).toHaveTextContent('Later Meeting');
+    expect(screen.getByText('Cancelled').closest('tr')).toHaveTextContent('Morning Meeting');
+  });
+
   it('shows past meetings ten at a time, and opens them for a search', async () => {
     const old = Array.from({ length: 12 }, (_, n) => row(n + 10, `Old Meeting ${n}`));
     routes['/api/agendas/public'] = () => jsonResponse({ items: [row(1, 'Coming Meeting', { upcoming: true }), ...old] });

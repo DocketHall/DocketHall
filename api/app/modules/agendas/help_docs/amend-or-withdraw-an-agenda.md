@@ -8,11 +8,11 @@ sort_order: 335
 routes: [agendas]
 ---
 
-Correct an agenda that is already public, or take it off the public site. The app has no button that cancels a meeting.
+Correct an agenda that is already public, add a late item, cancel the meeting, or take the agenda off the public site.
 
 ## Who can do this
 
-Staff with permission to manage agendas can correct wording and meeting details. Only an administrator can move a finalized agenda out of its category, delete it, or replace its uploaded PDF.
+Staff with permission to manage agendas can correct wording and meeting details, add a late item and cancel a meeting. Only an administrator can take a published agenda off the website, delete it, or replace its uploaded PDF.
 
 ## Before you start
 
@@ -26,31 +26,39 @@ To correct wording, the meeting name, the date or the time:
 1. Open [**Manage Agendas**](/app/agendas) and open the meeting.
 2. Change the meeting details and select **Save Details**. To change an item's wording, select the text on **Build & Items**, edit it and save.
 
-To add or remove items or files (administrator):
+To add a late item:
 
-1. Open the meeting, choose **In-Progress Agendas** in the category list at the top and select **Save** beside it. Confirm the warning.
+1. Open the meeting and select **Add a Late Item** on **Build & Items**.
+2. Fill in the item, with a file if there is one, and select **Add Late Item**.
+3. Write why it is late and agree. You can add more files to that item until the day of the meeting is over.
+
+To cancel the meeting:
+
+1. Open the meeting, then **More Actions**, and select **Cancel Meeting**.
+2. Write why and agree. Tell the public in any other way your city requires, such as a notice under [**Notices**](/app/notices-manage).
+
+To remove items, change their order, or withdraw the agenda (administrator):
+
+1. Open the meeting, then **More Actions**, and select **Take Off the Website**. Confirm the warning.
 2. Make your changes.
-3. Choose **Finalized Agendas** in the category list, select **Save** beside it, then select **Finalize**.
-
-To withdraw the agenda for a cancelled meeting (administrator):
-
-1. Choose **In-Progress Agendas** in the category list, select **Save** beside it and confirm.
-2. Tell the public in the way your city requires. For example, post a notice under [**Notices**](/app/notices-manage). You can also change the meeting name to say it is cancelled.
+3. [Publish it](publish-agenda.md) again, if it should be public.
 
 ## What happens next
 
 - A correction made while the agenda is public marks it **Amended**. The **Status Log** records changes. Subscribers are not emailed about a correction.
-- Withdrawing the agenda, or reopening it to change its items, removes it from the public list. Subscribers are emailed that it was withdrawn, unless the meeting's day has passed. The email does not say that the meeting is cancelled. Emails already sent are not recalled.
-- Finalizing again publishes it again. Subscribers are not emailed a second time. The staff addresses set up for this notice are. The **Amended** mark from earlier changes is cleared, so say in the title or a notice what changed.
+- A late item is public at once and marks the agenda **Amended**. Subscribers are emailed. The reason is kept in the **Status Log** for staff.
+- The agenda of a cancelled meeting stays public, marked **Cancelled**, also on the calendar. Comments and speaker sign-up close, and subscribers are emailed. The reason is kept in the log and is not public. The packet PDF does not say that the meeting is cancelled.
+- Withdrawing the agenda, or taking it off the website to change its items, removes it from the public list. Subscribers are emailed that it was withdrawn, unless the meeting's day has passed. The email does not say that the meeting is cancelled. Emails already sent are not recalled.
+- Publishing again makes it public again. Subscribers are not emailed a second time. The staff addresses set up for this notice are. The **Amended** mark from earlier changes is cleared, so say in the title or a notice what changed.
 
 ## How to undo it
 
-Change the text back, or finalize the agenda again. A deleted agenda cannot be restored; its items are kept in the backlog, except those without files that are also, unchanged, in the backlog or on another agenda.
+Change the text back, or publish the agenda again. If a cancelled meeting is held after all, open **More Actions** and select **Hold the Meeting After All**; subscribers are emailed. A late item can only be removed by an administrator, after taking the agenda off the website. A deleted agenda cannot be restored; its items are kept in the backlog, except those without files that are also, unchanged, in the backlog or on another agenda.
 
 ## If something goes wrong
 
-- "Only an administrator can un-finalize a finalized agenda": ask an administrator.
-- "This agenda is finalized and cannot be changed": items and files cannot be added or removed while it is final.
+- "Only an administrator can take a published agenda off the website": ask an administrator.
+- "This agenda is published and cannot be changed": items cannot be removed or put in another order, and only late items take files.
 - "Only an administrator can modify approved minutes": the minutes are approved, which locks the meeting record.
 
 ## Related

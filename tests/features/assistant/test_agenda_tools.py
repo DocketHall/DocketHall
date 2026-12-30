@@ -52,7 +52,7 @@ def test_a_finalized_agenda_keeps_its_items_and_their_sections(admin_client, per
         ("assign_todo_to_agenda", {"todo_id": todo}),
         ("decide_council_submission", {"submission_id": proposal, "decision": "accept"}),
     ):
-        assert "finalized" in refused(tool, agenda_id=agenda["id"], **args).lower(), tool
+        assert "published" in refused(tool, agenda_id=agenda["id"], **args).lower(), tool
     assert titles(admin_client, agenda["id"]) == ["One", "Two"]
     assert sql("SELECT status FROM council_submissions WHERE id = %s", proposal) == [("pending",)]
 

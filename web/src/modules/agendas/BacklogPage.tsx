@@ -40,13 +40,12 @@ const BACKLOG_TABS = ['list', 'add'];
 
 interface BacklogPageProps {
   onNavigate: (hash: string) => void;
-  onBadge?: (name: string, count: number) => void;
   embedded?: boolean;
   onAgendasChanged?: () => void;
 }
 
-export default function BacklogPage({ onNavigate, onBadge, embedded = false, onAgendasChanged }: BacklogPageProps) {
-  const { items, agendas, bodies, sections, loaded, loading, loadError, reload, loadAll } = useBacklogData(onBadge);
+export default function BacklogPage({ onNavigate, embedded = false, onAgendasChanged }: BacklogPageProps) {
+  const { items, agendas, bodies, sections, loaded, loading, loadError, reload, loadAll } = useBacklogData();
 
   // The same list is reached from the Agendas tabs and from its own menu entry.
   const base = window.location.pathname.startsWith('/app/backlog') ? 'backlog' : 'agendas/queue';

@@ -18,10 +18,12 @@
 from __future__ import annotations
 
 import json
+from datetime import date
 from typing import Annotated, Any
 
 from pydantic import AfterValidator, BeforeValidator, Field, StringConstraints
 
+from .dates import read_date
 from .email_addresses import validate_optional_email
 from .money import cents_above_zero
 from .phone_numbers import validate_listed_phone, validate_optional_phone
@@ -46,6 +48,9 @@ Email = Annotated[str, Field(max_length=EMAIL_LENGTH), AfterValidator(validate_o
 Phone = Annotated[str, Field(max_length=PHONE_LENGTH), AfterValidator(validate_optional_phone)]
 # A number the city publishes, which may be 911. A resident's may not.
 ListedPhone = Annotated[str, Field(max_length=PHONE_LENGTH), AfterValidator(validate_listed_phone)]
+
+# A day from a date box. A year such as 0026 is a slip of the keyboard.
+TypedDay = Annotated[date, AfterValidator(lambda day: read_date(day.isoformat()))]
 
 # A dollar amount above zero, sent as typed ("$1,234.50") or as a number, and kept as whole cents.
 TypedCents = Annotated[int, BeforeValidator(cents_above_zero)]

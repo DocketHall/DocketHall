@@ -18,6 +18,8 @@
 import React from 'react';
 import AgendaMinutesTab from '../AgendaMinutesTab.jsx';
 import LiveMeetingTab from '../LiveMeetingTab.jsx';
+import RecordingCard from './RecordingCard.jsx';
+import type { RecordingCardProps } from './RecordingCard.jsx';
 import type { Agenda, UpdateAgenda } from '../types.js';
 
 interface MeetingStageProps {
@@ -27,9 +29,10 @@ interface MeetingStageProps {
   onNavigate: (hash: string) => void;
   activeTab: string;
   setTab: (tab: string) => void;
+  recording: Omit<RecordingCardProps, 'agenda'>;
 }
 
-export default function MeetingStage({ agenda, setAgenda, loadAll, onNavigate, activeTab, setTab }: MeetingStageProps) {
+export default function MeetingStage({ agenda, setAgenda, loadAll, onNavigate, activeTab, setTab, recording }: MeetingStageProps) {
   return (
     <>
       <div className="card boxed-pad gap-below">
@@ -52,9 +55,6 @@ export default function MeetingStage({ agenda, setAgenda, loadAll, onNavigate, a
               Full Minutes &amp; PDF
             </button>
           </div>
-          <span className="muted small-text">
-            Motions, seconds, and roll-call votes captured in Live Console save directly to the meeting minutes.
-          </span>
         </div>
       </div>
       {activeTab === 'live' ? (
@@ -66,6 +66,7 @@ export default function MeetingStage({ agenda, setAgenda, loadAll, onNavigate, a
       ) : (
         <AgendaMinutesTab agenda={agenda} onAgendaUpdated={setAgenda} onReload={loadAll} onNavigate={onNavigate} />
       )}
+      <RecordingCard agenda={agenda} {...recording} />
     </>
   );
 }

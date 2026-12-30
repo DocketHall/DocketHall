@@ -46,8 +46,8 @@ class _FakeConnBase:
 
 
 def test_public_speaker_signup_enforces_per_agenda_cap(admin_client, anon_client, monkeypatch):
-    r_ag = admin_client.post(
-        "/api/agendas",
+    r_ag = agree(
+        admin_client, "POST", "/api/agendas",
         json={"title": "Speaker Cap Test", "meeting_date": COMING, "body": "City Council"},
     )
     assert r_ag.status_code in (200, 201), r_ag.text
@@ -77,8 +77,8 @@ def test_public_speaker_signup_enforces_per_agenda_cap(admin_client, anon_client
 
 
 def test_public_speaker_signup_and_live_voting_board(admin_client, anon_client):
-    ag = admin_client.post(
-        "/api/agendas",
+    ag = agree(
+        admin_client, "POST", "/api/agendas",
         json={"title": "Regular Council Meeting", "meeting_date": COMING, "body": "City Council"},
     )
     assert ag.status_code in (200, 201), ag.text

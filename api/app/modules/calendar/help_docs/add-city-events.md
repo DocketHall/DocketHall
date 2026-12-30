@@ -16,7 +16,7 @@ Staff with the **Manage City Calendar, Events & Reservations** permission. The c
 
 ## Before you start
 
-Know the date, time and place. Finalized council and board meetings appear on their own, so do not add them again.
+Know the date, time and place. Published council and board meetings appear on their own, so do not add them again.
 
 ## Steps
 

@@ -15,7 +15,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React from 'react';
+import React, { useState } from 'react';
+import ActionMenu from '../../../core/ActionMenu.jsx';
 import { api } from '../../../core/api.js';
 import { announce } from '../../../core/announce.js';
 import BusyButton from '../../../core/BusyButton.jsx';
@@ -51,6 +52,7 @@ export default function SectionHeader({
   dragItemRef, dragSectionRef, onAgendaUpdated, onNavigate,
 }: SectionHeaderProps) {
   const final = isAgendaFinalized(agenda);
+  const [moving, setMoving] = useState(false);
   return (
     <div
       className="between"
@@ -173,6 +175,8 @@ export default function SectionHeader({
         </span>
       </div>
 
+      <div className="actions">
+      {moving && (
       <TransferSelect
         otherAgendas={otherAgendas}
         className="section-move-select"
@@ -186,8 +190,20 @@ export default function SectionHeader({
             method: 'POST',
             body: JSON.stringify({ section: group.section, target_agenda_id: targetId, copy }),
           }));
+          setMoving(false);
         }}
       />
+      )}
+      <ActionMenu
+        label={`More actions for section ${group.section}`}
+        items={[{
+          label: final ? 'Copy Section to Another Agenda…' : 'Move or Copy Section…',
+          ariaLabel: `${final ? 'Copy Section to Another Agenda' : 'Move or Copy Section'}: ${group.section}`,
+          hidden: !otherAgendas.length || moving,
+          onClick: () => setMoving(true),
+        }]}
+      />
+      </div>
     </div>
   );
 }

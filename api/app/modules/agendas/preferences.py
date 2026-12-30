@@ -31,6 +31,7 @@ from ...auth.config import require_not_demo_mode
 from ...db import pool
 from .helpers import load_preferences, get_staff_user
 from .queries import save_agenda_settings
+from .services import require_clock_time
 from .models import (
     AgendaPreferencesIn,
     DocTemplateIn,
@@ -114,6 +115,8 @@ def update_preferences(body: AgendaPreferencesIn, user: dict = Depends(get_staff
             updates[field] = value.strip() if isinstance(value, str) else value
 
     with pool.connection() as conn:
+        if "meeting_time" in updates and updates["meeting_time"] != load_preferences(conn)["meeting_time"]:
+            require_clock_time(updates["meeting_time"])
         if "categories" in updates:
             _require_categories_in_use(conn, category_names)
         if "bodies" in updates and "proposal_bodies" not in updates:

@@ -15,8 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-/** What the queue tab is called, by which of its two features are on. */
-export function queueName(backlogOn: boolean, proposalsOn: boolean) {
-  if (backlogOn && proposalsOn) return 'Backlog & Proposals';
-  return backlogOn ? 'Backlog' : 'Council Proposals';
+/** What the queue page and its tab are called. Without proposals only the to-do list is left. */
+export function queueName(proposalsOn: boolean) {
+  return proposalsOn ? 'Proposals' : 'Backlog';
 }

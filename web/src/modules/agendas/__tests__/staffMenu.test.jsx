@@ -27,7 +27,7 @@ vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), ap
 
 const SUBS = '/api/agendas/council/submissions';
 const items = (...entries) => entries.map(([section, label]) => ({ section, label }));
-const STAFF = items(['agendas', 'Manage Agendas'], ['agendas/queue', 'Submission Backlog'], ['preferences-agenda', 'Agenda Preferences']);
+const STAFF = items(['agendas', 'Manage Agendas'], ['agendas/queue', 'Proposals'], ['preferences-agenda', 'Agenda Preferences']);
 const MEMBER = items(['finalized-agendas', 'Finalized Agendas'], ['council', 'Propose Agenda Item']);
 
 let staffItems;
@@ -64,17 +64,17 @@ const menu = () => within(screen.getByRole('navigation', { name: 'Workspace navi
 const highlighted = () => menu().getAllByRole('link').filter((link) => link.getAttribute('aria-current') === 'page').map((link) => link.textContent.trim());
 const staffMenuShows = () => expect(menu().getByRole('tab', { name: 'Staff / Admin' })).toHaveAttribute('aria-selected', 'true');
 
-describe('the staff menu around the submission backlog', () => {
+describe('the staff menu around the proposals', () => {
   it.each(['/app/agendas/queue', '/app/agendas/queue/add'])('highlights the backlog at %s', async (path) => {
     openPage(path);
-    await screen.findByRole('heading', { level: 1, name: 'Submission Backlog' });
-    expect(highlighted()).toEqual(['Submission Backlog']);
+    await screen.findByRole('heading', { level: 1, name: 'Proposals' });
+    expect(highlighted()).toEqual(['Proposals']);
   });
 
   it('highlights Manage Agendas when the menu has no entry for the backlog', async () => {
     staffItems = items(['agendas', 'Manage Agendas'], ['agendas-other', 'Another Page']);
     openPage('/app/agendas/queue/add');
-    await screen.findByRole('heading', { level: 1, name: 'Submission Backlog' });
+    await screen.findByRole('heading', { level: 1, name: 'Proposals' });
     expect(highlighted()).toEqual(['Manage Agendas']);
   });
 
@@ -84,7 +84,7 @@ describe('the staff menu around the submission backlog', () => {
     const title = await screen.findByRole('heading', { level: 1, name: 'Propose Agenda Item' });
     await waitFor(() => expect(title).toHaveFocus());
     staffMenuShows();
-    expect(highlighted()).toEqual(['Submission Backlog']);
+    expect(highlighted()).toEqual(['Proposals']);
 
     fireEvent.change(screen.getByLabelText('Item Title (required)'), { target: { value: 'Crosswalk' } });
     fireEvent.click(screen.getByRole('button', { name: 'Submit Item' }));
@@ -92,7 +92,7 @@ describe('the staff menu around the submission backlog', () => {
     staffMenuShows();
 
     fireEvent.click(screen.getByRole('button', { name: /Back to Proposals/ }));
-    const list = await screen.findByRole('heading', { level: 1, name: 'Submission Backlog' });
+    const list = await screen.findByRole('heading', { level: 1, name: 'Proposals' });
     await waitFor(() => expect(list).toHaveFocus());
     staffMenuShows();
     expect(window.location.pathname).toBe('/app/agendas/queue');

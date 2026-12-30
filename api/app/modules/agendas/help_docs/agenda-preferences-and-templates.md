@@ -32,12 +32,12 @@ Staff with permission to manage agendas. Agendas must be turned on.
 9. For resolution, ordinance, proclamation and memo wording, stay on the **Meeting Templates** tab and edit the entries under **Document Templates**.
 
    The resolution and ordinance templates follow the League of Minnesota Cities model documents, and their PDFs are laid out the same way, with signature lines for the mayor and clerk added at the end. Fill in or delete each bracketed blank; a blank left in prints in red. Leave an empty line between paragraphs, and start a paragraph with `[indent]` to indent its first line. Wrap a title in `[title]` and `[/title]`, or a long one in `[title-left]` and `[/title-left]`. `{{passed_date}}` prints the meeting date as "26th day of December, 2026", `{{effective_clause}}` prints "from and after its passage and publication" or the effective date you chose, and `{{city_name_caps}}` prints the city name in capitals.
-10. On **Email Notifications**, choose who is told about proposals, comments, speaker sign-ups and finalized agendas. Then select **Save Notification Routing**. While nobody is chosen for proposals, everyone who manages agendas is emailed.
+10. On **Email Notifications**, choose who is told about proposals, comments, speaker sign-ups and published agendas. Then select **Save Notification Routing**. While nobody is chosen for proposals, everyone who manages agendas is emailed.
 
 ## What happens next
 
 - Your boards appear when you create an agenda, and your sections are suggested when you add items.
-- **Start From Template** lists your meeting templates. A template keeps the items and their wording, not their attached files. It does not replace a board or a time that you chose first.
+- **Start With**, in **New Agenda**, lists the meeting templates of the chosen board. A template keeps the items and their wording, not their attached files. It does not replace a time that you typed.
 - Packets made after this use the new cover sheet and footer settings.
 
 ## How to undo it

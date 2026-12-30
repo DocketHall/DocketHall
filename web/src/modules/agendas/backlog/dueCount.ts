@@ -18,7 +18,7 @@
 import { todayIso } from '../../../core/api.js';
 import type { BacklogItem } from '../types.js';
 
-/** How many backlog items are due, for the number in the menu. */
+/** How many backlog items are due, for the number beside the list. */
 export function dueCount(items: BacklogItem[] | null | undefined) {
   const today = todayIso();
   return (Array.isArray(items) ? items : []).filter(

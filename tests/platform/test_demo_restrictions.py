@@ -34,9 +34,11 @@ ALLOWED = """
     POST /api/agendas/council/submissions/{sub_id}/documents/{doc_id}/decline
     POST /api/agendas/doc-templates
     PATCH /api/agendas/doc-templates/{tpl_id}
+    POST /api/agendas/next-meeting
     POST /api/agendas/public/{agenda_id}/comments
     POST /api/agendas/public/{agenda_id}/speakers
     PATCH /api/agendas/{agenda_id}
+    POST /api/agendas/{agenda_id}/cancel
     POST /api/agendas/{agenda_id}/clone
     PATCH /api/agendas/{agenda_id}/comments/{comment_id}
     POST /api/agendas/{agenda_id}/generate-minutes-draft
@@ -45,11 +47,13 @@ ALLOWED = """
     PATCH /api/agendas/{agenda_id}/items/{item_id}
     POST /api/agendas/{agenda_id}/items/{item_id}/move
     POST /api/agendas/{agenda_id}/items/{item_id}/move-to-backlog
+    POST /api/agendas/{agenda_id}/late-items
     PATCH /api/agendas/{agenda_id}/live-board
     POST /api/agendas/{agenda_id}/save-template
     POST /api/agendas/{agenda_id}/sections/move
     POST /api/agendas/{agenda_id}/speakers
     PATCH /api/agendas/{agenda_id}/speakers/{speaker_id}
+    POST /api/agendas/{agenda_id}/uncancel
     POST /api/ai/command/stream
     POST /api/ai/confirm
     POST /api/ai/permits/{permit_id}/evaluate

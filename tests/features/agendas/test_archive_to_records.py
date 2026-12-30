@@ -21,10 +21,11 @@ import pytest
 from tests.support.agendas import make_agenda
 from tests.support.modules import leave_out, switch_off
 from tests.support.payments import ok, sql, uid
+from tests.support.questions import agree
 
 
 def test_an_item_whose_file_is_missing_is_not_archived(admin_client):
-    agenda = ok(admin_client.post("/api/agendas", json={"title": "Council", "body": "City Council", "meeting_date": "2030-06-01"}), 201)["id"]
+    agenda = ok(agree(admin_client, "POST","/api/agendas", json={"title": "Council", "body": "City Council", "meeting_date": "2030-06-01"}), 201)["id"]
     item = ok(admin_client.post(f"/api/agendas/{agenda}/items", json={"title": "Paving"}), 201)["items"][0]["id"]
     sql("INSERT INTO agenda_documents (agenda_item_id, position, title, filename, content_type, size_bytes, sha256, object_key) "
         "VALUES (%s, 1, 'Contract', 'contract.pdf', 'application/pdf', 1, '', %s)",

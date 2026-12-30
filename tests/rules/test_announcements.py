@@ -21,9 +21,9 @@ import re
 from tests.support.paths import REPO
 
 APP = REPO / "api" / "app"
-# An agenda taken back is no first publication. The City Code also tells of edits, as staff choose for each, and asks the
+# An agenda taken back, or changed after it was published, is no first publication. The City Code also tells of edits, as staff choose for each, and asks the
 # owner which sections are new.
-_OTHERS = {("modules/agendas/publishing.py", "withdraw_agenda")}
+_OTHERS = {("modules/agendas/publishing.py", "withdraw_agenda"), ("modules/agendas/publishing.py", "tell_of_change")}
 _EACH_CHANGE = "modules/codification/services.py"
 
 

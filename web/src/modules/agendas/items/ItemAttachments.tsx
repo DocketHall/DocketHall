@@ -20,6 +20,9 @@ import RequiredMark from '../../../core/RequiredMark.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 import { AdoptToCodeForm, ArchiveToRecordsForm, InlineTemplateDocForm, InlineTextDocForm } from '../AgendaItemForms.jsx';
+import MoreDetails from '../MoreDetails.jsx';
+import { isAgendaFinalized } from '../backlog/agendaRules.js';
+import { meetingHasCome } from '../postBy.js';
 import { IMAGE_DOC_RE } from './ImageDescription.jsx';
 import type { Agenda, AgendaItem, UpdateAgenda } from '../types.js';
 import type useItemUpload from './useItemUpload.js';
@@ -38,8 +41,11 @@ export default function ItemAttachments({ agenda, item, upload, onAgendaUpdated 
     docTitle, setDocTitle, docErr, docAlt, setDocAlt, pickedImage, setPickedImage,
     uploading, fileInputRef, handleUploadFiles,
   } = upload;
+  const final = isAgendaFinalized(agenda);
   return (
     <>
+      {(!final || item.added_late) && (
+        <MoreDetails label={<>Attach a File<span className="sr-only">: {item.title}</span></>}>
       <form
         className="row gap-above-sm"
         onSubmit={async (e) => {
@@ -68,13 +74,14 @@ export default function ItemAttachments({ agenda, item, upload, onAgendaUpdated 
         <BusyButton type="submit" className="btn sm" aria-label={`${uploading ? 'Uploading…' : 'Upload Document'}: ${item.title}`} busy={uploading}>
           {uploading ? 'Uploading…' : 'Upload Document'}
         </BusyButton>
-        <FormError error={docErr} />
       </form>
+          <p className="muted small-text">You can also drop files onto the item.</p>
+        </MoreDetails>
+      )}
+      <FormError error={docErr} />
 
-      <div className="drop-zone">
-        Drag &amp; drop files onto this item to attach
-      </div>
-
+      {!final && (
+        <MoreDetails label={<>Write a Document Here<span className="sr-only">: {item.title}</span></>}>
       <details className="gap-above-sm">
         <summary className="small-text">
           Or add inline text / notes as a PDF document
@@ -91,6 +98,11 @@ export default function ItemAttachments({ agenda, item, upload, onAgendaUpdated 
         <InlineTemplateDocForm agenda={agenda} item={item} onGenerated={onAgendaUpdated} />
       </details>
 
+        </MoreDetails>
+      )}
+
+      {meetingHasCome(agenda) && (
+        <MoreDetails label={<>After the Vote: City Code and Records<span className="sr-only">: {item.title}</span></>}>
       <details className="gap-above-sm">
         <summary className="small-text strong text-success">
           Adopt Ordinance &amp; Tag in City Code
@@ -106,6 +118,8 @@ export default function ItemAttachments({ agenda, item, upload, onAgendaUpdated 
         </summary>
         <ArchiveToRecordsForm agenda={agenda} item={item} onArchived={onAgendaUpdated} />
       </details>
+        </MoreDetails>
+      )}
     </>
   );
 }

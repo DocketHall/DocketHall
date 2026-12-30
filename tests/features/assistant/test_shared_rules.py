@@ -186,8 +186,8 @@ def test_assistant_cannot_add_a_fee_to_a_closed_permit(admin_client, run):
 
 def test_assistant_cannot_decide_a_submission_twice(admin_client, run):
     sub = _ok(admin_client.post("/api/agendas/council/submissions", json={"title": "Dog park", "description": "Add a dog park"}), 201)
-    assert run("decide_council_submission", submission_id=sub["id"], decision="decline")[0]["ok"]
-    res, card = run("decide_council_submission", submission_id=sub["id"], decision="decline")
+    assert run("decide_council_submission", submission_id=sub["id"], decision="decline", review_note="No money")[0]["ok"]
+    res, card = run("decide_council_submission", submission_id=sub["id"], decision="decline", review_note="No money")
     assert res["ok"] is False and card is None
 
 
