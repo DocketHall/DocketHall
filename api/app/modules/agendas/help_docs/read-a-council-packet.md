@@ -12,15 +12,15 @@ Get ready for a meeting by reading its agenda, packet and earlier minutes.
 
 ## Who can do this
 
-Council and board members, and staff, with permission to view finalized agendas.
+Council and board members, and staff, with permission to view published agendas.
 
 ## Before you start
 
-The agenda must be finalized. Agendas still being prepared are not shown here.
+The agenda must be published. Agendas still being prepared are not shown here.
 
 ## Steps
 
-1. Open [**Finalized Agendas**](/app/finalized-agendas).
+1. Open [**Published Agendas**](/app/finalized-agendas).
 2. Find the meeting. You can use **Search** or **Governing Body**.
 3. Select **Summary** for a short overview of the items.
 4. Select **Full Packet** for everything in one PDF.
@@ -40,7 +40,7 @@ Nothing to do.
 
 ## If something goes wrong
 
-- "No finalized agendas match your filter.": clear the search, or ask the clerk whether the agenda has been published.
+- "No published agendas match your filter.": clear the search, or ask the clerk whether the agenda has been published.
 - You do not see this screen: ask an administrator to check your account's role.
 - A file is hard to read with a screen reader: ask the clerk for an accessible copy.
 

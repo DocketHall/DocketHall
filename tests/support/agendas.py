@@ -28,7 +28,7 @@ HELD = "2026-03-01"
 
 def make_agenda(client, *item_titles, **fields):
     body = {"title": f"Meeting {uuid.uuid4().hex[:6]}", "body": "City Council", "meeting_date": day(60), **fields}
-    res = client.post("/api/agendas", json=body)
+    res = agree(client, "POST", "/api/agendas", json=body)
     assert res.status_code == 201, res.text
     agenda = res.json()
     for title in item_titles:

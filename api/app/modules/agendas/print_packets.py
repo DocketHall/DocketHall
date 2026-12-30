@@ -73,7 +73,7 @@ def _load_print_agenda(agenda_id: int, *, require_final: bool) -> tuple[dict, di
         if not agenda:
             raise HTTPException(status_code=404, detail="Agenda not found")
         if require_final and not is_council_finalized(conn, agenda_id):
-            raise HTTPException(status_code=403, detail="Access restricted to finalized agendas")
+            raise HTTPException(status_code=403, detail="Access restricted to published agendas")
         return agenda, load_preferences(conn)
 
 

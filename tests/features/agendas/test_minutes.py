@@ -22,6 +22,7 @@ import unittest
 from unittest.mock import patch
 
 from tests.support.paths import REPO
+from tests.support.questions import agree
 
 REPO_ROOT = REPO
 
@@ -29,8 +30,8 @@ API_ROOT = REPO_ROOT / "api"
 
 
 def test_send_minutes_to_subsequent_agenda_for_approval(admin_client):
-    src = admin_client.post(
-        "/api/agendas",
+    src = agree(
+        admin_client, "POST", "/api/agendas",
         json={"title": "August Regular Meeting", "body": "City Council", "meeting_date": "2026-08-12"},
     )
     assert src.status_code in (200, 201), src.text
@@ -43,8 +44,8 @@ def test_send_minutes_to_subsequent_agenda_for_approval(admin_client):
     )
     assert it_res.status_code in (200, 201), it_res.text
 
-    tgt = admin_client.post(
-        "/api/agendas",
+    tgt = agree(
+        admin_client, "POST", "/api/agendas",
         json={"title": "September Regular Meeting", "body": "City Council", "meeting_date": "2026-09-09"},
     )
     assert tgt.status_code in (200, 201), tgt.text

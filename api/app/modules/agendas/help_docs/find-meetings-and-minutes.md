@@ -40,7 +40,7 @@ Nothing to undo.
 
 ## If something goes wrong
 
-- "No finalized agendas are currently published.": clear the filters, or check back later.
+- "No agendas are published yet.": clear the filters, or check back later.
 - No **Minutes** link: minutes show only after they are approved.
 - You need a different format: select **Request an accessible version**, choose the document, and give an email address or a phone number. Keep the request number shown beside the button.
 

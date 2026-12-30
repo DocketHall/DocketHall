@@ -159,6 +159,7 @@ export default function AgendaRow({ a, view }: AgendaRowProps) {
     <tr>
       <td>
         <strong>{a.title}</strong>
+        {a.cancelled_at && <> <Tag tone="danger">Cancelled</Tag></>}
         {a.amended_at && (
           <> <Tag tone="warn" title={`Amended ${formatDate(a.amended_at)}`}>Amended</Tag></>
         )}

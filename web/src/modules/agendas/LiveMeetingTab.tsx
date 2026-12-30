@@ -123,6 +123,7 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab }:
             rosterErr={rosterErr}
             loadRoster={loadRoster}
             rollCall={rollCall}
+          attendance={agenda.minutes_attendance}
             saveError={saveError}
             saving={saving}
             saveCurrentItem={saveCurrentItem}

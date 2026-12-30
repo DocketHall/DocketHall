@@ -16,19 +16,18 @@
 """Staff agenda management and supporting document object storage."""
 """Pydantic request and response models for the agendas module."""
 import re
-from datetime import date
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
-from ...bounded_types import RequiredText, validate_jsonb_payload
+from ...bounded_types import RequiredText, TypedDay, validate_jsonb_payload
 from .schema import DEFAULT_BODIES, DEFAULT_CATEGORIES, DEFAULT_PROPOSAL_BODIES, DEFAULT_SECTIONS
 
 
 class AgendaIn(BaseModel):
     title: RequiredText = Field(..., max_length=500)
     body: RequiredText = Field(..., max_length=200000)
-    meeting_date: date
+    meeting_date: TypedDay
     meeting_time: str | None = Field(default=None, max_length=64)
     template_id: int | None = None
     media_url: str | None = Field(default=None, max_length=500)
@@ -38,7 +37,7 @@ class AgendaIn(BaseModel):
 class AgendaPatch(BaseModel):
     title: RequiredText | None = Field(default=None, max_length=500)
     body: str | None = Field(default=None, max_length=200000)
-    meeting_date: date | None = None
+    meeting_date: TypedDay | None = None
     meeting_time: str | None = Field(default=None, max_length=64)
     status: str | None = Field(default=None, max_length=120)
     minutes_attendance: str | None = Field(default=None, max_length=20000)
@@ -74,7 +73,7 @@ TodoStatus = Literal["open", "in_progress", "done"]
 
 class BacklogItemIn(ItemIn):
     target_body: str = Field(default="", max_length=200000)
-    target_date: date | None = None
+    target_date: TypedDay | None = None
     todo_status: TodoStatus = "open"
     assigned_to: str = Field(default="", max_length=500)
     recurrence: RecurrenceType = "none"
@@ -93,7 +92,7 @@ class BacklogItemPatch(BaseModel):
     fiscal_impact: str | None = Field(default=None, max_length=500)
     revision_status: Literal["", "revised", "addendum"] | None = None
     target_body: str | None = Field(default=None, max_length=200000)
-    target_date: date | None = None
+    target_date: TypedDay | None = None
     clear_target_date: bool = False
     todo_status: TodoStatus | None = None
     assigned_to: str | None = Field(default=None, max_length=500)
@@ -118,7 +117,7 @@ class MoveSectionIn(BaseModel):
 
 class MoveToBacklogIn(BaseModel):
     target_body: str | None = Field(default=None, max_length=200000)
-    target_date: date | None = None
+    target_date: TypedDay | None = None
 
 
 # What a member can have done in a roll call, and its name in the minutes.

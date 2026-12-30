@@ -27,9 +27,13 @@ agenda.deleted
 agenda.details_amended
 agenda.finalized
 agenda.generate_minutes_draft
+agenda.late_item_added
 agenda.live_board
+agenda.meeting_cancelled
+agenda.meeting_uncancelled
 agenda.minutes_approved
 agenda.minutes_reverted
+agenda.next_meeting_started
 agenda.public_comment_submitted
 agenda.send_minutes_for_approval
 agenda.speaker_add

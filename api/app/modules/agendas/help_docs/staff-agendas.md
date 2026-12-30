@@ -15,11 +15,11 @@ Open [**Agenda Preferences**](/app/preferences-agenda) to set your boards, stand
 
 ## Build the agenda
 
-1. Open [**Manage Agendas**](/app/agendas) and select **+ New Agenda**.
-2. Enter the meeting name, board and date, then select **Create Agenda**.
+1. Open [**Manage Agendas**](/app/agendas) and select **New Agenda**.
+2. Choose the board and check the name, date and items that it suggests, then select **Create Agenda**.
 3. On **Build & Items**, add items and attach files. Drag items to reorder them.
 
-The [**Submission Backlog**](/app/agendas/queue) holds proposals and recurring items until you move them onto an agenda.
+[**Proposals**](/app/agendas/queue) holds what people have proposed, and your to-do list of follow-ups and recurring items, until you move them onto an agenda.
 
 ## Publish it
 
@@ -27,4 +27,4 @@ See [Publish a meeting agenda](publish-agenda.md).
 
 ## After the meeting
 
-Open the **Minutes** stage to record attendance, motions and votes. The minutes stay marked as a draft until you mark them **Approved**.
+Open the **Minutes** stage to record attendance, motions and votes. The minutes stay marked as a draft until you select **Approve Minutes**.

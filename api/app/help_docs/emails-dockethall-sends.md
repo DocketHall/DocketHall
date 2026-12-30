@@ -26,7 +26,7 @@ A new permit application is one email for each person. It lists the documents th
 
 | Notice | Choose recipients on |
 | --- | --- |
-| New Council Submission, New Public Comment on Agenda, New Public Speaker Sign-Up, Agenda Finalized | [**Agenda Preferences**](/app/preferences-agenda) |
+| New Council Submission, New Public Comment on Agenda, New Public Speaker Sign-Up, Agenda Published | [**Agenda Preferences**](/app/preferences-agenda) |
 | New Permit Application Submitted (also renewals and contractor registrations to review), Permit Status or Details Updated (also the daily compliance summary), Documentation Added or Updated, Inspections, Workflow & Messages | [**Permit Preferences**](/app/preferences-permits) |
 | New Complaint Filed (also resident replies), New 311 / Public Works Order Submitted, Notice of Violation Issued | [**311 & Code Preferences**](/app/preferences-complaints) |
 | New FOIA / Public Records Request | [**FOIA / Public Records**](/app/records-repo/foia) |
@@ -58,7 +58,7 @@ Each new request for an accessible version of a document is emailed to the **Con
 | Password reset requested | The account owner. The link lasts 30 minutes |
 | Alert signup | The person, to confirm |
 | Public speaker sign-up | The person, with a link to cancel |
-| Agenda finalized, or withdrawn before its meeting; public record published | Confirmed subscribers |
+| Agenda published, or withdrawn before its meeting; late item added; meeting cancelled, or held after all; public record published | Confirmed subscribers |
 | City Code section published for the first time, or changed while public, unless its email box is unticked | Confirmed subscribers |
 | Notice or blog post published, while its email box is ticked | Confirmed subscribers |
 | Contractor registration received, or approved. The second says what is missing when permits still cannot be issued | The contractor |

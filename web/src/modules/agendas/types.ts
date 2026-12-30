@@ -70,6 +70,8 @@ export interface AgendaItem {
   minutes_vote: string;
   minutes_notes: string;
   minutes_roll_call: RollCallVote[];
+  /** It was added after the agenda was published. */
+  added_late?: boolean;
   documents: AgendaDoc[];
 }
 
@@ -92,6 +94,7 @@ interface AgendaBase {
   meeting_time: string;
   finalized_at: string | null;
   amended_at: string | null;
+  cancelled_at?: string | null;
   created_at: string;
   updated_at: string;
   media_url: string;
@@ -126,6 +129,8 @@ export interface Agenda extends AgendaBase {
 
 /** A row of `/api/agendas`, `/api/agendas/council` or `/api/agendas/public`. */
 export interface AgendaSummary extends AgendaBase {
+  /** When to post an agenda that is still to be published. Only `/api/agendas` sends it. */
+  post_by?: string | null;
   item_count: number;
   doc_count: number;
   /** The council and public lists send these; `/api/agendas` does not. */
@@ -203,6 +208,8 @@ export interface SubmissionDoc {
 export interface Submission {
   id: number;
   submitted_username: string;
+  /** "" when the account has no name. */
+  submitted_name: string;
   title: string;
   description: string;
   section: string;
@@ -307,6 +314,7 @@ export interface PublicAgenda {
   public_comments: (PublicComment | SubmittedComment)[];
   comments_open?: boolean;
   speakers_open?: boolean;
+  cancelled?: boolean;
   meeting_location?: string;
   live_board_open?: boolean;
 }
@@ -374,6 +382,8 @@ export interface OrdinanceRecord {
 
 /** A save or failure note under a form; `error` keeps the server's field details. */
 export interface FormMessage {
+  /** About the recording, which has its own place on the page. */
+  recording?: boolean;
   text: string;
   isError: boolean;
   error?: unknown;
@@ -388,4 +398,24 @@ export interface TodoContext {
   itemId: number;
   title: string;
   body: string;
+}
+
+/** What `/api/agendas/:id/readiness` answers. */
+export interface Readiness {
+  problems: { text: string; fix: 'date' | 'recording' | 'item'; item_id: number | null }[];
+  notes: string[];
+  post_by: string | null;
+  late: boolean;
+  notice_hours: number;
+}
+
+/** What `/api/agendas/next-meeting` suggests for a new agenda of a board. */
+export interface NextMeeting {
+  title: string;
+  meeting_date: string;
+  meeting_time: string;
+  /** The meeting that `items` are from. */
+  items_from: string;
+  items: { id: number; title: string; section: string; standing: boolean }[];
+  minutes: { id: number; title: string; meeting_date: string } | null;
 }

@@ -43,7 +43,7 @@ function AgendaFilters({ list, headingRef: listHeadingRef }: AgendaFiltersProps)
   return (
     <div className="between gap-below">
       <p ref={listHeadingRef} tabIndex={-1} className="muted flush">
-        Finalized meeting agendas, packets, and approved minutes.
+        Published meeting agendas, packets, and approved minutes.
       </p>
       <div className="cluster-center shrinkable">
         <select aria-label="Filter by Board" value={bodyFilter} onChange={(e) => setBodyFilter(e.target.value)} className="fit-width">
@@ -124,7 +124,8 @@ export default function AgendaList({ list, pg, view, headingRef }: AgendaListPro
   const { loading, loadErr, loadAgendas, filtered, q, bodyFilter, yearFilter } = list;
   const searching = Boolean(q || bodyFilter || yearFilter);
   const upcoming = upcomingFirst(filtered);
-  const sooner = useSoonerMeeting(upcoming[0]?.meeting_date, !searching);
+  const next = upcoming.find((a) => !a.cancelled_at);
+  const sooner = useSoonerMeeting(next?.meeting_date, !searching);
   // Past meetings stay closed until asked for, unless they are all there is or somebody is looking for one.
   const [asked, setAsked] = useState<boolean | null>(null);
   const showPast = asked ?? (!upcoming.length || searching);
@@ -139,7 +140,7 @@ export default function AgendaList({ list, pg, view, headingRef }: AgendaListPro
         <LoadError message={loadErr} onRetry={loadAgendas} />
       ) : !filtered.length ? (
         <EmptyState role="status">
-          {searching ? 'No published agendas match your search.' : 'No finalized agendas are currently published.'}
+          {searching ? 'No published agendas match your search.' : 'No agendas are published yet.'}
         </EmptyState>
       ) : (
         <>
@@ -148,10 +149,12 @@ export default function AgendaList({ list, pg, view, headingRef }: AgendaListPro
           {upcoming.length > 0 && (
             <section aria-labelledby="upcoming-meetings">
               <h2 id="upcoming-meetings" className="panel-title">Upcoming meetings</h2>
-              <p>
-                <strong>{sooner ? 'Next published agenda:' : 'Next meeting:'}</strong> {upcoming[0].title}, {formatDateOnly(upcoming[0].meeting_date)}
-                {upcoming[0].meeting_time ? ` at ${formatTime(upcoming[0].meeting_time)}` : ''}
-              </p>
+              {next && (
+                <p>
+                  <strong>{sooner ? 'Next published agenda:' : 'Next meeting:'}</strong> {next.title}, {formatDateOnly(next.meeting_date)}
+                  {next.meeting_time ? ` at ${formatTime(next.meeting_time)}` : ''}
+                </p>
+              )}
               <MeetingTable meetings={upcoming} view={view} label="Upcoming meeting agendas" />
             </section>
           )}

@@ -24,6 +24,7 @@ import AttendanceCard from './minutes/AttendanceCard.jsx';
 import ItemMinutesCard from './minutes/ItemMinutesCard.jsx';
 import OrdinanceHistory from './minutes/OrdinanceHistory.jsx';
 import SendForApprovalDialog from './minutes/SendForApprovalDialog.jsx';
+import useAutosave from './minutes/useAutosave.js';
 import useMinutesPdf from './minutes/useMinutesPdf.js';
 import useOrdinanceHistory from './minutes/useOrdinanceHistory.js';
 import useSendForApproval from './minutes/useSendForApproval.js';
@@ -93,24 +94,35 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
     }
   }
 
+  /** Whether it was saved. */
+  async function trySave(fields: FieldValues, done: string) {
+    setMsg({ text: '', isError: false });
+    setSavingMeta(true);
+    try {
+      await saveMeta(fields);
+      setMsg({ text: done, isError: false });
+      return true;
+    } catch (err) {
+      // What a failed request or upload throws is an Error.
+      setMsg({ text: (err as Error).message, isError: true, error: err });
+      return false;
+    } finally {
+      setSavingMeta(false);
+    }
+  }
+
   const handleMetaSave = async (e: FormEvent) => {
     e.preventDefault();
+    if (savingMeta) return;
     if (!Object.keys(changed).length) {
       setMsg({ text: 'No changes to save.', isError: false });
       return;
     }
-    setMsg({ text: '', isError: false });
-    setSavingMeta(true);
-    try {
-      await saveMeta(changed);
-      setMsg({ text: 'Saved.', isError: false });
-    } catch (err) {
-      // What a failed request or upload throws is an Error.
-      setMsg({ text: (err as Error).message, isError: true, error: err });
-    } finally {
-      setSavingMeta(false);
-    }
+    await trySave(changed, 'Saved.');
   };
+  // What is approved changes only when somebody presses a button.
+  const autosave = useAutosave(changed, agenda.minutes_status !== 'approved', () => trySave(changed, 'Saved.'));
+  const setStatus = (status: string) => trySave({ ...changed, minutes_status: status }, status === 'approved' ? 'The minutes are approved.' : 'The minutes are a draft again.');
 
   const items = agenda.items || [];
   let lastSec: string | null = null;
@@ -135,6 +147,9 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
         savingMeta={savingMeta}
         generating={generating}
         handleMetaSave={handleMetaSave}
+        onBlur={autosave.onBlur}
+        setStatus={setStatus}
+        members={rosterMembers}
         handleGenerateDraft={handleGenerateDraft}
         approval={approval}
         history={history}
@@ -166,7 +181,7 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
                 <h2 className="plain-heading">{sec}</h2>
               </div>
             )}
-            <ItemMinutesCard agendaId={agenda.id} item={item} rosterMembers={rosterMembers} onSaved={onAgendaUpdated} />
+            <ItemMinutesCard agendaId={agenda.id} item={item} rosterMembers={rosterMembers} attendance={values.minutes_attendance} locked={agenda.minutes_status === 'approved'} onSaved={onAgendaUpdated} />
           </React.Fragment>
         );
       })}
