@@ -43,11 +43,11 @@ def get_public_agenda_detail(agenda_id: int, response: Response):
         if not agenda:
             raise HTTPException(status_code=404, detail="Agenda not found")
         items = with_public_names(conn, agenda["items"])
-        held_on, held_at = meeting_of(conn, agenda_id)
-        takes_comments, takes_speakers = comments_open(conn, held_on, held_at), speakers_open(conn, held_on)
+        held_on, held_at, cancelled = meeting_of(conn, agenda_id)
+        takes_comments, takes_speakers = comments_open(conn, held_on, held_at, cancelled), speakers_open(conn, held_on, cancelled)
         location = load_preferences(conn)["meeting_location"]
         # The board has nothing to show until the clerk starts it, or the meeting day comes.
-        board_open = bool(agenda["live_board_active"]) or held_on == city_today(conn)
+        board_open = not cancelled and (bool(agenda["live_board_active"]) or held_on == city_today(conn))
         c_rows = conn.execute(
             "SELECT c.id, c.agenda_item_id, i.position, i.title, c.author_name, c.body, c.created_at "
             "FROM agenda_public_comments c "
@@ -74,6 +74,7 @@ def get_public_agenda_detail(agenda_id: int, response: Response):
         "minutes_status": agenda["minutes_status"],
         "comments_open": takes_comments,
         "speakers_open": takes_speakers,
+        "cancelled": cancelled,
         "meeting_location": location,
         "live_board_open": board_open,
         "items": [

@@ -146,7 +146,7 @@ def _require_place_kept(conn: Conn, ag_row: Row, cur: Row, body: ItemPatch) -> N
     if (moves or (body.section is not None and body.section.strip() != cur["section"])) and is_final(conn, ag_row):
         raise HTTPException(
             status_code=400,
-            detail="This agenda is finalized, so its items keep their order and sections. An administrator can reopen it.",
+            detail="This agenda is published, so its items keep their order and sections. An administrator can reopen it.",
         )
 
 

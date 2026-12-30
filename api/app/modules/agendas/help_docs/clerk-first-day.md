@@ -25,11 +25,11 @@ Open [**Agenda Preferences**](/app/preferences-agenda). Look at your boards, sec
 
 ## 3. Build a practice agenda
 
-Open [**Manage Agendas**](/app/agendas), make an agenda with a test name, and add an item with a file. Do not finalize it: finalizing publishes it and emails subscribers. See [Build an agenda and packet](build-an-agenda.md). Delete the practice agenda when you are done. Its items move to the backlog, where you can delete them too.
+Open [**Manage Agendas**](/app/agendas), make an agenda with a test name, and add an item with a file. Follow the line at the top, which says what to do next, but do not publish it: publishing emails subscribers. See [Build an agenda and packet](build-an-agenda.md). Delete the practice agenda when you are done. Its items move to the backlog, where you can delete them too.
 
 ## 4. Follow a meeting from start to finish
 
-1. [Work the submission backlog](work-the-submission-backlog.md) for items people have proposed.
+1. [Decide on proposals](work-the-submission-backlog.md) that people have sent in.
 2. [Build an agenda and packet](build-an-agenda.md).
 3. [Publish a meeting agenda](publish-agenda.md).
 4. [Run a live meeting](run-a-live-meeting.md).

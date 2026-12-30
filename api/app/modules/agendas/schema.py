@@ -42,6 +42,7 @@ DEFAULT_CATEGORIES = [
 ]
 
 _SAFE_NAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
+AGENDA_IMAGE = re.compile(r"\.(png|jpe?g)$", re.IGNORECASE)
 
 TABLES = """
 CREATE TABLE agendas (

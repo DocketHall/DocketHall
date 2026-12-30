@@ -120,10 +120,10 @@ test.describe('Whole tasks by clicking', () => {
     await expect(resident.getByRole('row', { name: new RegExp(number) })).toContainText('Approved');
   });
 
-  test('an agenda is written and finalized, and the public can read it', async () => {
+  test('an agenda is written and published, and the public can read it', async () => {
     const title = `Special Meeting ${tag()}`;
     await staff.goto('/app/agendas');
-    await tab(staff, /New Agenda/).click();
+    await button(staff, 'New Agenda').click();
     await staff.getByLabel(/^Meeting Name/).fill(title);
     await staff.getByLabel(/^Meeting Date/).fill(daysFromNow(10));
     await staff.getByLabel(/^Meeting Time/).fill('18:30');
@@ -137,10 +137,11 @@ test.describe('Whole tasks by clicking', () => {
     await staff.getByLabel(/^Item Title/).fill('Repair the bridge');
     await button(staff, 'Add Item').click();
     await expect(staff.locator('main')).toContainText('Repair the bridge');
-    await staff.getByLabel('Agenda Category').selectOption({ label: 'Finalized Agendas' });
-    await staff.getByRole('button', { name: 'Save: Agenda Category' }).click();
-    await staff.getByRole('dialog', { name: `Finalize the agenda "${title}"?` }).getByRole('button', { name: /^Finalize/ }).click();
-    await expect(staff.getByText(/^Posted \/ Finalized:/)).toBeVisible();
+    await button(staff, 'Next: Check and Publish').click();
+    await expect(staff.getByText(/^Nothing is missing/)).toBeVisible();
+    await button(staff, 'Publish Agenda').click();
+    await staff.getByRole('dialog', { name: `Publish the agenda "${title}"?` }).getByRole('button', { name: /^Publish/ }).click();
+    await expect(staff.getByText(/^Posted:/)).toBeVisible();
 
     await resident.reload();
     await expect(resident.getByRole('row', { name: new RegExp(title) })).toContainText('6:30 PM');

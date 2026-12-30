@@ -12,11 +12,11 @@ Copy or move items from another agenda, or publish an agenda PDF you made outsid
 
 ## Who can do this
 
-Staff with permission to manage agendas. Only an administrator can replace the uploaded PDF of a finalized agenda.
+Staff with permission to manage agendas. Only an administrator can replace the uploaded PDF of a published agenda.
 
 ## Before you start
 
-- The agenda you are adding to exists and is not finalized. See [Build an agenda and packet](build-an-agenda.md).
+- The agenda you are adding to exists and is not published. See [Build an agenda and packet](build-an-agenda.md).
 - For a PDF, have the finished file, up to 100 MB. Check that it is accessible.
 
 ## Steps
@@ -32,7 +32,7 @@ To bring in items from another agenda:
 To use a ready-made PDF instead:
 
 1. Open the agenda under [**Manage Agendas**](/app/agendas).
-2. Open **More Actions** and select **Upload Existing Agenda PDF**.
+2. Open **PDFs** and select **Upload Existing Agenda PDF**.
 3. Choose the file, then check it with **View Packet PDF**.
 
 ## What happens next
@@ -43,12 +43,12 @@ To use a ready-made PDF instead:
 
 ## How to undo it
 
-Remove the copied items, or move them back. For a PDF, open **More Actions** and select **Revert to Assembled Agenda**.
+Remove the copied items, or move them back. For a PDF, open **PDFs** and select **Revert to Assembled Agenda**.
 
 ## If something goes wrong
 
 - "Create another agenda first to import items from it.": there is only one agenda.
-- You cannot move items out of a finalized agenda. Use **Copy Here**.
+- You cannot move items out of a published agenda. Use **Copy Here**.
 - "Send a PDF file": save the document as a PDF first.
 
 ## Related

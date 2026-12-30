@@ -32,7 +32,7 @@ def test_every_refused_change_says_the_agenda_is_finalized(admin_client):
     finalize(admin_client, agenda["id"])
     for res in (agree(admin_client, "POST", url, json={"title": "Late"}), admin_client.delete(f"{url}/{item}")):
         assert res.status_code == 400
-        assert res.json()["detail"] == "This agenda is finalized and cannot be changed. An administrator can reopen it."
+        assert res.json()["detail"] == "This agenda is published and cannot be changed. An administrator can reopen it."
     assert [i["id"] for i in get_agenda(admin_client, agenda["id"])["items"]] == [item]
 
 
@@ -69,7 +69,7 @@ def test_a_city_that_named_no_categories_has_none_that_are_final(api_client):
         assert final_category_names(conn) == []
 
 
-KEPT = "This agenda is finalized, so its items keep their order and sections. An administrator can reopen it."
+KEPT = "This agenda is published, so its items keep their order and sections. An administrator can reopen it."
 
 
 @pytest.fixture

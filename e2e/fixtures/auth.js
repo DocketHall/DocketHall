@@ -1,11 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
+import { API_CSRF_HEADERS } from './agree.js';
+
+export { API_CSRF_HEADERS };
 
 const ADMIN_USER = process.env.CIVICDESK_ADMIN_USER || 'admin';
 const ADMIN_PASS = process.env.CIVICDESK_ADMIN_PASS || 'admin';
-
-export const API_CSRF_HEADERS = { 'X-Requested-With': 'fetch' };
 
 // In a file, because Playwright starts a new process after a failed test and when tests run side by side.
 // It is in Playwright's output folder, which each run empties first.

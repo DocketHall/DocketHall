@@ -43,7 +43,7 @@ from ...registry import require_public_card_enabled
 from ...rows import Conn, Row, returned_row
 from .finality import is_council_finalized
 from .helpers import get_staff_user
-from .participation import SIGNUP_CLOSED, meeting_of, speakers_open
+from .participation import SIGNUP_CANCELLED, SIGNUP_CLOSED, meeting_of, speakers_open
 from .answers import LiveBoardOut, PublicSpeakerOut
 from .member_names import with_public_names
 from ...words import in_sentence, words_for
@@ -164,8 +164,9 @@ def _require_signup_open(conn: Conn, agenda_id: int) -> None:
     """Refuse unless the agenda is published and its meeting day has not passed."""
     if not is_council_finalized(conn, agenda_id):
         raise HTTPException(status_code=404, detail="Agenda not found")
-    if not speakers_open(conn, meeting_of(conn, agenda_id)[0]):
-        raise HTTPException(status_code=409, detail=SIGNUP_CLOSED)
+    meeting = meeting_of(conn, agenda_id)
+    if not speakers_open(conn, meeting.day, meeting.cancelled):
+        raise HTTPException(status_code=409, detail=SIGNUP_CANCELLED if meeting.cancelled else SIGNUP_CLOSED)
 
 
 @router.post(

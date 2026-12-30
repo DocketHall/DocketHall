@@ -385,6 +385,83 @@
     }
    }
   },
+  "2a6694637915efaf": {
+   "sample": "agenda_packet_with_inline_documents.pdf",
+   "judge": {
+    "01-001": {
+     "pass": true
+    },
+    "01-002": {
+     "pass": true
+    },
+    "01-006": {
+     "pass": true
+    },
+    "04-001": {
+     "pass": true
+    },
+    "06-004": {
+     "pass": true
+    },
+    "09-001": {
+     "pass": true
+    },
+    "09-002": {
+     "pass": true
+    },
+    "11-007": {
+     "pass": true
+    },
+    "13-001": {
+     "pass": true
+    },
+    "13-003": {
+     "pass": true
+    },
+    "13-006": {
+     "pass": true
+    },
+    "13-007": {
+     "pass": true
+    },
+    "13-008": {
+     "pass": true
+    },
+    "14-001": {
+     "pass": true
+    },
+    "15-001": {
+     "pass": true
+    },
+    "15-002": {
+     "pass": true
+    },
+    "15-004": {
+     "pass": true
+    },
+    "15-005": {
+     "pass": true
+    },
+    "16-003": {
+     "pass": true
+    },
+    "17-001": {
+     "pass": true
+    },
+    "18-001": {
+     "pass": true
+    },
+    "19-001": {
+     "pass": true
+    },
+    "19-002": {
+     "pass": true
+    },
+    "24-001": {
+     "pass": true
+    }
+   }
+  },
   "a8f444e3a5700d7a": {
    "sample": "agenda_summary.pdf",
    "judge": {
@@ -772,6 +849,83 @@
   },
   "fc0178a53d561cb4": {
    "sample": "attachment_jpg.pdf",
+   "judge": {
+    "01-001": {
+     "pass": true
+    },
+    "01-002": {
+     "pass": true
+    },
+    "01-006": {
+     "pass": true
+    },
+    "04-001": {
+     "pass": true
+    },
+    "06-004": {
+     "pass": true
+    },
+    "09-001": {
+     "pass": true
+    },
+    "09-002": {
+     "pass": true
+    },
+    "11-007": {
+     "pass": true
+    },
+    "13-001": {
+     "pass": true
+    },
+    "13-003": {
+     "pass": true
+    },
+    "13-006": {
+     "pass": true
+    },
+    "13-007": {
+     "pass": true
+    },
+    "13-008": {
+     "pass": true
+    },
+    "14-001": {
+     "pass": true
+    },
+    "15-001": {
+     "pass": true
+    },
+    "15-002": {
+     "pass": true
+    },
+    "15-004": {
+     "pass": true
+    },
+    "15-005": {
+     "pass": true
+    },
+    "16-003": {
+     "pass": true
+    },
+    "17-001": {
+     "pass": true
+    },
+    "18-001": {
+     "pass": true
+    },
+    "19-001": {
+     "pass": true
+    },
+    "19-002": {
+     "pass": true
+    },
+    "24-001": {
+     "pass": true
+    }
+   }
+  },
+  "073a8fca58695453": {
+   "sample": "attachment_markdown.pdf",
    "judge": {
     "01-001": {
      "pass": true
@@ -2002,7 +2156,7 @@
     }
    }
   },
-  "d2311debe88ac11b": {
+  "47bfb76cf663cc00": {
    "sample": "ordinance.pdf",
    "judge": {
     "01-001": {
@@ -2618,7 +2772,7 @@
     }
    }
   },
-  "e47f5b5ab019c828": {
+  "61acb094478f9287": {
    "sample": "resolution.pdf",
    "judge": {
     "01-001": {
@@ -5825,6 +5979,654 @@
     },
     {
      "batch": "2026-12-29 batch3",
+     "criterion": "24-001",
+     "faulty": 2,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "01-001",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "01-002",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "01-006",
+     "faulty": 2,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "04-001",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "06-004",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "09-001",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "09-002",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "11-007",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "13-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "13-003",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "13-006",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "13-007",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "13-008",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "14-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "15-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "15-002",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "15-004",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "15-005",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "16-003",
+     "faulty": 2,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "17-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "18-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "19-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "19-002",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "24-001",
+     "faulty": 2,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "01-001",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "01-002",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "01-006",
+     "faulty": 2,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "04-001",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "06-004",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "09-001",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "09-002",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "11-007",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "13-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "13-003",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "13-006",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "13-007",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "13-008",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "14-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "15-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "15-002",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "15-004",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "15-005",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "16-003",
+     "faulty": 2,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "17-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "18-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "19-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "19-002",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "24-001",
+     "faulty": 2,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "01-001",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "01-002",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "01-006",
+     "faulty": 2,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "04-001",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "06-004",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "09-001",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "09-002",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "11-007",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "13-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "13-003",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "13-006",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "13-007",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "13-008",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "14-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "15-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "15-002",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "15-004",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "15-005",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "16-003",
+     "faulty": 2,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "17-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "18-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "19-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "19-002",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
      "criterion": "24-001",
      "faulty": 2,
      "missed": [],

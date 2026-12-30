@@ -21,6 +21,7 @@ import pytest
 from tests.support.agendas import HELD, finalize, get_agenda, make_agenda, patch_agenda
 from tests.support.complaints import staff
 from tests.support.outbox import mail_settings
+from tests.support.days import day
 from tests.support.payments import ok, sql
 from tests.support.questions import agree
 
@@ -123,7 +124,7 @@ def test_only_an_administrator_reopens_a_published_agenda(clerk, admin_client, c
     agenda = make_agenda(admin_client, title="June")["id"]
     patch_agenda(admin_client, agenda, status=category)
     patch_agenda(admin_client, agenda, meeting_time="19:15")
-    assert refused(clerk, agenda, status=target) == (403, "Only an administrator can un-finalize a finalized agenda")
+    assert refused(clerk, agenda, status=target) == (403, "Only an administrator can take a published agenda off the website")
     reopened = patch_agenda(admin_client, agenda, status=target, title="June again")
     assert (reopened["status"], reopened["finalized_at"], reopened["amended_at"]) == (target, None, None)
     assert log(agenda)[-1][0] == (f"moved to {target}" if target else f"removed from {category}")
@@ -282,7 +283,7 @@ def test_the_first_reason_for_refusing_is_the_one_given(clerk, admin_client):
         seen.append(refused(clerk, agenda, **everything)[1])
         del everything[field]
     assert seen == [
-        "Only an administrator can un-finalize a finalized agenda",
+        "Only an administrator can take a published agenda off the website",
         "Only an administrator can revert approved minutes",
         "Only an administrator can modify approved minutes",
         "Enter a web address that starts with https:// or http://",
@@ -330,7 +331,8 @@ def test_a_scheduled_agenda_is_published_when_its_time_comes(admin_client, liste
 
     due, later = make_agenda(admin_client, title="June")["id"], make_agenda(admin_client)["id"]
     patch_agenda(admin_client, later, scheduled_publish_at="2099-01-01T09:00:00Z")
-    patch_agenda(admin_client, due, scheduled_publish_at="2020-01-01T09:00:00Z")
+    patch_agenda(admin_client, due, scheduled_publish_at=f"{day(1)}T09:00:00Z")
+    sql("UPDATE agendas SET scheduled_publish_at = now() - interval '1 minute' WHERE id = %s", due)
     assert publishing.run_scheduled_publishing() == 1
     published = get_agenda(admin_client, due)
     assert published["status"] == FINAL and published["finalized_at"] and schedule(due) is None

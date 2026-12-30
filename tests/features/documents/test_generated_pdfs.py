@@ -35,8 +35,8 @@ from tests.support.questions import agree
 
 
 def _agenda_with_item(client) -> tuple[int, int]:
-    res = client.post(
-        "/api/agendas",
+    res = agree(
+        client, "POST", "/api/agendas",
         json={"title": f"Meeting {uuid.uuid4().hex[:6]}", "body": "City Council", "meeting_date": "2027-03-01"},
     )
     assert res.status_code == 201, res.text
@@ -188,8 +188,8 @@ def test_permit_application_to_pdf_workflow(applicant_client, admin_client):
 def test_agenda_minutes_and_pdf_export(admin_client):
     prefs = admin_client.get("/api/agendas/preferences").json()
     governing_body = (prefs.get("bodies") or ["City Council"])[0]
-    ag = admin_client.post(
-        "/api/agendas",
+    ag = agree(
+        admin_client, "POST", "/api/agendas",
         json={"title": f"PDF Test Meeting {uuid.uuid4().hex[:6]}", "body": governing_body, "meeting_date": "2026-12-20"},
     )
     assert ag.status_code == 201, ag.text
@@ -281,8 +281,8 @@ def test_multi_tenant_isolation_when_enabled(admin_client):
 
 def test_uploaded_standalone_agenda_packet_pdf(admin_client, anon_client):
     """Uploading an existing agenda PDF serves it directly until reverted."""
-    created = admin_client.post(
-        "/api/agendas",
+    created = agree(
+        admin_client, "POST", "/api/agendas",
         json={"title": "Standalone Upload Agenda", "body": "City Council", "meeting_date": "2026-08-01"},
     )
     assert created.status_code == 201
@@ -328,8 +328,8 @@ def test_uploaded_standalone_agenda_packet_pdf(admin_client, anon_client):
 
 def test_uploaded_standalone_minutes_pdf(admin_client, anon_client):
     """Uploading an existing minutes PDF serves it directly until reverted."""
-    created = admin_client.post(
-        "/api/agendas",
+    created = agree(
+        admin_client, "POST", "/api/agendas",
         json={"title": "Standalone Upload Minutes", "body": "City Council", "meeting_date": "2026-08-02"},
     )
     assert created.status_code == 201
@@ -390,8 +390,8 @@ def test_uploaded_standalone_minutes_pdf(admin_client, anon_client):
 
 def test_archive_agenda_item_to_records(admin_client, anon_client):
     """Archiving an agenda item copies the record and its attached PDFs into Public Records."""
-    ag = admin_client.post(
-        "/api/agendas",
+    ag = agree(
+        admin_client, "POST", "/api/agendas",
         json={"title": "Contract Approval Meeting", "body": "City Council", "meeting_date": "2026-08-15"},
     )
     assert ag.status_code == 201
@@ -453,8 +453,8 @@ def test_search_uploaded_agenda_pdf_public_and_ai(anon_client, admin_client):
     pdf_bytes = doc.tobytes()
     doc.close()
 
-    ag = admin_client.post(
-        "/api/agendas",
+    ag = agree(
+        admin_client, "POST", "/api/agendas",
         json={"title": "PDF Search Test Meeting", "body": "City Council", "meeting_date": "2026-12-20"},
     )
     assert ag.status_code == 201, ag.text
@@ -509,8 +509,8 @@ def test_search_uploaded_agenda_pdf_public_and_ai(anon_client, admin_client):
 def test_agenda_pdf_preserves_item_description_line_breaks(admin_client):
     import fitz
 
-    ag = admin_client.post(
-        "/api/agendas",
+    ag = agree(
+        admin_client, "POST", "/api/agendas",
         json={"title": "Line Break PDF Meeting", "body": "City Council", "meeting_date": "2026-12-22"},
     )
     assert ag.status_code == 201, ag.text
@@ -542,8 +542,8 @@ def test_finalized_agenda_pdf_caching_and_invalidation(admin_client, anon_client
     import fitz
     from app.modules.agendas import packets
 
-    ag = admin_client.post(
-        "/api/agendas",
+    ag = agree(
+        admin_client, "POST", "/api/agendas",
         json={"title": "Cached Packet Meeting", "body": "City Council", "meeting_date": "2026-12-23"},
     )
     assert ag.status_code == 201, ag.text

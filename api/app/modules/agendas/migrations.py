@@ -30,4 +30,12 @@ MIGRATIONS: tuple[Migration, ...] = (
         END $$;
         """,
     ),
+    Migration(
+        version="0002",
+        name="cancelled_meetings_and_late_items",
+        up="""
+        ALTER TABLE agendas ADD COLUMN IF NOT EXISTS cancelled_at TIMESTAMPTZ;
+        ALTER TABLE agenda_items ADD COLUMN IF NOT EXISTS added_late_at TIMESTAMPTZ;
+        """,
+    ),
 )

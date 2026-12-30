@@ -66,7 +66,7 @@ def test_the_month_lists_everything_in_order_of_time(admin_client, anon_client):
     assert by_uid[f"agenda-{meeting}"] == {
         "uid": f"agenda-{meeting}", "kind": "meeting", "title": "City Council: Regular Meeting", "event_date": "2030-01-15",
         "start_time": "7:00 PM", "location": "", "category": "Public Meeting",
-        "description": "Finalized meeting agenda published on Public Portal."}
+        "description": "Published meeting agenda."}
     assert by_uid[f"event-{evening}"] == {
         "uid": f"event-{evening}", "kind": "event", "title": "Concert", "event_date": "2030-01-15", "start_time": "9 pm",
         "end_time": "10 pm", "location": "Park", "category": "Public Works", "description": "Bring a chair"}

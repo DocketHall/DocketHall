@@ -42,7 +42,7 @@ import { counted } from '../../core/words.js';
 
 interface CouncilPageProps {
   onNavigate?: (hash: string) => void;
-  /** Opened from the staff's Submission Backlog, which it leads back to. */
+  /** Opened from the staff's Proposals, which it leads back to. */
   staffView?: boolean;
 }
 
@@ -189,7 +189,7 @@ export default function CouncilPage({ onNavigate, staffView = false }: CouncilPa
           )}
           {onNavigate && !staffView && (
             <button type="button" className="btn sm" onClick={() => onNavigate('#finalized-agendas')}>
-              View Finalized Agendas &rarr;
+              Published Agendas &rarr;
             </button>
           )}
           <button type="button" className="btn sm" onClick={() => setGuideOpen(true)}>
@@ -202,11 +202,12 @@ export default function CouncilPage({ onNavigate, staffView = false }: CouncilPa
       <div className="card">
         <h2 ref={formHeadingRef} tabIndex={-1}>{editingId !== null ? 'Edit Proposed Agenda Item' : 'Submit an Agenda Item'}</h2>
         <p className="muted flush-top">
-          Propose an item for an upcoming agenda. Staff will review and assign it to an agenda.
+          Give it a title and say why it matters. The clerk reviews it and puts it on an agenda.
         </p>
         <form id="council-submit-form" onSubmit={handleSubmit}>
-          <ProposalFields fields={fields} setField={setField} editing={editing} targets={targets} />
-          <ProposalAttachments queuedFiles={queuedFiles} setQueuedFiles={setQueuedFiles} />
+          <ProposalFields fields={fields} setField={setField} editing={editing} targets={targets} hasError={Boolean(msg.error)}>
+            <ProposalAttachments queuedFiles={queuedFiles} setQueuedFiles={setQueuedFiles} />
+          </ProposalFields>
           <div className="actions">
             <BusyButton type="submit" className="btn primary" busy={busy}>{editingId !== null ? 'Save Changes' : 'Submit Item'}</BusyButton>
             {editingId !== null && (

@@ -45,7 +45,7 @@ export default function AgendaStatusSummary({ agenda, showFinalized, logs, defau
   }
   return (
     <div className="muted small-text gap-below cluster-center">
-      {showFinalized && <span>Posted / Finalized: {formatDate(agenda.finalized_at)}</span>}
+      {showFinalized && <span>Posted: {formatDate(agenda.finalized_at)}</span>}
       {noticeAudit && (
         <Tag tone={noticeAudit.meets ? 'ok' : 'warn'}>
           {noticeAudit.hrs >= 0

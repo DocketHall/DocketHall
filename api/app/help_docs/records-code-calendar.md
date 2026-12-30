@@ -18,5 +18,5 @@ Staff use [**Contracts & Resolutions**](/app/records-repo) to keep contracts, re
 
 ## Calendar and reservations
 
-- Finalized meetings appear on the [public calendar](/calendar).
+- Published meetings appear on the [public calendar](/calendar).
 - Staff add events under [**City Events**](/app/calendar-manage/events) and handle requests under [**Reservations & Rentals**](/app/calendar-manage/reservations).

@@ -1,11 +1,11 @@
 import { expect } from '@playwright/test';
 import { day } from '../fixtures/days.js';
+import { agree } from '../fixtures/agree.js';
 
 /** Records of their own for the staff tasks, so that no test depends on what another one saved. */
-const HEADERS = { 'X-Requested-With': 'fetch' };
-
-async function send(page, method, url, data) {
-  const answer = await page.request.fetch(url, { method, headers: HEADERS, data });
+/** Answers the questions that the server asks first, as its owner in fixtures/ does. */
+export async function send(page, method, url, data) {
+  const answer = await agree(page, method.toLowerCase(), url, { data });
   expect(answer.ok(), `${method} ${url}: ${answer.status()} ${await answer.text()}`).toBeTruthy();
   return answer.json();
 }
@@ -29,10 +29,20 @@ export async function newWorkOrder(page) {
   return post(page, '/api/complaints/work-orders', { category: 'Other', location: '16 Test Street', description: 'A fallen sign' });
 }
 
-export async function newAgenda(page, title, ...items) {
-  let agenda = await post(page, '/api/agendas', { title, body: 'City Council', meeting_date: day(60) });
+export const newAgenda = (page, title, ...items) => agendaOn(page, day(60), title, items);
+/** Its meeting is over, so what comes after the vote is shown. */
+export const newHeldAgenda = (page, title, ...items) => agendaOn(page, day(-2), title, items);
+
+async function agendaOn(page, date, title, items) {
+  let agenda = await post(page, '/api/agendas', { title, body: 'City Council', meeting_date: date });
   for (const item of items) agenda = await post(page, `/api/agendas/${agenda.id}/items`, { title: item });
   return agenda;
+}
+
+/** The copy of a meeting that is over, which has no date yet. */
+export async function newPastAgenda(page, title, item) {
+  const over = await newHeldAgenda(page, title, item);
+  return post(page, `/api/agendas/${over.id}/clone`);
 }
 
 export const newBill = (page) => post(page, '/api/payments/bills', {

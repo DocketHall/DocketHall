@@ -17,11 +17,12 @@
 
 import React, { useState } from 'react';
 import { api } from '../../../core/api.js';
-import { itemMinutes, rollCallRows, trimmed, voteChange } from '../rollCall.js';
+import { allAyes, itemMinutes, rollCallRows, trimmed, voteChange } from '../rollCall.js';
 import { useRecordEdits } from '../../../core/recordForm.js';
 import { announce } from '../../../core/announce.js';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
+import useAutosave from './useAutosave.js';
 import type { FormEvent } from 'react';
 import type { AgendaItem, FormMessage, UpdateAgenda } from '../types.js';
 
@@ -29,10 +30,14 @@ interface ItemMinutesCardProps {
   agendaId: number;
   item: AgendaItem;
   rosterMembers: string[];
+  /** The attendance as typed, which says who is absent. */
+  attendance?: string;
+  /** The minutes are approved, so nothing saves by itself. */
+  locked?: boolean;
   onSaved?: UpdateAgenda;
 }
 
-export default function ItemMinutesCard({ agendaId, item, rosterMembers, onSaved }: ItemMinutesCardProps) {
+export default function ItemMinutesCard({ agendaId, item, rosterMembers, attendance = '', locked = false, onSaved }: ItemMinutesCardProps) {
   const saved = itemMinutes(item);
   const edits = useRecordEdits(item.id, saved);
   const { changed, opened, setValues, markSaved } = edits;
@@ -52,13 +57,8 @@ export default function ItemMinutesCard({ agendaId, item, rosterMembers, onSaved
     setNewMember('');
   }
 
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!Object.keys(changed).length) {
-      setMsg({ text: 'No changes to save.', isError: false });
-      announce('No changes to save');
-      return;
-    }
+  /** Whether it was saved. */
+  const save = async (byItself = false) => {
     setBusy(true);
     setMsg({ text: '', isError: false });
     try {
@@ -71,16 +71,30 @@ export default function ItemMinutesCard({ agendaId, item, rosterMembers, onSaved
       markSaved(changed);
       setMsg({ text: 'Saved.', isError: false });
       announce(`Minutes saved for item ${item.position}`);
+      return true;
     } catch (err) {
       // What a failed request or upload throws is an Error.
-      setMsg({ text: (err as Error).message, isError: true, error: err });
+      setMsg({ text: (err as Error).message, isError: true, error: err, byItself });
+      return false;
     } finally {
       setBusy(false);
     }
   };
+  const autosave = useAutosave(changed, !locked, () => save(true));
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    if (!Object.keys(changed).length) {
+      setMsg({ text: 'No changes to save.', isError: false });
+      announce('No changes to save');
+      return;
+    }
+    await save();
+  };
 
   return (
-    <div className="card" role="group" aria-labelledby={`minutes-item-${item.id}`}>
+    <div className="card" role="group" onBlur={autosave.onBlur} aria-labelledby={`minutes-item-${item.id}`}>
       <div className="between wraps-head">
         <h3 id={`minutes-item-${item.id}`} className="block-title">{item.position}. {item.title}</h3>
         <div className="icon-row">
@@ -116,7 +130,10 @@ export default function ItemMinutesCard({ agendaId, item, rosterMembers, onSaved
         <div className="gap-below box-pad surface">
           <div className="between wraps-row">
             <div className="small-text"><h4 className="plain-heading">Roll-Call Votes</h4></div>
-            <div className="inline-group">
+            <div className="inline-group align-end">
+              {rollCall.length > 0 && (
+                <button type="button" className="btn sm" aria-label={`All Ayes: item ${item.position}`} onClick={() => setValues(allAyes(values, rollCall, attendance, { fillOutcome: true }))}>All Ayes</button>
+              )}
               <label className="labelled-field">
                 <span>Add councilmember</span>
                 <input aria-label={`Add councilmember for item ${item.position}`}
@@ -181,6 +198,7 @@ export default function ItemMinutesCard({ agendaId, item, rosterMembers, onSaved
         <div>
           <FormError
             error={msg.isError ? (msg.error || msg.text) : null}
+            takeFocus={!msg.byItself}
             fields={{ minutes_action: `agendaminutestab-action-taken-${item.id}`, minutes_motion_by: `agendaminutestab-motion-by-${item.id}`, minutes_second_by: `agendaminutestab-seconded-by-${item.id}`, minutes_vote: `agendaminutestab-vote-tally-${item.id}`, minutes_notes: `agendaminutestab-minutes-discussion-notes-${item.id}`, ordinance_number: `agendaminutestab-ord-res-${item.id}` }}
           />
         </div>

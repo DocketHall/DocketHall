@@ -1,7 +1,7 @@
 import { evidenceFor, test, expect } from '../fixture.js';
 import { FOR_A_MESSAGE, hearControl, missing, press } from '../listening.js';
 import { signIn } from '../sign-in.js';
-import { newAgenda, newPermit, newUser, newWorkOrder } from '../staff-records.js';
+import { newAgenda, newHeldAgenda, newPermit, newUser, newWorkOrder } from '../staff-records.js';
 
 // The app's service worker answers requests itself, past the answers these tests make up.
 test.use({ serviceWorkers: 'block' });
@@ -25,6 +25,7 @@ test.describe('staff messages beside the button', evidenceFor('4.1.3'), () => {
     await signIn(page);
     const agenda = await newAgenda(page, 'Details meeting');
     await open(page, voiceOver, `/app/agendas/${agenda.id}`);
+    await speech.during(press(page, page.locator('summary', { hasText: '(change)' })));
     const save = page.getByRole('button', { name: 'Save Details' });
     report(missing('4.1.3', await speech.during(press(page, save), FOR_A_MESSAGE), /No changes to save/i));
     await page.getByLabel('Meeting Time').fill('18:30');
@@ -64,7 +65,7 @@ test.describe('staff messages beside the button', evidenceFor('4.1.3'), () => {
     });
   }
 
-  test('minutes: saving the attendance and an item with nothing changed', async ({ page, voiceOver, speech, report }) => {
+  test('minutes: saving the attendance, and an item with the button and by itself', async ({ page, voiceOver, speech, report }) => {
     await signIn(page);
     const agenda = await newAgenda(page, 'Minutes meeting', 'Call to order');
     await open(page, voiceOver, `/app/agendas/${agenda.id}/minutes`);
@@ -74,12 +75,18 @@ test.describe('staff messages beside the button', evidenceFor('4.1.3'), () => {
     report(missing('4.1.3', await speech.during(press(page, item), FOR_A_MESSAGE), /No changes to save/i));
     await page.getByLabel('Minutes / Discussion Notes').fill('Opened at 6:30');
     report(missing('4.1.3', await speech.during(press(page, item), FOR_A_MESSAGE), /Saved/i));
+    // Typing stops, and the notes are saved without a press.
+    const notes = page.getByLabel('Minutes / Discussion Notes');
+    await speech.during(() => notes.focus());
+    await page.keyboard.press('End');
+    report(missing('4.1.3', await speech.during(() => page.keyboard.type(' by the mayor'), { quiet: 5000 }), /Minutes saved for item 1/i));
   });
 
   test('agenda item: archiving it to public records', async ({ page, voiceOver, speech, report }) => {
     await signIn(page);
-    const agenda = await newAgenda(page, 'Archive meeting', 'Road contract');
+    const agenda = await newHeldAgenda(page, 'Archive meeting', 'Road contract');
     await open(page, voiceOver, `/app/agendas/${agenda.id}`);
+    await speech.during(press(page, page.locator('summary', { hasText: 'After the Vote' })));
     const part = page.locator('summary', { hasText: 'Archive to Public Records' });
     await speech.during(press(page, part));
     const archive = page.getByRole('button', { name: 'Archive to Public Records', exact: true });
@@ -148,6 +155,7 @@ test.describe('staff forms that say they saved', evidenceFor('4.1.2', '4.1.3'), 
 
     const edit = page.getByRole('button', { name: `Edit submission ${name}` });
     report(missing('4.1.2', await speech.during(press(page, edit)), /Edit Proposed Agenda Item/i, /heading/i));
+    await page.getByLabel('Requested Agenda (optional)').selectOption('other');
     await page.getByLabel('Timing Note (optional)').fill('Next meeting');
     const save = page.getByRole('button', { name: 'Save Changes' });
     report(missing('4.1.3', await speech.during(press(page, save), FOR_A_MESSAGE), /Submission updated/i));

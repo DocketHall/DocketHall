@@ -17,6 +17,7 @@
 
 import React, { useRef, useState } from 'react';
 import { api } from '../../../core/api.js';
+import { isAgendaFinalized } from '../backlog/agendaRules.js';
 import DocumentRow from './DocumentRow.jsx';
 import ItemActions from './ItemActions.jsx';
 import ItemAttachments from './ItemAttachments.jsx';
@@ -65,25 +66,28 @@ export default function ItemCard({
   const { handleUploadFiles } = upload;
 
   const docs = item.documents || [];
+  // Nothing can be moved or added here, so there is nothing to drop either.
+  const fixed = isAgendaFinalized(agenda) && !item.added_late;
 
   return (
     <div
       ref={cardRef}
+      id={`agenda-item-${item.id}`}
       className={`item-card${dragPos === 'top' ? ' drag-over-top' : ''}${dragPos === 'bottom' ? ' drag-over-bottom' : ''}${fileDragOver ? ' file-drag-over' : ''}`}
-      onDragStart={(e) => {
+      onDragStart={fixed ? undefined : (e) => {
         if (dragDocRef.current !== null || dragSectionRef.current !== null) return;
         dragItemRef.current = item.id;
         e.dataTransfer.effectAllowed = 'move';
         e.dataTransfer.setData('text/plain', String(item.id));
         cardRef.current?.classList.add('dragging');
       }}
-      onDragEnd={() => {
+      onDragEnd={fixed ? undefined : () => {
         if (cardRef.current) cardRef.current.draggable = false;
         cardRef.current?.classList.remove('dragging');
         dragItemRef.current = null;
         setDragPos(null);
       }}
-      onDragOver={(e) => {
+      onDragOver={fixed ? undefined : (e) => {
         if (e.dataTransfer?.types && Array.from(e.dataTransfer.types).includes('Files')) {
           if (dragItemRef.current === null && dragDocRef.current === null) {
             e.preventDefault();
@@ -103,13 +107,13 @@ export default function ItemCard({
         const rect = cardRef.current!.getBoundingClientRect(); // the card is what was dragged over
         setDragPos(e.clientY - rect.top < rect.height / 2 ? 'top' : 'bottom');
       }}
-      onDragLeave={(e) => {
+      onDragLeave={fixed ? undefined : (e) => {
         if (!cardRef.current?.contains(e.relatedTarget as Node | null)) {
           setDragPos(null);
           setFileDragOver(false);
         }
       }}
-      onDrop={async (e) => {
+      onDrop={fixed ? undefined : async (e) => {
         if (e.dataTransfer?.files?.length && dragItemRef.current === null && dragDocRef.current === null) {
           e.preventDefault();
           e.stopPropagation();

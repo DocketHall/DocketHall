@@ -29,7 +29,7 @@ from ...auth.roles import has_permission
 from ...pdf.check_office import OFFICE_EXTENSIONS
 from ...pdf.ua import is_placeholder_alt
 from ...pdf_accessibility import companions as pdf_companions
-from ...rows import Conn, returned_row
+from ...rows import Conn, Row, returned_row
 from ...site_settings.queries import load_city_name, load_site_settings
 from ...storage import AGENDA_FILE, document_bucket, get_object_or_404, read_object_limited, validate_document_upload
 from .finality import is_council_finalized
@@ -151,15 +151,20 @@ def validate_doc(filename: str, data: bytes) -> tuple[str, str]:
     return _SAFE_NAME_RE.sub("_", os.path.basename(filename)).strip("._") or f"doc{ext}", media_type
 
 
-def require_image_descriptions(conn: Conn, agenda_id: int) -> None:
-    """Block publishing while an attached picture has no description to use as its alt text."""
+def images_without_description(conn: Conn, agenda_id: int) -> list[Row]:
+    """The attached pictures that have no description to use as their alt text."""
     rows = conn.execute(
-        "SELECT i.position, d.title, d.alt_text FROM agenda_documents d "
+        "SELECT i.id AS item_id, i.position, d.title, d.alt_text FROM agenda_documents d "
         "JOIN agenda_items i ON i.id = d.agenda_item_id "
         "WHERE i.agenda_id = %s AND LOWER(d.filename) ~ '\\.(png|jpe?g)$' ORDER BY i.position, d.position",
         (agenda_id,),
     ).fetchall()
-    missing = [f"item {r['position']} \"{r['title']}\"" for r in rows if is_placeholder_alt(r["alt_text"])]
+    return [r for r in rows if is_placeholder_alt(r["alt_text"])]
+
+
+def require_image_descriptions(conn: Conn, agenda_id: int) -> None:
+    """Block publishing while an attached picture has no description."""
+    missing = [f"item {r['position']} \"{r['title']}\"" for r in images_without_description(conn, agenda_id)]
     if missing:
         raise HTTPException(
             status_code=400,
@@ -334,7 +339,7 @@ def load_agenda(conn: Conn, agenda_id: int) -> dict | None:
         "       media_url, media_type, minutes_status, amended_at, "
         "       uploaded_packet_key, uploaded_packet_name, "
         "       uploaded_minutes_key, uploaded_minutes_name, live_item_id, live_board_active, "
-        "       media_transcript, media_captions_name, media_captions_confirmed, scheduled_publish_at "
+        "       media_transcript, media_captions_name, media_captions_confirmed, scheduled_publish_at, cancelled_at "
         "FROM agendas WHERE id = %s",
         (agenda_id,),
     ).fetchone()
@@ -345,7 +350,7 @@ def load_agenda(conn: Conn, agenda_id: int) -> dict | None:
         "SELECT id, position, title, description, section, presenter, "
         "       recommended_motion, fiscal_impact, revision_status, "
         "       minutes_action, minutes_motion_by, minutes_second_by, minutes_vote, minutes_notes, video_timestamp, "
-        "       minutes_roll_call, ordinance_number "
+        "       minutes_roll_call, ordinance_number, added_late_at "
         "FROM agenda_items WHERE agenda_id = %s ORDER BY position, id",
         (agenda_id,),
     ).fetchall()
@@ -428,6 +433,7 @@ def load_agenda(conn: Conn, agenda_id: int) -> dict | None:
             "video_timestamp": it["video_timestamp"],
             "minutes_roll_call": it["minutes_roll_call"] if isinstance(it["minutes_roll_call"], list) else [],
             "ordinance_number": it["ordinance_number"] or "",
+            "added_late": it["added_late_at"] is not None,
             "documents": docs_by_item.get(it["id"], []),
         }
         for it in item_rows
@@ -455,6 +461,7 @@ def load_agenda(conn: Conn, agenda_id: int) -> dict | None:
         "has_captions": bool(row["media_captions_confirmed"] and row["media_captions_name"]),
         "minutes_status": row["minutes_status"],
         "amended_at": row["amended_at"].isoformat() if row["amended_at"] else None,
+        "cancelled_at": row["cancelled_at"].isoformat() if row["cancelled_at"] else None,
         "has_uploaded_packet": bool(row["uploaded_packet_key"]),
         "uploaded_packet_key": row["uploaded_packet_key"] or "",
         "uploaded_packet_name": row["uploaded_packet_name"] or "",

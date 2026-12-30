@@ -207,7 +207,7 @@ def test_a_permit_put_on_an_agenda_is_logged_and_a_final_agenda_refuses_it(admin
     done("push_permit_to_agenda", permit_number=permit["permit_number"], agenda_id=agenda)
     assert logged("permits.pushed_to_agenda") == [str(permit["id"])]
     sql("UPDATE agendas SET finalized_at = now() WHERE id = %s", agenda)
-    assert "finalized" in refused("push_permit_to_agenda", permit_number=permit["permit_number"], agenda_id=agenda)
+    assert "published" in refused("push_permit_to_agenda", permit_number=permit["permit_number"], agenda_id=agenda)
     assert logged("permits.pushed_to_agenda") == [str(permit["id"])]
 
 

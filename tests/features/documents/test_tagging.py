@@ -170,6 +170,13 @@ class TaggingTests(unittest.TestCase):
         self.assertTrue(named)
         self.assertLessEqual(named, set(listed))
 
+    def test_a_packet_shows_resolutions_and_web_versions_as_text(self):
+        text = " ".join(" ".join(p.extract_text() for p in PdfReader(self.paths["agenda_packet_with_inline_documents.pdf"]).pages).split())
+        for words in ("RESOLUTION NO. 2027-01", "ORDINANCE NO. 2027-02", "The setback on Lake Street is 12 feet.", "Most neighbors agree."):
+            self.assertIn(words, text)
+        roles = [role for role, _ in _nodes(self.pdf("agenda_packet_with_inline_documents.pdf"))]
+        self.assertEqual(roles.count("H5"), 3, "two sections of the ordinance and a part of the survey, one level under their titles")
+
     def test_packet_keeps_image_descriptions_of_attachments(self):
         alts = [alt for role, alt in _nodes(self.pdf("agenda_packet.pdf")) if role == "Figure"]
         self.assertEqual(

@@ -187,6 +187,8 @@ GET /api/agendas/doc-templates
 POST /api/agendas/doc-templates
 DELETE /api/agendas/doc-templates/{tpl_id}
 PATCH /api/agendas/doc-templates/{tpl_id}
+GET /api/agendas/next-meeting
+POST /api/agendas/next-meeting
 GET /api/agendas/ordinance-history
 GET /api/agendas/preferences
 PUT /api/agendas/preferences
@@ -196,6 +198,7 @@ DELETE /api/agendas/{agenda_id}
 GET /api/agendas/{agenda_id}
 PATCH /api/agendas/{agenda_id}
 DELETE /api/agendas/{agenda_id}/captions
+POST /api/agendas/{agenda_id}/cancel
 POST /api/agendas/{agenda_id}/captions
 POST /api/agendas/{agenda_id}/clone
 GET /api/agendas/{agenda_id}/comments
@@ -216,18 +219,21 @@ POST /api/agendas/{agenda_id}/items/{item_id}/generate-document
 POST /api/agendas/{agenda_id}/items/{item_id}/move
 POST /api/agendas/{agenda_id}/items/{item_id}/move-to-backlog
 POST /api/agendas/{agenda_id}/items/{item_id}/text-documents
+POST /api/agendas/{agenda_id}/late-items
 PATCH /api/agendas/{agenda_id}/live-board
 DELETE /api/agendas/{agenda_id}/minutes-pdf
 POST /api/agendas/{agenda_id}/minutes-pdf
 POST /api/agendas/{agenda_id}/minutes/send-for-approval
 DELETE /api/agendas/{agenda_id}/packet-pdf
 POST /api/agendas/{agenda_id}/packet-pdf
+GET /api/agendas/{agenda_id}/readiness
 POST /api/agendas/{agenda_id}/save-template
 POST /api/agendas/{agenda_id}/sections/move
 GET /api/agendas/{agenda_id}/speakers
 POST /api/agendas/{agenda_id}/speakers
 DELETE /api/agendas/{agenda_id}/speakers/{speaker_id}
 PATCH /api/agendas/{agenda_id}/speakers/{speaker_id}
+POST /api/agendas/{agenda_id}/uncancel
 
 [any of: newsletters.manage]
 GET /api/communications/newsletters/audiences

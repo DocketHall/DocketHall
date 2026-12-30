@@ -73,8 +73,8 @@ export async function makeSamples(page, browser, baseURL) {
   // The resident's own, which only they can open.
   const theirs = await browser.newContext({ baseURL });
   await theirs.addCookies(accounts.resident);
-  const own = async (url, data) => {
-    const res = await theirs.request.post(url, { headers: API_CSRF_HEADERS, data });
+  const own = async (url, data, multipart) => {
+    const res = await theirs.request.post(url, { headers: API_CSRF_HEADERS, data, multipart });
     if (!res.ok()) throw new Error(`${url} for the resident: ${res.status()} ${(await res.text()).slice(0, 300)}`);
     return res.json();
   };
@@ -83,7 +83,11 @@ export async function makeSamples(page, browser, baseURL) {
     applicant_phone: '555-0101', property_address: '18 Test Street', owner_name: 'Sam Sample', project_description: 'A new front fence', estimated_value: '900', accepted_terms: true,
   });
   await own('/api/complaints', { conduct_description: 'A streetlight is out', subject_property_address: '18 Test Street' });
+  await fillMyAccount({ api, post, own, summary: async () => (await theirs.request.get('/api/my-account/summary')).json() });
   await theirs.close();
+
+  const section = await codeSection({ api, post });
+  const stages = await agendaStages({ api, post, body: bodies[0] });
 
   const notice = await post('/api/notices', { title: 'Water main work on Test Street', summary: 'Expect low pressure on Monday.', body: 'Crews replace a valve.', is_published: true });
   const form = await post('/api/forms', { title: 'Park survey', is_public: true, fields: [{ id: 'park', label: 'Which park do you visit most?', type: 'text', required: true }] });
@@ -99,9 +103,80 @@ export async function makeSamples(page, browser, baseURL) {
   await api('patch', `/api/pages/${statement.id}`, { is_public: true });
 
   const idOf = (made) => made.id ?? made.item?.id;
-  const ids = Object.fromEntries(Object.entries({ permit, ownPermit, complaint, record, agenda, notice, form, album }).map(([kind, made]) => [kind, idOf(made)]));
+  const ids = Object.fromEntries(Object.entries({ permit, ownPermit, complaint, record, agenda, notice, form, album, ...stages }).map(([kind, made]) => [kind, idOf(made)]));
+  ids.section = section;  // its number, which is its address
   const missing = Object.keys(ids).filter((kind) => !ids[kind]);
   if (missing.length) throw new Error(`No number for the sample ${missing.join(', ')}`);
   fs.writeFileSync(FILE, JSON.stringify({ ids, accounts }), { mode: 0o600 });
   return ids;
+}
+
+/** One of each thing that My Account lists for a resident. A second run adds none, or the days and spots would run out. */
+async function fillMyAccount({ api, post, own, summary }) {
+  const email = 'resident@example.com';
+  const before = await summary();
+  if (!before.user.email_verified) throw new Error('The sample resident\'s email is not confirmed. Load e2e/a11y/sample.sql first.');
+  if (!before.reservations?.length) {
+    const facility = await post('/api/calendar/facilities', { name: `Picnic shelter ${Date.now()}`, description: 'Tables for 40 people.', daily_fee: '$75.00' });
+    const booked = await own('/api/calendar/reservations/public', { facility_id: facility.id, event_date: day(40), event_title: 'Family picnic', requester_name: 'Sam Sample', requester_email: email });
+    const made = (await summary()).reservations.find((r) => r.reservation_number === booked.reservation_number);
+    await api('patch', `/api/calendar/reservations/${made.id}`, { status: 'approved' });
+  }
+  if (!before.spot_orders?.length) {
+    const { periods } = await api('get', '/api/calendar/spots/public');
+    const period = periods.find((p) => p.name === 'Next season');
+    const { groups } = await api('get', `/api/calendar/spots/public/periods/${period.id}/maps/${period.maps[0].id}`);
+    const [first, second] = groups.flatMap((g) => g.spots).filter((s) => s.state === 'open');
+    await post('/api/calendar/spots/orders', { period_id: period.id, spot_ids: [first.id], name: 'Sam Sample', email, application_received: true, payment_method: 'check', payment_ref: '1024' });
+    // One that still has to be paid, which the page shows in another way.
+    const orders = '/api/calendar/spots/public/orders';
+    const { order_number: number } = await own(orders, { period_id: period.id, spot_ids: [second.id], name: 'Sam Sample', email });
+    const res = await own(`${orders}/${number}/details`, undefined, { payload: JSON.stringify({ address: '', waiver_accepted: true, answers: {} }) });
+    if (!res.details_complete) throw new Error('The sample spot rental has no details');
+    await own(`${orders}/${number}/pay-later`);
+  }
+  if (!before.bills?.length) {
+    const bill = { payer_name: 'Sam Sample', payer_email: email, service_address: '18 Test Street', due_date: day(30), send_email: false };
+    await post('/api/payments/bills', { ...bill, bill_type: 'utility', account_number: 'U-200', amount_due: '$42.10' });
+    await post('/api/payments/bills', { ...bill, bill_type: 'citation', description: 'Parked overnight', amount_due: '$25.00' });
+  }
+  const now = await summary();
+  const kinds = new Set(now.bills.map((b) => b.bill_type));
+  const empty = [
+    !now.reservations.length && 'reservations', now.spot_orders.length < 2 && 'spot rentals', !kinds.has('utility') && 'utility bills', !kinds.has('citation') && 'citations',
+  ].filter(Boolean);
+  if (empty.length) throw new Error(`My Account shows the sample resident no ${empty.join(', ')}`);
+}
+
+/** The number of a section with the parts that a section can have, for its own page. */
+async function codeSection({ api, post }) {
+  const number = '900.10';
+  const { chapters } = await api('get', '/api/codification/admin');
+  if (!chapters.some((c) => c.code_prefix === '900')) {
+    const chapter = await post('/api/codification/chapters', { code_prefix: '900', title: 'Sample signs', is_published: true });
+    await post('/api/codification/sections', {
+      chapter_id: chapter.id, section_number: number, title: 'Signs that need a permit', is_published: true, ordinance_ref: 'Ord. 2026-04',
+      body: '1. A sign over 6 square feet needs a permit.\na. Temporary signs too.\nb. Street numbers do not.\n\n| Sign | Fee |\n|---|---|\n| Wall | $40 |\n| Banner | $15 |',
+    });
+  }
+  return number;
+}
+
+/** Agendas at the stages where the clerk's screens differ: one with things to fix, one that residents can read, and one cancelled. */
+async function agendaStages({ api, post, body }) {
+  const draft = async (title, fields) => {
+    const made = await post('/api/agendas', { title, body, ...fields });
+    return post(`/api/agendas/${made.id}/items`, { title: 'Bridge repair', section: 'New Business' });
+  };
+  const publish = async (made) => {
+    const { categories } = await api('get', '/api/agendas/preferences');
+    return api('patch', `/api/agendas/${made.id}`, { status: categories.find((c) => c.warn_on_leave || /final/i.test(c.name)).name });
+  };
+  // The copy of a meeting that is over has no date yet.
+  const over = await draft('Meeting with no date', { meeting_date: day(-40) });
+  const unready = await post(`/api/agendas/${over.id}/clone`);
+  const published = await publish(await draft('Published meeting', { meeting_date: day(30), meeting_time: '18:30' }));
+  const cancelled = await publish(await draft('Cancelled meeting', { meeting_date: day(33), meeting_time: '18:30' }));
+  await post(`/api/agendas/${cancelled.id}/cancel`);
+  return { unready, published, cancelled };
 }
