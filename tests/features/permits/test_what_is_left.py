@@ -66,6 +66,13 @@ def test_the_last_step_is_not_in_the_way_of_the_approval_that_finishes_it(admin_
     assert left(admin_client, permit) == ("approved", [])
 
 
+def test_two_open_steps_are_in_the_way_whatever_is_finished(admin_client, permit):
+    a_step(permit, "Fire", "approved")
+    a_step(permit, "Zoning")
+    a_step(permit, "Planning", "pending")
+    assert left(admin_client, permit) == ("approved", [("Review is not finished", "workflow")])
+
+
 def test_a_step_still_open_is_in_the_way_of_issuing(admin_client, permit):
     a_step(permit, "Zoning")
     set_status(permit, "approved")
@@ -116,6 +123,18 @@ def test_an_applicant_reads_what_to_do_about_each_status(admin_client, applicant
     assert told(applicant_client, permit) == "Pay the $100.00 that is due. The city then issues your permit."
     set_status(permit, "denied")
     assert told(applicant_client, permit) == "Contact City Hall if you have questions."
+
+
+def test_an_applicant_pays_the_fee_and_the_escrow_together(applicant_client, permit):
+    set_status(permit, "approved")
+    sql("UPDATE permits SET escrow_required_cents = 5000 WHERE id = %s RETURNING id", permit["id"])
+    assert told(applicant_client, permit) == "Pay the $150.00 that is due. The city then issues your permit."
+
+
+def test_an_applicant_who_owes_nothing_is_not_asked_to_pay(admin_client, applicant_client, permit):
+    ok(admin_client.post(f"/api/permits/{permit['id']}/fees", json={"entry_type": "payment", "description": "Paid", "amount_dollars": 100}), 201)
+    set_status(permit, "approved")
+    assert told(applicant_client, permit) == "The permit is not issued yet. We will email you when it is."
 
 
 def test_missing_documents_are_named_to_the_applicant(applicant_client, permit):

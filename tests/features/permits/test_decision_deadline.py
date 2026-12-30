@@ -175,6 +175,7 @@ def test_changing_a_types_days_asks_when_open_applications_move(admin_client, ap
     path = f"{TYPES}/{kind['id']}"
     waits, own = a_permit(admin_client, applicant_client, kind), a_permit(admin_client, applicant_client, kind)
     a_permit(admin_client, applicant_client, kind, status="issued")
+    a_permit(admin_client, applicant_client)  # of another type
     ok(save(admin_client, own, decision_days=45))
     asked = question(admin_client.patch(path, json={"decision_days": 90}))
     assert asked["title"] == f"Change the decision deadline of {kind['name']}?"
