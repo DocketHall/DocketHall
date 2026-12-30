@@ -36,7 +36,7 @@ from ...db import pool
 from ...document_privacy import without_private_details
 from ...field_errors import field_error
 from ...mail import send_notification_email
-from ...public_limits import may_email_staff
+from ...public_limits import enforce_visitor_limit, may_email_staff
 from ...rows import Conn, Row, require_row
 from ...storage import (
     WORK_ORDER_PHOTO, StoredFile, document_bucket, document_storage, open_stored_file, staged_object,
@@ -298,11 +298,21 @@ def edit_work_order(wo_id: int, body: WorkOrderPatch, user: dict) -> dict:
     return {**_row_to_wo(row), "told": told}
 
 
+_NO_MORE_PHOTOS = "A photo can no longer be added to this request."
+# From one internet address in a day, which a library or city hall may share.
+_MAX_PHOTOS_PER_VISITOR = 50
+
+
 def add_photo(work_order_number: str, filename: str | None, raw: bytes, request: Request) -> None:
     """The photo that goes with a 311 request. Whoever sent the request has its number."""
     order = ORDER_NUMBERS.find(work_order_number, request, _read_order)
     if not order:
         raise HTTPException(status_code=404, detail="Work order not found")
+    with pool.connection() as conn:
+        if not queries.takes_photo(conn, order["id"]):
+            raise HTTPException(status_code=409, detail=_NO_MORE_PHOTOS)
+    # Reading a picture takes far more work than sending one.
+    enforce_visitor_limit(request, "service_request_photos", _MAX_PHOTOS_PER_VISITOR, 86400)
     name = safe_filename(os.path.basename(filename or "photo"))
     validate_document_upload(name, raw, kind=WORK_ORDER_PHOTO)
     # Where and with what it was taken is removed: it can say where the reporter lives.
@@ -314,7 +324,7 @@ def add_photo(work_order_number: str, filename: str | None, raw: bytes, request:
         conn.transaction(),
     ):
         if not queries.add_photo(conn, order["id"], key, name):
-            raise HTTPException(status_code=409, detail="A photo can no longer be added to this request.")
+            raise HTTPException(status_code=409, detail=_NO_MORE_PHOTOS)
         record_audit(
             ANONYMOUS, "complaints.wo_photo", "public_works_orders", str(order["id"]),
             f"Photo added to {order['work_order_number']}", conn=conn,

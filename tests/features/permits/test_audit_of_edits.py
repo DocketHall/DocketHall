@@ -24,6 +24,7 @@ from app.offers import SoldPermit
 from app import stripe_api
 from tests.support.payments import WEBHOOK_SECRET, deliver, event, make_permit, ok, sql, uid
 from tests.support.permits import catch_mail, make_contractor
+from tests.support.questions import agree
 
 
 def summaries(action):
@@ -37,7 +38,7 @@ def actors(action):
 
 
 def edit(client, permit, **body):
-    return ok(client.patch(f"/api/permits/{permit['id']}", json=body))
+    return ok(agree(client, "PATCH", f"/api/permits/{permit['id']}", json=body))
 
 
 @pytest.fixture
@@ -48,7 +49,7 @@ def permit(admin_client, applicant_client):
 @pytest.mark.parametrize("body, what", [
     ({"expires_at": "2099-05-01"}, "Expiration Date -> 1 May 2099"),
     ({"custom_data": {"fence_height": "6 feet"}}, "Custom Fields Updated (fence height)"),
-    ({"planning_data": {"complete_date": "2030-01-02"}}, "Planning Data Updated (complete date)"),
+    ({"planning_data": {"complete_date": "2026-01-02"}}, "Planning Data Updated (complete date)"),
 ])
 def test_an_edit_is_recorded_once_and_only_when_it_changes_something(admin_client, permit, body, what):
     edit(admin_client, permit, **body)
@@ -185,7 +186,7 @@ def test_staff_are_told_only_of_what_really_changed(admin_client, permit, monkey
     def told():
         return [body for to, _, body in mail if to == "permits_updated"]
 
-    form = {"expires_at": "2099-05-01", "custom_data": {"fence_height": "6"}, "planning_data": {"complete_date": "2030-01-02"}}
+    form = {"expires_at": "2099-05-01", "custom_data": {"fence_height": "6"}, "planning_data": {"complete_date": "2026-01-02"}}
     lines = ("Expiration Date: 1 May 2099", "Custom Application Fields updated", "Planning & Zoning Data updated")
     edit(admin_client, permit, **form)
     [first] = told()

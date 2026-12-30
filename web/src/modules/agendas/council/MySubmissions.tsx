@@ -36,6 +36,7 @@ export default function MySubmissions({
   submissions, loaded, loadError, busy, onRetry, uploadSubmissionFiles, showToast, removeFile, onEdit, onDelete,
 }: OwnProps) {
   const [dragRowId, setDragRowId] = useState<number | null>(null);
+  if (loaded && !submissions.length) return <p className="muted">No submissions yet.</p>;
   return (
     <div className="card">
       <h2>My Submissions</h2>
@@ -47,8 +48,6 @@ export default function MySubmissions({
         <tbody>
           {!loaded ? (
             <tr><td colSpan={4} className="muted">{loadError ? <LoadError message={loadError} busy={busy} onRetry={onRetry} /> : <span role="status">Loading…</span>}</td></tr>
-          ) : !submissions.length ? (
-            <tr><td colSpan={4} className="muted">No submissions yet.</td></tr>
           ) : submissions.map(s => (
             <MySubmissionRow
               key={s.id}

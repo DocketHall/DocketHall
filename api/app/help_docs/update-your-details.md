@@ -53,6 +53,13 @@ To change your password:
 3. Enter your **Current password**, then your new password twice.
 4. Select **Update Password**.
 
+If you work for the city, you can ask for a code from your phone each time you sign in:
+
+1. Open [**My Account**](/app/my-account).
+2. Under **Two-Factor Sign-In for Your Account**, select **Set Up Two-Factor Sign-In**.
+3. Scan the picture with an authenticator app. Keep a copy of the key: you need it if you lose your phone.
+4. Enter your **Password** and the **6-digit code**, then select **Turn On Two-Factor Sign-In**.
+
 ## What happens next
 
 Your profile updates. Forms start with your name, email address and phone number. A form that asks for a mailing address starts with yours.

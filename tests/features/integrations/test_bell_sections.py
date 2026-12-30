@@ -33,7 +33,7 @@ STAFF = [
 RESIDENT = [
     ("permits", "Info Needed", "urgent", "P-2 · 2 A St", "Staff requested additional information or revisions.", "#my-permits/2"),
     ("permits", "Payment Due", "urgent", "P-1 · 1 A St", "Approved — fee payment ($50.00) required to issue permit.", "#my-permits/1"),
-    ("permits", "New Message", "standard", "P-1 · 1 A St", "From @inspector: Looks good.", "#my-permits/1"),
+    ("permits", "New Message", "standard", "P-1 · 1 A St", "From City Staff: Looks good.", "#my-permits/1"),
     ("permits", "Issued", "standard", "P-3 · 3 A St", "Your permit has been issued.", "#my-permits/3"),
 ]
 

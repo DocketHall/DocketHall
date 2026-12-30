@@ -23,7 +23,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
 
 from ...file_use import remove_unused_files
-from ...bounded_types import RequiredText
+from ...bounded_types import RequiredText, TypedDay
 from ...ask_first import ask_to_delete, goes_too
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
@@ -36,6 +36,7 @@ from ...mail import send_direct_email, send_notification_email
 from ...paging import Limit, Offset, cut_page
 from ...rows import Conn, returned_row
 from .helpers import get_council_or_staff_user
+from .member_names import account_name
 from .queries import insert_submission, own_submissions, submissions_to_review, update_submission
 from .submission_rules import agendas_open_to_proposals, require_target_agenda_available
 from ...words import counted
@@ -51,7 +52,7 @@ class CouncilSubmissionIn(BaseModel):
     recommended_motion: str = Field(default="", max_length=20000)
     fiscal_impact: str = Field(default="", max_length=500)
     target_agenda_id: int | None = None
-    target_date: date | None = None
+    target_date: TypedDay | None = None
     target_note: str = Field(default="", max_length=1000)
 
 
@@ -62,7 +63,7 @@ class CouncilSubmissionPatch(BaseModel):
     recommended_motion: str | None = Field(default=None, max_length=20000)
     fiscal_impact: str | None = Field(default=None, max_length=500)
     target_agenda_id: int | None = None
-    target_date: date | None = None
+    target_date: TypedDay | None = None
     target_note: str | None = Field(default=None, max_length=1000)
 
 
@@ -119,6 +120,7 @@ def list_council_submissions(
         {
             "id": r["id"],
             "submitted_username": r["submitted_username"],
+            "submitted_name": account_name(r["first_name"], r["last_name"]),
             "title": r["title"],
             "description": r["description"],
             "section": r["section"],

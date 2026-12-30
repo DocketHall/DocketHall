@@ -37,7 +37,6 @@ export default function AgendaListTabs({ tab, setTab, agendaCount, queueOn, queu
       tabs={[
         ['agendas', `Agendas (${agendaCount})`],
         queueOn && ['queue', <><span>{queueLabel}</span>{queueCount > 0 && (<Tag tone="warn">{queueCount}</Tag>)}</>],
-        ['create', '+ New Agenda'],
       ]}
     />
 

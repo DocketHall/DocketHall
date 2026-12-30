@@ -21,6 +21,10 @@
   {"case": "expires in 30 days", "permit": {"status": "issued", "expires_in": 30}, "filters": ["expiring"]},
   {"case": "expires in 31 days", "permit": {"status": "issued", "expires_in": 31}, "filters": []},
   {"case": "expired yesterday", "permit": {"status": "issued", "expires_in": -1}, "filters": ["expiring"]},
-  {"case": "clock started", "permit": {"status": "submitted", "complete_date": "2026-01-05"}, "filters": ["needs_action", "statutory_clock"]},
+  {"case": "has its own deadline", "permit": {"status": "submitted", "decision_days": 60}, "filters": ["needs_action", "statutory_clock"]},
+  {"case": "has the deadline of its type", "permit": {"status": "submitted", "type_days": 60}, "filters": ["needs_action", "statutory_clock"]},
+  {"case": "its own 0 days means no deadline", "permit": {"status": "submitted", "type_days": 60, "decision_days": 0}, "filters": ["needs_action"]},
+  {"case": "complete, with no deadline", "permit": {"status": "submitted", "complete_date": "2026-01-05"}, "filters": ["needs_action"]},
+  {"case": "had a deadline, and is decided", "permit": {"status": "issued", "type_days": 60}, "filters": []},
   {"case": "licence", "permit": {"status": "issued", "kind": "annual_license"}, "filters": ["annual_license"]}
 ]

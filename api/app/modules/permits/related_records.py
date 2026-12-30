@@ -15,7 +15,9 @@
 
 """What hangs off a set of permits, each read in one query and grouped by permit."""
 
+from ...public_names import STAFF_BYLINE, names_for_public
 from ...rows import Conn
+from ...stand_ins import same_person
 from .fees import listed_fee_words
 from .visit_rules import state_words, visit_state
 
@@ -153,6 +155,25 @@ def documents_by_permit(conn: Conn, ids: list[int]) -> dict[int, list[dict]]:
             "is_superseded": bool(d["is_superseded"]),
         })
     return docs_by_permit
+
+
+def without_sign_in_names(conn: Conn, permits: list[dict]) -> None:
+    """Call staff by their names in permits an applicant reads. The applicant's own sign-in name stays: it marks what is theirs."""
+    places = [
+        (permit, row, key)
+        for permit in permits
+        for rows, key in (
+            ([permit], "as_built_approved_by"), (permit["documents"], "uploaded_by"), (permit["messages"], "sender_username"),
+        )
+        for row in rows
+        if row[key] and not same_person(row[key], permit["applicant_username"])
+    ]
+    visits = [visit for permit in permits for visit in permit["inspections"] if visit["inspector"]]
+    names = names_for_public(conn, [row[key] for _, row, key in places] + [visit["inspector"] for visit in visits])
+    for _, row, key in places:
+        row[key] = names.get(row[key].strip().lower(), STAFF_BYLINE)
+    for visit in visits:  # may also be the name of somebody without an account
+        visit["inspector"] = names.get(visit["inspector"].strip().lower(), visit["inspector"])
 
 
 def workflow_steps_by_permit(conn: Conn, ids: list[int], include_internal: bool) -> dict[int, list[dict]]:
@@ -307,12 +328,12 @@ def watchers_by_permit(conn: Conn, ids: list[int]) -> dict[int, list[dict]]:
 
 
 def type_settings_by_id(conn: Conn, type_ids: list[int]) -> dict[int, dict]:
-    """As-built settings for these permit types."""
+    """The as-built settings and the days to decide of these permit types."""
     if not type_ids:
         return {}
     type_meta: dict[int, dict] = {}
     t_meta_rows = conn.execute(
-        "SELECT id, requires_as_built, as_built_requirements_text, as_built_approver_role "
+        "SELECT id, requires_as_built, as_built_requirements_text, as_built_approver_role, decision_days, decision_days_extended "
         "FROM permit_types WHERE id = ANY(%s)",
         (type_ids,),
     ).fetchall()
@@ -321,5 +342,7 @@ def type_settings_by_id(conn: Conn, type_ids: list[int]) -> dict[int, dict]:
             "requires_as_built": bool(tm["requires_as_built"]),
             "as_built_requirements_text": tm["as_built_requirements_text"] or "",
             "as_built_approver_role": tm["as_built_approver_role"] or "city_engineer",
+            "decision_days": tm["decision_days"],
+            "decision_days_extended": tm["decision_days_extended"],
         }
     return type_meta

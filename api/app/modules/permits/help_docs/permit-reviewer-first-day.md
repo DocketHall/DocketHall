@@ -17,15 +17,15 @@ You need the **Review Permits & Manage Permit Catalog** permission. An administr
 
 ## 1. See what is waiting
 
-Open [**Permit Review Queue**](/app/permits-review). The list starts on **Needs City Action**, with the oldest application first. To see only your own work, set **Status** to **Waiting on Me**. A permit in review that nobody is assigned to is also in your Action Items, as Nobody Assigned.
+Open [**Permit Review Queue**](/app/permits-review). The list starts on **Needs City Action**, with the oldest application first. To see only your own work, set **Status** to **Waiting on Me**. **Decide By** shows the last day to decide, for permits that have a deadline. A permit in review that nobody is assigned to is also in your Action Items, as Nobody Assigned.
 
 ## 2. Open an application
 
-Select **Manage**. Read **Overview & Review** first: the property, the applicant, the contractor and the description of the work. Then look through **Documents**. A **Missing documents** line near the top tells you what has not arrived.
+Select **Manage**. Read **Overview & Review** first: the property, the applicant, the contractor and the description of the work. Then look through **Documents**. The **Next step** box near the top lists what is missing.
 
 ## 3. Find the next step
 
-The **Next step** box at the top says what the permit is waiting for and offers the button for it, such as **Approve This Step** or **Ask Applicant for Changes**. Do not select these while you are only practicing.
+The **Next step** box at the top says what the permit is waiting for and offers the button for it, such as **Approve This Step** or **Ask Applicant for Changes**. Below it is everything still in the way, each with a button to where you settle it. Do not select these while you are only practicing.
 
 ## 4. Leave a note
 

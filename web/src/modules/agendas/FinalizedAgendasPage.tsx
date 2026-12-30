@@ -69,7 +69,7 @@ export default function FinalizedAgendasPage({ me, onNavigate }: FinalizedAgenda
   return (
     <section id="section-finalized-agendas">
       <div className="between wraps-head">
-        <h1 className="flush">Finalized Agendas</h1>
+        <h1 className="flush">Published Agendas</h1>
         {onNavigate && proposalsOn && hasPermission(me, 'agendas.submit') && (
           <button type="button" className="btn sm primary" onClick={() => onNavigate('#council')}>
             Propose Agenda Item &rarr;
@@ -81,7 +81,7 @@ export default function FinalizedAgendasPage({ me, onNavigate }: FinalizedAgenda
         <div className="row row-end">
           <div className="field field-md">
             <label htmlFor="finalized-search">Search</label>
-            <SearchForm label="Finalized agendas" resultsId="finalized-results">
+            <SearchForm label="Published agendas" resultsId="finalized-results">
               <input
                 id="finalized-search"
                 maxLength={SEARCH_LENGTH}
@@ -103,8 +103,8 @@ export default function FinalizedAgendasPage({ me, onNavigate }: FinalizedAgenda
             </div>
           )}
         </div>
-        <div id="finalized-results" role="region" tabIndex={0} aria-label="Finalized Agendas" className="scroll-x">
-        <DataTable aria-label="Finalized Agendas">
+        <div id="finalized-results" role="region" tabIndex={0} aria-label="Published Agendas" className="scroll-x">
+        <DataTable aria-label="Published Agendas">
           <thead>
             <tr><th scope="col">Meeting</th><th scope="col">Body</th><th scope="col">Date</th><th scope="col">Time</th><th scope="col">Items</th><th scope="col">Packet &amp; Minutes</th></tr>
           </thead>
@@ -112,7 +112,7 @@ export default function FinalizedAgendasPage({ me, onNavigate }: FinalizedAgenda
             {!loaded ? (
               <tr><td colSpan={6} className="muted">{loadError ? <LoadError message={loadError} busy={loading} onRetry={reload} /> : <span role="status">Loading…</span>}</td></tr>
             ) : !filtered.length ? (
-              <tr><td colSpan={6} className="muted">No finalized agendas match your filter.</td></tr>
+              <tr><td colSpan={6} className="muted">No published agendas match your filter.</td></tr>
             ) : filtered.map(a => (
               <tr key={a.id}>
                 <td>

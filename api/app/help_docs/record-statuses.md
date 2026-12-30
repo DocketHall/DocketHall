@@ -55,7 +55,7 @@ Screen: [**Manage Agendas**](/app/agendas). Categories are set in [**Agenda Pref
 | In-Progress Agendas | Being prepared, not public |
 | Finalized Agendas | Public and locked |
 
-To move an agenda, open it, pick the new choice under **Agenda Category** and press **Save**. Moving it into a Final category publishes it. A later change marks it **Amended**.
+To publish an agenda, open it and select **Publish Agenda** on **Packet & Publish**. That moves it into the first Final category. A city with several draft categories picks one under **Agenda Category** and presses **Save**. A later change marks it **Amended**.
 
 ## Citations and bills
 

@@ -17,28 +17,27 @@
 
 import React from 'react';
 import Tag from '../../../core/Tag.jsx';
-import { api, meansFinalized, formatDate } from '../../../core/api.js';
+import { api, formatDate } from '../../../core/api.js';
 import { InlineEditable } from '../../../core/InlineEditable.jsx';
 import AgendaMoreActions from './AgendaMoreActions.jsx';
-import SelectThenApply from '../../../core/SelectThenApply.jsx';
+import AgendaPdfMenu from './AgendaPdfMenu.jsx';
+import CategorySelect from './CategorySelect.jsx';
+import { isAgendaFinalized } from '../backlog/agendaRules.js';
 import type { ComponentProps, RefObject } from 'react';
-import type { Agenda, AgendaCategory, UpdateAgenda } from '../types.js';
 
-type MenuProps = ComponentProps<typeof AgendaMoreActions>;
+type MenuProps = ComponentProps<typeof AgendaMoreActions> & ComponentProps<typeof AgendaPdfMenu>;
 
 interface OwnProps extends MenuProps {
-  agenda: Agenda;
-  setAgenda: UpdateAgenda;
   headingRef: RefObject<HTMLHeadingElement | null>;
   catNames: string[];
-  configuredCategories: AgendaCategory[];
 }
 
-/** Title, category, the PDF link for this stage and the More Actions menu. */
+/** Title, state, and the two menus: PDFs, and everything else. */
 export default function AgendaDetailHeader({
   me = null, agenda, setAgenda, headingRef, catNames, configuredCategories,
-  activeTab, loadAll, setSaveMsg, runOnce, askConfirm, onNavigate, handleStandalonePdfUpload,
+  loadAll, setSaveMsg, runOnce, askConfirm, onNavigate, handleStandalonePdfUpload,
 }: OwnProps) {
+  const final = isAgendaFinalized(agenda, configuredCategories);
   return (
     <div className="between gap-below">
       <div className="cluster-tight">
@@ -53,44 +52,23 @@ export default function AgendaDetailHeader({
             }))}
           />
         </h1>
-        {agenda.status && (
-          <Tag tone={meansFinalized(agenda.status, configuredCategories) ? 'ok' : 'neutral'}>{agenda.status}</Tag>
-        )}
+        {agenda.cancelled_at ? <Tag tone="danger">Cancelled</Tag> : <Tag tone={final ? 'ok' : 'neutral'}>{final ? 'Published' : 'Draft'}</Tag>}
         {agenda.amended_at && (
           <Tag tone="warn" title={`Amended ${formatDate(agenda.amended_at)}`}>Amended</Tag>
         )}
       </div>
       <div className="actions">
-        <SelectThenApply
-          label="Agenda Category"
-          action="Save"
-          showLabel
-          className="btn fit-width"
-          value={agenda.status || ''}
-          onApply={async (nextStatus: string) => {
-            await runOnce(async () => setAgenda(await api(`/api/agendas/${agenda.id}`, {
-              method: 'PATCH', body: JSON.stringify({ status: nextStatus }),
-            })));
-          }}
-        >
-          <option value="">(No Category)</option>
-          {catNames.map(cn => <option key={cn} value={cn}>{cn}</option>)}
-        </SelectThenApply>
-        {activeTab === 'minutes' ? (
-          <a className="btn primary" href={`/api/agendas/${agenda.id}/minutes.pdf`} target="_blank" rel="noreferrer">View Minutes PDF<span className="sr-only"> (opens in new tab)</span></a>
-        ) : (
-          <a className="btn primary" href={`/api/agendas/${agenda.id}/packet.pdf`} target="_blank" rel="noreferrer">View Packet PDF<span className="sr-only"> (opens in new tab)</span></a>
-        )}
+        <CategorySelect agenda={agenda} final={final} catNames={catNames} configuredCategories={configuredCategories} setAgenda={setAgenda} runOnce={runOnce} />
+        <AgendaPdfMenu me={me} agenda={agenda} loadAll={loadAll} setSaveMsg={setSaveMsg} handleStandalonePdfUpload={handleStandalonePdfUpload} />
         <AgendaMoreActions
           me={me}
           agenda={agenda}
-          activeTab={activeTab}
-          loadAll={loadAll}
+          setAgenda={setAgenda}
+          configuredCategories={configuredCategories}
           setSaveMsg={setSaveMsg}
           runOnce={runOnce}
           askConfirm={askConfirm}
           onNavigate={onNavigate}
-          handleStandalonePdfUpload={handleStandalonePdfUpload}
         />
       </div>
     </div>

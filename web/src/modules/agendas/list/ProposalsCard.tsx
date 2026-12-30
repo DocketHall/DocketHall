@@ -39,8 +39,8 @@ export default function ProposalsCard({ submissions, subsErr, agendas, proposalB
     <div className="card">
       <div className="between wraps-head">
         <div className="icon-row">
-          <h2 className="flush">Council &amp; Staff Proposals</h2>
-          <Tag tone="warn">{submissions.length} pending</Tag>
+          <h2 className="flush">Waiting for a Decision</h2>
+          <Tag tone="warn">{submissions.length}</Tag>
         </div>
         <button type="button" className="btn sm" onClick={() => onNavigate('#agendas/queue/propose')}>
           + Submit Proposal
@@ -49,10 +49,10 @@ export default function ProposalsCard({ submissions, subsErr, agendas, proposalB
       {subsErr ? (
         <LoadError message={subsErr} onRetry={loadSubs} />
       ) : submissions.length === 0 ? (
-        <EmptyState>No pending council or staff proposals.</EmptyState>
+        <EmptyState>No proposals are waiting.</EmptyState>
       ) : (
-        <div role="region" tabIndex={0} aria-label="Council & Staff Proposals" className="scroll-x">
-        <DataTable aria-label="Council & Staff Proposals">
+        <div role="region" tabIndex={0} aria-label="Proposals waiting for a decision" className="scroll-x">
+        <DataTable aria-label="Proposals waiting for a decision">
           <thead>
             <tr><th scope="col">Submitted Item</th><th scope="col">From</th><th scope="col">Requested</th><th scope="col">Assign to Agenda</th><th scope="col">Actions</th></tr>
           </thead>

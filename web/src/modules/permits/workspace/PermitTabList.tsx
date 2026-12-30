@@ -20,8 +20,8 @@ import React from 'react';
 import TabList from '../../../core/TabList.jsx';
 import type { PermitDetail } from '../detailTypes.js';
 
-export default function PermitTabList({ permit, tab, setTab, isManager, inspectionsEnabled }: {
-  permit: PermitDetail; tab: string; setTab: (tab: string) => void; isManager?: boolean; inspectionsEnabled?: boolean;
+export default function PermitTabList({ permit, tab, setTab, isManager, inspectionsEnabled, planningShown }: {
+  permit: PermitDetail; tab: string; setTab: (tab: string) => void; isManager?: boolean; inspectionsEnabled?: boolean; planningShown?: boolean;
 }) {
   const workflow = permit.workflow_steps || [];
   const inspections = permit.inspections || [];
@@ -34,7 +34,7 @@ export default function PermitTabList({ permit, tab, setTab, isManager, inspecti
       onTab={setTab}
       tabs={[
         ['overview', 'Overview & Review'],
-        ['planning', 'Planning & Zoning'],
+        planningShown && ['planning', 'Planning & Zoning'],
         ['fees', `Fees & Escrow (${(permit.fee_entries || []).length})`],
         ['workflow', isManager ? `Workflow & Messages (${workflow.length + messages.length})` : `Status & Messages (${messages.length})`],
         inspectionsEnabled && ['inspections', `Inspections (${inspections.length})`],

@@ -16,8 +16,10 @@
  */
 
 import React from 'react';
+import type { ReactNode } from 'react';
 import AddressPicker from '../../../core/AddressPicker.jsx';
 import Field from '../../../core/Field.jsx';
+import MoreDetails from '../../../core/MoreDetails.jsx';
 import ParcelAutocompleteInput from '../ParcelAutocompleteInput.jsx';
 import type { Me, Parcel, SurveyLookup } from '../detailTypes.js';
 import type { ApplicationForm } from './useApplicationFields.js';
@@ -49,9 +51,15 @@ function ParcelLookup({ form }: { form: ApplicationForm }) {
   );
 }
 
-export default function LocationFields({ form, isReq, labels, isAnnualLicense, showParcel, surveyNotice, me = null }: {
+/** A building and suite are asked for openly only where the city needs one. */
+function UnlessNeeded({ needed, filled, error, children }: { needed: boolean; filled: boolean; error: unknown; children: ReactNode }) {
+  if (needed) return children;
+  return <MoreDetails label="Add a building or suite" open={filled} error={error} fields={['building_name', 'suite_name']}>{children}</MoreDetails>;
+}
+
+export default function LocationFields({ form, isReq, labels, isAnnualLicense, showParcel, surveyNotice, me = null, error }: {
   form: ApplicationForm; isReq: (field: string) => boolean; labels: Labels; isAnnualLicense: boolean; showParcel?: boolean;
-  surveyNotice?: SurveyLookup | null; me?: Me | null;
+  surveyNotice?: SurveyLookup | null; me?: Me | null; error?: unknown;
 }) {
   const {
     propertyAddress, buildingName, suiteName, parcelId,
@@ -74,6 +82,7 @@ export default function LocationFields({ form, isReq, labels, isAnnualLicense, s
         value={propertyAddress}
         onChange={setPropertyAddress}
       />
+      <UnlessNeeded needed={isReq('building_name') || isReq('suite_name')} filled={Boolean(buildingName || suiteName)} error={error}>
       <div className="field-row">
         <Field label={labels.building_name} required={isReq('building_name')}>
           <input id="perm-bldg" name="building_name" maxLength={500} value={buildingName} onChange={(e) => setBuildingName(e.target.value)} />
@@ -82,6 +91,7 @@ export default function LocationFields({ form, isReq, labels, isAnnualLicense, s
           <input id="perm-suite" name="suite_name" maxLength={500} value={suiteName} onChange={(e) => setSuiteName(e.target.value)} />
         </Field>
       </div>
+      </UnlessNeeded>
       {showParcel && (
         <Field label={labels.parcel_id} required={isReq('parcel_id')}>
           <input id="perm-parcel" name="parcel_id" maxLength={500} value={parcelId} onChange={(e) => setParcelId(e.target.value)} />

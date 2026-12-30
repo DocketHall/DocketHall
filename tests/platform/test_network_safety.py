@@ -100,6 +100,7 @@ class NetworkSafetyTests(unittest.TestCase):
         from app.external_search import _is_public_ip
 
         # NAT64 well-known prefix (64:ff9b::127.0.0.1)
+        self.assertFalse(_is_public_ip("fec0::1"))
         self.assertFalse(_is_public_ip("64:ff9b::7f00:1"))
         # 6to4 embedding 127.0.0.1 (2002:7f00:0001::1)
         self.assertFalse(_is_public_ip("2002:7f00:1::1"))

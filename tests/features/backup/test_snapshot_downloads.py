@@ -28,6 +28,12 @@ from tests.support.questions import agree
 URL = "/api/backup/snapshots/download"
 
 
+@pytest.fixture(autouse=True)
+def not_encrypted(admin_client):
+    """Encryption is on until staff turn it off. These tests are about other things."""
+    ok(agree(admin_client, "PUT", "/api/backup/policy", json={"encrypt_archives": False}))
+
+
 def test_a_scheduled_backup_can_be_downloaded(admin_client):
     key = ok(admin_client.post("/api/backup/run-offsite"))["object_key"]
     res = admin_client.get(URL, params={"key": key})
@@ -55,6 +61,7 @@ def test_the_host_downloads_the_backup_of_the_city_it_opened(admin_client, monke
     with another_city(monkeypatch) as (slug, _):
         host = browser(**{"X-Tenant-Slug": slug})
         ok(host.post("/api/login", json=account))
+        ok(agree(host, "PUT", "/api/backup/policy", json={"encrypt_archives": False}))
         ok(host.post("/api/backup/run-offsite"))
         (listed,) = ok(host.get("/api/backup/policy"))["snapshots"]
         assert host.get(URL, params={"key": listed["object_key"]}).status_code == 200

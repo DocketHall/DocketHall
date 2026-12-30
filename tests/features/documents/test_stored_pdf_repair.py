@@ -72,7 +72,7 @@ def test_the_files_of_a_finalized_agenda_stay_as_they_are(admin_client, kind):
     finalize(admin_client, agenda["id"])
     files = stored()
     refused = repair(admin_client, kind, number)
-    assert refused.status_code == 400 and "finalized" in refused.json()["detail"]
+    assert refused.status_code == 400 and "published" in refused.json()["detail"]
     assert stored() == files
 
 

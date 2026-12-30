@@ -16,8 +16,7 @@
  */
 
 import React from 'react';
-import { fetchAllPages } from '../../core/fetchAllPages.js';
-import { dueCount } from './backlog/dueCount.js';
+import { api } from '../../core/api.js';
 
 const AgendasListPage = React.lazy(() => import('./AgendasListPage.jsx'));
 const AgendaDetailPage = React.lazy(() => import('./AgendaDetailPage.jsx'));
@@ -31,9 +30,9 @@ const agendasModule = {
   advancedSections: ['preferences-agenda'],
   featurePages: [[/^(council|agendas\/queue\/propose)$/, 'council_submissions']],
   badges: [{
-    name: 'backlog',
+    name: 'council_submissions',
     permission: 'agendas.manage',
-    count: () => fetchAllPages('/api/agendas/backlog', { firstPageBare: true }).then(dueCount),
+    count: () => api('/api/agendas/council/submissions').then((waiting) => waiting.length),
   }],
   prefNavItems: [
     { section: 'preferences-agenda', label: 'Agenda Preferences', permission: 'agendas.manage' },

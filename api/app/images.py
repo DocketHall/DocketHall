@@ -16,11 +16,10 @@
 """Checks on uploaded pictures, and removing the private details in them."""
 from __future__ import annotations
 
-import io
-
 from fastapi import HTTPException
 
-from .storage.file_types import MAX_IMAGE_DIMENSION, MAX_IMAGE_PIXELS, WEB_PICTURE
+from .picture_process import picture_without_details
+from .storage.file_types import WEB_PICTURE
 
 
 def detect_safe_image_type(data: bytes) -> tuple[str, str] | None:
@@ -38,72 +37,13 @@ def detect_safe_image_type(data: bytes) -> tuple[str, str] | None:
     return None
 
 
-# How each kind of file is written again, by extension.
-_SAVE_AS: dict[str, dict] = {
-    "jpg": {"format": "JPEG", "quality": 90, "optimize": True},
-    "jpeg": {"format": "JPEG", "quality": 90, "optimize": True},
-    "png": {"format": "PNG", "optimize": True},
-    "webp": {"format": "WEBP", "quality": 90},
-    "gif": {"format": "GIF"},
-}
-
-
-def _require_allowed_size(width: int, height: int) -> None:
-    if (
-        width <= 0
-        or height <= 0
-        or width > MAX_IMAGE_DIMENSION
-        or height > MAX_IMAGE_DIMENSION
-        or (width * height) > MAX_IMAGE_PIXELS
-    ):
-        raise ValueError("Image dimensions exceed maximum allowed size")
-
-
-def _written_again(img, ext: str) -> bytes:
-    """The picture without its metadata. Raises ValueError for one that cannot be written again."""
-    # Imported here: slow to load.
-    from PIL import ImageOps
-
-    _require_allowed_size(*img.size)
-    if getattr(img, "is_animated", False):
-        raise ValueError("Animated images are not permitted")
-    transposed = ImageOps.exif_transpose(img)
-    # Pillow writes JPEG and GIF comments back out from here unless they are removed.
-    transposed.info.pop("comment", None)
-    out = io.BytesIO()
-    options = _SAVE_AS.get(ext.lower().lstrip("."))
-    if options is None:
-        raise ValueError("Unsupported image format")
-    if options["format"] == "JPEG" and transposed.mode not in ("RGB", "L"):
-        transposed = transposed.convert("RGB")
-    transposed.save(out, **options)
-    stripped = out.getvalue()
-    if not stripped:
-        raise ValueError("Failed to re-encode uploaded image")
-    return stripped
-
-
 def strip_image_metadata(raw: bytes, ext: str, *, strict: bool = False) -> bytes:
-    """Strip EXIF/GPS/camera metadata and embedded comments from uploaded images while preserving orientation."""
-
+    """The picture without camera, place and comments. With ``strict``, raises ValueError for one that cannot be cleaned."""
     try:
-        # Imported here: slow to load.
-        from PIL import Image
-    except ImportError:
-        if strict:
-            raise ValueError("Image sanitization library unavailable") from None
-        return raw
-    Image.MAX_IMAGE_PIXELS = MAX_IMAGE_PIXELS
-    try:
-        with Image.open(io.BytesIO(raw)) as img:
-            return _written_again(img, ext)
+        return picture_without_details(raw, ext)
     except ValueError:
         if strict:
             raise
-        return raw
-    except Exception as exc:
-        if strict:
-            raise ValueError("Invalid or unsupported image file") from exc
         return raw
 
 

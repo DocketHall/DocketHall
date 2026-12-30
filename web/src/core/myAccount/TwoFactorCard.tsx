@@ -16,13 +16,20 @@
  */
 
 import React, { useState } from 'react';
-import Field from '../../core/Field.jsx';
-import Tag from '../../core/Tag.jsx';
-import BusyButton from '../../core/BusyButton.jsx';
-import { api } from '../../core/api.js';
-import { useToast } from '../../core/toast.jsx';
-import { useViewFocus } from '../../core/useViewFocus.js';
-import type { TotpSetup } from './types.js';
+import Field from '../Field.jsx';
+import Tag from '../Tag.jsx';
+import BusyButton from '../BusyButton.jsx';
+import { api } from '../api.js';
+import { useToast } from '../toast.jsx';
+import { useViewFocus } from '../useViewFocus.js';
+
+/** `POST /api/auth/totp/setup`. */
+interface TotpSetup {
+  secret: string;
+  otpauth_uri: string;
+  /** "" when the code cannot be drawn. */
+  qr_svg: string;
+}
 
 interface TwoFactorCardProps {
   enabled: boolean;
@@ -30,7 +37,7 @@ interface TwoFactorCardProps {
   onChanged: () => Promise<void>;
 }
 
-/** Turn two-factor sign-in on or off for the signed-in administrator. */
+/** Turn two-factor sign-in on or off for the signed-in member of staff. */
 export default function TwoFactorCard({ enabled, loaded, onChanged }: TwoFactorCardProps) {
   const [setup, setSetup] = useState<TotpSetup | null>(null);
   const [password, setPassword] = useState('');

@@ -191,3 +191,9 @@ def test_when_an_application_was_sent_in_has_one_owner():
     """The page and the PDF showed when the draft was begun."""
     assert files_with(APP, r"action = 'Submitted'") == {"modules/permits/loading.py"}, "Use loading.SUBMITTED_AT"
     assert files_with(PERMITS, r"""["']Submitted( At)?["'],.*created_at""") == set()
+
+
+def test_the_deadline_to_decide_is_worked_out_in_one_place():
+    owner = {"decision_deadline.py"}
+    assert files_with(PERMITS, r"timedelta\(days=days\)|def compute_statutory_clock") == owner
+    assert files_with(PERMITS, r"compute_statutory_clock\(") <= owner | {"loading.py", "operational_report.py"}

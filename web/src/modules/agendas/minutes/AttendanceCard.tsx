@@ -22,34 +22,39 @@ import FormError from '../../../core/FormError.jsx';
 import type { FormEvent } from 'react';
 import type { FieldValues } from '../../../core/formFields.js';
 import type { Agenda, FormMessage } from '../types.js';
+import MinutesTools from './MinutesTools.jsx';
+import { everyonePresent } from '../rollCall.js';
+import type useAutosave from './useAutosave.js';
 import type useMinutesPdf from './useMinutesPdf.js';
 import type useOrdinanceHistory from './useOrdinanceHistory.js';
 import type useSendForApproval from './useSendForApproval.js';
-import { FileButton } from '../../../core/FileInput.jsx';
 
 interface AttendanceCardProps {
   agenda: Agenda;
-  values: Pick<Agenda, 'minutes_attendance' | 'minutes_notes' | 'minutes_status'>;
+  values: Pick<Agenda, 'minutes_attendance' | 'minutes_notes'>;
   setValues: (patch: FieldValues) => void;
   msg: FormMessage;
   savingMeta: boolean;
   generating: boolean;
   handleMetaSave: (e: FormEvent) => void;
   handleGenerateDraft: () => void;
+  onBlur: ReturnType<typeof useAutosave>['onBlur'];
+  setStatus: (status: string) => void;
+  /** The names on the roster of the board. */
+  members: string[];
   approval: ReturnType<typeof useSendForApproval>;
   history: ReturnType<typeof useOrdinanceHistory>;
   pdf: ReturnType<typeof useMinutesPdf>;
   onNavigate?: (hash: string) => void;
 }
 
-/** Attendance, general notes and approval status, with the actions on the whole minutes. */
+/** Attendance, general notes and approval, with the actions on the whole minutes. */
 export default function AttendanceCard({
-  agenda, values, setValues, msg, savingMeta, generating, handleMetaSave, handleGenerateDraft,
+  agenda, values, setValues, msg, savingMeta, generating, handleMetaSave, handleGenerateDraft, onBlur, setStatus, members,
   approval, history, pdf, onNavigate,
 }: AttendanceCardProps) {
+  const approved = agenda.minutes_status === 'approved';
   const { openSendForApprovalModal, sentTargetInfo } = approval;
-  const { showOrdinances, toggleOrdinances } = history;
-  const { uploadingMinutes, handleUploadMinutesPdf, handleRevertMinutesPdf } = pdf;
   return (
     <div className="card">
       <div className="between gap-below">
@@ -61,20 +66,20 @@ export default function AttendanceCard({
             </Tag>
           )}
           <Tag tone={agenda.minutes_status === 'approved' ? 'ok' : 'warn'}>
-            {agenda.minutes_status === 'approved' ? 'Approved Minutes' : 'Draft (PDF Watermarked)'}
+            {agenda.minutes_status === 'approved' ? 'Approved Minutes' : 'Draft'}
           </Tag>
         </div>
       </div>
-      <form onSubmit={handleMetaSave}>
-        <div className="field gap-below excerpt">
-          <label htmlFor="minutes-status">Minutes Approval Status</label>
-          <select id="minutes-status" value={values.minutes_status} onChange={(e) => setValues({ minutes_status: e.target.value })}>
-            <option value="draft">Draft (adds diagonal DRAFT watermark to PDF)</option>
-            <option value="approved">Approved (final public minutes, no watermark)</option>
-          </select>
-        </div>
+      <form onSubmit={handleMetaSave} onBlur={onBlur}>
+        {!approved && <p className="muted small-text flush-top">Draft minutes save as you go. Only staff and council members can see them.</p>}
         <div className="field gap-below">
           <label htmlFor="minutes-attendance">Attendance / Roll Call</label>
+          {members.length > 0 && !values.minutes_attendance.trim() && (
+            <div className="gap-below-sm">
+              <button type="button" className="btn sm" onClick={() => setValues({ minutes_attendance: everyonePresent(members) })}>Everyone Present</button>
+              <span className="muted small-text gap-left">Then move anyone who was away to &ldquo;Absent&rdquo;.</span>
+            </div>
+          )}
           <textarea id="minutes-attendance" rows={2} placeholder="Present: Mayor, Councilmembers... Absent: ..." value={values.minutes_attendance} onChange={(e) => setValues({ minutes_attendance: e.target.value })} />
         </div>
         <div className="field gap-below">
@@ -89,30 +94,9 @@ export default function AttendanceCard({
           <button type="button" className="btn sm" onClick={openSendForApprovalModal}>
             Send to Agenda for Approval
           </button>
-          <button type="button" className="btn sm" aria-expanded={showOrdinances} onClick={toggleOrdinances}>
-            {showOrdinances ? 'Hide Ordinance History' : 'Ordinance Passage History'}
-          </button>
-          <FileButton
-            kind="agenda_pdf"
-            busy={uploadingMinutes}
-            onChange={async (e) => {
-              const file = e.target.files?.[0];
-              e.target.value = '';
-              await handleUploadMinutesPdf(file);
-            }}
-          >
-            {uploadingMinutes ? 'Uploading…' : (agenda.has_uploaded_minutes ? 'Replace Pre-Made Minutes PDF' : 'Upload Pre-Made Minutes PDF')}
-          </FileButton>
-          {agenda.has_uploaded_minutes && (
-            <BusyButton
-              type="button"
-              className="btn sm danger"
-              busy={uploadingMinutes}
-              onClick={handleRevertMinutesPdf}
-            >
-              Revert to Generated Minutes ({agenda.uploaded_minutes_name || 'PDF'})
-            </BusyButton>
-          )}
+          {approved
+            ? <BusyButton type="button" className="btn sm" busy={savingMeta} onClick={() => setStatus('draft')}>Back to Draft</BusyButton>
+            : <BusyButton type="button" className="btn sm" busy={savingMeta} onClick={() => setStatus('approved')}>Approve Minutes</BusyButton>}
           {msg.text && !msg.isError && (
             <span className="ok-msg flush">
               {msg.text}
@@ -134,9 +118,10 @@ export default function AttendanceCard({
             </span>
           )}
         </div>
+        <MinutesTools agenda={agenda} history={history} pdf={pdf} />
         <FormError
           error={msg.isError ? (msg.error || msg.text) : null}
-          fields={{ minutes_status: 'minutes-status', minutes_attendance: 'minutes-attendance', minutes_notes: 'minutes-notes' }}
+          fields={{ minutes_attendance: 'minutes-attendance', minutes_notes: 'minutes-notes' }}
         />
       </form>
     </div>

@@ -118,3 +118,8 @@ def take_oidc_state(conn: Conn, state: str, ttl_seconds: int) -> Row | None:
         "RETURNING nonce, verifier, next_url",
         (state, ttl_seconds),
     ).fetchone()
+
+
+def has_two_factor(conn: Conn, user_id: int) -> bool:
+    row = conn.execute("SELECT totp_enabled FROM users WHERE id = %s", (user_id,)).fetchone()
+    return bool(row and row["totp_enabled"])

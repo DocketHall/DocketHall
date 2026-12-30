@@ -84,7 +84,7 @@ describe('policies and restore', () => {
   });
 
   it('saves an archive password only when it is typed the same way twice', async () => {
-    serve({ '/api/backup/policy': { policy, snapshots: [] } });
+    serve({ '/api/backup/policy': { policy: { ...policy, encrypt_archives: false }, snapshots: [] } });
     render(<BackupRestorePage reminderDays={0} />);
     fireEvent.click(screen.getByRole('tab', { name: /Offsite/ }));
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Encrypt Offsite Backups' }));

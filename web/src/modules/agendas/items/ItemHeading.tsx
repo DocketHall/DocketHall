@@ -20,6 +20,7 @@ import Tag from '../../../core/Tag.jsx';
 import { api } from '../../../core/api.js';
 import { InlineEditable } from '../../../core/InlineEditable.jsx';
 import { isAgendaFinalized } from '../backlog/agendaRules.js';
+import MoreDetails from '../MoreDetails.jsx';
 import { announce } from '../../../core/announce.js';
 import BusyButton from '../../../core/BusyButton.jsx';
 import { holdFocus } from '../../../core/holdFocus.js';
@@ -44,6 +45,8 @@ const DETAILS = [
   { field: 'fiscal_impact', label: 'Fiscal impact' },
 ] as const;
 
+const inList = (words: string[]) => (words.length > 1 ? `${words.slice(0, -1).join(', ')} or ${words.at(-1)}` : words[0]);
+
 /** Reorder controls and the inline-editable text of an agenda item. */
 export default function ItemHeading({
   agenda, item, docs, collapsed, onToggleCollapse, onAgendaUpdated, cardRef, dragItemRef,
@@ -52,6 +55,20 @@ export default function ItemHeading({
   const save = (field: string) => async (next: string, was: string) => onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}`, {
     method: 'PATCH', body: JSON.stringify({ [field]: next }), opened: { [field]: was },
   }));
+
+  const missing = DETAILS.filter(({ field }) => !item[field]);
+  const showsTimestamp = Boolean(item.video_timestamp || agenda.media_url);
+  const detail = ({ field, label }: typeof DETAILS[number]) => (
+    <div key={field} className="muted help-text icon-row">
+      <span>{label}:</span>
+      <InlineEditable
+        value={item[field]}
+        title={`Click to edit ${label.toLowerCase()} for ${item.title}`}
+        placeholder="Not given"
+        onSave={save(field)}
+      />
+    </div>
+  );
 
   return (
     <div className="align-top inline-group shrinkable">
@@ -162,17 +179,8 @@ export default function ItemHeading({
               title={`Click to edit summary or notes for ${item.title}`}
               onSave={save('description')}
             />
-            {DETAILS.map(({ field, label }) => (
-              <div key={field} className="muted help-text icon-row">
-                <span>{label}:</span>
-                <InlineEditable
-                  value={item[field]}
-                  title={`Click to edit ${label.toLowerCase()} for ${item.title}`}
-                  placeholder="Not given"
-                  onSave={save(field)}
-                />
-              </div>
-            ))}
+            {DETAILS.filter(({ field }) => item[field]).map(detail)}
+            {showsTimestamp && (
             <div className="muted small-text gap-above-sm icon-row">
               <span>Video timestamp:</span>
               <InlineEditable
@@ -182,6 +190,12 @@ export default function ItemHeading({
                 onSave={save('video_timestamp')}
               />
             </div>
+            )}
+            {missing.length > 0 && (
+              <MoreDetails label={<>Add {inList(missing.map((d) => d.label.toLowerCase()))}<span className="sr-only"> for {item.title}</span></>}>
+                {missing.map(detail)}
+              </MoreDetails>
+            )}
             {!item.section && !final && (
               <InlineEditable
                 as="div"

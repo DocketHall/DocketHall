@@ -56,7 +56,7 @@ _DEFAULT_BACKUP_POLICY = {
     "s3_prefix": "backups/",
     "s3_access_key": "",
     "s3_secure": True,
-    "encrypt_archives": False,
+    "encrypt_archives": True,
     "retain_backups_count": 30,
     "retention_enabled": False,
     "retention_complaints_years": 0,
@@ -77,8 +77,9 @@ def load_backup_policy(conn: Conn) -> tuple[dict, str]:
     if row:
         cfg["enabled"] = bool(row["enabled"])
         secret = decrypt_secret((row["api_key"] or "").strip())
-        if isinstance(row["config"], dict):
-            cfg.update(row["config"])
+        saved = row["config"] if isinstance(row["config"], dict) else {}
+        # Settings from before copies could be encrypted: they go on as they were, rather than fail for want of a password.
+        cfg |= {"encrypt_archives": False, **saved}
     cfg["has_s3_secret"] = bool(secret)
     return cfg, secret
 
@@ -162,7 +163,7 @@ class BackupPolicyIn(BaseModel):
     s3_access_key: str = Field("", max_length=256)
     s3_secret_key: str | None = Field(None, max_length=512)
     s3_secure: bool = True
-    encrypt_archives: bool = False
+    encrypt_archives: bool = True
     archive_password: str | None = Field(None, max_length=256)
     retain_backups_count: int = Field(default=30, ge=1, le=3650)
     retention_enabled: bool = False
@@ -279,8 +280,9 @@ def update_backup_policy(
     with pool.connection() as conn:
         cur_cfg, cur_secret = load_backup_policy(conn)
         archive_password = encrypt_secret(new_password) or cur_cfg.get("archive_password") or ""
-        if body.encrypt_archives and not archive_password:
-            raise HTTPException(status_code=400, detail="Enter an archive password to encrypt offsite backups")
+        # Other settings, such as how long records are kept, can be saved before anyone has chosen a password.
+        if body.encrypt_archives and not archive_password and (body.enabled or "encrypt_archives" in sent):
+            raise HTTPException(status_code=400, detail="Enter an archive password to encrypt offsite backups, or turn encryption off")
         next_secret = body.s3_secret_key.strip() if body.s3_secret_key is not None and body.s3_secret_key.strip() else cur_secret
         next_cfg = {
             **cur_cfg,
@@ -374,7 +376,7 @@ def _required_archive_password(cfg: dict, actor_username: str) -> str:
     if not archive_password:
         # A restore leaves passwords out. Uploading a readable archive instead would go unnoticed.
         _refuse_offsite_backup(
-            actor_username, "Offsite backups are set to be encrypted, but no archive password is saved. Enter it again."
+            actor_username, "Offsite backups are set to be encrypted, but no archive password is saved. Enter it, or turn encryption off."
         )
     return archive_password
 

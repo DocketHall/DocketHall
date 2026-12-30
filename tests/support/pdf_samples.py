@@ -59,7 +59,7 @@ def permit_papers(admin, applicant) -> dict[str, bytes]:
     found["certificate_of_occupancy_without_passing.pdf"] = _pdf(applicant, url)
 
     heard = make_permit(admin, applicant)
-    ok(admin.patch(f"/api/permits/{heard['id']}", json={"planning_data": {
+    ok(agree(admin, "PATCH", f"/api/permits/{heard['id']}", json={"planning_data": {
         "public_hearing_date": "2099-01-12", "hearing_time": "18:30", "hearing_place": "Council Chambers\n1 Town Sq",
         "hearing_comments_to": "planning@oakridge.example", "abutting_owners": [
             {"name": "Pat Neighbor", "address": "12 Elm St", "parcel_id": "P-12"},

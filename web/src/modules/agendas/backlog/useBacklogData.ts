@@ -21,11 +21,10 @@ import { useLoad } from '../../../core/useLoad.js';
 import { api } from '../../../core/api.js';
 import { fetchAllPages } from '../../../core/fetchAllPages.js';
 import { isAgendaFinalized } from './agendaRules.js';
-import { dueCount } from './dueCount.js';
 import type { AgendaSummary, BacklogItem } from '../types.js';
 
 /** The backlog with the agendas, bodies and sections it offers, refreshed after AI actions. */
-export default function useBacklogData(onBadge?: (name: string, count: number) => void) {
+export default function useBacklogData() {
   const [items, setItems] = useState<BacklogItem[]>([]);
   const [agendas, setAgendas] = useState<AgendaSummary[]>([]);
   const [bodies, setBodies] = useState<string[]>([]);
@@ -40,13 +39,12 @@ export default function useBacklogData(onBadge?: (name: string, count: number) =
     ]);
     const list = Array.isArray(bl) ? bl : [];
     setItems(list);
-    onBadge?.('backlog', dueCount(list));
     const cats = Array.isArray(prefs.categories) ? prefs.categories : [];
     setAgendas((Array.isArray(ags) ? ags : []).filter((a: AgendaSummary) => !isAgendaFinalized(a, cats)));
     setBodies(Array.isArray(prefs.bodies) ? prefs.bodies : []);
     setSections(Array.isArray(prefs.sections) ? prefs.sections : []);
     setLoaded(true);
-  }, [onBadge]);
+  }, []);
 
   const { loading, loadError, reload } = useLoad(loadAll, 'The backlog could not be loaded.');
   useAssistantChanges(loadAll);

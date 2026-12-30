@@ -29,6 +29,7 @@ from ...db import pool
 from ...field_errors import REQUIRED, field_error, require_contact
 from ...lookup_guard import NumberGuard
 from ...money import parse_fee_cents
+from ...payable import is_verified_owner
 from ...public_limits import visitor_key
 from ...rows import Conn, Row
 from ...words import in_sentence
@@ -166,7 +167,7 @@ def _status_for_newcomer(conn: Conn, program: Row) -> str:
 
 def _identify(request: Request, email: str) -> _Sender:
     user = current_user(request) or {}
-    verified = bool(email and user.get("email_verified") and (user.get("email") or "").strip().lower() == email.lower())
+    verified = is_verified_owner(user, email)
     is_staff = has_permission(user, "calendar.manage")
     return _Sender(verified, is_staff, "" if verified or is_staff else visitor_key(request))
 
