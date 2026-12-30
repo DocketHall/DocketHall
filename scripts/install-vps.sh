@@ -120,6 +120,16 @@ if ! [[ "$CIVICDESK_PORT" =~ ^[0-9]+$ ]] || [ "$CIVICDESK_PORT" -lt 1024 ] || [ 
   exit 1
 fi
 
+if [ "$CIVICDESK_REGISTRY" = "ghcr.io/dockethall/" ] && [ "$CIVICDESK_PULL_ONLY" = "true" ]; then
+  case "$(uname -m)" in
+    x86_64|amd64) ;;
+    *)
+      echo "ERROR: The published images are for Intel and AMD servers (x86-64) only; this one is $(uname -m). Nothing was installed." >&2
+      exit 1
+      ;;
+  esac
+fi
+
 # >>> release verification: install-vps.sh carries an identical copy (it runs before any checkout can be trusted)
 # The one key that signs DocketHall releases: scripts/release-signing-key.asc.
 RELEASE_KEY_FINGERPRINT=F920545F4D322CD95D01A0E766BE10D892319828
@@ -638,7 +648,7 @@ cat >/etc/cron.d/civicdesk <<EOF
 SHELL=/bin/bash
 PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin
 15 2 * * * root set -a && source /etc/civicdesk/backup.env && set +a && ${INSTALL_DIR}/scripts/backup-all.sh >> /var/log/civicdesk/backup.log 2>&1
-*/5 * * * * root HEALTH_URL=http://127.0.0.1:${CIVICDESK_PORT}/api/health ${INSTALL_DIR}/scripts/health-check.sh >/dev/null 2>&1 || echo "\$(date -u) HEALTH CHECK FAILED" >> /var/log/civicdesk/health.log
+*/5 * * * * root HEALTH_URL=http://127.0.0.1:${CIVICDESK_PORT}/api/health ${INSTALL_DIR}/scripts/health-check.sh >/dev/null 2>>/var/log/civicdesk/health.log || echo "\$(date -u) HEALTH CHECK FAILED" >> /var/log/civicdesk/health.log
 EOF
 chmod 644 /etc/cron.d/civicdesk
 

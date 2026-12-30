@@ -325,13 +325,18 @@ DEPLOY_FLAGS=()
 if docker stack deploy --help 2>&1 | grep -q -- '--detach'; then
   DEPLOY_FLAGS+=(--detach=true)
 fi
+service_spec() { docker service inspect --format '{{json .Spec.TaskTemplate}}' "${STACK_NAME}_$1" 2>/dev/null || true; }
+UPDATE_SVCS="api worker web"
+for svc in $UPDATE_SVCS; do printf -v "BEFORE_${svc}" '%s' "$(service_spec "$svc")"; done
 docker stack deploy "${DEPLOY_FLAGS[@]}" "${STACK_FILES[@]}" "$STACK_NAME"
 
-# Force services onto freshly built/pulled images
+# A freshly built image can have the name of the running one, so "stack deploy" sees no change: force those services.
+# Never update a service twice: Docker remembers one earlier version, and could then only roll back to this new one.
 # shellcheck disable=SC2034  # read below through ${!IMAGE_VAR}
 IMAGE_worker="$IMAGE_api"
-UPDATE_SVCS="api worker web"
 for svc in $UPDATE_SVCS; do
+  BEFORE_VAR="BEFORE_${svc}"
+  if [ -n "${!BEFORE_VAR}" ] && [ "${!BEFORE_VAR}" != "$(service_spec "$svc")" ]; then continue; fi
   IMAGE_VAR="IMAGE_${svc}"
   docker service update --detach=true --force --quiet \
     --image "${!IMAGE_VAR}" \

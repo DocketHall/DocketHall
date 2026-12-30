@@ -8,7 +8,7 @@ DocketHall runs on any Linux VPS or Docker host. Choose either the **Turnkey VPS
 
 ## Option 1: Turnkey Ubuntu / Debian VPS (Recommended for Production)
 
-On a fresh Ubuntu 22.04/24.04 or Debian 12 server with DNS pointed at the server, download a [release](https://github.com/DocketHall/DocketHall/tags), check that it was signed with the DocketHall release key, and run its installer:
+On a fresh Ubuntu 22.04/24.04 or Debian 12 server with an Intel or AMD processor (x86-64) and DNS pointed at the server, download a [release](https://github.com/DocketHall/DocketHall/tags), check that it was signed with the DocketHall release key, and run its installer:
 
 ```bash
 VERSION=vX.Y.Z   # the newest release
@@ -35,9 +35,40 @@ Settings are saved in `/etc/civicdesk/upgrade.env` (and `/etc/civicdesk/stacks/<
 
 The nightly job (`scripts/backup-all.sh`) fails when it cannot include a city's documents, for example when the service that stores them is not running; the reason is in `/var/log/civicdesk/backup.log`. It cannot copy documents from an external S3 provider. Back them up with the provider, then add `BACKUP_DOCUMENTS_ELSEWHERE=true` to `/etc/civicdesk/backup.env`; the job then backs up the database alone and says so.
 
+Backups made with restic are kept for `BACKUP_RETENTION_DAYS` days, one a day, and all of the last 7 days.
+
+The encryption key in `/etc/civicdesk/secrets_encryption_key.key` opens two-factor settings and saved passwords. Backups made with restic or `BACKUP_GPG_PASSPHRASE_FILE` hold it. A plain snapshot does not: keep a copy of the key somewhere else.
+
+### Restoring a server backup
+
+On the same server, or on a new one after [installing DocketHall](#option-1-turnkey-ubuntu--debian-vps-recommended-for-production) there. Install the version the backup was made with, or a newer one, with the same `STORAGE_BACKEND`:
+
+```bash
+cd /opt/civicdesk
+export RESTIC_REPOSITORY=... RESTIC_PASSWORD=...     # as on the old server; not needed if /etc/civicdesk/backup.env has them
+sudo -E restic snapshots                             # to choose one
+sudo -E ./scripts/restore-server.sh latest           # or the ID of a snapshot
+```
+
+For a snapshot folder, give its path instead, with `BACKUP_GPG_PASSPHRASE_FILE` if it is encrypted. If the backup does not hold the encryption key, add `--key FILE` with the key of the old server, or `--keep-key` on the server that made the backup. For another city, set `STACK_NAME`.
+
+The script unpacks and checks the backup while the site keeps running, then asks before it replaces the database, the documents and the encryption key. The site is off for that last part, usually under a minute. If something is wrong with the backup, nothing is changed. Afterwards sign in and open a few records and files.
+
+Do this once on a spare server before you need it.
+
+### Knowing that the site is down
+
+A server set up by the installer runs `scripts/health-check.sh` every five minutes: containers, database, document storage and disk space. Failures are written to `/var/log/civicdesk/health.log` and nobody is told. To be told, create a check at a monitoring service that alerts you when an expected call stays away, and save its address:
+
+```bash
+echo 'HEALTH_PING_URL=https://monitoring.example.com/ping/your-check' | sudo tee /etc/civicdesk/health.env
+```
+
+The script calls it whenever everything is well, so you also hear about it when the whole server is down. It looks at the server's first city only.
+
 ### In-app upgrades
 
-The host updater installs only code signed with the DocketHall release key (`F920545F4D322CD95D01A0E766BE10D892319828`): the tip of `main` when that commit is signed, otherwise the newest signed `vX.Y.Z` release tag that is newer than the installed version. If neither exists, the upgrade is refused and the site keeps running as it is. The update is reported as successful only after Docker has put the new containers of every stack into service. Details are in `/var/log/civicdesk/upgrade.log`.
+The host updater installs only code signed with the DocketHall release key (`F920545F4D322CD95D01A0E766BE10D892319828`): the tip of `main` when that commit is signed, otherwise the newest signed `vX.Y.Z` release tag that is newer than the installed version. If neither exists, the upgrade is refused and the site keeps running as it is. The update is reported as successful only after Docker has put the new containers of every stack into service. If the new version does not start, the previous one is put back. Details are in `/var/log/civicdesk/upgrade.log`.
 
 `CIVICDESK_VERIFY_GIT_SIG=false` makes the installer accept unsigned code from `main`. It applies to that run only and is not saved, so later upgrades install signed releases again. Earlier installers did save it. If `/etc/civicdesk/upgrade.env` contains it, every upgrade installs unsigned code, and the installer and the upgrade log warn about that. The installer does not change the setting by itself: once a signed release is available, run it with `CIVICDESK_VERIFY_GIT_SIG=true`, or remove the line.
 
@@ -300,8 +331,9 @@ as a file instead, by naming it in the same variable with `_FILE` added.
 
 The API creates a restricted login, `dockethall_app`, each time it starts, gives it ownership of the
 application's tables and works as that login. The `civicdesk` login remains the administrator for
-backups and restores (`pg_dump -U civicdesk`, `psql -U civicdesk`). After restoring a dump, restart the
-API so that the restored tables are handed over.
+backups and restores (`pg_dump -U civicdesk`, `psql -U civicdesk`). To restore a server backup, use
+[`scripts/restore-server.sh`](#restoring-a-server-backup). After restoring a dump by hand, restart the API so that
+the restored tables are handed over.
 
 ### Microsoft 365 sign-in
 

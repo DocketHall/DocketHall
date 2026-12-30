@@ -242,8 +242,9 @@ services:
   # ----------------------------------------------------------------- seaweedfs
   seaweedfs:
     image: chrislusf/seaweedfs:3.79@sha256:21425305e04b355904ef350ff75a4e81b8afc5124f63e0485b946164b58562d3
+    # Preallocating would reserve 1 GB for each of 14 files before the first document is stored.
     # S3 (:8333) requires IAM auth via Swarm secret; reachable only on internal backend network.
-    command: "server -dir=/data -s3 -s3.port=8333 -s3.config=/run/secrets/seaweedfs_s3_config -filer -filer.port=8888 -filer.exposeDirectoryData=false -master.volumeSizeLimitMB=1024"
+    command: "server -dir=/data -s3 -s3.port=8333 -s3.config=/run/secrets/seaweedfs_s3_config -filer -filer.port=8888 -filer.exposeDirectoryData=false -master.volumeSizeLimitMB=1024 -master.volumePreallocate=false"
     secrets:
       - seaweedfs_s3_config
     volumes:
