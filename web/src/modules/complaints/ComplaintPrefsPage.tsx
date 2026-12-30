@@ -50,8 +50,6 @@ const COMPLAINT_NOTIFICATION_EVENTS = [
 ];
 
 interface ComplaintSettings {
-  code_citation: string;
-  privacy_statute: string;
   max_compliance_days: number;
   hearing_body: string;
   hearing_request_days: number;
@@ -60,8 +58,6 @@ interface ComplaintSettings {
 }
 
 const settingsToForm = (s: ComplaintSettings) => ({
-  code_citation: s.code_citation || '',
-  privacy_statute: s.privacy_statute || '',
   max_compliance_days: String(s.max_compliance_days ?? 60),
   hearing_body: s.hearing_body || '',
   hearing_request_days: String(s.hearing_request_days ?? 10),
@@ -132,31 +128,13 @@ export default function ComplaintPrefsPage() {
       <div className="card">
         <h2 className="flush-top">Ordinance &amp; Enforcement Settings</h2>
         <p className="muted flush-top">
-          Customize optional local code/statute citations, Notice of Violation compliance window and hearing terms, and ordinance categories.
+          Customize the Notice of Violation compliance window and hearing terms, and ordinance categories.
         </p>
         {loadError && <LoadError message={loadError} onRetry={load} />}
         {!edit && !loadError && <LoadingSkeleton variant="table" label="Loading settings…" />}
         {edit && (
         <form onSubmit={handleSaveSettings}>
           <div className="row gap-below">
-            <div className="field field-md">
-              <label htmlFor="cp-code-citation">Local Code Citation (optional)</label>
-              <input
-                id="cp-code-citation"
-                placeholder="e.g. City Code Chapter 10"
-                value={edit.form.code_citation}
-                onChange={setField('code_citation')}
-              />
-            </div>
-            <div className="field field-md">
-              <label htmlFor="cp-privacy-statute">Public-Records Privacy Citation (optional)</label>
-              <input
-                id="cp-privacy-statute"
-                placeholder="e.g. applicable state public-records law"
-                value={edit.form.privacy_statute}
-                onChange={setField('privacy_statute')}
-              />
-            </div>
             <Field label="Max NOV Compliance Days (0 = none)" className="input-sm" required>
               <input
                 id="cp-max-days"
@@ -213,7 +191,7 @@ export default function ComplaintPrefsPage() {
               onChange={setField('ordinance_presets')}
             />
           </div>
-          <FormError error={saveErr} fields={{ code_citation: 'cp-code-citation', privacy_statute: 'cp-privacy-statute', max_compliance_days: 'cp-max-days', hearing_body: 'cp-hearing-body', hearing_request_days: 'cp-hearing-days', hearing_instructions: 'cp-hearing-how', ordinance_presets: 'cp-presets' }} />
+          <FormError error={saveErr} fields={{ max_compliance_days: 'cp-max-days', hearing_body: 'cp-hearing-body', hearing_request_days: 'cp-hearing-days', hearing_instructions: 'cp-hearing-how', ordinance_presets: 'cp-presets' }} />
           <BusyButton type="submit" className="btn primary" busy={saving}>
             {saving ? 'Saving…' : 'Save Complaint Settings'}
           </BusyButton>

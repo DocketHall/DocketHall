@@ -274,3 +274,25 @@ def test_other_paid_bills_are_not_waived_by_a_decision(admin_client, bill_type, 
         ok(admin_client.patch(url, json={"dispute_status": "contested"}))
     ok(admin_client.post(f"{url}/record-payment", json={"payment_amount": "100"}))
     assert admin_client.patch(url, json={"dispute_status": "dismissed", "payment_status": "waived"}).status_code == 409
+
+
+@pytest.mark.parametrize("decision", ["dismissed", "waived"])
+def test_reopening_a_dropped_citation_clears_the_decision(admin_client, anon_client, decision):
+    bill = make_bill(admin_client, due_date="2099-01-05")
+    url, ref = f"/api/payments/bills/{bill['id']}", bill["reference_number"]
+    ok(contest(anon_client, ref, contact_email="pat@example.com"))
+    ok(agree(admin_client, "PATCH", url, json={"dispute_status": decision, "payment_status": "waived"}))
+    cleared = "The decision to drop it no longer counts. It can be contested again, and late fees can be added."
+    assert cleared in question(admin_client.post(f"{url}/reopen"))["because"]
+    reopened = ok(agree(admin_client, "POST", f"{url}/reopen", reason="Dismissed in error"))
+    assert (reopened["payment_status"], reopened["dispute_status"]) == ("unpaid", "")
+    assert ok(contest(anon_client, ref, contact_email="pat@example.com"))["dispute_status"] == "contested"
+
+
+def test_reopening_an_upheld_citation_keeps_the_decision(admin_client):
+    url = f"/api/payments/bills/{make_bill(admin_client)['id']}"
+    ok(admin_client.patch(url, json={"dispute_status": "contested"}))
+    ok(admin_client.patch(url, json={"dispute_status": "upheld"}))
+    ok(admin_client.post(f"{url}/record-payment", json={"payment_amount": "100"}))
+    assert not any("decision" in line for line in question(admin_client.post(f"{url}/reopen"))["because"])
+    assert ok(agree(admin_client, "POST", f"{url}/reopen", reason="Paid by mistake"))["dispute_status"] == "upheld"

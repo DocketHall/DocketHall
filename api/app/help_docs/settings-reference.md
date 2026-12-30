@@ -157,7 +157,6 @@ Screen: [**311 & Code Preferences**](/app/preferences-complaints).
 
 | Setting | Starts as | Effect |
 | --- | --- | --- |
-| Local Code Citation (optional) | Blank | Cited in notices |
 | Public-Records Privacy Citation (optional) | Blank | Cited about privacy |
 | Max NOV Compliance Days (0 = none) | 60 | Longest time allowed to comply |
 | Who Hears Appeals of a Notice | City Council | Named on the notice |

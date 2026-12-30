@@ -160,12 +160,15 @@ def reopen_bill(bill_id: int, user: dict = Depends(require_billing_staff)):
             if open_status(due_cents, paid_cents) == "paid":
                 raise HTTPException(status_code=409, detail="Earlier payments still cover this bill. Record a refund instead.")
         next_status = open_status(due_cents, paid_cents)
+        undecided = r["dispute_status"] in ("dismissed", "waived")
         row = returned_row(conn.execute(
             sql.SQL(
                 "UPDATE municipal_bills SET payment_status = %s, amount_paid_cents = %s, "
                 "paid_at = CASE WHEN %s = 'paid' THEN paid_at ELSE NULL END, updated_at = now(), "
                 # Waived again later, it is staff's own waiver, which reinstating a contractor must not undo.
-                "statement_meta = statement_meta - 'waived_on_revocation' "
+                "statement_meta = statement_meta - 'waived_on_revocation', "
+                # Asked for again, it is no longer dismissed: it can be contested, and be late, like any other.
+                "dispute_status = CASE WHEN dispute_status IN ('dismissed', 'waived') THEN '' ELSE dispute_status END "
                 "WHERE id = %s RETURNING {}"
             ).format(sql.SQL(_BILL_COLS)),
             (next_status, paid_cents if paid_cents or r["amount_paid_cents"] is not None else None, next_status, bill_id),
@@ -177,6 +180,7 @@ def reopen_bill(bill_id: int, user: dict = Depends(require_billing_staff)):
             because=[
                 f"The payment of {format_cents(void_cents)} recorded by staff will be voided." if void_cents else "",
                 f"{format_cents(max(0, due_cents - paid_cents))} will be owed again.",
+                "The decision to drop it no longer counts. It can be contested again, and late fees can be added." if undecided else "",
                 credit,
             ],
             button="Reopen bill",
@@ -190,7 +194,7 @@ def reopen_bill(bill_id: int, user: dict = Depends(require_billing_staff)):
             )
         record_audit(
             user["username"], "bill.reopened", "municipal_bills", str(bill_id),
-            f"{row['reference_number']}: {in_sentence('bill_status', cur_status)} -> {in_sentence('bill_status', next_status)}, voided {format_cents(void_cents)} ({reason})", conn=conn,
+            f"{row['reference_number']}: {in_sentence('bill_status', cur_status)} -> {in_sentence('bill_status', next_status)}, voided {format_cents(void_cents)}{', decision on the contest cleared' if undecided else ''} ({reason})", conn=conn,
         )
     return row_to_bill(row, include_private=True)
 
