@@ -50,7 +50,10 @@ export default function AddItemCard({ agenda, onAgendaUpdated, onOpenImportDialo
   const [adding, setAdding] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const showToast = useToast();
-  const set = (name: keyof typeof BLANK) => (e: { target: { value: string } }) => setFields((cur) => ({ ...cur, [name]: e.target.value }));
+  const set = (name: keyof typeof BLANK) => (e: { target: { value: string } }) => {
+    const { value } = e.target;
+    setFields((cur) => ({ ...cur, [name]: value }));
+  };
   const picture = Boolean(file && IMAGE_DOC_RE.test(file.name));
 
   const attach = async (itemId: number, chosen: File) => {

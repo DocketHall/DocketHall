@@ -58,7 +58,7 @@ def propose_an_item(client, admin, resident):
 
 def finalize_an_agenda(client, admin, resident):
     finalize(client, make_agenda(admin)["id"])
-    return "Agenda Finalized"
+    return "Agenda Published"
 
 
 def publish_a_notice(client, admin, resident):

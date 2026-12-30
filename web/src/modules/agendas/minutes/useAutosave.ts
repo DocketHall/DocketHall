@@ -39,12 +39,12 @@ export default function useAutosave(changed: FieldValues, enabled: boolean, save
     running.current = false;
   });
 
+  const runAfterPause = useEffectEvent(() => { if (!midWord(changed)) run(); });
+
   useEffect(() => {
     if (!enabled || !key) return undefined;
-    const timer = setTimeout(() => { if (!midWord(changed)) run(); }, PAUSE);
+    const timer = setTimeout(() => runAfterPause(), PAUSE);
     return () => clearTimeout(timer);
-  // `key` is `changed` in a form that can be compared.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, enabled]);
 
   const [left, setLeft] = useState(0);

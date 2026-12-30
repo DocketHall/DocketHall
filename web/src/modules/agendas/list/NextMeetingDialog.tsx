@@ -37,7 +37,10 @@ export default function NextMeetingDialog({ bodies, onClose, onNavigate }: NextM
   const next = useNextMeeting(bodies[0] || '', open);
   const { found, fields, setFields, chosen, busy } = next;
   const started = found?.draft?.item_count ? found.draft : null;
-  const set = (name: keyof typeof fields) => (e: { target: { value: string } }) => setFields((cur) => ({ ...cur, [name]: e.target.value }));
+  const set = (name: keyof typeof fields) => (e: { target: { value: string } }) => {
+    const { value } = e.target;
+    setFields((cur) => ({ ...cur, [name]: value }));
+  };
   return (
     <ModalDialog className="modal-backdrop" ariaLabel="Start Next Meeting" onClose={onClose} busy={busy}>
       <div className="modal-card modal-medium">
