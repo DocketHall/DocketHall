@@ -158,14 +158,14 @@ def add_defaults(conn: Conn) -> None:
         return
     initial_pw = read_env_or_file("ADMIN_INITIAL_PASSWORD")
     if not initial_pw:
-        if is_managed_hosting() and not is_demo_mode() and env_settings.civicdesk_test_pg.strip() != "1":
+        if is_managed_hosting() and not is_demo_mode() and env_settings.dockethall_test_pg.strip() != "1":
             initial_pw = secrets.token_urlsafe(24)
             logging.getLogger(__name__).warning(
                 "ADMIN_INITIAL_PASSWORD unset in managed hosting; generated random non-default admin password."
             )
         elif (
             is_demo_mode()
-            or env_settings.civicdesk_test_pg.strip() == "1"
+            or env_settings.dockethall_test_pg.strip() == "1"
             or env_settings.allow_default_admin_password
         ):
             initial_pw = "admin"

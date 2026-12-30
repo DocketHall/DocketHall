@@ -82,7 +82,7 @@ logger = logging.getLogger(__name__)
 
 
 def _warn_plaintext_managed_secrets() -> None:
-    if not env.is_managed_hosting() or env_settings.civicdesk_test_pg.strip() == "1":
+    if not env.is_managed_hosting() or env_settings.dockethall_test_pg.strip() == "1":
         return
     for var in (
         "PLATFORM_ADMIN_TOKEN",
@@ -109,7 +109,7 @@ async def lifespan(_app: FastAPI):
     startup.prepare()
     _warn_plaintext_managed_secrets()
     jobs, send_messages = background.configured()
-    is_test = env_settings.civicdesk_test_pg.strip() == "1"
+    is_test = env_settings.dockethall_test_pg.strip() == "1"
     work = background.BackgroundWork(jobs=jobs, send_messages=send_messages, log_metrics=jobs or not is_test)
     work.start()
     yield

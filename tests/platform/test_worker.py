@@ -10,7 +10,7 @@ from tests.support.payments import sql
 
 
 def test_work_is_off_under_test_unless_asked_for(monkeypatch):
-    monkeypatch.setenv("CIVICDESK_TEST_PG", "1")
+    monkeypatch.setenv("DOCKETHALL_TEST_PG", "1")
     monkeypatch.delenv("DAILY_DIGEST_ENABLED", raising=False)
     monkeypatch.delenv("OUTBOX_DISPATCH_ENABLED", raising=False)
     assert background.configured() == (False, False)
@@ -19,7 +19,7 @@ def test_work_is_off_under_test_unless_asked_for(monkeypatch):
 
 
 def test_work_is_on_by_default_and_can_be_switched_off(monkeypatch):
-    monkeypatch.delenv("CIVICDESK_TEST_PG", raising=False)
+    monkeypatch.delenv("DOCKETHALL_TEST_PG", raising=False)
     monkeypatch.delenv("DAILY_DIGEST_ENABLED", raising=False)
     monkeypatch.setenv("OUTBOX_DISPATCH_ENABLED", "false")
     assert background.configured() == (True, False)

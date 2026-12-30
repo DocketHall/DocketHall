@@ -50,7 +50,7 @@ OUTBOX_HEARTBEAT = "worker_heartbeat:outbox"
 
 def configured() -> tuple[bool, bool]:
     """Whether this process should run scheduled jobs, and send saved messages. Both are off under test."""
-    is_test = env_settings.civicdesk_test_pg.strip() == "1"
+    is_test = env_settings.dockethall_test_pg.strip() == "1"
 
     def on(setting: bool | None) -> bool:
         return setting is True or (not is_test and setting is not False)

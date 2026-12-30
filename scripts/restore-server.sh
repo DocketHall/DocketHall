@@ -27,10 +27,10 @@
 #   --keep-key       The key this server has is the right one, or is to be used although it is not
 #
 # Optional env:
-#   STACK_NAME                   Which city (default: civicdesk)
+#   STACK_NAME                   Which city (default: dockethall)
 #   RESTIC_REPOSITORY, RESTIC_PASSWORD, BACKUP_GPG_PASSPHRASE_FILE
-#                                As for the backup; read from /etc/civicdesk/backup.env when not given
-#   RESTORE_WORK_DIR             Room for the unpacked backup (default: /var/backups/civicdesk)
+#                                As for the backup; read from /etc/dockethall/backup.env when not given
+#   RESTORE_WORK_DIR             Room for the unpacked backup (default: /var/backups/dockethall)
 #
 # The backup is unpacked and checked beside the running site. Until "Replacing" is printed, nothing has changed.
 set -euo pipefail
@@ -41,7 +41,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 usage() { sed -n '/^# Put a backup/,/^# The backup is/p' scripts/restore-server.sh | sed 's/^# \{0,1\}//'; }
 fail() { echo "ERROR: $1" >&2; exit 1; }
 
-export STACK_NAME="${STACK_NAME:-civicdesk}"
+export STACK_NAME="${STACK_NAME:-dockethall}"
 [[ "$STACK_NAME" =~ ^[a-z0-9][a-z0-9-]{0,31}$ ]] || fail "STACK_NAME must match ^[a-z0-9][a-z0-9-]{0,31}$"
 SOURCE="" YES=false KEY_FILE="" KEEP_KEY=false
 while [ "$#" -gt 0 ]; do
@@ -70,17 +70,17 @@ DB_CID="$(container db)"
 find_document_storage
 HELPER_IMAGE="$(docker inspect --format '{{.Config.Image}}' "$DB_CID")"  # already here; it has sh and tar
 
-WORK_ROOT="${RESTORE_WORK_DIR:-/var/backups/civicdesk}"
+WORK_ROOT="${RESTORE_WORK_DIR:-/var/backups/dockethall}"
 mkdir -p "$WORK_ROOT"
 WORK="$(mktemp -d "${WORK_ROOT%/}/.restore.XXXXXX")"
-SIDE_DB="civicdesk_restore"
+SIDE_DB="dockethall_restore"
 SIDE_DIR=".restoring"
 case "$DOCUMENTS" in
   local) VOLUME="${STACK_NAME}_records_data" ;;
   seaweedfs) VOLUME="${STACK_NAME}_seaweedfs_data" ;;
   *) VOLUME="" ;;
 esac
-psql_admin() { docker exec -e PGOPTIONS="-c client_min_messages=warning" "$(container db)" psql -U civicdesk -d postgres -v ON_ERROR_STOP=1 -qAtc "$1"; }
+psql_admin() { docker exec -e PGOPTIONS="-c client_min_messages=warning" "$(container db)" psql -U dockethall -d postgres -v ON_ERROR_STOP=1 -qAtc "$1"; }
 in_volume() { docker run --rm -i --network none -v "${VOLUME}:/to" "$HELPER_IMAGE" sh -euc "$1"; }
 REPLACING=false
 finish() {
@@ -104,9 +104,9 @@ elif [ ! -f "$SOURCE" ]; then
 fi
 # What the caller gives wins over the settings of the nightly job.
 for _name in RESTIC_REPOSITORY RESTIC_PASSWORD RESTIC_PASSWORD_FILE BACKUP_GPG_PASSPHRASE BACKUP_GPG_PASSPHRASE_FILE; do
-  if [ -z "${!_name:-}" ] && [ -r /etc/civicdesk/backup.env ]; then
+  if [ -z "${!_name:-}" ] && [ -r /etc/dockethall/backup.env ]; then
     # shellcheck disable=SC1091
-    _value="$( . /etc/civicdesk/backup.env >/dev/null 2>&1; printf '%s' "${!_name:-}")"
+    _value="$( . /etc/dockethall/backup.env >/dev/null 2>&1; printf '%s' "${!_name:-}")"
     if [ -n "$_value" ]; then export "${_name}=${_value}"; fi
   fi
 done
@@ -138,7 +138,7 @@ fi
 # The encryption key opens two-factor settings and saved passwords. With another one, nobody who uses two-factor can sign in.
 if [ -z "$KEY_FILE" ] && [ -s "${BACKUP}/secrets_encryption_key.key" ]; then KEY_FILE="${BACKUP}/secrets_encryption_key.key"; fi
 if [ -z "$KEY_FILE" ] && [ "$KEEP_KEY" != "true" ]; then
-  fail "This backup does not hold the encryption key. Give the old server's /etc/civicdesk/secrets_encryption_key.key with --key FILE.
+  fail "This backup does not hold the encryption key. Give the old server's /etc/dockethall/secrets_encryption_key.key with --key FILE.
        On the server that made the backup, use --keep-key. Without the right key, people with two-factor sign-in cannot sign in and saved passwords are lost."
 fi
 
@@ -165,10 +165,10 @@ fi
 
 echo "==> Restoring the database beside the running one"
 psql_admin "DROP DATABASE IF EXISTS ${SIDE_DB}"
-# The application's own login; the api sets its password and rights when it starts.
+# The application's own login; the api sets its password and rights, and gives it the tables, when it starts.
 psql_admin "DO \$\$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'dockethall_app') THEN CREATE ROLE dockethall_app; END IF; END \$\$"
-psql_admin "CREATE DATABASE ${SIDE_DB} OWNER civicdesk TEMPLATE template0"
-docker exec -i "$DB_CID" pg_restore -U civicdesk -d "$SIDE_DB" --exit-on-error < "${BACKUP}/postgres.dump" || fail "The database in the backup could not be restored."
+psql_admin "CREATE DATABASE ${SIDE_DB} OWNER dockethall TEMPLATE template0"
+docker exec -i "$DB_CID" pg_restore -U dockethall -d "$SIDE_DB" --no-owner --no-acl --exit-on-error < "${BACKUP}/postgres.dump" || fail "The database in the backup could not be restored."
 API_CID="$(container api)"
 if [ -n "$API_CID" ]; then
   ./scripts/check-stored-data.sh "$(docker inspect --format '{{.Config.Image}}' "$API_CID")" "$SIDE_DB" \
@@ -199,27 +199,27 @@ done
 
 if [ -n "$KEY" ]; then
   # As deploy.sh names them.
-  if [ -n "${CIVICDESK_SECRET_PREFIX+x}" ]; then
-    PREFIX="$CIVICDESK_SECRET_PREFIX"
-  elif [ "$STACK_NAME" = "civicdesk" ]; then
+  if [ -n "${DOCKETHALL_SECRET_PREFIX+x}" ]; then
+    PREFIX="$DOCKETHALL_SECRET_PREFIX"
+  elif [ "$STACK_NAME" = "dockethall" ]; then
     PREFIX=""
   else
     PREFIX="${STACK_NAME}_"
     # shellcheck disable=SC1090
-    if [ -r "/etc/civicdesk/stacks/${STACK_NAME}.env" ]; then PREFIX="$( . "/etc/civicdesk/stacks/${STACK_NAME}.env" >/dev/null 2>&1; printf '%s' "${CIVICDESK_SECRET_PREFIX-$PREFIX}")"; fi
+    if [ -r "/etc/dockethall/stacks/${STACK_NAME}.env" ]; then PREFIX="$( . "/etc/dockethall/stacks/${STACK_NAME}.env" >/dev/null 2>&1; printf '%s' "${DOCKETHALL_SECRET_PREFIX-$PREFIX}")"; fi
   fi
   SECRET="${PREFIX}secrets_encryption_key"
   for svc in api worker; do docker service update --detach --quiet --secret-rm "$SECRET" "${STACK_NAME}_${svc}" >/dev/null; done
   if docker secret inspect "$SECRET" >/dev/null 2>&1; then docker secret rm "$SECRET" >/dev/null; fi
   printf '%s' "$KEY" | docker secret create "$SECRET" - >/dev/null
-  if [ -d /etc/civicdesk ] && [ -w /etc/civicdesk ]; then KEPT_KEY="/etc/civicdesk/${SECRET}.key"; else KEPT_KEY="./.${SECRET}.key"; fi
+  if [ -d /etc/dockethall ] && [ -w /etc/dockethall ]; then KEPT_KEY="/etc/dockethall/${SECRET}.key"; else KEPT_KEY="./.${SECRET}.key"; fi
   printf '%s\n' "$KEY" > "${KEPT_KEY}.new"
   chmod 600 "${KEPT_KEY}.new"
   mv -f "${KEPT_KEY}.new" "$KEPT_KEY"
 fi
 
-psql_admin "DROP DATABASE IF EXISTS civicdesk WITH (FORCE)"
-psql_admin "ALTER DATABASE ${SIDE_DB} RENAME TO civicdesk"
+psql_admin "DROP DATABASE IF EXISTS dockethall WITH (FORCE)"
+psql_admin "ALTER DATABASE ${SIDE_DB} RENAME TO dockethall"
 if [ -n "$VOLUME" ]; then
   # The backup does not keep who owns the files, and the app cannot read those of another user.
   OWNER="0:0"; if [ "$DOCUMENTS" = "local" ]; then OWNER="10001:\$(stat -c %g /to)"; fi

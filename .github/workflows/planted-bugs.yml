@@ -43,8 +43,8 @@ jobs:
       postgres:
         image: mirror.gcr.io/library/postgres:16-alpine@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
         env:
-          POSTGRES_DB: civicdesk_test
-          POSTGRES_USER: civicdesk
+          POSTGRES_DB: dockethall_test
+          POSTGRES_USER: dockethall
           POSTGRES_PASSWORD: testpassword
         ports:
           - 5432:5432
@@ -66,11 +66,11 @@ jobs:
         run: pip install --require-hashes -r api/requirements-dev.txt
       - name: Plant this week's bugs, and list in the job summary those that no test noticed
         env:
-          CIVICDESK_TEST_PG: "1"
+          DOCKETHALL_TEST_PG: "1"
           POSTGRES_HOST: localhost
           POSTGRES_PORT: "5432"
-          POSTGRES_DB: civicdesk_test
-          POSTGRES_USER: civicdesk
+          POSTGRES_DB: dockethall_test
+          POSTGRES_USER: dockethall
           POSTGRES_PASSWORD: testpassword
           AREA: ${{ matrix.area }}
           WEEK: ${{ inputs.week }}

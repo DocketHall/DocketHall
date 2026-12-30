@@ -15,7 +15,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 # Automated backup of Postgres + object storage (SeaweedFS or local /data/records)
-# for a CivicDesk stack.
+# for a DocketHall stack.
 #
 # Incremental mode (recommended):
 #   Set RESTIC_REPOSITORY (and RESTIC_PASSWORD or RESTIC_PASSWORD_FILE) to run
@@ -26,10 +26,10 @@
 #   and optionally syncs off-site via rclone (BACKUP_RCLONE_REMOTE).
 #
 # Optional env:
-#   STACK_NAME             Docker Swarm stack name (default: civicdesk)
-#   BACKUP_DIR             Local snapshot directory (default: /var/backups/civicdesk/<stack>)
+#   STACK_NAME             Docker Swarm stack name (default: dockethall)
+#   BACKUP_DIR             Local snapshot directory (default: /var/backups/dockethall/<stack>)
 #   BACKUP_RETENTION_DAYS  Retention in days (default: 14); restic also keeps every backup of the last 7 days
-#   RESTIC_REPOSITORY      restic repo (e.g. s3:s3.us-west-004.backblazeb2.com/bucket/civicdesk)
+#   RESTIC_REPOSITORY      restic repo (e.g. s3:s3.us-west-004.backblazeb2.com/bucket/dockethall)
 #   RESTIC_PRUNE           Run restic forget --prune after backup (default: true)
 #   BACKUP_RCLONE_REMOTE   Optional rclone destination for snapshot mode
 #   BACKUP_DOCUMENTS_ELSEWHERE
@@ -41,8 +41,8 @@
 set -euo pipefail
 umask 077
 
-STACK_NAME="${STACK_NAME:-civicdesk}"
-BACKUP_DIR="${BACKUP_DIR:-/var/backups/civicdesk/${STACK_NAME}}"
+STACK_NAME="${STACK_NAME:-dockethall}"
+BACKUP_DIR="${BACKUP_DIR:-/var/backups/dockethall/${STACK_NAME}}"
 BACKUP_RETENTION_DAYS="${BACKUP_RETENTION_DAYS:-14}"
 RESTIC_REPOSITORY="${RESTIC_REPOSITORY:-}"
 RESTIC_PRUNE="${RESTIC_PRUNE:-true}"
@@ -115,7 +115,7 @@ if [ -n "$RESTIC_REPOSITORY" ]; then
     echo "ERROR: RESTIC_PASSWORD or RESTIC_PASSWORD_FILE must be set when RESTIC_REPOSITORY is configured" >&2
     exit 1
   fi
-  STAGE_ROOT="/var/backups/civicdesk/.stage"
+  STAGE_ROOT="/var/backups/dockethall/.stage"
   STAGE="${STAGE_ROOT}/${STACK_NAME}"
   mkdir -p "$STAGE_ROOT"
   chmod 700 "$STAGE_ROOT"
@@ -130,17 +130,17 @@ if [ -n "$RESTIC_REPOSITORY" ]; then
   trap 'rm -rf "$STAGE"' EXIT
 
   echo "==> Dumping Postgres (${STACK_NAME}_db)"
-  docker exec "$DB_CID" pg_dump -U civicdesk -d civicdesk -Fc > "${STAGE}/postgres.dump"
+  docker exec "$DB_CID" pg_dump -U dockethall -d dockethall -Fc > "${STAGE}/postgres.dump"
   test -s "${STAGE}/postgres.dump"
 
   stage_storage_dir "${STAGE}/storage_data"
 
-  if [ -z "${CIVICDESK_SECRET_PREFIX+x}" ]; then
-    if [ "$STACK_NAME" = "civicdesk" ]; then _SEC_PREFIX=""; else _SEC_PREFIX="${STACK_NAME}_"; fi
+  if [ -z "${DOCKETHALL_SECRET_PREFIX+x}" ]; then
+    if [ "$STACK_NAME" = "dockethall" ]; then _SEC_PREFIX=""; else _SEC_PREFIX="${STACK_NAME}_"; fi
   else
-    _SEC_PREFIX="$CIVICDESK_SECRET_PREFIX"
+    _SEC_PREFIX="$DOCKETHALL_SECRET_PREFIX"
   fi
-  _ENC_KEY_FILE="/etc/civicdesk/${_SEC_PREFIX}secrets_encryption_key.key"
+  _ENC_KEY_FILE="/etc/dockethall/${_SEC_PREFIX}secrets_encryption_key.key"
   if [ -r "$_ENC_KEY_FILE" ]; then
     install -m 600 "$_ENC_KEY_FILE" "${STAGE}/secrets_encryption_key.key"
   else
@@ -177,7 +177,7 @@ cleanup_incomplete_dest() {
 trap cleanup_incomplete_dest EXIT
 
 echo "==> Dumping Postgres (${STACK_NAME}_db)"
-docker exec "$DB_CID" pg_dump -U civicdesk -d civicdesk -Fc > "${DEST}/postgres.dump"
+docker exec "$DB_CID" pg_dump -U dockethall -d dockethall -Fc > "${DEST}/postgres.dump"
 test -s "${DEST}/postgres.dump"
 
 stage_storage_dir "${DEST}/storage_data"
@@ -188,12 +188,12 @@ test -s "${DEST}/storage_data.tar.gz"
 (
   cd "$DEST"
   _EXTRA_SUMS=()
-  if [ -z "${CIVICDESK_SECRET_PREFIX+x}" ]; then
-    if [ "$STACK_NAME" = "civicdesk" ]; then _SEC_PREFIX=""; else _SEC_PREFIX="${STACK_NAME}_"; fi
+  if [ -z "${DOCKETHALL_SECRET_PREFIX+x}" ]; then
+    if [ "$STACK_NAME" = "dockethall" ]; then _SEC_PREFIX=""; else _SEC_PREFIX="${STACK_NAME}_"; fi
   else
-    _SEC_PREFIX="$CIVICDESK_SECRET_PREFIX"
+    _SEC_PREFIX="$DOCKETHALL_SECRET_PREFIX"
   fi
-  _ENC_KEY_FILE="/etc/civicdesk/${_SEC_PREFIX}secrets_encryption_key.key"
+  _ENC_KEY_FILE="/etc/dockethall/${_SEC_PREFIX}secrets_encryption_key.key"
   if [ -n "${BACKUP_GPG_PASSPHRASE:-}" ] && [ -r "$_ENC_KEY_FILE" ]; then
     install -m 600 "$_ENC_KEY_FILE" "${DEST}/secrets_encryption_key.key"
     _EXTRA_SUMS+=(secrets_encryption_key.key)
@@ -201,9 +201,9 @@ test -s "${DEST}/storage_data.tar.gz"
     echo "WARNING: ${_ENC_KEY_FILE} not found/readable; encrypted DB secrets (2FA/Stripe/SSO) will require manual key recovery." >&2
   fi
   if command -v sha256sum >/dev/null 2>&1; then
-    sha256sum postgres.dump storage_data.tar.gz "${_EXTRA_SUMS[@]}" > SHA256SUMS
+    sha256sum postgres.dump storage_data.tar.gz ${_EXTRA_SUMS[@]+"${_EXTRA_SUMS[@]}"} > SHA256SUMS
   else
-    shasum -a 256 postgres.dump storage_data.tar.gz "${_EXTRA_SUMS[@]}" > SHA256SUMS
+    shasum -a 256 postgres.dump storage_data.tar.gz ${_EXTRA_SUMS[@]+"${_EXTRA_SUMS[@]}"} > SHA256SUMS
   fi
 )
 

@@ -28,18 +28,18 @@ docker network create "$RUN" >/dev/null
 # Requests are limited per address, so the web server and the API believe the addresses the test gives its visitors.
 SUBNET="$(docker network inspect "$RUN" --format '{{(index .IPAM.Config 0).Subnet}}')"
 docker run -d --name "$RUN-db" --network "$RUN" --network-alias db --memory 512m --cpus "${DB_CPUS:-1}" \
-  -e POSTGRES_DB=civicdesk -e POSTGRES_USER=civicdesk -e POSTGRES_PASSWORD=loadtest postgres:16-alpine \
+  -e POSTGRES_DB=dockethall -e POSTGRES_USER=dockethall -e POSTGRES_PASSWORD=loadtest postgres:16-alpine \
   postgres -c shared_buffers=64MB -c work_mem=2MB -c max_connections=25 >/dev/null
-wait_for docker exec "$RUN-db" pg_isready -h 127.0.0.1 -U civicdesk
+wait_for docker exec "$RUN-db" pg_isready -h 127.0.0.1 -U dockethall
 docker run -d --name "$RUN-api" --network "$RUN" --network-alias api --memory 1536m --memory-swap 1536m --cpus "${API_CPUS:-2}" \
-  --tmpfs /tmp:size=268435456,mode=1777 -e POSTGRES_HOST=db -e POSTGRES_PORT=5432 -e POSTGRES_DB=civicdesk \
-  -e POSTGRES_USER=civicdesk -e POSTGRES_PASSWORD=loadtest -e STORAGE_BACKEND=local -e COOKIE_SECURE=false \
+  --tmpfs /tmp:size=268435456,mode=1777 -e POSTGRES_HOST=db -e POSTGRES_PORT=5432 -e POSTGRES_DB=dockethall \
+  -e POSTGRES_USER=dockethall -e POSTGRES_PASSWORD=loadtest -e STORAGE_BACKEND=local -e COOKIE_SECURE=false \
   -e ALLOW_DEFAULT_ADMIN_PASSWORD=true -e ALLOW_DEV_ENCRYPTION_KEY=true -e APP_BASE_URL=http://web:8080 \
   -e TRUSTED_PROXIES="$SUBNET" -e FORWARDED_ALLOW_IPS="$SUBNET" "$API_IMAGE" >/dev/null
 wait_for docker exec "$RUN-api" python3 -c "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/ready')"
 docker run -d --name "$RUN-web" --network "$RUN" --network-alias web --memory 256m --cpus 0.5 \
   -e WEB_TRUSTED_PROXIES="$SUBNET" "$WEB_IMAGE" >/dev/null
-sql() { docker exec -i "$RUN-db" psql -q -v ON_ERROR_STOP=1 -U civicdesk -d civicdesk "$@"; }
+sql() { docker exec -i "$RUN-db" psql -q -v ON_ERROR_STOP=1 -U dockethall -d dockethall "$@"; }
 sql < "$HERE/city.sql"
 case "$TEST" in
   packets) SCRIPT=packets.py ;;

@@ -87,7 +87,7 @@ def _local_base_url(request: Request) -> str:
         return ""
     host = raw_host.split(":", 1)[0].strip().lower()
     allowed_local: tuple[str, ...] = ("localhost", "127.0.0.1")
-    if env_settings.civicdesk_test_pg.strip() == "1":
+    if env_settings.dockethall_test_pg.strip() == "1":
         allowed_local = ("localhost", "127.0.0.1", "testserver")
     return f"http://{raw_host}" if host in allowed_local else ""
 

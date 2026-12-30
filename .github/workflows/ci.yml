@@ -56,8 +56,8 @@ jobs:
       postgres:
         image: mirror.gcr.io/library/postgres:16-alpine@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
         env:
-          POSTGRES_DB: civicdesk_test
-          POSTGRES_USER: civicdesk
+          POSTGRES_DB: dockethall_test
+          POSTGRES_USER: dockethall
           POSTGRES_PASSWORD: testpassword
         ports:
           - 5432:5432
@@ -83,16 +83,16 @@ jobs:
         env:
           SERVER: ${{ job.services.postgres.id }}
         run: |
-          docker exec "$SERVER" psql -U civicdesk -d civicdesk_test -c "ALTER SYSTEM SET max_locks_per_transaction = 256"
+          docker exec "$SERVER" psql -U dockethall -d dockethall_test -c "ALTER SYSTEM SET max_locks_per_transaction = 256"
           docker restart "$SERVER"
-          timeout 60 sh -c 'until docker exec "$SERVER" pg_isready -h 127.0.0.1 -U civicdesk -d civicdesk_test; do sleep 1; done'
+          timeout 60 sh -c 'until docker exec "$SERVER" pg_isready -h 127.0.0.1 -U dockethall -d dockethall_test; do sleep 1; done'
       - name: Run this job's share of the backend tests
         env:
-          CIVICDESK_TEST_PG: "1"
+          DOCKETHALL_TEST_PG: "1"
           POSTGRES_HOST: localhost
           POSTGRES_PORT: "5432"
-          POSTGRES_DB: civicdesk_test
-          POSTGRES_USER: civicdesk
+          POSTGRES_DB: dockethall_test
+          POSTGRES_USER: dockethall
           POSTGRES_PASSWORD: testpassword
           SAVED_RELEASE_DIR: ${{ runner.temp }}/saved-release
           TEST_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
@@ -199,7 +199,7 @@ jobs:
         with:
           context: ./api
           load: true
-          tags: civicdesk-api:ci
+          tags: dockethall-api:ci
           build-args: |
             OS_PATCH_STAMP=${{ steps.patch-stamp.outputs.date }}
           cache-from: type=gha,scope=ci-api
@@ -209,7 +209,7 @@ jobs:
         with:
           context: ./web
           load: true
-          tags: civicdesk-web:ci
+          tags: dockethall-web:ci
           build-args: |
             OS_PATCH_STAMP=${{ steps.patch-stamp.outputs.date }}
           cache-from: type=gha,scope=ci-web
@@ -217,32 +217,32 @@ jobs:
       - name: Scan API container image for HIGH/CRITICAL CVEs
         run: |
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock mirror.gcr.io/aquasec/trivy:0.58.2@sha256:665030f4d33a82c1e8d9d5e0453365842236723c1ee5cc3becca698268e66a56 \
-            image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed civicdesk-api:ci
+            image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed dockethall-api:ci
       - name: Scan Web container image for HIGH/CRITICAL CVEs
         run: |
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock mirror.gcr.io/aquasec/trivy:0.58.2@sha256:665030f4d33a82c1e8d9d5e0453365842236723c1ee5cc3becca698268e66a56 \
-            image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed civicdesk-web:ci
+            image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed dockethall-web:ci
       - name: Boot isolated Docker stack
         run: |
           docker network create ci-net
           docker run -d --name db --network ci-net \
-            -e POSTGRES_DB=civicdesk -e POSTGRES_USER=civicdesk -e POSTGRES_PASSWORD=testpassword \
+            -e POSTGRES_DB=dockethall -e POSTGRES_USER=dockethall -e POSTGRES_PASSWORD=testpassword \
             mirror.gcr.io/library/postgres:16-alpine@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
-          for i in $(seq 1 30); do docker exec db pg_isready -U civicdesk >/dev/null 2>&1 && break; sleep 1; done
-          e2e/fake-stripe/start.sh ci-net civicdesk-api:ci "$RUNNER_TEMP/certs"
+          for i in $(seq 1 30); do docker exec db pg_isready -U dockethall >/dev/null 2>&1 && break; sleep 1; done
+          e2e/fake-stripe/start.sh ci-net dockethall-api:ci "$RUNNER_TEMP/certs"
           docker run -d --name api --network ci-net \
             -v "$RUNNER_TEMP/certs:/certs:ro" -e SSL_CERT_FILE=/certs/stripe.pem \
             -e APP_BASE_URL=http://localhost:8080 \
-            -e POSTGRES_HOST=db -e POSTGRES_PORT=5432 -e POSTGRES_DB=civicdesk \
-            -e POSTGRES_USER=civicdesk -e POSTGRES_PASSWORD=testpassword \
+            -e POSTGRES_HOST=db -e POSTGRES_PORT=5432 -e POSTGRES_DB=dockethall \
+            -e POSTGRES_USER=dockethall -e POSTGRES_PASSWORD=testpassword \
             -e STORAGE_BACKEND=local -e COOKIE_SECURE=false \
             -e ALLOW_DEFAULT_ADMIN_PASSWORD=true -e ALLOW_DEV_ENCRYPTION_KEY=true -e RATE_LIMIT_ENABLED=false \
-            civicdesk-api:ci
+            dockethall-api:ci
           # Like RATE_LIMIT_ENABLED above: these tests all come from one address, and together would use up what one visitor may ask for.
           sed 's/zone=public_api:10m rate=30r\/m/zone=public_api:10m rate=100r\/s/' web/nginx_http_common.conf > "$RUNNER_TEMP/nginx_http_common.conf"
           grep -q 'zone=public_api:10m rate=100r/s' "$RUNNER_TEMP/nginx_http_common.conf"
           docker run -d --name web --network ci-net -p 8080:8080 \
-            -v "$RUNNER_TEMP/nginx_http_common.conf:/etc/nginx/nginx_http_common.conf:ro" civicdesk-web:ci
+            -v "$RUNNER_TEMP/nginx_http_common.conf:/etc/nginx/nginx_http_common.conf:ro" dockethall-web:ci
           for i in $(seq 1 30); do curl -sf http://localhost:8080/api/health >/dev/null && break; sleep 2; done
       - name: Install Playwright
         id: playwright
@@ -253,12 +253,12 @@ jobs:
       - name: Load the sample data
         working-directory: e2e
         env:
-          CIVICDESK_LIVE_URL: http://localhost:8080
+          DOCKETHALL_LIVE_URL: http://localhost:8080
         run: |
           jar="$(mktemp)"
-          curl -sSf -o /dev/null -c "$jar" -H 'X-Requested-With: fetch' --json '{"username":"admin","password":"admin"}' "$CIVICDESK_LIVE_URL/api/login"
-          curl -sSf -b "$jar" -H 'X-Requested-With: fetch' -X POST "$CIVICDESK_LIVE_URL/api/backup/seed-demo"
-          docker exec -i db psql -q -v ON_ERROR_STOP=1 -U civicdesk -d civicdesk < a11y/sample.sql
+          curl -sSf -o /dev/null -c "$jar" -H 'X-Requested-With: fetch' --json '{"username":"admin","password":"admin"}' "$DOCKETHALL_LIVE_URL/api/login"
+          curl -sSf -b "$jar" -H 'X-Requested-With: fetch' -X POST "$DOCKETHALL_LIVE_URL/api/backup/seed-demo"
+          docker exec -i db psql -q -v ON_ERROR_STOP=1 -U dockethall -d dockethall < a11y/sample.sql
       # Too slow for every pull request, so it runs after a merge and by hand; release.yml requires it.
       # Before the other tests: what the judge has read must not depend on what they leave behind.
       - name: Check every page against WCAG
@@ -266,7 +266,7 @@ jobs:
         if: github.event_name != 'pull_request'
         working-directory: e2e
         env:
-          CIVICDESK_LIVE_URL: http://localhost:8080
+          DOCKETHALL_LIVE_URL: http://localhost:8080
           A11Y_EVIDENCE_DIR: a11y-results  # outside test-results, which each run of Playwright empties
         run: npx playwright test --project wcag --workers 4
       # Quick, and a page that is missing there would first be noticed after the merge.
@@ -274,13 +274,13 @@ jobs:
         if: github.event_name == 'pull_request'
         working-directory: e2e
         env:
-          CIVICDESK_LIVE_URL: http://localhost:8080
+          DOCKETHALL_LIVE_URL: http://localhost:8080
         run: npx playwright test --project wcag --no-deps --grep "every page in the menus is on the list"
       - name: Run the other browser tests
         if: ${{ !cancelled() && steps.playwright.outcome == 'success' }}
         working-directory: e2e
         env:
-          CIVICDESK_LIVE_URL: http://localhost:8080
+          DOCKETHALL_LIVE_URL: http://localhost:8080
           FAKE_STRIPE_URL: http://localhost:8090
         run: |
           npx playwright test --project chromium-desktop --project chromium-mobile
@@ -362,8 +362,8 @@ jobs:
       postgres:
         image: mirror.gcr.io/library/postgres:16-alpine@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
         env:
-          POSTGRES_DB: civicdesk_test
-          POSTGRES_USER: civicdesk
+          POSTGRES_DB: dockethall_test
+          POSTGRES_USER: dockethall
           POSTGRES_PASSWORD: testpassword
         ports:
           - 5432:5432
@@ -383,11 +383,11 @@ jobs:
           cache-dependency-path: api/requirements*.txt
       - name: Generate a PDF/UA-1 sample of every form of every PDF the application makes
         env:
-          CIVICDESK_TEST_PG: "1"
+          DOCKETHALL_TEST_PG: "1"
           POSTGRES_HOST: localhost
           POSTGRES_PORT: "5432"
-          POSTGRES_DB: civicdesk_test
-          POSTGRES_USER: civicdesk
+          POSTGRES_DB: dockethall_test
+          POSTGRES_USER: dockethall
           POSTGRES_PASSWORD: testpassword
           PDF_SAMPLES_DIR: /tmp/pdf_ua_samples
         run: |

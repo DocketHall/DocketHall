@@ -7,4 +7,4 @@ WORK=$(cd "$1" && pwd)
 SCRIPT=$2
 shift 2
 docker run --rm --user "$(id -u):$(id -g)" -v "$ROOT:/workspace" -v "$WORK:/work" -w /workspace \
-  -e PYTHONDONTWRITEBYTECODE=1 -e HOME=/tmp -e "A11Y_COMMIT=$(git -C "$ROOT" rev-parse --short HEAD)" civicdesk-api-test:latest python "scripts/$SCRIPT" "$@"
+  -e PYTHONDONTWRITEBYTECODE=1 -e HOME=/tmp -e "A11Y_COMMIT=$(git -C "$ROOT" rev-parse --short HEAD)" dockethall-api-test:latest python "scripts/$SCRIPT" "$@"

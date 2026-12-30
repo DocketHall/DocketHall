@@ -1,22 +1,22 @@
 #!/usr/bin/env bash
-# Host-side updater invoked by civicdesk-upgrade.service when the Admin UI
-# writes /var/lib/civicdesk-upgrade/request.json.
+# Host-side updater invoked by dockethall-upgrade.service when the Admin UI
+# writes /var/lib/dockethall-upgrade/request.json.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-UPGRADE_DIR="${UPGRADE_DIR:-/var/lib/civicdesk-upgrade}"
-INSTALL_DIR="${INSTALL_DIR:-/opt/civicdesk}"
-ENV_FILE="${ENV_FILE:-/etc/civicdesk/upgrade.env}"
-STACKS_DIR="${STACKS_DIR:-/etc/civicdesk/stacks}"
-CRON_FILE="${CRON_FILE:-/etc/cron.d/civicdesk}"
+UPGRADE_DIR="${UPGRADE_DIR:-/var/lib/dockethall-upgrade}"
+INSTALL_DIR="${INSTALL_DIR:-/opt/dockethall}"
+ENV_FILE="${ENV_FILE:-/etc/dockethall/upgrade.env}"
+STACKS_DIR="${STACKS_DIR:-/etc/dockethall/stacks}"
+CRON_FILE="${CRON_FILE:-/etc/cron.d/dockethall}"
 STATUS_FILE="${UPGRADE_DIR}/status.json"
-LOG_DIR="${LOG_DIR:-/var/log/civicdesk}"
+LOG_DIR="${LOG_DIR:-/var/log/dockethall}"
 LOG_FILE="${LOG_DIR}/upgrade.log"
 REQUEST_FILE="${UPGRADE_DIR}/request.json"
 # Set by the version before, when this run goes on from a release that had to be installed first: that release.
 # Every later version must understand it, so never rename it.
-CONTINUED_FROM="${CIVICDESK_UPGRADE_CONTINUED_FROM:-}"
-unset CIVICDESK_UPGRADE_CONTINUED_FROM
+CONTINUED_FROM="${DOCKETHALL_UPGRADE_CONTINUED_FROM:-}"
+unset DOCKETHALL_UPGRADE_CONTINUED_FROM
 
 write_status() {
   local state="$1"
@@ -61,7 +61,7 @@ finalise_status() {
   local code=$?
   [ "$STATUS_FINAL" = "true" ] && return 0
   write_status "failed" \
-    "Upgrade failed. ${CONTINUED_FROM:+${CONTINUED_FROM} was installed first, but the next step failed. }${FAIL_REASON:+${FAIL_REASON} }Check /var/log/civicdesk/upgrade.log for details." \
+    "Upgrade failed. ${CONTINUED_FROM:+${CONTINUED_FROM} was installed first, but the next step failed. }${FAIL_REASON:+${FAIL_REASON} }Check /var/log/dockethall/upgrade.log for details." \
     "$(git -C "$INSTALL_DIR" rev-parse --short HEAD 2>/dev/null || true)" || true
   exit "$((code == 0 ? 1 : code))"
 }
@@ -90,7 +90,7 @@ umask 077
 chmod 600 "$LOG_FILE"
 exec >> "$LOG_FILE" 2>&1
 
-echo "==> Starting CivicDesk upgrade at $(date -u)"
+echo "==> Starting DocketHall upgrade at $(date -u)"
 write_status "running" "Pulling latest code from GitHub..."
 
 if [ -f "$ENV_FILE" ]; then
@@ -104,22 +104,22 @@ cd "$INSTALL_DIR"
 if [ -n "$(git status --porcelain)" ]; then
   fail "Working tree is dirty; refusing automated upgrade."
 fi
-UPGRADE_BRANCH="${CIVICDESK_UPGRADE_BRANCH:-main}"
+UPGRADE_BRANCH="${DOCKETHALL_UPGRADE_BRANCH:-main}"
 if ! [[ "$UPGRADE_BRANCH" =~ ^[A-Za-z0-9._/-]+$ ]]; then
-  fail "Invalid CIVICDESK_UPGRADE_BRANCH '${UPGRADE_BRANCH}'."
+  fail "Invalid DOCKETHALL_UPGRADE_BRANCH '${UPGRADE_BRANCH}'."
 fi
 # shellcheck source=scripts/release-tag.sh
 . "${SCRIPT_DIR}/release-tag.sh"
 fetch_branch_and_release_tags "$UPGRADE_BRANCH"
 REMOTE_REF="refs/remotes/origin/${UPGRADE_BRANCH}"
-# Accept only code signed with the pinned release key; set CIVICDESK_VERIFY_GIT_SIG=false in $ENV_FILE only for unsigned dev branches.
-if [ "${CIVICDESK_VERIFY_GIT_SIG:-true}" = "true" ]; then
+# Accept only code signed with the pinned release key; set DOCKETHALL_VERIFY_GIT_SIG=false in $ENV_FILE only for unsigned dev branches.
+if [ "${DOCKETHALL_VERIFY_GIT_SIG:-true}" = "true" ]; then
   use_installed_release_key \
     || fail "The release signing key ${RELEASE_KEY_FINGERPRINT} could not be loaded from the installed version."
   REMOTE_REF="$(verified_release_ref "$UPGRADE_BRANCH" HEAD)" \
     || fail "origin/${UPGRADE_BRANCH} is not signed with the release key, and there is no signed release tag newer than the installed version."
 else
-  echo "WARNING: CIVICDESK_VERIFY_GIT_SIG=${CIVICDESK_VERIFY_GIT_SIG}: installing origin/${UPGRADE_BRANCH} without checking who signed it. Remove the setting from ${ENV_FILE} to install signed releases only."
+  echo "WARNING: DOCKETHALL_VERIFY_GIT_SIG=${DOCKETHALL_VERIFY_GIT_SIG}: installing origin/${UPGRADE_BRANCH} without checking who signed it. Remove the setting from ${ENV_FILE} to install signed releases only."
 fi
 
 # The checkout, and what each stack last ran: a step that failed leaves a stack behind the checkout.
@@ -128,7 +128,7 @@ installed_commits() {
   git rev-parse HEAD
   for envf in "$ENV_FILE" "$STACKS_DIR"/*.env; do
     [ -r "$envf" ] || continue
-    commit="$(sed -n 's/^CIVICDESK_TAG=sha-\([0-9a-f]\{40\}\)$/\1/p' "$envf" | tail -n 1)"
+    commit="$(sed -n 's/^DOCKETHALL_TAG=sha-\([0-9a-f]\{40\}\)$/\1/p' "$envf" | tail -n 1)"
     if [ -n "$commit" ] && git cat-file -e "${commit}^{commit}" 2>/dev/null; then echo "$commit"; fi
   done
 }
@@ -158,7 +158,7 @@ is_everything_on() {  # commit
   [ "$(git rev-parse HEAD)" = "$1" ] || return 1
   for envf in "$ENV_FILE" "$STACKS_DIR"/*.env; do
     [ -e "$envf" ] || continue
-    grep -qx "CIVICDESK_TAG=sha-$1" "$envf" || return 1
+    grep -qx "DOCKETHALL_TAG=sha-$1" "$envf" || return 1
   done
 }
 if [ -z "$CONTINUED_FROM" ] && [ -f "$ENV_FILE" ] && is_everything_on "$(git rev-parse "${REMOTE_REF}^{commit}")"; then
@@ -169,11 +169,11 @@ if [ -z "$CONTINUED_FROM" ] && [ -f "$ENV_FILE" ] && is_everything_on "$(git rev
 fi
 
 # As the nightly job does, and before anything changes. Servers without backup settings have no job to repeat.
-BACKUP_ENV="${BACKUP_ENV:-/etc/civicdesk/backup.env}"
+BACKUP_ENV="${BACKUP_ENV:-/etc/dockethall/backup.env}"
 if [ -n "$CONTINUED_FROM" ]; then
   echo "==> The backup from before ${CONTINUED_FROM} was installed is kept; no other is made"
-elif [ "${CIVICDESK_BACKUP_BEFORE_UPGRADE:-true}" != "true" ]; then
-  echo "WARNING: Upgrading without a backup, because CIVICDESK_BACKUP_BEFORE_UPGRADE is not true."
+elif [ "${DOCKETHALL_BACKUP_BEFORE_UPGRADE:-true}" != "true" ]; then
+  echo "WARNING: Upgrading without a backup, because DOCKETHALL_BACKUP_BEFORE_UPGRADE is not true."
 elif [ -r "$BACKUP_ENV" ]; then
   echo "==> Backing up every city before the upgrade"
   write_status "running" "Backing up before the upgrade..."
@@ -200,14 +200,14 @@ update_persisted_tag() {
   (
     umask 077
     install -m 600 /dev/null "$tmpf"
-    if grep -q '^CIVICDESK_TAG=' "$envf"; then
+    if grep -q '^DOCKETHALL_TAG=' "$envf"; then
       awk -v tag="$new_tag" '
-        /^CIVICDESK_TAG=/ { print "CIVICDESK_TAG=" tag; next }
+        /^DOCKETHALL_TAG=/ { print "DOCKETHALL_TAG=" tag; next }
         { print }
       ' "$envf" > "$tmpf"
     else
       cat "$envf" > "$tmpf"
-      printf 'CIVICDESK_TAG=%q\n' "$new_tag" >> "$tmpf"
+      printf 'DOCKETHALL_TAG=%q\n' "$new_tag" >> "$tmpf"
     fi
     mv -f "$tmpf" "$envf"
   )
@@ -216,7 +216,7 @@ update_persisted_tag() {
 # Deploys are detached, so watch Swarm until the new containers are in service.
 # Returns non-zero if the update rolls back, stalls, or runs another commit.
 wait_for_stack() {  # stack
-  local stack="$1" deadline=$((SECONDS + ${CIVICDESK_UPGRADE_TIMEOUT:-900}))
+  local stack="$1" deadline=$((SECONDS + ${DOCKETHALL_UPGRADE_TIMEOUT:-900}))
   local svc state image replicas cid commit pending
   local services
   while :; do
@@ -244,7 +244,7 @@ wait_for_stack() {  # stack
     done
     if [ -z "$pending" ]; then
       cid="$(docker ps -q --filter "label=com.docker.swarm.service.name=${stack}_api" --filter status=running | sed -n 1p)"
-      commit="$(docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$cid" 2>/dev/null | sed -n 's/^CIVICDESK_COMMIT=//p' | sed -n 1p || true)"
+      commit="$(docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$cid" 2>/dev/null | sed -n 's/^DOCKETHALL_COMMIT=//p' | sed -n 1p || true)"
       if [ "${#commit}" -ge 7 ] && [[ "$FULL_COMMIT" == "$commit"* ]]; then
         return 0
       fi
@@ -255,14 +255,14 @@ wait_for_stack() {  # stack
       echo "ERROR: Timed out waiting for:${pending}" >&2
       return 1
     fi
-    sleep "${CIVICDESK_UPGRADE_POLL_SECONDS:-5}"
+    sleep "${DOCKETHALL_UPGRADE_POLL_SECONDS:-5}"
   done
 }
 
 # After a service went back to its previous version, take the others back as well, so that the web and api match.
 # Returns non-zero unless the previous version is then in service.
 put_back() {  # stack
-  local stack="$1" deadline=$((SECONDS + ${CIVICDESK_UPGRADE_TIMEOUT:-300}))
+  local stack="$1" deadline=$((SECONDS + ${DOCKETHALL_UPGRADE_TIMEOUT:-300}))
   local svc state image replicas pending
   for svc in api web worker; do
     state="$(docker service inspect --format '{{if .UpdateStatus}}{{.UpdateStatus.State}}{{end}}' "${stack}_${svc}" 2>/dev/null || true)"
@@ -286,17 +286,17 @@ put_back() {  # stack
       echo "ERROR: The previous version is not running:${pending}" >&2
       return 1
     fi
-    sleep "${CIVICDESK_UPGRADE_POLL_SECONDS:-5}"
+    sleep "${DOCKETHALL_UPGRADE_POLL_SECONDS:-5}"
   done
 }
 
-CIVICDESK_ENV_FILE="$ENV_FILE" CIVICDESK_UPGRADE_COMMIT="$FULL_COMMIT" ./scripts/deploy.sh || {
+DOCKETHALL_ENV_FILE="$ENV_FILE" DOCKETHALL_UPGRADE_COMMIT="$FULL_COMMIT" ./scripts/deploy.sh || {
   code=$?
   [ "$code" -ne 3 ] || fail "The new version cannot use the stored data as it is; the upgrade log says why. Nothing was deployed and the site keeps running."
   exit "$code"
 }
 write_status "running" "Waiting for containers to become healthy..." "$NEW_COMMIT"
-PRIMARY_STACK="${STACK_NAME:-civicdesk}"
+PRIMARY_STACK="${STACK_NAME:-dockethall}"
 wait_for_stack "$PRIMARY_STACK" || {
   if put_back "$PRIMARY_STACK"; then
     fail "The new version did not start, so the previous one was put back."
@@ -314,14 +314,14 @@ deploy_secondary_stack() {  # slug env-file
   for name in DOCKER_HOST DOCKER_CONFIG; do
     if [ -n "${!name:-}" ]; then vars+=("${name}=${!name}"); fi
   done
-  for name in CIVICDESK_PULL_ONLY CIVICDESK_REGISTRY CIVICDESK_VERIFY_IMAGE_SIG CIVICDESK_COSIGN_KEY \
-              CIVICDESK_COSIGN_OIDC_ISSUER CIVICDESK_COSIGN_IDENTITY_REGEXP; do
+  for name in DOCKETHALL_PULL_ONLY DOCKETHALL_REGISTRY DOCKETHALL_VERIFY_IMAGE_SIG DOCKETHALL_COSIGN_KEY \
+              DOCKETHALL_COSIGN_OIDC_ISSUER DOCKETHALL_COSIGN_IDENTITY_REGEXP; do
     if [ -n "${!name:-}" ] && ! grep -q "^${name}=" "$stack_env"; then vars+=("${name}=${!name}"); fi
   done
   env -i "${vars[@]}" \
     STACK_NAME="$slug" \
-    CIVICDESK_ENV_FILE="$stack_env" \
-    CIVICDESK_UPGRADE_COMMIT="$FULL_COMMIT" \
+    DOCKETHALL_ENV_FILE="$stack_env" \
+    DOCKETHALL_UPGRADE_COMMIT="$FULL_COMMIT" \
     ./scripts/deploy.sh
 }
 
@@ -351,7 +351,7 @@ fi
 if [ -n "$STOP" ]; then
   write_status "running" "Installed ${STOP}. Going on to the newest version..." "$NEW_COMMIT"
   echo "==> Going on with the updater of ${STOP}"
-  export CIVICDESK_UPGRADE_CONTINUED_FROM="$STOP"
+  export DOCKETHALL_UPGRADE_CONTINUED_FROM="$STOP"
   exec bash "${INSTALL_DIR}/scripts/upgrade.sh"
 fi
 

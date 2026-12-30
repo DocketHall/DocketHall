@@ -80,7 +80,7 @@ _SPOOL_NAME = ".upload-spool"
 
 def configure_upload_spool() -> None:
     """Keep uploads in progress on disk: /tmp in the container is memory and counts against its limit."""
-    if env_settings.tmpdir.strip() or env_settings.civicdesk_test_pg.strip() == "1":
+    if env_settings.tmpdir.strip() or env_settings.dockethall_test_pg.strip() == "1":
         return
     records_dir = (env_settings.local_records_dir or "").strip()
     if not records_dir or not os.path.isdir(records_dir):

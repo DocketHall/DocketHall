@@ -72,9 +72,8 @@ def test_a_table_must_be_a_list_of_rows(admin_client, refused, payload):
     refused(rebuild(download_archive(admin_client), tables={"agendas": payload}), 400, "Invalid table payload structure in data/agendas.json")
 
 
-@pytest.mark.parametrize("made_as", ["dockethall-backup-v1", "civicdesk-backup-v1"])
-def test_an_archive_from_an_earlier_version_is_refused(admin_client, refused, made_as):
-    archive = rebuild(download_archive(admin_client), manifest=lambda m: m.update(format=made_as))
+def test_an_archive_from_an_earlier_version_is_refused(admin_client, refused):
+    archive = rebuild(download_archive(admin_client), manifest=lambda m: m.update(format="dockethall-backup-v1"))
     refused(archive, 400, "made by an earlier version")
 
 

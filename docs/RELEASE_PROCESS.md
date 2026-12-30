@@ -114,14 +114,14 @@ Any commit signed with this key counts as approved if it becomes the tip of `mai
 Versions before this change shipped GitHub's web-merge key (`968479A1AFF927E37D1A566BB5690EEEBB952194`) as the release key. Such a server moves over in two upgrades:
 
 1. Its old updater accepts the tip of `main` only while GitHub signed that commit, so land the change with **Create a merge commit** or **Squash and merge** on GitHub (not *Rebase and merge*, and not a local push), wait for the release workflow to publish the images, and upgrade the server.
-2. The next upgrade runs the new updater. Before checking anything it imports the release key from the version already installed and removes GitHub's key from `/etc/civicdesk/gnupg`. From then on only signed releases are installed.
+2. The next upgrade runs the new updater. Before checking anything it imports the release key from the version already installed and removes GitHub's key from `/etc/dockethall/gnupg`. From then on only signed releases are installed.
 
 A server that missed step 1 can be moved by hand, after comparing the fingerprint with the one above:
 
 ```bash
-cd /opt/civicdesk && sudo git fetch origin main
+cd /opt/dockethall && sudo git fetch origin main
 sudo git show origin/main:scripts/release-signing-key.asc | gpg --show-keys --with-fingerprint
-sudo git show origin/main:scripts/release-signing-key.asc | sudo GNUPGHOME=/etc/civicdesk/gnupg gpg --import
+sudo git show origin/main:scripts/release-signing-key.asc | sudo GNUPGHOME=/etc/dockethall/gnupg gpg --import
 ```
 
 ### Replacing the key

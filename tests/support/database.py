@@ -42,7 +42,7 @@ def create_worker_database(worker: str) -> str:
     from app.db import conninfo
 
     # The same variable and default the app reads, taken before the worker's own name replaces it.
-    name = f"{os.environ.get('POSTGRES_DB', 'civicdesk')}_{worker}"
+    name = f"{os.environ.get('POSTGRES_DB', 'dockethall')}_{worker}"
     with psycopg.connect(conninfo(), dbname="postgres", autocommit=True) as conn:
         # Two workers copying the template database at once can fail, so they take turns.
         conn.execute("SELECT pg_advisory_lock(hashtext('dockethall_test_databases'))")

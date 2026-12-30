@@ -54,7 +54,7 @@ Once running:
 - **Public Portal:** <http://localhost:8080>
 - **Permits & Fees:** <http://localhost:8080/permits>
 - **City Code:** <http://localhost:8080/codification>
-- **Workspace:** <http://localhost:8080/app> (first-run login: `admin`, with the random password that `deploy.sh` writes to `.initial-admin-password`, or `/etc/civicdesk/initial-admin-password` on a VPS install)
+- **Workspace:** <http://localhost:8080/app> (first-run login: `admin`, with the random password that `deploy.sh` writes to `.initial-admin-password`, or `/etc/dockethall/initial-admin-password` on a VPS install)
 
 For production VPS deployment (automatic Caddy HTTPS, `ufw` + `fail2ban`, `unattended-upgrades`, offsite backups) and environment configuration, see the **[Self-Hosting Guide](docs/SELF_HOSTING.md)**.
 
@@ -69,7 +69,7 @@ For production VPS deployment (automatic Caddy HTTPS, `ufw` + `fail2ban`, `unatt
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for setup and how to send a change, and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the code fits together. `civicdesk`, which appears in settings and paths, is the project's old name.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for setup and how to send a change, and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the code fits together. `dockethall`, which appears in settings and paths, is the project's old name.
 
 ## License
 

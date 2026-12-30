@@ -14,10 +14,10 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-# Provision an isolated CivicDesk stack for a municipality.
+# Provision an isolated DocketHall stack for a municipality.
 #
 # Example:
-#   STACK_NAME=northfield CIVICDESK_PORT=8081 \
+#   STACK_NAME=northfield DOCKETHALL_PORT=8081 \
 #   APP_BASE_URL=https://portal.northfield.gov COOKIE_SECURE=true \
 #   SMTP_HOST=smtp.postmarkapp.com SMTP_PORT=587 \
 #   SMTP_SENDER_EMAIL=alerts@northfield.gov SMTP_PASSWORD=... \
@@ -27,7 +27,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 if [ -z "${STACK_NAME:-}" ]; then
-  echo "Usage: STACK_NAME=<slug> [CIVICDESK_PORT=8080] [APP_BASE_URL=https://...] $0" >&2
+  echo "Usage: STACK_NAME=<slug> [DOCKETHALL_PORT=8080] [APP_BASE_URL=https://...] $0" >&2
   exit 1
 fi
 if ! [[ "$STACK_NAME" =~ ^[a-z0-9][a-z0-9-]{0,31}$ ]]; then
@@ -36,9 +36,9 @@ if ! [[ "$STACK_NAME" =~ ^[a-z0-9][a-z0-9-]{0,31}$ ]]; then
 fi
 
 export STACK_NAME
-export CIVICDESK_PORT="${CIVICDESK_PORT:-8080}"
-if ! [[ "$CIVICDESK_PORT" =~ ^[0-9]+$ ]] || [ "$CIVICDESK_PORT" -lt 1024 ] || [ "$CIVICDESK_PORT" -gt 65535 ]; then
-  echo "ERROR: CIVICDESK_PORT must be an integer between 1024 and 65535" >&2
+export DOCKETHALL_PORT="${DOCKETHALL_PORT:-8080}"
+if ! [[ "$DOCKETHALL_PORT" =~ ^[0-9]+$ ]] || [ "$DOCKETHALL_PORT" -lt 1024 ] || [ "$DOCKETHALL_PORT" -gt 65535 ]; then
+  echo "ERROR: DOCKETHALL_PORT must be an integer between 1024 and 65535" >&2
   exit 1
 fi
 export COOKIE_SECURE="${COOKIE_SECURE:-true}"
@@ -54,7 +54,7 @@ if [ -z "${FRONTEND_SUBNET:-}" ]; then
       _EXISTING_SUBNETS="$(docker network inspect --format '{{range .IPAM.Config}}{{.Subnet}} {{end}}' $_NET_IDS 2>/dev/null || true)"
     fi
   fi
-  _BASE_OCTET=$(( ((CIVICDESK_PORT - 1024) % 250) + 1 ))
+  _BASE_OCTET=$(( ((DOCKETHALL_PORT - 1024) % 250) + 1 ))
   _CHOSEN_SUBNET=""
   _OFFSET=0
   while [ "$_OFFSET" -lt 250 ]; do
@@ -95,10 +95,10 @@ if [ -z "${TRUST_DOCKER_HOST_GATEWAY+x}" ]; then
 fi
 
 # Persist isolated stack configuration on VPS hosts so future upgrades/redeploys
-# preserve this city's settings without inheriting /etc/civicdesk/upgrade.env.
+# preserve this city's settings without inheriting /etc/dockethall/upgrade.env.
 FIREWALL_FAILED=false
-if [ "$STACK_NAME" != "civicdesk" ] && [ -d /etc/civicdesk ] && [ -w /etc/civicdesk ]; then
-  STACKS_DIR="/etc/civicdesk/stacks"
+if [ "$STACK_NAME" != "dockethall" ] && [ -d /etc/dockethall ] && [ -w /etc/dockethall ]; then
+  STACKS_DIR="/etc/dockethall/stacks"
   STACK_ENV_FILE="${STACKS_DIR}/${STACK_NAME}.env"
   (
     umask 077
@@ -106,10 +106,10 @@ if [ "$STACK_NAME" != "civicdesk" ] && [ -d /etc/civicdesk ] && [ -w /etc/civicd
     chmod 700 "$STACKS_DIR"
     install -m 600 /dev/null "$STACK_ENV_FILE"
     # Every setting deploy.sh and docker-stack.yml read, so an upgrade keeps them.
-    for _kv_name in STACK_NAME CIVICDESK_PORT CIVICDESK_TAG \
-                    CIVICDESK_REGISTRY CIVICDESK_PULL_ONLY CIVICDESK_ALLOW_MUTABLE_LATEST \
-                    CIVICDESK_VERIFY_IMAGE_SIG CIVICDESK_COSIGN_KEY \
-                    CIVICDESK_COSIGN_OIDC_ISSUER CIVICDESK_COSIGN_IDENTITY_REGEXP \
+    for _kv_name in STACK_NAME DOCKETHALL_PORT DOCKETHALL_TAG \
+                    DOCKETHALL_REGISTRY DOCKETHALL_PULL_ONLY DOCKETHALL_ALLOW_MUTABLE_LATEST \
+                    DOCKETHALL_VERIFY_IMAGE_SIG DOCKETHALL_COSIGN_KEY \
+                    DOCKETHALL_COSIGN_OIDC_ISSUER DOCKETHALL_COSIGN_IDENTITY_REGEXP \
                     APP_BASE_URL DOMAIN COOKIE_SECURE STORAGE_BACKEND S3_REPLICAS \
                     ENABLE_EXPERIMENTAL_FEATURES \
                     SEED_CITY_PROFILE MULTI_TENANT TENANT_BASE_DOMAIN ALLOW_TENANT_HEADER \
@@ -117,8 +117,8 @@ if [ "$STACK_NAME" != "civicdesk" ] && [ -d /etc/civicdesk ] && [ -w /etc/civicd
                     WEB_TRUSTED_PROXIES TRUST_DOCKER_HOST_GATEWAY \
                     DEFAULT_FEE_SCHEDULE_URL DEFAULT_FEE_SCHEDULE_LABEL \
                     SMTP_HOST SMTP_PORT SMTP_USERNAME SMTP_SENDER_EMAIL MANAGED_HOSTING \
-                    DAILY_DIGEST_ENABLED WORKER_REPLICAS POSTGRES_USE_APP_ROLE PLATFORM_SUPPORT_USERNAME CIVICDESK_GITHUB_REPO \
-                    CIVICDESK_UPGRADE_SOURCE CIVICDESK_SECRET_PREFIX \
+                    DAILY_DIGEST_ENABLED WORKER_REPLICAS POSTGRES_USE_APP_ROLE PLATFORM_SUPPORT_USERNAME DOCKETHALL_GITHUB_REPO \
+                    DOCKETHALL_UPGRADE_SOURCE DOCKETHALL_SECRET_PREFIX \
                     PLATFORM_ADMIN_TOKEN_FILE SESSION_SECRET_FILE SECRETS_ENCRYPTION_KEY_FILE \
                     SMTP_PASSWORD_FILE GEMINI_API_KEY_FILE PLATFORM_SUPPORT_PASSWORD_FILE; do
       if [ -n "${!_kv_name+x}" ]; then
@@ -126,25 +126,25 @@ if [ "$STACK_NAME" != "civicdesk" ] && [ -d /etc/civicdesk ] && [ -w /etc/civicd
       fi
     done
   )
-  export CIVICDESK_ENV_FILE="$STACK_ENV_FILE"
+  export DOCKETHALL_ENV_FILE="$STACK_ENV_FILE"
   if [ -x /usr/local/sbin/dockethall-firewall.sh ]; then
     /usr/local/sbin/dockethall-firewall.sh || FIREWALL_FAILED=true
   fi
   # The nightly job must cover this city too (older installers scheduled only the primary stack).
-  if [ -w /etc/cron.d/civicdesk ]; then
-    sed -i 's#/scripts/backup-offsite\.sh#/scripts/backup-all.sh#' /etc/cron.d/civicdesk
+  if [ -w /etc/cron.d/dockethall ]; then
+    sed -i 's#/scripts/backup-offsite\.sh#/scripts/backup-all.sh#' /etc/cron.d/dockethall
   else
-    echo "WARNING: /etc/cron.d/civicdesk not found; schedule scripts/backup-all.sh yourself to back this city up nightly." >&2
+    echo "WARNING: /etc/cron.d/dockethall not found; schedule scripts/backup-all.sh yourself to back this city up nightly." >&2
   fi
 fi
 
-echo "==> Provisioning CivicDesk stack '${STACK_NAME}' on port ${CIVICDESK_PORT} (subnet ${FRONTEND_SUBNET})"
+echo "==> Provisioning DocketHall stack '${STACK_NAME}' on port ${DOCKETHALL_PORT} (subnet ${FRONTEND_SUBNET})"
 ./scripts/deploy.sh
 
 if [ "$FIREWALL_FAILED" = "true" ]; then
   echo >&2
   echo "WARNING: '${STACK_NAME}' is deployed, but THE FIREWALL RULES FAILED." >&2
-  echo "         Port ${CIVICDESK_PORT}, and possibly other cities' ports, may be open from outside." >&2
+  echo "         Port ${DOCKETHALL_PORT}, and possibly other cities' ports, may be open from outside." >&2
   echo "         Run /usr/local/sbin/dockethall-firewall.sh as root to see why, and block them until it succeeds." >&2
   exit 1
 fi

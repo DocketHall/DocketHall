@@ -40,11 +40,11 @@ case "$*" in
   *UpdateStatus*)
     svc="${@: -1}"
     if [ -f "$S/state.$svc" ]; then cat "$S/state.$svc"; else echo completed; fi ;;
-  *ContainerSpec.Image*) echo "reg/civicdesk:sha-$(git -C "@INSTALL@" rev-parse HEAD)" ;;
-  "service ls"*) for s in civicdesk northfield; do echo "${s}_api 1/1"; echo "${s}_web 1/1"; done ;;
+  *ContainerSpec.Image*) echo "reg/dockethall:sha-$(git -C "@INSTALL@" rev-parse HEAD)" ;;
+  "service ls"*) for s in dockethall northfield; do echo "${s}_api 1/1"; echo "${s}_web 1/1"; done ;;
   "service rollback"*) echo "${@: -1}" >> "$S/rolled_back" ;;
   "ps -q"*) echo cid ;;
-  "inspect"*) echo "CIVICDESK_COMMIT=$(cat "$S/running" 2>/dev/null || git -C "@INSTALL@" rev-parse --short HEAD)" ;;
+  "inspect"*) echo "DOCKETHALL_COMMIT=$(cat "$S/running" 2>/dev/null || git -C "@INSTALL@" rev-parse --short HEAD)" ;;
 esac
 """
 
@@ -81,8 +81,8 @@ class HostCheckoutTestCase(unittest.TestCase):
             "CRON_FILE": str(self.tmp / "cron"),
             "BACKUP_ENV": str(self.tmp / "backup.env"),
             "LOG_DIR": str(self.tmp / "log"),
-            "CIVICDESK_UPGRADE_POLL_SECONDS": "0",
-            "CIVICDESK_UPGRADE_TIMEOUT": "1",
+            "DOCKETHALL_UPGRADE_POLL_SECONDS": "0",
+            "DOCKETHALL_UPGRADE_TIMEOUT": "1",
         }
         write_exec(
             self.bin / "docker",
@@ -138,7 +138,7 @@ HAS_GPG = HAS_GIT and shutil.which("gpg") is not None
 # Read by deploy.sh or docker-stack.yml but not a setting to carry over: secrets
 # (kept as Swarm secrets) and values computed on every run.
 NOT_PERSISTED = {
-    "ADMIN_INITIAL_PASSWORD", "CIVICDESK_ENV_FILE", "CIVICDESK_UPGRADE_COMMIT", "DB_INIT_CONFIG_HASH",
+    "ADMIN_INITIAL_PASSWORD", "DOCKETHALL_ENV_FILE", "DOCKETHALL_UPGRADE_COMMIT", "DB_INIT_CONFIG_HASH",
     "GEMINI_API_KEY", "PLATFORM_ADMIN_TOKEN", "PLATFORM_SUPPORT_PASSWORD", "POSTGRES_PASSWORD",
     "S3_ACCESS_KEY", "S3_SECRET_KEY", "SECRETS_ENCRYPTION_KEY", "SESSION_SECRET", "SMTP_PASSWORD",
 }
@@ -147,15 +147,15 @@ NOT_PERSISTED = {
 class UpgradeScriptsTests(HostCheckoutTestCase):
     def setUp(self) -> None:
         super().setUp()
-        self.env["CIVICDESK_VERIFY_GIT_SIG"] = "false"
+        self.env["DOCKETHALL_VERIFY_GIT_SIG"] = "false"
 
     def test_success_is_reported_for_the_running_commit(self) -> None:
         new = self.commit("two")
-        Path(self.env["ENV_FILE"]).write_text("CIVICDESK_TAG=old\n", encoding="utf-8")
+        Path(self.env["ENV_FILE"]).write_text("DOCKETHALL_TAG=old\n", encoding="utf-8")
         code, status = self.upgrade()
         self.assertEqual((code, status["state"]), (0, "succeeded"), self.log)
         self.assertEqual(self.installed(), new)
-        self.assertIn(f"CIVICDESK_TAG=sha-{new}", Path(self.env["ENV_FILE"]).read_text(encoding="utf-8"))
+        self.assertIn(f"DOCKETHALL_TAG=sha-{new}", Path(self.env["ENV_FILE"]).read_text(encoding="utf-8"))
 
     def test_a_backup_is_made_before_anything_changes(self) -> None:
         before = self.installed()
@@ -177,8 +177,8 @@ class UpgradeScriptsTests(HostCheckoutTestCase):
         self.assertNotEqual(code, 0)
         self.assertIn("backup", status["message"])
         self.assertEqual(self.installed(), before)
-        self.assertFalse((self.state / "civicdesk.env").exists())
-        self.assertEqual(self.upgrade(CIVICDESK_BACKUP_BEFORE_UPGRADE="false")[0], 0, self.log)
+        self.assertFalse((self.state / "dockethall.env").exists())
+        self.assertEqual(self.upgrade(DOCKETHALL_BACKUP_BEFORE_UPGRADE="false")[0], 0, self.log)
         self.assertEqual(self.installed(), new)
 
     def test_stored_data_in_the_way_is_named_as_the_reason(self) -> None:
@@ -216,17 +216,17 @@ class UpgradeScriptsTests(HostCheckoutTestCase):
 
     def test_nothing_restarts_when_every_city_runs_the_newest_version(self) -> None:
         new = self.commit("two")
-        Path(self.env["ENV_FILE"]).write_text("CIVICDESK_TAG=old\n", encoding="utf-8")
+        Path(self.env["ENV_FILE"]).write_text("DOCKETHALL_TAG=old\n", encoding="utf-8")
         city = self.stacks / "northfield.env"
-        city.write_text("CIVICDESK_TAG=old\n", encoding="utf-8")
+        city.write_text("DOCKETHALL_TAG=old\n", encoding="utf-8")
         self.assertEqual(self.upgrade()[0], 0, self.log)
-        for name in ("civicdesk", "northfield"):
+        for name in ("dockethall", "northfield"):
             (self.state / f"{name}.env").unlink()
         code, status = self.upgrade()
         self.assertEqual((code, status["state"], new.startswith(status["commit"])), (0, "succeeded", True), self.log)
         self.assertFalse(list(self.state.glob("*.env")))
         # A city that was left behind still gets its turn.
-        city.write_text("CIVICDESK_TAG=old\n", encoding="utf-8")
+        city.write_text("DOCKETHALL_TAG=old\n", encoding="utf-8")
         self.assertEqual(self.upgrade()[0], 0, self.log)
         self.assertTrue((self.state / "northfield.env").exists())
 
@@ -254,13 +254,13 @@ class UpgradeScriptsTests(HostCheckoutTestCase):
     def test_rollback_is_not_reported_as_success(self) -> None:
         self.commit("two")
         env_file = Path(self.env["ENV_FILE"])
-        env_file.write_text("CIVICDESK_TAG=old\n", encoding="utf-8")
+        env_file.write_text("DOCKETHALL_TAG=old\n", encoding="utf-8")
         for state in ("rollback_started", "rollback_completed", "paused", "updating"):
-            (self.state / "state.civicdesk_api").write_text(state, encoding="utf-8")
+            (self.state / "state.dockethall_api").write_text(state, encoding="utf-8")
             code, status = self.upgrade()
             self.assertNotEqual(code, 0, state)
             self.assertEqual(status["state"], "failed", state)
-        self.assertEqual(env_file.read_text(encoding="utf-8"), "CIVICDESK_TAG=old\n")
+        self.assertEqual(env_file.read_text(encoding="utf-8"), "DOCKETHALL_TAG=old\n")
 
     def test_another_running_commit_is_not_reported_as_success(self) -> None:
         self.commit("two")
@@ -272,45 +272,45 @@ class UpgradeScriptsTests(HostCheckoutTestCase):
     def test_secondary_city_keeps_its_own_settings(self) -> None:
         self.commit("two")
         Path(self.env["ENV_FILE"]).write_text(
-            "CIVICDESK_PORT=9000\nAPP_BASE_URL=https://primary.example.org\nSTORAGE_BACKEND=local\nS3_REPLICAS=0\n"
-            "SMTP_HOST=smtp.primary.example.org\nMULTI_TENANT=true\nCIVICDESK_UPGRADE_SOURCE=/primary\n"
-            "CIVICDESK_REGISTRY=registry.example.org/\n",
+            "DOCKETHALL_PORT=9000\nAPP_BASE_URL=https://primary.example.org\nSTORAGE_BACKEND=local\nS3_REPLICAS=0\n"
+            "SMTP_HOST=smtp.primary.example.org\nMULTI_TENANT=true\nDOCKETHALL_UPGRADE_SOURCE=/primary\n"
+            "DOCKETHALL_REGISTRY=registry.example.org/\n",
             encoding="utf-8",
         )
         (self.stacks / "northfield.env").write_text(
-            "CIVICDESK_PORT=8081\nAPP_BASE_URL=https://northfield.example.org\n", encoding="utf-8"
+            "DOCKETHALL_PORT=8081\nAPP_BASE_URL=https://northfield.example.org\n", encoding="utf-8"
         )
         code, _ = self.upgrade()
         self.assertEqual(code, 0, self.log)
-        self.assertEqual(self.deployed("civicdesk")["CIVICDESK_PORT"], "9000")
+        self.assertEqual(self.deployed("dockethall")["DOCKETHALL_PORT"], "9000")
         city = self.deployed("northfield")
-        self.assertEqual(city["CIVICDESK_PORT"], "8081")
+        self.assertEqual(city["DOCKETHALL_PORT"], "8081")
         self.assertEqual(city["APP_BASE_URL"], "https://northfield.example.org")
-        for name in ("STORAGE_BACKEND", "SMTP_HOST", "MULTI_TENANT", "CIVICDESK_UPGRADE_SOURCE"):
+        for name in ("STORAGE_BACKEND", "SMTP_HOST", "MULTI_TENANT", "DOCKETHALL_UPGRADE_SOURCE"):
             self.assertNotIn(name, city)
         self.assertEqual(city["S3_REPLICAS"], "1")
         # Where images come from belongs to the host, not to a city.
-        self.assertEqual(city["CIVICDESK_REGISTRY"], "registry.example.org/")
+        self.assertEqual(city["DOCKETHALL_REGISTRY"], "registry.example.org/")
 
     def test_failed_city_is_named_and_others_still_upgrade(self) -> None:
         self.commit("two")
         for slug in ("birch", "northfield"):
-            (self.stacks / f"{slug}.env").write_text("CIVICDESK_PORT=8081\n", encoding="utf-8")
+            (self.stacks / f"{slug}.env").write_text("DOCKETHALL_PORT=8081\n", encoding="utf-8")
         (self.state / "state.birch_api").write_text("rollback_completed", encoding="utf-8")
         code, status = self.upgrade()
         self.assertNotEqual(code, 0)
         self.assertEqual(status["state"], "failed")
         self.assertIn("birch", status["message"])
         self.assertNotIn("northfield", status["message"])
-        self.assertIn("CIVICDESK_TAG=", (self.stacks / "northfield.env").read_text(encoding="utf-8"))
+        self.assertIn("DOCKETHALL_TAG=", (self.stacks / "northfield.env").read_text(encoding="utf-8"))
         # Docker put its api back by itself. The rest of that city must not stay on the new version.
         self.assertEqual((self.state / "rolled_back").read_text(encoding="utf-8").split(), ["birch_web", "birch_worker"])
 
     def test_older_nightly_job_is_extended_to_every_city(self) -> None:
         cron = Path(self.env["CRON_FILE"])
-        cron.write_text("15 2 * * * root /opt/civicdesk/scripts/backup-offsite.sh\n", encoding="utf-8")
+        cron.write_text("15 2 * * * root /opt/dockethall/scripts/backup-offsite.sh\n", encoding="utf-8")
         self.assertEqual(self.upgrade()[0], 0, self.log)
-        self.assertEqual(cron.read_text(encoding="utf-8"), "15 2 * * * root /opt/civicdesk/scripts/backup-all.sh\n")
+        self.assertEqual(cron.read_text(encoding="utf-8"), "15 2 * * * root /opt/dockethall/scripts/backup-all.sh\n")
 
 
 @unittest.skipUnless(HAS_GPG, "Requires git and gpg")
@@ -423,7 +423,7 @@ class UpgradeScripts2Tests(SignedReleasesTestCase):
         self.assertNotEqual(code, 0)
         self.assertEqual(status["state"], "failed")
         self.assertEqual(self.installed(), before)
-        self.assertFalse((self.state / "civicdesk.env").exists())
+        self.assertFalse((self.state / "dockethall.env").exists())
 
     def test_never_moves_back_to_an_older_release(self) -> None:
         self.git("tag", "-s", "v1.0.0", "-m", "1.0.0")
@@ -477,7 +477,7 @@ class ReleasesOnTheWayTests(SignedReleasesTestCase):
         Path(self.env["BACKUP_ENV"]).write_text("", encoding="utf-8")
         self.releases = {"v1.0.0": self.release("v1.0.0")}
         run(["git", "pull", "-q", "--tags"], cwd=self.install, env=self.env)
-        Path(self.env["ENV_FILE"]).write_text(f"CIVICDESK_TAG=sha-{self.installed()}\n", encoding="utf-8")
+        Path(self.env["ENV_FILE"]).write_text(f"DOCKETHALL_TAG=sha-{self.installed()}\n", encoding="utf-8")
 
     def release(self, version: str, oldest: str | None = None, sign: str = "-s") -> str:
         (self.origin / "scripts" / "supported-releases.json").write_text(json.dumps({"oldest_direct": oldest}), encoding="utf-8")
@@ -498,15 +498,15 @@ class ReleasesOnTheWayTests(SignedReleasesTestCase):
         self.release("v2.0.0", oldest="v1.1.0")
         self.release("v2.1.0", oldest="v1.1.0")
         newest = self.release("v3.0.0", oldest="v2.0.0")
-        (self.stacks / "northfield.env").write_text("CIVICDESK_PORT=8081\n", encoding="utf-8")
+        (self.stacks / "northfield.env").write_text("DOCKETHALL_PORT=8081\n", encoding="utf-8")
         code, status = self.upgrade()
         self.assertEqual((code, status["state"]), (0, "succeeded"), self.log)
         self.assertEqual(self.installed(), newest)
         self.assertEqual(self.deployments(), [
-            (stack, version) for version in ("v1.2.0", "v2.1.0", "v3.0.0") for stack in ("civicdesk", "northfield")
+            (stack, version) for version in ("v1.2.0", "v2.1.0", "v3.0.0") for stack in ("dockethall", "northfield")
         ])
         self.assertEqual((self.state / "backups").read_text(encoding="utf-8"), "made\n")
-        for part in ("Starting CivicDesk upgrade", "installing v1.2.0 first", "installing v2.1.0 first"):
+        for part in ("Starting DocketHall upgrade", "installing v1.2.0 first", "installing v2.1.0 first"):
             self.assertIn(part, self.log)
 
     def test_no_stop_is_made_where_none_is_needed(self) -> None:
@@ -514,7 +514,7 @@ class ReleasesOnTheWayTests(SignedReleasesTestCase):
         newest = self.release("v2.0.0", oldest="v1.0.0")
         self.assertEqual(self.upgrade()[0], 0, self.log)
         self.assertEqual(self.installed(), newest)
-        self.assertEqual(self.deployments(), [("civicdesk", "v2.0.0")])
+        self.assertEqual(self.deployments(), [("dockethall", "v2.0.0")])
 
     def test_the_rest_runs_with_the_updater_that_was_installed(self) -> None:
         script = self.origin / "scripts" / "upgrade.sh"
@@ -529,7 +529,7 @@ class ReleasesOnTheWayTests(SignedReleasesTestCase):
         self.release("v1.1.0", sign="-a")
         self.release("v2.0.0", oldest="v1.1.0")
         for checked in ("true", "false"):
-            code, status = self.upgrade(CIVICDESK_VERIFY_GIT_SIG=checked)
+            code, status = self.upgrade(DOCKETHALL_VERIFY_GIT_SIG=checked)
             self.assertNotEqual(code, 0)
             self.assertEqual(status["state"], "failed")
             self.assertIn("no signed release leads from here", status["message"])
@@ -551,7 +551,7 @@ class ReleasesOnTheWayTests(SignedReleasesTestCase):
         newest = self.release("v2.0.0", oldest="v1.1.0")
         before = self.installed()
         for slug in ("birch", "northfield"):
-            (self.stacks / f"{slug}.env").write_text(f"CIVICDESK_TAG=sha-{before}\n", encoding="utf-8")
+            (self.stacks / f"{slug}.env").write_text(f"DOCKETHALL_TAG=sha-{before}\n", encoding="utf-8")
         (self.state / "state.birch_api").write_text("rollback_completed", encoding="utf-8")
         code, status = self.upgrade()
         self.assertNotEqual(code, 0)
@@ -586,7 +586,7 @@ class ReleasesOnTheWayTests(SignedReleasesTestCase):
         code, status = self.upgrade()
         self.assertNotEqual(code, 0)
         self.assertIn("is not recorded as running it", status["message"])
-        self.assertEqual(self.deployments(), [("civicdesk", "v1.1.0")])
+        self.assertEqual(self.deployments(), [("dockethall", "v1.1.0")])
 
     def test_the_demo_goes_one_step_at_a_time(self) -> None:
         stop = self.release("v1.1.0")
@@ -617,7 +617,7 @@ class DemoUpgradeTests(HostCheckoutTestCase):
         calls = self.state / "calls"
         calls.unlink(missing_ok=True)
         write_exec(self.bin / "docker", f'#!/usr/bin/env bash\necho "$*" >> "{calls}"\ncase "$*" in *upgrade_check*) exit {check} ;; esac\n')
-        proc = run(["bash", self.install / "scripts" / "upgrade-demo.sh"], env={**self.env, "CIVICDESK_VERIFY_GIT_SIG": "false"})
+        proc = run(["bash", self.install / "scripts" / "upgrade-demo.sh"], env={**self.env, "DOCKETHALL_VERIFY_GIT_SIG": "false"})
         return proc, [line.split("docker-compose.demo.yml ", 1)[1] for line in calls.read_text(encoding="utf-8").splitlines()]
 
     def test_the_new_version_is_asked_before_the_old_one_stops(self) -> None:
@@ -689,10 +689,10 @@ class UpgradeScripts3Tests(unittest.TestCase):
         used = set(re.findall(r"\$\{([A-Z][A-Z0-9_]+)(?=[:}+-])", stack))
         used |= set(loader.replace("\\", " ").split())
         used -= NOT_PERSISTED
-        self.assertIn("CIVICDESK_PORT", used)
+        self.assertIn("DOCKETHALL_PORT", used)
 
         installer = (SCRIPTS / "install-vps.sh").read_text(encoding="utf-8")
-        block = installer.split("write_env_file /etc/civicdesk/upgrade.env", 1)[1].split("==> Deploying", 1)[0]
+        block = installer.split("write_env_file /etc/dockethall/upgrade.env", 1)[1].split("==> Deploying", 1)[0]
         # The provisioner's own list ends where the file is handed to deploy.sh.
         provision = (SCRIPTS / "provision-city.sh").read_text(encoding="utf-8")
         saved = provision.split("for _kv_name in ", 1)[1].split("; do", 1)[0]
@@ -704,11 +704,11 @@ class UpgradeScripts3Tests(unittest.TestCase):
     def test_unsaved_port_is_taken_from_the_running_stack(self) -> None:
         loader = (SCRIPTS / "deploy.sh").read_text(encoding="utf-8").split("# 1. Swarm mode", 1)[0]
         with tempfile.TemporaryDirectory() as tmp:
-            write_exec(Path(tmp) / "docker", '#!/bin/sh\n[ "$5" = "civicdesk_web" ] && echo "9443 "\n')
-            for extra, want in (({}, "9443"), ({"CIVICDESK_PORT": "8500"}, "8500"), ({"STACK_NAME": "new"}, "8080")):
+            write_exec(Path(tmp) / "docker", '#!/bin/sh\n[ "$5" = "dockethall_web" ] && echo "9443 "\n')
+            for extra, want in (({}, "9443"), ({"DOCKETHALL_PORT": "8500"}, "8500"), ({"STACK_NAME": "new"}, "8080")):
                 proc = run(
-                    ["bash", "-c", loader + '\nprintf "%s" "$CIVICDESK_PORT"'],
-                    env={"PATH": f"{tmp}:{os.environ['PATH']}", "CIVICDESK_ENV_FILE": "/nonexistent", **extra},
+                    ["bash", "-c", loader + '\nprintf "%s" "$DOCKETHALL_PORT"'],
+                    env={"PATH": f"{tmp}:{os.environ['PATH']}", "DOCKETHALL_ENV_FILE": "/nonexistent", **extra},
                 )
                 self.assertEqual((proc.returncode, proc.stdout), (0, want), proc.stderr)
 
@@ -720,11 +720,11 @@ class UpgradeScripts3Tests(unittest.TestCase):
             write_exec(
                 base / "backup-offsite.sh",
                 "#!/usr/bin/env bash\n"
-                f'echo "$STACK_NAME|${{CIVICDESK_SECRET_PREFIX-}}|$BACKUP_DIR|$BACKUP_RCLONE_REMOTE" >> "{base}/calls"\n'
-                '[ "$STACK_NAME" != "civicdesk" ]\n',
+                f'echo "$STACK_NAME|${{DOCKETHALL_SECRET_PREFIX-}}|$BACKUP_DIR|$BACKUP_RCLONE_REMOTE" >> "{base}/calls"\n'
+                '[ "$STACK_NAME" != "dockethall" ]\n',
             )
-            (base / "stacks" / "birch.env").write_text("CIVICDESK_PORT=8081\n", encoding="utf-8")
-            (base / "stacks" / "northfield.env").write_text("CIVICDESK_SECRET_PREFIX=nf_\n", encoding="utf-8")
+            (base / "stacks" / "birch.env").write_text("DOCKETHALL_PORT=8081\n", encoding="utf-8")
+            (base / "stacks" / "northfield.env").write_text("DOCKETHALL_SECRET_PREFIX=nf_\n", encoding="utf-8")
             proc = run(
                 ["bash", base / "backup-all.sh"],
                 env={
@@ -733,11 +733,11 @@ class UpgradeScripts3Tests(unittest.TestCase):
                 },
             )
             self.assertEqual(proc.returncode, 1)
-            self.assertIn("civicdesk", proc.stderr)
+            self.assertIn("dockethall", proc.stderr)
             self.assertEqual(
                 (base / "calls").read_text(encoding="utf-8").splitlines(),
                 [
-                    "civicdesk||/backups/city|remote:bucket",
+                    "dockethall||/backups/city|remote:bucket",
                     "birch|birch_|/backups/city-birch|remote:bucket/birch",
                     "northfield|nf_|/backups/city-northfield|remote:bucket/northfield",
                 ],
@@ -745,7 +745,7 @@ class UpgradeScripts3Tests(unittest.TestCase):
 
     def test_installer_schedules_every_stack(self) -> None:
         installer = (SCRIPTS / "install-vps.sh").read_text(encoding="utf-8")
-        cron = installer.split("cat >/etc/cron.d/civicdesk", 1)[1].split("\nEOF", 1)[0]
+        cron = installer.split("cat >/etc/cron.d/dockethall", 1)[1].split("\nEOF", 1)[0]
         self.assertIn("scripts/backup-all.sh", cron)
 
 
@@ -755,45 +755,45 @@ class UpgradeScripts4Tests(unittest.TestCase):
         block = installer.split("# Re-running the installer", 1)[1].split('\nDOMAIN="${DOMAIN:-}"', 1)[0]
         with tempfile.TemporaryDirectory() as tmp:
             (Path(tmp) / "upgrade.env").write_text(saved, encoding="utf-8")
-            script = "set -euo pipefail\n#" + block.replace("/etc/civicdesk", tmp) + (
-                '\nprintf "%s|" "${DOMAIN:-}" "${COOKIE_SECURE:-}" "${SMTP_HOST:-}" "${CIVICDESK_TAG:-}" "${CIVICDESK_PORT:-}"'
+            script = "set -euo pipefail\n#" + block.replace("/etc/dockethall", tmp) + (
+                '\nprintf "%s|" "${DOMAIN:-}" "${COOKIE_SECURE:-}" "${SMTP_HOST:-}" "${DOCKETHALL_TAG:-}" "${DOCKETHALL_PORT:-}"'
             ) + show
             proc = run(["bash", "-c", script], env={"PATH": os.environ["PATH"], **caller})
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.warnings = proc.stderr
         return proc.stdout.split("|")[:-1]
 
-    SAVED = "DOMAIN=a.example.org\nCOOKIE_SECURE=true\nSMTP_HOST=smtp.example.org\nCIVICDESK_TAG=sha-old\nCIVICDESK_PORT=9000\n"
+    SAVED = "DOMAIN=a.example.org\nCOOKIE_SECURE=true\nSMTP_HOST=smtp.example.org\nDOCKETHALL_TAG=sha-old\nDOCKETHALL_PORT=9000\n"
 
     def test_saved_settings_survive_and_the_caller_wins(self) -> None:
         self.assertEqual(self.rerun(self.SAVED), ["a.example.org", "true", "smtp.example.org", "", "9000"])
         self.assertEqual(
-            self.rerun(self.SAVED, CIVICDESK_PORT="9100", CIVICDESK_TAG="v2"),
+            self.rerun(self.SAVED, DOCKETHALL_PORT="9100", DOCKETHALL_TAG="v2"),
             ["a.example.org", "true", "smtp.example.org", "v2", "9100"],
         )
 
     def test_skipping_the_signature_check_lasts_for_one_run(self) -> None:
         def check(saved: str, **caller: str) -> tuple[str, str]:
-            show = '\nprintf "%s|%s|" "${CIVICDESK_VERIFY_GIT_SIG:-true}" "$PERSISTED_VERIFY_GIT_SIG"'
+            show = '\nprintf "%s|%s|" "${DOCKETHALL_VERIFY_GIT_SIG:-true}" "$PERSISTED_VERIFY_GIT_SIG"'
             this_run, later = self.rerun(saved, show, **caller)[-2:]
             return this_run, later
 
-        off = "CIVICDESK_VERIFY_GIT_SIG=false\n"
+        off = "DOCKETHALL_VERIFY_GIT_SIG=false\n"
         self.assertEqual(check(""), ("true", "true"))
         self.assertEqual(self.warnings, "")
-        self.assertEqual(check("", CIVICDESK_VERIFY_GIT_SIG="false"), ("false", "true"))
+        self.assertEqual(check("", DOCKETHALL_VERIFY_GIT_SIG="false"), ("false", "true"))
         self.assertIn("this run only", self.warnings)
         # A server that already saved the setting keeps it, with a warning, until told otherwise.
         self.assertEqual(check(off), ("false", "false"))
         self.assertIn("every upgrade installs unsigned code", self.warnings)
-        self.assertEqual(check(off, CIVICDESK_VERIFY_GIT_SIG="true"), ("true", "true"))
+        self.assertEqual(check(off, DOCKETHALL_VERIFY_GIT_SIG="true"), ("true", "true"))
 
         installer = (SCRIPTS / "install-vps.sh").read_text(encoding="utf-8")
-        self.assertIn('CIVICDESK_VERIFY_GIT_SIG "$PERSISTED_VERIFY_GIT_SIG"', installer)
+        self.assertIn('DOCKETHALL_VERIFY_GIT_SIG "$PERSISTED_VERIFY_GIT_SIG"', installer)
 
     def test_the_updater_marker_replaces_a_link_without_following_it(self) -> None:
         installer = (SCRIPTS / "install-vps.sh").read_text(encoding="utf-8")
-        step = installer.split('chmod 700 "$UPGRADE_DIR"\n', 1)[1].split("export CIVICDESK_UPGRADE_SOURCE", 1)[0]
+        step = installer.split('chmod 700 "$UPGRADE_DIR"\n', 1)[1].split("export DOCKETHALL_UPGRADE_SOURCE", 1)[0]
         with tempfile.TemporaryDirectory() as tmp:
             marker = Path(tmp) / ".host-watcher-enabled"
             marker.symlink_to(Path(tmp) / "elsewhere")

@@ -100,14 +100,14 @@ def purge(tmp_path: Path, rm: str = "exit 0", nodes: str = "one", prefix: str = 
 echo "$*" >> "{tmp_path}/calls"
 case "$1 $2" in
   "node ls") printf '%s\\n' {nodes} ;;
-  "config ls") echo civicdesk_db_init_abc ;;
+  "config ls") echo dockethall_db_init_abc ;;
   "volume rm"|"secret rm"|"config rm") {rm} ;;
 esac""")
     stub(tmp_path / "bin", "sleep", "exit 0")
     (tmp_path / "stack.env").write_text(prefix, encoding="utf-8")
     return run(
         tmp_path / "bin", ["bash", SCRIPTS / "teardown.sh", "--purge", "--yes"],
-        CIVICDESK_ENV_FILE=str(tmp_path / "stack.env"),
+        DOCKETHALL_ENV_FILE=str(tmp_path / "stack.env"),
     )
 
 
@@ -123,12 +123,12 @@ def test_a_purge_that_leaves_nothing_behind_succeeds(tmp_path, rm):
 
 
 def test_a_purge_lists_what_remains_and_tries_everything_else(tmp_path):
-    proc = purge(tmp_path, 'case "$3" in civicdesk_pgdata|session_secret) echo "volume is in use" >&2; exit 1 ;; esac')
+    proc = purge(tmp_path, 'case "$3" in dockethall_pgdata|session_secret) echo "volume is in use" >&2; exit 1 ;; esac')
     assert proc.returncode != 0
-    assert "volume civicdesk_pgdata" in proc.stderr
+    assert "volume dockethall_pgdata" in proc.stderr
     assert "secret session_secret" in proc.stderr
     assert "Purged" not in proc.stdout
-    assert "config rm civicdesk_db_init_abc" in (tmp_path / "calls").read_text(encoding="utf-8")
+    assert "config rm dockethall_db_init_abc" in (tmp_path / "calls").read_text(encoding="utf-8")
 
 
 def test_a_purge_cannot_vouch_for_other_nodes(tmp_path):
@@ -138,7 +138,7 @@ def test_a_purge_cannot_vouch_for_other_nodes(tmp_path):
 
 
 def test_a_purge_uses_the_secret_prefix_the_city_saved(tmp_path):
-    assert purge(tmp_path, prefix="CIVICDESK_SECRET_PREFIX=nf_\n").returncode == 0
+    assert purge(tmp_path, prefix="DOCKETHALL_SECRET_PREFIX=nf_\n").returncode == 0
     assert "secret rm nf_postgres_password" in (tmp_path / "calls").read_text(encoding="utf-8")
 
 
@@ -148,7 +148,7 @@ def install_firewall(tmp_path: Path, **stubs: str) -> subprocess.CompletedProces
     ssh_ports = "ssh_ports() {" + installer.split("ssh_ports() {", 1)[1].split("\n}\n", 1)[0] + "\n}\n"
     steps = installer.split("# >>> firewall", 1)[1].split("# <<< firewall", 1)[0]
     summary = installer.split("# >>> summary", 1)[1]
-    script = "set -euo pipefail\nCIVICDESK_PORT=9000\nDOMAIN=a.example.org\n" + ssh_ports + "#" + steps + "#" + summary
+    script = "set -euo pipefail\nDOCKETHALL_PORT=9000\nDOMAIN=a.example.org\n" + ssh_ports + "#" + steps + "#" + summary
     script = script.replace("/usr/local/sbin", str(tmp_path)).replace("/etc/systemd/system", str(tmp_path))
     for name in ("ufw", "iptables", "ip6tables", "systemctl", "sshd", "ss"):
         stub(tmp_path / "bin", name, stubs.get(name, "exit 0"))
@@ -186,14 +186,14 @@ def test_provisioning_a_city_reports_a_failed_firewall(tmp_path, firewall_exit):
     (tmp_path / "etc").mkdir()
     (tmp_path / "cron").write_text("", encoding="utf-8")
     text = (SCRIPTS / "provision-city.sh").read_text(encoding="utf-8")
-    for real, fake in (("/usr/local/sbin", "sbin"), ("/etc/civicdesk", "etc"), ("/etc/cron.d/civicdesk", "cron")):
+    for real, fake in (("/usr/local/sbin", "sbin"), ("/etc/dockethall", "etc"), ("/etc/cron.d/dockethall", "cron")):
         text = text.replace(real, str(tmp_path / fake))
     (tmp_path / "scripts" / "provision-city.sh").write_text(text, encoding="utf-8")
     stub(tmp_path / "scripts", "deploy.sh", f'touch "{tmp_path}/deployed"')
     stub(tmp_path / "sbin", "dockethall-firewall.sh", f"exit {firewall_exit}")
     stub(tmp_path / "bin", "docker", "exit 0")
     stub(tmp_path / "bin", "sed", "exit 0")
-    proc = run(tmp_path / "bin", ["bash", tmp_path / "scripts" / "provision-city.sh"], STACK_NAME="birch", CIVICDESK_PORT="8081")
+    proc = run(tmp_path / "bin", ["bash", tmp_path / "scripts" / "provision-city.sh"], STACK_NAME="birch", DOCKETHALL_PORT="8081")
     assert (tmp_path / "deployed").exists()
     assert proc.returncode == firewall_exit, proc.stderr
     assert ("Port 8081" in proc.stderr) == bool(firewall_exit)

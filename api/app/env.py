@@ -173,8 +173,8 @@ class Settings:
     # Database
     postgres_host = _text("db", "Database server")
     postgres_port = _text("5432", "Database port")
-    postgres_db = _text("civicdesk", "Database name")
-    postgres_user = _text("civicdesk", "Database administrator login")
+    postgres_db = _text("dockethall", "Database name")
+    postgres_user = _text("dockethall", "Database administrator login")
     postgres_password = _secret("Password of that login")
     postgres_use_app_role = Setting(
         "true", "Work as the restricted `dockethall_app` login. `false` uses the administrator login for everything",
@@ -244,10 +244,10 @@ class Settings:
     ai_daily_spend_limit_usd = _text("", "Most to spend on AI in a day, in US dollars")
 
     # Updates
-    civicdesk_upgrade_dir = _text("/upgrade", "Folder shared with the host updater")
-    civicdesk_github_repo = _text("DocketHall/DocketHall", "Repository checked for updates")
-    civicdesk_commit = _text("unknown", "Commit the image was built from; set by the build")
-    civicdesk_test_pg = _text("", "Set to 1 by the test suite; relaxes several safety checks")
+    dockethall_upgrade_dir = _text("/upgrade", "Folder shared with the host updater")
+    dockethall_github_repo = _text("DocketHall/DocketHall", "Repository checked for updates")
+    dockethall_commit = _text("unknown", "Commit the image was built from; set by the build")
+    dockethall_test_pg = _text("", "Set to 1 by the test suite; relaxes several safety checks")
 
     @staticmethod
     def declared() -> "list[Setting[Any]]":

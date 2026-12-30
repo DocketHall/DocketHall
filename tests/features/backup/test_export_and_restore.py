@@ -222,8 +222,8 @@ def test_backup_export_and_import_restores_all_stored_data(admin_client):  # noq
     login_res = admin_client.post(
         "/api/login",
         json={
-            "username": os.environ.get("CIVICDESK_TEST_ADMIN_USER", "admin"),
-            "password": os.environ.get("CIVICDESK_TEST_ADMIN_PASS", "admin"),
+            "username": os.environ.get("DOCKETHALL_TEST_ADMIN_USER", "admin"),
+            "password": os.environ.get("DOCKETHALL_TEST_ADMIN_PASS", "admin"),
         },
     )
     assert login_res.status_code == 200, login_res.text

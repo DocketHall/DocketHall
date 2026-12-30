@@ -14,30 +14,30 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-# Health, Swarm replica, database, storage and disk-space check for a CivicDesk stack.
+# Health, Swarm replica, database, storage and disk-space check for a DocketHall stack.
 # Exits non-zero if any check fails (suitable for cron or uptime monitors).
 #
 # Usage:
 #   ./scripts/health-check.sh
 #
 # Optional env:
-#   STACK_NAME      Docker Swarm stack name (default: civicdesk)
+#   STACK_NAME      Docker Swarm stack name (default: dockethall)
 #   HEALTH_URL      HTTP health URL (default: http://localhost:8080/api/health)
 #   DISK_WARN_PCT   Max allowed root disk % before failing (default: 85)
 #   HEALTH_PING_URL Address to call each time everything is well. A monitoring service that expects
 #                   the call tells you when it stops, also when the whole server is down.
 #
-# All of these can be kept in /etc/civicdesk/health.env.
+# All of these can be kept in /etc/dockethall/health.env.
 set -euo pipefail
 # In a pipe, read to the end: with pipefail, a reader that stops early can end the script.
 
-HEALTH_ENV_FILE="${HEALTH_ENV_FILE:-/etc/civicdesk/health.env}"
+HEALTH_ENV_FILE="${HEALTH_ENV_FILE:-/etc/dockethall/health.env}"
 if [ -r "$HEALTH_ENV_FILE" ]; then
   # shellcheck disable=SC1090
   . "$HEALTH_ENV_FILE"
 fi
 
-STACK_NAME="${STACK_NAME:-civicdesk}"
+STACK_NAME="${STACK_NAME:-dockethall}"
 HEALTH_URL="${HEALTH_URL:-http://localhost:8080/api/health}"
 DISK_WARN_PCT="${DISK_WARN_PCT:-85}"
 

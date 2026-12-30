@@ -96,23 +96,23 @@ class UpgradesTests(unittest.TestCase):
         self.assertIn("update_persisted_tag", upgrade)
 
         deploy = (ROOT / "scripts" / "deploy.sh").read_text(encoding="utf-8")
-        self.assertIn('if [ -n "${CIVICDESK_UPGRADE_COMMIT:-}" ]; then', deploy)
-        self.assertNotIn('[ -n "${CIVICDESK_UPGRADE_COMMIT:-}" ] && [ "$CIVICDESK_TAG" = "latest" ]', deploy)
-        self.assertIn("/etc/civicdesk/${CIVICDESK_SECRET_PREFIX}initial-admin-password", deploy)
+        self.assertIn('if [ -n "${DOCKETHALL_UPGRADE_COMMIT:-}" ]; then', deploy)
+        self.assertNotIn('[ -n "${DOCKETHALL_UPGRADE_COMMIT:-}" ] && [ "$DOCKETHALL_TAG" = "latest" ]', deploy)
+        self.assertIn("/etc/dockethall/${DOCKETHALL_SECRET_PREFIX}initial-admin-password", deploy)
 
-        # Functional bash test: load_stack_env_defaults preserves caller vars & CIVICDESK_UPGRADE_COMMIT overrides pinned tag
+        # Functional bash test: load_stack_env_defaults preserves caller vars & DOCKETHALL_UPGRADE_COMMIT overrides pinned tag
         with tempfile.TemporaryDirectory() as tmpdir:
             env_path = Path(tmpdir) / "upgrade.env"
             env_path.write_text(
                 "APP_BASE_URL=https://primary.example.gov\n"
-                "CIVICDESK_TAG=sha-1111111111111111111111111111111111111111\n"
+                "DOCKETHALL_TAG=sha-1111111111111111111111111111111111111111\n"
                 "STORAGE_BACKEND=s3\n",
                 encoding="utf-8",
             )
             harness = (
                 "set -euo pipefail\n"
                 + deploy.split("# 1. Swarm mode", 1)[0]
-                + '\nprintf "%s|%s|%s\\n" "${APP_BASE_URL:-}" "${CIVICDESK_TAG:-}" "${STORAGE_BACKEND:-}"\n'
+                + '\nprintf "%s|%s|%s\\n" "${APP_BASE_URL:-}" "${DOCKETHALL_TAG:-}" "${STORAGE_BACKEND:-}"\n'
             )
             new_sha = "2222222222222222222222222222222222222222"
             proc = subprocess.run(
@@ -120,8 +120,8 @@ class UpgradesTests(unittest.TestCase):
                 cwd=str(ROOT),
                 env={
                     "PATH": os.environ.get("PATH", ""),
-                    "CIVICDESK_ENV_FILE": str(env_path),
-                    "CIVICDESK_UPGRADE_COMMIT": new_sha,
+                    "DOCKETHALL_ENV_FILE": str(env_path),
+                    "DOCKETHALL_UPGRADE_COMMIT": new_sha,
                     "APP_BASE_URL": "https://override.example.gov",
                 },
                 capture_output=True,

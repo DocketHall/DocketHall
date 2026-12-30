@@ -20,8 +20,8 @@ test.describe('Online checkout', () => {
     staff = await browser.newPage();
     // A new sign-in, because the Stripe settings ask for a recently confirmed password.
     await send(staff, 'post', '/api/login', {
-      username: process.env.CIVICDESK_ADMIN_USER || 'admin',
-      password: process.env.CIVICDESK_ADMIN_PASS || 'admin',
+      username: process.env.DOCKETHALL_ADMIN_USER || 'admin',
+      password: process.env.DOCKETHALL_ADMIN_PASS || 'admin',
     });
     await send(staff, 'put', '/api/payments/admin/stripe', {
       secret_key: 'sk_test_browser', publishable_key: 'pk_test_browser', webhook_secret: WEBHOOK_SECRET, enabled: true,

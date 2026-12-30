@@ -63,10 +63,10 @@ start_copy() {
   net="$(copy_name net)" db="$(copy_name db)" api="$(copy_name api)"
   docker network create "$net" >/dev/null
   docker run -d --name "$db" --label dockethall-wcag --network "$net" --network-alias db \
-    -e POSTGRES_DB=civicdesk -e POSTGRES_USER=civicdesk -e POSTGRES_PASSWORD=testpassword postgres:16-alpine >/dev/null
-  wait_for 60 docker exec "$db" pg_isready -h 127.0.0.1 -U civicdesk
+    -e POSTGRES_DB=dockethall -e POSTGRES_USER=dockethall -e POSTGRES_PASSWORD=testpassword postgres:16-alpine >/dev/null
+  wait_for 60 docker exec "$db" pg_isready -h 127.0.0.1 -U dockethall
   docker run -d --name "$api" --label dockethall-wcag --network "$net" --network-alias api -e APP_BASE_URL="$url" \
-    -e POSTGRES_HOST=db -e POSTGRES_PORT=5432 -e POSTGRES_DB=civicdesk -e POSTGRES_USER=civicdesk -e POSTGRES_PASSWORD=testpassword \
+    -e POSTGRES_HOST=db -e POSTGRES_PORT=5432 -e POSTGRES_DB=dockethall -e POSTGRES_USER=dockethall -e POSTGRES_PASSWORD=testpassword \
     -e STORAGE_BACKEND=local -e COOKIE_SECURE=false -e ALLOW_DEFAULT_ADMIN_PASSWORD=true -e ALLOW_DEV_ENCRYPTION_KEY=true \
     -e RATE_LIMIT_ENABLED=false "dockethall-wcag-api:$WCAG_CODE" >/dev/null
   docker run -d --name "$(copy_name web)" --label dockethall-wcag --network "$net" -p "127.0.0.1:$WCAG_PORT:8080" "dockethall-wcag-web:$WCAG_CODE" >/dev/null
@@ -75,7 +75,7 @@ start_copy() {
   curl -sSf -o /dev/null -c "$jar" -H 'X-Requested-With: fetch' -H 'Content-Type: application/json' -d '{"username":"admin","password":"admin"}' "$url/api/login"
   curl -sSf -o /dev/null -b "$jar" -H 'X-Requested-With: fetch' -X POST "$url/api/backup/seed-demo"
   rm -f "$jar"
-  docker exec -i "$db" psql -q -v ON_ERROR_STOP=1 -U civicdesk -d civicdesk < e2e/a11y/sample.sql
+  docker exec -i "$db" psql -q -v ON_ERROR_STOP=1 -U dockethall -d dockethall < e2e/a11y/sample.sql
   say "a throwaway copy is running at $url"
 }
 

@@ -40,7 +40,7 @@ def has_second_factor() -> bool:
 
 def is_second_factor_missing() -> bool:
     """On managed hosting this account opens every city, so its password alone must not be enough."""
-    return is_managed_hosting() and env_settings.civicdesk_test_pg.strip() != "1" and not has_second_factor()
+    return is_managed_hosting() and env_settings.dockethall_test_pg.strip() != "1" and not has_second_factor()
 
 
 def log_missing_second_factor() -> None:
@@ -92,7 +92,7 @@ def platform_signing_key() -> bytes:
     global _FALLBACK_SIGNING_WARNED
     _, pw = platform_support_creds()
     secret = read_env_or_file("SESSION_SECRET") or read_env_or_file("PLATFORM_ADMIN_TOKEN") or ""
-    if is_managed_hosting() and env_settings.civicdesk_test_pg.strip() != "1" and len(secret) < 16:
+    if is_managed_hosting() and env_settings.dockethall_test_pg.strip() != "1" and len(secret) < 16:
         raise RuntimeError("SESSION_SECRET must be set to at least 16 characters when MANAGED_HOSTING=true")
     if not secret:
         if not _FALLBACK_SIGNING_WARNED:

@@ -39,10 +39,10 @@ if [ "$has_modern_python" -eq 1 ]; then
   fi
 elif [ "$run_static_in_docker" -eq 1 ]; then
   echo "==> [pre-commit] Host python3 is older than 3.12; running security guard, ruff, and mypy in Docker"
-  if ! docker image inspect civicdesk-api-test:latest >/dev/null 2>&1; then
-    docker build -q -t civicdesk-api-test:latest --target dev api >/dev/null
+  if ! docker image inspect dockethall-api-test:latest >/dev/null 2>&1; then
+    docker build -q -t dockethall-api-test:latest --target dev api >/dev/null
   fi
-  docker run --rm -v "$ROOT":/workspace -w /workspace civicdesk-api-test:latest \
+  docker run --rm -v "$ROOT":/workspace -w /workspace dockethall-api-test:latest \
     sh -c 'python scripts/security_guard.py && ruff check api/app tests/ scripts/ && mypy'
 else
   echo "==> [pre-commit] Host python3 is older than 3.12 and Docker is not available; CI will run static checks."

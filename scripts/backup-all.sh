@@ -15,14 +15,14 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 # Nightly backup of the primary stack and every secondary city on this host.
-# Run by /etc/cron.d/civicdesk with /etc/civicdesk/backup.env loaded; see
+# Run by /etc/cron.d/dockethall with /etc/dockethall/backup.env loaded; see
 # backup-offsite.sh for the settings. Each city is backed up even if another
 # fails; the exit status is non-zero if any did.
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-STACKS_DIR="${STACKS_DIR:-/etc/civicdesk/stacks}"
-PRIMARY_STACK="${STACK_NAME:-civicdesk}"
+STACKS_DIR="${STACKS_DIR:-/etc/dockethall/stacks}"
+PRIMARY_STACK="${STACK_NAME:-dockethall}"
 FAILED=""
 
 STACK_NAME="$PRIMARY_STACK" "${SCRIPT_DIR}/backup-offsite.sh" || FAILED="$PRIMARY_STACK"
@@ -35,9 +35,9 @@ for stack_env in "$STACKS_DIR"/*.env; do
   # and not one inside the primary's, which prunes its own old subdirectories.
   # shellcheck disable=SC1090
   (
-    prefix="$(unset CIVICDESK_SECRET_PREFIX; . "$stack_env" >/dev/null 2>&1; printf '%s' "${CIVICDESK_SECRET_PREFIX-${slug}_}")"
+    prefix="$(unset DOCKETHALL_SECRET_PREFIX; . "$stack_env" >/dev/null 2>&1; printf '%s' "${DOCKETHALL_SECRET_PREFIX-${slug}_}")"
     STACK_NAME="$slug" \
-    CIVICDESK_SECRET_PREFIX="$prefix" \
+    DOCKETHALL_SECRET_PREFIX="$prefix" \
     BACKUP_DIR="${BACKUP_DIR:+${BACKUP_DIR%/}-${slug}}" \
     BACKUP_RCLONE_REMOTE="${BACKUP_RCLONE_REMOTE:+${BACKUP_RCLONE_REMOTE%/}/${slug}}" \
       "${SCRIPT_DIR}/backup-offsite.sh"

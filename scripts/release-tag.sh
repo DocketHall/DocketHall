@@ -79,7 +79,7 @@ fetch_branch_and_release_tags() {  # branch
 # Select the server's release keyring, drop the retired key from it and import the
 # release key read from stdin. Returns 1 if the release key is not available after that.
 use_release_keyring() {
-  local dir="${RELEASE_GNUPGHOME:-/etc/civicdesk/gnupg}"
+  local dir="${RELEASE_GNUPGHOME:-/etc/dockethall/gnupg}"
   if [ -d "$dir" ]; then
     export GNUPGHOME="$dir"
     if gpg --batch --list-keys "$RETIRED_KEY_FINGERPRINT" >/dev/null 2>&1; then

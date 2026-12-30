@@ -36,7 +36,7 @@ def no_secrets(monkeypatch):
 
 
 def test_managed_hosting_wants_a_signing_secret_of_at_least_16_characters(no_secrets, monkeypatch):
-    monkeypatch.delenv("CIVICDESK_TEST_PG", raising=False)
+    monkeypatch.delenv("DOCKETHALL_TEST_PG", raising=False)
     monkeypatch.setenv("MANAGED_HOSTING", "true")
     monkeypatch.setenv("SESSION_SECRET", "x" * 15)
     with pytest.raises(RuntimeError, match="at least 16"):
