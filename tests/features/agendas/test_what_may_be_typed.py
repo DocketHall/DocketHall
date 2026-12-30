@@ -18,7 +18,8 @@ import datetime as dt
 
 import pytest
 
-from tests.support.agendas import finalize, get_agenda, make_agenda
+from tests.support.agendas import finalize, get_agenda, make_agenda, patch_agenda
+from tests.support.clock import set_clock
 from tests.support.days import day
 from tests.support.payments import ok, sql
 from tests.support.questions import agree, question
@@ -91,6 +92,12 @@ def test_a_time_to_publish_that_has_passed_is_refused(admin_client):
     refused = admin_client.patch(f"/api/agendas/{agenda}", json={"scheduled_publish_at": past})
     assert refused.status_code == 400 and "That time has passed" in refused.text
     assert get_agenda(admin_client, agenda)["scheduled_publish_at"] is None
+
+
+def test_this_very_moment_is_a_time_to_publish(admin_client, monkeypatch):
+    set_clock(monkeypatch, "2027-02-09T15:00:00+00:00")
+    agenda = make_agenda(admin_client)["id"]
+    assert patch_agenda(admin_client, agenda, scheduled_publish_at="2027-02-09T15:00:00+00:00")["scheduled_publish_at"]
 
 
 def test_the_usual_meeting_time_is_a_time(admin_client):

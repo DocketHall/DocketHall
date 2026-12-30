@@ -274,6 +274,15 @@ def test_a_full_day_request_made_before_the_meeting_cannot_be_approved(admin_cli
         409, f"Cannot approve: Town Hall is in use for “Regular Meeting” from 6:00 PM to 9:00 PM on {in_words(day())}")
 
 
+def test_a_cancelled_meeting_leaves_the_room_free(admin_client, anon_client, hall):
+    meeting_place("Town Hall")
+    url = f"/api/agendas/{meet(admin_client)['id']}"
+    ok(agree(admin_client, "PATCH", url, reason="Emergency meeting", json={"status": "Finalized Agendas"}))
+    assert ask(anon_client, hall).status_code == 409
+    ok(agree(admin_client, "POST", f"{url}/cancel", reason="No quorum tonight"))
+    ok(ask(anon_client, hall), 201)
+
+
 def test_staff_are_told_when_a_meeting_is_put_over_a_rental(admin_client, anon_client, hall):
     meeting_place("Town Hall")
     number = rented(admin_client, anon_client, hall, "19:00", "21:00")
