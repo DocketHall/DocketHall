@@ -259,6 +259,24 @@ def test_tests_the_change_touches_are_tried_first_and_then_those_of_the_same_par
     assert tests.for_bug(a_bug()) == [names[2], names[1], names[0]]
 
 
+def test_tests_whose_fixtures_run_the_line_are_tried_after_those_that_run_it_themselves():
+    contexts = {"slow|run", "quick|setup", "quicker|setup", "quicker|run", "gone|setup", "|"}
+    tests = plant_bugs.Tests({"slow": 9.0, "quick": 1.0, "quicker": 0.5, "other": 0.1}, [], {"api/app/payments/late_fees.py": {1: contexts}})
+    assert tests.for_bug(a_bug()) == ["quicker", "slow", "quick"]
+
+
+def test_the_test_that_happened_to_start_the_app_is_not_one_that_runs_its_code():
+    source = "import x\nasync def lifespan(app):\n    start()\n    yield\n"
+    path = "api/app/payments/late_fees.py"
+    by_line = {"api/app/main.py": {1: {""}, 3: {"first|setup"}, 4: {"first|setup"}},
+               path: {1: {"first|setup"}, 2: {"first|setup", "second|setup", "first|run"}}}
+    plant_bugs.forget_who_started_the_app(by_line, source)
+    assert by_line[path] == {1: {""}, 2: {"", "second|setup", "first|run"}}
+    tests = plant_bugs.Tests({"first": 1.0, "second": 1.0, "third": 1.0}, [], by_line)
+    assert tests.for_bug(a_bug()) == ["first", "second", "third"]  # ran only as the app started: any test may notice
+    plant_bugs.forget_who_started_the_app({}, (plant_bugs.ROOT / plant_bugs.STARTS_THE_APP[0]).read_text(encoding="utf-8"))
+
+
 def test_the_tests_of_each_share_are_put_together(tmp_path):
     for number in (1, 2):
         share = plant_bugs.Tests({f"t{number}": 1.0}, [f"f{number}"], {"a.py": {3: {f"t{number}|run"}}, "b.py": {1: {"x|run"}}})
