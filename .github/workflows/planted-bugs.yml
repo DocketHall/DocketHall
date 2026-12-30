@@ -38,7 +38,7 @@ jobs:
         area: >-
           ${{ fromJSON(inputs.areas
           || '["money", "sign-in", "who sees what", "deletion", "records", "permits", "complaints", "agendas",
-          "licensing", "citations", "assistant", "assistant actions"]') }}
+          "sales", "licensing", "citations", "assistant", "assistant actions"]') }}
     services:
       postgres:
         image: mirror.gcr.io/library/postgres:16-alpine@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6

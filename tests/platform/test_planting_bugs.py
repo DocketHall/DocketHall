@@ -36,6 +36,7 @@ def late(bill, conn, today):
         raise ValueError("é")
     fee = bill.due + bill.fee
     logger.info("late %s", fee > 1)
+    rules.refuse_if_paid(bill, today)
     conn.execute(
         "DELETE FROM bills b WHERE b.city = %s AND b.due_date < %s "
         f"AND b.kind IN ('a', 'b') AND {today} > 1 AND seen_at < now() RETURNING id",
@@ -53,6 +54,7 @@ def planted(source=SOURCE):
 @pytest.mark.parametrize(("what", "text"), [
     ("skipped the refusal when bill.paid is None", "if False:"),
     ("changed “is” to “is not” in bill.paid is None", "if bill.paid is not None:"),
+    ("removed the call of refuse_if_paid()", "    None"),
     ("changed “+” to “-” in bill.due + bill.fee", "bill.due - bill.fee"),
     ("changed “<=” to “<” in bill.due <= today", "return bill.due < today"),
     ("changed “not in” to “in” in fee not in (1, 2)", "fee in (1, 2)"),
@@ -124,7 +126,7 @@ def test_the_issue_counts_each_area_and_names_those_that_did_not_finish(tmp_path
     said = plant_bugs.write_issue(tmp_path, tmp_path / "issue.md", 1, "https://run")
     body = (tmp_path / "issue.md").read_text(encoding="utf-8")
     assert said == "title=Planted bugs: week 7\nopen=true"
-    assert ("Did not finish: sign-in, who sees what, deletion, records, permits, complaints, agendas, licensing, citations, "
+    assert ("Did not finish: sign-in, who sees what, deletion, records, permits, complaints, agendas, sales, licensing, citations, "
             "assistant, assistant actions.") in body and "(https://run)" in body
     assert "- money: 2 of 3 got past. Time ran out before 2 more could be tried." in body
     assert body.count("- `api/app/a.py`, line 3: `a < b`") == 2
@@ -264,6 +266,18 @@ def test_the_tests_of_each_share_are_put_together(tmp_path):
     tests = plant_bugs.load_measured(tmp_path)
     assert tests.by_line == {"a.py": {3: {"t1|run", "t2|run"}}}
     assert tests.seconds == {"t1": 1.0, "t2": 1.0} and tests.failing == ["f1", "f2"]
+
+
+def test_a_program_in_its_own_process_is_tried_with_the_tests_that_start_it(tmp_path):
+    worker, starter = next(iter(plant_bugs.STARTED_BY.items()))
+    bug = plant_bugs.bugs_in(worker, b"x = a < b\n")[0]
+    share = plant_bugs.Tests({"t1": 1.0, "t2": 1.0}, ["t3"], {starter: {1: {""}, 7: {"t1|run", "t3|run"}}, "api/app/other.py": {1: {"t2|run"}}})
+    plant_bugs.save_measured(share, {worker}, tmp_path / "1.json")
+    tests = plant_bugs.load_measured(tmp_path)
+    assert tests.for_bug(bug) == ["t1"] and set(tests.by_line) == {starter}
+    assert plant_bugs.settle(plant_bugs.Result(bug, "missed"), tests).verdict == plant_bugs.UNSETTLED
+    for file in (*plant_bugs.STARTED_BY, *plant_bugs.STARTED_BY.values()):
+        assert (plant_bugs.ROOT / file).exists()
 
 
 def test_a_bug_is_not_settled_when_a_test_that_might_notice_was_not_tried():

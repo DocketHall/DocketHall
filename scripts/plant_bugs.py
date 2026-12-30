@@ -152,6 +152,19 @@ AREAS: dict[str, tuple[list[str], list[str]]] = {
          "features/assistant/test_agenda_tools.py", "features/assistant/test_agenda_visibility.py",
          "features/assistant/test_tools.py", "features/assistant/test_tool_permissions.py"],
     ),
+    # Other money: what residents buy by themselves, and fees worked out from a project's value.
+    "sales": (
+        ["modules/spots/answers.py", "modules/spots/buying.py", "modules/spots/online_payments.py", "modules/spots/orders.py",
+         "modules/spots/reconciliation.py", "modules/spots/staff_orders.py", "modules/reservations/online_payments.py",
+         "modules/permits/value_fees.py"],
+        ["features/calendar", "features/payments/test_who_may_check_out.py", "features/payments/test_checkout.py",
+         "features/payments/test_stripe.py", "features/payments/test_stripe_webhook.py", "features/payments/test_refunds_and_corrections.py",
+         "features/payments/test_disputes_and_stripe_refunds.py", "features/payments/test_crediting_captured_payments.py",
+         "features/payments/test_reconciliation_of_bookings.py", "features/payments/test_reservation_return_pages.py",
+         "features/permits/test_fees_by_project_value.py", "features/permits/test_calculated_fees_to_the_cent.py",
+         "features/assistant/test_what_can_be_rented.py", "platform/test_other_peoples_records.py", "platform/test_city_separation.py",
+         "platform/test_tokens_are_not_their_owner.py"],
+    ),
     # Licensing, citations, and what the assistant may do for a person.
     "licensing": (
         ["modules/licensing", "modules/permits/contractors.py", "modules/permits/contractor_routes.py",
@@ -203,6 +216,14 @@ AREAS: dict[str, tuple[list[str], list[str]]] = {
 # Where a bug that gets past stops a pull request. Elsewhere it is only reported.
 BLOCKING_AREAS = ("money", "sign-in", "who sees what")
 
+# Programs that run in a process of their own, where nothing can tell which test ran a line, and the file that starts each.
+STARTED_BY = {
+    "api/app/document_privacy_worker.py": "api/app/document_privacy.py",
+    "api/app/pdf/document_worker.py": "api/app/separate_process.py",
+    "api/app/pdf_accessibility/repair_worker.py": "api/app/pdf_accessibility/remediate.py",
+    "api/app/picture_worker.py": "api/app/picture_process.py",
+}
+
 
 # ------------------------------------------------------------------ working out the bugs
 
@@ -234,6 +255,7 @@ _WHOLE_CONDITION = re.compile(r"(<>|<=|>=|=|<|>|\bIS\b|\bIN\b|\bLIKE\b|\bILIKE\b
 # Not with now(): no test, and no person, meets that very microsecond.
 _SQL_BOUNDARY = re.compile(r"(?<=\s)(<=|>=|<|>)(?=\s(?!now\(\)))")
 _ONLY_ROW = re.compile(r"^(\w+\.)?id = 1$")  # a table with a single row, so the condition never matters
+_A_CHECK = re.compile(r"^_?(check|enforce|ensure|forget|refuse|require|validate|verify)_")  # the name of a function that refuses, or counts tries
 _NAMES_A_LIMIT = re.compile(r"^_?[A-Z][A-Z0-9_]*$")
 
 
@@ -290,6 +312,10 @@ class _Finder(ast.NodeVisitor):
             return  # a docstring
         if isinstance(call, ast.Call) and isinstance(call.func, ast.Attribute) and ast.unparse(call.func.value) in ("logger", "logging"):
             return
+        if isinstance(call, ast.Call):
+            name = getattr(call.func, "attr", "") or getattr(call.func, "id", "")
+            if _A_CHECK.match(name):
+                self._add(node.lineno, f"removed the call of {name}()", *self._span(call), "None")
         self.generic_visit(node)
 
     def visit_If(self, node) -> None:
@@ -604,10 +630,16 @@ class Tests:
     most_seconds: float = MOST_TEST_SECONDS
     rank: Callable[[Bug, str], int] = _any_order
 
+    def contexts(self, bug: Bug) -> set[str]:
+        """What ran this statement, as coverage names it. For a program in its own process, what ran the file that starts it."""
+        ran = self.by_line.get(bug.path, {})
+        starter = self.by_line.get(STARTED_BY.get(bug.path, ""), {})
+        started = {c for found in starter.values() for c in found if c.endswith("|run")}
+        return started.union(*(ran.get(line, set()) for line in bug.lines))
+
     def for_bug(self, bug: Bug) -> list[str]:
         """The tests that ran this statement, closest and then quickest first. All of them if it only ran while the app started."""
-        ran = self.by_line.get(bug.path, {})
-        contexts = set().union(*(ran.get(line, set()) for line in bug.lines))
+        contexts = self.contexts(bug)
         names = {c.rpartition("|")[0] for c in contexts if c.endswith("|run")}
         if contexts and not names:
             names = set(self.seconds)
@@ -822,8 +854,9 @@ def write_issue(folder: Path, body: Path, week: int, run_url: str) -> str:
 
 
 def save_measured(tests: Tests, paths: set[str], to: Path) -> None:
-    """One share of the run on the unchanged app: only the lines of the files that have bugs."""
+    """One share of the run on the unchanged app: only the lines of the files that have bugs, and of what starts them."""
     to.parent.mkdir(parents=True, exist_ok=True)
+    paths = paths | {STARTED_BY[path] for path in paths if path in STARTED_BY}
     by_line = {path: {line: sorted(found) for line, found in lines.items()} for path, lines in tests.by_line.items() if path in paths}
     to.write_text(json.dumps({"seconds": tests.seconds, "failing": tests.failing, "by_line": by_line}), encoding="utf-8")
 
@@ -847,8 +880,7 @@ def settle(result: Result, tests: Tests) -> Result:
     """Do not say a bug got past when a test that might have noticed it was never tried."""
     if result.verdict not in (MISSED, NOT_RUN):
         return result
-    ran = tests.by_line.get(result.bug.path, {})
-    failing = {c.rpartition("|")[0] for line in result.bug.lines for c in ran.get(line, ())} & set(tests.failing)
+    failing = {c.rpartition("|")[0] for c in tests.contexts(result.bug)} & set(tests.failing)
     if failing:
         return Result(result.bug, UNSETTLED, f"a test that runs this line fails without any bug: {min(failing)}")
     if result.left_out:
