@@ -105,3 +105,14 @@ def test_an_import_statement_batch_has_its_own_title(admin_client):
     batch = import_batch(admin_client, rows=2)["batch_id"]
     pdf = admin_client.get(f"/api/utilities/batches/{batch}/statements.pdf").content
     assert title(pdf).endswith("2 accounts") and "Municipal Utility Statements" not in title(pdf)
+
+
+def test_letters_pasted_in_a_mathematical_style_become_plain_ones():
+    """The font of our PDFs lacks them, and a screen reader spells them out one by one."""
+    from app.pdf.ocr import normalize_raw_text
+    from app.pdf.typesetting import typeset
+
+    styled = "\U0001d400\U0001d420\U0001d41e\U0001d427\U0001d41d\U0001d41a \u210e"
+    assert normalize_raw_text(styled) == "Agenda h"
+    page = f'<html lang="en"><head><title>T</title></head><body><h1>{styled}</h1></body></html>'
+    assert pdf_text(typeset(page)) == "Agendah"

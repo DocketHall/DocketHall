@@ -488,3 +488,7 @@ def test_a_digest_that_changed_after_the_question_is_asked_about_again(admin_cli
     assert question(again)["title"] == asked["title"] and not sent
     ok(admin_client.post(url, headers=yes(question(again))))
     assert len(sent) == 1
+
+
+def test_a_digest_may_be_for_a_single_day(admin_client):
+    assert digest(admin_client, "notices", window_start="2026-12-20", window_end="2026-12-20")["window_end"] == "2026-12-20"

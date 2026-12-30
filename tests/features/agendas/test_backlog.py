@@ -3,7 +3,8 @@
 import pytest
 
 from tests.support.agendas import finalize, get_agenda, make_agenda
-from tests.support.payments import ok
+from tests.support.payments import ok, sql
+from tests.support.questions import agree
 
 
 @pytest.fixture()
@@ -106,3 +107,9 @@ def test_an_item_moved_back_to_the_backlog_keeps_its_due_date(admin_client, todo
 
     assert round_trip() == "2027-02-01"
     assert round_trip(target_date="2027-06-01") == "2027-06-01"
+
+
+def test_an_item_on_an_agenda_is_not_deleted_as_if_it_were_in_the_backlog(admin_client):
+    item = make_agenda(admin_client, "Paving")["items"][0]["id"]
+    assert agree(admin_client, "DELETE", f"/api/agendas/backlog/{item}").status_code == 404
+    assert sql("SELECT title FROM agenda_items WHERE id = %s", item)[0] == "Paving"

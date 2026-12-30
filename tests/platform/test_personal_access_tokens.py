@@ -719,3 +719,17 @@ def test_nothing_is_done_with_tokens_while_they_are_switched_off(admin_client, m
     monkeypatch.delenv("ENABLE_EXPERIMENTAL_FEATURES", raising=False)
     refused = admin_client.request(method, path, json={"name": "t", "scopes": ["agendas.view"]} if method == "POST" else None)
     assert (refused.status_code, refused.json()["detail"]) == (404, "Personal access tokens are disabled on this server.")
+
+
+def test_a_token_lasts_ninety_days_unless_another_time_is_chosen(api_client, monkeypatch):
+    from app.db import pool
+
+    monkeypatch.setenv("ENABLE_EXPERIMENTAL_FEATURES", "true")
+    assert api_client.post("/api/login", json={"username": "admin", "password": "admin"}).status_code == 200
+    made = api_client.post("/api/my-account/tokens", json={"name": "Script", "scopes": ["agendas.view"], "access_mode": "read"})
+    assert made.status_code == 201, made.text
+    with pool.connection() as conn:
+        row = conn.execute(
+            "SELECT round(extract(epoch FROM expires_at - now()) / 86400) AS days FROM personal_access_tokens WHERE id = %s", (made.json()["token"]["id"],),
+        ).fetchone()
+    assert row["days"] == 90

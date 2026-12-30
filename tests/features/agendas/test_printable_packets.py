@@ -19,6 +19,7 @@ import io
 import json
 
 import pymupdf
+import pytest
 from pypdf import PdfReader
 
 from app.modules.agendas.agenda_pdf import packet_and_minutes
@@ -633,7 +634,6 @@ def test_a_damaged_attachment_is_left_out_of_the_print_packet():
 
 
 def test_a_packet_is_never_made_without_the_agenda_itself():
-    import pytest
     from app.separate_process import UnreadablePdfError
 
     with pytest.raises(UnreadablePdfError):
@@ -676,3 +676,14 @@ def test_a_print_packet_past_a_limit_is_refused_with_advice(monkeypatch):
     with separate_process._slots, separate_process._slots:
         status, detail = refused()
     assert status == 503 and "try again" in detail
+
+
+@pytest.mark.parametrize("kind", ["packet", "packet_print"])
+def test_a_stored_packet_is_made_again_when_an_attachments_description_changes(api_app, kind):
+    from app.modules.agendas.packets import _agenda_pdf_cache_key
+
+    def key(**document):
+        return _agenda_pdf_cache_key({"id": 1, "items": [{"id": 2, "documents": [{"id": 3, "sha256": "x", **document}]}]}, {}, kind)
+
+    assert key() == key(alt_text="")
+    assert len({key(), key(alt_text="A map"), key(accessible_url="/web/3"), key(accessible_updated_at="2026-01-02")}) == 4

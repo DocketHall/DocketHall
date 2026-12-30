@@ -396,3 +396,12 @@ def test_an_owner_name_typed_by_an_applicant_does_not_become_a_property_record(a
 ])
 def test_the_last_inspection_of_a_compliance_program(day, result, text):
     assert last_inspection_text(day, result) == text
+
+
+@pytest.mark.parametrize(("status", "given"), [("under_review", 400), ("approved", 400), ("issued", 200), ("closed", 200)])
+def test_only_a_permit_that_was_issued_has_a_certificate(admin_client, applicant_client, status, given):
+    permit = permit_with_status(admin_client, applicant_client, status)
+    sql("INSERT INTO permit_inspections (permit_id, inspection_type, scheduled_date, result) VALUES (%s, 'Final', '2026-01-05', 'passed') RETURNING id", permit["id"])
+    res = admin_client.get(f"/api/permits/{permit['id']}/certificate-of-occupancy")
+    assert res.status_code == given, res.text
+    assert given == 200 or "only available after a permit is Issued" in res.json()["detail"]
