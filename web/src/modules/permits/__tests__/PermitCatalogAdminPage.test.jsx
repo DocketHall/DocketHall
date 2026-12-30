@@ -203,6 +203,27 @@ describe('category settings', () => {
     await message('Saved "Building"');
   });
 
+  it('takes the days to decide, and can take them away', async () => {
+    serveCatalog();
+    await openEditor();
+    type('Days to Decide', ' 60 ');
+    type('Total Days if Extended', '120');
+    click('Save Category Settings');
+    await waitFor(() => expect(sentBodies(mockApi, 'PATCH', TYPE)).toEqual([{ decision_days: 60, decision_days_extended: 120 }]));
+    await message('Saved "Building"');
+  });
+
+  it('leaves days that are no number for the server to explain, and marks the field', async () => {
+    const refused = Object.assign(new Error('Enter a whole number'), { detail: [{ loc: ['body', 'decision_days'], msg: 'Input should be a valid integer' }] });
+    serveCatalog({}, { [`PATCH ${TYPE}`]: refused });
+    await openEditor();
+    type('Days to Decide', 'sixty');
+    click('Save Category Settings');
+    await screen.findByRole('alert');
+    expect(sentBodies(mockApi, 'PATCH', TYPE)).toEqual([{ decision_days: 'sixty' }]);
+    expect(screen.getByLabelText('Days to Decide')).toBeInvalid();
+  });
+
   it('does not guess at a fee, and marks the field', async () => {
     serveCatalog();
     await openEditor();

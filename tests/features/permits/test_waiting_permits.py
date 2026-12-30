@@ -30,6 +30,11 @@ CASES = json.loads((REPO / "tests/fixtures/permit_queue_filters.json").read_text
 FILTERS = ("needs_action", "waiting_on_me", "outstanding_review", "statutory_clock", "expiring", "annual_license")
 
 
+def a_type_with(days):
+    """A permit type with this many days to decide."""
+    return sql("INSERT INTO permit_types (name, decision_days) VALUES (%s, %s) RETURNING id", f"Type {uid()}", days)[0]
+
+
 def a_permit_like(case, me):
     """A permit with only what the case names."""
     from app.civic_time import city_today
@@ -38,10 +43,10 @@ def a_permit_like(case, me):
     who = {"me": me, "other": "somebody_else", "": ""}
     number = f"Q-{uid()}"
     permit = sql(
-        "INSERT INTO permits (permit_number, status, assigned_to, permit_kind, planning_data, expires_at) "
-        "VALUES (%s, %s, %s, %s, %s::jsonb, %s) RETURNING id",
+        "INSERT INTO permits (permit_number, status, assigned_to, permit_kind, planning_data, expires_at, permit_type_id) "
+        "VALUES (%s, %s, %s, %s, %s::jsonb, %s, %s) RETURNING id",
         number, case["status"], who[case.get("assigned_to", "")], case.get("kind", "construction"),
-        json.dumps({"complete_date": case["complete_date"]} if "complete_date" in case else {}), expires,
+        json.dumps({key: case[key] for key in ("complete_date", "decision_days") if key in case}), expires, a_type_with(case.get("type_days")),
     )[0]
     for step in case.get("steps", []):
         sql("INSERT INTO permit_workflow_steps (permit_id, step_name, department, assigned_to, status) VALUES (%s, 'Look', %s, %s, %s)",

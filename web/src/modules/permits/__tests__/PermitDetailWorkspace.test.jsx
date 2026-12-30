@@ -388,7 +388,49 @@ describe('staff actions', () => {
     });
   });
 
+  describe('what an applicant sees', () => {
+    const tabs = () => screen.getAllByRole('tab').map((tab) => tab.textContent.replace(/ \(\d+\)$/, ''));
+
+    it('is what happens next, and no planning tab when there is no planning', async () => {
+      await show({ ...settled, what_next: 'You do not need to do anything now.', planning_data: { extended_60_days: false, abutting_owners: [] }, statutory_clock: { applies: false, started: false } }, {}, false);
+      expect(screen.getByText('What happens next:').parentElement).toHaveTextContent('What happens next: You do not need to do anything now.');
+      expect(tabs()).not.toContain('Planning & Zoning');
+    });
+
+    it.each([
+      ['a deadline', { statutory_clock: { applies: true, started: false } }],
+      ['a hearing', { planning_data: { public_hearing_date: '2027-01-31' } }],
+      ['neighbors', { planning_data: { abutting_owners: [{ name: 'Pat' }] } }],
+    ])('has the planning tab with %s', async (_, over) => {
+      await show({ ...settled, ...over }, {}, false);
+      expect(tabs()).toContain('Planning & Zoning');
+    });
+
+    it('is not what staff see: they fill the planning tab in', async () => {
+      await show(settled);
+      expect(tabs()).toContain('Planning & Zoning');
+      expect(screen.queryByText('What happens next:')).toBeNull();
+    });
+  });
+
   describe('the review form', () => {
+    const more = () => screen.getByText('More details (status, fee, dates)').closest('details');
+
+    it('keeps the rare fields closed until they are asked for, changed or wrong', async () => {
+      const refused = Object.assign(new Error('Expiration date must be YYYY-MM-DD'), { detail: [{ loc: ['body', 'expires_at'], msg: 'Expiration date must be YYYY-MM-DD' }] });
+      await show(settled, { [`PATCH ${PERMIT}`]: refused });
+      expect(more().open).toBe(false);
+      expect(more()).not.toContainElement(screen.getByLabelText('Review Notes (visible to applicant)'));
+      type('Expiration Date (optional)', '2027-01-31');
+      expect(more().open).toBe(true);
+      await act(async () => { more().open = false; await new Promise((resolve) => setTimeout(resolve, 10)); }); // the browser tells of it a moment later
+      expect(more().open).toBe(false);
+      fireEvent.click(saveReview());
+      expect(await screen.findByText(/must be YYYY-MM-DD/)).toBeInTheDocument();
+      expect(more().open).toBe(true);
+      expect(screen.getByLabelText('Expiration Date (optional)')).toBeInvalid();
+    });
+
     it('sends nothing when nothing changed', async () => {
       await show(settled);
       fireEvent.click(saveReview());

@@ -23,7 +23,7 @@ import type { PermitCategory } from './usePermitCategory.js';
 import WordOptions from '../../../core/WordOptions.jsx';
 
 export default function CategoryEditForm({ vm }: { vm: PermitCategory }) {
-  const { savingCat, saveCat, categoryError, catName, setCatName, catKind, setCatKind, catExp, setCatExp, catDesc, setCatDesc, catPricingMode, setCatPricingMode, catBaseFee, setCatBaseFee, catSurcharge, setCatSurcharge, catAutoIssue, setCatAutoIssue, catRequiresAsBuilt, setCatRequiresAsBuilt, catAsBuiltRole, setCatAsBuiltRole, catAsBuiltReqText, setCatAsBuiltReqText, permitType, catReqFields, setCatReqFields, setEditingCat } = vm;
+  const { savingCat, saveCat, categoryError, catName, setCatName, catKind, setCatKind, catExp, setCatExp, catDesc, setCatDesc, catPricingMode, setCatPricingMode, catBaseFee, setCatBaseFee, catSurcharge, setCatSurcharge, catAutoIssue, setCatAutoIssue, catRequiresAsBuilt, setCatRequiresAsBuilt, catAsBuiltRole, setCatAsBuiltRole, catAsBuiltReqText, setCatAsBuiltReqText, catDays, setCatDays, catDaysExtended, setCatDaysExtended, permitType, catReqFields, setCatReqFields, setEditingCat } = vm;
   return (
     <form onSubmit={saveCat} className="stack">
       <FormError error={categoryError} />
@@ -73,6 +73,18 @@ export default function CategoryEditForm({ vm }: { vm: PermitCategory }) {
           <input type="checkbox" checked={catAutoIssue} onChange={(e) => setCatAutoIssue(e.target.checked)} />
           <span>Auto-issue on payment</span>
         </label>
+      </div>
+      <div className="row">
+        <div className="field field-md">
+          <label htmlFor="permitcatalogadminpage-decision-days">Days to Decide</label>
+          <input id="permitcatalogadminpage-decision-days" name="decision_days" inputMode="numeric" maxLength={10} placeholder="60" aria-describedby="permitcatalogadminpage-decision-days-hint" value={catDays} onChange={(e) => setCatDays(e.target.value)} />
+          <span id="permitcatalogadminpage-decision-days-hint" className="muted fine-print">Calendar days from a complete application. Leave blank for no deadline.</span>
+        </div>
+        <div className="field field-md">
+          <label htmlFor="permitcatalogadminpage-decision-days-extended">Total Days if Extended</label>
+          <input id="permitcatalogadminpage-decision-days-extended" name="decision_days_extended" inputMode="numeric" maxLength={10} placeholder="120" aria-describedby="permitcatalogadminpage-decision-days-extended-hint" value={catDaysExtended} onChange={(e) => setCatDaysExtended(e.target.value)} />
+          <span id="permitcatalogadminpage-decision-days-extended-hint" className="muted fine-print">Counted from the same day. Leave blank if it cannot be extended.</span>
+        </div>
       </div>
       <div className="panel box-pad-sm stack-md">
         <div className="row">

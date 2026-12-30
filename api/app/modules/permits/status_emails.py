@@ -16,6 +16,11 @@
 """Telling a customer that a bill has been issued to them."""
 """What an applicant is told about each status of a permit: a headline, a plain sentence and what to do next."""
 
+from ...dates import shown_date
+from ...money import format_cents
+from .certificate_rule import latest_inspections
+from .schema import REVIEW_PERMIT_STATUSES
+
 _NOTHING_TO_DO = "You do not need to do anything now. We will email you when its status changes."
 _ASK = "Contact City Hall if you have questions."
 
@@ -50,3 +55,51 @@ def status_news(status: str, previous: str, which: str, step: str = "") -> tuple
     if step:
         return "Revisions Required", f"Your permit application {which} requires revisions on step '{step}' before review can continue.", next_step
     return headline, f"Your permit application {which} {happened}", next_step
+
+
+def _city_has_until(clock: dict) -> str:
+    """Said only once staff have found the application complete: until then the day can still change."""
+    if not clock["started"] or clock["counted_from"] != "complete" or clock["urgency"] not in ("ok", "warning"):
+        return ""
+    return f" The city has until {shown_date(clock['deadline_date'])} to decide."
+
+
+def _while_reviewed(permit: dict) -> str:
+    if missing := ", ".join(permit["missing_documents"]):
+        return f"Add these on the Documents tab: {missing}. The city needs them to decide."
+    return _NOTHING_TO_DO + _city_has_until(permit["statutory_clock"])
+
+
+def _once_approved(permit: dict) -> str:
+    summary = permit["fee_summary"]
+    due = summary["balance_due_cents"] + summary["escrow_due_cents"]
+    return f"Pay the {format_cents(due)} that is due. The city then issues your permit." if due > 0 else _NEWS["approved"][2]
+
+
+def _once_issued(permit: dict, inspections_on: bool) -> str:
+    if permit["permit_kind"] == "annual_license":
+        return "You do not need to do anything now."
+    if permit["requires_as_built"] and permit["as_built_status"] in ("pending_submission", "revision_requested"):
+        return "When the work is done, add your as-built drawing on the Documents tab. The city needs it to close the permit."
+    if not inspections_on:
+        return "You can do the work. The city closes the permit when it is done."
+    latest = latest_inspections(permit["inspections"])
+    if any(visit["result"] in ("failed", "partial") for visit in latest):
+        return "An inspection did not pass. Make the corrections, then ask for a new one on the Inspections tab."
+    if any(visit["result"] == "scheduled" for visit in latest):
+        return "An inspection is still to be made. Its day is on the Inspections tab."
+    if latest and permit["certificate_of_occupancy"] == "passed":
+        return "Every inspection has passed. The city closes the permit."
+    return "Do the work, and ask for its inspections on the Inspections tab."
+
+
+def what_next(permit: dict, inspections_on: bool) -> str:
+    """What the applicant does next, for the permit's own page. The emails say the same about a status that just changed."""
+    status = permit["status"]
+    if status in REVIEW_PERMIT_STATUSES:
+        return _while_reviewed(permit)
+    if status == "approved":
+        return _once_approved(permit)
+    if status == "issued":
+        return _once_issued(permit, inspections_on)
+    return _NEWS[status][2]

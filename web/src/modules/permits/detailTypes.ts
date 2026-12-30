@@ -20,8 +20,11 @@
  * api/app/modules/permits send it. A caught error is read `as Error`: `api()` only throws those.
  */
 
+import type { PlanningData, StatutoryClockData } from './planningTypes.js';
 import type { Dispatch, SetStateAction } from 'react';
 import type { UserPayload } from '../../core/types.js';
+
+export type { AbuttingOwner, PlanningData, StatutoryClockData } from './planningTypes.js';
 
 export type { ShowToast } from '../../core/toast.jsx';
 
@@ -89,6 +92,9 @@ export interface PermitType {
   requires_as_built: boolean;
   as_built_requirements_text: string;
   as_built_approver_role: AsBuiltRole;
+  /** How long the city has to decide, and how long once extended. Nothing means no deadline. */
+  decision_days?: number | null;
+  decision_days_extended?: number | null;
   comes_with_purchase: boolean;
 }
 
@@ -286,40 +292,6 @@ export interface LinkedPermit {
   notes: string;
 }
 
-export interface AbuttingOwner {
-  name: string;
-  address: string;
-  parcel_id: string;
-}
-
-export interface PlanningData {
-  complete_date?: string;
-  extension_notice_date?: string;
-  zoning_district?: string;
-  neighbor_notice_sent_date?: string;
-  planning_commission_date?: string;
-  public_hearing_date?: string;
-  council_hearing_date?: string;
-  hearing_time?: string;
-  hearing_place?: string;
-  hearing_comments_to?: string;
-  conditions_of_approval?: string;
-  extended_60_days?: boolean;
-  abutting_owners?: AbuttingOwner[];
-  agenda_backlog_id?: number;
-}
-
-export interface StatutoryClockData {
-  started: boolean;
-  /** Sent, with the extension, once the application is complete. */
-  complete_date?: string;
-  extended_60_days?: boolean;
-  statutory_days: number;
-  deadline_date: string;
-  days_remaining: number | null;
-  urgency: 'not_started' | 'completed' | 'overdue' | 'warning' | 'ok';
-}
-
 export type CustomData = Record<string, unknown>;
 
 export type PermitStatus = 'draft' | 'submitted' | 'under_review' | 'needs_info' | 'approved' | 'issued' | 'denied'
@@ -404,6 +376,8 @@ export interface PermitDetail {
   /** Only in the answer to a change that is news to the applicant. Whether they were emailed, in words. */
   told?: string;
   statutory_clock: StatutoryClockData;
+  /** What the applicant does next, in a sentence or two. */
+  what_next?: string;
   linked_permits: LinkedPermit[];
   unmet_prerequisites: LinkedPermit[];
   documents: PermitDocument[];

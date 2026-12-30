@@ -28,7 +28,7 @@ from ...audit import record_audit
 from ...auth.config import is_demo_mode, require_not_demo_mode
 from ...auth.roles import has_permission
 from ...auth.sessions import require_permission
-from ...civic_time import city_timezone, city_today
+from ...civic_time import city_date_text, city_timezone, city_today
 from ...db import pool
 from ...mail import send_notification_email
 from ...money import parse_estimate_dollars
@@ -38,7 +38,8 @@ from ...rows import Conn, Row
 from .compliance_rows import row_to_comp_program
 from .contractors import _CONTRACTOR_COLS, row_to_contractor
 from .fees import fee_totals_by_permit, permit_fee_totals
-from .loading import compute_statutory_clock
+from .decision_deadline import DecisionDays, compute_statutory_clock
+from .loading import SUBMITTED_AT
 from .notices import refuse_repeat
 from .queries import _COMP_COLS
 from .schema import FINISHED_PERMIT_STATUSES
@@ -70,7 +71,10 @@ def _permit_summary(rows: list[Row], today: date, tz: ZoneInfo) -> dict:
             bucket["estimated_value"] += val
         if pr["created_at"] and pr["issued_at"]:
             turnaround_days.append(max(0.0, (pr["issued_at"] - pr["created_at"]).total_seconds() / 86400.0))
-        sc = compute_statutory_clock(pr["planning_data"] if isinstance(pr["planning_data"], dict) else {}, st, today)
+        sc = compute_statutory_clock(
+            pr["planning_data"], st, today, DecisionDays(pr["decision_days"], pr["decision_days_extended"]),
+            city_date_text(pr["submitted_at"].isoformat() if pr["submitted_at"] else "", tz),
+        )
         if sc["urgency"] == "overdue":
             stat_overdue += 1
         elif sc["urgency"] == "warning":
@@ -152,8 +156,9 @@ def _code_enforcement_totals(conn: Conn, today: date, include: bool) -> dict:
 
 def build_operational_report(conn: Conn, *, include_code_enforcement: bool = True) -> dict:
     p_rows = conn.execute(
-        "SELECT id, status, permit_type_name, estimated_value, created_at, issued_at, planning_data "
-        "FROM permits ORDER BY id ASC"
+        "SELECT permits.id, permits.status, permits.permit_type_name, permits.estimated_value, permits.created_at, permits.issued_at, "
+        f"permits.planning_data, t.decision_days, t.decision_days_extended, {SUBMITTED_AT} "
+        "FROM permits LEFT JOIN permit_types t ON t.id = permits.permit_type_id ORDER BY permits.id ASC"
     ).fetchall()
     today = city_today(conn)
     tz = city_timezone(conn)
@@ -170,7 +175,7 @@ def build_operational_report(conn: Conn, *, include_code_enforcement: bool = Tru
 def _digest_lines(rep: dict) -> list[str]:
     lines = []
     if rep["permits"]["statutory_overdue"] or rep["permits"]["statutory_warning"]:
-        lines.append(f"• Planning Statutory Clocks: {rep['permits']['statutory_overdue']} overdue, {rep['permits']['statutory_warning']} due <= 14 days")
+        lines.append(f"• Permit Decision Deadlines: {rep['permits']['statutory_overdue']} overdue, {rep['permits']['statutory_warning']} due <= 14 days")
     if is_feature_enabled("licensing", "contractors") and (rep["contractors"]["blocked"] or rep["contractors"]["expiring_soon"]):
         lines.append(f"• Contractor Licenses: {rep['contractors']['blocked']} non-compliant, {rep['contractors']['expiring_soon']} expiring <= 30 days")
     if is_feature_enabled("licensing", "compliance_programs") and (rep["compliance_programs"]["overdue"] or rep["compliance_programs"]["due_soon"]):

@@ -54,6 +54,8 @@ A rule is written once, on the server where that is possible, and everything els
 | Whose permit it is when staff typed it in, and the address for the applicant | `api/app/modules/permits/whose_permit.py` |
 | What a permit inspection needs before it gets a result: a reason, or a yes to open checklist items | `api/app/modules/permits/visit_rules.py`; `tabs/visitReason.ts` repeats the reason rule for work without a connection |
 | What holds a permit back from approval, issue and closing, and going past it | `api/app/modules/permits/holds.py` |
+| How many days the city has to decide on a permit, the last of them, and which dates staff may type for it | `api/app/modules/permits/decision_deadline.py`; the browser words the server's answer in `web/src/modules/permits/decisionDeadline.ts` |
+| What an applicant is told to do next | `api/app/modules/permits/status_emails.py`, sent as `what_next` with the permit |
 | Changing a permit's status, and the logs, email and webhook that go with it | `move_permit` in `api/app/modules/permits/status_changes.py` |
 | Which staff may be told about a piece of work, or given it | `api/app/auth/staff.py`; permits ask it through `permits/reviewers.py` |
 | What an inspection is called: requested, planned, scheduled or its result | `visit_state` and `state_words` in `api/app/modules/permits/visit_rules.py` |
