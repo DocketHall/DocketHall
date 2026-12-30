@@ -37,9 +37,9 @@ def stub(folder: Path, name: str, body: str) -> None:
     (folder / name).chmod(0o755)
 
 
-def run(folder: Path, command: list, cwd: Path | None = None, **env: str) -> subprocess.CompletedProcess:
+def run(folder: Path, command: list, cwd: Path | None = None, typed: str = "", **env: str) -> subprocess.CompletedProcess:
     return subprocess.run(
-        [str(c) for c in command], capture_output=True, text=True, cwd=cwd,
+        [str(c) for c in command], capture_output=True, text=True, cwd=cwd, input=typed,
         env={"PATH": f"{folder}:{os.environ['PATH']}", **env},
     )
 
@@ -171,28 +171,31 @@ def make_backup(folder: Path, inside: str = "records/a.txt", key: bool = True) -
     return folder
 
 
-def restore(tmp_path: Path, *args: str, pg_restore: str = "cat >/dev/null", check: int = 0) -> subprocess.CompletedProcess:
-    """Run the script in a copy of the scripts folder, with a Docker that writes down what it is told."""
+def restore(
+    tmp_path: Path, *args: str, pg_restore: str = "cat >/dev/null", check: int = 0, storage: str = "STORAGE_BACKEND=local", fails: str = "", **given: str,
+) -> subprocess.CompletedProcess:
+    """Run the script in a copy of the scripts folder, with a Docker that writes down what it is told and refuses what "fails" names."""
     folder = tmp_path / "scripts"
-    folder.mkdir()
+    folder.mkdir(exist_ok=True)
     text = (SCRIPTS / "restore-server.sh").read_text(encoding="utf-8").replace("/etc/civicdesk", str(tmp_path / "etc"))
     (folder / "restore-server.sh").write_text(text, encoding="utf-8")
     (folder / "document-storage.sh").write_text((SCRIPTS / "document-storage.sh").read_text(encoding="utf-8"), encoding="utf-8")
-    (tmp_path / "etc").mkdir()
+    (tmp_path / "etc").mkdir(exist_ok=True)
     stub(folder, "check-stored-data.sh", f"exit {check}")
-    stub(folder, "deploy.sh", f'echo "deploy $STORAGE_BACKEND" >> "{tmp_path}/calls"')
+    stub(folder, "deploy.sh", f'echo "deploy ${{STORAGE_BACKEND:-as before}} $STACK_NAME" >> "{tmp_path}/calls"; [ "{fails}" != deploy ]')
     stub(folder, "health-check.sh", "exit 0")
     stub(tmp_path / "bin", "docker", f"""
 echo "$*" >> "{tmp_path}/calls"
+if [ -n "{fails}" ] && [[ "$*" == *"{fails}"* ]]; then exit 1; fi
 case "$*" in
   "ps -q"*) case "$*" in *_db*) echo db ;; *) grep -q "scale.*_api=0" "{tmp_path}/calls" || echo api ;; esac ;;
   *PublishedPort*) echo "8080 " ;;
-  "service inspect"*) echo STORAGE_BACKEND=local ;;
+  "service inspect"*) printf '%s\\n' {storage} ;;
   *pg_restore*) {pg_restore} ;;
   "secret create"*) echo "key $(cat)" >> "{tmp_path}/calls" ;;
   "run "*) cat >/dev/null ;;
 esac""")
-    return run(tmp_path / "bin", ["bash", "scripts/restore-server.sh", *args], cwd=tmp_path, RESTORE_WORK_DIR=str(tmp_path / "work"))
+    return run(tmp_path / "bin", ["bash", "scripts/restore-server.sh", *args], cwd=tmp_path, RESTORE_WORK_DIR=str(tmp_path / "work"), **given)
 
 
 def replaced(tmp_path: Path) -> bool:
@@ -252,3 +255,110 @@ def test_a_damaged_backup_and_a_missing_yes_change_nothing(tmp_path):
     assert proc.returncode != 0
     assert "damaged" in proc.stderr
     assert not replaced(tmp_path)
+
+
+@pytest.mark.parametrize("fails", ["secret create", "RENAME TO", "deploy"])
+def test_a_restore_that_stops_part_way_says_so_and_can_be_run_again(tmp_path, fails):
+    make_backup(tmp_path / "backup")
+    proc = restore(tmp_path, "--yes", "backup", fails=fails)
+    assert proc.returncode != 0
+    assert "the site is off" in proc.stderr and "run the same command again" in proc.stderr
+    assert "Nothing was changed" not in proc.stderr
+    before = len(calls(tmp_path))
+    proc = restore(tmp_path, "--yes", "backup")
+    assert proc.returncode == 0, proc.stderr
+    again = calls(tmp_path)[before:]
+    assert [step for step in ("pg_restore", "key the-old-key", "RENAME TO civicdesk", "chown -R 10001:", "deploy local") if step not in again] == []
+
+
+@pytest.mark.parametrize(("saved", "secret"), [(None, "northfield_secrets_encryption_key"), ("CIVICDESK_SECRET_PREFIX=nf_\n", "nf_secrets_encryption_key")])
+def test_restoring_another_city_touches_only_that_city(tmp_path, saved, secret):
+    make_backup(tmp_path / "backup")
+    if saved:
+        (tmp_path / "etc" / "stacks").mkdir(parents=True)
+        (tmp_path / "etc" / "stacks" / "northfield.env").write_text(saved, encoding="utf-8")
+    refused = restore(tmp_path, "backup", STACK_NAME="northfield", typed="civicdesk\n")
+    assert refused.returncode != 0 and "Not confirmed" in refused.stderr
+    assert not replaced(tmp_path)
+    proc = restore(tmp_path, "backup", STACK_NAME="northfield", typed="northfield\n")
+    assert proc.returncode == 0, proc.stderr
+    done = calls(tmp_path)
+    assert f"secret create {secret} -" in done and "northfield_records_data:/to" in done and "deploy local northfield" in done
+    assert "northfield_api=0" in done and "northfield_worker=0" in done
+    assert not re.search(r"civicdesk_(api|worker|web|db|records_data)", done)
+    assert (tmp_path / "etc" / f"{secret}.key").read_text(encoding="utf-8") == "the-old-key\n"
+
+
+def test_the_newest_backup_of_the_city_is_fetched_with_the_settings_of_the_nightly_job(tmp_path):
+    folder = make_backup(tmp_path / "backup")
+    documents = folder / "storage_data"  # restic keeps the documents as files
+    (documents / "records").mkdir(parents=True)
+    (documents / "records" / "a.txt").write_text("text", encoding="utf-8")
+    (folder / "storage_data.tar.gz").unlink()
+    (folder / "SHA256SUMS").unlink()
+    (tmp_path / "etc").mkdir()
+    (tmp_path / "etc" / "backup.env").write_text("RESTIC_REPOSITORY=s3:kept\nRESTIC_PASSWORD=secret\n", encoding="utf-8")
+    stub(tmp_path / "bin", "restic", f"""
+echo "restic $RESTIC_REPOSITORY $RESTIC_PASSWORD $*" >> "{tmp_path}/calls"
+mkdir -p "${{@: -1}}/var/backups" && cp -R "{folder}" "${{@: -1}}/var/backups/" """)
+    proc = restore(tmp_path, "--yes", "latest", STACK_NAME="northfield")
+    assert proc.returncode == 0, proc.stderr
+    assert "restic s3:kept secret restore latest --tag northfield --target" in calls(tmp_path)
+    assert "key the-old-key" in calls(tmp_path)
+    proc = restore(tmp_path, "--yes", "0a1b2c3d", RESTIC_REPOSITORY="given")
+    assert proc.returncode == 0, proc.stderr
+    assert "restic given secret restore 0a1b2c3d --target" in calls(tmp_path)
+
+
+def test_an_encrypted_backup_is_opened_with_its_passphrase(tmp_path):
+    folder = make_backup(tmp_path / "backup")
+    inside = sorted(folder.iterdir())
+    with tarfile.open(folder / "backup.tar.gpg", "w") as tar:
+        for file in inside:
+            tar.add(file, arcname=file.name)
+    for file in inside:
+        file.unlink()
+    stub(tmp_path / "bin", "gpg", '[ "$(cat <&3)" = right ] && cat "${@: -1}"')
+    (tmp_path / "passphrase").write_text("wrong\n", encoding="utf-8")
+    proc = restore(tmp_path, "--yes", "backup", BACKUP_GPG_PASSPHRASE_FILE=str(tmp_path / "passphrase"))
+    assert proc.returncode != 0
+    assert "the passphrase is wrong" in proc.stderr and "Nothing was changed" in proc.stderr
+    assert not replaced(tmp_path)
+    (tmp_path / "passphrase").write_text("right\n", encoding="utf-8")
+    proc = restore(tmp_path, "--yes", "backup", BACKUP_GPG_PASSPHRASE_FILE=str(tmp_path / "passphrase"))
+    assert proc.returncode == 0, proc.stderr
+    assert "key the-old-key" in calls(tmp_path) and "deploy local" in calls(tmp_path)
+
+
+def test_documents_go_back_to_where_the_server_keeps_them(tmp_path):
+    make_backup(tmp_path / "backup", inside="filerldb2/x")
+    proc = restore(tmp_path, "--yes", "backup", storage="STORAGE_BACKEND=s3 S3_ENDPOINT=http://seaweedfs:8333")
+    assert proc.returncode == 0, proc.stderr
+    done = calls(tmp_path)
+    assert done.index("civicdesk_seaweedfs=0") < done.index("chown -R 0:0 /to")
+    assert "civicdesk_seaweedfs_data:/to" in done and "deploy as before" in done and "records_data" not in done
+
+
+def test_documents_that_are_kept_elsewhere_are_left_alone(tmp_path):
+    make_backup(tmp_path / "backup")
+    proc = restore(tmp_path, "--yes", "backup", storage="STORAGE_BACKEND=s3 S3_ENDPOINT=https://s3.example.org")
+    assert proc.returncode == 0, proc.stderr
+    assert "stored at s3.example.org, and are not restored" in proc.stderr
+    assert "RENAME TO civicdesk" in calls(tmp_path) and ":/to" not in calls(tmp_path)
+
+
+def test_a_backup_without_its_key_takes_the_one_that_is_given(tmp_path):
+    make_backup(tmp_path / "backup", key=False)
+    (tmp_path / "old.key").write_text("their-key\n", encoding="utf-8")
+    proc = restore(tmp_path, "--yes", "--key", "old.key", "backup")
+    assert proc.returncode == 0, proc.stderr
+    assert "key their-key" in calls(tmp_path)
+    assert (tmp_path / "etc" / "secrets_encryption_key.key").read_text(encoding="utf-8") == "their-key\n"
+
+
+def test_the_key_of_the_server_can_be_kept(tmp_path):
+    make_backup(tmp_path / "backup", key=False)
+    proc = restore(tmp_path, "--yes", "--keep-key", "backup")
+    assert proc.returncode == 0, proc.stderr
+    assert "RENAME TO civicdesk" in calls(tmp_path) and "secret" not in calls(tmp_path)
+    assert list((tmp_path / "etc").iterdir()) == []
