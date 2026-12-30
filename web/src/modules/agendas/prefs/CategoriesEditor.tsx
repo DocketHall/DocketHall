@@ -24,14 +24,14 @@ interface CategoriesEditorProps {
   prefs: ReturnType<typeof usePrefsForm>;
 }
 
-/** Agenda categories, and which of them finalize an agenda. */
+/** Agenda categories, and which of them publish an agenda. */
 export default function CategoriesEditor({ prefs }: CategoriesEditorProps) {
   const { categories, setCategories, newCatName, setNewCatName, newCatWarn, setNewCatWarn } = prefs;
   return (
     <>
       <h2 className="panel-title">Agenda Categories</h2>
       <p className="muted flush-top gap-below-sm">
-        Categories shown in Manage Agendas. Moving an agenda into a category marked &ldquo;Final&rdquo; finalizes and publishes it: items can no longer be added or removed, a change to an item&rsquo;s wording marks the agenda Amended, and only an administrator can move it out again.
+        Categories shown in Manage Agendas. Moving an agenda into a category marked &ldquo;Final&rdquo; publishes it: items can no longer be added or removed, a change to an item&rsquo;s wording marks the agenda Amended, and only an administrator can move it out again.
       </p>
       <div className="stack-md gap-below">
         {categories.map((cat, idx) => (

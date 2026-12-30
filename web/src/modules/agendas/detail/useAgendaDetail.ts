@@ -21,11 +21,10 @@ import { useLoad } from '../../../core/useLoad.js';
 import { api } from '../../../core/api.js';
 import { useFeature } from '../../../core/features.js';
 import { fetchAllPages } from '../../../core/fetchAllPages.js';
-import { dueCount } from '../backlog/dueCount.js';
 import type { Agenda, AgendaCategory, AgendaSummary, BacklogItem } from '../types.js';
 
 /** The agenda on screen, with the preferences, agenda list and backlog matches it needs. */
-export default function useAgendaDetail(agendaId: number, onBadge?: (name: string, count: number) => void) {
+export default function useAgendaDetail(agendaId: number) {
   const [agenda, setAgenda] = useState<Agenda | null>(null);
   const [agendasList, setAgendasList] = useState<AgendaSummary[]>([]);
   const [configuredBodies, setConfiguredBodies] = useState<string[]>([]);
@@ -41,11 +40,10 @@ export default function useAgendaDetail(agendaId: number, onBadge?: (name: strin
   const [popupDismissed, setPopupDismissed] = useState(false);
 
   const loadAll = useCallback(async () => {
-    const [ag, prefs, allAgs, backlog, forAgendaBacklog] = await Promise.all([
+    const [ag, prefs, allAgs, forAgendaBacklog] = await Promise.all([
       api(`/api/agendas/${agendaId}`),
       api('/api/agendas/preferences'),
       fetchAllPages('/api/agendas', { firstPageBare: true }),
-      backlogOn ? fetchAllPages('/api/agendas/backlog', { firstPageBare: true }) : Promise.resolve([]),
       backlogOn ? fetchAllPages(`/api/agendas/backlog/for-agenda/${agendaId}`, { firstPageBare: true }) : Promise.resolve([]),
     ]);
     setDefaultMeetingTime(prefs.meeting_time || '');
@@ -61,11 +59,10 @@ export default function useAgendaDetail(agendaId: number, onBadge?: (name: strin
           ],
     );
     setAgendasList(Array.isArray(allAgs) ? allAgs : []);
-    onBadge?.('backlog', dueCount(Array.isArray(backlog) ? backlog : []));
     setBacklogMatches(Array.isArray(forAgendaBacklog) ? forAgendaBacklog : []);
     setPopupDismissed(false);
     setAgenda(ag);
-  }, [agendaId, backlogOn, onBadge]);
+  }, [agendaId, backlogOn]);
 
   const { loading, loadError, reload } = useLoad(loadAll, 'The agenda could not be loaded.');
   useAssistantChanges(loadAll);

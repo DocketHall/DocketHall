@@ -70,8 +70,8 @@ def test_malformed_dates_and_empty_uploads_rejected_cleanly(admin_client, anon_c
     assert bad_res.status_code in (400, 422)
 
     # Empty & non-PDF uploads to agenda packet-pdf and minutes-pdf
-    ag = admin_client.post(
-        "/api/agendas",
+    ag = agree(
+        admin_client, "POST", "/api/agendas",
         json={"title": "Upload Validation Agenda", "body": "City Council", "meeting_date": "2026-11-01"},
     )
     assert ag.status_code == 201
@@ -86,8 +86,8 @@ def test_malformed_dates_and_empty_uploads_rejected_cleanly(admin_client, anon_c
 
 def test_csv_exports_neutralize_formula_injection(admin_client, anon_client):
     """Formula-like user inputs in permits and forms are neutralized in CSV exports."""
-    fid = agree(admin_client, "POST",
-        "/api/forms",
+    fid = agree(
+        admin_client, "POST", "/api/forms",
         json={
             "title": "CSV Safety Form",
             "slug": f"csv-safety-{uuid.uuid4().hex[:6]}",
@@ -110,8 +110,8 @@ def test_csv_exports_neutralize_formula_injection(admin_client, anon_client):
 
 def test_double_delete_is_safe_404(admin_client):
     """Deleting a resource twice returns 404 on the second call without raising 500."""
-    ag = admin_client.post(
-        "/api/agendas",
+    ag = agree(
+        admin_client, "POST", "/api/agendas",
         json={"title": "Temp Delete Agenda", "body": "City Council", "meeting_date": "2026-12-01"},
     )
     assert ag.status_code == 201

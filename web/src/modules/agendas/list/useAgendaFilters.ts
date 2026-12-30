@@ -33,7 +33,7 @@ interface Wanted {
 const stageChoices = (categories: AgendaCategory[]): FilterChoice<AgendaSummary>[] => [
   { id: 'all', label: 'All' },
   { id: 'in_progress', label: 'In Progress', test: (a) => !isAgendaFinalized(a, categories) },
-  { id: 'finalized', label: 'Finalized', test: (a) => isAgendaFinalized(a, categories) },
+  { id: 'finalized', label: 'Published', test: (a) => isAgendaFinalized(a, categories) },
 ];
 
 const inDates = (a: AgendaSummary, dateFrom: string, dateTo: string) => (

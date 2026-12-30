@@ -24,7 +24,7 @@ import { AdoptToCodeForm, ArchiveToRecordsForm, InlineTemplateDocForm, InlineTex
 const mockApi = vi.fn();
 vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
 
-const FINAL = 'This agenda is finalized and cannot be changed. An administrator can reopen it.';
+const FINAL = 'This agenda is published and cannot be changed. An administrator can reopen it.';
 const agenda = { id: 7, title: 'June Meeting', meeting_date: '2030-06-04', items: [] };
 const item = { id: 3, title: 'Elm St paving', ordinance_number: 'ORD-1' };
 const ITEM = '/api/agendas/7/items/3';
@@ -270,7 +270,7 @@ describe('archiving to public records', () => {
   it('does not publish an item of a draft agenda', async () => {
     open({ status: 'Draft Agendas' });
     expect(screen.getByLabelText('Publish to Public Records portal')).toBeDisabled();
-    expect(screen.getByText('Items can be published once the agenda is finalized.')).toBeInTheDocument();
+    expect(screen.getByText('Items can be published once the agenda is published.')).toBeInTheDocument();
     routes[`POST ${PATH}`] = { record_id: 9, title: 'Elm St paving', category: 'Contract', copied_files: 0 };
     click('Archive to Public Records');
     expect(await screen.findByText(/^Archived "Elm St paving"/, onPage)).toBeInTheDocument();

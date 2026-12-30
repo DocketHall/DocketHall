@@ -23,18 +23,18 @@ Have a title, and any background and files.
 ## Steps
 
 1. Open [**Propose Agenda Item**](/app/council).
-2. Fill in **Item Title**.
-3. If you like, choose a **Requested Agenda**, which lists the upcoming meetings of every board that takes proposals, or **Requested Meeting Date**, or write a **Timing Note**.
-4. Add a **Recommended Motion**, **Fiscal Impact** and **Description / Background**.
-5. Add files under **Attachments**.
+2. Fill in **Item Title** and say why it matters under **Description / Background**.
+3. If you like, choose a **Requested Agenda**. It lists the upcoming meetings of every board that takes proposals. For a meeting that is not in the list, choose **Another date…** and fill in a **Requested Meeting Date** or a **Timing Note**.
+4. Add files under **Attachments**.
+5. If you know more, open **More details** for a **Suggested Section**, **Recommended Motion** or **Fiscal Impact**. The clerk can fill these in.
 6. Select **Submit Item**.
 
 ## What happens next
 
 - Your proposal appears under **My Submissions** as waiting for staff review.
 - Staff are told, and you get a confirmation email if your account has an address and the city has email set up.
-- Staff accept it onto an agenda or decline it. You are emailed either way. An acceptance email names the meeting. They may pick a different meeting from the one you asked for.
-- If they decline it, their reason, when they give one, is in the email and under **My Submissions**.
+- Staff accept it onto an agenda or decline it. You are emailed either way. An acceptance email names the meeting. They may pick a different meeting from the one you asked for, or move the item later. **My Submissions** shows the meeting it is on now.
+- If they decline it, their reason is in the email and under **My Submissions**.
 - You can still add files after staff accept it. Staff approve or decline each one, and you are emailed. If they give a reason for declining a file, it is in the email and beside the file.
 - Submitting does not guarantee a place on an agenda.
 
@@ -45,7 +45,7 @@ While it is waiting, use **Edit** to change it or **Delete**, in its ⋯ menu, t
 ## If something goes wrong
 
 - "The requested meeting date has passed": choose today or a later day, or leave the date empty.
-- The meeting you want is not listed: its agenda is not started yet, is already final, or its board does not take proposals. Ask the clerk, or write a **Timing Note**.
+- The meeting you want is not listed: its agenda is not started yet, is already final, or its board does not take proposals. Ask the clerk, or choose **Another date…**.
 - "Pending council submission limit reached": wait for staff to act on your earlier proposals.
 - "Only pending submissions can be edited": it has been decided.
 - "The item was saved, but these attachments were not uploaded": save again to retry, or remove those files.

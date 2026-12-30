@@ -32,7 +32,7 @@ from ...file_use import remove_unused_files
 from ...ask_first import ask_to_delete
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
-from ...dates import in_words, passed_date
+from ...dates import date_text, in_words, passed_date
 from ...words import words_for
 from ...db import pool
 from ...pdf_accessibility import companions as pdf_companions
@@ -49,11 +49,14 @@ from ...storage import (
 )
 from ...tenancy import tenant_object_key
 from ...rows import returned_row
+from ...field_errors import field_error
+from ...pdf.ua import is_placeholder_alt
+from . import late_items
 from .agenda_pdf import render_legislative_document_pdf, render_single_document_pdf
 from .finality import require_agenda_not_finalized
 from .helpers import load_agenda, load_preferences, renumber_docs, touch_agenda, validate_doc, get_staff_user
 from .models import GenerateDocIn, TextDocIn
-from .schema import _SAFE_NAME_RE
+from .schema import AGENDA_IMAGE, _SAFE_NAME_RE
 from .services import files_of
 
 
@@ -77,7 +80,9 @@ async def upload_document(
 
     def _store_document() -> dict:
         with pool.connection() as conn:
-            require_agenda_not_finalized(conn, agenda_id)
+            public = late_items.require_item_takes_files(conn, agenda_id, item_id)
+            if public and AGENDA_IMAGE.search(safe_name) and is_placeholder_alt(alt_text):
+                raise field_error("Describe the picture. This agenda is published, so residents see it at once.", "alt_text")
             # harmless: the locked check below refuses an item of another agenda before anything is saved
             if not conn.execute(
                 "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id = %s",
@@ -88,7 +93,10 @@ async def upload_document(
             check: dict[str, Any] | None
             doc_a11y_ok: bool | None
             if is_pdf:
-                check = pdf_companions.check_draft_pdf_upload(conn, data, filename=safe_name)
+                check = (
+                    pdf_companions.enforce_pdf_upload_policy(conn, user, "agenda_document", 0, data, filename=safe_name) if public
+                    else pdf_companions.check_draft_pdf_upload(conn, data, filename=safe_name)
+                )
                 doc_a11y_ok = bool(check["compliant"])
             else:
                 check = pdf_companions.enforce_document_upload_policy(conn, user, "agenda_document", 0, data, filename=safe_name)
@@ -107,7 +115,9 @@ async def upload_document(
             pool.connection() as conn,
             conn.transaction(),
         ):
-            require_agenda_not_finalized(conn, agenda_id)
+            # Published in the meantime: the file has not had the checks of a public one.
+            if late_items.require_item_takes_files(conn, agenda_id, item_id) != public:
+                raise HTTPException(status_code=409, detail="This agenda was just published or reopened. Upload the file again.")
             if not conn.execute(
                 "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id = %s FOR UPDATE",
                 (item_id, agenda_id),
@@ -138,6 +148,8 @@ async def upload_document(
             ))["id"]
             pdf_companions.record_override(conn, user, "agenda_document", doc_id, check)
             touch_agenda(conn, agenda_id)
+            if public:
+                late_items.note_late_file(conn, agenda_id, doc_title, user)
             loaded = load_agenda(conn, agenda_id)
             if loaded is None:
                 raise HTTPException(status_code=404, detail="Agenda not found")
@@ -226,7 +238,7 @@ def generate_document_from_template(
     raw_body = body.body.strip()
 
     doc_num = body.doc_number.strip()
-    eff_date = body.effective_date.strip()
+    eff_date = date_text(body.effective_date, field="effective_date")
 
     with pool.connection() as conn:
         require_agenda_not_finalized(conn, agenda_id)

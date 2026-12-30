@@ -76,7 +76,7 @@ def _require_replaceable(
 ) -> None:
     """Only an administrator changes the packet of a finalized agenda, or approved minutes."""
     if kind == "packet" and not is_full_admin(user) and is_final(conn, agenda):
-        raise HTTPException(status_code=409, detail=f"Finalized agenda packet PDF can only be {change} by an administrator")
+        raise HTTPException(status_code=409, detail=f"Published agenda packet PDF can only be {change} by an administrator")
     if kind == "minutes" and minutes_locked(agenda, user):
         raise HTTPException(status_code=409, detail=f"Approved minutes PDF can only be {change} by an administrator")
 

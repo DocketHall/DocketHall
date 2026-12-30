@@ -15,161 +15,41 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useEffect, useRef, useState } from 'react';
+import React from 'react';
 import { api } from '../../../core/api.js';
-import PdfComplianceButton from '../../../core/PdfComplianceButton.jsx';
 import { useCloneAgenda } from '../rentalWarning.js';
+import HeaderMenu from './HeaderMenu.jsx';
+import PublishedActions from './PublishedActions.jsx';
 import type { Dispatch, SetStateAction } from 'react';
 import type { UserPayload } from '../../../core/types.js';
-import type { Agenda, FormMessage } from '../types.js';
-import { FileButton } from '../../../core/FileInput.jsx';
-
-/** Whether something is in a dialog that a menu entry opened. Closing the menu would close that dialog too. */
-const inDialog = (node: EventTarget | null) => Boolean(node instanceof Element && node.closest('[role="dialog"]'));
+import type { Agenda, AgendaCategory, FormMessage, UpdateAgenda } from '../types.js';
 
 interface AgendaMoreActionsProps {
   me?: UserPayload | null;
   agenda: Agenda;
-  activeTab: string;
-  loadAll: () => Promise<void>;
+  setAgenda: UpdateAgenda;
+  configuredCategories: AgendaCategory[];
   setSaveMsg: Dispatch<SetStateAction<FormMessage>>;
   runOnce: (action: () => Promise<void>) => Promise<void>;
   askConfirm: (options: { title: string; promptLabel: string; promptRequired?: boolean; promptDefault: string; confirmLabel: string }) => Promise<unknown>;
   onNavigate: (hash: string) => void;
-  handleStandalonePdfUpload: (kind: string, file: File | undefined) => Promise<void>;
 }
 
+/** What is done to a whole agenda now and then. Its PDFs have a menu of their own. */
 export default function AgendaMoreActions({
-  me = null, agenda, activeTab, loadAll, setSaveMsg, runOnce, askConfirm, onNavigate, handleStandalonePdfUpload,
+  me = null, agenda, setAgenda, configuredCategories, setSaveMsg, runOnce, askConfirm, onNavigate,
 }: AgendaMoreActionsProps) {
-  const moreBtnRef = useRef<HTMLButtonElement>(null);
   const clone = useCloneAgenda(onNavigate);
-  const [moreOpen, setMoreOpen] = useState(false);
-  const moreMenuRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!moreOpen) return undefined;
-    const onDocClick = (e: MouseEvent) => {
-      // A mouse event lands on a node.
-      if (moreMenuRef.current && !moreMenuRef.current.contains(e.target as Node) && !inDialog(e.target)) {
-        setMoreOpen(false);
-      }
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !inDialog(e.target)) {
-        if (moreMenuRef.current?.contains(document.activeElement)) moreBtnRef.current?.focus();
-        setMoreOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', onDocClick);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDocClick);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [moreOpen]);
-
-  const closeMore = () => {
-    moreBtnRef.current?.focus();
-    setMoreOpen(false);
-  };
-
   return (
-    <div
-      ref={moreMenuRef}
-      className="anchor"
-      onBlur={(e) => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget) && !inDialog(e.relatedTarget)) setMoreOpen(false); }}
-    >
-      <button
-        ref={moreBtnRef}
-        type="button"
-        className="btn"
-        aria-expanded={moreOpen}
-        aria-controls="agenda-more-actions-menu"
-        onClick={() => setMoreOpen(v => !v)}
-      >
-        More Actions <span aria-hidden="true">▾</span>
-      </button>
-      {moreOpen && (
-        <div
-          id="agenda-more-actions-menu"
-          role="region"
-          aria-label="More agenda actions"
-          className="agd-menu panel stack-sm"
-        >
-          <div className="kicker">
-            PDFs &amp; Accessibility
-          </div>
-          <a className="btn sm align-start" href={`/api/agendas/${agenda.id}/packet.pdf?summary=1`} target="_blank" rel="noreferrer" onClick={closeMore}>View Summary PDF<span className="sr-only"> (opens in new tab)</span></a>
-          <a className="btn sm align-start" href={`/api/agendas/${agenda.id}/packet.pdf?download=1`} target="_blank" rel="noreferrer" onClick={closeMore}>Download Packet PDF<span className="sr-only"> (opens in new tab)</span></a>
-          {activeTab !== 'minutes' && (
-            <a className="btn sm align-start" href={`/api/agendas/${agenda.id}/minutes.pdf`} target="_blank" rel="noreferrer" onClick={closeMore}>View Minutes PDF<span className="sr-only"> (opens in new tab)</span></a>
-          )}
-          <a className="btn sm align-start" href={`/api/agendas/${agenda.id}/minutes.pdf?download=1`} target="_blank" rel="noreferrer" onClick={closeMore}>Download Minutes PDF<span className="sr-only"> (opens in new tab)</span></a>
-          <PdfComplianceButton me={me} url={`/api/agendas/${agenda.id}/packet.pdf/compliance`} title="Packet PDF" label="Check Packet Accessibility" className="btn sm align-start" />
-          <PdfComplianceButton me={me} url={`/api/agendas/${agenda.id}/packet.pdf/compliance?summary=1`} title="Summary PDF" label="Check Summary Accessibility" className="btn sm align-start" />
-          <PdfComplianceButton me={me} url={`/api/agendas/${agenda.id}/minutes.pdf/compliance`} title="Minutes PDF" label="Check Minutes Accessibility" className="btn sm align-start" />
-          <FileButton
-            className="btn sm clickable align-start"
-            kind="agenda_pdf"
-            onChange={async (e) => {
-              const file = e.target.files?.[0];
-              e.target.value = '';
-              closeMore();
-              await handleStandalonePdfUpload('packet', file);
-            }}
-          >
-            {agenda.has_uploaded_packet ? 'Replace Uploaded Agenda PDF' : 'Upload Existing Agenda PDF'}
-          </FileButton>
-          {agenda.has_uploaded_packet && (
-            <button
-              type="button"
-              className="btn sm danger align-start"
-              onClick={async () => {
-                closeMore();
-                await api(`/api/agendas/${agenda.id}/packet-pdf`, { method: 'DELETE' });
-                setSaveMsg({ text: 'Reverted to assembled agenda packet.', isError: false });
-                await loadAll();
-              }}
-            >
-              Revert to Assembled Agenda ({agenda.uploaded_packet_name || 'PDF'})
-            </button>
-          )}
-          <FileButton
-            className="btn sm clickable align-start"
-            kind="agenda_pdf"
-            onChange={async (e) => {
-              const file = e.target.files?.[0];
-              e.target.value = '';
-              closeMore();
-              await handleStandalonePdfUpload('minutes', file);
-            }}
-          >
-            {agenda.has_uploaded_minutes ? 'Replace Uploaded Minutes PDF' : 'Upload Existing Minutes PDF'}
-          </FileButton>
-          {agenda.has_uploaded_minutes && (
-            <button
-              type="button"
-              className="btn sm danger align-start"
-              onClick={async () => {
-                closeMore();
-                await api(`/api/agendas/${agenda.id}/minutes-pdf`, { method: 'DELETE' });
-                setSaveMsg({ text: 'Reverted to generated minutes PDF.', isError: false });
-                await loadAll();
-              }}
-            >
-              Revert to Generated Minutes ({agenda.uploaded_minutes_name || 'PDF'})
-            </button>
-          )}
-          <div className="ruled" />
-          <div className="kicker">
-            Reuse &amp; Templates
-          </div>
+    <HeaderMenu label="More Actions" name="More agenda actions">
+      {(close) => (
+        <>
+          <PublishedActions me={me} agenda={agenda} configuredCategories={configuredCategories} setAgenda={setAgenda} runOnce={runOnce} closeMenu={close} />
           <button
             type="button"
             className="btn sm align-start"
             onClick={() => runOnce(async () => {
-              closeMore();
+              close();
               await clone(agenda.id);
             })}
           >
@@ -179,7 +59,7 @@ export default function AgendaMoreActions({
             type="button"
             className="btn sm align-start"
             onClick={async () => {
-              closeMore();
+              close();
               // A prompt resolves with the typed text, or null.
               const name = (await askConfirm({
                 title: 'Save as Template',
@@ -202,8 +82,8 @@ export default function AgendaMoreActions({
           >
             Save as Template
           </button>
-        </div>
+        </>
       )}
-    </div>
+    </HeaderMenu>
   );
 }

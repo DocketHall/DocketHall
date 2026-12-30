@@ -649,7 +649,7 @@ def test_admin_pat_cannot_override_finalized_agendas_or_residency_verification(a
     # Scoped admin PAT cannot perform admin-only finalized agenda / approved minutes overrides
     assert api_client.delete(f"/api/agendas/{aid}", headers=rw_headers).status_code == 403
     reopen = api_client.patch(f"/api/agendas/{aid}", json={"status": ""}, headers=rw_headers)
-    assert reopen.status_code == 403 and "un-finalize" in reopen.json()["detail"].lower()
+    assert reopen.status_code == 403 and "off the website" in reopen.json()["detail"].lower()
     assert api_client.patch(f"/api/agendas/{aid}", json={"minutes_notes": "Tampered"}, headers=rw_headers).status_code == 403
     replace_pdf = api_client.post(
         f"/api/agendas/{aid}/packet-pdf",

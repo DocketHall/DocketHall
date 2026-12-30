@@ -8,6 +8,7 @@ from pypdf import PdfReader
 from app.dates import passed_date
 from app.modules.agendas.agenda_pdf import render_legislative_document_pdf
 from app.modules.agendas.agenda_pdf.legislative import _paragraph
+from tests.support.questions import agree
 
 
 def words(pdf: bytes) -> str:
@@ -56,7 +57,7 @@ def test_the_template_is_the_whole_document_above_the_signature_lines(kind, atte
 
 def test_a_generated_ordinance_fills_in_the_models_blanks(admin_client):
     admin_client.put("/api/agendas/preferences", json={"city_name": "Oakridge"})
-    agenda = admin_client.post("/api/agendas", json={"title": "M", "body": "City Council", "meeting_date": "2026-12-15"}).json()
+    agenda = agree(admin_client, "POST","/api/agendas", json={"title": "M", "body": "City Council", "meeting_date": "2026-12-15"}).json()
     item = admin_client.post(f"/api/agendas/{agenda['id']}/items", json={"title": "Snow", "section": "New Business"}).json()["items"][-1]
     url = f"/api/agendas/{agenda['id']}"
 

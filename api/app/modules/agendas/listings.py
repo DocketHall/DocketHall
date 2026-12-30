@@ -24,6 +24,8 @@ from ...offers import BodySeats
 from ...registry import find_offer
 from ...rows import Row
 from . import member_names, queries
+from .helpers import load_preferences
+from .publishing import posting_deadline
 
 
 def _listed(r: Row) -> dict:
@@ -41,14 +43,24 @@ def _listed(r: Row) -> dict:
         "media_type": r["media_type"],
         "minutes_status": r["minutes_status"],
         "amended_at": r["amended_at"].isoformat() if r["amended_at"] else None,
+        "cancelled_at": r["cancelled_at"].isoformat() if r["cancelled_at"] else None,
         "item_count": r["item_count"],
         "doc_count": r["doc_count"],
     }
 
 
 def staff_list(status: str | None, limit: int, offset: int) -> list[dict]:
+    """With when to post each agenda that is still to be published, for a meeting still to come."""
     with pool.connection() as conn:
-        return [_listed(r) for r in queries.staff_agenda_list(conn, status, limit, offset)]
+        settings, today = load_preferences(conn), city_today(conn)
+
+        def post_by(r: Row) -> str | None:
+            if r["finalized_at"] or not r["meeting_date"] or r["meeting_date"] < today:
+                return None
+            deadline = posting_deadline(conn, settings, r["meeting_date"], r["meeting_time"])
+            return deadline.isoformat() if deadline else None
+
+        return [{**_listed(r), "post_by": post_by(r)} for r in queries.staff_agenda_list(conn, status, limit, offset)]
 
 
 def finalized_list(limit: int, offset: int) -> list[dict]:

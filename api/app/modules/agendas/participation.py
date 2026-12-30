@@ -6,16 +6,26 @@ through the day of the meeting, because people sign up in the room. A meeting wi
 from __future__ import annotations
 
 from datetime import date, datetime, time
+from typing import NamedTuple
 
 from ...civic_time import city_now, city_today, parse_clock
 from ...rows import Conn
 
 COMMENTS_CLOSED = "Written comments for this meeting are closed. Contact the City Clerk."
+SIGNUP_CANCELLED = "This meeting is cancelled, so speaker sign-up is closed."
 SIGNUP_CLOSED = "This meeting is over, so speaker sign-up is closed."
 
 
-def comments_open(conn: Conn, meeting_date: date | None, meeting_time: str) -> bool:
+class Meeting(NamedTuple):
+    day: date | None
+    clock: str
+    cancelled: bool
+
+
+def comments_open(conn: Conn, meeting_date: date | None, meeting_time: str, cancelled: bool) -> bool:
     """Until the meeting starts, or through its day when it has no readable time."""
+    if cancelled:
+        return False
     if not meeting_date:
         return True
     now = city_now(conn)
@@ -25,10 +35,10 @@ def comments_open(conn: Conn, meeting_date: date | None, meeting_time: str) -> b
     return now < datetime.combine(meeting_date, time(*clock), now.tzinfo)
 
 
-def speakers_open(conn: Conn, meeting_date: date | None) -> bool:
-    return not meeting_date or city_today(conn) <= meeting_date
+def speakers_open(conn: Conn, meeting_date: date | None, cancelled: bool) -> bool:
+    return not cancelled and (not meeting_date or city_today(conn) <= meeting_date)
 
 
-def meeting_of(conn: Conn, agenda_id: int) -> tuple[date | None, str]:
-    row = conn.execute("SELECT meeting_date, meeting_time FROM agendas WHERE id = %s", (agenda_id,)).fetchone()
-    return (row["meeting_date"], row["meeting_time"]) if row else (None, "")
+def meeting_of(conn: Conn, agenda_id: int) -> Meeting:
+    row = conn.execute("SELECT meeting_date, meeting_time, cancelled_at FROM agendas WHERE id = %s", (agenda_id,)).fetchone()
+    return Meeting(row["meeting_date"], row["meeting_time"], row["cancelled_at"] is not None) if row else Meeting(None, "", False)

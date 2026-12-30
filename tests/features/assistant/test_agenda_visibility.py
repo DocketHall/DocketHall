@@ -50,7 +50,7 @@ def test_an_agenda_in_a_final_category_named_by_the_city_cannot_be_changed(admin
     sql("UPDATE agendas SET status = 'Adopted', finalized_at = NULL WHERE id = %s", agenda["id"])
     for tool, args in (("add_agenda_item", {"title": "Late item"}), ("update_agenda_item", {"item_id": item, "section_name": "Consent Agenda"})):
         res = _tool(tool, agenda_id=agenda["id"], **args)
-        assert res["error"].startswith("This agenda is finalized"), (tool, res)
+        assert res["error"].startswith("This agenda is published"), (tool, res)
     assert get_agenda(admin_client, agenda["id"])["items"] == agenda["items"]
 
 
