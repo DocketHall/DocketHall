@@ -15,28 +15,35 @@
 
 """A personal access token may do what its permissions say, and nothing just because of whose it is."""
 
+import re
+from datetime import date, timedelta
+from pathlib import Path
+
 import pytest
 
-from tests.support.accounts import browser, make_user
+from tests.support.accounts import make_user, sign_in, token_browser
+from tests.support.agendas import finalize, make_agenda
+from tests.support.complaints import attach, file_complaint
+from tests.support.outbox import mail_settings
 from tests.support.payments import make_permit, ok, post_bill, sql, uid
+from tests.support.questions import agree
+from tests.support.website import limit_visitors, picture
+
+# What a token may use although no permission says so. It learns whose it is and what is waiting for them, and may start
+# what only the person can finish: signing in at Microsoft, and confirming an address with the secret of an emailed link.
+OPEN_TO_ANY_TOKEN = {
+    "GET /api/auth/o365/reauth", "POST /api/email-verification/confirm",
+    "GET /api/docs", "GET /api/me", "GET /api/modules", "GET /api/notifications/mail-status", "GET /api/notifications/pending",
+    "POST /api/notifications/resolve", "POST /api/notifications/resolve-all",
+}
 
 
 @pytest.fixture()
 def token(api_client, monkeypatch):
     """A clerk with a confirmed address, and a browser that sends only their token, which may view agendas."""
-    from app.auth import tokens
-    from app.db import pool
-
     monkeypatch.setenv("ENABLE_EXPERIMENTAL_FEATURES", "true")
-    user = make_user("admin_staff", email=f"{uid().lower()}@example.com", email_verified=True)
-    sql("""UPDATE users SET permissions = '["tokens.use", "agendas.view"]' WHERE id = %s""", user["id"])
-    with pool.connection() as conn:
-        made = tokens.create_token(conn, user, name="t", scopes=["agendas.view"], access_mode="read_write", expires_in_days=7)
-    secret = next(value for value in (made if isinstance(made, tuple) else made.values()) if str(value).startswith("dh_pat_"))
-    client = browser()
-    client.headers["Authorization"] = f"Bearer {secret}"
-    assert ok(client.get("/api/me"))["auth_method"] == "pat"
-    return client, user
+    user = make_user("admin_staff", email=f"{uid().lower()}@example.com", email_verified=True, first_name="Dana", last_name="Reed")
+    return token_browser(user, "agendas.view"), user
 
 
 def test_in_person_is_none_for_a_token():
@@ -83,3 +90,98 @@ def test_what_a_token_files_is_not_filed_as_its_owner(token):
         "subject_property_address": "9 Elm St", "conduct_description": "Tall weeds", "complainant_name": "Someone Else",
         "complainant_email": "else@example.com"}))
     assert sql("SELECT complainant_user_id FROM complaints ORDER BY id DESC LIMIT 1") == (None,)
+
+
+def test_a_token_uses_nothing_that_is_open_to_whoever_signed_in(token):
+    """Every route that needs a sign-in but no permission, so that a new one is decided on too."""
+    client, _ = token
+    routes = Path(__file__).with_name("route_access.txt").read_text(encoding="utf-8").split("[signed in]")[1].split("\n[")[0]
+    asked = re.findall(r"^(GET|POST|PUT|PATCH|DELETE) (\S+)", routes, re.MULTILINE)
+    sent = {
+        f"{method} {path}": client.request(method, re.sub(r"\{[^}]*\}", "999999", path), json=None if method in ("GET", "DELETE") else {
+            "body": "Good idea", "token": "x", "current_password": "x", "new_password": "x", "password": "x", "code": "1"}, follow_redirects=False)
+        for method, path in asked
+    }
+    assert len(sent) > 20
+    assert {route for route, res in sent.items() if res.status_code not in (401, 403)} == OPEN_TO_ANY_TOKEN
+
+
+def test_a_token_does_not_comment_on_an_agenda_as_its_owner(token, admin_client):
+    client, user = token
+    agenda = make_agenda(admin_client, "Paving")
+    finalize(admin_client, agenda["id"])
+    url = f"/api/agendas/public/{agenda['id']}/comments"
+    refused = client.post(url, json={"body": "I am in favor"})
+    assert refused.status_code == 401 and "sign in" in refused.json()["detail"]
+    assert sql("SELECT count(*) FROM agenda_public_comments") == (0,)
+    ok(sign_in(user["username"]).post(url, json={"body": "I am in favor"}), 201)
+
+
+@pytest.fixture()
+def under_a_name(admin_client):
+    """Where somebody writes under a name of their own. Nobody else may use that of somebody who works for the city."""
+    agenda = make_agenda(admin_client, "Paving")
+    finalize(admin_client, agenda["id"])
+    category = ok(admin_client.post("/api/blog/categories", json={"name": "News", "comment_policy": "open"}), 201)["id"]
+    post = ok(agree(admin_client, "POST", "/api/blog/posts", json={
+        "category_id": category, "title": "Parks", "body": "Text", "is_published": True}), 201)["id"]
+    return {
+        "speaker": lambda client: client.post(
+            f"/api/agendas/public/{agenda['id']}/speakers", json={"speaker_name": "Dana Reed", "email": "dana@example.com"}),
+        "blog comment": lambda client: client.post(
+            f"/api/blog/public/posts/{post}/comments", json={"author_name": "Dana Reed", "body": "Good news"}),
+    }
+
+
+@pytest.mark.parametrize("what", ["speaker", "blog comment"])
+def test_a_token_does_not_write_under_its_owners_name(token, under_a_name, what):
+    client, user = token
+    refused = under_a_name[what](client)
+    assert refused.status_code == 400 and "city official or staff member" in refused.text
+    ok(under_a_name[what](sign_in(user["username"])), 201)
+
+
+def test_a_token_does_not_vote_as_its_owner(token, admin_client):
+    client, user = token
+    poll = ok(agree(admin_client, "POST", "/api/forms", json={
+        "title": "Which park?", "form_kind": "poll", "allow_anonymous": False,
+        "fields": [{"key": "q", "label": "Which?", "type": "radio", "options": ["North", "South"]}]}), 201)["id"]
+    vote = {"json": {"responses": {"q": "North"}}}
+    assert client.post(f"/api/forms/public/{poll}/submit", **vote).status_code == 401
+    ok(sign_in(user["username"]).post(f"/api/forms/public/{poll}/submit", **vote), 201)
+
+
+def test_a_token_does_not_use_up_its_owners_like(token, admin_client, monkeypatch):
+    client, user = token
+    album = ok(admin_client.post("/api/gallery/albums", json={"title": "Parks", "is_public": True, "allow_likes": True}), 201)["id"]
+    photo = ok(admin_client.post(f"/api/gallery/albums/{album}/photos", data={"alt_text": "A park"},
+                                 files={"file": ("park.png", picture(), "image/png")}), 201)["id"]
+    owner = sign_in(user["username"])
+    limit_visitors(monkeypatch)
+    likes = [ok(each.post(f"/api/gallery/public/photos/{photo}/like"))["likes_count"] for each in (client, owner, owner)]
+    assert likes == [1, 2, 2]
+
+
+def test_a_token_does_not_add_to_the_complaint_its_owner_filed(token):
+    client, user = token
+    owner = sign_in(user["username"])
+    mine = file_complaint(owner)
+    assert attach(client, mine).status_code == 403
+    ok(attach(owner, mine))
+
+
+def test_a_token_does_not_vouch_for_its_owners_address(token, monkeypatch):
+    """Whoever signed in with an address need not open an emailed link to show that it is theirs."""
+    client, user = token
+    monkeypatch.setenv("APP_BASE_URL", "https://city.example")
+    mail_settings()
+
+    def status_of_request(sender, days):
+        hall = sql("INSERT INTO reservable_facilities (name) VALUES (%s) RETURNING id", f"Hall {uid()}")[0]
+        ok(sender.post("/api/calendar/reservations/public", json={
+            "facility_id": hall, "event_date": (date.today() + timedelta(days=days)).isoformat(), "requester_name": "Dana",
+            "requester_email": user["email"]}), 201)
+        return sql("SELECT status FROM facility_reservations WHERE facility_id = %s", hall)[0]
+
+    assert status_of_request(client, 30) == "unconfirmed"
+    assert status_of_request(sign_in(user["username"]), 31) == "pending"
