@@ -255,4 +255,34 @@ describe('BillingManagePage', () => {
     fireEvent.click(screen.getByRole('tab', { name: /Bills & Ledger/ }));
     expect(await screen.findByLabelText('Filter by bill type')).toHaveValue('license,misc');
   });
+
+  it('sums each account for the chosen dates and status, and exports the same', async () => {
+    const path = '/api/payments/reconciliation';
+    serve({ [path]: { summary: [{ gl_account_code: '100-4200', count: 3, billed: '$90.00', collected: '$60.00', outstanding: '$30.00' }], total_rows: 3 } });
+    renderBilling({ fixedBillType: 'utility' });
+    fireEvent.click(await screen.findByRole('tab', { name: 'GL & Reconciliation' }));
+    const row = (await screen.findByText('100-4200')).closest('tr');
+    expect(within(row).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['100-4200', '3', '$90.00', '$60.00', '$30.00']);
+    expect(screen.getByText(/3 matching records/)).toBeInTheDocument();
+    expect(screen.queryByLabelText('Bill type')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Payment status'), { target: { value: 'paid' } });
+    fireEvent.change(screen.getByLabelText('From date'), { target: { value: '2026-01-01' } });
+    fireEvent.change(screen.getByLabelText('To date'), { target: { value: '2026-01-31' } });
+    const asked = '?bill_type=utility&payment_status=paid&date_from=2026-01-01&date_to=2026-01-31';
+    await waitFor(() => expect(mockApi).toHaveBeenCalledWith(`${path}${asked}`));
+    expect(screen.getByRole('link', { name: 'Export Reconciliation CSV' })).toHaveAttribute('href', `/api/payments/reconciliation.csv${asked}`);
+  });
+
+  it('does not take failed totals for no bills', async () => {
+    const routes = { '/api/payments/reconciliation': new Error('Database is busy') };
+    serve(routes);
+    renderBilling();
+    fireEvent.click(await screen.findByRole('tab', { name: 'GL & Reconciliation' }));
+    expect(await screen.findByText(/Database is busy/)).toBeInTheDocument();
+    expect(screen.queryByText('No billing records match the selected filters.')).toBeNull();
+    routes['/api/payments/reconciliation'] = { summary: [], total_rows: 0 };
+    fireEvent.click(screen.getByRole('button', { name: /Try again|Retry/i }));
+    expect(await screen.findByText('No billing records match the selected filters.')).toBeInTheDocument();
+    expect(screen.queryByText(/Database is busy/)).toBeNull();
+  });
 });

@@ -58,4 +58,31 @@ describe('spots My Account part', () => {
     expect(screen.getByText('SPOT-100')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /View \/ Pay/ })).toHaveAttribute('href', '/reserve/canoe-rack?order=SPOT-100');
   });
+
+  it.each([
+    [{}, /Add an email address above/],
+    [{ email: 'pat@example.com', email_verified: false }, /Verify pat@example.com above/],
+  ])('says what is missing before rentals can be found', (user, said) => {
+    render(<AccountCard user={user} items={[]} />);
+    expect(screen.getByText(said)).toBeInTheDocument();
+  });
+
+  const order = (fields) => ({
+    id: 2, order_number: 'SPOT-200', name: 'Kayak Rack', spots: '#1', starts_at: '2027-04-01T00:00:00-05:00', ends_at: '2027-10-31T23:59:00-05:00',
+    total_cents: 125050, status: 'confirmed', hold_expires_at: null, href: '/reserve/kayak?order=SPOT-200', ...fields,
+  });
+  const showOrder = (fields) => render(<AccountCard user={{ email: 'resident@example.com', email_verified: true }} items={[order(fields)]} />);
+
+  it('offers to pay only while a payment is awaited', () => {
+    showOrder({});
+    expect(screen.getByRole('link', { name: 'View →' })).toHaveAttribute('href', '/reserve/kayak?order=SPOT-200');
+    expect(screen.getByText('$1,250.50')).toBeInTheDocument();
+    expect(screen.queryByText(/Open the link we emailed you/)).toBeNull();
+  });
+
+  it('says how to finish a request that is only held', () => {
+    showOrder({ status: 'held', href: '' });
+    expect(screen.getByText('Open the link we emailed you to finish this request.')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /View/ })).toBeNull();
+  });
 });

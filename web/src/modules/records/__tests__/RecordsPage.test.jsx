@@ -124,6 +124,37 @@ describe('editing and listing records', () => {
     expect(screen.getByLabelText('Notes')).toHaveValue('Keep me');
   });
 
+  it('makes a record with everything that was typed', async () => {
+    window.history.replaceState(null, '', '/app/records-repo/add');
+    handlers['POST /api/records'] = ({ body }) => ({ ...record, ...JSON.parse(body), id: 9 });
+    render(<RecordsPage me={admin} initialTab="add" />);
+    const typed = {
+      doc_number: 'RES-14', category: 'Resolution', title: 'Snow routes', counterparty: 'County', effective_date: '2026-01-05',
+      expiration_date: '2027-01-05', renewal_notice_days: '45', status: 'pending', tags: 'roads, winter', notes: 'Signed copy at the desk',
+    };
+    const box = (name) => document.querySelector(`[name="${name}"]`);
+    await screen.findByRole('heading', { name: 'New Repository Record' });
+    for (const [name, value] of Object.entries(typed)) fireEvent.change(box(name), { target: { value } });
+    expect(box('is_public')).not.toBeChecked();
+    fireEvent.click(screen.getByLabelText('Publish to public repository endpoint'));
+    fireEvent.click(screen.getByLabelText(/Auto-unpublish/));
+    fireEvent.click(screen.getByRole('button', { name: 'Save Record' }));
+    await waitFor(() => expect(calls('POST', '/api/records')).toHaveLength(1));
+    expect(JSON.parse(calls('POST', '/api/records')[0][1].body)).toEqual({ ...typed, renewal_notice_days: 45, is_public: true, auto_unpublish_on_expire: true });
+    expect(await screen.findByRole('heading', { name: 'Snow routes' })).toBeInTheDocument();
+  });
+
+  it('keeps what was typed when a new record is refused', async () => {
+    window.history.replaceState(null, '', '/app/records-repo/add');
+    handlers['POST /api/records'] = () => { throw new Error('That number is taken'); };
+    render(<RecordsPage me={admin} initialTab="add" />);
+    fireEvent.change(await screen.findByLabelText(/^Title/), { target: { value: 'Snow routes' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Record' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('That number is taken');
+    expect(screen.getByLabelText(/^Title/)).toHaveValue('Snow routes');
+    expect(screen.getByRole('button', { name: 'Save Record' })).toBeEnabled();
+  });
+
   it('names a file that was refused, and goes on with the others', async () => {
     handlers['POST /api/records/4/files'] = ({ body }) => {
       const { name } = body.get('file');

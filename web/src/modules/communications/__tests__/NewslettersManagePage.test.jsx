@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiCalls, sentBodies, serveApi } from '../../../test/api.js';
 import NewslettersManagePage from '../newsletters/NewslettersManagePage.jsx';
@@ -82,5 +82,180 @@ describe('importing subscribers', () => {
     show(me, [NOTICES]);
     await screen.findByRole('checkbox', { name: /News, Notices & Bids/ });
     expect(Boolean(screen.queryByRole('tab', { name: 'Import CSV' }))).toBe(offered);
+  });
+
+  const RESULT = { topic: 'notices', valid: 5, new: 3, already_subscribed: 2, skipped_status: 4, invalid: 1 };
+
+  async function chooseFile() {
+    const sent = [];
+    show(admin, [EVERYONE, NOTICES]);
+    const others = mockApi.getMockImplementation();
+    mockApi.mockImplementation(async (path, opts) => {
+      if (path !== `${URL}/import-csv`) return others(path, opts);
+      sent.push(Object.fromEntries(opts.body));
+      return { ...RESULT, dry_run: opts.body.get('dry_run') === 'true' };
+    });
+    await screen.findByRole('checkbox', { name: /News, Notices & Bids/ });
+    fireEvent.click(screen.getByRole('tab', { name: 'Import CSV' }));
+    expect(screen.getByRole('button', { name: 'Preview CSV Import' })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Mailchimp Export CSV'), { target: { files: [new File(['Email\npat@example.com'], 'people.csv')] } });
+    return sent;
+  }
+
+  it('shows what would be added before anybody is', async () => {
+    const sent = await chooseFile();
+    fireEvent.click(screen.getByRole('button', { name: 'Preview CSV Import' }));
+    expect(await screen.findByText('Import Preview')).toBeInTheDocument();
+    expect(screen.getByText('Preview ready: 3 new subscribers would be added.')).toBeInTheDocument();
+    expect(screen.getByText(/^Will add/)).toHaveTextContent('Will add: 3');
+    expect(sent).toEqual([expect.objectContaining({ topic: 'notices', dry_run: 'true', consent_confirmed: 'false' })]);
+    expect(apiCalls(mockApi, 'GET', `${URL}/audiences`)).toHaveLength(1);
+  });
+
+  it('adds people only after staff say that they agreed', async () => {
+    const sent = await chooseFile();
+    const add = screen.getByRole('button', { name: 'Import Subscribers' });
+    expect(add).toBeDisabled();
+    fireEvent.click(screen.getByRole('checkbox', { name: /Everyone in this file agreed/ }));
+    expect(add).toBeEnabled();
+    fireEvent.click(add);
+    expect(await screen.findByText('Imported 3 new subscribers (2 already subscribed).')).toBeInTheDocument();
+    expect(screen.getByText('Import Complete')).toBeInTheDocument();
+    expect(sent).toEqual([expect.objectContaining({ topic: 'notices', dry_run: 'false', consent_confirmed: 'true' })]);
+    await waitFor(() => expect(apiCalls(mockApi, 'GET', `${URL}/audiences`)).toHaveLength(2));
+    expect(screen.getByRole('checkbox', { name: /Everyone in this file agreed/ })).not.toBeChecked();
+    expect(add).toBeDisabled();
+  });
+
+  it('never offers the list of everyone', async () => {
+    await chooseFile();
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['News, Notices & Bids']);
+  });
+});
+
+describe('the weekly digest', () => {
+  const COUNCIL = { id: 'group:council', label: 'City Council', kind: 'group', count: 7 };
+  const WITH_ITEMS = {
+    ...DRAFT,
+    sections: [
+      { kind: 'announcements', heading: 'Announcements', items: [{ title: 'Leaf pickup', body: 'Starts Monday' }, { title: 'Road work', body: 'Oak St' }] },
+      { kind: 'meetings', heading: 'Meetings', items: [{ title: 'Council', when: 'Tuesday 7 pm', status: '' }] },
+    ],
+  };
+  const SENT = { ...DRAFT, id: 6, slug: 'week 0', subject: 'Last week', status: 'sent', sent_at: '2026-01-02T15:00:00Z', recipient_count: 12 };
+  let answers;
+
+  async function openTab(digests) {
+    answers = {
+      [`GET ${URL}/audiences`]: { lists: [NOTICES], groups: [COUNCIL] },
+      [`GET ${URL}/digests`]: { digests },
+      [`PUT ${URL}/digests/5`]: (opts) => ({ ...WITH_ITEMS, ...JSON.parse(opts.body) }),
+      [`POST ${URL}/digests/5/test`]: { ok: true, sent_to: 'clerk@example.com' },
+      [`POST ${URL}/digests/5/send`]: { ok: true, slug: 'week-1', recipient_count: 1 },
+    };
+    serveApi(mockApi, answers);
+    render(<NewslettersManagePage me={clerk} />);
+    fireEvent.click(await screen.findByRole('tab', { name: `Weekly Digests (${digests.length})` }));
+  }
+
+  it('is made from the dates and lists that were chosen, and opened to edit', async () => {
+    await openTab([]);
+    answers[`POST ${URL}/digests/build`] = { ...WITH_ITEMS, topic: 'notices,group:council' };
+    fireEvent.click(screen.getByRole('button', { name: 'Create Digest Draft' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Select at least one mailing list');
+    expect(apiCalls(mockApi, 'POST', `${URL}/digests/build`)).toHaveLength(0);
+    fireEvent.click(screen.getByRole('checkbox', { name: /News, Notices & Bids/ }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /City Council/ }));
+    fireEvent.change(screen.getByLabelText(/^Start Date/), { target: { value: '2026-01-01' } });
+    fireEvent.change(screen.getByLabelText(/^End Date/), { target: { value: '2026-01-07' } });
+    fireEvent.change(screen.getByLabelText(/^Subject/), { target: { value: ' This week ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create Digest Draft' }));
+    expect(await screen.findByText('Editing Draft: week-1')).toBeInTheDocument();
+    expect(sentBodies(mockApi, 'POST', `${URL}/digests/build`)).toEqual([
+      { window_start: '2026-01-01', window_end: '2026-01-07', topic: 'notices,group:council', subject: 'This week', subtitle: '', note: '' },
+    ]);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Edit Draft' })).toBeInTheDocument();
+  });
+
+  it('is saved with only the edited item changed', async () => {
+    await openTab([WITH_ITEMS]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Draft' }));
+    fireEvent.change(screen.getByDisplayValue('Oak St'), { target: { value: 'Elm St' } });
+    fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'cancelled' } });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Remove Item' })[0]);
+    fireEvent.click(screen.getByRole('button', { name: '+ Add Meetings' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save Draft' }));
+    expect(await screen.findByText('Draft saved.')).toBeInTheDocument();
+    const [sent] = sentBodies(mockApi, 'PUT', `${URL}/digests/5`);
+    expect(sent.topic).toBe('notices');
+    expect(sent.sections.map((section) => section.items)).toEqual([
+      [{ title: 'Road work', body: 'Elm St' }],
+      [{ title: 'Council', when: 'Tuesday 7 pm', status: 'cancelled' }, { title: '', body: '' }],
+    ]);
+  });
+
+  it('sends every field of each kind of item as typed', async () => {
+    const kinds = { announcements: ['Title', 'Body', 'Optional Link URL'], events: ['Title', 'When', 'Location', 'Body'], meetings: ['Title', 'When', 'Body'], note: ['Body'] };
+    await openTab([{ ...DRAFT, sections: Object.keys(kinds).map((kind) => ({ kind, heading: kind, items: [{ body: '' }] })) }]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Draft' }));
+    fireEvent.change(screen.getByLabelText('Subject'), { target: { value: 'New subject' } });
+    fireEvent.change(screen.getByLabelText('Subtitle'), { target: { value: 'New subtitle' } });
+    const items = screen.getAllByRole('button', { name: 'Remove Item' }).map((button) => button.parentElement.parentElement);
+    Object.entries(kinds).forEach(([kind, labels], n) => {
+      expect([...items[n].querySelectorAll('label')].map((label) => label.textContent).filter((label) => label !== 'Status').sort()).toEqual([...labels].sort());
+      labels.forEach((label) => fireEvent.change(within(items[n]).getByLabelText(label), { target: { value: `${kind} ${label}` } }));
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Draft' }));
+    await waitFor(() => expect(sentBodies(mockApi, 'PUT', `${URL}/digests/5`)).toHaveLength(1));
+    const [sent] = sentBodies(mockApi, 'PUT', `${URL}/digests/5`);
+    expect(sent).toMatchObject({ subject: 'New subject', subtitle: 'New subtitle' });
+    expect(sent.sections.map((section) => section.items[0])).toEqual([
+      { title: 'announcements Title', body: 'announcements Body', url: 'announcements Optional Link URL' },
+      { title: 'events Title', when: 'events When', location: 'events Location', body: 'events Body' },
+      { title: 'meetings Title', when: 'meetings When', body: 'meetings Body' },
+      { body: 'note Body' },
+    ]);
+  });
+
+  it('says where a test went and stays open', async () => {
+    await openTab([DRAFT]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Draft' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send Test Email' }));
+    expect(await screen.findByText('Test digest sent to clerk@example.com.')).toBeInTheDocument();
+    expect(screen.getByText('Editing Draft: week-1')).toBeInTheDocument();
+    expect(apiCalls(mockApi, 'POST', `${URL}/digests/5/send`)).toHaveLength(0);
+  });
+
+  it('closes and is listed as sent once it is sent, and not when sending fails', async () => {
+    await openTab([DRAFT]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Draft' }));
+    const send = answers[`POST ${URL}/digests/5/send`];
+    answers[`POST ${URL}/digests/5/send`] = new Error('Email is not set up');
+    fireEvent.click(screen.getByRole('button', { name: 'Send Digest' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Email is not set up');
+    expect(screen.getByText('Editing Draft: week-1')).toBeInTheDocument();
+    answers[`POST ${URL}/digests/5/send`] = send;
+    answers[`GET ${URL}/digests`] = { digests: [{ ...DRAFT, status: 'sent', recipient_count: 1 }] };
+    fireEvent.click(screen.getByRole('button', { name: 'Send Digest' }));
+    expect(await screen.findByText('Digest queued for 1 recipient.')).toBeInTheDocument();
+    expect(await screen.findByText('Sent (1)')).toBeInTheDocument();
+    expect(screen.queryByText('Editing Draft: week-1')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('links to the public archive only when it is there', async () => {
+    await openTab([{ ...SENT, id: 7, archive_public: false }]);
+    expect(await screen.findByText('Staff only, not in the public archive')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /View Archive/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Edit Draft' })).toBeNull();
+  });
+
+  it('shows what was sent and what is a draft', async () => {
+    await openTab([SENT, DRAFT]);
+    expect(await screen.findByText('Sent (12)')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /View Archive/ })).toHaveAttribute('href', '/api/subscriptions/bulletins/week%200');
+    expect(screen.getByText('Draft')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Edit Draft' })).toHaveLength(1);
   });
 });
