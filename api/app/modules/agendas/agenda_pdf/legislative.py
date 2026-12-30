@@ -49,7 +49,7 @@ _CSS = """
     .blank { color: #c00000; font-weight: bold; }
     .signatures { break-inside: avoid; }
     .line { display: flex; align-items: flex-end; gap: 1pt; width: 4.75in; margin: 0 0 12pt; }
-    .line span { overflow-wrap: anywhere; min-width: 0; max-width: 3in; }
+    .line p { margin: 0; overflow-wrap: anywhere; min-width: 0; max-width: 3in; }
     .line div { flex: 1; border-bottom: 0.75pt solid #000; height: 18pt; }
 """
 
@@ -80,7 +80,7 @@ def _paragraph(text: str) -> str:
 
 
 def _signature(name: str) -> str:
-    return f'<div class="line"><span>{esc(name)}:</span><div data-tag="Form" title="Signature of {esc(name)}"></div></div>'
+    return f'<div class="line"><p>{esc(name)}:</p><div data-tag="Form" title="Signature of {esc(name)}"></div></div>'
 
 
 def render_model_body_html(*, number_line: str, title: str, body: str, signatory_primary: str,
