@@ -619,3 +619,53 @@ def test_markdown_attachment_renders_formatted_html_without_raw_markers(tmp_path
     pdf_path = tmp_path / "md_packet.pdf"
     pdf_path.write_bytes(pdf)
     assert validate_pdf(pdf_path, use_verapdf=False)["skipped_headings"] == []
+
+
+def _packet_of(*keys):
+    return {"items": [{"position": 1, "documents": [
+        {"id": n, "position": n, "doc_type": "PDF", "object_key": key, "title": key} for n, key in enumerate(keys, 1)]}]}
+
+
+def test_a_damaged_attachment_is_left_out_of_the_print_packet():
+    files = {"broken": b"%PDF-1.7 junk", "good": _one_page_pdf("Good one")}
+    merged = PdfReader(io.BytesIO(merge_packet_with_attachments(_one_page_pdf("Base"), _packet_of("broken", "good"), files.__getitem__)))
+    assert len(merged.pages) == 2
+    assert [item.title for item in merged.outline] == ["Agenda Packet", "1.2 good"]
+
+
+def test_attachments_are_joined_outside_the_web_server(monkeypatch):
+    import pypdf
+
+    def fail(*_args, **_kwargs):
+        raise AssertionError("read in the web server")
+
+    base, extra = _one_page_pdf("Base"), _one_page_pdf("Extra")
+    with monkeypatch.context() as patched:
+        patched.setattr(pypdf, "PdfReader", fail)
+        merged = merge_packet_with_attachments(base, _packet_of("a"), lambda _key: extra)
+    assert len(PdfReader(io.BytesIO(merged)).pages) == 2
+
+
+def test_a_print_packet_past_a_limit_is_refused_with_advice(monkeypatch):
+    import pytest
+    from fastapi import HTTPException
+    from app import separate_process
+    from app.modules.agendas import packet_merge
+
+    base, extra = _one_page_pdf("Base"), _one_page_pdf("Extra")
+
+    def refused():
+        with pytest.raises(HTTPException) as exc:
+            packet_merge.merge_packet_with_attachments(base, _packet_of("a"), lambda _key: extra)
+        return exc.value.status_code, exc.value.detail
+
+    with monkeypatch.context() as patched:
+        patched.setattr(packet_merge, "MAX_PRINT_PACKET_BYTES", len(base) + len(extra) - 1)
+        assert refused()[0] == 413
+    with monkeypatch.context() as patched:
+        patched.setattr(separate_process, "_MEMORY_BYTES", 60 * 1024 * 1024)
+        assert refused()[0] == 413
+    monkeypatch.setattr(separate_process, "_WAIT_SECONDS", 0)
+    with separate_process._slots, separate_process._slots:
+        status, detail = refused()
+    assert status == 503 and "try again" in detail

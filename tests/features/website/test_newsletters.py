@@ -20,7 +20,7 @@ from __future__ import annotations
 import pytest
 
 from tests.support.payments import ok, sql
-from tests.support.questions import agree
+from tests.support.questions import agree, question, yes
 from tests.support.website import outgoing_mail, staff_client, subscribe
 
 BASE = "/api/communications/newsletters"
@@ -453,3 +453,38 @@ def test_mailchimp_csv_handles_empty_files_alternate_headers_and_missing_email_c
     missing_email = upload(b"Name,Status\nAlice,subscribed\n")
     assert missing_email.status_code == 400
     assert "Email" in missing_email.json()["detail"]
+
+
+@pytest.mark.parametrize("topic", [",", " , "])
+def test_a_digest_to_nobody_is_refused(admin_client, anon_client, sent, topic):
+    from app.newsletter_digests import archive_is_public
+
+    window = {"window_start": "2026-12-20", "window_end": "2026-12-26"}
+    clerk = staff_client(admin_client, "newsletters.manage", "notices.manage")
+    assert clerk.post(f"{BASE}/digests/build", json={**window, "topic": topic}).status_code == 400
+    draft = digest(clerk, "notices")
+    sent.clear()  # the letter about the clerk's own new account
+    assert clerk.put(f"{BASE}/digests/{draft['id']}", json={"topic": topic}).status_code == 400
+    sql("UPDATE newsletter_issues SET topic = %s WHERE id = %s", topic, draft["id"])  # one made before
+    assert agree(clerk, "POST", f"{BASE}/digests/{draft['id']}/send").status_code == 400
+    assert not archive_is_public(topic) and archive_is_public("") and not sent
+
+
+def test_a_digest_without_readers_is_not_sent(admin_client, sent):
+    draft = digest(admin_client, "notices")
+    res = agree(admin_client, "POST", f"{BASE}/digests/{draft['id']}/send")
+    assert res.status_code == 400 and "No email addresses" in res.json()["detail"]
+    assert ok(admin_client.get(f"{BASE}/digests"))["digests"][0]["status"] == "draft"
+
+
+@pytest.mark.parametrize("change", ["subtitle = 'Changed'", "sections_json = '[]'"])
+def test_a_digest_that_changed_after_the_question_is_asked_about_again(admin_client, sent, change):
+    subscribe("notices")
+    draft = digest(admin_client, "notices", subtitle="First", sections=[{"kind": "note", "heading": "News", "items": [{"title": "Road work"}]}])
+    url = f"{BASE}/digests/{draft['id']}/send"
+    asked = question(admin_client.post(url))
+    sql(f"UPDATE newsletter_issues SET {change} WHERE id = %s", draft["id"])
+    again = admin_client.post(url, headers=yes(asked))
+    assert question(again)["title"] == asked["title"] and not sent
+    ok(admin_client.post(url, headers=yes(question(again))))
+    assert len(sent) == 1

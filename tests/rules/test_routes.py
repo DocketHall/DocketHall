@@ -51,6 +51,7 @@ AUTH_DEP_NAMES = {
     "require_authenticated",
     "require_session_admin",
     "require_session_authenticated",
+    "require_staff_session",
     "require_infra_admin",
     "require_recent_reauth",
     "require_permission",

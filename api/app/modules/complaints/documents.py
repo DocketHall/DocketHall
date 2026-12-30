@@ -33,6 +33,7 @@ from ...ask_first import ask_first
 from ...ask_first import ask_to_delete
 from ...audit import record_audit
 from ...auth.roles import has_permission
+from ...auth.sessions import in_person
 from ...db import pool
 from ...document_privacy import PICTURES, without_private_details
 from ...pdf_accessibility.file_problems import file_problems, stored_file_problems
@@ -106,7 +107,7 @@ def check_sender(complaint_id: int, user: dict | None, upload_token: str) -> Sen
         sender = Sender(
             user,
             is_staff=bool(user and has_permission(user, "complaints.manage")),
-            is_owner=bool(user and case["complainant_user_id"] is not None and user["id"] == case["complainant_user_id"]),
+            is_owner=bool((person := in_person(user)) and case["complainant_user_id"] is not None and person["id"] == case["complainant_user_id"]),
             is_filer=bool(token_hash and token and hmac.compare_digest(hash_upload_token(token), token_hash)),
         )
         # Only a complaint filed signed out has a token, though it may since have been given to an account.

@@ -19,6 +19,7 @@ from __future__ import annotations
 from ...search_words import containing
 from ...money import money_text
 from ...dates import in_words
+from ...public_names import STAFF_BYLINE, names_for_public
 from ...notification_items import ActionItem, Bell, permit_label, snippet
 from .visit_rules import visit_state
 from .schema import FINISHED_PERMIT_STATUSES
@@ -109,13 +110,14 @@ def resident_permit_items(bell: Bell, has_messages: bool) -> list[ActionItem]:
             """,
             (bell.uid, bell.username),
         )
+        names = names_for_public(bell.cur.connection, [row["sender_username"] for row in rows])
         for row in rows:
             mid = row["id"]
             pid = row["permit_id"]
             pnum = row["permit_number"]
             addr = row["property_address"]
             ptype = row["permit_type_name"]
-            sender = row["sender_username"]
+            sender = names.get(row["sender_username"].strip().lower(), STAFF_BYLINE)
             body = row["body"]
             created_at = row["created_at"]
             items.append({
@@ -124,7 +126,7 @@ def resident_permit_items(bell: Bell, has_messages: bool) -> list[ActionItem]:
                 "badge": "New Message",
                 "severity": "standard",
                 "title": permit_label(pnum, addr, ptype),
-                "detail": f"From @{sender}: {snippet(body)}",
+                "detail": f"From {sender}: {snippet(body)}",
                 "route": own_permit_link(pid),
                 "created_at": created_at.isoformat() if created_at else "",
             })

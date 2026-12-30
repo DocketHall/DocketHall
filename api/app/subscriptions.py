@@ -248,7 +248,8 @@ def _save_unconfirmed(email: str, topics: list[str], phone: str) -> tuple[list[t
     subs: list[tuple[int, str, str, bool]] = []
     with pool.connection() as conn, conn.transaction():
         # Addresses nobody confirmed are dropped once their link has expired, rather than kept as personal data.
-        # Someone who unsubscribed is kept, so that an import of an older list does not sign them up again.
+        # Someone who unsubscribed is kept, so that an import of an older list does not sign them up again. Only they
+        # can take that back, by confirming: anyone can type their address here.
         conn.execute(
             "DELETE FROM public_subscriptions s WHERE NOT is_active AND unsubscribed_at IS NULL "
             "AND created_at < now() - make_interval(hours => %s) "
@@ -260,8 +261,7 @@ def _save_unconfirmed(email: str, topics: list[str], phone: str) -> tuple[list[t
                 "INSERT INTO public_subscriptions (email, topic, token, is_active, phone, sms_enabled) "
                 "VALUES (%s, %s, %s, FALSE, %s, %s) "
                 "ON CONFLICT (email, topic) DO UPDATE SET created_at = "  # asking again starts the time to confirm again
-                "CASE WHEN public_subscriptions.is_active THEN public_subscriptions.created_at ELSE now() END, "
-                "unsubscribed_at = NULL "
+                "CASE WHEN public_subscriptions.is_active THEN public_subscriptions.created_at ELSE now() END "
                 "RETURNING id, token, is_active",
                 (email, t, secrets.token_urlsafe(24), phone, sms_enabled),
             ))
@@ -388,7 +388,7 @@ def confirm_subscription(request: Request, token: str = Query("", max_length=128
     with pool.connection() as conn, conn.transaction():
         rows = conn.execute(
             "WITH used AS (DELETE FROM subscription_confirm_tokens WHERE token_hash = %s RETURNING subscription_id, expires_at) "
-            "UPDATE public_subscriptions s SET is_active = TRUE FROM used "
+            "UPDATE public_subscriptions s SET is_active = TRUE, unsubscribed_at = NULL FROM used "
             "WHERE s.id = used.subscription_id AND used.expires_at > now() RETURNING s.email, s.topic",
             (_hash_token(token),),
         ).fetchall()

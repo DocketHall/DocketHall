@@ -17,14 +17,13 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-import io
 import os
-import threading
 from typing import Any
 
 from fastapi import HTTPException
 
 from ..env import settings as env_settings
+from ..picture_process import picture_opens
 
 _ACTIVE_TEXT_MARKERS = (
     b"<html",
@@ -217,47 +216,14 @@ def _content_problem(ext: str, raw: bytes) -> str | None:
     return None
 
 
-# The largest picture that is opened at all, so that a small file cannot ask for a great deal of memory.
-MAX_IMAGE_PIXELS = 25_000_000
-MAX_IMAGE_DIMENSION = 10_000
-
 _DAMAGED_PDF = "This PDF is damaged and cannot be opened. Save or export it again, then add the new copy."
 _DAMAGED_PICTURE = "This picture is damaged or too large to open. Save it again, or take a new photo."
-
-
-# Held while Pillow is told not to forgive a cut-short picture, which is a setting of the whole process.
-_strict_pictures = threading.Lock()
-
-
-def _picture_opens(raw: bytes) -> bool:
-    # Imported here: slow to load.
-    from PIL import Image, ImageFile
-
-    with _strict_pictures:
-        # WeasyPrint, once loaded, has Pillow fill in whatever a cut-short picture lacks.
-        forgiving = ImageFile.LOAD_TRUNCATED_IMAGES
-        ImageFile.LOAD_TRUNCATED_IMAGES = False
-        try:
-            with Image.open(io.BytesIO(raw)) as img:
-                # Opening reads only the header. A small file can name a huge picture, so its size is checked before
-                # any of it is decoded.
-                width, height = img.size
-                if width > MAX_IMAGE_DIMENSION or height > MAX_IMAGE_DIMENSION or width * height > MAX_IMAGE_PIXELS:
-                    return False
-                # A JPEG is read through at about an eighth of its size, so that a large photo takes little memory.
-                img.draft(img.mode, (max(1, img.width // 8), max(1, img.height // 8)))
-                img.load()
-        except Exception:  # Pillow raises many kinds of error for a damaged file
-            return False
-        finally:
-            ImageFile.LOAD_TRUNCATED_IMAGES = forgiving
-    return True
 
 
 def _damage(ext: str, raw: bytes) -> str | None:
     """Why a file that starts as it should still cannot be opened, or None."""
     if ext in _PICTURES:
-        return None if _picture_opens(raw) else _DAMAGED_PICTURE
+        return None if picture_opens(raw) else _DAMAGED_PICTURE
     if ext != ".pdf":
         return None
     # Imported here: it needs modules that need this one.

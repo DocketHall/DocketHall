@@ -17,6 +17,8 @@
 from __future__ import annotations
 
 import json
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from unittest.mock import MagicMock
 
@@ -25,6 +27,7 @@ from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from starlette.requests import Request
 
+from app.ai_assistant.streaming import Places
 from app.ask_first import AskFirst
 from app.auth import tokens
 from app.mcp import protocol, routes
@@ -455,3 +458,71 @@ def test_mcp_ignores_x_confirmed_header(monkeypatch):
     body = json.loads(result["content"][0]["text"])
     assert body["confirmation_required"] is True
     assert "seen" not in body["question"]
+
+
+def _app_with_signed_in_token():
+    from fastapi import FastAPI
+
+    app = FastAPI()
+    app.include_router(routes.router)
+    app.dependency_overrides[routes._require_mcp_user] = lambda: {"id": 1, "username": "alice", "permissions": []}
+    return app
+
+
+def test_others_are_answered_while_an_mcp_tool_runs(monkeypatch):
+    app = _app_with_signed_in_token()
+    tool_started, other_answered = threading.Event(), threading.Event()
+
+    def slow_tool(_message, _user):
+        tool_started.set()
+        return {"answered_meanwhile": other_answered.wait(5)}
+
+    monkeypatch.setattr(routes, "handle_jsonrpc_message", slow_tool)
+
+    @app.get("/other")
+    def other():
+        other_answered.set()
+        return {}
+
+    # Entered, so that both requests share one event loop, as they do on the server.
+    with TestClient(app) as client, ThreadPoolExecutor(1) as visitors:
+        call = visitors.submit(client.post, "/api/mcp", json={})
+        assert tool_started.wait(5)
+        assert client.get("/other").status_code == 200
+        assert call.result().json() == {"answered_meanwhile": True}
+
+
+def test_only_so_many_mcp_calls_run_at_once(monkeypatch):
+    client = TestClient(_app_with_signed_in_token(), raise_server_exceptions=False)
+    ping = {"jsonrpc": "2.0", "id": 1, "method": "ping"}
+
+    monkeypatch.setattr(routes, "MCP_PLACES", Places(0, a_city=0))
+    refused = client.post("/api/mcp", json=ping)
+    assert refused.status_code == 429
+    assert refused.headers["Retry-After"] == "5"
+
+    # The place is given back, also after a call that failed.
+    monkeypatch.setattr(routes, "MCP_PLACES", Places(1, a_city=1))
+    with monkeypatch.context() as broken:
+        broken.setattr(routes, "handle_jsonrpc_message", MagicMock(side_effect=RuntimeError))
+        assert client.post("/api/mcp", json=ping).status_code == 500
+    assert client.post("/api/mcp", json=ping).status_code == 200
+    assert client.post("/api/mcp", json=ping).status_code == 200
+
+
+def test_mcp_leaves_request_threads_for_everyone_else():
+    assert routes.MCP_PLACES.a_city < routes.MCP_PLACES.total <= 10
+
+
+def test_mcp_is_off_while_the_city_has_the_assistant_off(monkeypatch):
+    from app.ai_assistant import access
+
+    monkeypatch.setattr(routes, "tokens_enabled", lambda: True)
+    monkeypatch.setattr(routes, "authenticate_token", lambda *_, **__: {"id": 1, "mcp_allowed": True})
+    request = _make_request(headers={"Authorization": "Bearer dh_pat_secret"})
+    monkeypatch.setattr(access, "is_module_enabled", lambda _module: True)
+    assert routes._require_mcp_user(request)["id"] == 1
+    monkeypatch.setattr(access, "is_module_enabled", lambda _module: False)
+    with pytest.raises(HTTPException) as refused:
+        routes._require_mcp_user(request)
+    assert refused.value.status_code == 403

@@ -23,7 +23,7 @@ from pydantic import BaseModel, Field
 from .. import audit
 from ..auth import session_queries
 from ..auth.config import SESSION_COOKIE, require_not_demo_mode
-from ..auth.sessions import require_admin
+from ..auth.sessions import require_session_authenticated, require_staff_session
 from ..auth.tokens import revoke_all_tokens
 from ..auth.two_factor import build_otpauth_uri, qr_svg, verify_totp_step
 from ..crypto import decrypt_secret, encrypt_secret
@@ -48,8 +48,8 @@ class TotpVerifyIn(BaseModel):
 
 
 @router.post("/auth/totp/setup")
-def setup_totp(user: dict = Depends(require_admin)):
-    """Generate a new TOTP secret for an admin/infra_admin account (pending verification)."""
+def setup_totp(user: dict = Depends(require_staff_session)):
+    """Generate a new TOTP secret for a staff account (pending verification)."""
     require_not_demo_mode("Configuring TOTP 2FA")
     if user.get("is_platform_support"):
         raise HTTPException(status_code=400, detail="Ephemeral platform support accounts do not store TOTP secrets")
@@ -71,8 +71,8 @@ def setup_totp(user: dict = Depends(require_admin)):
 
 
 @router.post("/auth/totp/enable")
-def enable_totp(body: TotpVerifyIn, request: Request, user: dict = Depends(require_admin)):
-    """Verify password + initial TOTP code and enable 2FA on the admin account."""
+def enable_totp(body: TotpVerifyIn, request: Request, user: dict = Depends(require_staff_session)):
+    """Verify password + initial TOTP code and enable 2FA on the signed-in staff account."""
     require_not_demo_mode("Enabling TOTP 2FA")
     if user.get("is_platform_support"):
         raise HTTPException(status_code=400, detail="Ephemeral platform support accounts do not store TOTP secrets")
@@ -106,8 +106,8 @@ def enable_totp(body: TotpVerifyIn, request: Request, user: dict = Depends(requi
 
 
 @router.post("/auth/totp/disable")
-def disable_totp(body: TotpVerifyIn, request: Request, user: dict = Depends(require_admin)):
-    """Verify password + TOTP code and disable 2FA on the admin account."""
+def disable_totp(body: TotpVerifyIn, request: Request, user: dict = Depends(require_session_authenticated)):
+    """Verify password + TOTP code and disable 2FA on the signed-in account, also one that is no longer staff."""
     require_not_demo_mode("Disabling TOTP 2FA")
     if user.get("is_platform_support"):
         raise HTTPException(status_code=400, detail="Ephemeral platform support accounts do not store TOTP secrets")

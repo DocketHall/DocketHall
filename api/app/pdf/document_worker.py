@@ -31,7 +31,7 @@ from typing import Any
 logger = logging.getLogger("pdf_document_worker")
 
 MAX_PAGES = 1000
-_MAX_INPUT_BYTES = 100 * 1024 * 1024  # the largest PDF any upload accepts
+_MAX_INPUT_BYTES = 100 * 1024 * 1024  # the largest PDF any upload accepts; a job that may answer with more may read more
 # Room for the text of 1,000 full pages. The web server holds text several times over while it reads it, unlike a file.
 MAX_TEXT_BYTES = 30 * 1024 * 1024
 # Text shorter than this may be only a page number, so ocr.py asks whether the page holds anything else
@@ -63,6 +63,39 @@ def page_counts(data: bytes, sizes: list[int]) -> tuple[list[int | None], bytes]
             counts.append(None)
         start += size
     return counts, b""
+
+
+def joined(data: bytes, sizes: list[int], titles: list[str], most_pages: int) -> tuple[list[int], bytes]:
+    """Several PDFs, sent one after another, as one with a bookmark for each. The first must open.
+
+    Answers with the positions of the others that could not be read, which are left out.
+    """
+    # Imported here: slow to load.
+    from pypdf import PdfReader, PdfWriter
+
+    writer = PdfWriter()
+    left_out: list[int] = []
+    start = 0
+    for position, (size, title) in enumerate(zip(sizes, titles, strict=True)):
+        part = io.BytesIO(data[start : start + size])
+        start += size
+        try:
+            reader = PdfReader(part)
+            first_page = len(writer.pages)
+            if first_page + len(reader.pages) > most_pages:
+                raise Refused(f"More than {most_pages} pages.")
+            writer.append(reader)
+            writer.add_outline_item(title=title, page_number=first_page)
+        except (Refused, MemoryError):
+            raise
+        except Exception:
+            if position == 0:
+                raise
+            logger.warning("Left out a PDF that could not be read", exc_info=True)
+            left_out.append(position)
+    out = io.BytesIO()
+    writer.write(out)
+    return left_out, out.getvalue()
 
 
 def readable(data: bytes) -> tuple[bool, bytes]:
@@ -222,12 +255,13 @@ def _limit_resources(cpu_seconds: int, memory_bytes: int) -> None:
         Path("/proc/self/oom_score_adj").write_text("1000")
 
 
-def _answer(jobs: dict[str, Job]) -> tuple[dict[str, Any], bytes]:
+def _answer(jobs: dict[str, Job], answer_bytes: int) -> tuple[dict[str, Any], bytes]:
+    most_bytes = max(_MAX_INPUT_BYTES, answer_bytes)
     asked = json.loads(sys.stdin.buffer.readline())
     try:
-        data = sys.stdin.buffer.read(_MAX_INPUT_BYTES + 1)
-        if len(data) > _MAX_INPUT_BYTES:
-            raise Refused("This PDF is larger than 100 MB.")
+        data = sys.stdin.buffer.read(most_bytes + 1)
+        if len(data) > most_bytes:
+            raise Refused(f"This PDF is larger than {most_bytes // 1024**2} MB.")
         result, made = jobs[asked["job"]](data, **asked["options"])
     except Refused as exc:
         return {"refused": str(exc)}, b""
@@ -253,7 +287,7 @@ def serve(jobs: dict[str, Job]) -> None:
     # Libraries report damaged files on standard output, which carries the answer
     out = os.fdopen(os.dup(1), "wb")
     os.dup2(2, 1)
-    answer, made = _answer(jobs)
+    answer, made = _answer(jobs, answer_bytes)
     line = json.dumps(answer).encode("ascii")
     if not _fits(len(line), len(made), answer_bytes):
         line, made = b'{"too_complex": true}', b""
@@ -263,4 +297,4 @@ def serve(jobs: dict[str, Job]) -> None:
 
 
 if __name__ == "__main__":
-    serve({"page_counts": page_counts, "readable": readable, "text": text, "plain_text": plain_text, "page_image": page_image})
+    serve({"page_counts": page_counts, "readable": readable, "text": text, "plain_text": plain_text, "page_image": page_image, "joined": joined})

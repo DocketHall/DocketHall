@@ -38,6 +38,8 @@ def check_may_send(user: dict, audience_ids: list[str]) -> None:
     Every group, like everyone signed up for anything, is for an administrator alone. A single mailing list needs
     its own module's permission, and its module must be on, as for a bulletin (`subscriptions.bulletin_module`).
     """
+    if not audience_ids:
+        raise HTTPException(status_code=400, detail="Choose at least one list or group.")
     for aid in audience_ids:
         if newsletter_digests.is_group_audience(aid):
             if not has_permission(user, "*"):

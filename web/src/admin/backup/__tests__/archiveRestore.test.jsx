@@ -83,7 +83,7 @@ it.each([
 });
 
 it('says that offsite backups are readable until they are encrypted, and sends the password once', async () => {
-  answers['/api/backup/policy'] = { policy: DEFAULT_POLICY, snapshots: [] };
+  answers['/api/backup/policy'] = { policy: { ...DEFAULT_POLICY, encrypt_archives: false }, snapshots: [] };
   show('offsite');
   expect(await screen.findByText(/anyone who can read the bucket can read the backups/)).toBeInTheDocument();
   const puts = () => globalThis.fetch.mock.calls.filter(([, init]) => init?.method === 'PUT').map(([, init]) => JSON.parse(init.body));

@@ -31,7 +31,7 @@ from ...dates import in_words
 from ...audit import record_audit
 from ...confirm_pages import email_link_page
 from ...auth.config import require_not_demo_mode
-from ...auth.sessions import current_user
+from ...auth.sessions import current_user, in_person
 from ...field_errors import require_contact
 from ...db import pool
 from ...mail import email_base_url, send_notification_email
@@ -176,7 +176,7 @@ def _require_signup_open(conn: Conn, agenda_id: int) -> None:
 def public_speaker_signup(agenda_id: int, body: PublicSpeakerIn, request: Request):
     """Allow a resident to sign up for public comment on a published agenda."""
     require_contact(body.email, body.phone, "email", "phone")
-    user = current_user(request) or {}
+    user = in_person(current_user(request)) or {}
     with pool.connection() as conn, conn.transaction():
         _require_signup_open(conn, agenda_id)
         name = comment_display_name(conn, user, body.speaker_name, "speaker_name")

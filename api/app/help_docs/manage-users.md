@@ -43,7 +43,7 @@ The Actions menu in each row offers these:
 - **Disable**: signs the person out at once and blocks sign-in. **Enable** reverses it.
 - **Send Verification Email**: asks the person to confirm their email address.
 
-The **Two-Factor Sign-In** tab turns on a second sign-in code for your own administrator account. You need an authenticator app.
+The **Two-Factor Sign-In** tab turns on a second sign-in code for your own administrator account. You need an authenticator app. Other staff turn it on for themselves under [**My Account**](/app/my-account). Ask everyone who handles payments or settings to do so.
 
 If you change somebody's email address, they sign in with the new one from then on. The old one no longer works, and nobody else can use it for an account when it was also their username.
 

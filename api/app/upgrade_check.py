@@ -50,7 +50,7 @@ def _each_city(conn: Conn) -> Iterator[str]:
 
 
 def refuse_earlier_version() -> None:
-    """Stop, having changed nothing, if a city's database is too old for this version."""
+    """Stop, having changed no stored data, if a city's database is too old for this version."""
     with read_only_connection() as conn:
         for slug in _each_city(conn):
             if refused := migrations.refusal(conn, registry.folded_migrations()):

@@ -245,3 +245,56 @@ def test_the_worker_is_told_where_libraries_are_and_no_passwords(monkeypatch):
     monkeypatch.setattr(document_privacy.os, "environ", {"PATH": "/bin", "LANG": "C", "DB_PASSWORD": "secret"})
     assert document_privacy._in_worker("pdf", b"file") == b"clean"
     assert given == [{"PATH": "/bin", "LANG": "C"}]
+
+
+@pytest.mark.parametrize("filters", [["/FlateDecode"], ["/ASCII85Decode", "/FlateDecode"]])
+def test_a_photo_packed_again_inside_a_pdf_is_cleaned_and_still_opens(anon_client, complaint, filters):
+    import base64
+    import zlib
+
+    from PIL import Image
+    from pypdf import PdfReader, PdfWriter
+    from pypdf.generic import ArrayObject, NameObject, NumberObject, StreamObject
+
+    data = zlib.compress(picture(camera=SECRET))
+    if len(filters) == 2:
+        data = base64.a85encode(data) + b"~>"
+    photo = StreamObject()
+    photo._data = data
+    photo.update({
+        NameObject("/Type"): NameObject("/XObject"), NameObject("/Subtype"): NameObject("/Image"),
+        NameObject("/Width"): NumberObject(8), NameObject("/Height"): NumberObject(8), NameObject("/BitsPerComponent"): NumberObject(8),
+        NameObject("/ColorSpace"): NameObject("/DeviceRGB"),
+        NameObject("/Filter"): ArrayObject([NameObject(name) for name in [*filters, "/DCTDecode"]]),
+    })
+    writer = PdfWriter()
+    writer.add_blank_page(200, 200)
+    writer.root_object[NameObject("/Photo")] = writer._add_object(photo)
+    raw = io.BytesIO()
+    writer.write(raw)
+    kept = PdfReader(io.BytesIO(sent(anon_client, complaint, raw.getvalue(), "photo.pdf"))).root_object["/Photo"].get_object()
+    assert kept["/Filter"] == "/DCTDecode"
+    assert SECRET.encode() not in kept._data
+    Image.open(io.BytesIO(kept._data)).load()
+
+
+def test_word_files_lose_what_png_photos_and_the_cover_page_say(anon_client, complaint):
+    from PIL import Image, PngImagePlugin
+
+    notes, png, raw = PngImagePlugin.PngInfo(), io.BytesIO(), io.BytesIO()
+    notes.add_text("Author", SECRET)
+    exif = Image.Exif()
+    exif[271] = SECRET
+    Image.new("RGB", (8, 4), (1, 2, 3)).save(png, format="PNG", pnginfo=notes, exif=exif.tobytes())
+    with zipfile.ZipFile(raw, "w") as parts:
+        parts.writestr("[Content_Types].xml", "<Types/>")
+        parts.writestr("word/media/image1.png", png.getvalue() + SECRET.encode())
+        parts.writestr("word/media/image2.bin", picture(camera=SECRET))
+        parts.writestr("customXml/item1.xml", (
+            "<CoverPageProperties><Abstract>Kept text</Abstract>"
+            + "".join(f"<Company{name}>{SECRET}</Company{name}>" for name in ("Address", "Phone", "Fax", "Email")) + "</CoverPageProperties>"))
+    kept = sent(anon_client, complaint, raw.getvalue(), "a.docx")
+    assert SECRET.encode() not in everything_in(kept) and b"Kept text" in everything_in(kept)
+    with zipfile.ZipFile(io.BytesIO(kept)) as parts:
+        shown = Image.open(io.BytesIO(parts.read("word/media/image1.png")))
+        assert (shown.size, shown.convert("RGB").getpixel((0, 0))) == ((8, 4), (1, 2, 3))

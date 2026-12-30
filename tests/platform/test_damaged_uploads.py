@@ -7,7 +7,7 @@ from fastapi import HTTPException
 from PIL import Image, ImageFile
 from pypdf import PdfWriter
 
-from app import separate_process
+from app import picture_process, picture_worker, separate_process
 from app.storage import COMPLAINT_FILE, validate_document_upload
 from tests.support.payments import ok
 from tests.support.pdf_files import small_pdf
@@ -85,17 +85,20 @@ def decoded(monkeypatch):
 def test_a_small_file_of_a_huge_picture_is_refused_without_being_decoded(size, decoded):
     raw = flat_png(size)
     assert len(raw) < 100_000
-    decoded.clear()  # making the file decoded it
     error = refused("photo.png", raw)
     assert error.status_code == 400 and "too large" in error.detail
+    decoded.clear()  # making the file decoded it
+    with pytest.raises(ValueError, match="maximum allowed size"):
+        picture_worker.check(raw, picture_process.MAX_IMAGE_PIXELS, picture_process.MAX_IMAGE_DIMENSION)
     assert size not in decoded
 
 
 @pytest.mark.parametrize("size", [(10_000, 1), (1, 10_000), (5_000, 5_000)], ids=["widest", "tallest", "most pixels"])
 def test_a_picture_at_the_limit_is_taken(size, decoded):
     raw = flat_png(size)
-    decoded.clear()  # making the file decoded it
     assert validate_document_upload("photo.png", raw, kind=COMPLAINT_FILE) == "image/png"
+    decoded.clear()  # making the file decoded it
+    picture_worker.check(raw, picture_process.MAX_IMAGE_PIXELS, picture_process.MAX_IMAGE_DIMENSION)
     assert size in decoded
 
 

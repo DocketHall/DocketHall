@@ -295,7 +295,9 @@ def me(request: Request):
         contact: dict = {}
     else:
         with pool.reading() as conn:
-            contact = saved_contact.contact_details(conn, user["id"])
+            contact = {
+                **saved_contact.contact_details(conn, user["id"]), "totp_enabled": session_queries.has_two_factor(conn, user["id"]),
+            }
     return {
         **user, **contact, "managed_hosting": is_managed_hosting(), "can_manage_infra": can_manage_infra(user),
         "does_staff_work": does_staff_work(user), "has_workspace": has_workspace(user), "browses_as_resident": browses_as_resident(user),

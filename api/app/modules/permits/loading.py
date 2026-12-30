@@ -306,6 +306,8 @@ def hydrate_permits(conn: Conn, rows: list[Row], include_internal: bool = True) 
             "unassessed_listed_fee": _unassessed_fee(r, f_entries, listed_fees, fee_on_bill),
             "watchers": watchers.get(r["id"], []) if include_internal else [],
         })
+    if not include_internal:
+        related.without_sign_in_names(conn, out)
     return out
 
 

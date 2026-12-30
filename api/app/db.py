@@ -114,11 +114,13 @@ def _prepare_app_role_once() -> None:
     if not env_settings.postgres_use_app_role:
         return
     with psycopg.connect(conninfo()) as conn:
+        # The application's login may create functions in the public schema. This login must not run one by name.
+        conn.execute("SET LOCAL search_path = pg_catalog, pg_temp")
         current = conn.execute("SELECT rolsuper FROM pg_roles WHERE rolname = current_user").fetchone()
         if not (current and current[0]):
             return
         conn.execute("SET LOCAL statement_timeout = 0")
-        conn.execute("SELECT pg_advisory_xact_lock(hashtext('dockethall_app_role'))")
+        conn.execute("SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext('dockethall_app_role')::bigint)")
         role = sql.Identifier(APP_ROLE)
         if not conn.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (APP_ROLE,)).fetchone():
             conn.execute(sql.SQL("CREATE ROLE {}").format(role))
@@ -334,8 +336,13 @@ def wait_for_database(timeout_s: int = 60) -> None:
 
 @contextmanager
 def read_only_connection() -> Iterator[Conn]:
-    """A connection that refuses writes. It is not from the pool, which prepares the database login as it opens."""
-    connection: Conn = Conn.connect(conninfo(), row_factory=named_rows)
+    """A connection that refuses writes, for reading stored data before the pool opens.
+
+    It uses the application's own login, as the pool does: reading a view runs the functions in it, and those must
+    not run with full rights over the database server.
+    """
+    _prepare_app_role()
+    connection: Conn = Conn.connect(_pool_conninfo(), row_factory=named_rows)
     with connection as conn:
         conn.read_only = True
         conn.execute("SET LOCAL statement_timeout = 0")  # a large city's tables may take a while to read
