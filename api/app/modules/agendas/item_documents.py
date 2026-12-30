@@ -21,6 +21,7 @@ import hashlib
 import io
 import json
 import os
+from typing import Any
 import uuid
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
@@ -84,9 +85,11 @@ async def upload_document(
             ).fetchone():
                 raise HTTPException(status_code=404, detail="Agenda item not found")
             is_pdf = content_type == "application/pdf"
+            check: dict[str, Any] | None
+            doc_a11y_ok: bool | None
             if is_pdf:
                 check = pdf_companions.check_draft_pdf_upload(conn, data, filename=safe_name)
-                doc_a11y_ok: bool | None = bool(check["compliant"])
+                doc_a11y_ok = bool(check["compliant"])
             else:
                 check = pdf_companions.enforce_document_upload_policy(conn, user, "agenda_document", 0, data, filename=safe_name)
                 doc_a11y_ok = None

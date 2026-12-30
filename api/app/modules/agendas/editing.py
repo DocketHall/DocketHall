@@ -41,7 +41,7 @@ from .captions import ask_to_drop_captions
 from .finality import final_category_names, is_final, means_final, require_minutes_unlocked
 from .helpers import (
     load_preferences, log_agenda_event, media_row, media_text_problem, require_document_accessibility,
-    require_image_descriptions, require_media_accessibility, validate_media,
+    require_image_descriptions, validate_media,
 )
 from .models import AgendaPatch
 from .publishing import ask_to_publish, finalize_agenda, require_meeting_date, withdraw_agenda
@@ -168,7 +168,6 @@ def _schedule_changes(conn: Conn, agenda_id: int, body: AgendaPatch, user: dict)
     overrides: list[tuple[int, str]] = []
     if when is not None:
         require_image_descriptions(conn, agenda_id)
-        require_media_accessibility(conn, agenda_id)
         overrides = require_document_accessibility(conn, agenda_id, user)
     return {"scheduled_publish_at": when}, overrides
 
@@ -280,8 +279,7 @@ def edit_agenda(agenda_id: int, body: AgendaPatch, user: dict) -> EditedAgenda:
             **schedule, **_category_columns(category, amended),
         }
         saved = require_row(queries.update_agenda(conn, agenda_id, changes, "id, title, meeting_date, meeting_time, scheduled_publish_at"))
-        for doc_id, override in pdf_overrides:
-            pdf_companions.record_override(conn, user, "agenda_document", doc_id, {"override": override})
+        pdf_companions.record_publish_overrides(conn, user, "agenda_document", pdf_overrides)
         if category.stays_final or saved["scheduled_publish_at"] is not None:
             _require_public_recording_ready(conn, agenda_id, recording, scheduling=bool(schedule))
         _agree_to_schedule(conn, prev, saved, user["username"])

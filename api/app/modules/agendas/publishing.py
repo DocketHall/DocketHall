@@ -115,8 +115,7 @@ def finalize_agenda(
         note = ask_to_publish(conn, prev)
     next_status = status or _finalized_category(conn)
     queries.update_agenda(conn, agenda_id, {"status": next_status, "finalized_at": NOW, "scheduled_publish_at": None})
-    for doc_id, override in pdf_overrides:
-        pdf_companions.record_override(conn, user, "agenda_document", doc_id, {"override": override})
+    pdf_companions.record_publish_overrides(conn, user, "agenda_document", pdf_overrides)
     log_agenda_event(conn, agenda_id, f"moved to {next_status}", user["username"], note)
     packet_queue.add(conn, agenda_id)
     loaded = loaded_agenda(conn, agenda_id)

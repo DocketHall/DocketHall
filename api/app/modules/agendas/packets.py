@@ -485,24 +485,9 @@ def generate_agenda_pdf(
     return _or_please_wait(request, lambda: _build_packet_response(agenda, prefs, agenda_id, summary, download))
 
 
-def _render_print_base_bytes(agenda: dict, prefs: dict, skip_doc_ids: set[int]) -> bytes:
-    """Build the base packet for print mode, with print wording and pagination prefix."""
-    printed = _as_printed(agenda, summary=False)
-    return build_agenda_packet_pdf(
-        printed,
-        _fetch_storage_bytes,
-        include_item_cover_sheets=prefs["include_item_cover_sheets"],
-        include_page_numbers=prefs["include_page_numbers"],
-        preferences=prefs,
-        summary_only=False,
-        for_print=True,
-        skip_print_doc_ids=skip_doc_ids,
-    )
-
-
 register_print_packet_routes(
     router,
-    render_print_base=_render_print_base_bytes,
+    build_packet_pdf=build_agenda_packet_pdf,
     as_printed=lambda agenda: _as_printed(agenda, summary=False),
     fetch_storage_bytes=_fetch_storage_bytes,
     or_please_wait=_or_please_wait,

@@ -80,7 +80,7 @@ def _load_print_agenda(agenda_id: int, *, require_final: bool) -> tuple[dict, di
 def register_print_packet_routes(
     router: APIRouter,
     *,
-    render_print_base: Callable[[dict, dict, set[int]], bytes],
+    build_packet_pdf: Callable[..., bytes],
     as_printed: Callable[[dict], dict],
     fetch_storage_bytes: Callable[[str], bytes],
     or_please_wait: Callable[[Request, Callable[[], Response]], Response],
@@ -109,15 +109,16 @@ def register_print_packet_routes(
         stored = stored_pdf(cache_agenda, prefs, kind)
         made = b""
         if stored is None:
-            made = cached_or_rendered_pdf(
-                cache_agenda,
-                prefs,
-                kind,
-                lambda: merge_packet_with_attachments(
-                    render_print_base(agenda, prefs, archived_ids), agenda, fetch_storage_bytes, skip_doc_ids=archived_ids,
-                ),
-                public,
-            )
+            def _render() -> bytes:
+                base = build_packet_pdf(
+                    as_printed(agenda), fetch_storage_bytes,
+                    include_item_cover_sheets=prefs["include_item_cover_sheets"],
+                    include_page_numbers=prefs["include_page_numbers"],
+                    preferences=prefs, summary_only=False, for_print=True, skip_print_doc_ids=archived_ids,
+                )
+                return merge_packet_with_attachments(base, agenda, fetch_storage_bytes, skip_doc_ids=archived_ids)
+
+            made = cached_or_rendered_pdf(cache_agenda, prefs, kind, _render, public)
             stored = stored_pdf(cache_agenda, prefs, kind)
         return pdf_response(stored, made, headers)
 

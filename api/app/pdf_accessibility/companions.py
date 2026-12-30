@@ -149,6 +149,14 @@ def record_override(conn: Conn, user: dict, source_type: str, source_id: int, ch
         record_audit(user["username"], "pdf.accessibility_override", source_type, source_id, check["override"], conn=conn)
 
 
+def record_publish_overrides(
+    conn: Conn, user: dict, source_type: str, overrides: list[tuple[int, str]]
+) -> None:
+    """Log accepted failing PDFs when an agenda is finalized or scheduled."""
+    for source_id, override in overrides:
+        record_override(conn, user, source_type, source_id, {"override": override})
+
+
 def _with_unread_scans(report: dict[str, Any], pdf_bytes: bytes) -> dict[str, Any]:
     """Count a scan with a typed stamp as a failure when OCR finds a text in it that a screen reader cannot read.
 
