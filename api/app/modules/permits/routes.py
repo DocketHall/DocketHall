@@ -21,7 +21,7 @@ from psycopg import sql
 
 from ...file_use import remove_unused_files
 from ...search_words import each_word
-from ...civic_time import CITY_TODAY_SQL, city_timezone
+from ...civic_time import CITY_TODAY_SQL, city_timezone, city_today
 from ...ask_first import ask_first, ask_to_delete
 from ...audit import record_audit
 from ...auth.roles import has_permission
@@ -34,6 +34,7 @@ from ...registry import require_public_card_enabled
 from .activity import log_activity
 from ...told import was_told, who_is_told
 from . import queries
+from .decision_deadline import HAS_DEADLINE_SQL, decide_by, type_days
 from .documents import document_category
 from .loading import _PERMIT_COLS, SUBMITTED_AT, check_permit_access, get_permit_or_404, hydrate_permits
 from .whose_permit import resolve_applicant_email
@@ -42,8 +43,9 @@ from .workflow import clear_answered_request, maybe_trigger_as_built_pending, re
 from .status_changes import apply_permit_status_change
 from .models import AsBuiltReviewIn, PermitPatchIn, WorkflowStepPatch
 from .reviewers import reviewers
+from .related_records import type_settings_by_id
 from .review_steps import change_step, sync_assigned_to_from_workflow
-from .schema import CITY_ACTION_PERMIT_STATUSES, DECIDED_PERMIT_STATUSES, FINISHED_PERMIT_STATUSES, PAYMENT_STATUSES, PERMIT_STATUSES
+from .schema import CITY_ACTION_PERMIT_STATUSES, DECIDED_PERMIT_STATUSES, FINISHED_PERMIT_STATUSES, PAYMENT_STATUSES, PERMIT_STATUSES, UNDECIDED_PERMIT_STATUSES
 from ...paging import Limit, Offset, PAGE_SIZE, Search, cut_page
 from .response_models import PermitStatusOut
 from .links import own_permit_link
@@ -132,7 +134,7 @@ _QUEUE_FILTER_SQL = {
     + ") OR (assigned_to = %s AND NOT " + _status_in(DECIDED_PERMIT_STATUSES) + "))",
     "outstanding_review": _ACTIVE_STEP_SQL.format("(w.department <> '' OR w.assigned_to <> '')")
     + " AND NOT " + _status_in(FINISHED_PERMIT_STATUSES),
-    "statutory_clock": "COALESCE(planning_data->>'complete_date', '') <> ''",
+    "statutory_clock": HAS_DEADLINE_SQL + " AND " + _status_in(UNDECIDED_PERMIT_STATUSES),
     "expiring": f"expires_at <= {CITY_TODAY_SQL} + 30",
     "annual_license": "permit_kind = 'annual_license'",
 }
@@ -170,18 +172,18 @@ def export_permits_csv(
             sql.SQL(
                 "SELECT permit_number, status, permit_type_name, permit_use_name, "
                 "       applicant_name, applicant_email, property_address, parcel_id, "
-                "       fee_amount, payment_status, assigned_to, issued_at, expires_at, {} "
+                "       fee_amount, payment_status, assigned_to, issued_at, expires_at, planning_data, permit_type_id, {} "
                 "FROM permits WHERE {} ORDER BY created_at DESC, id DESC LIMIT %s"
             ).format(sql.SQL(SUBMITTED_AT), where_sql),
             [*params, MOST_ROWS + 1],
         ).fetchall()
-    rows, cut = rows_that_fit(rows)
-
-    zone = city_timezone()
+        rows, cut = rows_that_fit(rows)
+        zone, today = city_timezone(conn), city_today(conn)
+        days = type_settings_by_id(conn, list({r["permit_type_id"] for r in rows if r["permit_type_id"] is not None}))
     lines: list[list] = [[
         "Permit Number", "Status", "Permit Type", "Permit Use",
         "Applicant Name", "Applicant Email", "Property Address", "Parcel ID",
-        "Fee Amount", "Payment Status", "Assigned To", "Issued At", "Expires At", "Submitted At",
+        "Fee Amount", "Payment Status", "Assigned To", "Issued At", "Expires At", "Submitted At", "Decide By",
     ]]
     for r in rows:
         lines.append([
@@ -191,6 +193,7 @@ def export_permits_csv(
             csv_moment(r["issued_at"], zone),
             r["expires_at"].isoformat() if r["expires_at"] else "",
             csv_moment(r["submitted_at"], zone),
+            decide_by(r, type_days(days.get(r["permit_type_id"])), today, zone) or "",
         ])
     return csv_download("permits_export.csv", lines, cut_short=cut, log=Downloaded(
         user["username"], "permits.export", "permits", "", f"Exported {counted(len(rows), 'permit')} as CSV",

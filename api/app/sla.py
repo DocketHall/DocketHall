@@ -114,7 +114,10 @@ def _load_rules_map(conn: Conn) -> dict[str, dict]:
         "escalation_email, auto_escalate, enabled, updated_by, updated_at "
         "FROM core_sla_rules ORDER BY rule_key"
     ).fetchall()
-    return {r["rule_key"]: _row_to_rule(r) for r in rows if r["rule_key"] in supplied}
+    return {
+        r["rule_key"]: {**_row_to_rule(r), "days_set_in": supplied[r["rule_key"]][1].days_set_in}
+        for r in rows if r["rule_key"] in supplied
+    }
 
 
 def _alerts_of(conn: Conn, module_id: str, supplied: DeadlineRule, rule: dict, today: date, tz: ZoneInfo) -> list[dict]:
@@ -235,7 +238,7 @@ def list_sla_rules(user: dict = Depends(_require_sla_viewer)):
 
 def _require_warning_inside_target(conn: Conn, rule_key: str, body: SlaRulePatch) -> None:
     """A warning that starts before the case does says nothing: every case would have one."""
-    if body.target_days is None and body.warning_days is None:
+    if (body.target_days is None and body.warning_days is None) or _supplied_rules()[rule_key][1].days_set_in:
         return
     row = returned_row(conn.execute("SELECT target_days, warning_days FROM core_sla_rules WHERE rule_key = %s FOR UPDATE", (rule_key,)))
     target = row["target_days"] if body.target_days is None else body.target_days
@@ -284,7 +287,7 @@ def update_sla_rule(
         if not row:
             raise HTTPException(status_code=404, detail="SLA rule not found")
     record_audit(user["username"], "sla.update_rule", "sla_rule", rule_key, f"Updated SLA rule {rule_key}")
-    return _row_to_rule(row)
+    return {**_row_to_rule(row), "days_set_in": _supplied_rules()[rule_key][1].days_set_in}
 
 
 @router.get("/alerts")

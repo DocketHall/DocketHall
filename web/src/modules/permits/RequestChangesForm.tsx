@@ -15,18 +15,11 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { withTold } from '../../core/mailStatus.js';
-import RequiredMark from '../../core/RequiredMark.jsx';
-import React, { useId, useState } from 'react';
+import React from 'react';
 import { api } from '../../core/api.js';
-import BusyButton from '../../core/BusyButton.jsx';
-import FormError from '../../core/FormError.jsx';
-import { useToast } from '../../core/toast.jsx';
+import TellApplicantForm from './TellApplicantForm.jsx';
 import type { PermitRecord, WorkflowStep } from './types.js';
 
-type Emailed = { told?: string };
-
-/** Tells the applicant what to change and moves the permit to Needs Info. */
 interface RequestChangesFormProps<P> {
   permit: Pick<PermitRecord, 'id'>;
   step?: Pick<WorkflowStep, 'id'> | null;
@@ -34,61 +27,19 @@ interface RequestChangesFormProps<P> {
   onClose: () => void;
 }
 
-/** `P` is the permit as the caller reads it; the server answers with the whole permit. */
+/** Tells the applicant what to change and moves the permit to Needs Info. */
 export default function RequestChangesForm<P = PermitRecord>({ permit, step = null, onUpdated, onClose }: RequestChangesFormProps<P>) {
-  const id = useId();
-  const [message, setMessage] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<unknown>(null);
-  const showToast = useToast();
-
+  const [path, body] = step
+    ? [`/workflow/${step.id}`, (text: string) => ({ status: 'revisions_required', applicant_message: text })] as const
+    : ['', (text: string) => ({ status: 'needs_info', review_notes: text })] as const;
   return (
-    <form
-      className="gap-above-sm"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        const text = message.trim();
-        if (!text || busy) return;
-        setBusy(true);
-        setError(null);
-        try {
-          const updated = step
-            ? await api<P & Emailed>(`/api/permits/${permit.id}/workflow/${step.id}`, {
-              method: 'PATCH',
-              body: JSON.stringify({ status: 'revisions_required', applicant_message: text }),
-            })
-            : await api<P & Emailed>(`/api/permits/${permit.id}`, {
-              method: 'PATCH',
-              body: JSON.stringify({ status: 'needs_info', review_notes: text }),
-            });
-          showToast(withTold('Changes requested', updated), 'ok');
-          onClose();
-          onUpdated(updated);
-        } catch (err) {
-          setError(err);
-          setBusy(false);
-        }
-      }}
-    >
-      <FormError error={error} />
-      <div className="field">
-        <label htmlFor={id}>What must the applicant change?<RequiredMark /></label>
-        <textarea
-          id={id}
-          rows={3}
-          required
-          value={message}
-          onChange={(e) => setMessage(e.target.value)}
-          aria-describedby={`${id}-hint`}
-        />
-        <span id={`${id}-hint`} className="muted small-text">
-          Emailed to the applicant and shown on their permit. It replaces the current review notes.
-        </span>
-      </div>
-      <div className="actions gap-above-sm">
-        <BusyButton type="submit" className="btn sm primary" busy={busy}>Send Request</BusyButton>
-        <button type="button" className="btn sm" onClick={onClose}>Cancel</button>
-      </div>
-    </form>
+    <TellApplicantForm<P>
+      question="What must the applicant change?"
+      button="Send Request"
+      done="Changes requested"
+      save={(text) => api(`/api/permits/${permit.id}${path}`, { method: 'PATCH', body: JSON.stringify(body(text)) })}
+      onUpdated={onUpdated}
+      onClose={onClose}
+    />
   );
 }

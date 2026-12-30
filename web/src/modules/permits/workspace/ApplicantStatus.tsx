@@ -92,6 +92,7 @@ export default function ApplicantStatus({ permit, ...pay }: Payment) {
   return (
     <div className="record-facts">
       <div><strong>Status:</strong> {inWords('permit_status', permit.status)}</div>
+      {permit.what_next && <div><strong>What happens next:</strong> {permit.what_next}</div>}
       <div><strong>Fee:</strong> {permit.fee_amount ? `${moneyText(permit.fee_amount)} (${permit.payment_text})` : permit.payment_text}{permit.fee_on_bill && <> {permit.fee_on_bill.text}</>}</div>
       <PayFee permit={permit} {...pay} />
       {permit.expires_at && <Expiry expiresAt={permit.expires_at} />}

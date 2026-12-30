@@ -41,6 +41,11 @@ export default function CategoryBadges({ permitType, uses }: { permitType: Permi
           {permitType.pricing_mode !== 'valuation' && permitType.base_fee_cents != null ? ` (${formatMoney((permitType.base_fee_cents / 100))})` : ''}
         </Tag>
       )}
+      {permitType.decision_days && (
+        <Tag className="gap-left">
+          Decide in {counted(permitType.decision_days, 'Day')}{permitType.decision_days_extended ? ` (${permitType.decision_days_extended} if Extended)` : ''}
+        </Tag>
+      )}
       {permitType.requires_as_built && (
         <Tag tone="warn" className="gap-left">
           As-Built Required

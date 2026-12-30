@@ -17,34 +17,37 @@
 
 import React from 'react';
 import { formatDateOnly } from '../../../core/api.js';
-import type { StatutoryClockData } from '../detailTypes.js';
 import { counted } from '../../../core/words.js';
+import { timeLeft } from '../decisionDeadline.js';
+import type { StatutoryClockData } from '../detailTypes.js';
 
-/** Where the case stands against the deadline state law gives the city to decide it. */
+const TONES: Record<string, string> = { overdue: 'red', warning: 'amber', ok: 'green', completed: 'green' };
+
+function clockText(sc: Partial<StatutoryClockData>, isManager?: boolean) {
+  if (!sc.applies) return isManager ? 'None. Set one for this permit below, or for its permit type under Permit Preferences.' : 'None for this permit.';
+  // It still moves until then, so an applicant is not given a date.
+  if (sc.counted_from === 'submitted' && !isManager) return `${counted(Number(sc.days_allowed), 'day')}, once the city finds the application complete.`;
+  if (!sc.started) return `${counted(Number(sc.days_allowed), 'day')}, once the application is submitted.`;
+  const from = sc.counted_from === 'complete' ? 'the day the application was complete' : 'the day it was submitted, until the city finds it complete';
+  return `${counted(Number(sc.statutory_days), 'day')}${sc.extended ? ', extended,' : ''} from ${formatDateOnly(sc.start_date)}, ${from}.`;
+}
+
+/** Where the permit stands against the deadline to decide on it. */
 export default function StatutoryClock({ clock, isManager }: { clock?: StatutoryClockData; isManager?: boolean }) {
   const sc: Partial<StatutoryClockData> = clock || {};
-  const badgeBg = sc.urgency === 'overdue' ? 'var(--cd-red-50)' : (sc.urgency === 'warning' ? 'var(--cd-amber-50)' : (sc.urgency === 'completed' || sc.urgency === 'ok' ? 'var(--cd-green-50)' : 'var(--cd-slate-50)'));
-  const badgeBorder = sc.urgency === 'overdue' ? 'var(--cd-red-300)' : (sc.urgency === 'warning' ? 'var(--cd-amber-300)' : 'var(--cd-slate-300)');
-
+  const dated = sc.started && (isManager || sc.counted_from === 'complete');
+  const tone = dated && TONES[sc.urgency || ''];
   return (
-    <div className="panel box-pad gap-below" style={{ borderColor: badgeBorder, background: badgeBg }}>
-      <strong>Statutory Review Clock: </strong>
-      {!sc.started ? (
-        <span className="muted">
-          {isManager
-            ? 'Not started — set the Application Complete Date below to start the 60-day statutory review clock.'
-            : 'Not started — city staff will start the 60-day statutory review clock once the application is marked complete.'}
-        </span>
-      ) : (
-        <span>
-          <strong>{sc.statutory_days}-Day Rule</strong> · Due <strong>{formatDateOnly(sc.deadline_date)}</strong> ·{' '}
-          {sc.urgency === 'completed'
-            ? 'Decision Completed'
-            : sc.days_remaining! < 0
-              ? <span className="text-error strong">OVERDUE by {counted(Math.abs(sc.days_remaining!), 'day')}</span>
-              : `${counted(sc.days_remaining!, 'day')} remaining`}
-        </span>
+    <div className="panel box-pad gap-below" style={{ borderColor: `var(--cd-${tone || 'slate'}-300)`, background: `var(--cd-${tone || 'slate'}-50)` }}>
+      <strong>Decision Deadline: </strong>
+      {dated && (
+        <>
+          <strong>{formatDateOnly(sc.deadline_date)}</strong> ·{' '}
+          {sc.urgency === 'completed' ? 'Decided' : <span className={sc.urgency === 'overdue' ? 'text-error strong' : ''}>{timeLeft(Number(sc.days_remaining))}</span>}
+          {' · '}
+        </>
       )}
+      <span className="muted">{clockText(sc, isManager)}</span>
     </div>
   );
 }

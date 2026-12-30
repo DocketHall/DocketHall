@@ -21,8 +21,13 @@ import { NOT_ISSUED_STATUSES } from '../statuses.js';
 import type { PermitDetail } from '../detailTypes.js';
 import { inWords } from '../../../core/words.js';
 
+/** Staff see the missing documents in the Next step panel, with everything else that is in the way. A draft has no such panel. */
+const inNextStep = (permit: PermitDetail, isManager?: boolean) => isManager && permit.status !== 'draft';
+
 /** Why it was revoked, documents still owed, and permits that must be approved first. */
-export default function PermitAlerts({ permit, tab, setTab }: { permit: PermitDetail; tab: string; setTab: (tab: string) => void }) {
+export default function PermitAlerts({ permit, tab, setTab, isManager }: {
+  permit: PermitDetail; tab: string; setTab: (tab: string) => void; isManager?: boolean;
+}) {
   return (
     <>
       {permit.status === 'revoked' && (
@@ -32,7 +37,7 @@ export default function PermitAlerts({ permit, tab, setTab }: { permit: PermitDe
         </div>
       )}
 
-      {(permit.missing_documents || []).length > 0 && NOT_ISSUED_STATUSES.includes(permit.status) && (
+      {(permit.missing_documents || []).length > 0 && NOT_ISSUED_STATUSES.includes(permit.status) && !inNextStep(permit, isManager) && (
         <div className="between notice warning">
           <span><strong>Missing documents:</strong> {permit.missing_documents.join(', ')}
             {permit.payment_status === 'paid' && permit.status !== 'draft' && '. The payment was received, but the permit is not issued until city staff have these.'}

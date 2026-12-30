@@ -23,7 +23,7 @@ Know your permit number, if you have more than one application.
 1. Open [**My Permits**](/app/my-permits).
 2. Find your application. Under its status the list names **Missing documents** and the **Amount due**, if any.
 3. Select **Open**.
-4. Read the status near the top. **Overview & Review** shows staff notes and fees.
+4. Read the status near the top. **Overview & Review** shows staff notes and fees, and **What happens next** says whether you have something to do.
 5. Select **Status & Messages** to read messages.
 6. To ask a question, type it and select **Send Message**.
 

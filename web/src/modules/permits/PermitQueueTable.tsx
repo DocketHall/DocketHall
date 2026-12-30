@@ -23,11 +23,12 @@ import DataTable from '../../core/DataTable.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
 import StatusBadge from '../../core/StatusBadge.jsx';
-import { api, formatDate } from '../../core/api.js';
+import { api, formatDate, formatDateOnly } from '../../core/api.js';
 import Pagination from '../../core/Pagination.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import RowActions from '../../core/RowActions.jsx';
 import { permitExpiryInfo } from './MyPermitsPage.jsx';
+import { DEADLINE_TONES, openDeadline, timeLeft } from './decisionDeadline.js';
 import { UNDECIDED_STATUSES } from './statuses.js';
 import { outstandingReviewTags } from './tabs/PermitWorkflowTab.jsx';
 import type { PermitRecord, ReviewTag } from './types.js';
@@ -38,6 +39,18 @@ interface RowProps {
   loadAll: () => unknown;
   setSelectedId: (id: number) => void;
   showToast: ShowToast;
+}
+
+function DecideByCell({ p }: { p: PermitRecord }) {
+  const deadline = openDeadline(p);
+  if (!deadline) return <span className="muted">—</span>;
+  const tone = DEADLINE_TONES[deadline.urgency || ''];
+  return (
+    <>
+      <div>{formatDateOnly(deadline.date)}</div>
+      {tone && <div className="gap-above-sm"><Tag tone={tone}>{timeLeft(deadline.days)}</Tag></div>}
+    </>
+  );
 }
 
 function PermitQueueRow({ p, busy, setBusy, loadAll, setSelectedId, showToast }: RowProps & { p: PermitRecord }) {
@@ -82,6 +95,7 @@ function PermitQueueRow({ p, busy, setBusy, loadAll, setSelectedId, showToast }:
         })()}
       </td>
       <td className="muted">{formatDate(p.submitted_at)}</td>
+      <td><DecideByCell p={p} /></td>
       <td>
         <RowActions label={`More actions for permit ${p.permit_number}`}>
           <button type="button" className="btn sm primary" aria-label={`Manage permit ${p.permit_number}`} onClick={() => setSelectedId(p.id)}>Manage</button>
@@ -160,6 +174,7 @@ export default function PermitQueueTable({
               <th scope="col">Location / Parcel</th>
               <th scope="col">Status</th>
               <th scope="col">Submitted</th>
+              <th scope="col">Decide By</th>
               <th scope="col">Actions</th>
             </tr>
           </thead>
