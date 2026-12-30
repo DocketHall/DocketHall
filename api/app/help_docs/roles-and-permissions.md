@@ -55,6 +55,7 @@ When you add a person, choose their job under **Position** and DocketHall fills 
 - Some screens in the settings area are for administrators only, even for staff who can change city settings. On [**Backup & Restore**](/app/preferences-backup), other staff see only the launch checklist.
 - The permission for city branding and settings does not open bills or utility accounts. Give "Manage All Bills, Payments, Late Fees & Utility Accounts" for that, or the permission for one kind of bill.
 - The staff assistant is for administrators, Administrative Staff, and Non-Administrative Staff who have at least one added permission. Council members use Ask City Hall, as residents do.
+- Newsletters, personal access tokens and the MCP server are experimental and usually hidden. When they are on, only administrators start with them. Give others "Manage Newsletters, Digests & Group Emails", "Use Personal Access Tokens" or "Use MCP Server".
 - Only administrators see the list of email alert subscribers.
 - A permission for a module has no effect while that module is off.
 - Give the fewest permissions that let a person do the job.

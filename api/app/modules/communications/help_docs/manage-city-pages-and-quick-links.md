@@ -46,7 +46,7 @@ Edit the page or link and clear the published or visible box. **Delete**, on its
 ## If something goes wrong
 
 - Two pages have nearly the same title: the second is given a slightly different web address. Check the address before you share it.
-- "Quick link URL must start with http://, https://, or a relative / path": correct the address.
+- "Enter a web address that starts with https:// or http://, or a page of this site that starts with /": correct the address.
 - "Use an image stored on this site": only pictures from the Photo Gallery, the blog or the city's branding are shown in the text. Upload the picture to the gallery first.
 - "All legal & accessibility pages already exist": find and edit them in the list.
 

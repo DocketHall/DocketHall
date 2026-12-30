@@ -10,9 +10,9 @@ routes: [integrations]
 
 No email is sent until [outgoing email is set up](set-up-outgoing-email.md). A demo site sends none.
 
-Every email has your city's name at the end, and its subject begins with it. Set the name in [**General & Branding**](/app/preferences-general).
+Every email comes from your city's name, and its subject begins with it. It shows your city's logo and colors. Your office address, phone number, footer text and website link are at the end. Set all of these in [**General & Branding**](/app/preferences-general).
 
-Until then, the screens that send notices or reminders say that email is not set up: contractors, compliance programs, renewals, the permit reports digest, bill import, late fees, and reservation cancellations. The counts they show afterward include only messages that are really waiting to be sent.
+Until email is set up, the screens that send notices or reminders say that email is not set up: contractors, compliance programs, renewals, the permit reports digest, bill import, late fees, and reservation cancellations. The counts they show afterward include only messages that are really waiting to be sent.
 
 The daily compliance summary is also not sent while nobody is chosen for it, and **Send Daily Digest Now** says so.
 
@@ -41,7 +41,7 @@ Staff who watch a permit also get its updates.
 
 Each complaint, 311 request, records request, form response, agenda comment, speaker sign-up, blog comment that waits for approval, response to a job or bid, and accessibility request from the public sends its own email. At most 20 emails of each kind are sent in an hour, and 5 for one internet connection. The rest are saved without an email. They wait under the bell and in their own list, so check the list itself after a busy day.
 
-Many emails end with a link. It says that sign-in is required when it opens a page that only signed-in people can see. The pages that an emailed confirmation or unsubscribe link opens show your city's name and logo, as set in your city's branding.
+Many emails have a button that opens a page. The same link is written out below it, in case the button does not work. The email says that sign-in is required when it opens a page that only signed-in people can see. The pages that an emailed confirmation or unsubscribe link opens show your city's name and logo, as set in your city's branding.
 
 So that nobody's mailbox can be flooded, one address gets at most 3 confirmation emails an hour of each kind, such as complaints, 311 requests, rentals, programs, forms, alert sign-ups and spots, and 10 in all. Emails about buying a spot have only their own 3, so sending in a report never stops a payment. When a receipt is held back this way, the screen says so beside the person's reference number.
 
@@ -57,8 +57,10 @@ Each new request for an accessible version of a document is emailed to the **Con
 | Request for an accessible version received, fulfilled or declined | The person who asked, if they gave an email address |
 | Password reset requested | The account owner. The link lasts 30 minutes |
 | Alert signup | The person, to confirm |
+| Request to verify an address approved or declined, or a verification ended | The resident, if the account has an email address |
+| Agenda item proposed, and the clerk's decision | The person who proposed it, if their account has an email address |
 | Public speaker sign-up | The person, with a link to cancel |
-| Agenda published, or withdrawn before its meeting; late item added; meeting cancelled, or held after all; public record published | Confirmed subscribers |
+| Agenda published for the first time, or withdrawn before its meeting; late item added; meeting cancelled, or held after all; public record published | Confirmed subscribers |
 | City Code section published for the first time, or changed while public, unless its email box is unticked | Confirmed subscribers |
 | Notice or blog post published, while its email box is ticked | Confirmed subscribers |
 | Contractor registration received, or approved. The second says what is missing when permits still cannot be issued | The contractor |
@@ -67,6 +69,8 @@ Each new request for an accessible version of a document is emailed to the **Con
 | Review requested | The reviewer |
 | As-Built submitted | The approvers |
 | Contractor or program reminder (sent by staff) | The contractor, owner or agent |
+| Compliance program inspection not passed | The property's local agent, if there is an email address |
+| Items late or close to late (daily) | The **Manager Escalation Emails** of that rule on [**SLA & Escalations**](/app/sla-rules) |
 | Recurring renewal coming due (daily) | The payer |
 | Records request received, ready, fulfilled or denied | The requester, if they gave an email address |
 | Card payment received | The address on what was paid for, else the one given to Stripe. Spots send their own confirmation |
@@ -75,7 +79,7 @@ Each new request for an accessible version of a document is emailed to the **Con
 | Citation contest received, and the city's decision | The person who contested it, at the address given with the contest, or else the payer |
 | Complaint or work order update, staff message | The person who reported it |
 | Reservation request, confirmation or status change | The person booking |
-| Program registration, or a waitlist opening | The person registered |
+| Program registration, a waitlist opening, or a program cancelled by the city or taking place after all | The person registered |
 | Spot reservation payment due, received, confirmed, cancelled or released | The buyer |
 | Job application or plan-holder registration received, with its number | The person who sent it, if they gave an email address |
 | Form sent | The submitter, and anyone the form forwards to |

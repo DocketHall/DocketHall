@@ -38,7 +38,7 @@ To use a ready-made PDF instead:
 ## What happens next
 
 - Copied items keep their attached files.
-- An uploaded PDF is shown as the packet in place of the one built from your items. It does not create any items, so there is nothing to vote on or minute until you add them.
+- An uploaded PDF is shown as the packet in place of the one built from your items. It does not create any items, so there is nothing to vote on or minute until you add them. Council members and residents see no **Summary** link for it.
 - Nothing is public until you [publish the agenda](publish-agenda.md).
 
 ## How to undo it

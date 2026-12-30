@@ -25,7 +25,7 @@ An administrator. On managed hosting, the provider looks after some of this.
 2. On the **Manual Backup & Restore** tab, select **Download Full Archive (.zip)**. Enter your password if asked. Store the file safely.
 3. Set **Backup Reminder Interval (days, 0 = off)** and select **Save Reminder**.
 4. On the **Scheduled Offsite (S3)** tab, check **Enable Scheduled Offsite Backups**, choose how often and where, and select **Save Offsite Policy**. Choose storage that is not on the same server.
-   Leave **Encrypt Offsite Backups** checked and enter an **Archive Password**, then the same password under **Confirm Archive Password**. Without encryption, anyone who can read the storage can read the backups.
+   Leave **Encrypt Offsite Backups** checked and enter an **Archive Password** of at least 12 characters, then the same password under **Confirm Archive Password**. Without encryption, anyone who can read the storage can read the backups.
 5. Select **Run Offsite Backup Now** and check that it appears under **Recent Offsite Snapshots**.
 6. Test a restore. On the test installation, open the same screen, choose your archive under **Restore from Archive (.zip)**, select **Restore Archive**, and confirm **Replace Everything**.
 7. Sign in to the test installation and open a few records and files.
@@ -69,8 +69,8 @@ The **Record Retention** tab can delete old closed records for good. Check your 
 - An offsite backup fails: administrators see "The offsite backup is failing" in [**Action Items**](/app/action-items) until a later copy works. "AccessDenied" means the storage key may not do what is named after it, such as PutObject (adding a file) or ListObjectsV2 (listing files). Give the key that permission in your storage service.
 - "Older copies could not be deleted": the new copy is saved. Let the key list and delete files, or delete old copies in your storage service.
 - "Offsite backups are set to be encrypted, but no archive password is saved": a restore does not bring the password back. Enter it on the **Scheduled Offsite (S3)** tab.
-- "Backup archive exceeds maximum upload size": use the server backup scripts.
-- "Could not be deleted and are still in storage", after **Purge Orphaned** on the **Storage & Files** tab: the other files were deleted. Select **Purge Orphaned** again. If it fails again, have your server administrator check the server log.
+- "The file must be 512 MB or smaller" or "Backup archive exceeds maximum uncompressed size": use the server backup scripts.
+- "Not deleted, and still in storage", after **Purge Orphaned** on the **Storage & Files** tab: the other files were deleted. Select **Purge Orphaned** again. If it fails again, have your server administrator check the server log.
 
 - **Files Waiting to Be Deleted** on the **Storage & Files** tab: a record was deleted, but storage would not delete its file. DocketHall tries again by itself. If a file stays there for more than a day, have your server administrator check the storage.
 - **The latest backup may not restore fully**: some stored files could not be read or listed. Fix the storage, then make a new backup.

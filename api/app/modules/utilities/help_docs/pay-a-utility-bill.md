@@ -34,7 +34,7 @@ If you are signed in with a verified email that is on the bill, you do not need 
 
 ## What happens next
 
-A card payment made through this site is confirmed on screen, and the bill is shown again with its receipt. If it is not, look it up again. A payment made on another site shows after the city records it.
+A card payment made through this site is confirmed on screen, and the bill is shown again with its receipt. A receipt is also emailed, if the city has email set up. If it is not, look it up again. A payment made on another site shows after the city records it.
 
 ## How to undo it
 

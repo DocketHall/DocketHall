@@ -54,12 +54,15 @@ Find the message you saw and follow the advice. If it is not listed, note what y
 
 | Message | What to do |
 | --- | --- |
-| Enter a reason for overriding the issuance checks | Fill in why the permit is being issued although something holds it back |
-| Balance due remains unpaid | Record the payment, or check the override option to close |
-| A prerequisite permit must be approved before issuance | Finish the listed permits first |
-| An escrow deposit is required before issuance | Record the deposit under Fees and Escrow |
-| Contractor Compliance Gate failed before issuance | Fix the contractor's license or insurance record |
-| Waiting on approved As-Built drawing | Submit or approve the drawing |
+| Approve permit … anyway?, Issue permit … anyway? or Close permit … anyway? | The question lists what holds the permit back. Settle it first, or write a reason and go on. Only staff can read the reason |
+| Required documents are missing | Add the listed documents |
+| Review is not finished | Finish the listed review steps |
+| A permit that must come first is not approved | Get the listed permits approved first |
+| An escrow deposit of … has not been received | Record the deposit under **Fees & Escrow** |
+| The contractor fails the compliance check | Fix the contractor's license or insurance record |
+| A balance of … is unpaid | Record the payment |
+| Waiting on approved As-Built drawing | Submit or approve the drawing. You cannot close the permit without it |
+| This permit is revoked. Its status changes only when it is reinstated, with a reason | Reinstate the permit first |
 
 ## Bills
 

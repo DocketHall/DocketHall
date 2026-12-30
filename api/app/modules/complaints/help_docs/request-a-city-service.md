@@ -43,6 +43,7 @@ You cannot cancel a request online. Contact City Hall.
 
 - There is no **Request a City Service (311)** button: your city does not offer it online.
 - "Too many requests": many requests came from your internet connection today. Try again tomorrow, or contact City Hall.
+- "Your request was sent, but the photo was not added": the city has your request. Do not send it again.
 - "Unable to access your GPS location.": type the address instead.
 
 ## Related

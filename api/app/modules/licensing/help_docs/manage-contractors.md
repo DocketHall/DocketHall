@@ -28,7 +28,7 @@ A row whose license number is already on file updates that contractor. A blank c
 2. To add one, select **+ Register Contractor**, fill in the form and select **Add Contractor License**. **Bond Amount** is one amount, such as $50,000, or empty.
 3. To change one, select **Edit**, then **Save License**.
 4. To approve an online registration, search for it with the status filter set to **Pending**, check the documents and that the person who registered works for that contractor, then select **Approve** on its row. The contractor is emailed. A registration whose license has expired cannot be approved: select **Edit** and enter the renewed license's date first.
-5. To add a certificate or other file, pick its type and select **+ Upload / Replace Doc**. **Supersede** marks an old one; **Restore** brings it back.
+5. To add a certificate or other file, pick its type and select **+ Upload / Replace Doc**. An older file of the same type is marked **Superseded**. **Supersede** marks an old one; **Restore** brings it back.
 6. To remind contractors, select **Send 30-Day Renewal Reminders**. You are told how many emails will go out, and nothing is sent until you confirm.
 
 ## What happens next
@@ -46,13 +46,13 @@ A row whose license number is already on file updates that contractor. A blank c
 
 Edit the record again, or set **Status** to **Suspended**. To take a registration away, set **Status** to **Revoked**. You are asked before either; setting it back to **Active** restores it. A contractor who is suspended or revoked is **Blocked** and cannot change the registration online.
 
-Revoking also waives the contractor's open registration renewal bills, and no new ones are made. Money already paid stays recorded: a partly paid bill is waived for the rest only, and a refund is up to you, under [**License & Other Fees**](/app/license-fees). Setting the status to anything else opens the bills that revoking waived, so the contractor owes them again. Suspending leaves bills as they are. **Delete** (in the row's ⋯ menu) and **Remove** on a file cannot be undone. Sent reminders cannot be recalled.
+Revoking also waives the contractor's open registration renewal bills, and no new ones are made. Money already paid stays recorded: a partly paid bill is waived for the rest only, and a refund is up to you, under [**License & Other Fees**](/app/license-fees). Setting the status to anything else opens the bills that revoking waived, so the contractor owes them again. Suspending leaves bills as they are. **Delete** (in the row's ⋯ menu) and the × beside a file cannot be undone. Sent reminders cannot be recalled.
 
 ## If something goes wrong
 
-- "License number … already exists": search for it and edit that record.
+- "Another contractor has this license number": search for it and edit that record.
 - "This license expired on …, so the registration cannot be approved": enter the expiration date of the renewed license, then approve.
-- "Contractor renewal reminders were recently sent.": wait a few minutes.
+- "These reminders were recently sent.": wait a few minutes.
 - A message counts reminders as not sent, or the page says that outgoing email is not set up: [set up outgoing email](set-up-outgoing-email.md). Contact those contractors yourself until then.
 - The page says you do not have permission: ask an administrator for both permissions above.
 

@@ -27,6 +27,8 @@ For a complaint on your account:
 2. Find the complaint and read its status, report and messages.
 3. To answer staff, type in the reply box and select **Send**.
 
+**311 Service Requests**, on the same page, lists requests sent with the verified email address on your account.
+
 For any complaint, including an anonymous one:
 
 1. Go to [Report an Issue](/complaints) and select **Complaint Log Book**.

@@ -30,7 +30,7 @@ Staff with the **Manage City Calendar, Events & Reservations** permission. The r
 ## What happens next
 
 - When the status changes, the requester is emailed, if email is set up. The email includes your **Message to the renter**. It never includes **Staff Notes**: only staff see those. An approval with a fee still to pay says how to pay it: online, if the city takes payment online, or through City Hall.
-- Changing only the payment or the fee sends no email.
+- Setting the payment to **Paid** emails the requester a receipt. **Waived**, **Unpaid** and a changed fee send no email.
 - A **Pending** request holds its date: the public calendar shows the day as Pending, without a name, and nobody else can ask for it. Decline requests you will not accept, so the day opens again. The exception is a row that says "This request does not hold the date", because the contact details were not verified.
 - **Waiting for Email Confirmation** means the requester has not confirmed their email yet. The request does not hold the date.
 - Payment changes and approvals save at once, and the message afterwards says whether the requester was emailed. Declining and cancelling ask first.
@@ -42,7 +42,7 @@ To bring back a declined or cancelled reservation, open the ⋯ menu and choose 
 ## If something goes wrong
 
 - "That day is a federal holiday": city offices may be closed. Approve only if the facility can be used then. Residents are not stopped from asking.
-- "RES-… also asks for this time": another request is waiting for some or all of the same hours. Compare the two before you approve. **Approve** asks you to write why you approve it all the same. The reason goes in the audit log. It does the same when a city meeting or event needs the place. Then decline the other request, because it can no longer be approved.
+- "RES-… also asks for this time": another request is waiting for some or all of the same hours. Compare the two before you approve. **Approve** asks you to write why you approve it all the same. The reason goes in the audit log. It does the same when a meeting that day has no **Meeting Location**. Then decline the other request, because it can no longer be approved.
 - "Cannot approve": another booking, or a city meeting or event, takes that time. Decline this one or contact the requester.
 - A red **Overlaps** line on a row: a meeting or event was scheduled over that request or booking. Contact the requester, or move the event.
 - A red line saying a meeting "meets that day, and no Meeting Location is set": check where it meets before you approve. Then set **Meeting Location** in the agenda preferences.

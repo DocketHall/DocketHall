@@ -42,6 +42,8 @@ Nothing to do until the next upgrade or check.
 
 See [Troubleshoot the server](troubleshoot-the-server.md).
 
+Newsletters, personal access tokens and the connection for outside AI programs (MCP) are experimental. They are hidden unless `ENABLE_EXPERIMENTAL_FEATURES` is set to `true` on the server. It is meant for testing only.
+
 ## Related
 
 - [Back up and restore](back-up-and-restore.md)

@@ -76,7 +76,7 @@ cd DocketHall
 ### 2. Open DocketHall
 - **Public Portal & Clean Routes:** <http://localhost:8080> (e.g. `/agendas`, `/blog`, `/pages`, `/notices`, `/forms`, `/complaints`, `/directory`)
 - **Permits & Fees:** <http://localhost:8080/permits>
-- **Standalone Municipal Code:** <http://localhost:8080/code>
+- **City Code:** <http://localhost:8080/codification>
 - **Authenticated Workspace:** <http://localhost:8080/app>
 
 ### 3. First-time sign-in

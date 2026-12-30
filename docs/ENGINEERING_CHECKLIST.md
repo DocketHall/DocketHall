@@ -15,19 +15,21 @@ Backend paths are relative to `api/app/` and frontend paths to `web/src/` unless
 
 ## Where things stand
 
+Measured again on 2026-12-30.
+
 | Measure | Now | Goal |
 | --- | --- | --- |
-| Backend functions over 100 lines | 59 (89 at the start) | 0 new. Split the ones that make many decisions about money, permissions or public records; leave long but simple ones |
-| Longest backend function | 741 lines | under 150 |
-| Frontend functions over 500 lines (mostly page components) | 39 | 0 |
-| Frontend production files over 500 lines | 46 of 213 | under 15 |
-| Star imports in the backend | 55 | 0 |
-| App imports inside functions | 527 | only where a comment gives the reason |
-| Largest import cycle, counting those | 14 modules | none |
+| Backend functions over 100 lines | 9 (89 at the start) | 0 new. Split the ones that make many decisions about money, permissions or public records; leave long but simple ones |
+| Longest backend function | 149 lines (741 at the start) | under 150 |
+| Frontend functions over 500 lines (mostly page components) | 0 (39 at the start); ESLint refuses more than 200 lines | 0 |
+| Frontend production files over 500 lines | 2 of 1,218 (46 of 213 at the start) | under 15 |
+| Star imports in the backend | 0 (55 at the start) | 0 |
+| App imports inside functions | 4 (527 at the start) | only where a comment gives the reason |
+| Largest import cycle, counting those | none (14 modules at the start) | none |
 | `ALTER TABLE` mentions outside the migration system | 0 (250 in 19 files at the start) | 0 |
-| Inline `style={{` | 3,691 (4,260 at the start) | no new ones (`tests/rules/test_page_styles.py`) |
-| Files named in the type check | 5 | all of `core/`, then the rest |
-| Backend CI job | about 12 minutes, one process | under 5 minutes |
+| Inline `style={{` | 73 (4,260 at the start) | no new ones (`tests/rules/test_page_styles.py`) |
+| Files in the frontend type check | all of `web/src` but its tests (5 files at the start) | all of `core/`, then the rest |
+| Backend CI job | split between three jobs (about 12 minutes in one process at the start) | under 5 minutes |
 
 **Already good; keep it that way:** the module registry, tenant isolation, hash-locked dependencies, pinned CI actions, image scanning, accessibility checks in CI, lazy-loaded pages, and a large suite that runs in random order. The commit before this one passed 3,307 backend, 1,145 frontend and 44 browser tests.
 
@@ -141,7 +143,7 @@ Move each feature a city can turn off into `api/app/modules/<name>/`, as `module
 - [x] Agendas, with the PDFs of packets and minutes (`agenda_pdf/`), and the rest of Public Records. The assistant archives an agenda item through the `RecordsArchive` offer, and saves the usual meeting time and place through `MeetingDefaults`.
 - [x] Citations, with contests. `payments/` keeps every bill, and asks the module about its type through `Billing.bill_kinds`.
 
-On the web, each module's public pages are in `web/src/modules/<name>/`, and ESLint keeps other code from importing them. Two pairs still share pages: Licensing uses those of Permits, and Reservations those of Calendar. The City Code reader is one of the three HTML entry points, so the build still needs that module's folder.
+On the web, each module's public pages are in `web/src/modules/<name>/`, and ESLint keeps other code from importing them. Two pairs still share pages: Licensing uses those of Permits, and Reservations those of Calendar. The City Code reader was an HTML entry point of its own; since 2026-12-28 it is a page of the public site like the others.
 
 A module that is off still has its tables, so that every city's database has the same shape, and the server still loads its code, because another city on the same server may use it.
 
@@ -169,7 +171,7 @@ Site settings and the starting schema get much harder to change once there is li
   - [x] Refuse a database or backup that is too old, and name the release to install first.
   - [x] Let the server's updater install that release first.
 - [ ] Give the few tables shared by all cities on a server (`platform_tenants`, rate limits, revoked platform tokens) numbered migrations too. They are made with `CREATE TABLE IF NOT EXISTS`, so a later change would not reach an existing server.
-- [ ] Shrink the lists of known exceptions: `tests/rules/import_cycles.txt`, `tests/rules/private_imports.txt` and the complexity exemptions.
+- [x] Shrink the lists of known exceptions: `tests/rules/import_cycles.txt`, `tests/rules/private_imports.txt` and the complexity exemptions. All are empty.
 - [ ] Clean up old branches and worktrees (more than 60 on 2026-12-23), after checking each for work that is not merged.
 
 ### Functions to split
@@ -209,7 +211,7 @@ Site settings and the starting schema get much harder to change once there is li
 
 ### API
 
-- [ ] Add response models. No endpoint has one, so the generated API description cannot say what comes back. Start with public and payment endpoints. Done for the payment endpoints that answer JSON (`app/payments/models.py`, on the base in `app/answers.py`). Public and other endpoints still have none.
+- [ ] Add response models. At the start no endpoint had one, so the generated API description cannot say what comes back. Start with public and payment endpoints. Done for the payment endpoints that answer JSON (`app/payments/models.py`, on the base in `app/answers.py`). Public endpoints that answer JSON have them too, checked by `tests/rules/test_answers.py`. Some staff endpoints may still have none.
 - [x] Check in CI that every address the web app calls exists in the API. Frontend tests replace the API with a stand-in, so a mismatch passes today.
 - [x] Page the lists that grow for ever. These returned every row: permits (which also loads details for each one), agendas, contractors, utility accounts, users, work orders, the inspection queue, the agenda backlog, an applicant's own permits, the reinspection queue, and the PDF remediation and public archive lists. All are now paged.
 - [x] Use one paging style, and say in the response when a list was cut short. The style is `app/paging.py`: `limit` and `offset`, with `X-Has-More` and `X-Next-Offset` headers. The directory, city pages, outbox, My Account, a person's own complaints, council submissions, a contractor's permits, ordinance history, spot sale periods and help feedback take them too. Still capped on purpose: search boxes and pickers, "recent" lists, the blog feed and the public bill lookup.
@@ -227,14 +229,14 @@ Site settings and the starting schema get much harder to change once there is li
 
 ## Phase 5: Frontend structure
 
-- [ ] Split the largest components. Move data loading into hooks and each tab or dialog into its own file:
+- [x] Split the largest components. Move data loading into hooks and each tab or dialog into its own file:
   - [x] `PermitDetailWorkspace` (1,624 lines, 28 state values)
   - [x] `PdfAccessibilityPage` (1,350 lines, 44 state values)
   - [x] `CoreShell` (1,201 lines, 18 effects), changed often
   - [x] `ComplaintsManagePage` (1,130)
   - [x] `IntegrationsPage` (1,104 lines, 41 state values): one card per provider
   - [x] `BlogPublicTab` (1,000), `PermitApplyPage` (966), `PropertyProfilePage` (963), `PublicHomePage` in `home.jsx` (957), `CodeLibraryViewer` (956)
-  - [ ] The remaining components over 500 lines, whenever a change touches them
+  - [x] The remaining components over 500 lines, whenever a change touches them. None is left.
 - [x] Use one data-loading hook for loading, error, retry and cancel. `core/useLoad.js` covers loading, error and retry for loads that keep what is on screen, with `quiet` for screens that show a placeholder only the first time. Loads that drop late answers, page through a list, report partial failures or are also refreshed silently still write their own, because the hook would change what they do. `core/usePublicResource.js` and `core/usePagedList.js` serve public pages and paged lists.
 - [x] Use one form approach for "send only what changed" and unsaved-change warnings. `core/recordForm.js` replaces `useRecordForm.js`, `useRecordEdits.js` and `editDiff.js`; every save compares through `changedFields`, and `core/unsavedChanges.js` alone warns before leaving.
 - [ ] Use one router. `home.jsx`, `CoreShell.jsx`, `useUrlTab.js` and several pages each listen for address changes. Every tab and record should have an address that survives refresh and Back. Done: only `core/router.js` listens for address changes or writes the address bar. Record views (permit tabs, field inspections, gallery albums, spot views, import tabs, public complaint and directory sections) now have addresses. Rows edited in place now have `?edit=<kind>-<id>` (`core/useEditAddress.js`): events, programs, directory entries, resources, boards, FAQs, locations, pages, quick links, contractors, compliance programs and assets. Still open: the other in-place forms, such as blog posts and categories, gallery albums and photos, council submissions, spot periods, records and the permit catalog.
@@ -258,7 +260,7 @@ Site settings and the starting schema get much harder to change once there is li
 - [x] Move backend rules out of `tests/rules/test_frontend.py`. It checks Python star imports and nginx settings.
 - [x] Split `tests/features/permits/test_permits.py` (1,163 lines) by behavior.
 - [x] Load-test the busiest public pages and a large agenda packet, and record the results. See [the load test](LOAD_TEST.md), which also covers Pick-a-Spot. Not run on a real server.
-- [ ] Let buyers who share an internet address reserve spots. Three requests for each reservation count towards 30 in 5 minutes ([load test](LOAD_TEST.md)).
+- [x] Let buyers who share an internet address reserve spots. New holds have a limit of 60 in 5 minutes, and the steps that follow count apart ([load test](LOAD_TEST.md)).
 
 ## Phase 7: Docs and housekeeping
 
@@ -310,7 +312,7 @@ From `UI_REVIEW.md` and the archived storefront checklist, deleted on 2026-12-22
 
 ## Done when
 
-- [ ] The exception lists from Phase 2 are empty or have a written reason for each entry.
-- [ ] There are no import cycles or star imports.
+- [x] The exception lists from Phase 2 are empty or have a written reason for each entry.
+- [x] There are no import cycles or star imports.
 - [ ] A new developer can set up, run the checks and find where a change belongs from the docs alone.
 - [ ] Each rule about money, permissions and dates lives in one place, and both the screens and the AI assistant use it.

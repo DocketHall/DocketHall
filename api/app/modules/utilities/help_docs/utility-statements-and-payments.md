@@ -22,13 +22,13 @@ Have the bill reference number, account number, name or address.
 
 1. Open [**Statements & Ledger**](/app/utilities-manage/ledger).
 2. Type in the search box, or filter by status.
-3. Select **PDF** to open a bill's receipt.
+3. Select **PDF** to open a statement. While the bill is open, it is in the menu at the end of the row.
 4. To take a payment, select **Record Payment**. Enter **Payment Amount**, **Method** and, if you have one, **Check # or Receipt Reference (optional)**. Then select **Record Payment** again.
 5. For other changes, open the menu at the end of the row:
 
 - **Mark Paid**: records the remaining balance as paid by cash or check.
 - **Refund**: records money you gave back. Choose **Also cancel this bill (nothing more is owed)** for a full refund that should not be owed again.
-- **Waive**: cancels what is unpaid of the bill's own charges. An earlier bill that rolled over into it is open again with what is owed on it, and the question names it. The customer is emailed, if they have an address on file and were already emailed the bill.
+- **Waive**: only for a bill on which nothing has been paid. Cancels the bill's own charges. An earlier bill that rolled over into it is open again with what is owed on it, and the question names it. The customer is emailed, if they have an address on file and were already emailed the bill.
 - **Reopen**: makes a paid, waived or refunded bill owed again. A reason is required.
 - **Delete**: only for an unpaid bill with no payments. Earlier bills that rolled over into it are open again.
 
@@ -44,6 +44,8 @@ If a box titled **Disputed and Refunded Payments** appears, the payer disputed a
 
 - The status and the account balance update at once.
 - The ledger records who took the payment.
+- When you record a payment, the customer is emailed a receipt, if the bill has an email address.
+- If a payment is more than what is owed, you are asked first, and the rest becomes credit on the bill's utility account.
 - Recording a refund does not send money back. Return it yourself, or through your payment provider. For a card payment, refund it in Stripe.
 - A statement that comes to $0.00 shows as paid. **Record Payment** still works on it once: you are asked first, and all of the payment becomes credit on the account.
 

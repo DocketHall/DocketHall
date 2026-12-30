@@ -27,6 +27,6 @@ The `planted-bugs-in-changes` check makes small mistakes in the lines of `api/ap
 - **One owner per rule:** Before writing a check, a format, a confirmation or a status rule, look it up in [`docs/decisions/0004-one-owner-per-rule.md`](docs/decisions/0004-one-owner-per-rule.md). Call the owner; never write a second copy.
 - **AI Assistant (`api/app/ai_assistant/`):** Update/publish actions must use `list_*` / `update_*` tools rather than creating duplicate records.
 - **Python types:** `mypy` checks the files listed under `[tool.mypy]` in `pyproject.toml`. Add to that list; never remove from it.
-- **Help guides (`api/app/help_docs/`):** A change to a screen updates its guide in the same pull request. Bold is only for on-screen names (checked by `tests/rules/test_help_guides.py`).
+- **Help guides (`api/app/help_docs/`, or `help_docs/` in the module's folder):** A change to a screen updates its guide in the same pull request. Bold is only for on-screen names (checked by `tests/rules/test_help_guides.py`).
 - **Python dependencies:** Edit `api/requirements*.in`, then run `./scripts/lock-requirements.sh`; never edit the hash-locked `api/requirements*.txt` by hand.
 - **Local Docker Stack (`localhost:8080`):** Always redeploy/reinitialize in-place with `./scripts/deploy.sh` (which preserves `pgdata` and `records_data` volumes). Never run `./scripts/teardown.sh --purge` unless the user explicitly asks to wipe the database.

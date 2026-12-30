@@ -19,15 +19,19 @@ Screen: [**Permit Review Queue**](/app/permits-review).
 | Draft | Started, not sent | The applicant submits it |
 | Submitted | Waiting for staff | Starting a review step moves it to Under Review |
 | Under Review | Staff are reviewing | A step that requires revisions moves it to Needs Info |
-| Needs Info | Waiting for the applicant | Resubmitting returns it to Submitted |
+| Needs Info | Waiting for the applicant | Resubmitting returns it to Under Review |
 | Approved | Approved, not yet issued | Staff issue it |
 | Issued | Permit is in force | It expires by its type's rule, or is closed |
-| Denied | Refused | None |
+| Denied | Refused | Staff can set it back |
 | Closed | Work finished | May be renewed |
-| Revoked | Taken back, as when its purchase is cancelled | None |
-| Withdrawn, Expired, Cancelled | No longer in force, such as on a permit brought in from past records | None |
+| Revoked | Taken back by staff, or because its purchase was cancelled | Staff can reinstate it, with a reason |
+| Withdrawn | The applicant or staff took the application back | Staff can set it back |
+| Expired | Its time ran out | May be renewed |
+| Cancelled | No longer in force, such as on a permit brought in from past records | None |
 
-Issuing can be held by an unissued prerequisite permit, an unpaid escrow deposit or a contractor requirement. Closing can be held by an unpaid balance or a missing As-Built drawing. Staff with permission can override these. Issuing past one of them needs a written reason, which only staff can read. When an override lets a permit be issued despite an unissued prerequisite, an unpaid escrow deposit or a failed contractor compliance check, or closed with a balance unpaid, the audit log records who did it, what was wrong and, for an issuance, the reason. Payment is tracked separately as unpaid, paid, waived or refunded.
+Approving can be held by missing required documents or an unfinished review. Issuing can be held by the same things, and also by a permit that must come first and is not approved, an unpaid escrow deposit or a failed contractor compliance check. Closing can be held by an unpaid balance or by inspections. Staff can go past any of these with a written reason, which only staff can read. The audit log and the permit's history record who did it, what was wrong and the reason.
+
+A missing As-Built drawing also holds closing, and staff cannot go past it. Payment is tracked separately as unpaid, paid, waived or refunded.
 
 ## Complaints and code cases
 
@@ -44,7 +48,7 @@ Screen: [**Complaint Queue & Investigations**](/app/complaints-manage).
 | Resolved | Finished |
 | Dismissed / No Violation | Finished, no violation |
 
-Staff change the status as the case moves. Resolved and dismissed are final. Work orders are open, assigned, in progress, completed or cancelled.
+Staff change the status as the case moves. Staff can open a resolved or dismissed case again by changing its status. That clears how it ended, but the history keeps it. Work orders are open, assigned, in progress, completed or cancelled.
 
 ## Agendas
 
@@ -88,7 +92,9 @@ Screen: [**FOIA / Public Records**](/app/records-repo/foia). Submitted, then in 
 
 | Record | Statuses |
 | --- | --- |
-| Reservations | Pending, approved, declined, cancelled |
+| Reservations | Waiting for email confirmation, pending, approved, declined, cancelled |
+| Program registrations | Confirmed, waitlisted, cancelled, declined |
+| Spot rentals | Held, awaiting payment, confirmed, expired, cancelled |
 | Contracts and documents | Active, pending, expired, archived, superseded |
 | Contractors | Active, pending, suspended, expired, revoked |
 | Assets | Operational, needs maintenance, out of service, retired |
