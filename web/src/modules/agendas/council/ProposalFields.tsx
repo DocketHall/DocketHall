@@ -18,7 +18,9 @@
 import React from 'react';
 import Field from '../../../core/Field.jsx';
 import type { Submission, TargetAgenda } from '../types.js';
-import { meetingChoice } from './proposalFields.js';
+import MoreDetails from '../MoreDetails.jsx';
+import type { ReactNode } from 'react';
+import { meetingChoice, toFields } from './proposalFields.js';
 import type { ProposalDraft } from './proposalFields.js';
 
 interface ProposalFieldsProps {
@@ -26,19 +28,26 @@ interface ProposalFieldsProps {
   setField: (name: keyof ProposalDraft, value: string) => void;
   editing: Submission | null;
   targets: TargetAgenda[];
+  /** Something in the folded part needs attention. */
+  hasError: boolean;
+  /** The attachments, which come before the folded part. */
+  children: ReactNode;
 }
 
-export default function ProposalFields({ fields, setField, editing, targets }: ProposalFieldsProps) {
+/** A title and why it matters are enough. Staff can fill in the rest. */
+export default function ProposalFields({ fields, setField, editing, targets, hasError, children }: ProposalFieldsProps) {
+  const saved = editing ? toFields(editing) : null;
+  const moreOpen = hasError || Boolean(saved && (saved.targetDate || saved.targetNote || saved.section || saved.motion || saved.fiscal));
   return (
     <>
       <div className="row gap-below">
         <Field label="Item Title" className="field-main" required>
           <input id="cs-title" placeholder="e.g. Resolution Supporting Park Trail Grant" value={fields.title} onChange={(e) => setField('title', e.target.value)} />
         </Field>
-        <div className="field field-sm">
-          <label htmlFor="cs-section">Suggested Section (optional)</label>
-          <input id="cs-section" placeholder="e.g. New Business" value={fields.section} onChange={(e) => setField('section', e.target.value)} />
-        </div>
+      </div>
+      <div className="field gap-below">
+        <label htmlFor="cs-desc">Description / Background</label>
+        <textarea id="cs-desc" rows={3} placeholder="e.g., Why this item is needed, who it affects, and any background for the council packet..." value={fields.description} onChange={(e) => setField('description', e.target.value)} />
       </div>
       <div className="row gap-below">
         <div className="field field-md">
@@ -53,6 +62,10 @@ export default function ProposalFields({ fields, setField, editing, targets }: P
             ))}
           </select>
         </div>
+      </div>
+      {children}
+      <MoreDetails label="More details (date, section, motion, cost)" className="gap-below" open={moreOpen}>
+        <div className="row gap-above-sm">
         <div className="field">
           <label htmlFor="cs-target-date">Requested Meeting Date (optional)</label>
           <input id="cs-target-date" type="date" value={fields.targetDate} onChange={(e) => setField('targetDate', e.target.value)} />
@@ -61,8 +74,10 @@ export default function ProposalFields({ fields, setField, editing, targets }: P
           <label htmlFor="cs-target-note">Timing Note (optional)</label>
           <input id="cs-target-note" placeholder="e.g. Next City Council meeting" value={fields.targetNote} onChange={(e) => setField('targetNote', e.target.value)} />
         </div>
-      </div>
-      <div className="row gap-below">
+        <div className="field field-sm">
+          <label htmlFor="cs-section">Suggested Section (optional)</label>
+          <input id="cs-section" placeholder="e.g. New Business" value={fields.section} onChange={(e) => setField('section', e.target.value)} />
+        </div>
         <div className="field field-md">
           <label htmlFor="cs-motion">Recommended Motion (optional)</label>
           <input id="cs-motion" placeholder="e.g. Move to approve..." value={fields.motion} onChange={(e) => setField('motion', e.target.value)} />
@@ -71,11 +86,8 @@ export default function ProposalFields({ fields, setField, editing, targets }: P
           <label htmlFor="cs-fiscal">Fiscal Impact (optional)</label>
           <input id="cs-fiscal" placeholder="e.g. None / $5,000" value={fields.fiscal} onChange={(e) => setField('fiscal', e.target.value)} />
         </div>
-      </div>
-      <div className="field gap-below">
-        <label htmlFor="cs-desc">Description / Background</label>
-        <textarea id="cs-desc" rows={3} placeholder="e.g., Why this item is needed, who it affects, and any background for the council packet..." value={fields.description} onChange={(e) => setField('description', e.target.value)} />
-      </div>
+        </div>
+      </MoreDetails>
     </>
   );
 }

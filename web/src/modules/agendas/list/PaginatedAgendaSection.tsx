@@ -17,25 +17,25 @@
 
 import React, { useState } from 'react';
 import DataTable from '../../../core/DataTable.jsx';
-import { api, formatDate, formatTime, formatDateOnly } from '../../../core/api.js';
+import { api, formatTime, formatDateOnly } from '../../../core/api.js';
 import Pagination, { usePagination } from '../../../core/Pagination.jsx';
 import { holdFocus } from '../../../core/holdFocus.js';
 import ActionMenu from '../../../core/ActionMenu.jsx';
 import { useCloneAgenda } from '../rentalWarning.js';
-import type { AgendaCategory, AgendaSummary } from '../types.js';
+import { isLate, postByText } from '../postBy.js';
+import Tag from '../../../core/Tag.jsx';
+import type { AgendaSummary } from '../types.js';
 import type { ShowToast } from '../../../core/toast.jsx';
 import { counted } from '../../../core/words.js';
 
 interface PaginatedAgendaSectionProps {
   sec: { name: string; rows: AgendaSummary[] };
-  categories: AgendaCategory[];
   onNavigate: (hash: string) => void;
-  onStatusChange: (agenda: AgendaSummary, category: string) => void;
   onReloadAll: () => Promise<void>;
   showToast: ShowToast;
 }
 
-export default function PaginatedAgendaSection({ sec, categories, onNavigate, onStatusChange, onReloadAll, showToast }: PaginatedAgendaSectionProps) {
+export default function PaginatedAgendaSection({ sec, onNavigate, onReloadAll, showToast }: PaginatedAgendaSectionProps) {
   const pg = usePagination(sec.rows, 25);
   const clone = useCloneAgenda(onNavigate);
   const [busy, setBusy] = useState(false);
@@ -51,6 +51,7 @@ export default function PaginatedAgendaSection({ sec, categories, onNavigate, on
       setBusy(false);
     }
   };
+  const deadlines = sec.rows.some((a) => a.post_by);
   return (
     <div className="gap-below">
       <h2 className="gap-below">{sec.name} ({sec.rows.length})</h2>
@@ -61,38 +62,31 @@ export default function PaginatedAgendaSection({ sec, categories, onNavigate, on
           <div role="region" tabIndex={0} aria-label={sec.name} className="scroll-x">
           <DataTable aria-label={sec.name}>
             <thead>
-              <tr><th scope="col">Title</th><th scope="col">Body</th><th scope="col">Date</th><th scope="col">Time</th><th scope="col">Items</th><th scope="col">Updated</th><th scope="col">Actions</th></tr>
+              <tr><th scope="col">Title</th><th scope="col">Body</th><th scope="col">Date</th><th scope="col">Time</th><th scope="col">Items</th>{deadlines && <th scope="col">Post By</th>}<th scope="col">Actions</th></tr>
             </thead>
             <tbody>
               {pg.pageItems.map((a: AgendaSummary) => {
-                const catNames = categories.map(c => c.name);
-                if (a.status && !catNames.includes(a.status)) catNames.unshift(a.status);
                 return (
                   <tr key={a.id}>
                     <td>
                       <button type="button" className="link-btn" data-focus-key={`agenda-title-${a.id}`} onClick={() => onNavigate(`#agendas/${a.id}`)}>
                         {a.title}
                       </button>
+                      {a.cancelled_at && <> <Tag tone="danger">Cancelled</Tag></>}
                     </td>
                     <td>{a.body || '—'}</td>
                     <td>{formatDateOnly(a.meeting_date, '—')}</td>
                     <td>{a.meeting_time ? formatTime(a.meeting_time) : '—'}</td>
                     <td>{a.item_count}</td>
-                    <td className="muted">{formatDate(a.updated_at)}</td>
+                    {deadlines && (
+                      <td>
+                        {a.post_by ? postByText(a.post_by) : '—'}
+                        {a.post_by && isLate(a.post_by) && <> <Tag tone="warn">Late</Tag></>}
+                      </td>
+                    )}
                     <td>
                       <div className="actions">
                         <button type="button" className="btn sm primary" aria-label={`Open agenda ${a.title}`} data-focus-key={`agenda-open-${a.id}`} onClick={() => onNavigate(`#agendas/${a.id}`)}>Open</button>
-                        <select
-                          className="btn sm fit-width"
-                          aria-label={`Category for ${a.title}`}
-                          title="Saves when changed"
-                          data-focus-key={`agenda-category-${a.id}`}
-                          value={a.status || ''}
-                          onChange={(e) => onStatusChange(a, e.target.value)}
-                        >
-                          <option value="">(No Category)</option>
-                          {catNames.map(cn => <option key={cn} value={cn}>{cn}</option>)}
-                        </select>
                         <ActionMenu
                           label={`More actions for agenda ${a.title}`}
                           focusGroup="agenda-remove"

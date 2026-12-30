@@ -289,10 +289,10 @@ describe('putting an item on an agenda', () => {
   });
 
   it('shows why the agenda refused the item', async () => {
-    routes[`POST ${assign}`] = new Error('This agenda is finalized and cannot be changed. An administrator can reopen it.');
+    routes[`POST ${assign}`] = new Error('This agenda is published and cannot be changed. An administrator can reopen it.');
     await open();
     assignTo('move:7');
-    expect(await screen.findByRole('alert')).toHaveTextContent('This agenda is finalized and cannot be changed. An administrator can reopen it.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('This agenda is published and cannot be changed. An administrator can reopen it.');
     expect(titles()).toContain('Repair the bridge');
     await waitFor(() => expect(screen.getByLabelText('Assign Repair the bridge to agenda')).toHaveValue(''));
   });

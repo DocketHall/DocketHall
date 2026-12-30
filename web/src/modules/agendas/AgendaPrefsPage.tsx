@@ -55,8 +55,8 @@ const AGENDA_NOTIFICATION_EVENTS = [
   },
   {
     key: 'agendas_finalized',
-    label: 'Agenda Finalized',
-    description: 'Triggered when an agenda is moved to a finalized status.',
+    label: 'Agenda Published',
+    description: 'Triggered when an agenda is published.',
   },
 ];
 

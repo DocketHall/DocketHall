@@ -16,22 +16,19 @@
  */
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import AgendaQuickGuideModal from './AgendaQuickGuideModal.jsx';
 import BacklogPage from './BacklogPage.jsx';
 import { useFeature } from '../../core/features.js';
 import LoadError from '../../core/LoadError.jsx';
-import { isAgendaFinalized } from './backlog/agendaRules.js';
 import { useUrlTab } from '../../core/useUrlTab.js';
-import { announce } from '../../core/announce.js';
-import FormError from '../../core/FormError.jsx';
 import { usePageTitle } from '../../core/pageTitle.js';
 import { focusElement } from '../../core/useViewFocus.js';
-import { holdFocus } from '../../core/holdFocus.js';
 import { agendaReturn } from './agendaReturn.js';
 import AgendaFilterBar from './list/AgendaFilterBar.jsx';
+import AgendaListHeader from './list/AgendaListHeader.jsx';
 import AgendaListTabs from './list/AgendaListTabs.jsx';
+import NextMeetingDialog from './list/NextMeetingDialog.jsx';
 import NewAgendaCard from './list/NewAgendaCard.jsx';
 import PaginatedAgendaSection from './list/PaginatedAgendaSection.jsx';
 import ProposalsCard from './list/ProposalsCard.jsx';
@@ -40,7 +37,6 @@ import { queueName } from './list/queueName.js';
 import useAgendaFilters from './list/useAgendaFilters.js';
 import useAgendaListData from './list/useAgendaListData.js';
 import useNewAgenda from './list/useNewAgenda.js';
-import type { AgendaSummary } from './types.js';
 
 const AGENDA_LIST_TABS = ['agendas', 'queue', 'create'];
 
@@ -52,7 +48,7 @@ interface AgendasListPageProps {
 
 export default function AgendasListPage({ onNavigate, onBadge, initialTab = 'agendas' }: AgendasListPageProps) {
   const [guideOpen, setGuideOpen] = useState(false);
-  const [statusErr, setStatusErr] = useState<Error | null>(null);
+  const [nextOpen, setNextOpen] = useState(false);
 
   const backlogOn = useFeature('agendas', 'backlog');
   const proposalsOn = useFeature('agendas', 'council_submissions');
@@ -70,21 +66,6 @@ export default function AgendasListPage({ onNavigate, onBadge, initialTab = 'age
   });
   const filters = useAgendaFilters({ agendas, bodies, categories });
 
-  const handleStatusChange = async (a: AgendaSummary, nextCat: string) => {
-    setStatusErr(null);
-    if (nextCat === a.status) return;
-    try {
-      await api(`/api/agendas/${a.id}`, { method: 'PATCH', body: JSON.stringify({ status: nextCat }) });
-      const restore = holdFocus();
-      await loadAll();
-      announce(`${a.title} moved to ${nextCat || 'no category'}`);
-      restore();
-    } catch (err) {
-      // What a failed request or upload throws is an Error.
-      setStatusErr(new Error(`${a.title} was not moved. ${(err as Error).message}`));
-    }
-  };
-
   usePageTitle(tab === 'queue' ? queueLabel : tab === 'create' ? 'New Agenda' : '');
 
   useEffect(() => {
@@ -95,36 +76,19 @@ export default function AgendasListPage({ onNavigate, onBadge, initialTab = 'age
       || document.querySelector('#section-agendas h1'));
   }, [loaded]);
 
-  const hasAnyAgenda = agendas.length > 0;
-  const hasFinalizedAgenda = agendas.some(a => isAgendaFinalized(a, categories));
-  const hasTemplate = templates.length > 0;
   return (
     <section id="section-agendas">
-      <div className="between gap-below">
-        <h1 className="flush">{tab === 'queue' ? (backlogOn ? 'Submission Backlog' : queueLabel) : 'Manage Agendas'}</h1>
-        <div className="actions">
-          <button type="button" className="btn sm" onClick={() => onNavigate('#preferences-agenda')}>
-            Boards &amp; Templates
-          </button>
-          <button type="button" className="btn sm" onClick={() => setGuideOpen(true)}>
-            Clerk &amp; Council Quick Guide
-          </button>
-        </div>
-      </div>
-
-      <QuickStartCard
-        hasAnyAgenda={hasAnyAgenda}
-        hasTemplate={hasTemplate}
-        hasFinalizedAgenda={hasFinalizedAgenda}
-        queueOn={queueOn}
-        backlogOn={backlogOn}
-        proposalsOn={proposalsOn}
-        queueLabel={queueLabel}
-        setTab={setTab}
+      <AgendaListHeader
+        title={tab === 'queue' ? (backlogOn ? 'Submission Backlog' : queueLabel) : 'Manage Agendas'}
+        agendas={agendas}
+        onStartNext={() => setNextOpen(true)}
         onOpenGuide={() => setGuideOpen(true)}
         onNavigate={onNavigate}
       />
 
+      {tab === 'agendas' && <QuickStartCard onOpenGuide={() => setGuideOpen(true)} />}
+
+      {nextOpen && <NextMeetingDialog bodies={bodies} onClose={() => setNextOpen(false)} onNavigate={onNavigate} />}
       {guideOpen && <AgendaQuickGuideModal onClose={() => setGuideOpen(false)} onNavigate={onNavigate} />}
 
       <AgendaListTabs
@@ -135,8 +99,6 @@ export default function AgendasListPage({ onNavigate, onBadge, initialTab = 'age
         queueLabel={queueLabel}
         queueCount={submissions.length + dueBacklogCount}
       />
-
-      <FormError error={statusErr} />
 
       {!loaded && (loadError
         ? <div className="card"><LoadError message={loadError} busy={loading} onRetry={reload} /></div>
@@ -164,16 +126,13 @@ export default function AgendasListPage({ onNavigate, onBadge, initialTab = 'age
 
       {loaded && tab === 'agendas' && (
       <div className="card">
-        <p className="muted flush-top small-text">Changing an agenda&rsquo;s category saves at once.</p>
         <AgendaFilterBar filters={filters} />
 
         {filters.groupedSections.map(sec => (
           <PaginatedAgendaSection
             key={sec.name}
             sec={sec}
-            categories={categories}
             onNavigate={onNavigate}
-            onStatusChange={handleStatusChange}
             onReloadAll={loadAll}
             showToast={showToast}
           />

@@ -30,8 +30,11 @@ import AgendaCommentsPanel from './detail/AgendaCommentsPanel.jsx';
 import AgendaDetailHeader from './detail/AgendaDetailHeader.jsx';
 import AgendaStatusSummary from './detail/AgendaStatusSummary.jsx';
 import BacklogSuggestions from './detail/BacklogSuggestions.jsx';
-import MeetingDetailsForm from './detail/MeetingDetailsForm.jsx';
+import MeetingDetailsCard from './detail/MeetingDetailsCard.jsx';
 import MeetingStage from './detail/MeetingStage.jsx';
+import NextStep from './detail/NextStep.jsx';
+import useGoTo from './detail/useGoTo.js';
+import useReadiness from './detail/useReadiness.js';
 import PacketStage from './detail/PacketStage.jsx';
 import WorkflowTabs from './detail/WorkflowTabs.jsx';
 import useAgendaDetail from './detail/useAgendaDetail.js';
@@ -40,7 +43,7 @@ import useAgendaPageFocus from './detail/useAgendaPageFocus.js';
 import useMeetingDetails from './detail/useMeetingDetails.js';
 import { meetingChoices } from './detail/meetingChoices.js';
 import type { UserPayload } from '../../core/types.js';
-import type { BacklogItem } from './types.js';
+import type { BacklogItem, Readiness } from './types.js';
 
 interface PageProps {
   me?: UserPayload | null;
@@ -64,8 +67,11 @@ function AgendaDetail({ me = null, agendaId, tab = 'edit', onNavigate, onBadge }
   const [busy, setBusy] = useState(false);
 
   const {
-    details, changed, opened, setDetails, markSaved, saveMsg, setSaveMsg, changeCaptions,
+    details, setDetails, saveDetails, saveMsg, setSaveMsg, changeCaptions,
   } = useMeetingDetails(agendaId, agenda, setAgenda);
+  const final = isAgendaFinalized(agenda, configuredCategories);
+  const { readiness, error: readinessErr, retry } = useReadiness(agenda, !final);
+  const goTo = useGoTo();
   const headingRef = useAgendaPageFocus(agendaId, agenda, tab);
   const [importOpen, setImportOpen] = useState(false);
   const showToast = useToast();
@@ -131,6 +137,12 @@ function AgendaDetail({ me = null, agendaId, tab = 'edit', onNavigate, onBadge }
     onNavigate(`#agendas/${agenda.id}${suffix}`);
   };
 
+  const fix = ({ fix: where, item_id: itemId }: Readiness['problems'][number]) => {
+    if (where === 'item') setTab('edit');
+    if (where === 'recording') setTab('minutes');
+    goTo({ date: 'detail-date-input', recording: 'detail-media-url', item: `agenda-item-${itemId}` }[where]);
+  };
+
   const { unreadableTime, bodyOpts, catNames, showFinalized, logs } = meetingChoices(agenda, configuredBodies, configuredCategories);
 
   return (
@@ -142,7 +154,6 @@ function AgendaDetail({ me = null, agendaId, tab = 'edit', onNavigate, onBadge }
         headingRef={headingRef}
         catNames={catNames}
         configuredCategories={configuredCategories}
-        activeTab={activeTab}
         loadAll={loadAll}
         setSaveMsg={setSaveMsg}
         runOnce={runOnce}
@@ -161,24 +172,20 @@ function AgendaDetail({ me = null, agendaId, tab = 'edit', onNavigate, onBadge }
         />
       )}
 
-      <MeetingDetailsForm
+      <MeetingDetailsCard
         agenda={agenda}
-        setAgenda={setAgenda}
-        details={details}
-        changed={changed}
-        setDetails={setDetails}
-        markSaved={markSaved}
-        opened={opened}
-        busy={busy}
-        setBusy={setBusy}
         saveMsg={saveMsg}
-        setSaveMsg={setSaveMsg}
-        changeCaptions={changeCaptions}
+        details={details}
+        setDetails={setDetails}
+        busy={busy}
+        onSubmit={(e) => { if (busy) e.preventDefault(); else saveDetails(e, false, setBusy); }}
         bodyOpts={bodyOpts}
         unreadableTime={unreadableTime}
       />
 
-      {backlogMatches.length > 0 && !popupDismissed && !isAgendaFinalized(agenda, configuredCategories) && (
+      <NextStep agenda={agenda} final={final} readiness={readiness} activeTab={activeTab} setTab={setTab} />
+
+      {backlogMatches.length > 0 && !popupDismissed && !final && (
         <BacklogSuggestions
           backlogMatches={backlogMatches}
           busy={busy}
@@ -202,7 +209,20 @@ function AgendaDetail({ me = null, agendaId, tab = 'edit', onNavigate, onBadge }
           onRefreshAgenda={loadAll}
         />
       )}
-      {activeTab === 'contents' && <PacketStage agenda={agenda} me={me} setAgenda={setAgenda} onPublish={publish} />}
+      {activeTab === 'contents' && (
+        <PacketStage
+          agenda={agenda}
+          categories={configuredCategories}
+          me={me}
+          setAgenda={setAgenda}
+          readiness={readiness}
+          error={readinessErr}
+          retry={retry}
+          busy={busy}
+          onFix={fix}
+          onPublish={publish}
+        />
+      )}
       {isMeetingStage && (
         <MeetingStage
           agenda={agenda}
@@ -211,10 +231,14 @@ function AgendaDetail({ me = null, agendaId, tab = 'edit', onNavigate, onBadge }
           onNavigate={onNavigate}
           activeTab={activeTab}
           setTab={setTab}
+          recording={{
+            details, setDetails, saveMsg, changeCaptions, busy,
+            onSubmit: (e) => { if (busy) e.preventDefault(); else saveDetails(e, true, setBusy); },
+          }}
         />
       )}
 
-      <AgendaCommentsPanel agendaId={agenda.id} />
+      <AgendaCommentsPanel agendaId={agenda.id} draft={!final} />
 
       {importOpen && <ImportAgendaDialog currentAgendaId={agenda.id} onClose={() => setImportOpen(false)} onImported={loadAll} />}
       {confirmDialog}

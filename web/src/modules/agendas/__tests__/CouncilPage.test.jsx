@@ -105,6 +105,13 @@ describe('council submissions', () => {
     await waitFor(() => expect(sent('PATCH')).toEqual([['/api/agendas/council/submissions/7', { title: 'Trail grant 2' }]]));
   });
 
+  it.each([[{ section: 'New Business' }, true], [{}, false]])('opens the other details only for a proposal that has some (%o)', async (fields, open) => {
+    routes['GET /api/agendas/council/submissions?mine=true'] = () => [{ id: 7, title: 'Trail grant', status: 'pending', documents: [], ...fields }];
+    render(<ToastProvider><CouncilPage /></ToastProvider>);
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit submission Trail grant' }));
+    expect(document.getElementById('cs-section').closest('details').open).toBe(open);
+  });
+
   const withFile = (fields) => {
     routes['GET /api/agendas/council/submissions?mine=true'] = () => [{
       id: 7, title: 'Trail grant', documents: [{ id: 3, title: 'Map', filename: 'map.pdf', approval_status: 'approved' }], ...fields,

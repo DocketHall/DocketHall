@@ -211,7 +211,7 @@ def archive_agenda_item_to_records(
         if is_public and not finalized:
             raise HTTPException(
                 status_code=409,
-                detail="Items on a draft agenda cannot be published. Finalize the agenda first, or archive the item without publishing it.",
+                detail="Items on a draft agenda cannot be published. Publish the agenda first, or archive the item without publishing it.",
             )
         doc_rows = conn.execute(
             "SELECT id, title, filename, content_type, size_bytes, sha256, object_key "

@@ -199,7 +199,7 @@ def _amendments(before: _Details, after: _Details) -> str:
 def _category_columns(change: _CategoryChange, amended: str) -> dict:
     """The status is left out when `finalize_agenda` is going to set it."""
     if change.reopens:
-        return {"status": change.status, "finalized_at": None, "amended_at": None}
+        return {"status": change.status, "finalized_at": None, "amended_at": None, "cancelled_at": None}
     columns: dict = {"amended_at": NOW} if amended else {}
     if change.status is not None and not change.finalizes:
         columns["status"] = change.status
@@ -260,7 +260,7 @@ def edit_agenda(agenda_id: int, body: AgendaPatch, user: dict) -> EditedAgenda:
             raise HTTPException(status_code=404, detail="Agenda not found")
         category = _check_category(conn, prev, body)
         if category.reopens and not is_full_admin(user):
-            raise HTTPException(status_code=403, detail="Only an administrator can un-finalize a finalized agenda")
+            raise HTTPException(status_code=403, detail="Only an administrator can take a published agenda off the website")
         _require_approved_minutes_unchanged(prev, body, user)
         url, kind = validate_media(body.media_url, body.media_type)
         recording = _Recording(*media_row(conn, agenda_id))
@@ -290,7 +290,7 @@ def edit_agenda(agenda_id: int, body: AgendaPatch, user: dict) -> EditedAgenda:
         if category.reopens:
             withdraw_agenda(
                 conn, prev, title=f'Withdraw the agenda "{prev["title"]}"?', button="Withdraw",
-                because=["Residents can no longer read it on the city's website until it is finalized again."],
+                because=["Residents can no longer read it on the city's website until it is published again."],
             )
         rescheduled = (details.meeting_date, details.meeting_time) != (before.meeting_date, before.meeting_time)
         warning = rental_warning(conn, details.meeting_date, details.meeting_time) if rescheduled else ""

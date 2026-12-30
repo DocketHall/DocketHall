@@ -26,7 +26,7 @@ from ...offers import CityGathering, CityGatherings, PublicMeeting, PublicMeetin
 from ...two_editors import NOT_NAMED
 from ...writes import NOW, insert_row, update_row, upsert_row
 from ...rows import Conn, Row, returned_row
-from .finality import AGENDA_IS_FINALIZED
+from .finality import AGENDA_IS_FINALIZED, AGENDA_IS_OPEN
 
 _ANY_AGENDA = object()
 
@@ -49,7 +49,7 @@ def lock_agenda(conn: Conn, agenda_id: int) -> Row | None:
     """The agenda's own columns, locked until the transaction ends."""
     return conn.execute(
         "SELECT id, title, body, meeting_date, meeting_time, status, finalized_at, scheduled_publish_at, minutes_status, "
-        "       media_captions_name, uploaded_packet_key, uploaded_minutes_key "
+        "       media_captions_name, uploaded_packet_key, uploaded_minutes_key, cancelled_at "
         "FROM agendas WHERE id = %s FOR UPDATE",
         (agenda_id,),
     ).fetchone()
@@ -102,7 +102,7 @@ def lock_agendas_to_publish(conn: Conn) -> list[int]:
 def staff_agenda_list(conn: Conn, status: str | None, limit: int, offset: int) -> list[Row]:
     return conn.execute(
         "SELECT a.id, a.title, a.body, a.meeting_date, a.meeting_time, a.status, a.finalized_at, "
-        "       a.created_at, a.updated_at, a.media_url, a.media_type, a.minutes_status, a.amended_at, "
+        "       a.created_at, a.updated_at, a.media_url, a.media_type, a.minutes_status, a.amended_at, a.cancelled_at, "
         "       COUNT(DISTINCT i.id) AS item_count, "
         "       COUNT(d.id) AS doc_count "
         "FROM agendas a "
@@ -117,7 +117,7 @@ def staff_agenda_list(conn: Conn, status: str | None, limit: int, offset: int) -
 def finalized_agenda_list(conn: Conn, limit: int, offset: int) -> list[Row]:
     return conn.execute(
         "SELECT a.id, a.title, a.body, a.meeting_date, a.meeting_time, a.status, "
-        "       a.finalized_at, a.created_at, a.updated_at, a.media_url, a.media_type, a.minutes_status, a.amended_at, "
+        "       a.finalized_at, a.created_at, a.updated_at, a.media_url, a.media_type, a.minutes_status, a.amended_at, a.cancelled_at, "
         "       COUNT(DISTINCT i.id) AS item_count, "
         "       COUNT(d.id) AS doc_count, "
         "       a.media_captions_confirmed AND a.media_transcript <> '' AS has_transcript, "
@@ -209,6 +209,40 @@ def document_template(conn: Conn, template_id: int | None = None, name: str = ""
     ).fetchone()
 
 
+def recent_meetings(conn: Conn, body: str, limit: int) -> list[Row]:
+    """The latest published meetings of a board that were not cancelled, with whether anything is recorded for the minutes."""
+    return conn.execute(
+        "SELECT a.id, a.title, a.meeting_date, a.meeting_time, a.minutes_status, "
+        "       (SELECT COUNT(*) FROM agenda_items i WHERE i.agenda_id = a.id) AS item_count, "
+        "       (a.minutes_attendance <> '' OR a.minutes_notes <> '' OR a.uploaded_minutes_key <> '' OR EXISTS ("
+        "           SELECT 1 FROM agenda_items i WHERE i.agenda_id = a.id AND (i.minutes_action <> '' OR i.minutes_notes <> '')"
+        "       )) AS has_minutes, "
+        "       EXISTS (SELECT 1 FROM agenda_items i WHERE i.source_agenda_id = a.id AND i.agenda_id IS NOT NULL "
+        "               AND i.title ILIKE '%%minutes%%') AS minutes_sent "
+        f"FROM agendas a WHERE a.body = %s AND a.meeting_date IS NOT NULL AND a.cancelled_at IS NULL AND {AGENDA_IS_FINALIZED} "
+        "ORDER BY a.meeting_date DESC, a.id DESC LIMIT %s",
+        (body, limit),
+    ).fetchall()
+
+
+def next_draft(conn: Conn, body: str, after: date, final_names: list[str]) -> Row | None:
+    """The first meeting of a board after a day whose agenda is not published yet."""
+    return conn.execute(
+        "SELECT id, title, meeting_date, meeting_time, (SELECT COUNT(*) FROM agenda_items i WHERE i.agenda_id = agendas.id) AS item_count "
+        f"FROM agendas WHERE body = %s AND meeting_date > %s AND {AGENDA_IS_OPEN} ORDER BY meeting_date, id LIMIT 1",
+        (body, after, final_names),
+    ).fetchone()
+
+
+def items_of_body(conn: Conn, body: str, item_ids: list[int]) -> list[Row]:
+    """What staff typed about these items, if they are from meetings of this board, in the order of the meeting."""
+    return conn.execute(
+        "SELECT i.title, i.description, i.section, i.presenter, i.recommended_motion, i.fiscal_impact "
+        "FROM agenda_items i JOIN agendas a ON a.id = i.agenda_id WHERE i.id = ANY(%s) AND a.body = %s ORDER BY i.position, i.id",
+        (item_ids, body),
+    ).fetchall()
+
+
 def insert_template(conn: Conn, *, name: str, body: str, meeting_time: str, items: list[dict]) -> int:
     values = {"name": name, "body": body, "meeting_time": meeting_time, "items": Jsonb(items)}
     return insert_row(conn, "agenda_templates", values)["id"]
@@ -227,6 +261,13 @@ def agenda_item(conn: Conn, agenda_id: int, item_id: int) -> Row | None:
     return conn.execute(
         "SELECT id, title FROM agenda_items WHERE id = %s AND agenda_id = %s", (item_id, agenda_id)
     ).fetchone()
+
+
+def is_late_item(conn: Conn, agenda_id: int, item_id: int) -> bool:
+    """Whether the item was added to the agenda after it was published."""
+    return conn.execute(
+        "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id = %s AND added_late_at IS NOT NULL", (item_id, agenda_id)
+    ).fetchone() is not None
 
 
 def item_title(conn: Conn, item_id: int) -> str:
@@ -423,7 +464,8 @@ def delete_submission_document(conn: Conn, submission_id: int, document_id: int)
 # ------------------------------------------------------------------ for other modules
 
 _PUBLIC_MEETINGS = (
-    "SELECT a.id, a.title, a.body, a.meeting_date, a.meeting_time, p.meeting_location FROM agendas a "
+    "SELECT a.id, CASE WHEN a.cancelled_at IS NULL THEN a.title ELSE 'Cancelled: ' || a.title END, "
+    "       a.body, a.meeting_date, a.meeting_time, p.meeting_location FROM agendas a "
     "JOIN agenda_preferences p ON p.id = 1 "
     f"WHERE {AGENDA_IS_FINALIZED} "
 )
@@ -447,11 +489,11 @@ PUBLIC_MEETINGS = PublicMeetings(between=public_meetings_between, find=find_publ
 
 
 def gatherings_between(conn: Conn, first: date, last: date | None) -> list[CityGathering]:
-    """Meetings in those days, published or not, at the usual meeting place from the agenda preferences."""
+    """Meetings that are held in those days, published or not, at the usual meeting place from the agenda preferences."""
     rows = conn.execute(
         "SELECT a.title, p.meeting_location, a.meeting_time, a.meeting_date FROM agendas a "
         "JOIN agenda_preferences p ON p.id = 1 "
-        "WHERE a.meeting_date >= %s AND a.meeting_date <= COALESCE(%s::date, 'infinity') ORDER BY a.meeting_date, a.id",
+        "WHERE a.cancelled_at IS NULL AND a.meeting_date >= %s AND a.meeting_date <= COALESCE(%s::date, 'infinity') ORDER BY a.meeting_date, a.id",
         (first, last),
     ).fetchall()
     return [

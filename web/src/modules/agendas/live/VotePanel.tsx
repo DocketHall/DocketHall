@@ -36,7 +36,7 @@ interface OwnProps extends ComponentProps<typeof RollCallVotes> {
 /** Motion, second, roll call and notes for the current item. */
 export default function VotePanel({
   values, setValues, roster, rosterErr, loadRoster, rollCall, saveError, saving, saveCurrentItem,
-  hasNext, unsaved,
+  hasNext, unsaved, attendance,
 }: OwnProps) {
   return (
     <div className="card flush-bottom field-lg" data-no-unsaved>
@@ -76,7 +76,7 @@ export default function VotePanel({
       </div>
 
       {rosterErr && <LoadError message={`Council roster: ${rosterErr}`} onRetry={loadRoster} />}
-      <RollCallVotes rollCall={rollCall} values={values} setValues={setValues} />
+      <RollCallVotes rollCall={rollCall} values={values} setValues={setValues} attendance={attendance} />
 
       <div className="field gap-below">
         <label htmlFor="livemeetingtab-item-discussion-minutes-note">Item Discussion / Minutes Notes</label>

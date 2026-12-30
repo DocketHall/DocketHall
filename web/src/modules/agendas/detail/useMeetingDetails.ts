@@ -19,6 +19,8 @@ import { useState } from 'react';
 import { api, toTimeInputValue } from '../../../core/api.js';
 import { announce } from '../../../core/announce.js';
 import { useRecordEdits } from '../../../core/recordForm.js';
+import { useRentalWarning } from '../rentalWarning.js';
+import type { FormEvent } from 'react';
 import type { Agenda, FormMessage, UpdateAgenda } from '../types.js';
 
 function savedDetails(agenda: Agenda | null) {
@@ -39,16 +41,48 @@ export default function useMeetingDetails(agendaId: number, agenda: Agenda | nul
   // The time box only takes "19:00", and the server knows the time as it is saved, such as "7:00 PM".
   const opened = before.meeting_time === toTimeInputValue(agenda?.meeting_time) ? { ...before, meeting_time: agenda?.meeting_time } : before;
   const [saveMsg, setSaveMsg] = useState<FormMessage>({ text: '', isError: false, error: null });
+  const warnOfRental = useRentalWarning();
+  /** The meeting details and the recording save together: each form sends whatever was changed. */
+  const saveDetails = async (e: FormEvent, recording: boolean, setBusy: (busy: boolean) => void) => {
+    e.preventDefault();
+    if (!Object.keys(changed).length) {
+      setSaveMsg({ text: 'No changes to save.', isError: false, recording });
+      announce('No changes to save');
+      return;
+    }
+    const payload = { ...changed };
+    if ('media_url' in changed || 'media_type' in changed) {
+      payload.media_url = details.media_url.trim();
+      payload.media_type = payload.media_url ? (details.media_type || 'video') : '';
+      // A confirmation covers one recording, so always say what it is for this one.
+      payload.media_captions_confirmed = details.media_captions_confirmed;
+    }
+    setSaveMsg({ text: '', isError: false });
+    setBusy(true);
+    try {
+      const saved = await api(`/api/agendas/${agendaId}`, { method: 'PATCH', body: JSON.stringify(payload), opened });
+      setAgenda(saved);
+      warnOfRental(saved);
+      markSaved(changed);
+      setSaveMsg({ text: 'Saved.', isError: false, recording });
+      announce('Meeting details saved');
+    } catch (err) {
+      // What a failed request or upload throws is an Error.
+      setSaveMsg({ text: (err as Error).message, isError: true, error: err, recording });
+    } finally {
+      setBusy(false);
+    }
+  };
   const changeCaptions = async (options: { method: string; body?: BodyInit }, done: string) => {
     setSaveMsg({ text: '', isError: false });
     try {
       setAgenda(await api(`/api/agendas/${agendaId}/captions`, options));
       announce(done);
-      setSaveMsg({ text: `${done}.`, isError: false });
+      setSaveMsg({ text: `${done}.`, isError: false, recording: true });
     } catch (err) {
       // What a failed request or upload throws is an Error.
-      setSaveMsg({ text: (err as Error).message, isError: true, error: err });
+      setSaveMsg({ text: (err as Error).message, isError: true, error: err, recording: true });
     }
   };
-  return { details, changed, opened, setDetails, markSaved, saveMsg, setSaveMsg, changeCaptions };
+  return { details, setDetails, saveDetails, saveMsg, setSaveMsg, changeCaptions };
 }

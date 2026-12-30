@@ -29,7 +29,7 @@ Have the agenda you want to fill. You can also create one while accepting a prop
 6. To place a backlog item, choose an agenda in its **Add to Agenda…** list and select **Add**.
 7. Select **Mark Done** when nothing more is needed.
 
-You can also make a follow-up from an agenda item with **Create Todo**. To enter a proposal yourself, select **+ Submit Proposal**; **Back to Proposals** returns you to the list.
+You can also make a follow-up from an agenda item with **Create Todo** in its ⋯ menu. To enter a proposal yourself, select **+ Submit Proposal**; **Back to Proposals** returns you to the list.
 
 ## What happens next
 
@@ -41,14 +41,14 @@ You can also make a follow-up from an agenda item with **Create Todo**. To enter
 
 ## How to undo it
 
-Use **To Backlog** on the agenda item to take it off. A declined or accepted proposal cannot be reopened; the person must submit again. **Delete** on a backlog item cannot be undone.
+Use **Move to Backlog**, in the ⋯ menu of the agenda item, to take it off. A declined or accepted proposal cannot be reopened; the person must submit again. **Delete** on a backlog item cannot be undone.
 
 ## If something goes wrong
 
 - A repeating item's next due date is counted from its last due date, not from the meeting it went to. An item moved back from an agenda keeps its due date.
 - "Submission has already been reviewed": someone else decided on it. Reload the page.
 - A file added to a backlog item is refused: PDF, Word, Excel and PowerPoint files are checked for accessibility, and the message says what to correct. For a damaged file, save a new copy in the program that made it and upload that.
-- The agenda you want is not listed: it is finalized.
+- The agenda you want is not listed: it is published.
 - A file added after you accepted shows **pending approval**: use the **Approve** or **Decline** button that names the file. You can write a reason when you decline it. If the agenda item was removed since, you can only decline the file.
 
 ## Related

@@ -51,7 +51,7 @@ def delete_agenda(conn: Conn, agenda_id: int, user: dict) -> DeletedAgenda:
     if minutes_locked(agenda, user) or (is_final(conn, agenda) and not is_full_admin(user)):
         raise HTTPException(
             status_code=403,
-            detail="Only an administrator can delete a finalized agenda or approved minutes",
+            detail="Only an administrator can delete a published agenda or approved minutes",
         )
     items = queries.agenda_items(conn, agenda_id)
     kept = [item["id"] for item in items if not queries.item_is_elsewhere(conn, agenda_id, item)]

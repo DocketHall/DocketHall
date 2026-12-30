@@ -15,7 +15,7 @@ Open [**Agenda Preferences**](/app/preferences-agenda) to set your boards, stand
 
 ## Build the agenda
 
-1. Open [**Manage Agendas**](/app/agendas) and select **+ New Agenda**.
+1. Open [**Manage Agendas**](/app/agendas) and select **Start Next Meeting**, or **+ New Agenda** for a first meeting.
 2. Enter the meeting name, board and date, then select **Create Agenda**.
 3. On **Build & Items**, add items and attach files. Drag items to reorder them.
 
@@ -27,4 +27,4 @@ See [Publish a meeting agenda](publish-agenda.md).
 
 ## After the meeting
 
-Open the **Minutes** stage to record attendance, motions and votes. The minutes stay marked as a draft until you mark them **Approved**.
+Open the **Minutes** stage to record attendance, motions and votes. The minutes stay marked as a draft until you select **Approve Minutes**.

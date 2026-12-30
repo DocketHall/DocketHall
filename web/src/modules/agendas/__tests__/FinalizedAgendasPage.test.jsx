@@ -24,7 +24,7 @@ import FinalizedAgendasPage from '../FinalizedAgendasPage.jsx';
 const mockApi = vi.fn();
 vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
 
-const CATEGORIES = [{ name: 'In-Progress Agendas', warn_on_leave: false }, { name: 'Finalized Agendas', warn_on_leave: true }];
+const CATEGORIES = [{ name: 'In-Progress Agendas', warn_on_leave: false }, { name: 'Published Agendas', warn_on_leave: true }];
 const agendas = [
   { id: 1, title: 'March Meeting', body: 'City Council', meeting_date: '2020-03-01', meeting_time: '18:00', status: 'In-Progress Agendas', item_count: 1 },
   { id: 2, title: 'April Meeting', body: 'City Council', meeting_date: '2099-04-01', meeting_time: '18:00', status: 'In-Progress Agendas', item_count: 1 },
@@ -54,7 +54,7 @@ describe('finalized agendas', () => {
     routes['GET /api/agendas/council'] = () => { throw new Error('Offline'); };
     render(<FinalizedAgendasPage />);
     expect(await screen.findByText('Offline')).toBeInTheDocument();
-    expect(screen.queryByText(/No finalized agendas/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/No published agendas/)).not.toBeInTheDocument();
   });
 
   it.each([
@@ -68,7 +68,7 @@ describe('finalized agendas', () => {
         <FinalizedAgendasPage me={{ permissions }} onNavigate={vi.fn()} />
       </FeaturesContext.Provider>,
     );
-    await screen.findByText(/No finalized agendas/);
+    await screen.findByText(/No published agendas/);
     expect(screen.queryAllByRole('button', { name: /Propose Agenda Item/ })).toHaveLength(offered ? 1 : 0);
   });
 });

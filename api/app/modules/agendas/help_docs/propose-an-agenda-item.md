@@ -23,10 +23,10 @@ Have a title, and any background and files.
 ## Steps
 
 1. Open [**Propose Agenda Item**](/app/council).
-2. Fill in **Item Title**.
-3. If you like, choose a **Requested Agenda**, which lists the upcoming meetings of every board that takes proposals, or **Requested Meeting Date**, or write a **Timing Note**.
-4. Add a **Recommended Motion**, **Fiscal Impact** and **Description / Background**.
-5. Add files under **Attachments**.
+2. Fill in **Item Title** and say why it matters under **Description / Background**.
+3. If you like, choose a **Requested Agenda**. It lists the upcoming meetings of every board that takes proposals.
+4. Add files under **Attachments**.
+5. If you know more, open **More details** for a **Requested Meeting Date**, **Timing Note**, **Recommended Motion** or **Fiscal Impact**. The clerk can fill these in.
 6. Select **Submit Item**.
 
 ## What happens next

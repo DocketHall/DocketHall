@@ -390,7 +390,7 @@ def generate_public_agenda_pdf(
         if not agenda:
             raise HTTPException(status_code=404, detail="Agenda not found")
         if not is_council_finalized(conn, agenda_id):
-            raise HTTPException(status_code=403, detail="Access restricted to finalized agendas")
+            raise HTTPException(status_code=403, detail="Access restricted to published agendas")
         prefs = load_preferences(conn)
     if not summary and agenda.get("uploaded_packet_key") and (moved := moved_to_archive("agenda_packet", agenda_id)):
         return moved
@@ -409,7 +409,7 @@ def generate_public_minutes_pdf(
         if not agenda:
             raise HTTPException(status_code=404, detail="Agenda not found")
         if not is_council_finalized(conn, agenda_id):
-            raise HTTPException(status_code=403, detail="Access restricted to finalized agendas")
+            raise HTTPException(status_code=403, detail="Access restricted to published agendas")
         if (agenda.get("minutes_status") or "draft") != "approved":
             raise HTTPException(status_code=403, detail="Minutes are not yet approved for public viewing")
         prefs = load_preferences(conn)
@@ -479,7 +479,7 @@ def generate_agenda_pdf(
             raise HTTPException(status_code=404, detail="Agenda not found")
         if not has_permission(user, "agendas.manage") and not is_council_finalized(conn, agenda_id):
             raise HTTPException(
-                status_code=403, detail="Access restricted to finalized agendas"
+                status_code=403, detail="Access restricted to published agendas"
             )
         prefs = load_preferences(conn)
     return _or_please_wait(request, lambda: _build_packet_response(agenda, prefs, agenda_id, summary, download))
@@ -509,7 +509,7 @@ def generate_minutes_pdf(
         if not agenda:
             raise HTTPException(status_code=404, detail="Agenda not found")
         if not has_permission(user, "agendas.manage") and not is_council_finalized(conn, agenda_id):
-            raise HTTPException(status_code=403, detail="Access restricted to finalized agendas")
+            raise HTTPException(status_code=403, detail="Access restricted to published agendas")
         prefs = load_preferences(conn)
     return _build_minutes_response(agenda, prefs, agenda_id, download)
 
@@ -546,7 +546,7 @@ def check_agenda_packet_pdf_compliance(
         if not agenda:
             raise HTTPException(status_code=404, detail="Agenda not found")
         if not has_permission(user, "agendas.manage") and not is_council_finalized(conn, agenda_id):
-            raise HTTPException(status_code=403, detail="Access restricted to finalized agendas")
+            raise HTTPException(status_code=403, detail="Access restricted to published agendas")
         prefs = load_preferences(conn)
     suffix = "Summary" if summary else "Packet"
     note = (
@@ -572,7 +572,7 @@ def check_agenda_minutes_pdf_compliance(
         if not agenda:
             raise HTTPException(status_code=404, detail="Agenda not found")
         if not has_permission(user, "agendas.manage") and not is_council_finalized(conn, agenda_id):
-            raise HTTPException(status_code=403, detail="Access restricted to finalized agendas")
+            raise HTTPException(status_code=403, detail="Access restricted to published agendas")
         prefs = load_preferences(conn)
     def _run():
         minutes = get_or_render_minutes_bytes(agenda, prefs)

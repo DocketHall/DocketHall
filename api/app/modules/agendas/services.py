@@ -51,9 +51,14 @@ def add_item_to_agenda(conn: Conn, agenda_id: int, body: ItemIn, user: dict) -> 
     """Put a new item at the end of its section. Returns its ID."""
     require_agenda_not_finalized(conn, agenda_id)
     require_minutes_editable(conn, agenda_id, user)
+    return insert_new_item(conn, agenda_id, body)
+
+
+def insert_new_item(conn: Conn, agenda_id: int, body: ItemIn, **columns) -> int:
+    """The same, for a caller that has checked that the agenda may be changed."""
     texts = {name: value.strip() for name, value in body.model_dump().items()}
     position = helpers.next_item_position(conn, agenda_id, texts["section"], texts["title"])
-    item_id = queries.insert_item(conn, {"agenda_id": agenda_id, "position": position, **texts})
+    item_id = queries.insert_item(conn, {"agenda_id": agenda_id, "position": position, **texts, **columns})
     helpers.touch_agenda(conn, agenda_id)
     return item_id
 

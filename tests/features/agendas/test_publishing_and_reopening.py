@@ -123,7 +123,7 @@ def test_only_an_administrator_reopens_a_published_agenda(clerk, admin_client, c
     agenda = make_agenda(admin_client, title="June")["id"]
     patch_agenda(admin_client, agenda, status=category)
     patch_agenda(admin_client, agenda, meeting_time="19:15")
-    assert refused(clerk, agenda, status=target) == (403, "Only an administrator can un-finalize a finalized agenda")
+    assert refused(clerk, agenda, status=target) == (403, "Only an administrator can take a published agenda off the website")
     reopened = patch_agenda(admin_client, agenda, status=target, title="June again")
     assert (reopened["status"], reopened["finalized_at"], reopened["amended_at"]) == (target, None, None)
     assert log(agenda)[-1][0] == (f"moved to {target}" if target else f"removed from {category}")
@@ -282,7 +282,7 @@ def test_the_first_reason_for_refusing_is_the_one_given(clerk, admin_client):
         seen.append(refused(clerk, agenda, **everything)[1])
         del everything[field]
     assert seen == [
-        "Only an administrator can un-finalize a finalized agenda",
+        "Only an administrator can take a published agenda off the website",
         "Only an administrator can revert approved minutes",
         "Only an administrator can modify approved minutes",
         "Enter a web address that starts with https:// or http://",

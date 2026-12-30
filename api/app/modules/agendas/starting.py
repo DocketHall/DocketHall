@@ -29,19 +29,19 @@ from .models import AgendaIn
 from .services import loaded_agenda, rental_warning, require_configured_body
 
 # What a template or a copy keeps of each item.
-_ITEM_TEXTS = ("title", "description", "section", "presenter", "recommended_motion", "fiscal_impact")
+ITEM_TEXTS = ("title", "description", "section", "presenter", "recommended_motion", "fiscal_impact")
 
 
-def _first_category(prefs: dict) -> str:
+def first_category(prefs: dict) -> str:
     return prefs["categories"][0]["name"] if prefs.get("categories") else "In-Progress Agendas"
 
 
 def _template_item(item: dict, position: int) -> dict:
-    texts = {name: str(item.get(name, "")).strip() for name in _ITEM_TEXTS}
+    texts = {name: str(item.get(name, "")).strip() for name in ITEM_TEXTS}
     return {**texts, "title": texts["title"] or f"Item {position}", "position": position}
 
 
-def _with_rental_warning(conn: Conn, agenda_id: int, day: date | None, meeting_time: str) -> dict:
+def with_rental_warning(conn: Conn, agenda_id: int, day: date | None, meeting_time: str) -> dict:
     return {**loaded_agenda(conn, agenda_id), "rental_warning": rental_warning(conn, day, meeting_time)}
 
 
@@ -54,7 +54,7 @@ def start_agenda(body: AgendaIn, user: dict) -> dict:
         agenda_id = queries.insert_agenda(conn, {
             "title": title, "body": governing_body, "meeting_date": body.meeting_date,
             "meeting_time": meeting_time,
-            "status": _first_category(prefs), "created_by": user["id"],
+            "status": first_category(prefs), "created_by": user["id"],
         })["id"]
         note = ""
         if body.template_id is not None:
@@ -65,7 +65,7 @@ def start_agenda(body: AgendaIn, user: dict) -> dict:
             for position, item in enumerate(template["items"] or [], start=1):
                 queries.insert_item(conn, {"agenda_id": agenda_id, **_template_item(item, position)})
         log_agenda_event(conn, agenda_id, "created", user["username"], note)
-        return _with_rental_warning(conn, agenda_id, body.meeting_date, meeting_time)
+        return with_rental_warning(conn, agenda_id, body.meeting_date, meeting_time)
 
 
 def clone_agenda(agenda_id: int, user: dict) -> tuple[dict, str]:
@@ -79,14 +79,14 @@ def clone_agenda(agenda_id: int, user: dict) -> tuple[dict, str]:
             raise HTTPException(status_code=404, detail="Agenda not found")
         copy_id = queries.insert_agenda(conn, {
             "title": f"Copy of {source['title']}", "body": source["body"], "meeting_date": source["meeting_date"],
-            "meeting_time": source["meeting_time"], "status": _first_category(load_preferences(conn)),
+            "meeting_time": source["meeting_time"], "status": first_category(load_preferences(conn)),
             "created_by": user["id"],
         })["id"]
         for item in queries.agenda_items(conn, agenda_id):
-            texts = {name: item[name] for name in _ITEM_TEXTS}
+            texts = {name: item[name] for name in ITEM_TEXTS}
             queries.insert_item(conn, {"agenda_id": copy_id, "position": item["position"], **texts})
         log_agenda_event(conn, copy_id, "cloned", user["username"], f"Cloned from agenda #{agenda_id}")
-        copy = _with_rental_warning(conn, copy_id, source["meeting_date"], source["meeting_time"])
+        copy = with_rental_warning(conn, copy_id, source["meeting_date"], source["meeting_time"])
         return {**copy, "files_left": queries.count_files(conn, agenda_id)}, source["title"]
 
 
@@ -95,7 +95,7 @@ def save_as_template(agenda_id: int, name: str) -> dict:
         source = queries.agenda_details(conn, agenda_id)
         if not source:
             raise HTTPException(status_code=404, detail="Agenda not found")
-        items = [{text: item[text] for text in _ITEM_TEXTS} for item in queries.agenda_items(conn, agenda_id)]
+        items = [{text: item[text] for text in ITEM_TEXTS} for item in queries.agenda_items(conn, agenda_id)]
         try:
             template_id = queries.insert_template(
                 conn, name=name, body=source["body"], meeting_time=source["meeting_time"], items=items

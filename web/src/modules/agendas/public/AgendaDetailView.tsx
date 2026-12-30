@@ -93,6 +93,7 @@ interface AgendaItemListProps {
 function AgendaItemList({ agenda: agendaDetail, onJump: jumpToTimestamp }: AgendaItemListProps) {
   return (
     <div>
+      {agendaDetail.cancelled && <p className="box-pad box-warn"><strong>This meeting is cancelled.</strong></p>}
       <h3 className="panel-title">Agenda Items</h3>
       {!(agendaDetail.items || []).length ? (
         <EmptyState>No agenda items listed.</EmptyState>

@@ -19,23 +19,11 @@ import React, { useState } from 'react';
 import { holdFocus } from '../../../core/holdFocus.js';
 
 interface QuickStartCardProps {
-  hasAnyAgenda: boolean;
-  hasTemplate: boolean;
-  hasFinalizedAgenda: boolean;
-  queueOn: boolean;
-  backlogOn: boolean;
-  proposalsOn: boolean;
-  queueLabel: string;
-  setTab: (tab: string) => void;
   onOpenGuide: () => void;
-  onNavigate: (hash: string) => void;
 }
 
-/** The four getting-started steps, until the person dismisses them. */
-export default function QuickStartCard({
-  hasAnyAgenda, hasTemplate, hasFinalizedAgenda, queueOn, backlogOn, proposalsOn, queueLabel,
-  setTab, onOpenGuide, onNavigate,
-}: QuickStartCardProps) {
+/** How an agenda gets from here to the public, for somebody new, until they dismiss it. */
+export default function QuickStartCard({ onOpenGuide }: QuickStartCardProps) {
   const [quickStartDismissed, setQuickStartDismissed] = useState(() => {
     try { return localStorage.getItem('dockethall.agendasQuickStartDismissed') === '1'; } catch { return false; }
   });
@@ -44,12 +32,14 @@ export default function QuickStartCard({
 
   return (
     <div className="card box-info">
-      <div className="between gap-below">
+      <div className="between">
         <div>
-          <strong className="text-link">Getting Started with Agenda Management</strong>
-          <div className="muted small-text">
-            Four quick steps to set up your boards, build packets, and publish to the public.
-          </div>
+          <strong>New here?</strong> Every meeting takes three steps:
+          <ol className="indented-list flush-bottom">
+            <li><strong>Build</strong> the agenda. Nobody outside the office sees it yet.</li>
+            <li><strong>Publish</strong> it before the posting deadline. Subscribers get an email.</li>
+            <li><strong>Write the minutes</strong> after the meeting.</li>
+          </ol>
         </div>
         <div className="actions">
           <button type="button" className="btn sm" onClick={onOpenGuide}>Open Quick Guide</button>
@@ -68,29 +58,6 @@ export default function QuickStartCard({
           </button>
         </div>
       </div>
-      <ol className="indented-list small-text">
-        <li>
-          <strong>Configure Boards, Sections &amp; Notice Window:</strong> Set your governing bodies, default time, and 72-hour posting notice under{' '}
-          <button type="button" className="link-btn" onClick={() => onNavigate('#preferences-agenda')}>Agenda Preferences</button>.
-        </li>
-        <li>
-          {hasAnyAgenda || hasTemplate ? '✓ ' : ''}
-          <strong>Create an Agenda (or Starter Template):</strong> Use the <em>New Agenda</em> form below, then click <strong>Save as Template</strong> so future meetings start pre-populated.
-        </li>
-        <li>
-          <strong>Add Items &amp; Supporting PDFs:</strong> Open an agenda to add items and attach backup files.
-          {queueOn && (
-            <>
-              {' '}Pull {[backlogOn && 'scheduled recurring items', proposalsOn && 'council proposals'].filter(Boolean).join(' and ')} from{' '}
-              <button type="button" className="link-btn" onClick={() => setTab('queue')}>{queueLabel}</button>.
-            </>
-          )}
-        </li>
-        <li>
-          {hasFinalizedAgenda ? '✓ ' : ''}
-          <strong>Finalize to Publish &amp; Record Minutes:</strong> Move the agenda to <strong>Finalized Agendas</strong> to publish packets and alert subscribers, then enter motions and votes in the <strong>Minutes</strong> tab after the meeting.
-        </li>
-      </ol>
     </div>
   );
 }
