@@ -18,41 +18,47 @@
 import React from 'react';
 import PdfComplianceButton from '../../../core/PdfComplianceButton.jsx';
 import AgendaContentsTab from '../AgendaContentsTab.jsx';
+import MoreDetails from '../MoreDetails.jsx';
 import { isAgendaFinalized } from '../backlog/agendaRules.js';
+import PublishCard from './PublishCard.jsx';
 import SchedulePublishing from './SchedulePublishing.jsx';
+import type { ComponentProps } from 'react';
 import type { UserPayload } from '../../../core/types.js';
-import type { Agenda, UpdateAgenda } from '../types.js';
+import type { Agenda, AgendaCategory, UpdateAgenda } from '../types.js';
 
-interface PacketStageProps {
+interface PacketStageProps extends Omit<ComponentProps<typeof PublishCard>, 'packetUrl'> {
   agenda: Agenda;
+  categories: AgendaCategory[];
   me?: UserPayload | null;
   setAgenda: UpdateAgenda;
-  onPublish: () => void;
 }
 
-export default function PacketStage({ agenda, me = null, setAgenda, onPublish }: PacketStageProps) {
+/** Publishing, and the packet as residents will get it. */
+export default function PacketStage({ agenda, categories, me = null, setAgenda, ...publish }: PacketStageProps) {
+  const packet = `/api/agendas/${agenda.id}/packet.pdf`;
+  const final = isAgendaFinalized(agenda, categories);
   return (
     <>
-      <div className="card gap-below">
-        <div className="between">
-          <div>
-            <h2 className="flush-top gap-below-sm">Packet &amp; Publishing</h2>
-            <p className="muted flush small-text">
-              Review the packet order and check PDF accessibility, then publish the agenda.
-              Template-generated documents appear inline in the accessible packet; use Print Full Packet PDF to merge all attached PDFs into one file for printing.
-            </p>
-          </div>
-          <div className="actions">
-            {!isAgendaFinalized(agenda) && <button type="button" className="btn sm primary" onClick={onPublish}>Publish Agenda</button>}
-            <a className="btn sm" href={`/api/agendas/${agenda.id}/packet.pdf?summary=1`} target="_blank" rel="noreferrer">Summary PDF<span className="sr-only"> (opens in new tab)</span></a>
-            <a className="btn sm" href={`/api/agendas/${agenda.id}/packet.pdf`} target="_blank" rel="noreferrer">Full Packet PDF<span className="sr-only"> (opens in new tab)</span></a>
-            <a className="btn sm" href={`/api/agendas/${agenda.id}/packet-print.pdf`} target="_blank" rel="noreferrer">Print Full Packet PDF<span className="sr-only"> (opens in new tab)</span></a>
-            <a className="btn sm" href={`/api/agendas/${agenda.id}/packet.pdf?download=1`} target="_blank" rel="noreferrer">Download Packet<span className="sr-only"> (opens in new tab)</span></a>
-            <PdfComplianceButton me={me} url={`/api/agendas/${agenda.id}/packet.pdf/compliance`} title="Packet PDF" label="Check Accessibility" className="btn sm" />
-          </div>
+      {final ? (
+        <div className="card gap-below">
+          <h2 id="agenda-published" className="flush-top gap-below-sm">Published</h2>
+          <p className="flush-top">Residents can read this agenda on the city&rsquo;s website.</p>
+          <a className="btn" href={packet} target="_blank" rel="noreferrer">Full Packet PDF<span className="sr-only"> (opens in new tab)</span></a>
         </div>
-      </div>
-      {!isAgendaFinalized(agenda) && <SchedulePublishing agenda={agenda} setAgenda={setAgenda} />}
+      ) : <PublishCard {...publish} packetUrl={packet} />}
+      <MoreDetails label="Other versions and checks" className="card gap-below">
+        <div className="actions gap-above-sm">
+          <a className="btn sm" href={`${packet}?summary=1`} target="_blank" rel="noreferrer">Summary PDF<span className="sr-only"> (opens in new tab)</span></a>
+          <a className="btn sm" href={`/api/agendas/${agenda.id}/packet-print.pdf`} target="_blank" rel="noreferrer">Print Full Packet PDF<span className="sr-only"> (opens in new tab)</span></a>
+          <a className="btn sm" href={`${packet}?download=1`} target="_blank" rel="noreferrer">Download Packet<span className="sr-only"> (opens in new tab)</span></a>
+          <PdfComplianceButton me={me} url={`${packet}/compliance`} title="Packet PDF" label="Check Accessibility" className="btn sm" />
+        </div>
+      </MoreDetails>
+      {!final && (
+        <MoreDetails label="Publish later" className="gap-below" open={Boolean(agenda.scheduled_publish_at)}>
+          <SchedulePublishing agenda={agenda} setAgenda={setAgenda} />
+        </MoreDetails>
+      )}
       <AgendaContentsTab agenda={agenda} />
     </>
   );

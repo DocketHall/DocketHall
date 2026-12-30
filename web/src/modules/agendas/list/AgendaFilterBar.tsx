@@ -17,6 +17,7 @@
 
 import React from 'react';
 import FilterChips from '../../../core/FilterChips.jsx';
+import MoreDetails from '../MoreDetails.jsx';
 import type useAgendaFilters from './useAgendaFilters.js';
 import { SEARCH_LENGTH } from '../../../core/searchWords.js';
 
@@ -37,6 +38,9 @@ export default function AgendaFilterBar({ filters }: AgendaFilterBarProps) {
           <label htmlFor="filter-agenda-search">Search</label>
           <input id="filter-agenda-search" maxLength={SEARCH_LENGTH} type="search" placeholder="Filter by title…" value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
+      </div>
+      <MoreDetails label="More filters" className="gap-below">
+      <div className="row gap-above-sm">
         <div className="field field-md">
           <label>Body</label>
           <details
@@ -101,6 +105,7 @@ export default function AgendaFilterBar({ filters }: AgendaFilterBarProps) {
           Clear Filters
         </button>
       </div>
+      </MoreDetails>
       {dateFrom && dateTo && dateFrom > dateTo && (
         <p role="status" className="box-pad box-warn gap-below">
           From Date is after To Date, so no agenda can match. Change one of them.

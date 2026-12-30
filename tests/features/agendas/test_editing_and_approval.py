@@ -464,8 +464,8 @@ def test_agenda_adopt_and_archive_require_target_module_permissions(admin_client
     assert u_res.status_code == 201, u_res.text
     pw = u_res.json()["generated_password"]
 
-    ag = admin_client.post(
-        "/api/agendas",
+    ag = agree(
+        admin_client, "POST", "/api/agendas",
         json={"title": f"Council {suffix}", "body": "City Council", "meeting_date": "2026-10-01"},
     )
     assert ag.status_code == 201, ag.text
@@ -561,8 +561,8 @@ class EditingAndApprovalTests(unittest.TestCase):
 
 
 def test_a_new_item_joins_its_section_instead_of_going_last(admin_client):
-    created = admin_client.post(
-        "/api/agendas", json={"title": "Section order", "body": "City Council", "meeting_date": "2027-01-12"}
+    created = agree(
+        admin_client, "POST", "/api/agendas", json={"title": "Section order", "body": "City Council", "meeting_date": "2027-01-12"}
     )
     assert created.status_code == 201, created.text
     url = f"/api/agendas/{created.json()['id']}/items"

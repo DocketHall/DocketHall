@@ -16,8 +16,8 @@
  */
 
 import React, { useState } from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AgendaMinutesTab from '../AgendaMinutesTab.jsx';
 
 const mockApi = vi.fn();
@@ -92,10 +92,7 @@ describe('drafting, uploading and approving', () => {
     fireEvent.change(screen.getByLabelText(/Attendance \/ Roll Call/i), {
       target: { value: 'Present: Mayor Lee, Member Patel' },
     });
-    fireEvent.change(screen.getByLabelText(/Minutes Approval Status/i), {
-      target: { value: 'approved' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: /Save Attendance & Notes/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Approve Minutes' }));
 
     await waitFor(() => {
       expect(mockApi).toHaveBeenCalledWith('/api/agendas/10', expect.objectContaining({
@@ -270,6 +267,84 @@ describe('votes and unsaved notes', () => {
   const fill = (label, value, scope = screen) => fireEvent.change(scope.getByLabelText(label), { target: { value } });
 
   const press = (title, name, index) => fireEvent.click(within(card(title)).getAllByRole('button', { name })[index]);
+
+  it('fills in the attendance, and gives everyone who was there an aye', async () => {
+    render(<Harness>{(props) => <AgendaMinutesTab {...props} />}</Harness>);
+    fireEvent.click(await screen.findByRole('button', { name: 'Everyone Present' }));
+    expect(screen.getByLabelText(/^Attendance/)).toHaveValue('Present: Lee, Patel, Ruiz. Absent: none.');
+    expect(screen.queryByRole('button', { name: 'Everyone Present' })).not.toBeInTheDocument();
+    fill(/^Attendance/, 'Present: Lee, Patel. Absent: Ruiz.');
+    fireEvent.click(screen.getByRole('button', { name: 'All Ayes: item 1' }));
+    const first = within(card('1. Item 1'));
+    expect(first.getByRole('button', { name: 'Aye: Lee, item 1' })).toHaveAttribute('aria-pressed', 'true');
+    expect(first.getByRole('button', { name: 'Absent: Ruiz, item 1' })).toHaveAttribute('aria-pressed', 'true');
+    expect(first.getByLabelText('Vote Tally')).toHaveValue('2-0 · 1 Absent');
+    expect(first.getByLabelText('Action Taken')).toHaveValue('Passed');
+  });
+
+  describe('saving by itself', () => {
+    beforeEach(() => { vi.useFakeTimers({ shouldAdvanceTime: true }); });
+    afterEach(() => { vi.useRealTimers(); });
+    const show = async () => {
+      render(<Harness>{(props) => <AgendaMinutesTab {...props} />}</Harness>);
+      await screen.findAllByText('Ruiz');
+    };
+    const pause = () => act(() => vi.advanceTimersByTimeAsync(1600));
+
+    it('saves a draft after a pause, but not in the middle of a sentence', async () => {
+      await show();
+      fill(/^Attendance/, 'Present: Lee ');
+      await pause();
+      expect(sent('PATCH')).toEqual([]);
+      fill(/^Attendance/, 'Present: Lee');
+      await pause();
+      expect(sent('PATCH')).toEqual([['/api/agendas/10', { minutes_attendance: 'Present: Lee' }]]);
+      await pause();
+      expect(sent('PATCH')).toHaveLength(1);
+    });
+
+    it('saves an item when the clerk leaves it', async () => {
+      await show();
+      const notes = within(card('1. Item 1')).getByLabelText('Minutes / Discussion Notes');
+      fireEvent.change(notes, { target: { value: 'Talked it over ' } });
+      fireEvent.blur(notes, { relatedTarget: document.body });
+      await waitFor(() => expect(sent('PATCH')).toEqual([['/api/agendas/10/items/1', { minutes_notes: 'Talked it over' }]]));
+    });
+
+    it('does not send again what was refused', async () => {
+      routes['PATCH /api/agendas/10'] = () => { throw new Error('Too long'); };
+      await show();
+      fill(/^Attendance/, 'Present: Lee');
+      await pause();
+      expect(await screen.findByText('Too long')).toBeInTheDocument();
+      await pause();
+      expect(sent('PATCH')).toHaveLength(1);
+    });
+
+    it.each([
+      ['the attendance', 'PATCH /api/agendas/10', () => screen.getByLabelText(/^Attendance/)],
+      ['an item', 'PATCH /api/agendas/10/items/1', () => within(card('1. Item 1')).getByLabelText('Minutes / Discussion Notes')],
+    ])('says that %s was refused, and leaves the clerk where they type', async (_name, address, field) => {
+      routes[address] = () => { throw new Error('Too long'); };
+      await show();
+      field().focus();
+      fireEvent.change(field(), { target: { value: 'Present: Lee' } });
+      await pause();
+      expect(await screen.findByRole('alert')).toHaveTextContent('Too long');
+      await pause();
+      expect(field()).toHaveFocus();
+    });
+
+    it('leaves approved minutes alone until a button is pressed', async () => {
+      agenda.minutes_status = 'approved';
+      await show();
+      fill(/^Attendance/, 'Present: Lee');
+      await pause();
+      expect(sent('PATCH')).toEqual([]);
+      fireEvent.click(screen.getByRole('button', { name: 'Back to Draft' }));
+      await waitFor(() => expect(sent('PATCH')).toEqual([['/api/agendas/10', { minutes_attendance: 'Present: Lee', minutes_status: 'draft' }]]));
+    });
+  });
 
   it('recalculates the outcome with every vote until the clerk types one', async () => {
     render(<Harness>{(props) => <AgendaMinutesTab {...props} />}</Harness>);

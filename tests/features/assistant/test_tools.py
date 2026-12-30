@@ -182,11 +182,7 @@ def test_ai_add_agenda_item_attachment(admin_client):
     admin_client.put("/api/modules/admin/agendas", json={"enabled": True})
     user = admin_client.get("/api/me").json()
 
-    ag_res, _ = ai_assistant.execute_tool(
-        "create_agenda",
-        {"title": "Parks Committee", "body": "Parks Committee", "meeting_date": "2026-12-03", "meeting_time": "6:00 PM"},
-        user,
-    )
+    ag_res = agreed("create_agenda", user, title="Parks Committee", body="Parks Committee", meeting_date="2026-12-03", meeting_time="6:00 PM")
     assert ag_res["ok"] is True, ag_res
     ag_id = ag_res["agenda_id"]
 
@@ -308,11 +304,7 @@ def test_ai_merge_agenda_items(admin_client):
     admin_client.put("/api/modules/admin/agendas", json={"enabled": True})
     user = admin_client.get("/api/me").json()
 
-    ag_res, _ = ai_assistant.execute_tool(
-        "create_agenda",
-        {"title": "Special Meeting", "body": "City Council", "meeting_date": "2026-12-01", "meeting_time": "6:00 PM"},
-        user,
-    )
+    ag_res = agreed("create_agenda", user, title="Special Meeting", body="City Council", meeting_date="2026-12-01", meeting_time="6:00 PM")
     ag_id = ag_res["agenda_id"]
     it1, _ = ai_assistant.execute_tool("add_agenda_item", {"agenda_id": ag_id, "title": "Road Salt"}, user)
     it2, _ = ai_assistant.execute_tool("add_agenda_item", {"agenda_id": ag_id, "title": "Lake Runoff"}, user)
@@ -454,11 +446,7 @@ def test_public_ai_feature_toggle_and_data_isolation(admin_client, anon_client, 
     )
     assert pub_blog["ok"] and priv_blog["ok"]
 
-    draft_ag, _ = ai_assistant.execute_tool(
-        "create_agenda",
-        {"title": "Confidential Draft Agenda", "body": "City Council", "meeting_date": "2026-12-20"},
-        admin_user,
-    )
+    draft_ag = agreed("create_agenda", admin_user, title="Confidential Draft Agenda", body="City Council", meeting_date="2026-12-20")
     assert draft_ag["ok"]
 
     # Public user only sees published notices & blogs, and never sees draft agendas

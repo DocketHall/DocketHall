@@ -21,6 +21,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiCalls, sentBodies, serveApi } from '../../../test/api.js';
 import { browserRejections } from '../../../test/unhandled.js';
 import { ApiError } from '../../../core/api.js';
+import { rowAction } from '../../../test/rowMenu.js';
 import { ToastProvider } from '../../../core/toast.jsx';
 import AgendaDetailPage from '../AgendaDetailPage.jsx';
 
@@ -81,7 +82,7 @@ describe('lifecycle stages', () => {
     expect(onNavigate).toHaveBeenCalledWith('#agendas/10/contents');
 
     rerender(<AgendaDetailPage agendaId={10} tab="contents" onNavigate={onNavigate} />);
-    expect(screen.getByText('Packet & Publishing')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Ready to publish?' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /^Full Packet PDF/i })).toBeInTheDocument();
 
     rerender(<AgendaDetailPage agendaId={10} tab="live" onNavigate={onNavigate} />);
@@ -164,6 +165,7 @@ describe('editing and comments', () => {
   });
 
   it('shows a comment load failure with a retry', async () => {
+    Object.assign(agenda, { status: 'Finalized Agendas', finalized_at: '2098-12-01T00:00:00Z' });
     routes['GET /api/agendas/10/comments'] = () => { throw new Error('Comments offline'); };
     await open();
     const alert = (await screen.findByText('Comments offline')).closest('[role="alert"]');
@@ -176,7 +178,7 @@ describe('editing and comments', () => {
     agenda.meeting_time = 'after the workshop';
     agenda.body = 'Retired Board';
     await open();
-    expect(screen.getByText(/after the workshop/)).toBeInTheDocument();
+    expect(screen.getByText(/Currently .after the workshop/)).toBeInTheDocument();
     fill('Meeting Date (required)', '2099-02-01');
     fireEvent.click(screen.getByRole('button', { name: 'Save Details' }));
     await screen.findByText('Saved.');
@@ -195,7 +197,7 @@ describe('editing and comments', () => {
   it('keeps unsaved details when something else on the agenda is saved', async () => {
     await open();
     fill('Meeting Date (required)', '2099-02-01');
-    fireEvent.change(screen.getAllByLabelText(/^Revision status:/)[0], { target: { value: 'revised' } });
+    fireEvent.click(rowAction('Mark as Revised: Item 1'));
     await waitFor(() => expect(sent('PATCH')).toHaveLength(1));
     expect(screen.getByLabelText('Meeting Date (required)')).toHaveValue('2099-02-01');
   });
@@ -280,16 +282,18 @@ describe('running an agenda from its page', () => {
   const fill = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
   const open = async (tab) => {
     render(<ToastProvider><AgendaDetailPage agendaId={10} tab={tab} onNavigate={onNavigate} /></ToastProvider>);
-    await screen.findByLabelText('Agenda Category');
+    await screen.findByRole('button', { name: 'More Actions' });
   };
   const answer = async (name) => {
     fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   };
-  const more = (name) => {
-    fireEvent.click(button('More Actions'));
-    return within(screen.getByRole('region', { name: 'More agenda actions' })).getByRole('button', { name });
+  const inMenu = (menu, region) => (name) => {
+    fireEvent.click(button(menu));
+    return within(screen.getByRole('region', { name: region })).getByRole('button', { name });
   };
+  const more = inMenu('More Actions', 'More agenda actions');
+  const pdfs = inMenu('PDFs', 'Agenda PDFs');
 
   it('offers the way back and another try when the agenda did not load', async () => {
     routes[PAGE] = new Error('Agenda not found');
@@ -299,7 +303,7 @@ describe('running an agenda from its page', () => {
     expect(onNavigate).toHaveBeenCalledWith('#agendas');
     routes[PAGE] = agenda;
     fireEvent.click(button('Try Again'));
-    expect(await screen.findByLabelText('Agenda Category')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'More Actions' })).toBeInTheDocument();
   });
 
   it('renames the meeting', async () => {
@@ -314,35 +318,177 @@ describe('running an agenda from its page', () => {
     expect(sentBodies(mockApi, 'PATCH', PAGE)).toEqual([{ title: 'Special Meeting' }]);
   });
 
-  describe('category', () => {
+  describe('publishing', () => {
+    const READY = { problems: [], notes: [], post_by: '2090-06-17T22:00:00Z', late: false, notice_hours: 72 };
+    const publish = async () => {
+      await open('contents');
+      await screen.findByText(/Nothing is missing/);
+      fireEvent.click(button('Publish Agenda'));
+    };
+    beforeEach(() => { routes[`${PAGE}/readiness`] = () => READY; });
+
     it('publishes, and leaves the question to the server', async () => {
       acceptChanges();
-      await open();
-      fill('Agenda Category', 'Finalized Agendas');
-      fireEvent.click(button('Save: Agenda Category'));
-      await waitFor(() => expect(screen.getByLabelText('Agenda Category')).toHaveValue('Finalized Agendas'));
+      await publish();
+      expect(await screen.findByRole('heading', { name: 'Published' })).toBeInTheDocument();
       expect(sentBodies(mockApi, 'PATCH', PAGE)).toEqual([{ status: 'Finalized Agendas' }]);
     });
 
-    it('shows why the agenda cannot be published yet', async () => {
-      routes[`PATCH ${PAGE}`] = new ApiError('Add an image description before publishing: item 1 "Map"', 400);
-      await open();
-      fill('Agenda Category', 'Finalized Agendas');
-      fireEvent.click(button('Save: Agenda Category'));
-      expect(await screen.findByRole('alert')).toHaveTextContent('Add an image description before publishing');
-      expect(screen.getByLabelText('Agenda Category')).toHaveValue('In-Progress Agendas');
+    it('takes the focus to what was published, since the button is gone', async () => {
+      acceptChanges();
+      await open('contents');
+      await screen.findByText(/Nothing is missing/);
+      button('Publish Agenda').focus();
+      fireEvent.click(button('Publish Agenda'));
+      await waitFor(() => expect(screen.getByRole('heading', { name: 'Published' })).toHaveFocus());
     });
 
-    it('shows why a finalized agenda was not reopened', async () => {
-      finalize();
-      routes[`PATCH ${PAGE}`] = new ApiError('Only an administrator can un-finalize a finalized agenda', 403);
-      await open();
-      fill('Agenda Category', 'In-Progress Agendas');
-      fireEvent.click(button('Save: Agenda Category'));
-      expect(await screen.findByRole('alert')).toHaveTextContent('Only an administrator can un-finalize');
-      expect(sentBodies(mockApi, 'PATCH', PAGE)).toEqual([{ status: 'In-Progress Agendas' }]);
-      expect(screen.getByLabelText('Agenda Category')).toHaveValue('Finalized Agendas');
+    it('shows why the server refused', async () => {
+      routes[`PATCH ${PAGE}`] = new ApiError('Add an image description before publishing: item 1 "Map"', 400);
+      await publish();
+      expect(await screen.findByRole('alert')).toHaveTextContent('Add an image description before publishing');
+      expect(screen.getByText('Draft')).toBeInTheDocument();
     });
+
+    it('names everything that is missing, and leads to each place', async () => {
+      agenda.items = [{ id: 7, position: 1, title: 'Map', documents: [], minutes_roll_call: [] }];
+      routes[`${PAGE}/readiness`] = { ...READY, problems: [
+        { text: 'Set the meeting date.', fix: 'date', item_id: null },
+        { text: 'Item 1: describe the picture.', fix: 'item', item_id: 7 },
+        { text: 'The video needs captions.', fix: 'recording', item_id: null },
+      ] };
+      await open('contents');
+      expect(await screen.findByText(/3 things to fix before publishing/)).toBeInTheDocument();
+      expect(button('Publish Agenda')).toHaveAttribute('aria-disabled', 'true');
+      fireEvent.click(button('Publish Agenda'));
+      expect(sentBodies(mockApi, 'PATCH', PAGE)).toEqual([]);
+      fireEvent.click(button(/^Set the date/));
+      expect(screen.getByLabelText('Meeting Date (required)')).toHaveFocus();
+      fireEvent.click(button(/^Go to the item/));
+      expect(onNavigate).toHaveBeenLastCalledWith('#agendas/10');
+      fireEvent.click(button(/^Go to the recording/));
+      expect(onNavigate).toHaveBeenLastCalledWith('#agendas/10/minutes');
+    });
+
+    it('goes to the item once its stage is drawn', async () => {
+      agenda.items = [{ id: 7, position: 1, title: 'Map', documents: [], minutes_roll_call: [] }];
+      routes[`${PAGE}/readiness`] = { ...READY, problems: [{ text: 'Item 1: describe the picture.', fix: 'item', item_id: 7 }] };
+      const page = (tab) => <ToastProvider><AgendaDetailPage agendaId={10} tab={tab} onNavigate={onNavigate} /></ToastProvider>;
+      const { rerender } = render(page('contents'));
+      fireEvent.click(await screen.findByRole('button', { name: /^Go to the item/ }));
+      rerender(page('edit'));
+      await waitFor(() => expect(document.getElementById('agenda-item-7')).toHaveFocus());
+    });
+
+    it('shows a checklist that did not load, with another try', async () => {
+      routes[`${PAGE}/readiness`] = new Error('Checklist offline');
+      await open('contents');
+      expect(await screen.findByText('Checklist offline')).toBeInTheDocument();
+      routes[`${PAGE}/readiness`] = READY;
+      fireEvent.click(button('Try Again'));
+      expect(await screen.findByText(/Nothing is missing/)).toBeInTheDocument();
+    });
+  });
+
+  describe('the next step', () => {
+    const item = { id: 7, position: 1, title: 'Map', documents: [], minutes_roll_call: [] };
+    const past = { status: 'Finalized Agendas', finalized_at: '2020-01-01T00:00:00Z', meeting_date: '2020-01-10' };
+    it.each([
+      ['a draft with items', { items: [item] }, 'Next: Check and Publish', '#agendas/10/contents'],
+      ['a meeting that was held', past, 'Next: Write the Minutes', '#agendas/10/minutes'],
+    ])('leads on from %s', async (_, fields, name, to) => {
+      Object.assign(agenda, fields);
+      await open();
+      fireEvent.click(button(name));
+      expect(onNavigate).toHaveBeenCalledWith(to);
+    });
+
+    it.each([
+      ['a draft without items', {}, 'Add the items for this meeting.'],
+      ['a coming meeting', { ...past, meeting_date: '2090-06-20' }, 'Published. There is nothing to do until the meeting.'],
+      ['a cancelled meeting', { ...past, cancelled_at: '2020-01-05T00:00:00Z' }, 'This meeting is cancelled. There is nothing more to do.'],
+      ['approved minutes', { ...past, minutes_status: 'approved' }, 'The minutes are approved. This meeting is finished.'],
+    ])('has no button for %s', async (_, fields, text) => {
+      Object.assign(agenda, fields);
+      await open();
+      expect(screen.getByText(text)).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /^Next: / })).not.toBeInTheDocument();
+    });
+
+    it.each([[false, 'Post by Saturday, 17 Jun 2090'], [true, 'The posting deadline has passed:']])('says when to post (late: %s)', async (late, text) => {
+      routes[`${PAGE}/readiness`] = { problems: [], notes: [], post_by: '2090-06-17T18:00:00Z', late, notice_hours: 72 };
+      await open();
+      expect(await screen.findByText(new RegExp(text))).toBeInTheDocument();
+    });
+  });
+
+  describe('a published meeting', () => {
+    const show = async (me) => {
+      finalize();
+      render(<ToastProvider><AgendaDetailPage agendaId={10} me={me} onNavigate={onNavigate} /></ToastProvider>);
+      await screen.findByRole('button', { name: 'More Actions' });
+    };
+    const admin = { permissions: ['*'] };
+
+    it('is cancelled, and held after all', async () => {
+      routes[`POST ${PAGE}/cancel`] = () => { agenda = { ...agenda, cancelled_at: '2090-06-11T00:00:00Z' }; return agenda; };
+      routes[`POST ${PAGE}/uncancel`] = () => { agenda = { ...agenda, cancelled_at: null }; return agenda; };
+      await show();
+      fireEvent.click(more('Cancel Meeting'));
+      expect(await screen.findByText('Cancelled')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Add a Late Item' })).not.toBeInTheDocument();
+      fireEvent.click(more('Hold the Meeting After All'));
+      expect(await screen.findByText('Published')).toBeInTheDocument();
+    });
+
+    it('is not cancelled once its day has passed', async () => {
+      agenda.meeting_date = '2020-01-10';
+      await show();
+      fireEvent.click(button('More Actions'));
+      expect(screen.queryByRole('button', { name: 'Cancel Meeting' })).not.toBeInTheDocument();
+    });
+
+    it('is taken off the website by an administrator, who hears why not', async () => {
+      routes[`PATCH ${PAGE}`] = new ApiError('Only an administrator can take a published agenda off the website', 403);
+      await show(admin);
+      fireEvent.click(more('Take Off the Website'));
+      expect(await screen.findByRole('alert')).toHaveTextContent('Only an administrator can take');
+      expect(sentBodies(mockApi, 'PATCH', PAGE)).toEqual([{ status: 'In-Progress Agendas' }]);
+    });
+
+    it('is not offered to others for that', async () => {
+      await show({ permissions: ['agendas.manage'] });
+      fireEvent.click(button('More Actions'));
+      expect(screen.queryByRole('button', { name: 'Take Off the Website' })).not.toBeInTheDocument();
+    });
+
+    it('takes a late item', async () => {
+      routes[`POST ${PAGE}/late-items`] = () => {
+        agenda = { ...agenda, items: [{ id: 9, position: 1, title: 'Water main', added_late: true, documents: [], minutes_roll_call: [] }] };
+        return { ...agenda, new_item_id: 9 };
+      };
+      await show();
+      fireEvent.click(button('Add a Late Item'));
+      fill('Item Title (required)', 'Water main');
+      fireEvent.click(button('Add Late Item'));
+      expect(await screen.findByText('Water main')).toBeInTheDocument();
+      expect(sentBodies(mockApi, 'POST', `${PAGE}/late-items`)[0]).toMatchObject({ title: 'Water main' });
+      expect(screen.getByText('Attach a File')).toBeInTheDocument();
+      expect(screen.queryByText('Write a Document Here')).not.toBeInTheDocument();
+    });
+  });
+
+  it('offers a category only when there is more than one to choose from', async () => {
+    acceptChanges();
+    await open();
+    expect(screen.queryByLabelText('Agenda Category')).not.toBeInTheDocument();
+    routes['/api/agendas/preferences'].categories.push({ name: 'In Review', warn_on_leave: false });
+    document.body.replaceChildren();
+    await open();
+    expect([...screen.getByLabelText('Agenda Category').options].map((o) => o.value)).toEqual(['In-Progress Agendas', 'In Review']);
+    fill('Agenda Category', 'In Review');
+    fireEvent.click(button('Save: Agenda Category'));
+    await waitFor(() => expect(sentBodies(mockApi, 'PATCH', PAGE)).toEqual([{ status: 'In Review' }]));
   });
 
   describe('posting record', () => {
@@ -399,7 +545,7 @@ describe('running an agenda from its page', () => {
       await open();
       fireEvent.click(button(name));
       expect(await screen.findByText(done)).toBeInTheDocument();
-      expect(await screen.findByRole('button', { name: `Remove Item: ${title}` })).toBeInTheDocument();
+      expect(await screen.findByRole('button', { name: `More actions for item ${title}` })).toBeInTheDocument();
       expect(sentBodies(mockApi, 'POST', assign(id))).toEqual([{ target_agenda_id: 10, copy }]);
       expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
     });
@@ -435,7 +581,7 @@ describe('running an agenda from its page', () => {
 
   describe('more actions', () => {
     const pick = (label, name) => {
-      fireEvent.click(button('More Actions'));
+      fireEvent.click(button('PDFs'));
       fireEvent.change(screen.getByLabelText(label), { target: { files: [new File(['x'], name)] } });
     };
 
@@ -495,13 +641,13 @@ describe('running an agenda from its page', () => {
       pick(label, 'june.txt');
       expect(await screen.findByText(done)).toBeInTheDocument();
       expect(apiCalls(mockApi, 'POST', `${PAGE}/${path}`)).toHaveLength(1);
-      fireEvent.click(button('More Actions'));
+      fireEvent.click(button('PDFs'));
       expect(await screen.findByRole('button', { name: revert })).toBeInTheDocument();
     });
 
     it('shows that only an administrator may replace the packet of a finalized agenda', async () => {
       finalize();
-      routes[`POST ${PAGE}/packet-pdf`] = new ApiError('Finalized agenda packet PDF can only be replaced by an administrator', 409);
+      routes[`POST ${PAGE}/packet-pdf`] = new ApiError('Published agenda packet PDF can only be replaced by an administrator', 409);
       await open();
       pick('Upload Existing Agenda PDF', 'june.txt');
       expect(await screen.findByRole('alert')).toHaveTextContent('can only be replaced by an administrator');
@@ -514,18 +660,18 @@ describe('running an agenda from its page', () => {
       Object.assign(agenda, fields);
       routes[`DELETE ${PAGE}/${path}`] = new ApiError('Only an administrator can do this', 409);
       await open();
-      fireEvent.click(more(name));
+      fireEvent.click(pdfs(name));
       expect(await screen.findByRole('alert')).toHaveTextContent('Only an administrator can do this');
       expect(screen.queryByText(done)).not.toBeInTheDocument();
       routes[`DELETE ${PAGE}/${path}`] = {};
-      fireEvent.click(more(name));
+      fireEvent.click(pdfs(name));
       expect(await screen.findByText(done)).toBeInTheDocument();
     });
 
     it('keeps the result of a check open while it is read, and the menu under it', async () => {
       routes[`GET ${PAGE}/packet.pdf/compliance`] = { summary: 'Needs human review', page_count: 2, checks: [{ id: 'title', label: 'Document Title', status: 'pass', detail: 'Set' }] };
       await open();
-      const check = more('Check Packet Accessibility: Packet PDF');
+      const check = pdfs('Check Packet Accessibility: Packet PDF');
       fireEvent.click(check);
       const dialog = await screen.findByRole('dialog', { name: 'PDF Accessibility Check' });
       const close = within(dialog).getByRole('button', { name: 'Close' });
@@ -534,7 +680,7 @@ describe('running an agenda from its page', () => {
       expect(screen.getByRole('dialog', { name: 'PDF Accessibility Check' })).toBeInTheDocument();
       fireEvent.click(close);
       expect(screen.queryByRole('dialog')).toBeNull();
-      expect(screen.getByRole('region', { name: 'More agenda actions' })).toBeInTheDocument();
+      expect(screen.getByRole('region', { name: 'Agenda PDFs' })).toBeInTheDocument();
     });
 
     it('closes with Escape and returns to its button', async () => {
@@ -561,10 +707,10 @@ describe('running an agenda from its page', () => {
 
     it('saves a new recording as a video whose captions are not confirmed', async () => {
       acceptChanges();
-      await open();
+      await open('minutes');
       fill('Governing Body (required)', 'Planning Board');
       fill(URL, ' https://example.org/june ');
-      fireEvent.click(button('Save Details'));
+      fireEvent.click(button('Save Recording'));
       expect(await screen.findByText('Saved.')).toBeInTheDocument();
       await waitFor(() => expect(document.getElementById('cd-announcer-polite')).toHaveTextContent('Meeting details saved'));
       expect(sentBodies(mockApi, 'PATCH', PAGE)).toEqual([{
@@ -575,12 +721,12 @@ describe('running an agenda from its page', () => {
     it('withdraws the captions check when the recording changes', async () => {
       Object.assign(agenda, { media_url: 'https://example.org/old', media_type: 'video', media_captions_confirmed: true });
       acceptChanges();
-      await open();
+      await open('minutes');
       expect(confirmed()).toBeChecked();
       fill(URL, 'https://example.org/new');
       expect(confirmed()).not.toBeChecked();
       fireEvent.click(confirmed());
-      fireEvent.click(button('Save Details'));
+      fireEvent.click(button('Save Recording'));
       await screen.findByText('Saved.');
       expect(sentBodies(mockApi, 'PATCH', PAGE)[0]).toMatchObject({ media_url: 'https://example.org/new', media_captions_confirmed: true });
     });
@@ -588,12 +734,12 @@ describe('running an agenda from its page', () => {
     it('asks for a transcript, not captions, for audio', async () => {
       Object.assign(agenda, { media_url: 'https://example.org/june', media_type: 'video' });
       acceptChanges();
-      await open();
+      await open('minutes');
       expect(screen.getByLabelText('Caption file (WebVTT)')).toBeInTheDocument();
       fill('Media Type', 'audio');
       expect(screen.queryByLabelText('Caption file (WebVTT)')).not.toBeInTheDocument();
       fill('Transcript (required to publish)', 'Call to order.');
-      fireEvent.click(button('Save Details'));
+      fireEvent.click(button('Save Recording'));
       await screen.findByText('Saved.');
       expect(sentBodies(mockApi, 'PATCH', PAGE)[0]).toMatchObject({ media_type: 'audio', media_transcript: 'Call to order.' });
     });
@@ -613,7 +759,7 @@ describe('running an agenda from its page', () => {
       Object.assign(agenda, { media_url: 'https://example.org/june.mp4', media_type: 'video' });
       routes[`POST ${PAGE}/captions`] = ({ body }) => { agenda = { ...agenda, media_captions_name: body.get('file').name }; return agenda; };
       routes[`DELETE ${PAGE}/captions`] = () => { agenda = { ...agenda, media_captions_name: '' }; return agenda; };
-      await open();
+      await open('minutes');
       fireEvent.change(screen.getByLabelText('Caption file (WebVTT)'), { target: { files: [new File(['WEBVTT'], 'june.vtt')] } });
       expect(await screen.findByText('Caption file uploaded.')).toBeInTheDocument();
       expect(screen.getByText(/Current file: june\.vtt/)).toBeInTheDocument();
@@ -625,7 +771,7 @@ describe('running an agenda from its page', () => {
     it('shows why a caption file was refused', async () => {
       Object.assign(agenda, { media_url: 'https://example.org/june.mp4', media_type: 'video' });
       routes[`POST ${PAGE}/captions`] = new ApiError('Caption files must be UTF-8 text', 400);
-      await open();
+      await open('minutes');
       fireEvent.change(screen.getByLabelText('Caption file (WebVTT)'), { target: { files: [new File(['x'], 'june.vtt')] } });
       expect(await screen.findByRole('alert')).toHaveTextContent('Caption files must be UTF-8 text');
     });

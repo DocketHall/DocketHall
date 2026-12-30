@@ -24,7 +24,7 @@ const menu = (section_title, sections) => ({
   section_title,
   items: sections.map(([section, label]) => ({ section, label })),
 });
-const STAFF = [['agendas', 'Manage Agendas'], ['agendas/queue', 'Submission Backlog'], ['permits-review', 'Permit Review Queue']];
+const STAFF = [['agendas', 'Manage Agendas'], ['agendas/queue', 'Proposals'], ['permits-review', 'Permit Review Queue']];
 const MEMBER = [['finalized-agendas', 'Finalized Agendas'], ['council', 'Propose Agenda Item'], ['permits-apply', 'Apply for Permit'],
   ['my-permits', 'My Permits'], ['complaints-file', 'File a Complaint'], ['my-complaints', 'My Complaints'],
   ['complaints-log', 'Complaint Log Book'], ['my-account/contractor', 'Contractor Registration']];

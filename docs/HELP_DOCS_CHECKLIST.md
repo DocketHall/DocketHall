@@ -126,7 +126,7 @@ On branch `feat/help-docs-foundation`.
 - [x] "My Proposed Items" → **My Submissions** (`modules/agendas/CouncilPage.jsx`).
 - [x] "Administration → General Preferences" → **General & Branding**.
 - [x] "Integrations" → **Email & Integrations**.
-- [x] "Todos & Backlog" → the menu says **Submission Backlog**. Confirm which screen is meant.
+- [x] "Todos & Backlog" → the menu says **Proposals**. Confirm which screen is meant.
 - [x] "Click **Finalize Agenda**": no control with that name was found. Find how an agenda is finalized and describe that.
 - [x] Check every other menu path, button name and role name in the 7 guides against the running app. (Bold names are checked by test; not every screen was exercised.)
 

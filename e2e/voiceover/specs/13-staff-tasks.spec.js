@@ -97,12 +97,16 @@ test.describe('staff tasks', evidenceFor('4.1.2', '4.1.3'), () => {
     report(missing('4.1.3', await speech.during(press(page, up), FOR_A_MESSAGE), /Road paving moved to position 1 of 2/i));
     await expect(up, 'focus stays with the item that moved').toBeFocused();
 
-    const revision = page.getByRole('combobox', { name: 'Revision status: Road paving' });
-    report(await hearControl(page, speech, revision, /Revision status/i, /Ready/i, /button|menu/i));
+    const more = page.getByRole('button', { name: 'More actions for item Road paving' });
+    report(await hearControl(page, speech, more, /More actions for item Road paving/i, /menu pop.?up button/i));
+    report(missing('4.1.2', await speech.during(press(page, more)), /menu/i));
+    const revised = page.getByRole('menuitem', { name: 'Mark as Revised: Road paving' });
+    report(missing('4.1.3', await speech.during(press(page, revised), FOR_A_MESSAGE), /Road paving: Mark as Revised/i));
 
-    const remove = page.getByRole('button', { name: 'Remove Item: Road paving' });
+    await speech.during(press(page, more));
+    const remove = page.getByRole('menuitem', { name: 'Remove Item: Road paving' });
     report(missing('4.1.2', await speech.during(press(page, remove)), /Delete the item .*Road paving/i, /dialog/i));
-    report(missingTogether('4.1.2', await speech.during(() => page.keyboard.press('Escape')), /Remove Item/i, /button/i));
+    report(missingTogether('4.1.2', await speech.during(() => page.keyboard.press('Escape')), /More actions for item Road paving/i, /button/i));
   });
 
   test('utility billing: a payment that is refused, then recorded', async ({ page, voiceOver, speech, report }) => {

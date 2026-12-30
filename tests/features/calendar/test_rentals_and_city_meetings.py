@@ -248,7 +248,7 @@ def meeting_place(where):
 
 
 def meet(admin, **fields):
-    return ok(admin.post("/api/agendas", json={
+    return ok(agree(admin, "POST", "/api/agendas", json={
         "title": "Regular Meeting", "body": "City Council", "meeting_date": day(), "meeting_time": "6:00 PM", **fields}), 201)
 
 
@@ -272,6 +272,15 @@ def test_a_full_day_request_made_before_the_meeting_cannot_be_approved(admin_cli
     res = approve(admin_client, made)
     assert (res.status_code, res.json()["detail"]) == (
         409, f"Cannot approve: Town Hall is in use for “Regular Meeting” from 6:00 PM to 9:00 PM on {in_words(day())}")
+
+
+def test_a_cancelled_meeting_leaves_the_room_free(admin_client, anon_client, hall):
+    meeting_place("Town Hall")
+    url = f"/api/agendas/{meet(admin_client)['id']}"
+    ok(agree(admin_client, "PATCH", url, reason="Emergency meeting", json={"status": "Finalized Agendas"}))
+    assert ask(anon_client, hall).status_code == 409
+    ok(agree(admin_client, "POST", f"{url}/cancel", reason="No quorum tonight"))
+    ok(ask(anon_client, hall), 201)
 
 
 def test_staff_are_told_when_a_meeting_is_put_over_a_rental(admin_client, anon_client, hall):

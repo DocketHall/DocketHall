@@ -11,7 +11,9 @@ it. The rest of this page says what each part does.
 | `checks.js` | The checks. Each problem names its criterion. |
 | `content.js` | Checks of what a page says and how it looks: contrast, reading order, labels, languages. |
 | `actions.js` | Checks that press, point and type. Nothing they do reaches the server. |
+| `sample.sql`, `samples.js` | Made-up records for those pages, such as a resident's bills and an agenda at each stage. |
 | `tasks.js` | Whole tasks, such as signing in. |
+| `formTasks.js` | Whole tasks with forms in several steps: reserving a spot and publishing an agenda. |
 | `judge.js` | Gathers what only a reader can judge, such as whether a link says where it goes. |
 | `answers.json` | The AI judge's answers. A test run looks them up and asks nobody. |
 | `judging.js` | Puts new words before an AI judge with `web_judge_prompt.md`, and keeps the answers that count. `judges.json` says who judged. |
@@ -38,6 +40,11 @@ CI runs these after each merge into `main` or a `release/*` branch, not on pull 
 issue. To check a branch before merging it, run `gh workflow run ci.yml --ref <branch>`.
 
 A criterion passes only when every page is clean and every fault planted for it was caught. With no evidence it is "Not tested".
+
+### Features that are off in a new city
+
+The checks open only what a new city has turned on. When one of these is turned on by default, add its pages to `states.js`
+and its messages to a VoiceOver spec: Newsletters & Groups, and Personal Access Tokens (MCP).
 
 ## PDFs
 
@@ -103,6 +110,8 @@ the app's service worker can send the real request, which is then saved.
 | `listening.js` | The checks. Each problem names its criterion and says what was heard. |
 | `specs/01-planted-faults.spec.js` | Small pages with one planted fault each, and one page with none. |
 | `specs/10` to `12` | Residents' tasks, the skip link, and controls on public and staff pages. |
+| `specs/13` and `14` | Staff tasks, and the messages of staff forms. |
+| `specs/15` | Reserving a spot, leaving without saving, trying again, confirming with Microsoft 365, and an agenda from start to end. |
 | `results.json` | The last full run. The report reads it. Never edit it by hand. |
 
 - What VoiceOver should say but does not is saved as a problem, and the test fails.

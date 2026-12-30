@@ -54,7 +54,7 @@ def _meeting_item(meeting: PublicMeeting) -> dict:
         "start_time": meeting.meeting_time,
         "location": meeting.location,
         "category": "Public Meeting",
-        "description": "Finalized meeting agenda published on Public Portal.",
+        "description": "Published meeting agenda.",
     }
 
 

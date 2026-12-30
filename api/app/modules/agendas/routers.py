@@ -31,6 +31,10 @@ from .minutes import router as minutes_router
 from .packets import document_router as document_compliance_router, router as packets_router
 from .public_agenda import router as public_agenda_router
 from .preferences import router as preferences_router
+from .cancelling import router as cancelling_router
+from .late_items import router as late_items_router
+from .next_meeting import router as next_meeting_router
+from .readiness import router as readiness_router
 from .routes import router as core_router
 from .submission_documents import router as submission_documents_router
 from .submission_review import router as submission_review_router
@@ -40,6 +44,9 @@ router = APIRouter()
 router.include_router(preferences_router, prefix="/api/agendas", tags=["agendas"])
 router.include_router(backlog_router, prefix="/api/agendas", tags=["agendas"])
 for _part in (council_submissions_router, submission_documents_router, submission_review_router):
+    router.include_router(_part, prefix="/api/agendas", tags=["agendas"])
+# Before the routes with an agenda's number, which would take "next-meeting" for one.
+for _part in (next_meeting_router, readiness_router, late_items_router, cancelling_router):
     router.include_router(_part, prefix="/api/agendas", tags=["agendas"])
 router.include_router(core_router, prefix="/api/agendas", tags=["agendas"])
 router.include_router(items_router, prefix="/api/agendas", tags=["agendas"])

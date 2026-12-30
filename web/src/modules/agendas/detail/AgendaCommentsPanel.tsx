@@ -27,9 +27,11 @@ import type { StaffComment } from '../types.js';
 
 interface AgendaCommentsPanelProps {
   agendaId: number;
+  /** Residents cannot comment on a draft, so there is nothing to say while there is no comment. */
+  draft?: boolean;
 }
 
-export default function AgendaCommentsPanel({ agendaId }: AgendaCommentsPanelProps) {
+export default function AgendaCommentsPanel({ agendaId, draft = false }: AgendaCommentsPanelProps) {
   const [comments, setComments] = useState<StaffComment[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadErr, setLoadErr] = useState('');
@@ -79,6 +81,8 @@ export default function AgendaCommentsPanel({ agendaId }: AgendaCommentsPanelPro
       toast((e as Error).message || 'Delete failed', 'error');
     }
   }
+
+  if (draft && !comments.length && !loadErr) return null;
 
   return (
     <div className="card">

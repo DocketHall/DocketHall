@@ -50,9 +50,9 @@ export default function AgendaQuickGuideModal({ onClose, onNavigate }: AgendaQui
                 <strong>Agenda Preferences</strong>
               )}.
             </li>
-            <li><strong>Build Faster with Templates:</strong> Build one standard meeting structure and click <strong>Save as Template</strong> (or <strong>Clone</strong> a past meeting) so future agendas take seconds.</li>
-            <li><strong>Add Items &amp; Attachments:</strong> Add agenda items, attach PDFs/Office docs/images, or pull scheduled annual items from <strong>Submission Backlog</strong>.</li>
-            <li><strong>Finalize &amp; Publish:</strong> Change the agenda category to <strong>Finalized Agendas</strong> to publish the Summary PDF, Full Packet PDF, and trigger Public Email Alerts. Afterward, items can no longer be added or removed, and a change to an item&rsquo;s wording marks the agenda <strong>Amended</strong>.</li>
+            <li><strong>Build Faster with Templates:</strong> Build one standard meeting structure and click <strong>Save as Template</strong> (or let <strong>New Agenda</strong> bring over the last meeting&rsquo;s items) so future agendas take seconds.</li>
+            <li><strong>Add Items &amp; Attachments:</strong> Add agenda items, attach PDFs/Office docs/images, or pull scheduled annual items from the to-do list under <strong>Proposals</strong>.</li>
+            <li><strong>Publish:</strong> Open <strong>Packet &amp; Publish</strong>, fix what the checklist names and select <strong>Publish Agenda</strong>. Subscribers get an email. Afterward, only a late item can be added, with a reason, and a change to an item&rsquo;s wording marks the agenda <strong>Amended</strong>.</li>
             <li><strong>Record Minutes &amp; Media:</strong> Enter attendance, motions, and votes in the <strong>Meeting &amp; Minutes</strong> tab (drafts carry a red <code>DRAFT</code> watermark until marked <strong>Approved</strong>) and attach a Video/Audio recording link.</li>
           </ul>
         </div>
@@ -60,7 +60,7 @@ export default function AgendaQuickGuideModal({ onClose, onNavigate }: AgendaQui
         <div className="surface box-pad">
           <strong className="text-link">2. Councilmember Workflow</strong>
           <ul className="indented-list small-text">
-            <li><strong>Review Packets:</strong> View finalized <strong>Summary</strong>, <strong>Full Packet</strong>, <strong>Minutes</strong>, and meeting recordings under <strong>Finalized Agendas</strong>.</li>
+            <li><strong>Review Packets:</strong> View published <strong>Summary</strong>, <strong>Full Packet</strong>, <strong>Minutes</strong>, and meeting recordings under <strong>Published Agendas</strong>.</li>
             <li><strong>Propose New Items:</strong> Submit a proposed agenda item (with optional supporting files) for an upcoming meeting; staff can accept it directly onto the target agenda.</li>
           </ul>
         </div>

@@ -160,7 +160,7 @@ describe('changing agenda settings', () => {
 
   it('says that a final category publishes the agenda', async () => {
     await open('structure', 'Save Preferences');
-    expect(screen.getByText(/Moving an agenda into a category marked .Final. finalizes and publishes it/)).toBeInTheDocument();
+    expect(screen.getByText(/Moving an agenda into a category marked .Final. publishes it/)).toBeInTheDocument();
     expect(screen.getByLabelText('Final: Finalized Agendas')).toBeChecked();
   });
 

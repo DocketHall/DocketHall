@@ -5,6 +5,7 @@ Used by scripts/generate_pdf_ua_samples.py and tests/features/documents/test_tag
 from __future__ import annotations
 
 import io
+import json
 import zipfile
 
 from openpyxl import Workbook
@@ -240,6 +241,50 @@ def sample_agenda(finalized: bool = True) -> tuple[dict, dict[str, bytes]]:
         ],
     }
     return agenda, {filename: data for _, filename, _, data in kinds}
+
+
+def agenda_with_inline_documents() -> tuple[dict, dict[str, bytes]]:
+    """An agenda whose PDFs the packet shows as text: two made from templates, and one with an approved web version.
+
+    The packet reads a template's text from the `.source.json` file that is stored beside the PDF.
+    """
+    agenda, _ = sample_agenda()
+    item = agenda["items"][0]
+    sources = {
+        "resolution.pdf": {
+            "doc_kind": "resolution", "doc_number": "2027-01", "number_line": "RESOLUTION NO. 2027-01",
+            "title": "Approving the Lake Street variance",
+            "body": "[center]**RESOLUTION NO. 2027-01**[/center]\n\n[title]Approving the Lake Street variance[/title]\n\n"
+                    "WHEREAS the owner asked for a smaller setback; and\n\nWHEREAS the neighbors were told by mail;\n\n"
+                    "NOW, THEREFORE, BE IT RESOLVED that the variance is approved.",
+        },
+        "ordinance.pdf": {
+            "doc_kind": "ordinance", "doc_number": "2027-02", "number_line": "ORDINANCE NO. 2027-02",
+            "title": "Setbacks on Lake Street",
+            "body": "The City Council ordains:\n\n**Section 1. Setback.**\n\nThe setback on Lake Street is 12 feet.\n\n"
+                    "**Section 2. Effective date.**\n\nThis ordinance takes effect 30 days after it is published.",
+        },
+    }
+    files = {"survey.pdf": tagged_pdf_bytes()}
+    documents = []
+    for filename, source in sources.items():
+        files[filename] = tagged_pdf_bytes()
+        files[f"{filename}.source.json"] = json.dumps(
+            {**source, "signatory_primary": "Mayor", "signatory_secondary": "City Clerk", "attested": "Attested"}
+        ).encode()
+        documents.append({"title": source["title"], "filename": filename})
+    documents.append({
+        "title": "Neighbor survey", "filename": "survey.pdf",
+        "accessible_html": "<h1>Neighbor survey</h1><p>Most neighbors agree.</p><h2>Answers</h2>"
+                           "<table><thead><tr><th scope=\"col\">Answer</th><th scope=\"col\">Neighbors</th></tr></thead>"
+                           "<tbody><tr><th scope=\"row\">For</th><td>9</td></tr><tr><th scope=\"row\">Against</th><td>2</td></tr></tbody></table>",
+    })
+    shared = {"doc_type": "PDF", "alt_text": ""}
+    item["documents"] = [
+        {**shared, "id": n, "position": n, "object_key": doc["filename"], "sha256": str(n), **doc}
+        for n, doc in enumerate(documents, start=1)
+    ]
+    return agenda, files
 
 
 def sample_code_chapters() -> tuple[list[dict], dict[int, str], dict[str, bytes]]:
