@@ -55,7 +55,7 @@ def _get_multi_fernet() -> MultiFernet:
         env_settings.environment.strip().lower() in ("production", "prod")
         or env_settings.managed_hosting
     )
-    allow_dev_key = env_settings.allow_dev_encryption_key or env_settings.civicdesk_test_pg.strip() == "1"
+    allow_dev_key = env_settings.allow_dev_encryption_key or env_settings.dockethall_test_pg.strip() == "1"
     if is_prod or not allow_dev_key:
         raise RuntimeError(
             "No encryption key is set. Set SECRETS_ENCRYPTION_KEY (or SECRETS_ENCRYPTION_KEY_FILE) to a long random value "

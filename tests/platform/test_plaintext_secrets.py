@@ -28,7 +28,7 @@ def warnings(monkeypatch, caplog):
     """Start with none of the secrets set, and return what is logged about them."""
     from app import main
 
-    monkeypatch.delenv("CIVICDESK_TEST_PG", raising=False)
+    monkeypatch.delenv("DOCKETHALL_TEST_PG", raising=False)
     monkeypatch.setenv("MANAGED_HOSTING", "true")
     for name in SECRETS:
         monkeypatch.delenv(name, raising=False)

@@ -42,8 +42,8 @@ ENV VERAPDF_BIN=/opt/verapdf/verapdf JAVA_OPTS="-Xmx512m"
 COPY requirements.txt .
 RUN pip install --no-cache-dir --require-hashes -r requirements.txt
 
-ARG CIVICDESK_COMMIT=unknown
-ENV CIVICDESK_COMMIT=${CIVICDESK_COMMIT}
+ARG DOCKETHALL_COMMIT=unknown
+ENV DOCKETHALL_COMMIT=${DOCKETHALL_COMMIT}
 
 FROM base AS dev
 COPY requirements-dev.txt .

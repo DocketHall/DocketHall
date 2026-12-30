@@ -13,8 +13,8 @@ if [ -d .git ]; then
   . "${ROOT_DIR}/scripts/release-tag.sh"
   fetch_branch_and_release_tags main
   TARGET_REF="refs/remotes/origin/main"
-  # Accept only code signed with the pinned release key; set CIVICDESK_VERIFY_GIT_SIG=false only for unsigned dev branches.
-  if [ "${CIVICDESK_VERIFY_GIT_SIG:-true}" = "true" ]; then
+  # Accept only code signed with the pinned release key; set DOCKETHALL_VERIFY_GIT_SIG=false only for unsigned dev branches.
+  if [ "${DOCKETHALL_VERIFY_GIT_SIG:-true}" = "true" ]; then
     if ! use_installed_release_key; then
       echo "ERROR: The release signing key ${RELEASE_KEY_FINGERPRINT} could not be loaded from the installed version." >&2
       exit 1

@@ -4,7 +4,7 @@
 # time: 2 minutes
 source scripts/wcag-lib.sh
 # The image has the libraries of api/requirements*.txt. Docker does nothing when it is up to date.
-run docker build -q -t civicdesk-api-test:latest --target dev api
+run docker build -q -t dockethall-api-test:latest --target dev api
 if [ -n "$WCAG_DRY_RUN" ]; then
   run scripts/make-pdf-samples.sh "$WCAG_WORK/samples"
   exit 0

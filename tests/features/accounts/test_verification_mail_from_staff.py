@@ -66,6 +66,6 @@ def test_a_link_needs_a_known_person_and_a_known_site_address(person, sent, monk
     admin = sign_in(make_user("admin")["username"])  # the first administrator still has a password that must be changed
     assert _send(admin, {"id": 999999}).status_code == 404
     monkeypatch.delenv("APP_BASE_URL")
-    monkeypatch.setenv("CIVICDESK_TEST_PG", "")  # which lets the test client's own address pass
+    monkeypatch.setenv("DOCKETHALL_TEST_PG", "")  # which lets the test client's own address pass
     assert _send(admin, person).status_code == 400
     assert sent == []

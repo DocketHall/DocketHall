@@ -65,6 +65,6 @@ def _must_change_password(username: str, is_default_password: bool) -> bool:
     somebody else is always replaced.
     """
     may_keep = username == "admin" and (
-        env_settings.allow_default_admin_password or env_settings.civicdesk_test_pg.strip() == "1"
+        env_settings.allow_default_admin_password or env_settings.dockethall_test_pg.strip() == "1"
     )
     return is_default_password and not (may_keep or is_demo_mode())

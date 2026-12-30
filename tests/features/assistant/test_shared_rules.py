@@ -232,4 +232,4 @@ def test_interrupted_upgrade_can_be_started_again(tmp_path, monkeypatch):
     os.utime(status, (old, old))
     state = updates._read_upgrade_state()[1]
     assert state["state"] == "failed"
-    assert "/var/log/civicdesk/upgrade.log" in state["message"]
+    assert "/var/log/dockethall/upgrade.log" in state["message"]

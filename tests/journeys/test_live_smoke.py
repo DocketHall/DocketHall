@@ -23,14 +23,14 @@ import os
 import unittest
 import urllib.request
 
-BASE = os.environ.get("CIVICDESK_LIVE_URL", "").strip().rstrip("/")
+BASE = os.environ.get("DOCKETHALL_LIVE_URL", "").strip().rstrip("/")
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None
 
 
-@unittest.skipUnless(BASE, "CIVICDESK_LIVE_URL is not set")
+@unittest.skipUnless(BASE, "DOCKETHALL_LIVE_URL is not set")
 class LiveSmokeTests(unittest.TestCase):
     def _get(self, path):
         with urllib.request.urlopen(BASE + path, timeout=15) as r:

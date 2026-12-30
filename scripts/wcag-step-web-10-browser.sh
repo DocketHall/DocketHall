@@ -13,7 +13,7 @@ cd e2e
 run npx playwright install chromium
 status=0
 # One more try for a page that was slow, as in CI
-run env "CIVICDESK_LIVE_URL=http://localhost:$WCAG_PORT" "A11Y_EVIDENCE_DIR=$results" "A11Y_ANSWERS=$WCAG_WORK/answers-to-use.json" \
+run env "DOCKETHALL_LIVE_URL=http://localhost:$WCAG_PORT" "A11Y_EVIDENCE_DIR=$results" "A11Y_ANSWERS=$WCAG_WORK/answers-to-use.json" \
   npx playwright test --project wcag --workers 4 --retries 1 --reporter list || status=$?
 cd ..
 if [ "$status" -ne 0 ]; then

@@ -91,8 +91,8 @@ class DeploymentTests(unittest.TestCase):
 
         upgrade = (ROOT / "scripts" / "upgrade.sh").read_text(encoding="utf-8")
         self.assertIn('rm -rf -- "$REQUEST_FILE"', upgrade)
-        self.assertIn("/var/log/civicdesk", upgrade)
-        self.assertIn("CIVICDESK_VERIFY_GIT_SIG", upgrade)
+        self.assertIn("/var/log/dockethall", upgrade)
+        self.assertIn("DOCKETHALL_VERIFY_GIT_SIG", upgrade)
 
         backup = (ROOT / "scripts" / "backup-offsite.sh").read_text(encoding="utf-8")
         self.assertIn("umask 077", backup)
@@ -110,7 +110,7 @@ class DeploymentTests(unittest.TestCase):
         self.assertIn("networks: [frontend]", stack)
         self.assertIn("networks: [frontend, backend]", stack)
         self.assertIn("networks: [backend]", stack)
-        self.assertNotIn("networks: [civicdesk]", stack)
+        self.assertNotIn("networks: [dockethall]", stack)
         self.assertNotIn("-s3.ip.bind", stack)
         self.assertNotIn("-filer.ip.bind", stack)
         self.assertNotIn("-master.ip.bind", stack)
@@ -159,12 +159,12 @@ class DeploymentTests(unittest.TestCase):
         deploy = (ROOT / "scripts" / "deploy.sh").read_text(encoding="utf-8")
         install = (ROOT / "scripts" / "install-vps.sh").read_text(encoding="utf-8")
 
-        self.assertIn('CIVICDESK_UPGRADE_COMMIT="$FULL_COMMIT"', upgrade)
-        self.assertIn('normalize_sha_tag "$CIVICDESK_UPGRADE_COMMIT"', deploy)
+        self.assertIn('DOCKETHALL_UPGRADE_COMMIT="$FULL_COMMIT"', upgrade)
+        self.assertIn('normalize_sha_tag "$DOCKETHALL_UPGRADE_COMMIT"', deploy)
         self.assertIn('echo "sha-${raw}"', deploy)
-        self.assertIn("CIVICDESK_VERIFY_IMAGE_SIG", deploy)
+        self.assertIn("DOCKETHALL_VERIFY_IMAGE_SIG", deploy)
         self.assertIn("verify_image ", deploy)
-        self.assertNotIn('CIVICDESK_TAG "${CIVICDESK_TAG:-latest}"', install)
+        self.assertNotIn('DOCKETHALL_TAG "${DOCKETHALL_TAG:-latest}"', install)
 
     def test_deploy_removes_unpinned_node20_root_fallback(self) -> None:
         deploy = (ROOT / "scripts" / "deploy.sh").read_text(encoding="utf-8")
@@ -238,7 +238,7 @@ class DeploymentTests(unittest.TestCase):
         self.assertIn("SECRETS_ENCRYPTION_KEY_FILE:", src)
         self.assertIn("/run/secrets/secrets_encryption_key", src)
         self.assertIn("- secrets_encryption_key", src)
-        self.assertIn("name: ${CIVICDESK_SECRET_PREFIX:-}secrets_encryption_key", src)
+        self.assertIn("name: ${DOCKETHALL_SECRET_PREFIX:-}secrets_encryption_key", src)
 
     def test_nginx_rate_limits_cover_public_payment_checkout_and_verify(self):
         src = _read("web/nginx_rate_limits.conf")
@@ -286,13 +286,13 @@ class DeploymentTests(unittest.TestCase):
         self.assertIn("dockethall-firewall.service", install)
         self.assertIn("DOCKER-USER", install)
         self.assertIn("WARNING: DOMAIN is not set", install)
-        self.assertIn("/etc/civicdesk/gnupg", install)
-        self.assertIn("CIVICDESK_VERIFY_GIT_SIG", install)
+        self.assertIn("/etc/dockethall/gnupg", install)
+        self.assertIn("DOCKETHALL_VERIFY_GIT_SIG", install)
 
         upgrade = (ROOT / "scripts" / "upgrade.sh").read_text(encoding="utf-8")
         self.assertIn("use_installed_release_key", upgrade)
         release_tag = (ROOT / "scripts" / "release-tag.sh").read_text(encoding="utf-8")
-        self.assertIn("${RELEASE_GNUPGHOME:-/etc/civicdesk/gnupg}", release_tag)
+        self.assertIn("${RELEASE_GNUPGHOME:-/etc/dockethall/gnupg}", release_tag)
 
     def test_seaweedfs_requires_s3_auth_and_loopback_filer(self) -> None:
         stack = (ROOT / "docker-stack.yml").read_text(encoding="utf-8")
@@ -315,8 +315,8 @@ class DeploymentTests(unittest.TestCase):
         self.assertIn("umask 077", installer)
         self.assertIn("install -m 600 /dev/null", installer)
         self.assertIn("printf '%s=%q\\n'", installer)
-        self.assertIn("write_env_file /etc/civicdesk/upgrade.env", installer)
-        self.assertIn("write_env_file /etc/civicdesk/backup.env", installer)
+        self.assertIn("write_env_file /etc/dockethall/upgrade.env", installer)
+        self.assertIn("write_env_file /etc/dockethall/backup.env", installer)
 
         deploy = (ROOT / "scripts" / "deploy.sh").read_text(encoding="utf-8")
         self.assertNotIn("echo \"    initial 'admin' password (save this): ${GENERATED_ADMIN_PW}\"", deploy)
@@ -375,10 +375,10 @@ class DeploymentTests(unittest.TestCase):
 
         install_vps = (ROOT / "scripts" / "install-vps.sh").read_text(encoding="utf-8")
         self.assertIn("^/[A-Za-z0-9._/-]+$", install_vps)
-        self.assertIn('"$CIVICDESK_PORT" -lt 1024', install_vps)
+        self.assertIn('"$DOCKETHALL_PORT" -lt 1024', install_vps)
         self.assertIn("--proto '=https' --tlsv1.2", install_vps)
-        self.assertIn('CIVICDESK_PULL_ONLY:-true', install_vps)
-        self.assertNotIn(":${CIVICDESK_PORT}", install_vps.splitlines()[-2])
+        self.assertIn('DOCKETHALL_PULL_ONLY:-true', install_vps)
+        self.assertNotIn(":${DOCKETHALL_PORT}", install_vps.splitlines()[-2])
 
     def test_c5_nginx_trusted_proxies_script_validation(self) -> None:
         script = ROOT / "web" / "05-trusted-proxies.sh"
@@ -561,7 +561,7 @@ class Deployment3Tests(unittest.TestCase):
     ) -> tuple[int, str, str, dict[str, str]]:
         """Execute the S3 secret provisioning block of deploy.sh against a stubbed docker CLI."""
         deploy_text = (ROOT / "scripts" / "deploy.sh").read_text(encoding="utf-8")
-        start = deploy_text.index('S3_ACCESS_SECRET="${CIVICDESK_SECRET_PREFIX}s3_access_key"')
+        start = deploy_text.index('S3_ACCESS_SECRET="${DOCKETHALL_SECRET_PREFIX}s3_access_key"')
         end = deploy_text.index("# 3. Images")
         s3_snippet = deploy_text[start:end]
 
@@ -573,7 +573,7 @@ class Deployment3Tests(unittest.TestCase):
 
             harness = (
                 "set -euo pipefail\n"
-                'CIVICDESK_SECRET_PREFIX=""\n'
+                'DOCKETHALL_SECRET_PREFIX=""\n'
                 "rand() { echo 'RandomKey1234567890123456789012'; }\n"
                 "docker() {\n"
                 '  if [ "$1" = "secret" ] && [ "$2" = "inspect" ]; then\n'

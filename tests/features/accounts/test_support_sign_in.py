@@ -30,7 +30,7 @@ SECRET = base64.b32encode(b"a-support-secret-key").decode()
 @pytest.fixture()
 def managed(api_client, support_account, monkeypatch):
     """Managed hosting as it runs for real, without what the test settings relax."""
-    monkeypatch.delenv("CIVICDESK_TEST_PG", raising=False)
+    monkeypatch.delenv("DOCKETHALL_TEST_PG", raising=False)
     monkeypatch.setenv("SESSION_SECRET", "a-session-secret-of-enough-length")
     monkeypatch.setenv("RATE_LIMIT_ENABLED", "false")
     return support_account

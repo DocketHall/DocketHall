@@ -28,7 +28,7 @@ from . import zip_reading
 from .tables import _ACCOUNT_TABLES, _CORE_TABLES, _OPTIONAL_CORE_TABLES, BACKUP_FORMAT
 
 
-_EARLIER_BACKUP_FORMATS = {"dockethall-backup-v1", "civicdesk-backup-v1"}
+_EARLIER_BACKUP_FORMATS = {"dockethall-backup-v1"}
 
 
 def read_manifest(zf: zipfile.ZipFile) -> tuple[dict, set[str], int]:

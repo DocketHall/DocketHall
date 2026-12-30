@@ -37,13 +37,13 @@ from .auth.config import require_not_demo_mode
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/system", tags=["system"])
 
-UPGRADE_DIR = env_settings.civicdesk_upgrade_dir
-GITHUB_REPO = env_settings.civicdesk_github_repo.strip()
+UPGRADE_DIR = env_settings.dockethall_upgrade_dir
+GITHUB_REPO = env_settings.dockethall_github_repo.strip()
 _GITHUB_REPO_RE = re.compile(r"^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$")
 
 
 def _current_commit() -> str:
-    raw = env_settings.civicdesk_commit.strip()
+    raw = env_settings.dockethall_commit.strip()
     return raw[:7] if raw and raw != "unknown" else "unknown"
 
 
@@ -71,7 +71,7 @@ def _read_upgrade_state() -> tuple[bool, dict]:
             status_data = {
                 **status_data,
                 "state": "failed",
-                "message": "The last upgrade stopped before it finished. Check /var/log/civicdesk/upgrade.log on the server, then try again.",
+                "message": "The last upgrade stopped before it finished. Check /var/log/dockethall/upgrade.log on the server, then try again.",
                 "interrupted": True,
             }
     except Exception:

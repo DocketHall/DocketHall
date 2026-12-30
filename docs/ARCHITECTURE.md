@@ -4,7 +4,7 @@ How DocketHall is put together and where new code goes. Paths are from the repos
 
 ## Names
 
-The product is DocketHall. `civicdesk` is its old name and is still used in settings: environment variables such as `CIVICDESK_PORT`, folders such as `/etc/civicdesk` and `/opt/civicdesk`, the Docker stack and image names, and the default database name and user. Installed cities depend on these. Do not rename one without a plan that keeps existing installs working.
+The product is DocketHall, and `dockethall` is its name in settings: environment variables such as `DOCKETHALL_PORT`, folders such as `/etc/dockethall` and `/opt/dockethall`, the Docker stack and image names, and the default database name and user. Installed cities depend on these. Do not rename one without a plan that keeps existing installs working.
 
 ## Parts
 

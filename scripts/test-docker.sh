@@ -12,8 +12,8 @@ cleanup() {
 trap cleanup EXIT
 
 cd "$ROOT"
-docker build -q -t civicdesk-api-test:latest --target dev api >/dev/null
-API_IMAGE=civicdesk-api-test:latest
+docker build -q -t dockethall-api-test:latest --target dev api >/dev/null
+API_IMAGE=dockethall-api-test:latest
 PG_IMAGE=postgres:16-alpine
 CLOCK=()
 # TEST_DAYS_AHEAD=400 runs the tests as they will run in 400 days, to find dates that stop working.
@@ -30,15 +30,15 @@ fi
 docker rm -f "$PG_NAME" >/dev/null 2>&1 || true
 docker network create "$NET_NAME" >/dev/null 2>&1 || true
 docker run -d --rm --name "$PG_NAME" --network "$NET_NAME" \
-  -e POSTGRES_DB=civicdesk_test \
-  -e POSTGRES_USER=civicdesk \
+  -e POSTGRES_DB=dockethall_test \
+  -e POSTGRES_USER=dockethall \
   -e POSTGRES_PASSWORD=testpassword \
   ${CLOCK[@]+"${CLOCK[@]}"} \
   "$PG_IMAGE" -c max_locks_per_transaction=256 >/dev/null  # each test city takes thousands of locks to make or drop
 
 pg_ready=0
 for _ in $(seq 1 20); do
-  if docker exec "$PG_NAME" pg_isready -h 127.0.0.1 -U civicdesk -d civicdesk_test >/dev/null 2>&1; then
+  if docker exec "$PG_NAME" pg_isready -h 127.0.0.1 -U dockethall -d dockethall_test >/dev/null 2>&1; then
     pg_ready=1
     break
   fi
@@ -61,11 +61,11 @@ fi
 
 docker run --rm --user root --network "$NET_NAME" \
   -v "$ROOT:/workspace" -w /workspace \
-  -e CIVICDESK_TEST_PG=1 \
+  -e DOCKETHALL_TEST_PG=1 \
   -e POSTGRES_HOST="$PG_NAME" \
   -e POSTGRES_PORT=5432 \
-  -e POSTGRES_DB=civicdesk_test \
-  -e POSTGRES_USER=civicdesk \
+  -e POSTGRES_DB=dockethall_test \
+  -e POSTGRES_USER=dockethall \
   -e POSTGRES_PASSWORD=testpassword \
   ${CLOCK[@]+"${CLOCK[@]}"} \
   "$API_IMAGE" \

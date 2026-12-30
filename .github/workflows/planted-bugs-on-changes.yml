@@ -67,8 +67,8 @@ jobs:
       postgres:
         image: mirror.gcr.io/library/postgres:16-alpine@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
         env:
-          POSTGRES_DB: civicdesk_test
-          POSTGRES_USER: civicdesk
+          POSTGRES_DB: dockethall_test
+          POSTGRES_USER: dockethall
           POSTGRES_PASSWORD: testpassword
         ports:
           - 5432:5432
@@ -94,16 +94,16 @@ jobs:
         env:
           SERVER: ${{ job.services.postgres.id }}
         run: |
-          docker exec "$SERVER" psql -U civicdesk -d civicdesk_test -c "ALTER SYSTEM SET max_locks_per_transaction = 256"
+          docker exec "$SERVER" psql -U dockethall -d dockethall_test -c "ALTER SYSTEM SET max_locks_per_transaction = 256"
           docker restart "$SERVER"
-          timeout 60 sh -c 'until docker exec "$SERVER" pg_isready -h 127.0.0.1 -U civicdesk -d civicdesk_test; do sleep 1; done'
+          timeout 60 sh -c 'until docker exec "$SERVER" pg_isready -h 127.0.0.1 -U dockethall -d dockethall_test; do sleep 1; done'
       - name: Run this job's share of the tests on the unchanged app, noting which lines each runs
         env:
-          CIVICDESK_TEST_PG: "1"
+          DOCKETHALL_TEST_PG: "1"
           POSTGRES_HOST: localhost
           POSTGRES_PORT: "5432"
-          POSTGRES_DB: civicdesk_test
-          POSTGRES_USER: civicdesk
+          POSTGRES_DB: dockethall_test
+          POSTGRES_USER: dockethall
           POSTGRES_PASSWORD: testpassword
           TEST_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
           SHARD: ${{ matrix.shard }}
@@ -124,8 +124,8 @@ jobs:
       postgres:
         image: mirror.gcr.io/library/postgres:16-alpine@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
         env:
-          POSTGRES_DB: civicdesk_test
-          POSTGRES_USER: civicdesk
+          POSTGRES_DB: dockethall_test
+          POSTGRES_USER: dockethall
           POSTGRES_PASSWORD: testpassword
         ports:
           - 5432:5432
@@ -150,9 +150,9 @@ jobs:
         env:
           SERVER: ${{ job.services.postgres.id }}
         run: |
-          docker exec "$SERVER" psql -U civicdesk -d civicdesk_test -c "ALTER SYSTEM SET max_locks_per_transaction = 256"
+          docker exec "$SERVER" psql -U dockethall -d dockethall_test -c "ALTER SYSTEM SET max_locks_per_transaction = 256"
           docker restart "$SERVER"
-          timeout 60 sh -c 'until docker exec "$SERVER" pg_isready -h 127.0.0.1 -U civicdesk -d civicdesk_test; do sleep 1; done'
+          timeout 60 sh -c 'until docker exec "$SERVER" pg_isready -h 127.0.0.1 -U dockethall -d dockethall_test; do sleep 1; done'
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: measured-*
@@ -160,11 +160,11 @@ jobs:
           merge-multiple: true
       - name: Plant the bugs, and fail if one gets past where that stops a merge
         env:
-          CIVICDESK_TEST_PG: "1"
+          DOCKETHALL_TEST_PG: "1"
           POSTGRES_HOST: localhost
           POSTGRES_PORT: "5432"
-          POSTGRES_DB: civicdesk_test
-          POSTGRES_USER: civicdesk
+          POSTGRES_DB: dockethall_test
+          POSTGRES_USER: dockethall
           POSTGRES_PASSWORD: testpassword
         # Starts no bug after 20 minutes. The summary lists what was not tried, which does not fail the check.
         run: python scripts/plant_bugs.py --changed-since HEAD^1 --measured measured --processes 4 --minutes 20

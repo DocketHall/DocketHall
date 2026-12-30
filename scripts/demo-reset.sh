@@ -30,7 +30,7 @@ update_checkout() {
     echo "WARNING: git fetch failed; continuing with existing code" >&2
     return 0
   fi
-  if [ "${CIVICDESK_VERIFY_GIT_SIG:-true}" = "true" ]; then
+  if [ "${DOCKETHALL_VERIFY_GIT_SIG:-true}" = "true" ]; then
     if ! use_installed_release_key; then
       echo "WARNING: the release signing key could not be loaded from the installed version; continuing with existing code" >&2
       return 0
@@ -67,9 +67,9 @@ docker compose -f docker-compose.demo.yml stop api
 
 echo "==> Restoring Postgres snapshot..."
 docker compose -f docker-compose.demo.yml exec -T db \
-  psql -U civicdesk -d civicdesk -v ON_ERROR_STOP=1 -c "DROP SCHEMA public CASCADE; CREATE SCHEMA public;" >/dev/null
+  psql -U dockethall -d dockethall -v ON_ERROR_STOP=1 -c "DROP SCHEMA public CASCADE; CREATE SCHEMA public;" >/dev/null
 docker compose -f docker-compose.demo.yml exec -T db \
-  psql -U civicdesk -d civicdesk -v ON_ERROR_STOP=1 < "$SNAP_DIR/demo_seed.sql" >/dev/null
+  psql -U dockethall -d dockethall -v ON_ERROR_STOP=1 < "$SNAP_DIR/demo_seed.sql" >/dev/null
 
 echo "==> Restoring local uploads snapshot..."
 docker compose -f docker-compose.demo.yml run -T --rm --no-deps --entrypoint sh api -c \

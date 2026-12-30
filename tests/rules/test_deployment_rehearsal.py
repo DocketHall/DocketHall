@@ -58,9 +58,9 @@ def test_every_script_that_the_guides_run_can_be_run():
 
 def test_the_installer_refuses_a_processor_without_images(tmp_path):
     installer = (SCRIPTS / "install-vps.sh").read_text(encoding="utf-8")
-    check = 'if [ "$CIVICDESK_REGISTRY" = "ghcr.io' + installer.split('if [ "$CIVICDESK_REGISTRY" = "ghcr.io', 1)[1].split("\nfi\n", 1)[0] + "\nfi\n"
-    settings = {"CIVICDESK_REGISTRY": "ghcr.io/dockethall/", "CIVICDESK_PULL_ONLY": "true"}
-    for machine, changed, code in (("x86_64", {}, 0), ("aarch64", {}, 1), ("aarch64", {"CIVICDESK_PULL_ONLY": "false"}, 0)):
+    check = 'if [ "$DOCKETHALL_REGISTRY" = "ghcr.io' + installer.split('if [ "$DOCKETHALL_REGISTRY" = "ghcr.io', 1)[1].split("\nfi\n", 1)[0] + "\nfi\n"
+    settings = {"DOCKETHALL_REGISTRY": "ghcr.io/dockethall/", "DOCKETHALL_PULL_ONLY": "true"}
+    for machine, changed, code in (("x86_64", {}, 0), ("aarch64", {}, 1), ("aarch64", {"DOCKETHALL_PULL_ONLY": "false"}, 0)):
         stub(tmp_path / "bin", "uname", f"echo {machine}")
         assert run(tmp_path / "bin", ["bash", "-c", check], **settings | changed).returncode == code, (machine, changed)
 
@@ -104,7 +104,7 @@ case "$*" in
   "service rollback"*) echo "$svc" >> "{tmp_path}/calls"; {rollback} ;;
   "service ls"*) echo "s_api 1/1"; echo "s_web 1/1" ;;
 esac""")
-    return run(tmp_path / "bin", ["bash", "-c", step + "FULL_COMMIT=new; put_back s"], CIVICDESK_UPGRADE_TIMEOUT="0", CIVICDESK_UPGRADE_POLL_SECONDS="0")
+    return run(tmp_path / "bin", ["bash", "-c", step + "FULL_COMMIT=new; put_back s"], DOCKETHALL_UPGRADE_TIMEOUT="0", DOCKETHALL_UPGRADE_POLL_SECONDS="0")
 
 
 def test_the_web_goes_back_with_the_api(tmp_path):
@@ -133,7 +133,7 @@ esac""")
     stub(tmp_path / "bin", "restic", f'echo "$*" >> "{tmp_path}/calls"')
     proc = run(tmp_path / "bin", ["bash", tmp_path / "backup-offsite.sh"], RESTIC_REPOSITORY="r", RESTIC_PASSWORD="p")
     assert proc.returncode == 0, proc.stderr
-    assert "forget --tag civicdesk --keep-daily 14 --keep-within 7d --prune" in calls(tmp_path)
+    assert "forget --tag dockethall --keep-daily 14 --keep-within 7d --prune" in calls(tmp_path)
 
 
 def test_storage_does_not_reserve_space_it_does_not_use():
@@ -144,7 +144,7 @@ def test_storage_does_not_reserve_space_it_does_not_use():
 def test_the_health_check_asks_for_the_database_and_calls_only_when_all_is_well(tmp_path, ready, code, pinged):
     stub(tmp_path / "bin", "docker", f"""
 case "$1 $2" in
-  "service ls") for s in api web db; do echo "civicdesk_$s 1/1"; sleep 0.1; done ;;  # a reader that stops early would end the script
+  "service ls") for s in api web db; do echo "dockethall_$s 1/1"; sleep 0.1; done ;;  # a reader that stops early would end the script
   "ps -q") echo cid ;;
   "exec cid") {ready} ;;
 esac""")
@@ -177,7 +177,7 @@ def restore(
     """Run the script in a copy of the scripts folder, with a Docker that writes down what it is told and refuses what "fails" names."""
     folder = tmp_path / "scripts"
     folder.mkdir(exist_ok=True)
-    text = (SCRIPTS / "restore-server.sh").read_text(encoding="utf-8").replace("/etc/civicdesk", str(tmp_path / "etc"))
+    text = (SCRIPTS / "restore-server.sh").read_text(encoding="utf-8").replace("/etc/dockethall", str(tmp_path / "etc"))
     (folder / "restore-server.sh").write_text(text, encoding="utf-8")
     (folder / "document-storage.sh").write_text((SCRIPTS / "document-storage.sh").read_text(encoding="utf-8"), encoding="utf-8")
     (tmp_path / "etc").mkdir(exist_ok=True)
@@ -199,7 +199,7 @@ esac""")
 
 
 def replaced(tmp_path: Path) -> bool:
-    return any(done in calls(tmp_path) for done in ("scale", "secret rm", "EXISTS civicdesk WITH", "RENAME", "deploy"))
+    return any(done in calls(tmp_path) for done in ("scale", "secret rm", "EXISTS dockethall WITH", "RENAME", "deploy"))
 
 
 def test_a_restore_sets_the_old_key_and_the_owner_of_the_files(tmp_path):
@@ -208,7 +208,7 @@ def test_a_restore_sets_the_old_key_and_the_owner_of_the_files(tmp_path):
     assert proc.returncode == 0, proc.stderr
     done = calls(tmp_path)
     order = [done.index(step) for step in (
-        "pg_restore", "service scale", "secret rm secrets_encryption_key", "key the-old-key", "RENAME TO civicdesk", "chown -R 10001:", "deploy local",
+        "pg_restore", "service scale", "secret rm secrets_encryption_key", "key the-old-key", "RENAME TO dockethall", "chown -R 10001:", "deploy local",
     )]
     assert order == sorted(order)
     assert (tmp_path / "etc" / "secrets_encryption_key.key").read_text(encoding="utf-8") == "the-old-key\n"
@@ -231,7 +231,7 @@ def test_a_backup_that_cannot_be_used_changes_nothing(tmp_path, backup, options,
     assert not replaced(tmp_path)
 
 
-@pytest.mark.parametrize(("args", "code"), [(["image"], 0), (["image", "civicdesk_restore"], 1)])
+@pytest.mark.parametrize(("args", "code"), [(["image"], 0), (["image", "dockethall_restore"], 1)])
 def test_only_an_upgrade_goes_on_when_the_records_cannot_be_checked(tmp_path, args, code):
     stub(tmp_path / "bin", "docker", """
 case "$1" in
@@ -268,16 +268,16 @@ def test_a_restore_that_stops_part_way_says_so_and_can_be_run_again(tmp_path, fa
     proc = restore(tmp_path, "--yes", "backup")
     assert proc.returncode == 0, proc.stderr
     again = calls(tmp_path)[before:]
-    assert [step for step in ("pg_restore", "key the-old-key", "RENAME TO civicdesk", "chown -R 10001:", "deploy local") if step not in again] == []
+    assert [step for step in ("pg_restore", "key the-old-key", "RENAME TO dockethall", "chown -R 10001:", "deploy local") if step not in again] == []
 
 
-@pytest.mark.parametrize(("saved", "secret"), [(None, "northfield_secrets_encryption_key"), ("CIVICDESK_SECRET_PREFIX=nf_\n", "nf_secrets_encryption_key")])
+@pytest.mark.parametrize(("saved", "secret"), [(None, "northfield_secrets_encryption_key"), ("DOCKETHALL_SECRET_PREFIX=nf_\n", "nf_secrets_encryption_key")])
 def test_restoring_another_city_touches_only_that_city(tmp_path, saved, secret):
     make_backup(tmp_path / "backup")
     if saved:
         (tmp_path / "etc" / "stacks").mkdir(parents=True)
         (tmp_path / "etc" / "stacks" / "northfield.env").write_text(saved, encoding="utf-8")
-    refused = restore(tmp_path, "backup", STACK_NAME="northfield", typed="civicdesk\n")
+    refused = restore(tmp_path, "backup", STACK_NAME="northfield", typed="dockethall\n")
     assert refused.returncode != 0 and "Not confirmed" in refused.stderr
     assert not replaced(tmp_path)
     proc = restore(tmp_path, "backup", STACK_NAME="northfield", typed="northfield\n")
@@ -285,7 +285,7 @@ def test_restoring_another_city_touches_only_that_city(tmp_path, saved, secret):
     done = calls(tmp_path)
     assert f"secret create {secret} -" in done and "northfield_records_data:/to" in done and "deploy local northfield" in done
     assert "northfield_api=0" in done and "northfield_worker=0" in done
-    assert not re.search(r"civicdesk_(api|worker|web|db|records_data)", done)
+    assert not re.search(r"dockethall_(api|worker|web|db|records_data)", done)
     assert (tmp_path / "etc" / f"{secret}.key").read_text(encoding="utf-8") == "the-old-key\n"
 
 
@@ -335,8 +335,8 @@ def test_documents_go_back_to_where_the_server_keeps_them(tmp_path):
     proc = restore(tmp_path, "--yes", "backup", storage="STORAGE_BACKEND=s3 S3_ENDPOINT=http://seaweedfs:8333")
     assert proc.returncode == 0, proc.stderr
     done = calls(tmp_path)
-    assert done.index("civicdesk_seaweedfs=0") < done.index("chown -R 0:0 /to")
-    assert "civicdesk_seaweedfs_data:/to" in done and "deploy as before" in done and "records_data" not in done
+    assert done.index("dockethall_seaweedfs=0") < done.index("chown -R 0:0 /to")
+    assert "dockethall_seaweedfs_data:/to" in done and "deploy as before" in done and "records_data" not in done
 
 
 def test_documents_that_are_kept_elsewhere_are_left_alone(tmp_path):
@@ -344,7 +344,7 @@ def test_documents_that_are_kept_elsewhere_are_left_alone(tmp_path):
     proc = restore(tmp_path, "--yes", "backup", storage="STORAGE_BACKEND=s3 S3_ENDPOINT=https://s3.example.org")
     assert proc.returncode == 0, proc.stderr
     assert "stored at s3.example.org, and are not restored" in proc.stderr
-    assert "RENAME TO civicdesk" in calls(tmp_path) and ":/to" not in calls(tmp_path)
+    assert "RENAME TO dockethall" in calls(tmp_path) and ":/to" not in calls(tmp_path)
 
 
 def test_a_backup_without_its_key_takes_the_one_that_is_given(tmp_path):
@@ -360,5 +360,20 @@ def test_the_key_of_the_server_can_be_kept(tmp_path):
     make_backup(tmp_path / "backup", key=False)
     proc = restore(tmp_path, "--yes", "--keep-key", "backup")
     assert proc.returncode == 0, proc.stderr
-    assert "RENAME TO civicdesk" in calls(tmp_path) and "secret" not in calls(tmp_path)
+    assert "RENAME TO dockethall" in calls(tmp_path) and "secret" not in calls(tmp_path)
     assert list((tmp_path / "etc").iterdir()) == []
+
+
+@pytest.mark.parametrize(("port", "stops"), [("8080", True), ("8090", False)])
+def test_a_new_stack_does_not_start_beside_the_site_on_its_port(tmp_path, port, stops):
+    text = (SCRIPTS / "deploy.sh").read_text(encoding="utf-8")
+    check = text.split("# A stack that is not here yet", 1)[1].split("# 2. Secrets", 1)[0]
+    stub(tmp_path / "bin", "docker", """
+case "$*" in
+  "service inspect new_web") exit 1 ;;
+  "service ls -q") echo id1; echo id2 ;;
+  "service inspect"*"id1 id2") echo "old_db"; echo "old_web 8080" ;;
+esac""")
+    proc = run(tmp_path / "bin", ["bash", "-c", "set -euo pipefail\n#" + check + "echo goes on"], STACK_NAME="new", DOCKETHALL_PORT=port)
+    assert (proc.returncode != 0) == stops, proc.stderr
+    assert ("old_web" in proc.stderr) == stops

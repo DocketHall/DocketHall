@@ -17,7 +17,7 @@
 # Remove the stack. Volumes and secrets are kept unless --purge --yes is given.
 # A purge that leaves anything behind lists it and exits non-zero.
 set -euo pipefail
-STACK_NAME="${STACK_NAME:-civicdesk}"
+STACK_NAME="${STACK_NAME:-dockethall}"
 
 PURGE=false
 YES=false
@@ -35,25 +35,25 @@ fi
 
 # A city's own secret prefix is saved in its settings file. Without it, a purge
 # would look for the wrong names and find nothing to remove.
-if [ -z "${CIVICDESK_SECRET_PREFIX+x}" ]; then
-  if [ -n "${CIVICDESK_ENV_FILE:-}" ]; then
-    ENV_FILE="$CIVICDESK_ENV_FILE"
-  elif [ "$STACK_NAME" = "civicdesk" ]; then
-    ENV_FILE="/etc/civicdesk/upgrade.env"
+if [ -z "${DOCKETHALL_SECRET_PREFIX+x}" ]; then
+  if [ -n "${DOCKETHALL_ENV_FILE:-}" ]; then
+    ENV_FILE="$DOCKETHALL_ENV_FILE"
+  elif [ "$STACK_NAME" = "dockethall" ]; then
+    ENV_FILE="/etc/dockethall/upgrade.env"
   else
-    ENV_FILE="/etc/civicdesk/stacks/${STACK_NAME}.env"
+    ENV_FILE="/etc/dockethall/stacks/${STACK_NAME}.env"
   fi
   if [ "$PURGE" = true ] && { { [ -e "$ENV_FILE" ] && [ ! -r "$ENV_FILE" ]; } \
-       || { [ -z "${CIVICDESK_ENV_FILE:-}" ] && [ -d /etc/civicdesk ] && [ ! -x /etc/civicdesk ]; }; }; then
-    echo "ERROR: ${ENV_FILE} cannot be read. Run as root, or set CIVICDESK_SECRET_PREFIX. Nothing was removed." >&2
+       || { [ -z "${DOCKETHALL_ENV_FILE:-}" ] && [ -d /etc/dockethall ] && [ ! -x /etc/dockethall ]; }; }; then
+    echo "ERROR: ${ENV_FILE} cannot be read. Run as root, or set DOCKETHALL_SECRET_PREFIX. Nothing was removed." >&2
     exit 1
   fi
   DEFAULT_PREFIX="${STACK_NAME}_"
-  if [ "$STACK_NAME" = "civicdesk" ]; then DEFAULT_PREFIX=""; fi
-  CIVICDESK_SECRET_PREFIX="$DEFAULT_PREFIX"
+  if [ "$STACK_NAME" = "dockethall" ]; then DEFAULT_PREFIX=""; fi
+  DOCKETHALL_SECRET_PREFIX="$DEFAULT_PREFIX"
   if [ -r "$ENV_FILE" ]; then
     # shellcheck disable=SC1090
-    CIVICDESK_SECRET_PREFIX="$( . "$ENV_FILE" >/dev/null 2>&1; printf '%s' "${CIVICDESK_SECRET_PREFIX-$DEFAULT_PREFIX}")"
+    DOCKETHALL_SECRET_PREFIX="$( . "$ENV_FILE" >/dev/null 2>&1; printf '%s' "${DOCKETHALL_SECRET_PREFIX-$DEFAULT_PREFIX}")"
   fi
 fi
 
@@ -80,10 +80,10 @@ if [ "$PURGE" = true ]; then
     platform_admin_token smtp_password gemini_api_key \
     platform_support_password platform_support_totp_secret admin_initial_password \
     s3_access_key s3_secret_key seaweedfs_s3_config; do
-    remove secret "${CIVICDESK_SECRET_PREFIX}${sec}"
+    remove secret "${DOCKETHALL_SECRET_PREFIX}${sec}"
   done
   if CONFIGS="$(docker config ls --format '{{.Name}}')"; then
-    for cfg in $(printf '%s\n' "$CONFIGS" | grep -E "^${CIVICDESK_SECRET_PREFIX}civicdesk_db_init_" || true); do
+    for cfg in $(printf '%s\n' "$CONFIGS" | grep -E "^${DOCKETHALL_SECRET_PREFIX}dockethall_db_init_" || true); do
       remove config "$cfg"
     done
   else
@@ -102,5 +102,5 @@ if [ "$PURGE" = true ]; then
     exit 1
   fi
   echo "Purged volumes, secrets and configs."
-  echo "Files on this server, such as those in /etc/civicdesk and /var/backups/civicdesk, were not removed."
+  echo "Files on this server, such as those in /etc/dockethall and /var/backups/dockethall, were not removed."
 fi

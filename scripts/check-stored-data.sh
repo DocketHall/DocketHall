@@ -29,7 +29,7 @@ set -euo pipefail
 
 IMAGE="${1:?usage: check-stored-data.sh IMAGE [DATABASE]}"
 DATABASE="${2:-}"
-STACK_NAME="${STACK_NAME:-civicdesk}"
+STACK_NAME="${STACK_NAME:-dockethall}"
 
 echo "==> Checking stored records against the new version"
 CID="$(docker ps -q --filter "label=com.docker.swarm.service.name=${STACK_NAME}_api" --filter status=running | sed -n 1p)"

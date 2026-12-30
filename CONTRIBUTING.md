@@ -1,6 +1,6 @@
 # Contributing to DocketHall
 
-Start with [the architecture guide](docs/ARCHITECTURE.md): it shows how the parts fit and where new code goes. `civicdesk`, which you will see in settings and paths, is the project's old name.
+Start with [the architecture guide](docs/ARCHITECTURE.md): it shows how the parts fit and where new code goes. `dockethall`, which you will see in settings and paths, is the project's old name.
 
 ## Set up
 

@@ -1,6 +1,6 @@
 #cloud-config
 # Paste into AWS Lightsail, DigitalOcean, Hetzner, Linode, or GCP Startup Script
-# to provision a turnkey CivicDesk Ubuntu 22.04/24.04 server.
+# to provision a turnkey DocketHall Ubuntu 22.04/24.04 server.
 #
 # Replace DOMAIN below with your real domain (and point its DNS A record to this VM).
 
@@ -14,8 +14,8 @@ runcmd:
       export STORAGE_BACKEND="local"
       export S3_REPLICAS="0"
       # Optional: export MULTI_TENANT="true"
-      # Optional: export TENANT_BASE_DOMAIN="civicdesk.org"
-      # Optional: export RESTIC_REPOSITORY="s3:s3.us-west-004.backblazeb2.com/my-bucket/civicdesk"
+      # Optional: export TENANT_BASE_DOMAIN="dockethall.org"
+      # Optional: export RESTIC_REPOSITORY="s3:s3.us-west-004.backblazeb2.com/my-bucket/dockethall"
       # Optional: export RESTIC_PASSWORD="change-me-strong-password"
       # Fill in both from a release tag whose signature you have checked (docs/SELF_HOSTING.md):
       #   INSTALL_REF:    git rev-parse 'vX.Y.Z^{commit}'

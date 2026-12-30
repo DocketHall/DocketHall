@@ -26,14 +26,14 @@ RELEASE_IDENTITY_REGEXP='^https://github\.com/DocketHall/DocketHall/\.github/wor
 COSIGN_VERSION=2.6.6
 COSIGN_SHA256_AMD64=5fa3aa8eb78b8bdb29f129ee080a7581b411fa2240e270174f8b0ce18ef78905
 COSIGN_SHA256_ARM64=542d347f063b024a68bdf6f84927f5093b9684c843021a04b0ecdf2fef9e39d7
-COSIGN_DIR="${CIVICDESK_COSIGN_DIR:-/usr/local/lib/civicdesk}"
+COSIGN_DIR="${DOCKETHALL_COSIGN_DIR:-/usr/local/lib/dockethall}"
 COSIGN=""
 
 # On unless switched off when images come from the official registry; elsewhere only on request.
 image_verification_enabled() {
-  case "${CIVICDESK_VERIFY_IMAGE_SIG:-}" in
+  case "${DOCKETHALL_VERIFY_IMAGE_SIG:-}" in
     false) return 1 ;;
-    "") [ "${CIVICDESK_REGISTRY:-}" = "$OFFICIAL_IMAGE_REGISTRY" ] ;;
+    "") [ "${DOCKETHALL_REGISTRY:-}" = "$OFFICIAL_IMAGE_REGISTRY" ] ;;
     *) return 0 ;;
   esac
 }
@@ -69,15 +69,15 @@ ensure_cosign() {
 # Check the signature on one exact image. The tag is used only to know which version it must be.
 verify_image() {  # repository@sha256:... tag
   local args=() commit
-  if [ -n "${CIVICDESK_COSIGN_KEY:-}" ]; then
-    args=(--key "$CIVICDESK_COSIGN_KEY")
+  if [ -n "${DOCKETHALL_COSIGN_KEY:-}" ]; then
+    args=(--key "$DOCKETHALL_COSIGN_KEY")
   else
     args=(
-      --certificate-oidc-issuer "${CIVICDESK_COSIGN_OIDC_ISSUER:-https://token.actions.githubusercontent.com}"
-      --certificate-identity-regexp "${CIVICDESK_COSIGN_IDENTITY_REGEXP:-$RELEASE_IDENTITY_REGEXP}"
+      --certificate-oidc-issuer "${DOCKETHALL_COSIGN_OIDC_ISSUER:-https://token.actions.githubusercontent.com}"
+      --certificate-identity-regexp "${DOCKETHALL_COSIGN_IDENTITY_REGEXP:-$RELEASE_IDENTITY_REGEXP}"
     )
     # A genuine image of another version must not pass for this one.
-    if [ -z "${CIVICDESK_COSIGN_OIDC_ISSUER:-}${CIVICDESK_COSIGN_IDENTITY_REGEXP:-}" ]; then
+    if [ -z "${DOCKETHALL_COSIGN_OIDC_ISSUER:-}${DOCKETHALL_COSIGN_IDENTITY_REGEXP:-}" ]; then
       if [[ "$2" =~ ^sha-([0-9a-f]{40})$ ]]; then
         args+=(--certificate-github-workflow-sha "${BASH_REMATCH[1]}")
       elif [[ "$2" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
@@ -99,7 +99,7 @@ verify_image() {  # repository@sha256:... tag
   cat >&2 <<EOF
 ERROR: No valid release signature was found for $1 (tag $2). Nothing was deployed.
        If this version was published in the last few minutes, wait for its release workflow to finish and try again.
-       To deploy without this check, set CIVICDESK_VERIFY_IMAGE_SIG=false (see docs/SELF_HOSTING.md).
+       To deploy without this check, set DOCKETHALL_VERIFY_IMAGE_SIG=false (see docs/SELF_HOSTING.md).
 EOF
   return 1
 }

@@ -127,8 +127,8 @@ test.describe('Money and records', () => {
       const res = await page.request.post('/api/login', {
         headers: API_CSRF_HEADERS,
         data: {
-          username: process.env.CIVICDESK_ADMIN_USER || 'admin',
-          password: process.env.CIVICDESK_ADMIN_PASS || 'admin',
+          username: process.env.DOCKETHALL_ADMIN_USER || 'admin',
+          password: process.env.DOCKETHALL_ADMIN_PASS || 'admin',
         },
       });
       expect(res.status(), 'Admin /api/login should succeed').toBe(200);

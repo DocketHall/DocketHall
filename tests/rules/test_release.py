@@ -110,7 +110,7 @@ class ReleaseTests(unittest.TestCase):
         body = installer.split("cat >/usr/local/sbin/dockethall-firewall.sh <<EOF\n", 1)[1].split("\nEOF\n", 1)[0]
         with tempfile.TemporaryDirectory() as tmp:
             script = Path(tmp) / "firewall.sh"
-            proc = bash(f'cat > "{script}" <<EOF\n{body}\nEOF', {"CIVICDESK_PORT": "9000"})
+            proc = bash(f'cat > "{script}" <<EOF\n{body}\nEOF', {"DOCKETHALL_PORT": "9000"})
             self.assertEqual(proc.returncode, 0, proc.stderr)
             # Keeps the rules of one chain list per command, in the form `iptables -S` prints them.
             stub = f"""#!/usr/bin/env bash
@@ -220,7 +220,7 @@ class Release2Tests(unittest.TestCase):
         script = functions + step
         old_key = script[script.index("-----BEGIN PGP"):script.index("\nKEY\n")]
         new_key = self.run_cmd("gpg", "--batch", "--armor", "--export", self.key)
-        script = script.replace(old_key, new_key).replace(RELEASE_KEY, self.key).replace("/etc/civicdesk", f"{self.tmp}/etc")
+        script = script.replace(old_key, new_key).replace(RELEASE_KEY, self.key).replace("/etc/dockethall", f"{self.tmp}/etc")
         return bash(script, {**self.env, "INSTALL_DIR": str(self.install), "REPO_URL": str(self.origin), **env})
 
     def installed(self) -> str:
@@ -249,7 +249,7 @@ class Release2Tests(unittest.TestCase):
         self.assertNotEqual(proc.returncode, 0)
         self.assertIn("Nothing was installed", proc.stderr)
         self.assertEqual(sorted(p.name for p in self.tmp.glob("install*")), [])
-        self.assertEqual(self.sync(CIVICDESK_VERIFY_GIT_SIG="false").returncode, 0)
+        self.assertEqual(self.sync(DOCKETHALL_VERIFY_GIT_SIG="false").returncode, 0)
         self.assertEqual(self.installed(), self.git("rev-parse", "HEAD"))
 
     def add_release_scripts(self) -> None:
@@ -383,8 +383,8 @@ esac
 """)
             write_exec(Path(tmp) / "cosign", f'#!/bin/sh\necho "cosign HOME=$HOME $*" >> "{tmp}/calls"\nexit {0 if good_signature else 1}\n')
             proc = bash(images + rollout, {
-                "PATH": f"{tmp}:{os.environ['PATH']}", "STACK_NAME": "civicdesk", "CIVICDESK_PORT": "8080",
-                "CIVICDESK_REGISTRY": "ghcr.io/dockethall/", "CIVICDESK_TAG": f"sha-{COMMIT}", "CIVICDESK_PULL_ONLY": "true", **env,
+                "PATH": f"{tmp}:{os.environ['PATH']}", "STACK_NAME": "dockethall", "DOCKETHALL_PORT": "8080",
+                "DOCKETHALL_REGISTRY": "ghcr.io/dockethall/", "DOCKETHALL_TAG": f"sha-{COMMIT}", "DOCKETHALL_PULL_ONLY": "true", **env,
             }, cwd=ROOT)
             return proc, read(Path(tmp) / "calls")
 
@@ -393,10 +393,10 @@ esac
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertEqual(calls.count("docker pull"), 2)
         for name, digest in DIGESTS.items():
-            self.assertRegex(calls, rf"cosign HOME=/root verify .*ghcr\.io/dockethall/civicdesk-{name}@{digest}\n")
-            image = f"ghcr.io/dockethall/civicdesk-{name}:sha-{COMMIT}@{digest}"
+            self.assertRegex(calls, rf"cosign HOME=/root verify .*ghcr\.io/dockethall/dockethall-{name}@{digest}\n")
+            image = f"ghcr.io/dockethall/dockethall-{name}:sha-{COMMIT}@{digest}"
             self.assertIn(f'image: "{image}"', calls)
-            self.assertIn(f"--image {image} civicdesk_{name}", calls)
+            self.assertIn(f"--image {image} dockethall_{name}", calls)
         self.assertIn(f"--certificate-github-workflow-sha {COMMIT}", calls)
         # upgrade.sh recognises the new containers by this part of the image name.
         self.assertIn('*":sha-${FULL_COMMIT}"*', read(SCRIPTS / "upgrade.sh"))
@@ -404,7 +404,7 @@ esac
     def test_nothing_is_deployed_without_a_signature(self) -> None:
         proc, calls = self.deploy(good_signature=False)
         self.assertNotEqual(proc.returncode, 0)
-        self.assertIn("CIVICDESK_VERIFY_IMAGE_SIG=false", proc.stderr)
+        self.assertIn("DOCKETHALL_VERIFY_IMAGE_SIG=false", proc.stderr)
         self.assertNotIn("docker stack deploy", calls)
         self.assertNotIn("service update", calls)
 
@@ -430,15 +430,15 @@ esac
     def test_when_signatures_are_checked(self) -> None:
         other = "registry.example.org/"
         for env, checked in (
-            ({"CIVICDESK_VERIFY_IMAGE_SIG": "false"}, False),
-            ({"CIVICDESK_REGISTRY": other}, False),
-            ({"CIVICDESK_REGISTRY": other, "CIVICDESK_VERIFY_IMAGE_SIG": "true"}, True),
-            ({"CIVICDESK_REGISTRY": "", "CIVICDESK_PULL_ONLY": "false"}, False),
+            ({"DOCKETHALL_VERIFY_IMAGE_SIG": "false"}, False),
+            ({"DOCKETHALL_REGISTRY": other}, False),
+            ({"DOCKETHALL_REGISTRY": other, "DOCKETHALL_VERIFY_IMAGE_SIG": "true"}, True),
+            ({"DOCKETHALL_REGISTRY": "", "DOCKETHALL_PULL_ONLY": "false"}, False),
         ):
             proc, calls = self.deploy(**env)
             self.assertEqual(proc.returncode, 0, proc.stderr)
             self.assertEqual("cosign" in calls, checked, env)
-        self.assertIn("docker stack deploy --detach=true -c docker-stack.yml civicdesk\n", calls)
+        self.assertIn("docker stack deploy --detach=true -c docker-stack.yml dockethall\n", calls)
 
     def test_only_the_release_workflow_on_main_or_a_version_tag_is_accepted(self) -> None:
         pattern = re.search(r"^RELEASE_IDENTITY_REGEXP='(.+)'$", read(SCRIPTS / "image-signature.sh"), re.M)[1]
@@ -461,7 +461,7 @@ esac
             write_exec(Path(tmp) / "uname", '#!/bin/sh\n[ "$1" = "-s" ] && echo Linux || echo x86_64\n')
             write_exec(Path(tmp) / "curl", '#!/bin/sh\nwhile [ "$1" != "-o" ]; do shift; done\necho tampered > "$2"\n')
             write_exec(Path(tmp) / "sha256sum", "#!/bin/sh\nexit 1\n")
-            env = {"PATH": tmp, "CIVICDESK_COSIGN_DIR": f"{tmp}/cosign-dir"}
+            env = {"PATH": tmp, "DOCKETHALL_COSIGN_DIR": f"{tmp}/cosign-dir"}
             proc = subprocess.run(
                 [shutil.which("bash"), "-c", f'. "{SCRIPTS}/image-signature.sh"; ensure_cosign'],
                 capture_output=True, text=True, env=env,

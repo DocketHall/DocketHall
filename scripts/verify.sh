@@ -12,8 +12,8 @@ cd "$ROOT/web"
 npm test
 npm run build
 
-if [[ -n "${CIVICDESK_LIVE_URL:-}" ]]; then
-  echo "=== Tier 3: Live smoke + Playwright E2E ($CIVICDESK_LIVE_URL) ==="
+if [[ -n "${DOCKETHALL_LIVE_URL:-}" ]]; then
+  echo "=== Tier 3: Live smoke + Playwright E2E ($DOCKETHALL_LIVE_URL) ==="
   cd "$ROOT"
   pytest tests/journeys/test_live_smoke.py -v
   cd "$ROOT/e2e"

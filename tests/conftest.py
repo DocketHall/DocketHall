@@ -57,7 +57,7 @@ def pytest_collection_modifyitems(config, items):
 
 def _postgres_configured() -> bool:
     return bool(
-        os.environ.get("CIVICDESK_TEST_PG")
+        os.environ.get("DOCKETHALL_TEST_PG")
         or (os.environ.get("POSTGRES_HOST") and os.environ.get("POSTGRES_DB"))
     )
 
@@ -97,7 +97,7 @@ def _modules(test_storage_dir):
 def api_app(test_storage_dir):
     """Return FastAPI app instance when Postgres integration testing is enabled."""
     if not _postgres_configured():
-        pytest.skip("Postgres test environment not configured (set CIVICDESK_TEST_PG=1)")
+        pytest.skip("Postgres test environment not configured (set DOCKETHALL_TEST_PG=1)")
     os.environ.setdefault("DAILY_DIGEST_ENABLED", "false")
     os.environ.setdefault("APP_BASE_URL", "http://testserver")
     from app.main import app  # noqa: WPS433
@@ -196,8 +196,8 @@ def admin_client(api_client, api_app):
     """Authenticated TestClient logged in as the seeded admin user."""
     from fastapi.testclient import TestClient  # noqa: WPS433
 
-    username = os.environ.get("CIVICDESK_TEST_ADMIN_USER", "admin")
-    password = os.environ.get("CIVICDESK_TEST_ADMIN_PASS", "admin")
+    username = os.environ.get("DOCKETHALL_TEST_ADMIN_USER", "admin")
+    password = os.environ.get("DOCKETHALL_TEST_ADMIN_PASS", "admin")
     client = TestClient(api_app, headers={"X-Requested-With": "test"})
     res = client.post("/api/login", json={"username": username, "password": password})
     assert res.status_code == 200, f"Admin login failed: {res.status_code} {res.text}"

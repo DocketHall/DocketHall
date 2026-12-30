@@ -14,7 +14,7 @@ a city's data here.
 ## What you need
 
 - Docker, and the API's test image: run `./scripts/test-docker.sh tests/rules/test_pdf_accessibility_report.py` once
-  to build it (`civicdesk-api-test:latest`). Build it again when `api/requirements*.txt` changes.
+  to build it (`dockethall-api-test:latest`). Build it again when `api/requirements*.txt` changes.
 - A work folder outside the repository, under your home folder. Docker on a Mac cannot see files under `/tmp`.
 - For VoiceOver: an Apple silicon Mac with the virtual machine described under [VoiceOver](#4-record-voiceover).
 

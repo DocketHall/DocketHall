@@ -39,7 +39,7 @@ def add_city(api_client, monkeypatch):
 @pytest.fixture()
 def first_passwords_must_change(monkeypatch):
     """As on a real server: the test settings allow the built-in password, which also lets it stay."""
-    for name in ("CIVICDESK_TEST_PG", "DEMO_MODE", "ALLOW_DEFAULT_ADMIN_PASSWORD"):
+    for name in ("DOCKETHALL_TEST_PG", "DEMO_MODE", "ALLOW_DEFAULT_ADMIN_PASSWORD"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("RATE_LIMIT_ENABLED", "false")
 
@@ -100,7 +100,7 @@ def test_a_temporary_password_opens_nothing_until_it_is_changed(admin_client):
 
 def test_the_built_in_password_may_stay_only_where_the_server_allows_it(admin_client, monkeypatch):
     assert ok(admin_client.get("/api/me"))["must_change_password"] is False
-    monkeypatch.delenv("CIVICDESK_TEST_PG")
+    monkeypatch.delenv("DOCKETHALL_TEST_PG")
     monkeypatch.delenv("ALLOW_DEFAULT_ADMIN_PASSWORD", raising=False)
     assert ok(admin_client.get("/api/me"))["must_change_password"] is True
     monkeypatch.setenv("ALLOW_DEFAULT_ADMIN_PASSWORD", "true")

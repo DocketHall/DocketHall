@@ -14,16 +14,16 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-# Build images, create Swarm secrets (if missing) and deploy the CivicDesk stack.
+# Build images, create Swarm secrets (if missing) and deploy the DocketHall stack.
 #
 #   ./scripts/deploy.sh
 #
-# Optional env: STACK_NAME (default civicdesk), CIVICDESK_TAG (default latest),
-#               CIVICDESK_REGISTRY (e.g. "registry.example.com/" — images are pushed if set)
+# Optional env: STACK_NAME (default dockethall), DOCKETHALL_TAG (default latest),
+#               DOCKETHALL_REGISTRY (e.g. "registry.example.com/" — images are pushed if set)
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-STACK_NAME="${STACK_NAME:-civicdesk}"
+STACK_NAME="${STACK_NAME:-dockethall}"
 if ! [[ "$STACK_NAME" =~ ^[a-z0-9][a-z0-9-]{0,31}$ ]]; then
   echo "ERROR: STACK_NAME must match ^[a-z0-9][a-z0-9-]{0,31}$" >&2
   exit 1
@@ -31,16 +31,16 @@ fi
 export STACK_NAME
 
 # Load stack-scoped persisted defaults without clobbering caller-provided env vars.
-# Primary stack uses /etc/civicdesk/upgrade.env; secondary multi-city stacks use
-# /etc/civicdesk/stacks/<STACK_NAME>.env so cross-city settings never bleed.
+# Primary stack uses /etc/dockethall/upgrade.env; secondary multi-city stacks use
+# /etc/dockethall/stacks/<STACK_NAME>.env so cross-city settings never bleed.
 load_stack_env_defaults() {
   local env_file="$1"
   [ -r "$env_file" ] || return 0
   local _saved_vars="" _k _v
-  for _k in STACK_NAME CIVICDESK_PORT CIVICDESK_TAG CIVICDESK_UPGRADE_COMMIT \
-            CIVICDESK_REGISTRY CIVICDESK_PULL_ONLY CIVICDESK_ALLOW_MUTABLE_LATEST \
-            CIVICDESK_VERIFY_IMAGE_SIG CIVICDESK_COSIGN_KEY \
-            CIVICDESK_COSIGN_OIDC_ISSUER CIVICDESK_COSIGN_IDENTITY_REGEXP \
+  for _k in STACK_NAME DOCKETHALL_PORT DOCKETHALL_TAG DOCKETHALL_UPGRADE_COMMIT \
+            DOCKETHALL_REGISTRY DOCKETHALL_PULL_ONLY DOCKETHALL_ALLOW_MUTABLE_LATEST \
+            DOCKETHALL_VERIFY_IMAGE_SIG DOCKETHALL_COSIGN_KEY \
+            DOCKETHALL_COSIGN_OIDC_ISSUER DOCKETHALL_COSIGN_IDENTITY_REGEXP \
             APP_BASE_URL DOMAIN COOKIE_SECURE STORAGE_BACKEND S3_REPLICAS \
             ENABLE_EXPERIMENTAL_FEATURES \
             SEED_CITY_PROFILE MULTI_TENANT TENANT_BASE_DOMAIN ALLOW_TENANT_HEADER \
@@ -48,8 +48,8 @@ load_stack_env_defaults() {
             WEB_TRUSTED_PROXIES TRUST_DOCKER_HOST_GATEWAY \
             DEFAULT_FEE_SCHEDULE_URL DEFAULT_FEE_SCHEDULE_LABEL \
             SMTP_HOST SMTP_PORT SMTP_USERNAME SMTP_SENDER_EMAIL MANAGED_HOSTING \
-            DAILY_DIGEST_ENABLED WORKER_REPLICAS POSTGRES_USE_APP_ROLE PLATFORM_SUPPORT_USERNAME CIVICDESK_GITHUB_REPO \
-            CIVICDESK_UPGRADE_SOURCE CIVICDESK_SECRET_PREFIX \
+            DAILY_DIGEST_ENABLED WORKER_REPLICAS POSTGRES_USE_APP_ROLE PLATFORM_SUPPORT_USERNAME DOCKETHALL_GITHUB_REPO \
+            DOCKETHALL_UPGRADE_SOURCE DOCKETHALL_SECRET_PREFIX \
             PLATFORM_ADMIN_TOKEN_FILE SESSION_SECRET_FILE SECRETS_ENCRYPTION_KEY_FILE \
             SMTP_PASSWORD_FILE GEMINI_API_KEY_FILE PLATFORM_SUPPORT_PASSWORD_FILE; do
     if [ -n "${!_k+x}" ]; then
@@ -68,29 +68,29 @@ load_stack_env_defaults() {
   done
 }
 
-if [ -n "${CIVICDESK_ENV_FILE:-}" ]; then
-  STACK_ENV_FILE="$CIVICDESK_ENV_FILE"
-elif [ "$STACK_NAME" = "civicdesk" ]; then
-  STACK_ENV_FILE="/etc/civicdesk/upgrade.env"
+if [ -n "${DOCKETHALL_ENV_FILE:-}" ]; then
+  STACK_ENV_FILE="$DOCKETHALL_ENV_FILE"
+elif [ "$STACK_NAME" = "dockethall" ]; then
+  STACK_ENV_FILE="/etc/dockethall/upgrade.env"
 else
-  STACK_ENV_FILE="/etc/civicdesk/stacks/${STACK_NAME}.env"
+  STACK_ENV_FILE="/etc/dockethall/stacks/${STACK_NAME}.env"
 fi
 load_stack_env_defaults "$STACK_ENV_FILE"
-if [ -z "${CIVICDESK_SECRET_PREFIX+x}" ]; then
-  if [ "$STACK_NAME" = "civicdesk" ]; then
-    CIVICDESK_SECRET_PREFIX=""
+if [ -z "${DOCKETHALL_SECRET_PREFIX+x}" ]; then
+  if [ "$STACK_NAME" = "dockethall" ]; then
+    DOCKETHALL_SECRET_PREFIX=""
   else
-    CIVICDESK_SECRET_PREFIX="${STACK_NAME}_"
+    DOCKETHALL_SECRET_PREFIX="${STACK_NAME}_"
   fi
 fi
-export CIVICDESK_SECRET_PREFIX
+export DOCKETHALL_SECRET_PREFIX
 # Env files written by older installers do not record the port: keep the one the
 # running stack already publishes, or the host's reverse proxy loses the site.
-if [ -z "${CIVICDESK_PORT:-}" ] && command -v docker >/dev/null 2>&1; then
-  CIVICDESK_PORT="$(docker service inspect --format '{{range .Endpoint.Ports}}{{.PublishedPort}} {{end}}' "${STACK_NAME}_web" 2>/dev/null | awk 'NR==1 {print $1}' || true)"
-  if ! [[ "$CIVICDESK_PORT" =~ ^[0-9]+$ ]]; then CIVICDESK_PORT=""; fi
+if [ -z "${DOCKETHALL_PORT:-}" ] && command -v docker >/dev/null 2>&1; then
+  DOCKETHALL_PORT="$(docker service inspect --format '{{range .Endpoint.Ports}}{{.PublishedPort}} {{end}}' "${STACK_NAME}_web" 2>/dev/null | awk 'NR==1 {print $1}' || true)"
+  if ! [[ "$DOCKETHALL_PORT" =~ ^[0-9]+$ ]]; then DOCKETHALL_PORT=""; fi
 fi
-export CIVICDESK_PORT="${CIVICDESK_PORT:-8080}"
+export DOCKETHALL_PORT="${DOCKETHALL_PORT:-8080}"
 # The address in emailed links. A host with no env file would otherwise lose it at the next deploy.
 if [ -z "${APP_BASE_URL:-}" ] && [ -n "${DOMAIN:-}" ]; then
   APP_BASE_URL="https://${DOMAIN}"
@@ -105,9 +105,9 @@ if [ -z "$APP_BASE_URL" ]; then
 fi
 export S3_REPLICAS="${S3_REPLICAS:-1}"
 export WORKER_REPLICAS="${WORKER_REPLICAS:-0}"
-export CIVICDESK_TAG="${CIVICDESK_TAG:-latest}"
-export CIVICDESK_REGISTRY="${CIVICDESK_REGISTRY:-}"
-CIVICDESK_PULL_ONLY="${CIVICDESK_PULL_ONLY:-false}"
+export DOCKETHALL_TAG="${DOCKETHALL_TAG:-latest}"
+export DOCKETHALL_REGISTRY="${DOCKETHALL_REGISTRY:-}"
+DOCKETHALL_PULL_ONLY="${DOCKETHALL_PULL_ONLY:-false}"
 normalize_sha_tag() {
   local raw="$1"
   if [[ "$raw" =~ ^[0-9a-fA-F]{40}$ ]]; then
@@ -116,26 +116,39 @@ normalize_sha_tag() {
     echo "$raw"
   fi
 }
-if [ -n "${CIVICDESK_UPGRADE_COMMIT:-}" ]; then
-  CIVICDESK_TAG="$(normalize_sha_tag "$CIVICDESK_UPGRADE_COMMIT")"
-  export CIVICDESK_TAG
-elif [ "$CIVICDESK_PULL_ONLY" = "true" ] && [ "$CIVICDESK_TAG" = "latest" ] && [ "${CIVICDESK_ALLOW_MUTABLE_LATEST:-false}" != "true" ]; then
+if [ -n "${DOCKETHALL_UPGRADE_COMMIT:-}" ]; then
+  DOCKETHALL_TAG="$(normalize_sha_tag "$DOCKETHALL_UPGRADE_COMMIT")"
+  export DOCKETHALL_TAG
+elif [ "$DOCKETHALL_PULL_ONLY" = "true" ] && [ "$DOCKETHALL_TAG" = "latest" ] && [ "${DOCKETHALL_ALLOW_MUTABLE_LATEST:-false}" != "true" ]; then
   HEAD_COMMIT="$(git rev-parse HEAD 2>/dev/null || true)"
   if [ -z "$HEAD_COMMIT" ]; then
-    echo "ERROR: CIVICDESK_PULL_ONLY=true with CIVICDESK_TAG=latest requires a Git commit SHA or CIVICDESK_ALLOW_MUTABLE_LATEST=true." >&2
+    echo "ERROR: DOCKETHALL_PULL_ONLY=true with DOCKETHALL_TAG=latest requires a Git commit SHA or DOCKETHALL_ALLOW_MUTABLE_LATEST=true." >&2
     exit 1
   fi
-  CIVICDESK_TAG="$(normalize_sha_tag "$HEAD_COMMIT")"
-  export CIVICDESK_TAG
-elif [ "$CIVICDESK_PULL_ONLY" = "true" ]; then
-  CIVICDESK_TAG="$(normalize_sha_tag "$CIVICDESK_TAG")"
-  export CIVICDESK_TAG
+  DOCKETHALL_TAG="$(normalize_sha_tag "$HEAD_COMMIT")"
+  export DOCKETHALL_TAG
+elif [ "$DOCKETHALL_PULL_ONLY" = "true" ]; then
+  DOCKETHALL_TAG="$(normalize_sha_tag "$DOCKETHALL_TAG")"
+  export DOCKETHALL_TAG
 fi
 
 # 1. Swarm mode
 if [ "$(docker info --format '{{.Swarm.LocalNodeState}}')" != "active" ]; then
   echo "==> Initialising swarm"
   docker swarm init >/dev/null
+fi
+
+# A stack that is not here yet must not start, empty, beside the site that has the data.
+if ! docker service inspect "${STACK_NAME}_web" >/dev/null 2>&1; then
+  # "docker service ls" does not show ports in host mode, so ask each service.
+  OTHER_WEB="$(docker service ls -q | xargs docker service inspect --format '{{.Spec.Name}}{{range .Endpoint.Ports}} {{.PublishedPort}}{{end}}' 2>/dev/null \
+    | awk -v p="$DOCKETHALL_PORT" '{for (i = 2; i <= NF; i++) if ($i == p && !found++) print $1}' || true)"
+  if [ -n "$OTHER_WEB" ]; then
+    echo "ERROR: Port ${DOCKETHALL_PORT} is used by ${OTHER_WEB}, so stack '${STACK_NAME}' was not deployed. Nothing was changed." >&2
+    echo "       For another city, set DOCKETHALL_PORT to a free port. If ${OTHER_WEB} is this site under an earlier name," >&2
+    echo "       see \"Moving a server to the present names\" in docs/SELF_HOSTING.md." >&2
+    exit 1
+  fi
 fi
 
 # 2. Secrets (created once; never overwritten)
@@ -150,13 +163,13 @@ create_secret() {  # name value
 rand() { { LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom || true; } | head -c 32; }
 
 echo "==> Secrets"
-create_secret "${CIVICDESK_SECRET_PREFIX}postgres_password"   "${POSTGRES_PASSWORD:-$(rand)}"
-create_secret "${CIVICDESK_SECRET_PREFIX}session_secret"      "${SESSION_SECRET:-$(rand)}"
-ENCRYPTION_KEY_SECRET="${CIVICDESK_SECRET_PREFIX}secrets_encryption_key"
-if [ -d /etc/civicdesk ] && [ -w /etc/civicdesk ]; then
-  ENCRYPTION_KEY_FILE="/etc/civicdesk/${CIVICDESK_SECRET_PREFIX}secrets_encryption_key.key"
+create_secret "${DOCKETHALL_SECRET_PREFIX}postgres_password"   "${POSTGRES_PASSWORD:-$(rand)}"
+create_secret "${DOCKETHALL_SECRET_PREFIX}session_secret"      "${SESSION_SECRET:-$(rand)}"
+ENCRYPTION_KEY_SECRET="${DOCKETHALL_SECRET_PREFIX}secrets_encryption_key"
+if [ -d /etc/dockethall ] && [ -w /etc/dockethall ]; then
+  ENCRYPTION_KEY_FILE="/etc/dockethall/${DOCKETHALL_SECRET_PREFIX}secrets_encryption_key.key"
 else
-  ENCRYPTION_KEY_FILE="./.${CIVICDESK_SECRET_PREFIX}secrets_encryption_key.key"
+  ENCRYPTION_KEY_FILE="./.${DOCKETHALL_SECRET_PREFIX}secrets_encryption_key.key"
 fi
 if docker secret inspect "$ENCRYPTION_KEY_SECRET" >/dev/null 2>&1; then
   echo "    secret $ENCRYPTION_KEY_SECRET exists"
@@ -179,11 +192,11 @@ else
     echo "    WARNING: encryption key written to ${ENCRYPTION_KEY_FILE} (mode 0600) — back this up off-host to recover 2FA and integration secrets"
   fi
 fi
-create_secret "${CIVICDESK_SECRET_PREFIX}platform_admin_token" "${PLATFORM_ADMIN_TOKEN:-$'\n'}"
-create_secret "${CIVICDESK_SECRET_PREFIX}smtp_password"       "${SMTP_PASSWORD:-$'\n'}"
-create_secret "${CIVICDESK_SECRET_PREFIX}gemini_api_key"      "${GEMINI_API_KEY:-$'\n'}"
-create_secret "${CIVICDESK_SECRET_PREFIX}platform_support_password" "${PLATFORM_SUPPORT_PASSWORD:-$'\n'}"
-SUPPORT_TOTP_SECRET="${CIVICDESK_SECRET_PREFIX}platform_support_totp_secret"
+create_secret "${DOCKETHALL_SECRET_PREFIX}platform_admin_token" "${PLATFORM_ADMIN_TOKEN:-$'\n'}"
+create_secret "${DOCKETHALL_SECRET_PREFIX}smtp_password"       "${SMTP_PASSWORD:-$'\n'}"
+create_secret "${DOCKETHALL_SECRET_PREFIX}gemini_api_key"      "${GEMINI_API_KEY:-$'\n'}"
+create_secret "${DOCKETHALL_SECRET_PREFIX}platform_support_password" "${PLATFORM_SUPPORT_PASSWORD:-$'\n'}"
+SUPPORT_TOTP_SECRET="${DOCKETHALL_SECRET_PREFIX}platform_support_totp_secret"
 if [ -z "${PLATFORM_SUPPORT_TOTP_SECRET:-}" ] && [ -n "${PLATFORM_SUPPORT_USERNAME:-}" ] \
    && ! docker secret inspect "$SUPPORT_TOTP_SECRET" >/dev/null 2>&1; then
   case "${MANAGED_HOSTING:-false}" in
@@ -194,14 +207,14 @@ if [ -z "${PLATFORM_SUPPORT_TOTP_SECRET:-}" ] && [ -n "${PLATFORM_SUPPORT_USERNA
   esac
 fi
 create_secret "$SUPPORT_TOTP_SECRET" "${PLATFORM_SUPPORT_TOTP_SECRET:-$'\n'}"
-ADMIN_PW_SECRET="${CIVICDESK_SECRET_PREFIX}admin_initial_password"
+ADMIN_PW_SECRET="${DOCKETHALL_SECRET_PREFIX}admin_initial_password"
 if ! docker secret inspect "$ADMIN_PW_SECRET" >/dev/null 2>&1; then
   GENERATED_ADMIN_PW="${ADMIN_INITIAL_PASSWORD:-$(rand)}"
   create_secret "$ADMIN_PW_SECRET" "$GENERATED_ADMIN_PW"
-  if [ -d /etc/civicdesk ] && [ -w /etc/civicdesk ]; then
-    ADMIN_PW_OUT="/etc/civicdesk/${CIVICDESK_SECRET_PREFIX}initial-admin-password"
+  if [ -d /etc/dockethall ] && [ -w /etc/dockethall ]; then
+    ADMIN_PW_OUT="/etc/dockethall/${DOCKETHALL_SECRET_PREFIX}initial-admin-password"
   else
-    ADMIN_PW_OUT="./.${CIVICDESK_SECRET_PREFIX}initial-admin-password"
+    ADMIN_PW_OUT="./.${DOCKETHALL_SECRET_PREFIX}initial-admin-password"
   fi
   (
     umask 077
@@ -213,9 +226,9 @@ else
   echo "    secret $ADMIN_PW_SECRET exists"
 fi
 
-S3_ACCESS_SECRET="${CIVICDESK_SECRET_PREFIX}s3_access_key"
-S3_SECRET_SECRET="${CIVICDESK_SECRET_PREFIX}s3_secret_key"
-S3_CONFIG_SECRET="${CIVICDESK_SECRET_PREFIX}seaweedfs_s3_config"
+S3_ACCESS_SECRET="${DOCKETHALL_SECRET_PREFIX}s3_access_key"
+S3_SECRET_SECRET="${DOCKETHALL_SECRET_PREFIX}s3_secret_key"
+S3_CONFIG_SECRET="${DOCKETHALL_SECRET_PREFIX}seaweedfs_s3_config"
 HAS_S3_ACCESS=0
 HAS_S3_SECRET=0
 HAS_S3_CONFIG=0
@@ -248,9 +261,9 @@ create_secret "$S3_ACCESS_SECRET" "$S3_ACCESS_VAL"
 create_secret "$S3_SECRET_SECRET" "$S3_SECRET_VAL"
 if [ "$HAS_S3_CONFIG" -eq 0 ]; then
   if command -v python3 >/dev/null 2>&1; then
-    S3_CONFIG_JSON="$(S3_ACCESS_VAL="$S3_ACCESS_VAL" S3_SECRET_VAL="$S3_SECRET_VAL" python3 -c 'import json, os; print(json.dumps({"identities": [{"name": "civicdesk", "credentials": [{"accessKey": os.environ["S3_ACCESS_VAL"], "secretKey": os.environ["S3_SECRET_VAL"]}], "actions": ["Admin", "Read", "List", "Tagging", "Write"]}]}, separators=(",", ":")))')"
+    S3_CONFIG_JSON="$(S3_ACCESS_VAL="$S3_ACCESS_VAL" S3_SECRET_VAL="$S3_SECRET_VAL" python3 -c 'import json, os; print(json.dumps({"identities": [{"name": "dockethall", "credentials": [{"accessKey": os.environ["S3_ACCESS_VAL"], "secretKey": os.environ["S3_SECRET_VAL"]}], "actions": ["Admin", "Read", "List", "Tagging", "Write"]}]}, separators=(",", ":")))')"
   else
-    S3_CONFIG_JSON="$(jq -cn --arg ak "$S3_ACCESS_VAL" --arg sk "$S3_SECRET_VAL" '{identities:[{name:"civicdesk",credentials:[{accessKey:$ak,secretKey:$sk}],actions:["Admin","Read","List","Tagging","Write"]}]}')"
+    S3_CONFIG_JSON="$(jq -cn --arg ak "$S3_ACCESS_VAL" --arg sk "$S3_SECRET_VAL" '{identities:[{name:"dockethall",credentials:[{accessKey:$ak,secretKey:$sk}],actions:["Admin","Read","List","Tagging","Write"]}]}')"
   fi
   create_secret "$S3_CONFIG_SECRET" "$S3_CONFIG_JSON"
 else
@@ -258,23 +271,23 @@ else
 fi
 
 if [ "$(uname -s)" = "Linux" ] && [ ! -x /usr/local/sbin/dockethall-firewall.sh ]; then
-  echo "WARNING: /usr/local/sbin/dockethall-firewall.sh not found; port ${CIVICDESK_PORT:-8080} is bound on 0.0.0.0 via Swarm host mode." >&2
+  echo "WARNING: /usr/local/sbin/dockethall-firewall.sh not found; port ${DOCKETHALL_PORT:-8080} is bound on 0.0.0.0 via Swarm host mode." >&2
   echo "         Run scripts/install-vps.sh or configure a host firewall (UFW/DOCKER-USER) before exposing to untrusted networks." >&2
 fi
 
 # 3. Images
-IMAGE_api="${CIVICDESK_REGISTRY}civicdesk-api:${CIVICDESK_TAG}"
-IMAGE_web="${CIVICDESK_REGISTRY}civicdesk-web:${CIVICDESK_TAG}"
+IMAGE_api="${DOCKETHALL_REGISTRY}dockethall-api:${DOCKETHALL_TAG}"
+IMAGE_web="${DOCKETHALL_REGISTRY}dockethall-web:${DOCKETHALL_TAG}"
 STACK_FILES=(-c docker-stack.yml)
-if [ "$CIVICDESK_PULL_ONLY" = "true" ]; then
-  echo "==> Pulling pre-built images (${CIVICDESK_REGISTRY:-local} tag=${CIVICDESK_TAG})"
+if [ "$DOCKETHALL_PULL_ONLY" = "true" ]; then
+  echo "==> Pulling pre-built images (${DOCKETHALL_REGISTRY:-local} tag=${DOCKETHALL_TAG})"
   # shellcheck source=scripts/image-signature.sh
   . scripts/image-signature.sh
   VERIFY_IMAGES=false
   if image_verification_enabled; then VERIFY_IMAGES=true; ensure_cosign; fi
   # Resolve each tag once; that digest is what gets checked and what gets deployed.
   for name in api web; do
-    IMG_REF="${CIVICDESK_REGISTRY}civicdesk-${name}:${CIVICDESK_TAG}"
+    IMG_REF="${DOCKETHALL_REGISTRY}dockethall-${name}:${DOCKETHALL_TAG}"
     PULL_OUTPUT="$(docker pull "$IMG_REF")"
     printf '%s\n' "$PULL_OUTPUT"
     DIGEST="$(sed -n 's/^Digest: //p' <<<"$PULL_OUTPUT")"
@@ -284,7 +297,7 @@ if [ "$CIVICDESK_PULL_ONLY" = "true" ]; then
       echo "ERROR: Docker did not report a digest for ${IMG_REF}, so its signature cannot be checked." >&2
       exit 1
     fi
-    if [ "$VERIFY_IMAGES" = "true" ]; then verify_image "${IMG_REF%:*}@${DIGEST}" "$CIVICDESK_TAG"; fi
+    if [ "$VERIFY_IMAGES" = "true" ]; then verify_image "${IMG_REF%:*}@${DIGEST}" "$DOCKETHALL_TAG"; fi
   done
   IMAGE_OVERRIDE="$(mktemp)"
   trap 'rm -f "$IMAGE_OVERRIDE"' EXIT
@@ -298,11 +311,11 @@ else
   for pair in $IMAGES; do
     name="${pair%%:*}"; ctx="${pair#*:}"
     if [ "$name" = "api" ]; then
-      docker build -q --build-arg "CIVICDESK_COMMIT=${COMMIT_SHA}" -t "${CIVICDESK_REGISTRY}civicdesk-${name}:${CIVICDESK_TAG}" "$ctx"
+      docker build -q --build-arg "DOCKETHALL_COMMIT=${COMMIT_SHA}" -t "${DOCKETHALL_REGISTRY}dockethall-${name}:${DOCKETHALL_TAG}" "$ctx"
     else
-      docker build -q -t "${CIVICDESK_REGISTRY}civicdesk-${name}:${CIVICDESK_TAG}" "$ctx"
+      docker build -q -t "${DOCKETHALL_REGISTRY}dockethall-${name}:${DOCKETHALL_TAG}" "$ctx"
     fi
-    if [ -n "$CIVICDESK_REGISTRY" ]; then docker push "${CIVICDESK_REGISTRY}civicdesk-${name}:${CIVICDESK_TAG}"; fi
+    if [ -n "$DOCKETHALL_REGISTRY" ]; then docker push "${DOCKETHALL_REGISTRY}dockethall-${name}:${DOCKETHALL_TAG}"; fi
   done
 fi
 
@@ -344,5 +357,5 @@ for svc in $UPDATE_SVCS; do
 done
 
 echo
-echo "Dashboard:       http://localhost:${CIVICDESK_PORT}"
+echo "Dashboard:       http://localhost:${DOCKETHALL_PORT}"
 echo "Status:        docker stack services $STACK_NAME"

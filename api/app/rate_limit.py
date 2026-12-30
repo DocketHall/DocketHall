@@ -214,7 +214,7 @@ def is_rate_limiting_enabled() -> bool:
     enabled = env_settings.rate_limit_enabled
     if enabled is not None:
         return enabled
-    return env_settings.civicdesk_test_pg.strip() != "1"
+    return env_settings.dockethall_test_pg.strip() != "1"
 
 
 # Limits for addresses with an id in them, which come before the plain prefixes of _RULES.

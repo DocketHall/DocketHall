@@ -165,7 +165,7 @@ def test_the_worker_runs_with_the_settings_of_the_api():
 
 
 def test_updates_are_accepted_only_when_signed_unless_the_city_says_otherwise():
-    assert 'if [ "${CIVICDESK_VERIFY_GIT_SIG:-true}" = "true" ]' in (REPO / "scripts" / "upgrade.sh").read_text(encoding="utf-8")
+    assert 'if [ "${DOCKETHALL_VERIFY_GIT_SIG:-true}" = "true" ]' in (REPO / "scripts" / "upgrade.sh").read_text(encoding="utf-8")
 
 
 def test_the_file_store_is_installed_at_a_fixed_version():

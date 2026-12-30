@@ -13,25 +13,25 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-# CivicDesk — Docker Swarm stack
+# DocketHall — Docker Swarm stack
 #
 # Deploy with:   ./scripts/deploy.sh        (builds images, creates secrets, deploys)
-# Or manually:   docker stack deploy -c docker-stack.yml civicdesk
+# Or manually:   docker stack deploy -c docker-stack.yml dockethall
 #
 # Images are built locally (docker stack deploy does not build), so this works
 # as-is on a single-node swarm. For multi-node, push the images to a registry
-# and set CIVICDESK_REGISTRY, e.g. CIVICDESK_REGISTRY=registry.example.com/
+# and set DOCKETHALL_REGISTRY, e.g. DOCKETHALL_REGISTRY=registry.example.com/
 
 services:
   # ---------------------------------------------------------------- web / proxy
   web:
-    image: ${CIVICDESK_REGISTRY:-}civicdesk-web:${CIVICDESK_TAG:-latest}
+    image: ${DOCKETHALL_REGISTRY:-}dockethall-web:${DOCKETHALL_TAG:-latest}
     environment:
       TRUST_DOCKER_HOST_GATEWAY: "${TRUST_DOCKER_HOST_GATEWAY:-false}"
       WEB_TRUSTED_PROXIES: "${WEB_TRUSTED_PROXIES:-}"
     ports:
       - target: 8080
-        published: ${CIVICDESK_PORT:-8080}
+        published: ${DOCKETHALL_PORT:-8080}
         protocol: tcp
         mode: host        # host mode so Colima/Docker Desktop forwards it to the Mac
     cap_drop: [ALL]
@@ -72,14 +72,14 @@ services:
 
   # ------------------------------------------------------------------------ api
   api:
-    image: ${CIVICDESK_REGISTRY:-}civicdesk-api:${CIVICDESK_TAG:-latest}
+    image: ${DOCKETHALL_REGISTRY:-}dockethall-api:${DOCKETHALL_TAG:-latest}
     # The worker uses the same settings, secrets and files.
     environment: &app_environment
       # Postgres (password read from the secret file, never from env)
       POSTGRES_HOST: db
       POSTGRES_PORT: "5432"
-      POSTGRES_DB: civicdesk
-      POSTGRES_USER: civicdesk
+      POSTGRES_DB: dockethall
+      POSTGRES_USER: dockethall
       POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
       # false works as the administrator login above for everything
       POSTGRES_USE_APP_ROLE: "${POSTGRES_USE_APP_ROLE:-true}"
@@ -121,8 +121,8 @@ services:
       S3_BUCKET: records
       S3_ACCESS_KEY_FILE: /run/secrets/s3_access_key
       S3_SECRET_KEY_FILE: /run/secrets/s3_secret_key
-      CIVICDESK_UPGRADE_DIR: /upgrade
-      CIVICDESK_GITHUB_REPO: "${CIVICDESK_GITHUB_REPO:-DocketHall/DocketHall}"
+      DOCKETHALL_UPGRADE_DIR: /upgrade
+      DOCKETHALL_GITHUB_REPO: "${DOCKETHALL_GITHUB_REPO:-DocketHall/DocketHall}"
     secrets: &app_secrets
       - postgres_password
       - admin_initial_password
@@ -137,7 +137,7 @@ services:
       - platform_support_totp_secret
     volumes:
       - records_data:/data/records
-      - ${CIVICDESK_UPGRADE_SOURCE:-upgrade_data}:/upgrade
+      - ${DOCKETHALL_UPGRADE_SOURCE:-upgrade_data}:/upgrade
       # Counts toward the memory limit below. Uploads in progress go to the records volume instead.
       - type: tmpfs
         target: /tmp
@@ -168,7 +168,7 @@ services:
   # Optional. With WORKER_REPLICAS=1 it runs the scheduled jobs and sends messages;
   # with 0 (the default) the api does that itself. The api notices which it is.
   worker:
-    image: ${CIVICDESK_REGISTRY:-}civicdesk-api:${CIVICDESK_TAG:-latest}
+    image: ${DOCKETHALL_REGISTRY:-}dockethall-api:${DOCKETHALL_TAG:-latest}
     command: ["python3", "-m", "app.worker"]
     environment:
       <<: *app_environment
@@ -209,8 +209,8 @@ services:
     image: postgres:16-alpine@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
     command: ["postgres", "-c", "shared_buffers=64MB", "-c", "work_mem=2MB", "-c", "max_connections=25"]
     environment:
-      POSTGRES_DB: civicdesk
-      POSTGRES_USER: civicdesk
+      POSTGRES_DB: dockethall
+      POSTGRES_USER: dockethall
       POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
     secrets:
       - postgres_password
@@ -225,7 +225,7 @@ services:
     networks: [backend]
     stop_grace_period: 60s
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U civicdesk -d civicdesk"]
+      test: ["CMD-SHELL", "pg_isready -U dockethall -d dockethall"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -293,43 +293,43 @@ volumes:
 configs:
   db_init:
     # Swarm configs are immutable: deploy.sh sets DB_INIT_CONFIG_HASH from ./db/init.sql.
-    name: ${CIVICDESK_SECRET_PREFIX:-}civicdesk_db_init_${DB_INIT_CONFIG_HASH:-v3}
+    name: ${DOCKETHALL_SECRET_PREFIX:-}dockethall_db_init_${DB_INIT_CONFIG_HASH:-v3}
     file: ./db/init.sql
 
 secrets:
   postgres_password:
     external: true
-    name: ${CIVICDESK_SECRET_PREFIX:-}postgres_password
+    name: ${DOCKETHALL_SECRET_PREFIX:-}postgres_password
   admin_initial_password:
     external: true
-    name: ${CIVICDESK_SECRET_PREFIX:-}admin_initial_password
+    name: ${DOCKETHALL_SECRET_PREFIX:-}admin_initial_password
   s3_access_key:
     external: true
-    name: ${CIVICDESK_SECRET_PREFIX:-}s3_access_key
+    name: ${DOCKETHALL_SECRET_PREFIX:-}s3_access_key
   s3_secret_key:
     external: true
-    name: ${CIVICDESK_SECRET_PREFIX:-}s3_secret_key
+    name: ${DOCKETHALL_SECRET_PREFIX:-}s3_secret_key
   seaweedfs_s3_config:
     external: true
-    name: ${CIVICDESK_SECRET_PREFIX:-}seaweedfs_s3_config
+    name: ${DOCKETHALL_SECRET_PREFIX:-}seaweedfs_s3_config
   session_secret:
     external: true
-    name: ${CIVICDESK_SECRET_PREFIX:-}session_secret
+    name: ${DOCKETHALL_SECRET_PREFIX:-}session_secret
   secrets_encryption_key:
     external: true
-    name: ${CIVICDESK_SECRET_PREFIX:-}secrets_encryption_key
+    name: ${DOCKETHALL_SECRET_PREFIX:-}secrets_encryption_key
   platform_admin_token:
     external: true
-    name: ${CIVICDESK_SECRET_PREFIX:-}platform_admin_token
+    name: ${DOCKETHALL_SECRET_PREFIX:-}platform_admin_token
   smtp_password:
     external: true
-    name: ${CIVICDESK_SECRET_PREFIX:-}smtp_password
+    name: ${DOCKETHALL_SECRET_PREFIX:-}smtp_password
   gemini_api_key:
     external: true
-    name: ${CIVICDESK_SECRET_PREFIX:-}gemini_api_key
+    name: ${DOCKETHALL_SECRET_PREFIX:-}gemini_api_key
   platform_support_password:
     external: true
-    name: ${CIVICDESK_SECRET_PREFIX:-}platform_support_password
+    name: ${DOCKETHALL_SECRET_PREFIX:-}platform_support_password
   platform_support_totp_secret:
     external: true
-    name: ${CIVICDESK_SECRET_PREFIX:-}platform_support_totp_secret
+    name: ${DOCKETHALL_SECRET_PREFIX:-}platform_support_totp_secret

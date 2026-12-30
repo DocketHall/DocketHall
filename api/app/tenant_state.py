@@ -20,8 +20,8 @@ from contextvars import ContextVar
 
 SCHEMA_RE = re.compile(r"^(public|tenant_[a-z][a-z0-9_]{1,39})$")
 
-_current_slug: ContextVar[str] = ContextVar("civicdesk_tenant_slug", default="default")
-_current_schema: ContextVar[str] = ContextVar("civicdesk_tenant_schema", default="public")
+_current_slug: ContextVar[str] = ContextVar("dockethall_tenant_slug", default="default")
+_current_schema: ContextVar[str] = ContextVar("dockethall_tenant_schema", default="public")
 
 
 def get_current_tenant_slug() -> str:

@@ -14,7 +14,7 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-# Turnkey Ubuntu/Debian VPS installer for CivicDesk (Lightsail, DigitalOcean,
+# Turnkey Ubuntu/Debian VPS installer for DocketHall (Lightsail, DigitalOcean,
 # Hetzner, Linode, Google Compute Engine).
 #
 # Run it from a release whose signature you have checked; docs/SELF_HOSTING.md has
@@ -25,18 +25,18 @@
 #
 # Optional env:
 #   DOMAIN                 Public domain for automatic Caddy HTTPS (recommended)
-#   INSTALL_DIR            Install path (default: /opt/civicdesk)
+#   INSTALL_DIR            Install path (default: /opt/dockethall)
 #   REPO_URL               Git repo URL (default: https://github.com/DocketHall/DocketHall.git)
-#   CIVICDESK_REGISTRY     Container registry prefix (default: ghcr.io/dockethall/)
-#   CIVICDESK_PULL_ONLY    Pull prebuilt images without Node/Docker build (default: true)
-#   CIVICDESK_VERIFY_GIT_SIG    true (default); false installs unsigned code from main, for this run only
-#   CIVICDESK_VERIFY_IMAGE_SIG  on by default for ghcr.io/dockethall/; false skips the check
+#   DOCKETHALL_REGISTRY     Container registry prefix (default: ghcr.io/dockethall/)
+#   DOCKETHALL_PULL_ONLY    Pull prebuilt images without Node/Docker build (default: true)
+#   DOCKETHALL_VERIFY_GIT_SIG    true (default); false installs unsigned code from main, for this run only
+#   DOCKETHALL_VERIFY_IMAGE_SIG  on by default for ghcr.io/dockethall/; false skips the check
 #   STORAGE_BACKEND        local (default on VPS) or s3
 #   S3_REPLICAS            0 (default when STORAGE_BACKEND=local) or 1
 #   MULTI_TENANT           false (default) or true
-#   TENANT_BASE_DOMAIN     Wildcard base domain when MULTI_TENANT=true (e.g. civicdesk.org)
+#   TENANT_BASE_DOMAIN     Wildcard base domain when MULTI_TENANT=true (e.g. dockethall.org)
 #   RESTIC_REPOSITORY      Optional restic repo for nightly incremental off-site backups
-#   RESTIC_PASSWORD        Password for restic repository (stored in /etc/civicdesk/backup.env)
+#   RESTIC_PASSWORD        Password for restic repository (stored in /etc/dockethall/backup.env)
 set -euo pipefail
 
 if [ "$(id -u)" -ne 0 ]; then
@@ -45,12 +45,12 @@ if [ "$(id -u)" -ne 0 ]; then
 fi
 
 # Re-running the installer keeps the settings saved last time; variables passed in win.
-_CALLER_TAG="${CIVICDESK_TAG:-}"
+_CALLER_TAG="${DOCKETHALL_TAG:-}"
 _CALLER_COOKIE_SECURE="${COOKIE_SECURE:-}"
 _CALLER_APP_BASE_URL="${APP_BASE_URL:-}"
 _CALLER_ENV="$(export -p)"
-unset CIVICDESK_VERIFY_GIT_SIG
-for _saved in /etc/civicdesk/upgrade.env /etc/civicdesk/backup.env; do
+unset DOCKETHALL_VERIFY_GIT_SIG
+for _saved in /etc/dockethall/upgrade.env /etc/dockethall/backup.env; do
   if [ -r "$_saved" ]; then
     set -a
     # shellcheck disable=SC1090
@@ -59,17 +59,17 @@ for _saved in /etc/civicdesk/upgrade.env /etc/civicdesk/backup.env; do
   fi
 done
 _SAVED_DOMAIN="${DOMAIN:-}"
-_SAVED_VERIFY_GIT_SIG="${CIVICDESK_VERIFY_GIT_SIG:-true}"
+_SAVED_VERIFY_GIT_SIG="${DOCKETHALL_VERIFY_GIT_SIG:-true}"
 eval "$_CALLER_ENV"
 # Turning the signature check off lasts for one run. A server that already saved it keeps it until told otherwise.
 PERSISTED_VERIFY_GIT_SIG=true
-if [ "${CIVICDESK_VERIFY_GIT_SIG:-true}" != "true" ]; then
+if [ "${DOCKETHALL_VERIFY_GIT_SIG:-true}" != "true" ]; then
   if [ "$_SAVED_VERIFY_GIT_SIG" != "true" ]; then
     PERSISTED_VERIFY_GIT_SIG="$_SAVED_VERIFY_GIT_SIG"
-    echo "WARNING: /etc/civicdesk/upgrade.env turns off CIVICDESK_VERIFY_GIT_SIG, so every upgrade installs unsigned code." >&2
-    echo "         Once a signed release is available, run this installer again with CIVICDESK_VERIFY_GIT_SIG=true." >&2
+    echo "WARNING: /etc/dockethall/upgrade.env turns off DOCKETHALL_VERIFY_GIT_SIG, so every upgrade installs unsigned code." >&2
+    echo "         Once a signed release is available, run this installer again with DOCKETHALL_VERIFY_GIT_SIG=true." >&2
   else
-    echo "WARNING: CIVICDESK_VERIFY_GIT_SIG is off for this run only. Later upgrades install signed releases." >&2
+    echo "WARNING: DOCKETHALL_VERIFY_GIT_SIG is off for this run only. Later upgrades install signed releases." >&2
   fi
 fi
 if [ "${DOMAIN:-}" != "$_SAVED_DOMAIN" ]; then
@@ -78,8 +78,8 @@ if [ "${DOMAIN:-}" != "$_SAVED_DOMAIN" ]; then
   APP_BASE_URL="$_CALLER_APP_BASE_URL"
 fi
 # The saved tag names the previous version; the repository sync below picks the new one.
-CIVICDESK_TAG="$_CALLER_TAG"
-if [ -z "$CIVICDESK_TAG" ]; then unset CIVICDESK_TAG; fi
+DOCKETHALL_TAG="$_CALLER_TAG"
+if [ -z "$DOCKETHALL_TAG" ]; then unset DOCKETHALL_TAG; fi
 
 DOMAIN="${DOMAIN:-}"
 if [ -n "$DOMAIN" ] && ! [[ "$DOMAIN" =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$ ]]; then
@@ -100,27 +100,27 @@ write_env_file() {
   )
 }
 
-INSTALL_DIR="${INSTALL_DIR:-/opt/civicdesk}"
+INSTALL_DIR="${INSTALL_DIR:-/opt/dockethall}"
 if ! [[ "$INSTALL_DIR" =~ ^/[A-Za-z0-9._/-]+$ ]] || [[ "$INSTALL_DIR" == *..* ]]; then
   echo "ERROR: Invalid INSTALL_DIR '${INSTALL_DIR}'. Must be an absolute path matching ^/[A-Za-z0-9._/-]+$." >&2
   exit 1
 fi
 REPO_URL="${REPO_URL:-https://github.com/DocketHall/DocketHall.git}"
-export CIVICDESK_REGISTRY="${CIVICDESK_REGISTRY:-ghcr.io/dockethall/}"
-export CIVICDESK_PULL_ONLY="${CIVICDESK_PULL_ONLY:-true}"
+export DOCKETHALL_REGISTRY="${DOCKETHALL_REGISTRY:-ghcr.io/dockethall/}"
+export DOCKETHALL_PULL_ONLY="${DOCKETHALL_PULL_ONLY:-true}"
 export STORAGE_BACKEND="${STORAGE_BACKEND:-local}"
 S3_REPLICAS="${S3_REPLICAS:-}"
 if [ -z "$S3_REPLICAS" ]; then
   if [ "$STORAGE_BACKEND" = "local" ]; then S3_REPLICAS=0; else S3_REPLICAS=1; fi
 fi
 export S3_REPLICAS
-export CIVICDESK_PORT="${CIVICDESK_PORT:-8080}"
-if ! [[ "$CIVICDESK_PORT" =~ ^[0-9]+$ ]] || [ "$CIVICDESK_PORT" -lt 1024 ] || [ "$CIVICDESK_PORT" -gt 65535 ]; then
-  echo "ERROR: Invalid CIVICDESK_PORT '${CIVICDESK_PORT}'. Must be an integer between 1024 and 65535." >&2
+export DOCKETHALL_PORT="${DOCKETHALL_PORT:-8080}"
+if ! [[ "$DOCKETHALL_PORT" =~ ^[0-9]+$ ]] || [ "$DOCKETHALL_PORT" -lt 1024 ] || [ "$DOCKETHALL_PORT" -gt 65535 ]; then
+  echo "ERROR: Invalid DOCKETHALL_PORT '${DOCKETHALL_PORT}'. Must be an integer between 1024 and 65535." >&2
   exit 1
 fi
 
-if [ "$CIVICDESK_REGISTRY" = "ghcr.io/dockethall/" ] && [ "$CIVICDESK_PULL_ONLY" = "true" ]; then
+if [ "$DOCKETHALL_REGISTRY" = "ghcr.io/dockethall/" ] && [ "$DOCKETHALL_PULL_ONLY" = "true" ]; then
   case "$(uname -m)" in
     x86_64|amd64) ;;
     *)
@@ -192,7 +192,7 @@ fetch_branch_and_release_tags() {  # branch
 # Select the server's release keyring, drop the retired key from it and import the
 # release key read from stdin. Returns 1 if the release key is not available after that.
 use_release_keyring() {
-  local dir="${RELEASE_GNUPGHOME:-/etc/civicdesk/gnupg}"
+  local dir="${RELEASE_GNUPGHOME:-/etc/dockethall/gnupg}"
   if [ -d "$dir" ]; then
     export GNUPGHOME="$dir"
     if gpg --batch --list-keys "$RETIRED_KEY_FINGERPRINT" >/dev/null 2>&1; then
@@ -307,7 +307,7 @@ if command -v ufw >/dev/null 2>&1; then
   done
   ufw_step allow 80/tcp || true
   ufw_step allow 443/tcp || true
-  ufw_step deny "${CIVICDESK_PORT}/tcp" || true
+  ufw_step deny "${DOCKETHALL_PORT}/tcp" || true
   if [ "$_ssh_allowed" = "true" ]; then
     ufw_step --force enable || true
   else
@@ -317,17 +317,17 @@ else
   echo "WARNING: ufw is not installed, so only the internal ports are blocked. Set up a host firewall." >&2
 fi
 
-# Block external access to internal Nginx ports (${CIVICDESK_PORT} and any
-# secondary multi-city stack ports in /etc/civicdesk/stacks/*.env) even if
+# Block external access to internal Nginx ports (${DOCKETHALL_PORT} and any
+# secondary multi-city stack ports in /etc/dockethall/stacks/*.env) even if
 # Docker Swarm bypasses UFW via DOCKER-USER / iptables rules.
 cat >/usr/local/sbin/dockethall-firewall.sh <<EOF
 #!/usr/bin/env bash
 set -euo pipefail
-PORTS=("${CIVICDESK_PORT}")
-if [ -d /etc/civicdesk/stacks ]; then
-  for envf in /etc/civicdesk/stacks/*.env; do
+PORTS=("${DOCKETHALL_PORT}")
+if [ -d /etc/dockethall/stacks ]; then
+  for envf in /etc/dockethall/stacks/*.env; do
     [ -r "\$envf" ] || continue
-    p="\$( (set -a; . "\$envf" 2>/dev/null; printf '%s' "\${CIVICDESK_PORT:-}") || true )"
+    p="\$( (set -a; . "\$envf" 2>/dev/null; printf '%s' "\${DOCKETHALL_PORT:-}") || true )"
     if [[ "\$p" =~ ^[0-9]+$ ]] && [ "\$p" -ge 1024 ] && [ "\$p" -le 65535 ]; then
       PORTS+=("\$p")
     fi
@@ -369,7 +369,7 @@ fi
 EOF
 chmod 700 /usr/local/sbin/dockethall-firewall.sh
 if ! _firewall_output="$(/usr/local/sbin/dockethall-firewall.sh 2>&1)"; then
-  firewall_problem "the internal ports (${CIVICDESK_PORT} and those of other cities) may be open: ${_firewall_output}"
+  firewall_problem "the internal ports (${DOCKETHALL_PORT} and those of other cities) may be open: ${_firewall_output}"
 fi
 
 cat >/etc/systemd/system/dockethall-firewall.service <<'UNIT'
@@ -389,28 +389,28 @@ WantedBy=multi-user.target
 UNIT
 systemctl daemon-reload
 if ! systemctl enable dockethall-firewall.service >/dev/null 2>&1; then
-  firewall_problem "dockethall-firewall.service was not enabled, so the internal ports (${CIVICDESK_PORT} and those of other cities) will be open after a reboot"
+  firewall_problem "dockethall-firewall.service was not enabled, so the internal ports (${DOCKETHALL_PORT} and those of other cities) will be open after a reboot"
 fi
 # <<< firewall
 
-echo "==> Syncing CivicDesk repository to ${INSTALL_DIR}"
-INSTALL_BRANCH="${CIVICDESK_UPGRADE_BRANCH:-main}"
+echo "==> Syncing DocketHall repository to ${INSTALL_DIR}"
+INSTALL_BRANCH="${DOCKETHALL_UPGRADE_BRANCH:-main}"
 if ! [[ "$INSTALL_BRANCH" =~ ^[A-Za-z0-9._/-]+$ ]]; then
-  echo "ERROR: Invalid CIVICDESK_UPGRADE_BRANCH '${INSTALL_BRANCH}'." >&2
+  echo "ERROR: Invalid DOCKETHALL_UPGRADE_BRANCH '${INSTALL_BRANCH}'." >&2
   exit 1
 fi
-mkdir -p /etc/civicdesk/gnupg
-chmod 700 /etc/civicdesk /etc/civicdesk/gnupg
+mkdir -p /etc/dockethall/gnupg
+chmod 700 /etc/dockethall /etc/dockethall/gnupg
 # The key comes from this script, never from the repository being checked.
 if ! use_release_keyring < <(release_public_key); then
-  echo "ERROR: The release signing key could not be loaded into /etc/civicdesk/gnupg." >&2
+  echo "ERROR: The release signing key could not be loaded into /etc/dockethall/gnupg." >&2
   exit 1
 fi
 
 # Print the ref to install from the current repository, or explain why there is none.
 select_install_ref() {  # [installed-commit]
   fetch_branch_and_release_tags "$INSTALL_BRANCH" >&2 || return 1
-  if [ "${CIVICDESK_VERIFY_GIT_SIG:-true}" = "true" ]; then
+  if [ "${DOCKETHALL_VERIFY_GIT_SIG:-true}" = "true" ]; then
     verified_release_ref "$INSTALL_BRANCH" "${1:-}"
   else
     echo "refs/remotes/origin/${INSTALL_BRANCH}"
@@ -442,7 +442,7 @@ sync_repository() {
   cd "$staging"
   if ! ref="$(select_install_ref)"; then
     echo "ERROR: ${REPO_URL} has no release signed with key ${RELEASE_KEY_FINGERPRINT}. Nothing was installed." >&2
-    echo "       Set CIVICDESK_VERIFY_GIT_SIG=false only to install unsigned code from ${INSTALL_BRANCH} that you trust; it applies to that run only." >&2
+    echo "       Set DOCKETHALL_VERIFY_GIT_SIG=false only to install unsigned code from ${INSTALL_BRANCH} that you trust; it applies to that run only." >&2
     exit 1
   fi
   git checkout -q -B "$INSTALL_BRANCH" "$ref"
@@ -459,7 +459,7 @@ if [ -n "$DOMAIN" ]; then
   cat >/etc/caddy/Caddyfile <<EOF
 ${DOMAIN} {
     header Strict-Transport-Security "max-age=31536000; includeSubDomains"
-    reverse_proxy 127.0.0.1:${CIVICDESK_PORT}
+    reverse_proxy 127.0.0.1:${DOCKETHALL_PORT}
 }
 EOF
   systemctl enable --now caddy
@@ -470,7 +470,7 @@ else
   echo "==> Configuring Caddy HTTP reverse proxy on :80"
   cat >/etc/caddy/Caddyfile <<EOF
 :80 {
-    reverse_proxy 127.0.0.1:${CIVICDESK_PORT}
+    reverse_proxy 127.0.0.1:${DOCKETHALL_PORT}
 }
 EOF
   systemctl enable --now caddy
@@ -478,59 +478,59 @@ EOF
 fi
 
 echo "==> Setting up host-assisted in-app updater"
-UPGRADE_DIR="/var/lib/civicdesk-upgrade"
+UPGRADE_DIR="/var/lib/dockethall-upgrade"
 mkdir -p "$UPGRADE_DIR"
 chown 10001:10001 "$UPGRADE_DIR"
 chmod 700 "$UPGRADE_DIR"
 # The API container can write here, so never follow a link it may have left.
 rm -f "${UPGRADE_DIR}/.host-watcher-enabled"
 python3 -c 'import os, sys; os.close(os.open(sys.argv[1], os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644))' "${UPGRADE_DIR}/.host-watcher-enabled"
-export CIVICDESK_UPGRADE_SOURCE="$UPGRADE_DIR"
+export DOCKETHALL_UPGRADE_SOURCE="$UPGRADE_DIR"
 
-mkdir -p /etc/civicdesk /etc/civicdesk/gnupg /var/log/civicdesk
-chmod 700 /etc/civicdesk /etc/civicdesk/gnupg /var/log/civicdesk
-write_env_file /etc/civicdesk/upgrade.env \
+mkdir -p /etc/dockethall /etc/dockethall/gnupg /var/log/dockethall
+chmod 700 /etc/dockethall /etc/dockethall/gnupg /var/log/dockethall
+write_env_file /etc/dockethall/upgrade.env \
   INSTALL_DIR "${INSTALL_DIR}" \
-  CIVICDESK_PORT "${CIVICDESK_PORT}" \
+  DOCKETHALL_PORT "${DOCKETHALL_PORT}" \
   DOMAIN "${DOMAIN:-}" \
   STORAGE_BACKEND "${STORAGE_BACKEND:-local}" \
   S3_REPLICAS "${S3_REPLICAS:-0}" \
   SEED_CITY_PROFILE "${SEED_CITY_PROFILE:-}" \
   MULTI_TENANT "${MULTI_TENANT:-false}" \
   TENANT_BASE_DOMAIN "${TENANT_BASE_DOMAIN:-}" \
-  CIVICDESK_PULL_ONLY "${CIVICDESK_PULL_ONLY:-true}" \
-  CIVICDESK_REGISTRY "${CIVICDESK_REGISTRY:-ghcr.io/dockethall/}" \
-  CIVICDESK_TAG "${CIVICDESK_TAG:-$(git -C "$INSTALL_DIR" rev-parse HEAD 2>/dev/null | sed -E 's/^([0-9a-fA-F]{40})$/sha-\1/' || echo latest)}" \
-  CIVICDESK_UPGRADE_SOURCE "${UPGRADE_DIR}" \
-  CIVICDESK_VERIFY_GIT_SIG "$PERSISTED_VERIFY_GIT_SIG" \
+  DOCKETHALL_PULL_ONLY "${DOCKETHALL_PULL_ONLY:-true}" \
+  DOCKETHALL_REGISTRY "${DOCKETHALL_REGISTRY:-ghcr.io/dockethall/}" \
+  DOCKETHALL_TAG "${DOCKETHALL_TAG:-$(git -C "$INSTALL_DIR" rev-parse HEAD 2>/dev/null | sed -E 's/^([0-9a-fA-F]{40})$/sha-\1/' || echo latest)}" \
+  DOCKETHALL_UPGRADE_SOURCE "${UPGRADE_DIR}" \
+  DOCKETHALL_VERIFY_GIT_SIG "$PERSISTED_VERIFY_GIT_SIG" \
   TRUST_DOCKER_HOST_GATEWAY "${TRUST_DOCKER_HOST_GATEWAY:-true}" \
   WEB_TRUSTED_PROXIES "${WEB_TRUSTED_PROXIES:-}" \
   COOKIE_SECURE "${COOKIE_SECURE:-false}" \
   APP_BASE_URL "${APP_BASE_URL:-}"
 
 # Save every other setting deploy.sh and docker-stack.yml read, so an upgrade keeps it.
-for _name in STACK_NAME CIVICDESK_ALLOW_MUTABLE_LATEST CIVICDESK_VERIFY_IMAGE_SIG CIVICDESK_COSIGN_KEY \
-             CIVICDESK_COSIGN_OIDC_ISSUER CIVICDESK_COSIGN_IDENTITY_REGEXP CIVICDESK_UPGRADE_BRANCH \
+for _name in STACK_NAME DOCKETHALL_ALLOW_MUTABLE_LATEST DOCKETHALL_VERIFY_IMAGE_SIG DOCKETHALL_COSIGN_KEY \
+             DOCKETHALL_COSIGN_OIDC_ISSUER DOCKETHALL_COSIGN_IDENTITY_REGEXP DOCKETHALL_UPGRADE_BRANCH \
              ALLOW_TENANT_HEADER FRONTEND_SUBNET TRUSTED_PROXIES FORWARDED_ALLOW_IPS \
              ENABLE_EXPERIMENTAL_FEATURES \
              DEFAULT_FEE_SCHEDULE_URL DEFAULT_FEE_SCHEDULE_LABEL \
              SMTP_HOST SMTP_PORT SMTP_USERNAME SMTP_SENDER_EMAIL MANAGED_HOSTING \
-             DAILY_DIGEST_ENABLED WORKER_REPLICAS POSTGRES_USE_APP_ROLE PLATFORM_SUPPORT_USERNAME CIVICDESK_GITHUB_REPO CIVICDESK_SECRET_PREFIX \
+             DAILY_DIGEST_ENABLED WORKER_REPLICAS POSTGRES_USE_APP_ROLE PLATFORM_SUPPORT_USERNAME DOCKETHALL_GITHUB_REPO DOCKETHALL_SECRET_PREFIX \
              PLATFORM_ADMIN_TOKEN_FILE SESSION_SECRET_FILE SECRETS_ENCRYPTION_KEY_FILE \
              SMTP_PASSWORD_FILE GEMINI_API_KEY_FILE PLATFORM_SUPPORT_PASSWORD_FILE; do
   if [ -n "${!_name+x}" ]; then
-    printf '%s=%q\n' "$_name" "${!_name}" >> /etc/civicdesk/upgrade.env
+    printf '%s=%q\n' "$_name" "${!_name}" >> /etc/dockethall/upgrade.env
   fi
 done
 
-echo "==> Deploying CivicDesk stack"
+echo "==> Deploying DocketHall stack"
 cd "$INSTALL_DIR"
 chmod +x "${INSTALL_DIR}/scripts/upgrade.sh"
 ./scripts/deploy.sh
 
-cat >/etc/systemd/system/civicdesk-upgrade.service <<EOF
+cat >/etc/systemd/system/dockethall-upgrade.service <<EOF
 [Unit]
-Description=CivicDesk Host-Assisted Upgrade
+Description=DocketHall Host-Assisted Upgrade
 After=docker.service
 
 [Service]
@@ -538,9 +538,9 @@ Type=oneshot
 ExecStart=${INSTALL_DIR}/scripts/upgrade.sh
 EOF
 
-cat >/etc/systemd/system/civicdesk-upgrade.path <<EOF
+cat >/etc/systemd/system/dockethall-upgrade.path <<EOF
 [Unit]
-Description=Watch for CivicDesk In-App Upgrade Requests
+Description=Watch for DocketHall In-App Upgrade Requests
 
 [Path]
 PathExists=${UPGRADE_DIR}/request.json
@@ -550,7 +550,7 @@ WantedBy=multi-user.target
 EOF
 
 systemctl daemon-reload
-systemctl enable --now civicdesk-upgrade.path
+systemctl enable --now dockethall-upgrade.path
 
 cat >/etc/apt/apt.conf.d/20auto-upgrades <<'APT'
 APT::Periodic::Update-Package-Lists "1";
@@ -574,17 +574,17 @@ systemctl restart systemd-journald || true
 cat >/usr/local/sbin/dockethall-weekly-maintenance.sh <<'MAINT'
 #!/usr/bin/env bash
 set -euo pipefail
-if [ -f /etc/civicdesk/upgrade.env ]; then
+if [ -f /etc/dockethall/upgrade.env ]; then
   set -a
   # shellcheck disable=SC1091
-  source /etc/civicdesk/upgrade.env
+  source /etc/dockethall/upgrade.env
   set +a
 fi
 IMGS=(
   "postgres:16-alpine@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6"
   "chrislusf/seaweedfs:3.79@sha256:21425305e04b355904ef350ff75a4e81b8afc5124f63e0485b946164b58562d3"
 )
-if [ "${CIVICDESK_PULL_ONLY:-true}" != "true" ]; then
+if [ "${DOCKETHALL_PULL_ONLY:-true}" != "true" ]; then
   IMGS+=(
     "python:3.15-slim@sha256:b70a7fb3e60ceaf202ec9643be7d05cfddd334840ec58c54cda64242d743e41d"
     "nginxinc/nginx-unprivileged:1.31-alpine@sha256:b5047b9b76845eac124358373c6852377c52e4b05834a47647e955dd91cb8f1e"
@@ -623,8 +623,8 @@ UNIT
 systemctl daemon-reload
 systemctl enable --now dockethall-maintenance.timer
 
-write_env_file /etc/civicdesk/backup.env \
-  STACK_NAME "${STACK_NAME:-civicdesk}" \
+write_env_file /etc/dockethall/backup.env \
+  STACK_NAME "${STACK_NAME:-dockethall}" \
   RESTIC_REPOSITORY "${RESTIC_REPOSITORY:-}" \
   RESTIC_PASSWORD "${RESTIC_PASSWORD:-}" \
   BACKUP_RCLONE_REMOTE "${BACKUP_RCLONE_REMOTE:-}" \
@@ -633,8 +633,8 @@ write_env_file /etc/civicdesk/backup.env \
   BACKUP_GPG_PASSPHRASE_FILE "${BACKUP_GPG_PASSPHRASE_FILE:-}" \
   BACKUP_DOCUMENTS_ELSEWHERE "${BACKUP_DOCUMENTS_ELSEWHERE:-}"
 
-cat >/etc/logrotate.d/civicdesk <<'LOGROT'
-/var/log/civicdesk/*.log {
+cat >/etc/logrotate.d/dockethall <<'LOGROT'
+/var/log/dockethall/*.log {
   weekly
   rotate 8
   compress
@@ -644,20 +644,20 @@ cat >/etc/logrotate.d/civicdesk <<'LOGROT'
 }
 LOGROT
 
-cat >/etc/cron.d/civicdesk <<EOF
+cat >/etc/cron.d/dockethall <<EOF
 SHELL=/bin/bash
 PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin
-15 2 * * * root set -a && source /etc/civicdesk/backup.env && set +a && ${INSTALL_DIR}/scripts/backup-all.sh >> /var/log/civicdesk/backup.log 2>&1
-*/5 * * * * root HEALTH_URL=http://127.0.0.1:${CIVICDESK_PORT}/api/health ${INSTALL_DIR}/scripts/health-check.sh >/dev/null 2>>/var/log/civicdesk/health.log || echo "\$(date -u) HEALTH CHECK FAILED" >> /var/log/civicdesk/health.log
+15 2 * * * root set -a && source /etc/dockethall/backup.env && set +a && ${INSTALL_DIR}/scripts/backup-all.sh >> /var/log/dockethall/backup.log 2>&1
+*/5 * * * * root HEALTH_URL=http://127.0.0.1:${DOCKETHALL_PORT}/api/health ${INSTALL_DIR}/scripts/health-check.sh >/dev/null 2>>/var/log/dockethall/health.log || echo "\$(date -u) HEALTH CHECK FAILED" >> /var/log/dockethall/health.log
 EOF
-chmod 644 /etc/cron.d/civicdesk
+chmod 644 /etc/cron.d/dockethall
 
 # >>> summary
 echo
 if [ "${#FIREWALL_PROBLEMS[@]}" -eq 0 ]; then
-  echo "CivicDesk installation complete!"
+  echo "DocketHall installation complete!"
 else
-  echo "CivicDesk is installed, but THE FIREWALL IS NOT FULLY IN PLACE."
+  echo "DocketHall is installed, but THE FIREWALL IS NOT FULLY IN PLACE."
 fi
 if [ -n "$DOMAIN" ]; then
   echo "Public Portal: https://${DOMAIN}"
@@ -669,7 +669,7 @@ if [ "${#FIREWALL_PROBLEMS[@]}" -gt 0 ]; then
     echo
     echo "WARNING: fix these, then run the installer again:"
     printf '  - %s\n' "${FIREWALL_PROBLEMS[@]}"
-    echo "Until then, block port ${CIVICDESK_PORT} from outside some other way, such as your provider's firewall."
+    echo "Until then, block port ${DOCKETHALL_PORT} from outside some other way, such as your provider's firewall."
   } >&2
   exit 1
 fi

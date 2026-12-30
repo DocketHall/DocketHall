@@ -175,7 +175,7 @@ async function main() {
                   'run', '--rm',
                   '-v', `${validator}:/validator.py:ro`,
                   '-v', `${pdfFile}:/data/doc.pdf:ro`,
-                  'civicdesk-api:latest',
+                  'dockethall-api:latest',
                   'python', '/validator.py', '/data/doc.pdf',
                 ], { encoding: 'utf-8' });
           } catch (pyErr) {
