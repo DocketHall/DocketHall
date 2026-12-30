@@ -42,6 +42,7 @@ case "$*" in
     if [ -f "$S/state.$svc" ]; then cat "$S/state.$svc"; else echo completed; fi ;;
   *ContainerSpec.Image*) echo "reg/civicdesk:sha-$(git -C "@INSTALL@" rev-parse HEAD)" ;;
   "service ls"*) for s in civicdesk northfield; do echo "${s}_api 1/1"; echo "${s}_web 1/1"; done ;;
+  "service rollback"*) echo "${@: -1}" >> "$S/rolled_back" ;;
   "ps -q"*) echo cid ;;
   "inspect"*) echo "CIVICDESK_COMMIT=$(cat "$S/running" 2>/dev/null || git -C "@INSTALL@" rev-parse --short HEAD)" ;;
 esac
@@ -302,6 +303,8 @@ class UpgradeScriptsTests(HostCheckoutTestCase):
         self.assertIn("birch", status["message"])
         self.assertNotIn("northfield", status["message"])
         self.assertIn("CIVICDESK_TAG=", (self.stacks / "northfield.env").read_text(encoding="utf-8"))
+        # Docker put its api back by itself. The rest of that city must not stay on the new version.
+        self.assertEqual((self.state / "rolled_back").read_text(encoding="utf-8").split(), ["birch_web", "birch_worker"])
 
     def test_older_nightly_job_is_extended_to_every_city(self) -> None:
         cron = Path(self.env["CRON_FILE"])
