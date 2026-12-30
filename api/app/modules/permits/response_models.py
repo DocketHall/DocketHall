@@ -72,6 +72,8 @@ class PermitTypeOut(PublicAnswer):
     requires_as_built: bool
     as_built_requirements_text: str
     as_built_approver_role: str
+    decision_days: int | None
+    decision_days_extended: int | None
     comes_with_purchase: bool
 
 

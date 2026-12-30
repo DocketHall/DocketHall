@@ -16,7 +16,8 @@ FOLDER = "backups/default/"
 @pytest.fixture()
 def storage(admin_client):
     """The city's own storage as the target, keeping two backups. Gives the names in the backup folder."""
-    saved = admin_client.put("/api/backup/policy", json={"enabled": True, "target_type": "local_s3", "retain_backups_count": 2})
+    saved = admin_client.put("/api/backup/policy", json={
+        "enabled": True, "encrypt_archives": False, "target_type": "local_s3", "retain_backups_count": 2})
     assert saved.status_code == 200, saved.text
     client, bucket = offsite.document_storage(), offsite.document_bucket()
 

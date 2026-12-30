@@ -31,7 +31,8 @@ it.each(cases)('shows a permit in the filters in which the server exports it: $c
   const row = {
     id: 1, status: permit.status, assigned_to: permit.assigned_to || '', permit_kind: permit.kind || 'construction',
     workflow_steps: permit.steps || [], expires_at: permit.expires_in === undefined ? null : inDays(permit.expires_in),
-    statutory_clock: { started: Boolean(permit.complete_date) },
+    // What the server answers for these days: see decision_deadline.py.
+    statutory_clock: (permit.decision_days ?? permit.type_days) ? { started: true, deadline_date: inDays(20) } : { started: false, deadline_date: '' },
   };
   const shown = FILTERS.filter((name) => filterPermits([row], name, '', { username: 'me' }).length);
   expect(shown.sort()).toEqual([...filters].sort());

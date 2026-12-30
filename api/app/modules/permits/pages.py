@@ -19,7 +19,7 @@ from collections.abc import Callable
 from datetime import date, datetime
 
 from ...auth.roles import has_permission
-from ...civic_time import CITY_TIMEZONE_SQL, CITY_TODAY_SQL, city_today
+from ...civic_time import CITY_TIMEZONE_SQL, CITY_TODAY_SQL, city_timezone, city_today
 from ...module_parts import AccountPage, DeadlineRule, OpenCase, PerformanceReport
 from ...money import format_cents
 from ...notification_items import ActionItem, Bell, table_exists
@@ -28,8 +28,12 @@ from ...rows import Conn, returned_row
 from .visit_rules import STATES_TO_COME, visit_state
 from ...search_words import each_word
 from .fees import fee_totals_by_permit
+from .decision_deadline import HAS_DEADLINE_SQL, decide_by, type_days
+from .loading import SUBMITTED_AT
 from .notifications import (
+    DECISION_RULE,
     as_built_items,
+    decision_items,
     pending_contractor_items,
     permit_feedback_items,
     resident_permit_items,
@@ -169,6 +173,39 @@ DEADLINE = DeadlineRule(
 )
 
 
+def _open_decisions(conn: Conn, _last_day: Callable[[datetime], date]) -> list[OpenCase]:
+    """Applications with a deadline to decide, soonest first. Each has its own, from its type or its own number of days."""
+    zone, today = city_timezone(conn), city_today(conn)
+    rows = conn.execute(
+        "SELECT permits.id, permits.permit_number, permits.property_address, permits.permit_type_name, permits.status, "
+        f"permits.assigned_to, permits.planning_data, t.decision_days, t.decision_days_extended, {SUBMITTED_AT} "
+        "FROM permits LEFT JOIN permit_types t ON t.id = permits.permit_type_id "
+        f"WHERE permits.status = ANY(%s) AND {HAS_DEADLINE_SQL}",
+        (list(UNDECIDED_PERMIT_STATUSES),),
+    ).fetchall()
+    cases = [
+        OpenCase(
+            id=r["id"], reference=r["permit_number"], title=r["property_address"] or "Permit Application",
+            detail=r["permit_type_name"] or "Permit Decision", status=r["status"], status_kind="permit_status",
+            assigned_to=r["assigned_to"], due=due,
+        )
+        for r in rows if (due := decide_by(r, type_days(r), today, zone))
+    ]
+    return sorted(cases, key=lambda case: (case.due, case.id))[:500]
+
+
+DECISION_DEADLINE = DeadlineRule(
+    key=DECISION_RULE,
+    label="Permit Decision Deadline",
+    target_days=60,
+    warning_days=14,
+    permission="permits.manage",
+    link_to=staff_permit_link,
+    open_cases=_open_decisions,
+    days_set_in="Set the days on each permit category, under Permit Preferences.",
+)
+
+
 def action_items(bell: Bell) -> list[ActionItem]:
     """A person's own permits, steps routed to them, and the clerk queue."""
     if not table_exists(bell.cur, "permits"):
@@ -183,6 +220,7 @@ def action_items(bell: Bell) -> list[ActionItem]:
     if can_manage and table_exists(bell.cur, "permit_workflow_steps"):
         items += routed_step_items(bell)
     if bell.shows("permits_submitted", "permits.manage"):
+        items += decision_items(bell)
         items += submitted_permit_items(bell)
         # Not again those listed above for the person's department.
         listed = {item["route"] for item in items}

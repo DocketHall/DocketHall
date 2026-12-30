@@ -18,6 +18,7 @@
 import { formatCents } from '../../core/money.js';
 import { permitExpiryInfo } from './MyPermitsPage.jsx';
 import { outstandingReviewTags } from './tabs/PermitWorkflowTab.jsx';
+import { openDeadline } from './decisionDeadline.js';
 import { rowsFor } from '../../core/filterChoices.js';
 import type { FilterChoice } from '../../core/filterChoices.js';
 import { CITY_ACTION_STATUSES, DECIDED_STATUSES, FINISHED_STATUSES } from './statuses.js';
@@ -55,7 +56,7 @@ export const queueChoices = (me?: Viewer): FilterChoice<PermitRecord>[] => [
   { id: 'all', label: 'All' },
   ...(me?.username ? [{ id: 'waiting_on_me', label: 'Waiting on Me', test: (p: PermitRecord) => isWaitingOn(p, me) }] : []),
   { id: 'outstanding_review', label: 'Has Outstanding Review', test: (p) => openReviews(p).length > 0 },
-  { id: 'statutory_clock', label: 'Planning / Statutory Clocks', test: (p) => Boolean(p.statutory_clock?.started) },
+  { id: 'statutory_clock', label: 'Has a Decision Deadline', test: (p) => Boolean(openDeadline(p)) },
   { id: 'expiring', label: 'Expiring Soon / Expired', test: isExpiring },
   { id: 'annual_license', label: 'Annual Licenses Only', test: (p) => p.permit_kind === 'annual_license' },
   ...STATUSES.map((id) => ({ id, label: inWords('permit_status', id), test: (p: PermitRecord) => p.status === id })),
@@ -71,6 +72,8 @@ export function searchPermits(permits: PermitRecord[], search: string) {
 /** The permits the queue shows, in the order it shows them. */
 export function filterPermits(permits: PermitRecord[], statusFilter: string, search: string, me?: Viewer) {
   const rows = rowsFor(searchPermits(permits, search), queueChoices(me), statusFilter);
+  // YYYY-MM-DD sorts as text.
+  if (statusFilter === 'statutory_clock') return [...rows].sort((a, b) => openDeadline(a)!.date.localeCompare(openDeadline(b)!.date));
   // The server lists newest first; work is done oldest first.
   return ['needs_action', 'waiting_on_me'].includes(statusFilter) ? [...rows].reverse() : rows;
 }

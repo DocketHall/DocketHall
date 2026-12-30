@@ -262,31 +262,29 @@ def send_digest(
     user: dict = Depends(require_permission("newsletters.manage")),
 ):
     require_not_demo_mode("Sending weekly digest")
-    with pool.connection() as conn:
-        preview = newsletter_digests.get_digest_row(conn, issue_id)
-        if not preview:
-            raise HTTPException(status_code=404, detail="Digest not found")
-        if preview["status"] == "sent":
-            raise HTTPException(status_code=400, detail="Digest has already been sent")
-        selected = _split_audiences(preview["topic"])
-        aud.check_may_send(user, selected)
-        recipients = aud.resolve_recipients(conn, selected)
-    labels = ", ".join(aud.audience_label(a) for a in selected)
-    ask_first(
-        "digest",
-        f'Send "{preview["subject"]}" to {counted(len(recipients), "recipient")}?',
-        because=f"It goes to {labels}. A sent weekly digest cannot be recalled.",
-        button="Send Digest",
-    )
-    newsletter_digests.count_digest_send(user)
     with pool.connection() as conn, conn.transaction():
+        # Locked before anything is checked, so that what is sent is what was checked and agreed to.
         issue = newsletter_digests.get_digest_row(conn, issue_id, for_update=True)
         if not issue:
             raise HTTPException(status_code=404, detail="Digest not found")
         if issue["status"] == "sent":
             raise HTTPException(status_code=400, detail="Digest has already been sent")
+        selected = _split_audiences(issue["topic"])
+        aud.check_may_send(user, selected)
         if not mail_server.get_smtp_config(conn):
             raise HTTPException(status_code=400, detail="Outgoing email is not set up")
+        subs = aud.resolve_recipients(conn, selected)
+        if not subs:
+            raise HTTPException(status_code=400, detail="No email addresses found for the selected lists or groups.")
+        labels = ", ".join(aud.audience_label(a) for a in selected)
+        ask_first(
+            "digest",
+            f'Send "{issue["subject"]}" to {counted(len(subs), "recipient")}?',
+            because=f"It goes to {labels}. A sent weekly digest cannot be recalled.",
+            button="Send Digest",
+            about=[issue["subtitle"], issue["sections"]],
+        )
+        newsletter_digests.count_digest_send(user)
         branding = load_site_settings(conn)
         base_url = email_layout.resolve_email_base_url()
         archive_url = newsletter_digests.archive_url(base_url, issue)
@@ -298,7 +296,6 @@ def send_digest(
             subject=issue["subject"], subtitle=issue["subtitle"], sections=issue["sections"],
             archive_url=archive_url,
         )
-        subs = aud.resolve_recipients(conn, _split_audiences(issue["topic"]))
         for sub_email, sub_token in subs:
             unsub_url = subscriptions._unsubscribe_url(base_url, sub_token) if sub_token else ""
             prefs_url = f"{base_url}/subscriptions" if sub_token else ""

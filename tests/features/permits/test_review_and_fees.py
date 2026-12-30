@@ -381,7 +381,7 @@ def test_export_honours_every_review_filter(admin_client, db):
     expiring = _permit(admin_client)
     db("UPDATE permits SET expires_at = CURRENT_DATE + 5 WHERE id = %s", (expiring["id"],))
     clock = _permit(admin_client)
-    db("UPDATE permits SET planning_data = %s::jsonb WHERE id = %s", (json.dumps({"complete_date": "2026-01-05"}), clock["id"]))
+    db("UPDATE permits SET planning_data = %s::jsonb WHERE id = %s", (json.dumps({"complete_date": "2026-01-05", "decision_days": 60}), clock["id"]))
     mine = _permit(admin_client)
     db("UPDATE permit_workflow_steps SET assigned_to = 'admin' WHERE permit_id = %s AND status = 'in_progress'", (mine["id"],))
 

@@ -23,6 +23,7 @@ import { useToast } from '../../../core/toast.jsx';
 import { useRecordForm } from '../../../core/recordForm.js';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
+import DeadlineFields from './DeadlineFields.jsx';
 import HearingFields from './HearingFields.jsx';
 import PlanningFacts from './PlanningFacts.jsx';
 import StatutoryClock from './StatutoryClock.jsx';
@@ -35,6 +36,8 @@ const TEXT_FIELDS = [
 
 export type PlanForm = Record<(typeof TEXT_FIELDS)[number], string> & {
   extended_60_days: boolean;
+  decision_days: string;
+  decision_days_extended: string;
   abutting_owners: AbuttingOwner[];
 };
 
@@ -44,6 +47,8 @@ function buildPlanForm(permit: PermitDetail): PlanForm {
     // fromEntries forgets the names; every one of TEXT_FIELDS is there.
     ...Object.fromEntries(TEXT_FIELDS.map((key) => [key, saved[key] || ''])) as Record<(typeof TEXT_FIELDS)[number], string>,
     extended_60_days: Boolean(saved.extended_60_days),
+    decision_days: String(saved.decision_days ?? ''),
+    decision_days_extended: String(saved.decision_days_extended ?? ''),
     abutting_owners: Array.isArray(saved.abutting_owners) ? saved.abutting_owners : [],
   };
 }
@@ -112,10 +117,10 @@ export default function PermitPlanningTab({ permit, isManager, onUpdated }: {
             }
           }}
         >
-          <FormError error={planError} fields={{ complete_date: 'permitplanningtab-application-complete-date-st', zoning_district: 'permitplanningtab-zoning-district', neighbor_notice_sent_date: 'permitplanningtab-abutting-neighbor-notice-sen', planning_commission_date: 'permitplanningtab-planning-commission-date', public_hearing_date: 'permitplanningtab-public-hearing-date', council_hearing_date: 'permitplanningtab-city-council-action-date', extension_notice_date: 'permitplanningtab-extension-notice-date', hearing_time: 'permitplanningtab-hearing-time', conditions_of_approval: 'permitplanningtab-conditions-of-approval-findi', name: 'permitplanningtab-owner-name', address: 'permitplanningtab-mailing-address', parcel_id: 'permitplanningtab-parcel-id' }} />
+          <FormError error={planError} fields={{ complete_date: 'permitplanningtab-application-complete-date-st', zoning_district: 'permitplanningtab-zoning-district', neighbor_notice_sent_date: 'permitplanningtab-abutting-neighbor-notice-sen', planning_commission_date: 'permitplanningtab-planning-commission-date', public_hearing_date: 'permitplanningtab-public-hearing-date', council_hearing_date: 'permitplanningtab-city-council-action-date', extension_notice_date: 'permitplanningtab-extension-notice-date', extended_60_days: 'permitplanningtab-extended', decision_days: 'permitplanningtab-decision-days', decision_days_extended: 'permitplanningtab-decision-days-extended', hearing_time: 'permitplanningtab-hearing-time', conditions_of_approval: 'permitplanningtab-conditions-of-approval-findi', name: 'permitplanningtab-owner-name', address: 'permitplanningtab-mailing-address', parcel_id: 'permitplanningtab-parcel-id' }} />
           <div className="row form-row">
             <div className="field field-grow">
-              <label htmlFor="permitplanningtab-application-complete-date-st">Application Complete Date (Starts 60-Day Clock)</label>
+              <label htmlFor="permitplanningtab-application-complete-date-st">Application Complete Date (Starts the Days to Decide)</label>
               <input id="permitplanningtab-application-complete-date-st" type="date" value={planForm.complete_date} onChange={(e) => { const { value } = e.target; setPlanForm((f) => ({ ...f, complete_date: value })); }} />
             </div>
             <div className="field field-grow">
@@ -145,22 +150,7 @@ export default function PermitPlanningTab({ permit, isManager, onUpdated }: {
 
           <HearingFields planForm={planForm} setPlanForm={setPlanForm} />
 
-          <div className="cluster-section">
-            <label className="check-label">
-              <input
-                type="checkbox"
-                checked={planForm.extended_60_days}
-                onChange={(e) => { const { checked } = e.target; setPlanForm((f) => ({ ...f, extended_60_days: checked })); }}
-              />
-              <span>60-Day Statutory Extension Notice Sent (120-Day Total)</span>
-            </label>
-            {planForm.extended_60_days && (
-              <div className="field field-short">
-                <label htmlFor="permitplanningtab-extension-notice-date">Extension Notice Date</label>
-                <input id="permitplanningtab-extension-notice-date" type="date" value={planForm.extension_notice_date} onChange={(e) => { const { value } = e.target; setPlanForm((f) => ({ ...f, extension_notice_date: value })); }} />
-              </div>
-            )}
-          </div>
+          <DeadlineFields planForm={planForm} setPlanForm={setPlanForm} clock={permit.statutory_clock} />
 
           <div className="field form-row">
             <label htmlFor="permitplanningtab-conditions-of-approval-findi">Conditions of Approval / Findings</label>

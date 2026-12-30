@@ -23,7 +23,7 @@ Staff with permission to manage city settings, including administrators.
 
 1. Open [**SLA & Escalations**](/app/sla-rules).
 2. Select the **SLA Rules** tab.
-3. For each rule, set **Target (Calendar Days)** and **Warning Window (Days Before)**. The window must be shorter than the target, or every new item would start as a warning.
+3. For each rule, set **Target (Calendar Days)** and **Warning Window (Days Before)**. The window must be shorter than the target, or every new item would start as a warning. **Permit Decision Deadline** has no target here: its days are set on each category under [**Permit Preferences**](/app/preferences-permits).
 4. Add **Manager Escalation Emails** if someone should be told.
 5. Leave **Enabled** and **Auto-escalate** checked for rules you want to run, then select **Save**. Each rule is saved on its own.
 6. Under **Digest Recipients**, choose who gets the **Daily escalation digest**, and select **Save Notification Routing**. The digest is sent by email only.

@@ -28,6 +28,7 @@ from typing import NamedTuple
 
 from fastapi import Request
 
+from .auth.sessions import in_person
 from .env import constant_time_equal
 from .rows import Conn
 
@@ -179,6 +180,7 @@ class BillKind:
 
 
 def is_verified_owner(user: dict | None, record_email: str | None) -> bool:
+    user = in_person(user)
     if not user or not user.get("email_verified"):
         return False
     u_email = (user.get("email") or "").strip().lower()

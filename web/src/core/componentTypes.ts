@@ -48,6 +48,7 @@ export interface AccountUser extends Omit<UserPayload, 'id' | 'email' | 'first_n
   verification_sent?: boolean;
   addresses?: SavedAddress[];
   personal_access_tokens_enabled?: boolean;
+  totp_enabled?: boolean;
 }
 
 /** A list a module supplies itself (`module_lists`; AccountItem in api/app/module_parts.py). "" where it has nothing to say. */

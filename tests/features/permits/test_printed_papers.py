@@ -189,7 +189,7 @@ HEARING = {
 
 
 def plan(admin, permit, **over):
-    return admin.patch(f"/api/permits/{permit['id']}", json={"planning_data": {**HEARING, **over}})
+    return agree(admin, "PATCH", f"/api/permits/{permit['id']}", json={"planning_data": {**HEARING, **over}})
 
 
 def test_each_hearing_letter_says_when_where_and_where_to_write_and_starts_at_page_one(admin_client, applicant_client, office):

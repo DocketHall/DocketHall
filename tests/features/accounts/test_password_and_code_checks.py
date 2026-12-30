@@ -109,3 +109,31 @@ def test_reauth_and_totp_disable_only_lock_the_signed_in_account(api_client):
     assert disabled.status_code == 200, disabled.text
     assert user_field(target["id"], "totp_enabled") is False
     assert user_field(other["id"], "totp_enabled") is True
+
+
+def test_staff_turn_on_their_own_two_factor_and_residents_are_not_offered_it(api_client):
+    clerk, resident = make_user("admin_staff"), make_user()
+    client = sign_in(clerk["username"])
+    assert ok(client.get("/api/me"))["totp_enabled"] is False
+    secret = ok(client.post("/api/auth/totp/setup"))["secret"]
+    code = two_factor._totp_code(secret, int(time.time()) // 30)
+    ok(client.post("/api/auth/totp/enable", json={"code": code, "password": PASSWORD}))
+    assert ok(client.get("/api/me"))["totp_enabled"] is True
+    from app.auth.sessions import SESSION_COOKIE
+    from tests.support.accounts import browser
+
+    refused = browser().post("/api/login", json={"username": clerk["username"], "password": PASSWORD})
+    assert refused.status_code == 401 and SESSION_COOKIE not in refused.cookies
+    assert sign_in(resident["username"]).post("/api/auth/totp/setup").status_code == 403
+
+
+def test_someone_who_left_the_staff_can_still_turn_two_factor_off(api_client):
+    from app.crypto import encrypt_secret
+    from tests.support.payments import sql
+
+    user = make_user()
+    client = sign_in(user["username"])
+    sql("UPDATE users SET totp_enabled = TRUE, totp_secret = %s WHERE id = %s", encrypt_secret(SECRET), user["id"])
+    code = two_factor._totp_code(SECRET, int(time.time()) // 30)
+    ok(client.post("/api/auth/totp/disable", json={"password": PASSWORD, "code": code}))
+    assert user_field(user["id"], "totp_enabled") is False

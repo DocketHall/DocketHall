@@ -14,19 +14,21 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Inline generated legislative docs into HTML packets and merge PDFs for printing."""
-import io
 import json
 import logging
 from collections.abc import Callable
 
 from fastapi import HTTPException
 
+from ...separate_process import WORKER, PdfJobError, run_job
 from .agenda_pdf.legislative import render_model_body_html
 
 logger = logging.getLogger(__name__)
 
 MAX_PRINT_PACKET_BYTES = 150 * 1024 * 1024
 MAX_PRINT_PACKET_PAGES = 1500
+_ROOM_TO_GROW_BYTES = 20 * 1024 * 1024  # joining adds bookmarks and writes the objects anew
+_TOO_LARGE = "Printable packet exceeds the size or page limit. Download individual attachments instead."
 
 
 def _load_generated_source(doc: dict, fetch_doc_bytes: Callable[[str], bytes]) -> dict | None:
@@ -70,50 +72,41 @@ def merge_packet_with_attachments(
 
     Preserves 100% of each PDF's visual formatting and adds outline bookmarks per attachment.
     """
-    from pypdf import PdfReader, PdfWriter
-
     skipped = skip_doc_ids or set()
-    writer = PdfWriter()
-    packet_reader = PdfReader(io.BytesIO(packet_bytes))
-    writer.append(packet_reader)
-    writer.add_outline_item(title="Agenda Packet", page_number=0)
+    parts, titles = [packet_bytes], ["Agenda Packet"]
     total_bytes = len(packet_bytes)
-
     for item in agenda.get("items", []):
         for doc in item.get("documents", []):
-            if doc.get("doc_type") != "PDF":
-                continue
-            if doc.get("id") in skipped:
-                continue
             object_key = (doc.get("object_key") or "").strip()
-            if not object_key:
+            if doc.get("doc_type") != "PDF" or doc.get("id") in skipped or not object_key:
                 continue
             if _load_generated_source(doc, fetch_doc_bytes) is not None:
                 continue
             try:
                 raw = fetch_doc_bytes(object_key)
-                reader = PdfReader(io.BytesIO(raw))
-                if total_bytes + len(raw) > MAX_PRINT_PACKET_BYTES or (
-                    len(writer.pages) + len(reader.pages) > MAX_PRINT_PACKET_PAGES
-                ):
-                    raise HTTPException(
-                        status_code=413,
-                        detail="Printable packet exceeds the size or page limit. Download individual attachments instead.",
-                    )
-                start_page = len(writer.pages)
-                writer.append(reader)
-                total_bytes += len(raw)
-                label = f"{item['position']}.{doc['position']} {doc.get('title') or doc.get('filename') or 'Attachment'}"
-                writer.add_outline_item(title=label, page_number=start_page)
-            except HTTPException:
-                raise
             except Exception:
-                logger.warning(
-                    "Could not merge PDF attachment %s into printable packet",
-                    doc.get("filename"),
-                    exc_info=True,
-                )
+                logger.warning("Could not fetch PDF attachment %s for a printable packet", doc.get("filename"), exc_info=True)
+                continue
+            total_bytes += len(raw)
+            if total_bytes > MAX_PRINT_PACKET_BYTES:
+                raise HTTPException(status_code=413, detail=_TOO_LARGE)
+            parts.append(raw)
+            titles.append(f"{item['position']}.{doc['position']} {doc.get('title') or doc.get('filename') or 'Attachment'}")
+    return _joined(parts, titles)
 
-    out = io.BytesIO()
-    writer.write(out)
-    return out.getvalue()
+
+def _joined(parts: list[bytes], titles: list[str]) -> bytes:
+    """The PDFs as one. A separate process reads them, because anyone may ask for a packet and a PDF can be made to use a great deal of memory."""
+    try:
+        left_out, made = run_job(
+            WORKER, "joined", b"".join(parts), most_bytes=MAX_PRINT_PACKET_BYTES + _ROOM_TO_GROW_BYTES,
+            sizes=[len(part) for part in parts], titles=titles, most_pages=MAX_PRINT_PACKET_PAGES,
+        )
+    except PdfJobError as exc:
+        busy = exc.status_code == 503
+        raise HTTPException(status_code=503 if busy else 413, detail=str(exc) if busy else _TOO_LARGE) from exc
+    except ValueError as exc:  # more pages than allowed
+        raise HTTPException(status_code=413, detail=_TOO_LARGE) from exc
+    if left_out:
+        logger.warning("Left out of a printable packet: %s", ", ".join(titles[n] for n in left_out))
+    return made

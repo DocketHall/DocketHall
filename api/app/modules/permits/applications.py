@@ -395,8 +395,6 @@ def record_application_corrections(conn: Conn, before: dict, after: dict, userna
         conn, after["id"], "Application Corrected", username,
         "\n".join(f"{f.replace('_', ' ').title()}: {shown(before.get(f))} -> {shown(after.get(f))}" for f in changed),
     )
-    if {"property_address", "parcel_id"} & set(changed):
-        queries.forget_parcel_check(conn, after["id"])
 
 
 def change_draft_prerequisite(conn: Conn, permit_id: int, new_id: int | None, user: dict) -> None:

@@ -37,7 +37,7 @@ from .platform_support import (
     platform_token_auth_time,
     verify_platform_token,
 )
-from .roles import effective_permissions, has_permission
+from .roles import does_staff_work, effective_permissions, has_permission
 from .usernames import sign_in_name
 from ..rows import Conn
 
@@ -141,6 +141,23 @@ def require_session_authenticated(request: Request) -> dict:
             detail="This action requires a signed-in browser session, not a personal access token.",
         )
     return user
+
+
+def require_staff_session(request: Request) -> dict:
+    """Require a browser session of somebody who works for the city; refuse residents and personal access tokens."""
+    user = require_session_authenticated(request)
+    if not does_staff_work(user):
+        raise HTTPException(status_code=403, detail="This is for city staff.")
+    return user
+
+
+def in_person(user: dict | None) -> dict | None:
+    """This user when signed in themselves, or None for a personal access token.
+
+    For what is allowed because of who somebody is, such as seeing their own bills: a token may do only what its
+    permissions say, and no permission says this.
+    """
+    return None if user and user.get("auth_method") == "pat" else user
 
 
 def is_full_admin(user: dict | None) -> bool:

@@ -29,6 +29,12 @@ SECRET = "s3cret-storage-key"
 OUTSIDE = {"target_type": "s3_compatible", "s3_endpoint": "https://s3.example.com", "s3_bucket": "city-backups", "s3_access_key": "city"}
 
 
+@pytest.fixture
+def not_encrypted(admin_client):
+    """Encryption is on until staff turn it off. These tests are about other things."""
+    ok(agree(admin_client, "PUT", "/api/backup/policy", json={"encrypt_archives": False}))
+
+
 class Stopped(Exception):
     pass
 
@@ -139,7 +145,7 @@ def test_the_settings_of_another_service_are_not_the_backup_policy(admin_client)
     assert (policy["enabled"], policy["retain_backups_count"]) == (False, 30)
 
 
-def test_the_storage_key_stays_encrypted_and_usable(admin_client, monkeypatch):
+def test_the_storage_key_stays_encrypted_and_usable(admin_client, not_encrypted, monkeypatch):
     from app.backup import offsite
     from app.db import pool
 
@@ -195,7 +201,7 @@ def test_a_bucket_that_is_already_there_is_not_made_again():
     _ensure_offsite_bucket(Bucket("BucketAlreadyOwnedByYou"), "city-backups")
 
 
-def test_a_failed_backup_gives_the_code_the_storage_service_gave(admin_client, monkeypatch):
+def test_a_failed_backup_gives_the_code_the_storage_service_gave(admin_client, not_encrypted, monkeypatch):
     from app.backup import offsite
 
     class Refused(Exception):
@@ -224,7 +230,7 @@ def _backup_items(client):
     return [i for i in ok(client.get("/api/notifications/pending"))["items"] if i["category"] == "backup"]
 
 
-def test_a_failing_offsite_backup_is_an_action_item_until_one_works(admin_client, applicant_client, monkeypatch):
+def test_a_failing_offsite_backup_is_an_action_item_until_one_works(admin_client, not_encrypted, applicant_client, monkeypatch):
     from app.backup import offsite
 
     assert _backup_items(admin_client) == []
@@ -259,7 +265,7 @@ def test_a_failing_offsite_backup_is_an_action_item_until_one_works(admin_client
     assert _backup_items(admin_client) == []
 
 
-def test_a_copy_that_was_saved_is_not_a_failure_when_old_ones_cannot_be_deleted(admin_client, monkeypatch):
+def test_a_copy_that_was_saved_is_not_a_failure_when_old_ones_cannot_be_deleted(admin_client, not_encrypted, monkeypatch):
     from app.backup import offsite
 
     def refused(*_):

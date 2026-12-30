@@ -47,6 +47,7 @@ from ...tenancy import tenant_object_key
 from .activity import log_activity
 from . import permit_pdf, queries, surveys
 from .file_downloads import send_private_file
+from .holds import what_is_left
 from .loading import check_permit_access, get_permit_or_404
 from .notices import notify_permit_staff
 from .schema import FINISHED_PERMIT_STATUSES, PERMIT_DOC_CATEGORIES
@@ -78,6 +79,13 @@ def get_permit(
         permit = get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
     check_permit_access(permit, user)
     return permit
+
+
+@router.get("/{permit_id}/next")
+def get_what_is_left(permit_id: int, _: dict = Depends(require_permission("permits.manage"))):
+    """What stands before the permit's next status, all at once."""
+    with pool.connection() as conn:
+        return what_is_left(conn, get_permit_or_404(conn, permit_id))
 
 
 def document_category(given: str) -> str:

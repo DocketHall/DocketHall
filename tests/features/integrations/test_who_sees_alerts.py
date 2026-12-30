@@ -33,6 +33,9 @@ def late_work(admin_client, anon_client):
     sql("UPDATE permits SET status = 'submitted', created_at = now() - interval '1 year', updated_at = now() - interval '1 year'")
 
 
+RULES = {"records": {"foia_deadline"}, "complaints": {"complaint_resolution"}, "permits": {"permit_review", "permit_decision"}}
+
+
 @pytest.mark.parametrize(("permissions", "modules"), [
     (["records.manage"], {"records"}), (["complaints.manage"], {"complaints"}), (["permits.manage"], {"permits"}),
     (["records.manage", "permits.manage"], {"records", "permits"}), (["settings.manage"], {"records", "complaints", "permits"}),
@@ -41,7 +44,7 @@ def test_deadlines_are_listed_only_for_modules_the_reader_manages(late_work, per
     answer = ok(sign_up("non_admin_staff", *permissions).get("/api/sla/alerts"))
     assert {a["module_id"] for a in answer["alerts"]} == modules
     assert answer["summary"]["total"] == len(modules)
-    assert len(answer["summary"]["by_rule"]) == len(modules)
+    assert set(answer["summary"]["by_rule"]) == set().union(*(RULES[module] for module in modules))
 
 
 @pytest.mark.parametrize(("permissions", "anonymous", "shown"), [

@@ -64,16 +64,18 @@ def ask_first(
     button: str,
     danger: bool = False,
     reason: str = "",
+    about: object = None,
 ) -> str:
     """Go on only when the person who sent this request has agreed to exactly this. Answers their reason, or "".
 
     `title` is the question and names the record. `because` is what will happen, or the list of what stands in the
     way. `button` says what is done, never "OK". With `reason`, the label of the box, they must write why.
+    `about` is what they saw but the question does not repeat, such as the text of an email: asked again once it changes.
     Check first that they may do this at all: this does not.
     """
     lines = [because] if isinstance(because, str) else list(because)
     lines = [line for line in lines if line]
-    seen = hashlib.sha256(json.dumps([key, title, lines]).encode()).hexdigest()[:16]
+    seen = hashlib.sha256(json.dumps([key, title, lines, *([about] if about is not None else [])], default=str).encode()).hexdigest()[:16]
     given = read_answers(sent_header(HEADER)).get(key) or {}
     why = given.get("reason", "").strip()
     if given.get("seen") == seen and (not reason or MIN_REASON <= len(why) <= MAX_REASON):

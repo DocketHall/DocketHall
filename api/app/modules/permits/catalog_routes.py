@@ -35,6 +35,7 @@ from ...auth.sessions import require_permission
 from ...db import pool
 from ...registry import require_public_card_enabled
 from .loading import ITEM_COLUMNS, catalog_item, load_catalog, load_settings, permit_type_dict
+from .decision_deadline import DecisionDays, ask_before_moving_deadlines, require_longer_extension, type_days
 from .fees import check_bracket_order, normalize_valuation_brackets, require_listed_fee
 from .reviewers import require_reviewers
 from .value_fees import price_text
@@ -133,17 +134,18 @@ def create_permit_type(body: PermitTypeIn, user: dict = Depends(require_permissi
     req_fields = clean_required_fields(body.required_fields) or []
     c_fields = clean_custom_fields(body.custom_fields) or []
     wf_steps = clean_workflow_template(body.workflow_template) or []
+    require_longer_extension(body.decision_days, body.decision_days_extended)
     with _saving_catalog_entry("type"), pool.connection() as conn:
         require_reviewers(conn, *(s["assigned_to"] for s in wf_steps))
         row = returned_row(conn.execute(
             "INSERT INTO permit_types "
             "(name, description, sort_order, is_active, kind, expiration_rule, required_fields, custom_fields, workflow_template, "
             " pricing_mode, base_fee_cents, state_surcharge_cents, auto_issue_on_payment, "
-            " requires_as_built, as_built_requirements_text, as_built_approver_role) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s::jsonb, %s::jsonb, %s::jsonb, %s, %s, %s, %s, %s, %s, %s) "
+            " requires_as_built, as_built_requirements_text, as_built_approver_role, decision_days, decision_days_extended) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s::jsonb, %s::jsonb, %s::jsonb, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
             "RETURNING id, name, description, sort_order, is_active, kind, expiration_rule, required_fields, custom_fields, workflow_template, "
             "          pricing_mode, base_fee_cents, state_surcharge_cents, auto_issue_on_payment, "
-            "          requires_as_built, as_built_requirements_text, as_built_approver_role",
+            "          requires_as_built, as_built_requirements_text, as_built_approver_role, decision_days, decision_days_extended",
             (
                 name,
                 body.description.strip(),
@@ -161,22 +163,46 @@ def create_permit_type(body: PermitTypeIn, user: dict = Depends(require_permissi
                 bool(body.requires_as_built),
                 body.as_built_requirements_text.strip(),
                 body.as_built_approver_role,
+                body.decision_days,
+                body.decision_days_extended,
             ),
         ))
         record_audit(user["username"], "permits.type_created", "permit_types", row["id"], f"Created permit type '{row['name']}'", conn=conn)
     return permit_type_dict(row)
 
 
+# Sent as null, these are cleared. For the other columns null means that nothing was sent.
+_MAY_BE_BLANK = ("base_fee_cents", "decision_days", "decision_days_extended")
+
+
+def _new_days(conn: Conn, type_id: int, body: PermitTypePatch) -> DecisionDays:
+    """The days to decide after this save. Asks first when the deadlines of open applications move with them."""
+    row = conn.execute("SELECT name, decision_days, decision_days_extended FROM permit_types WHERE id = %s FOR UPDATE", (type_id,)).fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail="Permit type not found")
+    before = type_days(row)
+    sent = body.model_fields_set
+    after = DecisionDays(
+        body.decision_days if "decision_days" in sent else before.days,
+        body.decision_days_extended if "decision_days_extended" in sent else before.extended,
+    )
+    if after != before:
+        require_longer_extension(after.days, after.extended)
+    ask_before_moving_deadlines(conn, type_id, row["name"], before, after)
+    return after
+
+
 @router.patch("/admin/types/{type_id}")
 def update_permit_type(type_id: int, body: PermitTypePatch, user: dict = Depends(require_permission("permits.manage"))):
     base_fee_set = "base_fee_cents" in body.model_fields_set
     with _saving_catalog_entry("type"), pool.connection() as conn:
-        sent = {name: value for name, value in body.model_dump(exclude_unset=True).items() if value is not None or name == "base_fee_cents"}
+        sent = {name: value for name, value in body.model_dump(exclude_unset=True).items() if value is not None or name in _MAY_BE_BLANK}
         save = ask_before_overwriting(conn, "permit_types", sent, {"id": type_id}, shown=permit_type_dict)
         clean_req = clean_required_fields(save.get("required_fields"))
         clean_custom = clean_custom_fields(save.get("custom_fields"))
         clean_wf = clean_workflow_template(save.get("workflow_template"))
         _check_new_reviewers(conn, type_id, clean_wf or [])
+        days = _new_days(conn, type_id, body)
         row = conn.execute(
             "UPDATE permit_types SET "
             "name = COALESCE(%s, name), "
@@ -194,10 +220,11 @@ def update_permit_type(type_id: int, body: PermitTypePatch, user: dict = Depends
             "auto_issue_on_payment = COALESCE(%s, auto_issue_on_payment), "
             "requires_as_built = COALESCE(%s, requires_as_built), "
             "as_built_requirements_text = COALESCE(%s, as_built_requirements_text), "
-            "as_built_approver_role = COALESCE(%s, as_built_approver_role) "
+            "as_built_approver_role = COALESCE(%s, as_built_approver_role), "
+            "decision_days = %s, decision_days_extended = %s "
             "WHERE id = %s RETURNING id, name, description, sort_order, is_active, kind, expiration_rule, required_fields, custom_fields, workflow_template, "
             "                        pricing_mode, base_fee_cents, state_surcharge_cents, auto_issue_on_payment, "
-            "                        requires_as_built, as_built_requirements_text, as_built_approver_role",
+            "                        requires_as_built, as_built_requirements_text, as_built_approver_role, decision_days, decision_days_extended",
             (
                 body.name,
                 body.description.strip() if body.description is not None else None,
@@ -216,6 +243,8 @@ def update_permit_type(type_id: int, body: PermitTypePatch, user: dict = Depends
                 body.requires_as_built,
                 body.as_built_requirements_text.strip() if body.as_built_requirements_text is not None else None,
                 body.as_built_approver_role,
+                days.days,
+                days.extended,
                 type_id,
             ),
         ).fetchone()

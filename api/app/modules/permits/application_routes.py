@@ -34,7 +34,7 @@ from .fees import permit_payment_received
 from .value_fees import recharge_after_value_change
 from .contractors import next_contractor_link, refuse_expired_insurance
 from .status_changes import reopen_on_applicant_resubmission, withdraw_by_applicant
-from .edits import ask_about_changes, changed_fields, check_changed_details, describe_form_changes, field_names, with_answers
+from .edits import ask_about_changes, changed_fields, check_changed_details, describe_form_changes, field_names, moved_property, with_answers
 from . import application_queries as queries
 from .custom_fields import clean_custom_data
 from .models import PermitCreateIn, PermitDraftPatchIn
@@ -213,6 +213,8 @@ def update_draft_permit(
         check_changed_details(body, cur)
         prerequisite = _prerequisite_id(conn, permit_id)
         _write_draft(conn, permit_id, body, cur, user, t_row, u_row, next_fee)
+        if moved_property(cur, get_permit_or_404(conn, permit_id)):
+            queries.forget_parcel_check(conn, permit_id)
         if "prerequisite_permit_id" in body.model_fields_set:
             if correcting:
                 raise HTTPException(status_code=409, detail="The prerequisite permit cannot be changed after submission. Contact the city to correct it.")

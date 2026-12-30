@@ -16,6 +16,7 @@
 """Names shown to the public beside comments and speaker sign-ups."""
 import re
 import unicodedata
+from collections.abc import Iterable
 
 from .auth.roles import CITY_ROLES
 from .field_errors import field_error
@@ -55,6 +56,26 @@ def staff_name(conn: Conn, user_id: int) -> str:
     row = conn.execute("SELECT first_name, last_name FROM users WHERE id = %s", (user_id,)).fetchone()
     name = f"{row['first_name']} {row['last_name']}" if row else ""
     return STAFF_BYLINE if public_author_name(name) == ANONYMOUS_NAME else public_author_name(name)
+
+
+def names_for_public(conn: Conn, usernames: Iterable[str]) -> dict[str, str]:
+    """What to call these accounts when somebody outside the city reads it, by sign-in name in lower case.
+
+    A name that belongs to no account any more is left out.
+    """
+    asked = sorted({name.strip().lower() for name in usernames} - {""})
+    if not asked:
+        return {}
+    rows = conn.execute(
+        "SELECT LOWER(username) AS username, role, first_name, last_name, jsonb_array_length(permissions) > 0 AS has_grants "
+        "FROM users WHERE LOWER(username) = ANY(%s)", (asked,),
+    ).fetchall()
+    names = {}
+    for row in rows:
+        name = public_author_name(f"{row['first_name'] or ''} {row['last_name'] or ''}")
+        works_here = row["role"] in CITY_ROLES or row["has_grants"]
+        names[row["username"]] = STAFF_BYLINE if works_here and name == ANONYMOUS_NAME else name
+    return names
 
 
 def public_byline(author_name: str | None, created_by: str | None) -> str:

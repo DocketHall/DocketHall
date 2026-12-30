@@ -48,15 +48,28 @@ from .file_downloads import send_private_file
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 router = APIRouter()
 
+# Whether a parcel (pp) is the property of a permit (up).
+_SAME_PROPERTY = (
+    "CASE WHEN BTRIM(up.parcel_id) <> '' THEN LOWER(BTRIM(up.parcel_id)) = LOWER(BTRIM(pp.parcel_id)) "
+    "ELSE BTRIM(pp.address) <> '' AND LOWER(BTRIM(up.property_address)) = LOWER(BTRIM(pp.address)) END"
+)
+
 # Whether an applicant (the parameter) may see a survey (ps) of a parcel (pp): it came with their own permit, or the
-# city confirmed that a permit of theirs is for this parcel.
+# city confirmed that a permit of theirs is for this parcel. The address counts only for a permit without a parcel
+# number: one address can have several parcels, and staff confirm the one they are asked about.
 _THEIR_SURVEY = (
     "EXISTS (SELECT 1 FROM permits up WHERE up.applicant_user_id = %s "
     "AND (up.id = ps.permit_id "
-    "OR (up.parcel_verified_by <> '' AND up.status IN ('approved', 'issued', 'closed') AND ("
-    "(pp.parcel_id <> '' AND LOWER(up.parcel_id) = LOWER(pp.parcel_id)) "
-    "OR (pp.address <> '' AND LOWER(up.property_address) = LOWER(pp.address))))))"
+    f"OR (up.parcel_verified_by <> '' AND up.status IN ('approved', 'issued', 'closed') AND {_SAME_PROPERTY})))"
 )
+
+
+def surveys_of_property(conn: Conn, permit_id: int) -> int:
+    """How many surveys confirming the property of this permit opens to its applicant."""
+    return returned_row(conn.execute(
+        "SELECT COUNT(*) FROM property_surveys ps JOIN permit_parcels pp ON pp.id = ps.property_id "
+        f"JOIN permits up ON up.id = %s WHERE {_SAME_PROPERTY}", (permit_id,),
+    ))[0]
 
 
 def find_or_create_parcel_for_permit(conn: Conn, permit: dict, *, allow_create: bool = False) -> int | None:

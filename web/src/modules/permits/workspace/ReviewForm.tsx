@@ -21,6 +21,7 @@ import Tag from '../../../core/Tag.jsx';
 import React from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
+import MoreDetails from '../../../core/MoreDetails.jsx';
 import { api } from '../../../core/api.js';
 import type { ChangeEvent } from 'react';
 import type { PermitDetail, RecordForm, ShowToast } from '../detailTypes.js';
@@ -29,17 +30,17 @@ import { inWords } from '../../../core/words.js';
 import WordOptions from '../../../core/WordOptions.jsx';
 
 type SetReview = (key: keyof ReviewValues) => (e: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => void;
+const RARE_FIELDS = ['status', 'fee_amount', 'payment_status', 'expires_at', 'assessment_final_date'];
+
 type Tags = { id: number; label: string }[];
 
 /** Statuses a permit can have that staff cannot move it to. The list offers one only while the permit has it. */
 const KEPT_STATUSES = ['draft', 'revoked', 'expired', 'cancelled'];
 
-function StatusAndReviewers({ permit, status, setReview, outstandingTags, setSendReviewOpen }: {
-  permit: PermitDetail; status: string; setReview: SetReview; outstandingTags: Tags; setSendReviewOpen: (open: boolean) => void;
-}) {
+/** For a correction, or a status that Next step does not offer. */
+function StatusField({ permit, status, setReview }: { permit: PermitDetail; status: string; setReview: SetReview }) {
   return (
-    <div className="row form-row align-top">
-      <div className="field field-grow">
+      <div className="field form-row">
         <label htmlFor="permitdetailworkspace-status">Status</label>
         <select
           id="permitdetailworkspace-status"
@@ -54,10 +55,17 @@ function StatusAndReviewers({ permit, status, setReview, outstandingTags, setSen
           {permit.status !== 'denied' && <WordOptions kind="permit_status" only={['withdrawn']} />}
         </select>
         <span id="permitdetailworkspace-status-hint" className="muted fine-print">
-          {permit.status === 'revoked' ? 'The status of a revoked permit changes only by reinstating it.' : 'Saving a new status emails the applicant.'}
+          {permit.status === 'revoked' ? 'The status of a revoked permit changes only by reinstating it.' : 'Next step, above, is the usual way. Saving a new status emails the applicant.'}
         </span>
       </div>
-      <div className="field field-grow">
+  );
+}
+
+function ActiveReviewers({ permit, outstandingTags, setSendReviewOpen }: {
+  permit: PermitDetail; outstandingTags: Tags; setSendReviewOpen: (open: boolean) => void;
+}) {
+  return (
+      <div className="field form-row">
         <div className="field-label"><h2 className="plain-heading">Active Reviewers</h2></div>
         <div className="cluster-center">
           {outstandingTags.length > 0 ? outstandingTags.map((t) => (
@@ -78,12 +86,11 @@ function StatusAndReviewers({ permit, status, setReview, outstandingTags, setSen
           </button>
         </div>
       </div>
-    </div>
   );
 }
 
 function FeeAndDates({ form, savedPayStatus, setReview }: { form: ReviewValues; savedPayStatus: string; setReview: SetReview }) {
-  const { fee_amount: fee, payment_status: payStatus, expires_at: expiresAt, assessment_final_date: finalDate, review_notes: notes } = form;
+  const { fee_amount: fee, payment_status: payStatus, expires_at: expiresAt, assessment_final_date: finalDate } = form;
   return (
     <>
       <div className="row form-row align-top">
@@ -107,13 +114,9 @@ function FeeAndDates({ form, savedPayStatus, setReview }: { form: ReviewValues; 
         </div>
         <div className="field field-grow">
           <label htmlFor="permitdetailworkspace-assessment-final-date">Assessment Final Date</label>
-          <input id="permitdetailworkspace-assessment-final-date" type="date" value={finalDate} onChange={setReview('assessment_final_date')} />
+          <input id="permitdetailworkspace-assessment-final-date" type="date" name="assessment_final_date" value={finalDate} onChange={setReview('assessment_final_date')} />
           <span className="muted fine-print">Sets the tax year for the property improvement.</span>
         </div>
-      </div>
-      <div className="field form-block">
-        <label htmlFor="permitdetailworkspace-review-notes-visible-to-appl">Review Notes (visible to applicant)</label>
-        <textarea id="permitdetailworkspace-review-notes-visible-to-appl" rows={3} name="review_notes" value={notes} onChange={setReview('review_notes')} />
       </div>
     </>
   );
@@ -176,8 +179,20 @@ export default function ReviewForm(props: Review) {
       }}
     >
       <FormError error={reviewError} />
-      <StatusAndReviewers permit={permit} status={status} setReview={setReview} outstandingTags={outstandingTags} setSendReviewOpen={setSendReviewOpen} />
-      <FeeAndDates form={review.form} savedPayStatus={permit.payment_status} setReview={setReview} />
+      <ActiveReviewers permit={permit} outstandingTags={outstandingTags} setSendReviewOpen={setSendReviewOpen} />
+      <div className="field form-block">
+        <label htmlFor="permitdetailworkspace-review-notes-visible-to-appl">Review Notes (visible to applicant)</label>
+        <textarea id="permitdetailworkspace-review-notes-visible-to-appl" rows={3} name="review_notes" value={review.form.review_notes} onChange={setReview('review_notes')} />
+      </div>
+      <MoreDetails
+        label="More details (status, fee, dates)"
+        open={RARE_FIELDS.some((name) => name in review.changes())}
+        error={reviewError}
+        fields={RARE_FIELDS}
+      >
+        <StatusField permit={permit} status={status} setReview={setReview} />
+        <FeeAndDates form={review.form} savedPayStatus={permit.payment_status} setReview={setReview} />
+      </MoreDetails>
       <NeverInspectedNote permit={permit} status={status} inspectionsEnabled={inspectionsEnabled} />
       <BusyButton type="submit" className="btn primary" busy={busy}>Save Review</BusyButton>
     </form>
