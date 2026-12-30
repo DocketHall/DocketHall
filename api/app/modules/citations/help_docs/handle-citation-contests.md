@@ -41,7 +41,7 @@ With no one chosen, everyone who manages citations is emailed about a new contes
 
 ## How to undo it
 
-Find the citation under **Resolved (Upheld / Dismissed)** and review it again. To make a dismissed citation owed again, use **Reopen** in the [**Citations Ledger**](/app/citations-manage).
+Find the citation under **Resolved (Upheld / Dismissed)** and review it again. To make a dismissed citation owed again, use **Reopen** in the [**Citations Ledger**](/app/citations-manage). That also clears the decision: the citation leaves the resolved list, can be contested again, and can get late fees.
 
 ## If something goes wrong
 
