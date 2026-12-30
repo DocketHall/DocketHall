@@ -7,6 +7,7 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 
 from app import rate_limit, stripe_api
+from tests.support.accounts import token_browser
 from tests.support.complaints import audits
 from tests.support.integrations import staff, stored
 from tests.support.outbox import mail_settings
@@ -344,6 +345,14 @@ def test_a_signed_in_buyer_with_a_confirmed_address_needs_no_link(api_app, rack,
     sql("UPDATE users SET email_verified = FALSE WHERE id = %s", buyer.user["id"])
     unproven = ready(buyer, period, [spots[2]], buyer.user["email"])
     assert ok(pay_later(buyer, unproven))["needs_email_confirmation"] is True
+
+
+def test_a_token_does_not_confirm_its_owners_address(api_app, rack, mail, monkeypatch):
+    period, spots = rack
+    buyer = sign_up(api_app)
+    order = ready(buyer, period, [spots[0]], buyer.user["email"])
+    monkeypatch.setenv("ENABLE_EXPERIMENTAL_FEATURES", "true")
+    assert ok(pay_later(token_browser(buyer.user, "agendas.view"), order))["needs_email_confirmation"] is True
 
 
 def test_without_a_mail_server_one_address_keeps_only_a_few(anon_client, rack, limited):

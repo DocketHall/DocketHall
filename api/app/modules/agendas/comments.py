@@ -21,7 +21,7 @@ from pydantic import BaseModel, Field
 from ...bounded_types import RequiredText
 from ...ask_first import ask_to_delete
 from ...audit import record_audit
-from ...auth.sessions import current_user, db_user_id
+from ...auth.sessions import current_user, db_user_id, in_person
 from ...auth.config import require_not_demo_mode
 from ...db import pool
 from ...mail import send_notification_email
@@ -89,7 +89,7 @@ def submit_public_comment(
     body: PublicCommentIn,
     request: Request,
 ):
-    user = current_user(request)
+    user = in_person(current_user(request))
     if not user:
         raise HTTPException(status_code=401, detail="Please sign in to submit an online public comment")
     comment_text = body.body.strip()

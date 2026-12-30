@@ -18,7 +18,7 @@
 import pytest
 
 from app import stripe_api
-from tests.support.accounts import make_user, sign_in
+from tests.support.accounts import make_user, sign_in, token_browser
 from tests.support.payments import deliver, event, held as held_money, ok, sql
 from tests.support.questions import agree
 
@@ -47,14 +47,15 @@ def sale(admin_client):
 
 
 def neighbor(admin_client, line1="12 Oak Street", *, verified=True, connection="owner"):
-    client = sign_in(make_user()["username"])
+    user = make_user()
+    client = sign_in(user["username"])
     home = ok(client.post("/api/my-account/addresses", json={
         "label": "Home", "line1": line1, "city": "Oakridge", "state": "MN", "zip_code": "55000", "connection": connection}), 201)["addresses"][0]["id"]
     ok(client.post(f"/api/my-account/addresses/{home}/verification", data={"proof_kind": "photo_id", "lives_there": "true", "in_person": "true"}), 201)
     if verified:
         [request] = ok(admin_client.get("/api/residency/requests"))["requests"]
         ok(agree(admin_client, "POST", f"/api/residency/requests/{request['id']}/approve", json={"proof_kind": "photo_id"}))
-    client.home = home
+    client.home, client.user = home, user
     return client
 
 
@@ -78,6 +79,15 @@ def test_only_someone_with_a_verified_address_can_hold_a_spot(admin_client, anon
     [request] = ok(admin_client.get("/api/residency/requests"))["requests"]
     ok(agree(admin_client, "POST", f"/api/residency/requests/{request['id']}/approve", json={"proof_kind": "photo_id"}))
     ok(hold(asked, period, spots[:1]), 201)
+
+
+def test_a_token_does_not_have_its_owners_address(admin_client, sale, monkeypatch):
+    period, spots = sale()
+    owner = neighbor(admin_client)
+    monkeypatch.setenv("ENABLE_EXPERIMENTAL_FEATURES", "true")
+    refused = hold(token_browser(owner.user, "agendas.view"), period, spots[:1])
+    assert (refused.status_code, held()) == (403, 0)
+    ok(hold(owner, period, spots[:1]), 201)
 
 
 def test_an_approval_that_ended_does_not_count(admin_client, sale):
