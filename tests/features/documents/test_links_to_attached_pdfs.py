@@ -212,3 +212,13 @@ def test_a_section_pdf_without_a_city_address_prints_the_path(code, anon_client,
     raw = anon_client.get(f"/api/codification/sections/{code['top']}/pdf").content
     assert links(raw) == []
     assert f"/api/codification/sections/{code['shown']}/pdf" in "".join(words(raw).split())
+
+
+def test_headings_of_a_web_version_go_under_the_attachments_own_and_skip_no_level():
+    import re
+
+    from app.modules.agendas.agenda_pdf.packet_attachments import _inline_companion_html
+
+    made = _inline_companion_html("<h1>Plan</h1><h2>Streets</h2><h3>Oak</h3><h4>North side</h4><h1>Costs</h1><h4>Paving</h4>")
+    assert re.findall(r"<h(\d)>([^<]+)</h(\d)>", made) == [
+        ("4", "Plan", "4"), ("5", "Streets", "5"), ("6", "Oak", "6"), ("6", "North side", "6"), ("4", "Costs", "4"), ("5", "Paving", "5")]

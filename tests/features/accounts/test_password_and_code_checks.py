@@ -198,3 +198,17 @@ def test_support_confirming_its_password_forgets_earlier_mistakes(api_client, lo
 def test_a_plain_username_is_needed_also_without_an_address(anon_client, username):
     refused = anon_client.post("/api/register", json={"first_name": "Pat", "username": username, "password": PASSWORD})
     assert refused.status_code == 400 and "Username" in refused.text
+
+
+def test_a_stolen_session_cannot_guess_the_password_from_many_addresses(api_client, lockouts, monkeypatch):
+    user = make_user()
+    stolen, owner = sign_in(user["username"]), sign_in(user["username"])
+    guesses = lockouts.login_tracker.max_failures
+
+    def confirm(client, address, password):
+        monkeypatch.setattr(lockouts, "get_client_ip", lambda _request: f"203.0.113.{address}")
+        return client.post("/api/reauth", json={"password": password}).status_code
+
+    assert {confirm(stolen, n, "wrong") for n in range(guesses)} == {401}
+    assert confirm(stolen, guesses, PASSWORD) == 429
+    assert confirm(owner, 200, PASSWORD) == 200

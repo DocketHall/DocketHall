@@ -45,6 +45,7 @@ def visit(monkeypatch):
     def save(body: dict = Body(...)):
         return {"fields": len(body)}
 
+    @app.post("/api/backup/import")
     @app.post("/api/permits/1/documents")
     def upload(file: UploadFile = File(...)):
         return {"size": file.size}
@@ -84,6 +85,16 @@ def test_only_a_form_sent_to_a_route_that_takes_a_file_may_be_large(visit):
     assert client.post("/api/permits", content=FORM_HEAD + big + FORM_END, headers=form).status_code == 413
     for headers in (JSON, {"Content-Type": "application/x-www-form-urlencoded"}, {"Content-Type": ""}):
         assert client.post("/api/permits/1/documents", content=big, headers=headers).status_code == 413
+
+
+@pytest.mark.parametrize(("user", "path", "answer"), [
+    ({"id": 3, "role": "admin", "permissions": ["*"]}, "/api/backup/import", 200),
+    ({"id": 3, "role": "admin", "permissions": ["*"]}, "/api/permits/1/documents", 413),
+    (CLERK, "/api/backup/import", 413),
+])
+def test_only_an_administrators_backup_may_be_as_large_as_a_backup(visit, monkeypatch, user, path, answer):
+    monkeypatch.setattr(body_guard, "UPLOAD_BODY_BYTES", 2 * MIB)
+    assert visit(user).post(path, files={"file": ("backup.zip", b"x" * (3 * MIB))}).status_code == answer
 
 
 def test_every_larger_text_limit_is_for_a_route_that_exists():

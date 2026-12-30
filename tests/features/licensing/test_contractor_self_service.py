@@ -71,6 +71,13 @@ def test_a_stopped_contractor_cannot_change_anything(applicant_client, contracto
 
 
 @changes
+def test_another_contractor_who_is_stopped_stops_nobody_else(admin_client, applicant_client, change):
+    sql("UPDATE contractor_licenses SET status = 'suspended' WHERE id = %s", make_contractor(admin_client)["id"])
+    ok(applicant_client.post(MINE, json={"license_number": f"LIC-{uid()}", "business_name": "Oakridge Builders"}), 201)
+    assert change(applicant_client).status_code in (200, 201)
+
+
+@changes
 def test_changes_are_off_in_the_demo(applicant_client, contractor, monkeypatch, change):
     monkeypatch.setenv("DEMO_MODE", "true")
     assert change(applicant_client).status_code == 403
