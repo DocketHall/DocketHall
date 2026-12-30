@@ -52,6 +52,22 @@ describe('the permit issued with each spot', () => {
   });
 });
 
+describe('the description of a map', () => {
+  it('is saved when the box is left, with what it held before', async () => {
+    serveApi(mockApi, { 'PATCH /api/calendar/spots/maps/1': maps[0] });
+    show({ maps: [{ ...maps[0], description: 'By the pier' }] });
+    const box = screen.getByRole('textbox', { name: 'Description' });
+    expect(box).toHaveValue('By the pier');
+    expect(box).toHaveAccessibleDescription('Residents see this above the map.');
+    fireEvent.change(box, { target: { value: 'East dock' } });
+    fireEvent.blur(box);
+    await waitFor(() => expect(apiCalls(mockApi, 'PATCH', '/api/calendar/spots/maps/1')).toHaveLength(1));
+    expect(apiCalls(mockApi, 'PATCH', '/api/calendar/spots/maps/1')[0][1]).toMatchObject({
+      body: { description: 'East dock' }, opened: { description: 'By the pier' },
+    });
+  });
+});
+
 describe('laying out a map', () => {
   const place = (over) => ({ id: 9, label: '', pos_row: 1, pos_col: 1, price_cents: null, spots: [{ id: 91, label: '7', row: 1, col: 1, is_blocked: false }], ...over });
   const laidOut = [{ ...maps[0], groups: [place(), place({ id: 10, label: 'North', pos_col: 2, spots: [] })] }];

@@ -24,6 +24,7 @@ from ..auth.config import require_not_demo_mode
 from ..csv_utils import csv_download
 from ..storage import SPREADSHEET, read_upload
 from . import bill_imports
+from .bill_access import bill_types_allowed_for
 from .bills import require_billing_staff
 from .models import BillImportOut
 
@@ -32,10 +33,16 @@ router = APIRouter()
 
 
 @router.get("/bills/import-template.csv")
-def download_bills_csv_template(_: dict = Depends(require_billing_staff)):
+def download_bills_csv_template(user: dict = Depends(require_billing_staff)):
+    """The headings, with an example of each kind of bill this person may import: a file with another kind is refused."""
+    allowed = bill_types_allowed_for(user)
     lines: list[list] = [["reference_number", "bill_type", "account_number", "payer_name", "payer_email", "service_address", "description", "amount_due", "due_date"]]
-    lines.append(["UTIL-7K3QX9M2", "utility", "ACCT-1001", "Jane Resident", "jane@example.com", "101 Main St", "November Water & Sewer", "78.50", "2026-12-15"])
-    lines.append(["CIT-W4H8RT6P", "citation", "", "John Driver", "", "200 Oak Ave", "Overnight Street Parking", "35.00", "2026-12-01"])
+    examples = [
+        ["UTIL-7K3QX9M2", "utility", "ACCT-1001", "Jane Resident", "jane@example.com", "101 Main St", "November Water & Sewer", "78.50", "2026-12-15"],
+        ["CIT-W4H8RT6P", "citation", "", "John Driver", "", "200 Oak Ave", "Overnight Street Parking", "35.00", "2026-12-01"],
+        ["LIC-R5J9NB3D", "license", "", "Corner Cafe", "", "12 Main St", "Food license", "150.00", "2026-12-31"],
+    ]
+    lines += [line for line in examples if line[1] in allowed]
     return csv_download("dockethall-bills-import-template.csv", lines, log=None)
 
 

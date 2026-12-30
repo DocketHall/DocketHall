@@ -76,16 +76,6 @@ export default function LateFeeRules({ settings, setSettings }: {
           />
         </label>
         <label>
-          Certification Cutoff Month (1–12)
-          <input
-            type="number"
-            min="1"
-            max="12"
-            value={settings.tax_cert_cutoff_month ?? 11}
-            onChange={(e) => setSettings({ ...settings, tax_cert_cutoff_month: e.target.value })}
-          />
-        </label>
-        <label>
           County Auditor / Treasurer Name
           <input
             value={settings.tax_cert_county_name || ''}

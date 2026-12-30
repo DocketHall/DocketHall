@@ -58,7 +58,10 @@ class ActivityOut(PublicAnswer):
 
 
 class PublicComplaintOut(PublicAnswer):
-    """A case as the log book shows it. The public views carry no messages or reinspections."""
+    """A case as the log book shows it. The public views carry no messages or reinspections.
+
+    A fine, the next inspection and a hearing are left out: no public screen shows them, so staff would not know.
+    """
 
     id: int
     complaint_number: str | None
@@ -78,17 +81,12 @@ class PublicComplaintOut(PublicAnswer):
     nov_violation_datetime: str | None
     nov_required_action: str | None
     nov_compliance_deadline: str | None
-    hearing_requested_at: str
-    council_meeting_date: str | None
     final_resolution: str | None
     resolved_at: str
     created_at: str
     updated_at: str
     code_section_id: int | None
     enforcement_stage: str
-    reinspection_date: str
-    citation_amount: str
-    citation_issued_at: str
     linked_code_section: NoFields | None
     reinspections: list[NoFields]
     documents: list[DocumentOut]

@@ -47,7 +47,7 @@ export function DigestsTab({
   showToast: ShowToast;
 }) {
   const [editing, setEditing] = useState<DigestIssue | null>(null);
-  const [digestAudiences, setDigestAudiences] = useState<string[]>(['all']);
+  const [digestAudiences, setDigestAudiences] = useState<string[]>([]);
   const [digestMsg, setDigestMsg] = useState('');
   const [busy, setBusy] = useState<'build' | 'save' | 'test' | 'send' | null>(null);
   const today = todayIso();
@@ -63,12 +63,16 @@ export function DigestsTab({
     setDigestAudiences((updated.topic || 'all').split(',').map((x) => x.trim()).filter(Boolean));
   }
 
+  /** Says so when nobody is chosen. An empty list is never sent: the server takes it to mean every subscriber. */
+  function someoneChosen() {
+    if (digestAudiences.length) return true;
+    setDigestError(new Error('Select at least one mailing list or DocketHall group.'));
+    return false;
+  }
+
   async function handleBuildDigest(e: React.FormEvent) {
     e.preventDefault();
-    if (!digestAudiences.length) {
-      setDigestError(new Error('Select at least one mailing list or DocketHall group.'));
-      return;
-    }
+    if (!someoneChosen()) return;
     setBusy('build');
     setDigestError(null);
     setDigestMsg('');
@@ -113,10 +117,10 @@ export function DigestsTab({
     }
   }
 
-  const handleSaveDigest = () => editing && runAction('save', async () => {
+  const handleSaveDigest = () => editing && someoneChosen() && runAction('save', async () => {
     const updated = await api<DigestIssue>(`/api/communications/newsletters/digests/${editing.id}`, {
       method: 'PUT',
-      body: JSON.stringify({ subject: editing.subject, subtitle: editing.subtitle, topic: digestAudiences.join(',') || 'all', sections: editing.sections }),
+      body: JSON.stringify({ subject: editing.subject, subtitle: editing.subtitle, topic: digestAudiences.join(','), sections: editing.sections }),
     });
     replaceDigest(updated);
     return 'Draft saved.';

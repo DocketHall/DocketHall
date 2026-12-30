@@ -88,7 +88,7 @@ export default function QuickStartCard({
         </li>
         <li>
           {hasFinalizedAgenda ? '✓ ' : ''}
-          <strong>Finalize to Publish &amp; Record Minutes:</strong> Move the agenda to <strong>Finalized Agendas</strong> to publish packets and alert subscribers, then enter motions and votes in the <strong>Minutes</strong> tab after the meeting.
+          <strong>Finalize to Publish &amp; Record Minutes:</strong> Move the agenda to <strong>Finalized Agendas</strong> to publish packets and alert subscribers, then enter motions and votes in the <strong>Meeting &amp; Minutes</strong> tab after the meeting.
         </li>
       </ol>
     </div>

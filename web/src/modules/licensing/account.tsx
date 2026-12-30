@@ -28,7 +28,7 @@ export default {
   page: {
     id: 'contractor',
     title: 'Contractor Registration',
-    text: 'Register your business, upload insurance/COI and bond documents, and keep your municipal license up to date.',
+    text: 'Register your business, upload proof of insurance (COI), and keep your municipal license up to date.',
     Page: ContractorProfileCard,
   },
 };

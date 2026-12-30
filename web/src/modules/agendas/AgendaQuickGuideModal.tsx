@@ -53,7 +53,7 @@ export default function AgendaQuickGuideModal({ onClose, onNavigate }: AgendaQui
             <li><strong>Build Faster with Templates:</strong> Build one standard meeting structure and click <strong>Save as Template</strong> (or <strong>Clone</strong> a past meeting) so future agendas take seconds.</li>
             <li><strong>Add Items &amp; Attachments:</strong> Add agenda items, attach PDFs/Office docs/images, or pull scheduled annual items from <strong>Submission Backlog</strong>.</li>
             <li><strong>Finalize &amp; Publish:</strong> Change the agenda category to <strong>Finalized Agendas</strong> to publish the Summary PDF, Full Packet PDF, and trigger Public Email Alerts. Afterward, items can no longer be added or removed, and a change to an item&rsquo;s wording marks the agenda <strong>Amended</strong>.</li>
-            <li><strong>Record Minutes &amp; Media:</strong> Enter attendance, motions, and votes in the <strong>Minutes</strong> tab (drafts carry a red <code>DRAFT</code> watermark until marked <strong>Approved</strong>) and attach a Video/Audio recording link.</li>
+            <li><strong>Record Minutes &amp; Media:</strong> Enter attendance, motions, and votes in the <strong>Meeting &amp; Minutes</strong> tab (drafts carry a red <code>DRAFT</code> watermark until marked <strong>Approved</strong>) and attach a Video/Audio recording link.</li>
           </ul>
         </div>
 

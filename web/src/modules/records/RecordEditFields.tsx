@@ -94,7 +94,7 @@ export default function RecordEditFields({ editForm, setEditForm, canManage }: {
               setEditForm({ ...editForm, effective_date: e.target.value })
             }
           />
-          <div className="muted small-text">Residents find a public record under this year. Without one, it is filed under the year it was added.</div>
+          <div className="muted small-text">Residents find a public record under this year. Without one, it is listed as Undated.</div>
         </label>
         <label className="field-sm">
           <div className="muted small-text">Expiration Date</div>
