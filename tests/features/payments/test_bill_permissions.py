@@ -147,3 +147,17 @@ def test_held_payments_are_seen_and_settled_only_by_the_department(admin_client,
     citations = clerk("citations.manage")
     assert ok(citations.get("/api/payments/unapplied")) == []
     assert citations.post(f"/api/payments/unapplied/{held[0]['id']}/resolve", json={"action": "refunded"}).status_code == 404
+
+
+def test_a_held_payment_is_not_applied_to_a_bill_of_another_department(admin_client, anon_client, monkeypatch):
+    monkeypatch.setattr(stripe_api, "get_active_stripe_secrets", lambda: ("sk_test_1", "whsec_test", "usd"))
+    bill, citation = make_bill(admin_client, bill_type="utility"), make_bill(admin_client, bill_type="citation")
+    sql("UPDATE municipal_bills SET payment_status = 'waived' WHERE id = %s", bill["id"])
+    ok(deliver(anon_client, event("bill", bill["id"], 10000)))
+    utilities = clerk("utilities.manage")
+    [held] = ok(utilities.get("/api/payments/unapplied"))
+    refused = agree(utilities, "POST", f"/api/payments/unapplied/{held['id']}/resolve",
+                    json={"action": "apply_to_bill", "reference_number": citation["reference_number"]})
+    assert refused.status_code == 403
+    assert sql("SELECT payment_status FROM municipal_bills WHERE id = %s", citation["id"]) == ("unpaid",)
+    assert len(ok(utilities.get("/api/payments/unapplied"))) == 1

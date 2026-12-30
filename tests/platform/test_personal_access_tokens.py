@@ -708,3 +708,14 @@ def test_pat_forwarded_ip_and_audit_note(api_client, monkeypatch):
     assert len(summaries) == 2
     assert summaries[0].endswith(f" [PAT {tok['token_prefix']}…]")
     assert summaries[1] == "Outside a request"
+
+
+@pytest.mark.db
+@pytest.mark.parametrize(("method", "path"), [
+    ("GET", "/api/my-account/tokens"), ("POST", "/api/my-account/tokens"), ("DELETE", "/api/my-account/tokens/1"),
+    ("POST", "/api/my-account/tokens/revoke-all"), ("GET", "/api/admin/tokens"), ("DELETE", "/api/admin/tokens/1"),
+])
+def test_nothing_is_done_with_tokens_while_they_are_switched_off(admin_client, monkeypatch, method, path):
+    monkeypatch.delenv("ENABLE_EXPERIMENTAL_FEATURES", raising=False)
+    refused = admin_client.request(method, path, json={"name": "t", "scopes": ["agendas.view"]} if method == "POST" else None)
+    assert (refused.status_code, refused.json()["detail"]) == (404, "Personal access tokens are disabled on this server.")
