@@ -16,4 +16,18 @@
 """Changes to the module's tables since they were first released."""
 from ...migrations import Migration
 
-MIGRATIONS: tuple[Migration, ...] = ()
+MIGRATIONS: tuple[Migration, ...] = (
+    Migration(
+        version="0001",
+        name="agenda_document_accessibility_ok",
+        up="""
+        ALTER TABLE agenda_documents ADD COLUMN IF NOT EXISTS accessibility_ok BOOLEAN;
+        CREATE OR REPLACE FUNCTION agenda_documents_file_stored_at() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+            NEW.file_stored_at := now();
+            NEW.accessibility_ok := NULL;
+            RETURN NEW;
+        END $$;
+        """,
+    ),
+)

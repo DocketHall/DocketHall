@@ -33,13 +33,15 @@ from ...civic_time import city_today, clock_in_words
 from ...dates import in_words, parse_optional_timestamp
 from ...db import pool
 from ...field_errors import field_error
+from ...pdf_accessibility import companions as pdf_companions
 from ...rows import Conn, Row, require_row
 from ...writes import NOW
 from . import queries
 from .captions import ask_to_drop_captions
 from .finality import final_category_names, is_final, means_final, require_minutes_unlocked
 from .helpers import (
-    load_preferences, log_agenda_event, media_row, media_text_problem, require_image_descriptions, validate_media,
+    load_preferences, log_agenda_event, media_row, media_text_problem, require_document_accessibility,
+    require_image_descriptions, validate_media,
 )
 from .models import AgendaPatch
 from .publishing import ask_to_publish, finalize_agenda, require_meeting_date, withdraw_agenda
@@ -159,13 +161,15 @@ def _publish_time(text: str) -> datetime | None:
     return parse_optional_timestamp(text, "scheduled_publish_at must be an ISO-8601 date/time")
 
 
-def _schedule_changes(conn: Conn, agenda_id: int, body: AgendaPatch) -> dict:
+def _schedule_changes(conn: Conn, agenda_id: int, body: AgendaPatch, user: dict) -> tuple[dict, list[tuple[int, str]]]:
     if body.scheduled_publish_at is None:
-        return {}
+        return {}, []
     when = _publish_time(body.scheduled_publish_at)
+    overrides: list[tuple[int, str]] = []
     if when is not None:
         require_image_descriptions(conn, agenda_id)
-    return {"scheduled_publish_at": when}
+        overrides = require_document_accessibility(conn, agenda_id, user)
+    return {"scheduled_publish_at": when}, overrides
 
 
 def _new_details(before: _Details, body: AgendaPatch) -> _Details:
@@ -260,7 +264,7 @@ def edit_agenda(agenda_id: int, body: AgendaPatch, user: dict) -> EditedAgenda:
         _require_approved_minutes_unchanged(prev, body, user)
         url, kind = validate_media(body.media_url, body.media_type)
         recording = _Recording(*media_row(conn, agenda_id))
-        schedule = _schedule_changes(conn, agenda_id, body)
+        schedule, pdf_overrides = _schedule_changes(conn, agenda_id, body, user)
         before = _Details(prev["title"], prev["body"], prev["meeting_date"], prev["meeting_time"])
         details = _new_details(before, body)
         if schedule.get("scheduled_publish_at"):
@@ -275,6 +279,7 @@ def edit_agenda(agenda_id: int, body: AgendaPatch, user: dict) -> EditedAgenda:
             **schedule, **_category_columns(category, amended),
         }
         saved = require_row(queries.update_agenda(conn, agenda_id, changes, "id, title, meeting_date, meeting_time, scheduled_publish_at"))
+        pdf_companions.record_publish_overrides(conn, user, "agenda_document", pdf_overrides)
         if category.stays_final or saved["scheduled_publish_at"] is not None:
             _require_public_recording_ready(conn, agenda_id, recording, scheduling=bool(schedule))
         _agree_to_schedule(conn, prev, saved, user["username"])

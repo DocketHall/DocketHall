@@ -22,14 +22,13 @@ from collections.abc import Callable
 from ....dates import in_words
 from ....env import settings as env_settings
 from ....pdf.lists import has_typed_list, typed_html
-from ....separate_process import page_counts
 from ....pdf.ua import blank, divider, qr_img_html
 from ..vote_rules import roll_call_words
 
 logger = logging.getLogger(__name__)
 # Raise this whenever a packet template or converter changes, so stored finalized packets are rendered again.
 # Approved minutes are deliberately left out of it (see _agenda_pdf_cache_key).
-PDF_RENDERER_VERSION = 27  # harmless: any new number has the stored packets drawn again
+PDF_RENDERER_VERSION = 28  # harmless: any new number has the stored packets drawn again
 # Roughly 1500 pages of text; later attachments are listed with a note instead of being copied in.
 _MAX_PACKET_HTML_CHARS = 4_000_000
 _DATA_URI_RE = re.compile(r'data:[^"]+')
@@ -44,27 +43,27 @@ MINUTES_DRAFT_END = "[End of auto-generated draft]"
 
 from .legislative import render_model_pdf
 from ..packet_merge import inline_generated_doc_html
+from .packet_attachments import (
+    _PRINT_PDF_NOTE_PREFIX,
+    _attachment_html,
+    _inline_companion_html,
+    attachment_file_path as attachment_file_path,
+)
 from .doc_renderers import (
     DRAFT_MINUTES,
     agenda_header_html,
     escape_html,
     esc_multiline,
     html_to_pdf_bytes,
-    image_attachment_html,
-    render_csv_body_html,
     render_csv_pdf,
-    render_docx_body_html,
     render_docx_pdf,
     render_image_pdf,
-    render_pptx_body_html,
+    render_markdown_pdf,
     render_pptx_pdf,
     render_text_pdf,
-    render_xlsx_body_html,
     render_xlsx_pdf,
-    text_blocks,
 )
 from .... import tenancy
-from ....words import counted
 
 def meeting_title(agenda: dict, kind: str, untitled: str = "Meeting Agenda") -> str:
     """For the title bar, with the date: every regular meeting of a body has the same name. A name may give it already."""
@@ -152,6 +151,8 @@ def render_single_document_pdf(item: dict, doc: dict, data: bytes) -> bytes:
     if dtype == "PDF":
         return data
     if dtype == "TEXT":
+        if (doc.get("filename") or "").lower().endswith(".md"):
+            return render_markdown_pdf(item, doc, data)
         return render_text_pdf(item, doc, data)
     if dtype == "XLSX":
         return render_xlsx_pdf(item, doc, data)
@@ -162,50 +163,6 @@ def render_single_document_pdf(item: dict, doc: dict, data: bytes) -> bytes:
     if dtype in ("PNG", "JPG"):
         return render_image_pdf(item, doc, data)
     return render_docx_pdf(item, doc, data)
-
-
-def attachment_file_path(agenda_id, doc_id) -> str:
-    """Route that serves one PDF attachment, with the same visibility as the packet."""
-    return f"/api/agendas/public/{agenda_id}/documents/{doc_id}/file"
-
-
-def _pdf_attachment_html(agenda: dict, doc: dict, data: bytes, base_url: str) -> str:
-    """A PDF is linked, never merged: merging would strip the tags from the whole packet."""
-    count = page_counts([data])[0]
-    kind = "PDF, page count unknown" if count is None else f"PDF, {counted(count, 'page')}"
-    title = escape_html(doc["title"] or doc["filename"])
-    path = attachment_file_path(agenda.get("id"), doc.get("id"))
-    out = [f"<p>This attachment is a separate file and is not copied into this packet ({kind}).</p>"]
-    if base_url:
-        url = escape_html(base_url + path)
-        out.append(f'<p><a href="{url}">Open {title} ({kind})</a></p><p class="meta">{url}</p>')
-    else:
-        out.append(f'<p class="meta">File address on the city website: {escape_html(path)}</p>')
-    accessible = doc.get("accessible_url")
-    if accessible and base_url:
-        out.append(f'<p><a href="{escape_html(base_url + accessible)}">Read the accessible web version of {title}</a></p>')
-    elif accessible:
-        out.append(f'<p class="meta">Accessible web version on the city website: {escape_html(accessible)}</p>')
-    return "".join(out)
-
-
-def _attachment_html(agenda: dict, doc: dict, raw: bytes, base_url: str) -> str:
-    dtype = doc["doc_type"]
-    if dtype == "PDF":
-        return _pdf_attachment_html(agenda, doc, raw, base_url)
-    if dtype == "TEXT":
-        blocks = text_blocks(raw) or ["(Empty text attachment)"]
-        return "".join(typed_html(blk) for blk in blocks)
-    if dtype in ("PNG", "JPG"):
-        return image_attachment_html(doc, raw)
-    if dtype == "CSV":
-        return render_csv_body_html(raw)
-    filename = escape_html(doc["filename"])
-    if dtype == "XLSX":
-        return f'<p class="meta">Spreadsheet: {filename}</p>' + render_xlsx_body_html(raw, heading_tag="h4")
-    if dtype == "PPTX":
-        return f'<p class="meta">Presentation: {filename}</p>' + render_pptx_body_html(raw, heading_tag="h4")
-    return f'<p class="meta">Source file: {filename}</p>' + render_docx_body_html(raw, heading_tag="h4")
 
 
 def _sizes(block: str) -> tuple[int, int]:
@@ -266,7 +223,14 @@ def _cover_sheet_html(agenda: dict, prefs: dict, item: dict) -> list[str]:
 
 
 def _embedded_attachment(
-    agenda: dict, doc: dict, fetch_doc_bytes: Callable[[str], bytes], base_url: str, embedded_size: int
+    agenda: dict,
+    doc: dict,
+    fetch_doc_bytes: Callable[[str], bytes],
+    base_url: str,
+    embedded_size: int,
+    *,
+    for_print: bool = False,
+    skip_print_merge: bool = False,
 ) -> tuple[str, int]:
     """What the packet shows for one attachment, and how much that adds towards the size limit."""
     try:
@@ -277,7 +241,10 @@ def _embedded_attachment(
                 text, heavy = _sizes(inline)
                 return inline, text + heavy
         if embedded_size < _MAX_PACKET_HTML_CHARS or doc["doc_type"] == "PDF":
-            block = _attachment_html(agenda, doc, fetch_doc_bytes(doc["object_key"]), base_url)
+            block = _attachment_html(
+                agenda, doc, fetch_doc_bytes(doc["object_key"]), base_url,
+                for_print=for_print, skip_print_merge=skip_print_merge,
+            )
             text, heavy = _sizes(block)
         # Text may run a little over the limit. Tables and pictures may not: they can run the server out of memory.
         if block is None or (heavy and doc["doc_type"] != "PDF" and embedded_size + text + heavy > _MAX_PACKET_HTML_CHARS):
@@ -285,7 +252,15 @@ def _embedded_attachment(
                 "<p>Packet truncated: this attachment does not fit within the packet's size limit, so it is not "
                 "copied in. Ask the City Clerk for the file.</p>"
             ), 0
-        return block, text + heavy
+        added = text + heavy
+        if doc["doc_type"] == "PDF" and doc.get("accessible_html"):
+            companion = _inline_companion_html(doc["accessible_html"])
+            if companion:
+                c_text, c_heavy = _sizes(companion)
+                if embedded_size + added + c_text + c_heavy <= _MAX_PACKET_HTML_CHARS:
+                    block += companion
+                    added += c_text + c_heavy
+        return block, added
     except Exception:
         logger.warning("Failed to embed attachment %s (%s) into HTML packet", doc.get("filename"), doc.get("doc_type"), exc_info=True)
         return f'<p class="meta">Could not embed {escape_html(doc["doc_type"])} ({escape_html(doc["filename"])})</p>', 0
@@ -298,16 +273,21 @@ def _render_full_html_packet(
     fetch_doc_bytes: Callable[[str], bytes],
     include_item_cover_sheets: bool = True,
     include_page_numbers: bool = True,
+    *,
+    for_print: bool = False,
+    skip_print_doc_ids: set[int] | None = None,
 ) -> bytes:
     """Render an entire Agenda Packet (TOC, item covers, attachments) as a single Tagged PDF/UA."""
     parts = [agenda_header_html(agenda, prefs, logo_bytes)]
     items = agenda.get("items", [])
     base_url = resolve_minutes_base_url()
+    skipped = skip_print_doc_ids or set()
 
     parts += _contents_html(items, include_item_cover_sheets)
     parts += _disclosures_html(prefs)
 
     embedded_size = 0
+    has_merged_pdfs = False
     for item in items:
         docs = item.get("documents", [])
         if include_item_cover_sheets:
@@ -318,13 +298,21 @@ def _render_full_html_packet(
         for doc in docs:
             parts.append(f'<section id="doc-{item["position"]}-{doc["position"]}" style="page-break-before: always;">')
             parts.append(f'<h3>{item["position"]}.{doc["position"]} {escape_html(doc["title"])}</h3>')
-            block, added = _embedded_attachment(agenda, doc, fetch_doc_bytes, base_url, embedded_size)
+            block, added = _embedded_attachment(
+                agenda, doc, fetch_doc_bytes, base_url, embedded_size,
+                for_print=for_print, skip_print_merge=doc.get("id") in skipped,
+            )
+            if for_print and block.startswith(f"<p>{_PRINT_PDF_NOTE_PREFIX}"):
+                has_merged_pdfs = True
             embedded_size += added
             parts.append(block)
             parts.append("</section>")
 
     pkt_title = meeting_title(agenda, "Packet")
-    return html_to_pdf_bytes("\n".join(parts), title=pkt_title, include_page_numbers=include_page_numbers)
+    page_prefix = "Agenda Packet — Page " if for_print and has_merged_pdfs else "Page "
+    return html_to_pdf_bytes(
+        "\n".join(parts), title=pkt_title, include_page_numbers=include_page_numbers, page_number_prefix=page_prefix,
+    )
 
 
 def _city_logo(prefs: dict, fetch_doc_bytes: Callable[[str], bytes]) -> bytes | None:
@@ -344,6 +332,9 @@ def build_agenda_packet_pdf(
     include_page_numbers: bool = True,
     preferences: dict | None = None,
     summary_only: bool = False,
+    *,
+    for_print: bool = False,
+    skip_print_doc_ids: set[int] | None = None,
 ) -> bytes:
     """Build a single tagged PDF with the Table of Contents, all items and their attachments in order."""
     prefs = preferences or {}
@@ -363,6 +354,8 @@ def build_agenda_packet_pdf(
         fetch_doc_bytes,
         include_item_cover_sheets=include_item_cover_sheets,
         include_page_numbers=include_page_numbers,
+        for_print=for_print,
+        skip_print_doc_ids=skip_print_doc_ids,
     )
 
 

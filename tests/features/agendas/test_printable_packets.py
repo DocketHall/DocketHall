@@ -461,3 +461,161 @@ def test_inline_generated_doc_uses_nested_headings_and_packet_includes_legislati
     pdf_path.write_bytes(pdf)
     report = validate_pdf(pdf_path, use_verapdf=False)
     assert report["skipped_headings"] == []
+
+
+def test_draft_pdf_upload_allowed_in_strict_mode_and_gated_at_publish(admin_client):
+    from tests.support.questions import agree
+
+    assert admin_client.put("/api/pdf/settings", json={"publish_policy": "strict"}).status_code == 200
+    clerk = sign_up("non_admin_staff", "agendas.manage")
+    agenda = make_agenda(admin_client, "Scanned Quote")
+    aid = agenda["id"]
+    item_id = agenda["items"][0]["id"]
+
+    # Clerk can save an untagged PDF to a draft agenda without hitting a 422 wall.
+    up = clerk.post(
+        f"/api/agendas/{aid}/items/{item_id}/documents",
+        files={"file": ("vendor_quote.pdf", _one_page_pdf("Vendor Quote"), "application/pdf")},
+        data={"title": "Vendor Quote"},
+    )
+    assert up.status_code == 201, up.text
+    assert up.json()["upload_check"]["reason"] == "needs_fix_before_publish"
+    doc = up.json()["items"][0]["documents"][0]
+    assert doc["needs_accessibility_fix"] is True
+    assert doc["has_web_version"] is False
+
+    # Clerk is blocked from publishing or scheduling until the PDF is fixed or given a web version.
+    refused = clerk.patch(f"/api/agendas/{aid}", json={"status": "Finalized Agendas"})
+    assert refused.status_code == 422
+    assert "Vendor Quote" in refused.json()["detail"]
+
+    sched = clerk.patch(f"/api/agendas/{aid}", json={"scheduled_publish_at": "2090-01-01T12:00:00Z"})
+    assert sched.status_code == 422
+
+    # Approving an accessible web version clears the flag and unblocks publishing.
+    comp_url = f"/api/pdf/companions/agenda_document/{doc['id']}"
+    assert admin_client.put(comp_url, json={"title": "Vendor Quote", "html_content": "<h1>Quote Details</h1><p>Total: $500.</p>"}).status_code == 200
+    app = admin_client.post(
+        f"{comp_url}/approve",
+        json={
+            "numbers_dates_checked": True,
+            "headings_tables_order_checked": True,
+            "alt_text_checked": True,
+            "publication": "alongside",
+            "keep_pdf_reason": "Original signed quote kept for reference",
+        },
+    )
+    assert app.status_code == 200, app.text
+
+    loaded = clerk.get(f"/api/agendas/{aid}").json()["items"][0]["documents"][0]
+    assert loaded["has_web_version"] is True
+    assert loaded["needs_accessibility_fix"] is False
+
+    pub = agree(clerk, "PATCH", f"/api/agendas/{aid}", json={"status": "Finalized Agendas"}, reason="Approved web version attached")
+    assert pub.status_code == 200, pub.text
+
+
+def test_approved_web_version_is_inlined_in_packet_and_print_packet_has_clear_wording(admin_client, tmp_path):
+    from scripts.validate_pdf_ua_tree import validate_pdf
+    from tests.support.questions import agree
+
+    agenda = make_agenda(admin_client, "Bridge Report")
+    aid = agenda["id"]
+    item_id = agenda["items"][0]["id"]
+
+    up = agree(
+        admin_client,
+        "POST",
+        f"/api/agendas/{aid}/items/{item_id}/documents",
+        files={"file": ("bridge.pdf", _one_page_pdf("Raw Bridge Scan"), "application/pdf")},
+        data={"title": "Bridge Report"},
+        reason="Test upload for inline companion verification",
+    )
+    assert up.status_code == 201, up.text
+    doc_id = up.json()["items"][0]["documents"][0]["id"]
+
+    comp_url = f"/api/pdf/companions/agenda_document/{doc_id}"
+    assert admin_client.put(
+        comp_url,
+        json={
+            "title": "Bridge Report",
+            "html_content": "<h1>Inspection Summary</h1><p>UniqueCompanionText2027</p><h3>Findings</h3><p>Bridge is sound.</p>",
+        },
+    ).status_code == 200
+    assert admin_client.post(
+        f"{comp_url}/approve",
+        json={
+            "numbers_dates_checked": True,
+            "headings_tables_order_checked": True,
+            "alt_text_checked": True,
+            "publication": "alongside",
+            "keep_pdf_reason": "Keep stamped PDF alongside accessible web version",
+        },
+    ).status_code == 200
+
+    pkt = admin_client.get(f"/api/agendas/{aid}/packet.pdf")
+    assert pkt.status_code == 200
+    pkt_text = _pdf_text(pkt.content)
+    assert "This attachment is a separate file and is not copied into this packet" in pkt_text
+    assert "Accessible web version:" in pkt_text
+    assert "UniqueCompanionText2027" in pkt_text
+
+    pdf_path = tmp_path / "companion_packet.pdf"
+    pdf_path.write_bytes(pkt.content)
+    assert validate_pdf(pdf_path, use_verapdf=False)["skipped_headings"] == []
+
+    print_pkt = admin_client.get(f"/api/agendas/{aid}/packet-print.pdf")
+    assert print_pkt.status_code == 200
+    print_text = _pdf_text(print_pkt.content)
+    assert "Attached at the end of this print packet" in print_text
+    assert "not copied into this packet" not in print_text
+    assert "Agenda Packet — Page " in print_text
+
+
+def test_markdown_attachment_renders_formatted_html_without_raw_markers(tmp_path):
+    from app.modules.agendas.agenda_pdf.markdown_html import render_markdown_body_html
+    from scripts.validate_pdf_ua_tree import validate_pdf
+
+    md = (
+        b"# Project Milestones\n\n"
+        b"### Skipped Level Heading\n\n"
+        b"- **Jan 19:** Public hearing with *notes* and `code_val`\n"
+        b"- [City site](https://example.com) and [bad](javascript:alert(1))\n\n"
+        b"1. First step\n"
+        b"2. Second step\n\n"
+        b"> Quoted policy note\n"
+    )
+
+    html = render_markdown_body_html(md, heading_tag="h4")
+    assert "<h4>Project Milestones</h4>" in html
+    assert "<h5>Skipped Level Heading</h5>" in html
+    assert "<strong>Jan 19:</strong>" in html
+    assert "<em>notes</em>" in html
+    assert "<code>code_val</code>" in html
+    assert '<a href="https://example.com">City site</a>' in html
+    assert "javascript:" not in html
+    assert "<blockquote>" in html
+    assert "#" not in html.replace("<h4>", "").replace("</h4>", "").replace("<h5>", "").replace("</h5>", "")
+    assert "**" not in html
+
+    agenda = {
+        "id": 1,
+        "title": "MD Packet",
+        "items": [
+            {
+                "position": 1,
+                "title": "Schedule",
+                "documents": [
+                    {"id": 1, "position": 1, "title": "Milestones", "filename": "milestones.md", "doc_type": "TEXT", "object_key": "md-1"},
+                ],
+            }
+        ],
+    }
+    pdf = packet_and_minutes.build_agenda_packet_pdf(agenda, lambda _key: md)
+    text = _pdf_text(pdf)
+    assert "Project Milestones" in text
+    assert "# Project Milestones" not in text
+    assert "**Jan 19:**" not in text
+    pdf_path = tmp_path / "md_packet.pdf"
+    pdf_path.write_bytes(pdf)
+    assert validate_pdf(pdf_path, use_verapdf=False)["skipped_headings"] == []

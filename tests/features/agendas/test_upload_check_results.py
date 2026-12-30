@@ -52,7 +52,17 @@ def test_every_agenda_upload_says_how_the_file_did(admin_client, advisory):
 
 def test_an_administrator_can_give_a_reason_to_attach_a_refused_file(admin_client):
     agenda = make_agenda(admin_client, "Contract")
-    url = f"/api/agendas/{agenda['id']}/items/{agenda['items'][0]['id']}/documents"
-    asked = _upload(admin_client, url)
+    packet_url = f"/api/agendas/{agenda['id']}/packet-pdf"
+    asked = _upload(admin_client, packet_url)
     assert asked.status_code == 409 and asked.json()["question"]["title"].startswith("Accept “plan.pdf” although")
-    assert ok(_upload(admin_client, url, reason="Needed tonight"), 201)["upload_check"]["reason"] == "admin_override"
+    assert ok(_upload(admin_client, packet_url, reason="Needed tonight"))["upload_check"]["reason"] == "admin_override"
+
+    # Draft item PDF uploads defer the strict prompt until publish time.
+    draft_agenda = make_agenda(admin_client, "Draft Contract")
+    item_url = f"/api/agendas/{draft_agenda['id']}/items/{draft_agenda['items'][0]['id']}/documents"
+    saved = ok(_upload(admin_client, item_url), 201)
+    assert saved["upload_check"]["reason"] == "needs_fix_before_publish"
+    pub_url = f"/api/agendas/{draft_agenda['id']}"
+    pub_asked = admin_client.patch(pub_url, json={"status": "Finalized Agendas"})
+    assert pub_asked.status_code == 409 and pub_asked.json()["question"]["title"].startswith("Accept “plan.pdf” although")
+    assert ok(agree(admin_client, "PATCH", pub_url, json={"status": "Finalized Agendas"}, reason="Needed tonight"))["finalized_at"]

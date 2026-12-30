@@ -28,9 +28,10 @@ from ...auth.sessions import current_user
 from ...auth.roles import has_permission
 from ...pdf.check_office import OFFICE_EXTENSIONS
 from ...pdf.ua import is_placeholder_alt
+from ...pdf_accessibility import companions as pdf_companions
 from ...rows import Conn, returned_row
 from ...site_settings.queries import load_city_name, load_site_settings
-from ...storage import AGENDA_FILE, validate_document_upload
+from ...storage import AGENDA_FILE, document_bucket, get_object_or_404, read_object_limited, validate_document_upload
 from .finality import is_council_finalized
 from .office_files import MAX_PART_BYTES, MAX_PARTS, MAX_TOTAL_BYTES, OfficeFileTooLarge, is_readable_office_file
 from .schema import (
@@ -197,6 +198,42 @@ def require_media_accessibility(conn: Conn, agenda_id: int) -> None:
         raise HTTPException(status_code=400, detail=problem)
 
 
+def _read_agenda_pdf_bytes(object_key: str) -> bytes:
+    obj = get_object_or_404(document_bucket(), object_key, detail="Agenda file not found")
+    try:
+        return read_object_limited(obj, 100 * 1024 * 1024, detail="Agenda file exceeds size limit")
+    finally:
+        obj.close()
+        obj.release_conn()
+
+
+def require_document_accessibility(conn: Conn, agenda_id: int, user: dict) -> list[tuple[int, str]]:
+    """Enforce strict PDF accessibility checks on attached PDFs when publishing or scheduling an assembled agenda."""
+    uploaded = conn.execute("SELECT uploaded_packet_key FROM agendas WHERE id = %s", (agenda_id,)).fetchone()
+    if uploaded and (uploaded["uploaded_packet_key"] or "").strip():
+        return []
+    rows = conn.execute(
+        "SELECT d.id, d.title, d.filename, d.sha256, d.object_key, d.accessibility_ok, i.position AS item_position "
+        "FROM agenda_documents d "
+        "JOIN agenda_items i ON i.id = d.agenda_item_id "
+        "WHERE i.agenda_id = %s AND (LOWER(d.filename) LIKE '%%.pdf' OR d.content_type = 'application/pdf') "
+        "ORDER BY i.position, d.position",
+        (agenda_id,),
+    ).fetchall()
+    if not rows:
+        return []
+    docs = [dict(zip(r.keys(), r, strict=True)) for r in rows]
+    overrides, passed_ids = pdf_companions.require_pdfs_ready_to_publish(
+        conn, user, "agenda_document", docs, _read_agenda_pdf_bytes,
+    )
+    if passed_ids:
+        conn.execute(
+            "UPDATE agenda_documents SET accessibility_ok = TRUE WHERE id = ANY(%s)",
+            (passed_ids,),
+        )
+    return overrides
+
+
 def renumber_items(conn: Conn, agenda_id: int) -> None:
     rows = conn.execute(
         "SELECT id FROM agenda_items WHERE agenda_id = %s ORDER BY position, id",
@@ -314,12 +351,20 @@ def load_agenda(conn: Conn, agenda_id: int) -> dict | None:
     ).fetchall()
     doc_rows = conn.execute(
         "SELECT d.id, d.agenda_item_id, d.position, d.title, d.filename, "
-        "       d.content_type, d.size_bytes, d.sha256, d.created_at, d.object_key, d.alt_text "
+        "       d.content_type, d.size_bytes, d.sha256, d.created_at, d.object_key, d.alt_text, d.accessibility_ok "
         "FROM agenda_documents d "
         "JOIN agenda_items i ON i.id = d.agenda_item_id "
         "WHERE i.agenda_id = %s ORDER BY d.position, d.id",
         (agenda_id,),
     ).fetchall()
+
+    pdf_ids = [
+        d["id"]
+        for d in doc_rows
+        if (d["filename"] or "").lower().endswith(".pdf") or d["content_type"] == "application/pdf"
+    ]
+    approved_versions = pdf_companions.approved_web_versions(conn, "agenda_document", pdf_ids) if pdf_ids else {}
+    archived_ids = pdf_companions.archived_document_ids(conn, "agenda_document", pdf_ids) if pdf_ids else set()
 
     docs_by_item: dict[int, list[dict]] = {}
     for d in doc_rows:
@@ -340,6 +385,8 @@ def load_agenda(conn: Conn, agenda_id: int) -> dict | None:
             ext = "JPG"
         else:
             ext = "TEXT"
+        has_web = d["id"] in approved_versions
+        needs_fix = ext == "PDF" and d["accessibility_ok"] is False and not has_web and d["id"] not in archived_ids
         docs_by_item.setdefault(d["agenda_item_id"], []).append({
             "id": d["id"],
             "position": d["position"],
@@ -352,6 +399,8 @@ def load_agenda(conn: Conn, agenda_id: int) -> dict | None:
             "created_at": d["created_at"].isoformat() if d["created_at"] else None,
             "object_key": d["object_key"],
             "alt_text": d["alt_text"],
+            "has_web_version": has_web,
+            "needs_accessibility_fix": needs_fix,
         })
 
     log_rows = conn.execute(

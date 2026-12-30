@@ -51,7 +51,15 @@ export async function warnPdf(file: File, showToast: ShowToast) {
 export function warnUploadCheck(
   check: { compliant?: boolean; reason?: string } | null | undefined, file: { name: string }, showToast: ShowToast,
 ) {
-  if (!check || check.compliant || check.reason) return;
+  if (!check || check.compliant || check.reason === 'admin_override') return;
+  if (check.reason === 'needs_fix_before_publish') {
+    showToast(
+      `"${file.name}" was saved to this draft, but did not pass the automatic accessibility checks. Fix it or publish an accessible web version before publishing the agenda.`,
+      'warning',
+    );
+    return;
+  }
+  if (check.reason) return;
   showToast(
     `"${file.name}" was uploaded, but did not pass the automatic accessibility checks. Some residents may not be able to read it. Use Check PDF to see why.`,
     'warning',

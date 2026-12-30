@@ -48,7 +48,9 @@ To start from a past meeting, open the ⋯ menu next to it in the list and selec
 
 ## If something goes wrong
 
-- A PDF, Word, Excel or PowerPoint file is refused for accessibility: the message says what is wrong. Fix the source file and upload it again. An administrator can give a reason and select **Accept the File**. The reason is kept in the audit log.
+- A Word, Excel or PowerPoint file is refused for accessibility: the message says what is wrong. Fix the source file and upload it again. An administrator can give a reason and select **Accept the File**. The reason is kept in the audit log.
+- A PDF fails accessibility checks on a draft agenda: it is still saved with **Needs accessibility fix**. Select **Fix Accessibility** to run OCR or publish a **Web version** before publishing the agenda. Under the strict rule, publishing waits until each attached PDF passes, has an approved **Web version**, or is accepted by an administrator with a reason.
+- Markdown (.md) files render formatted headings, lists, links, bold, italic and code blocks in the packet.
 - "This file is too large to show in the packet": unpacked, an Office file can hold up to 25 MB, 10 MB for one picture or other part, and 500 parts. Compress its pictures, remove video and sound, split it, or attach a PDF.
 - "This file is damaged and could not be read": open it in the program that made it, save a new copy and upload that.
 - A PowerPoint chart is a table in the packet: the packet shows the numbers stored with the chart. A chart without stored numbers, or a diagram, has a note on its slide. Attach a PDF of the slides if people need to see the drawing.

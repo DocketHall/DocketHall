@@ -21,6 +21,7 @@ import hashlib
 import io
 import json
 import os
+from typing import Any
 import uuid
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
@@ -84,8 +85,14 @@ async def upload_document(
             ).fetchone():
                 raise HTTPException(status_code=404, detail="Agenda item not found")
             is_pdf = content_type == "application/pdf"
-            enforce = pdf_companions.enforce_pdf_upload_policy if is_pdf else pdf_companions.enforce_document_upload_policy
-            check = enforce(conn, user, "agenda_document", 0, data, filename=safe_name)
+            check: dict[str, Any] | None
+            doc_a11y_ok: bool | None
+            if is_pdf:
+                check = pdf_companions.check_draft_pdf_upload(conn, data, filename=safe_name)
+                doc_a11y_ok = bool(check["compliant"])
+            else:
+                check = pdf_companions.enforce_document_upload_policy(conn, user, "agenda_document", 0, data, filename=safe_name)
+                doc_a11y_ok = None
 
         object_key = tenant_object_key(f"agendas/{agenda_id}/{item_id}/{uuid.uuid4().hex[:12]}_{safe_name}")
         with (
@@ -113,8 +120,8 @@ async def upload_document(
             doc_id = returned_row(conn.execute(
                 "INSERT INTO agenda_documents "
                 "(agenda_item_id, position, title, filename, content_type, size_bytes, sha256, object_key, "
-                "uploaded_by, alt_text) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
+                "uploaded_by, alt_text, accessibility_ok) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
                 (
                     item_id,
                     next_pos,
@@ -126,6 +133,7 @@ async def upload_document(
                     object_key,
                     user["id"],
                     alt_text.strip() if isinstance(alt_text, str) else "",
+                    doc_a11y_ok,
                 ),
             ))["id"]
             pdf_companions.record_override(conn, user, "agenda_document", doc_id, check)
@@ -312,8 +320,8 @@ def generate_document_from_template(
         ))[0]
         doc_id = returned_row(conn.execute(
             "INSERT INTO agenda_documents "
-            "(agenda_item_id, position, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
+            "(agenda_item_id, position, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by, accessibility_ok) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
             (
                 item_id,
                 next_pos,
@@ -324,6 +332,7 @@ def generate_document_from_template(
                 digest,
                 object_key,
                 user["id"],
+                True,
             ),
         ))["id"]
         if doc_num:

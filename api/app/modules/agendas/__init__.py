@@ -67,7 +67,7 @@ BACKUP_TABLES: list[BackupTable] = [
         [
             "id", "agenda_item_id", "position", "title", "filename",
             "content_type", "size_bytes", "sha256", "object_key",
-            "uploaded_by", "created_at", "alt_text", "file_stored_at",
+            "uploaded_by", "created_at", "alt_text", "file_stored_at", "accessibility_ok",
         ],
         set(),
         True,

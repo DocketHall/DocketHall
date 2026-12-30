@@ -102,7 +102,7 @@ def fetch_copy_sources(conn: Conn, item_ids: list[int]) -> list[tuple[Row, list[
         if not src:
             raise HTTPException(status_code=404, detail="Agenda item not found")
         docs = conn.execute(
-            "SELECT position, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by, alt_text "
+            "SELECT position, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by, alt_text, accessibility_ok "
             "FROM agenda_documents WHERE agenda_item_id = %s ORDER BY position, id",
             (src_item_id,),
         ).fetchall()
@@ -153,11 +153,11 @@ def insert_copied_item(
     for d in new_docs:
         conn.execute(
             "INSERT INTO agenda_documents "
-            "(agenda_item_id, position, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by, alt_text) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+            "(agenda_item_id, position, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by, alt_text, accessibility_ok) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
             (
                 new_item_id, d["position"], d["title"], d["filename"], d["content_type"], d["size_bytes"],
-                d["sha256"], d["object_key"], d["uploaded_by"], d["alt_text"],
+                d["sha256"], d["object_key"], d["uploaded_by"], d["alt_text"], d["accessibility_ok"],
             ),
         )
     return new_item_id

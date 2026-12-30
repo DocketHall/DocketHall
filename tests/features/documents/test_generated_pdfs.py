@@ -79,7 +79,7 @@ def test_pdf_attachment_is_public_only_once_the_agenda_is(admin_client, api_app)
     assert anon.get(url).status_code == 404
     assert admin_client.get(url).status_code == 200  # staff previewing a draft packet
 
-    res = agree(admin_client, "PATCH", f"/api/agendas/{agenda_id}", json={"status": "Finalized Agendas"})
+    res = agree(admin_client, "PATCH", f"/api/agendas/{agenda_id}", json={"status": "Finalized Agendas"}, reason="Test publish of an untagged file")
     assert res.status_code == 200, res.text
     res = anon.get(url)
     assert res.status_code == 200
@@ -95,7 +95,7 @@ def test_publishing_needs_a_description_for_attached_pictures(admin_client):
     agenda_id, item_id = _agenda_with_item(admin_client)
     doc = _upload(admin_client, agenda_id, item_id, "site.png", PNG)
 
-    res = agree(admin_client, "PATCH", f"/api/agendas/{agenda_id}", json={"status": "Finalized Agendas"})
+    res = agree(admin_client, "PATCH", f"/api/agendas/{agenda_id}", json={"status": "Finalized Agendas"}, reason="Test publish of an untagged file")
     assert res.status_code == 400 and "image description" in res.json()["detail"]
     res = admin_client.patch(f"/api/agendas/{agenda_id}", json={"scheduled_publish_at": "2030-01-01T00:00:00Z"})
     assert res.status_code == 400
@@ -106,7 +106,7 @@ def test_publishing_needs_a_description_for_attached_pictures(admin_client):
     )
     assert res.status_code == 200, res.text
     assert res.json()["items"][0]["documents"][0]["alt_text"].startswith("Site plan")
-    res = agree(admin_client, "PATCH", f"/api/agendas/{agenda_id}", json={"status": "Finalized Agendas"})
+    res = agree(admin_client, "PATCH", f"/api/agendas/{agenda_id}", json={"status": "Finalized Agendas"}, reason="Test publish of an untagged file")
     assert res.status_code == 200, res.text
 
 

@@ -83,7 +83,6 @@ def test_an_override_names_the_file_that_was_saved(admin_client, agenda):
     chapter = ok(admin_client.post("/api/codification/chapters", json={"code_prefix": "9OA", "title": "Water"}), 201)["id"]
     section = ok(agree(admin_client, "POST", "/api/codification/sections", json={"chapter_id": chapter, "section_number": "901-1", "title": "Rates"}), 201)["id"]
     places = [
-        (f"/api/agendas/{agenda['id']}/items/{agenda['items'][0]['id']}/documents", "agenda_document", "agenda_documents"),
         (f"/api/agendas/backlog/{later}/documents", "agenda_document", "agenda_documents"),
         (f"/api/agendas/council/submissions/{proposal}/documents", "council_submission_document", "council_submission_documents"),
         (f"/api/records/{record}/files", "record", "repository_files"),
@@ -94,6 +93,17 @@ def test_an_override_names_the_file_that_was_saved(admin_client, agenda):
         res = agree(admin_client, "POST", url, files=_pdf("plan.pdf"), reason=REASON)
         assert res.is_success, res.text
         assert [row[:2] for row in _overrides()] == [(kind, _newest(table))], url
+
+    # Draft agenda uploads defer the strict check until publishing.
+    sql("DELETE FROM core_audit_log WHERE action = 'pdf.accessibility_override'")
+    draft_up = admin_client.post(f"/api/agendas/{agenda['id']}/items/{agenda['items'][0]['id']}/documents", files=_pdf("plan.pdf"))
+    assert draft_up.status_code == 201, draft_up.text
+    assert draft_up.json()["upload_check"]["reason"] == "needs_fix_before_publish"
+    doc_id = _newest("agenda_documents")
+    assert _overrides() == []
+    pub = agree(admin_client, "PATCH", f"/api/agendas/{agenda['id']}", json={"status": "Finalized Agendas"}, reason=REASON)
+    assert pub.status_code == 200, pub.text
+    assert [row[:2] for row in _overrides()] == [("agenda_document", doc_id)]
 
 
 def test_a_file_that_needs_no_override_logs_none(admin_client, agenda):

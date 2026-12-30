@@ -149,6 +149,13 @@ def legislative_documents(admin) -> dict[str, bytes]:
             "signatory_primary": "Mayor", "signatory_secondary": "City Clerk"}), 201)
         doc = max(made["items"][0]["documents"], key=lambda d: d["id"])
         found[f"{kind}.pdf"] = _pdf(admin, f"/api/agendas/{agenda['id']}/documents/{doc['id']}/pdf")
+    md_res = ok(admin.post(
+        f"/api/agendas/{agenda['id']}/items/{item}/documents",
+        files={"file": ("notes.md", b"# Meeting Notes\n\n## Actions\n\n- **Item 1:** Approved with *conditions*.\n", "text/markdown")},
+        data={"title": "Meeting Notes"},
+    ), 201)
+    md_doc = max(md_res["items"][0]["documents"], key=lambda d: d["id"])
+    found["attachment_markdown.pdf"] = _pdf(admin, f"/api/agendas/{agenda['id']}/documents/{md_doc['id']}/pdf")
     return found
 
 

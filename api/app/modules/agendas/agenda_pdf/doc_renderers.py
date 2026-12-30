@@ -36,6 +36,7 @@ from ....pdf.typesetting import typeset
 from ....pdf.ua import columns_caption, divider, names_the_rows, rows_that_fit
 from ..office_files import MAX_PART_BYTES, check_unpacked_size
 from .legislative import INLINE_LEGISLATIVE_CSS
+from .markdown_html import render_markdown_body_html
 from .office_html import Budget, docx_html
 from .pptx_html import pptx_slide_html
 
@@ -158,11 +159,13 @@ def html_to_pdf_bytes(
     include_page_numbers: bool = True,
     watermark_draft: bool = False,
     lang: str = "en-US",
+    page_number_prefix: str = "Page ",
 ) -> bytes:
     """Render semantic HTML to a Tagged PDF/UA-1 document using WeasyPrint."""
     clean_title = escape_html((title or "DocketHall Document").strip())
+    escaped_prefix = page_number_prefix.replace("\\", "\\\\").replace('"', '\\"')
     page_footer = (
-        '@bottom-right { content: "Page " counter(page) " of " counter(pages); font-size: 9pt; color: #475569; }'
+        f'@bottom-right {{ content: "{escaped_prefix}" counter(page) " of " counter(pages); font-size: 9pt; color: #475569; }}'
         if include_page_numbers else ""
     )
     # A mark across each page is not in the tags, so it says only what the first line of the minutes says too.
@@ -223,6 +226,13 @@ def html_to_pdf_bytes(
       transform: rotate(-32deg);
       z-index: -1;
     }}
+    blockquote {{ border-left: 2pt solid #cbd5e1; margin: 6pt 0 6pt 12pt; padding: 2pt 0 2pt 8pt; color: #334155; }}
+    pre {{ background: #f8fafc; border: 0.5pt solid #cbd5e1; padding: 6pt 8pt; font-size: 8.5pt; white-space: pre-wrap; overflow-wrap: anywhere; }}
+    code {{ font-family: "Liberation Mono", "DejaVu Sans Mono", monospace; font-size: 9pt; }}
+    hr {{ border: 0; border-top: 0.75pt solid #cbd5e1; margin: 10pt 0; }}
+    .accessible-companion {{ border-top: 1pt solid #cbd5e1; margin-top: 10pt; padding-top: 8pt; }}
+    .accessible-companion table {{ border-collapse: collapse; width: 100%; margin: 6pt 0; font-size: 8.5pt; }}
+    .accessible-companion th, .accessible-companion td {{ border: 0.5pt solid #cbd5e1; padding: 2pt 4pt; text-align: left; vertical-align: top; overflow-wrap: anywhere; }}
     {INLINE_LEGISLATIVE_CSS}
   </style>
 </head>
@@ -313,6 +323,14 @@ def render_text_pdf(item: dict, doc: dict, data: bytes) -> bytes:
         parts.append("<p>(Empty text attachment)</p>")
     else:
         parts.extend(typed_html(block) for block in blocks)
+    return html_to_pdf_bytes("\n".join(parts), title=_file_title(item, doc), include_page_numbers=False)
+
+
+def render_markdown_pdf(item: dict, doc: dict, data: bytes) -> bytes:
+    parts = [
+        f'<h1>{item["position"]}.{doc["position"]} {escape_html(doc["title"])}</h1>',
+        render_markdown_body_html(data, heading_tag="h2"),
+    ]
     return html_to_pdf_bytes("\n".join(parts), title=_file_title(item, doc), include_page_numbers=False)
 
 
