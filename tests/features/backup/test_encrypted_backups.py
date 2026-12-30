@@ -83,7 +83,25 @@ def test_the_password_is_kept_encrypted_and_never_shown(admin_client):
 def test_encryption_needs_a_password(admin_client, password):
     res = admin_client.put("/api/backup/policy", json={"encrypt_archives": True, "archive_password": password})
     assert res.status_code == 400
-    assert not ok(admin_client.get("/api/backup/policy"))["policy"]["encrypt_archives"]
+    assert not ok(admin_client.get("/api/backup/policy"))["policy"]["has_archive_password"]
+
+
+def test_copies_are_encrypted_unless_staff_turn_it_off(admin_client):
+    url = "/api/backup/policy"
+    assert ok(admin_client.get(url))["policy"]["encrypt_archives"] is True
+    assert policy(admin_client, retain_backups_count=5)["encrypt_archives"] is True  # other settings need no password
+    refused = admin_client.put(url, json={"enabled": True})
+    assert refused.status_code == 400 and "archive password" in refused.json()["detail"]
+    assert admin_client.post("/api/backup/run-offsite").status_code == 400
+    assert policy(admin_client, enabled=True, encrypt_archives=False)["encrypt_archives"] is False
+    ok(admin_client.post("/api/backup/run-offsite"))
+
+
+def test_a_schedule_from_before_encryption_goes_on(admin_client):
+    policy(admin_client, enabled=True, encrypt_archives=False)
+    sql("UPDATE core_integrations SET config = config - 'encrypt_archives' WHERE provider = 'offsite_backup_policy'")
+    assert ok(admin_client.get("/api/backup/policy"))["policy"]["encrypt_archives"] is False
+    ok(admin_client.post("/api/backup/run-offsite"))
 
 
 def test_nothing_readable_is_sent_when_the_password_is_gone(admin_client):
@@ -91,7 +109,7 @@ def test_nothing_readable_is_sent_when_the_password_is_gone(admin_client):
     policy(admin_client, encrypt_archives=True, archive_password=PASSWORD)
     sql("UPDATE core_integrations SET config = config || '{\"archive_password\": \"\"}' WHERE provider = 'offsite_backup_policy'")
     res = admin_client.post("/api/backup/run-offsite")
-    assert res.status_code == 400 and "Enter it again" in res.json()["detail"]
+    assert res.status_code == 400 and "Enter it, or turn" in res.json()["detail"]
     assert ok(admin_client.get("/api/backup/policy"))["snapshots"] == []
 
 

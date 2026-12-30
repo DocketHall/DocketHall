@@ -59,14 +59,6 @@ export interface PositionsAnswer {
   type_permissions: TypePermissions;
 }
 
-/** `POST /api/auth/totp/setup`. */
-export interface TotpSetup {
-  secret: string;
-  otpauth_uri: string;
-  /** "" when the code cannot be drawn. */
-  qr_svg: string;
-}
-
 /** One entry of the permissions catalog (`all_permissions_catalog`). */
 export interface CatalogPermission {
   key: string;

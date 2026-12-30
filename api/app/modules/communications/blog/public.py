@@ -25,7 +25,7 @@ from psycopg import sql
 from ....paging import Search
 from ....search_words import each_word
 from ....storage import WEB_PICTURE, open_stored_file, StoredFileResponse
-from ....auth.sessions import current_user
+from ....auth.sessions import current_user, in_person
 from ....auth.roles import has_permission
 from ....images import detect_safe_image_type
 from .rules import build_rss_xml, effective_comment_policy, validate_comment_input
@@ -215,7 +215,7 @@ def submit_public_comment(post_id: int, body: CommentIn, request: Request):
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     author_email = body.author_email.lower()
-    user = current_user(request) or {}
+    user = in_person(current_user(request)) or {}
     with pool.connection() as conn, conn.transaction():
         row = conn.execute(
             f"SELECT p.id, p.title, p.slug, {PUBLIC_POSTS} AS is_public_now, p.comment_policy_override, c.comment_policy "

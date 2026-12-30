@@ -25,7 +25,8 @@ import uuid
 from fastapi import HTTPException
 
 from ...audit import record_audit
-from ...images import MAX_IMAGE_DIMENSION, MAX_IMAGE_PIXELS, clean_picture
+from ...images import clean_picture
+from ...picture_process import MAX_IMAGE_DIMENSION, MAX_IMAGE_PIXELS
 from ...db import pool
 from ...pdf.ua import NO_DESCRIPTION_ALT, esc, is_placeholder_alt
 from ...storage import WEB_PICTURE, document_bucket, document_storage, open_stored_file, staged_object, StoredFile

@@ -191,8 +191,10 @@ CREATE UNLOGGED TABLE IF NOT EXISTS public.login_lockout_state (
     scope_key    TEXT PRIMARY KEY,
     fail_times   JSONB NOT NULL DEFAULT '[]'::jsonb,
     locked_until DOUBLE PRECISION NOT NULL DEFAULT 0,
-    updated_at   DOUBLE PRECISION NOT NULL DEFAULT 0
+    updated_at   DOUBLE PRECISION NOT NULL DEFAULT 0,
+    expires_at   DOUBLE PRECISION
 );
+ALTER TABLE public.login_lockout_state ADD COLUMN IF NOT EXISTS expires_at DOUBLE PRECISION;
 """
 
 
@@ -202,7 +204,6 @@ _UNDATED_HIT_SECONDS = 86400
 
 def ensure_shared_schema() -> None:
     """Create UNLOGGED tables in public schema for cluster-wide rate limits and lockouts."""
-
     with raw_connection() as conn:
         conn.execute(SHARED_SCHEMA)
         if not conn.autocommit:
@@ -526,10 +527,10 @@ class LoginAttemptTracker:
                 locked = False
                 with raw_connection() as conn, conn.transaction():
                     if int(now_w * 10) % 50 == 0:
+                        # Limits of minutes and of hours share this table, so each row says how long it counts.
                         conn.execute(
-                            "DELETE FROM public.login_lockout_state WHERE locked_until < %s AND updated_at < %s",
-                            (cutoff_w, cutoff_w),
-                        )
+                            "DELETE FROM public.login_lockout_state WHERE COALESCE(expires_at, updated_at + %s) < %s",
+                            (_UNDATED_HIT_SECONDS, now_w))
                     for skey, max_f in ((ip_key, self.max_failures), (acct_key, self.account_max_failures)):
                         row = conn.execute(
                             "SELECT fail_times, locked_until FROM public.login_lockout_state WHERE scope_key = %s FOR UPDATE",
@@ -543,11 +544,11 @@ class LoginAttemptTracker:
                             until = now_w + self.lockout_sec
                             locked = True
                         conn.execute(
-                            "INSERT INTO public.login_lockout_state (scope_key, fail_times, locked_until, updated_at) "
-                            "VALUES (%s, %s, %s, %s) "
-                            "ON CONFLICT (scope_key) DO UPDATE SET "
-                            "fail_times = EXCLUDED.fail_times, locked_until = EXCLUDED.locked_until, updated_at = EXCLUDED.updated_at",
-                            (skey, Jsonb(fails), until, now_w),
+                            "INSERT INTO public.login_lockout_state (scope_key, fail_times, locked_until, updated_at, expires_at) "
+                            "VALUES (%s, %s, %s, %s, %s) "
+                            "ON CONFLICT (scope_key) DO UPDATE SET fail_times = EXCLUDED.fail_times, locked_until = EXCLUDED.locked_until, "
+                            "updated_at = EXCLUDED.updated_at, expires_at = EXCLUDED.expires_at",
+                            (skey, Jsonb(fails), until, now_w, max(until, now_w + self.lockout_sec)),
                         )
                 return self.lockout_sec if locked else 0
             except Exception:

@@ -31,7 +31,7 @@ import urllib.request
 
 from .page_reader import PageReader
 from .read_deadline import read_until, time_left
-from .untrusted_text import wrap_untrusted
+from .untrusted_text import without_markers, wrap_untrusted
 
 logger = logging.getLogger(__name__)
 
@@ -53,18 +53,11 @@ _SKIP_ASSET_EXTS = (
 )
 _NAT64_WELL_KNOWN = ipaddress.ip_network("64:ff9b::/96")
 _NAT64_LOCAL = ipaddress.ip_network("64:ff9b:1::/48")
-_UNTRUSTED_CLOSE_TAG_RE = re.compile(r"</\s*untrusted_document_content\s*>", re.IGNORECASE)
-_UNTRUSTED_OPEN_TAG_RE = re.compile(r"<\s*untrusted_document_content\s*>", re.IGNORECASE)
 
 
 def _is_skippable_asset_url(url: str) -> bool:
     path = (urllib.parse.urlparse(url).path or "").lower()
     return path.endswith(_SKIP_ASSET_EXTS)
-
-
-def _neutralize_untrusted_tags(text: str) -> str:
-    s = _UNTRUSTED_CLOSE_TAG_RE.sub("[/untrusted_document_content]", text)
-    return _UNTRUSTED_OPEN_TAG_RE.sub("[untrusted_document_content]", s)
 
 
 def _sanitize_title(raw_title: str) -> str:
@@ -80,7 +73,8 @@ def _is_public_ip(ip_str: str) -> bool:
     if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
         ip = ip.ipv4_mapped
     if isinstance(ip, ipaddress.IPv6Address):
-        if ip in _NAT64_WELL_KNOWN or ip in _NAT64_LOCAL:
+        # fec0::/10 was for private networks before fc00::/7, and Python still counts it as public.
+        if ip in _NAT64_WELL_KNOWN or ip in _NAT64_LOCAL or ip.is_site_local:
             return False
         if ip.sixtofour is not None:
             return _is_public_ip(str(ip.sixtofour))
@@ -549,7 +543,7 @@ def _page_result(base_url: str, page_url: str, terms: list[str], allowed_hosts: 
     score = _score_text(f"{title} {text}", terms)
     if score <= 0 and page_url != base_url:
         return None
-    excerpt = _neutralize_untrusted_tags(extract_excerpt(text, terms))
+    excerpt = without_markers(extract_excerpt(text, terms))
     clean_title = _sanitize_title(title) or page_url
     return {
         "site": base_url,

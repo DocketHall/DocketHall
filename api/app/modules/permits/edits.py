@@ -29,6 +29,7 @@ from ...money import format_cents, money_text, require_plain_amount
 from ...phone_numbers import validate_optional_phone
 from ...told import was_told
 from .activity import log_activity
+from .application_queries import forget_parcel_check
 from .decision_deadline import check_dates
 from .loading import clean_planning_data, get_permit_or_404
 from .notices import (
@@ -49,8 +50,8 @@ from .status_changes import notify_permit_status_change
 from .custom_fields import clean_custom_data
 from .models import FeeEntryIn, PermitDraftPatchIn, PermitPatchIn, validate_estimate
 from .whose_permit import link_counter_applications
-from .surveys import file_permit_surveys
-from ...rows import Conn, returned_row
+from .surveys import file_permit_surveys, surveys_of_property
+from ...rows import Conn
 from ...two_editors import ask_about
 from ...words import in_sentence
 
@@ -234,14 +235,13 @@ def save_permit_fields(conn: Conn, permit_id: int, body: PermitPatchIn, cur: dic
 
 def _ask_before_confirming(conn: Conn, permit: dict) -> None:
     """Confirming shows the applicant what the city has on file for the property. No screen takes that back."""
-    surveys = returned_row(conn.execute(
-        "SELECT COUNT(*) FROM property_surveys s JOIN permit_parcels p ON p.id = s.property_id WHERE LOWER(p.parcel_id) = LOWER(%s)",
-        (permit["parcel_id"],),
-    ))[0]
+    surveys = surveys_of_property(conn, permit["id"])
+    parcel, address = (permit["parcel_id"] or "").strip(), (permit["property_address"] or "").strip()
+    place = f"parcel {parcel}" if parcel else f"the address {address or '(none given)'}"
     ask_first(
         "permits.confirm_property", f"Confirm the property of permit {permit['permit_number']}?",
         because=[
-            f"{permit['applicant_name'] or 'The applicant'} can then see every survey of parcel {permit['parcel_id'] or '(none given)'}. On file now: {surveys}.",
+            f"{permit['applicant_name'] or 'The applicant'} can then see every survey of {place}. On file now: {surveys}.",
             "Confirm it only for the owner, or for someone who works for the owner. This cannot be undone.",
         ],
         button="Confirm Property",
@@ -251,9 +251,16 @@ def _ask_before_confirming(conn: Conn, permit: dict) -> None:
 def confirm_parcel(conn: Conn, permit_id: int, body: PermitPatchIn, cur: dict, user: dict) -> list[str]:
     """Record whether the parcel was confirmed, and describe the change."""
     changes: list[str] = []
-    if body.parcel_verified is not None and body.parcel_verified != cur["parcel_verified"]:
+    now = get_permit_or_404(conn, permit_id)
+    confirmed = cur["parcel_verified"]
+    if confirmed and moved_property(cur, now):
+        # It was confirmed for another property.
+        forget_parcel_check(conn, permit_id)
+        confirmed = False
+        changes.append("Parcel Not Confirmed")
+    if body.parcel_verified is not None and body.parcel_verified != confirmed:
         if body.parcel_verified:
-            _ask_before_confirming(conn, cur)
+            _ask_before_confirming(conn, now)
         conn.execute(
             "UPDATE permits SET parcel_verified_by = %s WHERE id = %s",
             (user["username"] if body.parcel_verified else "", permit_id),
@@ -262,6 +269,13 @@ def confirm_parcel(conn: Conn, permit_id: int, body: PermitPatchIn, cur: dict, u
             file_permit_surveys(conn, get_permit_or_404(conn, permit_id), user["username"])
         changes.append("Parcel Confirmed" if body.parcel_verified else "Parcel Not Confirmed")
     return changes
+
+
+def moved_property(before: dict, after: dict) -> bool:
+    """Whether the permit is now for another parcel or address."""
+    return any(
+        (before[key] or "").strip().lower() != (after[key] or "").strip().lower() for key in ("parcel_id", "property_address")
+    )
 
 
 _DETAIL_FIELDS = (

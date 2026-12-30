@@ -157,11 +157,14 @@ POST /api/notifications/resolve
 POST /api/notifications/resolve-all
 POST /api/reauth
 POST /api/session/extend
+POST /api/auth/totp/disable
 
 [staff]
 POST /api/ai/command/stream
 POST /api/ai/confirm
 GET /api/ai/status
+POST /api/auth/totp/enable
+POST /api/auth/totp/setup
 
 [any of: agendas.manage]
 GET /api/agendas
@@ -721,9 +724,6 @@ DELETE /api/admin/tokens/{token_id}
 DELETE /api/ai/config +password +self-hosted
 PUT /api/ai/config +password +self-hosted
 GET /api/audit
-POST /api/auth/totp/disable
-POST /api/auth/totp/enable
-POST /api/auth/totp/setup
 GET /api/backup/export +password +self-hosted
 POST /api/backup/import +password +self-hosted
 GET /api/backup/policy +self-hosted

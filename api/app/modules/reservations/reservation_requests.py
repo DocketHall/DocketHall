@@ -27,7 +27,7 @@ from fastapi import HTTPException, Request
 
 from ...auth.config import is_demo_mode
 from ...auth.roles import has_permission
-from ...auth.sessions import current_user
+from ...auth.sessions import current_user, in_person
 from ...civic_time import city_today
 from ...dates import parse_date
 from ...db import pool
@@ -130,7 +130,7 @@ def _identify(request: Request, email: str) -> _Sender:
     user = current_user(request)
     if user and has_permission(user, "calendar.manage"):
         return _STAFF
-    known = _is_own_address(user, email)
+    known = _is_own_address(in_person(user), email)
     base = "" if (known or is_demo_mode()) else email_base_url()
     with pool.connection() as conn:
         can_mail = bool(email and base and get_smtp_config(conn))

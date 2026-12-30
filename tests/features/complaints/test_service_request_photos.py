@@ -113,3 +113,26 @@ def test_deleting_the_order_deletes_its_photo(admin_client, anon_client):
 
 def test_photos_are_limited_for_each_address():
     assert rate_limit.match_rate_limit_rule("POST", PHOTO) == (PHOTO, 15, 60)
+
+
+def test_a_photo_that_cannot_be_added_is_never_opened(anon_client, monkeypatch):
+    from app import picture_process
+
+    number = request_sent(anon_client)["work_order_number"]
+    ok(send(anon_client, number), 201)
+    monkeypatch.setattr(picture_process, "run_limited", lambda *_, **__: pytest.fail("the picture was opened"))
+    assert send(anon_client, number).status_code == 409
+
+
+def test_one_visitor_sends_only_so_many_photos_a_day(anon_client, monkeypatch):
+    from app import rate_limit
+    from app.modules.complaints import work_orders
+
+    monkeypatch.setenv("RATE_LIMIT_ENABLED", "true")
+    monkeypatch.setattr(work_orders, "_MAX_PHOTOS_PER_VISITOR", 2)
+    rate_limit.rate_limiter.reset()
+    try:
+        numbers = [request_sent(anon_client)["work_order_number"] for _ in range(3)]
+        assert [send(anon_client, n).status_code for n in numbers] == [201, 201, 429]
+    finally:
+        rate_limit.rate_limiter.reset()

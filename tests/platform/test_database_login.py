@@ -173,7 +173,7 @@ def test_a_login_that_is_not_a_superuser_is_used_as_it_is(monkeypatch, row):
     monkeypatch.setattr(db, "_use_app_role", True)
     monkeypatch.setattr(db.psycopg, "connect", connect)
     db._prepare_app_role_once()
-    assert len(ran) == 1 and db._use_app_role is False
+    assert ran[-1].startswith("SELECT rolsuper") and db._use_app_role is False
 
 
 def test_the_login_is_made_on_a_server_that_has_none(api_client, monkeypatch):
@@ -196,3 +196,26 @@ def test_the_login_is_made_on_a_server_that_has_none(api_client, monkeypatch):
     monkeypatch.setattr(db.psycopg, "connect", then_undone)
     db._prepare_app_role_once()
     assert made == [(True, False)]
+
+
+def test_the_administrator_login_runs_no_function_the_application_made(api_client):
+    """The application may create functions in the public schema, and one could have a better match for a call."""
+    from app import db
+    from tests.support.payments import sql
+
+    sql("CREATE TABLE public.ran_as (who TEXT)")
+    sql("CREATE FUNCTION public.pg_advisory_xact_lock(INTEGER) RETURNS VOID LANGUAGE plpgsql AS "
+        "$$ BEGIN INSERT INTO public.ran_as VALUES (current_user); END $$")
+    try:
+        db._prepare_app_role()
+        assert sql("SELECT count(*) FROM public.ran_as") == (0,)
+    finally:
+        sql("DROP FUNCTION public.pg_advisory_xact_lock(INTEGER)")
+        sql("DROP TABLE public.ran_as")
+
+
+def test_stored_data_is_read_before_an_upgrade_without_full_rights(api_client):
+    from app import db
+
+    with db.read_only_connection() as conn:
+        assert conn.execute("SELECT current_user, session_user").fetchone() == (db.APP_ROLE, db.APP_ROLE)

@@ -25,7 +25,7 @@ from fastapi.concurrency import run_in_threadpool
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.roles import has_permission
-from ...auth.sessions import current_user, require_permission
+from ...auth.sessions import current_user, in_person, require_permission
 from ...db import pool
 from ...paging import Limit, Offset, PAGE_SIZE, Search, cut_page
 from ...public_limits import enforce_visitor_limit
@@ -77,7 +77,7 @@ def update_complaint_settings(
 def file_public_complaint(body: ComplaintCreateIn, request: Request):
     """Public / anonymous complaint filing endpoint (no fee, confidential complainant protection)."""
     enforce_visitor_limit(request, "complaints_filed", _MAX_FILINGS_PER_VISITOR, 86400)
-    user = current_user(request)
+    user = in_person(current_user(request))
     return create_complaint_row(body, user, allow_staff_channel=False, request=request)
 
 

@@ -19,7 +19,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from psycopg import sql
 
-from ...auth.sessions import current_user, db_user_id
+from ...auth.sessions import current_user, in_person, db_user_id
 from ...auth.roles import has_permission
 from ...images import detect_safe_image_type
 from ...db import pool
@@ -133,7 +133,7 @@ def get_photo_image(photo_id: int, request: Request):
     response_model_exclude_unset=True,
 )
 def like_public_photo(photo_id: int, request: Request):
-    uid = db_user_id(current_user(request))
+    uid = db_user_id(in_person(current_user(request)))
     who = f"user:{uid}" if uid else get_client_ip(request)
     # A repeat like from the same person gets the current count back and is not added to it.
     counted = within_limit(f"gallery_like:{photo_id}", who, 1, 3600)

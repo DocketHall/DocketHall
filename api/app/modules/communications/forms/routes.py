@@ -23,7 +23,7 @@ from fastapi.responses import Response
 
 from ....audit import record_audit
 from ....auth.config import require_not_demo_mode
-from ....auth.sessions import current_user, require_permission
+from ....auth.sessions import current_user, in_person, require_permission
 from .answers import ClosedFormOut, FormReceiptOut, PublicFormOut
 from ....registry import require_public_card_enabled
 from . import answering, definitions, submissions
@@ -58,7 +58,7 @@ def get_closed_form(form_id: int):
 
 @router.post("/public/{form_id}/submit", status_code=201, dependencies=[Depends(require_public_card_enabled("forms"))], response_model=FormReceiptOut, response_model_exclude_unset=True)
 def submit_public_form(form_id: int, body: FormSubmitIn, request: Request):
-    return answering.submit(form_id, body, current_user(request), request=request)
+    return answering.submit(form_id, body, in_person(current_user(request)), request=request)
 
 
 @router.get("")

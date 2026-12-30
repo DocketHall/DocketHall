@@ -87,12 +87,11 @@ def test_private_details_are_removed_from_a_picture(upload, fmt):
 
 @pytest.mark.parametrize("fmt", ["JPEG", "PNG"])
 def test_a_picture_that_cannot_be_cleaned_is_not_stored(upload, monkeypatch, fmt):
-    from PIL import ImageOps
+    import subprocess
 
-    def fail(_image):
-        raise OSError("broken data stream")
+    from app import picture_process
 
-    monkeypatch.setattr(ImageOps, "exif_transpose", fail)
+    monkeypatch.setattr(picture_process, "run_limited", lambda *_, **__: subprocess.CompletedProcess([], 1, b"", b"broken data stream"))
     refused(upload(picture(fmt, private=True)), "Invalid or unsupported")
 
 
@@ -110,13 +109,3 @@ def test_very_large_pictures_are_refused(upload, fmt, size):
 def test_size_is_judged_before_the_picture_is_unpacked(upload):
     # Unpacking this one would fail, so the size message shows that nothing tried.
     refused(upload(png_claiming(6_000, 6_000)), "dimensions exceed")
-
-
-def test_nothing_is_trusted_when_pictures_cannot_be_cleaned(monkeypatch):
-    import sys
-
-    from app.images import strip_image_metadata
-
-    monkeypatch.setitem(sys.modules, "PIL", None)
-    with pytest.raises(ValueError, match="unavailable"):
-        strip_image_metadata(png_claiming(1, 1), "png", strict=True)

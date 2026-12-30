@@ -17,8 +17,11 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
+from ..ai_assistant.access import require_ai_module_enabled
+from ..ai_assistant.streaming import Places
 from ..ask_first import without_confirmations
 from ..audit import mark_request_auth_note
 from ..auth.config import require_not_demo_mode
@@ -26,6 +29,9 @@ from ..auth.tokens import authenticate_token, extract_bearer_token, tokens_enabl
 from .protocol import PARSE_ERROR, handle_jsonrpc_message, jsonrpc_error
 
 router = APIRouter(prefix="/api/mcp", tags=["mcp"])
+
+# Each call holds one of the server's 40 request threads until its tool has finished.
+MCP_PLACES = Places(8, a_city=4)
 
 
 def _require_mcp_user(request: Request) -> dict:
@@ -40,6 +46,7 @@ def _require_mcp_user(request: Request) -> dict:
         raise HTTPException(status_code=401, detail="Invalid or expired personal access token.")
     if not user.get("mcp_allowed"):
         raise HTTPException(status_code=403, detail="You do not have permission to use the MCP server.")
+    require_ai_module_enabled()
     if prefix := user.get("token_prefix"):
         mark_request_auth_note(f"MCP PAT {prefix}…")
     return user
@@ -51,8 +58,17 @@ async def mcp_endpoint(request: Request, user: dict = Depends(_require_mcp_user)
         payload = await request.json()
     except ValueError:
         return JSONResponse(status_code=200, content=jsonrpc_error(None, PARSE_ERROR, "Parse error."))
-    with without_confirmations():
-        response = handle_jsonrpc_message(payload, user)
+    give_back = MCP_PLACES.take()
+    if not give_back:
+        raise HTTPException(
+            status_code=429, detail="Too many MCP requests at once. Please try again shortly.", headers={"Retry-After": "5"}
+        )
+    try:
+        # In a thread, because a tool may read files or wait for a website, and nobody else is answered meanwhile.
+        with without_confirmations():
+            response = await run_in_threadpool(handle_jsonrpc_message, payload, user)
+    finally:
+        give_back()
     if response is None:
         return Response(status_code=202)
     return JSONResponse(status_code=200, content=response)

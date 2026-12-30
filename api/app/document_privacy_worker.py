@@ -31,7 +31,9 @@ import zipfile
 
 from PIL import Image
 from pypdf import PdfReader, PdfWriter
+from pypdf.filters import decode_stream_data
 from pypdf.generic import (
+    ArrayObject,
     BooleanObject,
     DecodedStreamObject,
     DictionaryObject,
@@ -94,6 +96,29 @@ def clean_jpeg(data: bytes) -> bytes:
     return b"".join([*out, data[at:]])
 
 
+_PNG_START = b"\x89PNG\r\n\x1a\n"
+_PNG_DETAILS = frozenset({b"tEXt", b"zTXt", b"iTXt", b"eXIf", b"tIME"})
+
+
+def clean_png(data: bytes) -> bytes:
+    """The same picture without its comments, camera details and time, or anything after its end."""
+    out, at = [_PNG_START], len(_PNG_START)
+    while at + 12 <= len(data):
+        size, kind = int.from_bytes(data[at:at + 4], "big"), data[at + 4:at + 8]
+        end = at + 12 + size  # the length, the name and the checksum are 4 bytes each
+        if kind not in _PNG_DETAILS:
+            out.append(data[at:end])
+        if kind == b"IEND":
+            break
+        at = end
+    return b"".join(out)
+
+
+def clean_photo(data: bytes) -> bytes:
+    """A picture inside a document, told by its first bytes: its name may say another kind."""
+    return clean_png(data) if data.startswith(_PNG_START) else clean_jpeg(data)
+
+
 # ------------------------------------------------------------------ PDF
 
 _COMMENTS = frozenset({
@@ -108,8 +133,37 @@ def _clean_pdf_object(obj: DictionaryObject) -> None:
             del obj[key]
     if obj.get("/Subtype") in _COMMENTS and "/T" in obj:
         del obj["/T"]  # who wrote the comment
-    if isinstance(obj, StreamObject) and obj.get("/Filter") in ("/DCTDecode", ["/DCTDecode"]):
-        obj._data = clean_jpeg(obj._data)
+    if isinstance(obj, StreamObject):
+        _clean_pdf_photo(obj)
+
+
+def _clean_pdf_photo(stream: StreamObject) -> None:
+    """Clean a JPEG in a PDF, also one that was packed again, as with /FlateDecode around it."""
+    filters = _as_list(stream.get("/Filter"))
+    if not filters or filters[-1] != "/DCTDecode":
+        return
+    data = stream._data
+    if len(filters) > 1:
+        settings = _as_list(stream.get("/DecodeParms"))
+        around = StreamObject()
+        around._data = data
+        around[NameObject("/Filter")] = ArrayObject(filters[:-1])
+        if settings:
+            around[NameObject("/DecodeParms")] = ArrayObject(settings[:len(filters) - 1])
+        data = decode_stream_data(around)
+        stream[NameObject("/Filter")] = NameObject("/DCTDecode")
+        stream.pop("/DecodeParms", None)
+        if len(settings) == len(filters) and isinstance(settings[-1], DictionaryObject):
+            stream[NameObject("/DecodeParms")] = settings[-1]
+    stream._data = clean_jpeg(data)
+
+
+def _as_list(value: Any) -> list[Any]:
+    """What a PDF gives as one value or as a list of them."""
+    value = value.get_object() if value is not None else None
+    if value is None:
+        return []
+    return [one.get_object() for one in value] if isinstance(value, ArrayObject) else [value]
 
 
 _PDF_UA_PART = re.compile(rb"""pdfuaid:part(?:>|\s*=\s*["'])\s*(\d)""")
@@ -202,6 +256,10 @@ _EXCEL_PERSON = re.compile(rb"""(\s(?:displayName|userId)\s*=\s*)(?:"[^"]*"|'[^'
 _EXCEL_FOLDER = re.compile(rb"<x15ac:absPath\b[^>]*/>")
 
 
+# What Word keeps for the cover page beside the name: the company's name is in docProps/app.xml.
+_COVER_PAGE = re.compile(rb"(<(?:\w+:)?Company(?:Address|Phone|Fax|Email)>)[^<]*(</)")
+
+
 def _without_template_folder(part: bytes) -> bytes:
     return _TEMPLATE.sub(lambda found: _TARGET.sub(rb'\1"Normal.dotm"', found.group()), part)
 
@@ -216,7 +274,8 @@ _PARTS = (
     (r"xl/(?:.*/)?comments?\d*\.xml", lambda part: _EXCEL_AUTHOR.sub(rb"\1Author\2", part)),
     (r"xl/persons/.*\.xml", lambda part: _EXCEL_PERSON.sub(rb'\1"Author"', part)),
     (r"xl/workbook\.xml", lambda part: _EXCEL_FOLDER.sub(b"", part)),
-    (r".*\.jpe?g", clean_jpeg),
+    (r"customxml/item\d*\.xml", lambda part: _COVER_PAGE.sub(rb"\1\2", part)),
+    (r".*\.(?:jpe?g|jfif|png)|(?:word|xl)/media/.*", clean_photo),
 )
 
 

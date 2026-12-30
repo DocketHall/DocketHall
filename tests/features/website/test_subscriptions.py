@@ -125,8 +125,8 @@ def test_staff_can_tell_who_unsubscribed_from_who_never_confirmed(admin_client, 
     token = sql("SELECT token FROM public_subscriptions")[0]
     assert anon_client.post("/api/subscriptions/unsubscribe", params={"token": token}).status_code == 200
     assert standing(admin_client) == (False, True)
-    sign_up(anon_client)
-    assert standing(admin_client) == (False, False)
+    sign_up(anon_client)  # anyone can type the address, so it changes nothing until its owner confirms
+    assert standing(admin_client) == (False, True)
 
 
 def test_an_unsubscribe_link_stops_only_its_own_subscription(anon_client):
@@ -137,3 +137,13 @@ def test_an_unsubscribe_link_stops_only_its_own_subscription(anon_client):
     assert anon_client.post("/api/subscriptions/unsubscribe", params={"token": token}).status_code == 200
     left = "SELECT array_agg(topic || ' ' || email ORDER BY topic, email) FROM public_subscriptions WHERE is_active AND unsubscribed_at IS NULL"
     assert sql(left)[0] == ["agendas pat@example.com", "notices lee@example.com"]
+
+
+def test_a_stranger_cannot_take_back_that_somebody_unsubscribed(anon_client, sent):
+    subscribe("notices", "pat@example.com")
+    sql("UPDATE public_subscriptions SET is_active = FALSE, unsubscribed_at = now()")
+    sign_up(anon_client)
+    assert sql("SELECT is_active, unsubscribed_at IS NOT NULL FROM public_subscriptions") == (False, True)
+    link = next(word for word in sent[-1]["body"].split() if "/confirm?token=" in word)
+    assert anon_client.post(link[link.index("/api/"):]).status_code == 200
+    assert sql("SELECT is_active, unsubscribed_at IS NULL FROM public_subscriptions") == (True, True)

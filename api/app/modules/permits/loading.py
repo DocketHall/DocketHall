@@ -314,6 +314,8 @@ def hydrate_permits(conn: Conn, rows: list[Row], include_internal: bool = True) 
             "watchers": watchers.get(r["id"], []) if include_internal else [],
         })
         out[-1]["what_next"] = what_next(out[-1], inspections_on)
+    if not include_internal:
+        related.without_sign_in_names(conn, out)
     return out
 
 
