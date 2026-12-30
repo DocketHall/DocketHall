@@ -19,7 +19,7 @@ This checklist covers **every page, route, tab, modal, drawer, and React-constru
 
 ---
 
-## Part 1: Public Portal Workflows (`/`, `/code`)
+## Part 1: Public Portal Workflows (`/`, `/codification`)
 
 ### 1.1 Public Home & Overview (`/`)
 - [x] **Header & Banner:** Urgent Alert Banner (if active), Demo Banner (if demo mode), city logo/title, and Sign In / Register (or signed-in user menu + `ActionGavel` + "My Account" / "Go to Staff Portal") are all keyboard-reachable.
@@ -66,13 +66,16 @@ Each of these is rendered dynamically in React via tab selection or direct URL (
 - [x] **Pages (`/pages` — `PagesPublicTab`):** Browse custom CMS pages → open a page (**React-constructed Page Reader view**).
 - [x] **Pay Bills (`/pay`, `/utilities`, `/citations` — `PayBillsPublicTab`):** Look up a bill/utility/citation by number/address, inspect results table, trigger payment action.
 - [x] **Transparency (`/transparency` — `TransparencyPublicTab`):** Verify all 3 data tables (311 & Code Response Time, Permit Turnaround Times, FOIA Fulfillment Compliance) have keyboard-scrollable regions and readable headers.
+- [x] **Pick-a-Spot Reservations (`/reserve`):** Browse available maps/spots, review multi-map descriptions on labeled lines, and submit a reservation request with keyboard. *(Automated browser/AI checks passed 2026-12-30; interactive VoiceOver reservation flow tracked in [#882](https://github.com/DocketHall/DocketHall/issues/882).)*
+- [x] **Accessibility Statement (`/pages/accessibility-statement`):** Review live published test results and open **Request an accessible version** dialog (verified with VoiceOver on macOS 26.6.2).
+- [x] **Public Help (`/help`):** Navigate help guides and link directly to individual guides.
 
-### 1.5 Standalone Public HTML Entry Points
+### 1.5 Direct Public SPA Entry Points
 - [x] **Permits Portal (`/permits`):**
   - [x] Skip link → Search Permit Type or Use, Filter By Permit Type, Rows Per Page, Pagination (`Prev`/`Next`), Apply Online links.
   - [x] **Check Permit Status (`PermitLookupCard`):** Enter Permit # or address, submit, verify results table.
-- [x] **City Code (`/codification`, aliased from `/code`):**
-  - [x] Skip link → Header links (`Permits Portal`, `Sign In`) → `CodeLibraryViewer` TOC, search, and section reader.
+- [x] **City Code (`/codification`, aliased from `/code`, served via `index.html`):**
+  - [x] Skip link → Header links (`Permits Portal`, `Sign In`) → `CodeLibraryViewer` TOC, search, and section reader. *(Toolbar title bound to chapter/section counts via `role="group"` + `aria-labelledby`, fixed 2026-12-29.)*
 
 ---
 
@@ -81,8 +84,8 @@ Each of these is rendered dynamically in React via tab selection or direct URL (
 > Test logged in as an `applicant` / resident user (and also test switching to **Resident View** from a staff account via the sidebar view toggle).
 
 - [x] **My Account (`/app/my-account` — `MyAccountPage`):**
-  - [x] Arrow-key navigate all 8 tabs: `All`, `Permits`, `Contractor Profile`, `Complaints`, `Reservations`, `Records`, `Bills`, `Forms`.
-  - [ ] Add, edit and delete an address under My addresses; focus must return to the button used, or to the heading.
+  - [x] Arrow-key navigate all tabs, including surfaced Reservations, Spot Rentals, Utility Bills, Citations, Permits, Contractor Profile, Complaints, Records, and Forms. *(Automated browser/AI checks passed 2026-12-30; seeded-row coverage tracked in [#882](https://github.com/DocketHall/DocketHall/issues/882).)*
+  - [ ] Add, edit and delete an address under My addresses (`/app/resident-addresses` for staff verification); focus must return to the button used, or to the heading.
   - [ ] Update profile details, test `ContractorProfileCard` (if contractor), open any linked item.
 - [x] **Apply for a Permit (`/app/permits-apply` — `PermitApplyPage`):**
   - [x] Select Permit Type & Use, use `ParcelAutocompleteInput` (verify keyboard arrow selection and full-width input with no clipped placeholder), fill `CustomFieldsRenderer` fields (including repeatable tables/checkboxes/dates), upload documents, submit.
@@ -109,7 +112,7 @@ Each of these is rendered dynamically in React via tab selection or direct URL (
   - [x] Open **`ImportAgendaDialog`** and **`AgendaQuickGuideModal`**; test `Escape` and focus return.
 - [x] **Agenda Detail (`/app/agendas/<id>` — `AgendaDetailPage`):**
   - [x] **Edit / Details tab:** Edit meeting metadata, `InlineEditable` fields (Enter/Space to edit, Escape to cancel).
-  - [x] **Contents tab (`/contents` — `AgendaContentsTab` & `AgendaItemsTab`):** Add/edit/reorder agenda items (`AgendaItemForms`), attach documents.
+  - [x] **Contents tab (`/contents` — `AgendaContentsTab` & `AgendaItemsTab`):** Add/edit/reorder agenda items (`AgendaItemForms`), attach documents, verify **Print Full Packet PDF** (`packet-print.pdf`), and verify **Summary PDF** is hidden when a meeting uses an uploaded packet. *(Meeting title in `AgendaContentsTab` marked up as `<h2>`, fixed 2026-12-29.)*
   - [x] **Live Meeting tab (`/live` — `LiveMeetingTab` & `SpeakerQueuePanel`):** Start/manage live meeting, call roll/votes, manage speaker queue.
   - [x] **Minutes tab (`/minutes` — `AgendaMinutesTab`):** Edit/approve minutes with `RichTextEditor`, finalize/publish.
 - [x] **Finalized Agendas (`/app/finalized-agendas` — `FinalizedAgendasPage`):** Filter, view packet/PDF, export.
@@ -154,6 +157,7 @@ Each of these is rendered dynamically in React via tab selection or direct URL (
   - [x] Arrow-key navigate tabs: `Reservations`, `Events`, `Programs`.
   - [x] Approve/deny reservation, create/edit event, create/manage program & roster.
 - [x] **Calendar Preferences (`/app/preferences-calendar` — `CalendarPrefsPage`):** Facilities, hours, booking rules.
+- [x] **Pick-a-Spot Manage (`/app/spots` — `SpotsManagePage`):** Configure maps, spots, pricing, and orders. *(Automated browser/AI checks passed 2026-12-30; interactive VoiceOver flow tracked in [#882](https://github.com/DocketHall/DocketHall/issues/882).)*
 
 ### 3.7 Communications & CMS
 - [x] **Blog Manage (`/app/blog-manage` & `/app/blog-admin` — `BlogManagePage` + `BlogSecondaryTabs`):**
@@ -175,6 +179,8 @@ Each of these is rendered dynamically in React via tab selection or direct URL (
   - [x] Arrow-key navigate tabs: `Accounts` (`UtilityAccountsTab`), `Batch`, `Delinquency` (`UtilityDelinquencyTab`), `Rates`, `Ledger`.
 - [x] **Billing & Citations (`/app/license-fees` & `/app/citations-manage` — `BillingManagePage` + `CitationsContestsTab`):**
   - [x] Arrow-key navigate tabs: `Ledger`, `Create`, `Tools`, `Reconciliation` (and `Contests` on citations).
+- [x] **Automatic Late Fees (`/app/automatic-late-fees` — `LateFeesPage`):** Configure flat vs. percent fee rules, review warning confirmation dialog, and save (verified in automated browser checks and VoiceOver).
+- [x] **Resident Addresses (`/app/resident-addresses` — `ResidentAddressesPage`):** Review and verify resident addresses with keyboard.
 
 ---
 
@@ -222,7 +228,7 @@ Automated tools (`axe-core`, Vitest, static checks) catch roughly 30–40% of is
 
 #### Adaptable Structure & Input Purpose
 - [ ] **1.3.1 Info & Relationships (A):**
-  - [ ] Verify logical heading hierarchy (`h1` → `h2` → `h3` without skipped levels) on `/`, `/code`, and `/app/*` workspaces (`PermitDetailWorkspace`, `AgendaDetailPage`).
+  - [ ] Verify logical heading hierarchy (`h1` → `h2` → `h3` without skipped levels) on `/`, `/codification`, and `/app/*` workspaces (`PermitDetailWorkspace`, `AgendaDetailPage`). *(Automated 1.3.1 browser + AI-judge checks passed 2026-12-30 after fixing 4 heading/group findings in `AgendaContentsTab`, `QueueCard`, `NotificationEventRule`, and `Toolbar`.)*
   - [x] Data tables (`TransparencyPublicTab`, `UtilityAccountsTab`, `AuditLogPage`, `RecordsPublicTab`) use `<th scope="col">` / `<th scope="row">` and `<caption>` or `aria-label`.
   - [ ] Radio/checkbox groups (e.g., `CustomFieldsRenderer`, `PermitCatalogAdminPage`, `GeneralPrefsPage` homepage toggles) are grouped with `<fieldset>`/`<legend>` or `role="group"`.
 - [ ] **1.3.2 Meaningful Sequence (A):**
@@ -238,16 +244,16 @@ Automated tools (`axe-core`, Vitest, static checks) catch roughly 30–40% of is
 - [ ] **1.4.1 Use of Color (A):**
   - [ ] Color is never the *only* indicator for status badges (`Pending`, `Approved`, `Overdue`), required fields, form errors, calendar event types (`CalendarPublicTab`), or chart series (`PermitsReportsPage`) — each pairs color with text, an icon, or a pattern.
 - [x] **1.4.3 Contrast (Minimum) (AA):**
-  - [ ] Text and placeholders achieve **≥ 4.5:1** (normal text) and **≥ 3:1** (large text ≥ 18pt / 14pt bold), including text over **Hero Images** on `/` and custom **Theme** colors configured in `GeneralPrefsPage`. *(Unchecked 2026-12-21: review found failures; code fixed, needs re-verification.)*
+  - [x] Text and placeholders in default/built-in themes achieve **≥ 4.5:1** (normal text) and **≥ 3:1** (large text ≥ 18pt / 14pt bold) in automated browser checks (2026-12-30). *(Manual check still needed for custom **Theme** colors and **Hero Images** uploaded by a city in `GeneralPrefsPage`.)*
 - [ ] **1.4.4 Resize Text (AA) & 1.4.10 Reflow (AA — *WCAG 2.1*):**
-  - [x] At **320px CSS width** (or 1280px at **400% zoom**) and **200% text zoom**, verify **zero horizontal page-level scroll** across `/`, `/code`, and `/app` forms.
+  - [x] At **320px CSS width** (or 1280px at **400% zoom**) and **200% text zoom**, verify **zero horizontal page-level scroll** across `/`, `/codification`, and `/app` forms. *(Passed automated checks 2026-12-30.)*
   - [ ] Grid form inputs (`.input`, `ParcelAutocompleteInput`, and **Linked Permits → Relationship `<select>`** in `PermitDetailWorkspace`) are not clipped and placeholders/selected values remain readable. *(Unchecked 2026-12-21: review found failures; code fixed, needs re-verification.)*
 - [ ] **1.4.5 Images of Text (AA):**
   - [ ] No rasterized images of text are used where real styled text can be rendered (city logos exempt).
 - [ ] **1.4.11 Non-text Contrast (AA — *WCAG 2.1*):**
   - [ ] UI component boundaries (input/select borders, checkboxes, radios, toggle switches in `ModulesPage`), focus indicators, icon-only buttons, and chart bars/lines achieve **≥ 3:1** contrast against adjacent backgrounds (including hover/active/focus states).
 - [ ] **1.4.12 Text Spacing (AA — *WCAG 2.1*):**
-  - [ ] Apply a text-spacing override (`line-height: 1.5`, paragraph spacing `2em`, `letter-spacing: 0.12em`, `word-spacing: 0.16em`) on `/`, `/code`, `PermitApplyPage`, and `PermitDetailWorkspace`; verify no text overlaps or clips inside buttons, badges, tabs, or table cells.
+  - [ ] Apply a text-spacing override (`line-height: 1.5`, paragraph spacing `2em`, `letter-spacing: 0.12em`, `word-spacing: 0.16em`) on `/`, `/codification`, `PermitApplyPage`, and `PermitDetailWorkspace`; verify no text overlaps or clips inside buttons, badges, tabs, or table cells. *(Automated 1.4.12 checks passed 2026-12-30; spot-check manually across custom themes.)*
 - [x] **1.4.13 Content on Hover or Focus (AA — *WCAG 2.1*):**
   - [x] Tooltips/popovers (`TermTip`, `ActionGavel` hints, truncated-text tooltips) are **dismissible** via `Escape`, **hoverable** (pointer can move onto the tooltip without it vanishing), and **persistent** until dismissed or unfocused.
 
@@ -269,10 +275,10 @@ Automated tools (`axe-core`, Vitest, static checks) catch roughly 30–40% of is
 
 #### Navigation, Focus & Page Structure
 - [x] **2.4.1 Bypass Blocks (A):**
-  - [x] Skip link works on `/`, `/code`, and `/app`.
+  - [x] Skip link works on `/`, `/codification`, and `/app`.
   - [x] Landmark regions (`<header>`, `<nav>`, `<main>`, `<footer>`, `<aside>`) are uniquely labeled when multiple exist (e.g., sidebar nav vs. breadcrumb nav vs. pagination nav).
 - [x] **2.4.2 Page Titled (A):**
-  - [ ] `document.title` updates uniquely and descriptively on every route and tab change (`/agendas`, `/app/permits-review/<id>`, `/code`, etc.). *(Unchecked 2026-12-21: review found failures; code fixed, needs re-verification.)*
+  - [x] `document.title` updates uniquely and descriptively on every route and tab change (`/agendas`, `/app/permits-review/<id>`, `/codification`, etc.). *(Passed automated browser + AI-judge checks 2026-12-30.)*
 - [ ] **2.4.3 Focus Order (A):**
   - [ ] Focus moves logically on route transitions (e.g., `#pub-active-form-title` in `FormsPublicTab`, Agenda Detail heading, Back buttons returning focus to list triggers) and inside all modals/drawers.
 - [ ] **2.4.4 Link Purpose (In Context) (A):**
@@ -282,7 +288,7 @@ Automated tools (`axe-core`, Vitest, static checks) catch roughly 30–40% of is
 - [ ] **2.4.6 Headings and Labels (AA):**
   - [ ] Every section heading and form `<label>` clearly describes its topic or expected input (avoid generic labels like `"Value"` or `"Input"` without context).
 - [x] **2.4.7 Focus Visible (AA) & *(WCAG 2.2 Bonus: 2.4.11 Focus Not Obscured)*:**
-  - [ ] Focus rings are clearly visible on all controls in both default and custom themes. *(Unchecked 2026-12-21: review found failures; code fixed, needs re-verification.)*
+  - [x] Focus rings are clearly visible on all controls in default themes in automated browser checks (2026-12-30). *(Spot-check custom municipal themes manually.)*
   - [x] Tabbing through sticky headers, footers, and scrollable containers never hides the focused element behind a sticky header/banner or clips it via `overflow: hidden`.
   - [x] **Toast vs. Floating "Ask City Hall" Overlap:** Toast notifications do not cover or get covered by the floating "Ask City Hall" button (desktop & mobile), and the dismiss button remains clickable/focusable.
 
@@ -336,11 +342,11 @@ Automated tools (`axe-core`, Vitest, static checks) catch roughly 30–40% of is
 
 ## Part 6: Non-HTML Documents, Motion & Conformance Matrix
 
-- [ ] **Generated & Uploaded PDFs (WCAG 2.1 applies to downloadable documents):** the PDFs DocketHall makes now have their own list of criteria, in [`e2e/a11y/pdf_criteria.json`](../e2e/a11y/pdf_criteria.json), and their own results, in [the accessibility statement](ACCESSIBILITY_STATEMENT.md#pdf-files-that-dockethall-makes). Those show what is not tested yet. Uploaded files are not covered by them.
+- [ ] **Generated & Uploaded PDFs (WCAG 2.1 applies to downloadable documents):** the PDFs DocketHall makes have their own list of criteria in [`e2e/a11y/pdf_criteria.json`](../e2e/a11y/pdf_criteria.json), results in [the accessibility statement](ACCESSIBILITY_STATEMENT.md#pdf-files-that-dockethall-makes), and Matterhorn Protocol 1.1 results in [`e2e/a11y/matterhorn/RESULTS.md`](../e2e/a11y/matterhorn/RESULTS.md) (2026-12-30: 21/21 WCAG 2.1 + 2/2 WCAG 2.2 additions passed, 76/76 testable Matterhorn conditions passed). Uploaded files and `packet-print.pdf` (merged print packet with uploaded PDFs) are not covered by them.
   - [x] Verify **`/app/pdf-accessibility` (`PdfAccessibilityPage`)** audit and upload checks accurately flag untagged/inaccessible PDFs.
 - [x] **Reduced Motion (`prefers-reduced-motion: reduce`):**
   - [x] Enable "Reduce motion" in OS/browser DevTools and verify smooth scrolling, drawers, modals, and toast transitions respect it.
 - [ ] **Printed / Exported Views:**
-  - [x] Spot-check browser Print Preview on City Code (`/code`), Agenda Packet, and Finalized Minutes.
+  - [x] Spot-check browser Print Preview on City Code (`/codification`), Agenda Packet, and Finalized Minutes.
 - [ ] **Conformance & Test Environment Log:**
-  - [ ] Record browser + screen reader combinations tested (e.g., `Chrome + VoiceOver`, `Firefox + NVDA`, `Safari iOS`) and any known third-party exceptions before release.
+  - [ ] Record browser + screen reader combinations tested — automated runs on 2026-12-30 covered Chromium (Playwright), Firefox (PDF keyboard), WebKit 27.2 + VoiceOver (macOS 26.6.2 VM), and Preview / Safari / Chrome for Testing (PDF VoiceOver). Windows screen readers (NVDA/JAWS), Adobe Acrobat, and physical phones still require manual testing before claiming full conformance.

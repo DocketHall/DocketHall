@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React from 'react';
+import React, { useId } from 'react';
 import RequestAccessibleVersionButton from '../../../core/RequestAccessibleVersionButton.jsx';
 import SearchForm from '../../../core/SearchForm.jsx';
 import ServiceIcon from '../../../core/ServiceIcon.jsx';
@@ -43,6 +43,7 @@ export default function Toolbar({
   setQ,
 }: ToolbarProps) {
   const me = useReaderAccount();
+  const titleId = useId();
   return (
     <div className="card flush cluster-between code-lib-no-print">
       <div className="media-row">
@@ -57,8 +58,8 @@ export default function Toolbar({
         </button>
         <div className="media-row">
           <ServiceIcon id="codification" size={18} badge />
-          <div className="shrinkable">
-            <div className="strong">
+          <div className="shrinkable" role="group" aria-labelledby={titleId}>
+            <div id={titleId} className="strong">
               {cityTitle ? `${cityTitle} Code of Ordinances` : 'Municipal Code of Ordinances'}
             </div>
             <div className="muted small-text">

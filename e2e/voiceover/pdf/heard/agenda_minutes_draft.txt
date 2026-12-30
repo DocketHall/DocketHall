@@ -8,11 +8,11 @@
 [next] Exampleville — City Council
 [next] heading level 1 City Council Regular Meeting
 [next] Date:
-[next] 2027-03-01
+[next] 1 Mar 2027
 [next] Time:
 [next] 6:30 PM
 [next] Finalized:
-[next] 2027-02-20
+[next] 20 Feb 2027
 [next] heading level 2 Attendance & Roll Call
 [next] All members present.
 [next] heading level 2 New Business
@@ -21,7 +21,7 @@
 [next] Approved
 === title: window chooser ===
 [open] Preview agenda underscore minutes underscore draft.pdf – 1 page window document group has keyboard focus
-[windows] agenda underscore minutes underscore draft.pdf – 1 page window 1 window 1 system dialog
+[windows] agenda underscore minutes underscore draft.pdf – 1 page window 1 window
 === rotor lists ===
 [open] Preview agenda underscore minutes underscore draft.pdf – 1 page window document group has keyboard focus
 [h] heading level 1 City Council Regular Meeting
@@ -38,7 +38,7 @@
 (rotor menus offered: Heading menu, Link menu, Image menu, Table menu, Text Field menu, Window Spots menu)
 [esc] Closing Heading menu / heading level 1 City Council Regular Meeting
 === table moves ===
-[open] Preview agenda underscore minutes underscore draft.pdf – 1 page window document group has keyboard focus
+[open] Preview agenda underscore minutes underscore draft.pdf – 1 page window document group
 --- table 1 ---
 [t] Table not found
 (no further table found)

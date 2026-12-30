@@ -15,17 +15,17 @@
 [next] column 1 of 2Property Address
 [next] column 2 of 2100 Main St
 [next] column 1 of 2Parcel ID slash Units
-[next] column 2 of 2P-1 slash 2 unit(s)
+[next] column 2 of 2P-1 slash 2 units
 [next] column 1 of 2Property Owner
 [next] column 2 of 2Owner
 [next] column 1 of 2Local Agent
 [next] column 2 of 2None listed
 [next] column 1 of 2Last Inspection
-[next] column 2 of 2January 5, 2027 (Passed)
+[next] column 2 of 25 Jan 2027 (Passed)
 [next] column 1 of 2Inspector
 [next] column 2 of 2Inspector
 [next] column 1 of 2Next Inspection Due
-[next] column 2 of 2January 5, 2028
+[next] column 2 of 25 Jan 2028
 [next] column 1 of 2Status
 [next] column 2 of 2Active
 [next] Active column 2, row 9
@@ -37,7 +37,7 @@
 [next] QR code to verify this certificate online image
 === title: window chooser ===
 [open] Preview compliance underscore certificate.pdf – 1 page window document group has keyboard focus
-[windows] compliance underscore certificate.pdf – 1 page window 1 window 1 system dialog
+[windows] compliance underscore certificate.pdf – 1 page window 1 window
 === rotor lists ===
 [open] Preview compliance underscore certificate.pdf – 1 page window document group has keyboard focus
 [h] heading level 1 Certificate of Compliance — RENTAL
@@ -67,12 +67,12 @@
 [down] Next Inspection Due column 1, row 8
 [down] Status column 1, row 9
 [next] column 2 of 2Active
-[moveUp] Next Inspection DueJanuary 5, 2028
+[moveUp] Next Inspection Due5 Jan 2028
 [moveUp] InspectorInspector
-[moveUp] Last InspectionJanuary 5, 2027 (Passed)
+[moveUp] Last Inspection5 Jan 2027 (Passed)
 [moveUp] Local AgentNone listed
 [moveUp] Property OwnerOwner
-[moveUp] Parcel ID / UnitsP-1 slash 2 unit(s)
+[moveUp] Parcel ID / UnitsP-1 slash 2 units
 [moveUp] Property Address100 Main St
 [moveUp] Program Typerental
 [moveUp] rental column 2, row 1
@@ -84,13 +84,13 @@
 [down] Inspector column 1, row 7
 [down] Next Inspection Due column 1, row 8
 [down] Status column 1, row 9
-[prev] column 2 of 2January 5, 2028
+[prev] column 2 of 25 Jan 2028
 [prev] column 1 of 2Next Inspection Due
 [prev] column 2 of 2Inspector
-[moveUp] Last InspectionJanuary 5, 2027 (Passed)
+[moveUp] Last Inspection5 Jan 2027 (Passed)
 [moveUp] Local AgentNone listed
 [moveUp] Property OwnerOwner
-[moveUp] Parcel ID / UnitsP-1 slash 2 unit(s)
+[moveUp] Parcel ID / UnitsP-1 slash 2 units
 [moveUp] Property Address100 Main St
 [moveUp] Program Typerental
 [moveUp] rental column 2, row 1
@@ -116,17 +116,17 @@
 [next] column 1 of 2Property Address
 [next] column 2 of 2100 Main St
 [next] column 1 of 2Parcel ID slash Units
-[next] column 2 of 2P-1 slash 2 unit(s)
+[next] column 2 of 2P-1 slash 2 units
 [next] column 1 of 2Property Owner
 [next] column 2 of 2Owner
 [next] column 1 of 2Local Agent
 [next] column 2 of 2None listed
 [next] column 1 of 2Last Inspection
-[next] column 2 of 2January 5, 2027 (Passed)
+[next] column 2 of 25 Jan 2027 (Passed)
 [next] column 1 of 2Inspector
 [next] column 2 of 2Inspector
 [next] column 1 of 2Next Inspection Due
-[next] column 2 of 2January 5, 2028
+[next] column 2 of 25 Jan 2028
 [next] column 1 of 2Status
 [next] column 2 of 2Active
 [next] Active column 2, row 9
@@ -140,10 +140,10 @@
 [next] Page 1 containing City of Oakridge
 === title: window chooser ===
 [open] Safari Untitled window image
-[windows] compliance underscore certificate.pdf window 1 window 1 system dialog / web content
+[windows] compliance underscore certificate.pdf window 1 window / web content
 === rotor lists ===
-[open] Safari Untitled window image / web content
-[next] toolbar
+[open] Safari Untitled window image
+[next] toolbar / web content
 [next] Page 1 containing City of Oakridge
 [in] In Page 1 containing City of Oakridge 11 items City of Oakridge
 [h] heading level 1 Certificate of Compliance — RENTAL
@@ -188,12 +188,12 @@
 [down] Next Inspection Due column 1, row 8
 [down] Status column 1, row 9
 [next] column 2 of 2Active
-[moveUp] Next Inspection DueJanuary 5, 2028
+[moveUp] Next Inspection Due5 Jan 2028
 [moveUp] InspectorInspector
-[moveUp] Last InspectionJanuary 5, 2027 (Passed)
+[moveUp] Last Inspection5 Jan 2027 (Passed)
 [moveUp] Local AgentNone listed
 [moveUp] Property OwnerOwner
-[moveUp] Parcel ID / UnitsP-1 slash 2 unit(s)
+[moveUp] Parcel ID / UnitsP-1 slash 2 units
 [moveUp] Property Address100 Main St
 [moveUp] Program Typerental
 [moveUp] rental column 2, row 1
@@ -205,13 +205,13 @@
 [down] Inspector column 1, row 7
 [down] Next Inspection Due column 1, row 8
 [down] Status column 1, row 9
-[prev] column 2 of 2January 5, 2028
+[prev] column 2 of 25 Jan 2028
 [prev] column 1 of 2Next Inspection Due
 [prev] column 2 of 2Inspector
-[moveUp] Last InspectionJanuary 5, 2027 (Passed)
+[moveUp] Last Inspection5 Jan 2027 (Passed)
 [moveUp] Local AgentNone listed
 [moveUp] Property OwnerOwner
-[moveUp] Parcel ID / UnitsP-1 slash 2 unit(s)
+[moveUp] Parcel ID / UnitsP-1 slash 2 units
 [moveUp] Property Address100 Main St
 [moveUp] Program Typerental
 [moveUp] rental column 2, row 1
@@ -223,7 +223,7 @@
 
 ##### Chrome
 === full read-through ===
-[open] Google Chrome for Testing compliance underscore certificate.pdf - Google Chrome for Testing window frame has keyboard focus / Finished loading PDF Finished loading PDF Finished loading PDF
+[open] Google Chrome for Testing compliance underscore certificate.pdf - Google Chrome for Testing window web content has keyboard focus / Finished loading PDF Finished loading PDF Finished loading PDF
 [h] heading level 2 City of Oakridge
 [prev] Page 1 region
 [prev] end of banner
@@ -245,17 +245,17 @@
 [next] row 2 of 9 Property Address column 1 of 2
 [next] 100 Main St column 2 of 2
 [next] row 3 of 9 Parcel ID slash Units column 1 of 2
-[next] P-1 slash 2 unit(s) column 2 of 2
+[next] P-1 slash 2 units column 2 of 2
 [next] row 4 of 9 Property Owner column 1 of 2
 [next] Owner column 2 of 2
 [next] row 5 of 9 Local Agent column 1 of 2
 [next] None listed column 2 of 2
 [next] row 6 of 9 Last Inspection column 1 of 2
-[next] January 5, 2027 (Passed) column 2 of 2
+[next] 5 Jan 2027 (Passed) column 2 of 2
 [next] row 7 of 9 Inspector column 1 of 2
 [next] Inspector column 2 of 2
 [next] row 8 of 9 Next Inspection Due column 1 of 2
-[next] January 5, 2028 column 2 of 2
+[next] 5 Jan 2028 column 2 of 2
 [next] row 9 of 9 Status column 1 of 2
 [next] Active column 2 of 2
 [next] end of table
@@ -267,10 +267,10 @@
 [next] end of Page 1 region
 [next] end of PDF document containing 1 page group
 === title: window chooser ===
-[open] Google Chrome for Testing compliance underscore certificate.pdf - Google Chrome for Testing window web content has keyboard focus
-[windows] Compliance Certificate CMP-2027-0003 - Google Chrome for Testing window 1 window 1 system dialog
+[open] Google Chrome for Testing compliance underscore certificate.pdf - Google Chrome for Testing window frame has keyboard focus / Finished loading PDF Finished loading PDF Finished loading PDF
+[windows] Compliance Certificate CMP-2027-0003 - Google Chrome for Testing window 1 window
 === rotor lists ===
-[open] Google Chrome for Testing compliance underscore certificate.pdf - Google Chrome for Testing window web content has keyboard focus / Finished loading PDF Finished loading PDF Finished loading PDF
+[open] Google Chrome for Testing compliance underscore certificate.pdf - Google Chrome for Testing window web content has keyboard focus
 [h] heading level 2 City of Oakridge
 [rotor] Links menu / On item https://city.example.gov/api/permits/public/verify?code=sample
 [adown] https://city.example.gov/api/permits/public/verify?code=sample
@@ -320,22 +320,22 @@
 [down] row 9 of 9 Status
 [down] row 1 of 9 rental
 [down] row 2 of 9 100 Main St
-[down] row 3 of 9 P-1 slash 2 unit(s)
+[down] row 3 of 9 P-1 slash 2 units
 [down] row 4 of 9 Owner
 [down] row 5 of 9 None listed
-[down] row 6 of 9 January 5, 2027 (Passed)
+[down] row 6 of 9 5 Jan 2027 (Passed)
 [down] row 7 of 9 Inspector
-[down] row 8 of 9 January 5, 2028
+[down] row 8 of 9 5 Jan 2028
 [down] row 9 of 9 Active
 [down] end of table
 [prev] row 9 of 9 Active column 2 of 2
 [prev] Status column 1 of 2
-[prev] row 8 of 9 January 5, 2028 column 2 of 2
+[prev] row 8 of 9 5 Jan 2028 column 2 of 2
 [moveUp] row 7 of 9 Inspector
-[moveUp] row 6 of 9 January 5, 2027 (Passed)
+[moveUp] row 6 of 9 5 Jan 2027 (Passed)
 [moveUp] row 5 of 9 None listed
 [moveUp] row 4 of 9 Owner
-[moveUp] row 3 of 9 P-1 slash 2 unit(s)
+[moveUp] row 3 of 9 P-1 slash 2 units
 [moveUp] row 2 of 9 100 Main St
 [moveUp] row 1 of 9 rental
 [moveUp] row 9 of 9 Status
@@ -353,17 +353,17 @@
 [next] row 2 of 9 Property Address column 1 of 2
 [next] 100 Main St column 2 of 2
 [next] row 3 of 9 Parcel ID slash Units column 1 of 2
-[next] P-1 slash 2 unit(s) column 2 of 2
+[next] P-1 slash 2 units column 2 of 2
 [next] row 4 of 9 Property Owner column 1 of 2
 [next] Owner column 2 of 2
 [next] row 5 of 9 Local Agent column 1 of 2
 [next] None listed column 2 of 2
 [next] row 6 of 9 Last Inspection column 1 of 2
-[next] January 5, 2027 (Passed) column 2 of 2
+[next] 5 Jan 2027 (Passed) column 2 of 2
 [next] row 7 of 9 Inspector column 1 of 2
 [next] Inspector column 2 of 2
 [next] row 8 of 9 Next Inspection Due column 1 of 2
-[next] January 5, 2028 column 2 of 2
+[next] 5 Jan 2028 column 2 of 2
 [next] row 9 of 9 Status column 1 of 2
 [next] Active column 2 of 2
 [next] end of table
