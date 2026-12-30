@@ -39,6 +39,7 @@ class PublicAgendaSummaryOut(PublicAnswer):
     media_type: str
     minutes_status: str
     amended_at: str | None
+    cancelled_at: str | None
     item_count: int
     doc_count: int
     has_transcript: bool
@@ -92,6 +93,7 @@ class PublicAgendaOut(PublicAnswer):
     public_comments: list[PublicAgendaCommentOut]
     comments_open: bool
     speakers_open: bool
+    cancelled: bool
     meeting_location: str
     live_board_open: bool
 

@@ -71,7 +71,7 @@ def _require_agenda_unlocked(conn: Conn, agenda_id: int) -> None:
     require_agenda_not_finalized(
         conn,
         agenda_id,
-        conflict_detail="This agenda is finalized, so its stored PDF cannot be modified in place. Publish a web version instead.",
+        conflict_detail="This agenda is published, so its stored PDF cannot be modified in place. Publish a web version instead.",
     )
 
 

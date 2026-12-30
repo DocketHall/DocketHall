@@ -2,6 +2,7 @@
  * Checks that need a whole task, or several pages. `run` returns the problems found.
  * Each entry in `faults` breaks the real page on purpose, and `run` must then find that problem.
  */
+import { day } from '../fixtures/days.js';
 import { agree } from '../fixtures/staffTasks.js';
 import { STATES } from './states.js';
 
@@ -79,7 +80,7 @@ async function recordings(page) {
   const bodies = preferences.bodies?.length ? preferences.bodies : ['City Council'];
   const made = [];
   const meeting = async (title, media) => {
-    const { id } = await (await api('post', '/api/agendas', { data: { title, body: bodies[0], meeting_date: '2026-11-10' } })).json();
+    const { id } = await (await api('post', '/api/agendas', { data: { title, body: bodies[0], meeting_date: day(20) } })).json();
     made.push(id);
     await api('patch', `/api/agendas/${id}`, { data: media });
     return id;
@@ -258,7 +259,7 @@ async function reordering(page) {
   const problems = [];
   const api = (method, path, options) => agree(page, method, path, options);
   const bodies = (await (await api('get', '/api/agendas/preferences')).json()).bodies || ['City Council'];
-  const agenda = await (await api('post', '/api/agendas', { data: { title: 'Order of items', body: bodies[0], meeting_date: '2026-12-15' } })).json();
+  const agenda = await (await api('post', '/api/agendas', { data: { title: 'Order of items', body: bodies[0], meeting_date: day(20) } })).json();
   try {
     for (const title of ['First thing', 'Second thing']) await api('post', `/api/agendas/${agenda.id}/items`, { data: { title, section: 'New Business' } });
     await page.goto(`/app/agendas/${agenda.id}`, { waitUntil: 'networkidle' });

@@ -148,6 +148,7 @@ test.describe('staff forms that say they saved', evidenceFor('4.1.2', '4.1.3'), 
 
     const edit = page.getByRole('button', { name: `Edit submission ${name}` });
     report(missing('4.1.2', await speech.during(press(page, edit)), /Edit Proposed Agenda Item/i, /heading/i));
+    await page.getByLabel('Requested Agenda (optional)').selectOption('other');
     await page.getByLabel('Timing Note (optional)').fill('Next meeting');
     const save = page.getByRole('button', { name: 'Save Changes' });
     report(missing('4.1.3', await speech.during(press(page, save), FOR_A_MESSAGE), /Submission updated/i));

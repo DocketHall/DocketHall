@@ -32,8 +32,8 @@ def test_public_agenda_comment_prevents_spoofing_and_caps_length(admin_client, a
         cats[-1]["name"] if cats else "Finalized Agenda",
     )
     body_name = (prefs.get("bodies") or ["City Council"])[0]
-    ag = admin_client.post(
-        "/api/agendas",
+    ag = agree(
+        admin_client, "POST", "/api/agendas",
         json={"title": "Security Comment Test", "body": body_name, "meeting_date": COMING},
     ).json()
     ag_id = ag["id"]

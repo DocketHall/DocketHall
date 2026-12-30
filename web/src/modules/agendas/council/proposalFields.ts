@@ -18,10 +18,13 @@
 import { formatDateOnly } from '../../../core/format.js';
 import type { Submission, TargetAgenda } from '../types.js';
 
-/** A meeting in a list to choose from. Two boards can hold a "Regular Meeting" on one day. */
+/** A meeting in a list to choose from. The day comes first, because a narrow list cuts off the end. Two boards can hold a "Regular Meeting" on one day. */
 export const meetingChoice = ({ title, body, meeting_date }: Pick<TargetAgenda, 'title' | 'body' | 'meeting_date'>) => (
-  `${title} (${[body, formatDateOnly(meeting_date)].filter(Boolean).join(', ')})`
+  `${formatDateOnly(meeting_date) || 'No date yet'} · ${title} (${body})`
 );
+
+/** The choice for a meeting that is not in the list. Only then are a date and a note asked for. */
+export const ANOTHER_DATE = 'other';
 
 export const BLANK_PROPOSAL = {
   title: '',
@@ -42,7 +45,7 @@ export function toFields(s: Submission) {
   return {
     title: s.title || '',
     section: s.section || '',
-    targetAgendaId: s.target_agenda_id ? String(s.target_agenda_id) : '',
+    targetAgendaId: s.target_agenda_id ? String(s.target_agenda_id) : (s.target_date || s.target_note ? ANOTHER_DATE : ''),
     targetDate: s.target_date || '',
     targetNote: s.target_note || '',
     motion: s.recommended_motion || '',
@@ -82,7 +85,7 @@ export function fieldsToPayload(fields: ProposalDraft) {
     section: fields.section,
     recommended_motion: fields.motion,
     fiscal_impact: fields.fiscal,
-    target_agenda_id: fields.targetAgendaId,
+    target_agenda_id: fields.targetAgendaId === ANOTHER_DATE ? null : fields.targetAgendaId,
     target_date: fields.targetDate,
     target_note: fields.targetNote,
   });

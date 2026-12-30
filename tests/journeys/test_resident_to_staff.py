@@ -197,8 +197,8 @@ def test_utility_print_mail_api_batch_and_webhook(admin_client, anon_client, mon
 def test_custom_form_submission_export_and_close_lifecycle(admin_client, anon_client):
     """Staff creates form -> resident submits -> staff exports CSV -> closing form blocks new submissions."""
     slug = f"park-feedback-{uuid.uuid4().hex[:6]}"
-    form = agree(admin_client, "POST",
-        "/api/forms",
+    form = agree(
+        admin_client, "POST", "/api/forms",
         json={
             "title": "Park Improvement Survey",
             "slug": slug,
@@ -271,8 +271,8 @@ def test_public_subscription_and_unsubscribe_lifecycle(admin_client, anon_client
 def test_agenda_amend_and_contractor_compliance_workflows(admin_client):
     """Amend finalized agenda + register contractor & record compliance program inspection."""
     # 1. Agenda finalize & amend
-    ag = admin_client.post(
-        "/api/agendas",
+    ag = agree(
+        admin_client, "POST", "/api/agendas",
         json={"title": "Special Budget Session", "body": "City Council", "meeting_date": "2026-10-01"},
     )
     assert ag.status_code == 201
@@ -793,8 +793,8 @@ def test_facility_reservation_conflict_and_approval_lifecycle(admin_client, anon
 
 def test_agenda_live_meeting_minutes_and_premade_override_lifecycle(admin_client, anon_client):
     """Create agenda -> add items -> finalize -> record motions/votes -> generate & approve minutes -> override with pre-made PDF."""
-    ag = admin_client.post(
-        "/api/agendas",
+    ag = agree(
+        admin_client, "POST", "/api/agendas",
         json={"title": "E2E Council Meeting", "body": "City Council", "meeting_date": "2026-09-15"},
     )
     assert ag.status_code == 201

@@ -16,32 +16,36 @@ Staff with permission to manage agendas. Only an administrator can change minute
 
 ## Before you start
 
-- The agenda is finalized, if the public should be able to read the minutes.
+- The agenda is published, if the public should be able to read the minutes.
 - Have your notes from the meeting. Motions and votes saved during [a live meeting](run-a-live-meeting.md) are already there.
 
 ## Steps
 
 1. Open [**Manage Agendas**](/app/agendas), open the meeting and select **Meeting & Minutes**.
 2. Select **Full Minutes & PDF**.
-3. Fill in **Attendance / Roll Call** and the general meeting notes, then select **Save Attendance & Notes**.
-4. For each item, fill in **Action Taken**, **Motion By**, **Seconded By**, the votes and notes. Select **Save Item Minutes**.
+3. Select **Everyone Present** to fill in **Attendance / Roll Call**, and move anyone who was away to "Absent". Add the general meeting notes.
+4. For each item, fill in **Motion By** and **Seconded By**, and record the votes. **All Ayes** gives an aye to everyone who was not absent; change the ones that differ. The tally and result follow the votes. Add notes if you need them.
 5. Select **Auto-Generate Draft Minutes** to ready the draft. If **Attendance / Roll Call** is empty, it is filled in from the roll-call votes. The minutes PDF prints each item's motion, vote and notes, so there is no need to repeat them in the general notes.
 6. Select **View Minutes PDF** and read it.
 7. To have the board approve them, select **Send to Agenda for Approval**. Choose the **Target Agenda** and select **Add to Agenda**.
-8. After the board approves them, set **Minutes Approval Status** to **Approved (final public minutes, no watermark)** and select **Save Attendance & Notes**, then **Approve Minutes**. You can do this from the day of the meeting on.
+8. After the board approves them, select **Approve Minutes** and agree. You can do this from the day of the meeting on.
 
-If you wrote the minutes elsewhere, use **Upload Pre-Made Minutes PDF** instead.
+A draft saves by itself when you pause or move on. **Save Attendance & Notes** and **Save Item Minutes** save at once.
+
+A video or audio of the meeting goes under **Meeting recording (optional)**.
+
+If you wrote the minutes elsewhere, open **Other tools** and use **Upload Pre-Made Minutes PDF** instead.
 
 ## What happens next
 
-- Until approved, the PDF carries a DRAFT watermark and the public cannot open it. Staff can, and so can council members once the agenda is finalized.
-- Approved minutes of a finalized agenda are public.
+- Until approved, the PDF carries a DRAFT watermark and the public cannot open it. Staff can, and so can council members once the agenda is published.
+- Approved minutes of a published agenda are public.
 - Approval locks the minutes and the meeting details for everyone except administrators.
 - No email is sent when you approve.
 
 ## How to undo it
 
-An administrator can set the status back to draft. That removes the minutes from public view.
+An administrator can select **Back to Draft**. That removes the minutes from public view.
 
 ## If something goes wrong
 

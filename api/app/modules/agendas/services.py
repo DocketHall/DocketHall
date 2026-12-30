@@ -25,6 +25,9 @@ from fastapi import HTTPException
 
 from ...auth.config import require_not_demo_mode
 from ...ask_first import ask_first
+from ...civic_time import city_today, parse_clock
+from ...dates import add_months, in_words
+from ...field_errors import field_error
 from ...offers import AgendaBacklog, FacilityRentals, MeetingItem, MeetingItems
 from ...pdf_accessibility import companions as pdf_companions
 from ...registry import find_offer
@@ -39,6 +42,24 @@ def require_configured_body(prefs: dict, body: str) -> None:
         raise HTTPException(status_code=400, detail="Body must be one of the configured agenda bodies")
 
 
+def ask_about_meeting_day(conn: Conn, day: date) -> None:
+    """Ask about a day that is more likely a slip than meant. Meetings of long ago are added to the records on purpose."""
+    today = city_today(conn)
+    if day < today:
+        why = "That day has passed. Go on only to add an earlier meeting to the city's records."
+    elif day > add_months(today, 24):
+        why = "That is more than two years from now."
+    else:
+        return
+    ask_first("meeting-day", f"Is {in_words(day)} the right day for this meeting?", because=why, button="Use This Date")
+
+
+def require_clock_time(text: str) -> None:
+    """The posting deadline and the end of speaker sign-up are counted from it. A meeting may have no time yet."""
+    if text and not parse_clock(text):
+        raise field_error("Enter a time such as 6:30 PM", "meeting_time")
+
+
 def add_backlog_item(conn: Conn, values: dict) -> int:
     """Put a new item at the end of the backlog."""
     return queries.insert_item(conn, {"agenda_id": None, "position": queries.next_backlog_position(conn), **values})
@@ -51,9 +72,14 @@ def add_item_to_agenda(conn: Conn, agenda_id: int, body: ItemIn, user: dict) -> 
     """Put a new item at the end of its section. Returns its ID."""
     require_agenda_not_finalized(conn, agenda_id)
     require_minutes_editable(conn, agenda_id, user)
+    return insert_new_item(conn, agenda_id, body)
+
+
+def insert_new_item(conn: Conn, agenda_id: int, body: ItemIn, **columns) -> int:
+    """The same, for a caller that has checked that the agenda may be changed."""
     texts = {name: value.strip() for name, value in body.model_dump().items()}
     position = helpers.next_item_position(conn, agenda_id, texts["section"], texts["title"])
-    item_id = queries.insert_item(conn, {"agenda_id": agenda_id, "position": position, **texts})
+    item_id = queries.insert_item(conn, {"agenda_id": agenda_id, "position": position, **texts, **columns})
     helpers.touch_agenda(conn, agenda_id)
     return item_id
 

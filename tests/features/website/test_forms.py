@@ -264,7 +264,10 @@ class FormsTests(unittest.TestCase):
         def _ctx_csv():
             yield conn_csv
 
-        with patch.object(submissions, "pool", type("_P", (), {"connection": staticmethod(_ctx_csv)})()):
+        with (
+            patch.object(submissions, "pool", type("_P", (), {"connection": staticmethod(_ctx_csv)})()),
+            patch.object(submissions, "city_timezone", return_value=UTC),
+        ):
             resp = routes.export_submissions_csv(1, {"username": "staff"})
         self.assertEqual(resp.headers.get("x-content-type-options"), "nosniff")
         self.assertEqual(resp.headers.get("cache-control"), "private, no-store")

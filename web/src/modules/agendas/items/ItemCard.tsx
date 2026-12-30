@@ -69,6 +69,7 @@ export default function ItemCard({
   return (
     <div
       ref={cardRef}
+      id={`agenda-item-${item.id}`}
       className={`item-card${dragPos === 'top' ? ' drag-over-top' : ''}${dragPos === 'bottom' ? ' drag-over-bottom' : ''}${fileDragOver ? ' file-drag-over' : ''}`}
       onDragStart={(e) => {
         if (dragDocRef.current !== null || dragSectionRef.current !== null) return;

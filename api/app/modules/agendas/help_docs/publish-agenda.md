@@ -21,17 +21,19 @@ Staff with permission to manage agendas.
 
 ## Steps
 
-1. Open [**Manage Agendas**](/app/agendas) and select the meeting.
-2. Select the **Packet & Publish** stage.
-3. Select **Full Packet PDF** and read it through. Check the order of items and that every attachment is there. An attached PDF stays a file of its own, so that people who use a screen reader can still read it: the packet has a page with a link to it, and includes any approved **Web version** inline. After publishing, this is what the public sees.
-4. Select **Check Accessibility** and fix what it reports.
-5. Select **Publish Agenda**. (You can also choose **Finalized Agendas** in the **Agenda Category** list at the top of the page and select **Save**.)
-6. Read the question and agree. It says how many subscribers are emailed. If the meeting is closer than your posting notice period, you must write why. The reason is kept in the agenda's log.
-7. Select **Finalize**.
+1. Open [**Manage Agendas**](/app/agendas) and select the meeting. The list shows under **Post By** when each agenda must be out.
+2. Select **Next: Check and Publish**, or the **Packet & Publish** stage.
+3. Under **Ready to publish?**, fix what is listed. Each line has a link to the place to fix it.
+4. Select **Full Packet PDF** and read it through. Check the order of items and that every attachment is there. An attached PDF stays a file of its own, so that people who use a screen reader can still read it: the packet has a page with a link to it, and includes any approved **Web version** inline. After publishing, this is what the public sees.
+5. Select **Publish Agenda**.
+6. Read the question. It says how many subscribers are emailed. If the meeting is closer than your posting notice period, you must write why. The reason is kept in the agenda's log.
+7. Select **Publish**.
+
+To check the packet for accessibility first, open **Other versions and checks** and select **Check Accessibility**.
 
 ### Publish later
 
-On the **Packet & Publish** stage, set **Publish At** and select **Schedule Publishing**. The time is in the city's time zone. The page shows when the agenda will be published; select **Cancel Schedule** to keep it private. It publishes within about a minute of that time, and the same emails are sent. The agenda needs a meeting date, descriptions for its pictures, and accessible attached PDFs under the strict rule.
+On the **Packet & Publish** stage, open **Publish later**, set **Publish At** and select **Schedule Publishing**. The time is in the city's time zone. The page shows when the agenda will be published; select **Cancel Schedule** to keep it private. It publishes within about a minute of that time, and the same emails are sent. The agenda needs a meeting date, descriptions for its pictures, and accessible attached PDFs under the strict rule.
 
 ## What happens next
 
@@ -39,16 +41,16 @@ On the **Packet & Publish** stage, set **Publish At** and select **Schedule Publ
 - A long packet can take a few minutes to prepare. Until then, people who open it are asked to come back shortly.
 - People who subscribed to agenda alerts get an email with the date, time and place, and so do the staff addresses set up for this notice. Email must be configured first.
 - The page shows when the agenda was posted.
-- You can no longer add or remove items, or change their order or section. You can still correct their wording, and so can the assistant. A change to the wording of an item marks the agenda **Amended**.
+- You can no longer remove items, or change their order or section. You can still [add a late item](amend-or-withdraw-an-agenda.md). You can still correct their wording, and so can the assistant. A change to the wording of an item marks the agenda **Amended**.
 
 ## How to undo it
 
-Only an administrator can do this. Choose another category, such as **In-Progress Agendas**, and agree to the question. The agenda leaves the public list, and unless the meeting's day has passed, subscribers are emailed that it was withdrawn. Emails that were already sent cannot be recalled, and people may have saved the packet. Publishing the agenda again emails nobody, so tell people another way what changed.
+Only an administrator can do this. Open **More Actions**, select **Take Off the Website** and agree to the question. The agenda leaves the public list, and unless the meeting's day has passed, subscribers are emailed that it was withdrawn. Emails that were already sent cannot be recalled, and people may have saved the packet. Publishing the agenda again emails nobody, so tell people another way what changed.
 
 ## If something goes wrong
 
 - "Set the meeting date before publishing this agenda": add the **Meeting Date** in the meeting details, then publish.
-- The category list has no **Finalized Agendas**: your city uses different category names. They are listed under [**Agenda Preferences**](/app/preferences-agenda).
+- **Publish Agenda** cannot be pressed: something is listed above it. Fix that first.
 - You are asked why there is less notice: check your city's posting rules before you go on.
 - The notification bell says "Packet Not Made": the packet could not be made after several tries. Attach long reports and photos as PDF files, then open **Full Packet PDF** again.
 - No emails arrive: an administrator can open [**Email & Integrations**](/app/integrations) and look at **Unsent Messages**.

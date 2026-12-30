@@ -49,7 +49,7 @@ export default {
       opensItems: true,
       order: 10,
       label: 'Meeting Agendas & Minutes',
-      description: 'Browse finalized meeting agendas, full packets, and approved minutes.',
+      description: 'Browse published meeting agendas, full packets, and approved minutes.',
       actionLabel: 'Browse Agendas →',
       category: 'meetings',
       launcher: { order: 30, label: 'Agendas' },

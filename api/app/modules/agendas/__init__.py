@@ -38,7 +38,7 @@ BACKUP_TABLES: list[BackupTable] = [
             "id", "title", "body", "meeting_date", "meeting_time", "status",
             "finalized_at", "created_by", "created_at", "updated_at",
             "minutes_attendance", "minutes_notes", "minutes_status",
-            "media_url", "media_type", "amended_at",
+            "media_url", "media_type", "amended_at", "cancelled_at",
             "media_transcript", "media_captions_vtt", "media_captions_name", "media_captions_confirmed",
             "uploaded_packet_key", "uploaded_packet_name", "uploaded_packet_text",
             "uploaded_minutes_key", "uploaded_minutes_name", "uploaded_minutes_text",
@@ -57,7 +57,7 @@ BACKUP_TABLES: list[BackupTable] = [
             "recurrence", "recurrence_month", "source_agenda_id", "source_item_id", "folder",
             "completed_at", "minutes_action", "minutes_motion_by", "minutes_second_by",
             "minutes_vote", "minutes_notes", "video_timestamp",
-            "minutes_roll_call", "ordinance_number",
+            "minutes_roll_call", "ordinance_number", "added_late_at",
         ],
         {"minutes_roll_call"},
         True,
@@ -165,7 +165,7 @@ MODULE = CivicModule(
     readable_copy=READABLE_COPY,
     permissions=[
         {"key": "agendas.manage", "label": "Manage Agendas, Backlog & Agenda Preferences"},
-        {"key": "agendas.view", "label": "View Finalized Agendas & Packets"},
+        {"key": "agendas.view", "label": "View Published Agendas & Packets"},
         {"key": "agendas.submit", "label": "Propose Agenda Items"},
     ],
     features=[
@@ -180,7 +180,7 @@ MODULE = CivicModule(
             "permission": "agendas.manage",
             "items": [
                 {"section": "agendas", "label": "Manage Agendas", "permission": "agendas.manage"},
-                {"section": "agendas/queue", "label": "Submission Backlog", "permission": "agendas.manage", "badge": "backlog", "feature": "backlog"},
+                {"section": "agendas/queue", "label": "Proposals", "permission": "agendas.manage", "badge": "council_submissions", "feature": "council_submissions"},
                 {"section": "preferences-agenda", "label": "Agenda Preferences", "permission": "agendas.manage"},
             ],
         },
@@ -190,7 +190,7 @@ MODULE = CivicModule(
             "section_title": "Member",
             "permission": "agendas.view",
             "items": [
-                {"section": "finalized-agendas", "label": "Finalized Agendas", "permission": "agendas.view"},
+                {"section": "finalized-agendas", "label": "Published Agendas", "permission": "agendas.view"},
                 {"section": "council", "label": "Propose Agenda Item", "permission": "agendas.submit", "feature": "council_submissions"},
             ],
         },

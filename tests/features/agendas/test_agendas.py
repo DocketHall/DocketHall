@@ -53,8 +53,8 @@ def test_agenda_and_backlog_crud_lifecycle(anon_client, applicant_client, admin_
     governing_body = (prefs.get("bodies") or ["City Council"])[0]
 
     # Create agenda
-    ag_res = admin_client.post(
-        "/api/agendas",
+    ag_res = agree(
+        admin_client, "POST", "/api/agendas",
         json={"title": f"Test Council Meeting {uuid.uuid4().hex[:6]}", "body": governing_body, "meeting_date": "2026-12-15"},
     )
     assert ag_res.status_code == 201, ag_res.text
@@ -121,8 +121,8 @@ def test_legislative_doc_template_and_adopt_to_code(admin_client):
     assert patched_tpl.json()["name"] == "Custom Zoning Ordinance v2"
 
     # 2. Create an agenda + item, generate a PDF from the template
-    ag = admin_client.post(
-        "/api/agendas",
+    ag = agree(
+        admin_client, "POST", "/api/agendas",
         json={"title": "Ordinance Adoption Meeting", "body": "City Council", "meeting_date": "2026-12-15"},
     ).json()
     ag_id = ag["id"]
@@ -186,8 +186,8 @@ def test_legislative_doc_template_and_adopt_to_code(admin_client):
 
 
 def test_a_meeting_keeps_its_title_when_it_is_blanked(admin_client):
-    res = admin_client.post(
-        "/api/agendas",
+    res = agree(
+        admin_client, "POST", "/api/agendas",
         json={"title": "Budget Workshop", "body": "City Council", "meeting_date": "2026-12-15"},
     )
     assert res.status_code == 201

@@ -248,7 +248,7 @@ def meeting_place(where):
 
 
 def meet(admin, **fields):
-    return ok(admin.post("/api/agendas", json={
+    return ok(agree(admin, "POST", "/api/agendas", json={
         "title": "Regular Meeting", "body": "City Council", "meeting_date": day(), "meeting_time": "6:00 PM", **fields}), 201)
 
 

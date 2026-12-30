@@ -100,6 +100,7 @@ SEASON = {"starts_at": "2041-06-01T00:00", "ends_at": "2041-07-01T00:00", "sales
 ENOUGH = {
     "GET /api/calendar/public/ics": {"params": {"kind": "meeting"}},
     "POST /api/agendas": {"json": {"body": "City Council"}},
+    "POST /api/agendas/next-meeting": {"json": {"body": "City Council"}},
     "POST /api/agendas/{agenda_id}/items/{item_id}/adopt-to-code": {"json": {"ordinance_number": "12", "section_number": "12.01"}},
     "POST /api/calendar/reservations/public": {"json": {"requester_email": PERSON["email"]}},
     "POST /api/calendar/spots/orders": {"json": {**PERSON, "application_received": True, "payment_ref": "100"}},

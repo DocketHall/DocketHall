@@ -18,6 +18,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { CreateTodoModal, isAgendaFinalized } from './BacklogPage.jsx';
 import AddItemCard from './items/AddItemCard.jsx';
+import { meetingIsOver } from './postBy.js';
 import SectionGroup from './items/SectionGroup.jsx';
 import type { UserPayload } from '../../core/types.js';
 import type { Agenda, AgendaItem, AgendaSummary, TodoContext, UpdateAgenda } from './types.js';
@@ -51,6 +52,8 @@ export default function AgendaItemsTab({
   const [secOverIdx, setSecOverIdx] = useState<{ idx: number; pos: string } | null>(null); // { idx, pos }
   const [secHeaderDropIdx, setSecHeaderDropIdx] = useState<number | null>(null);
 
+  const [addingLate, setAddingLate] = useState(false);
+
   const dragItemRef = useRef<number | null>(null);
   const dragDocRef = useRef<{ itemId: number; docId: number } | null>(null);
   const dragSectionRef = useRef<number | null>(null);
@@ -80,17 +83,24 @@ export default function AgendaItemsTab({
       </datalist>
 
       {isAgendaFinalized(agenda) ? (
-        <p className="card muted">
-          This agenda is finalized, so items cannot be added, removed or put in another order. You can still correct their wording, which marks the agenda as amended.
-        </p>
+        <>
+          <div className="card">
+            <p className="flush muted">
+              This agenda is published. You can correct wording, which marks the agenda as amended, but items cannot be removed or put in another order.
+            </p>
+            {!agenda.cancelled_at && !meetingIsOver(agenda) && !addingLate && (
+              <button type="button" className="btn gap-above-sm" onClick={() => setAddingLate(true)}>Add a Late Item</button>
+            )}
+          </div>
+          {addingLate && <AddItemCard late agenda={agenda} onAgendaUpdated={(next) => { onAgendaUpdated(next); setAddingLate(false); }} />}
+        </>
       ) : (
         <AddItemCard agenda={agenda} onAgendaUpdated={onAgendaUpdated} onOpenImportDialog={onOpenImportDialog} />
       )}
 
+      {agenda.items?.length > 0 && (
       <div className="between gap-below">
-        <span className="muted small-text">
-          Collapse sections or items to focus while organizing. Revision status saves as soon as you choose it.
-        </span>
+        <h2 className="flush">Items</h2>
         <div className="actions">
           <button
             type="button"
@@ -128,6 +138,7 @@ export default function AgendaItemsTab({
           </button>
         </div>
       </div>
+      )}
 
       {!agenda.items?.length ? (
         <div className="card muted">No agenda items yet. Add the first item above.</div>
