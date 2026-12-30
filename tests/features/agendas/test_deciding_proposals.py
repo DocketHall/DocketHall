@@ -143,3 +143,5 @@ def test_a_proposal_is_declined_only_with_a_reason(admin_client, proposal, sent)
     assert sql("SELECT status FROM council_submissions") == ("pending",)
     ok(admin_client.post(f"{URL}/{proposal}/decline", json={"review_note": " No money "}))
     assert sql("SELECT status, review_note FROM council_submissions") == ("declined", "No money")
+    # A proposal that is not there is not found, whatever was sent.
+    assert admin_client.post(f"{URL}/{proposal + 999}/decline", json=sent).status_code == 404
