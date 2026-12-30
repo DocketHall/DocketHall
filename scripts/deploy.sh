@@ -87,7 +87,7 @@ export CIVICDESK_SECRET_PREFIX
 # Env files written by older installers do not record the port: keep the one the
 # running stack already publishes, or the host's reverse proxy loses the site.
 if [ -z "${CIVICDESK_PORT:-}" ] && command -v docker >/dev/null 2>&1; then
-  CIVICDESK_PORT="$(docker service inspect --format '{{range .Endpoint.Ports}}{{.PublishedPort}} {{end}}' "${STACK_NAME}_web" 2>/dev/null | awk '{print $1; exit}' || true)"
+  CIVICDESK_PORT="$(docker service inspect --format '{{range .Endpoint.Ports}}{{.PublishedPort}} {{end}}' "${STACK_NAME}_web" 2>/dev/null | awk 'NR==1 {print $1}' || true)"
   if ! [[ "$CIVICDESK_PORT" =~ ^[0-9]+$ ]]; then CIVICDESK_PORT=""; fi
 fi
 export CIVICDESK_PORT="${CIVICDESK_PORT:-8080}"
@@ -96,7 +96,7 @@ if [ -z "${APP_BASE_URL:-}" ] && [ -n "${DOMAIN:-}" ]; then
   APP_BASE_URL="https://${DOMAIN}"
 fi
 if [ -z "${APP_BASE_URL:-}" ] && command -v docker >/dev/null 2>&1; then
-  APP_BASE_URL="$(docker service inspect --format '{{range .Spec.TaskTemplate.ContainerSpec.Env}}{{println .}}{{end}}' "${STACK_NAME}_api" 2>/dev/null | sed -n 's/^APP_BASE_URL=//p' | head -n 1 || true)"
+  APP_BASE_URL="$(docker service inspect --format '{{range .Spec.TaskTemplate.ContainerSpec.Env}}{{println .}}{{end}}' "${STACK_NAME}_api" 2>/dev/null | sed -n 's/^APP_BASE_URL=//p' | sed -n 1p || true)"
 fi
 export APP_BASE_URL="${APP_BASE_URL:-}"
 if [ -z "$APP_BASE_URL" ]; then
@@ -322,7 +322,7 @@ export DB_INIT_CONFIG_HASH
 
 echo "==> Deploying stack '$STACK_NAME'"
 DEPLOY_FLAGS=()
-if docker stack deploy --help 2>&1 | grep -q -- '--detach'; then
+if docker stack deploy --help 2>&1 | grep -- '--detach' >/dev/null; then
   DEPLOY_FLAGS+=(--detach=true)
 fi
 service_spec() { docker service inspect --format '{{json .Spec.TaskTemplate}}' "${STACK_NAME}_$1" 2>/dev/null || true; }

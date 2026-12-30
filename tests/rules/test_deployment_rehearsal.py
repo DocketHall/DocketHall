@@ -144,7 +144,7 @@ def test_storage_does_not_reserve_space_it_does_not_use():
 def test_the_health_check_asks_for_the_database_and_calls_only_when_all_is_well(tmp_path, ready, code, pinged):
     stub(tmp_path / "bin", "docker", f"""
 case "$1 $2" in
-  "service ls") for s in api web db; do echo "civicdesk_$s 1/1"; done ;;
+  "service ls") for s in api web db; do echo "civicdesk_$s 1/1"; sleep 0.1; done ;;  # a reader that stops early would end the script
   "ps -q") echo cid ;;
   "exec cid") {ready} ;;
 esac""")

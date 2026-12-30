@@ -195,7 +195,7 @@ class DeploymentTests(unittest.TestCase):
     def test_health_check_uses_exact_stack_namespace_and_service_name(self) -> None:
         health = (ROOT / "scripts" / "health-check.sh").read_text(encoding="utf-8")
         self.assertIn("label=com.docker.stack.namespace=${STACK_NAME}", health)
-        self.assertIn("'$1==s {print $2; exit}'", health)
+        self.assertIn("'$1==s && !found++ {print $2}'", health)
         self.assertNotIn('--filter "name=${STACK_NAME}_${svc}"', health)
 
     def test_demo_reset_deletes_dotfiles_with_find(self) -> None:

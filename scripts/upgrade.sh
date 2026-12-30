@@ -224,7 +224,7 @@ wait_for_stack() {  # stack
     services=("${stack}_api" "${stack}_web")
     # The worker is optional: watched only when this stack runs one.
     replicas="$(docker service ls --filter "label=com.docker.stack.namespace=${stack}" --format '{{.Name}} {{.Replicas}}' \
-      | awk -v s="${stack}_worker" '$1==s {print $2; exit}')"
+      | awk -v s="${stack}_worker" '$1==s && !found++ {print $2}')"
     if [ -n "$replicas" ] && [ "${replicas##*/}" != "0" ]; then services+=("${stack}_worker"); fi
     for svc in "${services[@]}"; do
       state="$(docker service inspect --format '{{if .UpdateStatus}}{{.UpdateStatus.State}}{{end}}' "$svc" 2>/dev/null || true)"
@@ -236,15 +236,15 @@ wait_for_stack() {  # stack
       esac
       image="$(docker service inspect --format '{{.Spec.TaskTemplate.ContainerSpec.Image}}' "$svc" 2>/dev/null || true)"
       replicas="$(docker service ls --filter "label=com.docker.stack.namespace=${stack}" --format '{{.Name}} {{.Replicas}}' \
-        | awk -v s="$svc" '$1==s {print $2; exit}')"
+        | awk -v s="$svc" '$1==s && !found++ {print $2}')"
       if [ "$state" != "completed" ] || [[ "$image" != *":sha-${FULL_COMMIT}"* ]] \
         || [ "${replicas%%/*}" != "${replicas##*/}" ] || [ "${replicas%%/*}" = "0" ]; then
         pending="${pending} ${svc}(${state:-starting}, ${replicas:-0/0})"
       fi
     done
     if [ -z "$pending" ]; then
-      cid="$(docker ps -q --filter "label=com.docker.swarm.service.name=${stack}_api" --filter status=running | head -n 1)"
-      commit="$(docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$cid" 2>/dev/null | sed -n 's/^CIVICDESK_COMMIT=//p' | head -n 1 || true)"
+      cid="$(docker ps -q --filter "label=com.docker.swarm.service.name=${stack}_api" --filter status=running | sed -n 1p)"
+      commit="$(docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$cid" 2>/dev/null | sed -n 's/^CIVICDESK_COMMIT=//p' | sed -n 1p || true)"
       if [ "${#commit}" -ge 7 ] && [[ "$FULL_COMMIT" == "$commit"* ]]; then
         return 0
       fi
@@ -276,7 +276,7 @@ put_back() {  # stack
     for svc in api web; do
       image="$(docker service inspect --format '{{.Spec.TaskTemplate.ContainerSpec.Image}}' "${stack}_${svc}" 2>/dev/null || true)"
       replicas="$(docker service ls --filter "label=com.docker.stack.namespace=${stack}" --format '{{.Name}} {{.Replicas}}' \
-        | awk -v s="${stack}_${svc}" '$1==s {print $2; exit}')"
+        | awk -v s="${stack}_${svc}" '$1==s && !found++ {print $2}')"
       if [[ "$image" == *":sha-${FULL_COMMIT}"* ]] || [ "${replicas%%/*}" != "${replicas##*/}" ] || [ "${replicas%%/*}" = "0" ]; then
         pending="${pending} ${stack}_${svc}"
       fi

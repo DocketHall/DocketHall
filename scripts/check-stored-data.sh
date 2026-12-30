@@ -32,7 +32,7 @@ DATABASE="${2:-}"
 STACK_NAME="${STACK_NAME:-civicdesk}"
 
 echo "==> Checking stored records against the new version"
-CID="$(docker ps -q --filter "label=com.docker.swarm.service.name=${STACK_NAME}_api" --filter status=running | head -n 1)"
+CID="$(docker ps -q --filter "label=com.docker.swarm.service.name=${STACK_NAME}_api" --filter status=running | sed -n 1p)"
 if [ -z "$CID" ]; then
   echo "    no running site to check"
   exit 0

@@ -29,6 +29,7 @@
 #
 # All of these can be kept in /etc/civicdesk/health.env.
 set -euo pipefail
+# In a pipe, read to the end: with pipefail, a reader that stops early can end the script.
 
 HEALTH_ENV_FILE="${HEALTH_ENV_FILE:-/etc/civicdesk/health.env}"
 if [ -r "$HEALTH_ENV_FILE" ]; then
@@ -49,7 +50,7 @@ fi
 
 # 2. Swarm services convergence (api, web, db, plus seaweedfs and worker if scaled > 0)
 for svc in api web db seaweedfs worker; do
-  replicas="$(docker service ls --filter "label=com.docker.stack.namespace=${STACK_NAME}" --format '{{.Name}} {{.Replicas}}' | awk -v s="${STACK_NAME}_${svc}" '$1==s {print $2; exit}')"
+  replicas="$(docker service ls --filter "label=com.docker.stack.namespace=${STACK_NAME}" --format '{{.Name}} {{.Replicas}}' | awk -v s="${STACK_NAME}_${svc}" '$1==s && !found++ {print $2}')"
   if [ -z "$replicas" ]; then
     { [ "$svc" = "seaweedfs" ] || [ "$svc" = "worker" ]; } && continue
     echo "FAIL: service ${STACK_NAME}_${svc} not found" >&2
@@ -68,7 +69,7 @@ done
 
 # 3. The database and the document storage, which /api/health does not look at: Docker restarts
 # the api by that answer, and a restart would not bring either of them back.
-API_CID="$(docker ps -q --filter "label=com.docker.swarm.service.name=${STACK_NAME}_api" --filter status=running | head -n 1)"
+API_CID="$(docker ps -q --filter "label=com.docker.swarm.service.name=${STACK_NAME}_api" --filter status=running | sed -n 1p)"
 if [ -n "$API_CID" ] && ! ready="$(docker exec "$API_CID" python3 -c '
 import sys, urllib.error, urllib.request
 try:

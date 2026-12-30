@@ -25,7 +25,7 @@ find_document_storage() {
     echo "ERROR: Could not read the settings of ${STACK_NAME}_api, so where its documents are is unknown." >&2
     return 1
   fi
-  setting() { printf '%s\n' "$settings" | sed -n "s/^$1=//p" | head -n 1 | tr -d '[:space:]'; }
+  setting() { printf '%s\n' "$settings" | sed -n "s/^$1=//p" | sed -n 1p | tr -d '[:space:]'; }
   # As the app decides it: "local", or else S3 at S3_ENDPOINT (SeaweedFS when empty).
   backend="$(setting STORAGE_BACKEND | tr '[:upper:]' '[:lower:]')"
   endpoint="$(setting S3_ENDPOINT)"

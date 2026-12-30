@@ -51,9 +51,9 @@ if [ -n "${BACKUP_GPG_PASSPHRASE_FILE:-}" ] && [ -r "${BACKUP_GPG_PASSPHRASE_FIL
   BACKUP_GPG_PASSPHRASE="$(tr -d '\r\n' < "$BACKUP_GPG_PASSPHRASE_FILE")"
 fi
 
-DB_CID="$(docker ps -q --filter "label=com.docker.swarm.service.name=${STACK_NAME}_db" | head -n 1)"
-API_CID="$(docker ps -q --filter "label=com.docker.swarm.service.name=${STACK_NAME}_api" | head -n 1)"
-SEAWEEDFS_CID="$(docker ps -q --filter "label=com.docker.swarm.service.name=${STACK_NAME}_seaweedfs" | head -n 1)"
+DB_CID="$(docker ps -q --filter "label=com.docker.swarm.service.name=${STACK_NAME}_db" | sed -n 1p)"
+API_CID="$(docker ps -q --filter "label=com.docker.swarm.service.name=${STACK_NAME}_api" | sed -n 1p)"
+SEAWEEDFS_CID="$(docker ps -q --filter "label=com.docker.swarm.service.name=${STACK_NAME}_seaweedfs" | sed -n 1p)"
 
 if [ -z "$DB_CID" ]; then
   echo "ERROR: No running container found for ${STACK_NAME}_db" >&2

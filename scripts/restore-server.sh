@@ -62,7 +62,7 @@ SOURCE="$(from_caller "$SOURCE")"
 KEY_FILE="$(from_caller "$KEY_FILE")"
 [ -z "$KEY_FILE" ] || { [ -f "$KEY_FILE" ] && [ -s "$KEY_FILE" ]; } || fail "${KEY_FILE} cannot be read, or is empty."
 
-container() { docker ps -q --filter "label=com.docker.swarm.service.name=${STACK_NAME}_$1" --filter status=running | head -n 1; }
+container() { docker ps -q --filter "label=com.docker.swarm.service.name=${STACK_NAME}_$1" --filter status=running | sed -n 1p; }
 DB_CID="$(container db)"
 [ -n "$DB_CID" ] || fail "${STACK_NAME}_db is not running on this server. Install DocketHall first, then restore."
 # shellcheck source=scripts/document-storage.sh
@@ -124,7 +124,7 @@ else
   RESTIC_ARGS=()
   if [ "$SOURCE" = "latest" ]; then RESTIC_ARGS+=(--tag "$STACK_NAME"); fi
   restic restore "$SOURCE" ${RESTIC_ARGS[@]+"${RESTIC_ARGS[@]}"} --target "$WORK" || fail "restic could not fetch the backup."
-  DUMP="$(find "$WORK" -name postgres.dump -type f | head -n 1)"
+  DUMP="$(find "$WORK" -name postgres.dump -type f | sed -n 1p)"
   [ -n "$DUMP" ] || fail "That snapshot holds no DocketHall backup."
   BACKUP="$(dirname "$DUMP")"
 fi
@@ -233,7 +233,7 @@ echo "==> Starting the site"
 # A server without a settings file would otherwise go back to the default storage.
 if [ "$DOCUMENTS" = "local" ]; then export STORAGE_BACKEND=local; fi
 ./scripts/deploy.sh > "${WORK}/deploy.log" 2>&1 || { cat "${WORK}/deploy.log" >&2; exit 1; }
-PORT="$(docker service inspect --format '{{range .Endpoint.Ports}}{{.PublishedPort}} {{end}}' "${STACK_NAME}_web" | awk '{print $1; exit}')"
+PORT="$(docker service inspect --format '{{range .Endpoint.Ports}}{{.PublishedPort}} {{end}}' "${STACK_NAME}_web" | awk 'NR==1 {print $1}')"
 PROBLEM=""
 for _ in $(seq 100); do
   if PROBLEM="$(HEALTH_URL="http://127.0.0.1:${PORT}/api/health" HEALTH_ENV_FILE=/dev/null DISK_WARN_PCT=101 ./scripts/health-check.sh 2>&1)"; then PROBLEM=""; break; fi
