@@ -8,8 +8,8 @@
 [next] 1 Town Sq · Oakridge, MN 55000 · 651-555-0100
 [next] heading level 1 Administrative Citation & Notice of Violation
 [next] Case Number:
-[next] C-1E9155FD
-[next] · Date Issued: December 25, 2026
+[next] C-4E8F2C7F
+[next] · Date Issued: 29 Dec 2026
 [next] Case Summary table No selection.
 [in] In Case Summary table No selection.column 1 of 2Property slash Location
 [next] column 2 of 21 Main St
@@ -34,11 +34,11 @@
 [next] heading level 2 Required Corrective Action
 [next] Mow the yard.
 [next] heading level 2 Your Right to a Hearing
-[next] You have the right to request a public hearing before the City Council within 10 days of this Notice. The last day to ask is January 4, 2027. To ask for a hearing, contact the city.
+[next] You have the right to request a public hearing before the City Council within 10 days of this Notice. The last day to ask is 8 Jan 2027. To ask for a hearing, contact the city.
 [next] To get this in another format, such as large print, contact Jo Lee, ADA Coordinator: 651-555-0101 or access@oakridge.example.gov.
 === title: window chooser ===
 [open] Preview violation underscore notice underscore with underscore citation.pdf – 1 page window document group has keyboard focus
-[windows] violation underscore notice underscore with underscore citation.pdf – 1 page window 1 window 1 system dialog
+[windows] violation underscore notice underscore with underscore citation.pdf – 1 page window 1 window
 === rotor lists ===
 [open] Preview violation underscore notice underscore with underscore citation.pdf – 1 page window document group has keyboard focus
 [h] heading level 1 Administrative Citation & Notice of Violation

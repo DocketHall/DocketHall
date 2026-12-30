@@ -8,11 +8,11 @@
 [next] Exampleville — City Council
 [next] heading level 1 City Council Regular Meeting
 [next] Date:
-[next] 2027-03-01
+[next] 1 Mar 2027
 [next] Time:
 [next] 6:30 PM
 [next] Finalized:
-[next] 2027-02-20
+[next] 20 Feb 2027
 [next] heading level 2 Attendance & Roll Call
 [next] All members present.
 [next] heading level 2 New Business
@@ -26,7 +26,7 @@
 [next] QR code: verify the approved minutes of meeting 7 at https://oakridge.example.gov/agendas/7 image
 === title: window chooser ===
 [open] Preview agenda underscore minutes.pdf – 1 page window document group has keyboard focus
-[windows] agenda underscore minutes.pdf – 1 page window 1 window 1 system dialog
+[windows] agenda underscore minutes.pdf – 1 page window 1 window
 === rotor lists ===
 [open] Preview agenda underscore minutes.pdf – 1 page window document group has keyboard focus
 [h] heading level 1 City Council Regular Meeting
@@ -60,11 +60,11 @@
 [next] Exampleville — City Council
 [next] heading level 1 City Council Regular Meeting
 [next] Date:
-[next] 2027-03-01
+[next] 1 Mar 2027
 [next] Time:
 [next] 6:30 PM
 [next] Finalized:
-[next] 2027-02-20
+[next] 20 Feb 2027
 [next] heading level 2 Attendance & Roll Call
 [next] All members present.
 [next] heading level 2 New Business
@@ -80,10 +80,10 @@
 [next] Page 1 containing MEETING MINUTES (APPROVED)
 === title: window chooser ===
 [open] Safari Untitled window image
-[windows] agenda underscore minutes.pdf window 1 window 1 system dialog / web content
+[windows] agenda underscore minutes.pdf window 1 window / web content
 === rotor lists ===
-[open] Safari Untitled window image
-[next] toolbar / web content
+[open] Safari Untitled window image / web content
+[next] toolbar
 [next] Page 1 containing MEETING MINUTES (APPROVED)
 [in] In Page 1 containing MEETING MINUTES (APPROVED) 20 items MEETING MINUTES (APPROVED)
 [h] heading level 1 City Council Regular Meeting
@@ -126,7 +126,7 @@
 
 ##### Chrome
 === full read-through ===
-[open] Google Chrome for Testing agenda underscore minutes.pdf - Google Chrome for Testing window frame has keyboard focus / Finished loading PDF Finished loading PDF Finished loading PDF
+[open] Google Chrome for Testing agenda underscore minutes.pdf - Google Chrome for Testing window web content has keyboard focus
 [h] heading level 3 MEETING MINUTES (APPROVED)
 [prev] Page 1 region
 [prev] end of banner
@@ -141,7 +141,7 @@
 [next] heading level 3 MEETING MINUTES (APPROVED)
 [next] heading level 3 Exampleville — City Council
 [next] heading level 1 City Council Regular Meeting
-[next] Date: 2027-03-01 Time: 6:30 PM Finalized: 2027-02-20 Attendance & Roll Call All members present.
+[next] Date: 1 Mar 2027 Time: 6:30 PM Finalized: 20 Feb 2027 Attendance & Roll Call All members present.
 [next] heading level 2 New Business
 [next] heading level 3 1. Variance request
 [next] Action: Approved
@@ -153,10 +153,10 @@
 [next] end of Page 1 region
 [next] end of PDF document containing 1 page group
 === title: window chooser ===
-[open] Google Chrome for Testing agenda underscore minutes.pdf - Google Chrome for Testing window web content has keyboard focus
-[windows] City Council Regular Meeting — Minutes (2027-03-01) - Google Chrome for Testing window 1 window 1 system dialog
+[open] Google Chrome for Testing agenda underscore minutes.pdf - Google Chrome for Testing window frame has keyboard focus / Finished loading PDF Finished loading PDF Finished loading PDF
+[windows] City Council Regular Meeting — Minutes (1 Mar 2027) - Google Chrome for Testing window 1 window
 === rotor lists ===
-[open] Google Chrome for Testing agenda underscore minutes.pdf - Google Chrome for Testing window frame has keyboard focus
+[open] Google Chrome for Testing agenda underscore minutes.pdf - Google Chrome for Testing window web content has keyboard focus / Finished loading PDF Finished loading PDF Finished loading PDF
 [h] heading level 3 MEETING MINUTES (APPROVED)
 [rotor] Links menu / On item https://oakridge.example.gov/agendas/7
 [adown] https://oakridge.example.gov/agendas/7

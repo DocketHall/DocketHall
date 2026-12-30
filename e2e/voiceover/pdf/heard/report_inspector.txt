@@ -1,7 +1,6 @@
 ##### Preview
 === full read-through ===
-[open] Preview report underscore inspector.pdf – 1 page window document group has keyboard focus
-[h] heading level 1 Active Building Inspection Summary
+[h] Preview report underscore inspector.pdf – 1 page window document group has keyboard focus / heading level 1 Active Building Inspection Summary
 [prev] heading level 1 Active Building Inspection Summary
 --- from the top ---
 [next] Inspector: All · Filter: all · Total: 4 (grouped by status & street)
@@ -15,41 +14,41 @@
 [next] Pending Inspections column 7, row 1
 [next] As-Built column 8, row 1
 [next] Staff Note column 9, row 1
-[next] Permit #PRM-2026-0004
-[next] Address63200 Pay St
-[next] Applicant / ContractorAlex Applicant
-[next] Permit TypeType C9B8144E — Use C9B8144E
-[next] ScopeNot given
-[next] Issued2026-12-25
-[next] Pending InspectionsNone
-[next] As-Builtnot required
-[next] Staff NoteNone
 [next] Permit #PRM-2026-0002
-[next] Address81011 Pay St
+[next] Address32880 Pay St
 [next] Applicant / ContractorAlex Applicant
-[next] Permit TypeType 1BB21FAD — Use 1BB21FAD
+[next] Permit TypeType 74AF8C7A — Use 74AF8C7A
 [next] ScopeNot given
 [next] IssuedNot issued
 [next] Pending InspectionsNone
-[next] As-Builtnot required
+[next] As-BuiltNot Required
 [next] Staff NoteNone
 [next] Permit #PRM-2026-0001
-[next] Address85487 Pay St
+[next] Address98070 Pay St
 [next] Applicant / ContractorAlex Applicant
-[next] Permit TypeType A2AE55C8 — Use A2AE55C8
+[next] Permit TypeType 250CEE2B — Use 250CEE2B
 [next] ScopeA new porch. Built of cedar.
 [next] IssuedNot issued
 [next] Pending InspectionsNone
-[next] As-Builtnot required
+[next] As-BuiltNot Required
+[next] Staff NoteNone
+[next] Permit #PRM-2026-0004
+[next] Address98442 Pay St
+[next] Applicant / ContractorAlex Applicant
+[next] Permit TypeType 7027861C — Use 7027861C
+[next] ScopeNot given
+[next] Issued2026-12-29
+[next] Pending InspectionsNone
+[next] As-BuiltNot Required
 [next] Staff NoteNone
 [next] Permit #PRM-2026-0003
-[next] Address47380 Pay St
+[next] Address30017 Pay St
 [next] Applicant / ContractorAlex Applicant
-[next] Permit TypeType C065686E — Use C065686E
+[next] Permit TypeType 57BCA21F — Use 57BCA21F
 [next] ScopeNot given
 [next] IssuedNot issued
 [next] Pending InspectionsNone
-[next] As-Builtnot required
+[next] As-BuiltNot Required
 [next] Staff NoteNone
 [next] None column 9, row 5
 [out] Out of table
@@ -76,28 +75,28 @@
 --- table 1 ---
 [t] table
 [in] In table No selection. Permit number column 1, row 1
-[down] PRM-2026-0004
 [down] PRM-2026-0002
 [down] PRM-2026-0001
+[down] PRM-2026-0004
 [down] PRM-2026-0003
 [down] PRM-2026-0003 column 1, row 5
-[next] Address47380 Pay St
-[moveUp] PRM-2026-000185487 Pay St
-[moveUp] PRM-2026-000281011 Pay St
-[moveUp] PRM-2026-000463200 Pay St
+[next] Address30017 Pay St
+[moveUp] PRM-2026-000498442 Pay St
+[moveUp] PRM-2026-000198070 Pay St
+[moveUp] PRM-2026-000232880 Pay St
 [moveUp] Address
 [moveUp] Address column 2, row 1
 [next] Applicant slash Contractor column 3, row 1
-[down] PRM-2026-0004Alex Applicant
 [down] PRM-2026-0002Alex Applicant
 [down] PRM-2026-0001Alex Applicant
+[down] PRM-2026-0004Alex Applicant
 [down] PRM-2026-0003Alex Applicant
 [down] Alex Applicant column 3, row 5
-[prev] Address47380 Pay St
+[prev] Address30017 Pay St
 [prev] Permit #PRM-2026-0003
 [prev] Staff NoteNone
+[moveUp] PRM-2026-0001None
 [moveUp] PRM-2026-0002None
-[moveUp] PRM-2026-0004None
 [moveUp] Staff Note
 [moveUp] Staff Note column 9, row 1
 [out] Out of table

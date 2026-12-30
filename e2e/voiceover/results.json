@@ -1,9 +1,9 @@
 {
-  "tested": "2026-12-25T22:50:30Z",
+  "tested": "2026-12-30T05:45:26Z",
   "macOS": "26.6.2",
   "browser": "WebKit 27.2",
-  "commit": "d91f6c4c",
-  "appBuilt": "Fri, 25 Dec 2026 22:06:33 GMT",
+  "commit": "8861af2d",
+  "appBuilt": "Wed, 30 Dec 2026 04:34:24 GMT",
   "evidence": {
     "fault-voiceover-2.4.1_skip_link_that_goes_nowhere": {
       "criterion": "2.4.1",
@@ -337,8 +337,8 @@
       "problems": [],
       "waiting": []
     },
-    "voiceover-asking_for_an_accessible_version_the_request_number_while_its_window_is_still_open": {
-      "state": "asking for an accessible version: the request number, while its window is still open",
+    "voiceover-asking_for_an_accessible_version_every_field_a_missing_address_and_the_request_number": {
+      "state": "asking for an accessible version: every field, a missing address, and the request number",
       "criteria": [
         "4.1.2",
         "4.1.3"

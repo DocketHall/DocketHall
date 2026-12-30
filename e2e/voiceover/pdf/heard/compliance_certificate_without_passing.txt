@@ -8,7 +8,7 @@
 [next] 1 Town Sq · Oakridge, MN 55000 · 651-555-0100
 [next] heading level 1 Certificate of Compliance — RENTAL HOUSING
 [next] Certificate Number:
-[next] CMP-2026-0001
+[next] COC-2026-0001
 [next] The city issued this certificate although the property does not have a passing result from its latest inspection. It does not say that the property passed inspection or meets municipal ordinances.
 [next] Compliance Program Details table No selection.
 [in] In Compliance Program Details table No selection.column 1 of 2Program Type
@@ -16,7 +16,7 @@
 [next] column 1 of 2Property Address
 [next] column 2 of 21 Main St
 [next] column 1 of 2Parcel ID slash Units
-[next] column 2 of 2Not recorded slash 1 unit(s)
+[next] column 2 of 2Not recorded slash 1 unit
 [next] column 1 of 2Property Owner
 [next] column 2 of 2Kim Owner
 [next] column 1 of 2Local Agent
@@ -32,14 +32,14 @@
 [next] Active column 2, row 9
 [out] Out of Compliance Program Details table
 [next] heading level 2 Official Verification
-[next] Compliance Certificate CMP-2026-0001 — 1 Main St
+[next] Compliance Certificate COC-2026-0001 — 1 Main St
 [next] Authorized Official:
-[next] Verify: https://oakridge.example.gov/api/permits/public/verify?code=61fce1a2e503481ebc39fea157d7941f
+[next] Verify: https://oakridge.example.gov/api/permits/public/verify?code=34463dc64989428daf85115db3e86177
 [next] QR code to verify this certificate online image
 [next] To get this in another format, such as large print, contact Jo Lee, ADA Coordinator: 651-555-0101 or access@oakridge.example.gov.
 === title: window chooser ===
 [open] Preview compliance underscore certificate underscore without underscore passing.pdf – 1 page window document group has keyboard focus
-[windows] compliance underscore certificate underscore without underscore passing.pdf – 1 page window 1 window 1 system dialog
+[windows] compliance underscore certificate underscore without underscore passing.pdf – 1 page window 1 window
 === rotor lists ===
 [open] Preview compliance underscore certificate underscore without underscore passing.pdf – 1 page window document group has keyboard focus
 [h] heading level 1 Certificate of Compliance — RENTAL HOUSING
@@ -74,7 +74,7 @@
 [moveUp] Last InspectionNot yet inspected
 [moveUp] Local AgentNone listed
 [moveUp] Property OwnerKim Owner
-[moveUp] Parcel ID / UnitsNot recorded slash 1 unit(s)
+[moveUp] Parcel ID / UnitsNot recorded slash 1 unit
 [moveUp] Property Address1 Main St
 [moveUp] Program TypeRental Housing
 [moveUp] Rental Housing column 2, row 1
@@ -92,7 +92,7 @@
 [moveUp] Last InspectionNot yet inspected
 [moveUp] Local AgentNone listed
 [moveUp] Property OwnerKim Owner
-[moveUp] Parcel ID / UnitsNot recorded slash 1 unit(s)
+[moveUp] Parcel ID / UnitsNot recorded slash 1 unit
 [moveUp] Property Address1 Main St
 [moveUp] Program TypeRental Housing
 [moveUp] Rental Housing column 2, row 1

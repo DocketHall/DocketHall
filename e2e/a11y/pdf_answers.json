@@ -1,6 +1,6 @@
 {
  "answers": {
-  "5dca0355c4a39dcf": {
+  "1e6793108e8dd318": {
    "sample": "agenda_minutes.pdf",
    "judge": {
     "1.1.1": {
@@ -46,21 +46,6 @@
      "pass": true
     }
    },
-   "orientation": {
-    "1.3.4": {
-     "pass": true
-    }
-   },
-   "reflow": {
-    "1.4.10": {
-     "pass": true
-    }
-   },
-   "reflow_judge": {
-    "1.4.10": {
-     "pass": true
-    }
-   },
    "voiceover": {
     "1.3.1": {
      "pass": true
@@ -73,12 +58,27 @@
     }
    },
    "viewer_limits": {
-    "1.3.1": "Chrome does not say 'Attendance & Roll Call' is a heading and runs it into the text around it, says 'MEETING MINUTES (APPROVED)' and 'Exampleville — City Council' are headings, and gives 'Official Clerk Attestation' level 3 instead of 2; Preview and Safari say the headings as tagged.",
-    "1.3.2": "Chrome says the footer 'Page 1 of 1' before the QR code picture.",
-    "4.1.2": "Chrome makes a link of the plain web address, which is not a link in the file."
+    "1.3.1": "Chrome promotes the plain paragraphs 'MEETING MINUTES (APPROVED)' and 'Exampleville — City Council' to heading level 3, drops the heading role on 'Attendance & Roll Call' (merging it into the preceding paragraph text), and reports 'Official Clerk Attestation' as heading level 3 instead of level 2.",
+    "1.3.2": "Chrome reads the 'Page 1 of 1' footer before the QR code image; Preview and Safari show the filename instead of the document title in the window title.",
+    "4.1.2": "Chrome auto-links the plain-text URL 'https://oakridge.example.gov/agendas/7' even though the PDF has no link annotations."
+   },
+   "reflow_judge": {
+    "1.4.10": {
+     "pass": true
+    }
+   },
+   "orientation": {
+    "1.3.4": {
+     "pass": true
+    }
+   },
+   "reflow": {
+    "1.4.10": {
+     "pass": true
+    }
    }
   },
-  "c9f9d0dcde6e7c40": {
+  "7f19b3d17d736f5c": {
    "sample": "agenda_minutes_draft.pdf",
    "judge": {
     "1.1.1": {
@@ -124,21 +124,6 @@
      "pass": true
     }
    },
-   "orientation": {
-    "1.3.4": {
-     "pass": true
-    }
-   },
-   "reflow": {
-    "1.4.10": {
-     "pass": true
-    }
-   },
-   "reflow_judge": {
-    "1.4.10": {
-     "pass": true
-    }
-   },
    "voiceover": {
     "1.3.1": {
      "pass": true
@@ -149,9 +134,27 @@
     "4.1.2": {
      "pass": true
     }
+   },
+   "viewer_limits": {
+    "1.3.1": "Preview shows the filename instead of the PDF title in the window list."
+   },
+   "reflow_judge": {
+    "1.4.10": {
+     "pass": true
+    }
+   },
+   "orientation": {
+    "1.3.4": {
+     "pass": true
+    }
+   },
+   "reflow": {
+    "1.4.10": {
+     "pass": true
+    }
    }
   },
-  "0d5abc26e107a4b5": {
+  "b28c1cafad7b84d7": {
    "sample": "agenda_packet.pdf",
    "judge": {
     "1.1.1": {
@@ -197,21 +200,6 @@
      "pass": true
     }
    },
-   "orientation": {
-    "1.3.4": {
-     "pass": true
-    }
-   },
-   "reflow": {
-    "1.4.10": {
-     "pass": true
-    }
-   },
-   "reflow_judge": {
-    "1.4.10": {
-     "pass": true
-    }
-   },
    "voiceover": {
     "1.3.1": {
      "pass": true
@@ -224,12 +212,27 @@
     }
    },
    "viewer_limits": {
-    "1.3.1": "Chrome says page footers, body text, source lines, table captions and links are headings, gives many real headings the wrong level, drops the lists on page 4 and does not join column or row headers to cells.",
-    "1.3.2": "Chrome says the page 4 bullet after the list text it belongs to, joins that list to the paragraph before it, and says the page 5 footer before the picture; Safari's read-through did not go into the (a)/(b) list on page 4.",
-    "4.1.2": "Chrome also says the page 3 link is a heading and makes its own link from the plain-text web address below it."
+    "1.3.1": "Preview's Table menu uses 0-indexed page numbers ('on page 3', 'on page 5', 'on page 6') and lists only one entry for the two tables on page 6.",
+    "1.3.2": "Preview displays the filename instead of the document title in the window title.",
+    "4.1.2": "Chrome auto-linkifies the plain-text URL on page 3 (https://oakridge.example.gov/api/agendas/public/7/documents/1/file) and lists it as a heading level 3 link in the Links menu; Safari has no Links rotor menu."
+   },
+   "reflow_judge": {
+    "1.4.10": {
+     "pass": true
+    }
+   },
+   "orientation": {
+    "1.3.4": {
+     "pass": true
+    }
+   },
+   "reflow": {
+    "1.4.10": {
+     "pass": true
+    }
    }
   },
-  "edb8af1ee646a919": {
+  "09ea348371b1cfc3": {
    "sample": "agenda_packet_revised_with_logo.pdf",
    "judge": {
     "1.1.1": {
@@ -275,21 +278,6 @@
      "pass": true
     }
    },
-   "orientation": {
-    "1.3.4": {
-     "pass": true
-    }
-   },
-   "reflow": {
-    "1.4.10": {
-     "pass": true
-    }
-   },
-   "reflow_judge": {
-    "1.4.10": {
-     "pass": true
-    }
-   },
    "voiceover": {
     "1.3.1": {
      "pass": true
@@ -300,9 +288,24 @@
     "4.1.2": {
      "pass": true
     }
+   },
+   "reflow_judge": {
+    "1.4.10": {
+     "pass": true
+    }
+   },
+   "orientation": {
+    "1.3.4": {
+     "pass": true
+    }
+   },
+   "reflow": {
+    "1.4.10": {
+     "pass": true
+    }
    }
   },
-  "ca9487fd0da114c4": {
+  "1ca830ba996f6ad9": {
    "sample": "agenda_summary.pdf",
    "judge": {
     "1.1.1": {
@@ -348,21 +351,6 @@
      "pass": true
     }
    },
-   "orientation": {
-    "1.3.4": {
-     "pass": true
-    }
-   },
-   "reflow": {
-    "1.4.10": {
-     "pass": true
-    }
-   },
-   "reflow_judge": {
-    "1.4.10": {
-     "pass": true
-    }
-   },
    "voiceover": {
     "1.3.1": {
      "pass": true
@@ -375,8 +363,23 @@
     }
    },
    "viewer_limits": {
-    "1.3.1": "Chrome says the plain lines 'Exampleville — City Council' and 'Lake Street variance.' are headings and does not say the attachment list as a list; Preview reads these right.",
-    "1.3.2": "Chrome runs the seven attachments together and says all the bullets after them; Safari's read-through never got from the toolbar into the page."
+    "1.3.1": "Chrome wrongly announces paragraphs 'Exampleville — City Council' as heading level 3 and 'Lake Street variance.' as heading level 4 (omitting the first from the Headings rotor) and flattens the 7-item bulleted list instead of exposing list structure; Safari lacks heading/link rotor lists for PDFs; Preview shows the filename instead of the PDF title in the window list.",
+    "1.3.2": "Chrome reads all 7 list bullets together ('bullet bullet ...') as a separate item after all 7 list item labels."
+   },
+   "reflow_judge": {
+    "1.4.10": {
+     "pass": true
+    }
+   },
+   "orientation": {
+    "1.3.4": {
+     "pass": true
+    }
+   },
+   "reflow": {
+    "1.4.10": {
+     "pass": true
+    }
    }
   },
   "dfe7a7d8fb520f5f": {
@@ -425,16 +428,6 @@
      "pass": true
     }
    },
-   "orientation": {
-    "1.3.4": {
-     "pass": true
-    }
-   },
-   "reflow": {
-    "1.4.10": {
-     "pass": true
-    }
-   },
    "reflow_judge": {
     "1.4.10": {
      "pass": true
@@ -448,6 +441,16 @@
      "pass": true
     },
     "4.1.2": {
+     "pass": true
+    }
+   },
+   "orientation": {
+    "1.3.4": {
+     "pass": true
+    }
+   },
+   "reflow": {
+    "1.4.10": {
      "pass": true
     }
    }
@@ -498,16 +501,6 @@
      "pass": true
     }
    },
-   "orientation": {
-    "1.3.4": {
-     "pass": true
-    }
-   },
-   "reflow": {
-    "1.4.10": {
-     "pass": true
-    }
-   },
    "reflow_judge": {
     "1.4.10": {
      "pass": true
@@ -523,9 +516,19 @@
     "4.1.2": {
      "pass": true
     }
+   },
+   "orientation": {
+    "1.3.4": {
+     "pass": true
+    }
+   },
+   "reflow": {
+    "1.4.10": {
+     "pass": true
+    }
    }
   },
-  "ce8e73ae0c9981c2": {
+  "749fa07ce5d8f854": {
    "sample": "attachment_docx_not_shown.pdf",
    "judge": {
     "1.1.1": {
@@ -571,21 +574,6 @@
      "pass": true
     }
    },
-   "orientation": {
-    "1.3.4": {
-     "pass": true
-    }
-   },
-   "reflow": {
-    "1.4.10": {
-     "pass": true
-    }
-   },
-   "reflow_judge": {
-    "1.4.10": {
-     "pass": true
-    }
-   },
    "voiceover": {
     "1.3.1": {
      "pass": true
@@ -597,8 +585,20 @@
      "pass": true
     }
    },
-   "viewer_limits": {
-    "1.3.2": "Preview splits the chart description into two items at the line break, still in order."
+   "reflow_judge": {
+    "1.4.10": {
+     "pass": true
+    }
+   },
+   "orientation": {
+    "1.3.4": {
+     "pass": true
+    }
+   },
+   "reflow": {
+    "1.4.10": {
+     "pass": true
+    }
    }
   },
   "fc0178a53d561cb4": {
@@ -647,16 +647,6 @@
      "pass": true
     }
    },
-   "orientation": {
-    "1.3.4": {
-     "pass": true
-    }
-   },
-   "reflow": {
-    "1.4.10": {
-     "pass": true
-    }
-   },
    "reflow_judge": {
     "1.4.10": {
      "pass": true
@@ -670,6 +660,16 @@
      "pass": true
     },
     "4.1.2": {
+     "pass": true
+    }
+   },
+   "orientation": {
+    "1.3.4": {
+     "pass": true
+    }
+   },
+   "reflow": {
+    "1.4.10": {
      "pass": true
     }
    }
@@ -720,16 +720,6 @@
      "pass": true
     }
    },
-   "orientation": {
-    "1.3.4": {
-     "pass": true
-    }
-   },
-   "reflow": {
-    "1.4.10": {
-     "pass": true
-    }
-   },
    "reflow_judge": {
     "1.4.10": {
      "pass": true
@@ -743,6 +733,16 @@
      "pass": true
     },
     "4.1.2": {
+     "pass": true
+    }
+   },
+   "orientation": {
+    "1.3.4": {
+     "pass": true
+    }
+   },
+   "reflow": {
+    "1.4.10": {
      "pass": true
     }
    }
@@ -793,16 +793,6 @@
      "pass": true
     }
    },
-   "orientation": {
-    "1.3.4": {
-     "pass": true
-    }
-   },
-   "reflow": {
-    "1.4.10": {
-     "pass": true
-    }
-   },
    "reflow_judge": {
     "1.4.10": {
      "pass": true
@@ -816,6 +806,16 @@
      "pass": true
     },
     "4.1.2": {
+     "pass": true
+    }
+   },
+   "orientation": {
+    "1.3.4": {
+     "pass": true
+    }
+   },
+   "reflow": {
+    "1.4.10": {
      "pass": true
     }
    }
@@ -866,16 +866,6 @@
      "pass": true
     }
    },
-   "orientation": {
-    "1.3.4": {
-     "pass": true
-    }
-   },
-   "reflow": {
-    "1.4.10": {
-     "pass": true
-    }
-   },
    "reflow_judge": {
     "1.4.10": {
      "pass": true
@@ -889,6 +879,16 @@
      "pass": true
     },
     "4.1.2": {
+     "pass": true
+    }
+   },
+   "orientation": {
+    "1.3.4": {
+     "pass": true
+    }
+   },
+   "reflow": {
+    "1.4.10": {
      "pass": true
     }
    }
@@ -939,16 +939,6 @@
      "pass": true
     }
    },
-   "orientation": {
-    "1.3.4": {
-     "pass": true
-    }
-   },
-   "reflow": {
-    "1.4.10": {
-     "pass": true
-    }
-   },
    "reflow_judge": {
     "1.4.10": {
      "pass": true
@@ -962,6 +952,16 @@
      "pass": true
     },
     "4.1.2": {
+     "pass": true
+    }
+   },
+   "orientation": {
+    "1.3.4": {
+     "pass": true
+    }
+   },
+   "reflow": {
+    "1.4.10": {
      "pass": true
     }
    }
@@ -1012,16 +1012,6 @@
      "pass": true
     }
    },
-   "orientation": {
-    "1.3.4": {
-     "pass": true
-    }
-   },
-   "reflow": {
-    "1.4.10": {
-     "pass": true
-    }
-   },
    "reflow_judge": {
     "1.4.10": {
      "pass": true
@@ -1040,9 +1030,19 @@
    },
    "viewer_limits": {
     "1.3.1": "Preview's next-table key did not reach the second table, though the read-through says it with its column headers."
+   },
+   "orientation": {
+    "1.3.4": {
+     "pass": true
+    }
+   },
+   "reflow": {
+    "1.4.10": {
+     "pass": true
+    }
    }
   },
-  "195a932f6da92a32": {
+  "6d423b35b51f73da": {
    "sample": "certificate_of_occupancy.pdf",
    "judge": {
     "1.1.1": {
@@ -1088,21 +1088,6 @@
      "pass": true
     }
    },
-   "orientation": {
-    "1.3.4": {
-     "pass": true
-    }
-   },
-   "reflow": {
-    "1.4.10": {
-     "pass": true
-    }
-   },
-   "reflow_judge": {
-    "1.4.10": {
-     "pass": true
-    }
-   },
    "voiceover": {
     "1.3.1": {
      "pass": true
@@ -1115,12 +1100,27 @@
     }
    },
    "viewer_limits": {
-    "1.3.1": "Chrome says the letterhead 'City of Oakridge' is a heading, gives the H1 as level 2 and the H2 as level 3, and does not join column or row headers to cells; Safari's read-through and table moves never got into the page, though its Item Chooser lists both headings at the right levels.",
-    "1.3.2": "Safari's read-through stayed in the toolbar and never reached the page; Chrome runs separate paragraphs and the table caption together as one item.",
-    "4.1.2": "Chrome makes its own link from the plain-text email address; the file has no links."
+    "1.3.1": "Chrome promotes 'City of Oakridge' to heading level 3, shifts 'Certificate of Occupancy & Completion' from level 1 to level 2 and 'Completed & Passed Inspections' from level 2 to level 3, and does not announce column or row headers while moving through data cells in either table; Preview's Table menu reports 0-indexed 'on page 0'.",
+    "1.3.2": "Preview and Safari show the filename instead of the document title in the window title.",
+    "4.1.2": "Chrome auto-links the plain-text email 'access@oakridge.example.gov' even though the PDF has no link annotations."
+   },
+   "reflow_judge": {
+    "1.4.10": {
+     "pass": true
+    }
+   },
+   "orientation": {
+    "1.3.4": {
+     "pass": true
+    }
+   },
+   "reflow": {
+    "1.4.10": {
+     "pass": true
+    }
    }
   },
-  "ae9595e53a6fb3d9": {
+  "28efa9f9702cc753": {
    "sample": "certificate_of_occupancy_without_passing.pdf",
    "judge": {
     "1.1.1": {
@@ -1166,21 +1166,6 @@
      "pass": true
     }
    },
-   "orientation": {
-    "1.3.4": {
-     "pass": true
-    }
-   },
-   "reflow": {
-    "1.4.10": {
-     "pass": true
-    }
-   },
-   "reflow_judge": {
-    "1.4.10": {
-     "pass": true
-    }
-   },
    "voiceover": {
     "1.3.1": {
      "pass": true
@@ -1191,9 +1176,24 @@
     "4.1.2": {
      "pass": true
     }
+   },
+   "reflow_judge": {
+    "1.4.10": {
+     "pass": true
+    }
+   },
+   "orientation": {
+    "1.3.4": {
+     "pass": true
+    }
+   },
+   "reflow": {
+    "1.4.10": {
+     "pass": true
+    }
    }
   },
-  "92968500b021f03b": {
+  "4381b702fac71b33": {
    "sample": "citation_bill_receipt.pdf",
    "judge": {
     "1.1.1": {
@@ -1239,21 +1239,6 @@
      "pass": true
     }
    },
-   "orientation": {
-    "1.3.4": {
-     "pass": true
-    }
-   },
-   "reflow": {
-    "1.4.10": {
-     "pass": true
-    }
-   },
-   "reflow_judge": {
-    "1.4.10": {
-     "pass": true
-    }
-   },
    "voiceover": {
     "1.3.1": {
      "pass": true
@@ -1262,6 +1247,24 @@
      "pass": true
     },
     "4.1.2": {
+     "pass": true
+    }
+   },
+   "viewer_limits": {
+    "1.3.1": "Preview lists tables as 'on page 0' in the Table rotor menu, gives no accessible name to the second ('Itemized Charges') table, and shows the filename instead of the PDF title in the window list."
+   },
+   "reflow_judge": {
+    "1.4.10": {
+     "pass": true
+    }
+   },
+   "orientation": {
+    "1.3.4": {
+     "pass": true
+    }
+   },
+   "reflow": {
+    "1.4.10": {
      "pass": true
     }
    }
@@ -1312,16 +1315,6 @@
      "pass": true
     }
    },
-   "orientation": {
-    "1.3.4": {
-     "pass": true
-    }
-   },
-   "reflow": {
-    "1.4.10": {
-     "pass": true
-    }
-   },
    "reflow_judge": {
     "1.4.10": {
      "pass": true
@@ -1342,6 +1335,16 @@
     "1.3.1": "Chrome gives headings the wrong levels, runs the headings 'Sec. 101.1.1 — Limits' and 'Sec. 102 — Floodplain' into plain text, flattens the nested list, and does not say column headers with the cells; Preview reads all of these right.",
     "1.3.2": "Safari's read-through and table moves never got from the toolbar into the page, though its Item Chooser lists the headings and links.",
     "4.1.2": "Chrome also makes a link of the plain web address on page 2, which is not a link in the file."
+   },
+   "orientation": {
+    "1.3.4": {
+     "pass": true
+    }
+   },
+   "reflow": {
+    "1.4.10": {
+     "pass": true
+    }
    }
   },
   "bfaec5289ca44196": {
@@ -1421,7 +1424,7 @@
     }
    }
   },
-  "478aaccd789f10bf": {
+  "3596b89cba7d3768": {
    "sample": "compliance_certificate.pdf",
    "judge": {
     "1.1.1": {
@@ -1467,21 +1470,6 @@
      "pass": true
     }
    },
-   "orientation": {
-    "1.3.4": {
-     "pass": true
-    }
-   },
-   "reflow": {
-    "1.4.10": {
-     "pass": true
-    }
-   },
-   "reflow_judge": {
-    "1.4.10": {
-     "pass": true
-    }
-   },
    "voiceover": {
     "1.3.1": {
      "pass": true
@@ -1494,12 +1482,27 @@
     }
    },
    "viewer_limits": {
-    "1.3.1": "Chrome says the city name and address lines are headings and says 'Official Verification' at level 3 instead of 2; Preview and Safari read these right.",
-    "1.3.2": "Chrome says the page footer before the QR code picture.",
-    "4.1.2": "Chrome makes a link of the plain verification web address, which is not a link in the file."
+    "1.3.1": "Chrome invents headings for City of Oakridge (level 2) and the address line (level 3), demotes Official Verification (H2) to level 3, drops the Compliance Program Details caption onto the preceding line, wraps table navigation across columns with down-arrow, and reads Page 1 of 1; Safari uses the filename as the window title and has no heading/link/table rotor menus.",
+    "1.3.2": "Chrome inserts Page 1 of 1 between the Verify URL and the QR code image.",
+    "4.1.2": "Chrome auto-linkifies the plain-text Verify URL (https://city.example.gov/api/permits/public/verify?code=sample) and adds it to the Links menu."
+   },
+   "reflow_judge": {
+    "1.4.10": {
+     "pass": true
+    }
+   },
+   "orientation": {
+    "1.3.4": {
+     "pass": true
+    }
+   },
+   "reflow": {
+    "1.4.10": {
+     "pass": true
+    }
    }
   },
-  "9c99a365cf63d0f3": {
+  "a1fdddf92b7ca49f": {
    "sample": "compliance_certificate_without_passing.pdf",
    "judge": {
     "1.1.1": {
@@ -1545,21 +1548,6 @@
      "pass": true
     }
    },
-   "orientation": {
-    "1.3.4": {
-     "pass": true
-    }
-   },
-   "reflow": {
-    "1.4.10": {
-     "pass": true
-    }
-   },
-   "reflow_judge": {
-    "1.4.10": {
-     "pass": true
-    }
-   },
    "voiceover": {
     "1.3.1": {
      "pass": true
@@ -1570,9 +1558,28 @@
     "4.1.2": {
      "pass": true
     }
+   },
+   "viewer_limits": {
+    "1.3.1": "Preview's Table menu reports 0-indexed 'on page 0'.",
+    "1.3.2": "Preview displays the filename instead of the document title in the window title."
+   },
+   "reflow_judge": {
+    "1.4.10": {
+     "pass": true
+    }
+   },
+   "orientation": {
+    "1.3.4": {
+     "pass": true
+    }
+   },
+   "reflow": {
+    "1.4.10": {
+     "pass": true
+    }
    }
   },
-  "c2f0d6d31c5f2e1f": {
+  "60e506013351778b": {
    "sample": "form_submission.pdf",
    "judge": {
     "1.1.1": {
@@ -1630,7 +1637,7 @@
     }
    },
    "viewer_limits": {
-    "1.3.1": "Preview's next-table key did not reach the second table, though the read-through did."
+    "1.3.1": "Preview's next-table command skips the second ('Submitted Responses') table (though the read-through visits it with names next to values), lists tables as 'on page 0' in the rotor, gives no accessible name to the second table, and shows the filename instead of the PDF title in the window list."
    },
    "reflow_judge": {
     "1.4.10": {
@@ -1648,7 +1655,7 @@
     }
    }
   },
-  "abee3defa731560a": {
+  "e1b364aaefd0e9a9": {
    "sample": "hearing_letters.pdf",
    "judge": {
     "1.1.1": {
@@ -1705,6 +1712,9 @@
      "pass": true
     }
    },
+   "viewer_limits": {
+    "1.3.1": "Preview lists the page 3 table as 'on page 2' (0-indexed) in the Table rotor menu, gives it no accessible name, and shows the filename instead of the PDF title in the window list."
+   },
    "reflow_judge": {
     "1.4.10": {
      "pass": true
@@ -1721,7 +1731,7 @@
     }
    }
   },
-  "4254723c02025bec": {
+  "d73120ede5a8329f": {
    "sample": "memo.pdf",
    "judge": {
     "1.1.1": {
@@ -1794,7 +1804,7 @@
     }
    }
   },
-  "7c2ae02c4556fcd2": {
+  "f5fb7b82d6945138": {
    "sample": "ordinance.pdf",
    "judge": {
     "1.1.1": {
@@ -1840,6 +1850,20 @@
      "pass": true
     }
    },
+   "voiceover": {
+    "1.3.1": {
+     "pass": true
+    },
+    "1.3.2": {
+     "pass": true
+    },
+    "4.1.2": {
+     "pass": true
+    }
+   },
+   "viewer_limits": {
+    "1.3.1": "Preview does not mention the signature line form tags after 'Mayor:' and 'City Clerk:'."
+   },
    "orientation": {
     "1.3.4": {
      "pass": true
@@ -1854,20 +1878,9 @@
     "1.4.10": {
      "pass": true
     }
-   },
-   "voiceover": {
-    "1.3.1": {
-     "pass": true
-    },
-    "1.3.2": {
-     "pass": true
-    },
-    "4.1.2": {
-     "pass": true
-    }
    }
   },
-  "01d1ae3958827012": {
+  "de454931c60bef92": {
    "sample": "permit_fee_statement.pdf",
    "judge": {
     "1.1.1": {
@@ -1924,6 +1937,9 @@
      "pass": true
     }
    },
+   "viewer_limits": {
+    "1.3.1": "Preview lists tables as 'on page 0' in the Table rotor menu, gives no accessible name to the second (Summary) table, and shows the filename instead of the PDF title in the window list."
+   },
    "reflow_judge": {
     "1.4.10": {
      "pass": true
@@ -1940,7 +1956,7 @@
     }
    }
   },
-  "8fb82ccdf5361285": {
+  "1121bef915cfccf6": {
    "sample": "permit_receipt.pdf",
    "judge": {
     "1.1.1": {
@@ -1998,7 +2014,8 @@
     }
    },
    "viewer_limits": {
-    "1.3.1": "Chrome says the city name and address are headings. Chrome does not say the column or row header with a cell when moving through tables, only its position."
+    "1.3.1": "Chrome invents headings for City of Oakridge (level 2) and the address line (level 3), does not announce column headers with data cells in Itemized Fee & Escrow Ledger, drops the Permit Details caption onto the preceding line, wraps table navigation across columns with down-arrow, and reads Page 1 of 1; Safari uses the filename as the window title and has no heading/link/table rotor menus.",
+    "1.3.2": "Chrome merges the Permit Details caption onto the preceding Permit Number line and reads Page 1 of 1."
    },
    "reflow_judge": {
     "1.4.10": {
@@ -2016,7 +2033,7 @@
     }
    }
   },
-  "baeb11e118f97001": {
+  "39b55b9038e8747a": {
    "sample": "permit_summary.pdf",
    "judge": {
     "1.1.1": {
@@ -2062,21 +2079,6 @@
      "pass": true
     }
    },
-   "orientation": {
-    "1.3.4": {
-     "pass": true
-    }
-   },
-   "reflow": {
-    "1.4.10": {
-     "pass": true
-    }
-   },
-   "reflow_judge": {
-    "1.4.10": {
-     "pass": true
-    }
-   },
    "voiceover": {
     "1.3.1": {
      "pass": true
@@ -2089,12 +2091,27 @@
     }
    },
    "viewer_limits": {
-    "1.3.1": "Chrome says the city name and address lines are headings, says 'Official Verification' at level 3 instead of 2, and does not say the two lists as lists; Preview and Safari read these right.",
-    "1.3.2": "Chrome says each bullet after its text and says the page footer before the QR code picture.",
-    "4.1.2": "Chrome makes a link of the plain verification web address, which is not a link in the file."
+    "1.3.1": "Chrome promotes letterhead paragraphs 'City of Oakridge' and its address to heading levels 2 and 3, reports 'Official Verification' as heading level 3 instead of level 2, announces list bullets after item text, and does not announce row headers while moving down column 2 of the Permit Summary table; Preview's Table menu reports 0-indexed 'on page 0'.",
+    "1.3.2": "Chrome reads the 'Page 1 of 1' footer before the QR code image; Preview and Safari show the filename instead of the document title in the window title.",
+    "4.1.2": "Chrome auto-links the plain-text verification URL even though the PDF has no link annotations."
+   },
+   "reflow_judge": {
+    "1.4.10": {
+     "pass": true
+    }
+   },
+   "orientation": {
+    "1.3.4": {
+     "pass": true
+    }
+   },
+   "reflow": {
+    "1.4.10": {
+     "pass": true
+    }
    }
   },
-  "076a8606a3d8d432": {
+  "a469cfbf515baf84": {
    "sample": "proclamation.pdf",
    "judge": {
     "1.1.1": {
@@ -2140,21 +2157,6 @@
      "pass": true
     }
    },
-   "orientation": {
-    "1.3.4": {
-     "pass": true
-    }
-   },
-   "reflow": {
-    "1.4.10": {
-     "pass": true
-    }
-   },
-   "reflow_judge": {
-    "1.4.10": {
-     "pass": true
-    }
-   },
    "voiceover": {
     "1.3.1": {
      "pass": true
@@ -2165,9 +2167,27 @@
     "4.1.2": {
      "pass": true
     }
+   },
+   "viewer_limits": {
+    "1.3.1": "Preview shows the filename instead of the PDF title in the window list."
+   },
+   "reflow_judge": {
+    "1.4.10": {
+     "pass": true
+    }
+   },
+   "orientation": {
+    "1.3.4": {
+     "pass": true
+    }
+   },
+   "reflow": {
+    "1.4.10": {
+     "pass": true
+    }
    }
   },
-  "601bee9d37daddb8": {
+  "3ceee3a46ef40a29": {
    "sample": "report_assessor.pdf",
    "judge": {
     "1.1.1": {
@@ -2286,16 +2306,6 @@
      "pass": true
     }
    },
-   "orientation": {
-    "1.3.4": {
-     "pass": true
-    }
-   },
-   "reflow": {
-    "1.4.10": {
-     "pass": true
-    }
-   },
    "reflow_judge": {
     "1.4.10": {
      "pass": true
@@ -2311,9 +2321,19 @@
     "4.1.2": {
      "pass": true
     }
+   },
+   "orientation": {
+    "1.3.4": {
+     "pass": true
+    }
+   },
+   "reflow": {
+    "1.4.10": {
+     "pass": true
+    }
    }
   },
-  "710a421bb9edc7b5": {
+  "90737f3451d1ad10": {
    "sample": "report_inspector.pdf",
    "judge": {
     "1.1.1": {
@@ -2370,6 +2390,10 @@
      "pass": true
     }
    },
+   "viewer_limits": {
+    "1.3.1": "Preview's Table menu reports 0-indexed 'on page 0'.",
+    "1.3.2": "Preview displays the filename instead of the document title in the window title."
+   },
    "reflow_judge": {
     "1.4.10": {
      "pass": true
@@ -2386,7 +2410,7 @@
     }
    }
   },
-  "986e4bccbb9e82b1": {
+  "358a3c736e31e190": {
    "sample": "resolution.pdf",
    "judge": {
     "1.1.1": {
@@ -2432,6 +2456,21 @@
      "pass": true
     }
    },
+   "voiceover": {
+    "1.3.1": {
+     "pass": true
+    },
+    "1.3.2": {
+     "pass": true
+    },
+    "4.1.2": {
+     "pass": true
+    }
+   },
+   "viewer_limits": {
+    "1.3.1": "Chrome announces the H1 'SNOW REMOVAL CONTRACT' as heading level 3 with 'RESOLUTION NO. 2027-01' merged into it and groups separate paragraphs and signature lines together; Safari could not enter page 1 and showed only Window Spots in its rotor; Preview and Safari show the filename instead of the document title in the window title.",
+    "1.3.2": "Safari could not enter page 1 during read-through ('page 1 was not found') and read only browser toolbar controls."
+   },
    "orientation": {
     "1.3.4": {
      "pass": true
@@ -2446,21 +2485,6 @@
     "1.4.10": {
      "pass": true
     }
-   },
-   "voiceover": {
-    "1.3.1": {
-     "pass": true
-    },
-    "1.3.2": {
-     "pass": true
-    },
-    "4.1.2": {
-     "pass": true
-    }
-   },
-   "viewer_limits": {
-    "1.3.1": "Chrome says 'CITY OF OAKRIDGE', the meeting date and the signature labels are headings, and splits the one level 1 heading into a level 2 and a level 3; Preview says it right.",
-    "1.3.2": "In Safari the recording stayed in the toolbar and never reached the page, so there is no Safari read-through; Chrome joins the two signature labels as 'Mayor Attest: City Clerk'."
    }
   },
   "b45f9594f6d9a9fa": {
@@ -2509,16 +2533,6 @@
      "pass": true
     }
    },
-   "orientation": {
-    "1.3.4": {
-     "pass": true
-    }
-   },
-   "reflow": {
-    "1.4.10": {
-     "pass": true
-    }
-   },
    "reflow_judge": {
     "1.4.10": {
      "pass": true
@@ -2532,6 +2546,16 @@
      "pass": true
     },
     "4.1.2": {
+     "pass": true
+    }
+   },
+   "orientation": {
+    "1.3.4": {
+     "pass": true
+    }
+   },
+   "reflow": {
+    "1.4.10": {
      "pass": true
     }
    }
@@ -2655,16 +2679,6 @@
      "pass": true
     }
    },
-   "orientation": {
-    "1.3.4": {
-     "pass": true
-    }
-   },
-   "reflow": {
-    "1.4.10": {
-     "pass": true
-    }
-   },
    "reflow_judge": {
     "1.4.10": {
      "pass": true
@@ -2685,9 +2699,19 @@
     "1.3.1": "Chrome says 'Municipal Utility Billing' and 'Customer:' are headings, gives the H1 as level 3 and the remittance stub H2 as level 3, and does not join column or row headers to cells; Safari's read-through and table moves never got into the page, though its Item Chooser lists the headings at the right levels.",
     "1.3.2": "Safari's read-through stayed in the toolbar and never reached the page.",
     "4.1.2": "Chrome makes its own link from the plain-text email address; the file has no links."
+   },
+   "orientation": {
+    "1.3.4": {
+     "pass": true
+    }
+   },
+   "reflow": {
+    "1.4.10": {
+     "pass": true
+    }
    }
   },
-  "8b208fd105c6a237": {
+  "39dbde99b965ad8c": {
    "sample": "utility_statement.pdf",
    "judge": {
     "1.1.1": {
@@ -2733,21 +2757,6 @@
      "pass": true
     }
    },
-   "orientation": {
-    "1.3.4": {
-     "pass": true
-    }
-   },
-   "reflow": {
-    "1.4.10": {
-     "pass": true
-    }
-   },
-   "reflow_judge": {
-    "1.4.10": {
-     "pass": true
-    }
-   },
    "voiceover": {
     "1.3.1": {
      "pass": true
@@ -2760,8 +2769,22 @@
     }
    },
    "viewer_limits": {
-    "1.3.1": "Chrome does not say the column or row headers with the table cells, says 'City Utilities' is a heading, and gives 'Utility Statement' level 3 instead of 1 and the remittance stub heading level 3 instead of 2; Preview and Safari say them right.",
-    "1.3.2": "In Chrome, moving down past the last row of a column goes to the top of the next column instead of stopping."
+    "1.3.1": "Chrome invents a heading level 2 for City Utilities, demotes Utility Statement (H1) and Payment Remittance Stub (H2) to level 3, does not announce column headers with data cells in Account Balance Summary or Current Charges, wraps table navigation across columns with down-arrow, and reads Page 1 of 1; Safari uses the filename as the window title and has no heading/link/table rotor menus."
+   },
+   "reflow_judge": {
+    "1.4.10": {
+     "pass": true
+    }
+   },
+   "orientation": {
+    "1.3.4": {
+     "pass": true
+    }
+   },
+   "reflow": {
+    "1.4.10": {
+     "pass": true
+    }
    }
   },
   "5728512053a10cf2": {
@@ -2810,16 +2833,6 @@
      "pass": true
     }
    },
-   "orientation": {
-    "1.3.4": {
-     "pass": true
-    }
-   },
-   "reflow": {
-    "1.4.10": {
-     "pass": true
-    }
-   },
    "reflow_judge": {
     "1.4.10": {
      "pass": true
@@ -2835,9 +2848,19 @@
     "4.1.2": {
      "pass": true
     }
+   },
+   "orientation": {
+    "1.3.4": {
+     "pass": true
+    }
+   },
+   "reflow": {
+    "1.4.10": {
+     "pass": true
+    }
    }
   },
-  "bb53bc61c36fe858": {
+  "b9ae58ec5b7379d5": {
    "sample": "violation_notice.pdf",
    "judge": {
     "1.1.1": {
@@ -2910,7 +2933,7 @@
     }
    }
   },
-  "f2247f34a124d033": {
+  "4c940e2f1a1293c5": {
    "sample": "violation_notice_with_citation.pdf",
    "judge": {
     "1.1.1": {
@@ -2967,6 +2990,10 @@
      "pass": true
     }
    },
+   "viewer_limits": {
+    "1.3.1": "Preview's Table menu reports 0-indexed 'on page 0'.",
+    "1.3.2": "Preview displays the filename instead of the document title in the window title."
+   },
    "reflow_judge": {
     "1.4.10": {
      "pass": true
@@ -2986,8 +3013,8 @@
  },
  "rounds": {
   "judge": {
-   "judge": "Claude Opus 5.6",
-   "date": "2026-12-25",
+   "judge": "Claude Opus 5.6 and Gemini",
+   "date": "2026-12-29",
    "exam": [
     {
      "batch": "batch1",
@@ -3744,12 +3771,390 @@
      "good": 1,
      "good_refused": [],
      "counts": true
+    },
+    {
+     "batch": "2026-12-29 batch1",
+     "criterion": "1.1.1",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-29 batch1",
+     "criterion": "1.3.1",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-29 batch1",
+     "criterion": "1.3.2",
+     "faulty": 2,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-29 batch1",
+     "criterion": "1.3.3",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-29 batch1",
+     "criterion": "1.4.1",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-29 batch1",
+     "criterion": "1.4.4",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-29 batch1",
+     "criterion": "1.4.5",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-29 batch1",
+     "criterion": "1.4.11",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-29 batch1",
+     "criterion": "2.4.2",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-29 batch1",
+     "criterion": "2.4.4",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-29 batch1",
+     "criterion": "2.4.6",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-29 batch1",
+     "criterion": "2.5.8",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-29 batch1",
+     "criterion": "3.1.1",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-29 batch1",
+     "criterion": "3.1.2",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-29 batch2",
+     "criterion": "1.1.1",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-29 batch2",
+     "criterion": "1.3.1",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-29 batch2",
+     "criterion": "1.3.2",
+     "faulty": 2,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-29 batch2",
+     "criterion": "1.3.3",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-29 batch2",
+     "criterion": "1.4.1",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-29 batch2",
+     "criterion": "1.4.4",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-29 batch2",
+     "criterion": "1.4.5",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-29 batch2",
+     "criterion": "1.4.11",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-29 batch2",
+     "criterion": "2.4.2",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-29 batch2",
+     "criterion": "2.4.4",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-29 batch2",
+     "criterion": "2.4.6",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-29 batch2",
+     "criterion": "2.5.8",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-29 batch2",
+     "criterion": "3.1.1",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-29 batch2",
+     "criterion": "3.1.2",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-29 batch1",
+     "criterion": "1.1.1",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-29 batch1",
+     "criterion": "1.3.1",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-29 batch1",
+     "criterion": "1.3.2",
+     "faulty": 2,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-29 batch1",
+     "criterion": "1.3.3",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-29 batch1",
+     "criterion": "1.4.1",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-29 batch1",
+     "criterion": "1.4.4",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-29 batch1",
+     "criterion": "1.4.5",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-29 batch1",
+     "criterion": "1.4.11",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-29 batch1",
+     "criterion": "2.4.2",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-29 batch1",
+     "criterion": "2.4.4",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-29 batch1",
+     "criterion": "2.4.6",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-29 batch1",
+     "criterion": "2.5.8",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-29 batch1",
+     "criterion": "3.1.1",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-29 batch1",
+     "criterion": "3.1.2",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
     }
    ]
   },
   "voiceover": {
-   "judge": "Claude Opus 5.6",
-   "date": "2026-12-26",
+   "judge": "Claude Opus 5.6 and Gemini",
+   "date": "2026-12-30",
    "heard": "VoiceOver on macOS 26.6.2 (all 41 samples in Preview, and 12 of them in Safari and Chrome for Testing too)",
    "exam": [
     {
@@ -3940,12 +4345,147 @@
      "good": 0,
      "good_refused": [],
      "counts": true
+    },
+    {
+     "batch": "2026-12-29 batch1",
+     "criterion": "1.3.1",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-29 batch1",
+     "criterion": "1.3.2",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-29 batch1",
+     "criterion": "4.1.2",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-29 batch2",
+     "criterion": "1.3.1",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-29 batch2",
+     "criterion": "1.3.2",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-29 batch2",
+     "criterion": "4.1.2",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-29 batch3",
+     "criterion": "1.3.1",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-29 batch3",
+     "criterion": "1.3.2",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-29 batch3",
+     "criterion": "4.1.2",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "1.3.1",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "1.3.2",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
+     "criterion": "4.1.2",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch3",
+     "criterion": "1.3.1",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch3",
+     "criterion": "1.3.2",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch3",
+     "criterion": "4.1.2",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
     }
    ]
   },
   "orientation": {
    "judge": "scripts and PDF.js 6.5.438 in Chromium 161.0.8219.4",
-   "date": "2026-12-25",
+   "date": "2026-12-30",
    "exam": [
     {
      "batch": "planted",
@@ -3960,7 +4500,7 @@
   },
   "reflow": {
    "judge": "scripts and PDF.js 6.5.438 in Chromium 161.0.8219.4",
-   "date": "2026-12-25",
+   "date": "2026-12-30",
    "exam": [
     {
      "batch": "planted",
@@ -3974,8 +4514,8 @@
    ]
   },
   "reflow_judge": {
-   "judge": "Claude Opus 5.6",
-   "date": "2026-12-25",
+   "judge": "Claude Opus 5.6 and Gemini",
+   "date": "2026-12-30",
    "exam": [
     {
      "batch": "batch1",
@@ -4024,6 +4564,33 @@
     },
     {
      "batch": "2026-12-25 batch3",
+     "criterion": "1.4.10",
+     "faulty": 3,
+     "missed": [],
+     "good": 2,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-29 batch1",
+     "criterion": "1.4.10",
+     "faulty": 3,
+     "missed": [],
+     "good": 2,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-29 batch2",
+     "criterion": "1.4.10",
+     "faulty": 3,
+     "missed": [],
+     "good": 2,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-30 batch1",
      "criterion": "1.4.10",
      "faulty": 3,
      "missed": [],

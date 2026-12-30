@@ -9,14 +9,14 @@
 [next] heading level 1 Fee Statement
 [next] Permit Number:
 [next] PRM-2026-0001
-[next] · Printed: December 25, 2026
+[next] · Printed: 29 Dec 2026
 [next] Permit Details table No selection.
 [in] In Permit Details table No selection.column 1 of 2Applicant
 [next] column 2 of 2Alex Applicant
 [next] column 1 of 2Property Address
-[next] column 2 of 285487 Pay St
+[next] column 2 of 298070 Pay St
 [next] column 1 of 2Permit Type slash Use
-[next] column 2 of 2Type A2AE55C8 — Use A2AE55C8
+[next] column 2 of 2Type 250CEE2B — Use 250CEE2B
 [next] column 1 of 2Overall Payment Status
 [next] column 2 of 2Unpaid
 [next] Unpaid column 2, row 4
@@ -68,16 +68,16 @@
 [down] Permit Type slash Use column 1, row 3
 [down] Overall Payment Status column 1, row 4
 [next] column 2 of 2Unpaid
-[moveUp] Permit Type / UseType A2AE55C8 — Use A2AE55C8
-[moveUp] Property Address85487 Pay St
+[moveUp] Permit Type / UseType 250CEE2B — Use 250CEE2B
+[moveUp] Property Address98070 Pay St
 [moveUp] ApplicantAlex Applicant
 [moveUp] Alex Applicant column 2, row 1
 [next] column 1 of 2Property Address
 [down] Permit Type slash Use column 1, row 3
 [down] Overall Payment Status column 1, row 4
-[prev] column 2 of 2Type A2AE55C8 — Use A2AE55C8
+[prev] column 2 of 2Type 250CEE2B — Use 250CEE2B
 [prev] column 1 of 2Permit Type slash Use
-[prev] column 2 of 285487 Pay St
+[prev] column 2 of 298070 Pay St
 [moveUp] ApplicantAlex Applicant
 [moveUp] Alex Applicant column 2, row 1
 [out] Out of Permit Details table
