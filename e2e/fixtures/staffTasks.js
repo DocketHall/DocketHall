@@ -1,6 +1,9 @@
 import { test as base, expect } from '@playwright/test';
+import { agree } from './agree.js';
 import { attachErrorListeners } from './assertions.js';
-import { API_CSRF_HEADERS, loginAsAdmin } from './auth.js';
+import { loginAsAdmin } from './auth.js';
+
+export { agree };
 
 /**
  * For tests of whole staff tasks, which run side by side: each makes records with its own `tag`, and changes no
@@ -27,25 +30,6 @@ export const test = base.extend({
     await context.close();
   },
 });
-
-/**
- * Sends a request as whoever is signed in on `page`, says yes to every question the server asks, as
- * `tests/support/questions.py` does, and returns the last answer. `options` are Playwright's: `data` or `multipart`.
- */
-export async function agree(page, method, path, options = {}) {
-  const answers = {};
-  const once = () => page.request[method](path, {
-    ...options, headers: { ...API_CSRF_HEADERS, 'X-Confirmed': encodeURIComponent(JSON.stringify(answers)) },
-  });
-  let res = await once();
-  for (let asked = 0; asked < 5 && res.status() === 409; asked += 1) {
-    const { question } = await res.json();
-    if (!question) break;
-    answers[question.key] = { seen: question.seen, reason: '' };
-    res = await once();
-  }
-  return res;
-}
 
 /** The same, to prepare what a test starts from: it must succeed. `form` is for a request with files. */
 export async function send(page, method, path, data, form) {

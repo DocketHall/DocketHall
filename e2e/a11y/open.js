@@ -11,5 +11,7 @@ export async function openState(page, state) {
   await page.goto(address(state.url), { waitUntil: 'networkidle' });
   // A page that is turned off, gone or refused would pass every check.
   await expect(page.getByRole('heading', { name: /not found|no access|not allowed/i })).toHaveCount(0);
+  // Words that only the real record has, where an empty page or an overview would look just as good.
+  if (state.shows) await expect(page.getByText(state.shows).first()).toBeVisible();
   await state.open?.(page);
 }
