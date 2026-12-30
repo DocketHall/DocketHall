@@ -120,6 +120,7 @@ def test_a_photo_that_cannot_be_added_is_never_opened(anon_client, monkeypatch):
 
     number = request_sent(anon_client)["work_order_number"]
     ok(send(anon_client, number), 201)
+    request_sent(anon_client)  # still without a photo, which must not matter
     monkeypatch.setattr(picture_process, "run_limited", lambda *_, **__: pytest.fail("the picture was opened"))
     assert send(anon_client, number).status_code == 409
 

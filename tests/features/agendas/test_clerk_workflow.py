@@ -271,6 +271,33 @@ def test_a_late_pdf_meets_the_rule_for_public_files_at_once(clerk):
     assert next(i for i in get_agenda(clerk, agenda["id"])["items"] if i["id"] == item)["documents"] == []
 
 
+def test_a_file_still_on_its_way_when_the_agenda_is_published_again_is_refused(clerk, monkeypatch):
+    """A late item takes files also once its agenda is published, but this one has only had the checks of a draft."""
+    from app.modules.agendas import item_documents
+
+    agenda = make_agenda(clerk)
+    finalize(clerk, agenda["id"])
+    item = ok(add_late(clerk, agenda), 201)["new_item_id"]
+    [status, published] = sql("SELECT status, finalized_at FROM agendas WHERE id = %s", agenda["id"])
+    sql("UPDATE agendas SET status = 'In-Progress Agendas', finalized_at = NULL WHERE id = %s", agenda["id"])
+    store = item_documents.staged_object
+
+    def published_meanwhile(*args, **kwargs):
+        sql("UPDATE agendas SET status = %s, finalized_at = %s WHERE id = %s", status, published, agenda["id"])
+        return store(*args, **kwargs)
+
+    monkeypatch.setattr(item_documents, "staged_object", published_meanwhile)
+    refused = upload(clerk, agenda["id"], item)
+    assert refused.status_code == 409 and "just published" in refused.json()["detail"]
+    assert next(i for i in get_agenda(clerk, agenda["id"])["items"] if i["id"] == item)["documents"] == []
+
+
+@pytest.mark.parametrize("path", ["cancel", "late-items"])
+def test_an_agenda_that_was_deleted_is_said_to_be_gone(clerk, path):
+    gone = clerk.post(f"/api/agendas/999999/{path}", json={"title": "Emergency repair"})
+    assert (gone.status_code, gone.json()["detail"]) == (404, "Agenda not found")
+
+
 def test_a_late_item_takes_files_only_through_its_own_agenda(clerk):
     agenda, other = make_agenda(clerk), make_agenda(clerk)
     for published in (agenda, other):

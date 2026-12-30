@@ -15,6 +15,8 @@
 
 """Pictures uploaded for the website: what is refused, and what is removed before one is stored."""
 
+import io
+
 import pytest
 
 from tests.support.payments import ok, uid
@@ -83,6 +85,15 @@ def test_private_details_are_removed_from_a_picture(upload, fmt):
     assert res.status_code in (200, 201), res.text
     assert len(files) == 1
     assert SECRET not in files[0]
+
+
+def test_a_see_through_picture_stays_see_through(upload):
+    from PIL import Image
+
+    raw = io.BytesIO()
+    Image.new("RGBA", (8, 8), (10, 20, 30, 0)).save(raw, "PNG")
+    _, [kept] = upload(raw.getvalue())
+    assert Image.open(io.BytesIO(kept)).convert("RGBA").getpixel((0, 0))[3] == 0
 
 
 @pytest.mark.parametrize("fmt", ["JPEG", "PNG"])
