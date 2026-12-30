@@ -21,12 +21,13 @@ from datetime import date
 from fastapi import HTTPException
 from psycopg.errors import UniqueViolation
 
+from ...civic_time import city_today
 from ...db import pool
 from ...rows import Conn
 from . import queries
 from .helpers import load_preferences, log_agenda_event
 from .models import AgendaIn
-from .services import loaded_agenda, rental_warning, require_configured_body
+from .services import ask_about_meeting_day, loaded_agenda, rental_warning, require_clock_time, require_configured_body
 
 # What a template or a copy keeps of each item.
 ITEM_TEXTS = ("title", "description", "section", "presenter", "recommended_motion", "fiscal_impact")
@@ -51,6 +52,9 @@ def start_agenda(body: AgendaIn, user: dict) -> dict:
         prefs = load_preferences(conn)
         require_configured_body(prefs, governing_body)
         meeting_time = prefs["meeting_time"] if body.meeting_time is None else body.meeting_time.strip()
+        if body.meeting_time is not None:
+            require_clock_time(meeting_time)
+        ask_about_meeting_day(conn, body.meeting_date)
         agenda_id = queries.insert_agenda(conn, {
             "title": title, "body": governing_body, "meeting_date": body.meeting_date,
             "meeting_time": meeting_time,
@@ -69,7 +73,7 @@ def start_agenda(body: AgendaIn, user: dict) -> dict:
 
 
 def clone_agenda(agenda_id: int, user: dict) -> tuple[dict, str]:
-    """Copy an agenda and its items as a draft. Its files stay with the original.
+    """Copy an agenda and its items as a draft. Its files stay with the original, and so does a day that has passed.
 
     Returns the copy and the title of the original.
     """
@@ -77,8 +81,11 @@ def clone_agenda(agenda_id: int, user: dict) -> tuple[dict, str]:
         source = queries.agenda_details(conn, agenda_id)
         if not source:
             raise HTTPException(status_code=404, detail="Agenda not found")
+        day = source["meeting_date"]
+        if day and day < city_today(conn):
+            day = None
         copy_id = queries.insert_agenda(conn, {
-            "title": f"Copy of {source['title']}", "body": source["body"], "meeting_date": source["meeting_date"],
+            "title": f"Copy of {source['title']}", "body": source["body"], "meeting_date": day,
             "meeting_time": source["meeting_time"], "status": first_category(load_preferences(conn)),
             "created_by": user["id"],
         })["id"]
@@ -86,7 +93,7 @@ def clone_agenda(agenda_id: int, user: dict) -> tuple[dict, str]:
             texts = {name: item[name] for name in ITEM_TEXTS}
             queries.insert_item(conn, {"agenda_id": copy_id, "position": item["position"], **texts})
         log_agenda_event(conn, copy_id, "cloned", user["username"], f"Cloned from agenda #{agenda_id}")
-        copy = with_rental_warning(conn, copy_id, source["meeting_date"], source["meeting_time"])
+        copy = with_rental_warning(conn, copy_id, day, source["meeting_time"])
         return {**copy, "files_left": queries.count_files(conn, agenda_id)}, source["title"]
 
 

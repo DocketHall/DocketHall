@@ -23,15 +23,15 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from ...audit import record_audit
-from ...bounded_types import RequiredText
+from ...bounded_types import RequiredText, TypedDay
 from ...civic_time import city_today
 from ...dates import add_months, long_date
 from ...db import pool
-from ...rows import Conn, Row
+from ...rows import Row
 from ...words import counted
 from . import queries
 from .helpers import get_staff_user, load_preferences, log_agenda_event
-from .services import require_configured_body
+from .services import ask_about_meeting_day, require_clock_time, require_configured_body
 from .starting import ITEM_TEXTS, first_category, with_rental_warning
 
 router = APIRouter()
@@ -104,7 +104,7 @@ def suggest_next_meeting(body: Annotated[str, Query(max_length=200)], _: dict = 
 class NextMeetingIn(BaseModel):
     body: RequiredText = Field(..., max_length=500)
     title: RequiredText = Field(..., max_length=500)
-    meeting_date: date
+    meeting_date: TypedDay
     meeting_time: str = Field(default="", max_length=64)
     item_ids: list[int] = Field(default_factory=list, max_length=500)
 
@@ -115,6 +115,8 @@ def start_next_meeting(body: NextMeetingIn, user: dict = Depends(get_staff_user)
     with pool.connection() as conn, conn.transaction():
         prefs = load_preferences(conn)
         require_configured_body(prefs, body.body)
+        require_clock_time(body.meeting_time.strip())
+        ask_about_meeting_day(conn, body.meeting_date)
         agenda_id = queries.insert_agenda(conn, {
             "title": body.title, "body": body.body, "meeting_date": body.meeting_date, "meeting_time": body.meeting_time.strip(),
             "status": first_category(prefs), "created_by": user["id"],

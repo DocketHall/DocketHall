@@ -141,8 +141,8 @@ def test_scheduled_notice_and_agenda_auto_publishing(admin_client):
     past_iso = (datetime.now(UTC) - timedelta(minutes=5)).isoformat()
 
     # 1. Draft notice with past publish_at
-    n = agree(admin_client, "POST",
-        "/api/notices",
+    n = agree(
+        admin_client, "POST", "/api/notices",
         json={
             "title": "Scheduled Water Main Notice",
             "category": "public_notice",
@@ -160,15 +160,16 @@ def test_scheduled_notice_and_agenda_auto_publishing(admin_client):
     n_list = admin_client.get("/api/notices/public").json()
     assert any(item["id"] == nid for item in n_list)
 
-    # 2. Draft agenda with past scheduled_publish_at
-    ag = admin_client.post(
-        "/api/agendas",
+    # 2. Draft agenda whose time to publish has come
+    ag = agree(
+        admin_client, "POST", "/api/agendas",
         json={"title": "Scheduled Auto-Publish Agenda", "body": "City Council", "meeting_date": "2026-12-20"},
     )
     assert ag.status_code == 201
     aid = ag.json()["id"]
-    upd = agree(admin_client, "PATCH", f"/api/agendas/{aid}", json={"scheduled_publish_at": past_iso})
+    upd = agree(admin_client, "PATCH", f"/api/agendas/{aid}", json={"scheduled_publish_at": (datetime.now(UTC) + timedelta(days=1)).isoformat()})
     assert upd.status_code == 200
+    sql("UPDATE agendas SET scheduled_publish_at = %s WHERE id = %s", past_iso, aid)
 
     pub_a = publishing.run_scheduled_publishing()
     assert pub_a >= 1
@@ -370,8 +371,8 @@ def test_record_expiry_follows_the_city_clock(admin_client, anon_client, today_i
 
 
 def test_notice_pdf_upload_rejects_invalid_magic_bytes(admin_client):
-    created = agree(admin_client, "POST",
-        "/api/notices",
+    created = agree(
+        admin_client, "POST", "/api/notices",
         json={"title": f"Notice {uuid.uuid4().hex[:6]}", "category": "news", "is_published": True},
     )
     assert created.status_code == 201, created.text

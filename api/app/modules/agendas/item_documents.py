@@ -32,7 +32,7 @@ from ...file_use import remove_unused_files
 from ...ask_first import ask_to_delete
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
-from ...dates import in_words, passed_date
+from ...dates import date_text, in_words, passed_date
 from ...words import words_for
 from ...db import pool
 from ...pdf_accessibility import companions as pdf_companions
@@ -238,7 +238,7 @@ def generate_document_from_template(
     raw_body = body.body.strip()
 
     doc_num = body.doc_number.strip()
-    eff_date = body.effective_date.strip()
+    eff_date = date_text(body.effective_date, field="effective_date")
 
     with pool.connection() as conn:
         require_agenda_not_finalized(conn, agenda_id)

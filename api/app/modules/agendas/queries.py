@@ -26,7 +26,7 @@ from ...offers import CityGathering, CityGatherings, PublicMeeting, PublicMeetin
 from ...two_editors import NOT_NAMED
 from ...writes import NOW, insert_row, update_row, upsert_row
 from ...rows import Conn, Row, returned_row
-from .finality import AGENDA_IS_FINALIZED, AGENDA_IS_OPEN
+from .finality import AGENDA_IS_FINALIZED
 
 _ANY_AGENDA = object()
 

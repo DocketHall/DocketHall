@@ -22,6 +22,7 @@ from app.civic_time import city_today
 from app.db import pool
 from tests.support.agendas import get_agenda
 from tests.support.payments import ok, sql
+from tests.support.questions import agree
 
 PREFS, PROPOSALS = "/api/agendas/preferences", "/api/agendas/council/submissions"
 
@@ -31,7 +32,7 @@ def meeting(admin_client):
     def make(body, days=30):
         with pool.connection() as conn:
             day = city_today(conn) + timedelta(days=days)
-        return ok(admin_client.post("/api/agendas", json={"title": f"{body} meeting", "body": body, "meeting_date": day.isoformat()}), 201)["id"]
+        return ok(agree(admin_client, "POST", "/api/agendas", json={"title": f"{body} meeting", "body": body, "meeting_date": day.isoformat()}), 201)["id"]
     return make
 
 

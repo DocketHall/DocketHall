@@ -14,7 +14,6 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Staff's decision on a council member's proposed agenda item: put it on an agenda, or decline it."""
-from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -22,10 +21,12 @@ from pydantic import BaseModel, Field
 from ...file_use import remove_unused_files
 from ...dates import long_date
 from ...audit import record_audit
+from ...bounded_types import TypedDay
 from ...db import pool
 from ...rows import Conn, Row, returned_row
 from ...storage import remove_storage_objects
 from .finality import require_agenda_not_finalized, require_minutes_editable
+from .services import ask_about_meeting_day
 from .helpers import get_staff_user, load_preferences, log_agenda_event, next_item_position, touch_agenda
 from .member_names import account_name
 from .queries import submitter_name
@@ -43,7 +44,7 @@ router = APIRouter()
 class AcceptSubmissionIn(BaseModel):
     agenda_id: int | None = None
     new_agenda_title: str | None = Field(default=None, max_length=500)
-    new_agenda_date: date | None = None
+    new_agenda_date: TypedDay | None = None
 
 
 def _files_to_copy(sub_id: int) -> list[Row]:
@@ -99,6 +100,8 @@ def _agenda_for_submission(conn: Conn, body: AcceptSubmissionIn, sub: Row, user:
         prefs["categories"][0]["name"] if prefs.get("categories") else "In-Progress Agendas"
     )
     mdate = body.new_agenda_date or sub["target_date"]
+    if mdate:
+        ask_about_meeting_day(conn, mdate)
     arow = returned_row(conn.execute(
         "INSERT INTO agendas (title, body, meeting_date, meeting_time, status, created_by) "
         "VALUES (%s, %s, %s, %s, %s, %s) RETURNING id",

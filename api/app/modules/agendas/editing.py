@@ -29,7 +29,7 @@ from fastapi import HTTPException
 from ...ask_first import ask_first
 from ...audit import record_audit
 from ...auth.sessions import is_full_admin
-from ...civic_time import city_today, clock_in_words
+from ...civic_time import city_now, city_today, clock_in_words
 from ...dates import in_words, parse_optional_timestamp
 from ...db import pool
 from ...field_errors import field_error
@@ -45,7 +45,7 @@ from .helpers import (
 )
 from .models import AgendaPatch
 from .publishing import ask_to_publish, finalize_agenda, require_meeting_date, withdraw_agenda
-from .services import loaded_agenda, rental_warning, require_configured_body
+from .services import ask_about_meeting_day, loaded_agenda, rental_warning, require_clock_time, require_configured_body
 
 
 @dataclass(frozen=True)
@@ -161,14 +161,16 @@ def _publish_time(text: str) -> datetime | None:
     return parse_optional_timestamp(text, "scheduled_publish_at must be an ISO-8601 date/time")
 
 
-def _schedule_changes(conn: Conn, agenda_id: int, body: AgendaPatch, user: dict) -> tuple[dict, list[tuple[int, str]]]:
+def _schedule_changes(conn: Conn, prev: Row, body: AgendaPatch, user: dict) -> tuple[dict, list[tuple[int, str]]]:
     if body.scheduled_publish_at is None:
         return {}, []
     when = _publish_time(body.scheduled_publish_at)
     overrides: list[tuple[int, str]] = []
     if when is not None:
-        require_image_descriptions(conn, agenda_id)
-        overrides = require_document_accessibility(conn, agenda_id, user)
+        if when < city_now(conn) and when != prev["scheduled_publish_at"]:
+            raise field_error("That time has passed. Choose a later one, or publish the agenda now.", "scheduled_publish_at")
+        require_image_descriptions(conn, prev["id"])
+        overrides = require_document_accessibility(conn, prev["id"], user)
     return {"scheduled_publish_at": when}, overrides
 
 
@@ -181,6 +183,14 @@ def _new_details(before: _Details, body: AgendaPatch) -> _Details:
         meeting_date=body.meeting_date or before.meeting_date,
         meeting_time=before.meeting_time if meeting_time is None else meeting_time,
     )
+
+
+def _check_details(conn: Conn, before: _Details, after: _Details) -> None:
+    """Only what changes is checked: an agenda from before these rules can still be corrected."""
+    if after.meeting_time != before.meeting_time:
+        require_clock_time(after.meeting_time)
+    if after.meeting_date and after.meeting_date != before.meeting_date:
+        ask_about_meeting_day(conn, after.meeting_date)
 
 
 def _in_words(details: _Details) -> tuple[str, str, str, str]:
@@ -264,13 +274,14 @@ def edit_agenda(agenda_id: int, body: AgendaPatch, user: dict) -> EditedAgenda:
         _require_approved_minutes_unchanged(prev, body, user)
         url, kind = validate_media(body.media_url, body.media_type)
         recording = _Recording(*media_row(conn, agenda_id))
-        schedule, pdf_overrides = _schedule_changes(conn, agenda_id, body, user)
+        schedule, pdf_overrides = _schedule_changes(conn, prev, body, user)
         before = _Details(prev["title"], prev["body"], prev["meeting_date"], prev["meeting_time"])
         details = _new_details(before, body)
         if schedule.get("scheduled_publish_at"):
             require_meeting_date(details.meeting_date)
         if details != before:  # They are printed at the top of the approved minutes.
             require_minutes_unlocked(prev, user)
+        _check_details(conn, before, details)
         if body.minutes_status == "approved" and prev["minutes_status"] != "approved":
             _require_meeting_held(conn, details.meeting_date)
         amended = _amendments(before, details) if category.stays_final else ""

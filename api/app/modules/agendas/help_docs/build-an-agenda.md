@@ -22,7 +22,7 @@ Staff with permission to manage agendas. Agendas must be turned on.
 ## Steps
 
 1. Open [**Manage Agendas**](/app/agendas) and select **New Agenda**.
-2. Choose the **Governing Body**. If it has met before, the name, date and time of its next meeting are filled in. Check them, or fill in **Meeting Name** and **Meeting Date** yourself. If the board already has an agenda for that day, a note says so, and you can open that one instead.
+2. Choose the **Governing Body**. If it has met before, the name, date and time of its next meeting are filled in. Check them, or fill in **Meeting Name** and **Meeting Date** yourself. If the board already has an agenda for that day, a note says so, and you can open that one instead. For a day that has passed, or one more than two years away, you are asked whether it is right. Say yes to add an earlier meeting to the records.
 3. Under **Start With**, keep the items from the last meeting, or pick a template or a blank agenda. Items that usually come back are ticked already. If the last minutes wait for approval, an item for them can be added too.
 4. Select **Create Agenda**.
 5. On **Build & Items**, fill in **Section** and **Item Title**, and choose a **File** if there is one. A summary, presenter, recommended motion and fiscal impact are under **More details**.
@@ -35,7 +35,7 @@ Staff with permission to manage agendas. Agendas must be turned on.
 
 The line at the top of the agenda always says what to do next, and when the agenda must be posted. What is seldom needed is in the ⋯ menu of each item, and in **PDFs** and **More Actions** at the top.
 
-To copy a whole meeting, open the ⋯ menu next to it in the list and select **Clone**. The copy has the items but not their attached files, and a message says how many files stayed behind.
+To copy a whole meeting, open the ⋯ menu next to it in the list and select **Clone**. The copy has the items but not their attached files or a date that has passed, and a message says how many files stayed behind.
 
 ## What happens next
 

@@ -154,8 +154,8 @@ def test_backup_export_and_import_restores_all_stored_data(admin_client):  # noq
     assert comp_res.status_code == 201, comp_res.text
     comp_id = comp_res.json()["id"]
 
-    agenda_res = admin_client.post(
-        "/api/agendas",
+    agenda_res = agree(
+        admin_client, "POST", "/api/agendas",
         json={"title": "Backup Restore Agenda", "body": "City Council", "meeting_date": "2026-12-20"},
     )
     assert agenda_res.status_code == 201, agenda_res.text
@@ -530,8 +530,8 @@ def test_backup_export_import_preserves_all_object_keys_and_watchers(admin_clien
 
 def test_backup_export_includes_uploaded_minutes_pdf(admin_client):
     """Pre-made minutes PDFs are included in backup ZIP archives and database JSON."""
-    ag = admin_client.post(
-        "/api/agendas",
+    ag = agree(
+        admin_client, "POST", "/api/agendas",
         json={"title": "Backup Minutes Agenda", "body": "City Council", "meeting_date": "2026-11-15"},
     )
     assert ag.status_code == 201

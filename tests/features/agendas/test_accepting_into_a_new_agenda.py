@@ -20,6 +20,7 @@ from app.modules.agendas import submission_rules
 from tests.support.agendas import get_agenda
 from tests.support.complaints import staff
 from tests.support.payments import ok, sql
+from tests.support.questions import agree
 from tests.support.website import read_stored, stored
 
 URL = "/api/agendas/council/submissions"
@@ -40,7 +41,7 @@ def proposal(member):
 
 
 def accept(client, proposal, **body):
-    return client.post(f"{URL}/{proposal}/accept", json=body)
+    return agree(client, "POST", f"{URL}/{proposal}/accept", json=body)
 
 
 def test_the_new_agenda_holds_the_proposal_and_its_file(admin_client, proposal):
