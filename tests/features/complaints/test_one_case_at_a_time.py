@@ -153,3 +153,17 @@ def test_maintenance_is_ordered_for_assets_that_are_due_on_a_schedule(admin_clie
     sql("UPDATE municipal_assets SET next_maintenance_due = %s WHERE id IN (%s, %s)", city_today(), due, unscheduled)
     made = ok(admin_client.post(f"{ASSETS}/generate-pm-orders"))["work_orders"]
     assert [order["asset_record_id"] for order in made] == [due]
+
+
+def test_a_visit_is_planned_only_for_its_own_case(admin_client, anon_client):
+    mine, other = file_complaint(anon_client), file_complaint(anon_client)
+    date = (city_today() + timedelta(days=10)).isoformat()
+    visit(admin_client, mine, outcome="scheduled", inspect_date=date)
+    assert (revisit_date(mine), revisit_date(other)) == (date, "")
+
+
+def test_no_maintenance_is_ordered_for_a_retired_asset(admin_client):
+    make_asset(admin_client, "Old pump", maintenance_interval_days=30)
+    sql("UPDATE municipal_assets SET next_maintenance_due = '2020-01-01', status = 'retired'")
+    ok(admin_client.post("/api/complaints/assets/generate-pm-orders"))
+    assert sql("SELECT count(*) FROM public_works_orders")[0] == 0

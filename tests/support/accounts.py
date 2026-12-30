@@ -53,7 +53,7 @@ def sign_in(username, password=PASSWORD, **extra):
     return client
 
 
-def token_browser(user, *scopes):
+def token_browser(user, *scopes, access_mode="read_write"):
     """A browser that sends only a personal access token of this user, which may do no more than `scopes`.
 
     The caller turns the experimental features on.
@@ -63,7 +63,7 @@ def token_browser(user, *scopes):
 
     sql("UPDATE users SET permissions = %s::jsonb WHERE id = %s", json.dumps(["tokens.use", *scopes]), user["id"])
     with pool.connection() as conn:
-        _, secret = tokens.create_token(conn, user, name="t", scopes=list(scopes), access_mode="read_write", expires_in_days=7)
+        _, secret = tokens.create_token(conn, user, name="t", scopes=list(scopes), access_mode=access_mode, expires_in_days=7)
     client = browser()
     client.headers["Authorization"] = f"Bearer {secret}"
     assert ok(client.get("/api/me"))["auth_method"] == "pat"

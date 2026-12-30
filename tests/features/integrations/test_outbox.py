@@ -381,3 +381,19 @@ def test_signed_rewrites_subject_when_present_and_handles_missing_subject():
 
     without_subject = _signed({"body": "Details"}, "Oakridge")
     assert without_subject == {"body": "Details\n\nOakridge"}
+
+
+def test_staff_are_told_only_of_email_that_was_given_up_on(admin_client, mail):
+    from app import outbox
+    from app.db import pool
+
+    def told():
+        with pool.connection() as conn:
+            failed = outbox.failed_emails(conn)
+        return failed and failed["count"]
+
+    queue()
+    queue()
+    assert told() is None
+    sql("UPDATE core_outbox SET status = 'failed' WHERE id = (SELECT min(id) FROM core_outbox)")
+    assert told() == 1
