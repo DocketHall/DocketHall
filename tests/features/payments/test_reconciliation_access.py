@@ -17,6 +17,11 @@
 
 from __future__ import annotations
 
+import csv
+
+import pytest
+
+from tests.support.integrations import staff
 
 
 def test_payments_bills_and_gl_reconciliation(anon_client, applicant_client, admin_client):
@@ -35,3 +40,13 @@ def test_payments_bills_and_gl_reconciliation(anon_client, applicant_client, adm
     rec_csv = admin_client.get("/api/payments/reconciliation.csv")
     assert rec_csv.status_code == 200
     assert "text/csv" in rec_csv.headers.get("content-type", "")
+
+
+@pytest.mark.parametrize(("permission", "kinds"), [
+    ("citations.manage", ["citation"]), ("utilities.manage", ["utility"]), ("billing.manage", ["utility", "citation", "license"]),
+])
+def test_the_import_template_shows_only_bills_that_this_person_may_import(api_client, permission, kinds):
+    response = staff(permission).get("/api/payments/bills/import-template.csv")
+    assert response.status_code == 200
+    rows = csv.DictReader(response.content.decode("utf-8-sig").splitlines())
+    assert [row["bill_type"] for row in rows] == kinds

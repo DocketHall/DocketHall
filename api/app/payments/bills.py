@@ -65,7 +65,7 @@ from .bill_fields import (
     due_date_text,
 )
 from .bill_kinds import find_bill_kind, public_bill_types
-from .bill_status import GIVEN_UP_BILL_STATUSES, OPEN_BILL_STATUSES, SETTLED_BILL_STATUSES, open_status, overpaid_cents, owed_cents, takes_payment, unpaid_cents
+from .bill_status import GIVEN_UP_BILL_STATUSES, OPEN_BILL_STATUSES, SETTLED_BILL_STATUSES, drops_paid_citation, open_status, overpaid_cents, owed_cents, takes_payment, unpaid_cents
 from .bill_queries import BILL_COLS, find_bills, insert_bill, insert_numbered_bill
 from .carried_debt import give_back, has_later_payment, is_partly_certified
 from .paid_bills import go_on_if_paid, lock_before_payment
@@ -140,7 +140,8 @@ def _lock_bill_for_edit(conn: Conn, bill_id: int, body: BillPatchIn, user: dict)
         refuse_new_bills_while_off(body.bill_type)
     cur_status = (existing["payment_status"] or "").strip().lower()
     may_be_paid = takes_payment(existing) and body.payment_status in (None, cur_status)
-    paying = () if may_be_paid else (body.amount_paid, body.payment_status)
+    dropped = drops_paid_citation(existing, body.payment_status, _read_dispute_status(body.dispute_status))
+    paying = () if may_be_paid else (body.amount_paid, None if dropped else body.payment_status)
     if cur_status in SETTLED_BILL_STATUSES and any(v is not None for v in (body.amount_due, body.line_items, body.bill_type, *paying)):
         raise HTTPException(
             status_code=409,

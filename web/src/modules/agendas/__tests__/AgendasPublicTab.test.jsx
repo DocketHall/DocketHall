@@ -137,6 +137,15 @@ describe('public agendas', () => {
     expect(await labels('April Meeting')).toEqual(['Choose a document', 'Full packet', 'Summary (agenda only)']);
   });
 
+  it('offers no summary of a packet that was made elsewhere, in the list or for the request', async () => {
+    routes['/api/agendas/public'] = () => jsonResponse({ items: [row(1, 'March Meeting', { has_uploaded_packet: true })] });
+    render(<AgendasPublicTab />);
+    fireEvent.click(await screen.findByRole('button', { name: /accessible version of March Meeting/ }));
+    // With one document left there is nothing to choose.
+    expect(screen.queryByRole('combobox', { name: /Which document/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /^Summary/ })).toBeNull();
+  });
+
   it('links to the archive for an archived packet', async () => {
     routes['/api/pdf/public/companions?source_type=agenda_packet,agenda_minutes'] = () => jsonResponse({ items: [], updating: [], archived: [{ source_type: 'agenda_packet', source_id: 2, url: '/entry-2' }] });
     render(<AgendasPublicTab />);

@@ -195,7 +195,6 @@ Screen: [**Rates & City Rules**](/app/utilities-manage/rates).
 | Late Penalty (%) | 5 | Late fee percentage |
 | Flat Late Fee ($), Grace Period (Days) | 0 | Flat fee and days before a fee |
 | Tax Cert Minimum Balance ($), Tax Cert Admin Fee ($) | 0 | Property tax certification |
-| Certification Cutoff Month (1–12) | 11 | Month used for certification |
 | County Auditor / Treasurer Name | Blank | Named on certification |
 
 Check late fee and tax certification rules against your own city's ordinances.

@@ -45,7 +45,7 @@ export default function RatesForm({ vm }: { vm: UtilityViewModel }) {
         </div>
         <label className="field">
           <span>Statement Footer Banner</span>
-          <input name="promo_notice" value={settings.promo_notice} onChange={(e) => setSettings({ ...settings, promo_notice: e.target.value })} placeholder="Sign up for autopay or pay online through the City Portal." />
+          <input name="promo_notice" value={settings.promo_notice} onChange={(e) => setSettings({ ...settings, promo_notice: e.target.value })} placeholder="Pay online through the City Portal." />
         </label>
       </div>
 

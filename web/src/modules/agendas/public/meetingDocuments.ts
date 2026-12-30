@@ -23,13 +23,17 @@ export function meetingDocuments(agenda: {
   title: string;
   meeting_date: string | null;
   minutes_status: string;
+  has_uploaded_packet?: boolean;
 }) {
   const meeting = `${agenda.title}${agenda.meeting_date ? ` (${formatDateOnly(agenda.meeting_date)})` : ''}`;
   const packet = `/api/agendas/public/${agenda.id}/packet.pdf`;
   const documents = [
     { label: 'Full packet', url: packet, sourceType: 'agenda_packet' },
-    { label: 'Summary (agenda only)', url: `${packet}?summary=1`, sourceType: 'agenda_packet' },
   ];
+  // A packet made elsewhere has no summary: its address gives the whole file again.
+  if (!agenda.has_uploaded_packet) {
+    documents.push({ label: 'Summary (agenda only)', url: `${packet}?summary=1`, sourceType: 'agenda_packet' });
+  }
   if (agenda.minutes_status === 'approved') {
     documents.push({ label: 'Minutes', url: `/api/agendas/public/${agenda.id}/minutes.pdf`, sourceType: 'agenda_minutes' });
   }

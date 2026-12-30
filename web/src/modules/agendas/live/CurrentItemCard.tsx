@@ -30,7 +30,7 @@ export default function CurrentItemCard({ item, idx, itemCount }: CurrentItemCar
   return (
     <div className="card flush-bottom">
       {!item ? (
-        <EmptyState>No agenda items yet. Add items in Edit Items &amp; Documents.</EmptyState>
+        <EmptyState>No agenda items yet. Add items in Build &amp; Items.</EmptyState>
       ) : (
         <>
           <div className="between wraps-row">

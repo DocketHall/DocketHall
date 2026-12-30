@@ -34,7 +34,7 @@ export function SendEmailTab({
   audiences: AudienceData;
   showToast: ShowToast;
 }) {
-  const [selected, setSelected] = useState<string[]>(['all']);
+  const [selected, setSelected] = useState<string[]>([]);
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
   const [linkPath, setLinkPath] = useState('');

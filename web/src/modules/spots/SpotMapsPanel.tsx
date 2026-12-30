@@ -20,6 +20,7 @@ import { announce } from '../../core/announce.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import Field from '../../core/Field.jsx';
 import FormError from '../../core/FormError.jsx';
+import RowTextBox from '../../core/RowTextBox.jsx';
 import SpotDiagram from './SpotDiagram.jsx';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
@@ -89,9 +90,10 @@ export default function SpotMapsPanel({ maps, permitTypes, canChoosePermit = fal
   const remove = (path: string) => run(() => api(`${BASE}/${path}`, { method: 'DELETE' }), 'Deleted');
 
   /** Save one setting. Choices made quickly are saved in the order they were made. */
-  function change(body: Record<string, unknown>) {
+  function change(body: Record<string, unknown>, opened?: Record<string, unknown>) {
     const path = `${BASE}/maps/${current!.id}`;
-    queue.current = queue.current.then(() => run(() => api(path, { method: 'PATCH', body }), 'Saved'));
+    queue.current = queue.current.then(() => run(() => api(path, { method: 'PATCH', body, opened }), 'Saved'));
+    return queue.current;
   }
 
   async function move(e: MouseEvent<HTMLButtonElement>, g: StaffSpotGroup, name: string, dr: number, dc: number) {
@@ -134,6 +136,19 @@ export default function SpotMapsPanel({ maps, permitTypes, canChoosePermit = fal
               <select id="spot-map-pick" value={current.id} onChange={(e) => setMapId(e.target.value)}>
                 {maps.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
               </select>
+            </div>
+            <div className="field field-main">
+              <label htmlFor="spot-map-description">Description</label>
+              <RowTextBox
+                key={current.id}
+                id="spot-map-description"
+                aria-label="Description"
+                aria-describedby="spot-map-description-note"
+                maxLength={10000}
+                saved={current.description}
+                onSave={(description, was) => change({ description }, { description: was })}
+              />
+              <p id="spot-map-description-note" className="muted gap-above-sm flush-bottom">Residents see this above the map.</p>
             </div>
             <div className="field">
               <label htmlFor="spot-map-permit">Issue this permit with each spot</label>

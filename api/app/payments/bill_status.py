@@ -37,6 +37,17 @@ def takes_payment(bill: Row | dict) -> bool:
     return for_nothing or bill["payment_status"] in OPEN_BILL_STATUSES
 
 
+def drops_paid_citation(bill: Row, payment_status: str | None, dispute_status: str | None) -> bool:
+    """Whether a change with these two dismisses a contested citation that was paid in full meanwhile.
+
+    It ends as waived, like one that was paid in part, so that a refund afterwards does not make it owed again.
+    """
+    return (
+        bill["bill_type"] == "citation" and bill["payment_status"] == "paid" and bool(bill["dispute_status"])
+        and payment_status == "waived" and dispute_status in ("dismissed", "waived")
+    )
+
+
 def late_fee_cents(bill: Row | dict) -> int:
     """The late fee that was charged here, which is part of what a bill asks for."""
     lines = bill["line_items"] if isinstance(bill["line_items"], list) else []

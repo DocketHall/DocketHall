@@ -235,3 +235,42 @@ def test_dropping_a_citation_that_nobody_paid_says_nothing_of_a_refund(admin_cli
     ok(contest(anon_client, bill["reference_number"], contact_email="pat@example.com"))
     ok(agree(admin_client, "PATCH", f"/api/payments/bills/{bill['id']}", json={"dispute_status": "dismissed", "payment_status": "waived"}))
     assert "already paid" not in mail()[-1][2] and "was dismissed" in mail()[-1][2]
+
+
+@pytest.fixture()
+def paid_since(admin_client, part_paid):
+    """The same citation, with the other $60 paid after it was contested."""
+    ok(admin_client.post(f"{part_paid}/record-payment", json={"payment_amount": "60"}))
+    return part_paid
+
+
+@pytest.mark.parametrize("decision", ["dismissed", "waived"])
+def test_a_contested_citation_paid_since_can_be_dropped_and_a_refund_does_not_bring_it_back(admin_client, paid_since, mail, decision):
+    body = {"dispute_status": decision, "payment_status": "waived"}
+    because = question(admin_client.patch(paid_since, json=body))["because"]
+    assert because[0].startswith("$100.00 was already paid. It stays on record")
+    dropped = ok(agree(admin_client, "PATCH", paid_since, json=body))
+    assert (dropped["payment_status"], dropped["amount_paid"], dropped["balance_due"]) == ("waived", "$100.00", "$0.00")
+    assert "$100.00 was already paid. This decision does not refund it by itself." in decisions(mail)[-1][2]
+    refunded = ok(agree(admin_client, "POST", f"{paid_since}/refund", json={"refund_amount": "100"}))
+    assert (refunded["payment_status"], refunded["balance_due"]) == ("waived", "$0.00")
+
+
+@pytest.mark.parametrize("body", [
+    {"payment_status": "waived"},
+    {"dispute_status": "upheld", "payment_status": "waived"},
+    {"dispute_status": "dismissed", "payment_status": "unpaid"},
+    {"dispute_status": "dismissed", "payment_status": "waived", "amount_paid": "10"},
+    {"dispute_status": "dismissed", "payment_status": "waived", "amount_due": "10"},
+])
+def test_nothing_else_about_the_money_of_a_paid_citation_changes(admin_client, paid_since, body):
+    assert admin_client.patch(paid_since, json=body).status_code == 409
+
+
+@pytest.mark.parametrize(("bill_type", "contested"), [("citation", False), ("misc", True)])
+def test_other_paid_bills_are_not_waived_by_a_decision(admin_client, bill_type, contested):
+    url = f"/api/payments/bills/{make_bill(admin_client, bill_type=bill_type)['id']}"
+    if contested:
+        ok(admin_client.patch(url, json={"dispute_status": "contested"}))
+    ok(admin_client.post(f"{url}/record-payment", json={"payment_amount": "100"}))
+    assert admin_client.patch(url, json={"dispute_status": "dismissed", "payment_status": "waived"}).status_code == 409

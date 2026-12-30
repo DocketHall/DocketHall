@@ -96,7 +96,7 @@ export default function NovForm({ selected, novForm, setNovForm, onSubmit, busy,
           />
         </label>
         <label>
-          <div className="muted small-text">Compliance Deadline (≤ 60 days)<RequiredMark /></div>
+          <div className="muted small-text">Compliance Deadline<RequiredMark /></div>
           <input
             type="date"
             className="input"

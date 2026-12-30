@@ -209,3 +209,15 @@ def test_who_filed_is_hidden_when_the_history_names_them_and_a_stand_in_is_not(a
     assert filed_by() == "public"
     sql("UPDATE complaint_activity_log SET actor_username = 'formerneighbor' WHERE action = 'submitted'")
     assert filed_by() == "Resident"
+
+
+def test_the_public_is_not_sent_what_no_public_screen_shows(admin_client, anon_client, case):
+    _, made = case
+    url = f"{URL}/{made['id']}"
+    ok(admin_client.patch(url, json={"status": "investigating", "citation_amount": "150", "reinspection_date": "2099-01-05"}))
+    hidden = {"citation_amount", "citation_issued_at", "reinspection_date", "hearing_requested_at", "council_meeting_date"}
+    (listed,) = ok(anon_client.get(f"{URL}/public-log"))["items"]
+    found = ok(anon_client.get(f"{URL}/public-lookup", params={"number": made["complaint_number"]}))
+    assert not hidden & listed.keys() and not hidden & found.keys()
+    kept = ok(admin_client.get(url))
+    assert (kept["citation_amount"], kept["reinspection_date"]) == ("$150.00", "2099-01-05")

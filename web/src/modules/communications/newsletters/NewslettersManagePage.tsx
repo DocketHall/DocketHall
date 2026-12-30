@@ -21,6 +21,8 @@ import TabList from '../../../core/TabList.jsx';
 import { api } from '../../../core/api.js';
 import { tabPanelAttrs } from '../../../core/a11y.js';
 import { usePageTitle } from '../../../core/pageTitle.js';
+import { isAdministrator } from '../../../core/roles.js';
+import type { Holder } from '../../../core/roles.js';
 import { useToast } from '../../../core/toast.jsx';
 import { useUrlTab } from '../../../core/useUrlTab.js';
 import { DigestsTab } from './DigestsTab.jsx';
@@ -28,12 +30,14 @@ import { MailchimpImportCard } from './MailchimpImportCard.jsx';
 import { SendEmailTab } from './SendEmailTab.jsx';
 import type { AudienceData, DigestIssue } from './types.js';
 
-const TABS = ['send', 'digests', 'import'];
+const TABS = ['send', 'digests'];
 
-export default function NewslettersManagePage({ initialTab = '' }: { initialTab?: string }) {
+export default function NewslettersManagePage({ me, initialTab = '' }: { me?: Holder; initialTab?: string }) {
   usePageTitle('Newsletters & Groups');
   const showToast = useToast();
-  const [tab, setTab] = useUrlTab('newsletters-manage', TABS, 'send', initialTab);
+  // The server lets only an administrator add subscribers.
+  const mayImport = isAdministrator(me);
+  const [tab, setTab] = useUrlTab('newsletters-manage', mayImport ? [...TABS, 'import'] : TABS, 'send', initialTab);
   const [audiences, setAudiences] = useState<AudienceData>({ lists: [], groups: [] });
   const [loadError, setLoadError] = useState('');
   const [digests, setDigests] = useState<DigestIssue[]>([]);
@@ -84,7 +88,7 @@ export default function NewslettersManagePage({ initialTab = '' }: { initialTab?
         tabs={[
           ['send', 'Send Email'],
           ['digests', `Weekly Digests (${digests.length})`],
-          ['import', 'Import CSV'],
+          ...(mayImport ? [['import', 'Import CSV'] as [string, string]] : []),
         ]}
       />
 

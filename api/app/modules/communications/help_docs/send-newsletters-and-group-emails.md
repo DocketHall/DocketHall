@@ -24,19 +24,21 @@ Staff can email the mailing list of a module they manage, such as News, Notices 
 ## Steps
 
 1. Open [**Newsletters & Groups**](/app/newsletters-manage).
-2. On the **Send Email** tab, select one or more checkboxes under **Mailing Lists** and **DocketHall Groups**. **All Active Subscribers** starts checked. Clear it unless you mean to email everyone.
+2. On the **Send Email** tab, select one or more checkboxes under **Mailing Lists** and **DocketHall Groups**. Nothing is checked at first.
 3. Enter the **Subject**, **Message**, and an optional link.
 4. Select **Send Email** and confirm the recipient count. Duplicate addresses across selected lists and groups only receive one email.
 
 ### Send a weekly digest
 
 1. Open the **Weekly Digests** tab.
-2. Under **Create New Digest Draft**, choose your **Mailing Lists** and **DocketHall Groups**, clear **All Active Subscribers** unless you want it, set the **Start Date** and **End Date**, and select **Create Digest Draft**.
+2. Under **Create New Digest Draft**, choose your **Mailing Lists** and **DocketHall Groups**, set the **Start Date** and **End Date**, and select **Create Digest Draft**.
 3. Add announcements, events, meetings, or notes and select **Save Draft**. Save again after every change, also to the lists: only the saved draft is sent.
 4. Select **Send Test Email** to preview the message in your own inbox.
 5. Select **Send Digest** and confirm the recipient count.
 
 ### Import subscribers from Mailchimp
+
+Only administrators see this tab.
 
 1. Open the **Import CSV** tab and choose the topic and the Mailchimp export CSV. The file needs an "Email Address" or "Email" column. Contacts it marks as unsubscribed or cleaned are left out.
 2. Select **Preview CSV Import** to see how many addresses would be added.
