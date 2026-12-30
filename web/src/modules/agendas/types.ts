@@ -208,6 +208,8 @@ export interface SubmissionDoc {
 export interface Submission {
   id: number;
   submitted_username: string;
+  /** "" when the account has no name. */
+  submitted_name: string;
   title: string;
   description: string;
   section: string;

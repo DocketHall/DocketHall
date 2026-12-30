@@ -21,6 +21,7 @@ import pytest
 from app.civic_time import city_today
 from app.db import pool
 from tests.support.agendas import get_agenda
+from tests.support.days import day
 from tests.support.payments import ok, sql
 from tests.support.questions import agree
 
@@ -83,12 +84,12 @@ def test_a_new_meeting_is_of_the_body_that_was_asked_for(admin_client, meeting, 
     settings(admin_client, proposal_bodies=["Parks Committee", "Planning Commission"])
     meeting("City Council")
     proposal = ok(propose(admin_client, asked_for and meeting(asked_for)), 201)["id"]
-    done = ok(admin_client.post(f"{PROPOSALS}/{proposal}/accept", json={"new_agenda_title": "Extra"}))
+    done = ok(admin_client.post(f"{PROPOSALS}/{proposal}/accept", json={"new_agenda_title": "Extra", "new_agenda_date": day(30)}))
     assert get_agenda(admin_client, done["agenda_id"])["body"] == given
 
 
 def test_a_new_meeting_has_a_body_when_none_takes_proposals(admin_client):
     settings(admin_client, bodies=["Planning", "Parks"], proposal_bodies=[])
     proposal = ok(propose(admin_client, None), 201)["id"]
-    done = ok(admin_client.post(f"{PROPOSALS}/{proposal}/accept", json={"new_agenda_title": "Extra"}))
+    done = ok(admin_client.post(f"{PROPOSALS}/{proposal}/accept", json={"new_agenda_title": "Extra", "new_agenda_date": day(30)}))
     assert get_agenda(admin_client, done["agenda_id"])["body"] == "Planning"

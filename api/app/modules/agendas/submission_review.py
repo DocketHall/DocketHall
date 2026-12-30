@@ -23,13 +23,14 @@ from ...dates import long_date
 from ...audit import record_audit
 from ...bounded_types import TypedDay
 from ...db import pool
+from ...field_errors import field_error
 from ...rows import Conn, Row, returned_row
 from ...storage import remove_storage_objects
 from .finality import require_agenda_not_finalized, require_minutes_editable
 from .services import ask_about_meeting_day
 from .helpers import get_staff_user, load_preferences, log_agenda_event, next_item_position, touch_agenda
 from .member_names import account_name
-from .queries import submitter_name
+from .queries import section_end, submitter_name
 from .submission_rules import (
     DeclineSubmissionIn,
     attach_submission_doc_to_item,
@@ -100,8 +101,9 @@ def _agenda_for_submission(conn: Conn, body: AcceptSubmissionIn, sub: Row, user:
         prefs["categories"][0]["name"] if prefs.get("categories") else "In-Progress Agendas"
     )
     mdate = body.new_agenda_date or sub["target_date"]
-    if mdate:
-        ask_about_meeting_day(conn, mdate)
+    if not mdate:
+        raise field_error("Choose the day of the new meeting", "new_agenda_date")
+    ask_about_meeting_day(conn, mdate)
     arow = returned_row(conn.execute(
         "INSERT INTO agendas (title, body, meeting_date, meeting_time, status, created_by) "
         "VALUES (%s, %s, %s, %s, %s, %s) RETURNING id",
@@ -112,14 +114,17 @@ def _agenda_for_submission(conn: Conn, body: AcceptSubmissionIn, sub: Row, user:
 
 
 def _add_item_from_submission(conn: Conn, agenda_id: int, sub: Row) -> int:
-    pos = next_item_position(conn, agenda_id, sub["section"], sub["title"])
+    # Under the heading that is there, whatever its capitals.
+    there = section_end(conn, agenda_id, sub["section"])
+    section = there["section"] if there else sub["section"]
+    pos = next_item_position(conn, agenda_id, section, sub["title"])
     submitter = submitter_name(conn, sub["submitted_by"])
     presenter = account_name(submitter["first_name"], submitter["last_name"]) if submitter else ""
     irow = returned_row(conn.execute(
         "INSERT INTO agenda_items "
         "(agenda_id, position, title, description, section, presenter, recommended_motion, fiscal_impact) "
         "VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
-        (agenda_id, pos, sub["title"], sub["description"], sub["section"], presenter, sub["recommended_motion"], sub["fiscal_impact"]),
+        (agenda_id, pos, sub["title"], sub["description"], section, presenter, sub["recommended_motion"], sub["fiscal_impact"]),
     ))
     return irow["id"]
 

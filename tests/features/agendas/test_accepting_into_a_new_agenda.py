@@ -17,8 +17,9 @@
 import pytest
 
 from app.modules.agendas import submission_rules
-from tests.support.agendas import get_agenda
+from tests.support.agendas import get_agenda, make_agenda
 from tests.support.complaints import staff
+from tests.support.days import day
 from tests.support.payments import ok, sql
 from tests.support.questions import agree
 from tests.support.website import read_stored, stored
@@ -91,8 +92,51 @@ def test_the_author_is_told_which_meeting_and_given_a_page_they_can_open(admin_c
     )
     sql("UPDATE users SET email = 'member@example.com' WHERE id = (SELECT submitted_by FROM council_submissions WHERE id = %s)", proposal)
     sql("UPDATE council_submissions SET target_date = NULL WHERE id = %s", proposal)
-    fields = {"new_agenda_date": date} if date else {}
-    ok(accept(admin_client, proposal, new_agenda_title="June meeting", **fields))
+    if date:
+        ok(accept(admin_client, proposal, new_agenda_title="June meeting", new_agenda_date=date))
+    else:  # A copy of an old agenda has no day yet.
+        waiting = make_agenda(admin_client, title="June meeting")["id"]
+        sql("UPDATE agendas SET meeting_date = NULL WHERE id = %s", waiting)
+        ok(accept(admin_client, proposal, agenda_id=waiting))
     body, link = sent[0]
     assert f"onto the agenda for June meeting (City Council, {when})." in body
     assert link == "/app#council"
+
+
+def test_a_new_agenda_needs_a_day(admin_client, proposal):
+    sql("UPDATE council_submissions SET target_date = NULL WHERE id = %s", proposal)
+    refused = accept(admin_client, proposal, new_agenda_title="May")
+    assert refused.status_code == 400 and refused.json()["detail"][0]["loc"][-1] == "new_agenda_date"
+    assert sql("SELECT status, (SELECT count(*) FROM agendas) FROM council_submissions") == ("pending", 0)
+
+
+def test_an_accepted_item_goes_under_the_heading_that_is_there(admin_client, member):
+    agenda = make_agenda(admin_client, "Minutes")
+    sql("UPDATE agenda_items SET section = 'New Business' WHERE agenda_id = %s", agenda["id"])
+    made = ok(member.post(URL, json={"title": "Bench", "section": "new business"}), 201)["id"]
+    ok(accept(admin_client, made, agenda_id=agenda["id"]))
+    assert [i["section"] for i in get_agenda(admin_client, agenda["id"])["items"]] == ["New Business"] * 2
+
+
+def test_the_author_sees_where_the_item_is_now(admin_client, member, proposal):
+    first, second = (make_agenda(admin_client, title=title, meeting_date=day(n)) for title, n in (("May", 20), ("June", 50)))
+    item = ok(accept(admin_client, proposal, agenda_id=first["id"]))["item_id"]
+
+    def shown():
+        mine, = ok(member.get(URL))
+        return mine["accepted_agenda_id"], mine["accepted_agenda_title"], mine["accepted_agenda_date"], mine["item_removed"]
+
+    assert shown() == (first["id"], "May", day(20), False)
+    sql("UPDATE agenda_items SET agenda_id = %s WHERE id = %s", second["id"], item)
+    assert shown() == (second["id"], "June", day(50), False)
+    sql("UPDATE agenda_items SET agenda_id = NULL WHERE id = %s", item)
+    assert shown() == (None, None, None, False)
+    sql("DELETE FROM agenda_items WHERE id = %s", item)
+    assert shown() == (None, None, None, True)
+
+
+def test_staff_see_who_proposed_it_by_name(admin_client, proposal):
+    sql("UPDATE users SET first_name = 'Pat', last_name = 'Lee' WHERE id = (SELECT submitted_by FROM council_submissions)")
+    assert "Pat" in ok(admin_client.get(URL))[0]["submitted_name"]
+    sql("UPDATE users SET first_name = '', last_name = '' WHERE id = (SELECT submitted_by FROM council_submissions)")
+    assert ok(admin_client.get(URL))[0]["submitted_name"] == ""

@@ -22,7 +22,7 @@ Have the agenda you want to fill. You can also create one while accepting a prop
 ## Steps
 
 1. Open [**Submission Backlog**](/app/agendas/queue).
-2. Under **Council & Staff Proposals**, read each proposal, select a file's name to open it, and choose an agenda under **Assign to Agenda**. It starts on the agenda the person asked for, or else on the next meeting.
+2. Under **Council & Staff Proposals**, read each proposal, select a file's name to open it, and choose an agenda under **Assign to Agenda**. It starts on the agenda the person asked for, or else on the next meeting. If the day they asked for has no open agenda, a note says so. A new agenda needs a **Meeting date**.
 3. Select **Accept & Add**, or select **Decline**. You can write a reason, which is sent to the person who proposed it.
 4. For your own follow-up, select **+ Add Todo Item**. Fill in **Title**, and set **Due / Pop-Up Date**, **Recurrence**, **Target Body** or **Folder** as needed.
 5. Select **Add to Backlog**.

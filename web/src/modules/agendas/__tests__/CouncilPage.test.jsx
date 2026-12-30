@@ -112,6 +112,44 @@ describe('council submissions', () => {
     expect(document.getElementById('cs-section').closest('details').open).toBe(open);
   });
 
+  it('asks for a date only when the meeting is not in the list, and never for a meeting and another day', async () => {
+    routes['GET /api/agendas/council/targets'] = () => [{ id: 2, title: 'April Meeting', body: 'City Council', meeting_date: '2099-04-01' }];
+    routes['POST /api/agendas/council/submissions'] = () => ({ id: 7, status: 'pending' });
+    render(<ToastProvider><CouncilPage /></ToastProvider>);
+    await screen.findByRole('option', { name: '1 Apr 2099 · April Meeting (City Council)' });
+    const choose = (value) => fireEvent.change(screen.getByLabelText(/Requested Agenda/), { target: { value } });
+    const submit = () => fireEvent.submit(document.getElementById('council-submit-form'));
+    fireEvent.change(screen.getByLabelText('Item Title (required)'), { target: { value: 'Trail grant' } });
+    expect(screen.queryByLabelText(/Requested Meeting Date/)).not.toBeInTheDocument();
+    choose('other');
+    fireEvent.change(screen.getByLabelText(/Requested Meeting Date/), { target: { value: '2099-05-06' } });
+    fireEvent.change(screen.getByLabelText(/Timing Note/), { target: { value: 'After the audit' } });
+    choose('2');
+    choose('other');
+    expect(screen.getByLabelText(/Requested Meeting Date/)).toHaveValue('');
+    fireEvent.change(screen.getByLabelText(/Timing Note/), { target: { value: 'In spring' } });
+    submit();
+    await waitFor(() => expect(sent('POST')).toHaveLength(1));
+    expect(sent('POST')[0][1]).toMatchObject({ target_agenda_id: null, target_date: null, target_note: 'In spring' });
+  });
+
+  it('opens a saved date again', async () => {
+    routes['GET /api/agendas/council/submissions?mine=true'] = () => [{ id: 7, title: 'Trail grant', status: 'pending', target_date: '2099-05-06', documents: [] }];
+    render(<ToastProvider><CouncilPage /></ToastProvider>);
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit submission Trail grant' }));
+    expect(screen.getByLabelText(/Requested Meeting Date/)).toHaveValue('2099-05-06');
+  });
+
+  it.each([
+    [{ accepted_agenda_title: 'April Meeting', accepted_agenda_date: '2099-04-01' }, 'Added to April Meeting, 1 Apr 2099'],
+    [{ accepted_agenda_title: null }, 'Accepted. Staff are keeping it for a later meeting.'],
+  ])('says where an accepted item is now (%o)', async (fields, line) => {
+    routes['GET /api/agendas/council/submissions?mine=true'] = () => [{ id: 7, title: 'Trail grant', status: 'accepted', documents: [], ...fields }];
+    render(<ToastProvider><CouncilPage /></ToastProvider>);
+    expect(await screen.findByText(line)).toBeInTheDocument();
+    expect(screen.queryByText('Awaiting staff review')).not.toBeInTheDocument();
+  });
+
   const withFile = (fields) => {
     routes['GET /api/agendas/council/submissions?mine=true'] = () => [{
       id: 7, title: 'Trail grant', documents: [{ id: 3, title: 'Map', filename: 'map.pdf', approval_status: 'approved' }], ...fields,

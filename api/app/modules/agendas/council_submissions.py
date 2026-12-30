@@ -36,6 +36,7 @@ from ...mail import send_direct_email, send_notification_email
 from ...paging import Limit, Offset, cut_page
 from ...rows import Conn, returned_row
 from .helpers import get_council_or_staff_user
+from .member_names import account_name
 from .queries import insert_submission, own_submissions, submissions_to_review, update_submission
 from .submission_rules import agendas_open_to_proposals, require_target_agenda_available
 from ...words import counted
@@ -119,6 +120,7 @@ def list_council_submissions(
         {
             "id": r["id"],
             "submitted_username": r["submitted_username"],
+            "submitted_name": account_name(r["first_name"], r["last_name"]),
             "title": r["title"],
             "description": r["description"],
             "section": r["section"],

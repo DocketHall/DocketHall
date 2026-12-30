@@ -375,16 +375,19 @@ def move_item_documents(conn: Conn, from_item_id: int, to_item_id: int) -> None:
     )
 
 
+# An accepted item can move to another meeting or to the backlog, so where it is comes from the item.
 _SUBMISSION_LIST = (
-    "SELECT s.id, s.submitted_username, s.title, s.description, s.section, "
+    "SELECT s.id, s.submitted_username, u.first_name, u.last_name, s.title, s.description, s.section, "
     "       s.recommended_motion, s.fiscal_impact, s.target_date, s.target_note, "
-    "       s.status, s.accepted_agenda_id, s.accepted_item_id, a.title AS accepted_agenda_title, "
+    "       s.status, i.agenda_id AS accepted_agenda_id, s.accepted_item_id, a.title AS accepted_agenda_title, "
     "       a.meeting_date AS accepted_agenda_date, s.reviewed_username, "
     "       s.review_note, s.created_at, s.reviewed_at, "
     "       s.target_agenda_id, ta.title AS target_agenda_title, "
     "       ta.meeting_date AS target_agenda_date "
     "FROM council_submissions s "
-    "LEFT JOIN agendas a ON a.id = s.accepted_agenda_id "
+    "LEFT JOIN users u ON u.id = s.submitted_by "
+    "LEFT JOIN agenda_items i ON i.id = s.accepted_item_id "
+    "LEFT JOIN agendas a ON a.id = i.agenda_id "
     "LEFT JOIN agendas ta ON ta.id = s.target_agenda_id "
 )
 

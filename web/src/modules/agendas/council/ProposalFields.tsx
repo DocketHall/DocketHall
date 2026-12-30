@@ -20,7 +20,7 @@ import Field from '../../../core/Field.jsx';
 import type { Submission, TargetAgenda } from '../types.js';
 import MoreDetails from '../MoreDetails.jsx';
 import type { ReactNode } from 'react';
-import { meetingChoice, toFields } from './proposalFields.js';
+import { ANOTHER_DATE, meetingChoice, toFields } from './proposalFields.js';
 import type { ProposalDraft } from './proposalFields.js';
 
 interface ProposalFieldsProps {
@@ -37,7 +37,12 @@ interface ProposalFieldsProps {
 /** A title and why it matters are enough. Staff can fill in the rest. */
 export default function ProposalFields({ fields, setField, editing, targets, hasError, children }: ProposalFieldsProps) {
   const saved = editing ? toFields(editing) : null;
-  const moreOpen = hasError || Boolean(saved && (saved.targetDate || saved.targetNote || saved.section || saved.motion || saved.fiscal));
+  const moreOpen = hasError || Boolean(saved && (saved.section || saved.motion || saved.fiscal));
+  const chooseMeeting = (choice: string) => {
+    setField('targetAgendaId', choice);
+    // Or the proposal would ask for one meeting and another day.
+    if (choice !== ANOTHER_DATE) { setField('targetDate', ''); setField('targetNote', ''); }
+  };
   return (
     <>
       <div className="row gap-below">
@@ -52,7 +57,7 @@ export default function ProposalFields({ fields, setField, editing, targets, has
       <div className="row gap-below">
         <div className="field field-md">
           <label htmlFor="cs-target-agenda">Requested Agenda (optional)</label>
-          <select id="cs-target-agenda" value={fields.targetAgendaId} onChange={(e) => setField('targetAgendaId', e.target.value)}>
+          <select id="cs-target-agenda" value={fields.targetAgendaId} onChange={(e) => chooseMeeting(e.target.value)}>
             <option value="">Any upcoming agenda</option>
             {editing?.target_agenda_id && !targets.some(a => a.id === editing.target_agenda_id) && (
               <option value={editing.target_agenda_id}>{editing.target_agenda_title || 'Previously requested agenda'} (no longer open)</option>
@@ -60,20 +65,25 @@ export default function ProposalFields({ fields, setField, editing, targets, has
             {targets.map(a => (
               <option key={a.id} value={a.id}>{meetingChoice(a)}</option>
             ))}
+            <option value={ANOTHER_DATE}>Another date…</option>
           </select>
         </div>
+        {fields.targetAgendaId === ANOTHER_DATE && (
+          <>
+            <div className="field">
+              <label htmlFor="cs-target-date">Requested Meeting Date (optional)</label>
+              <input id="cs-target-date" type="date" value={fields.targetDate} onChange={(e) => setField('targetDate', e.target.value)} />
+            </div>
+            <div className="field field-md">
+              <label htmlFor="cs-target-note">Timing Note (optional)</label>
+              <input id="cs-target-note" placeholder="e.g. Before the budget hearing" value={fields.targetNote} onChange={(e) => setField('targetNote', e.target.value)} />
+            </div>
+          </>
+        )}
       </div>
       {children}
-      <MoreDetails label="More details (date, section, motion, cost)" className="gap-below" open={moreOpen}>
+      <MoreDetails label="More details (section, motion, cost)" className="gap-below" open={moreOpen}>
         <div className="row gap-above-sm">
-        <div className="field">
-          <label htmlFor="cs-target-date">Requested Meeting Date (optional)</label>
-          <input id="cs-target-date" type="date" value={fields.targetDate} onChange={(e) => setField('targetDate', e.target.value)} />
-        </div>
-        <div className="field field-md">
-          <label htmlFor="cs-target-note">Timing Note (optional)</label>
-          <input id="cs-target-note" placeholder="e.g. Next City Council meeting" value={fields.targetNote} onChange={(e) => setField('targetNote', e.target.value)} />
-        </div>
         <div className="field field-sm">
           <label htmlFor="cs-section">Suggested Section (optional)</label>
           <input id="cs-section" placeholder="e.g. New Business" value={fields.section} onChange={(e) => setField('section', e.target.value)} />

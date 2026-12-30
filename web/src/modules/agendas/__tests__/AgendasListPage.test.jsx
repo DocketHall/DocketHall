@@ -408,8 +408,18 @@ describe('agenda actions', () => {
       const select = screen.getByLabelText(target);
       expect(select).toHaveValue('2');
       expect(within(select).getAllByRole('option').map((o) => o.value)).toEqual(['1', '2', '__new__']);
-      expect(within(select).getByRole('option', { name: /July Meeting/ })).toHaveTextContent('July Meeting (Town Council, 1 Jul 2090)');
-      expect(screen.getByText(/^Some future agenda · /)).toHaveTextContent('1 Jul 2090');
+      expect(within(select).getByRole('option', { name: /July Meeting/ })).toHaveTextContent('1 Jul 2090 · July Meeting (Town Council)');
+      expect(screen.getByText('1 Jul 2090', { selector: 'td' })).toBeInTheDocument();
+      expect(screen.queryByText(/There is no open agenda/)).not.toBeInTheDocument();
+    });
+
+    it('says when no agenda is open on the requested day, and who asked', async () => {
+      Object.assign(subs[0], { target_date: '2090-08-09', submitted_name: 'Sam Field' });
+      await open('queue', ACCEPT);
+      expect(screen.getByText('There is no open agenda for 9 Aug 2090.')).toBeInTheDocument();
+      expect(screen.getByText('Sam Field')).toBeInTheDocument();
+      fill(target, '__new__');
+      expect(screen.queryByText(/There is no open agenda/)).not.toBeInTheDocument();
     });
 
     it('offers the next meeting first when none was requested', async () => {
@@ -444,7 +454,7 @@ describe('agenda actions', () => {
       await open('queue', ACCEPT);
       fill(target, '__new__');
       fill('New agenda title for Fix the park', ' Special Meeting ');
-      fill('New agenda date for Fix the park', '2090-07-15');
+      fill('Meeting date of the new agenda for Fix the park', '2090-07-15');
       fireEvent.click(button(ACCEPT));
       expect(await screen.findByRole('alert')).toHaveTextContent('Submission has already been reviewed');
       expect(sentBodies(mockApi, 'POST', `${SUBS}/20/accept`)).toEqual([{ new_agenda_title: 'Special Meeting', new_agenda_date: '2090-07-15' }]);

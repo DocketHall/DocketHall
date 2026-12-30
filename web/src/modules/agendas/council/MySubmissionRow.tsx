@@ -33,7 +33,9 @@ const takesFiles = (s: Submission) => s.status !== 'declined' && !s.item_removed
 function decisionText(s: Submission) {
   if (s.item_removed) return 'Staff removed the agenda item made from this proposal. To bring it back, ask the clerk or submit a new proposal.';
   if (s.status === 'declined') return s.review_note || 'Staff gave no reason';
-  return s.review_note || (s.accepted_agenda_title ? `Added to ${s.accepted_agenda_title}` : 'Awaiting staff review');
+  if (s.status !== 'accepted') return 'Awaiting staff review';
+  if (!s.accepted_agenda_title) return 'Accepted. Staff are keeping it for a later meeting.';
+  return `Added to ${s.accepted_agenda_title}${s.accepted_agenda_date ? `, ${formatDateOnly(s.accepted_agenda_date)}` : ''}`;
 }
 
 interface MySubmissionRowProps {
@@ -120,6 +122,7 @@ export default function MySubmissionRow({
                 kind="agenda_file"
                 multiple
                 hidden
+                quiet
                 onChange={async (e) => {
                   try {
                     await uploadSubmissionFiles(s.id, e.target.files);
@@ -161,7 +164,7 @@ export default function MySubmissionRow({
                 aria-label={`Add Attachment (or drop on row): ${s.title || `submission ${s.id}`}`}
                 onClick={() => document.getElementById(`sub-file-inp-${s.id}`)?.click()}
               >
-                + Add Attachment (or drop on row)
+                + Add Attachment
               </button>
           )}
         </RowActions>

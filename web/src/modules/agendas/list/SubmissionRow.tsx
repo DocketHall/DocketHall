@@ -49,13 +49,13 @@ function requestedText(sub: Submission) {
     return sub.target_agenda_date ? `${sub.target_agenda_title} (${formatDateOnly(sub.target_agenda_date)})` : sub.target_agenda_title;
   }
   const wishes = [formatDateOnly(sub.target_date), sub.target_note].filter(Boolean);
-  return wishes.length ? `Some future agenda · ${wishes.join(' · ')}` : 'Some future agenda';
+  return wishes.length ? wishes.join(' · ') : 'Any upcoming agenda';
 }
 
 /** Where an accepted proposal went. */
 function acceptedText(sub: Submission) {
   if (sub.item_removed) return 'The agenda item was removed. Decline the files that wait for approval.';
-  if (!sub.accepted_agenda_title) return 'Already on agenda';
+  if (!sub.accepted_agenda_title) return 'In the backlog';
   return `On ${sub.accepted_agenda_title}${sub.accepted_agenda_date ? ` (${formatDateOnly(sub.accepted_agenda_date)})` : ''}`;
 }
 
@@ -109,6 +109,7 @@ export default function SubmissionRow({ sub, agendas, proposalBodies, categories
   ].filter(Boolean);
 
   const targetText = requestedText(sub);
+  const dayIsMissing = sub.target_date && !sub.target_agenda_id && !editableAgendas.some(a => a.meeting_date === sub.target_date);
 
   return (
     <tr>
@@ -126,7 +127,7 @@ export default function SubmissionRow({ sub, agendas, proposalBodies, categories
           </ul>
         )}
       </td>
-      <td className="muted">{sub.submitted_username || '—'}</td>
+      <td className="muted">{sub.submitted_name || sub.submitted_username || '—'}</td>
       <td className="muted">{targetText}</td>
       <td>
         {sub.status === 'accepted' ? (
@@ -141,18 +142,24 @@ export default function SubmissionRow({ sub, agendas, proposalBodies, categories
               ))}
               <option value="__new__">+ Create new agenda…</option>
             </select>
+            {dayIsMissing && selAgenda !== '__new__' && (
+              <div className="muted small-text">There is no open agenda for {formatDateOnly(sub.target_date)}.</div>
+            )}
             {selAgenda === '__new__' && (
               <div className="gap-above-sm stack-sm">
                 <label className="labelled-field">
                   <span>New agenda title</span>
                   <input name="new_agenda_title" aria-label={`New agenda title for ${sub.title}`} placeholder="New agenda title" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} />
                 </label>
-                <input name="new_agenda_date" aria-label={`New agenda date for ${sub.title}`} type="date" value={newDate.value} onChange={(e) => newDate.set(e.target.value)} />
+                <label className="labelled-field">
+                  <span>Meeting date</span>
+                  <input id={`new-agenda-date-${sub.id}`} name="new_agenda_date" aria-label={`Meeting date of the new agenda for ${sub.title}`} type="date" value={newDate.value} onChange={(e) => newDate.set(e.target.value)} />
+                </label>
               </div>
             )}
           </>
         )}
-        <FormError error={error} />
+        <FormError error={error} fields={{ new_agenda_date: `new-agenda-date-${sub.id}` }} />
       </td>
       <td>
         <RowActions label={`More actions for proposal ${sub.title}`} focusGroup="submission-action">
