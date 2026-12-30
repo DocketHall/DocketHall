@@ -18,35 +18,35 @@
 [next] Current Use Proposed Changes column 10, row 1
 [next] Assessment Final Date column 11, row 1
 [next] Permit NumberPRM-2026-0004
-[next] File Date12 slash 25 slash 2026
+[next] File Date29 Dec 2026
 [next] Statusissued
 [next] Closed DateNot closed
-[next] Permit TypeType C9B8144E
-[next] Permit Date12 slash 25 slash 2026
+[next] Permit TypeType 7027861C
+[next] Permit Date29 Dec 2026
 [next] Owner NameNot recorded
-[next] Owner Address63200 Pay St
+[next] Owner Address98442 Pay St
 [next] Project Value$12,000.00
 [next] Current Use Proposed ChangesNot given
 [next] Assessment Final DateNo date recorded
 [next] Permit NumberPRM-2026-0002
-[next] File Date12 slash 25 slash 2026
+[next] File Date29 Dec 2026
 [next] Statusissued
 [next] Closed DateNot closed
-[next] Permit TypeType 1BB21FAD
+[next] Permit TypeType 74AF8C7A
 [next] Permit DateNot issued
 [next] Owner NameNot recorded
-[next] Owner Address81011 Pay St
+[next] Owner Address32880 Pay St
 [next] Project Value$0.00
 [next] Current Use Proposed ChangesNot given
 [next] Assessment Final DateNo date recorded
 [next] Permit NumberPRM-2026-0001
-[next] File Date12 slash 25 slash 2026
+[next] File Date29 Dec 2026
 [next] Statusissued
 [next] Closed DateNot closed
-[next] Permit TypeType A2AE55C8
+[next] Permit TypeType 250CEE2B
 [next] Permit DateNot issued
 [next] Owner NameNot recorded
-[next] Owner Address85487 Pay St
+[next] Owner Address98070 Pay St
 [next] Project Value$0.00
 [next] Current Use Proposed ChangesA new porch. Built of cedar.
 [next] Assessment Final DateNo date recorded
@@ -92,9 +92,9 @@
 [down] Total
 [down] Total column 1, row 5
 [next] File Dateempty cell
-[moveUp] PRM-2026-000112 slash 25 slash 2026
-[moveUp] PRM-2026-000212 slash 25 slash 2026
-[moveUp] PRM-2026-000412 slash 25 slash 2026
+[moveUp] PRM-2026-000129 Dec 2026
+[moveUp] PRM-2026-000229 Dec 2026
+[moveUp] PRM-2026-000429 Dec 2026
 [moveUp] File Date
 [moveUp] File Date column 2, row 1
 [next] Status column 3, row 1

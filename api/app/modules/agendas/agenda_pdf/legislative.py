@@ -58,7 +58,7 @@ def _legislative_rules(scope: str = "") -> str:
     {p_sel}.blank {{ color: #c00000; font-weight: bold; }}
     {p_sel}.signatures {{ break-inside: avoid; }}
     {p_sel}.line {{ display: flex; align-items: flex-end; gap: 1pt; width: 4.75in; margin: 0 0 12pt; }}
-    {p_sel}.line span {{ overflow-wrap: anywhere; min-width: 0; max-width: 3in; }}
+    {p_sel}.line p {{ margin: 0; overflow-wrap: anywhere; min-width: 0; max-width: 3in; }}
     {p_sel}.line div {{ flex: 1; border-bottom: 0.75pt solid #000; height: 18pt; }}
 """
 
@@ -93,7 +93,7 @@ def _paragraph(text: str, *, title_tag: str = "h1", section_tag: str = "h2") -> 
 
 
 def _signature(name: str) -> str:
-    return f'<div class="line"><span>{esc(name)}:</span><div data-tag="Form" title="Signature of {esc(name)}"></div></div>'
+    return f'<div class="line"><p>{esc(name)}:</p><div data-tag="Form" title="Signature of {esc(name)}"></div></div>'
 
 
 def render_model_body_html(*, number_line: str, title: str, body: str, signatory_primary: str,

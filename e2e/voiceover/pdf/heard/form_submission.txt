@@ -5,15 +5,15 @@
 [prev] heading level 1 Park survey
 --- from the top ---
 [next] Submission number 1 · Status:
-[next] new
+[next] New
 [next] Submission Details table No selection.
 [in] In Submission Details table No selection.column 1 of 2Submitter
 [next] column 2 of 2Pat
 [next] column 1 of 2Email
 [next] column 2 of 2Not given
 [next] column 1 of 2Submitted
-[next] column 2 of 2December 25, 2026 at 9:04 AM
-[next] December 25, 2026 at 9:04 AM column 2, row 3
+[next] column 2 of 229 Dec 2026, 5:38 PM
+[next] 29 Dec 2026, 5:38 PM column 2, row 3
 [out] Out of Submission Details table
 [next] heading level 2 Submitted Responses
 [next] table No selection.
@@ -26,7 +26,7 @@
 [next] table No selection.
 === title: window chooser ===
 [open] Preview form underscore submission.pdf – 1 page window document group has keyboard focus
-[windows] form underscore submission.pdf – 1 page window 1 window 1 system dialog
+[windows] form underscore submission.pdf – 1 page window 1 window
 === rotor lists ===
 [open] Preview form underscore submission.pdf – 1 page window document group has keyboard focus
 [h] heading level 1 Park survey
@@ -48,7 +48,7 @@
 [in] In Submission Details table No selection.column 1 of 2Submitter
 [down] Email column 1, row 2
 [down] Submitted column 1, row 3
-[next] column 2 of 2December 25, 2026 at 9:04 AM
+[next] column 2 of 229 Dec 2026, 5:38 PM
 [moveUp] EmailNot given
 [moveUp] SubmitterPat
 [moveUp] Pat column 2, row 1

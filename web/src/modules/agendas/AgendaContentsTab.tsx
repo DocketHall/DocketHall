@@ -35,7 +35,7 @@ export default function AgendaContentsTab({ agenda }: AgendaContentsTabProps) {
               {agenda.body}
             </div>
           )}
-          <div className="card-title strong">{agenda.title}</div>
+          <h2 className="card-title strong">{agenda.title}</h2>
           {agenda.meeting_date && <div className="muted">Meeting Date: {formatDateOnly(agenda.meeting_date)}</div>}
         </div>
         <h2>Table of Contents</h2>

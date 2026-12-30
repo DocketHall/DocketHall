@@ -42,9 +42,9 @@ export default function QueueCard({ ins, hasDraft, waiting, openInspection }: {
       }}
     >
       <div>
-        <div className="card-subject">
+        <h2 className="card-subject flush-top">
           {ins.inspection_type} — {ins.property_address || ins.permit_number}
-        </div>
+        </h2>
         <div className="muted small-text gap-above-sm">
           Permit {ins.permit_number} · {formatDateOnly(ins.scheduled_date, 'Unscheduled')}
           {ins.requested_window ? ` (${ins.requested_window})` : ''}

@@ -8,11 +8,11 @@
 [next] Exampleville — City Council
 [next] heading level 1 City Council Regular Meeting
 [next] Date:
-[next] 2027-03-01
+[next] 1 Mar 2027
 [next] Time:
 [next] 6:30 PM
 [next] Finalized:
-[next] 2027-02-20
+[next] 20 Feb 2027
 [next] heading level 2 Table of Contents
 [next] heading level 3 NEW BUSINESS
 [next] level 1 link 1. Variance request [ REVISED]
@@ -39,7 +39,7 @@
 [next] None
 === title: window chooser ===
 [open] Preview agenda underscore packet underscore revised underscore with underscore logo.pdf – Page 1 of 3 window document group has keyboard focus
-[windows] agenda underscore packet underscore revised underscore with underscore logo.pdf – Page 1 of 3 window 1 window 1 system dialog
+[windows] agenda underscore packet underscore revised underscore with underscore logo.pdf – Page 1 of 3 window 1 window
 === rotor lists ===
 [open] Preview agenda underscore packet underscore revised underscore with underscore logo.pdf – Page 1 of 3 window document group has keyboard focus
 [h] heading level 1 City Council Regular Meeting

@@ -5,12 +5,12 @@
 [prev] CITY OF OAKRIDGE
 --- from the top ---
 [next] heading level 1 MEMORANDUM Snow removal contract
-[next] Meeting Date: 2027-03-01
+[next] Meeting Date: 27 Feb 2027
 [next] WHEREAS the city plows its streets;
 [next] NOW, THEREFORE, the contract is approved.
 === title: window chooser ===
 [open] Preview memo.pdf – 1 page window document group has keyboard focus
-[windows] memo.pdf – 1 page window 1 window 1 system dialog
+[windows] memo.pdf – 1 page window 1 window
 === rotor lists ===
 [open] Preview memo.pdf – 1 page window document group has keyboard focus
 [h] heading level 1 MEMORANDUM Snow removal contract

@@ -9,14 +9,14 @@
 [next] heading level 1 Payment Receipt
 [next] Permit Number:
 [next] PRM-2026-0001
-[next] · Printed: December 25, 2026
+[next] · Printed: 29 Dec 2026
 [next] Permit Details table No selection.
 [in] In Permit Details table No selection.column 1 of 2Applicant
 [next] column 2 of 2Alex Applicant
 [next] column 1 of 2Property Address
-[next] column 2 of 285487 Pay St
+[next] column 2 of 298070 Pay St
 [next] column 1 of 2Permit Type slash Use
-[next] column 2 of 2Type A2AE55C8 — Use A2AE55C8
+[next] column 2 of 2Type 250CEE2B — Use 250CEE2B
 [next] column 1 of 2Overall Payment Status
 [next] column 2 of 2Paid
 [next] Paid column 2, row 4
@@ -28,13 +28,13 @@
 [next] Description column 3, row 1
 [next] Method slash Ref column 4, row 1
 [next] Amount column 5, row 1
-[next] DateDecember 25, 2026
-[next] TypeFee
+[next] Date29 Dec 2026
+[next] TypeFee Assessed
 [next] DescriptionAssessed permit fee
 [next] Method / RefNone
 [next] Amount$100.00
-[next] DateDecember 25, 2026
-[next] TypePayment
+[next] Date29 Dec 2026
+[next] TypePayment Received
 [next] DescriptionCheck
 [next] Method / RefNone
 [next] Amount$100.00
@@ -63,7 +63,7 @@
 [next] table No selection.
 === title: window chooser ===
 [open] Preview permit underscore receipt.pdf – 1 page window document group has keyboard focus
-[windows] permit underscore receipt.pdf – 1 page window 1 window 1 system dialog
+[windows] permit underscore receipt.pdf – 1 page window 1 window
 === rotor lists ===
 [open] Preview permit underscore receipt.pdf – 1 page window document group has keyboard focus
 [h] heading level 1 Payment Receipt
@@ -88,33 +88,33 @@
 [down] Permit Type slash Use column 1, row 3
 [down] Overall Payment Status column 1, row 4
 [next] column 2 of 2Paid
-[moveUp] Permit Type / UseType A2AE55C8 — Use A2AE55C8
-[moveUp] Property Address85487 Pay St
+[moveUp] Permit Type / UseType 250CEE2B — Use 250CEE2B
+[moveUp] Property Address98070 Pay St
 [moveUp] ApplicantAlex Applicant
 [moveUp] Alex Applicant column 2, row 1
 [next] column 1 of 2Property Address
 [down] Permit Type slash Use column 1, row 3
 [down] Overall Payment Status column 1, row 4
-[prev] column 2 of 2Type A2AE55C8 — Use A2AE55C8
+[prev] column 2 of 2Type 250CEE2B — Use 250CEE2B
 [prev] column 1 of 2Permit Type slash Use
-[prev] column 2 of 285487 Pay St
+[prev] column 2 of 298070 Pay St
 [moveUp] ApplicantAlex Applicant
 [moveUp] Alex Applicant column 2, row 1
 [out] Out of Permit Details table
 --- table 2 ---
 [t] table No selection.
 [in] In table No selection. Date column 1, row 1
-[down] December 25, 2026
-[next] TypePayment
-[moveUp] Fee
+[down] 29 Dec 2026
+[next] TypePayment Received
+[moveUp] Fee Assessed
 [moveUp] Type
 [moveUp] Type column 2, row 1
 [next] Description column 3, row 1
 [down] Assessed permit fee
 [down] Check
 [down] Check column 3, row 3
-[prev] TypePayment
-[prev] DateDecember 25, 2026
+[prev] TypePayment Received
+[prev] Date29 Dec 2026
 [prev] Amount$100.00
 [moveUp] Amount
 [moveUp] Amount column 5, row 1
@@ -134,14 +134,14 @@
 [next] heading level 1 Payment Receipt
 [next] Permit Number:
 [next] PRM-2026-0001
-[next] · Printed: December 25, 2026
+[next] · Printed: 29 Dec 2026
 [next] Permit Details table No selection.
 [in] In Permit Details table No selection.column 1 of 2Applicant
 [next] column 2 of 2Alex Applicant
 [next] column 1 of 2Property Address
-[next] column 2 of 285487 Pay St
+[next] column 2 of 298070 Pay St
 [next] column 1 of 2Permit Type slash Use
-[next] column 2 of 2Type A2AE55C8 — Use A2AE55C8
+[next] column 2 of 2Type 250CEE2B — Use 250CEE2B
 [next] column 1 of 2Overall Payment Status
 [next] column 2 of 2Paid
 [next] Paid column 2, row 4
@@ -153,13 +153,13 @@
 [next] Description column 3, row 1
 [next] Method slash Ref column 4, row 1
 [next] Amount column 5, row 1
-[next] DateDecember 25, 2026
-[next] TypeFee
+[next] Date29 Dec 2026
+[next] TypeFee Assessed
 [next] DescriptionAssessed permit fee
 [next] Method / RefNone
 [next] Amount$100.00
-[next] DateDecember 25, 2026
-[next] TypePayment
+[next] Date29 Dec 2026
+[next] TypePayment Received
 [next] DescriptionCheck
 [next] Method / RefNone
 [next] Amount$100.00
@@ -190,10 +190,10 @@
 [next] Page 1 containing City of Oakridge
 === title: window chooser ===
 [open] Safari Untitled window image
-[windows] permit underscore receipt.pdf window 1 window 1 system dialog / web content
+[windows] permit underscore receipt.pdf window 1 window / web content
 === rotor lists ===
-[open] Safari Untitled window image
-[next] toolbar / web content
+[open] Safari Untitled window image / web content
+[next] toolbar
 [next] Page 1 containing City of Oakridge
 [in] In Page 1 containing City of Oakridge 11 items City of Oakridge
 [h] heading level 1 Payment Receipt
@@ -218,8 +218,36 @@
 [esc] Closing Item Chooser menu / heading level 1 Payment Receipt
 --- Item Chooser, typed: image ---
 [chooser] Item Chooser menu
-[type] City of Oakridge / image / image / image / image
+[type] (the key failed: Unable to send keys: )
+[adown] 1 Town Sq · Oakridge, MN 55000 · 651-555-0100
+[adown] Payment Receipt heading level 1
+[adown] Payment Receipt
+[adown] Permit Number:
+[adown] · Printed: 29 Dec 2026
+[adown] Applicant cell (1 of 2)
+[adown] Alex Applicant cell (2 of 2)
+[adown] Permit Type slash Use cell (1 of 2)
+[adown] Paid cell (2 of 2)
+[adown] Itemized Fee & Escrow Ledger heading level 2
+[adown] Itemized Fee & Escrow Ledger
+[adown] Description cell (3 of 5)
+[adown] Assessed permit fee cell (3 of 5)
+[adown] Payment Received cell (2 of 5)
+[adown] Summary heading level 2
+[adown] Waivers slash Credits cell (1 of 2)
+[adown] Payments Received cell (1 of 2)
+[adown] Escrow Still Due cell (1 of 2)
+[adown] Escrow Deposited cell (1 of 2)
 [adown] image
+[adown] show sidebar button
+[adown] Tab Group picker menu button
+[adown] Go back dimmed menu button
+[adown] Go forward dimmed menu button
+[adown] Add page to Reading List button
+[adown] file:///private/var/folders/p7/f_99nxmj7s16qrxbl0cbpz4r0000gn/T/heard-aqm8Cc/permit_receipt.pdf smart search field edit text displaying alternate items
+[adown] Reload this page button
+[adown] Tab Overview button
+[adown] minimize button
 [esc] Closing Item Chooser menu / heading level 1 Payment Receipt
 (next heading, next link and next picture: not pressed)
 === table moves ===
@@ -234,33 +262,33 @@
 [down] Permit Type slash Use column 1, row 3
 [down] Overall Payment Status column 1, row 4
 [next] column 2 of 2Paid
-[moveUp] Permit Type / UseType A2AE55C8 — Use A2AE55C8
-[moveUp] Property Address85487 Pay St
+[moveUp] Permit Type / UseType 250CEE2B — Use 250CEE2B
+[moveUp] Property Address98070 Pay St
 [moveUp] ApplicantAlex Applicant
 [moveUp] Alex Applicant column 2, row 1
 [next] column 1 of 2Property Address
 [down] Permit Type slash Use column 1, row 3
 [down] Overall Payment Status column 1, row 4
-[prev] column 2 of 2Type A2AE55C8 — Use A2AE55C8
+[prev] column 2 of 2Type 250CEE2B — Use 250CEE2B
 [prev] column 1 of 2Permit Type slash Use
-[prev] column 2 of 285487 Pay St
+[prev] column 2 of 298070 Pay St
 [moveUp] ApplicantAlex Applicant
 [moveUp] Alex Applicant column 2, row 1
 [out] Out of Permit Details table
 --- table 2 ---
 [t] table
 [in] In table No selection. Date column 1, row 1
-[down] December 25, 2026
-[next] TypePayment
-[moveUp] Fee
+[down] 29 Dec 2026
+[next] TypePayment Received
+[moveUp] Fee Assessed
 [moveUp] Type
 [moveUp] Type column 2, row 1
 [next] Description column 3, row 1
 [down] Assessed permit fee
 [down] Check
 [down] Check column 3, row 3
-[prev] TypePayment
-[prev] DateDecember 25, 2026
+[prev] TypePayment Received
+[prev] Date29 Dec 2026
 [prev] Amount$100.00
 [moveUp] Amount
 [moveUp] Amount column 5, row 1
@@ -308,7 +336,7 @@
 
 ##### Chrome
 === full read-through ===
-[open] Google Chrome for Testing permit underscore receipt.pdf - Google Chrome for Testing window web content has keyboard focus
+[open] Google Chrome for Testing permit underscore receipt.pdf - Google Chrome for Testing window frame has keyboard focus / Finished loading PDF Finished loading PDF Finished loading PDF
 [h] heading level 2 City of Oakridge
 [prev] Page 1 region
 [prev] end of banner
@@ -323,14 +351,14 @@
 [next] heading level 2 City of Oakridge
 [next] heading level 3 1 Town Sq · Oakridge, MN 55000 · 651-555-0100
 [next] heading level 1 Payment Receipt
-[next] Permit Number: PRM-2026-0001 · Printed: December 25, 2026 Permit Details
+[next] Permit Number: PRM-2026-0001 · Printed: 29 Dec 2026 Permit Details
 [next] table 2 columns, 4 rows
 [next] Applicant column 1 of 2
 [next] Alex Applicant column 2 of 2
 [next] row 2 of 4 Property Address column 1 of 2
-[next] 85487 Pay St column 2 of 2
+[next] 98070 Pay St column 2 of 2
 [next] row 3 of 4 Permit Type slash Use column 1 of 2
-[next] Type A2AE55C8 — Use A2AE55C8 column 2 of 2
+[next] Type 250CEE2B — Use 250CEE2B column 2 of 2
 [next] row 4 of 4 Overall Payment Status column 1 of 2
 [next] Paid column 2 of 2
 [next] end of table
@@ -341,13 +369,13 @@
 [next] Description column 3 of 5
 [next] Method slash Ref column 4 of 5
 [next] Amount column 5 of 5
-[next] row 2 of 3 December 25, 2026 column 1 of 5
-[next] Fee column 2 of 5
+[next] row 2 of 3 29 Dec 2026 column 1 of 5
+[next] Fee Assessed column 2 of 5
 [next] Assessed permit fee column 3 of 5
 [next] None column 4 of 5
 [next] $100.00 column 5 of 5
-[next] row 3 of 3 December 25, 2026 column 1 of 5
-[next] Payment column 2 of 5
+[next] row 3 of 3 29 Dec 2026 column 1 of 5
+[next] Payment Received column 2 of 5
 [next] Check column 3 of 5
 [next] None column 4 of 5
 [next] $100.00 column 5 of 5
@@ -375,10 +403,10 @@
 [next] end of Page 1 region
 [next] end of PDF document containing 1 page group
 === title: window chooser ===
-[open] Google Chrome for Testing permit underscore receipt.pdf - Google Chrome for Testing window frame has keyboard focus / Finished loading PDF Finished loading PDF Finished loading PDF
-[windows] Payment Receipt — PRM-2026-0001 - Google Chrome for Testing window 1 window 1 system dialog
+[open] Google Chrome for Testing permit underscore receipt.pdf - Google Chrome for Testing window web content has keyboard focus
+[windows] Payment Receipt — PRM-2026-0001 - Google Chrome for Testing window 1 window
 === rotor lists ===
-[open] Google Chrome for Testing permit underscore receipt.pdf - Google Chrome for Testing window web content has keyboard focus / Finished loading PDF Finished loading PDF Finished loading PDF
+[open] Google Chrome for Testing permit underscore receipt.pdf - Google Chrome for Testing window frame has keyboard focus / Finished loading PDF Finished loading PDF Finished loading PDF
 [h] heading level 2 City of Oakridge
 [rotor] Headings menu / On item 3: 1 Town Sq · Oakridge, MN 55000 · 651-555-0100
 [adown] 1: Payment Receipt
@@ -400,7 +428,7 @@
 
 ##### Chrome, table moves
 === table moves ===
-[wait] Google Chrome for Testing permit underscore receipt.pdf - Google Chrome for Testing window web content has keyboard focus
+[open] Google Chrome for Testing permit underscore receipt.pdf - Google Chrome for Testing window web content has keyboard focus
 [h] heading level 2 City of Oakridge
 [prev] Page 1 region
 [prev] end of banner
@@ -414,7 +442,7 @@
 [next] heading level 2 City of Oakridge
 [next] heading level 3 1 Town Sq · Oakridge, MN 55000 · 651-555-0100
 [next] heading level 1 Payment Receipt
-[next] Permit Number: PRM-2026-0001 · Printed: December 25, 2026 Permit Details
+[next] Permit Number: PRM-2026-0001 · Printed: 29 Dec 2026 Permit Details
 [next] table 2 columns, 4 rows
 --- table 1 ---
 [in] In table column 1 of 2Applicant row 1 of 4 column 1 of 2
@@ -422,14 +450,14 @@
 [down] row 3 of 4 Permit Type slash Use
 [down] row 4 of 4 Overall Payment Status
 [down] row 1 of 4 Alex Applicant
-[down] row 2 of 4 85487 Pay St
-[down] row 3 of 4 Type A2AE55C8 — Use A2AE55C8
+[down] row 2 of 4 98070 Pay St
+[down] row 3 of 4 Type 250CEE2B — Use 250CEE2B
 [down] row 4 of 4 Paid
 [down] end of table
 [prev] row 4 of 4 Paid column 2 of 2
 [prev] Overall Payment Status column 1 of 2
-[prev] row 3 of 4 Type A2AE55C8 — Use A2AE55C8 column 2 of 2
-[moveUp] row 2 of 4 85487 Pay St
+[prev] row 3 of 4 Type 250CEE2B — Use 250CEE2B column 2 of 2
+[moveUp] row 2 of 4 98070 Pay St
 [moveUp] row 1 of 4 Alex Applicant
 [moveUp] row 4 of 4 Overall Payment Status
 [moveUp] row 3 of 4 Permit Type slash Use
@@ -439,9 +467,9 @@
 [next] Applicant column 1 of 2
 [next] Alex Applicant column 2 of 2
 [next] row 2 of 4 Property Address column 1 of 2
-[next] 85487 Pay St column 2 of 2
+[next] 98070 Pay St column 2 of 2
 [next] row 3 of 4 Permit Type slash Use column 1 of 2
-[next] Type A2AE55C8 — Use A2AE55C8 column 2 of 2
+[next] Type 250CEE2B — Use 250CEE2B column 2 of 2
 [next] row 4 of 4 Overall Payment Status column 1 of 2
 [next] Paid column 2 of 2
 [next] end of table
@@ -449,11 +477,11 @@
 [next] table 5 columns, 3 rows
 --- table 2 ---
 [in] In table column 1 of 5Date row 1 of 3 column 1 of 5
-[down] row 2 of 3 December 25, 2026
-[down] row 3 of 3 December 25, 2026
+[down] row 2 of 3 29 Dec 2026
+[down] row 3 of 3 29 Dec 2026
 [down] row 1 of 3 Type
-[down] row 2 of 3 Fee
-[down] row 3 of 3 Payment
+[down] row 2 of 3 Fee Assessed
+[down] row 3 of 3 Payment Received
 [down] row 1 of 3 Description
 [down] row 2 of 3 Assessed permit fee
 [down] row 3 of 3 Check
@@ -469,11 +497,11 @@
 [prev] Check column 3 of 5
 [moveUp] row 2 of 3 Assessed permit fee
 [moveUp] row 1 of 3 Description
-[moveUp] row 3 of 3 Payment
-[moveUp] row 2 of 3 Fee
+[moveUp] row 3 of 3 Payment Received
+[moveUp] row 2 of 3 Fee Assessed
 [moveUp] row 1 of 3 Type
-[moveUp] row 3 of 3 December 25, 2026
-[moveUp] row 2 of 3 December 25, 2026
+[moveUp] row 3 of 3 29 Dec 2026
+[moveUp] row 2 of 3 29 Dec 2026
 [moveUp] row 1 of 3 Date
 [moveUp] table 5 columns, 3 rows
 [next] Date column 1 of 5
@@ -481,13 +509,13 @@
 [next] Description column 3 of 5
 [next] Method slash Ref column 4 of 5
 [next] Amount column 5 of 5
-[next] row 2 of 3 December 25, 2026 column 1 of 5
-[next] Fee column 2 of 5
+[next] row 2 of 3 29 Dec 2026 column 1 of 5
+[next] Fee Assessed column 2 of 5
 [next] Assessed permit fee column 3 of 5
 [next] None column 4 of 5
 [next] $100.00 column 5 of 5
-[next] row 3 of 3 December 25, 2026 column 1 of 5
-[next] Payment column 2 of 5
+[next] row 3 of 3 29 Dec 2026 column 1 of 5
+[next] Payment Received column 2 of 5
 [next] Check column 3 of 5
 [next] None column 4 of 5
 [next] $100.00 column 5 of 5

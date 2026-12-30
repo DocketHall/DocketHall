@@ -46,6 +46,8 @@ fi
 
 tar -c -C "$HERE" --exclude results.json --exclude node_modules --exclude playwright-report --exclude test-results . \
   | "$TART" exec -i "$VM" /bin/zsh -lc 'mkdir -p ~/voiceover && rm -rf ~/voiceover/specs ~/voiceover/results.json && tar -x -C ~/voiceover'
+tar -c -C "$HERE/.." a11y/states.js fixtures/days.js \
+  | "$TART" exec -i "$VM" /bin/zsh -lc 'tar -x -C ~ && printf "{\"type\":\"module\"}\n" | tee ~/a11y/package.json ~/fixtures/package.json >/dev/null'
 in_vm 'command -v node >/dev/null || brew install node'
 in_vm 'cd ~/voiceover && npm ci --ignore-scripts --no-audit --no-fund && npx playwright install webkit'
 # Not "setup --ci": that also turns on Do Not Disturb by clicking through menus, which fails in this image.
