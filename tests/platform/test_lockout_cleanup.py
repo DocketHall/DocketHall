@@ -38,6 +38,16 @@ def test_a_short_limit_does_not_erase_a_long_one(api_client, monkeypatch):
     short.record_failure("pat", "203.0.113.1")
     assert long.is_locked("lookup", "203.0.113.1") > 0
 
+    def kept():
+        return sql("SELECT count(*) FROM public.login_lockout_state WHERE scope_key LIKE %s", "%lookup%")[0]
+
+    clock.now = 13_600.0 + 6 * 3600  # to the second when it ends
+    short.record_failure("pat", "203.0.113.1")
+    assert kept() == 2
+    clock.now += 5
+    short.record_failure("pat", "203.0.113.1")
+    assert kept() == 0
+
 
 def test_only_old_failures_are_forgotten(api_client, monkeypatch):
     from app import rate_limit
