@@ -314,3 +314,18 @@ def test_a_held_payment_in_another_currency_is_not_applied_to_a_bill(admin_clien
                     json={"action": "apply_to_bill", "reference_number": bill["reference_number"]})
     assert (refused.status_code, refused.json()["detail"]) == (409, "This payment was made in CAD. Refund it in Stripe.")
     assert bill_state(bill) == ("unpaid", None)
+
+
+def test_a_failed_refund_that_staff_handled_is_not_listed_again(admin_client, anon_client, pay):
+    from app.db import pool
+    from app.payments.reversals import _flag
+
+    bill = make_bill(admin_client)
+    session = {"id": "cs_test_failed", "metadata": {"item_type": "bill", "item_id": str(bill["id"])}}
+    with pool.connection() as conn:
+        _flag(conn, "refund_failed", session, "re_failed", 4000, "usd", "")
+    [reversal] = ok(admin_client.get(REVERSALS))
+    ok(agree(admin_client, "POST", f"{REVERSALS}/{reversal['id']}/resolve", json={"note": "Sent a check"}))
+    with pool.connection() as conn:
+        _flag(conn, "refund_failed", session, "re_failed", 4000, "usd", "")
+    assert ok(admin_client.get(REVERSALS)) == []

@@ -20,6 +20,7 @@ import uuid
 import pytest
 
 from tests.support.payments import held, make_bill, make_reservation, ok, sql, uid
+from tests.support.questions import agree
 
 
 def _session() -> str:
@@ -198,3 +199,23 @@ def test_money_for_a_waived_bill_does_not_follow_another_rolled_over_account(adm
         sql("UPDATE municipal_bills SET payment_status = %s WHERE id = %s", status, bill["id"])
     assert _settle("bill", waived["id"], _session(), 10000) == "unapplied"
     assert _stored(carries) == ("unpaid", None)
+
+
+def test_a_credited_payment_is_not_taken_for_another_that_is_held(admin_client):
+    from app.payments.stripe_routes import _is_held_for_staff
+
+    reservation, credited, kept = make_reservation(), _session(), _session()
+    assert _settle("reservation", reservation["id"], credited, 8000) == "applied"
+    assert _settle("reservation", reservation["id"], kept, 8000) == "unapplied"
+    assert (_is_held_for_staff(credited), _is_held_for_staff(kept)) == (False, True)
+
+
+def test_a_held_payment_puts_its_own_amount_on_the_bill(admin_client):
+    reservation, sessions = make_reservation(), [_session(), _session()]
+    for session, cents in zip(sessions, (1000, 2500), strict=True):
+        assert _settle("reservation", reservation["id"], session, cents) == "unapplied"
+    bill = make_bill(admin_client)
+    [second] = held(admin_client, sessions[1])
+    ok(agree(admin_client, "POST", f"/api/payments/unapplied/{second['id']}/resolve",
+             json={"action": "apply_to_bill", "reference_number": bill["reference_number"]}))
+    assert sql("SELECT payment_status, amount_paid_cents FROM municipal_bills WHERE id = %s", bill["id"]) == ("partial", 2500)
