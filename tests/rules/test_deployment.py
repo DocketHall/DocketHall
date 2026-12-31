@@ -265,12 +265,22 @@ class DeploymentTests(unittest.TestCase):
         self.assertIn("load: true", wf)
         self.assertIn("push: false", wf)
 
-        # Both images are built, scanned and tested together before either is pushed.
+        # Both images are built, scanned and tested, for every processor, before any is pushed.
         push_idx = wf.index("docker push")
         self.assertEqual(wf[:push_idx].count("load: true"), 2)
         self.assertEqual(wf[:push_idx].count("aquasec/trivy:0.58.2"), 2)
         self.assertLess(wf.index("Smoke-test built api + web containers"), push_idx)
         self.assertNotIn("aquasec/trivy", wf[push_idx:])
+        self.assertIn("\n  publish:\n    needs: build\n", wf)
+
+    def test_every_processor_the_installer_accepts_gets_a_signed_image(self) -> None:
+        wf = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+        built = re.findall(r"- arch: (\w+)\n", wf)
+        self.assertEqual(built, ["amd64", "arm64"])
+        self.assertEqual(wf.count(f"for arch in {' '.join(built)}; do"), 2)  # loaded, and put under one name
+        self.assertIn("x86_64|amd64|aarch64|arm64) ;;", (ROOT / "scripts" / "install-vps.sh").read_text(encoding="utf-8"))
+        # The name that servers and people use appears only once its digest is signed.
+        self.assertLess(wf.index("cosign sign"), wf.index('-t "${image}:${TAG}"'))
 
     def test_swarm_and_deploy_provision_random_admin_initial_password(self) -> None:
         stack = (ROOT / "docker-stack.yml").read_text(encoding="utf-8")

@@ -8,7 +8,7 @@ DocketHall runs on any Linux VPS or Docker host. Choose either the **Turnkey VPS
 
 ## Option 1: Turnkey Ubuntu / Debian VPS (Recommended for Production)
 
-On a fresh Ubuntu 22.04/24.04 or Debian 12 server with an Intel or AMD processor (x86-64) and DNS pointed at the server, download a [release](https://github.com/DocketHall/DocketHall/tags), check that it was signed with the DocketHall release key, and run its installer:
+On a fresh Ubuntu 22.04/24.04 or Debian 12 server with a 64-bit Intel, AMD or ARM processor and DNS pointed at the server, download a [release](https://github.com/DocketHall/DocketHall/tags), check that it was signed with the DocketHall release key, and run its installer:
 
 ```bash
 VERSION=vX.Y.Z   # the newest release

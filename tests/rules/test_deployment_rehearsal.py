@@ -60,7 +60,7 @@ def test_the_installer_refuses_a_processor_without_images(tmp_path):
     installer = (SCRIPTS / "install-vps.sh").read_text(encoding="utf-8")
     check = 'if [ "$DOCKETHALL_REGISTRY" = "ghcr.io' + installer.split('if [ "$DOCKETHALL_REGISTRY" = "ghcr.io', 1)[1].split("\nfi\n", 1)[0] + "\nfi\n"
     settings = {"DOCKETHALL_REGISTRY": "ghcr.io/dockethall/", "DOCKETHALL_PULL_ONLY": "true"}
-    for machine, changed, code in (("x86_64", {}, 0), ("aarch64", {}, 1), ("aarch64", {"DOCKETHALL_PULL_ONLY": "false"}, 0)):
+    for machine, changed, code in (("x86_64", {}, 0), ("aarch64", {}, 0), ("armv7l", {}, 1), ("armv7l", {"DOCKETHALL_PULL_ONLY": "false"}, 0)):
         stub(tmp_path / "bin", "uname", f"echo {machine}")
         assert run(tmp_path / "bin", ["bash", "-c", check], **settings | changed).returncode == code, (machine, changed)
 
