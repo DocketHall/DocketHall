@@ -73,7 +73,7 @@ def test_the_browser_does_not_work_out_what_a_bill_owes():
 def test_whoever_records_money_on_a_bill_tells_what_waits_for_it():
     """A renewal whose bill was paid stayed where it was, because only payments on the permit itself were followed."""
     for name, text in _app_files("payments"):
-        records = len(re.findall(r"'payment', %s|add_transaction\([^)]*\"payment\"", text))
+        records = len(re.findall(r"'payment', %s|add_transaction\([^)]*\"payment\"|\"payment\" if change_cents", text))
         assert records == 0 or "go_on_if_paid(" in text, name
         if name != "payments/paid_bills.py":  # the permit is locked before the bill
             assert text.count(" go_on_if_paid(") == text.count(" lock_before_payment("), name
