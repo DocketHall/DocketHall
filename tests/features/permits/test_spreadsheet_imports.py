@@ -286,3 +286,13 @@ def test_an_unknown_word_in_a_past_permit_is_reported_and_the_row_left_out(admin
 def test_an_import_does_not_run_in_the_demo(admin_client, monkeypatch):
     monkeypatch.setenv("DEMO_MODE", "true")
     assert [_import(admin_client, path, "").status_code for path in IMPORTS] == [403] * 3
+
+
+@pytest.mark.parametrize("paid", ["paid", "unpaid", "waived"])
+def test_a_past_permit_with_an_overlong_fee_is_reported_and_left_out(admin_client, paid):
+    rows = [f"OLD-{n},Pat,closed,{paid},{'$5.00'.ljust(length, '.')}" for n, length in ((1, 501), (2, 500))]
+    text = "\n".join(["permit_number,applicant_name,status,payment_status,fee_amount", *rows])
+    answer = ok(agree(admin_client, "POST", "/api/permits/import-csv", files={"file": ("a.csv", text, "text/csv")}))
+    assert answer["errors"][0] == "Row 2: fee_amount can have at most 500 characters"
+    # A paid row must also give one plain figure, which the shorter fee is not.
+    assert sql("SELECT array_agg(permit_number) FROM permits") == (None if paid == "paid" else ["OLD-2"],)

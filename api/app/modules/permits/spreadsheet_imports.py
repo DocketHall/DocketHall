@@ -38,6 +38,7 @@ from .contractor_changes import save_contractor
 from .contractors import contractor_update_summary, refuse_approving_expired_license
 from .models import (
     CONTRACTOR_STATUSES,
+    PERMIT_FEE_LENGTH,
 )
 from .fees import quoted_fee_cents, quoted_fee_for_submission
 from .licensing_staff import require_licensing_staff
@@ -326,6 +327,8 @@ def _paid_fee_cents(r: dict[str, str], payment_status: str) -> int:
 
     A blank payment status means paid only where there is a fee. A row that says "paid" must give the amount.
     """
+    if len(r.get("fee_amount", "")) > PERMIT_FEE_LENGTH:
+        raise ValueError(f"fee_amount can have at most {PERMIT_FEE_LENGTH} characters")
     if payment_status != "paid":
         return 0
     fee = quoted_fee_for_submission(r.get("fee_amount", ""))

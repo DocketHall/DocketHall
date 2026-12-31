@@ -246,7 +246,8 @@ def fee_totals_by_permit(conn: Conn, permits: list[Row]) -> dict[int, dict[str, 
     return {p["id"]: permit_fee_totals(p, entries[p["id"]]) for p in permits}
 
 
-_PER_YEAR_RE = re.compile(r"\s*(/\s*(yr|year)|per year|annually)$", re.IGNORECASE)
+# The spaces before it are left for the reader of the amount: a pattern that starts with them is slow on a long run of spaces.
+_PER_YEAR_RE = re.compile(r"(/\s*(yr|year)|per year|annually)$", re.IGNORECASE)
 
 
 def quoted_fee_for_submission(listed_fee: str) -> str:

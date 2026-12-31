@@ -54,7 +54,7 @@ describe('Plain-language UI jargon check', () => {
           .replace(/#[a-z0-9_-]+/gi, '')
           .replace(/id="section-codification-admin"/gi, '')
           .replace(/codification-admin[^\s'"`]*/gi, '')
-          .replace(/['"`]codification(?:-[a-z0-9_-]+)*['"`]/gi, '')
+          .replace(/['"`]codification(?:-[a-z0-9_-]+)?['"`]/gi, '')
           .replace(/\bcodification\s*:/gi, '')
           .replace(/codification\.(manage|admin)/gi, '');
         for (const { label, re } of BANNED_UI_PATTERNS) {
