@@ -32,6 +32,7 @@ from ..values.bounded_types import Email, Phone, RequiredText
 from ..env import settings as env_settings
 from ..saving.ask_first import ask_first
 from ..audit import record_audit
+from ..auth import user_queries
 from ..auth.roles import has_permission
 from ..auth.config import is_demo_mode, require_not_demo_mode
 from ..auth.sessions import require_admin, require_permission
@@ -46,8 +47,9 @@ from ..limits.public_limits import enforce_visitor_limit
 from ..registry.module_parts import AlertTopic
 from ..registry import get_all_registered_modules, get_enabled_module_ids, is_module_enabled, modules_shown
 from ..answers.paging import cut_page
+from . import queries
 from .models import SubscribeOut, TopicsOut
-from ..db.rows import Row, Conn, returned_row
+from ..db.rows import Row, Conn
 from ..site_settings.contact import city_hall
 from ..text.words import counted
 from ..answers import OkOut
@@ -224,19 +226,12 @@ def count_recipients(conn: Conn, topic: str) -> int:
     if is_demo_mode():
         return 0
     by_email, by_text = get_smtp_config(conn) is not None, bool(env_settings.sms_webhook_url.strip())
-    return returned_row(conn.execute(
-        "SELECT COUNT(*) AS n FROM public_subscriptions WHERE topic = %s AND is_active = TRUE "
-        "AND (%s OR (%s AND sms_enabled AND BTRIM(phone) <> ''))",
-        (topic, by_email, by_text),
-    ))["n"]
+    return queries.count_reached(conn, topic, by_email=by_email, by_text=by_text)
 
 
 def _queue_topic(conn: Conn, topic: str, module_id: str, subject: str, body: str, base: str, view_line: str) -> None:
     smtp = get_smtp_config(conn)
-    rows = conn.execute(
-        "SELECT email, token, phone, sms_enabled FROM public_subscriptions WHERE topic = %s AND is_active = TRUE",
-        (topic,),
-    ).fetchall()
+    rows = queries.subscribers_to_alert(conn, topic)
     if smtp:
         _queue_subscriber_emails(conn, rows, base, subject, f"{body}{view_line}", topic=topic, module_id=module_id)
     phones = [r["phone"] for r in rows if r["sms_enabled"] and (r["phone"] or "").strip()]
@@ -283,21 +278,9 @@ def _save_unconfirmed(email: str, topics: list[str], phone: str) -> tuple[list[t
         # Addresses nobody confirmed are dropped once their link has expired, rather than kept as personal data.
         # Someone who unsubscribed is kept, so that an import of an older list does not sign them up again. Only they
         # can take that back, by confirming: anyone can type their address here.
-        conn.execute(
-            "DELETE FROM public_subscriptions s WHERE NOT is_active AND unsubscribed_at IS NULL "
-            "AND created_at < now() - make_interval(hours => %s) "
-            "AND NOT EXISTS (SELECT 1 FROM subscription_confirm_tokens c WHERE c.subscription_id = s.id AND c.expires_at > now())",
-            (_CONFIRM_LINK_HOURS,),
-        )
+        queries.drop_unconfirmed(conn, _CONFIRM_LINK_HOURS)
         for t in topics:
-            row = returned_row(conn.execute(
-                "INSERT INTO public_subscriptions (email, topic, token, is_active, phone, sms_enabled) "
-                "VALUES (%s, %s, %s, FALSE, %s, %s) "
-                "ON CONFLICT (email, topic) DO UPDATE SET created_at = "  # asking again starts the time to confirm again
-                "CASE WHEN public_subscriptions.is_active THEN public_subscriptions.created_at ELSE now() END "
-                "RETURNING id, token, is_active",
-                (email, t, secrets.token_urlsafe(24), phone, sms_enabled),
-            ))
+            row = queries.save_unconfirmed(conn, email, t, secrets.token_urlsafe(24), phone, sms_enabled)
             subs.append((row["id"], t, row["token"], bool(row["is_active"])))
         smtp = None if is_demo_mode() else get_smtp_config(conn)
     return subs, bool(smtp)
@@ -333,12 +316,9 @@ def _send_confirmation(email: str, subs: list[tuple[int, str, str, bool]], base:
     msg_body = "\n".join(lines)
 
     with pool.connection() as conn, conn.transaction():
-        conn.execute("DELETE FROM subscription_confirm_tokens WHERE expires_at < %s", (now,))
-        for token_row in tokens:
-            conn.execute(
-                "INSERT INTO subscription_confirm_tokens (token_hash, subscription_id, expires_at) VALUES (%s, %s, %s)",
-                token_row,
-            )
+        queries.drop_expired_confirm_tokens(conn, now)
+        for token_hash, subscription_id, expires_at in tokens:
+            queries.add_confirm_token(conn, token_hash, subscription_id, expires_at)
         return bool(send_direct_email(
             [email],
             "Confirm Your Public Email Alert Subscription" if pending else "Your Public Email Alerts",
@@ -399,12 +379,7 @@ def _confirm_link_invalid():
 @router.get("/confirm", response_class=HTMLResponse)
 def confirm_subscription_page(token: str = Query("", max_length=128)):
     with pool.connection() as conn:
-        rows = conn.execute(
-            "SELECT s.email, s.topic FROM subscription_confirm_tokens c "
-            "JOIN public_subscriptions s ON s.id = c.subscription_id "
-            "WHERE c.token_hash = %s AND c.expires_at > now() ORDER BY s.id",
-            (_hash_token(token),),
-        ).fetchall()
+        rows = queries.subscriptions_to_confirm(conn, _hash_token(token))
     if not rows:
         return _confirm_link_invalid()
     return email_link_page(
@@ -419,12 +394,7 @@ def confirm_subscription_page(token: str = Query("", max_length=128)):
 def confirm_subscription(request: Request, token: str = Query("", max_length=128)):
     enforce_visitor_limit(request, "subscriptions_confirm", 30, 60)
     with pool.connection() as conn, conn.transaction():
-        rows = conn.execute(
-            "WITH used AS (DELETE FROM subscription_confirm_tokens WHERE token_hash = %s RETURNING subscription_id, expires_at) "
-            "UPDATE public_subscriptions s SET is_active = TRUE, unsubscribed_at = NULL FROM used "
-            "WHERE s.id = used.subscription_id AND used.expires_at > now() RETURNING s.email, s.topic",
-            (_hash_token(token),),
-        ).fetchall()
+        rows = queries.confirm_subscriptions(conn, _hash_token(token))
     if not rows:
         return _confirm_link_invalid()
     return email_link_page(
@@ -441,9 +411,7 @@ def _unsubscribe_link_invalid():
 @router.get("/unsubscribe", response_class=HTMLResponse)
 def unsubscribe_page(token: str = Query("", max_length=128)):
     with pool.connection() as conn:
-        row = conn.execute(
-            "SELECT email, topic, is_active FROM public_subscriptions WHERE token = %s", (token.strip(),)
-        ).fetchone()
+        row = queries.subscription_of_token(conn, token.strip())
     if not row:
         return _unsubscribe_link_invalid()
     if not row["is_active"]:
@@ -461,12 +429,9 @@ def unsubscribe_page(token: str = Query("", max_length=128)):
 def unsubscribe(request: Request, token: str = Query("", max_length=128)):
     enforce_visitor_limit(request, "subscriptions_unsubscribe", 30, 60)
     with pool.connection() as conn, conn.transaction():
-        row = conn.execute(
-            "UPDATE public_subscriptions SET is_active = FALSE, unsubscribed_at = now() WHERE token = %s RETURNING email, topic, id",
-            (token.strip(),),
-        ).fetchone()
+        row = queries.unsubscribe(conn, token.strip())
         if row:
-            conn.execute("DELETE FROM subscription_confirm_tokens WHERE subscription_id = %s", (row["id"],))
+            queries.drop_confirm_tokens(conn, row["id"])
     if not row:
         return _unsubscribe_link_invalid()
     return email_link_page("Unsubscribed", f"{row['email']} has been unsubscribed from {_topic_list([row['topic']])} alerts.")
@@ -480,25 +445,13 @@ def list_subscribers(
     _: dict = Depends(require_admin),
 ):
     with pool.connection() as conn:
-        cnt_rows = conn.execute(
-            "SELECT topic, COUNT(*) AS subscribers FROM public_subscriptions WHERE is_active = TRUE GROUP BY topic"
-        ).fetchall()
-        total = returned_row(conn.execute("SELECT COUNT(*) FROM public_subscriptions"))[0]
-        user_count = returned_row(conn.execute(
-            "SELECT COUNT(DISTINCT LOWER(BTRIM(email))) FROM users WHERE is_active = TRUE AND BTRIM(email) <> ''"
-        ))[0]
-        rows = conn.execute(
-            "SELECT id, email, topic, is_active, unsubscribed_at IS NOT NULL AS unsubscribed, created_at "
-            "FROM public_subscriptions ORDER BY created_at DESC, id DESC LIMIT %s OFFSET %s",
-            (limit + 1, offset),
-        ).fetchall()
+        active = queries.active_by_topic(conn)
+        total = queries.count_subscriptions(conn)
+        user_count = user_queries.count_active_user_emails(conn)
+        rows = queries.list_subscriptions(conn, limit + 1, offset)
         rows = cut_page(response, rows, limit, offset)
     topics = _topics()
-    counts: dict[str, int] = dict.fromkeys(topics, 0)
-    for db_row in cnt_rows:
-        topic_id, cnt = db_row["topic"], db_row["subscribers"]
-        if topic_id in counts:
-            counts[topic_id] = int(cnt)
+    counts = {topic_id: active.get(topic_id, 0) for topic_id in topics}
     subs = [
         {
             "id": r["id"],
@@ -511,7 +464,7 @@ def list_subscribers(
         }
         for r in rows
     ]
-    return {"topics": _topic_answers(topics), "counts": counts, "subscribers": subs, "total": int(total), "user_count": int(user_count)}
+    return {"topics": _topic_answers(topics), "counts": counts, "subscribers": subs, "total": total, "user_count": user_count}
 
 
 class BulletinIn(BaseModel):
@@ -539,8 +492,7 @@ def bulletin_module(topic: str, user: dict) -> str:
 
 def active_user_emails(conn: Conn) -> list[str]:
     """Distinct email addresses for all active DocketHall user accounts."""
-    rows = conn.execute("SELECT DISTINCT ON (LOWER(BTRIM(email))) BTRIM(email) AS email FROM users WHERE is_active = TRUE AND BTRIM(email) <> '' ORDER BY LOWER(BTRIM(email)), id DESC").fetchall()
-    return [r["email"] for r in rows]
+    return user_queries.active_user_emails(conn)
 
 
 def _bulletin_recipients(topic: str) -> list[Row]:
@@ -548,11 +500,11 @@ def _bulletin_recipients(topic: str) -> list[Row]:
         if not get_smtp_config(conn):
             raise Refusal("Outgoing SMTP email is not configured/enabled")
         if topic == "users":
-            rows = conn.execute("SELECT DISTINCT ON (LOWER(BTRIM(email))) BTRIM(email) AS email, '' AS token FROM users WHERE is_active = TRUE AND BTRIM(email) <> '' ORDER BY LOWER(BTRIM(email)), id DESC").fetchall()
+            rows = user_queries.active_users_as_readers(conn)
         elif topic == "all":
-            rows = conn.execute("SELECT DISTINCT ON (email) email, token FROM public_subscriptions WHERE is_active = TRUE ORDER BY email, id DESC").fetchall()
+            rows = queries.bulletin_readers_of_any_topic(conn)
         else:
-            rows = conn.execute("SELECT email, token FROM public_subscriptions WHERE topic = %s AND is_active = TRUE", (topic,)).fetchall()
+            rows = queries.bulletin_readers(conn, topic)
     if not rows:
         raise Refusal(
             "No active DocketHall users with an email address found" if topic == "users" else "No active subscribers found for the selected topic",
@@ -596,9 +548,7 @@ def send_email_bulletin(body: BulletinIn, user: dict = Depends(_require_bulletin
 def delete_subscriber(sub_id: int, user: dict = Depends(require_admin)):
     require_not_demo_mode("Deleting subscribers")
     with pool.connection() as conn:
-        row = conn.execute(
-            "DELETE FROM public_subscriptions WHERE id = %s RETURNING id, email, topic", (sub_id,)
-        ).fetchone()
+        row = queries.delete_subscription(conn, sub_id)
         if not row:
             raise NotFound("Subscriber not found")
         record_audit(
@@ -616,10 +566,10 @@ def import_subscribers(conn: Conn, topic: str, emails: list[str], *, dry_run: bo
     """Insert deduplicated active subscribers into ``topic`` without sending confirmation emails."""
     from ..text.words import counted
 
-    existing = {r["email"].strip().lower() for r in conn.execute("SELECT email FROM public_subscriptions WHERE topic = %s", (topic,)).fetchall()}
+    existing = {email.strip().lower() for email in queries.addresses_on_topic(conn, topic)}
     to_add = [em for em in emails if em.lower() not in existing]
     if not dry_run and to_add:
         for em in to_add:
-            conn.execute("INSERT INTO public_subscriptions (email, topic, token, is_active) VALUES (%s, %s, %s, TRUE) ON CONFLICT (email, topic) DO NOTHING", (em, topic, secrets.token_urlsafe(24)))
+            queries.add_imported(conn, em, topic, secrets.token_urlsafe(24))
         record_audit(username, "subscription.csv_imported", "public_subscriptions", topic, f"Imported {counted(len(to_add), 'subscriber')} to '{topic}' without confirmation emails, after confirming they agreed", conn=conn)
     return len(to_add), len(emails) - len(to_add)

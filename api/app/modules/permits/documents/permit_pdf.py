@@ -32,6 +32,7 @@ from ....tenancy import resolve_tenant_base_url
 from ..inspections.certificates import qr_verification_html, verify_url
 from ..access import check_permit_access
 from ..loading import get_permit_or_404
+from . import queries
 from .printed import answer_text, contractor_text, noted_list_html, pair_text
 from ....text.words import in_sentence, words_for
 from ....values.dates import in_words, moment_in_words
@@ -91,7 +92,7 @@ def _custom_data_parts(permit: dict) -> list[str]:
     if not custom_data:
         return []
     with pool.connection() as conn:
-        cf_row = conn.execute("SELECT custom_fields FROM permit_types WHERE id = %s", (permit["permit_type_id"],)).fetchone()
+        cf_row = queries.custom_fields_of_type(conn, permit["permit_type_id"])
     cf_defs = list(cf_row["custom_fields"]) if cf_row and isinstance(cf_row["custom_fields"], list) else []
     cf_by_key = {f.get("key"): f for f in cf_defs if isinstance(f, dict) and f.get("key")}
     ordered_keys = [f["key"] for f in cf_defs if isinstance(f, dict) and f.get("key") in custom_data]

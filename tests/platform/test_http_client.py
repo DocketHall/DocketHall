@@ -45,8 +45,8 @@ def test_a_post_is_sent_once(monkeypatch):
     calls = _failing(monkeypatch, urllib.error.URLError("refused"))
     request = urllib.request.Request("https://service.example", data=b"{}", method="POST")
     with pytest.raises(urllib.error.URLError):
-        http_client.vendor_urlopen(http_client.STRIPE, request)
-    assert calls == [12]
+        http_client.vendor_urlopen(http_client.MICROSOFT, request)
+    assert calls == [http_client.MICROSOFT.timeout]
 
 
 def test_a_configured_address_is_checked_on_every_attempt(monkeypatch):

@@ -51,3 +51,8 @@ def slugify(text: str | None, fallback: str = "", max_len: int = 80, *, tag_lost
     code = hashlib.sha256(" ".join(plain.split()).encode()).hexdigest()[:6]
     head = (slug or fallback)[: max(0, max_len - len(code) - 1)].rstrip("-")
     return f"{head}-{code}" if head else code
+
+
+def is_id(key: str) -> bool:
+    """Whether part of an address is a number and not a slug. ``isdigit()`` alone also accepts ``²``, which ``int()`` cannot read."""
+    return key.isascii() and key.isdigit()

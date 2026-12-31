@@ -42,35 +42,10 @@ class _FakeResult:
     def fetchall(self):
         return list(self._rows)
 
-class _FakeCursor:
-    def __init__(self, responses=None):
-        self._responses = list(responses or [])
-        self.executed = []
-
-    def execute(self, query, params=None):
-        self.executed.append((str(query), params))
-        self._cur = self._responses.pop(0) if self._responses else []
-
-    def fetchone(self):
-        return self._cur[0] if getattr(self, "_cur", None) else None
-
-    def fetchall(self):
-        return list(getattr(self, "_cur", []))
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *args):
-        return False
-
 class _FakeConn:
     def __init__(self, responses=None):
         self._responses = list(responses or [])
         self.executed = []
-        self.cur = _FakeCursor(responses)
-
-    def cursor(self):
-        return self.cur
 
     def execute(self, query, params=None):
         self.executed.append((str(query), params))
@@ -316,7 +291,7 @@ class ActionItemsTests(unittest.TestCase):
         with patch.object(notifications, "pool", type("_P", (), {"connection": staticmethod(_ctx)})()):
             res = notifications.resolve_notification(notifications.ResolveOneIn(item_key="complaint-42"), user)
         self.assertTrue(res["ok"])
-        self.assertTrue(any("DELETE FROM user_notification_resolutions" in q for q, _ in conn.cur.executed))
+        self.assertTrue(any("DELETE FROM user_notification_resolutions" in q for q, _ in conn.executed))
 
     def test_last_alert_at_respects_max_keys_cap(self):
         if str(API_ROOT) not in sys.path:

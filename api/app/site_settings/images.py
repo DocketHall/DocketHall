@@ -18,7 +18,6 @@ import io
 import uuid
 
 from fastapi import UploadFile
-from fastapi.concurrency import run_in_threadpool
 from PIL import Image as PILImage
 
 from ..audit import record_audit
@@ -145,10 +144,10 @@ def _store_logo(out_bytes: bytes, ext: str, content_type: str, user: dict) -> di
     return prefs
 
 
-async def upload_preferences_logo(file: UploadFile, _: dict):
+def upload_preferences_logo(file: UploadFile, _: dict):
     require_not_demo_mode("Uploading city logo")
-    raw = await read_upload(file, CITY_LOGO)
-    return await run_in_threadpool(lambda: _store_logo(*_logo_file(raw), _))
+    raw = read_upload(file, CITY_LOGO)
+    return _store_logo(*_logo_file(raw), _)
 
 
 def get_preferences_logo():
@@ -249,13 +248,13 @@ def _store_hero(out_bytes: bytes, ext: str, content_type: str, user: dict) -> di
     return prefs
 
 
-async def upload_preferences_hero(
+def upload_preferences_hero(
     file: UploadFile,
     _: dict,
 ):
     require_not_demo_mode("Uploading hero banner")
-    raw = await read_upload(file, CITY_BANNER)
-    return await run_in_threadpool(lambda: _store_hero(*_hero_file(raw), _))
+    raw = read_upload(file, CITY_BANNER)
+    return _store_hero(*_hero_file(raw), _)
 
 
 def get_preferences_hero():

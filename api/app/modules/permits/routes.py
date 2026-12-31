@@ -17,13 +17,11 @@
 """Looking permits up, listing them, and the staff's edits, deletion and as-built review."""
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import Response
-from psycopg import sql
 
 from ...refusals import Conflict, NotAllowed, NotFound
 from ...values.money import format_cents
 from ...registry.file_use import remove_unused_files
-from ...text.search_words import each_word
-from ...values.civic_time import CITY_TODAY_SQL, city_timezone, city_today
+from ...values.civic_time import city_timezone, city_today
 from ...saving.ask_first import ask_first, ask_to_delete
 from ...audit import record_audit
 from ...auth.roles import has_permission
@@ -36,9 +34,9 @@ from ...registry import require_public_card_enabled
 from .activity import log_activity
 from ...messages.told import was_told, who_is_told
 from . import queries
-from .catalog.decision_deadline import HAS_DEADLINE_SQL, decide_by, type_days
+from .catalog.decision_deadline import decide_by, type_days
 from .documents.documents import document_category
-from .access import PERMIT_COLS, SUBMITTED_AT, check_permit_access
+from .access import check_permit_access
 from .loading import get_permit_or_404, summarize_permits
 from .applications.whose_permit import resolve_applicant_email
 from .fees.totals import permit_payment_received
@@ -46,7 +44,6 @@ from .review.workflow import require_as_built_approver
 from .models import AsBuiltReviewIn, PermitPatchIn
 from .review.reviewers import reviewers
 from .related_records import type_settings_by_id
-from .schema import CITY_ACTION_PERMIT_STATUSES, DECIDED_PERMIT_STATUSES, FINISHED_PERMIT_STATUSES, UNDECIDED_PERMIT_STATUSES
 from ...answers.paging import Limit, Offset, PAGE_SIZE, Search, cut_page
 from .response_models import PermitStatusOut
 from .edits import edit_permit
@@ -64,13 +61,7 @@ def public_permit_lookup(q: Search = ""):
     if len(term) < 2:
         return []
     with pool.connection() as conn:
-        rows = conn.execute(
-            "SELECT permit_number, permit_type_name, permit_use_name, property_address, status, created_at, issued_at "
-            "FROM permits "
-            "WHERE status <> 'draft' AND concat_ws(' ', permit_number, property_address) ILIKE ALL(%s) "
-            "ORDER BY id DESC LIMIT 25",
-            (each_word(term),),
-        ).fetchall()
+        rows = queries.public_status_search(conn, term)
     return [
         {
             "permit_number": r["permit_number"],
@@ -91,13 +82,7 @@ def list_my_permits(
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
 ):
     with pool.connection() as conn:
-        rows = conn.execute(
-            sql.SQL(
-                "SELECT {} FROM permits "
-                "WHERE applicant_user_id = %s ORDER BY created_at DESC, id DESC LIMIT %s OFFSET %s"
-            ).format(sql.SQL(PERMIT_COLS)),
-            (user["id"], limit + 1, offset),
-        ).fetchall()
+        rows = queries.permits_of(conn, user["id"], limit=limit + 1, offset=offset)
         rows = cut_page(response, rows, limit, offset)
         return summarize_permits(conn, rows, include_internal=has_permission(user, "permits.manage"))
 
@@ -110,67 +95,14 @@ def list_permit_staff_users(_: dict = Depends(require_permission("permits.manage
     return [{key: r[key] or "" for key in ("id", "username", "role", "title", "email")} for r in rows]
 
 
-_ACTIVE_STEP_SQL = (
-    "EXISTS (SELECT 1 FROM permit_workflow_steps w WHERE w.permit_id = permits.id AND w.status = 'in_progress' AND {})"
-)
-
-
-def _status_in(statuses: tuple[str, ...]) -> str:
-    """A condition with the statuses written in: the queue filters count their %s marks to fill in the user."""
-    return "status IN (" + ", ".join(f"'{s}'" for s in statuses) + ")"
-
-
-# Review-queue filters that are not permit statuses. The browser filters the list it holds in permitQueueFilter.ts,
-# and both are tested against tests/fixtures/permit_queue_filters.json.
-_QUEUE_FILTER_SQL = {
-    "needs_action": _status_in(CITY_ACTION_PERMIT_STATUSES),
-    "waiting_on_me": "((" + _ACTIVE_STEP_SQL.format("w.assigned_to = %s") + " AND NOT " + _status_in(FINISHED_PERMIT_STATUSES)
-    + ") OR (assigned_to = %s AND NOT " + _status_in(DECIDED_PERMIT_STATUSES) + "))",
-    "outstanding_review": _ACTIVE_STEP_SQL.format("(w.department <> '' OR w.assigned_to <> '')")
-    + " AND NOT " + _status_in(FINISHED_PERMIT_STATUSES),
-    "statutory_clock": HAS_DEADLINE_SQL + " AND " + _status_in(UNDECIDED_PERMIT_STATUSES),
-    "expiring": f"expires_at <= {CITY_TODAY_SQL} + 30",
-    "annual_license": "permit_kind = 'annual_license'",
-}
-
-
 @router.get("/export.csv", response_class=Response)
 def export_permits_csv(
     status: str | None = Query(None, max_length=64),
     q: Search = "",
     user: dict = Depends(require_permission("permits.manage")),
 ):
-    clauses = []
-    params: list = []
-    queue_filter = _QUEUE_FILTER_SQL.get(status or "")
-    if queue_filter:
-        clauses.append(sql.SQL("status <> 'draft'"))
-        clauses.append(sql.SQL(queue_filter))
-        params.extend([user["username"]] * queue_filter.count("%s"))
-    elif status and status != "all":
-        clauses.append(sql.SQL("status = %s"))
-        params.append(status)
-    else:
-        clauses.append(sql.SQL("status <> 'draft'"))
-    ql = q.strip()
-    if ql:
-        clauses.append(
-            sql.SQL(
-                "concat_ws(' ', permit_number, permit_type_name, permit_use_name, applicant_name, property_address, parcel_id) ILIKE ALL(%s)"
-            )
-        )
-        params.append(each_word(ql))
-    where_sql = sql.SQL(" AND ").join(clauses)
     with pool.connection() as conn:
-        rows = conn.execute(
-            sql.SQL(
-                "SELECT permit_number, status, permit_type_name, permit_use_name, "
-                "       applicant_name, applicant_email, property_address, parcel_id, "
-                "       fee_amount_cents, payment_status, assigned_to, issued_at, expires_at, planning_data, permit_type_id, {} "
-                "FROM permits WHERE {} ORDER BY created_at DESC, id DESC LIMIT %s"
-            ).format(sql.SQL(SUBMITTED_AT), where_sql),
-            [*params, MOST_ROWS + 1],
-        ).fetchall()
+        rows = queries.permits_to_export(conn, status or "", q.strip(), user["username"], limit=MOST_ROWS + 1)
         rows, cut = rows_that_fit(rows)
         zone, today = city_timezone(conn), city_today(conn)
         days = type_settings_by_id(conn, list({r["permit_type_id"] for r in rows if r["permit_type_id"] is not None}))
@@ -217,10 +149,7 @@ def update_permit(
 def delete_permit(permit_id: int, user: dict = Depends(require_permission("permits.submit", "permits.manage"))):
     require_not_demo_mode("Deleting permits")
     with pool.connection() as conn, conn.transaction():
-        cur_row = conn.execute(
-            "SELECT id, permit_number, applicant_user_id, status, payment_status FROM permits WHERE id = %s FOR UPDATE",
-            (permit_id,),
-        ).fetchone()
+        cur_row = queries.lock_permit_to_delete(conn, permit_id)
         if not cur_row:
             raise NotFound("Permit not found")
         is_mgr = has_permission(user, "permits.manage")
@@ -241,22 +170,11 @@ def delete_permit(permit_id: int, user: dict = Depends(require_permission("permi
             because=["Its answers, documents, fees and history are deleted too."]
             + (["To keep the record, set its status to Withdrawn or Closed instead."] if is_mgr else []),
         )
-        keys = [
-            r["object_key"]
-            for r in conn.execute(
-                "SELECT object_key FROM permit_documents WHERE permit_id = %s", (permit_id,)
-            ).fetchall()
-        ]
-        if is_mgr:
-            row = conn.execute("DELETE FROM permits WHERE id = %s RETURNING id, permit_number", (permit_id,)).fetchone()
-        else:
-            row = conn.execute(
-                "DELETE FROM permits WHERE id = %s AND status = 'draft' RETURNING id, permit_number",
-                (permit_id,),
-            ).fetchone()
-        if not row:
+        keys = queries.file_keys(conn, permit_id)
+        number = queries.delete_permit(conn, permit_id) if is_mgr else queries.delete_draft(conn, permit_id)
+        if number is None:
             raise Conflict("Permit could not be deleted in its current state")
-        record_audit(user["username"], "permit.deleted", "permits", row["permit_number"], f"Deleted permit {row['permit_number']}", conn=conn)
+        record_audit(user["username"], "permit.deleted", "permits", number, f"Deleted permit {number}", conn=conn)
     remove_unused_files(keys)
     return {"deleted": True, "id": permit_id}
 
@@ -268,8 +186,7 @@ def review_as_built(
     user: dict = Depends(require_permission("permits.manage")),
 ):
     with pool.connection() as conn, conn.transaction():
-        locked = conn.execute("SELECT id FROM permits WHERE id = %s FOR UPDATE", (permit_id,)).fetchone()
-        if not locked:
+        if not queries.lock_permit(conn, permit_id):
             raise NotFound("Permit not found")
         cur = get_permit_or_404(conn, permit_id, include_internal=True)
         require_as_built_approver(cur, user)
@@ -286,21 +203,11 @@ def review_as_built(
                 ],
                 button="Approve As-Built",
             )
-            conn.execute(
-                "UPDATE permits SET as_built_status = 'approved', "
-                "as_built_approved_by = %s, as_built_approved_at = now(), updated_at = now() "
-                "WHERE id = %s",
-                (user["username"], permit_id),
-            )
+            queries.approve_as_built(conn, permit_id, user["username"])
             log_activity(conn, permit_id, "As-Built Approved", user["username"], notes_txt or "As-built drawing approved.")
             record_audit(user["username"], "permits.as_built_approve", "permits", permit_id, f"Approved As-Built for {cur['permit_number']}", conn=conn)
         else:
-            conn.execute(
-                "UPDATE permits SET as_built_status = 'revision_requested', "
-                "as_built_approved_by = '', as_built_approved_at = NULL, updated_at = now() "
-                "WHERE id = %s",
-                (permit_id,),
-            )
+            queries.ask_for_new_as_built(conn, permit_id)
             log_activity(
                 conn, permit_id, "As-Built Revisions Requested", user["username"], notes_txt or "Revisions requested on as-built drawing.",
             )

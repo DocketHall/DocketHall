@@ -19,22 +19,19 @@ import re
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
-from psycopg import sql
 
 from ....refusals import Refusal
 from ....values.dates import day_text
 from ....auth.roles import has_permission
 from ....auth.sessions import require_permission
-from ....values.civic_time import CITY_TIMEZONE_SQL, city_today
+from ....values.civic_time import city_today
 from ....db import pool
 from ....values.money import format_cents
 from ....registry.offers import CodeCases
 from ....registry import find_offer, is_feature_enabled
 from ....db.rows import Conn, Row
+from . import queries
 from ..compliance.rows import row_to_comp_program
-from ..access import SUBMITTED_AT
-from ..queries import _COMP_COLS
-from ..schema import FINISHED_PERMIT_STATUSES
 from ..staff_answers import MapParcelOut, PropertyProfileOut
 
 logger = logging.getLogger(__name__)
@@ -53,69 +50,10 @@ def _find_parcel(conn: Conn, pid: str, addr: str) -> Row | None:
     """The registered parcel with this parcel ID, or else at this address."""
     parcel_row = None
     if pid:
-        parcel_row = conn.execute(
-            "SELECT id, parcel_id, address, building_name, suite_name, owner_name, lot, block, section, notes, "
-            "zoning_district, latitude, longitude "
-            "FROM permit_parcels WHERE LOWER(parcel_id) = LOWER(%s)",
-            (pid,),
-        ).fetchone()
+        parcel_row = queries.parcel_with_id(conn, pid)
     if not parcel_row and addr:
-        parcel_row = conn.execute(
-            "SELECT id, parcel_id, address, building_name, suite_name, owner_name, lot, block, section, notes, "
-            "zoning_district, latitude, longitude "
-            "FROM permit_parcels WHERE address ~* %s ORDER BY (LOWER(TRIM(address)) = LOWER(%s)) DESC, id ASC LIMIT 1",
-            (_address_match_pattern(addr), addr),
-        ).fetchone()
+        parcel_row = queries.parcel_at_address(conn, _address_match_pattern(addr), addr)
     return parcel_row
-
-
-def _permits_at(conn: Conn, parcel: Row | None, pid: str, address_re: str) -> list[Row]:
-    clauses = []
-    params: list = []
-    if parcel:
-        clauses.append("property_id = %s")
-        params.append(parcel["id"])
-    if pid:
-        clauses.append("LOWER(parcel_id) = LOWER(%s)")
-        params.append(pid)
-    if address_re:
-        clauses.append("property_address ~* %s")
-        params.append(address_re)
-
-    return conn.execute(
-        "SELECT id, permit_number, permit_type_name, permit_use_name, status, "
-        "       applicant_name, contractor_name, contractor_license, property_address, "
-        f"       parcel_id, estimated_value_cents, fee_amount_cents, payment_status, {SUBMITTED_AT}, issued_at "
-        f"FROM permits WHERE ({' OR '.join(clauses)}) ORDER BY id DESC",
-        params,
-    ).fetchall() if clauses else []
-
-
-def _inspections_of(conn: Conn, permit_ids: list[int]) -> list[Row]:
-    return conn.execute(
-        "SELECT i.id, i.permit_id, p.permit_number, i.inspection_type, i.scheduled_date, "
-        "       i.inspector, i.result, i.notes, i.completed_at "
-        "FROM permit_inspections i JOIN permits p ON p.id = i.permit_id "
-        "WHERE i.permit_id = ANY(%s) ORDER BY i.id DESC",
-        (permit_ids,),
-    ).fetchall() if permit_ids else []
-
-
-def _programs_at(conn: Conn, pid: str, address_re: str) -> list[Row]:
-    clauses = []
-    params: list = []
-    if pid:
-        clauses.append(sql.SQL("LOWER(parcel_id) = LOWER(%s)"))
-        params.append(pid)
-    if address_re:
-        clauses.append(sql.SQL("property_address ~* %s"))
-        params.append(address_re)
-    return conn.execute(
-        sql.SQL("SELECT {} FROM recurring_compliance_programs WHERE ({}) ORDER BY id DESC").format(
-            sql.SQL(_COMP_COLS), sql.SQL(" OR ").join(clauses)
-        ),
-        params,
-    ).fetchall() if clauses and is_feature_enabled("permits", "compliance_programs") else []
 
 
 def _code_cases_at(conn: Conn, user: dict, address_re: str) -> list[dict]:
@@ -147,15 +85,7 @@ def _code_cases_at(conn: Conn, user: dict, address_re: str) -> list[dict]:
 def _surveys_of(conn: Conn, parcel_row: Row | None) -> list[dict]:
     if not parcel_row:
         return []
-    rows = conn.execute(
-        "SELECT ps.id, ps.property_id, ps.permit_id, p.permit_number, ps.survey_type, "
-        "       ps.survey_date, ps.surveyor_name, ps.filename, ps.notes, ps.uploaded_by, ps.created_at "
-        "FROM property_surveys ps "
-        "LEFT JOIN permits p ON p.id = ps.permit_id "
-        "WHERE ps.property_id = %s "
-        f"ORDER BY COALESCE(ps.survey_date, (ps.created_at AT TIME ZONE {CITY_TIMEZONE_SQL})::date) DESC, ps.id DESC",
-        (parcel_row["id"],),
-    ).fetchall()
+    rows = queries.surveys_of_parcel(conn, parcel_row["id"])
     return [
         {
             "id": sr["id"],
@@ -261,9 +191,9 @@ def get_property_profile(
         eff_pid = pid or (parcel_row["parcel_id"] if parcel_row else "")
         eff_addr = addr or (parcel_row["address"] if parcel_row else "")
         eff_addr_re = _address_match_pattern(eff_addr) if eff_addr.strip() else ""
-        permits_rows = _permits_at(conn, parcel_row, eff_pid, eff_addr_re)
-        insp_rows = _inspections_of(conn, [r["id"] for r in permits_rows])
-        comp_rows = _programs_at(conn, eff_pid, eff_addr_re)
+        permits_rows = queries.permits_at(conn, parcel_row["id"] if parcel_row else None, eff_pid, eff_addr_re)
+        insp_rows = queries.inspections_of(conn, [r["id"] for r in permits_rows])
+        comp_rows = queries.programs_at(conn, eff_pid, eff_addr_re) if is_feature_enabled("permits", "compliance_programs") else []
         code_cases = _code_cases_at(conn, user, eff_addr_re)
         surveys_list = _surveys_of(conn, parcel_row)
 
@@ -282,14 +212,8 @@ def get_property_profile(
 def get_parcels_map(user: dict = Depends(require_permission("permits.manage"))):
     """Return registered parcels with coordinates, zoning, and permit/code counts for the interactive SVG GIS viewer."""
     with pool.connection() as conn:
-        rows = conn.execute(
-            "SELECT id, parcel_id, address, owner_name, zoning_district, latitude, longitude "
-            "FROM permit_parcels ORDER BY id ASC"
-        ).fetchall()
-        p_counts = {row["property_id"]: row["n"] for row in conn.execute(
-            "SELECT property_id, COUNT(*) AS n FROM permits WHERE property_id IS NOT NULL AND status <> ALL(%s) GROUP BY property_id",
-            (list(FINISHED_PERMIT_STATUSES),),
-        ).fetchall()}
+        rows = queries.parcels_for_map(conn)
+        p_counts = queries.count_open_permits(conn)
         ce_counts: dict[str, int] | None = {}  # None when they could not be counted
         cases = find_offer(CodeCases) if has_permission(user, "complaints.manage") else None
         if cases:

@@ -26,11 +26,10 @@ from ...refusals import NotFound, Refusal
 from ...registry.file_use import remove_unused_files
 from ...auth.config import require_not_demo_mode
 from ...db import pool
-from ...db.rows import Conn, Row, returned_row
+from ...db.rows import Conn, Row
 from ...storage import document_bucket, document_storage, staged_object
 from ...tenancy import tenant_object_key
-from ...saving.two_editors import NOT_NAMED
-from ...saving.writes import update_row
+from . import item_document_queries, item_queries
 from .finality import require_agenda_not_finalized
 from .helpers import get_staff_user, load_agenda, renumber_docs, touch_agenda
 from .models import DocPatch
@@ -60,12 +59,7 @@ def _stage_new_text(stack: ExitStack, agenda_id: int, item_id: int, doc_id: int,
     """Store the new text before the database changes. Leaving ``stack`` on an error removes it again."""
     with pool.connection() as conn:
         require_agenda_not_finalized(conn, agenda_id)
-        cur = conn.execute(
-            "SELECT d.id, d.filename, d.object_key, d.content_type FROM agenda_documents d "
-            "JOIN agenda_items i ON i.id = d.agenda_item_id "
-            "WHERE d.id = %s AND i.id = %s AND i.agenda_id = %s",
-            (doc_id, item_id, agenda_id),
-        ).fetchone()
+        cur = item_document_queries.document_of_item(conn, agenda_id, item_id, doc_id)
         if not cur:
             raise NotFound("Document not found")
         fname = cur["filename"] or ""
@@ -89,16 +83,8 @@ def _stage_new_text(stack: ExitStack, agenda_id: int, item_id: int, doc_id: int,
 
 
 def _lock_document(conn: Conn, agenda_id: int, item_id: int, doc_id: int) -> Row:
-    conn.execute(
-        "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id = %s FOR UPDATE",
-        (item_id, agenda_id),
-    ).fetchone()
-    cur = conn.execute(
-        "SELECT d.id, d.position, d.filename, d.object_key, d.content_type FROM agenda_documents d "
-        "JOIN agenda_items i ON i.id = d.agenda_item_id "
-        "WHERE d.id = %s AND i.id = %s AND i.agenda_id = %s FOR UPDATE OF d",
-        (doc_id, item_id, agenda_id),
-    ).fetchone()
+    item_queries.lock_item(conn, agenda_id, item_id)
+    cur = item_document_queries.lock_document(conn, agenda_id, item_id, doc_id)
     if not cur:
         raise NotFound("Document not found")
     return cur
@@ -107,10 +93,7 @@ def _lock_document(conn: Conn, agenda_id: int, item_id: int, doc_id: int) -> Row
 def _destination_item(conn: Conn, agenda_id: int, item_id: int, target_item_id: int | None) -> int:
     if target_item_id is None or target_item_id == item_id:
         return item_id
-    if not conn.execute(
-        "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id = %s FOR UPDATE",
-        (target_item_id, agenda_id),
-    ).fetchone():
+    if not item_queries.lock_item(conn, agenda_id, target_item_id):
         raise NotFound("Target agenda item not found")
     return target_item_id
 
@@ -118,40 +101,25 @@ def _destination_item(conn: Conn, agenda_id: int, item_id: int, target_item_id: 
 def _save_description(conn: Conn, doc_id: int, body: DocPatch) -> None:
     """The title and alternative text, when sent."""
     given = {name: text.strip() for name, text in (("title", body.title), ("alt_text", body.alt_text)) if text is not None}
-    update_row(conn, "agenda_documents", given, {"id": doc_id}, logged=NOT_NAMED)
+    item_document_queries.update_document(conn, doc_id, given)
 
 
 def _move_to_item(conn: Conn, doc_id: int, item_id: int, dest_item_id: int) -> None:
-    next_pos = returned_row(conn.execute(
-        "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_documents WHERE agenda_item_id = %s",
-        (dest_item_id,),
-    ))[0]
-    conn.execute(
-        "UPDATE agenda_documents SET agenda_item_id = %s, position = %s WHERE id = %s",
-        (dest_item_id, next_pos, doc_id),
-    )
+    next_pos = item_document_queries.next_document_position(conn, dest_item_id)
+    item_document_queries.move_document(conn, doc_id, dest_item_id, next_pos)
     renumber_docs(conn, item_id)
 
 
 def _place_document(conn: Conn, item_id: int, doc_id: int, position: int) -> None:
     """Give the document that place among its item's attachments, counting from 1."""
-    ordered_ids = [
-        r["id"]
-        for r in conn.execute(
-            "SELECT id FROM agenda_documents WHERE agenda_item_id = %s ORDER BY position, id",
-            (item_id,),
-        ).fetchall()
-    ]
+    ordered_ids = item_document_queries.document_ids_in_order(conn, item_id)
     if doc_id not in ordered_ids:
         return
     ordered_ids.remove(doc_id)
     target_idx = max(0, min(position - 1, len(ordered_ids)))
     ordered_ids.insert(target_idx, doc_id)
     for idx, did in enumerate(ordered_ids, start=1):
-        conn.execute(
-            "UPDATE agenda_documents SET position = %s WHERE id = %s",
-            (idx, did),
-        )
+        item_document_queries.set_document_position(conn, did, idx)
 
 
 @router.patch(
@@ -182,9 +150,8 @@ def update_document(
 
             if new_text is not None:
                 _require_text_file(cur["filename"])
-                conn.execute(
-                    "UPDATE agenda_documents SET object_key = %s, size_bytes = %s, sha256 = %s WHERE id = %s",
-                    (new_text.key, len(new_text.data), new_text.sha256, doc_id),
+                item_document_queries.replace_document_file(
+                    conn, doc_id, object_key=new_text.key, size_bytes=len(new_text.data), sha256=new_text.sha256,
                 )
 
             if dest_item_id != item_id:

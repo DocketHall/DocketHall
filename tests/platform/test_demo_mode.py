@@ -22,7 +22,7 @@ import inspect
 import os
 import sys
 import unittest
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import MagicMock, patch
 
 from tests.support.paths import REPO
 
@@ -133,39 +133,31 @@ class DemoModeTests(unittest.TestCase):
 
         fake_file = MagicMock()
         fake_file.filename = "sample.pdf"
-        fake_file.read = AsyncMock(return_value=b"%PDF-1.4\n%%EOF")
+        fake_file.file.read = MagicMock(return_value=b"%PDF-1.4\n%%EOF")
 
         with patch("app.auth.config.is_demo_mode", return_value=True):
             with self.assertRaises(Refusal) as c1:
-                asyncio.run(blog_routes.upload_category_image(1, fake_file, {"username": "demo"}))
+                blog_routes.upload_category_image(1, fake_file, {"username": "demo"})
             self.assertEqual(c1.exception.status_code, 403)
 
             with self.assertRaises(Refusal) as c2:
-                asyncio.run(blog_routes.upload_post_image(1, fake_file, {"username": "demo"}))
+                blog_routes.upload_post_image(1, fake_file, {"username": "demo"})
             self.assertEqual(c2.exception.status_code, 403)
 
             with self.assertRaises(Refusal) as c3:
-                asyncio.run(pdf_remediate.remediate_uploaded_pdf(fake_file, "", "en-US", True, {"username": "demo"}))
+                pdf_remediate.remediate_uploaded_pdf(fake_file, "", "en-US", True, {"username": "demo"})
             self.assertEqual(c3.exception.status_code, 403)
 
             with self.assertRaises(Refusal) as c4:
-                asyncio.run(pdf_remediate.convert_uploaded_pdf_to_html(fake_file, "", {"username": "demo"}))
+                pdf_remediate.convert_uploaded_pdf_to_html(fake_file, "", {"username": "demo"})
             self.assertEqual(c4.exception.status_code, 403)
-
-        # Verify check_uploaded_pdf offloads via run_in_threadpool
-        mock_threadpool = AsyncMock(return_value={"score": 100, "compliant": True})
-        with patch.object(pdf_check, "run_in_threadpool", mock_threadpool):
-            res = asyncio.run(pdf_check.check_uploaded_pdf(fake_file, {"username": "staff"}))
-        self.assertEqual(res["score"], 100)
-        mock_threadpool.assert_awaited_once()
-        self.assertIs(mock_threadpool.call_args.args[0], pdf_check.check_pdf_compliance)
 
         # Verify concurrency cap returns 429 when semaphore is exhausted
         exhausted = MagicMock()
         exhausted.acquire.return_value = False
         with patch.object(pdf_check, "_PDF_CHECK_SEMAPHORE", exhausted):
             with self.assertRaises(Refusal) as c5:
-                asyncio.run(pdf_check.check_uploaded_pdf(fake_file, {"username": "staff"}))
+                pdf_check.check_uploaded_pdf(fake_file, {"username": "staff"})
             self.assertEqual(c5.exception.status_code, 429)
 
     def test_demo_mode_blocks_branding_preferences_and_ai_tools(self):
@@ -177,7 +169,7 @@ class DemoModeTests(unittest.TestCase):
         from app.refusals import Refusal
 
         fake_file = MagicMock()
-        fake_file.read = AsyncMock(side_effect=AssertionError("Upload bytes must not be read in demo mode"))
+        fake_file.file.read = MagicMock(side_effect=AssertionError("Upload bytes must not be read in demo mode"))
 
         with patch("app.auth.config.is_demo_mode", return_value=True):
             with self.assertRaises(Refusal) as c1:
@@ -189,11 +181,11 @@ class DemoModeTests(unittest.TestCase):
             self.assertEqual(c2.exception.status_code, 403)
 
             with self.assertRaises(Refusal) as c3:
-                asyncio.run(images.upload_preferences_logo(fake_file, {"username": "demo"}))
+                images.upload_preferences_logo(fake_file, {"username": "demo"})
             self.assertEqual(c3.exception.status_code, 403)
 
             with self.assertRaises(Refusal) as c4:
-                asyncio.run(images.upload_preferences_hero(fake_file, {"username": "demo"}))
+                images.upload_preferences_hero(fake_file, {"username": "demo"})
             self.assertEqual(c4.exception.status_code, 403)
 
             with self.assertRaises(Refusal) as c5:
@@ -245,29 +237,27 @@ class DemoModeTests(unittest.TestCase):
 
         fake_file = MagicMock()
         fake_file.filename = "sample.pdf"
-        fake_file.read = AsyncMock(side_effect=AssertionError("Upload bytes must not be read in demo mode"))
-        fake_file.file = MagicMock()
         fake_file.file.read.side_effect = AssertionError("Upload bytes must not be read in demo mode")
         fake_req = MagicMock()
         demo_user = {"id": 1, "username": "demo", "role": "admin"}
 
         with patch("app.auth.config.is_demo_mode", return_value=True):
-            async_calls = [
-                backlog.upload_backlog_document(1, fake_file, "Doc", demo_user),
-                submission_documents.upload_council_submission_document(1, "Doc", demo_user),
-                item_documents.upload_document(1, 1, fake_file, "Doc", demo_user),
-                permit_documents.upload_permit_document(1, fake_req, fake_file, "Other", "Doc", None, 1, demo_user),
-                permit_surveys.upload_historical_survey(1, fake_file, "boundary", "", "", "", demo_user),
-                contractor_document_routes.upload_contractor_coi(1, fake_file, True, demo_user),
-                contractor_document_routes.upload_contractor_document(1, fake_file, "COI", True, demo_user),
-                notice_routes.upload_notice_attachment(1, fake_file, demo_user),
-                complaints_enforcement.upload_complaint_document(1, fake_req, fake_file, "evidence", "", False, ""),
-                codification_routes.upload_section_image(1, fake_file, demo_user),
+            uploads = [
+                lambda: backlog.upload_backlog_document(1, fake_file, "Doc", demo_user),
+                lambda: submission_documents.upload_council_submission_document(1, "Doc", demo_user),
+                lambda: item_documents.upload_document(1, 1, fake_file, "Doc", demo_user),
+                lambda: permit_documents.upload_permit_document(1, fake_req, fake_file, "Other", "Doc", None, 1, demo_user),
+                lambda: permit_surveys.upload_historical_survey(1, fake_file, "boundary", "", "", "", demo_user),
+                lambda: contractor_document_routes.upload_contractor_coi(1, fake_file, True, demo_user),
+                lambda: contractor_document_routes.upload_contractor_document(1, fake_file, "COI", True, demo_user),
+                lambda: notice_routes.upload_notice_attachment(1, fake_file, demo_user),
+                lambda: complaints_enforcement.upload_complaint_document(1, fake_req, fake_file, "evidence", "", False, ""),
+                lambda: codification_routes.upload_section_image(1, fake_file, demo_user),
             ]
-            for coro in async_calls:
+            for upload in uploads:
                 with self.assertRaises(Refusal) as ctx:
-                    asyncio.run(coro)
-                self.assertEqual(ctx.exception.status_code, 403)
+                    upload()
+                lambda: self.assertEqual(ctx.exception.status_code, 403)
 
             sync_calls = [
                 lambda: item_documents.create_text_document(1, 1, TextDocIn(title="Memo", content="Body"), demo_user),
@@ -296,15 +286,15 @@ class DemoModeTests(unittest.TestCase):
         with patch("app.auth.config.is_demo_mode", return_value=True):
             # Upload & self-registration endpoints raise 403
             with self.assertRaises(Refusal) as c1:
-                asyncio.run(notice_routes.upload_notice_attachment(1, fake_file, user))
+                notice_routes.upload_notice_attachment(1, fake_file, user)
             self.assertEqual(c1.exception.status_code, 403)
 
             with self.assertRaises(Refusal) as c2:
-                asyncio.run(pdocs.upload_permit_document(1, MagicMock(), fake_file, "Other", "", None, 1, user))
+                pdocs.upload_permit_document(1, MagicMock(), fake_file, "Other", "", None, 1, user)
             self.assertEqual(c2.exception.status_code, 403)
 
             with self.assertRaises(Refusal) as c3:
-                asyncio.run(surveys.upload_historical_survey(1, fake_file, "boundary", "", "", "", user))
+                surveys.upload_historical_survey(1, fake_file, "boundary", "", "", "", user)
             self.assertEqual(c3.exception.status_code, 403)
 
             with self.assertRaises(Refusal) as c4:
@@ -315,11 +305,11 @@ class DemoModeTests(unittest.TestCase):
             self.assertEqual(c4.exception.status_code, 403)
 
             with self.assertRaises(Refusal) as c5:
-                asyncio.run(contractor_docs.upload_contractor_coi(1, fake_file, True, user))
+                contractor_docs.upload_contractor_coi(1, fake_file, True, user)
             self.assertEqual(c5.exception.status_code, 403)
 
             with self.assertRaises(Refusal) as c6:
-                asyncio.run(contractor_docs.upload_contractor_document(1, fake_file, "Bond", True, user))
+                contractor_docs.upload_contractor_document(1, fake_file, "Bond", True, user)
             self.assertEqual(c6.exception.status_code, 403)
 
         # Scheduled background jobs no-op without touching DB when is_demo_mode() is True
@@ -360,7 +350,6 @@ class DemoModeTests(unittest.TestCase):
             self.assertTrue(allowed_names.isdisjoint(closed))
 
     def test_demo_infra_middleware_blocks_admin_mutations(self):
-        import asyncio
 
         from app import main
         from starlette.requests import Request

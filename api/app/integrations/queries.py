@@ -31,6 +31,11 @@ def saved_providers(conn: Conn, *providers: str) -> dict[str, Row]:
     return {row["provider"]: row for row in rows}
 
 
+def every_provider(conn: Conn) -> list[Row]:
+    """Keys are still encrypted."""
+    return conn.execute("SELECT provider, api_key, config FROM core_integrations ORDER BY provider").fetchall()
+
+
 def saved_key(conn: Conn, provider: str) -> str:
     """Its key or password, decrypted, or "" when there is none."""
     row = saved_providers(conn, provider).get(provider)

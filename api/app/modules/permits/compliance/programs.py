@@ -18,7 +18,6 @@ from datetime import date, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
-from psycopg import sql
 
 from ....answers.paging import Search
 from ....refusals import NotFound, Refusal
@@ -30,11 +29,11 @@ from ....values.dates import add_months, in_words, long_date, parse_optional_dat
 from ....db import pool
 from ....values.field_errors import field_error
 from ....messages.mail import send_direct_email
-from ....db.rows import Conn, returned_row
+from ....db.rows import Conn
 from ....messages.told import was_told
 from ....saving.two_editors import ask_before_overwriting
 from .. import queries
-from . import certificate as compliance_certificate
+from . import certificate as compliance_certificate, queries as compliance_queries
 from .rows import row_to_comp_program
 from ..licensing_staff import require_licensing_staff
 from ..models import (
@@ -44,7 +43,6 @@ from ..models import (
     ComplianceProgramPatch,
     ComplianceRecordInspectionIn,
 )
-from ..queries import _COMP_COLS
 from ..renewals.bills import bills_that_stay, program_bill_start
 from ....answers import DeletedOut
 from ..staff_answers import ComplianceProgramOut
@@ -85,33 +83,24 @@ def add_compliance_program(body: ComplianceProgramIn, user: dict) -> dict:
     next_d = parse_optional_date(body.next_inspection_date, "Next inspection date must be YYYY-MM-DD")
     with pool.connection() as conn:
         _check_dates(last_d, next_d, city_today(conn))
-        row = returned_row(conn.execute(
-            "INSERT INTO recurring_compliance_programs "
-            "(program_type, property_address, parcel_id, unit_count, owner_name, "
-            " local_agent_name, local_agent_phone, local_agent_email, cycle_months, "
-            " last_inspected_date, next_inspection_date, last_result, inspector, "
-            " certificate_number, status, notes) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
-            f"RETURNING {_COMP_COLS}",
-            (
-                body.program_type.strip() or "Rental Housing",
-                addr,
-                body.parcel_id.strip(),
-                max(1, body.unit_count),
-                body.owner_name.strip(),
-                body.local_agent_name.strip(),
-                body.local_agent_phone,
-                body.local_agent_email,
-                max(1, body.cycle_months),
-                last_d,
-                next_d,
-                res,
-                body.inspector.strip(),
-                body.certificate_number.strip(),
-                st,
-                body.notes.strip(),
-            ),
-        ))
+        row = compliance_queries.insert_program(conn, {
+            "program_type": body.program_type.strip() or "Rental Housing",
+            "property_address": addr,
+            "parcel_id": body.parcel_id.strip(),
+            "unit_count": max(1, body.unit_count),
+            "owner_name": body.owner_name.strip(),
+            "local_agent_name": body.local_agent_name.strip(),
+            "local_agent_phone": body.local_agent_phone,
+            "local_agent_email": body.local_agent_email,
+            "cycle_months": max(1, body.cycle_months),
+            "last_inspected_date": last_d,
+            "next_inspection_date": next_d,
+            "last_result": res,
+            "inspector": body.inspector.strip(),
+            "certificate_number": body.certificate_number.strip(),
+            "status": st,
+            "notes": body.notes.strip(),
+        })
         record_audit(user["username"], "permits.compliance_create", "recurring_compliance_programs", str(row["id"]), f"{body.program_type}: {addr}", conn=conn)
     return row_to_comp_program(row, city_today())
 
@@ -134,10 +123,7 @@ def update_compliance_program(
     if body.last_result is not None and body.last_result.strip().lower() not in COMPLIANCE_RESULTS:
         raise Refusal("Invalid inspection result")
     with pool.connection() as conn:
-        cur = conn.execute(
-            sql.SQL("SELECT {} FROM recurring_compliance_programs WHERE id = %s").format(sql.SQL(_COMP_COLS)),
-            (prog_id,),
-        ).fetchone()
+        cur = compliance_queries.program(conn, prog_id)
         if not cur:
             raise NotFound("Compliance program not found")
         ask_before_overwriting(conn, "recurring_compliance_programs", body.model_dump(exclude_none=True), {"id": prog_id})
@@ -146,49 +132,24 @@ def update_compliance_program(
         # Dates saved before they were checked do not stop another change.
         if (last_d, next_d) != (cur["last_inspected_date"], cur["next_inspection_date"]):
             _check_dates(last_d, next_d, city_today(conn))
-        row = conn.execute(
-            "UPDATE recurring_compliance_programs SET "
-            "program_type = COALESCE(%s, program_type), "
-            "property_address = COALESCE(%s, property_address), "
-            "parcel_id = COALESCE(%s, parcel_id), "
-            "unit_count = COALESCE(%s, unit_count), "
-            "owner_name = COALESCE(%s, owner_name), "
-            "local_agent_name = COALESCE(%s, local_agent_name), "
-            "local_agent_phone = COALESCE(%s, local_agent_phone), "
-            "local_agent_email = COALESCE(%s, local_agent_email), "
-            "cycle_months = COALESCE(%s, cycle_months), "
-            "last_inspected_date = %s, "
-            "next_inspection_date = %s, "
-            "last_result = COALESCE(%s, last_result), "
-            "inspector = COALESCE(%s, inspector), "
-            "certificate_number = COALESCE(%s, certificate_number), "
-            "status = COALESCE(%s, status), "
-            "notes = COALESCE(%s, notes), "
-            # A new result needs a new decision about the certificate.
-            "certificate_override_at = CASE WHEN COALESCE(%s, last_result) = last_result THEN certificate_override_at END, "
-            "updated_at = now() "
-            f"WHERE id = %s RETURNING {_COMP_COLS}",
-            (
-                body.program_type.strip() if body.program_type is not None else None,
-                body.property_address.strip() if body.property_address is not None else None,
-                body.parcel_id.strip() if body.parcel_id is not None else None,
-                max(1, body.unit_count) if body.unit_count is not None else None,
-                body.owner_name.strip() if body.owner_name is not None else None,
-                body.local_agent_name.strip() if body.local_agent_name is not None else None,
-                body.local_agent_phone,
-                body.local_agent_email,
-                max(1, body.cycle_months) if body.cycle_months is not None else None,
-                last_d,
-                next_d,
-                body.last_result.strip().lower() if body.last_result is not None else None,
-                body.inspector.strip() if body.inspector is not None else None,
-                body.certificate_number.strip() if body.certificate_number is not None else None,
-                body.status.strip().lower() if body.status is not None else None,
-                body.notes.strip() if body.notes is not None else None,
-                body.last_result.strip().lower() if body.last_result is not None else None,
-                prog_id,
-            ),
-        ).fetchone()
+        row = compliance_queries.update_program(conn, prog_id, {
+            "program_type": body.program_type.strip() if body.program_type is not None else None,
+            "property_address": body.property_address.strip() if body.property_address is not None else None,
+            "parcel_id": body.parcel_id.strip() if body.parcel_id is not None else None,
+            "unit_count": max(1, body.unit_count) if body.unit_count is not None else None,
+            "owner_name": body.owner_name.strip() if body.owner_name is not None else None,
+            "local_agent_name": body.local_agent_name.strip() if body.local_agent_name is not None else None,
+            "local_agent_phone": body.local_agent_phone,
+            "local_agent_email": body.local_agent_email,
+            "cycle_months": max(1, body.cycle_months) if body.cycle_months is not None else None,
+            "last_inspected_date": last_d,
+            "next_inspection_date": next_d,
+            "last_result": body.last_result.strip().lower() if body.last_result is not None else None,
+            "inspector": body.inspector.strip() if body.inspector is not None else None,
+            "certificate_number": body.certificate_number.strip() if body.certificate_number is not None else None,
+            "status": body.status.strip().lower() if body.status is not None else None,
+            "notes": body.notes.strip() if body.notes is not None else None,
+        })
         record_audit(user["username"], "permits.compliance_update", "recurring_compliance_programs", str(prog_id), f"Updated compliance program #{prog_id}", conn=conn)
     return row_to_comp_program(row, city_today())
 
@@ -222,10 +183,7 @@ def save_compliance_inspection(prog_id: int, body: ComplianceRecordInspectionIn,
         insp_d = given_d or city_today(conn)
         if insp_d > city_today(conn):
             raise field_error("The inspection date cannot be in the future.", "inspected_date")
-        cur = conn.execute(
-            sql.SQL("SELECT {} FROM recurring_compliance_programs WHERE id = %s").format(sql.SQL(_COMP_COLS)),
-            (prog_id,),
-        ).fetchone()
+        cur = compliance_queries.program(conn, prog_id)
         if not cur:
             raise NotFound("Compliance program not found")
         # The latest visit is what the property's status says, so an older one does not replace it.
@@ -240,14 +198,10 @@ def save_compliance_inspection(prog_id: int, body: ComplianceRecordInspectionIn,
         next_status = "active" if res == "passed" else ("non_compliant" if res == "failed" else cur["status"])
         cert_no = cur["certificate_number"] or (compliance_certificate.new_number(insp_d.year, prog_id) if res == "passed" else "")
         notes_val = body.notes.strip() if body.notes.strip() else cur["notes"]
-        row = returned_row(conn.execute(
-            "UPDATE recurring_compliance_programs SET "
-            "last_inspected_date = %s, next_inspection_date = %s, last_result = %s, "
-            "inspector = %s, status = %s, certificate_number = %s, notes = %s, "
-            "certificate_override_at = NULL, updated_at = now() "
-            f"WHERE id = %s RETURNING {_COMP_COLS}",
-            (insp_d, next_d, res, body.inspector.strip() or user["username"], next_status, cert_no, notes_val, prog_id),
-        ))
+        row = compliance_queries.save_result(
+            conn, prog_id, inspected=insp_d, next_due=next_d, result=res, inspector=body.inspector.strip() or user["username"],
+            status=next_status, certificate_number=cert_no, notes=notes_val,
+        )
         saved = row_to_comp_program(row, city_today(conn))
         if res == "failed":
             saved["told"] = _tell_agent_of_failure(conn, saved)
@@ -275,10 +229,7 @@ router.include_router(compliance_certificate.router)
 def delete_compliance_program(prog_id: int, user: dict = Depends(require_licensing_staff)):
     require_not_demo_mode("Deleting compliance programs")
     with pool.connection() as conn, conn.transaction():
-        row = conn.execute(
-            "DELETE FROM recurring_compliance_programs WHERE id = %s RETURNING program_type, property_address",
-            (prog_id,),
-        ).fetchone()
+        row = compliance_queries.delete_program(conn, prog_id)
         if not row:
             raise NotFound("Compliance program not found")
         ask_to_delete(f"the {row['program_type']} program for {row['property_address']}", because=[bills_that_stay(conn, program_bill_start(prog_id))])  # a no, or no answer yet, takes the delete back

@@ -20,7 +20,6 @@ The rules are in ``filing``, ``listings``, ``settings`` and ``work_orders``.
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, Query, Request, Response, UploadFile
-from fastapi.concurrency import run_in_threadpool
 
 from ...auth.config import require_not_demo_mode
 from ...auth.roles import has_permission
@@ -160,14 +159,14 @@ def submit_public_311_request(body: PublicWorkOrderIn, request: Request):
 
 
 @router.post("/work-orders/public/photo", status_code=201, dependencies=[Depends(require_public_card_enabled("complaints"))], response_model=PhotoAddedOut)
-async def add_public_311_photo(
+def add_public_311_photo(
     request: Request, file: UploadFile = File(...), work_order_number: str = Form(..., max_length=64),
 ):
     """The photo that goes with a request just sent."""
     # audit-exempt: add_photo calls record_audit()
     require_not_demo_mode("Uploading photos")
-    raw = await read_upload(file, WORK_ORDER_PHOTO)
-    await run_in_threadpool(work_orders.add_photo, work_order_number, file.filename, raw, request)
+    raw = read_upload(file, WORK_ORDER_PHOTO)
+    work_orders.add_photo(work_order_number, file.filename, raw, request)
     return {"added": True}
 
 

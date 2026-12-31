@@ -20,7 +20,6 @@ from datetime import datetime, timedelta, UTC
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, Request, Response, UploadFile
-from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from starlette.background import BackgroundTask
@@ -135,7 +134,7 @@ def _ask_to_replace_everything() -> None:
 
 
 @router.post("/import", response_model=RestoreResultOut, response_model_exclude_unset=True)
-async def import_archive(
+def import_archive(
     file: UploadFile = File(...),
     user: dict = Depends(require_infra_admin),
     _reauth: dict = Depends(require_recent_reauth),
@@ -163,13 +162,13 @@ async def import_archive(
         with tempfile.NamedTemporaryFile(delete=False, prefix=SPOOL_PREFIX, suffix=".zip", dir=spool_dir()) as tmp:
             tmp_path = tmp.name
             total_written = 0
-            while chunk := await file.read(1024 * 1024):
+            while chunk := file.file.read(1024 * 1024):
                 total_written += len(chunk)
                 if total_written > BACKUP_ARCHIVE.max_bytes:
                     raise TooLarge(BACKUP_ARCHIVE.too_large)
                 tmp.write(chunk)
 
-        return await run_in_threadpool(_restore_and_audit)
+        return _restore_and_audit()
     finally:
         if os.path.exists(tmp_path):
             os.unlink(tmp_path)

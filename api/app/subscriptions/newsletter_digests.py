@@ -27,14 +27,14 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from .. import subscriptions
 from ..messages import email_layout
-from . import newsletter_digest_layout
+from . import digest_queries, newsletter_digest_layout, queries
 from ..refusals import NotFound, Refusal, TooMany
 from ..values import dates
 from ..audit import record_audit
 from ..auth.config import require_not_demo_mode
 from ..db import pool
 from ..limits.public_limits import enforce_visitor_limit, within_limit
-from ..db.rows import Conn, returned_row
+from ..db.rows import Conn
 from ..site_settings.queries import load_site_settings
 from ..text.words import counted
 
@@ -164,7 +164,7 @@ def _make_slug(conn: Conn, window_start: date) -> str:
     base = window_start.isoformat()
     slug = base
     n = 2
-    while conn.execute("SELECT 1 FROM newsletter_issues WHERE slug = %s", (slug,)).fetchone():
+    while digest_queries.slug_taken(conn, slug):
         slug = f"{base}-{n}"
         n += 1
     return slug
@@ -194,42 +194,23 @@ def _issue_dict(row) -> dict:
 
 
 def list_digest_rows(conn: Conn, limit: int = 50) -> list[dict]:
-    rows = conn.execute(
-        "SELECT * FROM newsletter_issues ORDER BY window_start DESC, id DESC LIMIT %s", (limit,)
-    ).fetchall()
-    return [_issue_dict(r) for r in rows]
+    return [_issue_dict(r) for r in digest_queries.list_digests(conn, limit)]
 
 
 def get_digest_row(conn: Conn, issue_id: int, *, for_update: bool = False) -> dict | None:
-    suffix = " FOR UPDATE" if for_update else ""
-    row = conn.execute(f"SELECT * FROM newsletter_issues WHERE id = %s{suffix}", (issue_id,)).fetchone()
+    row = digest_queries.lock_digest(conn, issue_id) if for_update else digest_queries.digest(conn, issue_id)
     return _issue_dict(row) if row else None
 
 
 def subscription_audience_counts(conn: Conn) -> tuple[int, dict[str, int]]:
     """Return ``(distinct_active_subscribers, {topic: count})``."""
-    sub_counts_rows = conn.execute(
-        "SELECT topic, COUNT(*) AS n FROM public_subscriptions WHERE is_active = TRUE GROUP BY topic"
-    ).fetchall()
-    all_subs = int(returned_row(conn.execute(
-        "SELECT COUNT(DISTINCT LOWER(BTRIM(email))) FROM public_subscriptions WHERE is_active = TRUE"
-    ))[0])
-    return all_subs, {r["topic"]: int(r["n"]) for r in sub_counts_rows}
+    by_topic = queries.active_by_topic(conn)
+    return queries.count_active_addresses(conn), by_topic
 
 
 def subscription_emails_for_topic(conn: Conn, topic: str) -> list[tuple[str, str]]:
     """Return ``(email, unsubscribe_token)`` pairs for ``'all'`` or a single topic."""
-    if topic == "all":
-        rows = conn.execute(
-            "SELECT DISTINCT ON (LOWER(BTRIM(email))) BTRIM(email) AS email, token FROM public_subscriptions "
-            "WHERE is_active = TRUE ORDER BY LOWER(BTRIM(email)), id DESC"
-        ).fetchall()
-    else:
-        rows = conn.execute(
-            "SELECT BTRIM(email) AS email, token FROM public_subscriptions "
-            "WHERE topic = %s AND is_active = TRUE ORDER BY id",
-            (topic,),
-        ).fetchall()
+    rows = queries.digest_readers_of_any_topic(conn) if topic == "all" else queries.digest_readers(conn, topic)
     return [(r["email"], r["token"]) for r in rows]
 
 
@@ -245,11 +226,10 @@ def create_digest_draft(
     username: str,
 ) -> dict:
     slug = _make_slug(conn, window_start)
-    row = returned_row(conn.execute(
-        "INSERT INTO newsletter_issues (slug, topic, subject, subtitle, window_start, window_end, sections_json, created_by) "
-        "VALUES (%s, %s, %s, %s, %s, %s, %s::jsonb, %s) RETURNING *",
-        (slug, topic, subject, subtitle, window_start, window_end, json.dumps(sections), username),
-    ))
+    row = digest_queries.insert_draft(
+        conn, slug=slug, topic=topic, subject=subject, subtitle=subtitle, window_start=window_start, window_end=window_end,
+        sections_json=json.dumps(sections), created_by=username,
+    )
     record_audit(
         username, "subscription.digest_built", "newsletter_issues", str(row["id"]),
         f"Built digest draft '{slug}'", conn=conn,
@@ -267,7 +247,7 @@ def update_digest_draft(
     sections: list[dict] | None = None,
     username: str,
 ) -> dict:
-    row = conn.execute("SELECT * FROM newsletter_issues WHERE id = %s FOR UPDATE", (issue_id,)).fetchone()
+    row = digest_queries.lock_digest(conn, issue_id)
     if not row:
         raise NotFound("Digest not found")
     if row["status"] == "sent":
@@ -276,11 +256,9 @@ def update_digest_draft(
     new_subtitle = subtitle.strip() if subtitle is not None else row["subtitle"]
     new_topic = topic.strip() if topic is not None else row["topic"]
     new_sections = json.dumps(sections) if sections is not None else json.dumps(row["sections_json"])
-    updated = returned_row(conn.execute(
-        "UPDATE newsletter_issues SET subject = %s, subtitle = %s, topic = %s, sections_json = %s::jsonb, "
-        "updated_at = now() WHERE id = %s RETURNING *",
-        (new_subject, new_subtitle, new_topic, new_sections, issue_id),
-    ))
+    updated = digest_queries.update_draft(
+        conn, issue_id, subject=new_subject, subtitle=new_subtitle, topic=new_topic, sections_json=new_sections,
+    )
     record_audit(
         username, "subscription.digest_updated", "newsletter_issues", str(issue_id),
         f"Updated digest draft '{updated['slug']}'", conn=conn,
@@ -298,10 +276,8 @@ def mark_digest_sent(
     frozen_text: str,
     slug: str,
 ) -> None:
-    conn.execute(
-        "UPDATE newsletter_issues SET status = 'sent', sent_at = now(), sent_by = %s, recipient_count = %s, "
-        "rendered_html = %s, rendered_text = %s, updated_at = now() WHERE id = %s",
-        (username, recipient_count, frozen_html, frozen_text, issue_id),
+    digest_queries.mark_sent(
+        conn, issue_id, sent_by=username, recipient_count=recipient_count, html=frozen_html, text=frozen_text,
     )
     record_audit(
         username, "subscription.digest_sent", "newsletter_issues", str(issue_id),
@@ -315,10 +291,7 @@ def view_digest_archive(slug: str, request: Request):
     if not _SLUG_RE.match(slug):
         raise NotFound("Bulletin not found")
     with pool.connection() as conn:
-        row = conn.execute(
-            "SELECT * FROM newsletter_issues WHERE slug = %s AND status = 'sent'",
-            (slug,),
-        ).fetchone()
+        row = digest_queries.sent_digest(conn, slug)
         branding = load_site_settings(conn) if row else {}
     if not row or not row["rendered_html"] or not archive_is_public(row["topic"]):
         raise NotFound("Bulletin not found")

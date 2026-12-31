@@ -17,10 +17,9 @@
 
 from __future__ import annotations
 
-import asyncio
 import io
 import unittest
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import MagicMock
 
 from app.refusals import Refusal
 from app.storage import images
@@ -47,16 +46,14 @@ class ImagesTests(unittest.TestCase):
         with Image.open(io.BytesIO(cleaned)) as out_img:
             self.assertEqual(len(out_img.getexif()), 0)
 
-    def test_strip_image_metadata_strict_rejects_corrupt_and_runs_in_threadpool(self):
+    def test_strip_image_metadata_strict_rejects_corrupt(self):
         with self.assertRaises(ValueError):
             images.strip_image_metadata(b"\x89PNG\r\n\x1a\ncorrupt-payload", "png", strict=True)
 
         fake_file = MagicMock(filename="bad.png")
-        fake_file.read = AsyncMock(return_value=b"\x89PNG\r\n\x1a\ncorrupt-payload")
+        fake_file.file.read = MagicMock(return_value=b"\x89PNG\r\n\x1a\ncorrupt-payload")
         with (
-            patch.object(pictures, "run_in_threadpool", wraps=pictures.run_in_threadpool) as tp_mock,
             self.assertRaises(Refusal) as ctx,
         ):
-            asyncio.run(pictures.read_picture(fake_file, "blog/posts/1"))
+            pictures.read_picture(fake_file, "blog/posts/1")
         self.assertEqual(ctx.exception.status_code, 400)
-        tp_mock.assert_called_once()

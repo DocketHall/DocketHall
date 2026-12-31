@@ -19,6 +19,7 @@ from fastapi import APIRouter, Depends, Request, Response
 from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field
 
+from ..auth.user_queries import username_taken
 from ..auth.usernames import address_taken, refuse_reserved_username, require_plain_username
 from ..refusals import Conflict, NotAllowed, Refusal, TooMany
 from ..values.bounded_types import Email, RequiredText
@@ -93,14 +94,10 @@ def _taken(username: str, clean_email: str) -> str:
 
 
 def _refuse_taken_names(conn: Conn, request: Request | None, username: str, clean_email: str) -> None:
-        dup_user = conn.execute(
-            "SELECT 1 FROM users WHERE LOWER(username) = LOWER(%s) LIMIT 1",
-            (username,),
-        ).fetchone()
-        if dup_user:
-            _reject_taken(request, _taken(username, clean_email))
-        if address_taken(conn, clean_email):
-            _reject_taken(request, "Email address is already registered")
+    if username_taken(conn, username):
+        _reject_taken(request, _taken(username, clean_email))
+    if address_taken(conn, clean_email):
+        _reject_taken(request, "Email address is already registered")
 
 
 def _create_applicant_account(
@@ -162,14 +159,7 @@ def confirm_email_verification(body: EmailVerificationConfirmIn, user: dict = De
 
     thash = session_token_hash(raw_token)
     with pool.connection() as conn, conn.transaction():
-        trow = conn.execute(
-            "SELECT t.user_id, t.email AS token_email, u.username, u.email "
-            "FROM email_verification_tokens t "
-            "JOIN users u ON u.id = t.user_id "
-            "WHERE t.token_hash = %s AND t.used_at IS NULL AND t.expires_at > now() AND u.is_active = TRUE "
-            "FOR UPDATE OF t",
-            (thash,),
-        ).fetchone()
+        trow = session_queries.lock_verification_token(conn, thash)
         if not trow:
             raise Refusal(_BAD_LINK)
         uid, tok_email, uname, cur_email = trow["user_id"], (trow["token_email"] or "").strip(), trow["username"], (trow["email"] or "").strip()

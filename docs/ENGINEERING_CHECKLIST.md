@@ -122,7 +122,7 @@ Do this before the large refactors, so that finished work stays finished.
 - [x] Break the smaller loops: `payments` with `utilities`, the PDF modules, `permits.compliance` with `permits.reports`, and the two AI packages.
 - [x] Move imports out of functions once the loops are gone. Keep any that delay a slow library, with a comment. A few others stay because at the top they loop through a package's `__init__` (`agendas` with `pdf.companions`, `payments.stripe_routes` with `permits.status_changes`); each says so.
 - [x] Give each feature a small public interface. Private functions are now imported across modules 422 times. Rename the shared ones without the underscore.
-- [ ] Separate three layers in new and refactored code: routes (request and permission), services (rules and transactions), queries (SQL). Start with permits and payments. `modules/spots/` is done and can serve as the example. The SQL is out of the routes in `payments/` and `accounts/users.py`; permits is next. `tests/rules/routes_with_sql.txt` lists what is left, and may only get shorter.
+- [x] Separate three layers: routes (request and permission), services (rules and transactions), queries (SQL). No file with routes runs SQL, which `tests/rules/test_sql_in_routes.py` checks. `modules/spots/` is a good example.
 - [x] Have AI tools call the same services as the screens. No `*_tools.py` file runs its own `INSERT`, `UPDATE` or `DELETE`; each calls the query or service function the screen calls, and refuses what the screen's request model refuses. Where the two still follow different rules (numbering, defaults, notifications), both were kept.
 - [x] Remove the lookups that appear to exist only so tests can replace functions: `_pkg_fn` (`ai_assistant/routes.py:108`) and the Stripe wrappers (`payments/stripe_routes.py:46`). Pass the client in, or patch it where it is used.
 
@@ -171,7 +171,7 @@ Site settings and the starting schema get much harder to change once there is li
   - [x] Refuse a database or backup that is too old, and name the release to install first.
   - [x] Let the server's updater install that release first.
 - [ ] Give the few tables shared by all cities on a server (`platform_tenants`, rate limits, revoked platform tokens) numbered migrations too. They are made with `CREATE TABLE IF NOT EXISTS`, so a later change would not reach an existing server.
-- [x] Shrink the lists of known exceptions: `tests/rules/import_cycles.txt`, `tests/rules/private_imports.txt` and the complexity exemptions. All are empty.
+- [x] Shrink the lists of known exceptions: import cycles, private imports and the complexity exemptions. All were empty, and the lists are gone.
 - [ ] Clean up old branches and worktrees (more than 60 on 2026-12-23), after checking each for work that is not merged.
 
 ### Functions to split

@@ -21,7 +21,7 @@ from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 
 from .. import audit
-from ..auth import session_queries
+from ..auth import session_queries, user_queries
 from ..auth.config import SESSION_COOKIE, require_not_demo_mode
 from ..auth.sessions import require_session_authenticated, require_staff_session
 from ..auth.tokens import revoke_all_tokens
@@ -57,11 +57,7 @@ def setup_totp(user: dict = Depends(require_staff_session)):
         raise Refusal("Ephemeral platform support accounts do not store TOTP secrets")
     secret = base64.b32encode(secrets.token_bytes(20)).decode("ascii").rstrip("=")
     with pool.connection() as conn, conn.transaction():
-        row = conn.execute(
-            "SELECT COALESCE(totp_enabled, FALSE) FROM users WHERE id = %s FOR UPDATE",
-            (user["id"],),
-        ).fetchone()
-        if row and row[0]:
+        if user_queries.lock_totp_state(conn, user["id"]):
             raise Conflict("TOTP 2FA is already enabled. Disable it first before reconfiguring.")
         account_writes.save_totp_secret(conn, user["id"], encrypt_secret(secret))
         audit.record_audit(user["username"], "auth.totp_setup", "users", str(user["id"]), "Initiated TOTP 2FA setup", conn=conn)
@@ -80,10 +76,7 @@ def enable_totp(body: TotpVerifyIn, request: Request, user: dict = Depends(requi
     confirmed = confirm_password(user, body.password, request)
     try:
         with pool.connection() as conn, conn.transaction():
-            row = conn.execute(
-                "SELECT totp_secret FROM users WHERE id = %s AND password_hash = %s FOR UPDATE",
-                (user["id"], confirmed),
-            ).fetchone()
+            row = user_queries.lock_totp_to_turn_on(conn, user["id"], confirmed)
             if not row:
                 raise NotSignedIn("Invalid password")
             if not row["totp_secret"]:
@@ -115,11 +108,7 @@ def disable_totp(body: TotpVerifyIn, request: Request, user: dict = Depends(requ
     confirmed = confirm_password(user, body.password, request)
     try:
         with pool.connection() as conn, conn.transaction():
-            row = conn.execute(
-                "SELECT totp_enabled, totp_secret, COALESCE(totp_last_step, 0) AS totp_last_step FROM users "
-                "WHERE id = %s AND password_hash = %s FOR UPDATE",
-                (user["id"], confirmed),
-            ).fetchone()
+            row = user_queries.lock_totp_to_turn_off(conn, user["id"], confirmed)
             if not row:
                 raise NotSignedIn("Invalid password")
             used_code(row, body.code, wrong=400)

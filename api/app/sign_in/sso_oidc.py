@@ -3,7 +3,6 @@
 
 """The OpenID Connect exchange with Microsoft: the tenant ID, the token request, the signing keys and the id_token checks."""
 
-import base64
 import json
 import re
 import threading
@@ -11,8 +10,7 @@ import time
 from urllib.parse import urlencode
 import urllib.request
 
-from cryptography.hazmat.primitives import hashes
-from cryptography.hazmat.primitives.asymmetric import padding, rsa
+import jwt
 
 from ..other_sites import http_client
 
@@ -20,6 +18,8 @@ _UUID_RE = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F
 _TENANT_DOMAIN_RE = re.compile(r"^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$")
 _CONSUMERS_TENANT_ID = "9188040d-6c67-4c5b-b112-36a304b66dad"
 _MAX_OIDC_RESP_BYTES = 1024 * 1024
+# How far the clocks may differ.
+_CLOCK_SECONDS = 30
 
 
 def validate_o365_tenant_id(tid: str) -> str:
@@ -32,13 +32,6 @@ def validate_o365_tenant_id(tid: str) -> str:
     if _UUID_RE.match(clean) or _TENANT_DOMAIN_RE.match(clean):
         return clean
     raise ValueError("Invalid Microsoft 365 Tenant ID format")
-
-
-def _b64u_decode(data: str) -> bytes:
-    rem = len(data) % 4
-    if rem:
-        data += "=" * (4 - rem)
-    return base64.urlsafe_b64decode(data.encode("ascii"))
 
 
 def exchange_o365_code(tenant_id: str, client_id: str, client_secret: str, code: str, redirect_uri: str, code_verifier: str) -> dict:
@@ -109,24 +102,13 @@ def _resolve_o365_tenant_guid(tenant_id: str) -> str:
     return m.group(1).lower()
 
 
-def _verify_rs256_signature(parts: list[str], header: dict, sig: bytes, tenant_id: str) -> None:
-    """Raise unless one of the tenant's published keys signed the token."""
-    if header.get("alg") != "RS256":
-        raise ValueError("Unsupported JWT algorithm")
-    kid = header.get("kid")
-    jwks = _fetch_o365_jwks(tenant_id)
-    jwk = next((k for k in jwks.get("keys", []) if k.get("kid") == kid), None)
-    if not jwk:
-        jwks = _fetch_o365_jwks(tenant_id, force_refresh=True)
-        jwk = next((k for k in jwks.get("keys", []) if k.get("kid") == kid), None)
-    if not jwk or "n" not in jwk or "e" not in jwk:
-        raise ValueError("Signing key not found in Microsoft JWKS")
-
-    n = int.from_bytes(_b64u_decode(jwk["n"]), "big")
-    e = int.from_bytes(_b64u_decode(jwk["e"]), "big")
-    pub_key = rsa.RSAPublicNumbers(e, n).public_key()
-    signing_input = f"{parts[0]}.{parts[1]}".encode("ascii")
-    pub_key.verify(sig, signing_input, padding.PKCS1v15(), hashes.SHA256())
+def _signing_key(kid: str | None, tenant_id: str) -> jwt.PyJWK:
+    """The tenant's published key with this name. Asks Microsoft again for one that is not known yet."""
+    for force_refresh in (False, True):
+        published = _fetch_o365_jwks(tenant_id, force_refresh=force_refresh).get("keys", [])
+        if key := next((k for k in published if k.get("kid") == kid), None):
+            return jwt.PyJWK({"kty": "RSA", **key}, algorithm="RS256")
+    raise ValueError("Signing key not found in Microsoft JWKS")
 
 
 def _check_token_tenant(configured: str, token_tid: str) -> None:
@@ -143,30 +125,17 @@ def _check_token_tenant(configured: str, token_tid: str) -> None:
 
 
 def verify_rs256_id_token(id_token: str, cfg: dict, expected_nonce: str) -> dict:
-    parts = id_token.split(".")
-    if len(parts) != 3:
-        raise ValueError("Malformed id_token")
-    header = json.loads(_b64u_decode(parts[0]))
-    claims = json.loads(_b64u_decode(parts[1]))
-    sig = _b64u_decode(parts[2])
-    _verify_rs256_signature(parts, header, sig, cfg["tenant_id"])
-
-    now = time.time()
-    if claims.get("aud") != cfg["client_id"]:
-        raise ValueError("Invalid token audience")
-    if int(claims.get("exp", 0)) < now - 30:
-        raise ValueError("Expired id_token")
-    if claims.get("nbf") is not None and int(claims["nbf"]) > now + 30:
-        raise ValueError("id_token not yet valid")
+    """What a sign-in token of Microsoft says, once it is certain that it was made for this sign-in."""
+    key = _signing_key(jwt.get_unverified_header(id_token).get("kid"), cfg["tenant_id"])
+    claims = jwt.decode(
+        id_token, key, algorithms=["RS256"], audience=cfg["client_id"], leeway=_CLOCK_SECONDS,
+        options={"require": ["exp", "aud", "iss"]},
+    )
     if claims.get("nonce") != expected_nonce:
         raise ValueError("Invalid OIDC nonce")
     token_tid = str(claims.get("tid") or "").strip().lower()
     _check_token_tenant(cfg["tenant_id"], token_tid)
-    iss = str(claims.get("iss") or "").strip()
-    expected_issuers = {
-        f"https://login.microsoftonline.com/{token_tid}/v2.0",
-        f"https://sts.windows.net/{token_tid}/",
-    }
-    if not iss or iss not in expected_issuers:
+    # Only known now, because the settings may accept every tenant.
+    if claims["iss"] not in (f"https://login.microsoftonline.com/{token_tid}/v2.0", f"https://sts.windows.net/{token_tid}/"):
         raise ValueError("Invalid token issuer")
     return claims

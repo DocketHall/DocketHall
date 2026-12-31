@@ -44,6 +44,28 @@ def active_use(conn: Conn, use_id: int, type_id: int) -> Row | None:
     ).fetchone()
 
 
+def type_to_edit(conn: Conn, type_id: int | None, *, or_retired: bool) -> Row | None:
+    return conn.execute(
+        "SELECT id, name, kind FROM permit_types WHERE id = %s AND (is_active = TRUE OR %s)",
+        (type_id, or_retired),
+    ).fetchone()
+
+
+def use_to_edit(conn: Conn, use_id: int | None, type_id: int | None, *, or_retired: bool) -> Row | None:
+    return conn.execute(
+        "SELECT id, name, fee_amount_cents FROM permit_uses WHERE id = %s AND permit_type_id = %s AND (is_active = TRUE OR %s)",
+        (use_id, type_id, or_retired),
+    ).fetchone()
+
+
+def type_to_resubmit(conn: Conn, type_id: int | None) -> Row | None:
+    """What the type asks for, also when it is no longer offered."""
+    return conn.execute(
+        "SELECT id, name, kind, required_fields, custom_fields, pricing_mode FROM permit_types WHERE id = %s",
+        (type_id,),
+    ).fetchone()
+
+
 # ------------------------------------------------------------------ permits
 
 
@@ -70,6 +92,37 @@ def insert_permit(conn: Conn, values: dict) -> int:
     permit_id = insert_row(conn, "permits", values)["id"]
     link_permits_to_parcels(conn, permit_id)
     return permit_id
+
+
+def update_draft(conn: Conn, permit_id: int, values: dict) -> None:
+    """Write an edited application. None leaves what the applicant typed as it was.
+
+    The type, use, fee, contractor and answers are always written, the value when `value_sent` is true, and who set
+    the email address when `email_changed` is true.
+    """
+    conn.execute(
+        "UPDATE permits SET "
+        "permit_type_id = %(permit_type_id)s, permit_use_id = %(permit_use_id)s, "
+        "permit_type_name = %(permit_type_name)s, permit_use_name = %(permit_use_name)s, "
+        "permit_kind = %(permit_kind)s, fee_amount_cents = %(fee_amount_cents)s, "
+        "applicant_name = COALESCE(%(applicant_name)s, applicant_name), "
+        "applicant_email = COALESCE(%(applicant_email)s, applicant_email), "
+        "applicant_email_set_by = CASE WHEN %(email_changed)s THEN %(applicant_email_set_by)s ELSE applicant_email_set_by END, "
+        "applicant_phone = COALESCE(%(applicant_phone)s, applicant_phone), "
+        "property_address = COALESCE(%(property_address)s, property_address), "
+        "building_name = COALESCE(%(building_name)s, building_name), "
+        "suite_name = COALESCE(%(suite_name)s, suite_name), "
+        "parcel_id = COALESCE(%(parcel_id)s, parcel_id), "
+        "owner_name = COALESCE(%(owner_name)s, owner_name), "
+        "contractor_id = %(contractor_id)s, contractor_name = %(contractor_name)s, contractor_license = %(contractor_license)s, "
+        "project_description = COALESCE(%(project_description)s, project_description), "
+        "estimated_value_cents = CASE WHEN %(value_sent)s THEN %(estimated_value_cents)s ELSE estimated_value_cents END, "
+        "project_name = COALESCE(%(project_name)s, project_name), "
+        "accepted_terms = COALESCE(%(accepted_terms)s, accepted_terms), "
+        "custom_data = %(custom_data)s::jsonb, updated_at = now() "
+        "WHERE id = %(id)s",
+        {**values, "id": permit_id},
+    )
 
 
 def number_until_saved() -> str:

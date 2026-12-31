@@ -5,7 +5,6 @@ container trusts the certificate start.sh makes, so the app runs unchanged. The 
 on port 8090 in place of Stripe's. Only the parts of Stripe's API that a checkout uses are here.
 """
 
-import base64
 from html import escape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -36,8 +35,7 @@ class Api(Handler):
     """What the app asks of Stripe."""
 
     def signed_in(self) -> bool:
-        wanted = "Basic " + base64.b64encode(f"{KEY}:".encode()).decode()
-        if self.headers.get("Authorization") == wanted:
+        if self.headers.get("Authorization") == f"Bearer {KEY}":
             return True
         self.reply(401, json.dumps({"error": {"message": "Invalid API Key"}}))
         return False

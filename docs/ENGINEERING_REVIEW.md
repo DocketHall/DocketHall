@@ -51,7 +51,7 @@ A box is ticked only when the change is in the code and its checks have passed. 
 
 ## 6. Structure of the features
 
-- [ ] No SQL in route functions.
+- [x] No SQL in route functions.
 - [x] Rules raise errors of their own, and one place turns them into HTTP answers.
 - [x] Permits: a summary for lists, a check for access and the full record, instead of the full record for everything.
 - [x] Permits: one function changes a status, with a table of which changes are allowed.
@@ -63,15 +63,15 @@ A box is ticked only when the change is in the code and its checks have passed. 
 
 ## 7. Rule tests, tooling and libraries
 
-- [ ] Import layers and loops: import-linter.
+- [x] Import layers and loops: import-linter.
 - [x] File size: remove the cap. Function length and complexity stay with Ruff and ESLint.
-- [ ] Remove rule tests that only repeat the text of a script or a setting.
-- [ ] Replace the tripwires in `security_guard.py` with tests of behavior.
-- [ ] Planted bugs: fail when a mistake in blocking code was not tried.
-- [ ] Move the accessibility evidence tools out of `scripts/`.
-- [ ] Check Microsoft's sign-in tokens with PyJWT.
-- [ ] Call Stripe, and check its webhook signatures, with Stripe's own library.
-- [ ] Decide whether a library can take over the background jobs and the planted bugs, with one database schema for each city.
+- [x] Remove rule tests that only repeat the text of a script or a setting.
+- [x] Replace the tripwires in `security_guard.py` with tests of behavior.
+- [x] Planted bugs: fail when a mistake in blocking code was not tried.
+- [x] Move the accessibility evidence tools out of `scripts/`.
+- [x] Check Microsoft's sign-in tokens with PyJWT.
+- [x] Call Stripe, and check its webhook signatures, with Stripe's own library.
+- [x] Decide whether a library can take over the background jobs and the planted bugs, with one database schema for each city. *Neither: [why](decisions/0005-libraries.md).*
 - [ ] Measure branch coverage as well as line coverage.
 
 ## 8. Operations
@@ -79,10 +79,10 @@ A box is ticked only when the change is in the code and its checks have passed. 
 - [x] Rename `civicdesk`. *Done under PR 908.*
 - [x] Correct the sentences that the rename turned into nonsense.
 - [x] A script that restores a server backup, with tests. *Done under PR 908 (`scripts/restore-server.sh`).*
-- [ ] Tell somebody when a nightly backup or health check fails.
-- [ ] Try a failed daily job again the same day, and never run one twice on one date.
-- [ ] A city whose upgrade fails does not stop the others.
-- [ ] Do not run database calls on the event loop.
-- [ ] Say so when stored secrets can no longer be read, and warn when they depend on the session secret.
-- [ ] Delete expired sessions daily, not only at a start.
-- [ ] Answer 503, not 500, when no database connection is free.
+- [x] Tell somebody when a nightly backup or health check fails.
+- [x] Try a failed daily job again the same day, and never run one twice on one date.
+- [x] A city whose upgrade fails does not stop the others.
+- [x] Do not run database calls on the event loop.
+- [x] Say so when stored secrets can no longer be read, and warn when they depend on the session secret.
+- [x] Delete expired sessions daily, not only at a start.
+- [x] Answer 503, not 500, when no database connection is free.

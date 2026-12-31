@@ -325,7 +325,7 @@ def test_the_summary_of_a_change_says_what_got_past_what_was_not_tried_and_what_
     said = plant_bugs.changes_report(changes, plant_bugs.Tests({}, ["tests/x.py::t"]), [plant_bugs.Result(tried, "not run")])
     assert "Failed. 1 of 2" in said and "No test runs the line" in said and "Not tried: 1" in said
     assert "api/app/z.py, line 1" in said and "tests fail without any bug" in said and "tests/x.py::t" in said
-    elsewhere = plant_bugs.changes_report(changes, plant_bugs.Tests({}, []), [plant_bugs.Result(untried, "missed")])
+    elsewhere = plant_bugs.changes_report(changes, plant_bugs.Tests({}, []), [plant_bugs.Result(tried, "noticed"), plant_bugs.Result(untried, "missed")])
     assert "Passed. 1 of 2" in elsewhere and "No test noticed" in elsewhere and "fails the check: 0." in elsewhere
     passed = plant_bugs.changes_report(changes, plant_bugs.Tests({}, []), [plant_bugs.Result(tried, "broke")])
     assert "Passed. No bug got past" in passed and "Broke the app: 1" in passed
@@ -340,6 +340,29 @@ def test_only_money_sign_in_and_who_sees_what_stop_a_merge(monkeypatch, capsys, 
     monkeypatch.setattr(plant_bugs, "run", lambda bugs, *_: (plant_bugs.Tests({}, []), [plant_bugs.Result(bug, "missed")]))
     assert plant_bugs._try_changes(plant_bugs.Changes([bug]), "HEAD", None, 1, 1) == (1 if stops else 0)
     assert f"::{'error' if stops else 'warning'} file={path}" in capsys.readouterr().out
+
+
+def test_running_out_of_time_stops_a_merge_only_where_a_bug_would(monkeypatch, capsys):
+    money, elsewhere = (plant_bugs.bugs_in(f"api/app/{p}.py", b"x = a < b\n")[0] for p in ("payments/late_fees", "modules/agendas/queries"))
+    monkeypatch.setattr(plant_bugs, "run", lambda *_: (plant_bugs.Tests({}, []), []))
+    assert plant_bugs._try_changes(plant_bugs.Changes([elsewhere]), "HEAD", None, 1, 1) == 0
+    assert "which does not fail the check" in capsys.readouterr().out
+    assert plant_bugs._try_changes(plant_bugs.Changes([money, elsewhere]), "HEAD", None, 1, 1) == 1
+    said = capsys.readouterr().out
+    assert "Failed. No bug got past" in said and "::error title=Planted bugs not tried::Time ran out before 1 in code" in said
+
+
+def test_bugs_that_can_stop_the_merge_come_first_and_each_is_in_one_share(tmp_path, monkeypatch):
+    paths = [f"api/app/{p}.py" for p in ("modules/agendas/a", "modules/agendas/b", "payments/late_fees")]
+    for path in paths:
+        (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / path).write_text("x = a < b\n")
+    monkeypatch.setattr(plant_bugs, "changed_lines", lambda *_: {path: {1} for path in paths})
+    changes = plant_bugs.changed_bugs("main", tmp_path)
+    assert changes.bugs[0].path == paths[2]
+    shares = [plant_bugs.share_of(changes, f"{n}/2").bugs for n in (1, 2)]
+    assert sorted(b.key for share in shares for b in share) == sorted(b.key for b in changes.bugs)
+    assert all(shares)
 
 
 CHANGES = yaml.safe_load((plant_bugs.ROOT / ".github/workflows/planted-bugs-on-changes.yml").read_text(encoding="utf-8"))

@@ -17,7 +17,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import io
 import unittest
 from contextlib import contextmanager
@@ -32,10 +31,7 @@ from tests.support.website import picture
 class _FakeUpload:
     def __init__(self, filename: str, data: bytes):
         self.filename = filename
-        self._buf = io.BytesIO(data)
-
-    async def read(self, n: int = -1) -> bytes:
-        return self._buf.read(n)
+        self.file = io.BytesIO(data)
 
 def _make_png_bytes() -> bytes:
     from PIL import Image
@@ -182,7 +178,9 @@ class DocumentUploadsTests(unittest.TestCase):
             def execute(self, q, params=None):
                 if "INSERT INTO permit_documents" in str(q):
                     raise RuntimeError("db boom")
-                return MagicMock()
+                res = MagicMock()
+                res.fetchone.return_value = (0,)
+                return res
 
         @contextmanager
         def _pool_of(conn):
@@ -199,17 +197,15 @@ class DocumentUploadsTests(unittest.TestCase):
             permit_docs, "document_bucket", return_value="bkt"
         ):
             with self.assertRaises(RuntimeError):
-                asyncio.run(
-                    permit_docs.upload_permit_document(
-                        permit_id=5,
-                        request=MagicMock(),
-                        file=_FakeUpload("plan.pdf", small_pdf()),
-                        doc_category="Plans",
-                        title="Plans",
-                        inspection_id=None,
-                        revision_round=1,
-                        user={"id": 1, "username": "admin", "permissions": ["*"]},
-                    )
+                permit_docs.upload_permit_document(
+                    permit_id=5,
+                    request=MagicMock(),
+                    file=_FakeUpload("plan.pdf", small_pdf()),
+                    doc_category="Plans",
+                    title="Plans",
+                    inspection_id=None,
+                    revision_round=1,
+                    user={"id": 1, "username": "admin", "permissions": ["*"]},
                 )
         self.assertEqual(len(removed_perm), 1)
 
@@ -236,12 +232,10 @@ class DocumentUploadsTests(unittest.TestCase):
             blog_pictures, "document_bucket", return_value="bkt"
         ):
             with self.assertRaises(Refusal) as ctx:
-                asyncio.run(
-                    blog_routes.upload_category_image(
-                        category_id=7,
-                        file=_FakeUpload("banner.png", _make_png_bytes()),
-                        user={"username": "admin"},
-                    )
+                blog_routes.upload_category_image(
+                    category_id=7,
+                    file=_FakeUpload("banner.png", _make_png_bytes()),
+                    user={"username": "admin"},
                 )
         self.assertEqual(ctx.exception.status_code, 404)
         self.assertEqual(len(removed_blog), 1)
@@ -268,12 +262,10 @@ class DocumentUploadsTests(unittest.TestCase):
             record_files, "document_bucket", return_value="bkt"
         ):
             with self.assertRaises(RuntimeError):
-                asyncio.run(
-                    request_routes.upload_foia_fulfillment_file(
-                        req_id=3,
-                        file=_FakeUpload("resp.pdf", small_pdf()),
-                        user={"username": "admin"},
-                    )
+                request_routes.upload_foia_fulfillment_file(
+                    req_id=3,
+                    file=_FakeUpload("resp.pdf", small_pdf()),
+                    user={"username": "admin"},
                 )
         self.assertEqual(len(removed_foia), 1)
 
@@ -300,12 +292,10 @@ class DocumentUploadsTests(unittest.TestCase):
             notice_files, "document_bucket", return_value="bkt"
         ), patch("app.pdf_accessibility.companions.enforce_pdf_upload_policy"):
             with self.assertRaises(Refusal) as ctx:
-                asyncio.run(
-                    notice_routes.upload_notice_attachment(
-                        notice_id=9,
-                        file=_FakeUpload("notice.pdf", small_pdf()),
-                        user={"username": "admin"},
-                    )
+                notice_routes.upload_notice_attachment(
+                    notice_id=9,
+                    file=_FakeUpload("notice.pdf", small_pdf()),
+                    user={"username": "admin"},
                 )
         self.assertEqual(ctx.exception.status_code, 404)
         self.assertEqual(len(removed_notice), 1)
@@ -328,11 +318,9 @@ class DocumentUploadsTests(unittest.TestCase):
             images, "document_bucket", return_value="bkt"
         ):
             with self.assertRaises(RuntimeError):
-                asyncio.run(
-                    images.upload_preferences_logo(
-                        file=_FakeUpload("logo.png", _make_png_bytes()),
-                        _={"username": "admin"},
-                    )
+                images.upload_preferences_logo(
+                    file=_FakeUpload("logo.png", _make_png_bytes()),
+                    _={"username": "admin"},
                 )
         self.assertEqual(len(removed_logo), 1)
 

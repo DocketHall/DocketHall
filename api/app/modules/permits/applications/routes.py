@@ -38,6 +38,7 @@ from ..fees.value_fees import recharge_after_value_change
 from ..contractors.licenses import next_contractor_link, refuse_expired_insurance
 from ..status.changes import move_permit, reopen_on_applicant_resubmission, withdraw_by_applicant
 from ..edits import ask_about_changes, changed_fields, check_changed_details, describe_form_changes, field_names, moved_property, with_answers
+from ..queries import lock_permit
 from . import queries
 from ..catalog.custom_fields import clean_custom_data
 from ..models import PermitCreateIn, PermitDraftPatchIn
@@ -68,8 +69,7 @@ def create_permit(
 
 def _lock_editable_draft(conn: Conn, permit_id: int, user: dict) -> dict:
     """Lock the application and return it, if this person may still edit it."""
-    locked = conn.execute("SELECT id FROM permits WHERE id = %s FOR UPDATE", (permit_id,)).fetchone()
-    if not locked:
+    if not lock_permit(conn, permit_id):
         raise NotFound("Permit not found")
     cur = get_permit_or_404(conn, permit_id)
     check_permit_access(cur, user, "You can only edit your own draft permits")
@@ -83,16 +83,10 @@ def _chosen_type_and_use(conn: Conn, body: PermitDraftPatchIn, cur: dict, correc
     next_use_id = body.permit_use_id if body.permit_use_id is not None else cur.get("permit_use_id")
     if correcting and (next_type_id, next_use_id) != (cur.get("permit_type_id"), cur.get("permit_use_id")):
         raise Conflict("The permit type and use cannot be changed after submission. Contact the city to correct them.")
-    t_row = conn.execute(
-        "SELECT id, name, kind FROM permit_types WHERE id = %s AND (is_active = TRUE OR %s)",
-        (next_type_id, correcting),
-    ).fetchone()
+    t_row = queries.type_to_edit(conn, next_type_id, or_retired=correcting)
     if not t_row:
         raise Refusal("Selected permit type not found")
-    u_row = conn.execute(
-        "SELECT id, name, fee_amount_cents FROM permit_uses WHERE id = %s AND permit_type_id = %s AND (is_active = TRUE OR %s)",
-        (next_use_id, next_type_id, correcting),
-    ).fetchone()
+    u_row = queries.use_to_edit(conn, next_use_id, next_type_id, or_retired=correcting)
     if not u_row:
         raise Refusal("Selected permit use not found")
     return t_row, u_row
@@ -125,46 +119,33 @@ def _write_draft(
 
     next_cid, next_cname, next_clicense = next_contractor_link(conn, body, cur, user)
     next_custom = clean_custom_data(with_answers(cur["custom_data"], body.custom_data) or cur["custom_data"])
-    conn.execute(
-        "UPDATE permits SET "
-        "permit_type_id = %s, permit_use_id = %s, permit_type_name = %s, permit_use_name = %s, "
-        "permit_kind = %s, fee_amount_cents = %s, "
-        "applicant_name = COALESCE(%s, applicant_name), "
-        "applicant_email = COALESCE(%s, applicant_email), "
-        "applicant_email_set_by = CASE WHEN %s THEN %s ELSE applicant_email_set_by END, "
-        "applicant_phone = COALESCE(%s, applicant_phone), "
-        "property_address = COALESCE(%s, property_address), "
-        "building_name = COALESCE(%s, building_name), "
-        "suite_name = COALESCE(%s, suite_name), "
-        "parcel_id = COALESCE(%s, parcel_id), "
-        "owner_name = COALESCE(%s, owner_name), "
-        "contractor_id = %s, contractor_name = %s, contractor_license = %s, "
-        "project_description = COALESCE(%s, project_description), "
-        "estimated_value_cents = CASE WHEN %s THEN %s ELSE estimated_value_cents END, "
-        "project_name = COALESCE(%s, project_name), "
-        "accepted_terms = COALESCE(%s, accepted_terms), "
-        "custom_data = %s::jsonb, updated_at = now() "
-        "WHERE id = %s",
-        (
-            t_row["id"], u_row["id"], t_row["name"], u_row["name"], t_row["kind"] or "construction", next_fee,
-            _stripped(body.applicant_name),
-            next_email,
-            email_changed, user["username"] if has_permission(user, "permits.manage") else "",
-            _stripped(body.applicant_phone),
-            _stripped(body.property_address),
-            _stripped(body.building_name),
-            _stripped(body.suite_name),
-            _stripped(body.parcel_id),
-            _stripped(body.owner_name),
-            next_cid, next_cname, next_clicense,
-            _stripped(body.project_description),
-            body.estimated_value is not None, read_cents(body.estimated_value),
-            _stripped(body.project_name),
-            body.accepted_terms,
-            json.dumps(next_custom),
-            permit_id,
-        ),
-    )
+    queries.update_draft(conn, permit_id, {
+        "permit_type_id": t_row["id"],
+        "permit_use_id": u_row["id"],
+        "permit_type_name": t_row["name"],
+        "permit_use_name": u_row["name"],
+        "permit_kind": t_row["kind"] or "construction",
+        "fee_amount_cents": next_fee,
+        "applicant_name": _stripped(body.applicant_name),
+        "applicant_email": next_email,
+        "email_changed": email_changed,
+        "applicant_email_set_by": user["username"] if has_permission(user, "permits.manage") else "",
+        "applicant_phone": _stripped(body.applicant_phone),
+        "property_address": _stripped(body.property_address),
+        "building_name": _stripped(body.building_name),
+        "suite_name": _stripped(body.suite_name),
+        "parcel_id": _stripped(body.parcel_id),
+        "owner_name": _stripped(body.owner_name),
+        "contractor_id": next_cid,
+        "contractor_name": next_cname,
+        "contractor_license": next_clicense,
+        "project_description": _stripped(body.project_description),
+        "value_sent": body.estimated_value is not None,
+        "estimated_value_cents": read_cents(body.estimated_value),
+        "project_name": _stripped(body.project_name),
+        "accepted_terms": body.accepted_terms,
+        "custom_data": json.dumps(next_custom),
+    })
 
 
 _DRAFT_AUDIT_FIELDS = (
@@ -247,17 +228,14 @@ def resubmit_corrected_permit(
     """Send an application back to the city after correcting what it asked for."""
     # audit-exempt: resubmission logged in permit_activity_log
     with pool.connection() as conn, conn.transaction():
-        if not conn.execute("SELECT id FROM permits WHERE id = %s FOR UPDATE", (permit_id,)).fetchone():
+        if not lock_permit(conn, permit_id):
             raise NotFound("Permit not found")
         cur = get_permit_or_404(conn, permit_id)
         is_mgr = has_permission(user, "permits.manage")
         check_permit_access(cur, user, "You can only send back your own applications")
         if cur["status"] != "needs_info":
             raise Refusal("The city has not asked for changes to this application")
-        t_row = conn.execute(
-            "SELECT id, name, kind, required_fields, custom_fields, pricing_mode FROM permit_types WHERE id = %s",
-            (cur.get("permit_type_id"),),
-        ).fetchone()
+        t_row = queries.type_to_resubmit(conn, cur.get("permit_type_id"))
         if t_row:
             validate_submission_fields(t_row, cur)
             require_reply_contact(cur, user)
@@ -281,7 +259,7 @@ def resubmit_corrected_permit(
 def withdraw_own_application(permit_id: int, request: Request, user: dict = Depends(require_permission("permits.submit"))):
     # audit-exempt: move_permit calls record_audit()
     with pool.connection() as conn, conn.transaction():
-        if not conn.execute("SELECT id FROM permits WHERE id = %s FOR UPDATE", (permit_id,)).fetchone():
+        if not lock_permit(conn, permit_id):
             raise NotFound("Permit not found")
         permit = get_permit_or_404(conn, permit_id)
         check_permit_access(permit, user, "You can only withdraw your own applications")
@@ -303,8 +281,7 @@ def submit_draft_permit(
 ):
     # audit-exempt: move_permit calls record_audit()
     with pool.connection() as conn, conn.transaction():
-        locked = conn.execute("SELECT id FROM permits WHERE id = %s FOR UPDATE", (permit_id,)).fetchone()
-        if not locked:
+        if not lock_permit(conn, permit_id):
             raise NotFound("Permit not found")
         cur = get_permit_or_404(conn, permit_id)
         is_mgr = has_permission(user, "permits.manage")

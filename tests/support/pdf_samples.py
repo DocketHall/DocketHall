@@ -1,6 +1,6 @@
 """One made-up sample of every form of every PDF the app makes, asked for the way a person asks for it.
 
-The PDFs that need no database are made by scripts/generate_pdf_ua_samples.py. Nothing here is a real city's data.
+The PDFs that need no database are made by e2e/a11y/tools/generate_pdf_ua_samples.py. Nothing here is a real city's data.
 """
 
 import inspect

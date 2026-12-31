@@ -14,12 +14,9 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Configurable Native Online Payments via Stripe Checkout REST API."""
-import hashlib
-import hmac
 import json
 import logging
 import re
-import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -35,7 +32,6 @@ from ..refusals import Conflict, NotAllowed, Refusal, TooLarge, Unprocessable
 from ..text.stand_ins import STRIPE
 from ..values.web_addresses import web_address
 from ..values.money import format_cents
-from ..env import constant_time_equal
 from ..db.rows import Conn
 from ..audit import record_audit
 from ..values.civic_time import city_today
@@ -442,31 +438,6 @@ def _reference_of(item_type: str, item_id: int) -> str:
     return item.reference if item else ""
 
 
-def _verify_stripe_sig(payload: bytes, sig_header: str, secret: str) -> bool:
-    ts = ""
-    v1_sigs: list[str] = []
-    for item in sig_header.split(","):
-        if "=" not in item:
-            continue
-        k, v = item.split("=", 1)
-        k = k.strip()
-        v = v.strip()
-        if k == "t":
-            ts = v
-        elif k == "v1" and v:
-            v1_sigs.append(v)
-    if not ts or not v1_sigs:
-        return False
-    try:
-        if abs(time.time() - int(ts)) > 300:
-            return False
-    except ValueError:
-        return False
-    signed = f"{ts}.".encode() + payload
-    expected = hmac.new(secret.encode("utf-8"), signed, hashlib.sha256).hexdigest()
-    return any(constant_time_equal(expected, v1) for v1 in v1_sigs)
-
-
 MAX_STRIPE_WEBHOOK_BYTES = 1024 * 1024
 
 
@@ -487,7 +458,7 @@ def _verified_webhook_secrets(raw: bytes, signature: str) -> tuple[str, str]:
     if not secrets:
         raise Refusal("Invalid Stripe webhook request")
     secret_key, wh_secret, expected_currency = secrets
-    if not wh_secret or not _verify_stripe_sig(raw, signature, wh_secret):
+    if not wh_secret or not stripe_api.is_from_stripe(raw, signature, wh_secret):
         raise Refusal("Invalid Stripe webhook request")
     return secret_key, expected_currency
 

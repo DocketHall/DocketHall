@@ -29,7 +29,8 @@ from ...limits.public_limits import client_key, may_email_staff
 from ...people.public_names import comment_display_name
 from ...limits.rate_limit import get_client_ip
 from ...registry import require_public_card_enabled
-from ...db.rows import Conn, returned_row
+from ...db.rows import Conn
+from . import comment_queries
 from .finality import is_council_finalized
 from .helpers import get_staff_user
 from .participation import COMMENTS_CLOSED, comments_open, meeting_of
@@ -64,13 +65,7 @@ _MAX_PUBLIC_COMMENTS_PER_CLIENT_PER_AGENDA = 50
 
 def _require_room(conn: Conn, agenda_id: int, user_id: int, client: str) -> None:
     """Refuse one more comment when the agenda, the account or the connection has sent its share."""
-    sent = returned_row(conn.execute(
-        "SELECT COUNT(*) FILTER (WHERE status != 'hidden') AS in_all, "
-        "       COUNT(*) FILTER (WHERE author_user_id = %s) AS from_user, "
-        "       COUNT(*) FILTER (WHERE client_key = %s AND status != 'hidden') AS from_client "
-        "FROM agenda_public_comments WHERE agenda_id = %s",
-        (user_id, client, agenda_id),
-    ))
+    sent = comment_queries.count_comments(conn, agenda_id, user_id, client)
     if sent["in_all"] >= _MAX_PUBLIC_COMMENTS_PER_AGENDA:
         raise TooMany("Public comment limit reached for this agenda")
     if sent["from_user"] >= _MAX_PUBLIC_COMMENTS_PER_USER_PER_AGENDA:
@@ -102,34 +97,25 @@ def submit_public_comment(
             raise Conflict(COMMENTS_CLOSED)
         # The comment is always tied to the signed-in account; the typed name only sets what the public sees.
         author_name = comment_display_name(conn, user, body.author_name, "author_name")
-        conn.execute("SELECT id FROM agendas WHERE id = %s FOR UPDATE", (agenda_id,))
+        comment_queries.lock_agenda(conn, agenda_id)
         client = client_key(get_client_ip(request), f"agenda-comment:{agenda_id}")
         _require_room(conn, agenda_id, user["id"], client)
         item_title, item_position = "", None
         if body.agenda_item_id is not None:
-            ok = conn.execute(
-                "SELECT title, position FROM agenda_items WHERE id = %s AND agenda_id = %s",
-                (body.agenda_item_id, agenda_id),
-            ).fetchone()
+            ok = comment_queries.item_commented_on(conn, agenda_id, body.agenda_item_id)
             if not ok:
                 raise Refusal("Invalid agenda item selected")
             item_title, item_position = ok["title"] or "", ok["position"]
-        row = returned_row(conn.execute(
-            "INSERT INTO agenda_public_comments "
-            "(agenda_id, agenda_item_id, author_user_id, author_name, author_email, author_address, body, client_key) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s) "
-            "RETURNING id, created_at",
-            (
-                agenda_id,
-                body.agenda_item_id,
-                db_user_id(user),
-                author_name,
-                user.get("email", ""),
-                body.author_address.strip(),
-                comment_text,
-                client,
-            ),
-        ))
+        row = comment_queries.insert_comment(conn, {
+            "agenda_id": agenda_id,
+            "agenda_item_id": body.agenda_item_id,
+            "author_user_id": db_user_id(user),
+            "author_name": author_name,
+            "author_email": user.get("email", ""),
+            "author_address": body.author_address.strip(),
+            "body": comment_text,
+            "client_key": client,
+        })
         if may_email_staff(conn, request, "agendas_public_comment"):
             send_notification_email(
                 "agendas_public_comment",
@@ -155,15 +141,7 @@ def submit_public_comment(
 @router.get("/{agenda_id}/comments", response_model=list[StaffAgendaCommentOut], response_model_exclude_unset=True)
 def list_agenda_comments_staff(agenda_id: int, _: dict = Depends(get_staff_user)):
     with pool.connection() as conn:
-        rows = conn.execute(
-            "SELECT c.id, c.agenda_item_id, i.position, i.title, c.author_name, c.author_email, "
-            "c.author_address, c.body, c.status, c.created_at, u.username "
-            "FROM agenda_public_comments c "
-            "LEFT JOIN agenda_items i ON i.id = c.agenda_item_id "
-            "LEFT JOIN users u ON u.id = c.author_user_id "
-            "WHERE c.agenda_id = %s ORDER BY c.id DESC",
-            (agenda_id,),
-        ).fetchall()
+        rows = comment_queries.comments_for_staff(conn, agenda_id)
     return [
         {
             "id": r["id"],
@@ -192,11 +170,7 @@ def update_agenda_comment_status(
     user: dict = Depends(get_staff_user),
 ):
     with pool.connection() as conn:
-        row = conn.execute(
-            "UPDATE agenda_public_comments SET status = %s WHERE id = %s AND agenda_id = %s RETURNING id",
-            (body.status, comment_id, agenda_id),
-        ).fetchone()
-        if not row:
+        if not comment_queries.set_comment_status(conn, agenda_id, comment_id, body.status):
             raise NotFound("Comment not found")
         record_audit(user["username"], "agenda.comment_moderated", "agendas", agenda_id, f"Comment #{comment_id} -> {body.status}", conn=conn)
     return {"id": comment_id, "status": body.status}
@@ -210,10 +184,7 @@ def delete_agenda_comment(
 ):
     require_not_demo_mode("Deleting agenda public comments")
     with pool.connection() as conn:
-        row = conn.execute(
-            "DELETE FROM agenda_public_comments WHERE id = %s AND agenda_id = %s RETURNING author_name",
-            (comment_id, agenda_id),
-        ).fetchone()
+        row = comment_queries.delete_comment(conn, agenda_id, comment_id)
         if not row:
             raise NotFound("Comment not found")
         ask_to_delete(f"the comment by {row['author_name']}")

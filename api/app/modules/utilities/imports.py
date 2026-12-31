@@ -21,8 +21,6 @@ import uuid
 from typing import NamedTuple
 
 from fastapi import APIRouter, Depends, File, Response, UploadFile
-from fastapi.concurrency import run_in_threadpool
-from psycopg import sql
 from psycopg.types.json import Jsonb
 
 from ...refusals import Refusal
@@ -42,11 +40,11 @@ from ...payments.carried_debt import roll_over_earlier_statements
 from ...payments.mailing_addresses import split_city_line
 from .balances import BACKWARDS_READING, dropped_balance_message, drops_balance, lock_utility_accounts
 from .billed_periods import BilledUsage, Usage, service_period, statement_description, usage_of_row
-from .common import INSIDE, OUTSIDE, _SETTINGS_COLS, require_utilities_staff, row_to_settings
-from .queries import is_outside_city
+from .common import INSIDE, OUTSIDE, require_utilities_staff, row_to_settings
+from . import queries
 from .rates import OutsideRatesMissing, ZeroRate, late_fee_label, calculate_utility_charges, credit_note, off_typed, rates_note
 from ...values.money import format_cents, read_cents, read_signed_cents
-from ...db.rows import Conn, returned_row
+from ...db.rows import Conn
 from ...text.words import counted
 from .staff_answers import CsvBatchResultOut
 
@@ -141,11 +139,8 @@ def _imported_previous_balance(conn: Conn, row: dict, account_number: str) -> tu
 
     A figure that would drop debt or credit is refused. A zero is what many programs write for "not known", so it keeps a credit.
     """
-    ex_acct = conn.execute(
-        "SELECT previous_balance_cents FROM utility_accounts WHERE UPPER(account_number) = UPPER(%s)",
-        (account_number,),
-    ).fetchone()
-    owed = ex_acct["previous_balance_cents"] if ex_acct else 0
+    stored = queries.balance_of_account_numbered(conn, account_number)
+    owed = stored or 0
     if not str(row.get("previous_balance", "") or "").strip():
         return owed, owed, ""
     typed = _amount_field(row, "previous_balance")
@@ -154,7 +149,7 @@ def _imported_previous_balance(conn: Conn, row: dict, account_number: str) -> tu
         return owed, owed, f"The file says 0.00 as the previous balance, but the account has a credit of {credit}. The credit was used."
     if drops_balance(typed, owed):
         raise _RowProblem(dropped_balance_message(typed, owed))
-    return typed, owed if ex_acct else typed, ""
+    return typed, typed if stored is None else owed, ""
 
 
 class _RowProblem(ValueError):
@@ -239,7 +234,7 @@ def _check_utility_row(conn: Conn, row: dict, settings: dict, billed: BilledUsag
     except ValueError as exc:
         raise _RowProblem(str(exc)) from None
 
-    stored = is_outside_city(conn, account_number)
+    stored = queries.is_outside_city(conn, account_number)
     outside_city = _imported_side(row, stored)
     try:
         calc = calculate_utility_charges(
@@ -368,40 +363,20 @@ def _save_imported_account(conn: Conn, row: dict, checked: _ImportRow, settings:
     service_addr = row.get("service_address") or row.get("mailing_address_line1", "")
     cycle = row.get("billing_cycle") or "1"
     meter_id = row.get("meter_id", "")
-    saved = returned_row(conn.execute(
-        "INSERT INTO utility_accounts "
-        "(account_number, customer_name, customer_email, mailing_address_line1, mailing_address_line2, "
-        "mailing_city, mailing_state, mailing_zip, "
-        "service_address, billing_cycle, meter_id, last_read_date, last_read_value, previous_balance_cents, gl_account_code, outside_city) "
-        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
-        "ON CONFLICT (UPPER(account_number)) DO UPDATE SET "
-        "customer_name=EXCLUDED.customer_name, "
-        "customer_email=COALESCE(NULLIF(EXCLUDED.customer_email, ''), utility_accounts.customer_email), "
-        "mailing_address_line1=COALESCE(NULLIF(EXCLUDED.mailing_address_line1, ''), utility_accounts.mailing_address_line1), "
-        "mailing_address_line2=COALESCE(NULLIF(EXCLUDED.mailing_address_line2, ''), utility_accounts.mailing_address_line2), "
-        "mailing_city=COALESCE(NULLIF(EXCLUDED.mailing_city, ''), utility_accounts.mailing_city), "
-        "mailing_state=COALESCE(NULLIF(EXCLUDED.mailing_state, ''), utility_accounts.mailing_state), "
-        "mailing_zip=COALESCE(NULLIF(EXCLUDED.mailing_zip, ''), utility_accounts.mailing_zip), "
-        "service_address=COALESCE(NULLIF(EXCLUDED.service_address, ''), utility_accounts.service_address), "
-        "meter_id=COALESCE(NULLIF(EXCLUDED.meter_id, ''), utility_accounts.meter_id), "
-        "last_read_date=EXCLUDED.last_read_date, last_read_value=EXCLUDED.last_read_value, "
-        "previous_balance_cents=EXCLUDED.previous_balance_cents, outside_city=EXCLUDED.outside_city, updated_at=now() "
-        "RETURNING id, (xmax = 0) AS created",
-        (
-            account_number,
-            customer_name,
-            customer_email,
-            *checked.address.values(),
-            service_addr,
-            cycle,
-            meter_id,
-            day_from(checked.read_on),
-            cur_read,
-            calc["total_due_cents"] - calc["credit_left_cents"],
-            settings["gl_account_code"],
-            calc["outside_city"],
-        ),
-    ))
+    saved = queries.save_imported_account(conn, {
+        "account_number": account_number,
+        "customer_name": customer_name,
+        "customer_email": customer_email,
+        **checked.address,
+        "service_address": service_addr,
+        "billing_cycle": cycle,
+        "meter_id": meter_id,
+        "last_read_date": day_from(checked.read_on),
+        "last_read_value": cur_read,
+        "previous_balance_cents": calc["total_due_cents"] - calc["credit_left_cents"],
+        "gl_account_code": settings["gl_account_code"],
+        "outside_city": calc["outside_city"],
+    })
     give_bills_their_account(conn, {saved["id"]: account_number})
     return saved["created"]
 
@@ -439,12 +414,9 @@ def _save_utility_import(raw_bytes: bytes, username: str) -> dict:
     rolled_over = 0
 
     with pool.connection() as conn:
-        conn.execute("INSERT INTO utility_billing_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
-        sr = conn.execute(sql.SQL("SELECT {} FROM utility_billing_settings WHERE id = 1").format(sql.SQL(_SETTINGS_COLS))).fetchone()
-        settings = row_to_settings(sr)
+        settings = row_to_settings(queries.billing_settings(conn))
         with conn.transaction():
-            # One upload at a time: an account that this file adds is not there yet to be locked.
-            conn.execute("SELECT pg_advisory_xact_lock(hashtext(current_schema() || ':utility_import'))")
+            queries.lock_imports(conn)
             lock_utility_accounts(conn, account_numbers)
             billed = BilledUsage(conn, account_numbers)
             for row_num, row in enumerate(rows, start=2):
@@ -490,12 +462,12 @@ def _save_utility_import(raw_bytes: bytes, username: str) -> dict:
 
 
 @router.post("/import-csv", status_code=201, response_model=CsvBatchResultOut, response_model_exclude_unset=True)
-async def import_utility_csv(
+def import_utility_csv(
     file: UploadFile = File(...),
     user: dict = Depends(require_utilities_staff),
 ):
     require_not_demo_mode("Importing utility billing CSV")
-    raw_bytes = await read_upload(file, SPREADSHEET)
+    raw_bytes = read_upload(file, SPREADSHEET)
 
     # audit-exempt: _save_utility_import calls record_audit()
-    return await run_in_threadpool(_save_utility_import, raw_bytes, user["username"])
+    return _save_utility_import(raw_bytes, user["username"])

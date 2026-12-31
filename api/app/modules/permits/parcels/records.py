@@ -33,6 +33,7 @@ from ....saving.writes import insert_row, update_row
 from .. import queries
 from ..models import ParcelIn, ParcelPatch
 from ....text.words import counted
+from . import queries as parcel_queries
 from .property_links import link_permits_to_parcels
 from ....answers import DeletedOut
 from ..staff_answers import ParcelOut
@@ -115,18 +116,15 @@ def delete_parcel(
 ):
     require_not_demo_mode("Deleting parcels")
     with pool.connection() as conn, conn.transaction():
-        parcel = conn.execute("SELECT parcel_id, address FROM permit_parcels WHERE id = %s FOR UPDATE", (parcel_pk,)).fetchone()
+        parcel = parcel_queries.lock_parcel(conn, parcel_pk)
         if not parcel:
             raise NotFound("Parcel not found")
-        survey_keys = [
-            r["object_key"]
-            for r in conn.execute("SELECT object_key FROM property_surveys WHERE property_id = %s", (parcel_pk,)).fetchall()
-        ]
+        survey_keys = parcel_queries.survey_keys(conn, parcel_pk)
         ask_to_delete(
             f"parcel {parcel['parcel_id']}" + (f" ({parcel['address']})" if parcel["address"] else ""),
             because=[goes_too((len(survey_keys), "survey"))],
         )
-        row = conn.execute("DELETE FROM permit_parcels WHERE id = %s RETURNING id, parcel_id, address", (parcel_pk,)).fetchone()
+        row = parcel_queries.delete_parcel(conn, parcel_pk)
         if not row:
             raise NotFound("Parcel not found")
         record_audit(

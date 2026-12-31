@@ -404,7 +404,7 @@ def test_print_packet_does_not_duplicate_generated_document_and_keeps_uploaded_p
 def test_inline_generated_doc_uses_nested_headings_and_packet_includes_legislative_styles(monkeypatch, tmp_path):
     from app.modules.agendas.agenda_pdf import doc_renderers
     from app.modules.agendas.agenda_pdf.legislative import INLINE_LEGISLATIVE_CSS
-    from scripts.validate_pdf_ua_tree import validate_pdf
+    from validate_pdf_ua_tree import validate_pdf
 
     meta = {
         "number_line": "RESOLUTION NO. 2027-01",
@@ -516,7 +516,7 @@ def test_draft_pdf_upload_allowed_in_strict_mode_and_gated_at_publish(admin_clie
 
 
 def test_approved_web_version_is_inlined_in_packet_and_print_packet_has_clear_wording(admin_client, tmp_path):
-    from scripts.validate_pdf_ua_tree import validate_pdf
+    from validate_pdf_ua_tree import validate_pdf
     from tests.support.questions import agree
 
     agenda = make_agenda(admin_client, "Bridge Report")
@@ -574,7 +574,7 @@ def test_approved_web_version_is_inlined_in_packet_and_print_packet_has_clear_wo
 
 def test_markdown_attachment_renders_formatted_html_without_raw_markers(tmp_path):
     from app.modules.agendas.agenda_pdf.markdown_html import render_markdown_body_html
-    from scripts.validate_pdf_ua_tree import validate_pdf
+    from validate_pdf_ua_tree import validate_pdf
 
     md = (
         b"# Project Milestones\n\n"

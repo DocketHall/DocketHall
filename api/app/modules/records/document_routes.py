@@ -15,7 +15,6 @@
 
 """Addresses for contracts, resolutions and other documents, for residents and staff."""
 from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile
-from fastapi.concurrency import run_in_threadpool
 
 from ...auth.config import require_not_demo_mode
 from ...auth.roles import has_permission
@@ -110,18 +109,17 @@ def delete_record(doc_id: int, user: dict = Depends(require_permission("records.
 
 
 @router.post("/{doc_id}/files", status_code=201, response_model=StaffRecordOut, response_model_exclude_unset=True)
-async def upload_record_file(
+def upload_record_file(
     doc_id: int,
     file: UploadFile = File(...),
     title: str = Form("", max_length=300),
     user: dict = Depends(require_permission("records.manage")),
 ):
     require_not_demo_mode("Uploading repository files")
-    await run_in_threadpool(files.check_record_exists, doc_id)
-    raw = await read_upload(file, RECORD_FILE)
+    files.check_record_exists(doc_id)
+    raw = read_upload(file, RECORD_FILE)
     # audit-exempt: files.add_file calls record_audit()
-    return await run_in_threadpool(
-        files.add_file, doc_id, file.filename, raw, title=title, user=user
+    return files.add_file(doc_id, file.filename, raw, title=title, user=user
     )
 
 

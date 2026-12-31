@@ -20,7 +20,6 @@ from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import Response
-from psycopg import sql
 
 from ....auth.sessions import require_permission
 from ....values.civic_time import city_timezone
@@ -29,34 +28,13 @@ from ....values.dates import long_date, parse_optional_date
 from ....db import pool
 from ....pdf.file_names import named_for_title
 from ....db.rows import Conn, Row
+from . import queries
 from .common import BAD_DATE
 from .pdf import render_landscape_table_pdf
-from ..schema import CITY_ACTION_PERMIT_STATUSES
 from ....text.words import words_for, counted
 from ..staff_answers import InspectorReportOut
 
 router = APIRouter()
-
-
-
-def _inspector_clauses(tz: ZoneInfo, status: str, start_date: date | None, end_date: date | None) -> tuple[sql.Composable, list]:
-    local_date = sql.SQL("(COALESCE(p.issued_at, p.created_at) AT TIME ZONE {})::date").format(sql.Literal(tz.key))
-    clauses: list[sql.Composable] = [sql.SQL("p.status = ANY({})").format(sql.Literal([*CITY_ACTION_PERMIT_STATUSES, "issued"]))]
-    params: list = []
-    if status == "issued":
-        clauses.append(sql.SQL("p.status = 'issued'"))
-    elif status == "as_built_pending":
-        clauses.append(sql.SQL("p.as_built_status IN ('pending_submission', 'under_review', 'revision_requested')"))
-    elif status == "inspection_requested":
-        clauses.append(sql.SQL("EXISTS (SELECT 1 FROM permit_inspections pi WHERE pi.permit_id = p.id AND pi.result = 'scheduled')"))
-    if start_date is not None:
-        clauses.append(sql.SQL("{} >= %s").format(local_date))
-        params.append(start_date)
-    if end_date is not None:
-        clauses.append(sql.SQL("{} <= %s").format(local_date))
-        params.append(end_date)
-    where_sql = sql.SQL(" AND ").join(clauses)
-    return where_sql, params
 
 
 def _scheduled_inspections(conn: Conn, permit_ids: list[int], insp_filter: str) -> dict[int, list[str]]:
@@ -64,12 +42,7 @@ def _scheduled_inspections(conn: Conn, permit_ids: list[int], insp_filter: str) 
     pending: dict[int, list[str]] = {}
     if not permit_ids:
         return pending
-    i_rows = conn.execute(
-        "SELECT permit_id, inspection_type, scheduled_date, inspector "
-        "FROM permit_inspections WHERE permit_id = ANY(%s) AND result = 'scheduled' ORDER BY id ASC",
-        (permit_ids,),
-    ).fetchall()
-    for row in i_rows:
+    for row in queries.scheduled_inspections(conn, permit_ids):
         sdate = row["scheduled_date"]
         insp_name = row["inspector"]
         if insp_filter and insp_name and insp_filter.lower() not in insp_name.lower():
@@ -105,18 +78,7 @@ def _build_inspector_rows(
     """The rows, and whether the read limit was reached, which the inspector filter would otherwise hide."""
     tz = city_timezone(conn)
     insp_filter = inspector.strip()
-    where_sql, params = _inspector_clauses(tz, status, start_date, end_date)
-    rows = conn.execute(
-        sql.SQL(
-            "SELECT p.id, p.permit_number, p.property_address, p.applicant_name, p.applicant_phone, "
-            "       p.contractor_name, p.permit_type_name, p.permit_use_name, p.project_description, "
-            "       p.issued_at, p.as_built_status, p.review_notes, p.status, p.assigned_to "
-            "FROM permits p WHERE {} "
-            "ORDER BY p.status ASC, p.property_address ASC, p.id DESC "
-            "LIMIT %s"
-        ).format(where_sql),
-        [*params, MOST_ROWS + 1],
-    ).fetchall()
+    rows = queries.permits_for_inspectors(conn, tz, status, start_date, end_date, limit=MOST_ROWS + 1)
     rows, cut = rows_that_fit(rows)
     pending = _scheduled_inspections(conn, [r["id"] for r in rows], insp_filter)
 

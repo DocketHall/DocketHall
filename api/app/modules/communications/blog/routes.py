@@ -23,7 +23,6 @@ from __future__ import annotations
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile
-from fastapi.concurrency import run_in_threadpool
 
 from . import categories, comments, pictures, posts
 from .helpers import CategoryIn, CategoryPatch, CommentModerateIn, PostIn, PostPatch
@@ -73,18 +72,18 @@ def delete_category(category_id: int, user: dict = Depends(require_permission("b
 
 
 @router.post("/categories/{category_id}/image", response_model=PublicBlogCategoryOut, response_model_exclude_unset=True)
-async def upload_category_image(
+def upload_category_image(
     category_id: int,
     file: UploadFile = File(...),
     user: dict = Depends(require_permission("blog.manage")),
 ):
     """Upload a header image for a blog category."""
     require_not_demo_mode("Uploading blog category images")
-    await run_in_threadpool(pictures.require_category, category_id)
-    picture = await pictures.read_picture(file, f"blog/categories/{category_id}")
+    pictures.require_category(category_id)
+    picture = pictures.read_picture(file, f"blog/categories/{category_id}")
 
     # audit-exempt: set_category_picture calls record_audit()
-    return await run_in_threadpool(pictures.set_category_picture, category_id, picture, user["username"])
+    return pictures.set_category_picture(category_id, picture, user["username"])
 
 
 @router.delete(
@@ -144,7 +143,7 @@ def delete_post(post_id: int, user: dict = Depends(require_permission("blog.mana
 
 
 @router.post("/posts/{post_id}/image", response_model=BlogPostOut, response_model_exclude_unset=True)
-async def upload_post_image(
+def upload_post_image(
     post_id: int,
     file: UploadFile = File(...),
     image_alt: str | None = Form(default=None, max_length=500),
@@ -153,11 +152,11 @@ async def upload_post_image(
 ):
     """Upload a featured cover image for a blog post."""
     require_not_demo_mode("Uploading blog post images")
-    await run_in_threadpool(pictures.require_post, post_id)
-    picture = await pictures.read_picture(file, f"blog/posts/{post_id}")
+    pictures.require_post(post_id)
+    picture = pictures.read_picture(file, f"blog/posts/{post_id}")
 
     # audit-exempt: set_post_picture calls record_audit()
-    return await run_in_threadpool(pictures.set_post_picture, post_id, picture, image_alt, image_decorative, user["username"])
+    return pictures.set_post_picture(post_id, picture, image_alt, image_decorative, user["username"])
 
 
 @router.delete("/posts/{post_id}/image", response_model=BlogPostOut, response_model_exclude_unset=True)

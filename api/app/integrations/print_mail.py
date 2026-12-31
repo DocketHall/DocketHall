@@ -17,7 +17,6 @@
 from urllib.parse import urlparse
 
 from fastapi import APIRouter, Depends
-from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
 from ..other_sites import external_search
@@ -31,6 +30,8 @@ from ..db.rows import Conn
 from ..credentials.key_masks import mask_key
 from ..credentials.saved_secrets import ask_to_replace_secrets, require_new_secret
 from ..refusals import Refusal
+from . import settings_queries
+from .queries import delete_provider
 from .answers import PrintMailConfigOut
 
 
@@ -59,10 +60,7 @@ _PRINT_VENDOR_DEFAULT_URLS = {
 
 
 def _load_print_mail_state(conn: Conn) -> dict:
-    row = conn.execute(
-        "SELECT enabled, api_key, config, last_status, updated_by, updated_at "
-        "FROM core_integrations WHERE provider = 'print_mail'"
-    ).fetchone()
+    row = settings_queries.print_mail_state(conn)
     if not row:
         return {
             "provider": "print_mail",
@@ -200,9 +198,7 @@ def _require_ready_to_mail(key: str, cfg: dict) -> None:
 def _saved_print_mail() -> tuple[bool, str, dict]:
     """Whether it is on, its key and its other settings."""
     with pool.connection() as conn:
-        existing = conn.execute(
-            "SELECT enabled, api_key, config FROM core_integrations WHERE provider = 'print_mail'"
-        ).fetchone()
+        existing = settings_queries.print_mail_settings(conn)
     enabled = bool(existing["enabled"]) if existing else False
     key = decrypt_secret((existing["api_key"] or "") if existing else "")
     cfg = decrypt_config_secrets(existing["config"] if (existing and isinstance(existing["config"], dict)) else {}, ("webhook_secret",))
@@ -211,20 +207,8 @@ def _saved_print_mail() -> tuple[bool, str, dict]:
 
 def _save_print_mail(enabled: bool, key: str, cfg: dict, username: str) -> dict:
     with pool.connection() as conn:
-        conn.execute(
-            """
-            INSERT INTO core_integrations
-                (provider, enabled, api_key, config, last_status, updated_by, updated_at)
-            VALUES ('print_mail', %s, %s, %s, 'Saved', %s, now())
-            ON CONFLICT (provider) DO UPDATE SET
-                enabled = EXCLUDED.enabled,
-                api_key = EXCLUDED.api_key,
-                config = EXCLUDED.config,
-                last_status = 'Saved',
-                updated_by = EXCLUDED.updated_by,
-                updated_at = now()
-            """,
-            (enabled, encrypt_secret(key), Jsonb(encrypt_config_secrets(cfg, ("webhook_secret",))), username),
+        settings_queries.save_print_mail(
+            conn, enabled=enabled, api_key=encrypt_secret(key), config=encrypt_config_secrets(cfg, ("webhook_secret",)), username=username,
         )
         record_audit(
             username, "integrations.print_mail_updated", "core_integrations", "print_mail",
@@ -281,7 +265,7 @@ def delete_print_mail_config(
         also="Utility statements stop being mailed automatically, and the return address is deleted too.",
     )
     with pool.connection() as conn:
-        conn.execute("DELETE FROM core_integrations WHERE provider = 'print_mail'")
+        delete_provider(conn, "print_mail")
         state = _load_print_mail_state(conn)
         record_audit(
             admin["username"],

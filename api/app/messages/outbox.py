@@ -45,9 +45,9 @@ from ..refusals import NotFound
 from ..registry import is_module_enabled
 from ..site_settings.queries import load_city_title_or_name, load_site_settings
 from .. import tenancy
-from . import email_layout, mail_server, webhook_delivery
+from . import email_layout, mail_server, outbox_queries, webhook_delivery, webhook_queries
 from ..other_sites import http_client
-from ..db.rows import Conn, Row, returned_row
+from ..db.rows import Conn
 from ..answers import Answer
 from typing import Literal
 
@@ -142,11 +142,9 @@ def enqueue(
         city = " ".join(load_city_title_or_name(conn).split())
         subject = _tagged(subject, city)
         payload = _signed(payload, city)
-    conn.execute(
-        "INSERT INTO core_outbox (kind, label, module_id, recipient, subject, payload, expires_at) "
-        "VALUES (%s, %s, %s, %s, %s, %s, now() + %s)",
-        (kind, label, module_id, recipient[:1000], subject[:300], encrypt_secret(json.dumps(payload, default=str)),
-         expires_in or DEFAULT_LIFETIME),
+    outbox_queries.add_message(
+        conn, kind=kind, label=label, module_id=module_id, recipient=recipient[:1000], subject=subject[:300],
+        payload=encrypt_secret(json.dumps(payload, default=str)), lifetime=expires_in or DEFAULT_LIFETIME,
     )
     _wake.set()
 
@@ -173,9 +171,7 @@ def _signed(payload: dict, city: str) -> dict:
 def _send_email(msg: dict) -> None:
     with pool.connection() as conn:
         token = msg.get("subscription_token")
-        if token and not conn.execute(
-            "SELECT 1 FROM public_subscriptions WHERE token = %s AND is_active = TRUE", (token,)
-        ).fetchone():
+        if token and not outbox_queries.is_subscribed(conn, token):
             raise _Drop
         smtp = mail_server.get_smtp_config(conn)
         branding = load_site_settings(conn) if smtp else None
@@ -220,9 +216,7 @@ def _send_sms(msg: dict) -> None:
 
 def _send_webhook(msg: dict) -> None:
     with pool.connection() as conn:
-        hook = conn.execute(
-            "SELECT target_url, secret FROM outbound_webhooks WHERE id = %s AND enabled = TRUE", (msg["webhook_id"],)
-        ).fetchone()
+        hook = webhook_queries.enabled_webhook_address(conn, msg["webhook_id"])
     if not hook:
         raise _Drop
     delivery = webhook_delivery.send_delivery(
@@ -236,25 +230,15 @@ _SENDERS = {"email": _send_email, "sms": _send_sms, "webhook": _send_webhook}
 
 
 def _tidy(conn: Conn) -> None:
-    conn.execute(
-        "UPDATE core_outbox SET status = 'failed', payload = '', "
-        "last_error = CASE WHEN last_error = '' THEN 'Expired before it could be sent' ELSE last_error END "
-        "WHERE id IN (SELECT id FROM core_outbox WHERE payload <> '' AND expires_at <= now() FOR UPDATE SKIP LOCKED)"
-    )
-    conn.execute("DELETE FROM core_outbox WHERE status = 'failed' AND created_at < now() - %s", (_KEEP_FAILED,))
+    outbox_queries.fail_expired(conn)
+    outbox_queries.delete_old_failures(conn, _KEEP_FAILED)
 
 
 def _send_next() -> bool:
     """Claim one due message and send it. Returns False when nothing is due."""
     with pool.connection() as conn:
         # The claim is committed before sending, so no transaction stays open while a server is slow.
-        row = conn.execute(
-            "UPDATE core_outbox SET attempts = attempts + 1, next_attempt_at = now() + %s "
-            "WHERE id = (SELECT id FROM core_outbox WHERE status = 'pending' AND next_attempt_at <= now() "
-            "AND expires_at > now() ORDER BY next_attempt_at, id LIMIT 1 FOR UPDATE SKIP LOCKED) "
-            "RETURNING id, kind, module_id, payload, attempts",
-            (_LEASE,),
-        ).fetchone()
+        row = outbox_queries.claim_next(conn, _LEASE)
     if not row:
         return False
     msg_id, kind, module_id = row["id"], row["kind"], row["module_id"]
@@ -276,17 +260,14 @@ def _send_next() -> bool:
         error = f"Could not send ({type(exc).__name__})"
 
     with pool.connection() as conn:
-        # `attempts` guards against changing a row another dispatcher has since taken over.
         if not error:
-            conn.execute("DELETE FROM core_outbox WHERE id = %s AND attempts = %s", (msg_id, attempts))
+            outbox_queries.delete_sent(conn, msg_id, attempts)
         else:
             final = attempts >= MAX_ATTEMPTS
             logger.warning("Message #%s (%s) failed, attempt %s: %s", msg_id, kind, attempts, error)
-            conn.execute(
-                "UPDATE core_outbox SET status = %s, last_error = %s, next_attempt_at = now() + %s "
-                "WHERE id = %s AND attempts = %s",
-                ("failed" if final else "pending", error[:300],
-                 timedelta(0) if final else _BACKOFF[attempts - 1], msg_id, attempts),
+            outbox_queries.record_failure(
+                conn, msg_id, attempts, status="failed" if final else "pending", error=error[:300],
+                wait=timedelta(0) if final else _BACKOFF[attempts - 1],
             )
     return True
 
@@ -295,7 +276,7 @@ def dispatch_due(limit: int = 100) -> int:
     """Send this city's due messages. Returns how many were taken."""
     with pool.connection() as conn:
         if is_demo_mode():
-            conn.execute("DELETE FROM core_outbox")
+            outbox_queries.delete_all(conn)
             return 0
         _tidy(conn)
     done = 0
@@ -360,29 +341,14 @@ def stop_dispatcher() -> None:
 # ------------------------------------------------------------------ staff
 
 
-def failed_emails(conn: Conn) -> Row | None:
-    """How many emails were given up on, and the latest of them. None when there are none."""
-    return conn.execute(
-        "SELECT id AS latest_id, last_error, created_at, count(*) OVER () AS count FROM core_outbox "
-        "WHERE status = 'failed' AND kind = 'email' ORDER BY id DESC LIMIT 1"
-    ).fetchone()
-
-
 @router.get("", response_model=OutboxOut, response_model_exclude_unset=True)
 def list_message_problems(
     response: Response, limit: Limit = 100, offset: Offset = 0, _: dict = Depends(require_admin),
 ):
     """Messages that have failed at least once, without their bodies."""
     with pool.connection() as conn:
-        waiting = returned_row(conn.execute("SELECT count(*) FROM core_outbox WHERE status = 'pending'"))[0]
-        failed = returned_row(conn.execute("SELECT count(*) FROM core_outbox WHERE status = 'failed'"))[0]
-        rows = conn.execute(
-            "SELECT id, kind, recipient, subject, status, attempts, last_error, created_at, next_attempt_at, "
-            "payload <> '' AND expires_at > now() AS sendable FROM core_outbox "
-            "WHERE status = 'failed' OR (status = 'pending' AND last_error <> '') "
-            "ORDER BY id DESC LIMIT %s OFFSET %s",
-            (limit + 1, offset),
-        ).fetchall()
+        waiting, failed = outbox_queries.count_waiting_and_failed(conn)
+        rows = outbox_queries.messages_with_problems(conn, limit + 1, offset)
     rows = cut_page(response, rows, limit, offset)
     return {
         "waiting": waiting,
@@ -409,11 +375,7 @@ def list_message_problems(
 def retry_message(message_id: int, admin: dict = Depends(require_admin)):
     require_not_demo_mode("Sending messages again")
     with pool.connection() as conn:
-        row = conn.execute(
-            "UPDATE core_outbox SET status = 'pending', attempts = 0, next_attempt_at = now() "
-            "WHERE id = %s AND status = 'failed' AND payload <> '' AND expires_at > now() RETURNING kind",
-            (message_id,),
-        ).fetchone()
+        row = outbox_queries.send_again(conn, message_id)
         if not row:
             raise NotFound("That message can no longer be sent again")
         record_audit(admin["username"], "integrations.message_retry", "core_outbox", str(message_id), f"Retried {row[0]} message", conn=conn)

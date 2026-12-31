@@ -21,7 +21,6 @@ from datetime import datetime, UTC
 from urllib.parse import urlparse
 
 from fastapi import APIRouter, Depends
-from psycopg.types.json import Jsonb
 from typing import Annotated
 from pydantic import BaseModel, Field, JsonValue
 
@@ -33,14 +32,14 @@ from ..auth.config import is_demo_mode, require_not_demo_mode
 from ..env import is_managed_hosting, settings as env_settings
 from ..auth.sessions import require_admin, require_infra_admin, require_recent_reauth
 from ..db import pool
-from . import outbox
+from . import outbox, webhook_queries
 from ..other_sites import external_search
 from ..credentials.key_masks import mask_key
 from ..credentials.saved_secrets import ask_to_replace_secrets
 from .webhook_delivery import send_delivery, row_to_delivery
 from ..tenancy import get_current_tenant_slug
 from ..registry import module_of_event, modules_shown
-from ..db.rows import Conn, returned_row
+from ..db.rows import Conn
 from ..answers import DeletedOut
 from ..answers import LEFT_OUT, Answer
 
@@ -187,7 +186,7 @@ def dispatch_webhook_event(event_type: str, data: dict, *, conn: Conn | None = N
 
 
 def _queue_event(conn: Conn, event_type: str, data: dict) -> None:
-    rows = conn.execute("SELECT id, name, events FROM outbound_webhooks WHERE enabled = TRUE").fetchall()
+    rows = webhook_queries.enabled_webhooks(conn)
     envelope = {
         "event": event_type,
         "timestamp": datetime.now(UTC).isoformat(),
@@ -230,7 +229,7 @@ class WebhookPatch(BaseModel):
 def list_webhooks(user: dict = Depends(require_admin)):
     if is_managed_hosting() and not user.get("is_platform_support"):
         with pool.connection() as conn:
-            cnt = returned_row(conn.execute("SELECT COUNT(*) FROM outbound_webhooks"))[0]
+            cnt = webhook_queries.count_webhooks(conn)
         return {
             "managed": True,
             "webhook_count": int(cnt or 0),
@@ -239,17 +238,8 @@ def list_webhooks(user: dict = Depends(require_admin)):
             "recent_deliveries": [],
         }
     with pool.connection() as conn:
-        hooks = conn.execute(
-            "SELECT id, name, target_url, secret, events, enabled, created_by, created_at, updated_at "
-            "FROM outbound_webhooks ORDER BY id DESC"
-        ).fetchall()
-        deliveries = conn.execute(
-            "SELECT d.id, d.webhook_id, d.event_type, d.payload, d.status_code, d.response_body, "
-            "d.success, d.error_message, d.delivered_at, w.name AS webhook_name "
-            "FROM outbound_webhook_deliveries d "
-            "JOIN outbound_webhooks w ON w.id = d.webhook_id "
-            "ORDER BY d.id DESC LIMIT 30"
-        ).fetchall()
+        hooks = webhook_queries.all_webhooks(conn)
+        deliveries = webhook_queries.recent_deliveries(conn)
     return {
         "events": _webhook_events(),
         "webhooks": [_row_to_webhook(r) for r in hooks],
@@ -268,15 +258,12 @@ def create_webhook(
     secret = body.secret.strip() or f"whsec_{secrets.token_hex(16)}"
     events = _validate_webhook_events(body.events, default_wildcard=True)
     with pool.connection() as conn, conn.transaction():
-        cnt = returned_row(conn.execute("SELECT COUNT(*) FROM outbound_webhooks"))[0]
+        cnt = webhook_queries.count_webhooks(conn)
         if cnt >= _MAX_WEBHOOKS_PER_TENANT:
             raise TooMany(f"Maximum of {_MAX_WEBHOOKS_PER_TENANT} outbound webhooks per organization reached")
-        row = returned_row(conn.execute(
-            "INSERT INTO outbound_webhooks (name, target_url, secret, events, enabled, created_by) "
-            "VALUES (%s, %s, %s, %s, %s, %s) "
-            "RETURNING id, name, target_url, secret, events, enabled, created_by, created_at, updated_at",
-            (body.name, url, encrypt_secret(secret), Jsonb(events), body.enabled, admin["username"]),
-        ))
+        row = webhook_queries.insert_webhook(
+            conn, name=body.name, target_url=url, secret=encrypt_secret(secret), events=events, enabled=body.enabled, username=admin["username"],
+        )
         record_audit(admin["username"], "integrations.webhook_create", "outbound_webhook", str(row["id"]), f"Created webhook {body.name}", conn=conn)
     out = _row_to_webhook(row)
     out["signing_secret"] = secret
@@ -292,32 +279,18 @@ def update_webhook(
 ):
     require_not_demo_mode("Updating webhooks")
     url = validate_target_url(body.target_url) if body.target_url is not None else None
-    events_json = Jsonb(_validate_webhook_events(body.events, default_wildcard=False)) if body.events is not None else None
+    events = _validate_webhook_events(body.events, default_wildcard=False) if body.events is not None else None
     with pool.connection() as conn:
-        saved = conn.execute("SELECT name, secret FROM outbound_webhooks WHERE id = %s FOR UPDATE", (webhook_id,)).fetchone()
+        saved = webhook_queries.lock_webhook(conn, webhook_id)
         if not saved:
             raise NotFound("Webhook not found")
         typed = (body.secret or "").strip()
         cur_secret = decrypt_secret(saved["secret"])
         ask_to_replace_secrets((f"signing secret of “{saved['name']}”", cur_secret, "" if body.clear_secret else typed or cur_secret))
-        params = [
-            body.name,
-            url,
-            "" if body.clear_secret else encrypt_secret(typed) or saved["secret"],
-            events_json, body.enabled, webhook_id,
-        ]
-        row = returned_row(conn.execute(
-            "UPDATE outbound_webhooks SET "
-            "name = COALESCE(%s, name), "
-            "target_url = COALESCE(%s, target_url), "
-            "secret = %s, "
-            "events = COALESCE(%s, events), "
-            "enabled = COALESCE(%s, enabled), "
-            "updated_at = now() "
-            "WHERE id = %s "
-            "RETURNING id, name, target_url, secret, events, enabled, created_by, created_at, updated_at",
-            tuple(params),
-        ))
+        row = webhook_queries.update_webhook(
+            conn, webhook_id, name=body.name, target_url=url,
+            secret="" if body.clear_secret else encrypt_secret(typed) or saved["secret"], events=events, enabled=body.enabled,
+        )
         record_audit(admin["username"], "integrations.webhook_update", "outbound_webhook", str(webhook_id), f"Updated webhook #{webhook_id}", conn=conn)
     return _row_to_webhook(row)
 
@@ -330,10 +303,7 @@ def delete_webhook(
 ):
     require_not_demo_mode("Deleting webhooks")
     with pool.connection() as conn:
-        row = conn.execute(
-            "DELETE FROM outbound_webhooks WHERE id = %s RETURNING id, name",
-            (webhook_id,),
-        ).fetchone()
+        row = webhook_queries.delete_webhook(conn, webhook_id)
         if not row:
             raise NotFound("Webhook not found")
         record_audit(admin["username"], "integrations.webhook_delete", "outbound_webhook", str(webhook_id), f"Deleted webhook {row['name']}", conn=conn)
@@ -348,10 +318,7 @@ def test_webhook(
 ):
     require_not_demo_mode("Testing webhooks")
     with pool.connection() as conn:
-        row = conn.execute(
-            "SELECT id, name, target_url, secret FROM outbound_webhooks WHERE id = %s",
-            (webhook_id,),
-        ).fetchone()
+        row = webhook_queries.webhook_to_test(conn, webhook_id)
         if not row:
             raise NotFound("Webhook not found")
     envelope = {

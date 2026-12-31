@@ -23,7 +23,7 @@ from fastapi.responses import JSONResponse
 from psycopg import DataError
 
 from .answers.refused import answer_refusals
-from . import ai_assistant, background, backup, branding, docs, env, integrations, mcp, registry, search, sla, storage, subscriptions, tenancy
+from . import ai_assistant, background, backup, branding, docs, env, integrations, mcp, registry, search, sla, storage, subscriptions
 from .accounts import audit_routes, my_account, notifications, residency_routes, users
 from .limits import rate_limit
 from .messages import outbox
@@ -33,6 +33,7 @@ from .registry import feature_gate, routes as registry_routes
 from .setup import startup, updates
 from .sign_in import sso
 from .subscriptions import newsletter_digests
+from .tenancy import hosted_cities
 from .pdf import check as pdf_check
 from .pdf_accessibility import archive as pdf_archive, public_routes as pdf_public, remediate as pdf_remediate
 from .pdf_accessibility import remediation_requests as pdf_requests, review_routes as pdf_reviews
@@ -46,7 +47,7 @@ from .auth import (
 )
 from .registry import all_permissions_catalog
 from .saving.ask_first import HeadersMiddleware
-from .db import pool
+from .db import pool, tenant_state
 from .env import settings as env_settings
 from .values.field_errors import is_unstorable_text
 from .main_models import HealthOut, ReadyOut
@@ -134,7 +135,7 @@ app.middleware("http")(observability_and_rate_limit_middleware)
 app.middleware("http")(tenant_middleware)
 
 
-app.include_router(tenancy.router)
+app.include_router(hosted_cities.router)
 app.include_router(auth_routes.router)
 app.include_router(token_routes.router)
 app.include_router(token_routes.admin_router)
@@ -199,6 +200,8 @@ def readiness(request: Request):
             return JSONResponse(status_code=401, content={"detail": "Not authenticated"})
         show_checks = auth_roles.has_permission(user, "settings.manage")
     ok, checks = observability.check_readiness(pool, storage.get_storage_client, storage.document_bucket)
+    if closed := tenant_state.cities_set_aside():
+        ok, checks["cities"] = False, {"ok": False, "not_brought_up_to_date": closed}
     if not ok:
         payload = {"status": "degraded", "checks": checks} if show_checks else {"status": "degraded"}
         return JSONResponse(status_code=503, content=payload)

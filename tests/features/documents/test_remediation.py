@@ -17,7 +17,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import base64
 import io
 import shutil
@@ -349,17 +348,17 @@ class RemediationTests(unittest.TestCase):
         class _FakeUpload:
             filename = "scan.pdf"
 
-            async def read(self, n=-1):
-                return b"%PDF-1.4\n%%EOF"
+            def __init__(self):
+                self.file = io.BytesIO(b"%PDF-1.4\n%%EOF")
 
         zero_sem = threading.Semaphore(0)
         with mock.patch.object(pdf_remediate, "_PDF_OCR_SEMAPHORE", zero_sem):
             with self.assertRaises(Refusal) as ctx1:
-                asyncio.run(pdf_remediate.remediate_uploaded_pdf(file=_FakeUpload(), _={"username": "staff"}))
+                pdf_remediate.remediate_uploaded_pdf(file=_FakeUpload(), _={"username": "staff"})
             self.assertEqual(ctx1.exception.status_code, 429)
 
             with self.assertRaises(Refusal) as ctx2:
-                asyncio.run(pdf_remediate.convert_uploaded_pdf_to_html(file=_FakeUpload(), _={"username": "staff"}))
+                pdf_remediate.convert_uploaded_pdf_to_html(file=_FakeUpload(), _={"username": "staff"})
             self.assertEqual(ctx2.exception.status_code, 429)
 
     def test_pdf_remediate_tenant_key_guard(self):

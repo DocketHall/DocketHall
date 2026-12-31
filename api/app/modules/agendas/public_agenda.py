@@ -25,6 +25,7 @@ from ...registry import require_public_card_enabled
 from .finality import is_council_finalized
 from .helpers import load_agenda, load_preferences
 from .answers import PublicAgendaOut
+from .meeting_queries import approved_comments
 from .member_names import with_public_names
 from .participation import comments_open, meeting_of, speakers_open
 
@@ -49,14 +50,7 @@ def get_public_agenda_detail(agenda_id: int, response: Response):
         location = load_preferences(conn)["meeting_location"]
         # The board has nothing to show until the clerk starts it, or the meeting day comes.
         board_open = not cancelled and (bool(agenda["live_board_active"]) or held_on == city_today(conn))
-        c_rows = conn.execute(
-            "SELECT c.id, c.agenda_item_id, i.position, i.title, c.author_name, c.body, c.created_at "
-            "FROM agenda_public_comments c "
-            "LEFT JOIN agenda_items i ON i.id = c.agenda_item_id AND i.agenda_id = c.agenda_id "
-            "WHERE c.agenda_id = %s AND c.status = 'approved' "
-            "ORDER BY c.id DESC LIMIT 200",
-            (agenda_id,),
-        ).fetchall()
+        c_rows = approved_comments(conn, agenda_id)
     # Asked for again each time: an older copy would lack the comment its author just posted.
     response.headers["Cache-Control"] = "no-cache"
     response.headers["Vary"] = "Host"

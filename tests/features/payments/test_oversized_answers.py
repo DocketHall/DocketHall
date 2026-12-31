@@ -68,14 +68,6 @@ def test_a_stream_that_ends_but_is_too_long(api_client, monkeypatch, size, lines
     assert refused.value.status_code == 502
 
 
-def test_stripe(admin_client, monkeypatch, answer):
-    from app.payments import stripe_api
-
-    monkeypatch.setattr(stripe_api.urllib.request, "urlopen", answer.urlopen)
-    assert admin_client.put("/api/payments/admin/stripe", json={"secret_key": "sk_test_1"}).status_code in (400, 502)
-    assert answer.limited
-
-
 @pytest.mark.parametrize("ask", [
     lambda sso_oidc: sso_oidc.exchange_o365_code(TENANT, "id", "secret", "code", "https://city.example/cb", "verifier"),
     lambda sso_oidc: sso_oidc._fetch_o365_jwks(TENANT, force_refresh=True),

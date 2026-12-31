@@ -5,7 +5,7 @@ const FILE = new URL('./results.json', import.meta.url);
 const key = (text) => text.replace(/[^a-z0-9.]+/gi, '_');
 
 /**
- * Playwright reporter: saves the run as results.json, the evidence scripts/generate_a11y_evidence.py reads.
+ * Playwright reporter: saves the run as results.json, the evidence e2e/a11y/tools/generate_a11y_evidence.py reads.
  * It lists every test, also the ones that never ran, so that none can go missing.
  */
 export default class SaveResults {

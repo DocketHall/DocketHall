@@ -290,3 +290,25 @@ def test_the_city_names_its_own_public_records_law(admin_client, anon_client):
     assert admin_client.put("/api/branding", json={"records_law_name": "x" * 101}).status_code == 422
     ok(admin_client.put("/api/branding", json={"records_law_name": ""}))
     assert law() == ""
+
+
+def test_a_digest_that_fails_halfway_has_sent_nothing_and_can_be_tried_again(admin_client, db, smtp, monkeypatch):
+    from app import sla
+    from tests.support.outbox import waiting_mail
+
+    rule_key = next(iter(sla._load_rules_map(_conn(db))))
+    late = {"rule_key": rule_key, "severity": "overdue", "reference": "P-1", "title": "Deck", "due_date": "2020-01-01", "days_remaining": -5}
+    monkeypatch.setattr(sla, "evaluate_sla_alerts", lambda _conn: {"alerts": [late], "summary": {"overdue": 1, "warning": 0}})
+    monkeypatch.setattr(sla, "is_module_enabled", lambda *_: True)
+    db("UPDATE core_sla_rules SET enabled = TRUE, auto_escalate = TRUE, escalation_email = 'chief@example.com' WHERE rule_key = %s", (rule_key,))
+
+    def waiting():
+        return len([subject for _, subject, _ in waiting_mail() if "SLA Escalation" in subject])
+
+    with monkeypatch.context() as failing:
+        failing.setattr(sla, "send_notification_email", lambda *_a, **_k: 1 / 0)
+        with pytest.raises(ZeroDivisionError):
+            sla.run_sla_escalation_digest()
+    assert waiting() == 0
+    assert sla.run_sla_escalation_digest()["emailed_rules"] == [rule_key]
+    assert waiting() == 1

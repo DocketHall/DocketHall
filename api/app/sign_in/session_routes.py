@@ -23,7 +23,7 @@ from pydantic import BaseModel, Field
 from .. import audit
 from ..limits import rate_limit
 from ..people import saved_contact
-from ..auth import session_queries
+from ..auth import session_queries, user_queries
 from ..auth.config import COOKIE_SECURE, SESSION_COOKIE, is_demo_mode
 from ..auth.passwords import _DUMMY_HASH, hash_password, verify_password
 from ..auth.platform_support import (
@@ -39,7 +39,6 @@ from ..auth.platform_support import (
     verify_platform_token,
 )
 from ..auth.passwords import min_password_length
-from ..auth.usernames import NAMED_ACCOUNT
 from ..auth.roles import browses_as_resident, does_staff_work, has_workspace
 from ..auth.sessions import (
     REAUTH_TTL_SECONDS,
@@ -119,22 +118,13 @@ def _sign_in_support(body: LoginIn, request: Request, response: Response, client
 
 def _find_account(ident: str) -> Row | None:
     with pool.connection() as conn:
-        return conn.execute(
-            "SELECT id, username, password_hash FROM users WHERE is_active "
-            f"AND {NAMED_ACCOUNT} "
-            "ORDER BY CASE WHEN LOWER(username) = LOWER(%s) THEN 0 ELSE 1 END LIMIT 1",
-            (ident, ident, ident),
-        ).fetchone()
+        return user_queries.account_to_sign_in(conn, ident)
 
 
 def _start_session_for(found: Row, totp_code: str) -> tuple[str, str]:
     """The session token and the username, for an account whose password was right."""
     with pool.connection() as conn, conn.transaction():
-        row = conn.execute(
-            "SELECT id, username, totp_enabled, totp_secret, COALESCE(totp_last_step, 0) AS totp_last_step "
-            "FROM users WHERE id = %s AND is_active AND password_hash = %s FOR UPDATE",
-            (found["id"], found["password_hash"]),
-        ).fetchone()
+        row = user_queries.lock_account_to_sign_in(conn, found["id"], found["password_hash"])
         if not row:  # disabled, or given another password, since it was read above
             raise NotSignedIn("Invalid username or password")
         step = used_code(row, totp_code)
@@ -205,9 +195,8 @@ def demo_login(body: DemoLoginIn, response: Response):
         raise Refusal("Invalid demo role")
     uname, db_role, email, explicit_perms = _DEMO_ACCOUNTS[key]
     with pool.connection() as conn:
-        row = conn.execute("SELECT id FROM users WHERE username = %s", (uname,)).fetchone()
-        if row:
-            uid = row[0]
+        uid = user_queries.user_id_of(conn, uname)
+        if uid is not None:
             account_writes.reuse_demo_account(conn, uid, db_role, explicit_perms)
         else:
             pw_hash = hash_password(secrets.token_urlsafe(24))
@@ -269,11 +258,7 @@ def reauthenticate_session(body: ReauthIn, request: Request, response: Response,
     confirmed = confirm_password(user, body.password, request)
     try:
         with pool.connection() as conn, conn.transaction():
-            row = conn.execute(
-                "SELECT totp_enabled, totp_secret, COALESCE(totp_last_step, 0) AS totp_last_step FROM users "
-                "WHERE id = %s AND is_active AND password_hash = %s FOR UPDATE",
-                (user["id"], confirmed),
-            ).fetchone()
+            row = user_queries.lock_account_to_confirm(conn, user["id"], confirmed)
             if not row:
                 raise NotSignedIn("Invalid password")
             step = used_code(row, body.totp_code)

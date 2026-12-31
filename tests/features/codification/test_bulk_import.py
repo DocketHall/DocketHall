@@ -17,12 +17,11 @@
 
 from __future__ import annotations
 
-import asyncio
 import io
 import unittest
 import zipfile
 from contextlib import contextmanager
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import MagicMock, patch
 
 from app.modules.codification import bulk_actions, bulk_import, bulk_workers, url_discovery
 from app.refusals import Refusal
@@ -211,15 +210,15 @@ class BulkImport2Tests(unittest.TestCase):
 
     def test_import_code_pdfs_rejects_oversized_cumulative_upload_during_read(self):
         up1 = MagicMock(filename="a.pdf")
-        up1.read = AsyncMock(return_value=b"%PDF-" + b"a" * (bulk_import.MAX_ZIP_UNCOMPRESSED_BYTES // 2 + 100))
+        up1.file.read = MagicMock(return_value=b"%PDF-" + b"a" * (bulk_import.MAX_ZIP_UNCOMPRESSED_BYTES // 2 + 100))
         up2 = MagicMock(filename="b.pdf")
-        up2.read = AsyncMock(return_value=b"%PDF-" + b"b" * (bulk_import.MAX_ZIP_UNCOMPRESSED_BYTES // 2 + 100))
+        up2.file.read = MagicMock(return_value=b"%PDF-" + b"b" * (bulk_import.MAX_ZIP_UNCOMPRESSED_BYTES // 2 + 100))
 
         with (
             patch.object(bulk_import, "require_not_demo_mode"),
             self.assertRaises(Refusal) as ctx,
         ):
-            asyncio.run(bulk_import.import_code_pdfs(files=[up1, up2], commit=False, failing_pdfs_reason="", user={"username": "admin"}))
+            bulk_import.import_code_pdfs(files=[up1, up2], commit=False, failing_pdfs_reason="", user={"username": "admin"})
         self.assertEqual(ctx.exception.status_code, 413)
 
     def test_bulk_section_delete_cleans_inline_section_images(self):

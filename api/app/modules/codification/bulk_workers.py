@@ -22,8 +22,6 @@ from datetime import date
 import logging
 
 from fastapi import APIRouter, Depends
-from fastapi.concurrency import run_in_threadpool
-from psycopg import sql
 from pydantic import BaseModel, Field
 
 from ...refusals import Refusal
@@ -32,6 +30,7 @@ from ...storage import CODE_PDF, document_bucket, document_storage
 from ...audit import record_event
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
+from . import bulk_queries, text_queries
 from .queries import insert_revision
 from .parser import (
     clean_pdf_pages,
@@ -113,9 +112,8 @@ def _reextract_single_section(
         next_ntype = "series"
 
     with pool.connection() as conn:
-        conn.execute(
-            "UPDATE code_sections SET node_type = %s, article = %s, body = %s, ordinance_ref = %s, effective_date = %s, updated_at = now() WHERE id = %s",
-            (next_ntype, next_art, next_body, next_ord, next_eff, sec_id),
+        text_queries.save_text_from_pdf(
+            conn, sec_id, node_type=next_ntype, article=next_art, body=next_body, ordinance_ref=next_ord, effective_date=next_eff
         )
         insert_revision(conn, {
             "section_id": sec_id, "ordinance_number": next_ord, "effective_date": next_eff,
@@ -153,9 +151,8 @@ def _split_or_reformat_row(
             next_ord = cur_ord or meta["ordinance_ref"]
             next_eff = cur_eff or day_from(meta["effective_date"])
             with pool.connection() as conn:
-                conn.execute(
-                    "UPDATE code_sections SET node_type = 'series', body = %s, ordinance_ref = %s, effective_date = %s, updated_at = now() WHERE id = %s",
-                    (preamble, next_ord, next_eff, sec_id),
+                text_queries.save_text_before_children(
+                    conn, sec_id, body=preamble, ordinance_ref=next_ord, effective_date=next_eff
                 )
                 insert_revision(conn, {
                     "section_id": sec_id, "ordinance_number": next_ord, "effective_date": next_eff,
@@ -171,10 +168,7 @@ def _split_or_reformat_row(
         if cleaned != cur_body or next_ord != cur_ord or next_eff != cur_eff:
             require_printable(cleaned)
             with pool.connection() as conn:
-                conn.execute(
-                    "UPDATE code_sections SET body = %s, ordinance_ref = %s, effective_date = %s, updated_at = now() WHERE id = %s",
-                    (cleaned, next_ord, next_eff, sec_id),
-                )
+                text_queries.save_reformatted_text(conn, sec_id, body=cleaned, ordinance_ref=next_ord, effective_date=next_eff)
                 insert_revision(conn, {
                     "section_id": sec_id, "ordinance_number": next_ord, "effective_date": next_eff,
                     "change_summary": "Batch reformatted code text", "previous_body": cur_body, "new_body": cleaned,
@@ -196,18 +190,8 @@ class BulkImportLinkedIn(BaseModel):
 
 
 def _run_bulk_linked_worker(body: BulkImportLinkedIn, user: dict) -> dict:
-    where = sql.SQL("WHERE parent_id IS NULL AND chapter_id = %s ") if body.chapter_id is not None else sql.SQL("WHERE parent_id IS NULL ")
-    params = (body.chapter_id, body.limit, body.offset) if body.chapter_id is not None else (body.limit, body.offset)
     with pool.connection() as conn:
-        rows = conn.execute(
-            sql.SQL(
-                "SELECT id, chapter_id, section_number, article, body, ordinance_ref, effective_date, source_pdf_url, object_key, "
-                "       (SELECT COUNT(*) FROM code_sections c WHERE c.parent_id = code_sections.id) AS child_count, "
-                "       COUNT(*) OVER () AS total "
-                "FROM code_sections {}ORDER BY sort_order ASC, id ASC LIMIT %s OFFSET %s"
-            ).format(where),
-            params,
-        ).fetchall()
+        rows = bulk_queries.top_sections_to_rewrite(conn, body.chapter_id, body.limit, body.offset)
     ask_to_sync(len(rows), only_empty=body.only_empty, rewrites=body.reformat_existing or (body.split_children and body.split_existing_monoliths))
 
     imported = 0
@@ -289,10 +273,10 @@ def _run_bulk_linked_worker(body: BulkImportLinkedIn, user: dict) -> dict:
 
 
 @router.post("/import-linked-pdfs", response_model=LinkedPdfSyncOut, response_model_exclude_unset=True)
-async def bulk_import_linked_pdfs(
+def bulk_import_linked_pdfs(
     body: BulkImportLinkedIn,
     user: dict = Depends(require_permission("codification.manage")),
 ):
     # audit-exempt: _run_bulk_linked_worker calls record_audit()
     require_not_demo_mode("Bulk external PDF import")
-    return await run_in_threadpool(_run_bulk_linked_worker, body, user)
+    return _run_bulk_linked_worker(body, user)

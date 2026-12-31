@@ -24,8 +24,8 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 
-from ..auth import sessions as auth_sessions, roles as auth_roles
-from ..messages import mail, outbox
+from ..auth import sessions as auth_sessions, roles as auth_roles, user_queries
+from ..messages import mail, outbox_queries
 from ..people import residency
 from ..backup.offsite import offsite_failure_items
 from ..db import pool
@@ -36,10 +36,11 @@ from ..payments.notifications import card_refund_items, payment_reversal_items, 
 from ..pdf_accessibility.companions import stale_companion_items
 from ..pdf_accessibility.remediation_requests import remediation_request_items
 from ..registry import get_enabled_modules
-from ..db.rows import Conn, Cursor
+from ..db.rows import Conn
 from ..saving.ask_first import ask_first
 from ..text.words import counted
 from ..answers import Answer
+from . import notification_queries
 
 router = APIRouter(prefix="/api/notifications", tags=["notifications"])
 
@@ -160,7 +161,7 @@ def _mail_items(bell: Bell) -> list[ActionItem]:
             "route": "#help/set-up-outgoing-email",
             "created_at": now.isoformat(),
         })
-    failed = outbox.failed_emails(bell.cur.connection)
+    failed = outbox_queries.failed_emails(bell.cur.connection)
     if failed:
         items.append({
             # Named for the latest, so that resolving it does not hide the next failure.
@@ -205,17 +206,8 @@ def pending_action_items(conn: Conn, user: dict) -> tuple[list[ActionItem], bool
     routing = mail.load_notification_routing(conn)
     failed: list[str] = []
     with conn.cursor() as cur:
-        cur.execute(
-            "SELECT item_key FROM user_notification_resolutions "
-            "WHERE user_id = %s AND resolved_at >= now() - interval '90 days' "
-            "ORDER BY resolved_at DESC, item_key DESC LIMIT %s",
-            (uid, _MAX_USER_RESOLUTIONS),
-        )
-        resolved_keys = {r[0] for r in cur.fetchall()}
-
-        cur.execute("SELECT title FROM users WHERE id = %s", (uid,))
-        title_row = cur.fetchone()
-        user_title = (title_row[0] if title_row else "") or ""
+        resolved_keys = notification_queries.resolved_keys(conn, uid, _MAX_USER_RESOLUTIONS)
+        user_title = user_queries.job_title(conn, uid)
 
         def shows(event: str, permission: str) -> bool:
             return mail.should_show_gavel_event(routing, event, uid, auth_roles.has_permission(user, permission))
@@ -246,20 +238,6 @@ def list_pending_notifications(request: Request):
 _KEY_RE = re.compile(r"[A-Za-z0-9_.:-]{1,120}")
 
 
-def _prune_user_resolutions(cur: Cursor, uid: int) -> None:
-    cur.execute(
-        "DELETE FROM user_notification_resolutions "
-        "WHERE user_id = %s AND ("
-        "  resolved_at < now() - interval '90 days' "
-        "  OR item_key NOT IN ("
-        "    SELECT item_key FROM user_notification_resolutions "
-        "    WHERE user_id = %s ORDER BY resolved_at DESC, item_key DESC LIMIT %s"
-        "  )"
-        ")",
-        (uid, uid, _MAX_USER_RESOLUTIONS),
-    )
-
-
 @router.post("/resolve", response_model=NotificationResolvedOut, response_model_exclude_unset=True)
 def resolve_notification(body: ResolveOneIn, user: dict = Depends(auth_sessions.require_session_authenticated)):
     """Mark a single notification item key as resolved for the current user."""
@@ -270,16 +248,8 @@ def resolve_notification(body: ResolveOneIn, user: dict = Depends(auth_sessions.
     if uid <= 0 or user.get("is_platform_support"):
         return {"ok": True, "item_key": key}
     with pool.connection() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                """
-                INSERT INTO user_notification_resolutions (user_id, item_key)
-                VALUES (%s, %s)
-                ON CONFLICT (user_id, item_key) DO UPDATE SET resolved_at = now()
-                """,
-                (uid, key),
-            )
-            _prune_user_resolutions(cur, uid)
+        notification_queries.resolve(conn, uid, key)
+        notification_queries.forget_old_resolutions(conn, uid, _MAX_USER_RESOLUTIONS)
         conn.commit()
     return {"ok": True, "item_key": key}
 
@@ -299,16 +269,8 @@ def resolve_all_notifications(body: ResolveManyIn, user: dict = Depends(auth_ses
         because="They leave your list and cannot be put back there. The records themselves do not change.",
     )
     with pool.connection() as conn:
-        with conn.cursor() as cur:
-            for key in keys:
-                cur.execute(
-                    """
-                    INSERT INTO user_notification_resolutions (user_id, item_key)
-                    VALUES (%s, %s)
-                    ON CONFLICT (user_id, item_key) DO UPDATE SET resolved_at = now()
-                    """,
-                    (uid, key),
-                )
-            _prune_user_resolutions(cur, uid)
+        for key in keys:
+            notification_queries.resolve(conn, uid, key)
+        notification_queries.forget_old_resolutions(conn, uid, _MAX_USER_RESOLUTIONS)
         conn.commit()
     return {"ok": True, "resolved": len(keys)}

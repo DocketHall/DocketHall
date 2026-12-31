@@ -29,7 +29,7 @@ from ..values.web_addresses import is_web_address
 from ..values.bounded_types import Email, Phone, RequiredText
 from ..values.dates import long_date
 from ..answers.paging import PAGE_SIZE, Limit, Offset, cut_page
-from ..db.rows import Conn, Row, returned_row
+from ..db.rows import Conn, Row
 from ..audit import record_audit
 from ..auth.config import require_not_demo_mode
 from ..values.civic_time import city_timezone, is_business_day
@@ -40,6 +40,7 @@ from ..pdf.access import require_pdf_tools
 from ..limits.public_limits import may_email_staff
 from ..registry import find_stored_pdf_kind
 from ..saving.two_editors import ask_before_overwriting
+from . import request_queries
 from .companions import get_pdf_settings_row, public_file_states
 from .exemptions import is_public_document
 from .models import AccessibilityContactOut, RemediationRequestReceiptOut
@@ -105,13 +106,6 @@ def _row_to_req(r: Row, tz: tzinfo) -> dict[str, Any]:
     }
 
 
-_REQ_COLS = (
-    "id, source_type, source_id, document_title, document_url, requester_name, requester_email, "
-    "notes, status, sla_target_days, due_at, resolution_note, resolved_by, resolved_at, created_at, updated_at, "
-    "requester_phone"
-)
-
-
 def request_link(title: str, document_url: str, source_type: str, source_id: int) -> str:
     """Where a resident asks for an accessible version of this document, for a page made here. Not escaped."""
     return "/pages/accessibility-statement?" + urlencode({
@@ -146,30 +140,12 @@ def create_public_remediation_request(body: RemediationRequestCreateIn, request:
         due = add_business_days(datetime.now(tz), sla_days)
         recent = 0
         if email:
-            recent = returned_row(conn.execute(
-                "SELECT COUNT(*) FROM pdf_remediation_requests "
-                "WHERE LOWER(requester_email) = LOWER(%s) AND created_at > now() - interval '1 day'",
-                (email,),
-            ))[0]
-        row = returned_row(conn.execute(
-            "INSERT INTO pdf_remediation_requests "
-            "(source_type, source_id, document_title, document_url, requester_name, requester_email, requester_phone, "
-            " notes, status, sla_target_days, due_at) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 'open', %s, %s) "
-            f"RETURNING {_REQ_COLS}",
-            (
-                st,
-                body.source_id,
-                body.document_title,
-                doc_url,
-                body.requester_name.strip(),
-                email,
-                phone,
-                body.notes.strip(),
-                sla_days,
-                due,
-            ),
-        ))
+            recent = request_queries.requests_from_address_today(conn, email)
+        row = request_queries.insert_request(
+            conn, source_type=st, source_id=body.source_id, document_title=body.document_title, document_url=doc_url,
+            requester_name=body.requester_name.strip(), requester_email=email, requester_phone=phone,
+            notes=body.notes.strip(), sla_target_days=sla_days, due_at=due,
+        )
         due_text = f"{due:%A}, {long_date(due)}"
         days_text = counted(sla_days, 'business day')
         answer_by = f"{due_text} ({days_text}, not counting federal holidays)"
@@ -209,18 +185,9 @@ def list_remediation_requests(
     st = (status or "all").strip().lower()
     with pool.connection() as conn:
         if st in _VALID_REQUEST_STATUSES:
-            rows = conn.execute(
-                f"SELECT {_REQ_COLS} FROM pdf_remediation_requests WHERE status = %s "
-                "ORDER BY due_at ASC NULLS LAST, created_at DESC, id DESC LIMIT %s OFFSET %s",
-                (st, limit + 1, offset),
-            ).fetchall()
+            rows = request_queries.requests_with_status(conn, st, limit + 1, offset)
         else:
-            rows = conn.execute(
-                f"SELECT {_REQ_COLS} FROM pdf_remediation_requests "
-                "ORDER BY CASE status WHEN 'open' THEN 0 WHEN 'in_progress' THEN 1 ELSE 2 END, "
-                "due_at ASC NULLS LAST, created_at DESC, id DESC LIMIT %s OFFSET %s",
-                (limit + 1, offset),
-            ).fetchall()
+            rows = request_queries.all_requests(conn, limit + 1, offset)
         tz = city_timezone(conn)
         items = [
             {**_row_to_req(r, tz), "web_version_url": _web_version_path(conn, r["source_type"], r["source_id"])}
@@ -244,23 +211,15 @@ def update_remediation_request(
     is_done = new_status in ("fulfilled", "declined")
     note = body.resolution_note.strip() if "resolution_note" in body.model_fields_set else None
     with pool.connection() as conn, conn.transaction():
-        previous = conn.execute(
-            "SELECT status FROM pdf_remediation_requests WHERE id = %s FOR UPDATE", (request_id,)
-        ).fetchone()
+        previous = request_queries.lock_request(conn, request_id)
         contact = get_accessibility_contact(conn)
         if note is not None:
             ask_before_overwriting(
                 conn, "pdf_remediation_requests", {"resolution_note": note}, {"id": request_id}, logged=("pdf_remediation_request", request_id)
             )
-        row = conn.execute(
-            "UPDATE pdf_remediation_requests "
-            "SET status = %s, resolution_note = COALESCE(%s, resolution_note), "
-            "    resolved_by = CASE WHEN %s THEN %s ELSE resolved_by END, "
-            "    resolved_at = CASE WHEN %s THEN now() ELSE resolved_at END, "
-            "    updated_at = now() "
-            f"WHERE id = %s RETURNING {_REQ_COLS}",
-            (new_status, note, is_done, user["username"], is_done, request_id),
-        ).fetchone()
+        row = request_queries.update_request(
+            conn, request_id, status=new_status, resolution_note=note, is_done=is_done, username=user["username"],
+        )
         if not row:
             raise NotFound("Remediation request not found")
         result = _row_to_req(row, city_timezone(conn))

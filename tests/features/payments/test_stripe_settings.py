@@ -15,10 +15,10 @@
 
 """Connecting a Stripe account."""
 
-import io
-import urllib.error
 
 import pytest
+
+from tests.support.stripe_network import stripe_answers
 
 from app.payments import stripe_api
 from tests.support.payments import ok, sql, turn_off
@@ -86,37 +86,10 @@ def test_keys_are_checked_with_stripe_stored_encrypted_and_never_shown(admin_cli
     assert "SECRET1" not in stored and "SECRET2" not in stored
 
 
-def _stripe_answers(monkeypatch, answer):
-    from app.payments import stripe_api
-
-    def urlopen(*_a, **_k):
-        if isinstance(answer, Exception):
-            raise answer
-        return io.BytesIO(answer)
-
-    monkeypatch.setattr(stripe_api.urllib.request, "urlopen", urlopen)
-
-
 def test_stripe_error_details_stay_out_of_the_answer(admin_client, monkeypatch):
-    error = urllib.error.HTTPError("https://api.stripe.com", 401, "no", {}, io.BytesIO(b'{"error":{"message":"bad sk_test_PRIVATE"}}'))
-    _stripe_answers(monkeypatch, error)
+    stripe_answers(monkeypatch, code=401, body={"error": {"message": "bad sk_test_PRIVATE"}})
     res = admin_client.put(URL, json={"secret_key": "sk_test_PRIVATE"})
     assert (res.status_code, res.json()["detail"]) == (400, "Payment provider rejected the request")
-
-
-def test_an_endless_answer_from_stripe_is_cut_off(admin_client, monkeypatch):
-    from app.payments import stripe_api
-
-    class Endless(io.BytesIO):
-        def read(self, size=-1):
-            assert 0 <= size <= stripe_api._MAX_STRIPE_RESP_BYTES + 1, "read without a limit"
-            asked.append(size)
-            return b" " * size
-
-    asked = []
-    monkeypatch.setattr(stripe_api.urllib.request, "urlopen", lambda *_a, **_k: Endless())
-    assert admin_client.put(URL, json={"secret_key": "sk_test_1"}).status_code == 502
-    assert asked
 
 
 def test_a_change_of_settings_is_in_the_audit_log(admin_client):

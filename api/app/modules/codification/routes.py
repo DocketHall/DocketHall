@@ -25,7 +25,6 @@ import logging
 
 
 from fastapi import APIRouter, Depends, File, Request, UploadFile
-from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import RedirectResponse, Response
 
 from ...answers.paging import Search
@@ -157,7 +156,7 @@ def delete_section(section_id: int, user: dict = Depends(require_permission("cod
 
 
 @router.post("/sections/{section_id}/images", response_model=SectionImageOut, response_model_exclude_unset=True)
-async def upload_section_image(
+def upload_section_image(
     section_id: int,
     file: UploadFile = File(...),
     user: dict = Depends(require_permission("codification.manage")),
@@ -165,8 +164,8 @@ async def upload_section_image(
     """Upload a PNG, JPEG, GIF, or WEBP image for embedding in a City Code section."""
     # audit-exempt: store_picture calls record_audit()
     require_not_demo_mode("Uploading code section images")
-    data = await read_upload(file, WEB_PICTURE)
-    return await run_in_threadpool(pictures.store_picture, section_id, data, user)
+    data = read_upload(file, WEB_PICTURE)
+    return pictures.store_picture(section_id, data, user)
 
 
 @router.get("/images/{section_id}/{filename}", response_class=Response)

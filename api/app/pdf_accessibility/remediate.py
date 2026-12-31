@@ -27,7 +27,6 @@ from typing import Annotated, Any, NamedTuple
 import uuid
 
 from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile
-from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
 from ..audit import record_audit
@@ -48,7 +47,7 @@ from ..pdf.limits import _PDF_OCR_SEMAPHORE, _TENANT_OCR_LIMITER
 from ..processes.separate_process import PdfJobError, UnreadablePdfError, run_job
 from .language_tag import LanguageTag
 from ..db.rows import Conn
-from . import stored_files
+from . import queries, stored_files
 from .stored_audit import _audit_report, _check_slot, _load_audit_context, _scan_audit_targets
 from .stored_files import is_key_in_current_tenant, original_bytes, repaired_from, resolve_single_target, stored_pdf_kind
 from .web_versions import remember_conversion, unsure_word_warnings
@@ -301,7 +300,7 @@ def _ocr_slot(work: str) -> Iterator[None]:
 
 
 @router.post("/remediate", response_model=UploadRemediationOut, response_model_exclude_unset=True)
-async def remediate_uploaded_pdf(
+def remediate_uploaded_pdf(
     file: UploadFile = File(...),
     title: str = Form("", max_length=240),
     language: Annotated[LanguageTag, Form()] = "",
@@ -311,12 +310,11 @@ async def remediate_uploaded_pdf(
     """Remediate an uploaded PDF and return before/after compliance reports + remediated PDF."""
     # audit-exempt: stateless uploaded-PDF remediation
     require_not_demo_mode("Remediating PDFs")
-    data = await read_upload(file, PDF_TO_CHECK)
+    data = read_upload(file, PDF_TO_CHECK)
 
     with _ocr_slot("remediation"):
         base_name = os.path.splitext(os.path.basename(file.filename or "document.pdf"))[0]
-        remediated_bytes, before, after, actions = await run_in_threadpool(
-            remediate_pdf_bytes, data, title=title.strip(), language=language, run_ocr=run_ocr, fallback_title=base_name
+        remediated_bytes, before, after, actions = remediate_pdf_bytes(data, title=title.strip(), language=language, run_ocr=run_ocr, fallback_title=base_name
         )
         named_after_file = f'Set document /Title to "{base_name}"'
         if not title.strip() and named_after_file in actions:
@@ -337,7 +335,7 @@ async def remediate_uploaded_pdf(
 
 
 @router.post("/accessible-html", response_model=ConvertedDocumentOut, response_model_exclude_unset=True)
-async def convert_uploaded_pdf_to_html(
+def convert_uploaded_pdf_to_html(
     file: UploadFile = File(...),
     title: str = Form("", max_length=240),
     _: dict = Depends(require_document_staff),
@@ -345,10 +343,10 @@ async def convert_uploaded_pdf_to_html(
     """Convert an uploaded PDF (with OCR fallback) into clean semantic HTML."""
     # audit-exempt: stateless uploaded-PDF HTML conversion
     require_not_demo_mode("Converting PDFs to web pages")
-    data = await read_upload(file, PDF_TO_CHECK)
+    data = read_upload(file, PDF_TO_CHECK)
     with _ocr_slot("conversion"):
         base_name = os.path.splitext(os.path.basename(file.filename or "document.pdf"))[0]
-        return await run_in_threadpool(pdf_to_accessible_html, data, title=title, fallback_title=base_name)
+        return pdf_to_accessible_html(data, title=title, fallback_title=base_name)
 
 
 @router.get("/audit", response_model=PdfAuditOut, response_model_exclude_unset=True)
@@ -432,10 +430,9 @@ def _replace_stored_file(
     web_version_withdrawn, exemption_revoked = _ask_to_change(conn, body, repair.target["default_title"])
     kind.stored_in.replace(conn, body.source_id, repair.new_key, len(repair.remediated), repair.new_digest)
     # The file as it was received is kept: it may be the record copy
-    conn.execute(
-        "INSERT INTO pdf_original_versions (source_type, source_id, object_key, sha256, size_bytes, created_by, repaired_sha256) "
-        "VALUES (%s, %s, %s, %s, %s, %s, %s)",
-        (body.source_type, body.source_id, old_key, hashlib.sha256(repair.raw).hexdigest(), len(repair.raw), user["username"], repair.new_digest),
+    queries.keep_replaced_file(
+        conn, body.source_type, body.source_id, object_key=old_key, sha256=hashlib.sha256(repair.raw).hexdigest(),
+        size_bytes=len(repair.raw), created_by=user["username"], repaired_sha256=repair.new_digest,
     )
 
     mark_companion_stale_if_changed(conn, body.source_type, body.source_id, repair.new_digest)
@@ -559,10 +556,7 @@ def original_pdf_file(
     """The file as first received, before any title, language or OCR update."""
     require_source_permission(user, source_type)
     with pool.connection() as conn:
-        row = conn.execute(
-            "SELECT object_key FROM pdf_original_versions WHERE source_type = %s AND source_id = %s ORDER BY id LIMIT 1",
-            (source_type, source_id),
-        ).fetchone()
+        row = queries.first_kept_file(conn, source_type, source_id)
         target = resolve_single_target(conn, source_type, source_id)
     if row:
         current = hashlib.sha256(stored_files.read_bounded_storage_pdf(document_bucket(), target["object_key"])).hexdigest()

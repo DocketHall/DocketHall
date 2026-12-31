@@ -47,7 +47,6 @@ class Service:
     retries: int = 1
 
 
-STRIPE = Service("Stripe", 12)
 MICROSOFT = Service("Microsoft", 10)
 GITHUB = Service("GitHub", 6)
 GOOGLE = Service("Google", 10)

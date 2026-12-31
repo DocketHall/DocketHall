@@ -19,7 +19,7 @@ from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request, Response
-from psycopg import sql
+from psycopg.types.json import Jsonb
 
 from ....env import settings as env_settings
 from ....refusals import Conflict, NotAllowed, NotFound, Refusal, TooMany
@@ -43,6 +43,7 @@ from ..applications.holder_rules import why_not_cancel
 from ..access import basic_permit_for
 from ..loading import get_permit_or_404
 from ..review.workflow import maybe_trigger_as_built_pending
+from . import queries as inspection_queries
 from .checklists import clean_checklist, default_checklist_for
 from ..models import InspectionIn, InspectionPatch
 from ..schema import INSPECTION_RESULTS
@@ -108,11 +109,6 @@ def list_inspection_queue(
 _MAX_INSPECTIONS_PER_PERMIT = env_settings.max_inspections_per_permit
 
 
-def _withdraw_certificate_override(conn: Conn, permit_id: int) -> None:
-    """A certificate issued without passing does not cover a later bad result: staff decide again."""
-    conn.execute("UPDATE permits SET certificate_override_at = NULL WHERE id = %s", (permit_id,))
-
-
 def _require_visit_day(conn: Conn, day: date | None) -> None:
     """An applicant may leave the day to staff, or ask for a working day that has not passed."""
     _require_day_to_come(conn, day)
@@ -124,11 +120,7 @@ def _refuse_second_final(conn: Conn, permit_id: int, inspection_type: str, by_st
     """An applicant asks for a final inspection once: not while one is waiting, nor after it has passed."""
     if by_staff or "final" not in inspection_type.lower():
         return
-    row = conn.execute(
-        "SELECT result FROM permit_inspections WHERE permit_id = %s AND lower(inspection_type) = lower(%s) "
-        "AND result IN ('scheduled', 'passed') LIMIT 1",
-        (permit_id, inspection_type),
-    ).fetchone()
+    row = inspection_queries.waiting_or_passed(conn, permit_id, inspection_type)
     if row:
         state = "has already passed" if row["result"] == "passed" else "is already waiting. To change its date, contact the city"
         raise Conflict(f"The {inspection_type} for this permit {state}.")
@@ -262,19 +254,13 @@ def schedule_inspection(permit_id: int, body: InspectionIn, user: dict, *, reque
     if not checklist:
         checklist = default_checklist_for(body.inspection_type)
     with pool.connection() as conn, conn.transaction():
-        conn.execute("SELECT id FROM permits WHERE id = %s FOR UPDATE", (permit_id,))
+        queries.lock_permit(conn, permit_id)
         permit = basic_permit_for(conn, permit_id, user)
         _refuse_visit_to_revoked(permit, result)
         if not is_mgr and permit["status"] not in ("approved", "issued"):
             raise Refusal("Self-service inspection scheduling is available once a permit is Approved or Issued.")
-        if not is_mgr:
-            insp_row = conn.execute(
-                "SELECT COUNT(*) FROM permit_inspections WHERE permit_id = %s",
-                (permit_id,),
-            ).fetchone()
-            insp_count = insp_row[0] if insp_row else 0
-            if isinstance(insp_count, int) and insp_count >= _MAX_INSPECTIONS_PER_PERMIT:
-                raise TooMany(f"Maximum number of inspections per permit reached ({_MAX_INSPECTIONS_PER_PERMIT})")
+        if not is_mgr and inspection_queries.count_inspections(conn, permit_id) >= _MAX_INSPECTIONS_PER_PERMIT:
+            raise TooMany(f"Maximum number of inspections per permit reached ({_MAX_INSPECTIONS_PER_PERMIT})")
         _refuse_second_final(conn, permit_id, body.inspection_type, is_mgr)
         _check_asked_day(conn, is_mgr, result, day)
         _require_visit_made(conn, result, day)
@@ -285,26 +271,19 @@ def schedule_inspection(permit_id: int, body: InspectionIn, user: dict, *, reque
         notes = body.notes.strip()
         if notes and not is_mgr:
             notes = f"{APPLICANT_NOTE}{notes}"
-        comp_val = sql.SQL("now()") if result in ("passed", "failed", "partial") else sql.SQL("NULL")
-        conn.execute(
-            sql.SQL(
-                "INSERT INTO permit_inspections (permit_id, inspection_type, scheduled_date, requested_window, inspector, result, notes, checklist, "
-                "awaiting_confirmation, completed_at) VALUES (%s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s, {})"
-            ).format(comp_val),
-            (
-                permit_id,
-                body.inspection_type,
-                day,
-                body.requested_window.strip(),
-                body.inspector.strip() if is_mgr else "",
-                result,
-                notes,
-                json.dumps(checklist),
-                not is_mgr,
-            ),
-        )
+        inspection_queries.insert_inspection(conn, {
+            "permit_id": permit_id,
+            "inspection_type": body.inspection_type,
+            "scheduled_date": day,
+            "requested_window": body.requested_window.strip(),
+            "inspector": body.inspector.strip() if is_mgr else "",
+            "result": result,
+            "notes": notes,
+            "checklist": Jsonb(checklist),
+            "awaiting_confirmation": not is_mgr,
+        }, completed=result in _VISIT_MADE)
         if result in ("failed", "partial"):
-            _withdraw_certificate_override(conn, permit_id)
+            inspection_queries.withdraw_certificate_override(conn, permit_id)
         state = visit_state({"result": result, "awaiting_confirmation": not is_mgr, "scheduled_date": day})
         happened = f"Inspection {words_for('inspection_result', state)}"
         log_activity(conn, permit_id, happened, user["username"], body.inspection_type + _open_items(result, checklist))
@@ -366,10 +345,7 @@ def edit_inspection(
     with pool.connection() as conn, conn.transaction():
         permit = basic_permit_for(conn, permit_id, user, "You can only cancel inspections of your own permits")
         _refuse_visit_to_revoked(permit, body.result)
-        before = conn.execute(
-            "SELECT inspection_type, result, scheduled_date, requested_window, awaiting_confirmation, checklist, notes FROM permit_inspections WHERE id = %s AND permit_id = %s FOR UPDATE",
-            (insp_id, permit_id),
-        ).fetchone()
+        before = inspection_queries.lock_inspection(conn, permit_id, insp_id)
         if before:
             _refuse_cancelling_late(conn, user, before)
             # A line of the checklist that somebody else answered in the meantime counts too.
@@ -379,41 +355,19 @@ def edit_inspection(
                 _ask_before_cancelling(conn, permit, before, user)
         answered = body.accept_request or body.result in (*_VISIT_MADE, "cancelled")
         applicant_email = resolve_applicant_email(conn, permit)
-        comp_clause = sql.SQL("")
-        if body.result in ("passed", "failed", "partial"):
-            comp_clause = sql.SQL(", completed_at = COALESCE(completed_at, now())")
-        elif body.result in ("scheduled", "cancelled"):
-            comp_clause = sql.SQL(", completed_at = NULL")
-        row = conn.execute(
-            sql.SQL(
-                "UPDATE permit_inspections SET "
-                "scheduled_date = CASE WHEN %s THEN %s::date ELSE scheduled_date END, "
-                "requested_window = COALESCE(%s, requested_window), "
-                "inspector = COALESCE(%s, inspector), "
-                "result = COALESCE(%s, result), "
-                "notes = COALESCE(%s, notes), "
-                "checklist = COALESCE(%s::jsonb, checklist), "
-                "signature_data = COALESCE(%s, signature_data), "
-                "signed_by = COALESCE(%s, signed_by), "
-                "awaiting_confirmation = awaiting_confirmation AND NOT %s{} "
-                "WHERE id = %s AND permit_id = %s RETURNING inspection_type, result, scheduled_date, requested_window, inspector, checklist, notes, "
-                "awaiting_confirmation"
-            ).format(comp_clause),
-            (
-                body.scheduled_date is not None,
-                _read_day(body.scheduled_date or ""),
-                body.requested_window.strip() if body.requested_window is not None else None,
-                body.inspector.strip() if body.inspector is not None else None,
-                body.result,
-                body.notes.strip() if body.notes is not None else None,
-                json.dumps(clean_checklist(body.checklist)) if body.checklist is not None else None,
-                body.signature_data if body.signature_data is not None else None,
-                body.signed_by.strip() if body.signed_by is not None else None,
-                answered,
-                insp_id,
-                permit_id,
-            ),
-        ).fetchone()
+        completed = None if body.result is None else body.result in _VISIT_MADE
+        row = inspection_queries.update_inspection(conn, permit_id, insp_id, {
+            "date_sent": body.scheduled_date is not None,
+            "scheduled_date": _read_day(body.scheduled_date or ""),
+            "requested_window": body.requested_window.strip() if body.requested_window is not None else None,
+            "inspector": body.inspector.strip() if body.inspector is not None else None,
+            "result": body.result,
+            "notes": body.notes.strip() if body.notes is not None else None,
+            "checklist": json.dumps(clean_checklist(body.checklist)) if body.checklist is not None else None,
+            "signature_data": body.signature_data,
+            "signed_by": body.signed_by.strip() if body.signed_by is not None else None,
+            "answered": answered,
+        }, completed=completed)
         if not row:
             raise NotFound("Inspection not found")
         confirmed = bool(before and before["awaiting_confirmation"] and body.accept_request)
@@ -425,7 +379,7 @@ def edit_inspection(
         )
         record_audit(user["username"], "permits.inspection_updated", "permits", str(permit_id), f"{row['inspection_type']} -> {in_sentence('inspection_result', row['result'])}{by}", conn=conn)
         if row["result"] in ("failed", "partial") and before and before["result"] != row["result"]:
-            _withdraw_certificate_override(conn, permit_id)
+            inspection_queries.withdraw_certificate_override(conn, permit_id)
         if row["result"] == "passed":
             maybe_trigger_as_built_pending(conn, permit_id)
         updated = get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
@@ -526,10 +480,7 @@ def delete_inspection(
     require_not_demo_mode("Deleting permit inspections")
     require_inspections_enabled()
     with pool.connection() as conn, conn.transaction():
-        row = conn.execute(
-            "DELETE FROM permit_inspections WHERE id = %s AND permit_id = %s RETURNING inspection_type, result, scheduled_date, awaiting_confirmation",
-            (insp_id, permit_id),
-        ).fetchone()
+        row = inspection_queries.delete_inspection(conn, permit_id, insp_id)
         if row:
             # A no, or no answer yet, takes the delete back.
             _ask_before_removing(conn, get_permit_or_404(conn, permit_id), row)

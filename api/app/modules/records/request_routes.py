@@ -15,7 +15,6 @@
 
 """Addresses for requests for public records, from residents and staff."""
 from fastapi import APIRouter, Depends, File, Query, Request, Response, UploadFile
-from fastapi.concurrency import run_in_threadpool
 
 from ...refusals import NotFound, Refusal
 from ...values.dates import day_text
@@ -86,15 +85,15 @@ def lookup_public_foia_request(request: Request, request_number: str = Query("",
 
 
 @router.post("/requests/{req_id}/fulfillment-file", response_model=FoiaRequestOut, response_model_exclude_unset=True)
-async def upload_foia_fulfillment_file(
+def upload_foia_fulfillment_file(
     req_id: int,
     file: UploadFile = File(...),
     user: dict = Depends(require_permission("records.manage")),
 ):
     require_not_demo_mode("Uploading FOIA fulfillment files")
-    raw = await read_upload(file, RECORD_FILE)
+    raw = read_upload(file, RECORD_FILE)
     # audit-exempt: store_request_file calls record_audit()
-    return await run_in_threadpool(store_request_file, req_id, file.filename, raw, user)
+    return store_request_file(req_id, file.filename, raw, user)
 
 
 @router.get("/requests/public-download/{request_number}", dependencies=[Depends(require_public_card_enabled("records"))], response_class=Response)

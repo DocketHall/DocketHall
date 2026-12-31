@@ -192,7 +192,7 @@ _CORE_TABLES: list[BackupTable] = [
         set(),
         False,
     ),
-    ("core_job_runs", ["job_key", "last_run_at", "last_error"], set(), False),
+    ("core_job_runs", ["job_key", "last_run_at", "last_error", "run_on", "tries"], set(), False),
     (
         "core_audit_log",
         ["id", "actor_username", "action", "target_type", "target_id", "summary", "created_at"],

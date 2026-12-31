@@ -30,11 +30,12 @@ from ...values.dates import long_date, saved_date
 from ...db import pool
 from ...storage import document_bucket, document_storage, staged_object
 from ...tenancy import tenant_object_key
-from ...db.rows import returned_row
+from . import meeting_queries
 from .agenda_pdf.packet_and_minutes import MINUTES_DRAFT_END
 from .finality import require_agenda_not_finalized, require_minutes_editable
-from .helpers import load_agenda, load_preferences, next_item_position, get_staff_user
+from .helpers import load_agenda, load_preferences, next_item_position, get_staff_user, touch_agenda
 from .member_names import with_public_names
+from .queries import insert_item
 from .schema import _SAFE_NAME_RE
 from .scheduled import require_ready_if_scheduled
 from .packets import get_or_render_minutes_bytes
@@ -94,7 +95,7 @@ def generate_minutes_draft(
     """
     with pool.connection() as conn, conn.transaction():
         # Lock first so a concurrent approval is seen rather than undone.
-        conn.execute("SELECT 1 FROM agendas WHERE id = %s FOR UPDATE", (agenda_id,))
+        meeting_queries.lock_agenda_row(conn, agenda_id)
         ag = load_agenda(conn, agenda_id)
         if not ag:
             raise NotFound("Agenda not found")
@@ -103,10 +104,8 @@ def generate_minutes_draft(
         attendance = ag.get("minutes_attendance") or _attendance_from_roll_calls(
             with_public_names(conn, ag.get("items") or [])
         )
-        conn.execute(
-            "UPDATE agendas SET minutes_notes = %s, minutes_attendance = %s, minutes_status = 'draft', "
-            "updated_at = now() WHERE id = %s",
-            (_notes_outside_draft(ag.get("minutes_notes") or ""), attendance, agenda_id),
+        meeting_queries.save_draft_minutes(
+            conn, agenda_id, notes=_notes_outside_draft(ag.get("minutes_notes") or ""), attendance=attendance
         )
         updated = load_agenda(conn, agenda_id)
         record_audit(user["username"], "agenda.generate_minutes_draft", "agendas", agenda_id, "Prepared draft minutes", conn=conn)
@@ -174,29 +173,28 @@ def send_minutes_for_approval(
         require_agenda_not_finalized(conn, body.target_agenda_id, not_found_detail="Target agenda not found")
         require_minutes_editable(conn, body.target_agenda_id, user)
         next_pos = next_item_position(conn, body.target_agenda_id, section_name, item_title)
-        item_row = returned_row(conn.execute(
-            "INSERT INTO agenda_items "
-            "(agenda_id, position, title, description, section, recommended_motion, source_agenda_id) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id",
-            (
-                body.target_agenda_id,
-                next_pos,
-                item_title,
-                f"Proposed meeting minutes from {agenda['title']}{date_part} submitted for approval.",
-                section_name,
-                rec_motion,
-                agenda_id,
-            ),
-        ))
-        new_item_id = item_row["id"]
-        conn.execute(
-            "INSERT INTO agenda_documents "
-            "(agenda_item_id, position, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by) "
-            "VALUES (%s, 1, %s, %s, 'application/pdf', %s, %s, %s, %s)",
-            (new_item_id, doc_title, filename, len(pdf_bytes), digest, obj_key, db_user_id(user)),
-        )
+        new_item_id = insert_item(conn, {
+            "agenda_id": body.target_agenda_id,
+            "position": next_pos,
+            "title": item_title,
+            "description": f"Proposed meeting minutes from {agenda['title']}{date_part} submitted for approval.",
+            "section": section_name,
+            "recommended_motion": rec_motion,
+            "source_agenda_id": agenda_id,
+        })
+        meeting_queries.insert_minutes_document(conn, {
+            "agenda_item_id": new_item_id,
+            "position": 1,
+            "title": doc_title,
+            "filename": filename,
+            "content_type": "application/pdf",
+            "size_bytes": len(pdf_bytes),
+            "sha256": digest,
+            "object_key": obj_key,
+            "uploaded_by": db_user_id(user),
+        })
         require_ready_if_scheduled(conn, body.target_agenda_id, user, [new_item_id])
-        conn.execute("UPDATE agendas SET updated_at = now() WHERE id = %s", (body.target_agenda_id,))
+        touch_agenda(conn, body.target_agenda_id, mark_amended=False)
 
         record_audit(
             user["username"],

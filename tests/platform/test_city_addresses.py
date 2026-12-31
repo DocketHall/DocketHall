@@ -34,7 +34,7 @@ def test_a_file_name_with_unsafe_characters_is_refused(key):
 
 @pytest.mark.parametrize("domain", ["city.example.gov\x7f", "\ncity.example.gov", "city.example.gov\x1f"])
 def test_a_web_address_with_hidden_characters_is_refused(domain):
-    from app.tenancy import _validate_custom_domain
+    from app.tenancy.hosted_cities import _validate_custom_domain
     from app.refusals import Refusal
 
     with pytest.raises(Refusal) as refused:
@@ -113,7 +113,7 @@ def test_the_default_city_is_found_by_name_and_a_suspended_city_is_not(api_clien
 
 
 def test_a_web_address_may_be_as_long_as_the_internet_allows():
-    from app.tenancy import _validate_custom_domain
+    from app.tenancy.hosted_cities import _validate_custom_domain
 
     longest = ".".join(["a" * 63] * 3 + ["b" * 61])
     assert len(longest) == 253 and _validate_custom_domain(longest) == longest

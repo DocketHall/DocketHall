@@ -29,7 +29,6 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.concurrency import run_in_threadpool
-from psycopg import sql
 
 from ...other_sites import http_client
 from ...answers import PublicAnswer
@@ -43,12 +42,12 @@ from ...env import constant_time_equal, read_env_or_file
 from ...integrations.queries import saved_providers
 from ...payments.bill_fields import row_to_bill
 from ...payments.bill_pdfs import online_pay_base
-from ...payments.bill_queries import BILL_COLS as _BILL_COLS
 from ...pdf_accessibility.status import other_format_html
 from ...payments.bill_queries import claim_for_mailing, mark_mailed, mark_mailing_failed, record_mail_progress
 from ...payments.bill_status import OPEN_BILL_STATUSES
 from ...payments.mailing_addresses import split_city_line, unit_line
 from ...tenancy import is_multi_tenant
+from . import queries
 from .statement_pdfs import render_utility_statement_pdf
 from .common import require_utilities_staff
 from ...db.rows import Conn
@@ -77,11 +76,7 @@ def _resolve_bill_mailing_address(conn: Conn, bill: dict) -> tuple[dict | None, 
     if bill.get("payment_status") not in OPEN_BILL_STATUSES:
         return None, "settled"
     meta = bill.get("statement_meta") or {}
-    acct_row = conn.execute(
-        "SELECT mailing_address_line1, mailing_address_line2, mailing_city, mailing_state, mailing_zip, paperless_only "
-        "FROM utility_accounts WHERE id = (SELECT utility_account_id FROM municipal_bills WHERE id = %s)",
-        (bill["id"],),
-    ).fetchone()
+    acct_row = queries.mailing_address_for_bill(conn, bill["id"])
     paperless = bool(meta.get("paperless_only")) or bool(acct_row and acct_row["paperless_only"])
     if paperless:
         return None, "paperless"
@@ -248,14 +243,7 @@ def mail_utility_batch(
             raise Refusal(
                 "Print & Mail integration is not enabled. An administrator can set it up under Email & Integrations.",
             )
-        rows = conn.execute(
-            sql.SQL(
-                "SELECT {} FROM municipal_bills "
-                "WHERE bill_type = 'utility' AND id IN (SELECT bill_id FROM utility_statements WHERE batch_id = %s) "
-                "ORDER BY id ASC"
-            ).format(sql.SQL(_BILL_COLS)),
-            (batch_id.strip(),),
-        ).fetchall()
+        rows = queries.every_statement_in_batch(conn, batch_id.strip())
         if not rows:
             raise NotFound("No utility statements found for this batch")
         bills = [row_to_bill(r, include_private=True) for r in rows]

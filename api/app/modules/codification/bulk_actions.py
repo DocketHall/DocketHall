@@ -18,7 +18,6 @@ import logging
 from typing import cast
 
 from fastapi import APIRouter, Depends
-from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
 from ...refusals import Refusal
@@ -28,6 +27,7 @@ from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
 from ...db import pool
 from ...db.rows import Conn, Row
+from . import bulk_queries
 from .queries import insert_publishing_revisions
 from .bulk_workers import _reextract_single_section, _split_or_reformat_row
 from .pictures import collect_section_image_keys
@@ -73,11 +73,7 @@ def _set_published(conn: Conn, action: str, raw_ids: list[int], target_ids: list
         note_visible(conn, with_all_below(conn, target_ids))
     # The history of each section that changes says when, and by whom.
     insert_publishing_revisions(conn, target_ids, publish=pub_val, by=user["username"])
-    res = conn.execute(
-        "UPDATE code_sections SET is_published = %s, updated_at = now() WHERE id = ANY(%s)",
-        (pub_val, target_ids),
-    )
-    affected = res.rowcount or 0
+    affected = bulk_queries.set_published(conn, target_ids, pub_val)
     if pub_val:
         shown = publicly_visible_ids(conn, family) - visible_before
         # The change is made first, so that it can be counted. The question takes it back.
@@ -99,21 +95,13 @@ def _set_published(conn: Conn, action: str, raw_ids: list[int], target_ids: list
 
 def _delete_sections(conn: Conn, raw_ids: list[int], user: dict) -> tuple[int, list[str]]:
     """Returns how many chosen sections were deleted, and the stored files to remove."""
-    del_rows = conn.execute(
-        "WITH RECURSIVE sub AS ("
-        "  SELECT id, object_key FROM code_sections WHERE id = ANY(%s) "
-        "  UNION "
-        "  SELECT cs.id, cs.object_key FROM code_sections cs JOIN sub ON cs.parent_id = sub.id"
-        ") SELECT id, object_key FROM sub",
-        (raw_ids,),
-    ).fetchall()
+    del_rows = bulk_queries.sections_and_descendants(conn, raw_ids)
     deleted_section_ids = [r["id"] for r in del_rows]
     obj_keys_to_remove = [r["object_key"] for r in del_rows if r["object_key"]]
     if deleted_section_ids:
         obj_keys_to_remove.extend(collect_section_image_keys(deleted_section_ids))
     # Deleting selected top/chosen IDs cascades to their descendants
-    res = conn.execute("DELETE FROM code_sections WHERE id = ANY(%s)", (raw_ids,))
-    deleted_count = res.rowcount or 0
+    deleted_count = bulk_queries.delete_sections(conn, raw_ids)
     record_audit(
         user["username"],
         "codification.bulk_delete",
@@ -130,20 +118,13 @@ def _move_subtree(conn: Conn, root: Row, subtree_ids: list[int], target_chapter_
     sid, old_pid = root["id"], root["parent_id"]
     with conn.transaction():
         if old_pid is not None:
-            conn.execute("UPDATE code_sections SET parent_id = NULL WHERE id = %s", (sid,))
-        res = conn.execute(
-            "UPDATE code_sections SET chapter_id = %s, updated_at = now() WHERE id = ANY(%s)",
-            (target_chapter_id, subtree_ids),
-        )
-    return res.rowcount or 0
+            bulk_queries.take_out_of_parent(conn, sid)
+        return bulk_queries.move_sections(conn, subtree_ids, target_chapter_id)
 
 
 def _move_to_chapter(conn: Conn, action: str, target_chapter_id: int, raw_ids: list[int], user: dict) -> dict:
     sel_set = set(raw_ids)
-    sel_rows = conn.execute(
-        "SELECT id, chapter_id, parent_id, section_number FROM code_sections WHERE id = ANY(%s) ORDER BY sort_order ASC, id ASC",
-        (raw_ids,),
-    ).fetchall()
+    sel_rows = bulk_queries.places_of_sections(conn, raw_ids)
     # Process roots of the selected subset (nodes whose parent isn't also selected)
     roots = [r for r in sel_rows if r["parent_id"] not in sel_set]
     affected = 0
@@ -170,15 +151,6 @@ def _move_to_chapter(conn: Conn, action: str, target_chapter_id: int, raw_ids: l
         conn=conn,
     )
     return _outcome(action, affected, skipped, failed)
-
-
-def _section_rows(conn: Conn, target_ids: list[int]) -> list[Row]:
-    return conn.execute(
-        "SELECT id, chapter_id, section_number, article, body, ordinance_ref, effective_date, source_pdf_url, object_key, "
-        "       (SELECT COUNT(*) FROM code_sections c WHERE c.parent_id = code_sections.id) AS child_count "
-        "FROM code_sections WHERE id = ANY(%s) ORDER BY sort_order ASC, id ASC",
-        (target_ids,),
-    ).fetchall()
 
 
 def _has_pdf(row: Row) -> bool:
@@ -270,12 +242,12 @@ def _rewrite_sections(
 
 def _refuse_impossible(conn: Conn, action: str, target_ids: list[int], target_chapter_id: int | None) -> None:
     """Refuse the whole request before anybody is asked about it."""
-    if action == "reextract" and sum(1 for r in _section_rows(conn, target_ids) if _has_pdf(r)) > MAX_BULK_REEXTRACT_SECTIONS:
+    if action == "reextract" and sum(1 for r in bulk_queries.sections_to_rewrite(conn, target_ids) if _has_pdf(r)) > MAX_BULK_REEXTRACT_SECTIONS:
         raise ValueError(f"Bulk reextract is limited to at most {MAX_BULK_REEXTRACT_SECTIONS} PDF sections per request")
     if action == "move_chapter":
         if target_chapter_id is None:
             raise ValueError("target_chapter_id is required for move_chapter")
-        if not conn.execute("SELECT id FROM code_chapters WHERE id = %s", (target_chapter_id,)).fetchone():
+        if not bulk_queries.chapter_exists(conn, target_chapter_id):
             raise ValueError("Target chapter not found")
 
 
@@ -301,7 +273,7 @@ def _bulk_section_action_worker(body: BulkSectionActionIn, user: dict) -> dict:
         if action == "delete":
             deleted_count, obj_keys_to_remove = _delete_sections(conn, raw_ids, user)
         else:
-            rows = _section_rows(conn, target_ids)
+            rows = bulk_queries.sections_to_rewrite(conn, target_ids)
 
     if action == "delete":
         if obj_keys_to_remove:
@@ -311,7 +283,7 @@ def _bulk_section_action_worker(body: BulkSectionActionIn, user: dict) -> dict:
 
 
 @router.post("/sections/bulk-action", response_model=BulkSectionResultOut, response_model_exclude_unset=True)
-async def bulk_section_action(
+def bulk_section_action(
     body: BulkSectionActionIn,
     user: dict = Depends(require_permission("codification.manage")),
 ):
@@ -321,6 +293,6 @@ async def bulk_section_action(
         raise Refusal(f"Unsupported bulk action: {body.action}")
     require_not_demo_mode("Bulk code section modification")
     try:
-        return await run_in_threadpool(_bulk_section_action_worker, body, user)
+        return _bulk_section_action_worker(body, user)
     except ValueError as exc:
         raise Refusal(str(exc)) from exc

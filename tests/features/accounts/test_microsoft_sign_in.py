@@ -151,7 +151,7 @@ def test_o365_sso_config_and_full_oidc_callback_flow(admin_client, anon_client, 
         },
     )
     monkeypatch.setattr(sso, "exchange_o365_code", lambda *args, **kwargs: {"id_token": id_token})
-    monkeypatch.setattr(sso_oidc, "_fetch_o365_jwks", lambda _tid: jwks)
+    monkeypatch.setattr(sso_oidc, "_fetch_o365_jwks", lambda _tid, **_: jwks)
 
     # 4. Callback creates/binds user and sets session cookie
     cb = anon_client.get(f"/api/auth/o365/callback?code=authcode123&state={state}", follow_redirects=False)

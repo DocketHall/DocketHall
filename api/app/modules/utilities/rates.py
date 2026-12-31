@@ -18,7 +18,6 @@
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends
-from psycopg import sql
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field, field_validator
 
@@ -27,8 +26,8 @@ from ...values.bounded_types import ListedPhone, RequiredText
 from ...audit import record_audit
 from ...db import pool
 from ...values.money import format_cents, percent_of, read_signed_cents, to_cents
-from ...saving.writes import NOW, update_row
-from .common import OUTSIDE, _SETTINGS_COLS, to_decimal, require_utilities_staff, row_to_settings
+from . import queries
+from .common import OUTSIDE, to_decimal, require_utilities_staff, row_to_settings
 from .staff_answers import UtilityCalculationOut, UtilitySettingsOut
 
 
@@ -335,8 +334,7 @@ _AMOUNTS = {"late_fee_flat", "tax_cert_min_balance", "tax_cert_admin_fee", "wate
 @settings_router.get("/settings", response_model=UtilitySettingsOut, response_model_exclude_unset=True)
 def get_utility_settings(_: dict = Depends(require_utilities_staff)):
     with pool.connection() as conn:
-        conn.execute("INSERT INTO utility_billing_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
-        r = conn.execute(sql.SQL("SELECT {} FROM utility_billing_settings WHERE id = 1").format(sql.SQL(_SETTINGS_COLS))).fetchone()
+        r = queries.billing_settings(conn)
     return row_to_settings(r)
 
 
@@ -360,8 +358,7 @@ def update_utility_settings(body: UtilitySettingsIn, user: dict = Depends(requir
             value = value.strip()
         updates[field] = value
     with pool.connection() as conn:
-        conn.execute("INSERT INTO utility_billing_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
-        r = update_row(conn, "utility_billing_settings", {**updates, "updated_at": NOW}, {"id": 1}, _SETTINGS_COLS, logged=("utility_settings", 1), shown=row_to_settings)
+        r = queries.update_billing_settings(conn, updates)
         record_audit(user["username"], "utilities.update_settings", "utility_settings", "1", "Updated utility rates & billing settings", conn=conn)
     return row_to_settings(r)
 
@@ -379,8 +376,7 @@ class CalculatePreviewIn(BaseModel):
 def preview_utility_calculation(body: CalculatePreviewIn, _: dict = Depends(require_utilities_staff)):
     # audit-exempt: read-only utility charge calculation preview
     with pool.connection() as conn:
-        conn.execute("INSERT INTO utility_billing_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
-        r = conn.execute(sql.SQL("SELECT {} FROM utility_billing_settings WHERE id = 1").format(sql.SQL(_SETTINGS_COLS))).fetchone()
+        r = queries.billing_settings(conn)
     settings = row_to_settings(r)
     try:
         calculated = calculate_utility_charges(

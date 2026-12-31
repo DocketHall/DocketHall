@@ -17,7 +17,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import io
 import unittest
 import uuid
@@ -77,10 +76,7 @@ def _notice(admin_client, **extra):
 class _FakeUpload:
     def __init__(self, filename: str, data: bytes):
         self.filename = filename
-        self._buf = io.BytesIO(data)
-
-    async def read(self, n: int = -1) -> bytes:
-        return self._buf.read(n)
+        self.file = io.BytesIO(data)
 
 class _FakeResult:
     def __init__(self, rows=None):
@@ -446,7 +442,6 @@ class RecordsAndNoticesTests(unittest.TestCase):
             self.assertEqual(ctx.exception.status_code, 400, f"Expected 400 for {bad_name}")
 
     def test_upload_record_file_cleans_up_storage_when_db_insert_fails(self):
-        import asyncio
 
         fake_storage = MagicMock()
         fake_conn = MagicMock()
@@ -459,10 +454,7 @@ class RecordsAndNoticesTests(unittest.TestCase):
         fake_file = MagicMock()
         fake_file.filename = "doc.pdf"
 
-        async def _fake_read(n=-1):
-            return b"%PDF-1.4\n%%EOF"
-
-        fake_file.read = _fake_read
+        fake_file.file = io.BytesIO(b"%PDF-1.4\n%%EOF")
 
         with (
             patch.object(document_routes, "require_not_demo_mode"),
@@ -474,7 +466,7 @@ class RecordsAndNoticesTests(unittest.TestCase):
             patch("app.pdf_accessibility.companions.enforce_pdf_upload_policy"),
         ):
             with self.assertRaises(RuntimeError):
-                asyncio.run(document_routes.upload_record_file(1, fake_file, title="", user={"username": "staff"}))
+                document_routes.upload_record_file(1, fake_file, title="", user={"username": "staff"})
             self.assertEqual(fake_storage.remove_object.call_count, 1)
 
     def test_upload_record_file_cleans_up_when_parent_deleted_before_for_share(self):
@@ -506,13 +498,11 @@ class RecordsAndNoticesTests(unittest.TestCase):
             "app.pdf_accessibility.companions.enforce_pdf_upload_policy"
         ):
             with self.assertRaises(Refusal) as ctx:
-                asyncio.run(
-                    document_routes.upload_record_file(
-                        doc_id=11,
-                        file=_FakeUpload("doc.pdf", small_pdf()),
-                        title="Doc",
-                        user={"username": "admin"},
-                    )
+                document_routes.upload_record_file(
+                    doc_id=11,
+                    file=_FakeUpload("doc.pdf", small_pdf()),
+                    title="Doc",
+                    user={"username": "admin"},
                 )
         self.assertEqual(ctx.exception.status_code, 404)
         self.assertEqual(len(removed), 1)

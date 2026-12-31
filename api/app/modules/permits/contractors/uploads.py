@@ -20,7 +20,6 @@ import re
 import uuid
 
 from fastapi import UploadFile
-from fastapi.concurrency import run_in_threadpool
 from psycopg import sql
 
 from ....audit import record_audit
@@ -72,7 +71,7 @@ def _contractor_after_upload(conn: Conn, contractor_id: int, *, set_pending_stat
     ).fetchone()
 
 
-async def store_contractor_document(
+def store_contractor_document(
     contractor_id: int,
     file: UploadFile,
     doc_category: str,
@@ -84,10 +83,10 @@ async def store_contractor_document(
     reject_suspended: bool = False,
 ) -> dict:
     require_not_demo_mode("Uploading contractor documents")
-    data = await read_upload(file, CONTRACTOR_INSURANCE)
+    data = read_upload(file, CONTRACTOR_INSURANCE)
     orig_name = os.path.basename(file.filename or "coi.pdf")
     safe_name = _SAFE_FILENAME_RE.sub("_", orig_name) or "coi.pdf"
-    ctype = await run_in_threadpool(validate_document_upload, orig_name, data, kind=CONTRACTOR_INSURANCE)
+    ctype = validate_document_upload(orig_name, data, kind=CONTRACTOR_INSURANCE)
     obj_key = tenant_object_key(f"contractors/{contractor_id}/{uuid.uuid4().hex[:12]}_{safe_name}")
 
     def _persist() -> dict:
@@ -124,4 +123,4 @@ async def store_contractor_document(
             record_audit(user["username"], "permits.contractor_coi_upload", "contractor_licenses", str(contractor_id), f"Contractor #{contractor_id}: {orig_name} (v{next_round})", conn=conn)
         return c
 
-    return await run_in_threadpool(_persist)
+    return _persist()

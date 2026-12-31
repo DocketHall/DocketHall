@@ -16,7 +16,7 @@
 """The results of DocketHall's own accessibility tests, which a city can show in its accessibility statement.
 
 They ship with each release, so a city shows those of the version it runs. The file is written by
-``scripts/generate_a11y_evidence.py --publish``; never change it by hand. The PDFs that DocketHall makes have their
+``e2e/a11y/tools/generate_a11y_evidence.py --publish``; never change it by hand. The PDFs that DocketHall makes have their
 own file, written by the same script with ``--pdf-samples``.
 """
 from collections import Counter

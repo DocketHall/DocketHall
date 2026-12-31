@@ -16,6 +16,7 @@
 """When the jobs of the modules run: in which cities, in what order, and what happens when one fails."""
 
 from contextlib import nullcontext
+from datetime import date
 
 import pytest
 
@@ -25,7 +26,7 @@ PERMITS_DAILY = ["compliance_digest", "recurring_renewals"]
 SPOTS_DAILY = ["abandoned_attachments"]
 MODULES_DAILY = [*PERMITS_DAILY, *SPOTS_DAILY]
 EVERY_MINUTE = ["scheduled_agendas", "scheduled_notices", "scheduled_blog_posts", "waiting_form_answers"]
-SHARED_BEFORE = ["sla_escalation_digest", "late_fees_and_delinquency"]
+SHARED_BEFORE = ["expired_sessions", "sla_escalation_digest", "late_fees_and_delinquency"]
 SHARED_AFTER = ["scheduled_offsite_backup", "retention_policies"]
 # What each daily run is recorded as.
 LABELS = [*SHARED_BEFORE, *(f"permits.{name}" for name in PERMITS_DAILY), *(f"spots.{name}" for name in SPOTS_DAILY), *SHARED_AFTER]
@@ -45,7 +46,7 @@ class Jobs:
                 raise RuntimeError("broken")
         return job
 
-    def claim(self, label):
+    def claim(self, label, _today):
         new = label not in self.claimed
         if new:
             self.claimed.append(label)
@@ -78,6 +79,10 @@ def jobs(monkeypatch):
     monkeypatch.setattr(background, "advisory_lock", lambda _lock: nullcontext(True))
     monkeypatch.setattr(background.job_runs, "claim_daily_run", jobs.claim)
     monkeypatch.setattr(background.job_runs, "record_failure", lambda label, _error: jobs.failed.append(label))
+    monkeypatch.setattr(background.job_runs, "record_success", lambda _label: None)
+    monkeypatch.setattr(background, "_forget_expired_sessions", jobs.named("expired_sessions"))
+    monkeypatch.setattr(background, "city_today", lambda: date(2027, 3, 1))
+    monkeypatch.setattr(background.platform_support, "forget_expired_tokens", lambda: None)
     monkeypatch.setattr(registry, "get_enabled_module_ids", jobs.modules_on)
     return jobs
 

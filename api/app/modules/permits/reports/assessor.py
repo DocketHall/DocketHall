@@ -19,7 +19,6 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import Response
-from psycopg import sql
 
 from ....auth.sessions import require_permission
 from ....values.civic_time import city_timezone
@@ -29,6 +28,7 @@ from ....db import pool
 from ....values.money import format_cents, format_dollars
 from ....pdf.file_names import named_for_title
 from ....db.rows import Conn
+from . import queries
 from .common import BAD_DATE, fmt_mdy, get_city_title
 from .pdf import render_landscape_table_pdf
 from ....text.words import counted
@@ -52,36 +52,7 @@ def _build_assessor_rows(
     status: str,
 ) -> tuple[list[dict], bool]:
     tz = city_timezone(conn)
-    column = {"closed": "closed_at", "filed": "created_at"}.get(date_field, "issued_at")
-    col_sql = sql.SQL("(p.{} AT TIME ZONE {})::date").format(sql.Identifier(column), sql.Literal(tz.key))
-    clauses: list[sql.Composable] = []
-    params: list = []
-    if status in ("issued", "closed"):
-        clauses.append(sql.SQL("p.status = %s"))
-        params.append(status)
-    elif status == "all_statuses":
-        clauses.append(sql.SQL("p.status <> 'draft'"))
-    else:
-        clauses.append(sql.SQL("p.status IN ('issued', 'closed')"))
-    if start_date is not None:
-        clauses.append(sql.SQL("{} >= %s").format(col_sql))
-        params.append(start_date)
-    if end_date is not None:
-        clauses.append(sql.SQL("{} <= %s").format(col_sql))
-        params.append(end_date)
-    where_sql = sql.SQL(" AND ").join(clauses)
-    rows = conn.execute(
-        sql.SQL(
-            "SELECT p.permit_number, p.parcel_id, p.property_address, p.owner_name, "
-            "       p.permit_type_name, p.permit_use_name, p.project_description, "
-            "       p.estimated_value_cents, p.created_at, p.issued_at, p.closed_at, "
-            "       p.assessment_final_date, p.status "
-            "FROM permits p WHERE {} "
-            "ORDER BY COALESCE(p.issued_at, p.created_at) DESC, p.id DESC "
-            "LIMIT %s"
-        ).format(where_sql),
-        [*params, MOST_ROWS + 1],
-    ).fetchall()
+    rows = queries.permits_for_assessor(conn, tz, date_field, start_date, end_date, status, limit=MOST_ROWS + 1)
     rows, cut = rows_that_fit(rows)
     return [
         {

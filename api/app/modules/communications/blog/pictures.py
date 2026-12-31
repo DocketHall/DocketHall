@@ -25,7 +25,6 @@ from typing import NamedTuple
 import uuid
 
 from fastapi import UploadFile
-from fastapi.concurrency import run_in_threadpool
 
 from ....refusals import NotFound
 from ....saving.ask_first import ask_to_delete, ask_to_replace
@@ -49,10 +48,10 @@ class Picture(NamedTuple):
     data: bytes
 
 
-async def read_picture(file: UploadFile, prefix: str) -> Picture:
+def read_picture(file: UploadFile, prefix: str) -> Picture:
     """An uploaded picture without its metadata, and where to store it."""
-    raw = await read_upload(file, WEB_PICTURE)
-    ext, media_type, data = await run_in_threadpool(clean_picture, raw)
+    raw = read_upload(file, WEB_PICTURE)
+    ext, media_type, data = clean_picture(raw)
     filename = _SAFE_FILE_RE.sub("_", os.path.basename(file.filename or f"image.{ext}")) or f"image.{ext}"
     return Picture(tenant_object_key(f"{prefix}/{uuid.uuid4().hex[:12]}-{filename}"), filename, media_type, data)
 

@@ -26,9 +26,10 @@ from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...db import pool
 from ...registry import require_public_card_enabled
+from . import caption_queries
 from .finality import is_council_finalized
 from .helpers import load_agenda, get_staff_user
-from ...storage import CAPTIONS, read_upload_now
+from ...storage import CAPTIONS, read_upload
 from .staff_answers import AgendaDetailOut
 
 router = APIRouter()
@@ -38,7 +39,7 @@ router = APIRouter()
 
 def _captions_name(conn: Conn, agenda_id: int) -> str:
     """The caption file the recording has now, or ""."""
-    row = conn.execute("SELECT media_captions_name FROM agendas WHERE id = %s FOR UPDATE", (agenda_id,)).fetchone()
+    row = caption_queries.lock_captions_name(conn, agenda_id)
     return row["media_captions_name"] if row else ""
 
 
@@ -52,7 +53,7 @@ def ask_to_drop_captions(name: str) -> None:
 def upload_media_captions(agenda_id: int, file: UploadFile = File(...), user: dict = Depends(get_staff_user)):
     """Attach a WebVTT caption file to the meeting recording."""
     require_not_demo_mode("Uploading caption files")
-    raw = read_upload_now(file, CAPTIONS)
+    raw = read_upload(file, CAPTIONS)
     try:
         text = raw.decode("utf-8-sig")
     except UnicodeDecodeError:
@@ -62,14 +63,7 @@ def upload_media_captions(agenda_id: int, file: UploadFile = File(...), user: di
     name = os.path.basename(file.filename or "captions.vtt")[:200]
     with pool.connection() as conn, conn.transaction():
         ask_to_replace(_captions_name(conn, agenda_id), name)
-        # On an unpublished agenda the new file still has to be checked.
-        row = conn.execute(
-            "UPDATE agendas SET media_captions_vtt = %s, media_captions_name = %s, "
-            "media_captions_confirmed = media_captions_confirmed AND finalized_at IS NOT NULL, updated_at = now() "
-            "WHERE id = %s AND media_url <> '' RETURNING id",
-            (text, name, agenda_id),
-        ).fetchone()
-        if not row:
+        if not caption_queries.save_captions(conn, agenda_id, text, name):
             raise Refusal("Save the meeting media URL before uploading captions")
         loaded = load_agenda(conn, agenda_id)
         record_audit(user["username"], "agenda.captions_uploaded", "agendas", str(agenda_id), f"Uploaded captions {name}", conn=conn)
@@ -81,13 +75,7 @@ def delete_media_captions(agenda_id: int, user: dict = Depends(get_staff_user)):
     require_not_demo_mode("Removing caption files")
     with pool.connection() as conn, conn.transaction():
         ask_to_drop_captions(_captions_name(conn, agenda_id))
-        row = conn.execute(
-            "UPDATE agendas SET media_captions_vtt = '', media_captions_name = '', "
-            "media_captions_confirmed = media_captions_confirmed AND finalized_at IS NOT NULL, updated_at = now() "
-            "WHERE id = %s RETURNING id",
-            (agenda_id,),
-        ).fetchone()
-        if not row:
+        if not caption_queries.remove_captions(conn, agenda_id):
             raise NotFound("Agenda not found")
         loaded = load_agenda(conn, agenda_id)
         record_audit(user["username"], "agenda.captions_removed", "agendas", str(agenda_id), "Removed caption file", conn=conn)
@@ -99,9 +87,7 @@ def get_public_media_captions(agenda_id: int):
     with pool.connection() as conn:
         row = None
         if is_council_finalized(conn, agenda_id):
-            row = conn.execute(
-                "SELECT media_captions_vtt FROM agendas WHERE id = %s AND media_captions_confirmed", (agenda_id,)
-            ).fetchone()
+            row = caption_queries.confirmed_captions(conn, agenda_id)
     if not row or not row["media_captions_vtt"]:
         raise NotFound("Captions not found")
     return Response(content=row["media_captions_vtt"], media_type="text/vtt; charset=utf-8", headers={"Cache-Control": "public, max-age=60"})

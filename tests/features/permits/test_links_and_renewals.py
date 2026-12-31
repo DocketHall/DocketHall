@@ -138,7 +138,7 @@ class LinksAndRenewalsTests(unittest.TestCase):
                     res.fetchone.return_value = t_row
                 elif "FROM permit_uses" in s:
                     res.fetchone.return_value = u_row
-                elif "INSERT INTO permits" in s:
+                elif "INSERT INTO" in s and "Identifier('permits')" in s:  # built by insert_row
                     res.fetchone.return_value = row(id=42)
                 return res
 

@@ -15,7 +15,6 @@
 
 """Reminder email to contractors and to the agents of compliance programs."""
 from fastapi import APIRouter, Depends
-from psycopg import sql
 
 from ....saving.ask_first import ask_first
 from ....audit import record_event
@@ -25,10 +24,10 @@ from ....db import pool
 from ....messages.mail import send_direct_email
 from ....messages import mail
 from ..compliance.rows import row_to_comp_program
-from ..contractors.licenses import _CONTRACTOR_COLS, row_to_contractor
+from ..contractors.licenses import row_to_contractor
 from ..licensing_staff import require_licensing_staff
 from ..notices import refuse_repeat
-from ..queries import _COMP_COLS
+from . import queries
 from ....values.dates import in_words
 from ....text.words import counted
 from ..staff_answers import RemindersSentOut
@@ -43,9 +42,7 @@ def _contractors_to_remind() -> list[dict]:
     So is a revoked one: sending documents would not restore it.
     """
     with pool.connection() as conn:
-        rows = conn.execute(
-            sql.SQL("SELECT {} FROM contractor_licenses WHERE status NOT IN ('pending', 'revoked')").format(sql.SQL(_CONTRACTOR_COLS))
-        ).fetchall()
+        rows = queries.reviewed_contractors(conn)
         today = city_today(conn)
     return [c for c in (row_to_contractor(r, today) for r in rows) if not c["compliant"] or c["expiring_soon"]]
 
@@ -53,11 +50,7 @@ def _contractors_to_remind() -> list[dict]:
 def _programs_to_remind() -> list[dict]:
     """Programs with an inspection, or a reinspection after a failed one, that is overdue or due within 30 days."""
     with pool.connection() as conn:
-        rows = conn.execute(
-            sql.SQL("SELECT {} FROM recurring_compliance_programs WHERE status IN ('active', 'non_compliant')").format(
-                sql.SQL(_COMP_COLS)
-            )
-        ).fetchall()
+        rows = queries.programs_to_inspect(conn)
         today = city_today(conn)
     return [
         p for p in (row_to_comp_program(r, today) for r in rows)

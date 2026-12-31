@@ -35,7 +35,8 @@ from ...db import pool
 from ...values.field_errors import field_error
 from ...messages.mail import send_direct_email, send_notification_email
 from ...answers.paging import Limit, Offset, cut_page
-from ...db.rows import Conn, returned_row
+from ...db.rows import Conn
+from . import submission_queries
 from .helpers import get_council_or_staff_user
 from .member_names import account_name
 from .queries import insert_submission, own_submissions, submissions_to_review, update_submission
@@ -100,14 +101,7 @@ def list_council_submissions(
         sub_ids = [r["id"] for r in rows]
         docs_by_sub: dict[int, list[dict]] = {sid: [] for sid in sub_ids}
         if sub_ids:
-            doc_rows = conn.execute(
-                "SELECT id, submission_id, title, filename, size_bytes, approval_status, review_note, "
-                "       uploaded_username, created_at "
-                "FROM council_submission_documents "
-                "WHERE submission_id = ANY(%s) ORDER BY id ASC",
-                (sub_ids,),
-            ).fetchall()
-            for dr in doc_rows:
+            for dr in submission_queries.documents_of_submissions(conn, sub_ids):
                 docs_by_sub[dr["submission_id"]].append({
                     "id": dr["id"],
                     "title": dr["title"],
@@ -166,11 +160,7 @@ def create_council_submission(
     """Submit a pending agenda item from a council member."""
     title = body.title.strip()
     with pool.connection() as conn, conn.transaction():
-        pending_cnt = returned_row(conn.execute(
-            "SELECT COUNT(*) FROM council_submissions WHERE submitted_by = %s AND status = 'pending'",
-            (user["id"],),
-        ))[0]
-        if int(pending_cnt or 0) >= _MAX_PENDING_SUBMISSIONS_PER_USER:
+        if submission_queries.count_pending_submissions(conn, user["id"]) >= _MAX_PENDING_SUBMISSIONS_PER_USER:
             raise TooMany("Pending council submission limit reached")
         if body.target_agenda_id is not None:
             require_target_agenda_available(conn, body.target_agenda_id)
@@ -190,8 +180,7 @@ def create_council_submission(
         }, "id, created_at")
         proposer_email = (user.get("email") or "").strip()
         if not proposer_email and user.get("id"):
-            erow = conn.execute("SELECT email FROM users WHERE id = %s", (user["id"],)).fetchone()
-            proposer_email = (erow["email"] or "").strip() if erow else ""
+            proposer_email = submission_queries.account_email(conn, user["id"]).strip()
         send_notification_email(
             "agendas_council_submission",
             f"New Council Submission: {title}",
@@ -234,12 +223,7 @@ def update_council_submission(
     """Edit a pending council submission before it is accepted onto an agenda. Omitted fields are kept."""
     sent = body.model_fields_set if body.title is not None else body.model_fields_set - {"title"}
     with pool.connection() as conn, conn.transaction():
-        sub = conn.execute(
-            "SELECT submitted_by, status, title, description, section, recommended_motion, fiscal_impact, "
-            "       target_agenda_id, target_date, target_note "
-            "FROM council_submissions WHERE id = %s FOR UPDATE",
-            (sub_id,),
-        ).fetchone()
+        sub = submission_queries.lock_submission_to_edit(conn, sub_id)
         if not sub:
             raise NotFound("Submission not found")
         if not has_permission(user, "agendas.manage") and sub["submitted_by"] != user["id"]:
@@ -274,25 +258,16 @@ def delete_council_submission(sub_id: int, user: dict = Depends(get_council_or_s
     """Delete a pending council submission and its object storage attachments."""
     require_not_demo_mode("Deleting council submissions")
     with pool.connection() as conn, conn.transaction():
-        sub = conn.execute(
-            "SELECT submitted_by, status, title FROM council_submissions WHERE id = %s FOR UPDATE",
-            (sub_id,),
-        ).fetchone()
+        sub = submission_queries.lock_submission_to_remove(conn, sub_id)
         if not sub:
             raise NotFound("Submission not found")
         if not has_permission(user, "agendas.manage") and sub["submitted_by"] != user["id"]:
             raise NotAllowed("You may only delete your own submissions")
         if sub["status"] != "pending":
             raise Refusal("Only pending submissions can be deleted")
-        keys = [
-            r["object_key"]
-            for r in conn.execute(
-                "SELECT object_key FROM council_submission_documents WHERE submission_id = %s",
-                (sub_id,),
-            ).fetchall()
-        ]
+        keys = submission_queries.submission_file_keys(conn, sub_id)
         ask_to_delete(f"the proposal “{sub['title']}”", because=[goes_too((len(keys), "file"))])
-        conn.execute("DELETE FROM council_submissions WHERE id = %s", (sub_id,))
+        submission_queries.delete_submission(conn, sub_id)
         record_audit(
             user["username"],
             "council_submission.deleted",

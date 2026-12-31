@@ -15,7 +15,6 @@
 
 """Staff work on a contractor's documents and Certificate of Insurance."""
 from fastapi import APIRouter, Depends, File, Form, Response, UploadFile
-from psycopg import sql
 
 from ....refusals import NotFound
 from ....registry.file_use import remove_unused_files
@@ -26,10 +25,11 @@ from ....auth.roles import has_permission
 from ....auth.sessions import require_permission
 from ....values.civic_time import city_today
 from ....db import pool
+from . import queries
 from .changes import NO_COI, save_contractor, sync_contractor_active_coi
 from .uploads import store_contractor_document
 from ..documents.file_downloads import send_private_file
-from .licenses import _CONTRACTOR_COLS, attach_contractor_documents, row_to_contractor
+from .licenses import attach_contractor_documents, row_to_contractor
 from ..licensing_staff import require_licensing_staff
 from ..staff_answers import ContractorOut
 
@@ -39,7 +39,7 @@ router = APIRouter()
     "/contractors/{contractor_id}/coi", status_code=201,
     response_model=ContractorOut, response_model_exclude_unset=True,
 )
-async def upload_contractor_coi(
+def upload_contractor_coi(
     contractor_id: int,
     file: UploadFile = File(...),
     supersede_existing: bool = Form(True),
@@ -47,14 +47,14 @@ async def upload_contractor_coi(
 ):
     require_not_demo_mode("Uploading contractor COI")
     # audit-exempt: store_contractor_document calls record_audit()
-    return await store_contractor_document(contractor_id, file, "Certificate of Insurance", supersede_existing, user)
+    return store_contractor_document(contractor_id, file, "Certificate of Insurance", supersede_existing, user)
 
 
 @router.post(
     "/contractors/{contractor_id}/documents", status_code=201,
     response_model=ContractorOut, response_model_exclude_unset=True,
 )
-async def upload_contractor_document(
+def upload_contractor_document(
     contractor_id: int,
     file: UploadFile = File(...),
     doc_category: str = Form("Certificate of Insurance", max_length=120),
@@ -63,7 +63,7 @@ async def upload_contractor_document(
 ):
     require_not_demo_mode("Uploading contractor documents")
     # audit-exempt: store_contractor_document calls record_audit()
-    return await store_contractor_document(
+    return store_contractor_document(
         contractor_id, file, doc_category.strip() or "Certificate of Insurance", supersede_existing, user
     )
 
@@ -75,10 +75,7 @@ def download_contractor_document(
     _: dict = Depends(require_licensing_staff),
 ):
     with pool.connection() as conn:
-        row = conn.execute(
-            "SELECT filename, content_type, object_key FROM contractor_documents WHERE id = %s AND contractor_id = %s",
-            (doc_id, contractor_id),
-        ).fetchone()
+        row = queries.document_to_download(conn, contractor_id, doc_id)
     if not row or not row["object_key"]:
         raise NotFound("Contractor document not found")
     return send_private_file(
@@ -96,21 +93,13 @@ def toggle_contractor_document_superseded(
     user: dict = Depends(require_licensing_staff),
 ):
     with pool.connection() as conn, conn.transaction():
-        if not conn.execute("SELECT id FROM contractor_licenses WHERE id = %s FOR UPDATE", (contractor_id,)).fetchone():
+        if not queries.lock_contractor(conn, contractor_id):
             raise NotFound("Contractor license not found")
-        row = conn.execute(
-            "UPDATE contractor_documents SET is_superseded = NOT is_superseded "
-            "WHERE id = %s AND contractor_id = %s RETURNING id, filename, is_superseded",
-            (doc_id, contractor_id),
-        ).fetchone()
+        row = queries.toggle_superseded(conn, contractor_id, doc_id)
         if not row:
             raise NotFound("Contractor document not found")
         sync_contractor_active_coi(conn, contractor_id)
-        crow = conn.execute(
-            sql.SQL("SELECT {} FROM contractor_licenses WHERE id = %s").format(sql.SQL(_CONTRACTOR_COLS)),
-            (contractor_id,),
-        ).fetchone()
-        c = row_to_contractor(crow, city_today(conn))
+        c = row_to_contractor(queries.contractor(conn, contractor_id), city_today(conn))
         attach_contractor_documents(conn, [c])
         record_audit(user["username"], "permits.contractor_coi_supersede", "contractor_licenses", str(contractor_id), f"Contractor #{contractor_id} {row['filename']} -> superseded={row['is_superseded']}", conn=conn)
     return c
@@ -127,21 +116,14 @@ def delete_contractor_document(
 ):
     require_not_demo_mode("Deleting contractor documents")
     with pool.connection() as conn, conn.transaction():
-        if not conn.execute("SELECT id FROM contractor_licenses WHERE id = %s FOR UPDATE", (contractor_id,)).fetchone():
+        if not queries.lock_contractor(conn, contractor_id):
             raise NotFound("Contractor license not found")
-        row = conn.execute(
-            "DELETE FROM contractor_documents WHERE id = %s AND contractor_id = %s RETURNING object_key, filename",
-            (doc_id, contractor_id),
-        ).fetchone()
+        row = queries.delete_document(conn, contractor_id, doc_id)
         if not row:
             raise NotFound("Contractor document not found")
         ask_to_delete(f"the file {row['filename']}")  # a no, or no answer yet, takes the delete back
         sync_contractor_active_coi(conn, contractor_id)
-        crow = conn.execute(
-            sql.SQL("SELECT {} FROM contractor_licenses WHERE id = %s").format(sql.SQL(_CONTRACTOR_COLS)),
-            (contractor_id,),
-        ).fetchone()
-        c = row_to_contractor(crow, city_today(conn))
+        c = row_to_contractor(queries.contractor(conn, contractor_id), city_today(conn))
         attach_contractor_documents(conn, [c])
         record_audit(user["username"], "permits.contractor_coi_delete", "contractor_licenses", str(contractor_id), f"Deleted {row['filename']} from contractor #{contractor_id}", conn=conn)
     remove_unused_files([row["object_key"]])
@@ -155,11 +137,7 @@ def download_contractor_coi(
 ):
     """The insurance certificate. Whoever reviews a permit may open that of its contractor, and licensing staff any."""
     with pool.connection() as conn:
-        row = conn.execute(
-            "SELECT coi_filename, coi_content_type, coi_object_key FROM contractor_licenses c WHERE id = %s "
-            "AND (%s OR EXISTS (SELECT 1 FROM permits p WHERE p.contractor_id = c.id))",
-            (contractor_id, has_permission(user, "licensing.manage")),
-        ).fetchone()
+        row = queries.insurance_to_download(conn, contractor_id, without_permit=has_permission(user, "licensing.manage"))
     if not row or not row["coi_object_key"]:
         raise NotFound("Certificate of Insurance not on file for this contractor")
     return send_private_file(
@@ -174,24 +152,14 @@ def delete_contractor_coi(
 ):
     require_not_demo_mode("Deleting contractor certificates of insurance")
     with pool.connection() as conn, conn.transaction():
-        cur = conn.execute(
-            "SELECT coi_object_key, business_name FROM contractor_licenses WHERE id = %s FOR UPDATE",
-            (contractor_id,),
-        ).fetchone()
+        cur = queries.lock_contractor_insurance(conn, contractor_id)
         if not cur:
             raise NotFound("Contractor license not found")
         old_key = cur["coi_object_key"] or ""
         if old_key:
             ask_to_delete(f"the insurance certificate of {cur['business_name']}")
-            conn.execute(
-                "DELETE FROM contractor_documents WHERE contractor_id = %s AND object_key = %s",
-                (contractor_id, old_key),
-            )
-        conn.execute(
-            "UPDATE contractor_documents SET is_superseded = TRUE "
-            "WHERE contractor_id = %s AND doc_category IN ('COI', 'Certificate of Insurance') AND is_superseded = FALSE",
-            (contractor_id,),
-        )
+            queries.delete_documents_of_file(conn, contractor_id, old_key)
+        queries.supersede_insurance(conn, contractor_id)
         row = save_contractor(conn, contractor_id, NO_COI)
         c = row_to_contractor(row, city_today(conn))
         attach_contractor_documents(conn, [c])

@@ -35,13 +35,12 @@ from ..auth.config import require_not_demo_mode
 from ..auth.session_queries import drop_verification_tokens, verification_waiting
 from ..auth.usernames import address_taken
 from ..sign_in import account_writes
-from ..auth.user_queries import drop_reset_tokens
+from ..auth.user_queries import address_of_active_user, drop_reset_tokens, lock_profile, save_profile
 from ..credentials.crypto import decrypt_secret
 from ..db import pool
 from ..registry.module_answers import answer_of
 from ..registry.module_parts import AccountItem, AccountPage
 from ..payments.my_bills import bills_for_email
-from ..db.rows import require_row, returned_row
 from ..payments.stripe_api import get_external_payment_url, key_rejected
 from ..registry import get_all_registered_modules, get_enabled_module_ids, get_enabled_modules, modules_shown
 from ..messages.mail import email_base_url
@@ -51,9 +50,11 @@ from ..limits import rate_limit
 from ..messages import mail
 from ..people import residency, saved_contact
 from ..people.saved_contact import SavedAddressesOut
+from ..subscriptions.queries import active_topics_of
 from ..answers import LEFT_OUT, Answer
 from ..people.saved_contact import SavedAddressOut
 from ..payments.values import BillType, PaymentStatus
+from .my_account_queries import stripe_key
 from .users import VerificationSentOut
 from ..text.words import ListedStatusKind
 
@@ -299,25 +300,17 @@ def update_my_profile(body: ProfileUpdateIn, request: Request, user: dict = Depe
     try:
         with pool.connection() as conn, conn.transaction():
             # Locked until the update commits, so the comparison cannot go stale.
-            saved = require_row(conn.execute(
-                "SELECT username, email, email_verified FROM users WHERE id = %s FOR UPDATE", (user_id,)
-            ).fetchone())
+            saved = lock_profile(conn, user_id)
             cur_email = saved["email"] or ""
             email_changed = new_email is not None and new_email.lower() != cur_email.strip().lower()
             if email_changed:
                 verify_recent_reauth_for_user(request, user, conn=conn)
             if new_email and address_taken(conn, new_email, by_other_than=user_id):
                 raise Conflict("Email address is already in use")
-            updated = returned_row(conn.execute(
-                "UPDATE users SET "
-                "email = COALESCE(%s, email), "
-                "email_verified = CASE WHEN %s THEN FALSE ELSE email_verified END, "
-                "first_name = COALESCE(%s, first_name), "
-                "last_name = COALESCE(%s, last_name), "
-                "phone = COALESCE(%s, phone) "
-                "WHERE id = %s RETURNING email, email_verified, first_name, last_name, phone",
-                (new_email, email_changed, new_first, new_last, body.phone, user_id),
-            ))
+            updated = save_profile(
+                conn, user_id, email=new_email, email_changed=email_changed, first_name=new_first, last_name=new_last,
+                phone=body.phone,
+            )
             if email_changed:
                 drop_verification_tokens(conn, user_id)
                 drop_reset_tokens(conn, user_id)
@@ -400,10 +393,7 @@ def request_my_email_verification(user: dict = Depends(require_session_authentic
         raise Refusal("Platform support sessions do not have a local profile email")
 
     with pool.connection() as conn:
-        urow = conn.execute(
-            "SELECT email, COALESCE(email_verified, FALSE) AS email_verified FROM users WHERE id = %s AND is_active = TRUE",
-            (user["id"],),
-        ).fetchone()
+        urow = address_of_active_user(conn, user["id"])
     if not urow:
         raise NotFound("User account not found")
     cur_email = (urow["email"] or "").strip()
@@ -440,11 +430,7 @@ def request_my_email_verification(user: dict = Depends(require_session_authentic
 
 def _account_subscriptions(page: AccountPage) -> list[dict]:
     """Active email subscriptions."""
-    sub_rows = page.conn.execute(
-        "SELECT topic, created_at FROM public_subscriptions "
-        "WHERE LOWER(email) = LOWER(%s) AND is_active = TRUE ORDER BY topic, id LIMIT %s OFFSET %s",
-        (page.email, page.limit, page.offset),
-    ).fetchall()
+    sub_rows = active_topics_of(page.conn, page.email, page.limit, page.offset)
     # A topic of a module that is gone has no label.
     labels = {topic.id: topic.label for m in get_all_registered_modules() for topic in m.alerts.topics}
     return [
@@ -495,9 +481,7 @@ def get_my_account_summary(
         # A link is saved even while the city sends no email, so it is only said to be sent when mail is set up.
         link_sent = not can_match_email and mail.is_set_up(conn) and verification_waiting(conn, user["id"], raw_user_email)
         rules = residency.load_settings(conn)
-        stripe_row = conn.execute(
-            "SELECT enabled, api_key FROM core_integrations WHERE provider = 'stripe'"
-        ).fetchone()
+        stripe_row = stripe_key(conn)
         stripe_enabled = bool(
             stripe_row and stripe_row["enabled"] and decrypt_secret(stripe_row["api_key"] or "").strip()
             and not key_rejected(conn)

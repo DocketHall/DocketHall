@@ -21,7 +21,6 @@ import uuid
 from typing import Literal
 
 from fastapi import APIRouter, Depends, File, UploadFile
-from psycopg import sql
 
 from ...refusals import Conflict, NotFound
 from ...registry.file_use import remove_unused_files
@@ -32,13 +31,13 @@ from ...auth.sessions import is_full_admin
 from ...db import pool
 from ...pdf_accessibility import companions as pdf_companions
 from ...db.rows import Conn, Row
-from ...storage import AGENDA_PDF, document_bucket, document_storage, read_upload_now, staged_object, validate_document_upload
+from ...storage import AGENDA_PDF, document_bucket, document_storage, read_upload, staged_object, validate_document_upload
 from ...tenancy import tenant_object_key
 from .finality import is_final, minutes_locked
 from .helpers import get_staff_user, log_agenda_event
 from .schema import _SAFE_NAME_RE, extract_pdf_text
 from .scheduled import require_ready_if_scheduled
-from . import pdf_sizes
+from . import meeting_queries, pdf_sizes
 from .staff_answers import PacketUploadedOut, MinutesUploadedOut, UploadedMinutesRemovedOut, UploadedPacketRemovedOut
 
 router = APIRouter()
@@ -46,9 +45,6 @@ router = APIRouter()
 
 _STANDALONE_PDF_KINDS = {
     "packet": {
-        "key_col": "uploaded_packet_key",
-        "name_col": "uploaded_packet_name",
-        "text_col": "uploaded_packet_text",
         "has_field": "has_uploaded_packet",
         "name_field": "uploaded_packet_name",
         "default_filename": "agenda_packet.pdf",
@@ -59,9 +55,6 @@ _STANDALONE_PDF_KINDS = {
         "revert_note": "Reverted to assembled agenda packet",
     },
     "minutes": {
-        "key_col": "uploaded_minutes_key",
-        "name_col": "uploaded_minutes_name",
-        "text_col": "uploaded_minutes_text",
         "has_field": "has_uploaded_minutes",
         "name_field": "uploaded_minutes_name",
         "default_filename": "agenda_minutes.pdf",
@@ -85,7 +78,7 @@ def _require_replaceable(
 
 
 def _read_pdf(file: UploadFile) -> bytes:
-    raw = read_upload_now(file, AGENDA_PDF)
+    raw = read_upload(file, AGENDA_PDF)
     validate_document_upload(file.filename or "", raw, kind=AGENDA_PDF)
     return raw
 
@@ -107,14 +100,8 @@ def _upload_standalone_agenda_pdf(
     raw = _read_pdf(file)
     orig_name = _safe_pdf_name(file.filename, cfg["default_filename"])
 
-    key_col = cfg["key_col"]
-    name_col = cfg["name_col"]
-    text_col = cfg["text_col"]
     with pool.connection() as conn:
-        pre = conn.execute(
-            "SELECT status, finalized_at, minutes_status FROM agendas WHERE id = %s",
-            (agenda_id,),
-        ).fetchone()
+        pre = meeting_queries.agenda_status(conn, agenda_id)
         if not pre:
             raise NotFound("Agenda not found")
         _require_replaceable(conn, pre, user, kind, "replaced")
@@ -134,22 +121,14 @@ def _upload_standalone_agenda_pdf(
         note = f"Uploaded standalone {cfg['upload_label']} PDF '{orig_name}'"
         old_key = ""
         with pool.connection() as conn, conn.transaction():
-            row = conn.execute(
-                sql.SQL("SELECT {} AS object_key, {} AS name, status, finalized_at, minutes_status FROM agendas WHERE id = %s FOR UPDATE").format(
-                    sql.Identifier(key_col), sql.Identifier(name_col)
-                ),
-                (agenda_id,),
-            ).fetchone()
+            row = meeting_queries.lock_uploaded_pdf(conn, agenda_id, kind)
             if not row:
                 raise NotFound("Agenda not found")
             _require_replaceable(conn, row, user, kind, "replaced")
             old_key = row["object_key"] or ""
             ask_to_replace(row["name"] if old_key else "", orig_name)
-            conn.execute(
-                sql.SQL(
-                    "UPDATE agendas SET {} = %s, {} = %s, {} = %s, updated_at = now() WHERE id = %s"
-                ).format(sql.Identifier(key_col), sql.Identifier(name_col), sql.Identifier(text_col)),
-                (new_key, orig_name, extracted_text, agenda_id),
+            meeting_queries.save_uploaded_pdf(
+                conn, agenda_id, kind, object_key=new_key, name=orig_name, text=extracted_text
             )
             pdf_companions.mark_companion_stale_if_changed(conn, f"agenda_{kind}", agenda_id, hashlib.sha256(raw).hexdigest())
             pdf_sizes.remember(conn, agenda_id, kind, len(raw))
@@ -171,28 +150,15 @@ def _clear_standalone_agenda_pdf(
 ) -> dict:
     """Remove a standalone uploaded PDF (packet or minutes) and revert to generated output."""
     cfg = _STANDALONE_PDF_KINDS[kind]
-    key_col = cfg["key_col"]
-    name_col = cfg["name_col"]
-    text_col = cfg["text_col"]
     with pool.connection() as conn, conn.transaction():
-        row = conn.execute(
-            sql.SQL("SELECT {} AS object_key, {} AS name, status, finalized_at, minutes_status FROM agendas WHERE id = %s FOR UPDATE").format(
-                sql.Identifier(key_col), sql.Identifier(name_col)
-            ),
-            (agenda_id,),
-        ).fetchone()
+        row = meeting_queries.lock_uploaded_pdf(conn, agenda_id, kind)
         if not row:
             raise NotFound("Agenda not found")
         _require_replaceable(conn, row, user, kind, "reverted")
         old_key = row["object_key"] or ""
         if old_key:
             ask_to_delete(f"the uploaded PDF {row['name']}", because=["The one DocketHall makes is used instead."])
-        conn.execute(
-            sql.SQL(
-                "UPDATE agendas SET {} = '', {} = '', {} = '', updated_at = now() WHERE id = %s"
-            ).format(sql.Identifier(key_col), sql.Identifier(name_col), sql.Identifier(text_col)),
-            (agenda_id,),
-        )
+        meeting_queries.clear_uploaded_pdf(conn, agenda_id, kind)
         if kind == "packet" and old_key:  # The items' own files were not looked at while it was used instead of them.
             require_ready_if_scheduled(conn, agenda_id, user)
         pdf_sizes.forget(conn, agenda_id, kind)

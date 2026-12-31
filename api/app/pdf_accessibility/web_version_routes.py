@@ -21,13 +21,12 @@ from collections import Counter
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends
-from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
 from ..refusals import Conflict, NotFound, Refusal, TooLarge
 from ..saving.two_editors import ask_before_overwriting, changed_since_opened
 from .language_tag import LanguageTag
-from ..db.rows import Conn, Row, returned_row
+from ..db.rows import Conn, Row
 from ..audit import record_audit
 from ..auth.config import require_not_demo_mode
 from ..auth.sessions import require_permission
@@ -36,7 +35,7 @@ from ..db import pool
 from ..values.field_errors import REQUIRED, field_error
 from ..storage import document_bucket
 from ..pdf.access import require_document_staff
-from . import stored_files
+from . import stored_files, web_version_queries
 from .companions import NO_WEB_VERSION, can_be_web_only
 from ..values.dates import long_date
 from .remediate import source_gaps
@@ -95,25 +94,13 @@ def _row_to_companion(row: Row) -> dict[str, Any]:
     }
 
 
-_COMPANION_COLS = (
-    "id, source_type, source_id, source_object_key, source_sha256, source_page_count, "
-    "title, language, html_content, plain_text, generation_method, used_ocr, ai_model, "
-    "review_notes, status, reviewed_by, reviewed_at, published_at, created_by, created_at, updated_at, "
-    "publication, keep_pdf_reason, gaps"
-)
-
-
 def _companion_view(conn: Conn, row: Row) -> dict[str, Any]:
     """A web version for staff, with what the automatic conversion warned about."""
     st, sid = row["source_type"], row["source_id"]
-    latest = conn.execute(
-        "SELECT warnings FROM pdf_conversions WHERE source_type = %s AND source_id = %s AND source_sha256 = ANY(%s) "
-        "ORDER BY created_at DESC LIMIT 1",
-        (st, sid, _same_document(conn, st, sid, row["source_sha256"])),
-    ).fetchone()
+    same_document = _same_document(conn, st, sid, row["source_sha256"])
     return {
         **_row_to_companion(row),
-        "conversion_warnings": list(latest["warnings"]) if latest else [],
+        "conversion_warnings": web_version_queries.latest_warnings(conn, st, sid, same_document),
         "is_unedited_conversion": is_unedited_conversion(conn, st, sid, row["html_content"]),
         # Set by get_companion for a version that is out of date only because its PDF was repaired
         "repaired_source_sha256": "",
@@ -147,11 +134,7 @@ def _dated(conn: Conn, notes: list[str]) -> list[str]:
 
 def _notes_to_store(conn: Conn, source_type: str, source_id: int, sent: list[str]) -> list[str]:
     """The notes sent with a draft. One already kept with the version stays as it is; a new one is dated."""
-    row = conn.execute(
-        "SELECT review_notes FROM accessible_html_companions WHERE source_type = %s AND source_id = %s",
-        (source_type, source_id),
-    ).fetchone()
-    kept = Counter(row["review_notes"] if row else [])
+    kept = Counter(web_version_queries.review_notes(conn, source_type, source_id))
     notes = []
     for note in filter(None, (n.strip() for n in sent)):
         if kept[note]:
@@ -173,10 +156,7 @@ def get_companion(
     st = validate_source_type(source_type)
     require_source_permission(user, st)
     with pool.connection() as conn:
-        row = conn.execute(
-            f"SELECT {_COMPANION_COLS} FROM accessible_html_companions WHERE source_type = %s AND source_id = %s",
-            (st, source_id),
-        ).fetchone()
+        row = web_version_queries.web_version(conn, st, source_id)
         if not row:
             raise NotFound(NO_WEB_VERSION)
         view = _companion_view(conn, row)
@@ -228,40 +208,16 @@ def upsert_companion_draft(
             {"source_type": st, "source_id": source_id}, logged=(st, source_id),
         )
         notes = None if body.review_notes is None else _notes_to_store(conn, st, source_id, body.review_notes)
-        converted_with_ocr = conn.execute(
-            "SELECT 1 FROM pdf_conversions WHERE source_type = %s AND source_id = %s AND source_sha256 = ANY(%s) AND used_ocr",
-            (st, source_id, _same_document(conn, st, source_id, source_hash)),
-        ).fetchone()
-        row = returned_row(conn.execute(
-            "INSERT INTO accessible_html_companions "
-            "(source_type, source_id, source_object_key, source_sha256, source_page_count, "
-            " title, language, html_content, plain_text, generation_method, used_ocr, ai_model, "
-            " review_notes, status, created_by, gaps) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'draft', %s, %s) "
-            "ON CONFLICT (source_type, source_id) DO UPDATE SET "
-            "  source_object_key = EXCLUDED.source_object_key, "
-            "  source_sha256 = EXCLUDED.source_sha256, "
-            "  source_page_count = EXCLUDED.source_page_count, "
-            "  title = EXCLUDED.title, "
-            "  language = EXCLUDED.language, "
-            "  html_content = EXCLUDED.html_content, "
-            "  plain_text = EXCLUDED.plain_text, "
-            "  generation_method = EXCLUDED.generation_method, "
-            "  used_ocr = EXCLUDED.used_ocr, "
-            "  ai_model = EXCLUDED.ai_model, "
-            "  review_notes = COALESCE(%s, accessible_html_companions.review_notes), "
-            "  status = 'draft', "
-            "  gaps = EXCLUDED.gaps, "
-            "  updated_at = now() "
-            f"RETURNING {_COMPANION_COLS}",
-            (
-                st, source_id, source_key, source_hash,
-                int(body.source_page_count), body.title.strip(), body.language,
-                safe_html, plain, method, bool(body.used_ocr or converted_with_ocr), body.ai_model.strip(),
-                Jsonb(notes or []), user["username"], Jsonb(gaps),
-                None if notes is None else Jsonb(notes),
-            ),
-        ))
+        converted_with_ocr = web_version_queries.was_converted_with_ocr(
+            conn, st, source_id, _same_document(conn, st, source_id, source_hash),
+        )
+        row = web_version_queries.save_draft(
+            conn, st, source_id, source_object_key=source_key, source_sha256=source_hash,
+            source_page_count=int(body.source_page_count), title=body.title.strip(), language=body.language,
+            html_content=safe_html, plain_text=plain, generation_method=method,
+            used_ocr=bool(body.used_ocr or converted_with_ocr), ai_model=body.ai_model.strip(),
+            notes=notes, created_by=user["username"], gaps=gaps,
+        )
         view = _companion_view(conn, row)
         record_audit(user["username"], "pdf.companion_save", st, str(source_id), f"Saved a draft web version of {st} #{source_id}", conn=conn)
     return view
@@ -324,11 +280,7 @@ def _publication_choice(body: CompanionApproveIn, source_type: str) -> tuple[str
 def _require_same_version(conn: Conn, existing: Row, source_type: str, source_id: int, unchanged: bool) -> None:
     """Refuse when the PDF or the text changed since the reviewer read them. A replaced PDF marks the version stale."""
     if not unchanged:
-        conn.execute(
-            "UPDATE accessible_html_companions SET status = 'stale', updated_at = now() "
-            "WHERE source_type = %s AND source_id = %s AND status IN ('approved', 'draft')",
-            (source_type, source_id),
-        )
+        web_version_queries.mark_stale(conn, source_type, source_id)
         conn.commit()
         raise Conflict(_SOURCE_CHANGED)
     if changed_since_opened(existing):
@@ -370,11 +322,7 @@ def approve_companion(
     source_key, source_hash = current_source(st, source_id)
     with pool.connection() as conn:
         unchanged = stored_source_key(conn, st, source_id, lock=True) == source_key
-        existing = conn.execute(
-            "SELECT title, language, review_notes, source_sha256, gaps, html_content FROM accessible_html_companions "
-            "WHERE source_type = %s AND source_id = %s FOR UPDATE",
-            (st, source_id),
-        ).fetchone()
+        existing = web_version_queries.lock_web_version(conn, st, source_id)
         if not existing:
             raise NotFound(NO_WEB_VERSION)
         current = unchanged and existing["source_sha256"] == source_hash
@@ -386,14 +334,10 @@ def approve_companion(
         merged_notes = list(existing["review_notes"]) if isinstance(existing["review_notes"], list) else []
         merged_notes.extend(_dated(conn, checklist_notes))
         merged_notes = merged_notes[-_MAX_NOTES:]
-        row = returned_row(conn.execute(
-            "UPDATE accessible_html_companions "
-            "SET status = 'approved', review_notes = %s, reviewed_by = %s, reviewed_at = now(), "
-            "    published_at = COALESCE(published_at, now()), updated_at = now(), publication = %s, keep_pdf_reason = %s "
-            "WHERE source_type = %s AND source_id = %s "
-            f"RETURNING {_COMPANION_COLS}",
-            (Jsonb(merged_notes), user["username"], publication, keep_reason, st, source_id),
-        ))
+        row = web_version_queries.approve(
+            conn, st, source_id, notes=merged_notes, reviewed_by=user["username"], publication=publication,
+            keep_pdf_reason=keep_reason,
+        )
         view = _companion_view(conn, row)
         record_audit(user["username"], "pdf.companion_approve", st, str(source_id), f"Approved the web version of {st} #{source_id}", conn=conn)
     return view
@@ -408,13 +352,7 @@ def unpublish_companion(source_type: str, source_id: int, user: dict = Depends(r
     st = validate_source_type(source_type)
     require_source_permission(user, st)
     with pool.connection() as conn:
-        row = conn.execute(
-            "UPDATE accessible_html_companions "
-            "SET status = CASE WHEN status = 'approved' THEN 'draft' ELSE status END, published_at = NULL, updated_at = now() "
-            "WHERE source_type = %s AND source_id = %s AND (status = 'approved' OR published_at IS NOT NULL) "
-            f"RETURNING {_COMPANION_COLS}",
-            (st, source_id),
-        ).fetchone()
+        row = web_version_queries.unpublish(conn, st, source_id)
         if not row:
             raise Conflict("This document has no published web version")
         view = _companion_view(conn, row)
@@ -435,11 +373,7 @@ def delete_companion(
     st = validate_source_type(source_type)
     require_source_permission(user, st)
     with pool.connection() as conn:
-        row = conn.execute(
-            "DELETE FROM accessible_html_companions WHERE source_type = %s AND source_id = %s RETURNING id",
-            (st, source_id),
-        ).fetchone()
-        if not row:
+        if not web_version_queries.delete_web_version(conn, st, source_id):
             raise NotFound(NO_WEB_VERSION)
         # Asked once it is known that there is one. The question takes back the deletion.
         ask_first(

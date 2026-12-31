@@ -16,7 +16,6 @@
 """The assistant's checks of a permit, for staff. This is the one place where permits use the assistant."""
 
 from fastapi import APIRouter, Depends
-from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
 from ....ai_assistant import staff_reports
@@ -56,7 +55,7 @@ def _evaluate(permit_id: int, check_type: str, user: dict) -> dict:
 
 
 @router.post("/{permit_id}/evaluate", response_model=EvaluationOut, response_model_exclude_unset=True)
-async def evaluate_permit_ai(
+def evaluate_permit_ai(
     permit_id: int,
     body: PermitEvaluateIn,
     user: dict = Depends(require_permission("permits.manage")),
@@ -68,4 +67,4 @@ async def evaluate_permit_ai(
         raise NotAllowed(f"{check.name} is disabled in Modules -> Ask City Hall (AI).")
     staff_reports.check_staff_question_limit(user)
     with staff_reports.place_for_staff():
-        return await run_in_threadpool(_evaluate, permit_id, body.check_type, user)
+        return _evaluate(permit_id, body.check_type, user)

@@ -82,7 +82,7 @@ def _answers() -> dict[tuple[str, str], Callable[[dict], Any]]:
     return {
         ("ai_assistant/catalog.py", "find_tool"): lambda _: OneOf(("", tool) for tool in all_tools() if tool.changes or tool.new_title),
         ("values/civic_time.py", "city_timezone"): lambda _: ZoneInfo("America/Chicago"),
-        ("tenancy.py", "validate_tenant_slug"): lambda _: "sample",
+        ("tenancy/__init__.py", "validate_tenant_slug"): lambda _: "sample",
         ("db/tenant_state.py", "get_current_tenant_schema"): lambda _: "public",
         ("saving/two_editors.py", "ask_before_overwriting"): lambda given: given["changes"],
     }

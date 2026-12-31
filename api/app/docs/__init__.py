@@ -39,9 +39,10 @@ from ..auth.sessions import current_user, in_person, is_full_admin, require_perm
 from ..auth.roles import does_staff_work, has_permission
 from ..auth.config import is_demo_mode, require_not_demo_mode
 from ..db import pool
+from . import queries
 from .models import PublicGuideOut
 from ..values.slugs import slugify
-from ..db.rows import Conn, Row, returned_row
+from ..db.rows import Conn, Row
 from ..saving.two_editors import ask_before_overwriting
 from ..answers import LEFT_OUT, Answer
 
@@ -85,8 +86,6 @@ _MAX_SEARCHES_KEPT = 500
 # Every reader's list of guides holds the city's own in full, so together they have a ceiling too.
 _MAX_CITY_GUIDES = 300
 _MAX_CITY_GUIDE_TEXT = 5_000_000
-
-_COLUMNS = "id, slug, title, category, audience, sort_order, body, is_published, base_hash, updated_by, created_at, updated_at"
 
 
 class HelpFeedbackOut(Answer):
@@ -217,7 +216,7 @@ def _builtin_guide(guide: BuiltinGuide) -> dict:
 def _all_guides() -> list[dict]:
     """Built-in guides with the city's versions laid over them, then the city's own."""
     with pool.connection() as conn:
-        rows = conn.execute(f"SELECT {_COLUMNS} FROM core_help_guides").fetchall()
+        rows = queries.city_guides(conn)
         had = {module.id for module in registry.modules_of_city(conn)}
     # A guide to a module that this city was not given is not shown to anyone, even to edit.
     builtins = {slug: guide for slug, guide in builtin_guides().items() if not guide.module or guide.module in had}
@@ -338,19 +337,10 @@ def send_feedback(body: FeedbackIn):
     if not subject or (body.kind == "no_results" and ("@" in subject or re.search(r"\d{3}", subject))):
         return
     with pool.connection() as conn:
-        conn.execute(
-            "INSERT INTO core_help_feedback (kind, subject) VALUES (%s, %s) "
-            "ON CONFLICT (kind, subject) DO UPDATE SET hits = core_help_feedback.hits + 1, last_at = now()",
-            (body.kind, subject),
-        )
+        queries.count_feedback(conn, body.kind, subject)
         if body.kind == "no_results":
             # Make room by dropping what was searched for least, the oldest first, so junk cannot fill the list for good.
-            conn.execute(
-                "DELETE FROM core_help_feedback WHERE kind = 'no_results' AND subject IN ("
-                "SELECT subject FROM core_help_feedback WHERE kind = 'no_results' AND subject <> %s "
-                "ORDER BY hits DESC, last_at DESC, subject OFFSET %s)",
-                (subject, _MAX_SEARCHES_KEPT - 1),
-            )
+            queries.drop_rarest_searches(conn, subject, _MAX_SEARCHES_KEPT - 1)
 
 
 @router.get("/feedback", response_model=list[HelpFeedbackOut], response_model_exclude_unset=True)
@@ -359,10 +349,7 @@ def read_feedback(
     _: dict = Depends(require_permission("settings.manage")),
 ):
     with pool.connection() as conn:
-        rows = conn.execute(
-            "SELECT kind, subject, hits FROM core_help_feedback ORDER BY hits DESC, subject, kind LIMIT %s OFFSET %s",
-            (limit + 1, offset),
-        ).fetchall()
+        rows = queries.feedback_page(conn, limit + 1, offset)
     rows = cut_page(response, rows, limit, offset)
     return [{"kind": r["kind"], "subject": r["subject"], "hits": r["hits"]} for r in rows]
 
@@ -381,6 +368,10 @@ def _checked(body: DocIn) -> tuple[str, str]:
     return body.title, (body.category or "").strip() or "General"
 
 
+def _values(body: DocIn, title: str, category: str, user: dict) -> queries.GuideValues:
+    return title, category, body.audience, int(body.sort_order), body.body or "", bool(body.is_published), user["username"]
+
+
 def _check_slug(slug: str) -> None:
     if not _SLUG_RE.match(slug):
         raise Refusal("Slug must be 2-64 lowercase letters, digits, or hyphens")
@@ -391,9 +382,7 @@ def _taken(slug: str) -> Refusal:
 
 
 def _refuse_too_much(conn: Conn, slug: str, body: str) -> None:
-    others = returned_row(conn.execute(
-        "SELECT count(*) AS guides, COALESCE(sum(length(body)), 0) AS text FROM core_help_guides WHERE slug <> %s", (slug,)
-    ))
+    others = queries.size_of_other_guides(conn, slug)
     if others["guides"] >= _MAX_CITY_GUIDES or others["text"] + len(body) > _MAX_CITY_GUIDE_TEXT:
         raise Conflict("The help guides are full. Delete or shorten one first.")
 
@@ -412,12 +401,7 @@ def create_doc(
     try:
         with pool.connection() as conn:
             _refuse_too_much(conn, slug, body.body)
-            row = returned_row(conn.execute(
-                "INSERT INTO core_help_guides "
-                "(slug, title, category, audience, sort_order, body, is_published, updated_by) "
-                f"VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING {_COLUMNS}",
-                (slug, title, category, body.audience, int(body.sort_order), body.body or "", bool(body.is_published), user["username"]),
-            ))
+            row = queries.insert_guide(conn, slug, _values(body, title, category, user))
             record_audit(user["username"], "doc.create", "help_doc", slug, f"Created doc '{title}'", conn=conn)
     except UniqueViolation as exc:
         raise _taken(slug) from exc
@@ -433,7 +417,7 @@ def update_doc(
     """Save a city guide, or the city's version of a built-in one."""
     require_not_demo_mode("Updating help documentation")
     title, category = _checked(body)
-    values = (title, category, body.audience, int(body.sort_order), body.body or "", bool(body.is_published), user["username"])
+    values = _values(body, title, category, user)
     builtin = builtin_guides().get(slug)
     # A built-in keeps its address, so that links to it go on working.
     # The editor sends the saved address back; only a changed one is rebuilt.
@@ -448,23 +432,9 @@ def update_doc(
             ask_before_overwriting(conn, "core_help_guides", {"title": title, "body": body.body or ""}, {"slug": slug}, logged=("help_doc", slug))
             _refuse_too_much(conn, slug, body.body)
             if builtin:
-                row = returned_row(conn.execute(
-                    "INSERT INTO core_help_guides "
-                    "(slug, title, category, audience, sort_order, body, is_published, updated_by, base_hash) "
-                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) "
-                    "ON CONFLICT (slug) DO UPDATE SET title = EXCLUDED.title, category = EXCLUDED.category, "
-                    "audience = EXCLUDED.audience, sort_order = EXCLUDED.sort_order, body = EXCLUDED.body, "
-                    "is_published = EXCLUDED.is_published, updated_by = EXCLUDED.updated_by, "
-                    f"base_hash = EXCLUDED.base_hash, updated_at = now() RETURNING {_COLUMNS}",
-                    (slug, *values, builtin.digest),
-                ))
+                row = queries.save_version_of_builtin(conn, slug, values, builtin.digest)
             else:
-                row = conn.execute(
-                    "UPDATE core_help_guides SET slug = %s, title = %s, category = %s, audience = %s, "
-                    "sort_order = %s, body = %s, is_published = %s, updated_by = %s, updated_at = now() "
-                    f"WHERE slug = %s RETURNING {_COLUMNS}",
-                    (new_slug, *values, slug),
-                ).fetchone()
+                row = queries.update_guide(conn, slug, new_slug, values)
             if not row:
                 raise NotFound("Documentation page not found")
             record_audit(user["username"], "doc.update", "help_doc", new_slug, f"Updated doc '{title}'", conn=conn)
@@ -481,7 +451,7 @@ def delete_doc(
     """Delete a city guide, or revert a built-in one to the version that ships with the app."""
     require_not_demo_mode("Deleting help documentation")
     with pool.connection() as conn:
-        row = conn.execute("DELETE FROM core_help_guides WHERE slug = %s RETURNING title", (slug,)).fetchone()
+        row = queries.delete_guide(conn, slug)
         if not row:
             if slug in builtin_guides():
                 raise Refusal("Built-in guides cannot be deleted. Unpublish it instead.")

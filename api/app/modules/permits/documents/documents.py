@@ -22,7 +22,6 @@ from dataclasses import dataclass
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, Request, Response, UploadFile
-from fastapi.concurrency import run_in_threadpool
 
 from ....refusals import NotAllowed, NotFound, Refusal, TooMany
 from ....text.stand_ins import same_person
@@ -47,8 +46,8 @@ from ....storage import (
 from ....tenancy import tenant_object_key
 from ..activity import log_activity
 from .. import queries
-from . import permit_pdf
-from ..parcels import surveys
+from . import permit_pdf, queries as document_queries
+from ..parcels import queries as parcel_queries, surveys
 from .file_downloads import send_private_file
 from ..status.holds import what_is_left
 from ..access import check_permit_access, basic_permit_for
@@ -109,11 +108,7 @@ def _checklist_name(conn: Conn, use_id: int | None, given: str) -> str:
     wanted = " ".join(given.split()).lower()
     if not wanted:
         return ""
-    listed = conn.execute(
-        "SELECT e->>'name' AS name FROM permit_uses u, jsonb_array_elements(u.extra_documents) e "
-        "WHERE u.id = %s AND lower(e->>'name') = %s",
-        (use_id, wanted),
-    ).fetchone()
+    listed = document_queries.checklist_item(conn, use_id, wanted)
     if not listed:
         raise Refusal("That document is no longer on this permit's checklist")
     return listed["name"]
@@ -124,20 +119,10 @@ def _check_upload_allowed(conn: Conn, permit: dict, user: dict, inspection_id: i
     permit_id = permit["id"]
     if not has_permission(user, "permits.manage") and permit["status"] in FINISHED_PERMIT_STATUSES:
         raise Refusal(f"Documents cannot be uploaded to a {in_sentence('permit_status', permit['status'])} permit")
-    doc_count_row = conn.execute(
-        "SELECT COUNT(*) FROM permit_documents WHERE permit_id = %s",
-        (permit_id,),
-    ).fetchone()
-    doc_count = doc_count_row[0] if doc_count_row else 0
-    if isinstance(doc_count, int) and doc_count >= MAX_DOCS_PER_PERMIT:
+    if document_queries.count_documents(conn, permit_id) >= MAX_DOCS_PER_PERMIT:
         raise TooMany(f"Maximum number of documents per permit reached ({MAX_DOCS_PER_PERMIT})")
-    if inspection_id is not None:
-        insp_ok = conn.execute(
-            "SELECT 1 FROM permit_inspections WHERE id = %s AND permit_id = %s",
-            (inspection_id, permit_id),
-        ).fetchone()
-        if not insp_ok:
-            raise Refusal("Selected inspection does not belong to this permit")
+    if inspection_id is not None and not document_queries.has_inspection(conn, permit_id, inspection_id):
+        raise Refusal("Selected inspection does not belong to this permit")
 
 
 @dataclass(frozen=True)
@@ -162,13 +147,21 @@ class _Upload:
 
 def _record_document(conn: Conn, doc: _Upload, item_name: str, username: str) -> None:
     """The document and its line in the permit's history."""
-    conn.execute(
-        "INSERT INTO permit_documents "
-        "(permit_id, doc_category, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by, inspection_id, revision_round, checklist_item) "
-        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
-        (doc.permit_id, doc.category, doc.title, doc.filename, doc.content_type, doc.size, doc.sha256, doc.object_key, username, doc.inspection_id, max(1, doc.revision_round), item_name),
-    )
-    conn.execute("UPDATE permits SET updated_at = now() WHERE id = %s", (doc.permit_id,))
+    document_queries.insert_document(conn, {
+        "permit_id": doc.permit_id,
+        "doc_category": doc.category,
+        "title": doc.title,
+        "filename": doc.filename,
+        "content_type": doc.content_type,
+        "size_bytes": doc.size,
+        "sha256": doc.sha256,
+        "object_key": doc.object_key,
+        "uploaded_by": username,
+        "inspection_id": doc.inspection_id,
+        "revision_round": max(1, doc.revision_round),
+        "checklist_item": item_name,
+    })
+    document_queries.mark_permit_changed(conn, doc.permit_id)
     log_activity(conn, doc.permit_id, "Document Uploaded", username, f"{doc.category}: {doc.filename}")
 
 
@@ -184,13 +177,18 @@ def _file_uploaded_survey(conn: Conn, permit: dict, doc: _Upload, user: dict) ->
     prop_id = find_or_create_parcel_for_permit(conn, permit, allow_create=has_permission(user, "permits.manage"))
     if prop_id is None:
         return
-    s_type = "as_built" if doc.is_as_built else "boundary"
-    conn.execute(
-        "INSERT INTO property_surveys "
-        "(property_id, permit_id, survey_type, surveyor_name, filename, content_type, size_bytes, object_key, notes, uploaded_by) "
-        "VALUES (%s, %s, %s, '', %s, %s, %s, %s, %s, %s)",
-        (prop_id, doc.permit_id, s_type, doc.filename, doc.content_type, doc.size, doc.object_key, doc.title, user["username"]),
-    )
+    parcel_queries.insert_survey(conn, {
+        "property_id": prop_id,
+        "permit_id": doc.permit_id,
+        "survey_type": "as_built" if doc.is_as_built else "boundary",
+        "surveyor_name": "",
+        "filename": doc.filename,
+        "content_type": doc.content_type,
+        "size_bytes": doc.size,
+        "object_key": doc.object_key,
+        "notes": doc.title,
+        "uploaded_by": user["username"],
+    })
 
 
 def _submit_as_built(conn: Conn, permit: dict, doc: _Upload, username: str) -> list[str]:
@@ -201,10 +199,7 @@ def _submit_as_built(conn: Conn, permit: dict, doc: _Upload, username: str) -> l
         and (permit.get("as_built_status") or "") in ("pending_submission", "revision_requested")
     ):
         return []
-    conn.execute(
-        "UPDATE permits SET as_built_status = 'under_review', updated_at = now() WHERE id = %s",
-        (doc.permit_id,),
-    )
+    document_queries.put_as_built_under_review(conn, doc.permit_id)
     log_activity(
         conn, doc.permit_id, "As-Built Submitted", username, f"As-built drawing uploaded ({doc.filename}); awaiting review.",
     )
@@ -239,7 +234,7 @@ def _announce_upload(conn: Conn, updated: dict, doc: _Upload, approver_emails: l
 @router.post(
     "/{permit_id}/documents", status_code=201, response_model=PermitDetailOut, response_model_exclude_unset=True,
 )
-async def upload_permit_document(
+def upload_permit_document(
     permit_id: int,
     request: Request,
     file: UploadFile = File(...),
@@ -259,9 +254,9 @@ async def upload_permit_document(
             _check_upload_allowed(conn, permit, user, inspection_id)
             return permit
 
-    await run_in_threadpool(_preflight_permit)
+    _preflight_permit()
 
-    raw = await read_upload(file, PERMIT_DOCUMENT)
+    raw = read_upload(file, PERMIT_DOCUMENT)
     def _store_permit_doc() -> dict:
         orig_name = (file.filename or "document").strip() or "document"
         safe_name = _SAFE_FILENAME_RE.sub("_", orig_name).strip("._") or "document"
@@ -284,10 +279,7 @@ async def upload_permit_document(
             pool.connection() as conn,
             conn.transaction(),
         ):
-            conn.execute(
-                "SELECT id, status, as_built_status FROM permits WHERE id = %s FOR UPDATE",
-                (permit_id,),
-            )
+            document_queries.lock_permit_for_upload(conn, permit_id)
             permit = get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
             _check_upload_allowed(conn, permit, user, inspection_id)
             item_name = _checklist_name(conn, permit.get("permit_use_id"), checklist_item)
@@ -306,7 +298,7 @@ async def upload_permit_document(
             _announce_upload(conn, updated, doc, approver_emails, user, request)
         return updated
 
-    return await run_in_threadpool(_store_permit_doc)
+    return _store_permit_doc()
 
 
 # The survey routes keep their place between the upload and the download.
@@ -341,11 +333,7 @@ def toggle_supersede_document(
 ):
     require_not_demo_mode("Toggling permit document superseded status")
     with pool.connection() as conn, conn.transaction():
-        row = conn.execute(
-            "UPDATE permit_documents SET is_superseded = NOT is_superseded "
-            "WHERE id = %s AND permit_id = %s RETURNING id, title, filename, is_superseded",
-            (doc_id, permit_id),
-        ).fetchone()
+        row = document_queries.toggle_superseded(conn, permit_id, doc_id)
         if not row:
             raise NotFound("Document not found")
         updated = get_permit_or_404(conn, permit_id, include_internal=True)
@@ -380,10 +368,7 @@ def delete_permit_document(
     require_not_demo_mode("Deleting permit documents")
     object_key_to_remove = ""
     with pool.connection() as conn, conn.transaction():
-        locked_row = conn.execute(
-            "SELECT status, as_built_status FROM permits WHERE id = %s FOR UPDATE",
-            (permit_id,),
-        ).fetchone()
+        locked_row = document_queries.lock_permit_status(conn, permit_id)
         if not locked_row:
             raise NotFound("Permit not found")
         permit = basic_permit_for(conn, permit_id, user)
@@ -391,28 +376,18 @@ def delete_permit_document(
         if not is_mgr and locked_row["status"] not in ("draft", "submitted", "needs_info"):
             raise Refusal("Documents cannot be removed after review approval")
         if not is_mgr:
-            doc_owner = conn.execute(
-                "SELECT uploaded_by FROM permit_documents WHERE id = %s AND permit_id = %s",
-                (doc_id, permit_id),
-            ).fetchone()
+            doc_owner = document_queries.uploader_of_document(conn, permit_id, doc_id)
             if not doc_owner:
                 raise NotFound("Document not found")
             if not same_person(doc_owner["uploaded_by"], user["username"]):
                 raise NotAllowed("You can only remove documents that you uploaded")
-        row = conn.execute(
-            "DELETE FROM permit_documents WHERE id = %s AND permit_id = %s "
-            "RETURNING object_key, doc_category, title, filename",
-            (doc_id, permit_id),
-        ).fetchone()
+        row = document_queries.delete_document(conn, permit_id, doc_id)
         if not row:
             raise NotFound("Document not found")
         ask_to_delete(f"the document {row['title']} from permit {permit['permit_number']}")  # a no, or no answer yet, takes the delete back
         object_key_to_remove = row["object_key"] or ""
-        conn.execute(
-            "DELETE FROM property_surveys WHERE permit_id = %s AND object_key = %s",
-            (permit_id, object_key_to_remove),
-        )
-        conn.execute("UPDATE permits SET updated_at = now() WHERE id = %s", (permit_id,))
+        parcel_queries.delete_surveys_of_file(conn, permit_id, object_key_to_remove)
+        document_queries.mark_permit_changed(conn, permit_id)
         log_activity(conn, permit_id, "Document Removed", user["username"], f"{row['doc_category']}: {_name_of(row['title'], row['filename'])}")
         record_audit(
             user["username"],

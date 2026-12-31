@@ -15,8 +15,6 @@
 
 """A contractor's own registration: signing up, changes and a new Certificate of Insurance."""
 from fastapi import APIRouter, Depends, File, UploadFile
-from fastapi.concurrency import run_in_threadpool
-from psycopg import sql
 
 from ....refusals import Conflict, NotFound, Refusal
 from ....values.money import read_cents
@@ -28,11 +26,11 @@ from ....values.civic_time import city_today
 from ....values.dates import parse_optional_date
 from ....db import pool
 from ....messages.mail import send_direct_email, send_notification_email
-from ....db.rows import Conn, Row, returned_row
+from ....db.rows import Conn, Row
+from . import queries
 from .changes import may_email_staff_about, refuse_barred_contractor, save_contractor, typed_changes, unused_license_number
 from .uploads import store_contractor_document
 from .licenses import (
-    _CONTRACTOR_COLS,
     ask_before_back_to_review,
     attach_contractor_documents,
     row_to_contractor,
@@ -53,23 +51,14 @@ _REVIEWED_AGAIN = {
 
 def _find_user_contractor_row(conn: Conn, user: dict, *, for_update: bool = False) -> Row | None:
     """Look up the contractor_licenses row linked to `user` by user_id, or by verified email when they are here themselves."""
-    lock = " FOR UPDATE" if for_update else ""
-    row = conn.execute(
-        sql.SQL(f"SELECT {{}} FROM contractor_licenses WHERE user_id = %s LIMIT 1{lock}").format(sql.SQL(_CONTRACTOR_COLS)),
-        (user["id"],),
-    ).fetchone()
+    of_user = queries.lock_contractor_of_user if for_update else queries.contractor_of_user
+    row = of_user(conn, user["id"])
     if row:
         return row
     u_email = (user.get("email") or "").strip()
     if u_email and user.get("email_verified") and in_person(user):
-        row = conn.execute(
-            sql.SQL(
-                f"SELECT {{}} FROM contractor_licenses "
-                f"WHERE user_id IS NULL AND LOWER(email) = LOWER(%s) "
-                f"ORDER BY id ASC LIMIT 1{lock}"
-            ).format(sql.SQL(_CONTRACTOR_COLS)),
-            (u_email,),
-        ).fetchone()
+        unclaimed = queries.lock_unclaimed_contractor if for_update else queries.unclaimed_contractor
+        row = unclaimed(conn, u_email)
         if row:
             return save_contractor(conn, row["id"], {"user_id": user["id"]})
     return None
@@ -123,23 +112,24 @@ def self_register_contractor(
         if existing:
             raise Conflict("Your account already has a contractor registration")
         with unused_license_number():
-            row = conn.execute(
-                sql.SQL(
-                    "INSERT INTO contractor_licenses "
-                    "(license_number, business_name, license_type, contact_name, email, phone, address, "
-                    " license_expires_at, insurance_carrier, insurance_policy_no, insurance_expires_at, "
-                    " bond_amount_cents, bond_expires_at, status, license_checked, user_id) "
-                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'pending', FALSE, %s) "
-                    "RETURNING {}"
-                ).format(sql.SQL(_CONTRACTOR_COLS)),
-                (
-                    lic, biz, body.license_type.strip() or "General Contractor",
-                    body.contact_name.strip(), _own_contact_email(user, None, ""),
-                    body.phone, body.address.strip(),
-                    lic_exp, body.insurance_carrier.strip(), body.insurance_policy_no.strip(), ins_exp,
-                    read_cents(body.bond_amount), bond_exp, user["id"],
-                ),
-            ).fetchone()
+            row = queries.insert_contractor(conn, {
+                "license_number": lic,
+                "business_name": biz,
+                "license_type": body.license_type.strip() or "General Contractor",
+                "contact_name": body.contact_name.strip(),
+                "email": _own_contact_email(user, None, ""),
+                "phone": body.phone,
+                "address": body.address.strip(),
+                "license_expires_at": lic_exp,
+                "insurance_carrier": body.insurance_carrier.strip(),
+                "insurance_policy_no": body.insurance_policy_no.strip(),
+                "insurance_expires_at": ins_exp,
+                "bond_amount_cents": read_cents(body.bond_amount),
+                "bond_expires_at": bond_exp,
+                "status": "pending",
+                "license_checked": False,
+                "user_id": user["id"],
+            })
         c = row_to_contractor(row, city_today(conn))
         attach_contractor_documents(conn, [c])
         record_audit(user["username"], "permits.contractor_self_register", "contractor_licenses", str(c["id"]), f"{lic} ({biz})", conn=conn)
@@ -209,7 +199,7 @@ MAX_SELF_CONTRACTOR_DOCS = 20
 @router.post(
     "/contractors/mine/coi", status_code=201, response_model=MyContractorOut, response_model_exclude_unset=True,
 )
-async def upload_my_contractor_coi(
+def upload_my_contractor_coi(
     file: UploadFile = File(...),
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
 ):
@@ -223,17 +213,13 @@ async def upload_my_contractor_coi(
                 raise NotFound("No contractor registration linked to your account")
             refuse_barred_contractor(cur["status"])
             cid_val = cur["id"]
-            doc_cnt = returned_row(conn.execute(
-                "SELECT COUNT(*) FROM contractor_documents WHERE contractor_id = %s",
-                (cid_val,),
-            ))[0]
-            if doc_cnt >= MAX_SELF_CONTRACTOR_DOCS:
+            if queries.count_documents(conn, cid_val) >= MAX_SELF_CONTRACTOR_DOCS:
                 raise Refusal(f"Maximum of {MAX_SELF_CONTRACTOR_DOCS} uploaded documents per contractor reached")
             ask_before_back_to_review(cur, "this insurance certificate")
             return cid_val
 
-    cid = await run_in_threadpool(_find_contractor_preflight)
-    c = await store_contractor_document(
+    cid = _find_contractor_preflight()
+    c = store_contractor_document(
         cid,
         file,
         "Certificate of Insurance",
@@ -247,8 +233,7 @@ async def upload_my_contractor_coi(
         c["notes"] = ""
 
     if may_email_staff_about(cid):
-        await run_in_threadpool(
-            send_notification_email,
+        send_notification_email(
             "permits_submitted",
             f"Contractor COI Uploaded (Pending Review): {c['business_name']}",
             f"Contractor {c['business_name']} ({c['license_number']}) uploaded a new Certificate of Insurance for verification.",

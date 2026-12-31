@@ -23,6 +23,7 @@ from ...db import pool
 from ...messages.mail import own_address, send_direct_email
 from ...people.public_names import staff_name
 from ...messages.told import was_told
+from . import queries
 from .activity import log_activity
 from .notices import (
     notify_permit_staff,
@@ -55,24 +56,14 @@ def add_permit_message(permit_id: int, body: PermitMessageIn, user: dict, *, req
     is_mgr = has_permission(user, "permits.manage")
     internal = bool(body.is_internal and is_mgr)
     with pool.connection() as conn, conn.transaction():
-        conn.execute("SELECT id FROM permits WHERE id = %s FOR UPDATE", (permit_id,))
+        queries.lock_permit(conn, permit_id)
         permit = basic_permit_for(conn, permit_id, user)
         if not is_mgr and permit["status"] in FINISHED_PERMIT_STATUSES:
             raise Refusal(f"Cannot post messages on a {in_sentence('permit_status', permit['status'])} permit")
-        if not is_mgr:
-            msg_row = conn.execute(
-                "SELECT COUNT(*) FROM permit_messages WHERE permit_id = %s",
-                (permit_id,),
-            ).fetchone()
-            msg_count = msg_row[0] if msg_row else 0
-            if isinstance(msg_count, int) and msg_count >= _MAX_MESSAGES_PER_PERMIT:
-                raise TooMany(f"Maximum number of messages per permit reached ({_MAX_MESSAGES_PER_PERMIT})")
+        if not is_mgr and queries.count_messages(conn, permit_id) >= _MAX_MESSAGES_PER_PERMIT:
+            raise TooMany(f"Maximum number of messages per permit reached ({_MAX_MESSAGES_PER_PERMIT})")
         applicant_email = resolve_applicant_email(conn, permit)
-        conn.execute(
-            "INSERT INTO permit_messages (permit_id, sender_username, sender_role, is_internal, body) "
-            "VALUES (%s, %s, %s, %s, %s)",
-            (permit_id, user["username"], user["role"], internal, text),
-        )
+        queries.insert_message(conn, permit_id, user, text, internal=internal)
         log_activity(conn, permit_id, "Internal Note Added" if internal else "Message Sent", user["username"], text[:120])
         # audit-exempt: two-way permit messaging logged in permit_activity_log
         updated = get_permit_or_404(conn, permit_id, include_internal=is_mgr)

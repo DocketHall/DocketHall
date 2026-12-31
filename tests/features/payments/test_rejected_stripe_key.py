@@ -15,13 +15,12 @@
 
 """A Stripe key that Stripe does not accept: residents are not sent to a payment that fails, and staff are told."""
 
-import io
-import urllib.error
 
 import pytest
 
 from app.payments import stripe_api
 from tests.support.outbox import mail_settings
+from tests.support.stripe_network import stripe_answers
 from tests.support.payments import WEBHOOK_SECRET, clerk, make_bill, make_permit, ok, sql, uid
 
 SETTINGS = "/api/payments/admin/stripe"
@@ -30,19 +29,11 @@ UNAVAILABLE = "Card payment is not available right now. Please pay another way, 
 
 @pytest.fixture()
 def answers(monkeypatch):
-    """What Stripe answers next: a body, or an HTTP status to refuse with. Returns the settings and the calls."""
-    state = {"answer": b'{"id": "acct_1"}', "calls": 0}
-
-    def urlopen(*_a, **_k):
-        state["calls"] += 1
-        if isinstance(state["answer"], int):
-            raise urllib.error.HTTPError("https://api.stripe.com", state["answer"], "no", {}, io.BytesIO(b"{}"))
-        return io.BytesIO(state["answer"])
-
-    monkeypatch.setattr(stripe_api.urllib.request, "urlopen", urlopen)
+    """Stripe's next answer is its ``code`` and ``body``; ``asked`` has the requests."""
+    network = stripe_answers(monkeypatch, body={"id": "acct_1"})
     mail_settings()  # another service saved first, which nothing about Stripe may read
     monkeypatch.setenv("APP_BASE_URL", "https://city.example")
-    return state
+    return network
 
 
 def switch_on(admin):
@@ -72,7 +63,7 @@ def test_a_rejected_key_is_said_plainly_and_card_payment_is_withdrawn(admin_clie
     switch_on(admin_client)
     bill = make_bill(admin_client)
     assert offered(anon_client) is True
-    answers["answer"] = 401
+    answers.code = 401
     res = pay(anon_client, bill)
     assert (res.status_code, res.json()["detail"]) == (400, UNAVAILABLE)
     assert saved() == ("Stripe rejected the secret key", False)
@@ -84,7 +75,7 @@ def test_a_rejected_key_is_said_plainly_and_card_payment_is_withdrawn(admin_clie
 def test_another_refusal_leaves_card_payment_offered(admin_client, anon_client, answers):
     switch_on(admin_client)
     bill = make_bill(admin_client)
-    answers["answer"] = 403
+    answers.code = 403
     res = pay(anon_client, bill)
     assert (res.status_code, res.json()["detail"]) == (400, "Payment provider rejected the request")
     assert offered(anon_client) is True
@@ -92,14 +83,14 @@ def test_another_refusal_leaves_card_payment_offered(admin_client, anon_client, 
 
 def test_saving_with_the_key_left_blank_checks_the_saved_key(admin_client, anon_client, answers):
     switch_on(admin_client)
-    answers["answer"] = 401
+    answers.code = 401
     assert ok(admin_client.put(SETTINGS, json={"enabled": True, "validate_key": True}))["validated_at"] is None
     assert saved() == ("Stripe rejected the secret key", False)
     assert offered(anon_client) is False
-    answers["answer"] = 500
+    answers.code = 500
     ok(admin_client.put(SETTINGS, json={"enabled": True, "validate_key": True}))
     assert saved() == ("Stripe rejected the secret key", False)
-    answers["answer"] = b'{"id": "acct_1"}'
+    answers.code = 200
     assert ok(admin_client.put(SETTINGS, json={"enabled": True, "validate_key": True}))["validated_at"]
     assert saved() == ("Validated (Test mode: acct_1)", True)
     assert offered(anon_client) is True
@@ -114,7 +105,7 @@ def test_saving_with_the_key_left_blank_checks_the_saved_key(admin_client, anon_
 def test_stripe_is_asked_only_when_a_check_is_wanted(admin_client, answers, change):
     switch_on(admin_client)
     ok(admin_client.put(SETTINGS, json=change))
-    assert answers["calls"] == 0
+    assert answers.asked == []
 
 
 def test_only_administrators_are_told_of_an_unconfirmed_key(admin_client, answers):
@@ -160,14 +151,14 @@ def test_spots_that_must_be_paid_by_card_are_not_held_on_a_rejected_key(admin_cl
 
 
 @pytest.mark.parametrize("answer, is_offered, then", [
-    (b'{"id": "acct_1"}', True, ("Validated (Test mode: acct_1)", True)),
-    (401, False, ("Stripe rejected the secret key", False)),
-    (500, True, ("Saved without validation", False)),
+    ((200, {"id": "acct_1"}), True, ("Validated (Test mode: acct_1)", True)),
+    ((401, {}), False, ("Stripe rejected the secret key", False)),
+    ((500, {}), True, ("Saved without validation", False)),
 ])
 def test_a_key_never_confirmed_is_checked_before_a_resident_is_offered_it(
     admin_client, anon_client, answers, answer, is_offered, then
 ):
     switch_on(admin_client)
-    answers["answer"] = answer
+    answers.code, answers.body = answer
     assert offered(anon_client) is is_offered
     assert saved() == then

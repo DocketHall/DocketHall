@@ -31,6 +31,11 @@ from tests.support.rows import row
 from tests.support.website import picture
 
 
+@pytest.mark.parametrize("url", ["/api/blog/public/posts/²", "/api/gallery/public/albums/²"])
+def test_a_digit_that_is_no_number_in_an_address_finds_nothing(anon_client, url):
+    assert anon_client.get(url).status_code == 404
+
+
 def _category(client):
     res = client.post("/api/blog/categories", json={"name": "Review News", "is_public": True})
     if res.status_code == 201:

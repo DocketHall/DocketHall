@@ -53,24 +53,21 @@ class StorageTests(unittest.TestCase):
         self.assertEqual(ctx.exception.detail, "Too big")
 
     def test_an_upload_is_read_up_to_its_limit_and_no_further(self):
-        import asyncio
-
         from fastapi import UploadFile
 
         from app.storage.file_types import UploadKind
-        from app.storage.reading import read_upload, read_upload_now
+        from app.storage.reading import read_upload
 
         kind = UploadKind(".txt", max_bytes=10)
-        for read in (lambda file: asyncio.run(read_upload(file, kind)), lambda file: read_upload_now(file, kind)):
-            self.assertEqual(read(UploadFile(io.BytesIO(b"a" * 10))), b"a" * 10)
-            for size, status in ((11, 413), (0, 400)):
-                with self.assertRaises(Refusal) as ctx:
-                    read(UploadFile(io.BytesIO(b"a" * size)))
-                self.assertEqual((ctx.exception.status_code, ctx.exception.detail[0]["loc"]), (status, ["body", "file"]))
-            much = io.BytesIO(b"a" * 99)
-            with self.assertRaises(Refusal):
-                read(UploadFile(much))
-            self.assertEqual(much.tell(), 11)
+        self.assertEqual(read_upload(UploadFile(io.BytesIO(b"a" * 10)), kind), b"a" * 10)
+        for size, status in ((11, 413), (0, 400)):
+            with self.assertRaises(Refusal) as ctx:
+                read_upload(UploadFile(io.BytesIO(b"a" * size)), kind)
+            self.assertEqual((ctx.exception.status_code, ctx.exception.detail[0]["loc"]), (status, ["body", "file"]))
+        much = io.BytesIO(b"a" * 99)
+        with self.assertRaises(Refusal):
+            read_upload(UploadFile(much), kind)
+        self.assertEqual(much.tell(), 11)
 
     def test_a_stored_file_at_its_limit_is_sent_and_one_over_it_is_not(self):
         obj = MagicMock(size=10)

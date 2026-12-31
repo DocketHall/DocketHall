@@ -18,7 +18,6 @@ import re
 
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import HTMLResponse, Response
-from psycopg import sql
 
 from ....audit import record_audit
 from ....auth.roles import has_permission
@@ -30,8 +29,9 @@ from ....db import pool
 from ....pdf.letterhead import letterhead_html
 from ....pdf.ua import blank, data_table_html, esc, kv_table_html, qr_img_html, render_pdf_ua
 from ....pdf_accessibility.status import other_format_html
-from ....db.rows import Conn, Row
+from ....db.rows import Conn
 from ..activity import log_activity
+from . import queries
 from .certificate_rule import ask_to_issue_certificate, has_certificate_status, latest_inspections, missing_pass
 from ..status.holds import unfinished_business
 from .visits import require_inspections_enabled
@@ -70,18 +70,14 @@ def issue_certificate_without_passing(
     """Issue the certificate although an inspection failed or is missing. The reason goes in the audit log."""
     require_inspections_enabled()
     with pool.connection() as conn:
-        conn.execute("SELECT 1 FROM permits WHERE id = %s FOR UPDATE", (permit_id,))
+        queries.lock_permit_for_certificate(conn, permit_id)
         permit = get_permit_or_404(conn, permit_id)
         _require_issued(permit)
         missing = missing_pass(permit["inspections"])
         if not missing:
             raise Conflict("Every inspection has passed. Open the certificate; no reason is needed.")
         reason = ask_to_issue_certificate(f"permit {permit['permit_number']}", [missing, *unfinished_business(permit)])
-        conn.execute(
-            "UPDATE permits SET certificate_override_reason = %s, certificate_override_by = %s, "
-            "certificate_override_at = now(), updated_at = now() WHERE id = %s",
-            (reason, user["username"], permit_id),
-        )
+        queries.allow_certificate_without_passing(conn, permit_id, reason, user["username"])
         log_activity(conn, permit_id, "Certificate Issued Without Passing Inspections", user["username"], reason)
         record_audit(
             user["username"], "permits.certificate_override", "permits", str(permit_id),
@@ -174,9 +170,7 @@ def verify_url(conn: Conn, table: str, record_id: int, base_url: str) -> str:
     """The public address that shows whether this paper is real, or "" while the site's own address is not known."""
     if not base_url:
         return ""
-    row = conn.execute(
-        sql.SQL("SELECT verify_code FROM {} WHERE id = %s").format(sql.Identifier(table)), (record_id,)
-    ).fetchone()
+    row = queries.verify_code(conn, table, record_id)
     return f"{base_url}/api/permits/public/verify?code={row['verify_code']}" if row else ""
 
 
@@ -198,24 +192,11 @@ def qr_verification_html(label: str, verify_url: str, *, alt: str) -> str:
     )
 
 
-def _printed_record(conn: Conn, code: str) -> Row | None:
-    return conn.execute(
-        "SELECT 'Permit ' || permit_number AS name, property_address, status, "
-        "NULL AS last_result, NULL::date AS last_inspected_date, NULL::date AS next_inspection_date FROM permits "
-        "WHERE verify_code = %(code)s AND status <> 'draft' "
-        "UNION ALL "
-        "SELECT 'Compliance certificate ' || COALESCE(NULLIF(certificate_number, ''), 'PROG-' || id), property_address, status, "
-        "last_result, last_inspected_date, next_inspection_date "
-        "FROM recurring_compliance_programs WHERE verify_code = %(code)s",
-        {"code": code},
-    ).fetchone()
-
-
 @router.get("/public/verify", response_class=HTMLResponse)
 def verify_printed_record(code: str = Query("", max_length=64)):
     """What the QR code on a printed permit opens: its number, address and status now, and nothing else."""
     with pool.reading() as conn:
-        found = _printed_record(conn, code.strip()) if code.strip() else None
+        found = queries.printed_record(conn, code.strip()) if code.strip() else None
         today = city_today(conn)
     if not found:
         return email_link_page(

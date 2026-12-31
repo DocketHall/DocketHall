@@ -32,6 +32,7 @@ import psycopg
 from app import db as db_mod
 from app.messages import mail
 from app import main, tenancy
+from app.tenancy import hosted_cities
 from app.db import raw_connection
 from app.messages.mail import get_app_base_url
 from app.refusals import Refusal
@@ -501,12 +502,12 @@ class TenancyTests(unittest.TestCase):
             events.append("bootstrap")
 
         with (
-            patch.object(tenancy, "raw_connection", _ctx),
-            patch.object(tenancy.pool, "connection", _pool_ctx),
+            patch.object(hosted_cities, "raw_connection", _ctx),
+            patch.object(hosted_cities.pool, "connection", _pool_ctx),
             patch.object(tenancy, "_bootstrap_schema_cb", _boot),
-            patch.object(tenancy, "record_audit"),
+            patch.object(hosted_cities, "record_audit"),
         ):
-            res = tenancy.create_tenant(tenancy.TenantCreateIn(slug="oakdale", display_name="Oakdale"))
+            res = hosted_cities.create_tenant(hosted_cities.TenantCreateIn(slug="oakdale", display_name="Oakdale"))
 
         self.assertEqual(res["status"], "active")
         self.assertTrue(getattr(conn1, "assert_provisioning", False))
@@ -545,7 +546,7 @@ class TenancyTests(unittest.TestCase):
 
 class Tenancy2Tests(unittest.TestCase):
     def test_validate_custom_domain_accepts_valid_and_rejects_malformed(self):
-        validate = tenancy._validate_custom_domain
+        validate = hosted_cities._validate_custom_domain
         self.assertEqual(validate(""), "")
         self.assertEqual(validate("   "), "")
         self.assertEqual(validate("city.example.gov"), "city.example.gov")

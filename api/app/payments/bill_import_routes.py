@@ -17,7 +17,6 @@
 
 
 from fastapi import APIRouter, Depends, File, Form, Response, UploadFile
-from fastapi.concurrency import run_in_threadpool
 
 from ..auth.config import require_not_demo_mode
 from ..answers.csv_utils import csv_download
@@ -46,7 +45,7 @@ def download_bills_csv_template(user: dict = Depends(require_billing_staff)):
 
 
 @router.post("/bills/import-csv", response_model=BillImportOut, response_model_exclude_unset=True)
-async def import_bills_csv(
+def import_bills_csv(
     file: UploadFile = File(...),
     send_emails: bool = Form(False),
     user: dict = Depends(require_billing_staff),
@@ -54,7 +53,7 @@ async def import_bills_csv(
     """Import a file. One that changes existing bills asks first, and nothing is saved until staff agree."""
     require_not_demo_mode("Importing bills CSV")
 
-    raw = await read_upload(file, SPREADSHEET)
+    raw = read_upload(file, SPREADSHEET)
 
     # audit-exempt: import_bills calls record_audit()
-    return await run_in_threadpool(bill_imports.import_bills, raw, user, send_emails=send_emails)
+    return bill_imports.import_bills(raw, user, send_emails=send_emails)

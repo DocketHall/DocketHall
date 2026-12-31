@@ -14,7 +14,6 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """The routes of the building inspector's ledger: on screen, as CSV and as PDF, and its settings."""
-import json
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -28,6 +27,7 @@ from ....values.civic_time import city_now
 from ....answers.csv_utils import Downloaded, csv_download, log_download
 from ....db import pool
 from ....pdf.file_names import named_for_title
+from . import queries
 from .doli_ledger import LedgerConfigIn, build_doli_report, normalize_ledger_config
 from .common import fmt_mdy
 from .pdf import render_landscape_table_pdf
@@ -123,12 +123,7 @@ def update_doli_report_config(
     """Update configurable split ratios, surcharge rate, and columns for the Permit & Contractor ledger."""
     cfg = normalize_ledger_config(body.model_dump())
     with pool.connection() as conn:
-        conn.execute(
-            "INSERT INTO permit_portal_settings (id, ledger_config, updated_at) "
-            "VALUES (1, %s::jsonb, now()) "
-            "ON CONFLICT (id) DO UPDATE SET ledger_config = EXCLUDED.ledger_config, updated_at = now()",
-            (json.dumps(cfg),),
-        )
+        queries.save_ledger_config(conn, cfg)
         record_audit(
             user["username"],
             "permits.ledger_config_updated",

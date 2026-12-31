@@ -31,6 +31,7 @@ from ...db.rows import Conn, Row
 from ...storage import document_bucket, document_storage, remove_storage_objects
 from ...tenancy import tenant_object_key
 from ... import registry
+from . import item_document_queries, item_queries
 from .finality import is_council_finalized
 from .helpers import get_staff_user, log_agenda_event, touch_agenda
 from .models import AdoptToCodeIn
@@ -83,13 +84,7 @@ def _code_adoption_for(user: dict) -> CodeAdoption:
 
 def _lock_passed_item(conn: Conn, agenda_id: int, item_id: int) -> Row:
     """The item and its meeting, locked, if the minutes record that it passed."""
-    row = conn.execute(
-        "SELECT i.title, i.ordinance_number, a.meeting_date, a.minutes_status, "
-        "       i.minutes_action, i.minutes_roll_call, i.minutes_vote "
-        "FROM agenda_items i JOIN agendas a ON a.id = i.agenda_id "
-        "WHERE i.id = %s AND i.agenda_id = %s FOR UPDATE OF a, i",
-        (item_id, agenda_id),
-    ).fetchone()
+    row = item_queries.lock_item_and_meeting(conn, agenda_id, item_id)
     if not row:
         raise NotFound("Agenda item not found")
     if why := _why_not_adopted(row["minutes_action"], row["minutes_roll_call"], row["minutes_vote"]):
@@ -138,12 +133,7 @@ def adopt_ordinance_to_code(
 
         # Approved minutes are the official record, so codifying must not change them.
         if row["minutes_status"] != "approved":
-            conn.execute(
-                "UPDATE agenda_items SET ordinance_number = %s, "
-                "minutes_action = COALESCE(NULLIF(minutes_action, ''), 'Adopted') "
-                "WHERE id = %s AND agenda_id = %s",
-                (ord_num, item_id, agenda_id),
-            )
+            item_queries.mark_adopted(conn, agenda_id, item_id, ord_num)
         log_agenda_event(
             conn,
             agenda_id,
@@ -208,12 +198,7 @@ def archive_agenda_item_to_records(
         raise NotFound('Module "records" is disabled')
 
     with pool.connection() as conn:
-        row = conn.execute(
-            "SELECT i.title, i.description, i.ordinance_number, a.meeting_date "
-            "FROM agenda_items i JOIN agendas a ON a.id = i.agenda_id "
-            "WHERE i.id = %s AND i.agenda_id = %s",
-            (item_id, agenda_id),
-        ).fetchone()
+        row = item_queries.item_to_archive(conn, agenda_id, item_id)
         if not row:
             raise NotFound("Agenda item not found")
         finalized = is_council_finalized(conn, agenda_id)
@@ -222,11 +207,7 @@ def archive_agenda_item_to_records(
             raise Conflict(
                 "Items on a draft agenda cannot be published. Publish the agenda first, or archive the item without publishing it.",
             )
-        doc_rows = conn.execute(
-            "SELECT id, title, filename, content_type, size_bytes, sha256, object_key "
-            "FROM agenda_documents WHERE agenda_item_id = %s ORDER BY position, id",
-            (item_id,),
-        ).fetchall()
+        doc_rows = item_document_queries.documents_to_archive(conn, item_id)
 
     item_title, item_desc = row["title"], row["description"]
     item_ord_num, meeting_date = row["ordinance_number"], row["meeting_date"]

@@ -21,7 +21,7 @@ import re
 import unittest
 
 import pytest
-from security_guard import read_nginx_config
+from tests.support.nginx import read_nginx_config
 
 from app.storage import file_types
 

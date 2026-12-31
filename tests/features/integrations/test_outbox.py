@@ -384,12 +384,12 @@ def test_signed_rewrites_subject_when_present_and_handles_missing_subject():
 
 
 def test_staff_are_told_only_of_email_that_was_given_up_on(admin_client, mail):
-    from app.messages import outbox
+    from app.messages import outbox_queries
     from app.db import pool
 
     def told():
         with pool.connection() as conn:
-            failed = outbox.failed_emails(conn)
+            failed = outbox_queries.failed_emails(conn)
         return failed and failed["count"]
 
     queue()

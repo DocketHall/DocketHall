@@ -18,6 +18,7 @@
 
 import time
 
+import jwt
 import pytest
 
 from tests.features.accounts.test_microsoft_sign_in import _b64u, _make_signed_jwt
@@ -47,7 +48,7 @@ def test_a_token_is_accepted_only_while_it_is_valid(api_client, monkeypatch, sta
     if accepted:
         assert verify()["aud"] == "client"
     else:
-        with pytest.raises(ValueError, match="not yet valid|Expired"):
+        with pytest.raises((jwt.ExpiredSignatureError, jwt.ImmatureSignatureError)):
             verify()
 
 

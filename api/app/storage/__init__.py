@@ -51,7 +51,7 @@ from .file_types import (
 )
 from .local import LocalObjectResponse, LocalStorageClient
 from .paths import DEFAULT_BUCKET, _validate_safe_object_path
-from .reading import DEFAULT_MAX_OBJECT_READ_BYTES, read_object_limited, read_upload, read_upload_now
+from .reading import DEFAULT_MAX_OBJECT_READ_BYTES, read_object_limited, read_upload
 from .responses import StoredFile, StoredFileResponse
 from .s3 import BotoS3StorageClient, S3ObjectResponse
 from .tenant import TenantStorage
@@ -214,7 +214,7 @@ __all__ = [
     "open_stored_file",
     "read_object_limited",
     "read_upload",
-    "read_upload_now",
+    "read_upload",
     "remove_storage_objects",
     "safe_inline_media_type",
     "staged_object",

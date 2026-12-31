@@ -123,12 +123,12 @@ def get_branding_logo():
 
 
 @router.post("/logo", response_model=SavedBrandingOut, response_model_exclude_unset=True)
-async def upload_branding_logo(
+def upload_branding_logo(
     file: UploadFile = File(...),
     user: dict = Depends(require_permission("settings.manage")),
 ):
     # audit-exempt: site_settings/images.py records it with the change
-    return await images.upload_preferences_logo(file=file, _=user)
+    return images.upload_preferences_logo(file=file, _=user)
 
 
 @router.delete("/logo", response_model=SavedBrandingOut, response_model_exclude_unset=True)
@@ -146,12 +146,12 @@ def get_branding_hero():
 
 
 @router.post("/hero", response_model=SavedBrandingOut, response_model_exclude_unset=True)
-async def upload_branding_hero(
+def upload_branding_hero(
     file: UploadFile = File(...),
     user: dict = Depends(require_permission("settings.manage")),
 ):
     # audit-exempt: site_settings/images.py records it with the change
-    return await images.upload_preferences_hero(file=file, _=user)
+    return images.upload_preferences_hero(file=file, _=user)
 
 
 @router.delete("/hero", response_model=SavedBrandingOut, response_model_exclude_unset=True)

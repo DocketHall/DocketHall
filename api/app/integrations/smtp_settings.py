@@ -17,7 +17,6 @@
 import logging
 
 from fastapi import APIRouter, Depends
-from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
 from ..refusals import Refusal
@@ -32,7 +31,8 @@ from ..db import pool
 from ..env import is_managed_hosting, read_env_or_file, settings as env_settings
 from ..db.rows import Conn
 from .email_lists import parse_and_validate_email_list
-from .queries import saved_key
+from . import settings_queries
+from .queries import delete_provider, saved_key
 from ..credentials.saved_secrets import ask_to_replace_secrets, require_new_secret
 from .answers import EmailConfigOut, TestEmailSentOut
 
@@ -55,27 +55,13 @@ def apply_server_mail_settings(conn: Conn) -> None:
         cfg_seed: dict = {"smtp_host": smtp_host, "smtp_port": smtp_port}
         if smtp_user:
             cfg_seed["smtp_username"] = smtp_user
-        conflict_clause = (
-            "ON CONFLICT (provider) DO UPDATE SET enabled = TRUE, api_key = EXCLUDED.api_key, "
-            "project_id = EXCLUDED.project_id, config = EXCLUDED.config, "
-            "last_status = 'Managed by environment', updated_by = 'system', updated_at = now()"
-            if is_managed_hosting()
-            else "ON CONFLICT (provider) DO NOTHING"
-        )
-        conn.execute(
-            "INSERT INTO core_integrations "
-            "(provider, enabled, api_key, project_id, config, last_status, updated_by, updated_at) "
-            "VALUES ('gmail_smtp', TRUE, %s, %s, %s, 'Seeded from environment', 'system', now()) "
-            + conflict_clause,
-            (encrypt_secret(smtp_pass), smtp_email, Jsonb(cfg_seed)),
+        settings_queries.seed_mail_settings(
+            conn, password=encrypt_secret(smtp_pass), sender=smtp_email, config=cfg_seed, replace=is_managed_hosting(),
         )
 
 
 def load_email_state(conn: Conn) -> dict:
-    row = conn.execute(
-        "SELECT enabled, api_key, project_id, config, validated_at, last_status, updated_by, updated_at "
-        "FROM core_integrations WHERE provider = 'gmail_smtp'"
-    ).fetchone()
+    row = settings_queries.mail_state(conn)
     if not row:
         return {
             "provider": "gmail_smtp",
@@ -156,9 +142,7 @@ def update_email_config(
 ):
     require_not_demo_mode("Modifying outgoing email configuration")
     with pool.connection() as conn:
-        existing = conn.execute(
-            "SELECT enabled, api_key, project_id, config FROM core_integrations WHERE provider = 'gmail_smtp'"
-        ).fetchone()
+        existing = settings_queries.mail_settings(conn)
 
     cur_enabled = bool(existing["enabled"]) if existing else False
     cur_pw = decrypt_secret((existing["api_key"] or "") if existing else "")
@@ -190,21 +174,8 @@ def update_email_config(
 
     ask_to_replace_secrets(("SMTP password", cur_pw, new_pw))
     with pool.connection() as conn:
-        conn.execute(
-            """
-            INSERT INTO core_integrations
-                (provider, enabled, api_key, project_id, config, last_status, updated_by, updated_at)
-            VALUES ('gmail_smtp', %s, %s, %s, %s, 'Saved', %s, now())
-            ON CONFLICT (provider) DO UPDATE SET
-                enabled = EXCLUDED.enabled,
-                api_key = EXCLUDED.api_key,
-                project_id = EXCLUDED.project_id,
-                config = EXCLUDED.config,
-                last_status = 'Saved',
-                updated_by = EXCLUDED.updated_by,
-                updated_at = now()
-            """,
-            (new_enabled, encrypt_secret(new_pw), new_sender, Jsonb(cur_cfg), admin["username"]),
+        settings_queries.save_mail_settings(
+            conn, enabled=new_enabled, password=encrypt_secret(new_pw), sender=new_sender, config=cur_cfg, username=admin["username"],
         )
         state = load_email_state(conn)
         record_audit(
@@ -222,9 +193,7 @@ def update_email_config(
 def test_email_config(body: EmailTestIn, admin: dict = Depends(require_infra_admin)):
     require_not_demo_mode("Testing outgoing email configuration")
     with pool.connection() as conn:
-        row = conn.execute(
-            "SELECT api_key, project_id, config FROM core_integrations WHERE provider = 'gmail_smtp'"
-        ).fetchone()
+        row = settings_queries.mail_settings_to_test(conn)
         branding = load_site_settings(conn)
     if not row or not (row["api_key"] or "").strip() or not (row["project_id"] or "").strip():
         raise Refusal("Save your Sender Email and SMTP Password first")
@@ -262,11 +231,7 @@ def test_email_config(body: EmailTestIn, admin: dict = Depends(require_infra_adm
         )
         msg = f"Test email sent to {', '.join(recipients)}."
         with pool.connection() as conn:
-            conn.execute(
-                "UPDATE core_integrations SET validated_at = now(), last_status = %s, updated_by = %s, updated_at = now() "
-                "WHERE provider = 'gmail_smtp'",
-                (msg, admin["username"]),
-            )
+            settings_queries.note_test_email_sent(conn, msg, admin["username"])
             state = load_email_state(conn)
             record_audit(
                 admin["username"],
@@ -281,11 +246,7 @@ def test_email_config(body: EmailTestIn, admin: dict = Depends(require_infra_adm
         logger.warning("SMTP test email failed", exc_info=True)
         err_msg = "SMTP test failed"
         with pool.connection() as conn:
-            conn.execute(
-                "UPDATE core_integrations SET last_status = %s, updated_by = %s, updated_at = now() "
-                "WHERE provider = 'gmail_smtp'",
-                (err_msg, admin["username"]),
-            )
+            settings_queries.note_test_email_failed(conn, err_msg, admin["username"])
             record_audit(
                 admin["username"],
                 "integrations.email_test_failed",
@@ -308,7 +269,7 @@ def delete_email_config(
             ("SMTP password", saved_key(conn, "gmail_smtp"), ""),
             also="All email from the site stops, and the server and sender are removed too.",
         )
-        conn.execute("DELETE FROM core_integrations WHERE provider = 'gmail_smtp'")
+        delete_provider(conn, "gmail_smtp")
         state = load_email_state(conn)
         record_audit(
             admin["username"],

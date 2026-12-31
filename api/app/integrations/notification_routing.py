@@ -17,7 +17,6 @@
 import re
 
 from fastapi import APIRouter, Depends, Query, Request
-from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
 from ..audit import record_audit
@@ -29,6 +28,7 @@ from ..db import pool
 from ..messages.mail import load_notification_routing
 from ..refusals import NotAllowed, NotFound, Refusal
 from ..registry import SHARED_ALERT_GROUPS, modules_shown, permissions_for_alerts
+from . import settings_queries
 from .email_lists import parse_and_validate_email_list
 from .answers import ModuleNotificationOut, NotificationUserOut
 
@@ -88,10 +88,7 @@ def get_module_notifications(
     _require_module_pref_access(module_id, user)
     prefix = f"{module_id}_"
     with pool.connection() as conn:
-        row = conn.execute(
-            "SELECT config FROM core_integrations WHERE provider = 'email_routing'"
-        ).fetchone()
-    all_rules = row[0] if (row and isinstance(row[0], dict)) else {}
+        all_rules = load_notification_routing(conn)
     mod_rules = {
         k: {
             "user_ids": list(v.get("user_ids") or []),
@@ -142,28 +139,14 @@ def update_module_notifications(
                 raise Refusal("Notification recipients must be active staff with access to this part of the site")
             for r in validated_rules.values():
                 r["user_ids"] = [uid for uid in r["user_ids"] if uid in valid_uids]
-        conn.execute(
-            "INSERT INTO core_integrations (provider, enabled, config, updated_by, updated_at) "
-            "VALUES ('email_routing', TRUE, '{}'::jsonb, %s, now()) "
-            "ON CONFLICT (provider) DO NOTHING",
-            (user["username"],),
-        )
-        row = conn.execute(
-            "SELECT config FROM core_integrations WHERE provider = 'email_routing' FOR UPDATE"
-        ).fetchone()
+        settings_queries.add_alert_choices(conn, user["username"])
+        row = settings_queries.lock_alert_choices(conn)
         all_rules = dict(row[0]) if (row and isinstance(row[0], dict)) else {}
         for k in list(all_rules.keys()):
             if k.startswith(prefix):
                 del all_rules[k]
         all_rules.update(validated_rules)
-        conn.execute(
-            """
-            UPDATE core_integrations
-            SET config = %s, updated_by = %s, updated_at = now()
-            WHERE provider = 'email_routing'
-            """,
-            (Jsonb(all_rules), user["username"]),
-        )
+        settings_queries.save_alert_choices(conn, all_rules, user["username"])
         record_audit(
             user["username"],
             "integrations.notifications_updated",

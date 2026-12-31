@@ -31,6 +31,7 @@ from ..storage import StoredFileResponse, open_stored_file, safe_inline_media_ty
 from .companions import web_only_url
 from .exemptions import archive_entry, file_url, is_public_document
 from .models import ArchiveOut
+from .queries import exempt_files
 from .request_emails import is_reachable
 from .remediation_requests import request_link
 from .stored_files import resolve_single_target, stored_pdf_kind
@@ -88,15 +89,10 @@ def _entry(conn: Conn, source_type: str, source_id: int, kind: str, made: str) -
 
 
 def _entries(conn: Conn, only: tuple[str, int] | None) -> list[dict[str, Any]]:
-    rows = conn.execute(
-        "SELECT source_type, source_id, exemption_type, document_date FROM pdf_triage_status "
-        "WHERE triage_status = 'archived_exempt' AND exemption_type <> '' "
-        "ORDER BY exemption_type, document_date DESC NULLS LAST, source_type, source_id"
-    ).fetchall()
     found = (
         _entry(conn, r["source_type"], int(r["source_id"]), r["exemption_type"],
                r["document_date"].isoformat() if r["document_date"] else "")
-        for r in rows
+        for r in exempt_files(conn)
         if only is None or (r["source_type"], int(r["source_id"])) == only
     )
     return [item for item in found if item]

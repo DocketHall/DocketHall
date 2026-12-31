@@ -19,7 +19,6 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import Response
-from psycopg import sql
 
 from ...refusals import NotFound
 from ...saving.ask_first import ask_first
@@ -31,7 +30,9 @@ from ...answers.csv_utils import Downloaded, csv_download
 from ...db import pool
 from ...values.money import format_cents, to_cents
 from ...pdf.ua import blank, data_table_html, esc, render_pdf_ua
-from .common import _ACCOUNT_COLS, _SETTINGS_COLS, require_utilities_staff, row_to_account, row_to_settings
+from . import tax_certification_queries
+from .common import require_utilities_staff, row_to_account, row_to_settings
+from .queries import billing_settings
 from .rates import late_fee_on
 from ...db.rows import Conn
 from ...pdf.file_names import named_for_title
@@ -46,12 +47,7 @@ _ACCOUNTS_PER_PDF = 3000
 
 def _load_certified_roll(conn: Conn, year: int) -> list[dict]:
     """Accounts already certified for `year`, with the amounts sent to the county."""
-    rows = conn.execute(
-        "SELECT account_id, account_number, parcel_id, service_address, customer_name, account_status, "
-        "balance_cents, admin_fee_cents, certified_at FROM utility_tax_certifications WHERE tax_year = %s "
-        "ORDER BY parcel_id ASC, service_address ASC, account_number ASC",
-        (year,),
-    ).fetchall()
+    rows = tax_certification_queries.certified_roll(conn, year)
     return [
         {
             "account_id": r["account_id"],
@@ -93,24 +89,11 @@ def _load_tax_certification_rows(
     Only what is past due is delinquent: charges of bills not yet due are left out of each balance.
     The county bills a parcel, so an account without one cannot be certified. It keeps its balance.
     """
-    conn.execute("INSERT INTO utility_billing_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
-    sr = conn.execute(sql.SQL("SELECT {} FROM utility_billing_settings WHERE id = 1").format(sql.SQL(_SETTINGS_COLS))).fetchone()
-    settings = row_to_settings(sr)
+    settings = row_to_settings(billing_settings(conn))
     least, admin_fee = to_cents(settings["tax_cert_min_balance"]), to_cents(settings["tax_cert_admin_fee"])
 
-    order_clause = (
-        "ORDER BY id ASC FOR UPDATE"
-        if for_update
-        else "ORDER BY parcel_id ASC, service_address ASC, account_number ASC"
-    )
-    rows = conn.execute(
-        sql.SQL(
-            f"SELECT {{}} FROM utility_accounts "
-            f"WHERE previous_balance_cents > %s AND (tax_certified_year IS NULL OR tax_certified_year < %s) "
-            f"{order_clause}"
-        ).format(sql.SQL(_ACCOUNT_COLS)),
-        (least, year),
-    ).fetchall()
+    find = tax_certification_queries.lock_accounts_owing if for_update else tax_certification_queries.accounts_owing
+    rows = find(conn, least, year)
     items: list[dict] = []
     no_parcel: list[dict] = []
     accounts = [row_to_account(r) for r in rows]
@@ -282,29 +265,11 @@ def mark_tax_certification_applied(
             return format_cents(cents + late_fee_on(settings, cents))
 
         for it in items:
-            conn.execute(
-                "SELECT id FROM municipal_bills "
-                "WHERE utility_account_id = %s AND payment_status IN ('unpaid', 'partial') FOR UPDATE",
-                (it["account_id"],),
-            ).fetchall()
-            updated_acct = conn.execute(
-                "UPDATE utility_accounts SET tax_certified_year = %s, tax_certified_at = now(), "
-                "previous_balance_cents = previous_balance_cents - %s, updated_at = now() "
-                "WHERE id = %s AND (tax_certified_year IS NULL OR tax_certified_year < %s) RETURNING id",
-                (yr, it["balance_cents"], it["account_id"], yr),
-            ).fetchone()
-            if not updated_acct:
+            tax_certification_queries.lock_open_bills(conn, it["account_id"])
+            if not tax_certification_queries.take_off_ledger(conn, it["account_id"], it["balance_cents"], yr):
                 continue
             # The balance is cleared here, so this is the only record of what the county was asked to collect.
-            conn.execute(
-                "INSERT INTO utility_tax_certifications (tax_year, account_id, account_number, parcel_id, service_address, "
-                "customer_name, account_status, balance_cents, admin_fee_cents, certified_by) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
-                (
-                    yr, it["account_id"], it["account_number"], it["parcel_id"], it["service_address"], it["customer_name"],
-                    it["status"], it["balance_cents"], it["admin_fee_cents"], user["username"],
-                ),
-            )
+            tax_certification_queries.add_to_certified_roll(conn, yr, it, user["username"])
             certify_open_statements(conn, it["account_id"], city_today(conn), after_due)
             certified_count += 1
         left_out = [it["account_number"] for it in no_parcel]

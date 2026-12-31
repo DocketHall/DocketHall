@@ -38,7 +38,7 @@ from ..storage import BotoS3StorageClient, document_bucket, document_storage, re
 from ..tenancy import get_current_tenant_slug, strip_tenant_prefix
 from .s3_endpoint import resolve_s3_endpoint_target
 from .export import build_backup_zip, record_backup_warning, restore_problems
-from . import encrypted
+from . import encrypted, queries
 from ..registry.notification_items import ActionItem
 from ..db.rows import Conn
 from .old_records import ask_to_delete_old_records, delete_old_records, deletes_more
@@ -71,9 +71,7 @@ _DEFAULT_BACKUP_POLICY = {
 
 
 def load_backup_policy(conn: Conn) -> tuple[dict, str]:
-    row = conn.execute(
-        "SELECT enabled, api_key, config FROM core_integrations WHERE provider = 'offsite_backup_policy'"
-    ).fetchone()
+    row = queries.offsite_policy(conn)
     cfg = dict(_DEFAULT_BACKUP_POLICY)
     secret = ""
     if row:

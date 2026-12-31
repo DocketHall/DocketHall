@@ -23,7 +23,6 @@ import threading
 from typing import Any
 
 from fastapi import APIRouter, Depends, File, Form, UploadFile
-from fastapi.concurrency import run_in_threadpool
 
 from .access import require_document_staff
 # The checks that other modules also use on their own; check_worker.py runs them.
@@ -162,14 +161,14 @@ def check_office_compliance(raw: bytes, filename: str = "") -> dict[str, Any]:
 
 
 @router.post("/check", response_model=PdfUploadCheckOut, response_model_exclude_unset=True)
-async def check_uploaded_pdf(
+def check_uploaded_pdf(
     file: UploadFile = File(...),
     _: dict = Depends(require_document_staff),
     expected_title: str = Form("", max_length=500),
 ):
     """Check a file. ``expected_title`` is the name of the record it is meant for, to notice a file that belongs to another."""
     # audit-exempt: stateless uploaded-PDF compliance check
-    data = await read_upload(file, PDF_TO_CHECK)
+    data = read_upload(file, PDF_TO_CHECK)
     tenant_slug = get_current_tenant_slug()
     if not _TENANT_CHECK_LIMITER.acquire(tenant_slug):
         raise TooMany("Too many concurrent PDF compliance checks for this organization. Please retry shortly.")
@@ -179,9 +178,9 @@ async def check_uploaded_pdf(
         try:
             name = file.filename or "uploaded.pdf"
             if name.lower().endswith(tuple(OFFICE_EXTENSIONS)):
-                report = await run_in_threadpool(check_office_compliance, data, name)
+                report = check_office_compliance(data, name)
             else:
-                report = await run_in_threadpool(check_pdf_compliance, data, name, expected_title=expected_title)
+                report = check_pdf_compliance(data, name, expected_title=expected_title)
             return {**report, "problems": plain_problems(report)}
         finally:
             _PDF_CHECK_SEMAPHORE.release()
@@ -191,13 +190,13 @@ async def check_uploaded_pdf(
 
 
 @router.post("/verapdf", response_model=PdfUaValidationOut, response_model_exclude_unset=True)
-async def validate_uploaded_pdf_verapdf(
+def validate_uploaded_pdf_verapdf(
     file: UploadFile = File(...),
     _: dict = Depends(require_document_staff),
 ):
     """Run deep PDF/UA-1 structural validation via veraPDF when installed."""
     # audit-exempt: stateless uploaded-PDF veraPDF validation
-    data = await read_upload(file, PDF_TO_CHECK)
+    data = read_upload(file, PDF_TO_CHECK)
     tenant_slug = get_current_tenant_slug()
     if not _TENANT_CHECK_LIMITER.acquire(tenant_slug):
         raise TooMany("Too many concurrent PDF checks for this organization. Please retry shortly.")
@@ -205,7 +204,7 @@ async def validate_uploaded_pdf_verapdf(
         if not _PDF_CHECK_SEMAPHORE.acquire(blocking=False):
             raise TooMany("Too many concurrent PDF checks. Please retry shortly.")
         try:
-            return await run_in_threadpool(validate_pdf_with_verapdf, data)
+            return validate_pdf_with_verapdf(data)
         finally:
             _PDF_CHECK_SEMAPHORE.release()
     finally:

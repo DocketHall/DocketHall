@@ -43,7 +43,7 @@ from ..limits.rate_limit import rate_limiter
 from ..registry import find_offers
 from ..db.rows import Conn, Row
 from ..storage import (
-    ADDRESS_PROOF, document_bucket, get_storage_client, open_stored_file, read_upload_now, remove_storage_objects, staged_object, StoredFileResponse,
+    ADDRESS_PROOF, document_bucket, get_storage_client, open_stored_file, read_upload, remove_storage_objects, staged_object, StoredFileResponse,
     validate_document_upload,
 )
 from ..saving.ask_first import ask_first
@@ -117,7 +117,7 @@ def _read_proof(file: UploadFile | None) -> tuple[str, bytes, str] | None:
     """The name, content and type of the file, if one was sent."""
     if file is None or not file.filename:
         return None
-    raw = read_upload_now(file, ADDRESS_PROOF)
+    raw = read_upload(file, ADDRESS_PROOF)
     name = os.path.basename(file.filename)[:200]
     try:
         return name, raw, validate_document_upload(name, raw, kind=ADDRESS_PROOF)

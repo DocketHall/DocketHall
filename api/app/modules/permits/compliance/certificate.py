@@ -18,7 +18,6 @@ from datetime import date
 
 from fastapi import APIRouter, Depends
 from fastapi.responses import Response
-from psycopg import sql
 
 from .... import tenancy
 from ....audit import record_audit
@@ -32,10 +31,10 @@ from ....pdf.ua import esc, kv_table_html, render_pdf_ua
 from ....pdf_accessibility.status import other_format_html
 from ..inspections.certificate_rule import ask_to_issue_certificate
 from ..inspections.certificates import qr_verification_html, verify_url
+from . import queries
 from .rows import has_passed, row_to_comp_program
 from ..licensing_staff import require_licensing_staff
 from ..documents.printed import agent_text, last_inspection_text, overdue_text
-from ..queries import _COMP_COLS
 from ....text.words import in_sentence, words_for, counted
 from ....values.dates import in_words
 from ..staff_answers import ComplianceProgramOut
@@ -96,22 +95,14 @@ def issue_compliance_certificate_without_passing(
 ):
     """Let the certificate be printed although the property has not passed. The reason goes in the audit log."""
     with pool.connection() as conn:
-        cur = conn.execute(
-            sql.SQL("SELECT {} FROM recurring_compliance_programs WHERE id = %s FOR UPDATE").format(sql.SQL(_COMP_COLS)),
-            (prog_id,),
-        ).fetchone()
+        cur = queries.lock_program(conn, prog_id)
         if not cur:
             raise NotFound("Compliance program not found")
         if has_passed(cur):
             raise Conflict("This property has passed. Open the certificate; no reason is needed.")
         reason = ask_to_issue_certificate(cur["property_address"], ["The property has not passed its latest inspection."])
         number = cur["certificate_number"] or new_number(city_today(conn).year, prog_id)
-        row = conn.execute(
-            "UPDATE recurring_compliance_programs SET certificate_number = %s, certificate_override_reason = %s, "
-            "certificate_override_by = %s, certificate_override_at = now(), updated_at = now() "
-            f"WHERE id = %s RETURNING {_COMP_COLS}",
-            (number, reason, admin["username"], prog_id),
-        ).fetchone()
+        row = queries.allow_certificate_without_passing(conn, prog_id, number, reason, admin["username"])
         record_audit(
             admin["username"], "permits.compliance_certificate_override", "recurring_compliance_programs", str(prog_id),
             f"Issued compliance certificate {number} for {cur['property_address']} without a passed inspection. Reason: {reason}",
@@ -127,10 +118,7 @@ def get_compliance_certificate_pdf(
 ):
 
     with pool.connection() as conn:
-        row = conn.execute(
-            sql.SQL("SELECT {} FROM recurring_compliance_programs WHERE id = %s").format(sql.SQL(_COMP_COLS)),
-            (prog_id,),
-        ).fetchone()
+        row = queries.program(conn, prog_id)
         if not row:
             raise NotFound("Compliance program not found")
         if not has_passed(row) and not row["certificate_override_at"]:

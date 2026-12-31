@@ -18,17 +18,15 @@ from __future__ import annotations
 
 from typing import get_args
 from fastapi import APIRouter, Depends
-from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
-from ..db.rows import returned_row
 from ..audit import record_audit
 from ..auth.config import require_not_demo_mode
 from ..db import pool
 from ..refusals import Conflict, NotFound, Refusal
 from ..values.field_errors import field_error
 from ..pdf.access import require_document_staff
-from . import exemptions
+from . import exemptions, queries
 from .status import require_source_permission
 from .stored_audit import check_stored_document
 from .stored_source import current_source, stored_source_key, validate_source_type
@@ -78,23 +76,10 @@ def upsert_pdf_triage(
     with pool.connection() as conn:
         if not stored_source_key(conn, st, source_id, lock=True):
             raise NotFound("There is no stored PDF for this document")
-        row = returned_row(conn.execute(
-            "INSERT INTO pdf_triage_status (source_type, source_id, triage_status, exempt_reason, source_sha256, updated_by, "
-            "exemption_type, document_date, conditions) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) "
-            "ON CONFLICT (source_type, source_id) DO UPDATE SET "
-            "  triage_status = EXCLUDED.triage_status, "
-            "  exempt_reason = EXCLUDED.exempt_reason, "
-            "  source_sha256 = CASE WHEN EXCLUDED.source_sha256 <> '' THEN EXCLUDED.source_sha256 ELSE pdf_triage_status.source_sha256 END, "
-            "  exemption_type = EXCLUDED.exemption_type, "
-            "  document_date = EXCLUDED.document_date, "
-            "  conditions = EXCLUDED.conditions, "
-            "  updated_by = EXCLUDED.updated_by, "
-            "  updated_at = now() "
-            "RETURNING source_type, source_id, triage_status, exempt_reason, source_sha256, updated_by, updated_at",
-            (st, source_id, triage_status, reason, source_hash, user["username"],
-             exemption_type, document_date, Jsonb(confirmed)),
-        ))
+        row = queries.save_triage(
+            conn, st, source_id, triage_status=triage_status, exempt_reason=reason, source_sha256=source_hash,
+            updated_by=user["username"], exemption_type=exemption_type, document_date=document_date, conditions=confirmed,
+        )
         record_audit(
             user["username"],
             "pdf.triage_update",
@@ -144,13 +129,7 @@ def record_human_review(
             f"This file still fails automatic checks, so it cannot be marked reviewed. Fix these first: {', '.join(failed)}.",
         )
     with pool.connection() as conn:
-        conn.execute(
-            "INSERT INTO pdf_human_reviews (source_type, source_id, source_sha256, reviewed_by, note) "
-            "VALUES (%s, %s, %s, %s, %s) ON CONFLICT (source_type, source_id) DO UPDATE SET "
-            "source_sha256 = EXCLUDED.source_sha256, reviewed_by = EXCLUDED.reviewed_by, "
-            "note = EXCLUDED.note, reviewed_at = now()",
-            (st, source_id, digest, user["username"], note),
-        )
+        queries.save_review(conn, st, source_id, source_sha256=digest, reviewed_by=user["username"], note=note)
         record_audit(user["username"], "pdf.human_review", st, str(source_id), f"Reviewed {st} #{source_id} for accessibility: {note[:200]}", conn=conn)
     return {"source_type": st, "source_id": source_id, "reviewed_by": user["username"]}
 
@@ -164,9 +143,7 @@ def remove_human_review(source_type: str, source_id: int, user: dict = Depends(r
     st = validate_source_type(source_type)
     require_source_permission(user, st)
     with pool.connection() as conn:
-        row = conn.execute(
-            "DELETE FROM pdf_human_reviews WHERE source_type = %s AND source_id = %s RETURNING reviewed_by, note", (st, source_id)
-        ).fetchone()
+        row = queries.delete_review(conn, st, source_id)
         if not row:
             raise NotFound("No review is recorded for this document")
         record_audit(

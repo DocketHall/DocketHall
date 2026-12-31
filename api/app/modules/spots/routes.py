@@ -40,7 +40,7 @@ from ...values.field_errors import field_error
 from ...registry.offers import PermitSales
 from ...answers.paging import Limit, Offset, Search, cut_page
 from ...registry import find_offer, get_hidden_home_cards
-from ...storage import SPOT_APPLICATION, read_upload_now, validate_document_upload
+from ...storage import SPOT_APPLICATION, read_upload, validate_document_upload
 from . import buying, layout, periods, staff_orders
 from .answers import PublicSpotMapOut, PublicSpotOrderOut, ReleasedOut, SpotPeriodsOut
 from .models import (
@@ -138,7 +138,7 @@ def _read_application(payload: str) -> buying.Application:
 def _read_attachment(file: UploadFile | None) -> buying.Attachment | None:
     if file is None or not file.filename:
         return None
-    raw = read_upload_now(file, SPOT_APPLICATION)
+    raw = read_upload(file, SPOT_APPLICATION)
     filename = os.path.basename(file.filename)[:200]
     try:
         content_type = validate_document_upload(filename, raw, kind=SPOT_APPLICATION)

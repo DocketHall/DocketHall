@@ -25,11 +25,9 @@ from ....messages.told import who_is_told
 from ..loading import get_permit_or_404
 from ..notices import notify_permit_staff
 from .revocation import reopen_license_bills
-from ..schema import (
-    DECIDED_PERMIT_STATUSES,
-    FAILED_RENEWAL_STATUSES,
-    REVOCABLE_PERMIT_STATUSES,
-)
+from ..queries import lock_permit
+from ..schema import REVOCABLE_PERMIT_STATUSES
+from . import queries
 from .changes import move_permit, notify_permit_status_change
 from ..inspections.visit_rules import visits_cancelled
 from ..applications.whose_permit import resolve_applicant_email
@@ -42,7 +40,7 @@ router = APIRouter()
 def _locked_permit(conn: Conn, permit_id: int) -> dict:
     # Holds the row until the change is saved. An unknown id is refused by the read that follows.
     # harmless: holding more rows than this one would change no answer
-    conn.execute("SELECT id FROM permits WHERE id = %s FOR UPDATE", (permit_id,))
+    lock_permit(conn, permit_id)
     return get_permit_or_404(conn, permit_id)
 
 
@@ -62,14 +60,6 @@ def _move(conn: Conn, permit: dict, status: str, action: str, reason: str, usern
     return told
 
 
-def _waiting_renewals(conn: Conn, permit_id: int) -> list[Row]:
-    """The renewals of this license that nobody has decided on yet."""
-    return conn.execute(
-        "SELECT id, permit_number FROM permits WHERE renewed_from_id = %s AND status <> ALL(%s) ORDER BY id FOR UPDATE",
-        (permit_id, list(DECIDED_PERMIT_STATUSES)),
-    ).fetchall()
-
-
 def _deny_renewals(conn: Conn, waiting: list[Row], permit: dict, user: dict) -> None:
     """Deny the renewals of a revoked license that still wait for a decision, and tell their holders.
 
@@ -80,7 +70,7 @@ def _deny_renewals(conn: Conn, waiting: list[Row], permit: dict, user: dict) -> 
     for row in waiting:
         # Staff were told of this before they revoked the license, so they are not asked again.
         renewal = get_permit_or_404(conn, row["id"])
-        conn.execute("UPDATE permits SET review_notes = %s, reviewed_by = %s WHERE id = %s", (note, user["username"], row["id"]))
+        queries.set_review(conn, row["id"], note, user["username"])
         notify_permit_status_change(move_permit(conn, renewal, "denied", user["username"], notes=note), conn=conn)
 
 
@@ -124,12 +114,9 @@ def revoke_permit(
             raise Conflict("Only an approved or issued permit can be revoked.")
         if permit["purchased"]:
             raise Conflict("This permit came with a purchase. Cancel the purchase to revoke the permit.")
-        waiting = _waiting_renewals(conn, permit_id)
+        waiting = queries.lock_waiting_renewals(conn, permit_id)
         reason = _ask_before_revoking(conn, permit, waiting)
-        conn.execute(
-            "UPDATE permits SET revocation_reason = %s, revoked_from_status = %s, reviewed_by = %s WHERE id = %s",
-            (reason, permit["status"], user["username"], permit_id),
-        )
+        queries.record_revocation(conn, permit_id, reason, permit["status"], user["username"])
         told = _move(conn, permit, "revoked", "Revoked", reason, user["username"], request)
         _deny_renewals(conn, waiting, permit, user)
         return {**get_permit_or_404(conn, permit_id), "told": told}
@@ -138,13 +125,10 @@ def revoke_permit(
 def _refuse_second_renewal(conn: Conn, permit: dict) -> None:
     """Staff may have started another renewal since this one was revoked. Only one may stand."""
     # The permit being reinstated is still revoked here, so it is not found.
-    other = conn.execute(
-        "SELECT permit_number FROM permits WHERE renewed_from_id = %s AND status <> ALL(%s) LIMIT 1",
-        (permit["renewed_from_id"], [*FAILED_RENEWAL_STATUSES, "revoked"]),
-    ).fetchone()
-    if other:
+    other = queries.standing_renewal(conn, permit["renewed_from_id"])
+    if other is not None:
         raise Conflict(
-            f"Another renewal ({other['permit_number']}) of the same permit stands, so this one cannot be reinstated.",
+            f"Another renewal ({other}) of the same permit stands, so this one cannot be reinstated.",
         )
 
 
@@ -167,10 +151,7 @@ def reinstate_permit(
             )
         _refuse_second_renewal(conn, permit)
         reason = _ask_before_reinstating(conn, permit)
-        conn.execute(
-            "UPDATE permits SET revocation_reason = '', revoked_from_status = '', reviewed_by = %s WHERE id = %s",
-            (user["username"], permit_id),
-        )
+        queries.forget_revocation(conn, permit_id, user["username"])
         told = _move(conn, permit, previous, "Reinstated", reason, user["username"], request)
         reopen_license_bills(conn, permit_id, actor=user["username"])
         return {**get_permit_or_404(conn, permit_id), "told": told}

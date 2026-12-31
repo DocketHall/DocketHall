@@ -17,7 +17,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import unittest
 from unittest import mock
 from unittest.mock import MagicMock, patch
@@ -109,7 +108,7 @@ class ConfirmationTests(unittest.TestCase):
             patch("app.ai_assistant.routes.require_recent_reauth", side_effect=NotAllowed("reauth")) as mock_reauth,
         ):
             with self.assertRaises(Refusal) as ctx:
-                asyncio.run(confirm_ai_actions(body, MagicMock(), {"username": "admin", "role": "admin"}))
+                confirm_ai_actions(body, MagicMock(), {"username": "admin", "role": "admin"})
             self.assertEqual(ctx.exception.status_code, 403)
             mock_reauth.assert_called_once()
 

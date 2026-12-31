@@ -15,6 +15,7 @@
 
 
 """What agendas add to the shared pages: search, transparency figures and the bell."""
+from ...values.slugs import is_id
 from ...values.dates import in_words
 from ...auth.roles import has_permission
 from ...values.civic_time import CITY_TODAY_SQL
@@ -111,7 +112,7 @@ def action_items(bell: Bell) -> list[ActionItem]:
 
 def preview_agenda(conn: Conn, key: str) -> LinkPreview | None:
     """A link to a finalized agenda."""
-    if not key.isdigit():
+    if not is_id(key):
         return None
     r = conn.execute(
         "SELECT a.title, a.body, a.meeting_date FROM agendas a "

@@ -14,7 +14,6 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Neighbor notices and sending a permit to an agenda."""
-import json
 import logging
 import re
 from datetime import date
@@ -31,6 +30,7 @@ from ....db import pool
 from ....registry.offers import AgendaBacklog, BacklogItem
 from ....registry import find_offer, needs_permission
 from ....db.rows import Conn
+from . import queries
 from ..activity import log_activity
 from ..access import basic_permit
 from ..loading import get_permit_or_404
@@ -170,7 +170,7 @@ def agenda_text(permit: dict) -> tuple[str, str]:
 
 
 def record_agenda_push(conn: Conn, permit: dict, user: dict, action: str, note: str) -> None:
-    conn.execute("UPDATE permits SET updated_at = now() WHERE id = %s", (permit["id"],))
+    queries.mark_updated(conn, permit["id"])
     log_activity(conn, permit["id"], action, user["username"], note)
     record_audit(user["username"], "permits.pushed_to_agenda", "permits", str(permit["id"]), note, conn=conn)
 
@@ -203,9 +203,6 @@ def push_permit_to_agenda_backlog(
             logger.warning("Agenda backlog unavailable when pushing permit %s", permit_id, exc_info=True)
             raise Refusal("Agenda backlog unavailable") from exc
         pd["agenda_backlog_id"] = backlog_id
-        conn.execute(
-            "UPDATE permits SET planning_data = %s::jsonb WHERE id = %s",
-            (json.dumps(pd), permit_id),
-        )
+        queries.set_planning_data(conn, permit_id, pd)
         record_agenda_push(conn, permit, user, "Pushed to Agenda Backlog", f"Backlog item #{backlog_id} ({target_body})")
         return get_permit_or_404(conn, permit_id, include_internal=True)

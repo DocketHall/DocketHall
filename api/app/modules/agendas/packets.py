@@ -39,6 +39,7 @@ from ...registry import is_module_enabled, is_public_card_enabled, require_publi
 from ...processes.render_limits import RenderGate, render_gate
 from ...tenancy import get_current_tenant_slug, tenant_object_key
 from ... import storage
+from . import meeting_queries
 from .agenda_pdf import build_agenda_packet_pdf, build_minutes_pdf
 from .agenda_pdf.packet_and_minutes import (
     PDF_RENDERER_VERSION,
@@ -428,12 +429,7 @@ def get_packet_attachment_file(agenda_id: int, doc_id: int, request: Request):
     the assembled one (and may leave attachments out), so its attachments are not published this way.
     """
     with pool.connection() as conn:
-        row = conn.execute(
-            "SELECT d.filename, d.object_key, a.uploaded_packet_key "
-            "FROM agenda_documents d JOIN agenda_items i ON i.id = d.agenda_item_id "
-            "JOIN agendas a ON a.id = i.agenda_id WHERE d.id = %s AND a.id = %s",
-            (doc_id, agenda_id),
-        ).fetchone()
+        row = meeting_queries.packet_attachment(conn, agenda_id, doc_id)
         finalized = row is not None and is_council_finalized(conn, agenda_id)
     public = (
         row is not None

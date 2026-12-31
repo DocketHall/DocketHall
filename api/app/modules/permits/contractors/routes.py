@@ -18,11 +18,9 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import Response
-from psycopg import sql
 
 from ....refusals import NotFound
 from ....registry.file_use import remove_unused_files
-from ....text.search_words import each_word
 from ....saving.ask_first import ask_to_delete
 from ....audit import record_audit
 from ....auth.config import require_not_demo_mode
@@ -32,9 +30,8 @@ from ....values.civic_time import city_today
 from ....db import pool
 from ....answers.paging import Limit, Offset, PAGE_SIZE, Search, cut_page
 from .. import queries
-from . import document_routes as contractor_document_routes, self_routes as contractor_self_routes
+from . import document_routes as contractor_document_routes, queries as contractor_queries, self_routes as contractor_self_routes
 from .licenses import (
-    _CONTRACTOR_COLS,
     attach_contractor_documents,
     check_contractor_compliance,
     row_to_contractor,
@@ -92,15 +89,7 @@ def list_registered_contractors(
 ):
     """Lightweight directory of active registered contractors (including whether COI is on file) for permit applications."""
     with pool.connection() as conn:
-        rows = conn.execute(
-            sql.SQL(
-                "SELECT {} FROM contractor_licenses "
-                "WHERE status = 'active' "
-                "AND concat_ws(' ', license_number, business_name) ILIKE ALL(%s) "
-                "ORDER BY business_name ASC, id ASC LIMIT %s OFFSET %s"
-            ).format(sql.SQL(_CONTRACTOR_COLS)),
-            (each_word(q), limit + 1, offset),
-        ).fetchall()
+        rows = contractor_queries.active_contractors(conn, q, limit=limit + 1, offset=offset)
         rows = cut_page(response, rows, limit, offset)
     today = city_today()
     out = []
@@ -135,20 +124,11 @@ def list_contractor_permits(
 ):
     """Return permits linked to a contractor registration."""
     with pool.connection() as conn:
-        c_row = conn.execute(
-            "SELECT id, license_number FROM contractor_licenses WHERE id = %s",
-            (contractor_id,),
-        ).fetchone()
+        c_row = contractor_queries.license_of_contractor(conn, contractor_id)
         if not c_row:
             raise NotFound("Contractor not found")
         lic = (c_row["license_number"] or "").strip()
-        rows = conn.execute(
-            "SELECT id, permit_number, permit_type_name, property_address, status, created_at "
-            "FROM permits "
-            "WHERE contractor_id = %s OR (contractor_id IS NULL AND %s <> '' AND LOWER(contractor_license) = LOWER(%s)) "
-            "ORDER BY created_at DESC, id DESC LIMIT %s OFFSET %s",
-            (contractor_id, lic, lic, limit + 1, offset),
-        ).fetchall()
+        rows = contractor_queries.permits_of_contractor(conn, contractor_id, lic, limit=limit + 1, offset=offset)
     rows = cut_page(response, rows, limit, offset)
     return [
         {
@@ -183,28 +163,16 @@ def update_contractor(
 def delete_contractor(contractor_id: int, user: dict = Depends(require_licensing_staff)):
     require_not_demo_mode("Deleting contractors")
     with pool.connection() as conn, conn.transaction():
-        lic_row = conn.execute(
-            "SELECT coi_object_key, license_number, business_name FROM contractor_licenses WHERE id = %s FOR UPDATE",
-            (contractor_id,),
-        ).fetchone()
+        lic_row = contractor_queries.lock_contractor_to_delete(conn, contractor_id)
         if not lic_row:
             raise NotFound("Contractor license not found")
         ask_to_delete(
             f"the registration of {lic_row['business_name']} (license {lic_row['license_number']})",
             because=["Its documents are deleted too. Permits that name this contractor stay.", bills_that_stay(conn, contractor_bill_start(contractor_id))],
         )
-        doc_keys = [
-            r["object_key"]
-            for r in conn.execute(
-                "SELECT object_key FROM contractor_documents WHERE contractor_id = %s AND object_key <> '' FOR UPDATE",
-                (contractor_id,),
-            ).fetchall()
-        ]
+        doc_keys = contractor_queries.lock_document_keys(conn, contractor_id)
         keys = ([lic_row["coi_object_key"]] if lic_row["coi_object_key"] else []) + doc_keys
-        row = conn.execute(
-            "DELETE FROM contractor_licenses WHERE id = %s RETURNING id, license_number, business_name",
-            (contractor_id,),
-        ).fetchone()
+        row = contractor_queries.delete_contractor(conn, contractor_id)
         if not row:
             raise NotFound("Contractor license not found")
         record_audit(user["username"], "permits.contractor_delete", "contractor_licenses", str(contractor_id), f"Deleted {row['license_number']} ({row['business_name']})", conn=conn)

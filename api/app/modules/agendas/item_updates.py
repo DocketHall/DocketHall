@@ -17,13 +17,12 @@
 import json
 
 from fastapi import APIRouter, Depends
-from psycopg import sql
 
 from ...audit import record_audit
 from ...db import pool
 from ...db.rows import Conn, Row
 from ...refusals import NotFound, Refusal
-from . import queries
+from . import item_queries, queries
 from .finality import is_final, require_minutes_unlocked
 from .helpers import get_staff_user, load_agenda, log_agenda_event, touch_agenda
 from .models import ItemPatch
@@ -53,18 +52,10 @@ def _sent(body: ItemPatch, names: tuple[str, ...]) -> bool:
 
 
 def _lock_item(conn: Conn, agenda_id: int, item_id: int) -> tuple[Row, Row]:
-    ag_row = conn.execute(
-        "SELECT status, finalized_at, minutes_status FROM agendas WHERE id = %s FOR UPDATE",
-        (agenda_id,),
-    ).fetchone()
+    ag_row = item_queries.lock_agenda_state(conn, agenda_id)
     if not ag_row:
         raise NotFound("Agenda not found")
-    cur = conn.execute(
-        "SELECT id, position, section, minutes_action, minutes_motion_by, minutes_second_by, minutes_vote, minutes_roll_call, "
-        "       minutes_notes, ordinance_number "
-        "FROM agenda_items WHERE id = %s AND agenda_id = %s FOR UPDATE",
-        (item_id, agenda_id),
-    ).fetchone()
+    cur = item_queries.lock_item_to_change(conn, agenda_id, item_id)
     if not cur:
         raise NotFound("Agenda item not found")
     return ag_row, cur
@@ -83,45 +74,22 @@ def _changed_columns(body: ItemPatch) -> dict:
 
 
 def _move_to_position(conn: Conn, agenda_id: int, item_id: int, position: int) -> None:
-    ordered_ids = [
-        r["id"]
-        for r in conn.execute(
-            "SELECT id FROM agenda_items WHERE agenda_id = %s ORDER BY position, id",
-            (agenda_id,),
-        ).fetchall()
-    ]
+    ordered_ids = item_queries.item_ids_in_order(conn, agenda_id)
     if item_id not in ordered_ids:
         return
     ordered_ids.remove(item_id)
     target_idx = max(0, min(position - 1, len(ordered_ids)))
     ordered_ids.insert(target_idx, item_id)
     for idx, oid in enumerate(ordered_ids, start=1):
-        conn.execute(
-            "UPDATE agenda_items SET position = %s WHERE id = %s",
-            (idx, oid),
-        )
+        item_queries.set_position(conn, oid, idx)
 
 
 def _swap_with_neighbor(conn: Conn, agenda_id: int, item_id: int, pos: int, direction: str) -> None:
-    cmp_sql = sql.SQL("<") if direction == "up" else sql.SQL(">")
-    order_sql = sql.SQL("DESC") if direction == "up" else sql.SQL("ASC")
-    neighbor = conn.execute(
-        sql.SQL(
-            "SELECT id, position FROM agenda_items "
-            "WHERE agenda_id = %s AND position {} %s ORDER BY position {} LIMIT 1"
-        ).format(cmp_sql, order_sql),
-        (agenda_id, pos),
-    ).fetchone()
+    neighbor = item_queries.neighbor_item(conn, agenda_id, pos, direction)
     if not neighbor:
         return
-    conn.execute(
-        "UPDATE agenda_items SET position = %s WHERE id = %s",
-        (neighbor["position"], item_id),
-    )
-    conn.execute(
-        "UPDATE agenda_items SET position = %s WHERE id = %s",
-        (pos, neighbor["id"]),
-    )
+    item_queries.set_position(conn, item_id, neighbor["position"])
+    item_queries.set_position(conn, neighbor["id"], pos)
 
 
 def _record_change(conn: Conn, agenda_id: int, item_id: int, ag_row: Row, body: ItemPatch, user: dict) -> None:

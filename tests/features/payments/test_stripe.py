@@ -414,45 +414,13 @@ def test_stripe_webhook_rejects_unknown_tenant_slug_with_404(anon_client, monkey
     assert res.status_code == 404, res.text
 
 
-def test_stripe_request_redacts_internal_exception(monkeypatch):
-    import urllib.request
-
-    import pytest
-    from app.payments import stripe_api
-    from app.refusals import Refusal
-
-    def boom(*_args, **_kwargs):
-        raise RuntimeError("internal-socket-detail-secret")
-
-    monkeypatch.setattr(urllib.request, "urlopen", boom)
-    with pytest.raises(Refusal) as exc_info:
-        stripe_api.stripe_request("GET", "/v1/balance", "sk_test_dummy")
-    assert exc_info.value.status_code == 502
-    assert "internal-socket-detail-secret" not in str(exc_info.value.detail)
-
-
 class StripeTests(unittest.TestCase):
-    def test_stripe_sig_checks_all_v1_signatures(self):
-        import hashlib
-        import hmac
-        import time
-
-        from app.payments.stripe_routes import _verify_stripe_sig
-
-        ts = str(int(time.time()))
-        payload = b'{"id":"evt_1"}'
-        secret = "whsec_test_123"
-        good_sig = hmac.new(secret.encode(), f"{ts}.".encode() + payload, hashlib.sha256).hexdigest()
-        header = f"t={ts},v1=0000deadbeef,v1={good_sig}"
-        self.assertTrue(_verify_stripe_sig(payload, header, secret))
-        self.assertFalse(_verify_stripe_sig(payload, f"t={ts},v1=0000deadbeef", secret))
-
     def test_bill_and_stripe_and_tenant_models_bounds_and_email_validation(self):
         from app.payments.bills import BillIn, BillPatchIn, RecordPaymentIn
         from app.payments.late_fees import LateFeeIn
         from app.payments.refunds import RefundIn
         from app.payments.stripe_routes import CheckoutIn, StripeConfigIn, VerifySessionIn
-        from app.tenancy import TenantCreateIn, TenantUpdateIn
+        from app.tenancy.hosted_cities import TenantCreateIn, TenantUpdateIn
 
         # Valid optional emails
         self.assertEqual(BillIn(payer_email="resident@example.org").payer_email, "resident@example.org")

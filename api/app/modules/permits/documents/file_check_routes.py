@@ -23,6 +23,8 @@ from ....auth.sessions import require_permission
 from ....db import pool
 from ....pdf_accessibility.file_problems import stored_file_problems
 from .. import queries
+from ..contractors import queries as contractor_queries
+from ..parcels import queries as parcel_queries
 from ..licensing_staff import require_licensing_staff
 from ....pdf.answers import FileProblemsOut
 from ....refusals import NotFound
@@ -49,7 +51,7 @@ def check_permit_document(permit_id: int, doc_id: int, _: dict = Depends(require
 )
 def check_property_survey(survey_id: int, _: dict = Depends(require_permission("permits.manage"))):
     with pool.connection() as conn:
-        row = conn.execute("SELECT filename, object_key FROM property_surveys WHERE id = %s", (survey_id,)).fetchone()
+        row = parcel_queries.survey_to_check(conn, survey_id)
     if not row or not row["object_key"]:
         raise NotFound("Survey file not found")
     return stored_file_problems(row["object_key"], row["filename"])
@@ -61,10 +63,7 @@ def check_property_survey(survey_id: int, _: dict = Depends(require_permission("
 )
 def check_contractor_document(contractor_id: int, doc_id: int, _: dict = Depends(require_licensing_staff)):
     with pool.connection() as conn:
-        row = conn.execute(
-            "SELECT filename, object_key FROM contractor_documents WHERE id = %s AND contractor_id = %s",
-            (doc_id, contractor_id),
-        ).fetchone()
+        row = contractor_queries.document_to_check(conn, contractor_id, doc_id)
     if not row:
         raise NotFound("Document not found")
     return stored_file_problems(row["object_key"], row["filename"])

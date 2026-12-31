@@ -14,15 +14,11 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """The city's Stripe settings, and requests to Stripe. What is paid for is in ``payments/``."""
-import base64
-import json
 import logging
-import urllib.error
-import urllib.parse
-import urllib.request
+import ssl
 
+import stripe
 
-from ..other_sites import http_client
 from ..credentials.crypto import decrypt_secret
 from ..db import pool
 from ..integrations.queries import save_provider
@@ -32,8 +28,14 @@ from ..registry import get_all_registered_modules
 from ..db.rows import Conn
 
 logger = logging.getLogger(__name__)
-_MAX_STRIPE_RESP_BYTES = 2 * 1024 * 1024
-_MAX_STRIPE_ERR_BYTES = 65536
+
+_TIMEOUT_SECONDS = 12
+# How old a webhook may be, against somebody who sends a copy of an earlier one.
+_WEBHOOK_SECONDS = 300
+# Nothing about this server is sent along.
+stripe.enable_telemetry = False
+# As every other request of the app does; without it, the certificates that come with the library are trusted.
+stripe.ca_bundle_path = ssl.get_default_verify_paths().cafile or stripe.ca_bundle_path
 
 # Kept by Stripe with a refund the app starts, so that its webhook is not taken for one made in Stripe.
 APP_REFUND_METADATA = ("started_in", "dockethall")
@@ -129,34 +131,27 @@ def get_active_stripe_secrets() -> tuple[str, str, str] | None:
 def stripe_request(
     method: str, path: str, secret_key: str, form_data: dict | None = None, idempotency_key: str = ""
 ) -> dict:
-    url = f"https://api.stripe.com{path}"
-    auth_b64 = base64.b64encode(f"{secret_key}:".encode()).decode("ascii")
-    headers = {
-        "Authorization": f"Basic {auth_b64}",
-        "User-Agent": "DocketHall-Payments",
-    }
-    if idempotency_key:
-        headers["Idempotency-Key"] = idempotency_key
-    data = None
-    if form_data is not None:
-        data = urllib.parse.urlencode(form_data).encode("utf-8")
-        headers["Content-Type"] = "application/x-www-form-urlencoded"
-    req = urllib.request.Request(url, data=data, headers=headers, method=method)
+    """What Stripe answers. Its library sends the request again when the connection fails, with a key against doing it twice."""
+    client = stripe.StripeClient(
+        secret_key, max_network_retries=1, http_client=stripe.RequestsClient(timeout=_TIMEOUT_SECONDS),
+    )
+    options = {"idempotency_key": idempotency_key} if idempotency_key else {}
     try:
-        with http_client.vendor_urlopen(http_client.STRIPE, req) as resp:
-            body_bytes = resp.read(_MAX_STRIPE_RESP_BYTES + 1)
-            if len(body_bytes) > _MAX_STRIPE_RESP_BYTES:
-                raise ValueError("Stripe API response exceeded size limit")
-            return json.loads(body_bytes.decode("utf-8"))
-    except urllib.error.HTTPError as e:
-        raw = e.read(_MAX_STRIPE_ERR_BYTES).decode("utf-8", errors="replace")
-        try:
-            err_msg = (json.loads(raw).get("error") or {}).get("message") or raw
-        except (ValueError, AttributeError):
-            err_msg = raw
-        logger.warning("Stripe API HTTP %s: %s", e.code, str(err_msg)[:240])
-        refusal = StripeKeyRejected if e.code == 401 else Refusal
-        raise refusal("Payment provider rejected the request") from e
+        answer = client.raw_request(method.lower(), path, **(form_data or {}), **options)
+    except stripe.StripeError as exc:
+        logger.warning("Stripe API %s (HTTP %s): %s", type(exc).__name__, exc.http_status, str(exc.user_message)[:240])
+        if exc.http_status is None or exc.http_status >= 500:
+            raise OutsideFailure("Could not reach Stripe") from exc
+        refusal = StripeKeyRejected if exc.http_status == 401 else Refusal
+        raise refusal("Payment provider rejected the request") from exc
     except Exception as exc:
         logger.warning("Stripe API request failed", exc_info=True)
         raise OutsideFailure("Could not reach Stripe") from exc
+    return answer.data
+
+
+def is_from_stripe(payload: bytes, signature: str, webhook_secret: str) -> bool:
+    try:
+        return stripe.WebhookSignature.verify_header(payload, signature, webhook_secret, tolerance=_WEBHOOK_SECONDS)
+    except (stripe.SignatureVerificationError, UnicodeDecodeError, TypeError):  # TypeError: letters no signature has
+        return False

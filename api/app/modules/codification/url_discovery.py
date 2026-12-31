@@ -25,7 +25,6 @@ import zipfile
 import zlib
 
 from fastapi import APIRouter, Depends
-from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
 from ...auth.sessions import require_permission
@@ -330,7 +329,7 @@ def _discover_urls_worker(body: DiscoverUrlsIn) -> dict:
 
 
 @router.post("/discover-urls", response_model=DiscoveredPdfsOut, response_model_exclude_unset=True)
-async def discover_code_pdf_urls(
+def discover_code_pdf_urls(
     body: DiscoverUrlsIn,
     _: dict = Depends(require_permission("codification.manage")),
 ):
@@ -339,7 +338,7 @@ async def discover_code_pdf_urls(
     if not (body.page_url or "").strip() and not (body.urls_text or "").strip():
         raise Refusal("Enter a webpage URL or paste PDF URLs")
     try:
-        return await run_in_threadpool(_discover_urls_worker, body)
+        return _discover_urls_worker(body)
     except ValueError as exc:
         raise Refusal(str(exc)) from exc
     except Exception as exc:

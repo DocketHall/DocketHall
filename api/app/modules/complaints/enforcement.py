@@ -18,7 +18,6 @@
 The rules are in ``violation_notices``, ``documents``, ``messages`` and ``casework``.
 """
 from fastapi import APIRouter, Depends, File, Form, Query, Request, Response, UploadFile
-from fastapi.concurrency import run_in_threadpool
 
 from ...pdf_accessibility.file_problems import stored_file_problems
 from ...limits.public_limits import enforce_visitor_limit
@@ -49,7 +48,7 @@ def issue_notice_of_violation(
 
 
 @router.post("/{complaint_id}/documents", response_model=StaffComplaintOut, response_model_exclude_unset=True)
-async def upload_complaint_document(
+def upload_complaint_document(
     complaint_id: int,
     request: Request,
     file: UploadFile = File(...),
@@ -60,12 +59,11 @@ async def upload_complaint_document(
 ):
     require_not_demo_mode("Uploading complaint documents")
     user = current_user(request)
-    sender = await run_in_threadpool(documents.check_sender, complaint_id, user, upload_token)
+    sender = documents.check_sender(complaint_id, user, upload_token)
     if not sender.is_staff:
-        await run_in_threadpool(enforce_visitor_limit, request, "complaint_files", _MAX_FILES_PER_VISITOR, 86400)
-    raw = await read_upload(file, COMPLAINT_FILE)
-    return await run_in_threadpool(
-        documents.add_document, complaint_id, sender, raw,
+        enforce_visitor_limit(request, "complaint_files", _MAX_FILES_PER_VISITOR, 86400)
+    raw = read_upload(file, COMPLAINT_FILE)
+    return documents.add_document(complaint_id, sender, raw,
         filename=file.filename, category=doc_category, title=title, is_confidential=is_confidential,
     )
 

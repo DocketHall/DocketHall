@@ -25,7 +25,7 @@ import unittest
 import uuid
 from unittest.mock import MagicMock, patch
 
-from app import main
+from app import main, tenancy
 from app.limits import rate_limit
 from app.monitoring import observability
 from app.answers.csv_utils import csv_safe
@@ -311,7 +311,7 @@ class RequestHandlingTests(unittest.TestCase):
 
         with (
             patch.dict(os.environ, {"APP_BASE_URL": "https://city.gov"}),
-            patch.object(main.tenancy, "is_multi_tenant", return_value=False),
+            patch.object(tenancy, "is_multi_tenant", return_value=False),
         ):
             resp = asyncio.run(main.origin_csrf_middleware(req_http, _ok))
         self.assertEqual(resp.status_code, 403)
@@ -323,7 +323,7 @@ class RequestHandlingTests(unittest.TestCase):
         req_https.cookies = {}
         with (
             patch.dict(os.environ, {"APP_BASE_URL": "https://city.gov"}),
-            patch.object(main.tenancy, "is_multi_tenant", return_value=False),
+            patch.object(tenancy, "is_multi_tenant", return_value=False),
         ):
             resp_ok = asyncio.run(main.origin_csrf_middleware(req_https, _ok))
         self.assertEqual(resp_ok.status_code, 200)

@@ -18,7 +18,6 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
-from fastapi.concurrency import run_in_threadpool
 
 from ..auth.config import is_demo_mode
 from ..auth.sessions import require_recent_reauth
@@ -51,7 +50,7 @@ def get_public_ai_status():
 
 
 @router.post("/public/command/stream", response_class=StreamingResponse)
-async def stream_public_ai_command(body: AiCommandIn, request: Request):
+def stream_public_ai_command(body: AiCommandIn, request: Request):
     if not is_module_enabled("ai_assistant") or not is_feature_enabled("ai_assistant", "public_front_page"):
         raise NotAllowed("Public AI Assistant is not enabled")
     check_public_ai_rate_limit(request)
@@ -61,7 +60,7 @@ async def stream_public_ai_command(body: AiCommandIn, request: Request):
 
 
 @router.post("/command/stream", response_class=StreamingResponse)
-async def stream_ai_command(body: AiCommandIn, user: dict = Depends(require_ai_user)):
+def stream_ai_command(body: AiCommandIn, user: dict = Depends(require_ai_user)):
     # audit-exempt: conversation.run_command calls record_audit()
     require_ai_module_enabled()
     check_staff_question_limit(user)
@@ -71,7 +70,7 @@ async def stream_ai_command(body: AiCommandIn, user: dict = Depends(require_ai_u
 
 
 @router.post("/confirm", response_model=ConfirmedActionsOut, response_model_exclude_unset=True)
-async def confirm_ai_actions(
+def confirm_ai_actions(
     body: AiConfirmIn,
     request: Request,
     user: dict = Depends(require_ai_user),
@@ -80,4 +79,4 @@ async def confirm_ai_actions(
     require_ai_module_enabled()
     if any(a.tool in _REAUTH_ADMIN_TOOLS for a in body.pending_actions):
         require_recent_reauth(request)
-    return await run_in_threadpool(run_confirmed_actions, body.pending_actions, user)
+    return run_confirmed_actions(body.pending_actions, user)

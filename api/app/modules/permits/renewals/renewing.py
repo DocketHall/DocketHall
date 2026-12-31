@@ -52,13 +52,15 @@ from ..loading import get_permit_or_404
 from ..applications import applying as applications
 from ..applications.queries import active_type, active_use
 from ..applications.applying import validate_submission_fields
+from ..queries import lock_permit
+from . import queries
 from .bills import bill_for_renewal, contractor_bill_start, license_bill_reference, program_bill_start
-from ..schema import FAILED_RENEWAL_STATUSES, FINISHED_PERMIT_STATUSES, RENEWABLE_PERMIT_STATUSES
+from ..schema import RENEWABLE_PERMIT_STATUSES
 from ..fees.value_fees import catalog_price
 from ..review.reviewers import send_review_request_email
 from ....values.bounded_types import TypedCents
 from ....values.money import format_cents, read_cents
-from ....db.rows import Conn, Row, returned_row
+from ....db.rows import Conn, Row
 from ....values.dates import in_words
 from ..links import own_permit_link, staff_permit_link
 from ....text.words import counted
@@ -88,17 +90,12 @@ def renew_permit(
         if (src.get("status") or "").strip().lower() not in RENEWABLE_PERMIT_STATUSES:
             raise Refusal("Only approved, issued, closed, or expired permits can be renewed")
         refuse_if_sold_by_module(conn, src.get("permit_type_id"))
-        conn.execute("SELECT id FROM permits WHERE id = %s FOR UPDATE", (permit_id,))
+        lock_permit(conn, permit_id)
         if not has_permission(user, "permits.manage") and revoked_renewals(conn, [permit_id]):
             raise NotAllowed("The renewal of this permit was revoked. Contact City Hall to renew it.")
-        existing_renewal = conn.execute(
-            "SELECT id, permit_number FROM permits "
-            "WHERE renewed_from_id = %s AND status <> ALL(%s) "
-            "LIMIT 1",
-            (permit_id, list(FINISHED_PERMIT_STATUSES)),
-        ).fetchone()
-        if existing_renewal:
-            raise Conflict(f"An active renewal ({existing_renewal['permit_number']}) already exists for this permit")
+        existing_renewal = queries.unfinished_renewal(conn, permit_id)
+        if existing_renewal is not None:
+            raise Conflict(f"An active renewal ({existing_renewal}) already exists for this permit")
         t_row = active_type(conn, src["permit_type_id"])
         if not t_row:
             raise Refusal("Selected permit type is no longer active")
@@ -119,53 +116,38 @@ def renew_permit(
             button="Renew",
         )
 
-        row = returned_row(conn.execute(
-            "INSERT INTO permits "
-            "(permit_number, applicant_user_id, applicant_username, "
-            " permit_type_id, permit_use_id, permit_type_name, permit_use_name, "
-            " applicant_name, applicant_email, applicant_phone, "
-            " property_address, building_name, suite_name, parcel_id, owner_name, "
-            " contractor_id, contractor_name, contractor_license, project_description, estimated_value_cents, "
-            " accepted_terms, status, fee_amount_cents, permit_kind, project_name, custom_data, renewed_from_id) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'submitted', %s, %s, %s, %s::jsonb, %s) "
-            "RETURNING id",
-            (
-                number_until_saved(),
-                src["applicant_user_id"] or user["id"],
-                src["applicant_username"] or user["username"],
-                t_row["id"],
-                u_row["id"],
-                t_row["name"],
-                u_row["name"],
-                src["applicant_name"],
-                src["applicant_email"],
-                src["applicant_phone"],
-                src["property_address"],
-                src["building_name"],
-                src["suite_name"],
-                src["parcel_id"],
-                src["owner_name"],
-                src.get("contractor_id"),
-                src["contractor_name"],
-                src["contractor_license"],
-                src["project_description"],
-                src["estimated_value_cents"],
-                bool(src.get("accepted_terms")),
-                u_row["fee_amount_cents"],
-                t_row["kind"] or "construction",
-                src.get("project_name") or "",
-                json.dumps(custom_data),
-                permit_id,
-            ),
-        ))
-        new_id = row["id"]
+        new_id = queries.insert_renewal(conn, {
+            "permit_number": number_until_saved(),
+            "applicant_user_id": src["applicant_user_id"] or user["id"],
+            "applicant_username": src["applicant_username"] or user["username"],
+            "permit_type_id": t_row["id"],
+            "permit_use_id": u_row["id"],
+            "permit_type_name": t_row["name"],
+            "permit_use_name": u_row["name"],
+            "applicant_name": src["applicant_name"],
+            "applicant_email": src["applicant_email"],
+            "applicant_phone": src["applicant_phone"],
+            "property_address": src["property_address"],
+            "building_name": src["building_name"],
+            "suite_name": src["suite_name"],
+            "parcel_id": src["parcel_id"],
+            "owner_name": src["owner_name"],
+            "contractor_id": src.get("contractor_id"),
+            "contractor_name": src["contractor_name"],
+            "contractor_license": src["contractor_license"],
+            "project_description": src["project_description"],
+            "estimated_value_cents": src["estimated_value_cents"],
+            "accepted_terms": bool(src.get("accepted_terms")),
+            "status": "submitted",
+            "fee_amount_cents": u_row["fee_amount_cents"],
+            "permit_kind": t_row["kind"] or "construction",
+            "project_name": src.get("project_name") or "",
+            "custom_data": json.dumps(custom_data),
+            "renewed_from_id": permit_id,
+        })
         final_num = give_number(conn, new_id)
         link_permits_to_parcels(conn, new_id)
-        conn.execute(
-            "UPDATE permits n SET parcel_verified_by = s.parcel_verified_by, "
-            "applicant_email_set_by = s.applicant_email_set_by FROM permits s WHERE n.id = %s AND s.id = %s",
-            (new_id, permit_id),
-        )
+        queries.copy_checked_details(conn, permit_id, new_id)
         initial_reviewer_emails = applications.finalize_permit_submission(
             conn,
             new_id,
@@ -248,17 +230,10 @@ def _collect_upcoming_renewals(conn: Conn, days_ahead: int = 60) -> list[dict]:
 
     # 1. Expiring annual licenses. Construction permits expire too, but they are not renewed yearly.
     # Nor are those that came with a purchase: the holder buys again when sales reopen.
-    p_rows = conn.execute(
-        "SELECT id, permit_number, permit_type_name, permit_kind, applicant_name, applicant_email, "
-        "       property_address, permit_type_id, permit_use_id, estimated_value_cents, expires_at "
-        "FROM permits "
-        "WHERE permit_kind = 'annual_license' AND expires_at BETWEEN %s AND %s AND status IN ('approved', 'issued') "
-        "AND NOT EXISTS (SELECT 1 FROM permits n WHERE n.renewed_from_id = permits.id AND n.status <> ALL(%s)) "
-        "AND NOT permits.id = ANY(%s) "
-        "AND (permit_type_id IS NULL OR NOT permit_type_id = ANY(%s)) "
-        "ORDER BY expires_at ASC, id ASC",
-        (earliest, cutoff, list(FAILED_RENEWAL_STATUSES), list(permits_sold_by_modules(conn)), list(permit_types_sold_by_modules(conn))),
-    ).fetchall()
+    p_rows = queries.licenses_expiring(
+        conn, earliest, cutoff,
+        sold_permits=list(permits_sold_by_modules(conn)), sold_types=list(permit_types_sold_by_modules(conn)),
+    )
     for r in p_rows:
         exp_d = r["expires_at"]
         items.append({
@@ -278,13 +253,7 @@ def _collect_upcoming_renewals(conn: Conn, days_ahead: int = 60) -> list[dict]:
         })
 
     # 2. Recurring Rental & Fire Compliance Inspections
-    c_rows = conn.execute(
-        "SELECT id, program_type, property_address, owner_name, local_agent_name, local_agent_email, next_inspection_date "
-        "FROM recurring_compliance_programs "
-        "WHERE status = 'active' AND next_inspection_date BETWEEN %s AND %s "
-        "ORDER BY next_inspection_date ASC, id ASC",
-        (earliest, cutoff),
-    ).fetchall()
+    c_rows = queries.programs_due(conn, earliest, cutoff)
     for r in c_rows:
         exp_d = r["next_inspection_date"]
         yr = exp_d.year if exp_d else today.year
@@ -305,13 +274,7 @@ def _collect_upcoming_renewals(conn: Conn, days_ahead: int = 60) -> list[dict]:
         })
 
     # 3. Contractor Registrations
-    ctr_rows = conn.execute(
-        "SELECT id, license_number, business_name, contact_name, email, address, license_expires_at "
-        "FROM contractor_licenses "
-        "WHERE status IN ('active', 'expired') AND license_expires_at BETWEEN %s AND %s "
-        "ORDER BY license_expires_at ASC, id ASC",
-        (earliest, cutoff),
-    ).fetchall()
+    ctr_rows = queries.registrations_expiring(conn, earliest, cutoff)
     for r in ctr_rows:
         exp_d = r["license_expires_at"]
         yr = exp_d.year if exp_d else today.year
@@ -332,13 +295,9 @@ def _collect_upcoming_renewals(conn: Conn, days_ahead: int = 60) -> list[dict]:
         })
 
     # Attach existing bill status if municipal_bills table exists
-    has_bills = conn.execute("SELECT to_regclass('municipal_bills')").fetchone()
-    if has_bills and has_bills[0] and items:
+    if queries.bills_can_be_made(conn) and items:
         refs = [it["bill_reference"] for it in items]
-        b_rows = conn.execute(
-            "SELECT reference_number, payment_status, amount_due_cents FROM municipal_bills WHERE reference_number = ANY(%s)",
-            (refs,),
-        ).fetchall()
+        b_rows = queries.bills_with_references(conn, refs)
         b_map = {br["reference_number"]: {"payment_status": br["payment_status"], "amount_due": format_cents(br["amount_due_cents"])} for br in b_rows}
         for it in items:
             b = b_map.get(it["bill_reference"])
@@ -405,8 +364,7 @@ def run_recurring_renewals(
     pending_emails: list[tuple[str, str, str]] = []
     with pool.connection() as conn, conn.transaction():
         # Somebody renewing a license holds this lock, so the list below sees either their renewal or none.
-        # harmless: without a condition it locks more permits than it has to
-        conn.execute("SELECT id FROM permits WHERE permit_kind = 'annual_license' AND expires_at IS NOT NULL ORDER BY id FOR UPDATE")
+        queries.lock_yearly_licenses(conn)
         items = _collect_upcoming_renewals(conn, days_ahead=days_ahead)
         # A renewal is paid as a bill, by card when the city takes cards.
         # harmless: the note is only used when an email is sent about an item
@@ -414,8 +372,7 @@ def run_recurring_renewals(
             emailed_instructions(conn, load_settings(conn), card_payments=card_payments_on(conn))
             if send_emails and items else ""
         )
-        has_bills = conn.execute("SELECT to_regclass('municipal_bills')").fetchone()
-        bills_ok = bool(has_bills and has_bills[0])
+        bills_ok = queries.bills_can_be_made(conn)
         new_bills: list[dict] = []
         skipped_existing = 0
         emailed = 0

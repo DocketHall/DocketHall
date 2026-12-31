@@ -19,21 +19,22 @@ from pydantic import BaseModel, Field
 from ..refusals import Conflict, NotAllowed, NotSignedIn, Refusal
 from ..text.stand_ins import SYSTEM
 from ..audit import record_audit
+from ..auth import user_queries
 from ..auth.usernames import is_reserved_username
 from ..auth.config import COOKIE_SECURE, SESSION_COOKIE, SESSION_TTL, host_cookie, require_not_demo_mode
 from ..auth.sessions import REAUTH_TTL_SECONDS, require_admin, require_admin_recent_reauth, require_authenticated
 from ..auth.passwords import hash_password
 from ..auth.session_queries import drop_verification_tokens, save_oidc_state, start_session, take_oidc_state
 from ..integrations.queries import delete_provider, save_provider
-from ..auth.user_queries import drop_reset_tokens, end_sessions, has_temporary_password, retire_password
 from ..messages.confirm_pages import email_link_page
 from ..credentials.crypto import decrypt_secret, encrypt_secret
 from ..db import pool
 from ..messages.mail import get_app_base_url
 from .sso_models import SsoProvidersOut
+from .sso_queries import saved_settings
 from .sso_oidc import exchange_o365_code, validate_o365_tenant_id, verify_rs256_id_token
 from ..credentials.saved_secrets import ask_to_replace_secrets
-from ..db.rows import Conn, Row, returned_row
+from ..db.rows import Conn, Row
 from psycopg.errors import UniqueViolation
 from psycopg.types.json import Jsonb
 from ..answers import DeletedOut
@@ -67,10 +68,7 @@ def _b64u_encode(raw: bytes) -> str:
 
 
 def _load_o365_config(conn: Conn) -> dict:
-    row = conn.execute(
-        "SELECT enabled, api_key, project_id, config FROM core_integrations WHERE provider = %s",
-        (_PROVIDER_KEY,),
-    ).fetchone()
+    row = saved_settings(conn, _PROVIDER_KEY)
     if not row:
         return {
             "enabled": False,
@@ -366,40 +364,17 @@ def _o365_identity(cfg: dict, claims: dict) -> _O365Identity:
     return who
 
 
-def _find_o365_user(conn: Conn, who: _O365Identity) -> Row | None:
-    """The account already tied to this Microsoft sign-in."""
-    return conn.execute(
-        "SELECT id, username, is_active FROM users WHERE sso_subject = %s AND sso_subject <> ''",
-        (who.sso_key,),
-    ).fetchone()
-
-
 def _link_o365_user_by_email(conn: Conn, who: _O365Identity) -> Row | None:
     """Tie an unlinked account to this sign-in when both sides have verified the same email."""
     if not (who.has_verified_email and (not who.is_multi_tenant_cfg or bool(who.allowed_domains))):
         return None
-    row = conn.execute(
-        "SELECT id, username, is_active FROM users "
-        "WHERE LOWER(email) = %s AND email_verified = TRUE "
-        "AND is_active = TRUE "
-        "AND (sso_subject = '' OR sso_subject IS NULL) "
-        "ORDER BY id ASC LIMIT 1 FOR UPDATE",
-        (who.verified_email_claim,),
-    ).fetchone()
+    row = user_queries.lock_unlinked_user(conn, who.verified_email_claim)
     if row:
-        conn.execute(
-            "UPDATE users SET sso_subject = %s "
-            "WHERE id = %s AND is_active = TRUE AND (sso_subject = '' OR sso_subject IS NULL)",
-            (who.sso_key, row["id"]),
-        )
+        user_queries.link_sso_subject(conn, row["id"], who.sso_key)
         # Anyone can self-register an applicant account, so its old password and sessions
         # end here. The owner can set a new password with a reset email.
-        replaced = conn.execute(
-            "UPDATE users SET password_hash = %s WHERE id = %s AND role = 'applicant' RETURNING id",
-            (hash_password(secrets.token_urlsafe(32)), row["id"]),
-        ).fetchone()
-        if replaced:
-            end_sessions(conn, row["id"])
+        if user_queries.replace_applicant_password(conn, row["id"], hash_password(secrets.token_urlsafe(32))):
+            user_queries.end_sessions(conn, row["id"])
     return row
 
 
@@ -410,11 +385,7 @@ def _provision_o365_user(conn: Conn, cfg: dict, who: _O365Identity) -> Row | Red
         return _o365_redirect("/?sso_error=no_account")
     if who.is_multi_tenant_cfg and not who.has_verified_email:
         raise NotAllowed("Verified email claim is required for multi-tenant SSO auto-provisioning")
-    existing = conn.execute(
-        "SELECT id, username, role, email_verified, COALESCE(sso_subject, '') AS sso_subject FROM users "
-        "WHERE LOWER(email) = %s LIMIT 1 FOR UPDATE",
-        (who.email,),
-    ).fetchone()
+    existing = user_queries.lock_holder_of_email(conn, who.email)
     if existing:
         if existing["role"] != "applicant" or existing["email_verified"] or existing["sso_subject"]:
             return _o365_redirect("/?sso_error=email_conflict")
@@ -430,8 +401,8 @@ def _take_back_email(conn: Conn, holder: Row, email: str) -> None:
     username = holder["username"]
     if username.lower() == email:
         username = f"applicant_{holder['id']}_{secrets.token_hex(3)}"
-    conn.execute("UPDATE users SET email = '', username = %s WHERE id = %s", (username, holder["id"]))
-    drop_reset_tokens(conn, holder["id"])
+    user_queries.release_email(conn, holder["id"], username)
+    user_queries.drop_reset_tokens(conn, holder["id"])
     drop_verification_tokens(conn, holder["id"])
     record_audit(
         SYSTEM, "user.email_released", "users", str(holder["id"]),
@@ -459,23 +430,14 @@ def _insert_o365_user(conn: Conn, cfg: dict, who: _O365Identity) -> Row | Redire
                 continue
         try:
             with conn.transaction():
-                return returned_row(conn.execute(
-                    "INSERT INTO users (username, email, password_hash, role, sso_subject, email_verified, is_active) "
-                    "VALUES (%s, %s, %s, %s, %s, %s, TRUE) RETURNING id, username, is_active",
-                    (uname, who.email, hash_password(secrets.token_urlsafe(32)), cfg["default_role"], who.sso_key, who.has_verified_email),
-                ))
+                return user_queries.insert_sso_user(
+                    conn, username=uname, email=who.email, password_hash=hash_password(secrets.token_urlsafe(32)),
+                    role=cfg["default_role"], subject=who.sso_key, email_verified=who.has_verified_email,
+                )
         except UniqueViolation as exc:
             if "email" in str(exc).lower():
                 return _o365_redirect("/?sso_error=email_conflict")
     raise Conflict("Unable to provision unique username for SSO user")
-
-
-def _has_totp(conn: Conn, user_id: int) -> bool:
-    totp_row = conn.execute(
-        "SELECT totp_enabled, totp_secret FROM users WHERE id = %s",
-        (user_id,),
-    ).fetchone()
-    return bool(totp_row and totp_row["totp_enabled"] and totp_row["totp_secret"])
 
 
 def _is_fresh_o365_auth(claims: dict) -> bool:
@@ -497,9 +459,9 @@ def _start_o365_session(conn: Conn, user_id: int, claims: dict) -> str:
 
 def _retire_temporary_password(conn: Conn, user_id: int) -> None:
     """Someone who signs in with Microsoft never types a temporary password, so it stops working instead."""
-    if has_temporary_password(conn, user_id):
-        retire_password(conn, user_id, hash_password(secrets.token_urlsafe(32)))
-        end_sessions(conn, user_id)
+    if user_queries.has_temporary_password(conn, user_id):
+        user_queries.retire_password(conn, user_id, hash_password(secrets.token_urlsafe(32)))
+        user_queries.end_sessions(conn, user_id)
 
 
 @router.get("/api/auth/o365/callback", response_class=Response)
@@ -519,7 +481,7 @@ def o365_login_callback(
 
     # A Refusal raised in here rolls the account changes back; a returned redirect keeps them.
     with pool.connection() as conn, conn.transaction():
-        row = _find_o365_user(conn, who) or _link_o365_user_by_email(conn, who)
+        row = user_queries.user_of_sso_subject(conn, who.sso_key) or _link_o365_user_by_email(conn, who)
         if not row:
             created = _provision_o365_user(conn, cfg, who)
             if isinstance(created, RedirectResponse):
@@ -527,11 +489,10 @@ def o365_login_callback(
             row = created
         if not row["is_active"]:
             raise NotAllowed("Account is disabled")
-        if _has_totp(conn, row["id"]):
+        if user_queries.has_working_totp(conn, row["id"]):
             return _o365_redirect("/?sso_error=totp_required")
         _retire_temporary_password(conn, row["id"])
         session_token = _start_o365_session(conn, row["id"], claims)
-        conn.execute("UPDATE users SET last_login_at = now() WHERE id = %s", (row["id"],))
         record_audit(row["username"], "auth.login_o365", "users", str(row["id"]), f"Microsoft 365 SSO login ({who.email})", conn=conn)
 
     resp = _o365_redirect(entry["next"])

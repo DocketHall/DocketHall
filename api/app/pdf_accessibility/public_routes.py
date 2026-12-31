@@ -26,7 +26,7 @@ from ..refusals import NotFound, Refusal
 from ..values.civic_time import city_timezone
 from ..db import pool
 from ..registry import find_stored_pdf_kind
-from . import exemptions
+from . import exemptions, queries, web_version_queries
 from .companions import NO_WEB_VERSION, can_be_web_only
 from .exemptions import is_public_document as _is_parent_publicly_visible
 from .models import PublicCompanionOut, PublicCompanionsOut
@@ -58,30 +58,11 @@ def list_public_companions(
                 requested_types.append(st)
 
     with pool.connection() as conn:
-        if requested_types:
-            rows = conn.execute(
-                "SELECT source_type, source_id, title, status, publication "
-                "FROM accessible_html_companions "
-                "WHERE (status = 'approved' OR (status = 'stale' AND published_at IS NOT NULL)) AND source_type = ANY(%s) "
-                "ORDER BY source_type, source_id",
-                (requested_types,),
-            ).fetchall()
-        else:
-            rows = conn.execute(
-                "SELECT source_type, source_id, title, status, publication "
-                "FROM accessible_html_companions "
-                "WHERE status = 'approved' OR (status = 'stale' AND published_at IS NOT NULL) "
-                "ORDER BY source_type, source_id"
-            ).fetchall()
+        rows = web_version_queries.published_versions(conn, requested_types)
         archived = [
             {"source_type": r["source_type"], "source_id": int(r["source_id"]),
              "url": exemptions.entry_url(r["source_type"], int(r["source_id"]))}
-            for r in conn.execute(
-                "SELECT source_type, source_id FROM pdf_triage_status "
-                "WHERE triage_status = 'archived_exempt' AND exemption_type = 'archived_web' "
-                "AND (%(all)s OR source_type = ANY(%(types)s)) ORDER BY source_type, source_id",
-                {"all": not requested_types, "types": requested_types},
-            ).fetchall()
+            for r in queries.archived_files(conn, requested_types)
             if _is_parent_publicly_visible(conn, r["source_type"], int(r["source_id"]))
         ]
         only_in_archive = {(a["source_type"], a["source_id"]) for a in archived}
@@ -118,18 +99,8 @@ def get_public_companion(
     with pool.connection() as conn:
         if not _is_parent_publicly_visible(conn, st, source_id):
             raise NotFound(NO_WEB_VERSION)
-        row = conn.execute(
-            "SELECT title, language, html_content, source_page_count, used_ocr, reviewed_at, published_at, "
-            "status, publication "
-            "FROM accessible_html_companions "
-            "WHERE source_type = %s AND source_id = %s "
-            "AND (status = 'approved' OR (status = 'stale' AND published_at IS NOT NULL))",
-            (st, source_id),
-        ).fetchone()
-        triage_row = conn.execute(
-            "SELECT triage_status, exemption_type FROM pdf_triage_status WHERE source_type = %s AND source_id = %s",
-            (st, source_id),
-        ).fetchone()
+        row = web_version_queries.published_version(conn, st, source_id)
+        triage_row = queries.triage_of(conn, st, source_id)
         contact = get_accessibility_contact(conn)
         tz = city_timezone(conn)
         document_url = stored_pdf_kind(st).public_url(conn, source_id)

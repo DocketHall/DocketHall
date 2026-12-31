@@ -20,7 +20,6 @@ from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, UploadFile
-from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
 from .... import subscriptions
@@ -348,7 +347,7 @@ def send_digest(
 
 
 @router.post("/import-csv", response_model=MailchimpImportResultOut, response_model_exclude_unset=True)
-async def import_mailchimp_csv(
+def import_mailchimp_csv(
     file: UploadFile = File(...),
     topic: str = Form("announcements", max_length=64),
     dry_run: bool = Form(True),
@@ -369,7 +368,7 @@ async def import_mailchimp_csv(
             ),
             button="Import Subscribers",
         )
-    raw = await read_upload(file, file_types.SPREADSHEET)
+    raw = read_upload(file, file_types.SPREADSHEET)
     try:
         parsed = newsletter_digest_layout.parse_mailchimp_csv(raw)
     except ValueError as exc:
@@ -377,6 +376,5 @@ async def import_mailchimp_csv(
 
     clean_topic = topic.strip() or "announcements"
     # audit-exempt: delegates to subscriptions.import_subscribers which calls record_audit() on non-dry-run imports
-    return await run_in_threadpool(
-        newsletter_digests.import_subscribers, parsed, clean_topic, dry_run=dry_run, username=user["username"]
+    return newsletter_digests.import_subscribers(parsed, clean_topic, dry_run=dry_run, username=user["username"]
     )

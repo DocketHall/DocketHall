@@ -22,7 +22,6 @@ from typing import Any
 import uuid
 
 from fastapi import APIRouter, Depends, File, Form, Response, UploadFile
-from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 
 from ...refusals import Conflict, NotAllowed, NotFound, Refusal, TooMany
@@ -34,7 +33,7 @@ from ...auth.roles import has_permission
 from ...db import pool
 from ...messages.mail import send_notification_email
 from ...pdf_accessibility import companions as pdf_companions
-from ...db.rows import Conn, Row, returned_row
+from ...db.rows import Conn, Row
 from ...storage import (
     AGENDA_FILE,
     document_bucket,
@@ -45,6 +44,7 @@ from ...storage import (
     staged_object,
 )
 from ...tenancy import tenant_object_key
+from . import submission_queries
 from .helpers import get_council_or_staff_user, get_staff_user, touch_agenda, validate_doc
 from .queries import delete_submission_document, lock_submission, submission_document
 from .schema import _SAFE_NAME_RE
@@ -82,10 +82,7 @@ def _check_attachment(sub_id: int, file: _Attachment, user: dict) -> tuple[str, 
     """Before the file is stored: may this person add it? Returns its approval status, whether it goes onto the
     agenda item now, and the result of the upload check."""
     with pool.connection() as conn:
-        sub = conn.execute(
-            "SELECT submitted_by, status, accepted_item_id FROM council_submissions WHERE id = %s",
-            (sub_id,),
-        ).fetchone()
+        sub = submission_queries.submission_taking_files(conn, sub_id)
         if not sub:
             raise NotFound("Submission not found")
         if not has_permission(user, "agendas.manage") and sub["submitted_by"] != user["id"]:
@@ -102,27 +99,25 @@ def _check_attachment(sub_id: int, file: _Attachment, user: dict) -> tuple[str, 
 
 
 def _require_room(conn: Conn, sub_id: int) -> None:
-    doc_cnt = returned_row(conn.execute(
-        "SELECT COUNT(*) FROM council_submission_documents WHERE submission_id = %s",
-        (sub_id,),
-    ))[0]
-    if int(doc_cnt or 0) >= _MAX_DOCS_PER_SUBMISSION:
+    if submission_queries.count_submission_documents(conn, sub_id) >= _MAX_DOCS_PER_SUBMISSION:
         raise TooMany("Attachment limit reached for this submission")
 
 
 def _insert_attachment(
     conn: Conn, sub_id: int, file: _Attachment, obj_key: str, approval_status: str, user: dict
 ) -> Row:
-    return returned_row(conn.execute(
-        "INSERT INTO council_submission_documents "
-        "(submission_id, title, filename, content_type, size_bytes, sha256, object_key, "
-        " uploaded_by, uploaded_username, approval_status) "
-        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id, created_at",
-        (
-            sub_id, file.title, file.filename, file.content_type, len(file.data), file.sha256, obj_key,
-            user["id"], user["username"], approval_status,
-        ),
-    ))
+    return submission_queries.insert_submission_document(conn, {
+        "submission_id": sub_id,
+        "title": file.title,
+        "filename": file.filename,
+        "content_type": file.content_type,
+        "size_bytes": len(file.data),
+        "sha256": file.sha256,
+        "object_key": obj_key,
+        "uploaded_by": user["id"],
+        "uploaded_username": user["username"],
+        "approval_status": approval_status,
+    })
 
 
 def _record_attachment(
@@ -202,7 +197,7 @@ def _store_attachment(sub_id: int, file: _Attachment, user: dict) -> dict:
     "/council/submissions/{sub_id}/documents", status_code=201,
     response_model=SubmittedDocumentOut, response_model_exclude_unset=True,
 )
-async def upload_council_submission_document(
+def upload_council_submission_document(
     sub_id: int,
     file: UploadFile = File(...),
     title: str = Form("", max_length=300),
@@ -210,11 +205,11 @@ async def upload_council_submission_document(
 ):
     """Attach a document to a council submission (requires staff approval if already accepted)."""
     require_not_demo_mode("Uploading council submission documents")
-    data = await read_upload(file, AGENDA_FILE)
-    safe_name, content_type = await run_in_threadpool(validate_doc, file.filename or "document", data)
+    data = read_upload(file, AGENDA_FILE)
+    safe_name, content_type = validate_doc(file.filename or "document", data)
     doc_title = title.strip() or os.path.splitext(safe_name)[0].replace("_", " ").strip() or safe_name
     attachment = _Attachment(data, safe_name, content_type, doc_title, hashlib.sha256(data).hexdigest())
-    return await run_in_threadpool(_store_attachment, sub_id, attachment, user)
+    return _store_attachment(sub_id, attachment, user)
 
 
 @router.get("/council/submissions/{sub_id}/documents/{doc_id}/download", response_class=Response)
@@ -295,15 +290,7 @@ def approve_council_submission_document(
 ):
     """Approve a pending post-acceptance attachment and add it to the agenda item."""
     with pool.connection() as conn:
-        row = conn.execute(
-            "SELECT sd.id, sd.title, sd.filename, sd.content_type, sd.size_bytes, sd.sha256, "
-            "       sd.object_key, sd.uploaded_by, sd.approval_status, "
-            "       s.accepted_item_id "
-            "FROM council_submission_documents sd "
-            "JOIN council_submissions s ON s.id = sd.submission_id "
-            "WHERE sd.id = %s AND sd.submission_id = %s",
-            (doc_id, sub_id),
-        ).fetchone()
+        row = submission_queries.document_to_approve(conn, sub_id, doc_id)
         if not row:
             raise NotFound("Submission document not found")
         if row["approval_status"] != "pending":
@@ -313,15 +300,7 @@ def approve_council_submission_document(
     dst_key = copy_submission_doc_object(row["object_key"], f"agendas/submissions/{sub_id}", row["filename"])
     try:
         with pool.connection() as conn, conn.transaction():
-            locked = conn.execute(
-                "SELECT sd.id, sd.title, sd.filename, sd.content_type, sd.size_bytes, sd.sha256, "
-                "       sd.object_key, sd.uploaded_by, sd.approval_status, "
-                "       s.accepted_item_id, s.submitted_by, s.title AS proposal "
-                "FROM council_submission_documents sd "
-                "JOIN council_submissions s ON s.id = sd.submission_id "
-                "WHERE sd.id = %s AND sd.submission_id = %s FOR UPDATE OF sd",  # harmless: found under this proposal above, and a file never moves
-                (doc_id, sub_id),
-            ).fetchone()
+            locked = submission_queries.lock_document_to_approve(conn, sub_id, doc_id)
             if not locked:
                 raise NotFound("Submission document not found")
             if locked["approval_status"] != "pending":
@@ -331,12 +310,7 @@ def approve_council_submission_document(
                 conn, locked["id"], locked["title"], locked["filename"], locked["content_type"], locked["size_bytes"], locked["sha256"], dst_key,
                 locked["accepted_item_id"], locked["uploaded_by"],
             )
-            conn.execute(
-                "UPDATE council_submission_documents "
-                "SET approval_status = 'approved', reviewed_by = %s, reviewed_username = %s, reviewed_at = now() "
-                "WHERE id = %s",
-                (user["id"], user["username"], doc_id),
-            )
+            submission_queries.approve_document(conn, doc_id, reviewer_id=user["id"], reviewer=user["username"])
             if current_agenda_id is not None:
                 require_ready_if_scheduled(conn, current_agenda_id, user, [locked["accepted_item_id"]])
                 touch_agenda(conn, current_agenda_id)
@@ -371,22 +345,12 @@ def decline_council_submission_document(
     """Decline a pending post-acceptance attachment on a council submission."""
     note = body.review_note.strip() if body else ""
     with pool.connection() as conn, conn.transaction():
-        row = conn.execute(
-            "SELECT sd.approval_status, sd.filename, s.submitted_by, s.title AS proposal "
-            "FROM council_submission_documents sd JOIN council_submissions s ON s.id = sd.submission_id "
-            "WHERE sd.id = %s AND sd.submission_id = %s FOR UPDATE OF sd",
-            (doc_id, sub_id),
-        ).fetchone()
+        row = submission_queries.lock_document_to_decline(conn, sub_id, doc_id)
         if not row:
             raise NotFound("Submission document not found")
         if row["approval_status"] != "pending":
             raise Refusal("Document is not pending approval")
-        conn.execute(
-            "UPDATE council_submission_documents "
-            "SET approval_status = 'declined', review_note = %s, reviewed_by = %s, reviewed_username = %s, reviewed_at = now() "
-            "WHERE id = %s",
-            (note, user["id"], user["username"], doc_id),
-        )
+        submission_queries.decline_document(conn, doc_id, note=note, reviewer_id=user["id"], reviewer=user["username"])
         record_audit(
             user["username"],
             "council_submission.document_declined",

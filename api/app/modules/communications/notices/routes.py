@@ -19,7 +19,6 @@ Each checks the request and the permission. The rules are in ``listings``, ``edi
 and ``responses``, and the SQL in ``queries``.
 """
 from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile
-from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import RedirectResponse, Response
 
 from . import attachments, listings, responses
@@ -96,17 +95,17 @@ def delete_notice(
 
 
 @router.post("/{notice_id}/attachment", response_model=StaffNoticeOut, response_model_exclude_unset=True)
-async def upload_notice_attachment(
+def upload_notice_attachment(
     notice_id: int,
     file: UploadFile = File(...),
     alt_text: str = Form("", max_length=2000),
     user: dict = Depends(require_permission("notices.manage")),
 ):
     require_not_demo_mode("Uploading notice attachments")
-    raw = await read_upload(file, NOTICE_FILE)
+    raw = read_upload(file, NOTICE_FILE)
 
     # audit-exempt: store_attachment calls record_audit()
-    return await run_in_threadpool(attachments.store_attachment, notice_id, file.filename, raw, alt_text=alt_text, user=user)
+    return attachments.store_attachment(notice_id, file.filename, raw, alt_text=alt_text, user=user)
 
 
 @router.get(

@@ -22,9 +22,7 @@ import uuid
 from datetime import date
 
 from fastapi import APIRouter, Depends, File, Form, UploadFile, Response
-from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
-from psycopg import sql
 
 from ...refusals import Conflict, NotFound, Refusal
 from ...registry.file_use import remove_unused_files
@@ -35,7 +33,7 @@ from ...audit import record_audit
 from ...values.civic_time import city_today
 from ...db import pool
 from ...pdf_accessibility import companions as pdf_companions
-from ...db.rows import Conn, Row, require_row, returned_row
+from ...db.rows import Conn, Row, require_row
 from ...storage import (
     AGENDA_FILE,
     document_bucket,
@@ -47,7 +45,7 @@ from ...storage import (
 )
 from ...tenancy import tenant_object_key
 from ...saving.writes import NOW
-from . import queries
+from . import backlog_queries, item_document_queries, item_queries, queries
 from .backlog_due import Meeting, is_due, is_first_in_month
 from .finality import require_agenda_not_finalized, require_minutes_editable
 from .queries import update_item
@@ -77,29 +75,11 @@ router = APIRouter()
 
 def _load_backlog(conn: Conn, limit: int | None = None, offset: int = 0) -> list[dict]:
     """The backlog in order. Without ``limit``, all of it."""
-    item_rows = conn.execute(
-        "SELECT i.id, i.position, i.title, i.description, i.section, i.presenter, "
-        "       i.recommended_motion, i.fiscal_impact, i.revision_status, "
-        "       i.target_body, i.target_date, i.todo_status, i.assigned_to, "
-        "       i.recurrence, i.recurrence_month, i.source_agenda_id, a.title AS source_agenda_title, "
-        "       i.source_item_id, i.completed_at, i.created_at, i.folder "
-        "FROM agenda_items i "
-        "LEFT JOIN agendas a ON a.id = i.source_agenda_id "
-        "WHERE i.agenda_id IS NULL "
-        "ORDER BY CASE WHEN i.todo_status = 'done' THEN 1 ELSE 0 END, "
-        "         i.target_date ASC NULLS LAST, i.position, i.id "
-        "LIMIT %s OFFSET %s",
-        (limit, offset),
-    ).fetchall()
+    item_rows = backlog_queries.backlog_items(conn, limit, offset)
     item_ids = [r["id"] for r in item_rows]
     docs_by_item: dict[int, list[dict]] = {iid: [] for iid in item_ids}
     if item_ids:
-        doc_rows = conn.execute(
-            "SELECT id, agenda_item_id, position, title, filename, content_type, size_bytes, sha256, object_key, created_at "
-            "FROM agenda_documents WHERE agenda_item_id = ANY(%s) ORDER BY position, id",
-            (item_ids,),
-        ).fetchall()
-        for dr in doc_rows:
+        for dr in backlog_queries.documents_of_items(conn, item_ids):
             docs_by_item[dr["agenda_item_id"]].append({
                 "id": dr["id"],
                 "position": dr["position"],
@@ -156,20 +136,11 @@ def backlog_for_agenda(
     _: dict = Depends(get_staff_user),
 ):
     with pool.connection() as conn:
-        ag = conn.execute(
-            "SELECT id, body, meeting_date FROM agendas WHERE id = %s",
-            (agenda_id,),
-        ).fetchone()
+        ag = backlog_queries.meeting_to_fill(conn, agenda_id)
         if not ag:
             raise NotFound("Agenda not found")
         ag_date: date = ag["meeting_date"] or city_today(conn)
-        linked_ids = {
-            r["backlog_item_id"]
-            for r in conn.execute(
-                "SELECT backlog_item_id FROM backlog_agenda_links WHERE agenda_id = %s",
-                (agenda_id,),
-            ).fetchall()
-        }
+        linked_ids = backlog_queries.items_copied_to_agenda(conn, agenda_id)
         meeting = Meeting(
             body=ag["body"] or "",
             date=ag_date,
@@ -199,8 +170,7 @@ def add_to_backlog(conn: Conn, body: BacklogItemIn) -> int:
     for table, source_id, name in (
         ("agendas", body.source_agenda_id, "agenda"), ("agenda_items", body.source_item_id, "agenda item"),
     ):
-        query = sql.SQL("SELECT 1 FROM {} WHERE id = %s FOR KEY SHARE").format(sql.Identifier(table))
-        if source_id is not None and not conn.execute(query, (source_id,)).fetchone():
+        if source_id is not None and not backlog_queries.lock_source(conn, table, source_id):
             raise NotFound(f"The {name} this item comes from was not found")
     return add_backlog_item(conn, {
         "title": body.title,
@@ -268,11 +238,7 @@ def _where_it_stands(body: BacklogItemPatch, saved: Row, recurs: dict, today: da
 
 def change_backlog_item(conn: Conn, item_id: int, body: BacklogItemPatch) -> Row:
     """Save what was sent. Returns the item's title, status and due date."""
-    saved = conn.execute(
-        "SELECT target_date, recurrence, recurrence_month, todo_status "
-        "FROM agenda_items WHERE id = %s AND agenda_id IS NULL",
-        (item_id,),
-    ).fetchone()
+    saved = backlog_queries.item_schedule(conn, item_id)
     if not saved:
         raise NotFound("Backlog item not found")
     recurs = _when_it_recurs(body, saved)
@@ -285,10 +251,7 @@ def delete_backlog_item(item_id: int, user: dict = Depends(get_staff_user)):
     require_not_demo_mode("Deleting backlog items")
     with pool.connection() as conn:
         documents = queries.lock_item_documents(conn, item_id)
-        row = conn.execute(
-            "DELETE FROM agenda_items WHERE id = %s AND agenda_id IS NULL RETURNING id, title",
-            (item_id,),
-        ).fetchone()
+        row = backlog_queries.delete_backlog_item(conn, item_id)
         if not row:
             raise NotFound("Backlog item not found")
         ask_to_delete(f"“{row['title']}” from the backlog", because=[goes_too((len(documents), "document"))])
@@ -310,24 +273,21 @@ def delete_backlog_item(item_id: int, user: dict = Depends(get_staff_user)):
     "/backlog/{item_id}/documents", status_code=201,
     response_model=list[BacklogItemOut], response_model_exclude_unset=True,
 )
-async def upload_backlog_document(
+def upload_backlog_document(
     item_id: int,
     file: UploadFile = File(...),
     title: str = Form("", max_length=300),
     user: dict = Depends(get_staff_user),
 ):
     require_not_demo_mode("Uploading backlog documents")
-    data = await read_upload(file, AGENDA_FILE)
-    safe_name, content_type = await run_in_threadpool(validate_doc, file.filename or "", data)
+    data = read_upload(file, AGENDA_FILE)
+    safe_name, content_type = validate_doc(file.filename or "", data)
     doc_title = title.strip() or safe_name
     digest = hashlib.sha256(data).hexdigest()
 
     def _store() -> list[dict]:
         with pool.connection() as conn:
-            if not conn.execute(
-                "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id IS NULL",
-                (item_id,),
-            ).fetchone():
+            if not backlog_queries.is_in_backlog(conn, item_id):
                 raise NotFound("Backlog item not found")
             is_pdf = content_type == "application/pdf"
             enforce = pdf_companions.enforce_pdf_upload_policy if is_pdf else pdf_companions.enforce_document_upload_policy
@@ -346,21 +306,19 @@ async def upload_backlog_document(
             pool.connection() as conn,
             conn.transaction(),
         ):
-            if not conn.execute(
-                "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id IS NULL FOR UPDATE",
-                (item_id,),
-            ).fetchone():
+            if not backlog_queries.lock_backlog_item(conn, item_id):
                 raise NotFound("Backlog item not found")
-            next_pos = returned_row(conn.execute(
-                "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_documents WHERE agenda_item_id = %s",
-                (item_id,),
-            ))[0]
-            doc_id = returned_row(conn.execute(
-                "INSERT INTO agenda_documents "
-                "(agenda_item_id, position, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
-                (item_id, next_pos, doc_title, safe_name, content_type, len(data), digest, object_key, user["id"]),
-            ))["id"]
+            doc_id = item_document_queries.insert_document(conn, {
+                "agenda_item_id": item_id,
+                "position": item_document_queries.next_document_position(conn, item_id),
+                "title": doc_title,
+                "filename": safe_name,
+                "content_type": content_type,
+                "size_bytes": len(data),
+                "sha256": digest,
+                "object_key": object_key,
+                "uploaded_by": user["id"],
+            })
             pdf_companions.record_override(conn, user, "agenda_document", doc_id, check)
             backlog = _load_backlog(conn)
             for doc in (d for it in backlog if it["id"] == item_id for d in it["documents"]):
@@ -368,7 +326,7 @@ async def upload_backlog_document(
                     doc["upload_check"] = check
             return backlog
 
-    return await run_in_threadpool(_store)
+    return _store()
 
 
 @router.delete(
@@ -377,12 +335,7 @@ async def upload_backlog_document(
 def delete_backlog_document(item_id: int, doc_id: int, user: dict = Depends(get_staff_user)):
     require_not_demo_mode("Deleting backlog documents")
     with pool.connection() as conn:
-        row = conn.execute(
-            "DELETE FROM agenda_documents d USING agenda_items i "
-            "WHERE d.id = %s AND d.agenda_item_id = i.id AND i.id = %s AND i.agenda_id IS NULL "
-            "RETURNING d.id, d.object_key, d.title, d.filename",
-            (doc_id, item_id),
-        ).fetchone()
+        row = backlog_queries.delete_backlog_document(conn, item_id, doc_id)
         if not row:
             raise NotFound("Document not found")
         ask_to_delete(f"the document “{row['title'] or row['filename']}”")
@@ -404,13 +357,7 @@ def delete_backlog_document(item_id: int, doc_id: int, user: dict = Depends(get_
 @router.get("/backlog/documents/{doc_id}/download", response_class=Response)
 def download_backlog_document(doc_id: int, _: dict = Depends(get_staff_user)):
     with pool.connection() as conn:
-        row = conn.execute(
-            "SELECT d.filename, d.content_type, d.object_key "
-            "FROM agenda_documents d "
-            "JOIN agenda_items i ON i.id = d.agenda_item_id "
-            "WHERE d.id = %s AND i.agenda_id IS NULL",
-            (doc_id,),
-        ).fetchone()
+        row = backlog_queries.backlog_document(conn, doc_id)
     if not row:
         raise NotFound("Document not found")
     filename, content_type, object_key = row["filename"], row["content_type"], row["object_key"]
@@ -459,54 +406,38 @@ def _place_backlog_item(
     prepared: list[tuple[Row, list[dict]]] | None,
 ) -> int:
     """Move or copy a backlog item onto an agenda. `prepared` holds the storage copies a copy needs."""
-    item = conn.execute(
-        "SELECT title, recurrence, target_date, recurrence_month "
-        "FROM agenda_items WHERE id = %s AND agenda_id IS NULL",  # harmless: the row is asked for again under a lock below
-        (item_id,),
-    ).fetchone()
+    item = backlog_queries.item_to_place(conn, item_id)
     if not item:
         raise NotFound("Backlog item not found")
     title, recurrence = item["title"], item["recurrence"]
     due, recurrence_month = item["target_date"], item["recurrence_month"]
     require_agenda_not_finalized(conn, target_agenda_id, "Target agenda not found")
     require_minutes_editable(conn, target_agenda_id, user)
-    locked = conn.execute(
-        "SELECT recurrence FROM agenda_items WHERE id = %s AND agenda_id IS NULL FOR UPDATE",
-        (item_id,),
-    ).fetchone()
+    locked = backlog_queries.lock_item_recurrence(conn, item_id)
     if not locked:
         raise NotFound("Backlog item not found")
     if (copy or locked["recurrence"] != "none") and prepared is None:
         raise Conflict("Backlog item changed concurrently; please retry")
-    own = returned_row(conn.execute("SELECT section, title FROM agenda_items WHERE id = %s", (item_id,)))
+    own = item_queries.section_and_title(conn, item_id)
     next_pos = next_item_position(conn, target_agenda_id, section or own["section"], own["title"])
     if prepared is not None:
         src, new_docs = prepared[0]
         placed_id = insert_copied_item(conn, src, new_docs, target_agenda_id, next_pos)
-        conn.execute(
-            "INSERT INTO backlog_agenda_links (backlog_item_id, agenda_id) "
-            "VALUES (%s, %s) ON CONFLICT DO NOTHING",
-            (item_id, target_agenda_id),
-        )
+        backlog_queries.link_to_agenda(conn, item_id, target_agenda_id)
         if recurrence in ("monthly", "quarterly", "yearly", "first_agenda_month"):
-            meeting_date = returned_row(conn.execute(
-                "SELECT meeting_date FROM agendas WHERE id = %s", (target_agenda_id,)
-            ))["meeting_date"]
+            meeting_date = require_row(item_queries.agenda_date(conn, target_agenda_id))["meeting_date"]
             # Counted from its own due date, so that the day it falls due does not drift to meeting days.
             today = city_today(conn)
             following = advance_due_date(due or meeting_date, recurrence, recurrence_month, today)
             while following and meeting_date and following <= meeting_date:
                 following = advance_due_date(following, recurrence, recurrence_month, today)
-            conn.execute("UPDATE agenda_items SET target_date = %s WHERE id = %s", (following, item_id))
+            backlog_queries.set_due_date(conn, item_id, following)
     else:
         placed_id = item_id
         clear_item_minutes(conn, item_id)
-        conn.execute(
-            "UPDATE agenda_items SET agenda_id = %s, position = %s WHERE id = %s",
-            (target_agenda_id, next_pos, item_id),
-        )
+        item_queries.move_to_agenda(conn, item_id, target_agenda_id, next_pos)
     if section:
-        conn.execute("UPDATE agenda_items SET section = %s WHERE id = %s", (section, placed_id))
+        item_queries.set_section(conn, placed_id, section)
     log_agenda_event(conn, target_agenda_id, f'added "{title}" from Todos & Backlog', user["username"])
     require_ready_if_scheduled(conn, target_agenda_id, user, [placed_id])
     touch_agenda(conn, target_agenda_id)
@@ -515,10 +446,7 @@ def _place_backlog_item(
 
 def _backlog_copy_sources(conn: Conn, item_id: int, copy: bool) -> list[tuple[Row, list[Row]]] | None:
     """Return what must be copied to assign the item, or None if the item itself moves."""
-    item = conn.execute(
-        "SELECT recurrence FROM agenda_items WHERE id = %s AND agenda_id IS NULL",
-        (item_id,),
-    ).fetchone()
+    item = backlog_queries.item_recurrence(conn, item_id)
     if not item:
         raise NotFound("Backlog item not found")
     # A recurring todo stays in the backlog; the agenda receives an instance of it.

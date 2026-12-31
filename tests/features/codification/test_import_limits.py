@@ -15,7 +15,6 @@
 
 """Importing many files at once: how much one request may bring in, and what staff are told when it fails."""
 
-import asyncio
 import io
 import threading
 import zipfile
@@ -284,7 +283,7 @@ def test_uploads_are_read_just_past_their_limit(monkeypatch):
 
     def read(*files):
         uploads = [UploadFile(io.BytesIO(b"x" * size), filename=name) for name, size in files]
-        return [len(raw) for _, _, raw in asyncio.run(bulk_import._read_uploads(uploads))]
+        return [len(raw) for _, _, raw in bulk_import._read_uploads(uploads)]
 
     assert read(("a.PDF", 500), ("b.pdf", 100)) == [101, 100]
     assert read(("a.zip", 250)) == [250]

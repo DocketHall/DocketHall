@@ -38,6 +38,7 @@ from ..registry import get_all_registered_modules
 from ..db.rows import Conn
 from ..saving.ask_first import ask_first
 from ..text.words import counted
+from . import queries
 from .answers import PurgeResultOut, StorageListingOut, StorageObjectOut
 
 logger = logging.getLogger(__name__)
@@ -64,10 +65,9 @@ def _add_ref(refs: dict[str, list[str]], key: str, label: str) -> None:
 def _add_column_refs(conn: Conn, refs: dict[str, list[str]]) -> None:
     """The files named in a column of a table."""
     for files in (*file_columns(), _WEB_VERSIONS):
-        sql_query = f"SELECT {files.column} AS key, {files.label_sql} AS label FROM {files.table} WHERE {files.column} <> ''"
         try:
             with conn.transaction():
-                rows = conn.execute(sql_query).fetchall()
+                rows = queries.files_named_in(conn, files)
             for r in rows:
                 label = files.label.format(label=r["label"])
                 _add_ref(refs, r["key"], label)
@@ -79,7 +79,7 @@ def _add_column_refs(conn: Conn, refs: dict[str, list[str]]) -> None:
                     with suppress(ValueError):
                         _add_ref(refs, tenant_object_key(sidecar), label)
         except UndefinedTable:
-            logger.debug("Skipping unbootstrapped table in storage ref query %s", sql_query, exc_info=True)
+            logger.debug("Skipping unbootstrapped table in storage ref query %s", files.table, exc_info=True)
 
 
 def _add_embedded_refs(conn: Conn, refs: dict[str, list[str]]) -> None:
@@ -100,9 +100,7 @@ def _offsite_backup_prefix(conn: Conn) -> str:
     backup_prefix = "backups/"
     try:
         with conn.transaction():
-            row = conn.execute(
-                "SELECT config FROM core_integrations WHERE provider = 'offsite_backup_policy'"
-            ).fetchone()
+            row = queries.offsite_config(conn)
         if row and isinstance(row[0], dict):
             raw_prefix = (row[0].get("s3_prefix") or "backups/").strip().lstrip("/")
             if raw_prefix and not raw_prefix.endswith("/"):
@@ -177,7 +175,7 @@ def _saved_copies(conn: Conn) -> list[tuple[re.Pattern[str], set[int], str]]:
     for copies in (c for module in get_all_registered_modules() for c in module.files.saved_copies):
         try:
             with conn.transaction():
-                ids = {int(row[0]) for row in conn.execute(f"SELECT id FROM {copies.table}").fetchall()}
+                ids = queries.ids_with_copies(conn, copies)
             found.append((re.compile(copies.key), ids, copies.label))
         except UndefinedTable:
             logger.debug("Skipping %s lookup in storage scan", copies.table, exc_info=True)

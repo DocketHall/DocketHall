@@ -21,7 +21,6 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends
-from psycopg import sql
 
 from ....saving.ask_first import ask_first
 from ....audit import record_event
@@ -35,12 +34,11 @@ from ....registry.offers import CodeCases
 from ....registry import find_offer, is_feature_enabled, is_module_enabled
 from ....db.rows import Conn, Row
 from ..compliance.rows import row_to_comp_program
-from ..contractors.licenses import _CONTRACTOR_COLS, row_to_contractor
+from ..contractors.licenses import row_to_contractor
 from ..fees.totals import fee_totals_by_permit, permit_fee_totals
 from ..catalog.decision_deadline import DecisionDays, compute_statutory_clock
-from ..access import SUBMITTED_AT
 from ..notices import refuse_repeat
-from ..queries import _COMP_COLS
+from . import queries
 from ..schema import FINISHED_PERMIT_STATUSES
 from ....text.words import counted
 from ..staff_answers import DigestSentOut
@@ -99,15 +97,13 @@ def _permit_summary(rows: list[Row], today: date, tz: ZoneInfo) -> dict:
 def _revenue(conn: Conn) -> dict[str, int]:
     """The same money as the permit queue shows: of every permit the city has received, added up permit by permit."""
     revenue = Counter(permit_fee_totals({"status": "", "fee_amount_cents": None, "payment_status": ""}, []))
-    received = conn.execute("SELECT id, status, fee_amount_cents, payment_status FROM permits WHERE status <> 'draft'").fetchall()
-    for totals in fee_totals_by_permit(conn, received).values():
+    for totals in fee_totals_by_permit(conn, queries.fees_of_received_permits(conn)).values():
         revenue.update(totals)
     return dict(revenue)
 
 
 def _inspection_counts(conn: Conn) -> dict:
-    insp_rows = conn.execute("SELECT result, COUNT(*) AS n FROM permit_inspections GROUP BY result").fetchall()
-    insp_by_result = {r["result"]: int(r["n"]) for r in insp_rows}
+    insp_by_result = queries.inspections_by_result(conn)
     return {
         "scheduled": insp_by_result.get("scheduled", 0),
         "passed": insp_by_result.get("passed", 0),
@@ -117,10 +113,7 @@ def _inspection_counts(conn: Conn) -> dict:
 
 
 def _contractor_counts(conn: Conn, today: date) -> dict:
-    ctr_rows = conn.execute(
-        sql.SQL("SELECT {} FROM contractor_licenses").format(sql.SQL(_CONTRACTOR_COLS))
-    ).fetchall()
-    ctrs = [row_to_contractor(r, today) for r in ctr_rows]
+    ctrs = [row_to_contractor(r, today) for r in queries.every_contractor(conn)]
     return {
         "total": len(ctrs),
         "compliant": sum(1 for c in ctrs if c["compliant"]),
@@ -130,10 +123,7 @@ def _contractor_counts(conn: Conn, today: date) -> dict:
 
 
 def _program_counts(conn: Conn, today: date) -> dict:
-    comp_rows = conn.execute(
-        sql.SQL("SELECT {} FROM recurring_compliance_programs").format(sql.SQL(_COMP_COLS))
-    ).fetchall()
-    comps = [row_to_comp_program(r, today) for r in comp_rows]
+    comps = [row_to_comp_program(r, today) for r in queries.every_program(conn)]
     return {
         "total": len(comps),
         "overdue": sum(1 for c in comps if c["due_status"] == "overdue"),
@@ -157,11 +147,7 @@ def _code_enforcement_totals(conn: Conn, today: date, include: bool) -> dict:
 
 
 def build_operational_report(conn: Conn, *, include_code_enforcement: bool = True) -> dict:
-    p_rows = conn.execute(
-        "SELECT permits.id, permits.status, permits.permit_type_name, permits.estimated_value_cents, permits.created_at, permits.issued_at, "
-        f"permits.planning_data, t.decision_days, t.decision_days_extended, {SUBMITTED_AT} "
-        "FROM permits LEFT JOIN permit_types t ON t.id = permits.permit_type_id ORDER BY permits.id ASC"
-    ).fetchall()
+    p_rows = queries.every_permit_with_deadline(conn)
     today = city_today(conn)
     tz = city_timezone(conn)
     return {

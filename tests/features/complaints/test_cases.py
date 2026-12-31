@@ -17,7 +17,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import io
 import math
 import unittest
@@ -93,10 +92,7 @@ def _doc_urls(c, doc):
 class _FakeUpload:
     def __init__(self, filename: str, data: bytes):
         self.filename = filename
-        self._buf = io.BytesIO(data)
-
-    async def read(self, n: int = -1) -> bytes:
-        return self._buf.read(n)
+        self.file = io.BytesIO(data)
 
 
 def test_public_log_and_lookup_never_show_message_or_inspector_text(admin_client, anon_client):
@@ -519,16 +515,14 @@ class CasesTests(unittest.TestCase):
             documents, "document_bucket", return_value="test-bucket"
         ):
             with self.assertRaises(Refusal) as ctx:
-                asyncio.run(
-                    enforcement.upload_complaint_document(
-                        complaint_id=1,
-                        request=MagicMock(),
-                        file=_FakeUpload("note.txt", b"hello world"),
-                        doc_category="evidence",
-                        title="Note",
-                        is_confidential=False,
-                        upload_token=tok,
-                    )
+                enforcement.upload_complaint_document(
+                    complaint_id=1,
+                    request=MagicMock(),
+                    file=_FakeUpload("note.txt", b"hello world"),
+                    doc_category="evidence",
+                    title="Note",
+                    is_confidential=False,
+                    upload_token=tok,
                 )
         self.assertEqual(ctx.exception.status_code, 429)
         self.assertEqual(len(removed), 1)
