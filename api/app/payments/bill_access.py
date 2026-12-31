@@ -34,7 +34,7 @@ from ..registry import is_module_enabled
 from ..rows import Conn, Row
 from .bill_fields import BillType
 from .bill_kinds import bill_kinds, find_bill_kind, types_in_use
-from .bill_status import late_fee_cents
+from .bill_status import IS_OPEN, late_fee_cents
 from .bill_queries import BILL_COLS
 
 
@@ -250,7 +250,7 @@ def find_public_bills(term: str, verify: str, user: dict | None, request: Reques
             sql.SQL(
                 "SELECT {} FROM municipal_bills "
                 "WHERE account_number != '' AND UPPER(account_number) = UPPER(%s) "
-                "ORDER BY (payment_status IN ('unpaid', 'partial')) DESC, id DESC LIMIT 20"
+                "ORDER BY (" + IS_OPEN + ") DESC, id DESC LIMIT 20"
             ).format(sql.SQL(BILL_COLS)),
             (term,),
         ).fetchall()

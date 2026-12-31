@@ -20,6 +20,8 @@ from ..rows import Row
 
 # The payer still owes what is left, and can pay it. A bill with any other status asks for nothing.
 OPEN_BILL_STATUSES = ("unpaid", "partial")
+# The same as a condition of a query on `municipal_bills`.
+IS_OPEN = "municipal_bills.payment_status IN ('unpaid', 'partial')"
 # The money of these is settled, so their amounts and status are not edited. Refunding or reopening says what happened.
 SETTLED_BILL_STATUSES = ("paid", "certified_to_tax", "rolled_over")
 # The city gave up the rest of these. Only reopening one, with a reason, asks for the money again.

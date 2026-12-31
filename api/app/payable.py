@@ -23,7 +23,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from typing import NamedTuple
 
 from fastapi import Request
@@ -101,6 +101,15 @@ class LateFeeRule(NamedTuple):
     percent: float
     grace_days: int
     combine: bool = False
+
+    def fee_on(self, owed_cents: int) -> int:
+        """The late fee in cents when this much is still owed. Nothing owed, nothing charged."""
+        if owed_cents <= 0:
+            return 0
+        share = int((Decimal(owed_cents) * Decimal(str(self.percent)) / 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+        if self.combine:
+            return self.flat_cents + share
+        return self.flat_cents if self.flat_cents > 0 else share
 
 
 @dataclass(frozen=True, kw_only=True)

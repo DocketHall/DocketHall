@@ -33,6 +33,7 @@ from ...money import format_dollars
 from ...pdf.ua import blank, data_table_html, esc, render_pdf_ua
 from .common import _ACCOUNT_COLS, _SETTINGS_COLS, require_utilities_staff, row_to_account, row_to_settings
 from .rates import late_fee_on
+from ...payments.bill_status import IS_OPEN
 from ...rows import Conn
 from ...pdf.file_names import named_for_title
 from ...words import counted
@@ -284,7 +285,7 @@ def mark_tax_certification_applied(
             conn.execute(
                 "SELECT id FROM municipal_bills "
                 "WHERE bill_type = 'utility' AND UPPER(account_number) = UPPER(%s) "
-                "AND payment_status IN ('unpaid', 'partial') FOR UPDATE",
+                "AND " + IS_OPEN + " FOR UPDATE",
                 (it["account_number"],),
             ).fetchall()
             updated_acct = conn.execute(
