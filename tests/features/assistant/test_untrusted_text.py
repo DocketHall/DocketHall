@@ -190,10 +190,10 @@ class UntrustedTextTests(unittest.TestCase):
 
         # get_complaint_details
         conn_cmp_det = _FakeConn([
-            [row(id=7, complaint_number="CMP-2026-0007", intake_channel="written", is_anonymous=False, complainant_name="Carol Reporter", subject_property_address="789 Pine", subject_person_name="Dan Subject", ordinance_section="Sec 12", conduct_description="tall grass", date_observed="2026-01-15", status="open", assigned_to="staff1", investigation_report="report", enforcement_stage="intake", nov_required_action="mow lawn", nov_compliance_deadline="2026-02-01", final_resolution="",
+            [row(id=7, complaint_number="CMP-2026-0007", intake_channel="written", is_anonymous=False, complainant_name="Carol Reporter", subject_property_address="789 Pine", subject_person_name="Dan Subject", ordinance_section="Sec 12", conduct_description="tall grass", date_observed=date(2026, 1, 15), status="open", assigned_to="staff1", investigation_report="report", enforcement_stage="intake", nov_required_action="mow lawn", nov_compliance_deadline=date(2026, 2, 1), final_resolution="",
                  is_real_property_complaint=True, complainant_user_id=1, complainant_username="", complainant_email="", complainant_phone="", complainant_address="",
                  assisting_agency="", internal_notes="", nov_issued_at=None, nov_issuing_official="", nov_violation_datetime="", nov_observed_violation="", nov_hearing_days=10, hearing_requested_at=None,
-                 council_meeting_date="", resolved_at=None, created_at=None, updated_at=None, code_section_id=None, reinspection_date="",
+                 council_meeting_date=None, resolved_at=None, created_at=None, updated_at=None, code_section_id=None, reinspection_date=None,
                  citation_amount_cents=None, citation_issued_at=None)],
             [],
         ])
@@ -214,7 +214,7 @@ class UntrustedTextTests(unittest.TestCase):
         self.assertTrue(wo0["location"].startswith("<untrusted_document_content>"))
 
         # list_foia_requests
-        conn_foia = _FakeConn([[row(request_number="FOIA-2026-0001", requester_name="Eve Requester", subject="records", department="Clerk", status="open", due_date="2026-05-01", assigned_to="staff1")]])
+        conn_foia = _FakeConn([[row(request_number="FOIA-2026-0001", requester_name="Eve Requester", subject="records", department="Clerk", status="open", due_date=date(2026, 5, 1), assigned_to="staff1")]])
         res_foia, _ = run_table_tool(conn_foia, "list_foia_requests", {}, user, "staff1")
         self.assertTrue(res_foia["foia_requests"][0]["requester_name"].startswith("<untrusted_document_content>"))
 

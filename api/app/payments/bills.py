@@ -166,15 +166,10 @@ def _bill_changes(
     if body.due_date is not None:
         sets.append(sql.SQL("due_date = %s"))
         params.append(read_due_date(body.due_date))
-    if due_cents is not None:
-        sets.append(sql.SQL("amount_due_cents = %s"))
-        params.append(due_cents)
-    if paid_cents is not None:
-        sets.append(sql.SQL("amount_paid_cents = %s"))
-        params.append(paid_cents)
-    if dispute_status is not None:
-        sets.append(sql.SQL("dispute_status = %s"))
-        params.append(dispute_status)
+    for field, value in (("amount_due_cents", due_cents), ("amount_paid_cents", paid_cents), ("dispute_status", dispute_status)):
+        if value is not None:
+            sets.append(sql.SQL("{} = %s").format(sql.Identifier(field)))
+            params.append(value)
     if body.line_items is not None:
         sets.append(sql.SQL("line_items = %s::jsonb"))
         params.append(json.dumps([li.model_dump() for li in body.line_items]))

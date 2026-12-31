@@ -214,7 +214,7 @@ describe('a proposal being edited', () => {
     await waitFor(() => expect(heading()).toBeInTheDocument());
     expect(screen.getByLabelText('Item Title (required)')).toHaveValue('Trail grant');
     backTo('/app/council-submit');
-    expect(heading()).toBeNull();
+    await waitFor(() => expect(heading()).toBeNull());
     expect(screen.getByLabelText('Item Title (required)')).toHaveValue('');
   });
 

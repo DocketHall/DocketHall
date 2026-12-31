@@ -901,7 +901,7 @@ describe('the address of the details being edited', () => {
     const name = () => screen.getByLabelText('Applicant Name (required)');
     fireEvent.change(name(), { target: { value: 'Sam Resident' } });
     backTo(base);
-    expect(screen.queryByLabelText('Applicant Name (required)')).toBeNull();
+    await waitFor(() => expect(screen.queryByLabelText('Applicant Name (required)')).toBeNull());
     press();
     expect(name()).toHaveValue('Sam Resident');
     fireEvent.click(screen.getAllByRole('button', { name: 'Cancel' })[0]);

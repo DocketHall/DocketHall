@@ -99,12 +99,12 @@ describe('editing a season', () => {
 describe('the address of a season being edited', () => {
   afterEach(() => goTo('/'));
 
-  it('opens it again after a reload, and Back closes it', () => {
+  it('opens it again after a reload, and Back closes it', async () => {
     goTo('/app/spots/periods?edit=season-8');
     show();
     expect(screen.getByRole('heading', { name: 'Edit Summer docks' })).toBeInTheDocument();
     backTo('/app/spots/periods');
-    expect(screen.queryByRole('heading', { name: 'Edit Summer docks' })).toBeNull();
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Edit Summer docks' })).toBeNull());
     fireEvent.click(rowAction('Edit Summer docks'));
     expect(addressNow()).toBe('/app/spots/periods?edit=season-8');
   });
