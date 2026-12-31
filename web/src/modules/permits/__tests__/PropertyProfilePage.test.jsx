@@ -433,7 +433,7 @@ describe('the address of a property', () => {
     expect(addressNow()).toBe(profile);
     expect(mockApi.mock.calls.filter(([path]) => path.includes('/profile?'))).toHaveLength(1);
     backTo('/app/properties');
-    expect(heading()).toBeNull();
+    await waitFor(() => expect(heading()).toBeNull());
     expect(screen.getByLabelText('Parcel ID')).toHaveValue('');
     backTo(profile);
     await waitFor(() => expect(heading()).toBeInTheDocument());

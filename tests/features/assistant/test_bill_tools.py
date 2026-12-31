@@ -34,7 +34,9 @@ def bill():
 
 
 def saved(ref):
-    return sql("SELECT amount_due_cents, amount_paid_cents, payment_status, due_date FROM municipal_bills WHERE reference_number = %s", ref)[0]
+    due, paid, status, day_due = sql(
+        "SELECT amount_due_cents, amount_paid_cents, payment_status, due_date FROM municipal_bills WHERE reference_number = %s", ref)[0]
+    return due, paid, status, str(day_due or "")
 
 
 @pytest.mark.parametrize("amount", ["0", "-5", "nan", "inf", "-inf", "$0", "1000000.01", "ten", ""])

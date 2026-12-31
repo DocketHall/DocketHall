@@ -123,7 +123,7 @@ describe('forms with an address', () => {
     expect(await screen.findByRole('heading', { name: 'Edit Album' })).toBeInTheDocument();
     expect(screen.getByLabelText('Album Title (required)')).toHaveValue('Parks');
     backTo('/app/gallery-manage');
-    expect(screen.queryByRole('heading', { name: 'Edit Album' })).toBeNull();
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Edit Album' })).toBeNull());
   });
 
   it('opens nothing for an album that is gone', async () => {
