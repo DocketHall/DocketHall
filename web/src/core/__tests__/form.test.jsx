@@ -75,11 +75,16 @@ it('takes newer values, but not over what was typed', async () => {
   expect(send.mock.calls[0][1]).toMatchObject({ changes: { name: 'Elm' }, opened: { name: 'Oak', on: true } });
 });
 
-it('starts afresh for another record', () => {
+it('starts afresh for another record', async () => {
   const { rerender } = render(<Editor record={1} />);
   type('Name', 'Elm');
+  send.mockRejectedValueOnce(new Error('The name is taken'));
+  await save();
+  rerender(<Editor record={1} values={{ ...SAVED, on: true }} />);
+  expect(screen.getByRole('alert')).toHaveTextContent('The name is taken');
   rerender(<Editor record={2} values={{ ...SAVED, name: 'Fir' }} />);
   expect(box('Name')).toHaveValue('Fir');
+  expect(screen.queryByText('The name is taken')).toBeNull();
   expect(hasUnsavedChanges()).toBe(false);
   type('Name', 'Yew');
   expect(form.changes()).toEqual({ name: 'Yew' });

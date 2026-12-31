@@ -111,6 +111,7 @@ export function useAppForm<T extends FieldValues, Answer>({
       const same = before === record;
       held.current = { record, saved: next, opened: same ? openedAfterRefresh(form, saved, opened, next) : next };
       startFrom(next, same ? changedRecordFields(form, saved) : {});
+      if (!same) setError(null);
     };
   });
   const first = useRef(true);
