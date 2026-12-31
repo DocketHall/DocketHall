@@ -72,7 +72,7 @@ A box is ticked only when the change is in the code and its checks have passed. 
 - [x] Check Microsoft's sign-in tokens with PyJWT.
 - [x] Call Stripe, and check its webhook signatures, with Stripe's own library.
 - [x] Decide whether a library can take over the background jobs and the planted bugs, with one database schema for each city. *Neither: [why](decisions/0005-libraries.md).*
-- [ ] Measure branch coverage as well as line coverage.
+- [x] Measure branch coverage as well as line coverage.
 
 ## 8. Operations
 

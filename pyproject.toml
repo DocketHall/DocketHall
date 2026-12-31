@@ -105,7 +105,7 @@ source = ["api/app"]
 branch = true
 
 [tool.coverage.report]
-# The floor, checked whenever --cov is used (CI). 95.88% on 2026-12-30; raise it, never lower it.
+# The floor, checked whenever --cov is used (CI). 95.17% on 2026-12-31, branches included; raise it, never lower it.
 fail_under = 95
 # tests/platform/test_row_reads.py runs code under this made-up name, so there is no source to report.
 omit = ["*/api/app/example.py"]
