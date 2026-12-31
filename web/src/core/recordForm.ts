@@ -64,7 +64,7 @@ const sameTrimmed = (a: unknown, b: unknown) => (
 
 /** The entries of `next` that differ from `original` (a missing value counts as blank), for a partial update. */
 export const changedRecordFields = <T extends object>(next: T, original: Partial<T> | null | undefined) => (
-  changedFields(next, original, (v, was) => sameTrimmed(v, was ?? ''))
+  changedFields(next, original, (v, was) => sameTrimmed(v ?? '', was ?? ''))
 );
 
 /** What the fields count as opened with once `next` has come from the server: with unsaved typing, still the earlier text. */

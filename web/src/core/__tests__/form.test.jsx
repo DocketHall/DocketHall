@@ -75,6 +75,14 @@ it('takes newer values, but not over what was typed', async () => {
   expect(send.mock.calls[0][1]).toMatchObject({ changes: { name: 'Elm' }, opened: { name: 'Oak', on: true } });
 });
 
+it('does not count an empty value as a change', () => {
+  render(<Editor values={{ ...SAVED, photo: null, latitude: null, note: undefined }} />);
+  expect(form.changes()).toEqual({});
+  expect(hasUnsavedChanges()).toBe(false);
+  act(() => form.set('kind', null));
+  expect(form.changes()).toEqual({ kind: null });
+});
+
 it('starts afresh for another record', async () => {
   const { rerender } = render(<Editor record={1} />);
   type('Name', 'Elm');
