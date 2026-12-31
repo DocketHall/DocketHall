@@ -73,7 +73,8 @@ def test_assistant_status_change_is_in_the_permit_history(admin_client, run):
 
 
 def test_assistant_status_change_sends_what_the_screen_sends(admin_client, run, monkeypatch):
-    from app.modules.permits import edits, status_changes
+    from app.modules.permits import edits
+    from app.modules.permits.status import changes as status_changes
 
     sent = []
     monkeypatch.setattr(edits, "notify_permit_staff", lambda event, _permit, what, *a, **k: sent.append((event, what)))

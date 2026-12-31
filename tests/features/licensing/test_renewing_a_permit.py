@@ -114,7 +114,7 @@ def test_the_reviewer_of_a_renewal_gets_one_message(admin_client, applicant_clie
 
 
 def test_an_address_over_its_notice_limit_gets_no_more_mail(admin_client, applicant_client, monkeypatch):
-    from app.modules.permits import renewals
+    from app.modules.permits.renewals import renewing as renewals
 
     permit = approved_with_email(admin_client, applicant_client)
     mail = catch_mail(monkeypatch)
@@ -142,6 +142,6 @@ def test_a_renewal_is_offered_when_the_server_would_accept_it(admin_client, appl
 
 def test_a_permit_that_comes_with_a_reservation_is_not_renewed_by_itself(admin_client, applicant_client, monkeypatch):
     permit = permit_with_status(admin_client, applicant_client, "issued")
-    monkeypatch.setattr("app.modules.permits.sold_permits.permit_types_sold_by_modules", lambda conn: {permit["permit_type_id"]})
+    monkeypatch.setattr("app.modules.permits.status.sold_permits.permit_types_sold_by_modules", lambda conn: {permit["permit_type_id"]})
     refused = renew(admin_client, permit)
     assert refused.status_code == 409 and "comes with a reservation" in refused.json()["detail"]

@@ -327,7 +327,7 @@ def test_renewing_asks_with_the_price_of_today(admin_client, applicant_client):
 
 @pytest.mark.parametrize("kind", ["compliance-programs", "contractors"])
 def test_deleting_names_the_renewal_bills_left_to_pay(admin_client, kind):
-    from app.modules.permits.renewal_bills import contractor_bill_start, program_bill_start
+    from app.modules.permits.renewals.bills import contractor_bill_start, program_bill_start
 
     if kind == "contractors":
         made, start = make_contractor(admin_client), contractor_bill_start

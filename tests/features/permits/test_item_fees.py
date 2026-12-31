@@ -5,7 +5,7 @@ import uuid
 
 import pytest
 
-from app.modules.permits.fees import ListedFee, read_listed_fee
+from app.modules.permits.fees.totals import ListedFee, read_listed_fee
 from tests.support.payments import sql
 from tests.support.questions import agree
 

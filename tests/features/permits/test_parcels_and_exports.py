@@ -102,7 +102,7 @@ def test_parcel_crud_and_property_profile(admin_client):
 
 def test_parcels_map_reports_null_open_code_cases_when_counting_fails(admin_client, monkeypatch):
     from types import SimpleNamespace
-    from app.modules.permits import parcel_views
+    from app.modules.permits.parcels import views as parcel_views
 
     pid = f"P-{uuid.uuid4().hex[:6].upper()}"
     created = admin_client.post(

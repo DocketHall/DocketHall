@@ -22,7 +22,7 @@ from tests.support.platform import nothing_leaves_this_computer, outside_calls_b
 
 
 def test_no_renewals_are_billed_in_the_demo(admin_client, monkeypatch):
-    from app.modules.permits.renewals import run_recurring_renewals
+    from app.modules.permits.renewals.renewing import run_recurring_renewals
 
     permit = make_permit(admin_client, admin_client)["id"]
     sql("UPDATE permits SET status = 'issued', permit_kind = 'annual_license', expires_at = CURRENT_DATE + 10 WHERE id = %s", permit)
@@ -47,7 +47,7 @@ def test_no_agendas_are_published_in_the_demo(admin_client, monkeypatch):
 
 
 def test_no_daily_summary_is_sent_in_the_demo(admin_client, monkeypatch):
-    from app.modules.permits import operational_report
+    from app.modules.permits.reports import operational as operational_report
 
     sent = []
     monkeypatch.setattr(operational_report, "send_notification_email", lambda _topic, subject, *_a, **_k: sent.append(subject) or 1)

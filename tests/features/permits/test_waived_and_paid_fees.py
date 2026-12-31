@@ -268,7 +268,7 @@ def test_a_fee_line_marked_paid_is_not_money_by_itself(admin_client):
 
 def test_a_fee_alone_is_not_money_received_on_a_permit(admin_client):
     from app.db import pool
-    from app.modules.permits.fees import permit_payment_received
+    from app.modules.permits.fees.totals import permit_payment_received
 
     pid = _permit(admin_client)
     with pool.connection() as conn:
@@ -346,7 +346,7 @@ def test_a_payment_of_nothing_is_not_credited_to_a_permit(admin_client):
     from fastapi import HTTPException
 
     from app.db import pool
-    from app.modules.permits.online_payments import PERMIT_PAYMENTS
+    from app.modules.permits.fees.online_payments import PERMIT_PAYMENTS
 
     pid = _permit(admin_client)
     with pytest.raises(HTTPException), pool.connection() as conn, conn.transaction():

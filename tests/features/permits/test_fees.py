@@ -112,7 +112,8 @@ class FeesTests(unittest.TestCase):
     def test_permit_ledger_and_renewals_behavioral(self):
         if str(API_ROOT) not in sys.path:
             pass
-        from app.modules.permits import fee_changes, fee_ledger, renewals as fr
+        from app.modules.permits.fees import changes as fee_changes, ledger as fee_ledger
+        from app.modules.permits.renewals import renewing as fr
         from fastapi import HTTPException
 
         # Terminal permit blocked
@@ -261,20 +262,20 @@ def _on_ledger(function, *args, **kwargs):
 
 
 def test_brackets_that_are_not_brackets_give_the_default_ones():
-    from app.modules.permits.fees import DEFAULT_VALUATION_BRACKETS, normalize_valuation_brackets
+    from app.modules.permits.fees.totals import DEFAULT_VALUATION_BRACKETS, normalize_valuation_brackets
 
     assert normalize_valuation_brackets(["nonsense"]) == DEFAULT_VALUATION_BRACKETS
 
 
 @pytest.mark.parametrize(("permit_status", "entry_status"), [("paid", "unpaid"), ("waived", "waived"), ("unpaid", "unpaid"), ("odd", "unpaid")])
 def test_a_quoted_fee_keeps_whether_it_was_waived(permit_status, entry_status):
-    from app.modules.permits.fees import with_quoted_fee
+    from app.modules.permits.fees.totals import with_quoted_fee
 
     assert with_quoted_fee([], "$10.00", permit_status)[0]["status"] == entry_status
 
 
 def test_money_on_one_permit_is_not_counted_for_another(admin_client, applicant_client):
-    from app.modules.permits.fees import permit_payment_received
+    from app.modules.permits.fees.totals import permit_payment_received
 
     _ledger_permit(admin_client, applicant_client, ("payment", 10000, "paid"))
     mine = _ledger_permit(admin_client, applicant_client)
@@ -282,8 +283,8 @@ def test_money_on_one_permit_is_not_counted_for_another(admin_client, applicant_
 
 
 def test_replacing_a_quote_removes_only_that_permits_quoted_fee(admin_client, applicant_client):
-    from app.modules.permits.fees import QUOTED_FEE_DESCRIPTION as QUOTED
-    from app.modules.permits.fees import remove_quoted_fee_entry
+    from app.modules.permits.fees.totals import QUOTED_FEE_DESCRIPTION as QUOTED
+    from app.modules.permits.fees.totals import remove_quoted_fee_entry
 
     other = _ledger_permit(admin_client, applicant_client, ("fee", 500, "unpaid", QUOTED))
     mine = _ledger_permit(admin_client, applicant_client, ("fee", 700, "unpaid", QUOTED),
@@ -294,7 +295,7 @@ def test_replacing_a_quote_removes_only_that_permits_quoted_fee(admin_client, ap
 
 
 def test_a_quoted_fee_reaches_the_ledger_whatever_other_permits_hold(admin_client, applicant_client):
-    from app.modules.permits.fees import ensure_quoted_fee_entry
+    from app.modules.permits.fees.totals import ensure_quoted_fee_entry
 
     _ledger_permit(admin_client, applicant_client, ("fee", 4000), ("payment", 4000, "paid"))
     mine = _ledger_permit(admin_client, applicant_client, payment_status="waived")
@@ -303,7 +304,7 @@ def test_a_quoted_fee_reaches_the_ledger_whatever_other_permits_hold(admin_clien
 
 
 def test_changing_a_fee_looks_only_at_that_permits_ledger(admin_client, applicant_client):
-    from app.modules.permits.fees import override_assessed_fee
+    from app.modules.permits.fees.totals import override_assessed_fee
 
     _ledger_permit(admin_client, applicant_client, ("fee", 5000))
     mine = _ledger_permit(admin_client, applicant_client, ("fee", 10000))
@@ -314,7 +315,7 @@ def test_changing_a_fee_looks_only_at_that_permits_ledger(admin_client, applican
 
 
 def test_the_same_fee_again_changes_nothing_even_when_closed(admin_client, applicant_client):
-    from app.modules.permits.fees import override_assessed_fee
+    from app.modules.permits.fees.totals import override_assessed_fee
 
     permit = _ledger_permit(admin_client, applicant_client, ("fee", 10000))
     assert _on_ledger(override_assessed_fee, permit["id"], "closed", 10000, "clerk")
@@ -322,7 +323,7 @@ def test_the_same_fee_again_changes_nothing_even_when_closed(admin_client, appli
 
 
 def test_a_fee_may_be_lowered_to_exactly_the_surcharge(admin_client, applicant_client):
-    from app.modules.permits.fees import override_assessed_fee
+    from app.modules.permits.fees.totals import override_assessed_fee
 
     permit = _ledger_permit(admin_client, applicant_client, ("fee", 10000), ("fee", 500, "unpaid", "Surcharge", "state_surcharge"))
     assert _on_ledger(override_assessed_fee, permit["id"], "submitted", 500, "clerk")
@@ -335,7 +336,7 @@ def test_a_fee_may_be_lowered_to_exactly_the_surcharge(admin_client, applicant_c
     ([("fee", 500), ("payment", 500, "paid")], "paid"),
 ])
 def test_the_ledger_says_whether_a_permit_was_paid_or_waived(admin_client, applicant_client, entries, status):
-    from app.modules.permits.fees import sync_permit_fee_totals
+    from app.modules.permits.fees.totals import sync_permit_fee_totals
 
     permit = _ledger_permit(admin_client, applicant_client, *entries)
     _on_ledger(sync_permit_fee_totals, permit["id"])
@@ -343,7 +344,7 @@ def test_the_ledger_says_whether_a_permit_was_paid_or_waived(admin_client, appli
 
 
 def test_paying_off_one_permit_marks_only_its_unpaid_fees(admin_client, applicant_client):
-    from app.modules.permits.fees import sync_permit_fee_totals
+    from app.modules.permits.fees.totals import sync_permit_fee_totals
 
     other = _ledger_permit(admin_client, applicant_client, ("fee", 900))
     mine = _ledger_permit(admin_client, applicant_client, ("fee", 10000), ("fee", 2000, "waived"), ("payment", 10000, "paid"))
@@ -355,7 +356,7 @@ def test_paying_off_one_permit_marks_only_its_unpaid_fees(admin_client, applican
 
 
 def test_reopening_paid_fees_only_affects_unpaid_fee_lines_on_that_permit(admin_client, applicant_client):
-    from app.modules.permits.fees import reopen_paid_fees
+    from app.modules.permits.fees.totals import reopen_paid_fees
 
     other = _ledger_permit(admin_client, applicant_client, ("fee", 5000, "paid"))
     mine = _ledger_permit(
@@ -376,8 +377,8 @@ def test_reopening_paid_fees_only_affects_unpaid_fee_lines_on_that_permit(admin_
 
 def test_fee_entry_guards_cover_overpay_escrow_reopen_and_finished_permits(admin_client, applicant_client):
     from fastapi import HTTPException
-    from app.modules.permits.fee_changes import _status_after_edit
-    from app.modules.permits.fee_ledger import pay_fee_line
+    from app.modules.permits.fees.changes import _status_after_edit
+    from app.modules.permits.fees.ledger import pay_fee_line
     from tests.support.questions import agree
 
     def _entry_ids(permit):
@@ -490,7 +491,7 @@ def test_a_fee_is_owed_again_once_the_waiver_that_covered_it_is_deleted(admin_cl
     ({"entry_type": "fee", "status": "unpaid"}, 1500, None, 0),
 ])
 def test_what_a_change_waives_is_only_what_it_adds(existing, cents, status, waives):
-    from app.modules.permits.fee_changes import _newly_waived
+    from app.modules.permits.fees.changes import _newly_waived
 
     assert _newly_waived({**existing, "amount_cents": 1000}, cents, status) == waives
 
@@ -510,7 +511,7 @@ def test_the_calculator_names_the_quoted_fee_that_it_would_replace(admin_client,
     ("submitted", "unpaid", {"waivers_cents": 500}, "Waived"),
 ])
 def test_how_a_permit_with_nothing_owed_says_so(status, payment_status, totals, words):
-    from app.modules.permits.fees import payment_text
+    from app.modules.permits.fees.totals import payment_text
 
     nothing = dict.fromkeys(("payments_cents", "escrow_deposited_cents", "balance_due_cents", "escrow_due_cents", "not_collected_cents",
                              "waivers_cents", "fees_assessed_cents"), 0)

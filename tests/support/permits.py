@@ -75,11 +75,13 @@ def stored_files(part=""):
 def catch_mail(monkeypatch):
     """Collect the mail permit code sends: [(addresses, subject, body)]. Mail to staff groups has the event as its address."""
     import importlib
+    import pkgutil
+
+    from app.modules import permits
 
     sent = []
-    for name in ("routes", "notices", "status_changes", "documents", "reviewers", "inspections", "messages", "renewals", "compliance", "parcels", "spreadsheet_imports", "contractor_changes",
-                 "contractor_self_routes", "operational_report", "reminder_routes", "credit_notices"):
-        module = importlib.import_module(f"app.modules.permits.{name}")
+    for found in pkgutil.walk_packages(permits.__path__, f"{permits.__name__}."):
+        module = importlib.import_module(found.name)
         for sender in ("send_direct_email", "send_notification_email"):
             if hasattr(module, sender):
                 monkeypatch.setattr(module, sender, lambda to, subject, body, **_: sent.append((to, subject, body)) or 1)

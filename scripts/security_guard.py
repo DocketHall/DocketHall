@@ -1054,8 +1054,8 @@ _JOB_CHECKS = (
     # This job asks _kinds_charged_daily() which modules are on (checked below), as its preview does.
     ("payments/late_fees.py", "run_daily_late_fees_and_delinquency", True, False),
     ("payments/late_fees.py", "_kinds_charged_daily", False, True),
-    ("modules/permits/operational_report.py", "run_daily_compliance_digest", True, True),
-    ("modules/permits/renewals.py", "run_recurring_renewals", True, True),
+    ("modules/permits/reports/operational.py", "run_daily_compliance_digest", True, True),
+    ("modules/permits/renewals/renewing.py", "run_recurring_renewals", True, True),
     ("modules/communications/notices/publishing.py", "run_scheduled_publishing", True, True),
     ("modules/agendas/publishing.py", "run_scheduled_publishing", True, True),
     ("sla.py", "run_sla_escalation_digest", True, True),
@@ -1083,7 +1083,7 @@ def check_scheduled_jobs() -> list[str]:
 
 # 27. Row-locking invariants on critical payment & user mutations
 _ROW_LOCK_CHECKS = (
-    ("modules/permits/online_payments.py", "_mark_permit_paid"),
+    ("modules/permits/fees/online_payments.py", "_mark_permit_paid"),
     ("modules/reservations/online_payments.py", "_mark_reservation_paid"),
     ("modules/spots/online_payments.py", "_mark_spot_order_paid"),
     ("modules/reservations/online_payments.py", "_mark_program_registration_paid"),

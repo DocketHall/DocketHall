@@ -37,7 +37,7 @@ def _tags(pdf: bytes) -> list[str]:
 
 
 def _report(rows, **kwargs) -> bytes:
-    from app.modules.permits.report_pdf import render_landscape_table_pdf
+    from app.modules.permits.reports.pdf import render_landscape_table_pdf
 
     headers = ["Permit #", "Permit Type", "Name", "License #", "Project Address", "Issued", "Valuation", "City Fee",
                "75%", "Plan Ck.", "75%", "Surcharge", "Paid", "Finaled"]
@@ -56,7 +56,7 @@ def test_a_wide_report_keeps_every_column_on_the_page():
 
 
 def test_a_long_report_says_what_it_leaves_out(monkeypatch):
-    from app.modules.permits import report_pdf
+    from app.modules.permits.reports import pdf as report_pdf
 
     monkeypatch.setattr(report_pdf, "_MAX_PDF_REPORT_ROWS", 2)
     pdf = _report([["BP-1"] * 14, ["BP-2"] * 14, ["BP-3"] * 14], totals=["Totals", *[""] * 13])
@@ -221,7 +221,7 @@ def test_a_photo_is_not_turned_into_a_png():
 
 
 def test_a_report_with_very_long_text_or_too_many_permits_says_so(monkeypatch):
-    from app.modules.permits import report_pdf
+    from app.modules.permits.reports import pdf as report_pdf
 
     monkeypatch.setattr(report_pdf, "_MAX_PDF_REPORT_CHARS", 100)
     said = _words(_report([["BP-1"] * 14, ["BP-2"] * 14, ["BP-3"] * 14], read_limit_reached=True))

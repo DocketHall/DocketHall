@@ -1,0 +1,415 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""City Permitting module: public catalog, applications, documents, review, and Permit PDFs."""
+"""Core permit catalog, application, review, workflow, inspection, and message routes."""
+"""Applying for a permit: what an application needs, its limits, and what happens when it is submitted."""
+
+import json
+from collections.abc import Callable
+from dataclasses import dataclass
+
+from fastapi import HTTPException
+
+from ....values.money import read_cents
+from ....env import settings as env_settings
+from ....auth.roles import has_permission
+from ....db import pool
+from ....values.email_addresses import validate_optional_email
+from ....values.field_errors import REQUIRED, field_error, require_contact
+from ....messages.mail import send_direct_email, send_notification_email
+from ..activity import log_activity
+from . import queries
+from ..status.sold_permits import refuse_if_sold_by_module
+from ..access import check_permit_access
+from ..loading import get_permit_or_404
+from ..notices import applicant_notice_allowed, build_payment_context, received_text
+from ..review.reviewers import send_review_request_email
+from .whose_permit import link_counter_applications, resolve_applicant_email
+from ..fees.totals import remove_quoted_fee_entry, sync_permit_fee_totals
+from ..fees.value_fees import SURCHARGE_DESCRIPTION, VALUATION_MODE, CatalogPrice, add_value_fee, catalog_price
+from ..contractors.licenses import check_contractor_compliance, refuse_expired_insurance, resolve_contractor_link
+from ..review.reviewers import Reviewer, reviewer_of_step
+from ..review.workflow import seed_permit_workflow_steps
+from ..catalog.custom_fields import REQUIRED_FIELD_LABELS, clean_custom_data, validate_custom_data
+from ..models import PermitCreateIn
+from ....messages import webhooks
+from ....values.phone_numbers import validate_optional_phone
+from ....db.rows import Conn, Row
+from ..links import own_permit_link, staff_permit_link
+
+_MAX_DRAFTS_PER_USER = env_settings.max_permit_drafts_per_user
+_MAX_ACTIVE_PERMITS_PER_USER = env_settings.max_active_permits_per_user
+
+
+# ------------------------------------------------------------------ what an application needs
+
+
+def _require_terms_and_name(accepted_terms: bool, applicant_name: str) -> None:
+    if not accepted_terms:
+        raise field_error("You must accept the application terms", "accepted_terms")
+    if not applicant_name.strip():
+        raise field_error(REQUIRED, "applicant_name")
+
+
+def _is_usable(value: str, check: Callable[[str], str]) -> bool:
+    try:
+        return bool(check(value))
+    except ValueError:
+        return False
+
+
+def require_reply_contact(payload: dict, user: dict) -> None:
+    """Refuse an applicant's request the city could not answer. The email of their account is enough.
+
+    Staff may enter an application for somebody who gave neither: a paper form brought to the counter.
+    """
+    if has_permission(user, "permits.manage"):
+        return
+    emails = (payload.get("applicant_email"), user.get("email"))
+    if any(_is_usable(e or "", validate_optional_email) for e in emails):
+        return
+    phone = payload.get("applicant_phone") or ""
+    require_contact("", phone if _is_usable(phone, validate_optional_phone) else "", "applicant_email", "applicant_phone")
+
+
+def validate_submission_fields(t_row: Row, payload: dict) -> dict:
+    """Validate required fields and custom_data for submitting a permit."""
+    _require_terms_and_name(bool(payload.get("accepted_terms")), str(payload.get("applicant_name") or ""))
+    req_fields = list(t_row["required_fields"]) if isinstance(t_row["required_fields"], list) else ["property_address"]
+    if t_row["pricing_mode"] == VALUATION_MODE and "estimated_value" not in req_fields:
+        req_fields.append("estimated_value")  # the fee is worked out from it
+    for fld in req_fields:
+        val = str(payload.get(fld, "") or "").strip()
+        if not val:
+            lbl = REQUIRED_FIELD_LABELS.get(fld, fld)
+            raise field_error(f"{lbl} is required for {t_row['name']}", fld)
+    custom_fields = list(t_row["custom_fields"]) if isinstance(t_row["custom_fields"], list) else []
+    custom_data = clean_custom_data(payload.get("custom_data"))
+    validate_custom_data(custom_fields, custom_data, t_row["name"])
+    return custom_data
+
+
+# ------------------------------------------------------------------ what happens when it is sent in
+
+
+def _charge_submission_fees(conn: Conn, permit_id: int, t_row: Row, u_row: Row, username: str, value_cents: int | None, billed_on: str) -> None:
+    """Put the fees due on applying in the ledger, or show the listed fee when staff must quote one.
+
+    The fee of a renewal that is on a bill already is not charged again.
+    """
+    price = CatalogPrice(quoted_cents=0) if billed_on else catalog_price(conn, t_row, u_row, value_cents)
+    if price.base_cents or price.by_value:
+        if price.by_value:
+            add_value_fee(conn, permit_id, price.by_value, username)
+        else:
+            remove_quoted_fee_entry(conn, permit_id)
+            queries.insert_unpaid_fee(conn, permit_id, "base_permit", f"{t_row['name']} Base Fee", price.base_cents, username)
+        if price.surcharge_cents > 0:
+            queries.insert_unpaid_fee(conn, permit_id, "state_surcharge", SURCHARGE_DESCRIPTION, price.surcharge_cents, username)
+        sync_permit_fee_totals(conn, permit_id)
+    else:
+        queries.set_quoted_fee(conn, permit_id, price.quoted_cents)
+    queries.set_escrow_required(conn, permit_id, int(u_row["escrow_cents"] or 0))
+
+
+def _note_contractor_problems(conn: Conn, permit_id: int, contractor_id: int | None, contractor_license: str, username: str) -> None:
+    if contractor_id is None and not contractor_license:
+        return
+    found = check_contractor_compliance(conn, contractor_license, contractor_id=contractor_id)
+    if found["matched"] and not found["compliant"]:
+        log_activity(conn, permit_id, "Contractor Compliance Warning", username, "; ".join(found["issues"]))
+
+
+def _first_reviewers(conn: Conn, permit_id: int) -> list[Reviewer]:
+    """Who has to be told that the first steps are theirs."""
+    found = (reviewer_of_step(conn, step) for step in queries.assigned_steps_in_progress(conn, permit_id))
+    return [reviewer for reviewer in found if reviewer]
+
+
+def finalize_permit_submission(
+    conn: Conn,
+    permit_id: int,
+    t_row: Row,
+    u_row: Row,
+    user: dict,
+    *,
+    value_cents: int | None,
+    billed_on: str = "",
+    contractor_id: int | None = None,
+    contractor_license: str = "",
+) -> list[Reviewer]:
+    """Seed workflow steps, create upfront fee entries, log submission, and return reviewer emails."""
+    seed_permit_workflow_steps(conn, permit_id, t_row["workflow_template"])
+    link_counter_applications(conn, permit_id=permit_id)
+    _charge_submission_fees(conn, permit_id, t_row, u_row, user["username"], value_cents, billed_on)
+    log_activity(conn, permit_id, "Submitted", user["username"], f"{t_row['name']} — {u_row['name']}")
+    _note_contractor_problems(conn, permit_id, contractor_id, contractor_license, user["username"])
+    return _first_reviewers(conn, permit_id)
+
+
+def _receipt_text(final_num: str, what: str, property_address: str, result: dict, pay_ctx: dict) -> str:
+    """What the applicant is told about the application the city has received."""
+    text = (
+        f"Your permit application {final_num} ({what}) for {property_address} "
+        f"has been received and is waiting for review."
+    )
+    text += received_text(result, pay_ctx)
+    if result["entered_by"]:
+        text += "\n\nTo follow this permit online, create an account with this email address and verify it."
+    return text
+
+
+def send_submission_emails(
+    permit_id: int,
+    final_num: str,
+    type_name: str,
+    use_name: str,
+    property_address: str,
+    user: dict,
+    result: dict,
+    applicant_email: str,
+    pay_ctx: dict,
+    initial_reviewer_emails: list[Reviewer],
+    *,
+    conn: Conn,
+) -> None:
+    """One message to each member of staff: the first reviewers', or else the one for new applications."""
+    documents = "".join(f"\n- {d['doc_category']}: {d['filename']}" for d in result["documents"])
+    about = (
+        f"Permit {final_num} ({type_name} — {use_name}) was submitted by {user['username']} for {property_address}."
+        + (f"\n\nDocuments:{documents}" if documents else "\n\nNo documents were attached.")
+    )
+    for r_email, r_dept in initial_reviewer_emails:
+        send_review_request_email(r_email, r_dept, result, user["username"], message=about, conn=conn)
+    send_notification_email(
+        "permits_submitted",
+        f"New Permit Application {final_num}",
+        about,
+        link_path=f"/app{staff_permit_link(permit_id)}",
+        conn=conn,
+        actor=user["username"],
+        not_to=tuple(address for address, _ in initial_reviewer_emails),
+    )
+    webhooks.dispatch_webhook_event("permit.created", {"id": permit_id, "permit_number": final_num, "status": "submitted"}, conn=conn)
+    if applicant_email and applicant_notice_allowed(applicant_email):
+        send_direct_email(
+            [applicant_email],
+            f"Permit Application Received: {final_num}",
+            _receipt_text(final_num, f"{type_name} — {use_name}", property_address, result, pay_ctx),
+            link_path=f"/app{own_permit_link(permit_id)}",
+            conn=conn,
+        )
+
+
+# ------------------------------------------------------------------ applying
+
+
+@dataclass(frozen=True)
+class _Checked:
+    """An application that may be saved, with what the city has on file for it."""
+
+    ptype: Row
+    use: Row
+    contractor: tuple[int | None, str, str]  # registration, name, license
+    project_name: str
+    custom_data: dict
+
+    @property
+    def title(self) -> str:
+        return f"{self.ptype['name']} — {self.use['name']}"
+
+
+def _refuse_over_limit(conn: Conn, user_id: int, *, is_draft: bool) -> None:
+    if is_draft and queries.count_drafts(conn, user_id) >= _MAX_DRAFTS_PER_USER:
+        raise HTTPException(status_code=429, detail=f"Maximum number of draft permits reached ({_MAX_DRAFTS_PER_USER})")
+    if queries.count_active(conn, user_id) >= _MAX_ACTIVE_PERMITS_PER_USER:
+        raise HTTPException(status_code=429, detail=f"Maximum number of active permits reached ({_MAX_ACTIVE_PERMITS_PER_USER})")
+
+
+def _linkable_permit(conn: Conn, permit_id: int, user: dict) -> Row:
+    """The permit an application names. Applicants can only name their own."""
+    row = queries.owner_and_project(conn, permit_id)
+    if not row:
+        raise HTTPException(status_code=400, detail="Linked permit not found")
+    check_permit_access(row, user, "Cannot link to another applicant's permit")
+    return row
+
+
+def _project_name(conn: Conn, body: PermitCreateIn, user: dict) -> str:
+    """The name typed, or that of the first linked permit that has one. Checks both links."""
+    name = body.project_name.strip()
+    for linked_id in (body.prerequisite_permit_id, body.related_permit_id):
+        if linked_id is not None:
+            linked = _linkable_permit(conn, linked_id, user)
+            name = name or linked["project_name"] or ""
+    return name
+
+
+def _check_application(conn: Conn, body: PermitCreateIn, user: dict, is_mgr: bool) -> _Checked:
+    ptype = queries.active_type(conn, body.permit_type_id)
+    if not ptype:
+        raise HTTPException(status_code=400, detail="Selected permit type not found")
+    if body.save_as_draft:
+        custom_data = clean_custom_data(body.custom_data)
+    else:
+        custom_data = validate_submission_fields(ptype, body.model_dump())
+        require_reply_contact(body.model_dump(), user)
+    refuse_if_sold_by_module(conn, ptype["id"])
+    use = queries.active_use(conn, body.permit_use_id, body.permit_type_id)
+    if not use:
+        raise HTTPException(status_code=400, detail="Selected permit use not found")
+    contractor = resolve_contractor_link(
+        conn, body.contractor_id, body.contractor_name, body.contractor_license, chosen_by=user
+    )
+    # Staff may still record who is doing the work: issuing the permit has its own check.
+    if not body.save_as_draft and not is_mgr:
+        refuse_expired_insurance(conn, contractor[0])
+    return _Checked(ptype, use, contractor, _project_name(conn, body, user), custom_data)
+
+
+def _save_application(conn: Conn, body: PermitCreateIn, checked: _Checked, user: dict, is_mgr: bool) -> tuple[int, str]:
+    """Save the permit and its links. Returns its id and number."""
+    contractor_id, contractor_name, contractor_license = checked.contractor
+    permit_id = queries.insert_permit(conn, {
+        "permit_number": queries.number_until_saved(),
+        "applicant_user_id": user["id"],
+        "applicant_username": user["username"],
+        "permit_type_id": checked.ptype["id"],
+        "permit_use_id": checked.use["id"],
+        "permit_type_name": checked.ptype["name"],
+        "permit_use_name": checked.use["name"],
+        "applicant_name": body.applicant_name.strip(),
+        "applicant_email": body.applicant_email,
+        "applicant_phone": body.applicant_phone.strip(),
+        "property_address": body.property_address.strip(),
+        "building_name": body.building_name.strip(),
+        "suite_name": body.suite_name.strip(),
+        "parcel_id": body.parcel_id.strip(),
+        "owner_name": body.owner_name.strip(),
+        "contractor_id": contractor_id,
+        "contractor_name": contractor_name,
+        "contractor_license": contractor_license,
+        "project_description": body.project_description.strip(),
+        "estimated_value_cents": read_cents(body.estimated_value),
+        "accepted_terms": body.accepted_terms,
+        "status": "draft" if body.save_as_draft else "submitted",
+        "fee_amount_cents": checked.use["fee_amount_cents"],
+        "permit_kind": checked.ptype["kind"] or "construction",
+        "project_name": checked.project_name,
+        "custom_data": json.dumps(checked.custom_data),
+        "applicant_email_set_by": user["username"] if is_mgr and body.applicant_email else "",
+    })
+    number = queries.give_number(conn, permit_id)
+    if body.prerequisite_permit_id is not None:
+        queries.link_permits(conn, body.prerequisite_permit_id, permit_id, "enables")
+    if body.related_permit_id is not None and body.related_permit_id != body.prerequisite_permit_id:
+        queries.link_permits(conn, body.related_permit_id, permit_id, "related")
+    return permit_id, number
+
+
+def apply_for_permit(
+    body: PermitCreateIn,
+    user: dict) -> dict:
+    """Save a draft or submit an application, within the limits for applicants."""
+    # audit-exempt: applicant/staff permit creation logged in permit_activity_log
+    if not body.save_as_draft:
+        _require_terms_and_name(body.accepted_terms, body.applicant_name)
+    is_mgr = has_permission(user, "permits.manage")
+    with pool.connection() as conn, conn.transaction():
+        if not is_mgr:
+            _refuse_over_limit(conn, user["id"], is_draft=body.save_as_draft)
+        checked = _check_application(conn, body, user, is_mgr)
+        permit_id, number = _save_application(conn, body, checked, user, is_mgr)
+        if body.save_as_draft:
+            log_activity(conn, permit_id, "Draft Saved", user["username"], checked.title)
+            return get_permit_or_404(conn, permit_id, include_internal=is_mgr)
+
+        contractor_id, _, contractor_license = checked.contractor
+        reviewers = finalize_permit_submission(
+            conn, permit_id, checked.ptype, checked.use, user,
+            value_cents=read_cents(body.estimated_value), contractor_id=contractor_id, contractor_license=contractor_license,
+        )
+        result = get_permit_or_404(conn, permit_id, include_internal=is_mgr)
+        send_submission_emails(
+            permit_id,
+            number,
+            checked.ptype["name"],
+            checked.use["name"],
+            body.property_address.strip(),
+            user,
+            result,
+            resolve_applicant_email(conn, result),
+            build_payment_context(conn, result),
+            reviewers,
+            conn=conn,
+        )
+    return result
+
+
+# ------------------------------------------------------------------ changing it before it is reviewed
+
+
+_CORRECTABLE_FIELDS = (
+    "applicant_name", "applicant_email", "applicant_phone", "property_address", "building_name", "suite_name",
+    "parcel_id", "owner_name", "contractor_name", "contractor_license", "project_description", "estimated_value",
+    "project_name", "custom_data",
+)
+
+
+def refuse_unchanged_resubmission(conn: Conn, permit: dict, user: dict) -> None:
+    """An application goes back to the city only once its applicant has answered what the city asked."""
+    if queries.answered_since_sent_back(conn, permit["id"], user["username"]):
+        return
+    needed = [n for n in (permit["review_notes"].strip(), ", ".join(permit["missing_documents"])) if n]
+    raise HTTPException(
+        status_code=409,
+        detail=(
+            "Nothing has changed since the city asked for changes."
+            + (f" Still needed: {'; '.join(needed)}" if needed else "")
+            + "\nEdit the application, add a document, or send the city a message. Then send it back."
+        ),
+    )
+
+
+def record_application_corrections(conn: Conn, before: dict, after: dict, username: str) -> None:
+    """Log what changed in a submitted application, so reviewers can see what differs from what they read."""
+    def shown(value) -> str:
+        text = json.dumps(value) if isinstance(value, dict) else str(value or "")
+        return (text[:200] + "…" if len(text) > 200 else text) or "(blank)"
+
+    changed = [f for f in _CORRECTABLE_FIELDS if (before.get(f) or "") != (after.get(f) or "")]
+    if not changed:
+        return
+    log_activity(
+        conn, after["id"], "Application Corrected", username,
+        "\n".join(f"{f.replace('_', ' ').title()}: {shown(before.get(f))} -> {shown(after.get(f))}" for f in changed),
+    )
+
+
+def change_draft_prerequisite(conn: Conn, permit_id: int, new_id: int | None, user: dict) -> None:
+    """Replace the draft's first prerequisite, the one its form shows. Applicants cannot replace a link to someone else's permit."""
+    if new_id == permit_id:
+        raise HTTPException(status_code=400, detail="A permit cannot be its own prerequisite")
+    if new_id is not None:
+        _linkable_permit(conn, new_id, user)
+    first = queries.first_prerequisite(conn, permit_id)
+    if first and first["source_permit_id"] == new_id:
+        return
+    if first:
+        check_permit_access(first, user, "The city chose this prerequisite permit. Contact the city to change it.")
+        queries.delete_link(conn, first["id"])
+    if new_id is not None:
+        queries.link_permits(conn, new_id, permit_id, "enables")

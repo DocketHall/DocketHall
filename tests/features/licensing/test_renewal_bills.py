@@ -105,7 +105,7 @@ def test_the_bills_are_counted_and_added_up_before_they_are_made(admin_client):
     assert ok(admin_client.post("/api/permits/renewals/generate", json=body))["created_bills"] == 0
     # The nightly job has nobody to ask.
     sql("INSERT INTO contractor_licenses (license_number, business_name, license_expires_at) VALUES ('L-3', 'Dock Co', CURRENT_DATE + 5)")
-    from app.modules.permits.renewals import run_recurring_renewals
+    from app.modules.permits.renewals.renewing import run_recurring_renewals
 
     assert run_recurring_renewals()["created_bills"] == 1
 

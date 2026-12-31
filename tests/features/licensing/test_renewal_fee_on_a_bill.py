@@ -150,7 +150,7 @@ def test_what_is_paid_on_the_renewal_itself_does_not_pay_the_bill(admin_client, 
 
 def test_only_the_renewal_of_that_license_goes_on(admin_client, applicant_client, renewal):
     from app.db import pool
-    from app.modules.permits.renewal_bills import renewals_charged_on
+    from app.modules.permits.renewals.bills import renewals_charged_on
 
     pid, reference, _ = renewal
     make_permit(admin_client, applicant_client)

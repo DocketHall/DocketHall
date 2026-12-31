@@ -85,8 +85,8 @@ class LinksAndRenewalsTests(unittest.TestCase):
         self.assertEqual(rate_limit.match_rate_limit_rule("POST", "/api/permits/42/links"), ("/api/permits/*/links$", 20, 60))
 
     def test_renew_permit_validates_and_finalizes_valid_issued_permit(self):
-        from app.modules.permits import applications
-        from app.modules.permits import renewals as wf
+        from app.modules.permits.applications import applying as applications
+        from app.modules.permits.renewals import renewing as wf
         from fastapi import HTTPException
 
         issued_src = {

@@ -27,11 +27,11 @@ from ...values.money import format_cents
 from ...registry.notification_items import ActionItem, Bell, table_exists
 from ...registry import is_feature_enabled
 from ...db.rows import Conn, returned_row
-from .visit_rules import STATES_TO_COME, visit_state
+from .inspections.visit_rules import STATES_TO_COME, visit_state
 from ...text.search_words import each_word
-from .fees import fee_totals_by_permit
-from .decision_deadline import HAS_DEADLINE_SQL, decide_by, type_days
-from .loading import SUBMITTED_AT
+from .fees.totals import fee_totals_by_permit
+from .catalog.decision_deadline import HAS_DEADLINE_SQL, decide_by, type_days
+from .access import SUBMITTED_AT
 from .notifications import (
     DECISION_RULE,
     as_built_items,
@@ -45,9 +45,9 @@ from .notifications import (
     unassigned_review_items,
 )
 from .schema import FINISHED_PERMIT_STATUSES, UNDECIDED_PERMIT_STATUSES
-from .fees import ListedFee
-from .value_fees import catalog_price
-from .whose_permit import OWN_ADDRESS_SQL, link_counter_applications
+from .fees.totals import ListedFee
+from .fees.value_fees import catalog_price
+from .applications.whose_permit import OWN_ADDRESS_SQL, link_counter_applications
 from .links import staff_permit_link
 
 

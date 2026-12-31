@@ -257,6 +257,33 @@ class PlanningDataOut(Answer):
     agenda_backlog_id: int = LEFT_OUT
 
 
+class PermitSummaryOut(Answer):
+    """One line of a list of permits: what it shows, and what its filters ask about."""
+
+    id: int
+    permit_number: str
+    permit_type_name: str
+    permit_use_name: str
+    permit_kind: PermitKind
+    applicant_name: str
+    applicant_email: str
+    applicant_phone: str
+    property_address: str
+    suite_name: str
+    parcel_id: str
+    status: PermitStatus
+    assigned_to: str
+    created_at: str | None
+    submitted_at: str | None
+    expires_at: str | None
+    renewable: bool
+    statutory_clock: StatutoryClockOut
+    renewal_revoked: bool
+    missing_documents: list[str]
+    workflow_steps: list[PermitWorkflowStepOut]
+    fee_summary: FeeSummaryOut
+
+
 class PermitDetailOut(Answer):
     id: int
     permit_number: str

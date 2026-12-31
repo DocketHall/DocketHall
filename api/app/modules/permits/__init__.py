@@ -19,16 +19,17 @@ from ...registry.module_parts import (
     StoredPdfKind, StoredPdfTable,
 )
 from ...registry import CivicModule
-from . import ai_review_routes, all_routes, licensing_tools, pages, schema, tools
-from .address_records import ADDRESS_RECORDS
-from .operational_report import run_daily_compliance_digest
+from . import all_routes, licensing_tools, pages, schema, tools
+from .review import ai_review_routes
+from .parcels.address_records import ADDRESS_RECORDS
+from .reports.operational import run_daily_compliance_digest
 from .migrations import MIGRATIONS
-from .online_payments import PERMIT_PAYMENTS
-from .reconciliation import PERMIT_FEE_LINES
-from .renewals import run_recurring_renewals
-from .sold_permits import PERMIT_SALES
-from .renewal_bills import lock_renewals_charged_on
-from .status_changes import go_on_when_bill_is_paid
+from .fees.online_payments import PERMIT_PAYMENTS
+from .fees.reconciliation import PERMIT_FEE_LINES
+from .renewals.renewing import run_recurring_renewals
+from .status.sold_permits import PERMIT_SALES
+from .renewals.bills import lock_renewals_charged_on
+from .status.changes import go_on_when_bill_is_paid
 from ...registry.offers import PaidBills
 from ...registry.payable import BillKind
 

@@ -22,7 +22,7 @@ from ...values.dates import in_words
 from ...people.public_names import STAFF_BYLINE, names_for_public
 from ...registry.notification_items import MOST_OF_A_KIND, ActionItem, Bell, permit_label, snippet
 from ...sla import evaluate_sla_alerts
-from .visit_rules import visit_state
+from .inspections.visit_rules import visit_state
 from .schema import FINISHED_PERMIT_STATUSES
 from .links import own_permit_link, staff_contractor_link, staff_permit_link
 from ...text.words import in_sentence

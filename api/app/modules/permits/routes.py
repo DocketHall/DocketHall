@@ -35,14 +35,15 @@ from ...registry import require_public_card_enabled
 from .activity import log_activity
 from ...messages.told import was_told, who_is_told
 from . import queries
-from .decision_deadline import HAS_DEADLINE_SQL, decide_by, type_days
-from .documents import document_category
-from .loading import _PERMIT_COLS, SUBMITTED_AT, check_permit_access, get_permit_or_404, hydrate_permits
-from .whose_permit import resolve_applicant_email
-from .fees import permit_payment_received
-from .workflow import require_as_built_approver
+from .catalog.decision_deadline import HAS_DEADLINE_SQL, decide_by, type_days
+from .documents.documents import document_category
+from .access import PERMIT_COLS, SUBMITTED_AT, check_permit_access
+from .loading import get_permit_or_404, summarize_permits
+from .applications.whose_permit import resolve_applicant_email
+from .fees.totals import permit_payment_received
+from .review.workflow import require_as_built_approver
 from .models import AsBuiltReviewIn, PermitPatchIn
-from .reviewers import reviewers
+from .review.reviewers import reviewers
 from .related_records import type_settings_by_id
 from .schema import CITY_ACTION_PERMIT_STATUSES, DECIDED_PERMIT_STATUSES, FINISHED_PERMIT_STATUSES, UNDECIDED_PERMIT_STATUSES
 from ...answers.paging import Limit, Offset, PAGE_SIZE, Search, cut_page
@@ -51,7 +52,7 @@ from .edits import edit_permit
 from .links import own_permit_link
 from ...text.words import words_for, counted
 from ...answers import DeletedOut
-from .staff_answers import PermitDetailOut, AssignableStaffOut
+from .staff_answers import PermitDetailOut, PermitSummaryOut, AssignableStaffOut
 
 router = APIRouter()
 
@@ -83,7 +84,7 @@ def public_permit_lookup(q: Search = ""):
     ]
 
 
-@router.get("/mine", response_model=list[PermitDetailOut], response_model_exclude_unset=True)
+@router.get("/mine", response_model=list[PermitSummaryOut], response_model_exclude_unset=True)
 def list_my_permits(
     response: Response, limit: Limit = PAGE_SIZE, offset: Offset = 0,
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
@@ -93,11 +94,11 @@ def list_my_permits(
             sql.SQL(
                 "SELECT {} FROM permits "
                 "WHERE applicant_user_id = %s ORDER BY created_at DESC, id DESC LIMIT %s OFFSET %s"
-            ).format(sql.SQL(_PERMIT_COLS)),
+            ).format(sql.SQL(PERMIT_COLS)),
             (user["id"], limit + 1, offset),
         ).fetchall()
         rows = cut_page(response, rows, limit, offset)
-        return hydrate_permits(conn, rows, include_internal=has_permission(user, "permits.manage"))
+        return summarize_permits(conn, rows, include_internal=has_permission(user, "permits.manage"))
 
 
 @router.get("/staff-users", response_model=list[AssignableStaffOut], response_model_exclude_unset=True)
@@ -192,12 +193,12 @@ def export_permits_csv(
     ))
 
 
-@router.get("", response_model=list[PermitDetailOut], response_model_exclude_unset=True)
+@router.get("", response_model=list[PermitSummaryOut], response_model_exclude_unset=True)
 def list_all_permits(response: Response, _: dict = Depends(require_permission("permits.manage")), limit: Limit = PAGE_SIZE, offset: Offset = 0):
     with pool.connection() as conn:
         rows = queries.received_permits(conn, limit=limit + 1, offset=offset)
         rows = cut_page(response, rows, limit, offset)
-        return hydrate_permits(conn, rows)
+        return summarize_permits(conn, rows)
 
 
 @router.patch("/{permit_id}", response_model=PermitDetailOut, response_model_exclude_unset=True)

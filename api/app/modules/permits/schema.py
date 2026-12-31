@@ -23,7 +23,7 @@ from ...db.rows import Conn
 from .sample import add_demo_data as add_demo_data
 from .values import FeeItemStatus, PermitKind, PermitPaymentStatus, PermitStatus
 
-PERMIT_STATUSES = ("draft", "submitted", "under_review", "needs_info", "approved", "issued", "denied", "closed", "withdrawn")
+PERMIT_STATUSES = ("submitted", "under_review", "needs_info", "approved", "issued", "denied", "closed", "withdrawn")
 PAYMENT_STATUSES = get_args(FeeItemStatus)
 # Everything the permits table allows. The other values are not chosen by staff, but an old permit may be recorded with one.
 STORED_PERMIT_STATUSES = get_args(PermitStatus)

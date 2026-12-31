@@ -27,7 +27,7 @@ from app import ai_assistant
 from app.ai_assistant import confirmations, conversation, providers
 from app.saving.ask_first import AskFirst
 from app.db import pool
-from app.modules.permits import ai_reviews
+from app.modules.permits.review import ai_reviews
 
 from tests.support.assistant import agreed
 from tests.support.days import day

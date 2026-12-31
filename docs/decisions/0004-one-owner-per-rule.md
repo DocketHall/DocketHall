@@ -22,9 +22,9 @@ A rule is written once, on the server where that is possible, and everything els
 | What a request has looked up already | `once` and `forget` in `api/app/db/request_memory.py` |
 | What a thing and an action are called in the audit log | `tests/rules/audit_names.txt`; names of older entries in `api/app/audit/names.py` |
 | How many wrong numbers a visitor may try | `api/app/limits/lookup_guard.py` |
-| Who may open a permit | `check_permit_access` in `api/app/modules/permits/loading.py` |
-| Changing a contractor's registration, and who may no longer do so online | `api/app/modules/permits/contractor_changes.py` |
-| A permit's history, and a permit's number | `api/app/modules/permits/activity.py`, `api/app/modules/permits/application_queries.py` |
+| Who may open a permit | `check_permit_access` in `api/app/modules/permits/access.py` |
+| Changing a contractor's registration, and who may no longer do so online | `api/app/modules/permits/contractors/changes.py` |
+| A permit's history, and a permit's number | `api/app/modules/permits/activity.py`, `api/app/modules/permits/applications/queries.py` |
 | The history of a section of the City Code | `insert_revision` in `api/app/modules/codification/queries.py` |
 | Reading an uploaded spreadsheet: encoding, headings, extra columns, limits | `read_csv_upload` in `api/app/answers/csv_utils.py` |
 | Whether a stored file is still used, before it is deleted | `api/app/registry/file_use.py`, from the columns modules list in `Files.stored` |
@@ -57,35 +57,35 @@ A rule is written once, on the server where that is possible, and everything els
 | What status a reservation may move to, and what a restored one goes back to | `reservations/reservations.py` |
 | What else changes when a complaint gets a new status: its stage, when it closed, how it ended | `api/app/modules/complaints/case_status.py` |
 | Whether an agenda is final, what may still change then, and who changes approved minutes | `api/app/modules/agendas/finality.py`; for the screens, `backlog/agendaRules.ts` |
-| Whose permit it is when staff typed it in, and the address for the applicant | `api/app/modules/permits/whose_permit.py` |
-| What a permit inspection needs before it gets a result: a reason, or a yes to open checklist items | `api/app/modules/permits/visit_rules.py`; `tabs/visitReason.ts` repeats the reason rule for work without a connection |
-| What holds a permit back from approval, issue and closing, and going past it | `api/app/modules/permits/holds.py` |
-| How many days the city has to decide on a permit, the last of them, and which dates staff may type for it | `api/app/modules/permits/decision_deadline.py`; the browser words the server's answer in `web/src/modules/permits/decisionDeadline.ts` |
-| What an applicant is told to do next | `api/app/modules/permits/status_emails.py`, sent as `what_next` with the permit |
-| Changing a permit's status, and the logs, email and webhook that go with it | `move_permit` in `api/app/modules/permits/status_changes.py` |
-| Which staff may be told about a piece of work, or given it | `api/app/auth/staff.py`; permits ask it through `permits/reviewers.py` |
-| What an inspection is called: requested, planned, scheduled or its result | `visit_state` and `state_words` in `api/app/modules/permits/visit_rules.py` |
+| Whose permit it is when staff typed it in, and the address for the applicant | `api/app/modules/permits/applications/whose_permit.py` |
+| What a permit inspection needs before it gets a result: a reason, or a yes to open checklist items | `api/app/modules/permits/inspections/visit_rules.py`; `tabs/visitReason.ts` repeats the reason rule for work without a connection |
+| What holds a permit back from approval, issue and closing, and going past it | `api/app/modules/permits/status/holds.py` |
+| How many days the city has to decide on a permit, the last of them, and which dates staff may type for it | `api/app/modules/permits/catalog/decision_deadline.py`; the browser words the server's answer in `web/src/modules/permits/decisionDeadline.ts` |
+| What an applicant is told to do next | `api/app/modules/permits/status/emails.py`, sent as `what_next` with the permit |
+| Changing a permit's status, and the logs, email and webhook that go with it | `move_permit` in `api/app/modules/permits/status/changes.py` |
+| Which staff may be told about a piece of work, or given it | `api/app/auth/staff.py`; permits ask it through `permits/review/reviewers.py` |
+| What an inspection is called: requested, planned, scheduled or its result | `visit_state` and `state_words` in `api/app/modules/permits/inspections/visit_rules.py` |
 | The address that opens one record for staff, in emails, Action Items and deadline alerts | `links.py` in each module |
 | Which permits wait for review, for the city or for a decision | the `…_PERMIT_STATUSES` in `api/app/modules/permits/schema.py` |
 | Nobody is emailed about their own action, or twice about one event | `actor` and `not_to` of `send_notification_email` in `api/app/messages/mail.py`; `actor` cannot be left out |
-| Who may decide on an as-built drawing, and what can be renewed | the server sends `as_built_deciders` (`permits/reviewers.py`) and `renewable` with the permit |
-| What applicants may withdraw or cancel themselves, and until when | `api/app/modules/permits/holder_rules.py`; the server sends `can_withdraw` with the permit and `can_cancel` with a visit |
-| A contractor's license number is used once | `unused_license_number` in `api/app/modules/permits/contractor_changes.py` |
-| When a certificate needs a reason, and asking for it | `api/app/modules/permits/certificate_rule.py` |
+| Who may decide on an as-built drawing, and what can be renewed | the server sends `as_built_deciders` (`permits/review/reviewers.py`) and `renewable` with the permit |
+| What applicants may withdraw or cancel themselves, and until when | `api/app/modules/permits/applications/holder_rules.py`; the server sends `can_withdraw` with the permit and `can_cancel` with a visit |
+| A contractor's license number is used once | `unused_license_number` in `api/app/modules/permits/contractors/changes.py` |
+| When a certificate needs a reason, and asking for it | `api/app/modules/permits/inspections/certificate_rule.py` |
 | The question before a bill or fee is marked paid or waived | `ask_to_mark_paid` and `ask_to_waive` in `api/app/payments/payment_receipts.py`; for late fees `_ask_to_charge` in `api/app/payments/late_fees.py` |
-| What a permit charges, received and still asks for | `permit_fee_totals` in `api/app/modules/permits/fees.py` |
+| What a permit charges, received and still asks for | `permit_fee_totals` in `api/app/modules/permits/fees/totals.py` |
 | What a bill still asks for, and which statuses are open | `api/app/payments/bill_status.py` |
 | What only citations or only utility statements have | `api/app/payments/bill_parts.py`: tables of their own, read with the bill through `BILL_COLS` and written by `save_parts` |
 | Which utility account a bill belongs to | `_with_account` in `api/app/payments/bill_queries.py`, when the bill is written, and `give_bills_their_account`, when an account is made |
-| Which parcel a permit is for | `api/app/modules/permits/property_links.py` |
-| What a permit, a renewal or a renewal bill costs today | `catalog_price` in `api/app/modules/permits/value_fees.py`; one bill or one application asks for it, `renewal_bills.py` |
-| What a permit item lists as its fee | `ListedFee` in `api/app/modules/permits/fees.py`: cents, and whether it is for a year. Words have a field of their own, `fee_note` |
+| Which parcel a permit is for | `api/app/modules/permits/parcels/property_links.py` |
+| What a permit, a renewal or a renewal bill costs today | `catalog_price` in `api/app/modules/permits/fees/value_fees.py`; one bill or one application asks for it, `renewal_bills.py` |
+| What a permit item lists as its fee | `ListedFee` in `api/app/modules/permits/fees/totals.py`: cents, and whether it is for a year. Words have a field of their own, `fee_note` |
 | A fee with a deposit, of a rental or a program | `Fee` in `api/app/values/money.py` |
 | Rounding a rate or a percentage to whole cents | `to_cents` and `percent_of` in `api/app/values/money.py` |
 | Changing a stored text into whole cents | `TextToCents` in `api/app/schema_changes/text_to_cents.py` |
 | The price of a rental | `compute_reservation_fee` in `api/app/modules/reservations/reservation_rules.py`; the form's copy is tested with the same file, `tests/fixtures/rental_prices.json` |
 | That the lines of a bill add up to its total | `check_line_items` in `api/app/payments/bill_fields.py` |
-| Whether a permit is paid, in words | `payment_text` in `api/app/modules/permits/fees.py`, sent to the browser with the permit |
+| Whether a permit is paid, in words | `payment_text` in `api/app/modules/permits/fees/totals.py`, sent to the browser with the permit |
 | Reading and writing a dollar amount | `api/app/values/money.py`; in the browser `web/src/core/money.ts` |
 | The city's own payment page, with what is owed filled in | `api/app/payments/payment_links.py`; in the browser `web/src/core/paymentUrl.ts` |
 | Billed, collected and outstanding in the accounting report | Whoever keeps the record, as a `LedgerLine` (`api/app/registry/payable.py`); the report only adds up |
@@ -93,7 +93,7 @@ A rule is written once, on the server where that is possible, and everything els
 | Asking before a saved key, password or secret is replaced or cleared | `api/app/credentials/saved_secrets.py` |
 | A number with its noun: "1 bill", "2 bills" | `counted` in `api/app/text/words.py`; in the browser `web/src/core/words.ts` |
 | That an address names a record that is not there | `NotFoundNote`, and `missing` from `useDetailFromUrl`, in `web/src/core/` |
-| Starting the review of a permit | `review_started` in `api/app/modules/permits/status_changes.py` |
+| Starting the review of a permit | `review_started` in `api/app/modules/permits/status/changes.py` |
 | What waits for a person, and how many | `notifications.pending_action_items`; the web app keeps one copy in `core/actionItems.ts` |
 | A filter that shows a number, and the rows it leaves | `core/filterChoices.ts` and `core/FilterChips.tsx` |
 | Words for a stored code, such as a status | `api/app/text/words.py`; the web app has a copy, `core/words.json`, which a test compares with it |
@@ -114,7 +114,7 @@ A rule is written once, on the server where that is possible, and everything els
 | What a person sees once a public form has arrived, with the number they need later | `web/src/core/SentConfirmation.tsx`; `tests/rules/test_public_forms.py` finds a form without it |
 | The email that says a public form has arrived, and its limit for each address | `send_receipt` in `api/app/messages/receipts.py` |
 | Checking on something by its number: an empty box, an error, and the status in words | `web/src/core/StatusLookup.tsx` with `useStatusLookup.ts`; the permit lookup also searches by address, so it stays a list |
-| The button that sends a form, which works once until there is an answer | `web/src/core/BusyButton.tsx` with `useSubmit.ts` |
+| The button that sends a form, which works once until there is an answer | `web/src/core/BusyButton.tsx` with `useAppForm` in `web/src/core/form.ts` |
 | The look of a status, and of any other small label | `web/src/core/StatusBadge.tsx` for the status of a record, `core/Tag.tsx` for the rest |
 | The kinds of short message at the edge of the screen | `ToastKind` in `web/src/core/toast.tsx` |
 | How a form says that a field must be filled in | `web/src/core/RequiredMark.tsx`, which `core/Field.tsx` puts there with `required` |

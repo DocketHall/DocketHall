@@ -97,7 +97,7 @@ def test_a_nameless_member_of_staff_is_city_staff(people, sent):
 
 def test_an_issued_permit_says_what_was_paid_and_what_comes_next(people, sent):
     from app.db import pool
-    from app.modules.permits.online_payments import PERMIT_PAYMENTS
+    from app.modules.permits.fees.online_payments import PERMIT_PAYMENTS
 
     permit, acting, _, owner = people
     with pool.connection() as conn, conn.transaction():
@@ -146,7 +146,7 @@ def test_a_contractor_hears_of_their_registration(admin_client, api_app, sent, r
 
 def test_a_permit_that_cost_nothing_lists_no_payment(admin_client, applicant_client):
     from app.db import pool
-    from app.modules.permits.status_changes import _issued_lines
+    from app.modules.permits.status.changes import _issued_lines
     from tests.support.payments import make_permit
 
     permit = make_permit(admin_client, applicant_client, fee="Free")

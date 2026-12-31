@@ -28,8 +28,8 @@ from ...registry.tool_helpers import (
 )
 from ...text.untrusted_text import wrap_untrusted
 from ...text.words import in_sentence
-from .compliance import add_compliance_program, save_compliance_inspection
-from .contractor_changes import add_contractor, edit_contractor
+from .compliance.programs import add_compliance_program, save_compliance_inspection
+from .contractors.changes import add_contractor, edit_contractor
 from .models import ComplianceProgramIn, ComplianceRecordInspectionIn, ContractorIn, ContractorPatch
 from .queries import search_compliance_programs, search_contractors
 

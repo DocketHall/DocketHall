@@ -273,7 +273,8 @@ def _ast_unauthenticated_routes() -> set[tuple[str, str]]:  # noqa: C901, PLR091
                             router_prefix[tgt.id] = _get_str_kw(node.value, "prefix")
                             router_has_auth[tgt.id] = _expr_has_auth(node.value)
         rel = path.relative_to(API_APP).as_posix()
-        parent_pkg = path.parent.name if path.parent != API_APP else ""
+        # The nearest package around the file that is mounted somewhere: a module may keep its routes in packages of its own.
+        mounted = next((_MOUNT_PREFIX_BY_PKG[name] for name in reversed(path.relative_to(API_APP).parts[:-1]) if name in _MOUNT_PREFIX_BY_PKG), "")
         for node in ast.walk(tree):
             if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 continue
@@ -293,7 +294,7 @@ def _ast_unauthenticated_routes() -> set[tuple[str, str]]:  # noqa: C901, PLR091
                 has_auth = router_has_auth.get(rname, False) or _expr_has_auth(dec) or _expr_has_auth(node.args)
                 if not has_auth:
                     local_prefix = router_prefix.get(rname, "")
-                    full_prefix = local_prefix or _FILE_PREFIX_OVERRIDE.get(rel, "") or _MOUNT_PREFIX_BY_PKG.get(parent_pkg, "")
+                    full_prefix = local_prefix or _FILE_PREFIX_OVERRIDE.get(rel, "") or mounted
                     full_path = (full_prefix.rstrip("/") + "/" + route_path.lstrip("/")) if route_path else full_prefix
                     full_path = full_path.rstrip("/") or "/"
                     found.add((method.upper(), full_path))

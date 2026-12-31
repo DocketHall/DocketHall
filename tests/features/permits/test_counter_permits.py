@@ -73,7 +73,7 @@ def test_an_applicants_typed_address_is_still_not_trusted(admin_client, applican
 def test_an_address_counts_as_typed_by_staff_only_where_no_account_was(admin_client, api_app, sent):
     """An imported permit never had an account. An applicant who deleted theirs leaves an address that nobody proved."""
     from app.db import pool
-    from app.modules.permits.whose_permit import resolve_applicant_email
+    from app.modules.permits.applications.whose_permit import resolve_applicant_email
 
     gone = make_permit(admin_client, sign_up(api_app, "applicant"), applicant_email="unproven@example.com")
     sql("DELETE FROM users WHERE id = %s", gone["applicant_user_id"])
@@ -93,7 +93,7 @@ def not_yet_verified(app):
 
 def owner_after_linking(permit):
     from app.db import pool
-    from app.modules.permits.whose_permit import link_counter_applications
+    from app.modules.permits.applications.whose_permit import link_counter_applications
 
     with pool.connection() as conn, conn.transaction():
         link_counter_applications(conn)

@@ -73,7 +73,7 @@ def test_compliance_certificates_download_privately(admin_client):
 
 def test_papers_point_to_the_citys_own_site(admin_client, applicant_client, monkeypatch):
     from app import tenancy
-    from app.modules.permits import permit_pdf
+    from app.modules.permits.documents import permit_pdf
 
     monkeypatch.setenv("APP_BASE_URL", "https://platform.example.com")
     for module in (tenancy, permit_pdf):
@@ -114,7 +114,7 @@ def test_city_code_pdfs_are_not_guessed_at(admin_client, anon_client):
 def test_the_annual_fee_report_is_named_after_the_citys_current_year(admin_client, monkeypatch):
     from datetime import datetime
 
-    from app.modules.permits import doli_reports
+    from app.modules.permits.reports import doli as doli_reports
 
     monkeypatch.setattr(doli_reports, "city_now", lambda *_: datetime(2031, 1, 1))
     res = admin_client.get("/api/permits/reports/doli.csv")

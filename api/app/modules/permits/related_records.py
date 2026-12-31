@@ -19,8 +19,8 @@ from ...values.dates import day_text
 from ...people.public_names import STAFF_BYLINE, names_for_public
 from ...db.rows import Conn
 from ...text.stand_ins import same_person
-from .fees import ListedFee
-from .visit_rules import state_words, visit_state
+from .fees.totals import ListedFee
+from .inspections.visit_rules import state_words, visit_state
 
 
 _ANOTHER_APPLICANTS_PERMIT = {

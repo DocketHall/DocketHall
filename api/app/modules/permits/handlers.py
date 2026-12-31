@@ -43,10 +43,10 @@ from ...registry.tool_helpers import (
 )
 from ...text.untrusted_text import wrap_untrusted
 from . import queries
-from .visit_rules import state_words
-from .applications import apply_for_permit
-from .fee_ledger import record_fee_entry
-from .inspections import edit_inspection, schedule_inspection
+from .inspections.visit_rules import state_words
+from .applications.applying import apply_for_permit
+from .fees.ledger import record_fee_entry
+from .inspections.visits import edit_inspection, schedule_inspection
 from .related_records import documents_by_permit
 from .messages import add_permit_message
 from .models import (
@@ -58,11 +58,11 @@ from .models import (
     PermitMessageIn,
     PermitPatchIn,
 )
-from .parcels import add_parcel
-from .public_hearing import agenda_text, permit_for_agenda, record_agenda_push
+from .parcels.records import add_parcel
+from .review.public_hearing import agenda_text, permit_for_agenda, record_agenda_push
 from .edits import edit_permit
 from .schema import INSPECTION_RESULTS
-from .sold_permits import refuse_if_sold_by_module
+from .status.sold_permits import refuse_if_sold_by_module
 from ...text.words import in_sentence
 
 logger = logging.getLogger(__name__)

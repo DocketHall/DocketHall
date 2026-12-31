@@ -32,7 +32,7 @@ def _app_files(folder: str = ""):
 
 def test_what_a_permit_owes_is_worked_out_in_one_place():
     copies = [name for name, text in _app_files() if "asked_for(" in text and name.startswith("modules/permits/")]
-    assert copies == ["modules/permits/fees.py"], "Use permit_fee_totals()"
+    assert copies == ["modules/permits/fees/totals.py"], "Use permit_fee_totals()"
 
 
 def test_the_reconciliation_report_only_adds_up():

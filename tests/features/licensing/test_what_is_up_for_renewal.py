@@ -51,7 +51,7 @@ def test_a_construction_permit_is_not_renewed_yearly(admin_client, applicant_cli
 
 
 def test_a_license_that_came_with_a_purchase_is_not_listed(admin_client, applicant_client, monkeypatch):
-    from app.modules.permits import renewals
+    from app.modules.permits.renewals import renewing as renewals
 
     sold, _ = make_expiring_license(admin_client, applicant_client)
     kept, _ = make_expiring_license(admin_client, applicant_client)
@@ -73,7 +73,7 @@ def test_bills_can_be_made_without_mailing_anyone(admin_client, monkeypatch):
 
 
 def test_the_scheduled_run_bills_nothing_in_the_demo(admin_client, monkeypatch):
-    from app.modules.permits.renewals import run_recurring_renewals
+    from app.modules.permits.renewals.renewing import run_recurring_renewals
 
     make_contractor(admin_client, license_expires_at=SOON)
     monkeypatch.setenv("DEMO_MODE", "true")
@@ -84,7 +84,7 @@ def test_the_scheduled_run_bills_nothing_in_the_demo(admin_client, monkeypatch):
 
 @pytest.mark.parametrize("fee", ["1e3", "1_000", "+5", "100.005"])
 def test_a_fee_that_is_not_a_plain_dollar_amount_is_refused(fee):
-    from app.modules.permits.renewals import RenewalsGenerateIn
+    from app.modules.permits.renewals.renewing import RenewalsGenerateIn
 
     with pytest.raises(ValueError, match="Enter a dollar amount, such as"):
         RenewalsGenerateIn(default_contractor_fee=fee)

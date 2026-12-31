@@ -47,7 +47,7 @@ def test_permit_payment_request_sent_only_when_fee_known(admin_client, monkeypat
         sent.append({"to": to_emails, "subject": subject, "body": body})
         return len(to_emails)
 
-    monkeypatch.setattr("app.modules.permits.applications.send_direct_email", _capture_email)
+    monkeypatch.setattr("app.modules.permits.applications.applying.send_direct_email", _capture_email)
     monkeypatch.setattr("app.modules.permits.routes.send_direct_email", _capture_email)
     monkeypatch.setattr("app.modules.permits.notices.send_direct_email", _capture_email)
 

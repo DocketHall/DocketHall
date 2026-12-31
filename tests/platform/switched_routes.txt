@@ -76,7 +76,7 @@ POST /api/complaints/work-orders
 PATCH /api/complaints/work-orders/{wo_id}
 DELETE /api/complaints/work-orders/{wo_id}
 
-[licensing.compliance_programs]
+[permits.compliance_programs]
 GET /api/permits/compliance-programs
 POST /api/permits/compliance-programs
 PATCH /api/permits/compliance-programs/{prog_id}
@@ -86,7 +86,7 @@ GET /api/permits/compliance-programs/{prog_id}/certificate
 POST /api/permits/compliance-programs/{prog_id}/certificate
 POST /api/permits/compliance-programs/send-reminders
 
-[licensing.contractors]
+[permits.contractors]
 GET /api/permits/contractors/import-template.csv
 POST /api/permits/contractors/import-csv
 GET /api/permits/contractors/check

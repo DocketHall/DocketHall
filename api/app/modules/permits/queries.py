@@ -25,8 +25,8 @@ from psycopg import sql
 
 from ...text.search_words import containing, each_word
 from ...db.rows import Conn, Row
-from .contractors import _CONTRACTOR_COLS
-from .loading import _PERMIT_COLS, SUBMITTED_AT
+from .contractors.licenses import _CONTRACTOR_COLS
+from .access import PERMIT_COLS, SUBMITTED_AT
 
 # ------------------------------------------------------------------ permits
 
@@ -47,7 +47,7 @@ def received_permits(conn: Conn, *, limit: int, offset: int) -> list[Row]:
     return conn.execute(
         sql.SQL(
             "SELECT {} FROM permits WHERE status <> 'draft' ORDER BY created_at DESC, id DESC LIMIT %s OFFSET %s"
-        ).format(sql.SQL(_PERMIT_COLS)),
+        ).format(sql.SQL(PERMIT_COLS)),
         (limit, offset),
     ).fetchall()
 

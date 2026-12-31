@@ -21,7 +21,7 @@ from tests.support.pdf_files import small_pdf
 
 
 def test_a_parcel_deleted_during_the_upload_is_reported_as_missing(admin_client, monkeypatch):
-    from app.modules.permits import surveys
+    from app.modules.permits.parcels import surveys
 
     parcel = sql("INSERT INTO permit_parcels (parcel_id, address) VALUES ('P-9', '12 Elm St') RETURNING id")[0]
     store = surveys.staged_object

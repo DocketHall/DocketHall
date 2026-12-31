@@ -66,8 +66,8 @@ MOST_TEST_SECONDS_FOR_A_CHANGE = 180
 # What each area changes, and the tests that should notice. Paths are relative to api/app and tests.
 AREAS: dict[str, tuple[list[str], list[str]]] = {
     "money": (
-        ["values/money.py", "payments", "modules/permits/fees.py", "modules/permits/fee_routes.py", "modules/permits/fee_ledger.py",
-         "modules/permits/fee_changes.py", "modules/utilities/rates.py",
+        ["values/money.py", "payments", "modules/permits/fees/totals.py", "modules/permits/fees/routes.py", "modules/permits/fees/ledger.py",
+         "modules/permits/fees/changes.py", "modules/utilities/rates.py",
          "modules/utilities/billing.py", "modules/utilities/balances.py", "modules/utilities/tax_certification.py"],
         ["features/payments", "features/permits/test_fees.py", "features/permits/test_fee_override.py",
          "features/permits/test_item_fees.py", "features/permits/test_calculated_fees_to_the_cent.py",
@@ -83,7 +83,7 @@ AREAS: dict[str, tuple[list[str], list[str]]] = {
     "who sees what": (
         ["auth/roles.py", "mcp", "tenancy.py", "db/tenant_state.py", "db/__init__.py", "storage", "registry/feature_gate.py", "accounts/my_account.py", "people/residency.py",
          "accounts/residency_routes.py", "modules/complaints/messages.py", "modules/agendas/council_submissions.py",
-         "modules/permits/loading.py", "modules/permits/certificates.py"],
+         "modules/permits/access.py", "modules/permits/loading.py", "modules/permits/inspections/certificates.py"],
         ["platform/test_other_peoples_records.py", "platform/test_city_separation.py", "platform/test_tenancy.py",
          "platform/test_personal_access_tokens.py", "platform/test_mcp_server.py",
          "platform/test_tenant_history.py", "platform/test_storage.py", "platform/test_stored_files.py",
@@ -117,9 +117,9 @@ AREAS: dict[str, tuple[list[str], list[str]]] = {
          "features/website/test_public_visibility.py"],
     ),
     "permits": (
-        ["modules/permits/documents.py", "modules/permits/surveys.py", "modules/permits/contractor_document_routes.py",
-         "modules/permits/contractor_uploads.py", "modules/permits/contractor_self_routes.py", "modules/permits/application_queries.py",
-         "modules/permits/related_records.py", "modules/permits/parcel_views.py", "modules/permits/link_routes.py",
+        ["modules/permits/documents/documents.py", "modules/permits/parcels/surveys.py", "modules/permits/contractors/document_routes.py",
+         "modules/permits/contractors/uploads.py", "modules/permits/contractors/self_routes.py", "modules/permits/applications/queries.py",
+         "modules/permits/related_records.py", "modules/permits/parcels/views.py", "modules/permits/link_routes.py",
          "modules/permits/messages.py", "modules/permits/queries.py"],
         ["features/permits/test_applicant_limits.py", "features/permits/test_applicant_uploads_by_status.py", "features/permits/test_applying.py",
          "features/permits/test_contractor_insurance.py", "features/permits/test_contractor_privacy.py", "features/permits/test_document_checklist.py",
@@ -157,7 +157,7 @@ AREAS: dict[str, tuple[list[str], list[str]]] = {
     "sales": (
         ["modules/spots/answers.py", "modules/spots/buying.py", "modules/spots/online_payments.py", "modules/spots/orders.py",
          "modules/spots/reconciliation.py", "modules/spots/staff_orders.py", "modules/reservations/online_payments.py",
-         "modules/permits/value_fees.py"],
+         "modules/permits/fees/value_fees.py"],
         ["features/calendar", "features/payments/test_who_may_check_out.py", "features/payments/test_checkout.py",
          "features/payments/test_stripe.py", "features/payments/test_stripe_webhook.py", "features/payments/test_refunds_and_corrections.py",
          "features/payments/test_disputes_and_stripe_refunds.py", "features/payments/test_crediting_captured_payments.py",
@@ -168,9 +168,9 @@ AREAS: dict[str, tuple[list[str], list[str]]] = {
     ),
     # Licensing, citations, and what the assistant may do for a person.
     "licensing": (
-        ["modules/permits/contractors.py", "modules/permits/contractor_routes.py", "modules/permits/contractor_changes.py",
-         "modules/permits/compliance.py", "modules/permits/compliance_rows.py", "modules/permits/compliance_certificate.py",
-         "modules/permits/renewals.py", "modules/permits/licensing_handlers.py", "modules/permits/spreadsheet_imports.py"],
+        ["modules/permits/contractors/licenses.py", "modules/permits/contractors/routes.py", "modules/permits/contractors/changes.py",
+         "modules/permits/compliance/programs.py", "modules/permits/compliance/rows.py", "modules/permits/compliance/certificate.py",
+         "modules/permits/renewals/renewing.py", "modules/permits/licensing_handlers.py", "modules/permits/spreadsheet_imports.py"],
         ["features/licensing", "features/permits/test_contractor_insurance.py", "features/permits/test_contractor_privacy.py",
          "features/permits/test_links_and_renewals.py", "features/permits/test_renewal_visibility.py",
          "features/permits/test_spreadsheet_imports.py", "features/permits/test_deadline_dates.py",

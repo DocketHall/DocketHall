@@ -29,7 +29,8 @@ from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
 from ...db import pool
 from .activity import log_activity
-from .loading import check_permit_access, get_permit_or_404
+from .access import check_permit_access, basic_permit_for
+from .loading import get_permit_or_404
 from .models import PermitLinkIn
 from .schema import FINISHED_PERMIT_STATUSES
 from ...text.words import in_sentence, words_for
@@ -54,8 +55,7 @@ def add_permit_link(
     is_mgr = has_permission(user, "permits.manage")
     with pool.connection() as conn, conn.transaction():
         conn.execute("SELECT id FROM permits WHERE id = %s FOR UPDATE", (permit_id,))
-        cur = get_permit_or_404(conn, permit_id, include_internal=is_mgr)
-        check_permit_access(cur, user)
+        cur = basic_permit_for(conn, permit_id, user)
         if not is_mgr:
             if cur["status"] in FINISHED_PERMIT_STATUSES:
                 raise HTTPException(
@@ -116,8 +116,7 @@ def delete_permit_link(
     require_not_demo_mode("Deleting permit links")
     is_mgr = has_permission(user, "permits.manage")
     with pool.connection() as conn, conn.transaction():
-        cur = get_permit_or_404(conn, permit_id, include_internal=is_mgr)
-        check_permit_access(cur, user)
+        cur = basic_permit_for(conn, permit_id, user)
         link = conn.execute(
             "SELECT id, source_permit_id, target_permit_id, link_type "
             "FROM permit_links WHERE id = %s AND (source_permit_id = %s OR target_permit_id = %s)",

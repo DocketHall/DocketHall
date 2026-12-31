@@ -23,7 +23,7 @@ print(json.dumps([sorted(m.id for m in registry.get_all_registered_modules()), s
 """
 # Prints how many versions of tables the database has recorded once the app has set it up.
 STARTED = """
-from app import startup
+from app.setup import startup
 from app.db import pool
 startup.prepare()
 with pool.connection() as conn:

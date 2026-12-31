@@ -67,8 +67,8 @@ class DemoModeTests(unittest.TestCase):
         from app.modules.agendas import publishing
         from app.backup import offsite as backup_mod
         from app.payments import late_fees
-        from app.modules.permits import operational_report as comp_mod
-        from app.modules.permits import renewals as ren_mod
+        from app.modules.permits.reports import operational as comp_mod
+        from app.modules.permits.renewals import renewing as ren_mod
 
         def _boom(*args, **kwargs):
             raise AssertionError("DB pool must not be touched when job is gated off")
@@ -238,8 +238,9 @@ class DemoModeTests(unittest.TestCase):
         from app.modules.agendas.models import TextDocIn
         from app.modules.codification import routes as codification_routes
         from app.modules.complaints import enforcement as complaints_enforcement
-        from app.modules.permits import documents as permit_documents
-        from app.modules.permits import contractor_document_routes, surveys as permit_surveys
+        from app.modules.permits.documents import documents as permit_documents
+        from app.modules.permits.contractors import document_routes as contractor_document_routes
+        from app.modules.permits.parcels import surveys as permit_surveys
         from fastapi import HTTPException
 
         fake_file = MagicMock()
@@ -282,9 +283,10 @@ class DemoModeTests(unittest.TestCase):
         if str(API_ROOT) not in sys.path:
             pass
         from app.modules.communications.notices import publishing as notices, routes as notice_routes
-        from app.modules.permits import operational_report
-        from app.modules.permits import documents as pdocs, surveys
-        from app.modules.permits import contractor_document_routes as contractor_docs, contractor_self_routes as ic
+        from app.modules.permits.reports import operational as operational_report
+        from app.modules.permits.documents import documents as pdocs
+        from app.modules.permits.parcels import surveys
+        from app.modules.permits.contractors import document_routes as contractor_docs, self_routes as ic
         from app.modules.agendas import publishing
         from fastapi import HTTPException
 

@@ -23,7 +23,7 @@ from ...payments.payment_links import build_external_payment_url
 from ...db import pool
 from ...messages.mail import send_direct_email, send_notification_email
 from ...payments.stripe_api import get_external_payment_url, key_rejected, load_stripe_row
-from .loading import load_settings
+from .catalog.reading import load_settings
 from ...messages import mail
 from ...limits import rate_limit
 from ...auth.staff import staff_who_may

@@ -28,7 +28,7 @@ from app.modules.agendas.agenda_pdf import build_minutes_pdf, render_single_docu
 from app.modules.agendas.agenda_pdf.office_html import table_html
 from app.pdf.lists import typed_html
 from app.modules.codification.body_html import code_body_html
-from app.modules.permits.certificates import qr_verification_html
+from app.modules.permits.inspections.certificates import qr_verification_html
 from app.pdf.ua import blank, names_the_rows, render_pdf_ua
 from pdf_ua_fixtures import docx_notes_bytes
 from tests.support.pdf_structure import elements

@@ -111,7 +111,7 @@ def test_a_change_is_recorded_where_it_is_made():
     assert {where.split(":")[0] for where, name, _ in _calls() if name == "record_event"} == {
         "ai_assistant/confirmations.py", "ai_assistant/conversation.py", "backup/archive.py", "backup/offsite.py", "answers/csv_utils.py",
         "modules/codification/bulk_actions.py", "modules/codification/bulk_workers.py", "modules/communications/forms/routes.py",
-        "modules/permits/operational_report.py", "modules/permits/reminder_routes.py", "modules/utilities/mailing.py",
+        "modules/permits/reports/operational.py", "modules/permits/renewals/reminder_routes.py", "modules/utilities/mailing.py",
         "sign_in/session_routes.py", "sla.py", "registry/tool_helpers.py", "setup/updates.py", "messages/webhooks.py",
     }
 

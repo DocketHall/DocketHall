@@ -89,7 +89,7 @@ def test_what_the_public_may_see_now_is_decided_in_one_place_for_each_kind():
     """``on_show`` is for photos, notices and posts. A contractor's insurance date is about work, not about what is on show."""
     owners = {name for name, tree in _trees().items() for text in ast.walk(tree)
               if isinstance(text, ast.Constant) and isinstance(text.value, str) and "expires_at IS NULL OR" in text.value}
-    assert owners == {"values/civic_time.py", "modules/permits/contractors.py"}, "Use civic_time.on_show"
+    assert owners == {"values/civic_time.py", "modules/permits/contractors/licenses.py"}, "Use civic_time.on_show"
     records = {name for name, tree in _trees().items() for text in ast.walk(tree) if isinstance(text, ast.Constant)
                and isinstance(text.value, str) and "NOT auto_unpublish_on_expire" in text.value}
     assert records == {"modules/records/queries.py"}, "Use PUBLIC_RECORDS in modules/records/queries.py"
@@ -163,15 +163,15 @@ def test_a_lookup_by_number_slows_down_guessing():
 def test_one_function_decides_who_may_open_a_permit():
     """A comparison in SQL, such as the condition for My Permits, is not found by this."""
     found = [f"\n  {name}:{node.lineno}" for name, tree in _trees().items() for node in ast.walk(tree)
-             if isinstance(node, ast.Compare) and name != "modules/permits/loading.py"
+             if isinstance(node, ast.Compare) and name != "modules/permits/access.py"
              and "applicant_user_id" in ast.unparse(node) and "user['id']" in ast.unparse(node)]
-    assert not found, f"Use loading.check_permit_access:{''.join(found)}"
+    assert not found, f"Use access.check_permit_access:{''.join(found)}"
 
 
 def test_a_contractors_registration_is_changed_in_one_place():
     found = {name for name, tree in _trees().items() if "UPDATE contractor_licenses" in ast.unparse(tree)
              or any("contractor_licenses" in ast.unparse(call) for call in _calls(tree, "update_row"))}
-    assert found == {"modules/permits/contractor_changes.py"}, "Use contractor_changes.save_contractor"
+    assert found == {"modules/permits/contractors/changes.py"}, "Use contractor_changes.save_contractor"
 
 
 def test_each_history_is_written_in_one_place():
@@ -185,7 +185,7 @@ def test_each_history_is_written_in_one_place():
 def test_a_permits_number_is_made_in_one_place():
     found = {name for name, tree in _trees().items() for node in ast.walk(tree)
              if isinstance(node, ast.JoinedStr) and ast.unparse(node)[2:].startswith("PRM-{")}
-    assert found == {"modules/permits/application_queries.py"}, "Use application_queries.give_number"
+    assert found == {"modules/permits/applications/queries.py"}, "Use application_queries.give_number"
 
 
 def test_a_public_form_answers_by_email_in_one_place():
@@ -202,7 +202,7 @@ _ROLE_ADMIN_ALLOWLIST = {
     "auth/sessions.py",
     "accounts/users.py",
     "backup/restore_checks.py",
-    "modules/permits/reviewers.py",
+    "modules/permits/review/reviewers.py",
 }
 
 

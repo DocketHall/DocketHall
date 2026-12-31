@@ -27,8 +27,9 @@ from .activity import log_activity
 from .notices import (
     notify_permit_staff,
 )
-from .whose_permit import resolve_applicant_email
-from .loading import check_permit_access, get_permit_or_404
+from .applications.whose_permit import resolve_applicant_email
+from .access import basic_permit_for
+from .loading import get_permit_or_404
 from .schema import FINISHED_PERMIT_STATUSES
 from .links import own_permit_link
 from ...text.words import in_sentence
@@ -54,8 +55,7 @@ def add_permit_message(permit_id: int, body: PermitMessageIn, user: dict, *, req
     internal = bool(body.is_internal and is_mgr)
     with pool.connection() as conn, conn.transaction():
         conn.execute("SELECT id FROM permits WHERE id = %s FOR UPDATE", (permit_id,))
-        permit = get_permit_or_404(conn, permit_id)
-        check_permit_access(permit, user)
+        permit = basic_permit_for(conn, permit_id, user)
         if not is_mgr and permit["status"] in FINISHED_PERMIT_STATUSES:
             raise HTTPException(
                 status_code=400,

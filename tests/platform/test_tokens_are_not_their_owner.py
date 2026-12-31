@@ -74,7 +74,7 @@ def test_a_token_does_not_pay_as_the_applicant(token, admin_client, applicant_cl
     from fastapi import HTTPException
 
     from app.db import pool
-    from app.modules.permits.online_payments import _permit_charge
+    from app.modules.permits.fees.online_payments import _permit_charge
 
     permit = make_permit(admin_client, applicant_client)
     owner = sql("SELECT applicant_user_id FROM permits WHERE id = %s", permit["id"])[0]

@@ -13,126 +13,33 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Reading the catalog, settings and permits with their related records."""
+"""Permits with what hangs off them: a summary of each for a list, and the full record of one."""
 import re
 from datetime import date
 from zoneinfo import ZoneInfo
-from fastapi import HTTPException
-from psycopg import sql
 from typing import Any
 
-from ...values.dates import date_text, day_from
-from ...values.field_errors import field_error
-from ...auth.roles import has_permission
+from ...values.dates import day_from
 from ...db.rows import Conn, Row
 from ...values.civic_time import city_date_text, city_timezone, city_today
 from ...values.money import format_cents
 from . import related_records as related
-from .certificate_rule import certificate_state
-from .decision_deadline import compute_statutory_clock, read_days, type_days
-from .contractors import contractors_with_insurance
-from .fees import ListedFee, normalize_valuation_brackets, owed_on_fee_line, permit_fee_totals, payment_text
-from .holder_rules import why_not_cancel, why_not_withdraw
-from .renewal_bills import fees_on_bills
-from .schema import _DEFAULT_PORTAL_SETTINGS, FINISHED_PERMIT_STATUSES, GRANTED_PERMIT_STATUSES, RENEWABLE_PERMIT_STATUSES, UNPAYABLE_PERMIT_STATUSES
-from .status_emails import what_next
-from .visit_rules import closing_issues
-from .whose_permit import entered_for_others
-from .reviewers import as_built_deciders, reviewers
+from .access import permit_row
+from .inspections.certificate_rule import certificate_state
+from .catalog.decision_deadline import compute_statutory_clock, type_days
+from .contractors.licenses import contractors_with_insurance
+from .fees.totals import owed_on_fee_line, permit_fee_totals, payment_text
+from .applications.holder_rules import why_not_cancel, why_not_withdraw
+from .renewals.bills import fees_on_bills
+from .schema import FINISHED_PERMIT_STATUSES, GRANTED_PERMIT_STATUSES, RENEWABLE_PERMIT_STATUSES, UNPAYABLE_PERMIT_STATUSES
+from .status.emails import what_next
+from .inspections.visit_rules import closing_issues
+from .applications.whose_permit import entered_for_others
+from .review.reviewers import as_built_deciders, reviewers
 from ...text.words import words_for
-from .workflow import effective_workflow_template
-from ...registry import is_feature_enabled, permit_types_sold_by_modules, permits_sold_by_modules
+from ...registry import is_feature_enabled, permits_sold_by_modules
 
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
-
-
-def load_settings(conn: Conn) -> dict:
-    row = conn.execute(
-        "SELECT general_instructions, required_documents_note, fee_schedule_url, "
-        "       fee_schedule_label, payment_instructions, payment_url, valuation_brackets "
-        "FROM permit_portal_settings WHERE id = 1"
-    ).fetchone()
-    if not row:
-        out = dict(_DEFAULT_PORTAL_SETTINGS)
-        out["valuation_brackets"] = normalize_valuation_brackets(out.get("valuation_brackets"))
-        return out
-    return {
-        "general_instructions": row["general_instructions"],
-        "required_documents_note": row["required_documents_note"],
-        "fee_schedule_url": row["fee_schedule_url"],
-        "fee_schedule_label": row["fee_schedule_label"],
-        "payment_instructions": row["payment_instructions"],
-        "payment_url": row["payment_url"],
-        "valuation_brackets": normalize_valuation_brackets(row["valuation_brackets"]),
-    }
-
-
-def permit_type_dict(r: Row) -> dict:
-    """A category of the catalog, as every screen gets it."""
-    return {
-        "id": r["id"],
-        "name": r["name"],
-        "description": r["description"],
-        "sort_order": r["sort_order"],
-        "is_active": bool(r["is_active"]),
-        "kind": r["kind"] or "construction",
-        "expiration_rule": r["expiration_rule"] or "none",
-        "required_fields": list(r["required_fields"]) if isinstance(r["required_fields"], list) else ["property_address"],
-        "custom_fields": list(r["custom_fields"]) if isinstance(r["custom_fields"], list) else [],
-        "workflow_template": effective_workflow_template(r["workflow_template"]),
-        "pricing_mode": r["pricing_mode"] or "quote_required",
-        "base_fee_cents": r["base_fee_cents"],
-        "state_surcharge_cents": int(r["state_surcharge_cents"] or 0),
-        "auto_issue_on_payment": bool(r["auto_issue_on_payment"]),
-        "requires_as_built": bool(r["requires_as_built"]),
-        "as_built_requirements_text": r["as_built_requirements_text"] or "",
-        "as_built_approver_role": r["as_built_approver_role"] or "city_engineer",
-        "decision_days": r["decision_days"],
-        "decision_days_extended": r["decision_days_extended"],
-    }
-
-
-ITEM_COLUMNS = sql.SQL(
-    "id, permit_type_id, name, description, fee_amount_cents, fee_is_yearly, fee_note, requires_plans, requires_coi, requires_survey, "
-    "gives_occupancy, sort_order, is_active, gl_account_code, upfront_fee_cents, escrow_cents, extra_documents"
-)
-
-
-def catalog_item(row: Row) -> dict:
-    """A permit item as every screen gets it."""
-    return {
-        **{name: row[name] for name in (
-            "id", "permit_type_id", "name", "description", "fee_note", "sort_order", "gl_account_code",
-            "upfront_fee_cents", "extra_documents", "requires_plans", "requires_coi", "requires_survey", "gives_occupancy", "is_active",
-        )},
-        "fee_amount": ListedFee.of(row).text,
-        "fee_text": ListedFee.of(row).in_words(row["fee_note"]),
-        "escrow_cents": int(row["escrow_cents"] or 0),
-    }
-
-
-def load_catalog(conn: Conn, active_only: bool) -> dict:
-    where = sql.SQL("WHERE is_active = TRUE ") if active_only else sql.SQL("")
-    t_rows = conn.execute(
-        sql.SQL(
-            "SELECT id, name, description, sort_order, is_active, kind, expiration_rule, "
-            "       required_fields, custom_fields, workflow_template, "
-            "       pricing_mode, base_fee_cents, state_surcharge_cents, auto_issue_on_payment, "
-            "       requires_as_built, as_built_requirements_text, as_built_approver_role, decision_days, decision_days_extended "
-            "FROM permit_types {}ORDER BY sort_order ASC, name ASC"
-        ).format(where)
-    ).fetchall()
-    u_rows = conn.execute(
-        sql.SQL(
-            "SELECT {} FROM permit_uses {}ORDER BY sort_order ASC, name ASC"
-        ).format(ITEM_COLUMNS, where)
-    ).fetchall()
-    types = [permit_type_dict(r) for r in t_rows]
-
-    comes_with_purchase = permit_types_sold_by_modules(conn)
-    for t in types:
-        t["comes_with_purchase"] = t["id"] in comes_with_purchase
-    return {"settings": load_settings(conn), "types": types, "uses": [catalog_item(r) for r in u_rows]}
 
 
 def _document_checklist(r: Row, documents: list[dict], wanted: list[dict], insured: set) -> list[dict]:
@@ -153,6 +60,10 @@ def _document_checklist(r: Row, documents: list[dict], wanted: list[dict], insur
         }
         for item in wanted
     ]
+
+
+def _missing(checklist: list[dict]) -> list[str]:
+    return [item["name"] for item in checklist if item["required"] and not item["done"]]
 
 
 def _fee_summary(r: Row, f_entries: list[dict]) -> dict:
@@ -238,6 +149,13 @@ def _permit_fields(r: Row, include_internal: bool, type_info: dict, today: date,
     }
 
 
+_SUMMARY_FIELDS = (
+    "id", "permit_number", "permit_type_name", "permit_use_name", "permit_kind", "applicant_name", "applicant_email", "applicant_phone",
+    "property_address", "suite_name", "parcel_id", "status", "assigned_to", "created_at", "submitted_at", "expires_at", "renewable",
+    "statutory_clock",
+)
+
+
 def hydrate_permits(conn: Conn, rows: list[Row], include_internal: bool = True) -> list[dict]:
     if not rows:
         return []
@@ -294,7 +212,7 @@ def hydrate_permits(conn: Conn, rows: list[Row], include_internal: bool = True) 
             "unmet_prerequisites": unmet_prereqs,
             "documents": documents,
             "document_checklist": checklist,
-            "missing_documents": [i["name"] for i in checklist if i["required"] and not i["done"]],
+            "missing_documents": _missing(checklist),
             "workflow_steps": wf_by_permit.get(r["id"], []),
             "inspections": inspections,
             "certificate_of_occupancy": certificate_state(
@@ -337,88 +255,31 @@ def _visible_planning_data(raw: Any, include_internal: bool) -> dict:
     return data
 
 
-_PLANNING_TEXT_KEYS = (
-    "complete_date", "extension_notice_date", "zoning_district",
-    "planning_commission_date", "public_hearing_date",
-    "neighbor_notice_sent_date", "council_hearing_date", "conditions_of_approval",
-    "hearing_time", "hearing_place", "hearing_comments_to",
-)
-_PLANNING_TEXT_LIMITS = {"conditions_of_approval": 10000, "hearing_place": 500, "hearing_comments_to": 500}
-
-
-def _planning_text(raw: dict[str, Any], key: str) -> str:
-    """One text value of the planning data, cut to length. A date or a time must be written as one."""
-    v = str(raw.get(key) or "").strip()[:_PLANNING_TEXT_LIMITS.get(key, 200)]
-    if key.endswith("_date") and v:
-        return date_text(v, f"{key.replace('_', ' ').title()} must be YYYY-MM-DD", field=key)
-    if key == "hearing_time" and v and not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", v):
-        raise field_error("Hearing Time must be a time such as 18:30, on a 24-hour clock", key)
-    return v
-
-
-def _abutting_owners(owners: Any) -> list[dict[str, str]]:
-    if not isinstance(owners, list):
-        return []
-    if len(owners) > 500:
-        raise HTTPException(status_code=400, detail="Abutting owners list exceeds maximum of 500 entries")
-    abut = []
-    for entry in owners[:500]:
-        if not isinstance(entry, dict):
-            continue
-        nm = str(entry.get("name") or "").strip()[:200]
-        ad = str(entry.get("address") or "").strip()[:200]
-        pid = str(entry.get("parcel_id") or "").strip()[:200]
-        if nm or ad:
-            abut.append({"name": nm, "address": ad, "parcel_id": pid})
-    return abut
-
-
-def clean_planning_data(raw: dict[str, Any] | None) -> dict[str, Any]:
-    if not isinstance(raw, dict):
-        return {}
-    out: dict[str, Any] = {k: _planning_text(raw, k) for k in _PLANNING_TEXT_KEYS}
-    # The name is from when every extension was 60 days: it says that an extension notice was sent.
-    out["extended_60_days"] = bool(raw.get("extended_60_days"))
-    # A permit's own numbers of days; blank is those of its type, and 0 is no deadline.
-    out["decision_days"] = read_days(raw.get("decision_days"), "decision_days", least=0)
-    out["decision_days_extended"] = read_days(raw.get("decision_days_extended"), "decision_days_extended")
-    if raw.get("agenda_backlog_id"):
-        out["agenda_backlog_id"] = int(raw["agenda_backlog_id"])
-    out["abutting_owners"] = _abutting_owners(raw.get("abutting_owners"))
-    return out
-
-
-# When the application was sent in: nothing for a draft. One entered without that step counts from when it was made.
-SUBMITTED_AT = (
-    "CASE WHEN permits.status <> 'draft' THEN COALESCE((SELECT MIN(a.created_at) FROM permit_activity_log a "
-    "WHERE a.permit_id = permits.id AND a.action = 'Submitted'), permits.created_at) END AS submitted_at"
-)
-
-_PERMIT_COLS = (
-    "id, permit_number, applicant_user_id, applicant_username, "
-    "permit_type_id, permit_use_id, permit_type_name, permit_use_name, "
-    "applicant_name, applicant_email, applicant_phone, "
-    "property_address, building_name, suite_name, parcel_id, owner_name, "
-    "contractor_name, contractor_license, project_description, estimated_value_cents, "
-    "accepted_terms, status, fee_amount_cents, payment_status, review_notes, reviewed_by, "
-    "assigned_to, created_at, updated_at, issued_at, closed_at, expires_at, "
-    "permit_kind, renewed_from_id, project_name, custom_data, planning_data, contractor_id, "
-    "as_built_status, as_built_approved_by, as_built_approved_at, parcel_verified_by, "
-    "assessment_final_date, escrow_required_cents, certificate_override_at, revocation_reason, revoked_from_status, " + SUBMITTED_AT
-)
-
-
 def get_permit_or_404(conn: Conn, permit_id: int, include_internal: bool = True) -> dict:
-    row = conn.execute(
-        sql.SQL("SELECT {} FROM permits WHERE id = %s").format(sql.SQL(_PERMIT_COLS)),
-        (permit_id,),
-    ).fetchone()
-    if not row:
-        raise HTTPException(status_code=404, detail="Permit not found")
-    return hydrate_permits(conn, [row], include_internal=include_internal)[0]
+    """The full record. To check access, or for the permit's own fields, ``access.basic_permit`` is enough."""
+    return hydrate_permits(conn, [permit_row(conn, permit_id)], include_internal=include_internal)[0]
 
 
-def check_permit_access(permit: dict | Row, user: dict, refusal: str = "Access denied") -> None:
-    """Refuse, in these words, everybody but the applicant and the staff who handle permits."""
-    if permit["applicant_user_id"] != user["id"] and not has_permission(user, "permits.manage"):
-        raise HTTPException(status_code=403, detail=refusal)
+def summarize_permits(conn: Conn, rows: list[Row], include_internal: bool = True) -> list[dict]:
+    """What a list shows of these permits: see ``PermitSummaryOut``."""
+    ids = [r["id"] for r in rows]
+    documents = related.documents_by_permit(conn, ids)
+    steps = related.workflow_steps_by_permit(conn, ids, include_internal)
+    fees = related.fees_by_permit(conn, ids, include_internal)
+    types = related.type_settings_by_id(conn, list({r["permit_type_id"] for r in rows if r["permit_type_id"] is not None}))
+    wanted = related.checklists_by_use(conn, sorted({r["permit_use_id"] for r in rows if r["permit_use_id"]}))
+    insured = contractors_with_insurance(conn, sorted({r["contractor_id"] for r in rows if r["contractor_id"]}))
+    renewal_revoked = related.revoked_renewals(conn, ids)
+    today, zone = city_today(conn), city_timezone(conn)
+    out = []
+    for r in rows:
+        fields = _permit_fields(r, include_internal, types.get(r["permit_type_id"], {}), today, zone)
+        checklist = _document_checklist(r, documents.get(r["id"], []), wanted.get(r["permit_use_id"], []), insured)
+        out.append({
+            **{name: fields[name] for name in _SUMMARY_FIELDS},
+            "renewal_revoked": r["id"] in renewal_revoked,
+            "missing_documents": _missing(checklist),
+            "workflow_steps": steps.get(r["id"], []),
+            "fee_summary": _fee_summary(r, fees.get(r["id"], [])),
+        })
+    return out

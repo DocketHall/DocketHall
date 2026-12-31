@@ -123,7 +123,7 @@ def test_a_use_of_another_type_is_refused(admin_client, applicant_client):
 @pytest.mark.parametrize("draft", [False, True])
 def test_a_permit_that_comes_with_a_purchase_is_refused(admin_client, applicant_client, monkeypatch, draft):
     chosen = choice(admin_client)
-    monkeypatch.setattr("app.modules.permits.sold_permits.permit_types_sold_by_modules", lambda conn: {chosen["permit_type_id"]})
+    monkeypatch.setattr("app.modules.permits.status.sold_permits.permit_types_sold_by_modules", lambda conn: {chosen["permit_type_id"]})
     refused(applicant_client, application(chosen, save_as_draft=draft), 409,
             "This permit comes with a reservation. Reserve under Reservations & Rentals to get it.")
 
@@ -169,7 +169,7 @@ def test_applicants_cannot_name_another_persons_permit(admin_client, applicant_c
 
 
 def test_finished_permits_do_not_count_towards_the_limit_but_drafts_do(admin_client, applicant_client, monkeypatch):
-    monkeypatch.setattr("app.modules.permits.applications._MAX_ACTIVE_PERMITS_PER_USER", 2)
+    monkeypatch.setattr("app.modules.permits.applications.applying._MAX_ACTIVE_PERMITS_PER_USER", 2)
     chosen = choice(admin_client)
     old, _ = (ok(applicant_client.post(URL, json=application(chosen, save_as_draft=draft)), 201) for draft in (False, True))
     for status in ("closed", "withdrawn", "expired", "denied", "revoked", "cancelled"):
@@ -180,7 +180,7 @@ def test_finished_permits_do_not_count_towards_the_limit_but_drafts_do(admin_cli
 
 def test_the_limit_on_drafts_is_named_first(admin_client, applicant_client, monkeypatch):
     for name in ("_MAX_DRAFTS_PER_USER", "_MAX_ACTIVE_PERMITS_PER_USER"):
-        monkeypatch.setattr(f"app.modules.permits.applications.{name}", 0)
+        monkeypatch.setattr(f"app.modules.permits.applications.applying.{name}", 0)
     chosen = {"permit_type_id": 999999, "permit_use_id": 999999}
     refused(applicant_client, application(chosen, save_as_draft=True), 429, "Maximum number of draft permits reached (0)")
     refused(applicant_client, application(chosen), 429, "Maximum number of active permits reached (0)")
@@ -424,7 +424,7 @@ def test_a_retired_type_or_use_leaves_the_catalog(admin_client):
 
 def test_the_catalog_marks_only_the_types_that_come_with_a_purchase(admin_client, monkeypatch):
     sold, other = (choice(admin_client)["permit_type_id"] for _ in range(2))
-    monkeypatch.setattr("app.modules.permits.loading.permit_types_sold_by_modules", lambda conn: {sold})
+    monkeypatch.setattr("app.modules.permits.catalog.reading.permit_types_sold_by_modules", lambda conn: {sold})
     marked = {t["id"]: t["comes_with_purchase"] for t in ok(admin_client.get(f"{URL}/admin/catalog"))["types"]}
     assert (marked[sold], marked[other]) == (True, False)
 
@@ -479,7 +479,7 @@ def test_only_unfinished_earlier_permits_hold_a_permit_back(admin_client, applic
 ])
 def test_a_counter_permit_goes_only_to_the_verified_resident_it_names(admin_client, permit_change, account, given):
     from app.db import pool
-    from app.modules.permits.whose_permit import link_counter_applications
+    from app.modules.permits.applications.whose_permit import link_counter_applications
 
     body = application(choice(admin_client), applicant_email="resident@example.com")
     permit = ok(admin_client.post(URL, json=body), 201)

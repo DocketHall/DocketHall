@@ -50,8 +50,8 @@ def test_only_whole_dates_within_text_are_rewritten():
 def test_no_screen_paper_or_email_formats_a_date_for_itself():
     """Dates go through ``dates.py``. Listed: files for other programs, forms a state prescribes, and reading typed dates."""
     allowed = {
-        "values/dates.py", "modules/calendar/files.py", "modules/calendar/public_month.py", "modules/permits/doli_ledger.py",
-        "modules/permits/operational_report.py", "modules/permits/report_common.py", "modules/spots/periods.py",
+        "values/dates.py", "modules/calendar/files.py", "modules/calendar/public_month.py", "modules/permits/reports/doli_ledger.py",
+        "modules/permits/reports/operational.py", "modules/permits/reports/common.py", "modules/spots/periods.py",
         "modules/codification/parser/ocr_and_clean.py", "modules/agendas/agenda_pdf/chart_numbers.py",
         "modules/agendas/minutes.py", "modules/communications/forms/definitions.py",
         "modules/communications/pages/content.py", "backup/archive.py", "backup/offsite.py",

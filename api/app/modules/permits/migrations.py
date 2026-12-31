@@ -23,8 +23,8 @@ from ...values.money import read_cents
 from ...db.rows import Conn
 from ...schema_changes.text_to_cents import OldAmount, TextToCents, one_amount
 from ...schema_changes.text_to_dates import TextToDates
-from .fees import read_listed_fee
-from .property_links import link_permits_to_parcels
+from .fees.totals import read_listed_fee
+from .parcels.property_links import link_permits_to_parcels
 
 _FIRST_NUMBER_RE = re.compile(r"\d+(?:\.\d{1,2})?|\.\d{1,2}")
 

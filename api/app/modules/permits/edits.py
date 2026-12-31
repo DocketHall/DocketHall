@@ -30,9 +30,10 @@ from ...values.money import format_cents, read_cents, require_plain_amount
 from ...values.phone_numbers import validate_optional_phone
 from ...messages.told import was_told
 from .activity import log_activity
-from .application_queries import forget_parcel_check
-from .decision_deadline import check_dates
-from .loading import clean_planning_data, get_permit_or_404
+from .applications.queries import forget_parcel_check
+from .catalog.decision_deadline import check_dates
+from .loading import get_permit_or_404
+from .review.planning_data import clean_planning_data
 from .notices import (
     build_payment_context,
     notify_permit_staff,
@@ -40,22 +41,22 @@ from .notices import (
     escrow_notice,
     payment_request_text,
 )
-from .fee_questions import ask_before_waiving_all
-from .fee_ledger import save_fee_entry
-from .fees import override_assessed_fee, set_status_without_ledger
-from .credit_notices import tell_applicant_of_credit
-from .property_links import link_moved_permit
-from .value_fees import recharge_after_value_change
-from .contractors import next_contractor_link
-from .reviewers import require_reviewers
-from .review_steps import change_step, sync_assigned_to_from_workflow
+from .fees.questions import ask_before_waiving_all
+from .fees.ledger import save_fee_entry
+from .fees.totals import override_assessed_fee, set_status_without_ledger
+from .fees.credit_notices import tell_applicant_of_credit
+from .parcels.property_links import link_moved_permit
+from .fees.value_fees import recharge_after_value_change
+from .contractors.licenses import next_contractor_link
+from .review.reviewers import require_reviewers
+from .review.review_steps import change_step, sync_assigned_to_from_workflow
 from .schema import PAYMENT_STATUSES, PERMIT_STATUSES
-from .status_changes import apply_permit_status_change, notify_permit_status_change
-from .custom_fields import clean_custom_data
+from .status.changes import apply_permit_status_change, notify_permit_status_change
+from .catalog.custom_fields import clean_custom_data
 from .models import FeeEntryIn, PermitDraftPatchIn, PermitPatchIn, WorkflowStepPatch, validate_estimate
-from .whose_permit import link_counter_applications, resolve_applicant_email
-from .workflow import clear_answered_request, maybe_trigger_as_built_pending
-from .surveys import file_permit_surveys, surveys_of_property
+from .applications.whose_permit import link_counter_applications, resolve_applicant_email
+from .review.workflow import clear_answered_request, maybe_trigger_as_built_pending
+from .parcels.surveys import file_permit_surveys, surveys_of_property
 from ...db.rows import Conn
 from ...saving.two_editors import ask_about
 from ...text.words import in_sentence

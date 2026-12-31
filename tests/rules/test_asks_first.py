@@ -46,7 +46,7 @@ _SCREEN_ASKS = {
     "modules/gallery/routes.py:delete_album": "modules/gallery/AlbumList.tsx",
     "modules/gallery/routes.py:delete_photo": "modules/gallery/usePhotoActions.ts",
     "accounts/my_account.py:delete_my_address": "core/myAccount/AddressesCard.tsx",
-    "pdf_accessibility/review_routes.py:remove_human_review": "admin/pdfAccessibility/useAuditActions.ts",
+    "pdf_accessibility/review_routes.py:remove_human_review": "admin/pdfAccessibility/AuditRow.tsx",
     "accounts/residency_routes.py:withdraw_request": "core/myAccount/AddressesCard.tsx",
     "subscriptions/__init__.py:delete_subscriber": "admin/integrations/useSubscribers.ts",
     "accounts/users.py:delete_user": "admin/users/UserActions.tsx",
@@ -88,8 +88,8 @@ _PUBLIC_FLAGS = {"is_public", "is_published", "is_confidential"}
 
 # Forgives or moves money by a change of status, which neither its name nor its address says.
 _MONEY = {
-    "modules/permits/fee_routes.py:add_fee_entry",
-    "modules/permits/fee_routes.py:update_fee_entry",
+    "modules/permits/fees/routes.py:add_fee_entry",
+    "modules/permits/fees/routes.py:update_fee_entry",
     "modules/reservations/program_routes.py:update_program_registration",
     "modules/reservations/routes.py:update_reservation",
     "payments/bills.py:record_partial_or_full_payment",

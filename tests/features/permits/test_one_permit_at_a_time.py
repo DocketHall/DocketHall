@@ -57,7 +57,7 @@ def test_staff_remove_a_file_only_through_its_own_permit(admin_client, applicant
 
 
 def test_each_permit_has_its_own_room_for_files(admin_client, applicant_client, monkeypatch):
-    monkeypatch.setattr("app.modules.permits.documents.MAX_DOCS_PER_PERMIT", 1)
+    monkeypatch.setattr("app.modules.permits.documents.documents.MAX_DOCS_PER_PERMIT", 1)
     full, empty = two_permits(admin_client, applicant_client)
     ok(attach(applicant_client, full), 201)
     ok(attach(applicant_client, empty), 201)
@@ -75,7 +75,7 @@ def test_an_as_built_drawing_moves_only_its_own_permit_to_review(admin_client, a
 def test_a_checklist_entry_must_be_listed_for_the_permits_own_use(admin_client):
     from fastapi import HTTPException
 
-    from app.modules.permits.documents import _checklist_name
+    from app.modules.permits.documents.documents import _checklist_name
 
     kind = ok(admin_client.post("/api/permits/admin/types", json={"name": f"Type {uid()}"}), 201)["id"]
     first, second = (
@@ -165,7 +165,7 @@ def test_only_a_closed_permit_has_a_closing_date(admin_client, applicant_client)
 
 
 def test_reviewers_are_named_on_a_step_in_progress(admin_client, applicant_client):
-    from app.modules.permits import application_queries as queries
+    from app.modules.permits.applications import queries
 
     permit = make_permit(admin_client, applicant_client)
     sql("DELETE FROM permit_workflow_steps")
@@ -176,7 +176,7 @@ def test_reviewers_are_named_on_a_step_in_progress(admin_client, applicant_clien
 
 
 def test_a_quoted_fee_does_not_replace_what_the_ledger_already_charges(admin_client, applicant_client):
-    from app.modules.permits import application_queries as queries
+    from app.modules.permits.applications import queries
 
     permit = make_permit(admin_client, applicant_client)
     call(queries.insert_unpaid_fee, permit["id"], "base_permit", "Fee", 10000, "admin")
@@ -241,7 +241,7 @@ def make_parcel(admin, parcel_id, address):
 
 
 def test_a_permit_finds_its_parcel_by_number_or_address_alone(admin_client):
-    from app.modules.permits.property_links import find_or_create_parcel_for_permit as find
+    from app.modules.permits.parcels.property_links import find_or_create_parcel_for_permit as find
 
     make_parcel(admin_client, "A-1", "1 First Rd")
     second = make_parcel(admin_client, "B-2", "2 Second Rd")
@@ -256,7 +256,7 @@ def test_a_permit_finds_its_parcel_by_number_or_address_alone(admin_client):
 
 
 def test_only_the_permits_own_survey_files_go_on_its_parcel(admin_client, applicant_client):
-    from app.modules.permits.surveys import file_permit_surveys
+    from app.modules.permits.parcels.surveys import file_permit_surveys
 
     surveyed, plain = two_permits(admin_client, applicant_client)
     sql("INSERT INTO permit_documents (permit_id, doc_category, filename, object_key) VALUES (%s, 'Survey', 'lot.pdf', 'none/lot')",
@@ -282,5 +282,5 @@ def test_compliance_programs_show_only_while_they_are_on(admin_client, monkeypat
         return ok(admin_client.get("/api/permits/parcels/profile", params={"parcel_id": "A-1"}))["compliance_programs"]
 
     assert len(programs()) == 1
-    monkeypatch.setattr("app.modules.permits.parcel_views.is_feature_enabled", lambda *_: False)
+    monkeypatch.setattr("app.modules.permits.parcels.views.is_feature_enabled", lambda *_: False)
     assert programs() == []

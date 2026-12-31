@@ -58,7 +58,7 @@ def test_an_error_inside_a_savepoint_leaves_the_rest_to_be_saved(api_client):
 
 def test_a_report_still_opens_when_the_cases_cannot_be_counted(api_client, monkeypatch):
     from app.db import pool
-    from app.modules.permits import operational_report
+    from app.modules.permits.reports import operational as operational_report
 
     def broken(conn, *_):
         conn.execute("SELECT 1 / 0")

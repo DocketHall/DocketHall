@@ -34,17 +34,17 @@ from ...db import pool
 from ...db.rows import Conn, require_row, returned_row
 from .activity import log_activity
 from . import queries
-from .contractor_changes import save_contractor
-from .contractors import contractor_update_summary, refuse_approving_expired_license
+from .contractors.changes import save_contractor
+from .contractors.licenses import contractor_update_summary, refuse_approving_expired_license
 from .models import (
     CONTRACTOR_STATUSES,
 )
-from .fees import read_listed_fee
+from .fees.totals import read_listed_fee
 from .licensing_staff import require_licensing_staff
-from .property_links import link_permits_to_parcels
-from .revocation import follow_contractor_status
+from .parcels.property_links import link_permits_to_parcels
+from .status.revocation import follow_contractor_status
 from .schema import PERMIT_KINDS, STORED_PAYMENT_STATUSES, STORED_PERMIT_STATUSES, REVOCATION_REASON_LIMIT, UNDECIDED_PERMIT_STATUSES
-from .workflow import seed_permit_workflow_steps
+from .review.workflow import seed_permit_workflow_steps
 from ...text.words import counted
 from .staff_answers import CsvImportOut
 

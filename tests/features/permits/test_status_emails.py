@@ -19,9 +19,9 @@
 import pytest
 
 from app.values.dates import in_words
-from app.modules.permits.inspections import _result_text
+from app.modules.permits.inspections.visits import _result_text
 from app.modules.permits.schema import INSPECTION_RESULTS, STORED_PERMIT_STATUSES
-from app.modules.permits.status_emails import status_news
+from app.modules.permits.status.emails import status_news
 from tests.support.days import day
 from tests.support.payments import make_permit, ok, sql
 from tests.support.permits import attach, catch_mail, permit_with_status

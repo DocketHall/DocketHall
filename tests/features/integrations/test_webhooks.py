@@ -19,7 +19,6 @@ from __future__ import annotations
 
 import hashlib
 import hmac
-import importlib.util
 import json
 import os
 import threading
@@ -34,15 +33,6 @@ from tests.support.waiting import wait_until
 REPO_ROOT = REPO
 
 APP_ROOT = REPO_ROOT / "api" / "app"
-
-def _load_rate_limit_module():
-    path = APP_ROOT / "limits/rate_limit.py"
-    spec = importlib.util.spec_from_file_location("app._rate_limit_r33", path)
-    mod = importlib.util.module_from_spec(spec)
-    assert spec and spec.loader
-    spec.loader.exec_module(mod)
-    return mod
-
 
 def test_outbound_webhooks_ssrf_blocked(admin_client):
     for bad_url in (
@@ -149,7 +139,8 @@ def test_outbound_webhooks_crud_signing_and_dispatch(admin_client, applicant_cli
 
 class WebhooksTests(unittest.TestCase):
     def test_webhook_rate_limit_rule_matches(self):
-        rl = _load_rate_limit_module()
+        from app.limits import rate_limit as rl
+
         match_create = rl.match_rate_limit_rule("POST", "/api/integrations/webhooks")
         self.assertIsNotNone(match_create)
         self.assertEqual(match_create[0], "/api/integrations/webhooks")

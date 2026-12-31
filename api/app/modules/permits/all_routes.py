@@ -16,29 +16,29 @@
 """Every permit route, in the order they are registered."""
 from fastapi import APIRouter
 
-from .application_routes import router as application_router
-from .catalog_routes import router as catalog_router
-from .certificates import router as certificates_router
-from .compliance import router as compliance_router
-from .contractor_routes import router as contractors_router
-from .documents import router as documents_router
-from .fee_receipt import router as fee_receipt_router
-from .fee_routes import router as fees_router
-from .file_check_routes import router as file_checks_router
-from .inspections import router as inspections_router
+from .applications.routes import router as application_router
+from .catalog.routes import router as catalog_router
+from .inspections.certificates import router as certificates_router
+from .compliance.programs import router as compliance_router
+from .contractors.routes import router as contractors_router
+from .documents.documents import router as documents_router
+from .fees.receipt import router as fee_receipt_router
+from .fees.routes import router as fees_router
+from .documents.file_check_routes import router as file_checks_router
+from .inspections.visits import router as inspections_router
 from .link_routes import candidates_router as link_candidates_router, router as links_router
 from .messages import router as messages_router
-from .operational_report import router as operational_report_router
-from .parcel_views import router as parcel_views_router
-from .parcels import router as parcels_router
-from .public_hearing import router as public_hearing_router
-from .reminder_routes import router as reminders_router
-from .renewals import permit_router as renew_router, router as renewals_router
-from .reports import router as reports_router
-from .revocation_routes import router as revocation_router
+from .reports.operational import router as operational_report_router
+from .parcels.views import router as parcel_views_router
+from .parcels.records import router as parcels_router
+from .review.public_hearing import router as public_hearing_router
+from .renewals.reminder_routes import router as reminders_router
+from .renewals.renewing import permit_router as renew_router, router as renewals_router
+from .reports.routes import router as reports_router
+from .status.revocation_routes import router as revocation_router
 from .routes import router as core_router
 from .spreadsheet_imports import router as imports_router
-from .workflow_routes import router as workflow_router
+from .review.workflow_routes import router as workflow_router
 
 router = APIRouter()
 # The order here is the order the permit routes are registered in.

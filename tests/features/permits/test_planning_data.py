@@ -49,7 +49,7 @@ class PlanningDataTests(unittest.TestCase):
             validate_jsonb_payload(too_many_keys)
 
     def test_clean_planning_data_caps_strings_and_abutting_owners(self) -> None:
-        from app.modules.permits.loading import clean_planning_data
+        from app.modules.permits.review.planning_data import clean_planning_data
         from fastapi import HTTPException
 
         raw = {
@@ -80,7 +80,7 @@ class PlanningDataTests(unittest.TestCase):
         from app.modules.communications.forms import FormSubmitIn
         from app.integrations.notification_routing import ModuleNotificationsIn
         from app.modules.permits.models import InspectionIn, PermitCreateIn, PermitTypeIn
-        from app.modules.permits.workflow_routes import PermitWatchersIn
+        from app.modules.permits.review.workflow_routes import PermitWatchersIn
         from app.registry.module_switches import ModuleToggleIn
 
         with self.assertRaises(ValidationError):
@@ -113,9 +113,9 @@ class PlanningDataTests(unittest.TestCase):
         from app.modules.complaints.models import ComplaintCreateIn
         from app.modules.communications.directory import LocationIn
         from app.payments.late_fees import LateFeeIn
-        from app.modules.permits.fee_changes import FeeCalculateIn
+        from app.modules.permits.fees.changes import FeeCalculateIn
         from app.modules.permits.models import FeeEntryIn, ParcelIn
-        from app.modules.permits.doli_ledger import LedgerConfigIn
+        from app.modules.permits.reports.doli_ledger import LedgerConfigIn
         from app.modules.utilities.rates import UtilitySettingsIn
 
         for bad in (float("nan"), float("inf"), float("-inf")):
@@ -142,7 +142,7 @@ class PlanningDataTests(unittest.TestCase):
 @pytest.mark.parametrize(("status", "urgency"), [("issued", "completed"), ("denied", "completed"), ("closed", "completed"), ("revoked", "completed"),
                                                ("withdrawn", "completed"), ("expired", "completed"), ("cancelled", "completed"), ("submitted", "ok")])
 def test_the_decision_clock_stops_once_a_permit_is_decided(status, urgency):
-    from app.modules.permits.decision_deadline import DecisionDays, compute_statutory_clock
+    from app.modules.permits.catalog.decision_deadline import DecisionDays, compute_statutory_clock
 
     clock = compute_statutory_clock({"complete_date": "2026-03-02"}, status, date(2026, 3, 3), DecisionDays(60, 120))
     assert clock["urgency"] == urgency
@@ -152,7 +152,7 @@ def test_the_decision_clock_stops_once_a_permit_is_decided(status, urgency):
     (date(2026, 4, 16), "ok"), (date(2026, 4, 17), "warning"), (date(2026, 5, 1), "warning"), (date(2026, 5, 2), "overdue"),
 ])
 def test_the_decision_clock_warns_for_the_last_two_weeks(today, urgency):
-    from app.modules.permits.decision_deadline import DecisionDays, compute_statutory_clock
+    from app.modules.permits.catalog.decision_deadline import DecisionDays, compute_statutory_clock
 
     # Sixty days after March 2 is May 1.
     assert compute_statutory_clock({"complete_date": "2026-03-02"}, "submitted", today, DecisionDays(60, 120))["urgency"] == urgency
@@ -160,6 +160,6 @@ def test_the_decision_clock_warns_for_the_last_two_weeks(today, urgency):
 
 @pytest.mark.parametrize("given", [{}, {"abutting_owners": None}, {"abutting_owners": "Pat Lee"}])
 def test_planning_data_without_a_list_of_neighbors_has_an_empty_one(given):
-    from app.modules.permits.loading import clean_planning_data
+    from app.modules.permits.review.planning_data import clean_planning_data
 
     assert clean_planning_data(given)["abutting_owners"] == []

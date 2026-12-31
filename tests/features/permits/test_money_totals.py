@@ -225,7 +225,7 @@ NOTHING = dict.fromkeys(("payments_cents", "escrow_deposited_cents", "balance_du
     ({"fee_amount_cents": None}, {}, "No fee recorded"),
 ])
 def test_how_a_permit_is_said_to_be_paid(permit, summary, text):
-    from app.modules.permits.fees import payment_text
+    from app.modules.permits.fees.totals import payment_text
 
     assert payment_text({"status": "approved", "payment_status": "unpaid", "fee_amount_cents": 100, **permit}, {**NOTHING, **summary}) == text
 
@@ -242,7 +242,7 @@ def test_the_applicant_reads_the_same_as_the_paper(admin_client, applicant_clien
     (5000, "issued", 5000, True), (None, "issued", 0, True), (6000, "issued", 6000, False), (6000, "revoked", 6000, False)])
 def test_the_state_report_reads_a_quoted_fee_as_the_ledger_does(quoted, status, fee, paid):
     """The city's fee and the paid mark beside it were worked out from two totals."""
-    from app.modules.permits.doli_ledger import DEFAULT_LEDGER_CONFIG, _ledger_row
+    from app.modules.permits.reports.doli_ledger import DEFAULT_LEDGER_CONFIG, _ledger_row
     from datetime import UTC
 
     row = {"permit_number": "P-1", "permit_type_name": "Deck", "applicant_name": "Pat", "contractor_name": "", "contractor_license": "",

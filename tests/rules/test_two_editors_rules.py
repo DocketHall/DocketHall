@@ -31,25 +31,28 @@ _CALL = re.compile(r"\b(?:api|publicRequest|jsonReq)(?:<[^(]*>)?\(")
 
 # Saves with a body that is built elsewhere, and nothing in it is a text that somebody could lose.
 _NO_TEXT = {
-    "admin/backup/useBackupPolicy.ts": "connection settings",
-    "admin/integrations/useEmailSettings.ts": "connection settings",
-    "admin/integrations/useGeminiSettings.ts": "connection settings",
-    "admin/integrations/useGoogleSettings.ts": "connection settings",
-    "admin/integrations/useO365Settings.ts": "connection settings",
-    "admin/integrations/useStripeSettings.ts": "connection settings",
-    "admin/pdfAccessibility/useAuditActions.ts": "a status, with a reason that is typed anew each time",
+    "admin/backup/RetentionTab.tsx": "numbers",
+    "admin/backup/useOffsiteForm.ts": "connection settings",
+    "admin/integrations/EmailTab.tsx": "connection settings",
+    "admin/integrations/GeminiTab.tsx": "connection settings",
+    "admin/integrations/GoogleTab.tsx": "connection settings",
+    "admin/integrations/O365Tab.tsx": "connection settings",
+    "admin/integrations/StripePaymentsCard.tsx": "connection settings",
+    "admin/integrations/PrintMailCard.tsx": "connection settings",
+    "admin/pdfAccessibility/triage.ts": "a status, with a reason that is typed anew each time",
     "admin/residents/RulesTab.tsx": "numbers and switches",
-    "admin/users/useGrants.ts": "permissions",
+    "admin/users/GrantsDialog.tsx": "permissions",
     "core/ModuleNotificationsCard.tsx": "who is emailed about what",
     "core/myAccount/AddressForm.tsx": "a person's own address",
-    "core/myAccount/useAccountActions.ts": "a person's own name and address",
+    "core/myAccount/ProfileCard.tsx": "a person's own name and address",
     "modules/agendas/live/useBroadcast.ts": "what the hall screen shows now",
     "modules/calendar/programs/useProgramRoster.ts": "one status menu",
     "modules/calendar/useReservationActions.ts": "one status",
     "modules/permits/PermitNextStep.tsx": "one status",
     "modules/permits/tabs/MarkPaidForm.tsx": "a payment that is new each time",
     "modules/permits/RequestChangesForm.tsx": "a new message, which always takes the place of the last one",
-    "modules/permits/reports/usePermitReports.ts": "columns of a report",
+    "modules/permits/reports/InspectorFeeReport.tsx": "a rate and the names of columns",
+    "modules/permits/workspace/WatchersPanel.tsx": "who watches the permit",
     "modules/spots/SpotMapsPanel.tsx": "menus, and places on a map",
 }
 
@@ -122,7 +125,7 @@ def test_the_server_compares_every_amount_and_date_before_it_is_replaced():
         and not reaches(route, "saving/two_editors.py:ask_before_overwriting") and not reaches(route, "saving/two_editors.py:ask_about")
     }
     assert unasked == {
-        "modules/permits/doli_reports.py:update_doli_report_config",  # shares and columns of a report
+        "modules/permits/reports/doli.py:update_doli_report_config",  # shares and columns of a report
         "pdf_accessibility/review_routes.py:upsert_pdf_triage",  # the date and the reason are given anew with each decision
     }, "save with update_row(), or call ask_before_overwriting() first"
 

@@ -73,10 +73,10 @@ def test_a_payment_page_is_opened_only_with_an_amount_in_cents():
 def test_only_catalog_price_reads_what_an_application_costs():
     """An application, a renewal and a renewal bill are all priced by value_fees.catalog_price."""
     readers = [
-        path.name for path in sorted((REPO / "api" / "app" / "modules" / "permits").glob("*.py"))
+        path.name for path in sorted((REPO / "api" / "app" / "modules" / "permits").rglob("*.py"))
         if re.search(r"""_row\["(base_fee_cents|upfront_fee_cents|pricing_mode)"\]""", path.read_text(encoding="utf-8"))
     ]
-    assert readers == ["applications.py", "value_fees.py"]  # applications.py asks for a value when the type is priced by it
+    assert readers == ["applying.py", "value_fees.py"]  # applying.py asks for a value when the type is priced by it
 
 
 def test_dollars_are_written_in_one_place():

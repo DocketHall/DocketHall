@@ -84,7 +84,7 @@ def test_changes_are_off_in_the_demo(applicant_client, contractor, monkeypatch, 
 
 
 def test_uploads_are_limited(applicant_client, contractor, monkeypatch):
-    from app.modules.permits import contractor_self_routes
+    from app.modules.permits.contractors import self_routes as contractor_self_routes
 
     assert 0 < contractor_self_routes.MAX_SELF_CONTRACTOR_DOCS <= 50
     monkeypatch.setattr(contractor_self_routes, "MAX_SELF_CONTRACTOR_DOCS", 1)

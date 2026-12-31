@@ -249,7 +249,7 @@ class ContractorsTests(unittest.TestCase):
             ContractorPatch(email="bad@example..com")
 
     def test_check_contractor_compliance_strips_pii_when_include_private_false(self):
-        from app.modules.permits.contractors import check_contractor_compliance
+        from app.modules.permits.contractors.licenses import check_contractor_compliance
 
         future = date.today() + timedelta(days=90)
         sample_row = row(
@@ -288,7 +288,7 @@ class ContractorsTests(unittest.TestCase):
 
 def test_staff_can_revoke_a_contractor_and_restore_it(admin_client, monkeypatch):
     from app.limits import rate_limit
-    from app.modules.permits import reminder_routes
+    from app.modules.permits.renewals import reminder_routes
 
     monkeypatch.setattr(rate_limit, "is_rate_limiting_enabled", lambda: False)
     monkeypatch.setattr(reminder_routes, "send_direct_email", lambda *args, **kwargs: 1)
@@ -316,7 +316,7 @@ def test_staff_can_revoke_a_contractor_and_restore_it(admin_client, monkeypatch)
 def test_refuse_expired_insurance_rejects_expired_contractor(admin_client):
     from fastapi import HTTPException
     from app.db import pool
-    from app.modules.permits.contractors import refuse_expired_insurance
+    from app.modules.permits.contractors.licenses import refuse_expired_insurance
 
     expired = admin_client.post(
         "/api/permits/contractors",

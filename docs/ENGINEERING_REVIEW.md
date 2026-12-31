@@ -53,9 +53,9 @@ A box is ticked only when the change is in the code and its checks have passed. 
 
 - [ ] No SQL in route functions.
 - [ ] Rules raise errors of their own, and one place turns them into HTTP answers.
-- [ ] Permits: a summary for lists, a check for access and the full record, instead of the full record for everything.
-- [ ] Permits: one function changes a status, with a table of which changes are allowed.
-- [ ] Permits: packages for its parts instead of 91 files in one folder.
+- [x] Permits: a summary for lists, a check for access and the full record, instead of the full record for everything.
+- [x] Permits: one function changes a status, with a table of which changes are allowed.
+- [x] Permits: packages for its parts instead of 91 files in one folder.
 - [x] Fold Licensing into Permits.
 - [x] Remove module fields that nothing uses. *None are left on this base: every field is set or read.*
 - [x] Group the 120 files at the top of `api/app/` into packages.

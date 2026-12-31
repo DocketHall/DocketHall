@@ -24,7 +24,7 @@ from pydantic import BaseModel, Field, field_validator
 from ...values.bounded_types import PHONE_LENGTH, Email, Phone, RequiredText, TypedCents, validate_jsonb_payload
 from ...values.money import read_cents, require_one_amount
 from ...payments.bill_fields import PaymentMethodIfAny
-from .decision_deadline import MOST_DAYS
+from .catalog.decision_deadline import MOST_DAYS
 from .values import ApproverRole, ExpirationRule, PermitKind, PricingMode
 from .values import ComplianceResult, ComplianceStatus, ContractorStatus, FeeItemStatus
 

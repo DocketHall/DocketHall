@@ -101,7 +101,7 @@ def test_finishing_a_step_starts_only_the_next_one_of_that_permit(admin_client, 
 
 def test_a_permit_is_with_everyone_who_has_a_step_in_progress(admin_client, applicant_client):
     from app.db import pool
-    from app.modules.permits.review_steps import sync_assigned_to_from_workflow
+    from app.modules.permits.review.review_steps import sync_assigned_to_from_workflow
 
     permit, other = (make_permit(admin_client, applicant_client) for _ in range(2))
     sql("DELETE FROM permit_workflow_steps WHERE permit_id = %s", permit["id"])
@@ -144,7 +144,7 @@ def test_a_step_is_changed_only_on_its_own_permit_and_the_log_says_what_changed(
 
 def test_a_type_without_usable_steps_gets_the_default_step(api_app):
     from app.modules.permits.schema import DEFAULT_WORKFLOW_TEMPLATE
-    from app.modules.permits.workflow import effective_workflow_template
+    from app.modules.permits.review.workflow import effective_workflow_template
 
     unusable = ["Look", None, {"step_name": " "}, {"department": "Zoning"}]
     assert effective_workflow_template(unusable) == DEFAULT_WORKFLOW_TEMPLATE

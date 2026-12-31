@@ -30,7 +30,7 @@ REASONS = json.loads((REPO / "tests/fixtures/visit_reasons.json").read_text(enco
 @pytest.mark.parametrize("case", REASONS)
 def test_a_visit_that_did_not_pass_says_why(case):
     """`web/src/modules/permits/tabs/visitReason.ts` is tested on the same cases."""
-    from app.modules.permits.visit_rules import require_reason
+    from app.modules.permits.inspections.visit_rules import require_reason
 
     refused = False
     try:

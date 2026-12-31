@@ -350,7 +350,7 @@ def test_the_warning_days_are_a_setting_and_are_not_held_to_a_target(admin_clien
 
 def test_the_report_counts_the_days_of_each_type(admin_client, applicant_client):
     from app.db import pool
-    from app.modules.permits.operational_report import build_operational_report
+    from app.modules.permits.reports.operational import build_operational_report
 
 
     def counts():

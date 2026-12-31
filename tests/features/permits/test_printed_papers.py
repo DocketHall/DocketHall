@@ -18,7 +18,7 @@
 
 import pytest
 
-from app.modules.permits.printed import last_inspection_text
+from app.modules.permits.documents.printed import last_inspection_text
 from tests.support.payments import make_permit, ok, sql, uid
 from tests.support.permits import pdf_text, permit_with_status
 from tests.support.questions import agree
@@ -268,7 +268,7 @@ def test_the_printed_permit_says_when_it_expires(admin_client, applicant_client,
 
 
 def test_anyone_with_the_printed_code_sees_only_number_address_and_status(admin_client, applicant_client, anon_client, monkeypatch):
-    from app.modules.permits import permit_pdf
+    from app.modules.permits.documents import permit_pdf
 
     monkeypatch.setattr(permit_pdf, "resolve_tenant_base_url", lambda: "https://oakridge.example.com")
     permit = permit_with_status(admin_client, applicant_client, "issued")
@@ -282,7 +282,7 @@ def test_anyone_with_the_printed_code_sees_only_number_address_and_status(admin_
 
 
 def test_each_permit_prints_its_own_code_and_none_without_a_site_address(admin_client, applicant_client, monkeypatch):
-    from app.modules.permits import permit_pdf
+    from app.modules.permits.documents import permit_pdf
 
     permits = [permit_with_status(admin_client, applicant_client, "issued") for _ in range(2)]
     codes = [sql("SELECT verify_code FROM permits WHERE id = %s", permit["id"])[0] for permit in permits]
@@ -381,7 +381,7 @@ def test_what_an_applicant_wrote_is_not_printed_as_an_inspectors_words(admin_cli
 
 def test_an_owner_name_typed_by_an_applicant_does_not_become_a_property_record(admin_client, applicant_client):
     from app.db import pool
-    from app.modules.permits.property_links import find_or_create_parcel_for_permit
+    from app.modules.permits.parcels.property_links import find_or_create_parcel_for_permit
 
     permit = make_permit(admin_client, applicant_client, owner_name="Pat Pretender")
     with pool.connection() as conn:

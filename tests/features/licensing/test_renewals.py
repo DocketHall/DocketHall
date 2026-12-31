@@ -57,7 +57,7 @@ def test_bulk_mail_cannot_be_sent_twice_in_a_row(admin_client, monkeypatch, path
 
 class RenewalsTests(unittest.TestCase):
     def test_renewals_generate_validates_positive_fees_and_fees(self):
-        from app.modules.permits.renewals import RenewalsGenerateIn
+        from app.modules.permits.renewals.renewing import RenewalsGenerateIn
 
         ok = RenewalsGenerateIn(
             default_license_fee="100.00",
@@ -73,10 +73,10 @@ class RenewalsTests(unittest.TestCase):
                 RenewalsGenerateIn(default_license_fee=bad)
 
     def test_bulk_reminders_require_not_demo_mode(self):
-        from app.modules.permits.reminder_routes import send_compliance_program_reminders, send_contractor_renewal_reminders
+        from app.modules.permits.renewals.reminder_routes import send_compliance_program_reminders, send_contractor_renewal_reminders
 
         for fn in (send_contractor_renewal_reminders, send_compliance_program_reminders):
-            with patch("app.modules.permits.reminder_routes.require_not_demo_mode", side_effect=HTTPException(status_code=403, detail="demo")):
+            with patch("app.modules.permits.renewals.reminder_routes.require_not_demo_mode", side_effect=HTTPException(status_code=403, detail="demo")):
                 with self.assertRaises(HTTPException) as ctx:
                     fn({"username": "admin", "role": "admin"})
                 self.assertEqual(ctx.exception.status_code, 403)
