@@ -215,8 +215,6 @@ INLINE_AUTH_ROUTES: set[tuple[str, str]] = {
     ("GET", "/api/modules"),
     ("GET", "/api/docs"),
     ("GET", "/api/notifications/pending"),
-    ("POST", "/api/notifications/resolve"),
-    ("POST", "/api/notifications/resolve-all"),
     ("GET", "/api/agendas/public/{agenda_id}/documents/{doc_id}/file"),
     ("GET", "/api/codification/sections/{section_id}/pdf"),
     ("GET", "/api/codification/images/{section_id}/{filename}"),
