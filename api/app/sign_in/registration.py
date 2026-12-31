@@ -25,7 +25,7 @@ from .. import audit, mail, rate_limit, tenancy
 from ..auth import session_queries
 from ..auth.config import require_not_demo_mode, session_token_hash
 from ..auth.passwords import hash_password, validate_password_strength
-from ..auth.sessions import issue_email_verification_token, require_authenticated
+from ..auth.sessions import issue_email_verification_token, require_session_authenticated
 from ..db import pool
 from ..email_addresses import checked_email
 from ..registry import get_all_registered_modules
@@ -148,7 +148,7 @@ def register(body: RegisterIn, response: Response, request: Request = None):  # 
 
 
 @router.post("/email-verification/confirm")
-def confirm_email_verification(body: EmailVerificationConfirmIn, user: dict = Depends(require_authenticated)):
+def confirm_email_verification(body: EmailVerificationConfirmIn, user: dict = Depends(require_session_authenticated)):
     """Redeem a one-time email verification token for the signed-in user's own account.
 
     Opening the link is not enough: whoever controls the mailbox must also hold the account, or a

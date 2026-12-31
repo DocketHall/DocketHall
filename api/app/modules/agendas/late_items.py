@@ -18,6 +18,8 @@
 It needs a reason, which the log keeps, and subscribers are told. Its own files can be added until the day of the
 meeting is over. Everything else on a published agenda stays as ``finality`` says.
 """
+from typing import NamedTuple
+
 from fastapi import APIRouter, Depends, HTTPException
 
 from ...announcements import who_is_emailed
@@ -44,8 +46,14 @@ def _require_meeting_ahead(conn: Conn, agenda: Row) -> None:
         raise HTTPException(status_code=409, detail="This meeting is over, so nothing can be added to its agenda.")
 
 
-def require_item_takes_files(conn: Conn, agenda_id: int, item_id: int) -> bool:
-    """Refuse a file for a published agenda, unless its item was added late. Answers whether the file is public at once.
+class GoesOut(NamedTuple):
+    """When residents can read a file that is added to an agenda now: at once, by itself later, or neither."""
+    public: bool
+    scheduled: bool
+
+
+def require_item_takes_files(conn: Conn, agenda_id: int, item_id: int) -> GoesOut:
+    """Refuse a change of files on a published agenda, unless their item was added late.
 
     Locks the agenda.
     """
@@ -53,15 +61,25 @@ def require_item_takes_files(conn: Conn, agenda_id: int, item_id: int) -> bool:
     if not agenda:
         raise HTTPException(status_code=404, detail="Agenda not found")
     if not is_final(conn, agenda):
-        return False
+        return GoesOut(public=False, scheduled=agenda["scheduled_publish_at"] is not None)
     if not queries.is_late_item(conn, agenda_id, item_id):
         raise HTTPException(status_code=400, detail="This agenda is published and cannot be changed. An administrator can reopen it.")
     _require_meeting_ahead(conn, agenda)
-    return True
+    return GoesOut(public=True, scheduled=False)
 
 
-def note_late_file(conn: Conn, agenda_id: int, title: str, user: dict) -> None:
+def note_late_file(conn: Conn, agenda_id: int, doc_id: int, title: str, user: dict) -> None:
     log_agenda_event(conn, agenda_id, "late_file_added", user["username"], title)
+    record_audit(
+        user["username"], "agenda.late_file_added", "agenda_documents", doc_id,
+        f"Added the file '{title}' to published agenda #{agenda_id}", conn=conn,
+    )
+    packet_queue.add(conn, agenda_id)
+
+
+def note_late_file_removed(conn: Conn, agenda_id: int, title: str, user: dict) -> None:
+    """For the agenda's own log. Whoever deletes a file writes the audit record."""
+    log_agenda_event(conn, agenda_id, "late_file_removed", user["username"], title)
     packet_queue.add(conn, agenda_id)
 
 

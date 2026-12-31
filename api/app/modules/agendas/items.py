@@ -49,6 +49,7 @@ from .models import (
     ReorderItemsIn,
 )
 from .schema import CopySource
+from .scheduled import require_ready_if_scheduled
 from ...words import counted
 
 router = APIRouter()
@@ -220,7 +221,8 @@ def move_item(
                 require_minutes_editable(conn, body.target_agenda_id, user)
                 src, new_docs = prepared[0]
                 next_pos = next_item_position(conn, body.target_agenda_id, "", src["title"])
-                insert_copied_item(conn, src, new_docs, body.target_agenda_id, next_pos)
+                copied_id = insert_copied_item(conn, src, new_docs, body.target_agenda_id, next_pos)
+                require_ready_if_scheduled(conn, body.target_agenda_id, user, [copied_id])
                 touch_agenda(conn, body.target_agenda_id)
                 log_agenda_event(conn, agenda_id, f'copied item "{item["title"]}" to {target["title"]}', user["username"])
                 log_agenda_event(conn, body.target_agenda_id, f'received copy of item "{item["title"]}"', user["username"])
@@ -256,6 +258,7 @@ def move_item(
             "UPDATE agenda_items SET agenda_id = %s, position = %s WHERE id = %s",
             (body.target_agenda_id, next_pos, item_id),
         )
+        require_ready_if_scheduled(conn, body.target_agenda_id, user, [item_id])
         renumber_items(conn, agenda_id)
         touch_agenda(conn, agenda_id)
         touch_agenda(conn, body.target_agenda_id)
@@ -323,9 +326,11 @@ def _copy_section(agenda_id: int, target_agenda_id: int, section_name: str, user
         with pool.connection() as conn, conn.transaction():
             require_agenda_not_finalized(conn, target_agenda_id, "Target agenda not found")
             require_minutes_editable(conn, target_agenda_id, user)
+            copied_ids = []
             for src, new_docs in prepared:
                 next_pos = next_item_position(conn, target_agenda_id, "", src["title"])
-                insert_copied_item(conn, src, new_docs, target_agenda_id, next_pos)
+                copied_ids.append(insert_copied_item(conn, src, new_docs, target_agenda_id, next_pos))
+            require_ready_if_scheduled(conn, target_agenda_id, user, copied_ids)
             touch_agenda(conn, target_agenda_id)
             log_agenda_event(
                 conn,
@@ -400,6 +405,7 @@ def move_section(
         if not rows:
             raise HTTPException(status_code=404, detail="Section not found on this agenda")
         cleared = _relocate_items(conn, rows, body.target_agenda_id)
+        require_ready_if_scheduled(conn, body.target_agenda_id, user, [r["id"] for r in rows])
         renumber_items(conn, agenda_id)
         touch_agenda(conn, agenda_id)
         touch_agenda(conn, body.target_agenda_id)

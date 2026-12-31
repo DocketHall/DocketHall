@@ -21,7 +21,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.support.accounts import make_user, sign_in, token_browser
+from tests.support.accounts import browser, make_user, sign_in, token_browser
 from tests.support.agendas import finalize, make_agenda
 from tests.support.complaints import attach, file_complaint
 from tests.support.outbox import mail_settings
@@ -29,12 +29,11 @@ from tests.support.payments import make_permit, ok, post_bill, sql, uid
 from tests.support.questions import agree
 from tests.support.website import limit_visitors, picture
 
-# What a token may use although no permission says so. It learns whose it is and what is waiting for them, and may start
-# what only the person can finish: signing in at Microsoft, and confirming an address with the secret of an emailed link.
+# What a token may use although no permission says so. It learns whose it is and what is waiting for the permissions it has,
+# and may start what only the person can finish: signing in at Microsoft.
 OPEN_TO_ANY_TOKEN = {
-    "GET /api/auth/o365/reauth", "POST /api/email-verification/confirm",
-    "GET /api/docs", "GET /api/me", "GET /api/modules", "GET /api/notifications/mail-status", "GET /api/notifications/pending",
-    "POST /api/notifications/resolve", "POST /api/notifications/resolve-all",
+    "GET /api/auth/o365/reauth", "GET /api/docs", "GET /api/me", "GET /api/modules", "GET /api/notifications/mail-status",
+    "GET /api/notifications/pending",
 }
 
 
@@ -185,3 +184,107 @@ def test_a_token_does_not_vouch_for_its_owners_address(token, monkeypatch):
 
     assert status_of_request(client, 30) == "unconfirmed"
     assert status_of_request(sign_in(user["username"]), 31) == "pending"
+
+
+def waiting_for(client):
+    return {item["title"] for item in ok(client.get("/api/notifications/pending"))["items"]}
+
+
+def test_a_token_does_not_hear_of_its_owners_permits(token, admin_client, applicant_client):
+    user = make_user("non_admin_staff")
+    client = token_browser(user, "agendas.view")
+    permit = make_permit(admin_client, applicant_client)
+    sql("UPDATE permits SET applicant_user_id = %s, status = 'needs_info' WHERE id = %s", user["id"], permit["id"])
+    owners = waiting_for(sign_in(user["username"]))
+    assert owners and waiting_for(client) == set()
+    assert waiting_for(token_browser(user, "permits.submit")) == owners, "This one may track them"
+
+
+def test_a_token_does_not_clear_its_owners_list(token):
+    client, user = token
+    for path, body in (("resolve", {"item_key": "permit-1"}), ("resolve-all", {"item_keys": ["permit-1"]})):
+        assert client.post(f"/api/notifications/{path}", json=body).status_code == 403
+    assert sql("SELECT count(*) FROM user_notification_resolutions") == (0,)
+    ok(sign_in(user["username"]).post("/api/notifications/resolve", json={"item_key": "permit-1"}))
+
+
+def test_a_token_opens_a_file_of_its_owners_complaint_only_if_it_tracks_them(token):
+    client, user = token
+    owner = sign_in(user["username"])
+    mine = file_complaint(owner)
+    ok(attach(owner, mine))
+    url = f"/api/complaints/documents/{sql('SELECT id FROM complaint_documents WHERE complaint_id = %s', mine['id'])[0]}/download"
+    assert owner.get(url).status_code == 200
+    assert browser().get(url).status_code == 403
+    assert client.get(url).status_code == 403
+    assert token_browser(user, "complaints.submit").get(url).status_code == 200
+
+
+def test_reading_the_log_book_does_not_show_a_token_what_its_owner_filed(token):
+    from app.auth.sessions import in_person
+    from app.db import pool
+    from app.modules.complaints.listings import case_open_to, cases_open_to
+
+    _, user = token
+    mine = file_complaint(sign_in(user["username"]))
+    number = sql("SELECT complaint_number FROM complaints WHERE id = %s", mine["id"])[0]
+
+    def seen(*permissions, **how):
+        caller = {"id": user["id"], "username": user["username"], "permissions": list(permissions), **how}
+        assert (in_person(caller) is None) == bool(how)
+        with pool.connection() as conn:
+            return [r["id"] for r in cases_open_to(conn, caller, "", "", 10)], case_open_to(conn, caller, number) is not None
+
+    pat = {"auth_method": "pat"}
+    assert seen("complaints.log") == ([mine["id"]], True)
+    assert seen("complaints.log", **pat) == ([], False)
+    assert seen("complaints.log", "complaints.submit", **pat) == ([mine["id"]], True)
+    assert seen("complaints.manage", **pat) == ([mine["id"]], True)
+
+
+def test_a_token_sees_a_confidential_file_by_permission_and_not_because_its_owner_added_it(token):
+    _, user = token
+    case = file_complaint(sign_in(user["username"]))
+    sql("UPDATE complaints SET complainant_user_id = NULL WHERE id = %s", case["id"])
+    sql("INSERT INTO complaint_documents (complaint_id, title, filename, content_type, size_bytes, object_key, uploaded_by, is_confidential) "
+        "VALUES (%s, 'Photo', 'a.txt', 'text/plain', 1, 'none', %s, TRUE)", case["id"], user["username"])
+    seen = {scopes: len(ok(token_browser(user, *scopes).get(f"/api/complaints/{case['id']}"))["documents"])
+            for scopes in (("complaints.manage",), ("complaints.manage", "complaints.view_private"))}
+    assert list(seen.values()) == [0, 1]
+    assert len(ok(sign_in(user["username"]).get(f"/api/complaints/{case['id']}"))["documents"]) == 1
+
+
+def test_a_token_does_not_use_the_assistant_of_the_website(token):
+    client, user = token
+    assert client.get("/api/ai/status").status_code == 403
+    assert token_browser(user, "permits.manage").get("/api/ai/status").status_code == 403
+    assert sign_in(user["username"]).get("/api/ai/status").status_code == 200
+
+
+def test_a_token_does_not_claim_the_registration_with_its_owners_address(token):
+    _, user = token
+    registration = sql("INSERT INTO contractor_licenses (license_number, business_name, email) VALUES (%s, 'Reed Roofing', %s) RETURNING id",
+                       uid(), user["email"])[0]
+    linked = ("SELECT user_id FROM contractor_licenses WHERE id = %s", registration)
+    tracker = token_browser(user, "permits.submit")
+    assert ok(tracker.get("/api/permits/contractors/mine")) == {"contractor": None}
+    assert sql(*linked) == (None,)
+    assert ok(sign_in(user["username"]).get("/api/permits/contractors/mine"))["contractor"]["id"] == registration
+    assert ok(tracker.get("/api/permits/contractors/mine"))["contractor"]["id"] == registration, "Its owner linked it"
+
+
+def test_a_token_reads_the_staff_guides_only_for_a_job(token):
+    client, user = token
+
+    def audiences(reader):
+        return {guide["audience"] for guide in ok(reader.get("/api/docs"))}
+
+    assert "staff" in audiences(sign_in(user["username"]))
+    assert audiences(client) <= {"all", "public"}
+    assert "staff" in audiences(token_browser(user, "permits.manage"))
+    assert "admin" in audiences(token_browser(user, "settings.manage"))
+
+
+def test_a_token_does_not_confirm_an_address(token):
+    client, _ = token
+    assert client.post("/api/email-verification/confirm", json={"token": "x"}).status_code == 403

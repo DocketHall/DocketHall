@@ -37,7 +37,7 @@ from ...site_settings.contact import city_hall
 from ...subscriptions import notify_topic_subscribers
 from ...writes import NOW
 from . import packet_queue, queries
-from .finality import named_finalized
+from .finality import is_public, named_finalized
 from .helpers import (
     load_preferences, log_agenda_event, require_document_accessibility, require_image_descriptions,
     require_media_accessibility,
@@ -113,7 +113,7 @@ def finalize_agenda(
     prev = queries.lock_agenda(conn, agenda_id)
     if not prev:
         raise HTTPException(status_code=404, detail="Agenda not found")
-    if prev["finalized_at"] is not None or named_finalized(prev["status"]):
+    if is_public(prev):
         return loaded_agenda(conn, agenda_id), False
     note = ""
     pdf_overrides: list[tuple[int, str]] = []
@@ -125,6 +125,7 @@ def finalize_agenda(
         note = ask_to_publish(conn, prev)
     next_status = status or _finalized_category(conn)
     queries.update_agenda(conn, agenda_id, {"status": next_status, "finalized_at": NOW, "scheduled_publish_at": None})
+    queries.forget_late_items(conn, agenda_id)
     pdf_companions.record_publish_overrides(conn, user, "agenda_document", pdf_overrides)
     log_agenda_event(conn, agenda_id, f"moved to {next_status}", user["username"], note)
     packet_queue.add(conn, agenda_id)

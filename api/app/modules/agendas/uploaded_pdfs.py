@@ -36,6 +36,7 @@ from ...tenancy import tenant_object_key
 from .finality import is_final, minutes_locked
 from .helpers import get_staff_user, log_agenda_event
 from .schema import _SAFE_NAME_RE, extract_pdf_text
+from .scheduled import require_ready_if_scheduled
 from . import pdf_sizes
 
 router = APIRouter()
@@ -190,6 +191,8 @@ def _clear_standalone_agenda_pdf(
             ).format(sql.Identifier(key_col), sql.Identifier(name_col), sql.Identifier(text_col)),
             (agenda_id,),
         )
+        if kind == "packet" and old_key:  # The items' own files were not looked at while it was used instead of them.
+            require_ready_if_scheduled(conn, agenda_id, user)
         pdf_sizes.forget(conn, agenda_id, kind)
         originals = pdf_companions.forget_originals(conn, f"agenda_{kind}", [agenda_id])
         if old_key:

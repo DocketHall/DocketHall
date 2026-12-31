@@ -35,6 +35,7 @@ from .finality import require_agenda_not_finalized, require_minutes_editable
 from .helpers import load_agenda, load_preferences, next_item_position, get_staff_user
 from .member_names import with_public_names
 from .schema import _SAFE_NAME_RE
+from .scheduled import require_ready_if_scheduled
 from .packets import get_or_render_minutes_bytes
 
 router = APIRouter()
@@ -189,6 +190,7 @@ def send_minutes_for_approval(
             "VALUES (%s, 1, %s, %s, 'application/pdf', %s, %s, %s, %s)",
             (new_item_id, doc_title, filename, len(pdf_bytes), digest, obj_key, db_user_id(user)),
         )
+        require_ready_if_scheduled(conn, body.target_agenda_id, user, [new_item_id])
         conn.execute("UPDATE agendas SET updated_at = now() WHERE id = %s", (body.target_agenda_id,))
 
     record_audit(

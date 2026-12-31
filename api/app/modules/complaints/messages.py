@@ -26,6 +26,7 @@ from ...rows import Conn, Row
 from . import queries
 from .case_status import CLOSED
 from .case_view import (
+    adds_files_as,
     MESSAGE_ACTIVITY_NOTE,
     fetch_activity,
     fetch_docs,
@@ -57,7 +58,7 @@ def _resident_case(conn: Conn, row: Row, user: dict) -> dict:
         row,
         docs=fetch_docs(
             conn, row["id"], include_confidential=has_permission(user, "complaints.view_private"),
-            include_pending=True, own_uploader=user["username"],
+            include_pending=True, own_uploader=adds_files_as(user),
         ),
         activity=fetch_activity(conn, row["id"], include_internal=False),
         messages=fetch_messages(

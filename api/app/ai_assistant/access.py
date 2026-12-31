@@ -18,14 +18,13 @@
 from fastapi import HTTPException, Request
 
 from ..auth.roles import does_staff_work
-from ..auth.sessions import current_user
+from ..auth.sessions import require_session_authenticated
 from ..registry import is_module_enabled
 
 
 def require_ai_user(request: Request) -> dict:
-    user = current_user(request)
-    if not user:
-        raise HTTPException(status_code=401, detail="Not authenticated")
+    """A signed-in person who works for the city. A token has its own way to the same tools, at /api/mcp."""
+    user = require_session_authenticated(request)
     if not does_staff_work(user):
         raise HTTPException(status_code=403, detail="Staff or administrator access required")
     return user

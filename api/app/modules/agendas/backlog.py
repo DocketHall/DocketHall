@@ -69,6 +69,7 @@ from .models import (
     MoveItemIn,
 )
 from .schema import _SAFE_NAME_RE
+from .scheduled import require_ready_if_scheduled
 
 router = APIRouter()
 
@@ -503,6 +504,7 @@ def _place_backlog_item(
     if section:
         conn.execute("UPDATE agenda_items SET section = %s WHERE id = %s", (section, placed_id))
     log_agenda_event(conn, target_agenda_id, f'added "{title}" from Todos & Backlog', user["username"])
+    require_ready_if_scheduled(conn, target_agenda_id, user, [placed_id])
     touch_agenda(conn, target_agenda_id)
     return placed_id
 

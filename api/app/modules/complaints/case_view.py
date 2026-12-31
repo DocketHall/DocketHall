@@ -20,6 +20,7 @@ from fastapi import HTTPException
 
 from ...stand_ins import person, same_person
 from ...auth.roles import has_permission
+from ...auth.sessions import in_person
 from ...money import format_cents
 from ...rows import Conn, Row
 from . import queries
@@ -71,12 +72,22 @@ def fetch_docs(
     return batch_fetch_docs(conn, [complaint_id], include_confidential, include_pending, own_uploader).get(complaint_id, [])
 
 
+def adds_files_as(user: dict) -> str:
+    """The name whose files this caller may open because they added them, or "" for a token, which is not its owner."""
+    return user["username"] if in_person(user) else ""
+
+
+def follows_own_cases(user: dict | None) -> bool:
+    """Whether this caller may see the cases they filed: anyone signed in, and a token that may track its owner's reports."""
+    return bool(user and (in_person(user) or has_permission(user, "complaints.submit")))
+
+
 def may_handle_file(doc: Row, user: dict) -> bool:
     """Whether staff may see, release and delete a file. What a resident sent can tell them who complained, until someone
     has reviewed it. Whoever added a file may always handle it. `queries.document_rows` lists by the same rule."""
     return (
         not (doc["is_confidential"] or doc["pending_review"])
-        or same_person(doc["uploaded_by"], user["username"])
+        or same_person(doc["uploaded_by"], adds_files_as(user))
         or has_permission(user, "complaints.view_private")
     )
 
@@ -85,7 +96,7 @@ def restricted_doc_counts(conn: Conn, complaint_ids: list[int], user: dict) -> d
     """Confidential and unreviewed files hidden from this viewer, so staff know evidence exists."""
     if not complaint_ids or has_permission(user, "complaints.view_private"):
         return {}
-    return queries.count_restricted_documents(conn, complaint_ids, user["username"])
+    return queries.count_restricted_documents(conn, complaint_ids, adds_files_as(user))
 
 
 # ------------------------------------------------------------------ history
@@ -353,7 +364,7 @@ def load_staff_case(conn: Conn, complaint_id: int, user: dict, row: Row | None =
     username = row["complainant_username"] or ""
     out = serialize_private(
         row,
-        docs=fetch_docs(conn, complaint_id, include_confidential=can_view_private, include_pending=can_view_private, own_uploader=user["username"]),
+        docs=fetch_docs(conn, complaint_id, include_confidential=can_view_private, include_pending=can_view_private, own_uploader=adds_files_as(user)),
         activity=fetch_activity(
             conn, complaint_id, include_internal=True, include_complainant_private=can_view_private, complainant_username=username
         ),

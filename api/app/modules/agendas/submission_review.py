@@ -29,6 +29,7 @@ from ...storage import remove_storage_objects
 from .finality import require_agenda_not_finalized, require_minutes_editable
 from .services import ask_about_meeting_day
 from .helpers import get_staff_user, load_preferences, log_agenda_event, next_item_position, touch_agenda
+from .scheduled import require_ready_if_scheduled
 from .member_names import account_name
 from .queries import section_end, submitter_name
 from .submission_rules import (
@@ -208,6 +209,7 @@ def accept_submission(
             agenda_id = _agenda_for_submission(conn, body, sub, user)
             item_id = _add_item_from_submission(conn, agenda_id, sub)
             _attach_files(conn, sub_id, item_id, copied_keys, user)
+            require_ready_if_scheduled(conn, agenda_id, user, [item_id])
             touch_agenda(conn, agenda_id)
             told = _mark_accepted(conn, sub_id, sub, agenda_id, item_id, user)
     except Exception:

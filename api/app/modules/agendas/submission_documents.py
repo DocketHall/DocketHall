@@ -47,6 +47,7 @@ from ...tenancy import tenant_object_key
 from .helpers import get_council_or_staff_user, get_staff_user, touch_agenda, validate_doc
 from .queries import delete_submission_document, lock_submission, submission_document
 from .schema import _SAFE_NAME_RE
+from .scheduled import require_ready_if_scheduled
 from .submission_rules import (
     DeclineSubmissionIn,
     attach_submission_doc_to_item,
@@ -146,6 +147,7 @@ def _record_attachment(
             len(file.data), file.sha256, copied_dst_key, sub_locked["accepted_item_id"], user["id"],
         )
         if current_agenda_id is not None:
+            require_ready_if_scheduled(conn, current_agenda_id, user, [sub_locked["accepted_item_id"]])
             touch_agenda(conn, current_agenda_id)
     if approval_status == "pending":
         send_notification_email(
@@ -323,6 +325,7 @@ def approve_council_submission_document(
                 (user["id"], user["username"], doc_id),
             )
             if current_agenda_id is not None:
+                require_ready_if_scheduled(conn, current_agenda_id, user, [locked["accepted_item_id"]])
                 touch_agenda(conn, current_agenda_id)
             destination = f"agenda #{current_agenda_id}" if current_agenda_id is not None else "a backlog item"
             record_audit(

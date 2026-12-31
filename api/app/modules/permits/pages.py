@@ -19,6 +19,7 @@ from collections.abc import Callable
 from datetime import date, datetime
 
 from ...auth.roles import has_permission
+from ...auth.sessions import in_person
 from ...civic_time import CITY_TIMEZONE_SQL, CITY_TODAY_SQL, city_timezone, city_today
 from ...module_parts import AccountPage, DeadlineRule, OpenCase, PerformanceReport
 from ...money import format_cents
@@ -213,7 +214,9 @@ def action_items(bell: Bell) -> list[ActionItem]:
     can_manage = has_permission(bell.user, "permits.manage")
     has_messages = table_exists(bell.cur, "permit_messages")
     items: list[ActionItem] = []
-    if bell.is_resident or not can_manage:
+    # A token learns of its owner's own permits only when it may track them.
+    own = in_person(bell.user) or has_permission(bell.user, "permits.submit")
+    if own and (bell.is_resident or not can_manage):
         items += resident_permit_items(bell, has_messages)
     if bell.is_resident:
         return items

@@ -38,7 +38,7 @@ from ...rows import Conn, Row, require_row
 from ...writes import NOW
 from . import queries
 from .captions import ask_to_drop_captions
-from .finality import final_category_names, is_final, means_final, require_minutes_unlocked
+from .finality import final_category_names, is_final, is_public, means_final, named_finalized, require_minutes_unlocked
 from .helpers import (
     load_preferences, log_agenda_event, media_row, media_text_problem, require_document_accessibility,
     require_image_descriptions, validate_media,
@@ -62,10 +62,12 @@ class _CategoryChange:
     status: str | None
     was_final: bool
     is_final: bool
+    was_public: bool
 
     @property
     def finalizes(self) -> bool:
-        return self.is_final and not self.was_final
+        """Also for an agenda that was closed to changes but not public: under this name residents can read it."""
+        return self.is_final and (not self.was_final or (named_finalized(self.status) and not self.was_public))
 
     @property
     def reopens(self) -> bool:
@@ -73,7 +75,7 @@ class _CategoryChange:
 
     @property
     def stays_final(self) -> bool:
-        return self.was_final and not self.reopens
+        return self.was_final and not self.reopens and not self.finalizes
 
 
 class _Recording(NamedTuple):
@@ -118,7 +120,10 @@ def _check_category(conn: Conn, prev: Row, body: AgendaPatch) -> _CategoryChange
         require_configured_body(prefs, governing_body)
     if status and status not in [c["name"] for c in prefs["categories"]]:
         raise HTTPException(status_code=400, detail="Category must be one of the configured agenda categories")
-    return _CategoryChange(status, was_final=is_final(conn, prev), is_final=means_final(status, final_category_names(conn)))
+    return _CategoryChange(
+        status, was_final=is_final(conn, prev), is_final=means_final(status, final_category_names(conn)),
+        was_public=is_public(prev),
+    )
 
 
 def _require_approved_minutes_unchanged(prev: Row, body: AgendaPatch, user: dict) -> None:

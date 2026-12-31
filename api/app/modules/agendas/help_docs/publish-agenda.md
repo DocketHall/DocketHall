@@ -33,7 +33,7 @@ To check the packet for accessibility first, open **Other versions and checks** 
 
 ### Publish later
 
-On the **Packet & Publish** stage, open **Publish later**, set **Publish At** and select **Schedule Publishing**. The time is in the city's time zone. The page shows when the agenda will be published; select **Cancel Schedule** to keep it private. It publishes within about a minute of that time, and the same emails are sent. The agenda needs a meeting date, descriptions for its pictures, and accessible attached PDFs under the strict rule.
+On the **Packet & Publish** stage, open **Publish later**, set **Publish At** and select **Schedule Publishing**. The time is in the city's time zone. The page shows when the agenda will be published; select **Cancel Schedule** to keep it private. It publishes within about a minute of that time, and the same emails are sent. The agenda needs a meeting date, descriptions for its pictures, and accessible attached PDFs under the strict rule. Nobody is asked at the time of publishing, so a file you add after you set the time is checked when you add it.
 
 ## What happens next
 
@@ -51,6 +51,7 @@ Only an administrator can do this. Open **More Actions**, select **Take Off the 
 
 - "Set the meeting date before publishing this agenda": add the **Meeting Date** in the meeting details, then publish.
 - **Publish Agenda** cannot be pressed: something is listed above it. Fix that first.
+- A file or an item is refused because of an attached PDF or picture, although the agenda is not published yet: the agenda is scheduled. Correct the file, or select **Cancel Schedule** first.
 - You are asked why there is less notice: check your city's posting rules before you go on.
 - The notification bell says "Packet Not Made": the packet could not be made after several tries. Attach long reports and photos as PDF files, then open **Full Packet PDF** again.
 - "Printable packet exceeds the size or page limit": the attached PDFs are too much for one file. Print them one at a time.

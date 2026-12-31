@@ -132,6 +132,21 @@ def test_only_an_administrator_reopens_a_published_agenda(clerk, admin_client, c
     assert patch_agenda(clerk, agenda, status=FINAL)["finalized_at"]
 
 
+def test_a_locked_agenda_is_published_like_any_other(clerk, admin_client, categories):
+    """The city marked its category as final only later, so it is closed to changes, but residents never saw it."""
+    agenda = make_agenda(admin_client, title="June")["id"]
+    sql("UPDATE agendas SET status = %s WHERE id = %s", ADOPTED, agenda)
+    assert patch_agenda(clerk, agenda, status=ADOPTED)["finalized_at"] is None, "Saving it as it is does not publish it"
+    asked = clerk.patch(f"/api/agendas/{agenda}", json={"status": FINAL})
+    assert asked.status_code == 409 and "June" in asked.text
+    sql("UPDATE agendas SET meeting_date = NULL WHERE id = %s", agenda)
+    assert "Set the meeting date" in refused(clerk, agenda, status=FINAL)[1]
+    sql("UPDATE agendas SET meeting_date = %s WHERE id = %s", day(60), agenda)
+    done = patch_agenda(clerk, agenda, status=FINAL, title="June 4")
+    assert done["status"] == FINAL and done["finalized_at"] and done["amended_at"] is None
+    assert audited(agenda)[-1] == ("agenda.finalized", "Finalized agenda 'June 4'") and queued(agenda)
+
+
 def test_moving_between_final_categories_does_not_publish_again(clerk, admin_client, categories):
     agenda = make_agenda(admin_client)["id"]
     first = patch_agenda(admin_client, agenda, status=FINAL)

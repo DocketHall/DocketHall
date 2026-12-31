@@ -54,7 +54,10 @@ from ...storage import (
 from ...tenancy import tenant_object_key
 from . import queries
 from .answers import FiledComplaintOut, PublicComplaintOut
-from .case_view import fetch_activity, fetch_docs, load_staff_case, may_handle_file, serialize_private, serialize_public
+from .case_view import (
+    adds_files_as, fetch_activity, fetch_docs, follows_own_cases, load_staff_case, may_handle_file, serialize_private,
+    serialize_public,
+)
 from .filing import hash_upload_token
 from .numbers import CASE_NUMBERS
 from .schema import _SAFE_FILENAME_RE, VALID_DOC_CATEGORIES
@@ -137,7 +140,7 @@ def _case_for(conn: Conn, complaint_id: int, sender: Sender) -> dict:
     row = require_row(queries.case_row(conn, complaint_id))
     docs = fetch_docs(
         conn, complaint_id, include_confidential=private, include_pending=private or is_owner,
-        own_uploader=user["username"] if user and is_owner else "",
+        own_uploader=adds_files_as(user) if user and is_owner else "",
     )
     activity = fetch_activity(
         conn, complaint_id, include_internal=False, include_complainant_private=(private or is_owner),
@@ -231,7 +234,7 @@ def _check_reader(doc: Row, user: dict | None, complaint_number: str, request: R
     """Refuse someone who may not open this file."""
     private = bool(user and has_permission(user, "complaints.view_private"))
     is_staff = bool(user and (private or has_permission(user, "complaints.manage")))
-    is_owner = bool(user and doc["complainant_user_id"] and user["id"] == doc["complainant_user_id"])
+    is_owner = bool(user and follows_own_cases(user) and doc["complainant_user_id"] and user["id"] == doc["complainant_user_id"])
     if not (is_staff or is_owner):
         if not is_public_card_enabled("complaints"):
             raise HTTPException(status_code=404, detail='Public feature "complaints" is disabled')
