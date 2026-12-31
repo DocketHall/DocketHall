@@ -356,3 +356,10 @@ def test_a_secret_is_never_shown(monkeypatch):
     assert two_editors.opened_marks() == {"body": "00000000"}
     assert all(_NOT_TYPED.search(name) for name in ("password_hash", "api_key", "webhook_secret", "reset_token"))
     assert not any(_NOT_TYPED.search(name) for name in ("body", "notes", "keywords", "minutes_motion_by"))
+
+
+def test_the_same_formula_typed_another_way_is_no_change_to_ask_about(admin_client, lee, made):
+    form = Form(EDITORS["permit item"], made)
+    before = form.open(admin_client, "fee_formula")
+    ok(form.agree(lee, "fee_formula", "$5.00 per $1,000.00 of value"))
+    ok(form.save(admin_client, "fee_formula", "5 per 1000 of value", before))

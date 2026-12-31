@@ -4,6 +4,7 @@ from fractions import Fraction
 import pytest
 
 from app.fee_formulas import FORMULA_LENGTH, FormulaError, Measure, read_formula, require_formula
+from app.money import MAX_ENTERED_CENTS, cents_or_zero, format_cents
 
 HOURS = Measure("hours", "hour", ("hr", "hrs"), samples=(Fraction(1, 2), 1, 24))
 VALUE = Measure("value", "value", is_money=True, samples=(1, 1_000_000))
@@ -60,6 +61,10 @@ def test_a_formula_is_kept_as_people_read_it(typed, shown):
     ("10 + 5 * 2", {}, 2000),
     ("max($0, 20 × (hours - 2))", {"hours": 1}, 0),
     ("max($0, 20 × (hours - 2))", {"hours": 5}, 6000),
+    ("10% of 50", {}, 500),
+    ("(10% + 5%) of 50", {}, 750),
+    ("(value / $1,000) × 5", {"value": 2500}, 1250),
+    ("$5 per hour + 1% of value", {"hours": 2, "value": 1000}, 2000),
 ])
 def test_what_a_formula_comes_to(text, values, expected):
     assert cents(text, **values) == expected
@@ -98,6 +103,7 @@ def test_what_a_formula_comes_to(text, values, expected):
     ("hours × hours", "Multiply it by one"),
     ("$60 / 0", "divided by zero"),
     ("$60 / (2 - 2)", "divided by zero"),
+    ("$50 + $60 / 0", "divided by zero"),
     ("$5 per 0 hours", "After “per”"),
     ("$5 per 10% of value", "After “per”"),
     ("$5 per $2 hours", "without the $"),
@@ -137,3 +143,16 @@ def test_a_route_names_the_field():
         require_formula("Call us", "daily_fee")
     assert refused.value.detail[0]["loc"] == ["body", "daily_fee"]
     assert require_formula("75", "daily_fee").cents() == 7500
+
+
+def test_the_largest_charge_and_the_longest_formula_are_accepted():
+    assert read_formula(format_cents(MAX_ENTERED_CENTS)).cents() == MAX_ENTERED_CENTS
+    longest = "1" + "+1" * (FORMULA_LENGTH // 2 - 1) + " "
+    assert read_formula(longest.replace("+1", " +1", 1).strip()).cents() == FORMULA_LENGTH // 2 * 100
+
+
+def test_an_amount_may_be_nothing_or_the_most_that_can_be_charged():
+    assert [cents_or_zero(typed) for typed in (0, "$0", MAX_ENTERED_CENTS)] == [0, 0, MAX_ENTERED_CENTS]
+    for wrong in (-1, MAX_ENTERED_CENTS + 1):
+        with pytest.raises(ValueError, match="Enter an amount from"):
+            cents_or_zero(wrong)
