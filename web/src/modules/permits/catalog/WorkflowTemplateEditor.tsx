@@ -15,13 +15,14 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import LoadError from '../../../core/LoadError.jsx';
 import { listOf } from '../../../core/loaded.js';
 import { useApi } from '../../../core/useApi.js';
 import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
-import FormError from '../../../core/FormError.jsx';
+import Form from '../../../core/Form.jsx';
+import { useAppForm } from '../../../core/form.js';
 import { validationError } from '../../../core/http.js';
 import { announce } from '../../../core/announce.js';
 import { DEFAULT_WORKFLOW_STEPS } from './constants.js';
@@ -29,41 +30,33 @@ import type { PermitType, TemplateStep } from '../detailTypes.js';
 import { counted } from '../../../core/words.js';
 import type { AssignableStaffOut } from '../../../core/apiTypes/index.js';
 
+const BLANK = { step_name: '', department: '', assigned_to: '' };
+
 export default function WorkflowTemplateEditor({ permitType, onSave }: {
   permitType: PermitType; onSave: (next: TemplateStep[], was: TemplateStep[]) => Promise<unknown>;
 }) {
   const steps = Array.isArray(permitType.workflow_template) ? permitType.workflow_template : [];
-  const [stepName, setStepName] = useState('');
-  const [dept, setDept] = useState('');
-  const [assignee, setAssignee] = useState('');
   const staff = useApi<AssignableStaffOut[]>('/api/permits/staff-users');
 
-  const [saveError, setSaveError] = useState<unknown>(null);
-  /** Whether the new list of steps was saved. A refusal is shown with the steps. */
-  const save = async (next: TemplateStep[]) => {
-    setSaveError(null);
+  const form = useAppForm({
+    values: BLANK,
+    blankAfter: true,
+    send: async ({ step_name, department, assigned_to }) => {
+      if (!step_name.trim()) throw validationError([{ loc: ['body', 'step_name'], msg: 'Enter a name for the step' }]);
+      await onSave([...steps, { step_name: step_name.trim(), department: department.trim(), assigned_to: assigned_to.trim() }], steps);
+    },
+  });
+
+  /** Whether a new list was saved without the form. A refusal is shown where the form shows its own. */
+  const saveList = async (next: TemplateStep[]) => {
+    form.setError(null);
     try {
       await onSave(next, steps);
       return true;
     } catch (err) {
-      setSaveError(err);
+      form.setError(err);
       return false;
     }
-  };
-
-  const addStep = async () => {
-    if (!stepName.trim()) {
-      setSaveError(validationError([{ loc: ['body', 'step_name'], msg: 'Enter a name for the step' }]));
-      return;
-    }
-    const next = [
-      ...steps,
-      { step_name: stepName.trim(), department: dept.trim(), assigned_to: assignee.trim() },
-    ];
-    if (!(await save(next))) return;
-    setStepName('');
-    setDept('');
-    setAssignee('');
   };
 
   const rootRef = useRef<HTMLDivElement>(null);
@@ -82,7 +75,7 @@ export default function WorkflowTemplateEditor({ permitType, onSave }: {
     const next = [...steps];
     [next[idx], next[target]] = [next[target], next[idx]];
     movedRef.current = { name: steps[idx].step_name, at: target, dir };
-    if (!(await save(next))) {
+    if (!(await saveList(next))) {
       movedRef.current = null;
       return;
     }
@@ -98,7 +91,7 @@ export default function WorkflowTemplateEditor({ permitType, onSave }: {
           className="btn sm"
           onClick={async () => {
             if (steps.length && !(await confirmAction({ title: `Replace the ${counted(steps.length, 'step')} in this workflow with the default steps?`, message: 'New applications get the default steps. Permits already submitted keep theirs.', confirmLabel: 'Replace Steps', danger: true }))) return;
-            await save(DEFAULT_WORKFLOW_STEPS);
+            await saveList(DEFAULT_WORKFLOW_STEPS);
           }}
         >
           Reset to Default
@@ -143,7 +136,7 @@ export default function WorkflowTemplateEditor({ permitType, onSave }: {
                   aria-label={`Remove workflow step ${idx + 1}`}
                   onClick={async () => {
                     if (!(await confirmAction({ title: `Remove the step "${s.step_name}"?`, message: 'New applications of this type will not get it. Permits already submitted keep theirs.', confirmLabel: 'Remove Step', danger: true }))) return;
-                    await save(steps.filter((_, i) => i !== idx));
+                    await saveList(steps.filter((_, i) => i !== idx));
                   }}
                 >
                   &times;
@@ -153,42 +146,27 @@ export default function WorkflowTemplateEditor({ permitType, onSave }: {
           ))}
         </div>
       )}
-      <FormError error={saveError} />
-      <div className="row">
+      <Form of={form} className="row">
         <label className="labelled-field">
           <span>Step</span>
-          <input
-            name="step_name"
-            placeholder="e.g. Zoning Tech Check"
-            value={stepName}
-            onChange={(e) => setStepName(e.target.value)}
-          />
+          <input placeholder="e.g. Zoning Tech Check" {...form.register('step_name')} />
         </label>
         <label className="labelled-field">
           <span>Department</span>
-          <input
-            placeholder="e.g. Zoning"
-            value={dept}
-            onChange={(e) => setDept(e.target.value)}
-          />
+          <input placeholder="e.g. Zoning" {...form.register('department')} />
         </label>
         <label className="labelled-field">
           <span>Default Assignee (optional)</span>
-          <input
-            placeholder="Username"
-            list={`workflow-staff-${permitType.id}`}
-            value={assignee}
-            onChange={(e) => setAssignee(e.target.value)}
-          />
+          <input placeholder="Username" list={`workflow-staff-${permitType.id}`} {...form.register('assigned_to')} />
         </label>
         <datalist id={`workflow-staff-${permitType.id}`}>
           {listOf(staff.data).map((u) => <option key={u.id} value={u.username}>{u.title || u.username}</option>)}
         </datalist>
         {staff.error && <LoadError what="Staff names" message={staff.error} onRetry={staff.reload}>You can also type the username.</LoadError>}
-        <button type="button" className="btn sm primary" onClick={addStep}>
+        <BusyButton type="submit" className="btn sm primary" busy={form.busy}>
           + Add Step
-        </button>
-      </div>
+        </BusyButton>
+      </Form>
     </div>
   );
 }

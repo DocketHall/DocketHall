@@ -21,11 +21,11 @@ import type { BoardSeat, CityLocation, CommunityResource, DirectoryContact, Faq 
 
 /** A record as its form holds it: a number field is text while it is typed. */
 type Draft<T> = Omit<T, 'id' | 'created_at' | 'sort_order'> & { sort_order: number | string };
-export type ContactDraft = Draft<DirectoryContact>;
+type ContactDraft = Draft<DirectoryContact>;
 export type FaqDraft = Draft<Faq>;
 export type ResourceDraft = Draft<CommunityResource>;
-export type BoardDraft = Draft<BoardSeat>;
-export type LocationDraft = Omit<Draft<CityLocation>, 'latitude' | 'longitude'> & {
+type BoardDraft = Draft<BoardSeat>;
+type LocationDraft = Omit<Draft<CityLocation>, 'latitude' | 'longitude'> & {
   latitude: number | string | null;
   longitude: number | string | null;
 };

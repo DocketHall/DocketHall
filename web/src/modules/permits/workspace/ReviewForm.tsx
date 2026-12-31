@@ -16,22 +16,33 @@
  */
 
 
+import { useWatch } from 'react-hook-form';
 import { withTold } from '../../../core/mailStatus.js';
 import Tag from '../../../core/Tag.jsx';
-import React from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
-import FormError from '../../../core/FormError.jsx';
+import Form from '../../../core/Form.jsx';
 import MoreDetails from '../../../core/MoreDetails.jsx';
 import { api } from '../../../core/api.js';
-import type { ChangeEvent } from 'react';
-import type { PermitDetail, RecordForm, ShowToast } from '../detailTypes.js';
-import type { ReviewValues } from './usePermitForms.js';
+import { NOT_SENT, useAppForm } from '../../../core/form.js';
+import type { AppForm } from '../../../core/form.js';
+import { useToast } from '../../../core/toast.jsx';
+import type { PermitDetail } from '../detailTypes.js';
 import { inWords } from '../../../core/words.js';
 import WordOptions from '../../../core/WordOptions.jsx';
 import type { PermitDetailOut } from '../../../core/apiTypes/index.js';
 
-type SetReview = (key: keyof ReviewValues) => (e: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => void;
-const RARE_FIELDS = ['status', 'fee_amount', 'payment_status', 'expires_at', 'assessment_final_date'];
+const RARE_FIELDS = ['status', 'fee_amount', 'payment_status', 'expires_at', 'assessment_final_date'] as const;
+
+const valuesOf = (permit: PermitDetail) => ({
+  status: permit.status as string,
+  fee_amount: permit.fee_amount || '',
+  payment_status: permit.payment_status || 'unpaid',
+  expires_at: permit.expires_at || '',
+  assessment_final_date: permit.assessment_final_date || '',
+  review_notes: permit.review_notes || '',
+});
+
+type ReviewValues = ReturnType<typeof valuesOf>;
 
 type Tags = { id: number; label: string }[];
 
@@ -39,15 +50,13 @@ type Tags = { id: number; label: string }[];
 const KEPT_STATUSES = ['draft', 'revoked', 'expired', 'cancelled'];
 
 /** For a correction, or a status that Next step does not offer. */
-function StatusField({ permit, status, setReview }: { permit: PermitDetail; status: string; setReview: SetReview }) {
+function StatusField({ permit, register }: { permit: PermitDetail; register: AppForm<ReviewValues>['register'] }) {
   return (
       <div className="field form-row">
         <label htmlFor="permitdetailworkspace-status">Status</label>
         <select
           id="permitdetailworkspace-status"
-          name="status"
-          value={status}
-          onChange={setReview('status')}
+          {...register('status')}
           disabled={permit.status === 'revoked'}
           aria-describedby="permitdetailworkspace-status-hint"
         >
@@ -62,8 +71,8 @@ function StatusField({ permit, status, setReview }: { permit: PermitDetail; stat
   );
 }
 
-function ActiveReviewers({ permit, outstandingTags, setSendReviewOpen }: {
-  permit: PermitDetail; outstandingTags: Tags; setSendReviewOpen: (open: boolean) => void;
+function ActiveReviewers({ permit, outstandingTags, onAddReviewer }: {
+  permit: PermitDetail; outstandingTags: Tags; onAddReviewer: () => void;
 }) {
   return (
       <div className="field form-row">
@@ -81,7 +90,7 @@ function ActiveReviewers({ permit, outstandingTags, setSendReviewOpen }: {
           <button
             type="button"
             className="btn sm"
-            onClick={() => setSendReviewOpen(true)}
+            onClick={onAddReviewer}
           >
             + Add Reviewer
           </button>
@@ -90,19 +99,18 @@ function ActiveReviewers({ permit, outstandingTags, setSendReviewOpen }: {
   );
 }
 
-function FeeAndDates({ form, savedPayStatus, setReview }: { form: ReviewValues; savedPayStatus: string; setReview: SetReview }) {
-  const { fee_amount: fee, payment_status: payStatus, expires_at: expiresAt, assessment_final_date: finalDate } = form;
+function FeeAndDates({ savedPayStatus, register }: { savedPayStatus: string; register: AppForm<ReviewValues>['register'] }) {
   return (
     <>
       <div className="row form-row align-top">
         <div className="field field-grow">
           <label htmlFor="permitdetailworkspace-assessed-fee">Assessed Fee</label>
-          <input id="permitdetailworkspace-assessed-fee" placeholder="e.g. $150.00" name="fee_amount" value={fee} onChange={setReview('fee_amount')} aria-describedby="permitdetailworkspace-assessed-fee-hint" />
+          <input id="permitdetailworkspace-assessed-fee" placeholder="e.g. $150.00" {...register('fee_amount')} aria-describedby="permitdetailworkspace-assessed-fee-hint" />
           <span id="permitdetailworkspace-assessed-fee-hint" className="muted fine-print">Sets the total fee. Changes to itemized fees are recorded as adjustments.</span>
         </div>
         <div className="field field-grow">
           <label htmlFor="permitdetailworkspace-payment-status">Payment Status</label>
-          <select id="permitdetailworkspace-payment-status" name="payment_status" value={payStatus} onChange={setReview('payment_status')} aria-describedby="permitdetailworkspace-payment-status-hint">
+          <select id="permitdetailworkspace-payment-status" {...register('payment_status')} aria-describedby="permitdetailworkspace-payment-status-hint">
             <WordOptions kind="payment_status" only={['unpaid', 'paid', 'waived', 'refunded'].filter((code) => code === savedPayStatus || code === 'unpaid' || code === 'waived')} />
           </select>
           <span id="permitdetailworkspace-payment-status-hint" className="muted fine-print">A permit shows as paid once payments under Fees &amp; Escrow cover the fee.</span>
@@ -111,11 +119,11 @@ function FeeAndDates({ form, savedPayStatus, setReview }: { form: ReviewValues; 
       <div className="row form-row align-top">
         <div className="field field-grow">
           <label htmlFor="permitdetailworkspace-expiration-date-optional">Expiration Date (optional)</label>
-          <input id="permitdetailworkspace-expiration-date-optional" type="date" name="expires_at" value={expiresAt} onChange={setReview('expires_at')} />
+          <input id="permitdetailworkspace-expiration-date-optional" type="date" {...register('expires_at')} />
         </div>
         <div className="field field-grow">
           <label htmlFor="permitdetailworkspace-assessment-final-date">Assessment Final Date</label>
-          <input id="permitdetailworkspace-assessment-final-date" type="date" name="assessment_final_date" value={finalDate} onChange={setReview('assessment_final_date')} />
+          <input id="permitdetailworkspace-assessment-final-date" type="date" {...register('assessment_final_date')} />
           <span className="muted fine-print">Sets the tax year for the property improvement.</span>
         </div>
       </div>
@@ -124,78 +132,54 @@ function FeeAndDates({ form, savedPayStatus, setReview }: { form: ReviewValues; 
 }
 
 /** Shown when a permit for work would close without a single visit. Some need none, so staff are told but not stopped. */
-function NeverInspectedNote({ permit, status, inspectionsEnabled = true }: { permit: PermitDetail; status: string; inspectionsEnabled?: boolean }) {
+function NeverInspectedNote({ permit, status, inspectionsEnabled = true }: { permit: PermitDetail; status?: string; inspectionsEnabled?: boolean }) {
   if (status !== 'closed' || permit.status === 'closed' || !inspectionsEnabled) return null;
   if (permit.permit_kind !== 'construction' || permit.inspections?.length) return null;
   return <div role="alert" className="notice warning">No inspection was ever recorded for this permit. You can still close it.</div>;
 }
 
-interface Review {
-  permit: PermitDetail;
-  review: RecordForm<ReviewValues>;
-  reviewError: unknown;
-  setReviewError: (error: unknown) => void;
-  busy: boolean;
-  setBusy: (busy: boolean) => void;
-  onUpdated: (permit: PermitDetail) => void;
-  showToast: ShowToast;
-  inspectionsEnabled?: boolean;
-  outstandingTags: Tags;
-  setSendReviewOpen: (open: boolean) => void;
-}
-
 /** The server asks before it goes past anything that holds the permit back (`holds.py`). */
-async function saveReview({ permit, review, setReviewError, setBusy, onUpdated, showToast }: Review) {
-  setReviewError(null);
-  const changed = review.changes();
-  if (!Object.keys(changed).length) {
-    showToast('No changes to save');
-    return;
-  }
-  setBusy(true);
-  try {
-    const updated = await api<PermitDetailOut>(`/api/permits/${permit.id}`, { method: 'PATCH', body: JSON.stringify(changed), opened: review.opened() });
-    review.markSaved();
-    showToast(withTold(`Updated ${permit.permit_number}`, updated), 'ok');
-    onUpdated(updated);
-  } catch (err) {
-    setReviewError(err);
-  } finally {
-    setBusy(false);
-  }
-}
-
-export default function ReviewForm(props: Review) {
-  const { permit, review, reviewError, busy, inspectionsEnabled, outstandingTags, setSendReviewOpen } = props;
-  const { status } = review.form;
-  const setReview: SetReview = (key) => (e) => {
-    const { value } = e.target;
-    review.setForm((f) => ({ ...f, [key]: value }));
-  };
+export default function ReviewForm({ permit, within, inspectionsEnabled, outstandingTags, onAddReviewer, onUpdated }: {
+  permit: PermitDetail; within: string; inspectionsEnabled?: boolean; outstandingTags: Tags; onAddReviewer: () => void; onUpdated: (permit: PermitDetail) => void;
+}) {
+  const showToast = useToast();
+  const saved = valuesOf(permit);
+  const form = useAppForm({
+    values: saved,
+    record: permit.id,
+    within,
+    send: async (_, { changes, opened }) => {
+      if (!Object.keys(changes).length) {
+        showToast('No changes to save');
+        return NOT_SENT;
+      }
+      return api<PermitDetailOut>(`/api/permits/${permit.id}`, { method: 'PATCH', body: JSON.stringify(changes), opened });
+    },
+    done: (updated) => {
+      showToast(withTold(`Updated ${permit.permit_number}`, updated), 'ok');
+      onUpdated(updated);
+    },
+  });
+  const { register } = form;
+  const typed = useWatch({ control: form.control });
   return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        void saveReview(props);
-      }}
-    >
-      <FormError error={reviewError} />
-      <ActiveReviewers permit={permit} outstandingTags={outstandingTags} setSendReviewOpen={setSendReviewOpen} />
+    <Form of={form}>
+      <ActiveReviewers permit={permit} outstandingTags={outstandingTags} onAddReviewer={onAddReviewer} />
       <div className="field form-block">
         <label htmlFor="permitdetailworkspace-review-notes-visible-to-appl">Review Notes (visible to applicant)</label>
-        <textarea id="permitdetailworkspace-review-notes-visible-to-appl" rows={3} name="review_notes" value={review.form.review_notes} onChange={setReview('review_notes')} />
+        <textarea id="permitdetailworkspace-review-notes-visible-to-appl" rows={3} {...register('review_notes')} />
       </div>
       <MoreDetails
         label="More details (status, fee, dates)"
-        open={RARE_FIELDS.some((name) => name in review.changes())}
-        error={reviewError}
+        open={RARE_FIELDS.some((name) => typed[name] !== saved[name])}
+        error={form.error}
         fields={RARE_FIELDS}
       >
-        <StatusField permit={permit} status={status} setReview={setReview} />
-        <FeeAndDates form={review.form} savedPayStatus={permit.payment_status} setReview={setReview} />
+        <StatusField permit={permit} register={register} />
+        <FeeAndDates savedPayStatus={permit.payment_status} register={register} />
       </MoreDetails>
-      <NeverInspectedNote permit={permit} status={status} inspectionsEnabled={inspectionsEnabled} />
-      <BusyButton type="submit" className="btn primary" busy={busy}>Save Review</BusyButton>
-    </form>
+      <NeverInspectedNote permit={permit} status={typed.status} inspectionsEnabled={inspectionsEnabled} />
+      <BusyButton type="submit" className="btn primary" busy={form.busy}>Save Review</BusyButton>
+    </Form>
   );
 }

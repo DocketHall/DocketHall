@@ -165,6 +165,9 @@ export interface NoticeDraft {
   notify_subscribers: boolean;
 }
 
+/** The whole form of a post, with the file to upload. */
+export type NoticeFormValues = NoticeDraft & { file: File | null };
+
 /** A job application or a bidder's registration. */
 export type NoticeResponse = NoticeResponseOut;
 

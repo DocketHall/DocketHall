@@ -18,29 +18,24 @@
 import { api } from '../../../core/api.js';
 import { useOpenRecord } from '../../../core/address.js';
 import { useDetailFromUrl } from '../../../core/useDetailFromUrl.js';
-import { caseToForm } from './caseForms.js';
 import type { useCaseSelection } from './useCaseSelection.js';
 import type { Complaint } from '../types.js';
 import type { StaffComplaintOut } from '../../../core/apiTypes/index.js';
 
 /** Open the case in the address. `openCase` and `closeCase` change the address, or ask first when something is unsaved. */
-export function useCaseNavigation({ selection, resetCaseDrafts, queue }: {
+export function useCaseNavigation({ selection, queue }: {
   selection: ReturnType<typeof useCaseSelection>;
-  resetCaseDrafts: () => void;
   queue: { items: Complaint[]; loaded: boolean; error: string };
 }) {
-  const { selected, setSelected, setEdit, selectedIdRef } = selection;
+  const { selected, setSelected, selectedIdRef } = selection;
   const { items } = queue;
 
   const [openId, openRecord] = useOpenRecord('complaints-manage');
 
   function show(c: Complaint | null) {
     if (c && selectedIdRef.current === c.id) return;
-    resetCaseDrafts();
     selectedIdRef.current = c?.id ?? null;
     setSelected(c);
-    const form = c && caseToForm(c);
-    setEdit(form && { base: form, form });
   }
 
   const fetchCase = (id: number) => api<StaffComplaintOut>(`/api/complaints/${id}`);

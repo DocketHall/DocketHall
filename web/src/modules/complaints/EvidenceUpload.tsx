@@ -20,7 +20,7 @@ import { publicFetch } from '../../core/publicFetch.js';
 import { sendEach } from '../../core/sendEach.js';
 import type { FailedFile } from '../../core/sendEach.js';
 import BusyButton from '../../core/BusyButton.jsx';
-import type { Ref } from 'react';
+import type { ComponentProps, Ref } from 'react';
 import type { Complaint } from './types.js';
 import FileInput from '../../core/FileInput.jsx';
 import Field from '../../core/Field.jsx';
@@ -30,12 +30,12 @@ const EVIDENCE_NOTICE = 'City staff review attachments before anyone else can se
 // Without HEIC in the list, an iPhone sends its photos as JPEG.
 
 /** Explains who can see attachments and lets the filer ask for confidential handling. */
-export function EvidencePrivacy({ id, confidential, onChange }: { id: string; confidential: boolean; onChange: (confidential: boolean) => void }) {
+export function EvidencePrivacy({ id, ...box }: { id: string } & ComponentProps<'input'>) {
   return (
     <div className="stack-md">
       <p id={id} className="field-hint">{EVIDENCE_NOTICE}</p>
       <label className="check">
-        <input type="checkbox" checked={confidential} onChange={(e) => onChange(e.target.checked)} />
+        <input type="checkbox" {...box} />
         <span>Keep my attachments confidential (for example, because they identify me)</span>
       </label>
     </div>

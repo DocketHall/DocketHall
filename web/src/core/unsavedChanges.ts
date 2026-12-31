@@ -16,28 +16,14 @@
  */
 
 /**
- * Protects half-filled forms, in the workspace and on the public site. Every field the user edits
- * inside <main>, or in a dialog, is compared with the value it had when they first focused it, so
- * no page has to opt in. ModalDialog asks guardDialog() before it closes.
- *
- * A successful save clears the fields it covered: api() and publicFetch() call markSaved() after every
- * accepted write, and the last form or button used decides which fields those were. Give
- * each thing that is saved on its own a <form>, so saving one leaves edits in the others.
- *
- * What fields alone cannot show, a screen declares with useUnsavedChanges(): changes made with
- * buttons, and drafts the page keeps while their fields are off screen. A dialog declares them
- * with its `unsaved` prop.
- *
- * - `data-no-unsaved` on a control or wrapper: never worth a warning, such as a number to look up, or declared by its screen.
- * - `data-unsaved-within="/app/x"` on a wrapper: its fields stay on screen at every address
- *   under /app/x, so moving between those addresses does not ask about them.
+ * Protects half-filled forms, in the workspace and on the public site. Leaving asks first while something on the
+ * page says that it has changes: every form does (`useAppForm` in form.ts), and what is typed or picked outside a
+ * form is declared with useUnsavedChanges(). LeaveGuard.tsx asks about links, Back and closing the tab;
+ * ModalDialog asks guardDialog() before it closes.
  */
 import { useEffect, useRef } from 'react';
 import type { RefObject } from 'react';
 import { confirmAction } from './ConfirmDialog.jsx';
-
-/** A field somebody can type in: a form control, or an element with `contenteditable`. */
-type Field = HTMLElement & Partial<Pick<HTMLInputElement, 'type' | 'checked' | 'files' | 'value' | 'labels'>>;
 
 interface Declared {
   isDirty: () => boolean;
@@ -47,75 +33,8 @@ interface Declared {
   discarded: boolean;
 }
 
-const baselines = new Map<Field, { value: unknown; edited: boolean }>();
-/** What screens declare with useUnsavedChanges. */
+/** What is on screen and may have changes. */
 const declared = new Set<Declared>();
-let saveScope: Element | null = null;
-
-/** A ModalDialog. A question is not one: what is typed there is an answer. */
-const DIALOG = '[data-dialog-fields]';
-const FILTER_NAME = /^\s*(search|filter|find|jump)\b/i;
-const TEXT_TYPES = new Set(['text', 'email', 'tel', 'url', 'number', 'password', '']);
-
-function fieldOf(target: EventTarget | null) {
-  // The events listened to here come from elements, or from nodes without `closest`.
-  return (target as Element | null)?.closest?.<HTMLElement>('input, textarea, select, [contenteditable="true"]') || null;
-}
-
-function isTracked(el: Field | null): el is Field {
-  if (!el || !el.closest(`main, ${DIALOG}`) || el.closest('[data-no-unsaved], [role="search"]')) return false;
-  if (el.type === 'search' || el.type === 'hidden') return false;
-  // A form with useAppForm says itself what was typed.
-  const form = el.closest('form');
-  if (form && [...declared].some((entry) => entry.form?.current === form)) return false;
-  const names = [el.getAttribute('aria-label'), el.getAttribute('placeholder'), el.labels?.[0]?.textContent];
-  if (names.some((name) => FILTER_NAME.test(name || ''))) return false;
-  if (el.closest(`form, ${DIALOG}`)) return true;
-  // Outside a form, dropdowns, checkboxes and dates are usually list filters.
-  return isTextField(el) || el.isContentEditable || el.hasAttribute('contenteditable');
-}
-
-function isTextField(el: Field) {
-  return el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && TEXT_TYPES.has(el.getAttribute('type') || ''));
-}
-
-function valueOf(el: Field) {
-  if (el.type === 'checkbox' || el.type === 'radio') return el.checked;
-  if (el.type === 'file') return el.files?.length || 0;
-  return 'value' in el ? el.value : el.innerHTML;
-}
-
-function onFocusIn(e: Event) {
-  const el = fieldOf(e.target);
-  // A value that changed while untouched (the page loaded, another record opened) is the new start.
-  if (isTracked(el) && !baselines.get(el)?.edited) baselines.set(el, { value: valueOf(el), edited: false });
-}
-
-function onEdit(e: Event) {
-  const el = fieldOf(e.target);
-  if (!isTracked(el)) return;
-  const known = baselines.get(el);
-  if (known) {
-    known.edited = true;
-  } else {
-    // Safari does not focus a checkbox on click, so there is no earlier value to read.
-    const toggle = el.type === 'checkbox' || el.type === 'radio';
-    // Text in a field nobody has entered was put there by the browser's autofill, not typed.
-    if (!toggle && isTextField(el) && el !== document.activeElement) return;
-    baselines.set(el, { value: toggle ? !el.checked : undefined, edited: true });
-  }
-}
-
-function onPress(e: Event) {
-  const target = e.target as Element | null;
-  const btn = e.type === 'submit' ? target : target?.closest?.('button, a.btn');
-  // A question sits between the Save button and the request it confirms.
-  if (!btn?.closest?.(`main, ${DIALOG}`)) return;
-  saveScope = scopeOf(btn);
-}
-
-/** What is saved together: a form, else a dialog, else what the page has outside its forms. */
-const scopeOf = (el: Element) => el.closest('form') || el.closest(DIALOG);
 
 /** Whether something kept at every address under `within` survives a move to `to`. */
 function survives(within: string | null | undefined, to: string) {
@@ -125,7 +44,7 @@ function survives(within: string | null | undefined, to: string) {
 }
 
 /**
- * Tell the guard about unsaved changes it cannot see for itself.
+ * Say that there are unsaved changes here. A form with useAppForm does so by itself.
  *
  * @param dirty Whether there are any now. A function is asked at the
  *   moment of leaving, for changes tracked in a ref.
@@ -133,7 +52,7 @@ function survives(within: string | null | undefined, to: string) {
  *   `/app/users`. Moving to another address under it loses nothing, so it does not ask.
  * @param options.discard Puts the saved values back. Needed when the draft
  *   outlives the move that discards it, as the state of a page does when its tab changes.
- * @param options.form The form these changes are in, so that closing a dialog around it asks too.
+ * @param options.form What these changes are in, so that closing a dialog around it asks too.
  */
 export function useUnsavedChanges(
   dirty: boolean | (() => boolean), { within = '', discard, form }: { within?: string; discard?: () => void; form?: RefObject<Element | null> } = {},
@@ -151,53 +70,21 @@ export function useUnsavedChanges(
   }, []);
 }
 
-const fieldsAtRisk = (to: string) => [...baselines.keys()].filter((el) => (
-  !survives(el.closest('[data-unsaved-within]')?.getAttribute('data-unsaved-within'), to)
-));
-
-const declaredAtRisk = (to: string) => [...declared].filter((entry) => (
+/** `to` is the address being moved to. Without it, everything on the page counts. */
+const atRisk = (to: string) => [...declared].filter((entry) => (
   !entry.discarded && !survives(entry.within, to) && entry.isDirty()
 ));
 
-function isEdited(el: Field) {
-  const base = baselines.get(el);
-  return Boolean(base?.edited) && valueOf(el) !== base?.value;
-}
-
-const fieldsIn = (dialog: Element | null) => [...baselines.keys()].filter((el) => dialog?.contains(el));
-
-/** Whether a field in this dialog differs from what it was when the person came to it. */
-export const hasEditedFields = (dialog: Element | null) => fieldsIn(dialog).some(isEdited);
-
-/** `to` is the address being moved to. Without it, everything on the page counts. */
-export function hasUnsavedChanges(to = '') {
-  for (const el of baselines.keys()) if (!el.isConnected) baselines.delete(el);
-  return declaredAtRisk(to).length > 0 || fieldsAtRisk(to).some(isEdited);
-}
+export const hasUnsavedChanges = (to = '') => atRisk(to).length > 0;
 
 /**
  * Stop asking about what a move to `to` would lose. For a screen that has already asked in its
  * own words; LeaveGuard.tsx asks about every other move.
  */
 export function discardUnsavedChanges(to = '') {
-  // Listed first: a dialog declares the fields that are forgotten here.
-  const declaredNow = declaredAtRisk(to);
-  for (const el of fieldsAtRisk(to)) baselines.delete(el);
-  for (const entry of declaredNow) {
+  for (const entry of atRisk(to)) {
     entry.discarded = true;
     entry.discard?.();
-  }
-}
-
-/** Called after the server accepts a write. */
-export function markSaved() {
-  for (const el of [...baselines.keys()]) {
-    if (!el.isConnected) baselines.delete(el);
-    else if (scopeOf(el) === saveScope) {
-      // Focus stays in a field saved with Enter, so typing on starts from what was saved.
-      if (el === document.activeElement) baselines.set(el, { value: valueOf(el), edited: false });
-      else baselines.delete(el);
-    }
   }
 }
 
@@ -209,8 +96,6 @@ export function markSaved() {
  */
 export function guardNavigation(go: () => void, { to = '' }: { to?: string } = {}): boolean | Promise<boolean> {
   if (!hasUnsavedChanges(to)) {
-    // The same fields may show another record next, so forget the values they started with.
-    discardUnsavedChanges(to);
     go();
     return true;
   }
@@ -233,18 +118,23 @@ export async function askToDiscard(to = ''): Promise<boolean> {
   return Boolean(ok);
 }
 
+const changedIn = (dialog: Element | null) => [...declared].filter(({ form, isDirty }) => (
+  form?.current && dialog?.contains(form.current) && isDirty()
+));
+
+/** Whether a form in this dialog has changes. */
+export const hasChangesIn = (dialog: Element | null) => changedIn(dialog).length > 0;
+
 /** Run `go`, which closes this dialog or replaces what is in it, once nothing the person entered is lost by it. */
 export async function guardDialog(dialog: Element | null, unsaved: boolean, go: () => void) {
-  const declaredIn = [...declared].filter(({ form }) => form?.current && dialog?.contains(form.current));
-  if ((unsaved || hasEditedFields(dialog) || declaredIn.some((entry) => entry.isDirty())) && !(await confirmAction({
+  if ((unsaved || hasChangesIn(dialog)) && !(await confirmAction({
     title: 'Discard your changes?',
     message: 'What you entered here has not been saved. If you go on, it will be lost.',
     confirmLabel: 'Discard changes',
     cancelLabel: 'Keep editing',
     danger: true,
   }))) return;
-  for (const el of fieldsIn(dialog)) baselines.delete(el);
-  for (const entry of declaredIn) entry.discard?.();
+  for (const entry of changedIn(dialog)) entry.discard?.();
   go();
 }
 
@@ -254,35 +144,8 @@ function onBeforeUnload(e: BeforeUnloadEvent) {
   e.returnValue = '';
 }
 
-let watchers = 0;
-
-/** Notice what is typed. Both sites do so all the time, and a ModalDialog while it is open. */
-export function watchFields() {
-  watchers += 1;
-  // Adding the same listener again changes nothing.
-  document.addEventListener('focusin', onFocusIn);
-  document.addEventListener('input', onEdit);
-  document.addEventListener('change', onEdit);
-  document.addEventListener('click', onPress, true);
-  document.addEventListener('submit', onPress, true);
-  return () => {
-    watchers -= 1;
-    if (watchers) return;
-    document.removeEventListener('focusin', onFocusIn);
-    document.removeEventListener('input', onEdit);
-    document.removeEventListener('change', onEdit);
-    document.removeEventListener('click', onPress, true);
-    document.removeEventListener('submit', onPress, true);
-    baselines.clear();
-  };
-}
-
-/** Watch a whole site: its fields, and the closing of its tab. Returns a function that stops. LeaveGuard.tsx holds links and Back. */
-export function watchUnsavedChanges() {
-  const stopFields = watchFields();
+/** Ask before the tab closes. Returns a function that stops. LeaveGuard.tsx holds links and Back. */
+export function watchTabClosing() {
   window.addEventListener('beforeunload', onBeforeUnload);
-  return () => {
-    stopFields();
-    window.removeEventListener('beforeunload', onBeforeUnload);
-  };
+  return () => window.removeEventListener('beforeunload', onBeforeUnload);
 }

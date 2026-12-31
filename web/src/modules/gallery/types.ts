@@ -59,8 +59,3 @@ export interface PhotoFields {
 export interface NewPhotoFields extends PhotoFields {
   set_as_cover: boolean;
 }
-
-export interface EditingPhoto extends PhotoFields {
-  id: number;
-  original: Photo;
-}

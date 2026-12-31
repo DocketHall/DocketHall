@@ -49,7 +49,8 @@ export default function StatusLookup<T extends { status?: string | null }>({
 }: StatusLookupProps<T>) {
   const { param, number, setNumber, found, error, busy, lookUp } = lookup;
   return (
-    <form data-no-unsaved className={`form-stack ${className}`.trim()} onSubmit={(e) => { e.preventDefault(); void lookUp(); }} noValidate>
+    // eslint-disable-next-line no-restricted-syntax -- it only looks something up
+    <form className={`form-stack ${className}`.trim()} onSubmit={(e) => { e.preventDefault(); void lookUp(); }} noValidate>
       {heading}
       <Field label={label} hint={hint} required>
         <input name={param} autoComplete="off" spellCheck={false} maxLength={64} value={number} onChange={(e) => setNumber(e.target.value)} />

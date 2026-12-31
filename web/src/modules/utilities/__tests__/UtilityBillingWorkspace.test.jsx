@@ -71,6 +71,44 @@ describe('utility rates', () => {
   });
 });
 
+describe('what was typed', () => {
+  it('stays with the rates and their charges when they are refused', async () => {
+    serve({ 'GET /api/utilities/settings': { water_rate_per_unit: 4.25, fixed_charges: [{ label: 'Trash', amount: 5 }] }, 'PUT /api/utilities/settings': () => { throw new Error('Try later'); } });
+    show(<UtilityBillingWorkspace />, { at: '/app/utilities-manage/rates' });
+    await screen.findByDisplayValue('4.25');
+    fireEvent.click(screen.getByRole('button', { name: '+ Add Charge' }));
+    fireEvent.change(screen.getAllByLabelText(/^Charge Description/)[1], { target: { value: 'State' } });
+    fireEvent.change(screen.getAllByLabelText('Amount')[1], { target: { value: '1.5' } });
+    fireEvent.click(screen.getByRole('button', { name: /Save Rates/ }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Try later');
+    expect(screen.getAllByLabelText(/^Charge Description/)[1]).toHaveValue('State');
+    expect(sentBodies(mockApi, 'PUT', '/api/utilities/settings')).toEqual([{ fixed_charges: [{ label: 'Trash', amount: 5 }, { label: 'State', amount: 1.5 }] }]);
+  });
+
+  it('stays with a payment when it is refused, and the next payment starts with the same method', async () => {
+    const bill = (id) => ({ id, reference_number: `UTIL-${id}`, account_number: 'A', amount_due: '$10.00', balance_due: '$10.00', payment_status: 'unpaid' });
+    let refuse = true;
+    serve({
+      'GET /api/payments/bills': [bill(3), bill(4)],
+      'POST /api/payments/bills/3/record-payment': () => { if (refuse) throw new Error('Try later'); return bill(3); },
+    });
+    show(<UtilityBillingWorkspace />, { at: '/app/utilities-manage/batch' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Record Payment for bill UTIL-3' }));
+    fireEvent.change(screen.getByLabelText('Method'), { target: { value: 'cash' } });
+    fireEvent.change(screen.getByLabelText('Check / Reference #'), { target: { value: 'R1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm Payment' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Try later');
+    expect(screen.getByLabelText('Check / Reference #')).toHaveValue('R1');
+    refuse = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm Payment' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Confirm Payment' })).toBeNull());
+    expect(sentBodies(mockApi, 'POST', '/api/payments/bills/3/record-payment')[1]).toEqual({ payment_amount: '10.00', payment_method: 'cash', payment_ref: 'R1' });
+    fireEvent.click(screen.getByRole('button', { name: 'Record Payment for bill UTIL-4' }));
+    expect(screen.getByLabelText('Method')).toHaveValue('cash');
+    expect(screen.getByLabelText('Check / Reference #')).toHaveValue('');
+  });
+});
+
 describe('a charge of $0', () => {
   it('is marked as correct for each set of rates', async () => {
     serve({

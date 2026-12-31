@@ -17,6 +17,7 @@
 
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { useAppForm } from '../../../core/form.js';
 import { caseToForm } from '../manage/caseForms.js';
 import { useCaseRefresh } from '../manage/useCaseRefresh.js';
 import { useCaseSelection } from '../manage/useCaseSelection.js';
@@ -29,18 +30,19 @@ describe('useCaseRefresh', () => {
     const { result, rerender } = renderHook(({ queue }) => {
       const selection = useCaseSelection();
       useCaseRefresh({ queue, applyCase: selection.applyCase, selectedIdRef: selection.selectedIdRef });
-      return selection;
+      const form = useAppForm({ values: caseToForm(selection.selected ?? saved), record: saved.id, send: async () => {} });
+      return { ...selection, form };
     }, { initialProps: { queue: { items: [saved], current: true } } });
     act(() => {
       result.current.selectedIdRef.current = 7;
       result.current.setSelected(saved);
-      result.current.setEdit({ base: caseToForm(saved), form: { ...caseToForm(saved), assigned_to: 'lee' } });
     });
+    act(() => result.current.form.set('assigned_to', 'lee'));
     const older = [made('submitted')];
     rerender({ queue: { items: older, current: false } });
     expect(result.current.selected.status).toBe('investigating');
     rerender({ queue: { items: [made('resolved')], current: true } });
     expect(result.current.selected.status).toBe('resolved');
-    expect(result.current.editForm).toMatchObject({ status: 'resolved', assigned_to: 'lee' });
+    expect(result.current.form.getValues()).toMatchObject({ status: 'resolved', assigned_to: 'lee' });
   });
 });

@@ -19,7 +19,7 @@ import React, { type Ref } from 'react';
 import StatusBadge from '../../../../core/StatusBadge.jsx';
 import Tag from '../../../../core/Tag.jsx';
 import type { PostDetail } from '../types.js';
-import type { useCommentForm } from './useCommentForm.js';
+import type { UserPayload } from '../../../../core/types.js';
 import { formatDate } from '../../../../core/api.js';
 import RichTextContent from '../../../../core/RichTextContent.jsx';
 import PostComments from './PostComments.jsx';
@@ -28,10 +28,10 @@ interface PostArticleProps {
   detail: PostDetail;
   headingRef: Ref<HTMLHeadingElement>;
   onTag: (tag: string) => void;
-  commentForm: ReturnType<typeof useCommentForm>;
+  me?: UserPayload | null;
 }
 
-export default function PostArticle({ detail, headingRef, onTag, commentForm }: PostArticleProps) {
+export default function PostArticle({ detail, headingRef, onTag, me }: PostArticleProps) {
   return (
     <article>
       <div className="cluster-center gap-below-sm">
@@ -82,7 +82,7 @@ export default function PostArticle({ detail, headingRef, onTag, commentForm }: 
         </div>
       )}
 
-      <PostComments detail={detail} commentForm={commentForm} />
+      <PostComments detail={detail} me={me} />
     </article>
   );
 }

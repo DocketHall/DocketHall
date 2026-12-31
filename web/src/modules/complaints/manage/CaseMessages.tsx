@@ -16,21 +16,37 @@
  */
 
 import BusyButton from '../../../core/BusyButton.jsx';
-import FormError from '../../../core/FormError.jsx';
-import { formatDate } from '../../../core/api.js';
-import type { useCaseEntryActions } from './useCaseEntryActions.js';
+import Form from '../../../core/Form.jsx';
+import { useAppForm } from '../../../core/form.js';
+import { api, formatDate } from '../../../core/api.js';
+import { refresh } from '../../../core/loaded.js';
+import { useToast } from '../../../core/toast.jsx';
+import type { ApplyCase } from './useCaseSelection.js';
 import type { Complaint } from '../types.js';
+import type { StaffComplaintOut } from '../../../core/apiTypes/index.js';
 
-export default function CaseMessages({ selected, msgText, setMsgText, msgInternal, setMsgInternal, error, actions }: {
-  selected: Complaint;
-  msgText: string;
-  setMsgText: (text: string) => void;
-  msgInternal: boolean;
-  setMsgInternal: (internal: boolean) => void;
-  error: unknown;
-  actions: ReturnType<typeof useCaseEntryActions>;
-}) {
-  const { sendingMsg, handleSendMessage } = actions;
+const BLANK = { body: '', is_internal: false };
+
+export default function CaseMessages({ selected, applyCase }: { selected: Complaint; applyCase: ApplyCase }) {
+  const showToast = useToast();
+  const form = useAppForm({
+    values: BLANK,
+    blankAfter: true,
+    send: ({ body, is_internal }) => api<StaffComplaintOut>(`/api/complaints/${selected.id}/messages`, {
+      method: 'POST',
+      body: JSON.stringify({ body: body.trim(), is_internal }),
+    }),
+    done: async (updated, { is_internal }) => {
+      applyCase(updated);
+      showToast(
+        is_internal ? 'Internal note added'
+          : updated.complainant_emailed === false ? 'Message saved, but nobody was emailed: there is no email address, or email is not set up'
+            : 'Message sent',
+        'ok',
+      );
+      await refresh('/api/complaints');
+    },
+  });
   return (
     <details open={(selected.messages || []).length > 0} className="divided">
       <summary className="disclosure gap-below-sm">
@@ -49,35 +65,21 @@ export default function CaseMessages({ selected, msgText, setMsgText, msgInterna
           <div className="keep-lines">{m.body}</div>
         </div>
       ))}
-      <form
-        onSubmit={handleSendMessage}
-        className="stack-md"
-      >
+      <Form of={form} className="stack-md">
         <label className="labelled-field">
           <span>Write an update for the complainant or an internal staff note</span>
-          <textarea
-            rows={2}
-            data-field="body"
-            value={msgText}
-            onChange={(e) => setMsgText(e.target.value)}
-          />
+          <textarea rows={2} {...form.register('body')} />
         </label>
         <div className="cluster-between">
           <label className="check-option">
-            <input
-              type="checkbox"
-              className="fit-width"
-              checked={msgInternal}
-              onChange={(e) => setMsgInternal(e.target.checked)}
-            />
+            <input type="checkbox" className="fit-width" {...form.register('is_internal')} />
             <span>Internal note (hidden from resident &amp; public)</span>
           </label>
-          <BusyButton type="submit" className="btn sm primary" busy={sendingMsg}>
-            {sendingMsg ? 'Sending...' : 'Send Message'}
+          <BusyButton type="submit" className="btn sm primary" busy={form.busy}>
+            {form.busy ? 'Sending...' : 'Send Message'}
           </BusyButton>
         </div>
-        <FormError error={error} />
-      </form>
+      </Form>
       </div>
     </details>
   );

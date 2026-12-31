@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { api, formatDate } from '../../core/api.js';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
@@ -25,7 +25,8 @@ import { listOf, refresh } from '../../core/loaded.js';
 import { useOpenRecord } from '../../core/address.js';
 import { useApi } from '../../core/useApi.js';
 import BusyButton from '../../core/BusyButton.jsx';
-import FormError from '../../core/FormError.jsx';
+import Form from '../../core/Form.jsx';
+import { NOT_SENT, useAppForm } from '../../core/form.js';
 import StatusBadge from '../../core/StatusBadge.jsx';
 import type { Complaint, WorkOrder } from './types.js';
 import NotFoundNote from '../../core/NotFoundNote.jsx';
@@ -33,8 +34,40 @@ import type { MyComplaintsOut, StaffComplaintOut } from '../../core/apiTypes/ind
 
 type ServiceRequest = Pick<WorkOrder, 'work_order_number' | 'category' | 'location' | 'status'>;
 
-export default function MyComplaintsPage({ onNavigate }: { onNavigate: (section: string) => void }) {
+function ReplyForm({ complaint: { id, complaint_number: number } }: { complaint: Complaint }) {
   const showToast = useToast();
+  const form = useAppForm({
+    values: { body: '' },
+    blankAfter: true,
+    send: async (values) => {
+      const body = values.body.trim();
+      if (!body) return NOT_SENT;
+      return api<StaffComplaintOut>(`/api/complaints/${id}/messages`, { method: 'POST', body: JSON.stringify({ body, is_internal: false }) });
+    },
+    done: async () => {
+      await refresh('/api/complaints');
+      showToast('Reply sent', 'ok');
+    },
+  });
+  return (
+    <Form of={form} className="cluster">
+      <label className="labelled-field">
+        <span>Reply to city staff</span>
+        <input aria-label={`Reply to city staff on ${number}`} className="grow" placeholder="Reply to city staff..." {...form.register('body')} />
+      </label>
+      <BusyButton
+        type="submit"
+        className="btn sm primary"
+        aria-label={form.busy ? `Sending reply on ${number}` : `Send reply on ${number}`}
+        busy={form.busy}
+      >
+        {form.busy ? 'Sending…' : 'Send'}
+      </BusyButton>
+    </Form>
+  );
+}
+
+export default function MyComplaintsPage({ onNavigate }: { onNavigate: (section: string) => void }) {
   const mine = useApi<MyComplaintsOut>('/api/complaints/mine', { fallback: 'The list could not be loaded.' });
   const { loading } = mine;
   const items: Complaint[] = listOf(mine.data?.items);
@@ -48,9 +81,6 @@ export default function MyComplaintsPage({ onNavigate }: { onNavigate: (section:
     heading?.scrollIntoView?.();
     heading?.focus();
   }, [linkedIsListed, linkedId]);
-  const [replyById, setReplyById] = useState<Record<number, string>>({});
-  const [sendingId, setSendingId] = useState<number | null>(null);
-  const [replyErr, setReplyErr] = useState<Record<number, unknown>>({});
 
   return (
     <div className="stack-lg">
@@ -109,50 +139,7 @@ export default function MyComplaintsPage({ onNavigate }: { onNavigate: (section:
                       <div className="keep-lines">{m.body}</div>
                     </div>
                   ))}
-                  <form
-                    onSubmit={async (e) => {
-                      e.preventDefault();
-                      const txt = (replyById[c.id] || '').trim();
-                      if (!txt) return;
-                      setSendingId(c.id);
-                      setReplyErr((prev) => ({ ...prev, [c.id]: null }));
-                      try {
-                        await api<StaffComplaintOut>(`/api/complaints/${c.id}/messages`, {
-                          method: 'POST',
-                          body: JSON.stringify({ body: txt, is_internal: false }),
-                        });
-                        await refresh('/api/complaints');
-                        setReplyById((prev) => ({ ...prev, [c.id]: '' }));
-                        showToast('Reply sent', 'ok');
-                      } catch (err) {
-                        setReplyErr((prev) => ({ ...prev, [c.id]: err }));
-                      } finally {
-                        setSendingId(null);
-                      }
-                    }}
-                    className="cluster"
-                  >
-                    <label className="labelled-field">
-                      <span>Reply to city staff</span>
-                      <input
-                        aria-label={`Reply to city staff on ${c.complaint_number}`}
-                        data-field="body"
-                        className="grow"
-                        placeholder="Reply to city staff..."
-                        value={replyById[c.id] || ''}
-                        onChange={(e) => { const { value } = e.target; setReplyById((prev) => ({ ...prev, [c.id]: value })); }}
-                      />
-                    </label>
-                    <BusyButton
-                      type="submit"
-                      className="btn sm primary"
-                      aria-label={sendingId === c.id ? `Sending reply on ${c.complaint_number}` : `Send reply on ${c.complaint_number}`}
-                      busy={sendingId === c.id}
-                    >
-                      {sendingId === c.id ? 'Sending…' : 'Send'}
-                    </BusyButton>
-                    <FormError error={replyErr[c.id]} />
-                  </form>
+                  <ReplyForm complaint={c} />
                 </div>
               </div>
             ))}

@@ -15,86 +15,92 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React from 'react';
-import type { ComponentProps, CSSProperties, Ref } from 'react';
-import type { ModuleMenuData } from '../componentTypes.js';
+import React, { useState } from 'react';
+import type { CSSProperties, Ref } from 'react';
+import type { ActiveNavMeta, Features, ModuleMenuData, Navigate, OpenSubmenus, Setter } from '../componentTypes.js';
 import ServiceIcon from '../ServiceIcon.jsx';
 import AdminMenu from './AdminMenu.jsx';
 import MenuModeSwitch from './MenuModeSwitch.jsx';
 import ModuleMenu from './ModuleMenu.jsx';
+import { hasAdminMenu } from './menuAccess.js';
+import type { MenuAccess } from './menuAccess.js';
 import { adminGroups, shownAdminItems, shownItems } from './menuMatches.js';
+import type { MenuView } from './menuMatches.js';
 import NavLink from './NavLink.jsx';
 import ViewTabs from './ViewTabs.jsx';
+import type { useMenus } from './useMenus.js';
+import type { useNavPreferences } from './useNavPreferences.js';
 import { SEARCH_LENGTH } from '../searchWords.js';
 
-/** The filter box and the button that opens or closes every group. */
-type SideNavProps = ComponentProps<typeof ViewTabs> & ComponentProps<typeof MenuModeSwitch>
-  & ComponentProps<typeof AdminMenu> & Omit<ComponentProps<typeof ModuleMenu>, 'mod'> & {
-    navRef?: Ref<HTMLElement>;
-    mobileNavOpen: boolean;
-    mobileNavTop: number;
-    hasStaffView: boolean;
-    hasMemberView: boolean;
-    moduleMenus: ModuleMenuData[];
-    hasAdminMenu: boolean;
-    canManageBlog?: boolean;
-    setMenuFilter: (filter: string) => void;
-    collapsibleGroupIds: string[];
-    allGroupsOpen: boolean;
-  };
+interface SideNavProps {
+  navRef?: Ref<HTMLElement>;
+  mobileNavOpen: boolean;
+  mobileNavTop: number;
+  menus: ReturnType<typeof useMenus>;
+  access: MenuAccess;
+  prefs: ReturnType<typeof useNavPreferences>;
+  frontendMods: MenuView['frontendMods'];
+  badges: Record<string, number>;
+  features: Features;
+  path: string;
+  activeSection: string;
+  activeNavMeta?: ActiveNavMeta | null;
+  navigate: Navigate;
+}
 
-function MenuTools(props: SideNavProps) {
-  const {
-    moduleMenus, hasAdminMenu, canManageBlog, menuFilter, setMenuFilter, collapsibleGroupIds,
-    allGroupsOpen, setOpenSubmenus,
-  } = props;
+function FilterBox({ value, onChange }: { value: string; onChange: (filter: string) => void }) {
   return (
-    <>
-      {(moduleMenus.reduce((acc, m) => acc + m.items.length, 0) >= 6 || hasAdminMenu || canManageBlog) && (
-        <input
-          maxLength={SEARCH_LENGTH}
-          type="search"
-          className="nav-filter"
-          aria-label="Filter navigation menu"
-          placeholder="Filter menu..."
-          value={menuFilter}
-          onChange={(e) => setMenuFilter(e.target.value)}
-        />
-      )}
-      {collapsibleGroupIds.length >= 2 && !menuFilter.trim() && (
-        <div className="between">
-          <span className="kicker">
-            Modules
-          </span>
-          <button
-            type="button"
-            onClick={() => {
-              const nextVal = !allGroupsOpen;
-              setOpenSubmenus(prev => {
-                const next = { ...prev };
-                for (const id of collapsibleGroupIds) next[id] = nextVal;
-                return next;
-              });
-            }}
-            className="link-btn fit-width text-xs"
-          >
-            {allGroupsOpen ? 'Collapse all' : 'Expand all'}
-          </button>
-        </div>
-      )}
-    </>
+    <input
+      maxLength={SEARCH_LENGTH}
+      type="search"
+      className="nav-filter"
+      aria-label="Filter navigation menu"
+      placeholder="Filter menu..."
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+    />
   );
 }
 
-/** Whether the filter leaves none of the entries. Help is always there and is not one of them. */
-function nothingFound(props: SideNavProps) {
-  if (!props.menuFilter.trim() || props.moduleMenus.some((mod) => shownItems(mod, { ...props, mod }))) return false;
-  const admin = props.effectiveNavView === 'staff' && props.hasAdminMenu ? adminGroups(props) : [];
-  return !admin.some((grp) => shownAdminItems(grp, props).length);
+/** The button that opens or closes every group. */
+function AllGroups({ moduleMenus, withAdmin, openSubmenus, setOpenSubmenus }: {
+  moduleMenus: ModuleMenuData[]; withAdmin: boolean; openSubmenus: OpenSubmenus; setOpenSubmenus: Setter<OpenSubmenus>;
+}) {
+  const ids = [
+    ...moduleMenus.filter((mod) => mod.items.length > 1).map((mod) => mod.id),
+    ...(withAdmin ? ['admin-site-access', 'admin-compliance-system'] : []),
+  ];
+  if (ids.length < 2) return null;
+  const allOpen = ids.every((id) => openSubmenus[id]);
+  return (
+    <div className="between">
+      <span className="kicker">
+        Modules
+      </span>
+      <button
+        type="button"
+        onClick={() => setOpenSubmenus((prev) => ({ ...prev, ...Object.fromEntries(ids.map((id) => [id, !allOpen])) }))}
+        className="link-btn fit-width text-xs"
+      >
+        {allOpen ? 'Collapse all' : 'Expand all'}
+      </button>
+    </div>
+  );
 }
 
-export default function SideNav(props: SideNavProps) {
-  const { navRef, mobileNavOpen, mobileNavTop, hasStaffView, hasMemberView, effectiveNavView, activeSection, path, navigate, moduleMenus, hasAdminMenu } = props;
+export default function SideNav({
+  navRef, mobileNavOpen, mobileNavTop, menus, access, prefs, frontendMods, badges, features, path, activeSection, activeNavMeta, navigate,
+}: SideNavProps) {
+  const [menuFilter, setMenuFilter] = useState('');
+  const { moduleMenus, memberModuleMenus, hasStaffView, hasMemberView, effectiveNavView } = menus;
+  const { uiMode, setUiMode, setNavView, openSubmenus, setOpenSubmenus } = prefs;
+  const view = { menuFilter, effectiveNavView, uiMode, activeNavMeta, frontendMods };
+  const isStaffMenu = effectiveNavView === 'staff';
+  const showsAdmin = isStaffMenu && hasAdminMenu(access);
+  const entries = moduleMenus.reduce((count, mod) => count + mod.items.length, 0);
+  // Help is always there and is not one of the entries.
+  const found = moduleMenus.some((mod) => shownItems(mod, view))
+    || (showsAdmin && adminGroups(access).some((grp) => shownAdminItems(grp, { menuFilter, uiMode, activeSection }).length));
   return (
     <nav
       id="menu"
@@ -103,9 +109,14 @@ export default function SideNav(props: SideNavProps) {
       className={mobileNavOpen ? 'mobile-open' : ''}
       style={{ '--nav-top': `${mobileNavTop}px` } as CSSProperties} // React's type has no custom properties
     >
-      {hasStaffView && hasMemberView && <ViewTabs {...props} />}
-      {effectiveNavView === 'staff' && <MenuModeSwitch {...props} />}
-      {(effectiveNavView === 'member' || !hasStaffView) && (
+      {hasStaffView && hasMemberView && (
+        <ViewTabs
+          effectiveNavView={effectiveNavView} setNavView={setNavView} activeSection={activeSection}
+          memberModuleMenus={memberModuleMenus} path={path} navigate={navigate}
+        />
+      )}
+      {isStaffMenu && <MenuModeSwitch uiMode={uiMode} setUiMode={setUiMode} />}
+      {(!isStaffMenu || !hasStaffView) && (
         <div className="ruled gap-below-sm">
           <NavLink
             section="my-account"
@@ -117,12 +128,25 @@ export default function SideNav(props: SideNavProps) {
           </NavLink>
         </div>
       )}
-      <MenuTools {...props} />
-      {moduleMenus.map(mod => <ModuleMenu key={mod.id} {...props} mod={mod} />)}
+      {(entries >= 6 || hasAdminMenu(access) || access.canManageBlog) && <FilterBox value={menuFilter} onChange={setMenuFilter} />}
+      {!menuFilter.trim() && (
+        <AllGroups moduleMenus={moduleMenus} withAdmin={showsAdmin} openSubmenus={openSubmenus} setOpenSubmenus={setOpenSubmenus} />
+      )}
+      {moduleMenus.map((mod) => (
+        <ModuleMenu
+          key={mod.id} mod={mod} view={view} path={path} activeSection={activeSection} navigate={navigate}
+          badges={badges} features={features} openSubmenus={openSubmenus} setOpenSubmenus={setOpenSubmenus}
+        />
+      ))}
 
-      {effectiveNavView === 'staff' && hasAdminMenu && <AdminMenu {...props} />}
+      {showsAdmin && (
+        <AdminMenu
+          access={access} menuFilter={menuFilter} uiMode={uiMode} activeSection={activeSection}
+          openSubmenus={openSubmenus} setOpenSubmenus={setOpenSubmenus} navigate={navigate}
+        />
+      )}
       <p className="muted small-text flush" role="status">
-        {nothingFound(props) && `Nothing in the menu matches “${props.menuFilter.trim()}”.`}
+        {menuFilter.trim() && !found && `Nothing in the menu matches “${menuFilter.trim()}”.`}
       </p>
 
       <NavLink section="help" active={activeSection === 'help'} navigate={navigate}>

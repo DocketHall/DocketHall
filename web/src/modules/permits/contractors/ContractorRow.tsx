@@ -17,19 +17,28 @@
 
 import { withTold } from '../../../core/mailStatus.js';
 import Tag from '../../../core/Tag.jsx';
-import React, { useState } from 'react';
+import { useState } from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
 import { api, formatDateOnly } from '../../../core/api.js';
+import { useToast } from '../../../core/toast.jsx';
 import { refresh } from '../../../core/loaded.js';
 import RowActions from '../../../core/RowActions.jsx';
 import ContractorDocs from './ContractorDocs.jsx';
 import LinkedPermitsRow from './LinkedPermitsRow.jsx';
 import type { Contractor } from '../detailTypes.js';
-import type { Contractors } from './useContractors.js';
 import type { ContractorOut, ContractorPermitOut } from '../../../core/apiTypes/index.js';
 
-export default function ContractorRow({ c, vm }: { c: Contractor; vm: Contractors }) {
-  const { openPermitsId, setOpenPermitsId, permitsByCid, setPermitsByCid, showToast, open } = vm;
+interface ContractorRowProps {
+  c: Contractor;
+  onEdit: (contractor: Contractor) => void;
+  showsPermits: boolean;
+  /** Undefined until they are loaded. */
+  permits: ContractorPermitOut[] | undefined;
+  onTogglePermits: () => void;
+}
+
+export default function ContractorRow({ c, onEdit, showsPermits, permits, onTogglePermits }: ContractorRowProps) {
+  const showToast = useToast();
   const [approving, setApproving] = useState(false);
   const name = c.business_name || c.license_number;
   const approve = async () => {
@@ -45,7 +54,7 @@ export default function ContractorRow({ c, vm }: { c: Contractor; vm: Contractor
     }
   };
   return (
-    <React.Fragment key={c.id}>
+    <>
     <tr>
       <td>
         <div><code>{c.license_number}</code> <strong>{c.business_name}</strong></div>
@@ -59,7 +68,7 @@ export default function ContractorRow({ c, vm }: { c: Contractor; vm: Contractor
       <td className="small-text">
         <div>License Exp: {formatDateOnly(c.license_expires_at, '—')}</div>
         <div>COI Exp: {formatDateOnly(c.insurance_expires_at, '—')} {c.insurance_carrier ? `(${c.insurance_carrier})` : ''}</div>
-              <ContractorDocs c={c} inputPrefix="contractor-coi" vm={vm} />
+              <ContractorDocs c={c} inputPrefix="contractor-coi" />
         {c.bond_expires_at && <div>Bond Exp: {formatDateOnly(c.bond_expires_at)} {c.bond_amount ? `(${c.bond_amount})` : ''}</div>}
       </td>
       <td>
@@ -90,32 +99,17 @@ export default function ContractorRow({ c, vm }: { c: Contractor; vm: Contractor
           <button
             type="button"
             className="btn sm"
-            aria-expanded={openPermitsId === c.id}
-            aria-label={openPermitsId === c.id ? `Hide Permits for ${c.business_name || c.license_number}` : `Permits for ${c.business_name || c.license_number}`}
-            onClick={async () => {
-              if (openPermitsId === c.id) {
-                setOpenPermitsId(null);
-                return;
-              }
-              setOpenPermitsId(c.id);
-              if (!permitsByCid[c.id]) {
-                try {
-                  const rows = await api<ContractorPermitOut[]>(`/api/permits/contractors/${c.id}/permits`);
-                  setPermitsByCid(prev => ({ ...prev, [c.id]: Array.isArray(rows) ? rows : [] }));
-                } catch (err) {
-                  setOpenPermitsId((open) => (open === c.id ? null : open)); // so pressing again tries again
-                  showToast((err as Error).message, 'error');
-                }
-              }
-            }}
+            aria-expanded={showsPermits}
+            aria-label={showsPermits ? `Hide Permits for ${c.business_name || c.license_number}` : `Permits for ${c.business_name || c.license_number}`}
+            onClick={onTogglePermits}
           >
-            {openPermitsId === c.id ? 'Hide Permits' : 'Permits'}
+            {showsPermits ? 'Hide Permits' : 'Permits'}
           </button>
           <button
             type="button"
             className="btn sm"
             aria-label={`Edit contractor ${c.business_name || c.license_number}`}
-            onClick={() => open(c)}
+            onClick={() => onEdit(c)}
           >
             Edit
           </button>
@@ -133,7 +127,7 @@ export default function ContractorRow({ c, vm }: { c: Contractor; vm: Contractor
         </RowActions>
       </td>
     </tr>
-        {openPermitsId === c.id && <LinkedPermitsRow c={c} permitsByCid={permitsByCid} />}
-      </React.Fragment>
+        {showsPermits && <LinkedPermitsRow c={c} permits={permits} />}
+      </>
   );
 }

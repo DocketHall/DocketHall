@@ -112,17 +112,6 @@ export type DocumentTemplate = DocTemplateOut;
 /** A row of `/api/agendas/ordinance-history`. */
 export type OrdinanceRecord = OrdinancePassageOut;
 
-/** A save or failure note under a form; `error` keeps the server's field details. */
-export interface FormMessage {
-  /** About the recording, which has its own place on the page. */
-  recording?: boolean;
-  text: string;
-  isError: boolean;
-  error?: unknown;
-  /** Nobody pressed a button for it, so it leaves the focus alone. */
-  byItself?: boolean;
-}
-
 /** Takes a changed agenda, or works one out from the agenda on screen. */
 export type UpdateAgenda = (update: Agenda | ((current: Agenda | null) => Agenda)) => void;
 

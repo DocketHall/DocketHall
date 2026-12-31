@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import LoadError from '../../core/LoadError.jsx';
+import Kept from '../../core/Kept.jsx';
 import { tabPanelAttrs } from '../../core/a11y.js';
 import { useToast } from '../../core/toast.jsx';
 import { useTab } from '../../core/address.js';
@@ -30,11 +30,8 @@ import GoogleTab from './GoogleTab.jsx';
 import IntegrationsHeader from './IntegrationsHeader.jsx';
 import IntegrationsTabs from './IntegrationsTabs.jsx';
 import O365Tab from './O365Tab.jsx';
+import SectionLoadError from './SectionLoadError.jsx';
 import SubscribersTab from './SubscribersTab.jsx';
-import { useEmailSettings } from './useEmailSettings.js';
-import { useGeminiSettings } from './useGeminiSettings.js';
-import { useGoogleSettings } from './useGoogleSettings.js';
-import { useO365Settings } from './useO365Settings.js';
 import { useSubscribers } from './useSubscribers.js';
 
 const INTEGRATIONS_TABS = ['email', 'subscribers', 'payments', 'print_mail', 'webhooks', 'google', 'gemini', 'o365'];
@@ -50,14 +47,7 @@ export default function IntegrationsPage({ user = null }: IntegrationsPageProps)
   const showToast = useToast();
   const [tab, setTab] = useTab('integrations', INTEGRATIONS_TABS);
   usePageTitle(TAB_TITLES[tab]);
-  // Every section's state lives here, so what is typed survives switching tabs.
-  const google = useGoogleSettings(showToast);
-  const email = useEmailSettings(showToast);
   const subscribers = useSubscribers(showToast);
-  const gemini = useGeminiSettings(showToast);
-  const o365 = useO365Settings();
-  const sections: Partial<Record<string, { loadError: string; reload: () => unknown }>> = { google, email, subscribers, gemini, o365 };
-  const section = sections[tab];
 
   return (
     <section id="section-integrations">
@@ -65,22 +55,15 @@ export default function IntegrationsPage({ user = null }: IntegrationsPageProps)
       <IntegrationsTabs tab={tab} setTab={setTab} isManagedLocked={isManagedLocked} subTotal={subscribers.subTotal} />
       <div {...tabPanelAttrs('integrations', tab)}>
 
-      {section?.loadError && (
-        <LoadError what="The saved settings" message={section.loadError} onRetry={section.reload}>
-          They cannot be changed yet.
-        </LoadError>
-      )}
-
-      {tab === 'o365' && <O365Tab o365={o365} />}
-
-      {!isManagedLocked && tab === 'gemini' && <GeminiTab gemini={gemini} />}
-
-      {!isManagedLocked && tab === 'google' && <GoogleTab google={google} />}
-
-      {tab === 'email' && <EmailTab email={email} isManagedLocked={isManagedLocked} />}
+      {/* What is typed in these survives switching tabs. */}
+      <Kept shown={tab === 'o365'}><O365Tab /></Kept>
+      {!isManagedLocked && <Kept shown={tab === 'gemini'}><GeminiTab /></Kept>}
+      {!isManagedLocked && <Kept shown={tab === 'google'}><GoogleTab /></Kept>}
+      <Kept shown={tab === 'email'}><EmailTab isManagedLocked={isManagedLocked} /></Kept>
 
       {tab === 'email' && <UnsentMessagesCard />}
 
+      {tab === 'subscribers' && <SectionLoadError message={subscribers.loadError} onRetry={subscribers.reload} />}
       {tab === 'subscribers' && <SubscribersTab subscribers={subscribers} showToast={showToast} />}
 
       {tab === 'payments' && <StripePaymentsCard showToast={showToast} />}

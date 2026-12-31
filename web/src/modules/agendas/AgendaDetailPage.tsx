@@ -71,9 +71,8 @@ function AgendaDetail({ me = null, agendaId, onNavigate }: PageProps) {
   } = useAgendaDetail(agendaId);
   const [busy, setBusy] = useState(false);
 
-  const {
-    details, setDetails, saveDetails, saveMsg, setSaveMsg, changeCaptions,
-  } = useMeetingDetails(agendaId, agenda, setAgenda);
+  const { details, recording, say, fail } = useMeetingDetails(agendaId, agenda, setAgenda);
+  const saving = busy || details.form.busy;
   const final = isAgendaFinalized(agenda, configuredCategories);
   const { readiness, error: readinessErr, retry } = useReadiness(agenda, !final);
   const goTo = useGoTo();
@@ -88,7 +87,7 @@ function AgendaDetail({ me = null, agendaId, onNavigate }: PageProps) {
 
   /** Run one action at a time, so a double click never creates things twice. */
   const runOnce = async (action: () => Promise<void>) => {
-    if (busy) return;
+    if (saving) return;
     setBusy(true);
     try {
       await action();
@@ -117,12 +116,12 @@ function AgendaDetail({ me = null, agendaId, onNavigate }: PageProps) {
     const label = isMinutes ? 'minutes' : 'agenda';
     try {
       const stored = await uploadFile<MinutesUploadedOut | PacketUploadedOut>(endpoint, file);
-      setSaveMsg({ text: `Uploaded standalone ${label} PDF (${file.name}).`, isError: false });
+      say(`Uploaded standalone ${label} PDF (${file.name}).`);
       announce(`Uploaded standalone ${label} PDF`);
       await refresh('/api/agendas');
       warnUploadCheck(stored.upload_check, file, showToast);
     } catch (err) {
-      setSaveMsg({ text: (err as Error).message || 'Upload failed', isError: true, error: err });
+      fail(err);
     }
   };
 
@@ -155,7 +154,8 @@ function AgendaDetail({ me = null, agendaId, onNavigate }: PageProps) {
         headingRef={headingRef}
         catNames={catNames}
         configuredCategories={configuredCategories}
-        setSaveMsg={setSaveMsg}
+        say={say}
+        fail={fail}
         runOnce={runOnce}
         askConfirm={askConfirm}
         onNavigate={onNavigate}
@@ -176,11 +176,8 @@ function AgendaDetail({ me = null, agendaId, onNavigate }: PageProps) {
 
       <MeetingDetailsCard
         agenda={agenda}
-        saveMsg={saveMsg}
-        details={details}
-        setDetails={setDetails}
-        busy={busy}
-        onSubmit={(e) => { if (busy) e.preventDefault(); else void saveDetails(e, false, setBusy); }}
+        {...details}
+        busy={saving}
         bodyOpts={bodyOpts}
         unreadableTime={unreadableTime}
       />
@@ -190,7 +187,7 @@ function AgendaDetail({ me = null, agendaId, onNavigate }: PageProps) {
       {backlogMatches.length > 0 && !final && (
         <BacklogSuggestions
           backlogMatches={backlogMatches}
-          busy={busy}
+          busy={saving}
           onDismiss={dismissBacklog}
           assignBacklogItem={assignBacklogItem}
         />
@@ -219,7 +216,7 @@ function AgendaDetail({ me = null, agendaId, onNavigate }: PageProps) {
           readiness={readiness}
           error={readinessErr}
           retry={retry}
-          busy={busy}
+          busy={saving}
           onFix={fix}
           onPublish={publish}
         />
@@ -228,13 +225,10 @@ function AgendaDetail({ me = null, agendaId, onNavigate }: PageProps) {
         <MeetingStage
           agenda={agenda}
           setAgenda={setAgenda}
-            onNavigate={onNavigate}
+          onNavigate={onNavigate}
           activeTab={activeTab}
           setTab={setTab}
-          recording={{
-            details, setDetails, saveMsg, changeCaptions, busy,
-            onSubmit: (e) => { if (busy) e.preventDefault(); else void saveDetails(e, true, setBusy); },
-          }}
+          recording={{ ...recording, busy: saving }}
         />
       )}
 

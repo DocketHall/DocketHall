@@ -22,9 +22,7 @@ import { announce } from '../../core/announce.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import { holdFocus } from '../../core/holdFocus.js';
 import { refresh } from '../../core/loaded.js';
-import type { EditingReservation } from './ReservationEditDialog.jsx';
 import type { useReservationActions } from './useReservationActions.js';
-import { reservationToEdit } from './reservationToEdit.js';
 import type { Reservation } from './types.js';
 import { feeText } from '../../core/money.js';
 import WordOptions from '../../core/WordOptions.jsx';
@@ -46,7 +44,7 @@ export default function ReservationRow({ r, busyResId, patchReservation, setEdit
   r: Reservation;
   busyResId: number | null;
   patchReservation: Patch;
-  setEditingRes: (editing: EditingReservation) => void;
+  setEditingRes: (reservation: Reservation) => void;
 }) {
   // The server asks before it declines or cancels, and before an approval that clashes with something.
   const decide = (status: string) => patchReservation(r, { status }, `${r.reservation_number} ${status}`);
@@ -127,7 +125,7 @@ export default function ReservationRow({ r, busyResId, patchReservation, setEdit
               { ...restoring(r, patchReservation), disabled: busyResId === r.id },
               {
                 label: 'Edit or Write to Renter',
-                onClick: () => setEditingRes(reservationToEdit(r)),
+                onClick: () => setEditingRes(r),
               },
               {
                 label: 'Cancel Reservation',

@@ -18,31 +18,32 @@
 import React from 'react';
 import type { ComponentProps } from 'react';
 import type { Ledger } from '../componentTypes.js';
-import type { BillPages, LedgerState } from '../componentTypes.js';
+import type { BillPages } from '../componentTypes.js';
 import DataTable from '../DataTable.jsx';
 import LoadingSkeleton from '../LoadingSkeleton.jsx';
 import Pagination from '../Pagination.jsx';
+import type { Bills } from './useBills.js';
 import BillRow from './BillRow.jsx';
 import LoadError from '../LoadError.jsx';
 
 interface BillTableProps {
   ledger: Ledger;
-  ledgerState: LedgerState;
+  bills: Bills;
+  isFiltered: boolean;
   pg: BillPages;
   rowActions: Omit<ComponentProps<typeof BillRow>, 'bill'>;
 }
 
-export default function BillTable({ ledger, ledgerState, pg, rowActions }: BillTableProps) {
-  const { bills, loading, loadError, hasMore, loadingMore, moreError, statusFilter, q, retry, loadOlderBills } = ledgerState;
-  if (loading) return <LoadingSkeleton variant="table" label="Loading bills…" />;
-  if (loadError) {
+export default function BillTable({ ledger, bills, isFiltered, pg, rowActions }: BillTableProps) {
+  if (bills.loading) return <LoadingSkeleton variant="table" label="Loading bills…" />;
+  if (bills.error) {
     return (
-      <LoadError message={loadError} onRetry={retry} />
+      <LoadError message={bills.error} onRetry={bills.reload} />
     );
   }
-  if (bills.length === 0) {
+  if (bills.items.length === 0) {
     return (
-      <p className="muted">{q.trim() || statusFilter ? 'Nothing matches these filters.' : `No ${ledger.noun === 'license or fee' ? 'license bills or fees' : `${ledger.noun}s`} yet.`}</p>
+      <p className="muted">{isFiltered ? 'Nothing matches these filters.' : `No ${ledger.noun === 'license or fee' ? 'license bills or fees' : `${ledger.noun}s`} yet.`}</p>
     );
   }
   return (
@@ -73,7 +74,7 @@ export default function BillTable({ ledger, ledgerState, pg, rowActions }: BillT
         pageSize={pg.pageSize}
         onPageChange={pg.setPage}
         onPageSizeChange={pg.setPageSize}
-        more={{ hasMore, loading: loadingMore, loadMore: loadOlderBills, error: moreError }}
+        more={{ hasMore: bills.hasMore, loading: bills.asking, loadMore: bills.loadMore, error: bills.moreError }}
       />
       </>
   );

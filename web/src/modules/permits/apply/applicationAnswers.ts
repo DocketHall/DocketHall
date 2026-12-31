@@ -20,32 +20,31 @@ import { answerText } from '../customAnswers.js';
 import { certification } from './applicationLabels.js';
 import { permitName, prerequisiteChoices } from './prerequisites.js';
 import type { PermitType, PermitUse } from '../detailTypes.js';
-import type { ApplicationForm } from './useApplicationFields.js';
+import type { Application, Draft, LinkCandidate } from './application.js';
 import type { Labels } from './applicationLabels.js';
 
 const PERFORMED_BY: Record<string, string> = { contractor: 'Performed by Contractor', owner: 'Owner / Self-Performed' };
 
 type Answer = [string, string | undefined];
 
-interface Shown { labels: Labels; selectedType?: PermitType | null; showProperty: boolean }
+interface Shown { labels: Labels; selectedType?: PermitType | null; showProperty: boolean; draft: Draft | null; linkCandidates: LinkCandidate[] }
 
-function contractorAnswers(form: ApplicationForm, labels: Labels): Answer[] {
-  const { performedBy, contractorName, contractorLicense } = form;
+function contractorAnswers({ performed_by, contractor_name, contractor_license }: Application, labels: Labels): Answer[] {
   return [
-    ['Who will do the work?', PERFORMED_BY[performedBy]],
-    ...(performedBy === 'contractor'
-      ? [[labels.contractor_name, contractorName], [labels.contractor_license, contractorLicense]] satisfies Answer[] : []),
+    ['Who will do the work?', PERFORMED_BY[performed_by]],
+    ...(performed_by === 'contractor'
+      ? [[labels.contractor_name, contractor_name], [labels.contractor_license, contractor_license]] satisfies Answer[] : []),
   ];
 }
 
-function projectAnswers(form: ApplicationForm, { labels, selectedType, showProperty }: Shown): Answer[] {
-  const prerequisite = prerequisiteChoices(form).find((c) => String(c.id) === form.prerequisitePermitId);
+function projectAnswers(application: Application, { labels, selectedType, showProperty, draft, linkCandidates }: Shown): Answer[] {
+  const prerequisite = prerequisiteChoices(draft, linkCandidates).find((c) => String(c.id) === application.prerequisite_permit_id);
   return [
-    [labels.project_description, form.projectDesc],
-    ...(showProperty ? [[labels.estimated_value, moneyText(form.estValue)]] satisfies Answer[] : []),
-    [labels.project_name, form.projectName],
-    ...(form.correcting ? [] : [[labels.prerequisite_permit_id, prerequisite ? permitName(prerequisite) : '']] satisfies Answer[]),
-    ...(selectedType?.custom_fields || []).map((f): Answer => [f.label, answerText(f, form.customData?.[f.key])]),
+    [labels.project_description, application.project_description],
+    ...(showProperty ? [[labels.estimated_value, moneyText(application.estimated_value)]] satisfies Answer[] : []),
+    [labels.project_name, application.project_name],
+    ...(draft?.correcting ? [] : [[labels.prerequisite_permit_id, prerequisite ? permitName(prerequisite) : '']] satisfies Answer[]),
+    ...(selectedType?.custom_fields || []).map((f): Answer => [f.label, answerText(f, application.custom_data?.[f.key])]),
   ];
 }
 
@@ -54,40 +53,40 @@ function projectAnswers(form: ApplicationForm, { labels, selectedType, showPrope
  * they are sent. Each answer is `[label, text]`; empty text means nothing was answered.
  */
 export function applicationAnswers(
-  form: ApplicationForm,
-  { labels, selectedType, selectedUse, showProperty, forSomeoneElse }: Shown & { selectedUse?: PermitUse | null; forSomeoneElse: boolean },
+  application: Application,
+  { labels, selectedType, selectedUse, showProperty, forSomeoneElse, draft, linkCandidates }: Shown & { selectedUse?: PermitUse | null; forSomeoneElse: boolean },
 ): { id: string; title: string; fixed?: boolean; answers: Answer[] }[] {
   const files = [
-    ...form.draftDocs.map((d): Answer => [d.item || d.category, d.name]),
-    ...form.queuedDocs.map((q): Answer => [q.item || q.category, q.file.name]),
+    ...(draft?.documents || []).map((d): Answer => [d.item || d.category, d.name]),
+    ...application.files.map((q): Answer => [q.item || q.category, q.file.name]),
   ];
   return [
     {
       id: 'permit',
       title: 'Permit',
-      fixed: form.correcting, // the type cannot change once the city has the application
+      fixed: draft?.correcting, // the type cannot change once the city has the application
       answers: [[labels.permit_type_id, selectedType?.name], [labels.permit_use_id, selectedUse?.name]],
     },
     {
       id: 'applicant',
       title: 'Applicant',
-      answers: [[labels.applicant_name, form.applicantName], [labels.applicant_email, form.applicantEmail], [labels.applicant_phone, form.applicantPhone]],
+      answers: [[labels.applicant_name, application.applicant_name], [labels.applicant_email, application.applicant_email], [labels.applicant_phone, application.applicant_phone]],
     },
     {
       id: 'property',
       title: 'Property',
       answers: [
-        [labels.property_address, form.propertyAddress], [labels.building_name, form.buildingName], [labels.suite_name, form.suiteName],
-        ...(showProperty ? [[labels.parcel_id, form.parcelId]] satisfies Answer[] : []),
+        [labels.property_address, application.property_address], [labels.building_name, application.building_name], [labels.suite_name, application.suite_name],
+        ...(showProperty ? [[labels.parcel_id, application.parcel_id]] satisfies Answer[] : []),
       ],
     },
     ...(showProperty ? [{
       id: 'owner',
       title: 'Owner and Contractor',
-      answers: [[labels.owner_name, form.ownerName] satisfies Answer, ...contractorAnswers(form, labels)],
+      answers: [[labels.owner_name, application.owner_name] satisfies Answer, ...contractorAnswers(application, labels)],
     }] : []),
-    { id: 'project', title: 'Project', answers: projectAnswers(form, { labels, selectedType, showProperty }) },
+    { id: 'project', title: 'Project', answers: projectAnswers(application, { labels, selectedType, showProperty, draft, linkCandidates }) },
     { id: 'documents', title: 'Supporting Documents', answers: files.length ? files : [['Files', ''] satisfies Answer] },
-    { id: 'certification', title: 'Certification', answers: [[certification(forSomeoneElse), form.acceptedTerms ? 'Yes' : 'No']] },
+    { id: 'certification', title: 'Certification', answers: [[certification(forSomeoneElse), application.accepted_terms ? 'Yes' : 'No']] },
   ];
 }

@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useState } from 'react';
+import React from 'react';
 import Field from '../../core/Field.jsx';
 import { useFeature } from '../../core/features.js';
 import { api } from '../../core/api.js';
@@ -23,12 +23,10 @@ import { useApi } from '../../core/useApi.js';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
 import { useToast } from '../../core/toast.jsx';
-import { editedFields } from '../../core/recordForm.js';
+import Form from '../../core/Form.jsx';
+import { useAppForm } from '../../core/form.js';
 import LoadError from '../../core/LoadError.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
-import FormError from '../../core/FormError.jsx';
-import type { ChangeEvent, FormEvent } from 'react';
-import type { Edit } from './types.js';
 import type { ComplaintSettingsOut } from '../../core/apiTypes/index.js';
 
 const COMPLAINT_NOTIFICATION_EVENTS = [
@@ -67,49 +65,33 @@ const settingsToForm = (s: ComplaintSettings) => ({
   ordinance_presets: (s.ordinance_presets || []).join('\n'),
 });
 
-type SettingsForm = ReturnType<typeof settingsToForm>;
-
 const presetList = (lines: string) => lines.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
 
 /** Shown once the saved settings are here, so blanks can never be saved over them. */
-function SettingsFields({ saved, novOn }: { saved: ComplaintSettings; novOn: boolean }) {
-  const [edit, setEdit] = useState<Edit<SettingsForm>>(() => ({ base: settingsToForm(saved), form: settingsToForm(saved) }));
-  const [saving, setSaving] = useState(false);
-  const [saveErr, setSaveErr] = useState<unknown>(null);
+function SettingsFields({ saved, novOn, onSaved }: { saved: ComplaintSettings; novOn: boolean; onSaved: (now: ComplaintSettingsOut) => void }) {
   const showToast = useToast();
-
-  const setField = (key: keyof SettingsForm) => (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    const { value } = e.target;
-    setEdit((prev) => ({ ...prev, form: { ...prev.form, [key]: value } }));
-  };
-
-  const handleSaveSettings = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    setSaving(true);
-    setSaveErr(null);
-    try {
-      const changes: Partial<Record<keyof SettingsForm, unknown>> = editedFields(edit.base, edit.form);
-      if ('max_compliance_days' in changes) changes.max_compliance_days = Number(changes.max_compliance_days);
-      if ('hearing_request_days' in changes) changes.hearing_request_days = Number(changes.hearing_request_days);
-      if ('ordinance_presets' in changes) {
-        changes.ordinance_presets = presetList(edit.form.ordinance_presets);
-      }
-      const form = settingsToForm(await api<ComplaintSettingsOut>('/api/complaints/settings', {
+  const form = useAppForm({
+    values: settingsToForm(saved),
+    send: (_, { changes: { max_compliance_days: days, hearing_request_days: hearingDays, ordinance_presets: presets, ...changes }, opened }) => (
+      api<ComplaintSettingsOut>('/api/complaints/settings', {
         method: 'PUT',
-        body: JSON.stringify(changes),
-        opened: { ...edit.base, ordinance_presets: presetList(edit.base.ordinance_presets) },
-      }));
-      setEdit({ base: form, form });
+        body: JSON.stringify({
+          ...changes,
+          ...(days !== undefined && { max_compliance_days: Number(days) }),
+          ...(hearingDays !== undefined && { hearing_request_days: Number(hearingDays) }),
+          ...(presets !== undefined && { ordinance_presets: presetList(presets) }),
+        }),
+        opened: { ...opened, ordinance_presets: presetList(opened.ordinance_presets) },
+      })
+    ),
+    done: (now) => {
+      onSaved(now);
       showToast('Complaint settings saved', 'ok');
-    } catch (err) {
-      setSaveErr(err);
-    } finally {
-      setSaving(false);
-    }
-  };
+    },
+  });
 
   return (
-    <form onSubmit={handleSaveSettings}>
+    <Form of={form} fields={{ max_compliance_days: 'cp-max-days', hearing_body: 'cp-hearing-body', hearing_request_days: 'cp-hearing-days', hearing_instructions: 'cp-hearing-how', ordinance_presets: 'cp-presets' }}>
       <div className="row gap-below">
         <Field label="Max NOV Compliance Days (0 = none)" className="input-sm" required>
           <input
@@ -117,8 +99,7 @@ function SettingsFields({ saved, novOn }: { saved: ComplaintSettings; novOn: boo
             type="number"
             min={0}
             max={3650}
-            value={edit.form.max_compliance_days}
-            onChange={setField('max_compliance_days')}
+            {...form.register('max_compliance_days')}
           />
         </Field>
       </div>
@@ -131,8 +112,7 @@ function SettingsFields({ saved, novOn }: { saved: ComplaintSettings; novOn: boo
                 id="cp-hearing-body"
                 maxLength={200}
                 placeholder="City Council"
-                value={edit.form.hearing_body}
-                onChange={setField('hearing_body')}
+                {...form.register('hearing_body')}
               />
             </div>
             <Field label="Days to Ask for a Hearing" className="field-sm" required>
@@ -140,8 +120,8 @@ function SettingsFields({ saved, novOn }: { saved: ComplaintSettings; novOn: boo
                 id="cp-hearing-days"
                 type="number"
                 min={1}
-                max={365} value={edit.form.hearing_request_days}
-                onChange={setField('hearing_request_days')}
+                max={365}
+                {...form.register('hearing_request_days')}
               />
             </Field>
           </div>
@@ -152,8 +132,7 @@ function SettingsFields({ saved, novOn }: { saved: ComplaintSettings; novOn: boo
               rows={3}
               maxLength={2000}
               placeholder="e.g. Write to the City Clerk at City Hall, or call the office."
-              value={edit.form.hearing_instructions}
-              onChange={setField('hearing_instructions')}
+              {...form.register('hearing_instructions')}
             />
           </div>
         </>
@@ -163,15 +142,13 @@ function SettingsFields({ saved, novOn }: { saved: ComplaintSettings; novOn: boo
         <textarea
           id="cp-presets"
           rows={6}
-          value={edit.form.ordinance_presets}
-          onChange={setField('ordinance_presets')}
+          {...form.register('ordinance_presets')}
         />
       </div>
-      <FormError error={saveErr} fields={{ max_compliance_days: 'cp-max-days', hearing_body: 'cp-hearing-body', hearing_request_days: 'cp-hearing-days', hearing_instructions: 'cp-hearing-how', ordinance_presets: 'cp-presets' }} />
-      <BusyButton type="submit" className="btn primary" busy={saving}>
-        {saving ? 'Saving…' : 'Save Complaint Settings'}
+      <BusyButton type="submit" className="btn primary" busy={form.busy}>
+        {form.busy ? 'Saving…' : 'Save Complaint Settings'}
       </BusyButton>
-    </form>
+    </Form>
   );
 }
 
@@ -190,7 +167,7 @@ export default function ComplaintPrefsPage() {
         </p>
         {loaded.error && <LoadError message={loaded.error} onRetry={loaded.reload} />}
         {!loaded.data && !loaded.error && <LoadingSkeleton variant="table" label="Loading settings…" />}
-        {loaded.data && <SettingsFields saved={loaded.data} novOn={novOn} />}
+        {loaded.data && <SettingsFields saved={loaded.data} novOn={novOn} onSaved={(now) => loaded.change(() => now)} />}
       </div>
       <ModuleNotificationsCard
         moduleId="complaints"

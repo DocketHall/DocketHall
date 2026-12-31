@@ -21,32 +21,26 @@ import { refresh } from '../../../core/loaded.js';
 import { holdFocus } from '../../../core/holdFocus.js';
 import { nameFailed, sendEach } from '../../../core/sendEach.js';
 import { counted } from '../../../core/words.js';
-import type { useToast } from '../../../core/toast.jsx';
-import type { useCaseDrafts } from './useCaseDrafts.js';
-import type { useCaseSelection } from './useCaseSelection.js';
-import type { ComplaintDocument } from '../types.js';
+import { useToast } from '../../../core/toast.jsx';
+import type { ApplyCase } from './useCaseSelection.js';
+import type { Complaint, ComplaintDocument } from '../types.js';
 import type { StaffComplaintOut } from '../../../core/apiTypes/index.js';
 
 /** Upload, publish and delete attachments on the open case. */
-export function useDocumentActions({ selection, drafts, showToast }: {
-  selection: ReturnType<typeof useCaseSelection>;
-  drafts: ReturnType<typeof useCaseDrafts>;
-  showToast: ReturnType<typeof useToast>;
-}) {
-  const { selected, applyCase } = selection;
-  const { docCategory, docConfidential } = drafts;
+export function useDocumentActions(selected: Complaint, applyCase: ApplyCase) {
+  const showToast = useToast();
   const [uploading, setUploading] = useState(false);
 
-  async function handleUploadDoc(fileList: FileList | null) {
+  async function handleUploadDoc(fileList: FileList | null, { category, confidential }: { category: string; confidential: boolean }) {
     const files = Array.from(fileList || []); // the box is emptied while they are sent
-    if (!selected || uploading || !files.length) return;
+    if (uploading || !files.length) return;
     setUploading(true);
     try {
       const failed = await sendEach(files, async (f) => {
         const fd = new FormData();
         fd.append('file', f);
-        fd.append('doc_category', docCategory);
-        fd.append('is_confidential', String(docConfidential));
+        fd.append('doc_category', category);
+        fd.append('is_confidential', String(confidential));
         fd.append('title', f.name);
         applyCase(await api<StaffComplaintOut>(`/api/complaints/${selected.id}/documents`, {
           method: 'POST',
@@ -64,7 +58,7 @@ export function useDocumentActions({ selection, drafts, showToast }: {
 
   async function handleDocVisibility(d: ComplaintDocument, confidential: boolean) {
     const restore = holdFocus();
-    applyCase(await api<StaffComplaintOut>(`/api/complaints/${selected!.id}/documents/${d.id}`, {
+    applyCase(await api<StaffComplaintOut>(`/api/complaints/${selected.id}/documents/${d.id}`, {
       method: 'PATCH',
       body: JSON.stringify({ is_confidential: confidential }),
     }));
@@ -75,7 +69,7 @@ export function useDocumentActions({ selection, drafts, showToast }: {
 
   async function handleDeleteDoc(d: ComplaintDocument) {
     const restore = holdFocus();
-    applyCase(await api<StaffComplaintOut>(`/api/complaints/${selected!.id}/documents/${d.id}`, { method: 'DELETE' }));
+    applyCase(await api<StaffComplaintOut>(`/api/complaints/${selected.id}/documents/${d.id}`, { method: 'DELETE' }));
     showToast('Document deleted', 'ok');
     await refresh('/api/complaints');
     restore();

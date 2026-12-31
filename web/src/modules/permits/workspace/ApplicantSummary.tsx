@@ -18,20 +18,34 @@
 
 import { moneyText } from '../../../core/money.js';
 import Tag from '../../../core/Tag.jsx';
-import React from 'react';
-import { formatDate } from '../../../core/api.js';
+import { useState } from 'react';
+import { api, formatDate } from '../../../core/api.js';
+import { useToast } from '../../../core/toast.jsx';
 import { REVOCABLE_STATUSES, UNDECIDED_STATUSES } from '../statuses.js';
 import type { ContractorCheck, PermitDetail } from '../detailTypes.js';
+import type { PermitDetailOut } from '../../../core/apiTypes/index.js';
 
 interface Filed {
   permit: PermitDetail;
   isManager?: boolean;
   contractorCheck?: ContractorCheck | null;
-  confirmingParcel?: boolean;
-  confirmParcel: () => void;
+  onUpdated?: (permit: PermitDetail) => void;
 }
 
-function ParcelLine({ permit, isManager, confirmingParcel, confirmParcel }: Omit<Filed, 'contractorCheck'>) {
+function ParcelLine({ permit, isManager, onUpdated }: Omit<Filed, 'contractorCheck'>) {
+  const showToast = useToast();
+  const [confirmingParcel, setConfirmingParcel] = useState(false);
+  const confirmParcel = async () => {
+    setConfirmingParcel(true);
+    try {
+      onUpdated?.(await api<PermitDetailOut>(`/api/permits/${permit.id}`, { method: 'PATCH', body: JSON.stringify({ parcel_verified: true }) }));
+      showToast('Property confirmed', 'ok');
+    } catch (err) {
+      showToast((err as Error).message || 'The property could not be confirmed', 'error');
+    } finally {
+      setConfirmingParcel(false);
+    }
+  };
   return (
     <div>
       <strong>Parcel / Owner:</strong> {permit.parcel_id || '—'} / {permit.owner_name || '—'}
@@ -114,10 +128,10 @@ function ContractorStanding({ check: contractorCheck, isManager }: { check: Cont
   );
 }
 
-function PropertyLines({ permit, isManager, contractorCheck, confirmingParcel, confirmParcel }: Filed) {
+function PropertyLines({ permit, isManager, contractorCheck, onUpdated }: Filed) {
   return (
     <>
-      <ParcelLine permit={permit} isManager={isManager} confirmingParcel={confirmingParcel} confirmParcel={confirmParcel} />
+      <ParcelLine permit={permit} isManager={isManager} onUpdated={onUpdated} />
       <ContractorLine permit={permit} isManager={isManager} contractorCheck={contractorCheck} />
       <div><strong>Est. Value:</strong> {moneyText(permit.estimated_value) || '—'}</div>
     </>

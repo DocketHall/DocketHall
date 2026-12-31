@@ -20,10 +20,15 @@ import React from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
 import ImportProblems from '../ImportProblems.jsx';
 import DiscoveredUrls from './DiscoveredUrls.jsx';
-import type { UrlImport } from './useUrlImport.js';
+import type { UrlDiscovery } from './useUrlDiscovery.js';
+import type { DiscoveredUrl } from '../types.js';
 
-export default function UrlCrawlTab({ urls, importBusy }: { urls: UrlImport; importBusy: boolean }) {
-  const { crawlPageUrl, setCrawlPageUrl, crawlUrlsText, setCrawlUrlsText, discoverWarnings, runDiscoverUrls } = urls;
+export default function UrlCrawlTab({ urls, importBusy, onImport }: {
+  urls: UrlDiscovery;
+  importBusy: boolean;
+  onImport: (items: DiscoveredUrl[], commit: boolean) => void;
+}) {
+  const { typed, setTyped, found, discover } = urls;
   return (
     <div>
       <div className="row row-end">
@@ -33,15 +38,15 @@ export default function UrlCrawlTab({ urls, importBusy }: { urls: UrlImport; imp
             id="crawl-page-url"
             type="url"
             placeholder="https://www.cityofexample.gov/city-code/"
-            value={crawlPageUrl}
-            onChange={(e) => setCrawlPageUrl(e.target.value)}
+            value={typed.page_url}
+            onChange={(e) => setTyped({ ...typed, page_url: e.target.value })}
           />
         </div>
         <BusyButton
           type="button"
           className="btn sm primary"
-          busy={importBusy || !crawlPageUrl.trim()}
-          onClick={() => runDiscoverUrls('page')}
+          busy={importBusy || !typed.page_url.trim()}
+          onClick={() => discover('page_url')}
         >
           Scan Webpage for PDFs
         </BusyButton>
@@ -55,15 +60,15 @@ export default function UrlCrawlTab({ urls, importBusy }: { urls: UrlImport; imp
           <textarea id="crawl-urls-text" aria-label="Crawl Urls Text"
             rows={4}
             placeholder={'https://example.gov/code/Section-101.pdf\nhttps://example.gov/code/Section-102.pdf'}
-            value={crawlUrlsText}
-            onChange={(e) => setCrawlUrlsText(e.target.value)}
+            value={typed.urls_text}
+            onChange={(e) => setTyped({ ...typed, urls_text: e.target.value })}
           />
           <div className="gap-above-sm flush-bottom">
             <BusyButton
               type="button"
               className="btn sm"
-              busy={importBusy || !crawlUrlsText.trim()}
-              onClick={() => runDiscoverUrls('list')}
+              busy={importBusy || !typed.urls_text.trim()}
+              onClick={() => discover('urls_text')}
             >
               Load URL List
             </BusyButton>
@@ -71,9 +76,9 @@ export default function UrlCrawlTab({ urls, importBusy }: { urls: UrlImport; imp
         </div>
       </details>
 
-      <ImportProblems warnings={discoverWarnings} />
+      <ImportProblems warnings={found.warnings} />
 
-      <DiscoveredUrls urls={urls} importBusy={importBusy} />
+      <DiscoveredUrls urls={urls} importBusy={importBusy} onImport={onImport} />
     </div>
   );
 }

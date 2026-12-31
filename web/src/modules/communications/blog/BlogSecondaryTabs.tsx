@@ -19,13 +19,12 @@
 import FilterChips from '../../../core/FilterChips.jsx';
 import LoadError from '../../../core/LoadError.jsx';
 import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
-import Field from '../../../core/Field.jsx';
 import StatusBadge from '../../../core/StatusBadge.jsx';
-import React, { type FormEventHandler } from 'react';
-import type { ShowToast } from '../../../core/toast.jsx';
-import type { BlogCategory, CategoryForm, CommentQueue, QueuedComment } from './types.js';
-import type { useCategoryFormState } from './useBlogFormState.js';
-import type { useHomeBlogSettings } from './useHomeBlogSettings.js';
+import React, { useState } from 'react';
+import OpenProblem from '../../../core/OpenProblem.jsx';
+import { useViewFocus } from '../../../core/useViewFocus.js';
+import { useApi } from '../../../core/useApi.js';
+import type { BlogCategory, CommentQueue, QueuedComment } from './types.js';
 import DataTable from '../../../core/DataTable.jsx';
 import EmptyState from '../../../core/EmptyState.jsx';
 import { api, formatDate } from '../../../core/api.js';
@@ -33,197 +32,32 @@ import { refresh } from '../../../core/loaded.js';
 import CreatePanel from '../../../core/CreatePanel.jsx';
 import Pagination, { usePagination } from '../../../core/Pagination.jsx';
 import ModuleNotificationsCard from '../../../core/ModuleNotificationsCard.jsx';
-import RichTextEditor from '../../../core/RichTextEditor.jsx';
-import BusyButton from '../../../core/BusyButton.jsx';
-import FormError from '../../../core/FormError.jsx';
 import RowActions from '../../../core/RowActions.jsx';
 import BlogCategoryList from './BlogCategoryList.jsx';
-import FileInput from '../../../core/FileInput.jsx';
-import type { PublicBlogCategoryOut } from '../../../core/apiTypes/index.js';
+import type { BrandingOut, SavedBrandingOut } from '../../../core/apiTypes/index.js';
+import BlogCategoryForm from './BlogCategoryForm.jsx';
+import HomeFeedForm from './HomeFeedForm.jsx';
+import { BLOG_NOTIFICATION_EVENTS } from './blogFields.js';
+import { useFormRecord } from '../useFormRecord.js';
 
-type PolicyOption = { value: string; label: string };
-type CategoryState = ReturnType<typeof useCategoryFormState>;
-
-interface BlogCategoriesTabProps {
-  categories: BlogCategory[];
-  editCatId: number | null;
-  catForm: CategoryForm;
-  setCatForm: CategoryState['setCatForm'];
-  COMMENT_POLICY_OPTIONS: PolicyOption[];
-  RSS_POLICY_OPTIONS: PolicyOption[];
-  POLICY_LABELS: Record<string, string>;
-  saving: boolean;
-  handleSaveCategory: FormEventHandler<HTMLFormElement>;
-  resetCategoryForm: () => void;
-  formError: unknown;
-  headingRef: CategoryState['catHeadingRef'];
-  catImageInputKey: number;
-  setCatImageFile: CategoryState['setCatImageFile'];
-  editingCatObj: BlogCategory | null;
-  setEditingCatObj: CategoryState['setEditingCatObj'];
-  startEditCategory: (category: BlogCategory) => void;
-  showToast: ShowToast;
-}
-
-export function BlogCategoriesTab({
-  categories, editCatId, catForm, setCatForm,
-  COMMENT_POLICY_OPTIONS, RSS_POLICY_OPTIONS, POLICY_LABELS, saving, handleSaveCategory,
-  resetCategoryForm, formError, headingRef, catImageInputKey, setCatImageFile, editingCatObj, setEditingCatObj,
-  startEditCategory, showToast,
-}: BlogCategoriesTabProps) {
+export function BlogCategoriesTab({ categories }: { categories: BlogCategory[] }) {
+  // Drawn only once the categories are here.
+  const { record, visit, address, open, close, keep } = useFormRecord('blog-manage/categories', { items: categories, ready: true });
+  const headingRef = useViewFocus(record?.id);
   return (
         <>
-          <CreatePanel label="+ Add Category" editing={Boolean(editCatId)} savedCount={categories.length}>
+          <OpenProblem opened={address} what="category" />
+          <CreatePanel label="+ Add Category" editing={Boolean(record)} savedCount={categories.length}>
             <div className="card">
-              <h2 ref={headingRef} tabIndex={-1}>{editCatId ? 'Edit Blog Category' : 'Add Blog Category'}</h2>
-              <form onSubmit={handleSaveCategory}>
-                <FormError error={formError} fields={{ name: 'blog-cat-name', comment_policy: 'blog-cat-comments', rss_policy: 'blog-cat-rss', sort_order: 'blog-cat-order', description: 'blog-cat-desc', header_text: 'blog-cat-header' }} />
-                <div className="row gap-below">
-                  <Field label="Blog Category Name" className="field-main" required>
-                    <input
-                      id="blog-cat-name" placeholder="e.g. Mayor's Corner, Public Works Updates"
-                      value={catForm.name}
-                      onChange={(e) => { const { value } = e.target; setCatForm((f) => ({ ...f, name: value })); }}
-                    />
-                  </Field>
-                  <div className="field field-md">
-                    <label htmlFor="blog-cat-comments">Comments Option</label>
-                    <select
-                      id="blog-cat-comments"
-                      value={catForm.comment_policy}
-                      onChange={(e) => { const { value } = e.target; setCatForm((f) => ({ ...f, comment_policy: value })); }}
-                    >
-                      {COMMENT_POLICY_OPTIONS.map((opt) => (
-                        <option key={opt.value} value={opt.value}>{opt.label}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="field field-md">
-                    <label htmlFor="blog-cat-rss">RSS Feed Behavior</label>
-                    <select
-                      id="blog-cat-rss"
-                      value={catForm.rss_policy}
-                      onChange={(e) => { const { value } = e.target; setCatForm((f) => ({ ...f, rss_policy: value })); }}
-                    >
-                      {RSS_POLICY_OPTIONS.map((opt) => (
-                        <option key={opt.value} value={opt.value}>{opt.label}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="field input-xs">
-                    <label htmlFor="blog-cat-order">Order</label>
-                    <input
-                      id="blog-cat-order"
-                      type="number"
-                      value={catForm.sort_order}
-                      onChange={(e) => { const { value } = e.target; setCatForm((f) => ({ ...f, sort_order: value })); }}
-                    />
-                  </div>
-                </div>
-
-                <div className="field gap-below">
-                  <label htmlFor="blog-cat-desc">Short Description</label>
-                  <input
-                    id="blog-cat-desc"
-                    placeholder="Brief summary of what this blog category covers..."
-                    value={catForm.description}
-                    onChange={(e) => { const { value } = e.target; setCatForm((f) => ({ ...f, description: value })); }}
-                  />
-                </div>
-
-                <div className="gap-below">
-                  <RichTextEditor
-                    id="blog-cat-header"
-                    label="Custom Page / Category Header Text"
-                    rows={6}
-                    placeholder="Add custom formatted text shown at the top of this blog category page..."
-                    value={catForm.header_text}
-                    onChange={(next: string) => setCatForm((f) => ({ ...f, header_text: next }))}
-                    helpText="Appears above posts whenever residents filter or browse this category."
-                  />
-                </div>
-
-                <div className="field gap-below">
-                  <label htmlFor="blog-cat-img">Category Banner Image</label>
-                  <FileInput
-                    key={catImageInputKey}
-                    id="blog-cat-img"
-                    kind="web_picture"
-                    className="keep-size"
-                    onChange={(e) => setCatImageFile(e.target.files?.[0] || null)}
-                  />
-                  {editingCatObj?.has_image && (
-                    <div className="cluster-center gap-above-sm">
-                      <img
-                        src={`${editingCatObj.image_url}?v=${editingCatObj.updated_at || ''}`}
-                        alt={editingCatObj.name}
-                        className="com-thumb"
-                      />
-                      <button
-                        type="button"
-                        className="btn sm danger"
-                        onClick={async () => {
-                          const updated = await api<PublicBlogCategoryOut>(`/api/blog/categories/${editingCatObj.id}/image`, { method: 'DELETE' });
-                          setEditingCatObj(updated);
-                          await refresh('/api/blog');
-                          showToast('Category image removed', 'ok');
-                        }}
-                      >
-                        Remove Image
-                      </button>
-                    </div>
-                  )}
-                </div>
-
-                <div className="cluster-section">
-                  <label className="check-option">
-                    <input
-                      type="checkbox"
-                      className="keep-size"
-                      checked={catForm.is_public}
-                      onChange={(e) => { const { checked } = e.target; setCatForm((f) => ({ ...f, is_public: checked })); }}
-                    />
-                    <span>Visible on Public Portal</span>
-                  </label>
-                  <label className="check-option">
-                    <input
-                      type="checkbox"
-                      className="keep-size"
-                      checked={catForm.allow_subscriptions}
-                      onChange={(e) => { const { checked } = e.target; setCatForm((f) => ({ ...f, allow_subscriptions: checked })); }}
-                    />
-                    <span>Allow Email Subscriptions</span>
-                  </label>
-                  <label className="check-option">
-                    <input
-                      type="checkbox"
-                      className="keep-size"
-                      checked={catForm.show_on_home}
-                      onChange={(e) => { const { checked } = e.target; setCatForm((f) => ({ ...f, show_on_home: checked })); }}
-                    />
-                    <span>Show Posts on Portal Homepage Feed</span>
-                  </label>
-                </div>
-
-                <div className="actions">
-                  <BusyButton type="submit" className="btn primary" busy={saving}>
-                    {saving ? 'Saving…' : (editCatId ? 'Save Category' : 'Add Category')}
-                  </BusyButton>
-                  {editCatId && (
-                    <button type="button" className="btn" onClick={resetCategoryForm}>
-                      Cancel
-                    </button>
-                  )}
-                </div>
-              </form>
+              <h2 ref={headingRef} tabIndex={-1}>{record ? 'Edit Blog Category' : 'Add Blog Category'}</h2>
+              <BlogCategoryForm category={record} visit={visit} onKeep={keep} onClose={close} />
             </div>
           </CreatePanel>
 
           <BlogCategoryList
             categories={categories}
-            POLICY_LABELS={POLICY_LABELS}
-            startEditCategory={startEditCategory}
-            closeDeletedCategory={(id) => { if (id === editCatId) resetCategoryForm(); }}
+            startEditCategory={(c) => open(c.id)}
+            closeDeletedCategory={(id) => { if (id === record?.id) close(); }}
           />
         </>
   );
@@ -355,15 +189,10 @@ export function BlogCommentsTab({ commentsError = '', commentData, commentFilter
   );
 }
 
-type BlogSettingsTabProps = ReturnType<typeof useHomeBlogSettings> & {
-  events: { key: string; label: string; description: string }[];
-};
-
-export function BlogSettingsTab({
-  homeBlogEnabled, setHomeBlogEnabled, homeBlogCount, setHomeBlogCount,
-  homeBlogStyle, setHomeBlogStyle, homeBlogPosition, setHomeBlogPosition,
-  homeBlogHeading, setHomeBlogHeading, savingHomeBlog, handleSaveHomeBlogSettings, formError, events, homeLoaded, homeLoadError, reloadHomeBlog,
-}: BlogSettingsTabProps) {
+export function BlogSettingsTab() {
+  const branding = useApi<BrandingOut>('/api/branding', { once: true });
+  const [saved, setSaved] = useState<SavedBrandingOut>();
+  const settings = saved ?? branding.data;
   return (
         <>
           <div className="card">
@@ -373,75 +202,15 @@ export function BlogSettingsTab({
               Only categories with <strong>Show Posts on Portal Homepage Feed</strong> enabled appear on the main page.
             </p>
             {/* Saving without the settings read would replace them with the usual ones. */}
-            {homeLoadError ? <LoadError what="These settings" onRetry={reloadHomeBlog} /> : !homeLoaded ? <LoadingSkeleton label="Loading these settings…" /> : (
-            <form onSubmit={handleSaveHomeBlogSettings}>
-              <FormError error={formError} />
-              <label className="check-option strong gap-below">
-                <input
-                  type="checkbox"
-                  className="keep-size"
-                  checked={homeBlogEnabled}
-                  onChange={(e) => setHomeBlogEnabled(e.target.checked)}
-                />
-                <span>Show recent blog entries on the main page</span>
-              </label>
-              {homeBlogEnabled && (
-                <div className="row gap-below">
-                  <div className="field input-sm">
-                    <label htmlFor="blog-adm-home-count">Entries to Show (1–20)</label>
-                    <input
-                      id="blog-adm-home-count"
-                      type="number"
-                      min={1}
-                      max={20}
-                      value={homeBlogCount}
-                      onChange={(e) => setHomeBlogCount(e.target.value)}
-                    />
-                  </div>
-                  <div className="field field-md">
-                    <label htmlFor="blog-adm-home-style">Display Style</label>
-                    <select
-                      id="blog-adm-home-style"
-                      value={homeBlogStyle}
-                      onChange={(e) => setHomeBlogStyle(e.target.value)}
-                    >
-                      <option value="cards">Summary Cards</option>
-                      <option value="full">Full Blog Entries</option>
-                    </select>
-                  </div>
-                  <div className="field field-md">
-                    <label htmlFor="blog-adm-home-pos">Placement</label>
-                    <select
-                      id="blog-adm-home-pos"
-                      value={homeBlogPosition}
-                      onChange={(e) => setHomeBlogPosition(e.target.value)}
-                    >
-                      <option value="below_services">Below City Services</option>
-                      <option value="above_services">Above City Services</option>
-                    </select>
-                  </div>
-                  <div className="field field-md">
-                    <label htmlFor="blog-adm-home-heading">Section Heading (optional)</label>
-                    <input
-                      id="blog-adm-home-heading"
-                      placeholder="Latest from the Blog"
-                      value={homeBlogHeading}
-                      onChange={(e) => setHomeBlogHeading(e.target.value)}
-                    />
-                  </div>
-                </div>
-              )}
-              <BusyButton type="submit" className="btn primary" busy={savingHomeBlog}>
-                {savingHomeBlog ? 'Saving…' : 'Save Display Settings'}
-              </BusyButton>
-            </form>
+            {branding.error ? <LoadError what="These settings" onRetry={branding.reload} /> : !settings ? <LoadingSkeleton label="Loading these settings…" /> : (
+              <HomeFeedForm settings={settings} onSaved={setSaved} />
             )}
           </div>
 
           <ModuleNotificationsCard
             moduleId="blog"
             title="Blog Email Notifications"
-            events={events}
+            events={BLOG_NOTIFICATION_EVENTS}
           />
         </>
   );

@@ -15,21 +15,23 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-
 import React from 'react';
-import FormError from '../../../core/FormError.jsx';
-import type { SaveStatus } from './useSaveStatus.js';
-import type { SectionForm } from './useSectionFields.js';
+import { useWatch } from 'react-hook-form';
+import type { SectionForm } from './sectionValues.js';
 
 /** The change summary, the published box, and what the last save or PDF read reported. */
 interface SaveAreaProps {
   form: SectionForm;
-  status: SaveStatus;
+  changeSummary: string;
+  setChangeSummary: (text: string) => void;
+  emailSubscribers: boolean;
+  setEmailSubscribers: (email: boolean) => void;
+  notices: string[];
+  warnings: string[];
 }
 
-export default function SaveArea({ form, status }: SaveAreaProps) {
-  const { published, setPublished } = form;
-  const { changeSummary, setChangeSummary, emailSubscribers, setEmailSubscribers, notices, saveWarnings, fieldError, saveErr } = status;
+export default function SaveArea({ form, changeSummary, setChangeSummary, emailSubscribers, setEmailSubscribers, notices, warnings }: SaveAreaProps) {
+  const published = useWatch({ control: form.control, name: 'is_published' });
   return (
     <>
       <div className="row row-end">
@@ -38,7 +40,7 @@ export default function SaveArea({ form, status }: SaveAreaProps) {
           <input id="sectioneditor-amendment-change-summary-for" placeholder="e.g. Updated setback table per Ord. 2026-01" name="change_summary" value={changeSummary} onChange={(e) => setChangeSummary(e.target.value)} />
         </div>
         <label className="check-option">
-          <input type="checkbox" className="fit-width" checked={published} onChange={(e) => setPublished(e.target.checked)} />
+          <input type="checkbox" className="fit-width" {...form.register('is_published')} />
           <span>Published in Public City Code</span>
         </label>
         {published && (
@@ -57,18 +59,12 @@ export default function SaveArea({ form, status }: SaveAreaProps) {
           </ul>
         </div>
       )}
-      {saveWarnings.length > 0 && (
+      {warnings.length > 0 && (
         <div role="status" className="box-pad box-warn gap-below">
           <strong>Saved, but check these:</strong>
           <ul className="sublist">
-            {saveWarnings.map((w) => <li key={w}>{w}</li>)}
+            {warnings.map((w) => <li key={w}>{w}</li>)}
           </ul>
-        </div>
-      )}
-      <FormError error={fieldError} />
-      {saveErr && (
-        <div className="error-msg gap-below" role="alert">
-          {saveErr}
         </div>
       )}
     </>

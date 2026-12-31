@@ -19,15 +19,16 @@ import React, { useRef, useState } from 'react';
 import BusyButton from '../../core/BusyButton.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
 import Field from '../../core/Field.jsx';
-import FormError from '../../core/FormError.jsx';
+import Form from '../../core/Form.jsx';
 import LoadError from '../../core/LoadError.jsx';
 import { api, formatDateOnly } from '../../core/api.js';
+import { useAppForm } from '../../core/form.js';
 import { refresh, useLoadedPages } from '../../core/loaded.js';
 import { CONNECTIONS, PROOF_KINDS } from '../../core/savedAddresses.js';
 import { useToast } from '../../core/toast.jsx';
 import ReasonForm from './ReasonForm.jsx';
 import type { ResidencyRequest } from './types.js';
-import type { ResidencyApprovedOut, ResidencyRequestsOut } from '../../core/apiTypes/index.js';
+import type { ResidencyApprovedOut, ResidencyDeclinedOut, ResidencyRequestsOut } from '../../core/apiTypes/index.js';
 
 const BASE = '/api/residency/requests';
 const PAGE = 50;
@@ -44,24 +45,12 @@ interface RequestProps {
 }
 
 function Decision({ request, onDone }: RequestProps) {
-  const [kind, setKind] = useState<string>(request.proof_kind);
   const [declining, setDeclining] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<unknown>(null);
-
-  const approve = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (busy) return;
-    setError(null);
-    setBusy(true);
-    try {
-      const res = await api<ResidencyApprovedOut>(`${BASE}/${request.id}/approve`, { method: 'POST', body: JSON.stringify({ proof_kind: kind }) });
-      onDone(request, `Verified ${request.name} until ${formatDateOnly(res.expires_on)}`);
-    } catch (err) {
-      setError(err);
-      setBusy(false);
-    }
-  };
+  const form = useAppForm({
+    values: { proof_kind: request.proof_kind },
+    send: (values) => api<ResidencyApprovedOut>(`${BASE}/${request.id}/approve`, { method: 'POST', body: JSON.stringify(values) }),
+    done: (res) => onDone(request, `Verified ${request.name} until ${formatDateOnly(res.expires_on)}`),
+  });
 
   if (declining) {
     return (
@@ -69,26 +58,23 @@ function Decision({ request, onDone }: RequestProps) {
         label={`Decline ${request.name}`}
         sendLabel="Decline"
         onCancel={() => setDeclining(false)}
-        onSend={async (reason) => {
-          await api(`${BASE}/${request.id}/decline`, { method: 'POST', body: JSON.stringify({ reason }) });
-          onDone(request, `Declined ${request.name}`);
-        }}
+        send={(reason) => api<ResidencyDeclinedOut>(`${BASE}/${request.id}/decline`, { method: 'POST', body: JSON.stringify({ reason }) })}
+        onSent={() => onDone(request, `Declined ${request.name}`)}
       />
     );
   }
   return (
-    <form className="form-stack" onSubmit={approve} aria-label={`Decide on ${request.name}`}>
+    <Form of={form} className="form-stack" aria-label={`Decide on ${request.name}`}>
       <Field label="Proof you saw" required>
-        <select name="proof_kind" value={kind} onChange={(e) => setKind(e.target.value)}>
+        <select {...form.register('proof_kind')}>
           {PROOF_KINDS.map(([id, text]) => <option key={id} value={id}>{text}</option>)}
         </select>
       </Field>
-      <FormError error={error} />
       <div className="form-actions">
-        <BusyButton type="submit" className="btn primary" busy={busy} aria-label={`Approve ${request.name}`}>Approve</BusyButton>
+        <BusyButton type="submit" className="btn primary" busy={form.busy} aria-label={`Approve ${request.name}`}>Approve</BusyButton>
         <button type="button" className="btn" aria-label={`Decline ${request.name}`} onClick={() => setDeclining(true)}>Decline</button>
       </div>
-    </form>
+    </Form>
   );
 }
 

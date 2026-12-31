@@ -22,123 +22,101 @@ import EmptyState from '../../../../core/EmptyState.jsx';
 import { api } from '../../../../core/api.js';
 import { refresh } from '../../../../core/loaded.js';
 import CreatePanel from '../../../../core/CreatePanel.jsx';
-import { changedFields } from '../../../../core/formFields.js';
 import BusyButton from '../../../../core/BusyButton.jsx';
-import FormError from '../../../../core/FormError.jsx';
+import Form from '../../../../core/Form.jsx';
 import RowActions from '../../../../core/RowActions.jsx';
 import { EMPTY_LOCATION, LOCATION_CATEGORIES, withCurrent, locationPayload } from './constants.js';
-import type { DirectoryVm } from './useDirectoryEditors.js';
+import type { CityLocation } from '../../types.js';
+import { useOpenRow, useRowForm } from '../../rowForm.js';
 import { EMAIL_LENGTH } from '../../../../core/contactLimits.js';
 
-export default function LocationsTab({ vm }: { vm: DirectoryVm }) {
-  const { editLocId, locations, locHeadingRef, setLocationError, locForm, setBusy, openedRef, showToast, setLocForm, setEditLocId, locationError, busy, loadError, openLocation } = vm;
+export default function LocationsTab({ locations, loadError }: { locations: CityLocation[]; loadError: string }) {
+  const { row, open, close, headingRef } = useOpenRow('location', locations);
+  const form = useRowForm({
+    path: '/api/directory/locations', area: '/api/directory', blank: EMPTY_LOCATION, row, payloadOf: locationPayload, added: 'Location added', updated: 'Location updated', onClose: close,
+  });
   return (
     <>
-      <CreatePanel label="+ Add Location" editing={Boolean(editLocId)} savedCount={locations.length}>
+      <CreatePanel label="+ Add Location" editing={Boolean(row)} savedCount={locations.length}>
         <div className="card">
-          <h2 ref={locHeadingRef} tabIndex={-1}>{editLocId ? 'Edit Location / Park' : 'Add City Location, Park, or Trail'}</h2>
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              setLocationError(null);
-              setBusy(true);
-              try {
-                const payload = locationPayload(locForm);
-                if (editLocId) {
-                  const opened = openedRef.current.location!; // kept when it was opened
-                  await api(`/api/directory/locations/${editLocId}`, { method: 'PATCH', body: JSON.stringify(changedFields(payload, locationPayload(opened))), opened });
-                  showToast('Location updated', 'ok');
-                } else {
-                  await api('/api/directory/locations', { method: 'POST', body: JSON.stringify(payload) });
-                  showToast('Location added', 'ok');
-                }
-                setLocForm({ ...EMPTY_LOCATION });
-                setEditLocId(null);
-                await refresh('/api/directory');
-              } catch (err) {
-                setLocationError(err);
-              } finally {
-                setBusy(false);
-              }
-            }}
-          >
-            <FormError error={locationError} fields={{ name: 'loc-name', category: 'loc-cat', sort_order: 'loc-sort', address: 'loc-addr', hours: 'loc-hours', phone: 'loc-phone', email: 'loc-email', website_url: 'loc-url', latitude: 'loc-lat', longitude: 'loc-lng', amenities: 'loc-amenities', description: 'loc-desc' }} />
+          <h2 ref={headingRef} tabIndex={-1}>{row ? 'Edit Location / Park' : 'Add City Location, Park, or Trail'}</h2>
+          <Form of={form}>
             <div className="row gap-below">
               <Field label="Location Name" className="field-main" required>
-                <input id="loc-name" placeholder="e.g. Lakeside Park & Trailhead" value={locForm.name} onChange={(e) => { const { value } = e.target; setLocForm((f) => ({ ...f, name: value })); }} />
+                <input id="loc-name" placeholder="e.g. Lakeside Park & Trailhead" {...form.register('name')} />
               </Field>
               <div className="field field-sm">
                 <label htmlFor="loc-cat">Category</label>
-                <select id="loc-cat" value={locForm.category} onChange={(e) => { const { value } = e.target; setLocForm((f) => ({ ...f, category: value })); }}>
-                  {withCurrent(LOCATION_CATEGORIES, locForm.category).map((c) => <option key={c} value={c}>{c}</option>)}
+                <select id="loc-cat" {...form.register('category')}>
+                  {withCurrent(LOCATION_CATEGORIES, row?.category ?? '').map((c) => <option key={c} value={c}>{c}</option>)}
                 </select>
               </div>
               <div className="field input-xs">
                 <label htmlFor="loc-sort">Order</label>
-                <input id="loc-sort" type="number" value={locForm.sort_order} onChange={(e) => { const { value } = e.target; setLocForm((f) => ({ ...f, sort_order: value })); }} />
+                <input id="loc-sort" type="number" {...form.register('sort_order')} />
               </div>
             </div>
             <div className="row gap-below">
               <div className="field field-main">
                 <label htmlFor="loc-addr">Address</label>
-                <input id="loc-addr" placeholder="e.g. 450 Lakeshore Drive" value={locForm.address} onChange={(e) => { const { value } = e.target; setLocForm((f) => ({ ...f, address: value })); }} />
+                <input id="loc-addr" placeholder="e.g. 450 Lakeshore Drive" {...form.register('address')} />
               </div>
               <div className="field field-md">
                 <label htmlFor="loc-hours">Hours</label>
-                <input id="loc-hours" placeholder="e.g. Daily 6am–10pm" value={locForm.hours} onChange={(e) => { const { value } = e.target; setLocForm((f) => ({ ...f, hours: value })); }} />
+                <input id="loc-hours" placeholder="e.g. Daily 6am–10pm" {...form.register('hours')} />
               </div>
               <div className="field field-sm">
                 <label htmlFor="loc-phone">Phone</label>
-                <input id="loc-phone" value={locForm.phone} onChange={(e) => { const { value } = e.target; setLocForm((f) => ({ ...f, phone: value })); }} />
+                <input id="loc-phone" {...form.register('phone')} />
               </div>
             </div>
             <div className="row gap-below">
               <div className="field field-md">
                 <label htmlFor="loc-email">Email</label>
-                <input id="loc-email" type="email" maxLength={EMAIL_LENGTH} autoComplete="email" value={locForm.email} onChange={(e) => { const { value } = e.target; setLocForm((f) => ({ ...f, email: value })); }} />
+                <input id="loc-email" type="email" maxLength={EMAIL_LENGTH} autoComplete="email" {...form.register('email')} />
               </div>
               <div className="field field-md">
                 <label htmlFor="loc-url">Website URL (https://...)</label>
-                <input id="loc-url" placeholder="https://example.com" value={locForm.website_url} onChange={(e) => { const { value } = e.target; setLocForm((f) => ({ ...f, website_url: value })); }} />
+                <input id="loc-url" placeholder="https://example.com" {...form.register('website_url')} />
               </div>
               <div className="field input-sm">
                 <label htmlFor="loc-lat">Latitude</label>
-                <input id="loc-lat" type="number" step="any" min={-90} max={90} value={locForm.latitude ?? ''} onChange={(e) => { const { value } = e.target; setLocForm((f) => ({ ...f, latitude: value })); }} />
+                <input id="loc-lat" type="number" step="any" min={-90} max={90} {...form.register('latitude')} />
               </div>
               <div className="field input-sm">
                 <label htmlFor="loc-lng">Longitude</label>
-                <input id="loc-lng" type="number" step="any" min={-180} max={180} value={locForm.longitude ?? ''} onChange={(e) => { const { value } = e.target; setLocForm((f) => ({ ...f, longitude: value })); }} />
+                <input id="loc-lng" type="number" step="any" min={-180} max={180} {...form.register('longitude')} />
               </div>
             </div>
             <div className="field gap-below">
               <label htmlFor="loc-amenities">Amenities (comma-separated)</label>
-              <input id="loc-amenities" placeholder="e.g. Playground, Boat Launch, Restrooms, Paved ADA Trail" value={locForm.amenities} onChange={(e) => { const { value } = e.target; setLocForm((f) => ({ ...f, amenities: value })); }} />
+              <input id="loc-amenities" placeholder="e.g. Playground, Boat Launch, Restrooms, Paved ADA Trail" {...form.register('amenities')} />
             </div>
             <div className="field gap-below">
               <label htmlFor="loc-desc">Description</label>
-              <textarea id="loc-desc" rows={2} value={locForm.description} onChange={(e) => { const { value } = e.target; setLocForm((f) => ({ ...f, description: value })); }} />
+              <textarea id="loc-desc" rows={2} {...form.register('description')} />
             </div>
             <div className="cluster-section">
               <label className="check-option">
-                <input type="checkbox" className="keep-size" checked={locForm.ada_accessible} onChange={(e) => { const { checked } = e.target; setLocForm((f) => ({ ...f, ada_accessible: checked })); }} />
+                <input type="checkbox" className="keep-size" {...form.register('ada_accessible')} />
                 <span>ADA Accessible</span>
               </label>
               <label className="check-option">
-                <input type="checkbox" className="keep-size" checked={locForm.is_public} onChange={(e) => { const { checked } = e.target; setLocForm((f) => ({ ...f, is_public: checked })); }} />
+                <input type="checkbox" className="keep-size" {...form.register('is_public')} />
                 <span>Visible on Public Portal</span>
               </label>
             </div>
             <div className="actions">
-              <BusyButton type="submit" className="btn primary" busy={busy}>
-                {busy ? 'Saving…' : (editLocId ? 'Save Location' : 'Add Location')}
+              <BusyButton type="submit" className="btn primary" busy={form.busy}>
+                {form.busy ? 'Saving…' : (row ? 'Save Location' : 'Add Location')}
               </BusyButton>
-              {editLocId && (
-                <button type="button" className="btn" onClick={() => { setEditLocId(null); setLocForm({ ...EMPTY_LOCATION }); }}>
+              {row && (
+                <button type="button" className="btn" onClick={close}>
                   Cancel
                 </button>
               )}
             </div>
-          </form>
+          </Form>
         </div>
       </CreatePanel>
 
@@ -168,7 +146,7 @@ export default function LocationsTab({ vm }: { vm: DirectoryVm }) {
                   <td><Tag tone={loc.is_public ? 'ok' : 'danger'}>{loc.is_public ? 'Public' : 'Hidden'}</Tag></td>
                   <td>
                     <RowActions label={`More actions for location ${loc.name}`}>
-                      <button type="button" className="btn sm" aria-label={`Edit location ${loc.name}`} onClick={() => openLocation(loc)}>Edit</button>
+                      <button type="button" className="btn sm" aria-label={`Edit location ${loc.name}`} onClick={() => open(loc)}>Edit</button>
                       <button
                         type="button"
                         className="btn sm danger"

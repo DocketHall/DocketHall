@@ -29,9 +29,10 @@ describe('PermitCatalogAdminPage', () => {
     render(<PermitCatalogAdminPage />);
     fireEvent.click(await screen.findByRole('button', { name: 'Edit Category & Form for Building' }));
     const label = screen.getByLabelText('Question / Field Label');
-    expect(label.closest('form')).toBeNull();
+    // Enter sends the form around the question, which is not the one of the category.
+    expect(label.closest('form')).not.toContainElement(screen.getByLabelText('Category Name (required)'));
     fireEvent.change(label, { target: { value: 'Lot size' } });
-    fireEvent.keyDown(label, { key: 'Enter' });
+    fireEvent.submit(label.closest('form'));
     await waitFor(() => expect(callsTo('/api/permits/admin/types/1', 'PATCH')).toHaveLength(1));
     expect(bodyOf(callsTo('/api/permits/admin/types/1', 'PATCH')[0]).custom_fields[0].label).toBe('Lot size');
     expect(screen.getByLabelText('Category Name (required)')).toBeInTheDocument();
@@ -316,6 +317,41 @@ describe('form questions', () => {
     expect(apiCalls(mockApi, 'PATCH', TYPE)[1][1].opened.custom_fields[0]).toEqual(lot);
   });
 
+  it('keeps a question that is being changed when another one is removed', async () => {
+    serveCatalog({ types: [{ ...building, custom_fields: [lot, depth] }] });
+    await openEditor();
+    click('Edit custom field Depth');
+    fireEvent.change(screen.getAllByLabelText('Question / Field Label')[0], { target: { value: 'Depth in feet' } });
+    click('Remove custom question Lot size');
+    await answer('Remove');
+    await waitFor(() => expect(screen.queryByText('Lot size')).toBeNull());
+    click('Save');
+    await waitFor(() => expect(questions()).toEqual([[depth], [{ ...depth, label: 'Depth in feet' }]]));
+  });
+
+  it('keeps a changed question when it is refused, and does not send one without words', async () => {
+    serveCatalog({ types: [{ ...building, custom_fields: [lot] }] }, { [`PATCH ${TYPE}`]: new Error('Too many questions') });
+    await openEditor();
+    click('Edit custom field Lot size');
+    const [label] = screen.getAllByLabelText('Question / Field Label');
+    fireEvent.change(label, { target: { value: ' ' } });
+    click('Save');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Enter the question');
+    expect(questions()).toEqual([]);
+    fireEvent.change(label, { target: { value: 'Lot area' } });
+    click('Save');
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Too many questions'));
+    expect(label).toHaveValue('Lot area');
+  });
+
+  it('says why a question could not be removed', async () => {
+    serveCatalog({ types: [{ ...building, custom_fields: [lot] }] }, { [`PATCH ${TYPE}`]: new Error('Server error') });
+    await openEditor();
+    click('Remove custom question Lot size');
+    await answer('Remove');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Server error');
+  });
+
   it('removes a question only after confirmation', async () => {
     serveCatalog({ types: [{ ...building, custom_fields: [lot, depth] }] });
     await openEditor();
@@ -586,6 +622,21 @@ describe('portal settings', () => {
     expect((await screen.findAllByRole('alert'))[0]).toHaveTextContent('Enter a web address that starts with https:// or http://');
     expect(screen.getByLabelText('External Payment URL (optional)')).toHaveValue('pay.example.com');
   });
+});
+
+it('shows the saved settings when somebody comes back to them', async () => {
+  serveCatalog();
+  await show('/app/preferences-permits/portal');
+  type('General Instructions', 'Apply first.');
+  click('Save Portal Settings');
+  expect(await screen.findByText('Portal settings saved.', { selector: '.ok-msg' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('tab', { name: /Permit Catalog/ }));
+  type('Bracket 1 base fee', '60');
+  click('Save Valuation Brackets');
+  await message('Valuation fee brackets saved.');
+  expect(sentBodies(mockApi, 'PUT', SETTINGS)[1]).toMatchObject({ general_instructions: 'Apply first.', valuation_brackets: [{ ...tier, base_fee: 60 }] });
+  fireEvent.click(screen.getByRole('tab', { name: /Portal Instructions/ }));
+  expect(await screen.findByLabelText('General Instructions')).toHaveValue('Apply first.');
 });
 
 describe('email notifications', () => {

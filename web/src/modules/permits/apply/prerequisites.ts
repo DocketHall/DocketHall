@@ -15,17 +15,16 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import type { LinkCandidate, SavedPrerequisite } from './useApplicationFields.js';
+import { prerequisiteOf } from './application.js';
+import type { Draft, LinkCandidate } from './application.js';
 import { inWords } from '../../../core/words.js';
 
 /** The permits this one can depend on: the one already saved with the draft, then the applicant's others. */
-export function prerequisiteChoices({ savedPrerequisite, linkCandidates, draftId }: {
-  savedPrerequisite: SavedPrerequisite | null; linkCandidates: LinkCandidate[]; draftId: number | null;
-}) {
+export function prerequisiteChoices(draft: Draft | null, linkCandidates: LinkCandidate[]) {
+  const saved = prerequisiteOf(draft?.permit);
   return [
-    ...(savedPrerequisite && !linkCandidates.some((c) => c.id === savedPrerequisite.permit_id)
-      ? [{ ...savedPrerequisite, id: savedPrerequisite.permit_id }] : []),
-    ...linkCandidates.filter((c) => c.id !== draftId),
+    ...(saved && !linkCandidates.some((c) => c.id === saved.permit_id) ? [{ ...saved, id: saved.permit_id }] : []),
+    ...linkCandidates.filter((c) => c.id !== draft?.permit.id),
   ];
 }
 

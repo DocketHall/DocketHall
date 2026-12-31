@@ -15,7 +15,6 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React from 'react';
 import LoadError from '../../../core/LoadError.jsx';
 import { buildPins, buildProjection } from './mapData.js';
 import GeoJsonMap from './GeoJsonMap.jsx';
@@ -23,16 +22,20 @@ import MapParcelList from './MapParcelList.jsx';
 import MapToolbar from './MapToolbar.jsx';
 import ParcelTileMap from './ParcelTileMap.jsx';
 import type { MapParcel } from '../detailTypes.js';
-import type { ParcelMap } from './useParcelMap.js';
+import { useParcelMap } from './useParcelMap.js';
 
-export default function ParcelMapCard({ map, mapParcels, mapRegion, setMapRegion, openParcel, mapError, onRetry }: {
-  map: ParcelMap; mapParcels: MapParcel[]; mapRegion: string; setMapRegion: (region: string) => void;
+export default function ParcelMapCard({ open, mapParcels, mapRegion, setMapRegion, parcelId, address, openParcel, mapError, onRetry }: {
+  /** A closed map draws nothing, and keeps its view and what it looked up. */
+  open: boolean; mapParcels: MapParcel[]; mapRegion: string; setMapRegion: (region: string) => void;
+  parcelId?: string; address?: string;
   openParcel: (parcelId: string, address: string) => void; mapError?: string; onRetry: () => void;
 }) {
   const {
     mapView, setMapView, mapZoom, setMapZoom, setSelectedMapParcelId,
     geoCache, geojsonFeatures, setGeojsonFeatures, activeMapParcel, activeMapQuery,
-  } = map;
+  } = useParcelMap({ open, mapParcels, mapRegion, parcelId, address });
+  if (!open) return null;
+
   const proj = buildProjection(geojsonFeatures, mapParcels);
 
   const selectedMp = activeMapParcel;

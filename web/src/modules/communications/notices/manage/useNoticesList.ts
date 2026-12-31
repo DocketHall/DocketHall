@@ -15,28 +15,30 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { useState } from 'react';
 import { api } from '../../../../core/api.js';
 import { useLoadedPages, useSettled } from '../../../../core/loaded.js';
 import { usePagination } from '../../../../core/Pagination.jsx';
 import { PAGE_SIZE } from './constants.js';
 import type { Notice } from '../../types.js';
-import type { useNoticesState } from './useNoticesState.js';
 import type { StaffNoticeOut } from '../../../../core/apiTypes/index.js';
 
 /** The server sends pages of its own size. */
 const PAGES = { rowsOf: (rows: StaffNoticeOut[]) => rows, moreAfter: (rows: StaffNoticeOut[]) => rows.length >= PAGE_SIZE };
 
-export function useNoticesList(state: ReturnType<typeof useNoticesState>) {
-  const { catFilter, q } = state;
-  const search = useSettled(q.trim(), 150);
+export type NoticesList = ReturnType<typeof useNoticesList>;
+
+/** The posts that fit the filters. */
+export function useNoticesList() {
+  const [filter, setFilter] = useState({ category: '', q: '' });
+  const search = useSettled(filter.q.trim(), 150);
 
   const params = new URLSearchParams();
-  if (catFilter) params.set('category', catFilter);
+  if (filter.category) params.set('category', filter.category);
   if (search) params.set('q', search);
   const pages = useLoadedPages(`/api/notices${params.size ? `?${params}` : ''}`, PAGES, (at) => api<StaffNoticeOut[]>(at), { keep: true });
   const list = { ...pages, loading: pages.asking, error: pages.error || pages.moreError };
   const items: Notice[] = list.items;
-  const pg = usePagination(items, 25);
 
-  return { list, pg, items };
+  return { list, items, pg: usePagination(items, 25), filter, change: (next: Partial<typeof filter>) => setFilter((now) => ({ ...now, ...next })) };
 }

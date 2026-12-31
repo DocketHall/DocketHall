@@ -16,11 +16,13 @@
  */
 
 import React from 'react';
+import { useWatch } from 'react-hook-form';
 import RichTextEditor from '../../core/RichTextEditor.jsx';
 import AlertBannerFields from './AlertBannerFields.jsx';
-import type { BrandingForm, SetField } from './types.js';
+import type { PrefsForm } from './types.js';
 
-export default function HomepageTab({ form, setField }: { form: BrandingForm; setField: SetField }) {
+export default function HomepageTab({ form }: { form: PrefsForm }) {
+  const [cityTitle, intro] = useWatch({ control: form.control, name: ['city_title', 'home_intro_body'] });
   return (
     <>
       <h2 className="panel-title">Public Portal Welcome &amp; Custom Page Text</h2>
@@ -31,9 +33,8 @@ export default function HomepageTab({ form, setField }: { form: BrandingForm; se
         <label htmlFor="pref-home-heading">Portal Welcome Heading (blank uses default)</label>
         <input
           id="pref-home-heading"
-          placeholder={form.city_title.trim() ? `Welcome to ${form.city_title.trim()}` : 'City Services & Community Hub'}
-          value={form.home_heading}
-          onChange={(e) => setField('home_heading', e.target.value)}
+          placeholder={cityTitle.trim() ? `Welcome to ${cityTitle.trim()}` : 'City Services & Community Hub'}
+          {...form.register('home_heading')}
         />
       </div>
       <div className="gap-below">
@@ -42,12 +43,12 @@ export default function HomepageTab({ form, setField }: { form: BrandingForm; se
           label="Custom Portal Page Text (blank uses default intro)"
           rows={6}
           placeholder="Add custom announcements, City Hall welcome notes, hours, or formatted links..."
-          value={form.home_intro_body}
-          onChange={(v: string) => setField('home_intro_body', v)}
+          value={intro}
+          onChange={(v: string) => form.set('home_intro_body', v)}
         />
       </div>
 
-      <AlertBannerFields form={form} setField={setField} />
+      <AlertBannerFields form={form} />
     </>
   );
 }

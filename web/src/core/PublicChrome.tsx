@@ -417,6 +417,7 @@ export function HeaderSearchOverlay({ open, onClose, onSelectResult }: HeaderSea
   return (
     <div ref={panelRef} className="header-search-overlay" role="dialog" aria-modal="true" aria-label="Search city services">
       <div className="header-search-inner">
+        {/* eslint-disable-next-line no-restricted-syntax -- a search opens another page */}
         <form role="search" onSubmit={runSearch} className="icon-row">
           <label htmlFor="header-omnibox-input" className="sr-only">Search permits, agendas, code, bills, and records</label>
           <input

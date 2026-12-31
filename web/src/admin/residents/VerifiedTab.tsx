@@ -27,7 +27,7 @@ import { useToast } from '../../core/toast.jsx';
 import ReasonForm from './ReasonForm.jsx';
 import type { ResidencyRecord } from './types.js';
 import { SEARCH_LENGTH } from '../../core/searchWords.js';
-import type { VerifiedPeopleOut } from '../../core/apiTypes/index.js';
+import type { ResidencyEndedOut, VerifiedPeopleOut } from '../../core/apiTypes/index.js';
 
 const PAGE = 50;
 const PAGES = {
@@ -50,8 +50,7 @@ export default function VerifiedTab() {
   );
   const error = list.error || list.moreError;
 
-  const end = async (person: ResidencyRecord, reason: string) => {
-    await api(`/api/residency/verified/${person.id}/end`, { method: 'POST', body: JSON.stringify({ reason }) });
+  const onEnded = (person: ResidencyRecord) => {
     showToast(`${person.name} is no longer verified`, 'ok');
     setEnding(0);
     list.change((answer) => ({ ...answer, people: answer.people.filter((p) => p.id !== person.id) }));
@@ -80,7 +79,13 @@ export default function VerifiedTab() {
                 </div>
               </div>
               {ending === person.id ? (
-                <ReasonForm label={`End the verification of ${person.name}`} sendLabel="End verification" onCancel={() => setEnding(0)} onSend={(reason) => end(person, reason)} />
+                <ReasonForm
+                  label={`End the verification of ${person.name}`}
+                  sendLabel="End verification"
+                  onCancel={() => setEnding(0)}
+                  send={(reason) => api<ResidencyEndedOut>(`/api/residency/verified/${person.id}/end`, { method: 'POST', body: JSON.stringify({ reason }) })}
+                  onSent={() => onEnded(person)}
+                />
               ) : (
                 <button type="button" className="btn sm" aria-label={`End the verification of ${person.name}`} onClick={() => setEnding(person.id)}>End verification</button>
               )}

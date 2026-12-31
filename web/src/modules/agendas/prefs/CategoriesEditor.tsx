@@ -16,17 +16,14 @@
  */
 
 import React from 'react';
+import { useWatch } from 'react-hook-form';
 import { holdFocus } from '../../../core/holdFocus.js';
 import AddName from './AddName.jsx';
-import type usePrefsForm from './usePrefsForm.js';
-
-interface CategoriesEditorProps {
-  prefs: ReturnType<typeof usePrefsForm>;
-}
+import type { ListEditorProps } from './prefsFields.js';
 
 /** Agenda categories, and which of them publish an agenda. */
-export default function CategoriesEditor({ prefs }: CategoriesEditorProps) {
-  const { categories, setCategories, newCatName, setNewCatName, newCatWarn, setNewCatWarn } = prefs;
+export default function CategoriesEditor({ form, adding, onAdding }: ListEditorProps) {
+  const categories = useWatch({ control: form.control, name: 'categories' });
   return (
     <>
       <h2 className="panel-title">Agenda Categories</h2>
@@ -44,7 +41,7 @@ export default function CategoriesEditor({ prefs }: CategoriesEditorProps) {
                   aria-label={`Final: ${cat.name}`}
                   className="fit-width"
                   checked={!!cat.warn_on_leave}
-                  onChange={(e) => { const { checked } = e.target; setCategories(prev => prev.map((c, i) => (i === idx ? { ...c, warn_on_leave: checked } : c))); }}
+                  onChange={(e) => { const { checked } = e.target; form.set('categories', categories.map((c, i) => (i === idx ? { ...c, warn_on_leave: checked } : c))); }}
                 />
                 <span>Final</span>
               </label>
@@ -55,7 +52,7 @@ export default function CategoriesEditor({ prefs }: CategoriesEditorProps) {
                 className="btn sm danger"
                 aria-label={`Remove ${cat.name || `category ${idx + 1}`}`}
                 data-focus-group="pref-category"
-                onClick={(e) => { const restore = holdFocus(e.currentTarget); setCategories(prev => prev.filter((_, i) => i !== idx)); restore(); }}
+                onClick={(e) => { const restore = holdFocus(e.currentTarget); form.set('categories', categories.filter((_, i) => i !== idx)); restore(); }}
               >
                 Remove
               </button>
@@ -68,17 +65,17 @@ export default function CategoriesEditor({ prefs }: CategoriesEditorProps) {
         label="Add category"
         hint="Add category (e.g. Archived Agendas)"
         buttonLabel="Add Category"
-        value={newCatName}
-        onChange={setNewCatName}
+        value={adding.category}
+        onChange={(category) => onAdding({ category })}
         names={categories.map((c) => c.name)}
         onAdd={(name) => {
-          setCategories(prev => [...prev, { name, warn_on_leave: newCatWarn }]);
-          setNewCatWarn(false);
+          form.set('categories', [...categories, { name, warn_on_leave: adding.categoryFinal }]);
+          onAdding({ categoryFinal: false });
         }}
         className="row inline-row gap-below"
       >
         <label className="check-option">
-          <input type="checkbox" aria-label="Final: new category" className="fit-width" checked={newCatWarn} onChange={(e) => setNewCatWarn(e.target.checked)} />
+          <input type="checkbox" aria-label="Final: new category" className="fit-width" checked={adding.categoryFinal} onChange={(e) => onAdding({ categoryFinal: e.target.checked })} />
           <span>Final</span>
         </label>
       </AddName>

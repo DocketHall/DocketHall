@@ -15,10 +15,9 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React from 'react';
+import React, { useState } from 'react';
 import { renderContinuousSection } from './continuousSection.jsx';
 import { formatNodePrefix } from './format.js';
-import type { Dispatch, SetStateAction } from 'react';
 import type { CodeChapter, CodeSection, OpenSection, ReadingProps, TreeSection } from '../types.js';
 
 function ChildItem({ node: chNode, parent: activeSection, openSection }: { node: CodeSection; parent: TreeSection; openSection: OpenSection }) {
@@ -58,15 +57,11 @@ function ChildItem({ node: chNode, parent: activeSection, openSection }: { node:
 export interface SectionChildrenProps extends ReadingProps {
   activeSection: TreeSection;
   activeChapter: CodeChapter | null | undefined;
-  inlineAllChildren: boolean;
-  setInlineAllChildren: Dispatch<SetStateAction<boolean>>;
 }
 
 export default function SectionChildren({
   activeSection,
   activeChapter,
-  inlineAllChildren,
-  setInlineAllChildren,
   allSectionsMap,
   q,
   copiedKey,
@@ -74,6 +69,7 @@ export default function SectionChildren({
   openSection,
   companionIds,
 }: SectionChildrenProps) {
+  const [inlineAll, setInlineAll] = useState(false);
   return (
     <div style={{ marginTop: activeSection.body ? '1.15rem' : 0 }}>
       <div className="between gap-below">
@@ -83,14 +79,14 @@ export default function SectionChildren({
         <button
           type="button"
           className="btn sm code-lib-no-print"
-          aria-pressed={inlineAllChildren}
-          onClick={() => setInlineAllChildren((v) => !v)}
+          aria-pressed={inlineAll}
+          onClick={() => setInlineAll((v) => !v)}
         >
-          {inlineAllChildren ? 'Show Index Only' : `Read All ${activeSection.children.length} Sections Together`}
+          {inlineAll ? 'Show Index Only' : `Read All ${activeSection.children.length} Sections Together`}
         </button>
       </div>
 
-      {!inlineAllChildren ? (
+      {!inlineAll ? (
         <div className="list-grid">
           {activeSection.children.map((chNode) => (
             <ChildItem key={chNode.id} node={chNode} parent={activeSection} openSection={openSection} />

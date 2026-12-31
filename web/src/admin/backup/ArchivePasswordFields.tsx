@@ -16,26 +16,30 @@
  */
 
 import React from 'react';
+import { useWatch } from 'react-hook-form';
 import Field from '../../core/Field.jsx';
-import type { BackupPolicy, SetPolicy } from './types.js';
+import type { OffsiteForm } from './useOffsiteForm.js';
 
 interface ArchivePasswordFieldsProps {
-  policy: BackupPolicy;
-  setPolicy: SetPolicy;
+  form: OffsiteForm;
+  /** There is a password already. */
+  saved: boolean;
 }
 
 /** Whether offsite archives are encrypted, and the password for it. */
-export default function ArchivePasswordFields({ policy, setPolicy }: ArchivePasswordFieldsProps) {
-  const saved = !!policy.has_archive_password;
-  const on = !!policy.encrypt_archives;
+export default function ArchivePasswordFields({ form, saved }: ArchivePasswordFieldsProps) {
+  const [on, typed] = useWatch({ control: form.control, name: ['encrypt_archives', 'archive_password'] });
+  const forget = () => {
+    form.set('archive_password', '');
+    form.set('archive_password_confirm', '');
+  };
   return (
     <div className="list-grid">
       <label className="check-option strong">
         <input
           type="checkbox"
-          checked={on}
           aria-describedby="bk-encrypt-help"
-          onChange={(e) => setPolicy({ encrypt_archives: e.target.checked, archive_password: '', archive_password_confirm: '' })}
+          {...form.register('encrypt_archives', { onChange: forget })}
         />
         Encrypt Offsite Backups
       </label>
@@ -54,18 +58,16 @@ export default function ArchivePasswordFields({ policy, setPolicy }: ArchivePass
             minLength={12}
             maxLength={256}
             placeholder={saved ? '••••••••' : ''}
-            value={policy.archive_password}
-            onChange={(e) => setPolicy({ archive_password: e.target.value })}
+            {...form.register('archive_password')}
           />
         </Field>
-        <Field label="Confirm Archive Password" required={!saved || !!policy.archive_password}>
+        <Field label="Confirm Archive Password" required={!saved || !!typed}>
           <input
             id="bk-archive-pw-confirm"
             type="password"
             autoComplete="new-password"
             maxLength={256}
-            value={policy.archive_password_confirm}
-            onChange={(e) => setPolicy({ archive_password_confirm: e.target.value })}
+            {...form.register('archive_password_confirm')}
           />
         </Field>
         </>

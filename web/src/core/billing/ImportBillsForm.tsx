@@ -15,36 +15,67 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React from 'react';
+import React, { useRef, useState } from 'react';
+import { api } from '../api.js';
 import Field from '../Field.jsx';
-import type { Ledger } from '../componentTypes.js';
-import type { BillTools } from '../componentTypes.js';
+import Form from '../Form.jsx';
+import type { ImportError, Ledger } from '../componentTypes.js';
 import BusyButton from '../BusyButton.jsx';
-import FormError from '../FormError.jsx';
+import ImportErrors from '../ImportErrors.jsx';
 import MailOffNote from '../MailOffNote.jsx';
 import FileInput from '../FileInput.jsx';
+import { NOT_SENT, useAppForm } from '../form.js';
+import { refresh } from '../loaded.js';
+import { useToast } from '../toast.jsx';
+import type { BillImportOut } from '../apiTypes/index.js';
 
-type ImportBillsFormProps = { ledger: Ledger } & Pick<BillTools,
-  'csvRef' | 'sendImportEmails' | 'setSendImportEmails' | 'importing' | 'importError' | 'handleImportCsv'>;
-
-export default function ImportBillsForm({ ledger, csvRef, sendImportEmails, setSendImportEmails, importing, importError, handleImportCsv }: ImportBillsFormProps) {
+export default function ImportBillsForm({ ledger }: { ledger: Ledger }) {
+  const showToast = useToast();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [notImported, setNotImported] = useState<ImportError[]>([]);
+  const [sendEmails, setSendEmails] = useState(false);
+  const form = useAppForm({
+    values: { file: null as File | null, send_emails: sendEmails },
+    blankAfter: true,
+    send: async ({ file, send_emails }) => {
+      if (!file) return NOT_SENT;
+      setNotImported([]);
+      const body = new FormData();
+      body.append('file', file);
+      body.append('send_emails', String(send_emails));
+      return api<BillImportOut>('/api/payments/bills/import-csv', { method: 'POST', body });
+    },
+    done: async (res, sent) => {
+      const failed = res.errors || [];
+      setNotImported(failed);
+      setSendEmails(sent.send_emails);
+      showToast(
+        `Imported CSV: ${res.created} created, ${res.updated} updated, ${res.emailed} emailed${failed.length ? `, ${failed.length} not imported` : ''}`,
+        failed.length ? 'error' : 'ok',
+      );
+      if (fileRef.current) fileRef.current.value = '';
+      await refresh('/api/payments');
+    },
+  });
   return (
-    <form onSubmit={handleImportCsv} className="row">
-      <FormError error={importError} fields={{ file: 'bill-csv-file' }} />
-      <Field label={`Import ${ledger.noun === 'citation' ? 'citation' : 'bill'}s from a CSV file`} className="field-lg" required>
-        <FileInput id="bill-csv-file" ref={csvRef} kind="spreadsheet" />
-      </Field>
-      <label className="icon-label pad-below">
-        <input type="checkbox" checked={sendImportEmails} onChange={e => setSendImportEmails(e.target.checked)} />
-        Email notices
-      </label>
-      <MailOffNote>no notice will be emailed for imported bills.</MailOffNote>
-      <a className="btn sm" href="/api/payments/bills/import-template.csv" download="dockethall-bills-import-template.csv">
-        Download Template CSV
-      </a>
-      <BusyButton type="submit" className="btn sm primary" busy={importing}>
-        {importing ? 'Importing…' : 'Import CSV'}
-      </BusyButton>
-    </form>
+    <>
+      <Form of={form} fields={{ file: 'bill-csv-file' }} className="row">
+        <Field label={`Import ${ledger.noun === 'citation' ? 'citation' : 'bill'}s from a CSV file`} className="field-lg" required>
+          <FileInput id="bill-csv-file" ref={fileRef} kind="spreadsheet" onChange={(e) => form.set('file', e.target.files?.[0] || null)} />
+        </Field>
+        <label className="icon-label pad-below">
+          <input type="checkbox" {...form.register('send_emails')} />
+          Email notices
+        </label>
+        <MailOffNote>no notice will be emailed for imported bills.</MailOffNote>
+        <a className="btn sm" href="/api/payments/bills/import-template.csv" download="dockethall-bills-import-template.csv">
+          Download Template CSV
+        </a>
+        <BusyButton type="submit" className="btn sm primary" busy={form.busy}>
+          {form.busy ? 'Importing…' : 'Import CSV'}
+        </BusyButton>
+      </Form>
+      <ImportErrors errors={notImported} />
+    </>
   );
 }

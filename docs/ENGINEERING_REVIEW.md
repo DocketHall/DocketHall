@@ -42,9 +42,9 @@ A box is ticked only when the change is in the code and its checks have passed. 
 
 - [x] Load and save through one query library (TanStack Query), with caching, no duplicate requests and no late answers.
 - [x] One router (React Router) for the public site and the workspace, with the address as the only copy of where the person is.
-- [ ] Split the hooks that hand back dozens of unrelated values.
+- [x] Split the hooks that hand back dozens of unrelated values.
 - [x] Contain an error in one page, so that the rest of the workspace stays.
-- [ ] Track unsaved changes from form state (React Hook Form), not by reading the page.
+- [x] Track unsaved changes from form state (React Hook Form), not by reading the page.
 - [ ] Dialogs, menus, tabs and autocomplete from an accessible library (React Aria).
 - [x] Remove the unused translations. *Done in PR 908.*
 - [x] Limit the size of what the browser downloads, checked in CI.

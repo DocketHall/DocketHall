@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import type { ResidencyRequestOut, ResidencyRulesOut } from '../../core/apiTypes/index.js';
+import type { ResidencyRequestOut } from '../../core/apiTypes/index.js';
 
 export type Connection = 'owner' | 'renter' | 'manager' | 'business' | 'other';
 
@@ -23,6 +23,3 @@ export type Connection = 'owner' | 'renter' | 'manager' | 'business' | 'other';
 export type ResidencyRecord = ResidencyRequestOut;
 
 export type ResidencyRequest = ResidencyRequestOut;
-
-/** Who counts as a resident, and for how long. The years are text while being typed. */
-export type ResidencyRules = ResidencyRulesOut;

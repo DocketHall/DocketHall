@@ -225,6 +225,17 @@ describe('the field checklist', () => {
     await waitFor(() => expect(screen.getByLabelText('Add custom checklist item (required)')).toHaveValue(''));
   });
 
+  it('keeps a new item when it is refused, and while the checklist is hidden', async () => {
+    await show({ [`PATCH ${INSPECTIONS}/1`]: new Error('The checklist is too long') });
+    click(/^Checklist/);
+    type('Add custom checklist item (required)', 'Straps');
+    click('Add Item to Framing checklist');
+    expect(await screen.findByRole('alert')).toHaveTextContent('The checklist is too long');
+    click(/^Hide/);
+    click(/^Checklist/);
+    expect(screen.getByLabelText('Add custom checklist item (required)')).toHaveValue('Straps');
+  });
+
   it('can only be read by applicants', async () => {
     await show({}, permit, false);
     click(/^Checklist/);

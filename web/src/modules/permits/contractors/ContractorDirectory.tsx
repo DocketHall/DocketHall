@@ -19,12 +19,23 @@ import DataTable from '../../../core/DataTable.jsx';
 import LoadError from '../../../core/LoadError.jsx';
 import EmptyState from '../../../core/EmptyState.jsx';
 import ContractorRow from './ContractorRow.jsx';
-import type { Contractors } from './useContractors.js';
+import { useLinkedPermits } from './useLinkedPermits.js';
+import type { Contractor } from '../detailTypes.js';
 import WordOptions from '../../../core/WordOptions.jsx';
 import { SEARCH_LENGTH } from '../../../core/searchWords.js';
 
-export default function ContractorDirectory({ vm }: { vm: Contractors }) {
-  const { items, filter, setFilter, loadError, reload, loading } = vm;
+interface ContractorDirectoryProps {
+  items: Contractor[];
+  filter: (name: string) => string;
+  setFilter: (name: string, value: string) => void;
+  loading: boolean;
+  loadError: string;
+  reload: () => Promise<unknown>;
+  onEdit: (contractor: Contractor) => void;
+}
+
+export default function ContractorDirectory({ items, filter, setFilter, loading, loadError, reload, onEdit }: ContractorDirectoryProps) {
+  const { openId, permitsOf, toggle } = useLinkedPermits();
   return (
     <div className="card">
       <div className="between wraps-head">
@@ -64,7 +75,7 @@ export default function ContractorDirectory({ vm }: { vm: Contractors }) {
           </thead>
           <tbody>
               {items.map((c) => (
-                <ContractorRow key={c.id} c={c} vm={vm} />
+                <ContractorRow key={c.id} c={c} onEdit={onEdit} showsPermits={openId === c.id} permits={permitsOf(c.id)} onTogglePermits={() => toggle(c.id)} />
               ))}
           </tbody>
         </DataTable>

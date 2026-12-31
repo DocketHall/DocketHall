@@ -15,42 +15,63 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { useWatch } from 'react-hook-form';
 import BusyButton from '../../../core/BusyButton.jsx';
-import type { useCodeSections } from './useCodeSections.js';
 import RequiredMark from '../../../core/RequiredMark.jsx';
-import FormError from '../../../core/FormError.jsx';
+import Form from '../../../core/Form.jsx';
+import { NOT_SENT, useAppForm } from '../../../core/form.js';
+import { api } from '../../../core/api.js';
+import { refresh } from '../../../core/loaded.js';
+import { withTold } from '../../../core/mailStatus.js';
+import { useToast } from '../../../core/toast.jsx';
 import StatusBadge from '../../../core/StatusBadge.jsx';
 import CaseFields from './CaseFields.jsx';
 import { isClosedStatus } from '../constants.jsx';
-import type { Dispatch, SetStateAction } from 'react';
-import type { CaseEditForm } from './caseForms.js';
-import type { useCaseActions } from './useCaseActions.js';
-import type { CodeSection, Complaint } from '../types.js';
+import { caseToForm } from './caseForms.js';
+import { useCaseActions } from './useCaseActions.js';
+import type { ApplyCase } from './useCaseSelection.js';
+import type { Complaint } from '../types.js';
+import type { StaffComplaintOut } from '../../../core/apiTypes/index.js';
 
 export default function CaseForm({
-  selected, editForm, setEditForm, codeSections, codeLoad, error, novOn, workOrdersOn, canDelete, showNov, setShowNov, actions,
+  selected, applyCase, novOn, workOrdersOn, canDelete, showNov, onToggleNov, onDeleted, onOrderMade,
 }: {
   selected: Complaint;
-  editForm: CaseEditForm;
-  setEditForm: (form: CaseEditForm) => void;
-  codeSections: CodeSection[];
-  codeLoad: ReturnType<typeof useCodeSections>['codeLoad'];
-  error: unknown;
+  applyCase: ApplyCase;
   novOn: boolean;
   workOrdersOn: boolean;
   canDelete: boolean;
   showNov: boolean;
-  setShowNov: Dispatch<SetStateAction<boolean>>;
-  actions: ReturnType<typeof useCaseActions>;
+  onToggleNov: () => void;
+  onDeleted: () => void;
+  onOrderMade: () => void;
 }) {
-  const { saving, creatingWo, handleSaveCase, handleCreateWorkOrder, handleDeleteCase } = actions;
+  const showToast = useToast();
+  const form = useAppForm({
+    values: caseToForm(selected),
+    record: selected.id,
+    send: async (_, { changes, opened }) => {
+      if (!Object.keys(changes).length) {
+        showToast('No changes to save', 'ok');
+        return NOT_SENT;
+      }
+      return api<StaffComplaintOut>(`/api/complaints/${selected.id}`, { method: 'PATCH', body: JSON.stringify(changes), opened });
+    },
+    done: async (updated) => {
+      applyCase(updated);
+      showToast(withTold('Complaint updated', updated), 'ok');
+      await refresh('/api/complaints');
+    },
+  });
+  const status = useWatch({ control: form.control, name: 'status' });
+  const { creatingWo, createWorkOrder, deleteCase } = useCaseActions(selected, { onError: form.setError, onOrderMade, onDeleted });
   // A notice issued before staff had to describe the violation cannot be printed until they do.
   const needsObserved = novOn && Boolean(selected.nov_issued_at) && !selected.nov_observed_violation;
   // Closing a case takes an explanation. One closed before that was asked can still be edited.
-  const closing = isClosedStatus(editForm.status) && editForm.status !== selected.status;
+  const closing = isClosedStatus(status) && status !== selected.status;
   return (
-    <form onSubmit={handleSaveCase} className="stack">
-      <CaseFields editForm={editForm} setEditForm={setEditForm} codeSections={codeSections} codeLoad={codeLoad} />
+    <Form of={form} className="stack">
+      <CaseFields form={form} />
       {selected.linked_code_section && (
         <div className="surface box-pad small-text">
           <strong>Cited Code § {selected.linked_code_section.section_number} ({selected.linked_code_section.title}):</strong>{' '}
@@ -65,9 +86,7 @@ export default function CaseForm({
         <textarea
           className="input"
           rows={3}
-          data-field="investigation_report"
-          value={editForm.investigation_report}
-          onChange={(e) => setEditForm({ ...editForm, investigation_report: e.target.value })}
+          {...form.register('investigation_report')}
         />
       </label>
 
@@ -78,9 +97,7 @@ export default function CaseForm({
         <textarea
           className="input"
           rows={2}
-          data-field="internal_notes"
-          value={editForm.internal_notes}
-          onChange={(e) => setEditForm({ ...editForm, internal_notes: e.target.value })}
+          {...form.register('internal_notes')}
         />
       </label>
 
@@ -92,9 +109,7 @@ export default function CaseForm({
           className="input"
           rows={2}
           required={closing}
-          data-field="final_resolution"
-          value={editForm.final_resolution}
-          onChange={(e) => setEditForm({ ...editForm, final_resolution: e.target.value })}
+          {...form.register('final_resolution')}
         />
       </label>
 
@@ -107,9 +122,7 @@ export default function CaseForm({
               rows={3}
               maxLength={5000}
               aria-describedby="case-observed-hint"
-              data-field="nov_observed_violation"
-              value={editForm.nov_observed_violation}
-              onChange={(e) => setEditForm({ ...editForm, nov_observed_violation: e.target.value })}
+              {...form.register('nov_observed_violation')}
             />
           </label>
           <p id="case-observed-hint" className="muted small-text flush">
@@ -119,7 +132,6 @@ export default function CaseForm({
         </>
       )}
 
-      <FormError error={error} />
       {workOrdersOn && Boolean(selected.work_orders?.length) && (
         <p className="muted small-text">
           Work orders from this complaint:{' '}
@@ -134,8 +146,8 @@ export default function CaseForm({
       )}
       <div className="cluster-between">
         <div className="cluster">
-          <BusyButton type="submit" className="btn primary" busy={saving}>
-            {saving ? 'Saving...' : 'Save Case'}
+          <BusyButton type="submit" className="btn primary" busy={form.busy}>
+            {form.busy ? 'Saving...' : 'Save Case'}
           </BusyButton>
           {novOn && (
             <>
@@ -143,7 +155,7 @@ export default function CaseForm({
                 type="button"
                 className="btn"
                 aria-expanded={showNov}
-                onClick={() => setShowNov((v) => !v)}
+                onClick={onToggleNov}
               >
                 Issue Notice of Violation
               </button>
@@ -164,7 +176,7 @@ export default function CaseForm({
               type="button"
               className="btn"
               busy={creatingWo}
-              onClick={handleCreateWorkOrder}
+              onClick={createWorkOrder}
             >
               Create Work Order
             </BusyButton>
@@ -174,12 +186,12 @@ export default function CaseForm({
           <button
             type="button"
             className="btn danger"
-            onClick={() => handleDeleteCase(selected)}
+            onClick={deleteCase}
           >
             Delete
           </button>
         )}
       </div>
-    </form>
+    </Form>
   );
 }

@@ -36,7 +36,7 @@ interface OwnProps extends MenuProps {
 /** Title, state, and the two menus: PDFs, and everything else. */
 export default function AgendaDetailHeader({
   me = null, agenda, setAgenda, headingRef, catNames, configuredCategories,
-  setSaveMsg, runOnce, askConfirm, onNavigate, handleStandalonePdfUpload,
+  say, fail, runOnce, askConfirm, onNavigate, handleStandalonePdfUpload,
 }: OwnProps) {
   const final = isAgendaFinalized(agenda, configuredCategories);
   return (
@@ -60,13 +60,14 @@ export default function AgendaDetailHeader({
       </div>
       <div className="actions">
         <CategorySelect agenda={agenda} final={final} catNames={catNames} configuredCategories={configuredCategories} setAgenda={setAgenda} runOnce={runOnce} />
-        <AgendaPdfMenu me={me} agenda={agenda} setSaveMsg={setSaveMsg} handleStandalonePdfUpload={handleStandalonePdfUpload} />
+        <AgendaPdfMenu me={me} agenda={agenda} say={say} handleStandalonePdfUpload={handleStandalonePdfUpload} />
         <AgendaMoreActions
           me={me}
           agenda={agenda}
           setAgenda={setAgenda}
           configuredCategories={configuredCategories}
-          setSaveMsg={setSaveMsg}
+          say={say}
+          fail={fail}
           runOnce={runOnce}
           askConfirm={askConfirm}
           onNavigate={onNavigate}

@@ -20,6 +20,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { jsonResponse, reply } from '../../../test/fetch.js';
 import { ConfirmDialogHost } from '../../../core/ConfirmDialog.jsx';
+import { hasUnsavedChanges } from '../../../core/unsavedChanges.js';
 import { openedHeader } from '../../../core/openedText.js';
 import { SectionEditor } from '../SectionEditor.jsx';
 
@@ -212,6 +213,45 @@ describe('City Code section editor', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByLabelText('Codified Text').value).toContain('![Setback diagram](/api/gallery/public/photos/3/image)');
     expect(callsTo('PATCH', '/sections/7')).toHaveLength(0);
+  });
+
+  it('keeps what was typed when a save is refused, and still counts the change summary as unsaved', async () => {
+    routes.push(['PATCH', '/sections/7', () => jsonResponse({ detail: 'That number is taken' }, 400)]);
+    renderEditor();
+    const summary = screen.getByLabelText(/Change Summary/);
+    fireEvent.change(screen.getByLabelText('Section # (required)'), { target: { value: '102' } });
+    fireEvent.change(summary, { target: { value: 'Renumbered' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Section' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('That number is taken');
+    expect(screen.getByLabelText('Section # (required)')).toHaveValue('102');
+    expect(summary).toHaveValue('Renumbered');
+    expect(hasUnsavedChanges()).toBe(true);
+    routes.unshift(['PATCH', '/sections/7', () => jsonResponse({ ...SECTION, section_number: '102' })]);
+    fireEvent.click(screen.getByRole('button', { name: 'Save Section' }));
+    await waitFor(() => expect(summary).toHaveValue(''));
+    expect(JSON.parse(callsTo('PATCH', '/sections/7')[1].body)).toEqual({ section_number: '102', change_summary: 'Renumbered' });
+    expect(screen.getByRole('heading', { name: /Section 102/ })).toBeInTheDocument();
+    expect(hasUnsavedChanges()).toBe(false);
+  });
+
+  it('puts an uploaded picture where the cursor is, once it has a description', async () => {
+    routes.push(['POST', '/sections/7/images', () => jsonResponse({ url: '/api/codification/public/images/5' })]);
+    renderEditor();
+    screen.getByLabelText('Codified Text').setSelectionRange(8, 8);
+    fireEvent.click(screen.getByRole('button', { name: 'Insert Image' }));
+    const dialog = within(screen.getByRole('dialog', { name: /Insert Image/ }));
+    const upload = () => fireEvent.click(dialog.getByRole('button', { name: 'Upload & Insert' }));
+    upload();
+    expect(await dialog.findByRole('alert')).toHaveTextContent('Select an image file');
+    fireEvent.change(dialog.getByLabelText('Upload image file'), { target: { files: [new File(['x'], 'map.png', { type: 'image/png' })] } });
+    upload();
+    await waitFor(() => expect(dialog.getByRole('alert')).toHaveTextContent('required for accessibility'));
+    fireEvent.change(dialog.getByLabelText(/Alternative/), { target: { value: 'Zoning [map]' } });
+    fireEvent.change(dialog.getByLabelText(/Caption/), { target: { value: 'Figure 1' } });
+    upload();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(callsTo('POST', '/sections/7/images')).toHaveLength(1);
+    expect(screen.getByLabelText('Codified Text')).toHaveValue('Existing\n\n![Zoning map](/api/codification/public/images/5)\n*Figure 1*\n\n legal text.');
   });
 
   it('says so when the revision history cannot be loaded', async () => {

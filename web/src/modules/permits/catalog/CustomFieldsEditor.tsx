@@ -16,67 +16,52 @@
  */
 
 import { useState } from 'react';
+import BusyButton from '../../../core/BusyButton.jsx';
 import { confirmAction } from '../../../core/ConfirmDialog.jsx';
-import FormError from '../../../core/FormError.jsx';
+import Form from '../../../core/Form.jsx';
+import { useAppForm } from '../../../core/form.js';
 import { validationError } from '../../../core/http.js';
+import AnswerTypeOptions from './AnswerTypeOptions.jsx';
+import EditQuestionForm from './EditQuestionForm.jsx';
 import { VARIANCE_TEMPLATE_FIELDS } from './constants.js';
 import type { CustomField, PermitType } from '../detailTypes.js';
 import { counted } from '../../../core/words.js';
 
-const CONTACT_OPTIONS = (
-  <optgroup label="About the person applying">
-    <option value="name">Applicant&apos;s Name</option>
-    <option value="email">Applicant&apos;s Email</option>
-    <option value="phone">Applicant&apos;s Phone</option>
-    <option value="address">Applicant&apos;s Address</option>
-  </optgroup>
+const BLANK: { section: string; type: CustomField['type']; label: string; required: boolean } = { section: '', type: 'text', label: '', required: false };
+
+const keyFor = (label: string, number: number) => (
+  label.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 40) || `field_${number}`
 );
 
 export default function CustomFieldsEditor({ permitType, onSave }: {
   permitType: PermitType; onSave: (next: CustomField[], was: CustomField[]) => Promise<unknown>;
 }) {
   const fields = Array.isArray(permitType.custom_fields) ? permitType.custom_fields : [];
-  const [section, setSection] = useState('');
-  const [label, setLabel] = useState('');
-  const [ftype, setFtype] = useState<CustomField['type']>('text');
-  const [req, setReq] = useState(false);
-  const [editIdx, setEditIdx] = useState<number | null>(null);
-  const [editDraft, setEditDraft] = useState<CustomField | null>(null);
-  // The question as it was when somebody began to edit it: the list may be loaded again before they save.
-  const [editWas, setEditWas] = useState<CustomField | null>(null);
+  const [editingKey, setEditingKey] = useState<string | null>(null);
+  // The next question is often in the same section and answered the same way.
+  const [blank, setBlank] = useState(BLANK);
+  const form = useAppForm({
+    values: blank,
+    blankAfter: true,
+    send: async ({ section, type, label, required }) => {
+      const question = label.trim();
+      if (!question) throw validationError([{ loc: ['body', 'label'], msg: 'Enter the question' }]);
+      await onSave([
+        ...fields,
+        { key: keyFor(question, fields.length + 1), section: section.trim() || 'Additional Questions', label: question, type, required, help_text: '' },
+      ], fields);
+    },
+    done: (_, { section, type }) => setBlank({ ...BLANK, section, type }),
+  });
 
-  const [saveError, setSaveError] = useState<unknown>(null);
-  /** Whether the new list of questions was saved. A refusal is shown with the questions. */
-  const save = async (next: CustomField[], was = fields) => {
-    setSaveError(null);
+  /** Save a new list without the form. A refusal is shown where the form shows its own. */
+  const saveList = async (next: CustomField[]) => {
+    form.setError(null);
     try {
-      await onSave(next, was);
-      return true;
+      await onSave(next, fields);
     } catch (err) {
-      setSaveError(err);
-      return false;
+      form.setError(err);
     }
-  };
-
-  const addField = async () => {
-    if (!label.trim()) {
-      setSaveError(validationError([{ loc: ['body', 'label'], msg: 'Enter the question' }]));
-      return;
-    }
-    const next = [
-      ...fields,
-      {
-        key: label.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 40) || `field_${fields.length + 1}`,
-        section: section.trim() || 'Additional Questions',
-        label: label.trim(),
-        type: ftype,
-        required: req,
-        help_text: '',
-      },
-    ];
-    if (!(await save(next))) return;
-    setLabel('');
-    setReq(false);
   };
 
   return (
@@ -88,7 +73,7 @@ export default function CustomFieldsEditor({ permitType, onSave }: {
           className="btn sm"
           onClick={async () => {
             if (fields.length && !(await confirmAction({ title: `Replace the ${counted(fields.length, 'question')} on this form with the variance template?`, message: 'The questions on it now are deleted.', confirmLabel: 'Replace Questions', danger: true }))) return;
-            await save(VARIANCE_TEMPLATE_FIELDS);
+            await saveList(VARIANCE_TEMPLATE_FIELDS);
           }}
         >
           Load Variance Template
@@ -97,68 +82,16 @@ export default function CustomFieldsEditor({ permitType, onSave }: {
       {fields.length > 0 && (
         <div className="list-grid">
           {fields.map((f, idx) => (
-            <div key={`${f.key}-${idx}`} className="panel box-pad-sm">
-              {editIdx === idx && editDraft ? (
-                <div className="row">
-                  <label className="labelled-field">
-                    <span>Section</span>
-                    <input
-                      value={editDraft.section || ''}
-                      onChange={(e) => { const { value } = e.target; setEditDraft(d => ({ ...d!, section: value })); }}
-                    />
-                  </label>
-                  <label className="labelled-field">
-                    <span>Answer Type</span>
-                  <select
-                    value={editDraft.type || 'text'}
-                    onChange={(e) => { const { value } = e.target; setEditDraft(d => ({ ...d!, type: value as CustomField['type'] })); }}
-                  >
-                    <option value="text">Short Text</option>
-                    <option value="textarea">Long Text</option>
-                    <option value="yes_no_explain">Yes / No + Explain</option>
-                    <option value="impervious_table">Impervious Surface Table</option>
-                    <option value="number">Number</option>
-                    <option value="date">Date</option>
-                    {CONTACT_OPTIONS}
-                  </select>
-                  </label>
-                  <label className="labelled-field">
-                    <span>Question / Field Label</span>
-                    <input
-                      value={editDraft.label || ''}
-                      onChange={(e) => { const { value } = e.target; setEditDraft(d => ({ ...d!, label: value })); }}
-                    />
-                  </label>
-                  <label className="check-label">
-                    <input
-                      type="checkbox"
-                      checked={Boolean(editDraft.required)}
-                      onChange={(e) => { const { checked } = e.target; setEditDraft(d => ({ ...d!, required: checked })); }}
-                    />
-                    Required
-                  </label>
-                  <div className="item-actions">
-                    <button
-                      type="button"
-                      className="btn sm primary"
-                      onClick={async () => {
-                        const next = fields.map((item, i) => (i === idx ? { ...item, ...editDraft } : item));
-                        if (!(await save(next, fields.map((item, i) => (i === idx ? editWas! : item))))) return;
-                        setEditIdx(null);
-                        setEditDraft(null);
-                      }}
-                    >
-                      Save
-                    </button>
-                    <button
-                      type="button"
-                      className="btn sm"
-                      onClick={() => { setEditIdx(null); setEditDraft(null); }}
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                </div>
+            <div key={f.key} className="panel box-pad-sm">
+              {editingKey === f.key ? (
+                <EditQuestionForm
+                  question={f}
+                  onSave={(next, was) => {
+                    const put = (question: CustomField) => fields.map((item) => (item.key === f.key ? question : item));
+                    return onSave(put(next), put(was));
+                  }}
+                  onClose={() => setEditingKey(null)}
+                />
               ) : (
                 <div className="between">
                   <div>
@@ -171,7 +104,7 @@ export default function CustomFieldsEditor({ permitType, onSave }: {
                       type="button"
                       className="btn sm"
                       aria-label={`Edit custom field ${f.label}`}
-                      onClick={() => { setEditIdx(idx); setEditWas(f); setEditDraft({ ...f }); }}
+                      onClick={() => setEditingKey(f.key)}
                     >
                       Edit
                     </button>
@@ -181,7 +114,7 @@ export default function CustomFieldsEditor({ permitType, onSave }: {
                       aria-label={`Remove custom question ${f.label || idx + 1}`}
                       onClick={async () => {
                         if (!(await confirmAction({ title: `Remove the question "${f.label}"?`, message: 'This cannot be undone.', confirmLabel: 'Remove', danger: true }))) return;
-                        await save(fields.filter((_, i) => i !== idx));
+                        await saveList(fields.filter((item) => item.key !== f.key));
                       }}
                     >
                       &times;
@@ -193,45 +126,27 @@ export default function CustomFieldsEditor({ permitType, onSave }: {
           ))}
         </div>
       )}
-      <FormError error={saveError} />
-      <div className="row">
+      <Form of={form} className="row">
         <label className="labelled-field">
           <span>Section</span>
-          <input
-            placeholder="e.g. G. City Code"
-            value={section}
-            onChange={(e) => setSection(e.target.value)}
-          />
+          <input placeholder="e.g. G. City Code" {...form.register('section')} />
         </label>
         <label className="labelled-field">
           <span>Answer Type</span>
-        <select value={ftype} onChange={(e) => setFtype(e.target.value as CustomField['type'])}>
-          <option value="text">Short Text</option>
-          <option value="textarea">Long Text</option>
-          <option value="yes_no_explain">Yes / No + Explain</option>
-          <option value="impervious_table">Impervious Surface Table</option>
-          <option value="number">Number</option>
-          <option value="date">Date</option>
-          {CONTACT_OPTIONS}
-        </select>
+          <select {...form.register('type')}><AnswerTypeOptions /></select>
         </label>
         <label className="labelled-field">
           <span>Question / Field Label</span>
-          <input
-            name="label"
-            value={label}
-            onChange={(e) => setLabel(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void addField(); } }}
-          />
+          <input {...form.register('label')} />
         </label>
         <label className="check-label">
-          <input type="checkbox" checked={req} onChange={(e) => setReq(e.target.checked)} />
+          <input type="checkbox" {...form.register('required')} />
           Required
         </label>
-        <button type="button" className="btn sm primary" onClick={addField}>
+        <BusyButton type="submit" className="btn sm primary" busy={form.busy}>
           + Add Question
-        </button>
-      </div>
+        </BusyButton>
+      </Form>
     </div>
   );
 }

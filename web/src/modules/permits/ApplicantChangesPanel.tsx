@@ -21,12 +21,12 @@ import { api } from '../../core/api.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import { useToast } from '../../core/toast.jsx';
-import type { PermitRecord } from './types.js';
+import type { PermitDetail } from './detailTypes.js';
 import type { PermitDetailOut } from '../../core/apiTypes/index.js';
 
 /** Shows an applicant what the city asked them to change, and lets them edit and send it back. */
 interface ApplicantChangesPanelProps {
-  permit: Pick<PermitRecord, 'id' | 'review_notes'>;
+  permit: Pick<PermitDetail, 'id' | 'review_notes'>;
   onUpdated: (permit: PermitDetailOut) => void;
   onOpenDocuments: () => void;
 }

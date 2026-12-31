@@ -18,18 +18,15 @@
 import React from 'react';
 import RequiredMark from '../../../core/RequiredMark.jsx';
 import { toTimeInputValue } from '../../../core/api.js';
-import type usePrefsForm from './usePrefsForm.js';
+import type { PrefsAppForm } from './prefsFields.js';
 
 interface CoverSheetFieldsProps {
-  prefs: ReturnType<typeof usePrefsForm>;
+  form: PrefsAppForm;
+  /** The meeting time as it is saved, which may be words. */
+  storedTime: string;
 }
 
-export default function CoverSheetFields({ prefs }: CoverSheetFieldsProps) {
-  const {
-    coverSheets, setCoverSheets, pageNumbers, setPageNumbers, cityName, setCityName,
-    meetingLocation, setMeetingLocation, meetingTime, setMeetingTime, storedTime, otherNotes, setOtherNotes,
-    footerDisclosures, setFooterDisclosures, postingNoticeHours, setPostingNoticeHours,
-  } = prefs;
+export default function CoverSheetFields({ form, storedTime }: CoverSheetFieldsProps) {
   const unreadableTime = Boolean(storedTime && !toTimeInputValue(storedTime));
   return (
     <>
@@ -37,11 +34,11 @@ export default function CoverSheetFields({ prefs }: CoverSheetFieldsProps) {
       These settings apply to all agendas when generating a PDF packet.
     </p>
     <label className="icon-row gap-below clickable">
-      <input type="checkbox" className="fit-width" checked={coverSheets} onChange={(e) => setCoverSheets(e.target.checked)} />
+      <input type="checkbox" className="fit-width" {...form.register('include_item_cover_sheets')} />
       <span>Include a cover sheet before each agenda item (with the item title and TOC page number pointing to the cover sheet)</span>
     </label>
     <label className="icon-row gap-below clickable">
-      <input type="checkbox" className="fit-width" checked={pageNumbers} onChange={(e) => setPageNumbers(e.target.checked)} />
+      <input type="checkbox" className="fit-width" {...form.register('include_page_numbers')} />
       <span>Add agenda page numbers to each page (e.g. Page 1 of 18)</span>
     </label>
 
@@ -49,25 +46,25 @@ export default function CoverSheetFields({ prefs }: CoverSheetFieldsProps) {
     <div className="row gap-below">
       <div className="field field-md">
         <label htmlFor="pref-city-name">City Name</label>
-        <input id="pref-city-name" placeholder="e.g. City of Northfield" value={cityName} onChange={(e) => setCityName(e.target.value)} />
+        <input id="pref-city-name" placeholder="e.g. City of Northfield" {...form.register('city_name')} />
       </div>
       <div className="field field-lg">
         <label htmlFor="pref-meeting-location">Meeting Location</label>
-        <input id="pref-meeting-location" placeholder="e.g. City Hall Council Chambers" value={meetingLocation} onChange={(e) => setMeetingLocation(e.target.value)} />
+        <input id="pref-meeting-location" placeholder="e.g. City Hall Council Chambers" {...form.register('meeting_location')} />
       </div>
       <div className="field field-sm">
         <label htmlFor="pref-meeting-time">Meeting Time</label>
-        <input id="pref-meeting-time" type="time" aria-describedby={unreadableTime ? 'pref-meeting-time-hint' : undefined} value={meetingTime} onChange={(e) => setMeetingTime(e.target.value)} />
+        <input id="pref-meeting-time" type="time" aria-describedby={unreadableTime ? 'pref-meeting-time-hint' : undefined} {...form.register('meeting_time')} />
         {unreadableTime && <span id="pref-meeting-time-hint" className="muted small-text">Currently &ldquo;{storedTime}&rdquo;; kept unless you pick a time.</span>}
       </div>
     </div>
     <div className="field gap-below">
       <label htmlFor="pref-other-notes">Other Notes / Standing Information</label>
-      <textarea id="pref-other-notes" rows={2} placeholder="e.g. Televised live on Channel 12; public comment limited to 3 minutes" value={otherNotes} onChange={(e) => setOtherNotes(e.target.value)} />
+      <textarea id="pref-other-notes" rows={2} placeholder="e.g. Televised live on Channel 12; public comment limited to 3 minutes" {...form.register('other_notes')} />
     </div>
     <div className="field gap-below">
       <label htmlFor="pref-footer-disclosures">Page Footer / Accessibility &amp; Legal Disclosures</label>
-      <textarea id="pref-footer-disclosures" rows={3} placeholder="e.g. Auxiliary aids and services are available upon request 48 hours prior to the meeting." value={footerDisclosures} onChange={(e) => setFooterDisclosures(e.target.value)} />
+      <textarea id="pref-footer-disclosures" rows={3} placeholder="e.g. Auxiliary aids and services are available upon request 48 hours prior to the meeting." {...form.register('footer_disclosures')} />
     </div>
 
     <div className="field excerpt gap-below">
@@ -78,8 +75,7 @@ export default function CoverSheetFields({ prefs }: CoverSheetFieldsProps) {
         required
         min={0}
         max={720}
-        value={postingNoticeHours}
-        onChange={(e) => setPostingNoticeHours(e.target.value)}
+        {...form.register('posting_notice_hours')}
       />
     </div>
     </>

@@ -27,16 +27,27 @@ import { CONTACT_NEEDED } from '../../../../core/contactLimits.js';
 const JOB = { id: 4, category: 'job' };
 const SEND = 'POST /api/notices/public/4/respond';
 
-function Page() {
-  return <NoticeResponseForm n={JOB} response={useNoticeResponse(null)} />;
+function Page({ me = null }) {
+  const response = useNoticeResponse(me);
+  return (
+    <>
+      <button type="button" onClick={() => response.toggleResponse(JOB.id)}>Apply</button>
+      {response.respondId === JOB.id && <NoticeResponseForm n={JOB} response={response} />}
+    </>
+  );
 }
+const show = () => {
+  const { rerender } = render(<Page />);
+  fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+  return rerender;
+};
 
 beforeEach(() => sessionStorage.clear());
 afterEach(() => vi.unstubAllGlobals());
 
 it('marks both fields when the city has no way to reply', async () => {
   serveFetch({ [SEND]: () => reply({ id: 1 }, 201) });
-  render(<Page />);
+  show();
   fireEvent.change(screen.getByLabelText(/^Full Name/), { target: { value: 'Sam Roe' } });
   refuseWithoutContact('applicant_email', 'applicant_phone');
   fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
@@ -48,4 +59,26 @@ it('marks both fields when the city has no way to reply', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
   await waitFor(() => expect(screen.getByRole('heading', { name: 'Your application was received. Its number is #1' })).toHaveFocus());
   expect(screen.queryByRole('button', { name: 'Submit' })).toBeNull();
+});
+
+it('keeps what was typed while the form is closed, and the name after it was sent', async () => {
+  const sent = vi.fn(() => reply({ id: 2 }, 201));
+  serveFetch({ [SEND]: (opts) => sent(JSON.parse(opts.body)) });
+  const rerender = show();
+  fireEvent.change(screen.getByLabelText(/^Full Name/), { target: { value: 'Sam Roe' } });
+  fireEvent.change(screen.getByLabelText('Qualifications or cover note'), { target: { value: 'Ten years' } });
+  rerender(<Page me={{ first_name: 'Samuel', email: 'sam@example.com' }} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+  expect(screen.queryByLabelText(/^Full Name/)).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+  expect(screen.getByLabelText(/^Full Name/)).toHaveValue('Sam Roe');
+  expect(screen.getByLabelText('Email')).toHaveValue('sam@example.com');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+  await screen.findByRole('heading', { name: /Its number is #2/ });
+  expect(sent).toHaveBeenCalledWith({ applicant_name: 'Sam Roe', applicant_email: 'sam@example.com', applicant_phone: '', organization: '', cover_note: 'Ten years' });
+  fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+  expect(screen.getByLabelText(/^Full Name/)).toHaveValue('Sam Roe');
+  expect(screen.getByLabelText('Qualifications or cover note')).toHaveValue('');
 });

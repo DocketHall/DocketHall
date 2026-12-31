@@ -15,6 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { NotConfirmed } from '../../../core/http.js';
 import { INSPECTOR_DRAFTS_KEY_PREFIX } from '../../../core/api.js';
 import { inspectorScope } from '../../../core/fieldWork.js';
 import type { ChecklistEntry, Inspection, Me } from '../detailTypes.js';
@@ -130,8 +131,8 @@ export async function downscaleImageFile(file: Blob, maxDim = 1600, quality = 0.
 }
 
 // The API client sets a status on every answer from the server, so an error without one means
-// the request never got through.
-export const isConnectionError = (err: unknown) => !(err as { status?: number } | null | undefined)?.status;
+// the request never got through. A question that was answered with No has none either.
+export const isConnectionError = (err: unknown) => !(err instanceof NotConfirmed) && !(err as { status?: number } | null | undefined)?.status;
 
 export function dataUrlToBlob(dataUrl: string) {
   const [meta, b64] = dataUrl.split(',');
@@ -156,7 +157,28 @@ export function formValues(ins: Inspection, draft: InspectionDraft | undefined, 
     checklist: saved.checklist || checklist,
     result: saved.result || ins.result || 'scheduled',
     notes: saved.notes ?? ins.notes ?? '',
-    signedBy: saved.signed_by ?? ins.signed_by ?? me?.username ?? '',
-    signatureData: saved.signature_data ?? ins.signature_data ?? '',
+    signed_by: saved.signed_by ?? ins.signed_by ?? me?.username ?? '',
+    signature_data: saved.signature_data ?? ins.signature_data ?? '',
   };
+}
+
+export type VisitForm = ReturnType<typeof formValues>;
+
+/** The result plus whatever differs from the inspection as loaded. */
+export function draftOf(ins: QueuedInspection, values: VisitForm, { finished, opened, me }: {
+  finished: boolean; opened: OpenedVisit; me?: Me | null;
+}) {
+  const draft: InspectionDraft = {
+    owner_user_id: me?.id ?? null,
+    permit_id: ins.permit_id,
+    finished,
+    result: values.result,
+    saved_at: new Date().toISOString(),
+    opened,
+  };
+  if (JSON.stringify(values.checklist) !== JSON.stringify(ins.checklist || [])) draft.checklist = values.checklist;
+  if (values.notes !== (ins.notes || '')) draft.notes = values.notes;
+  if (values.signed_by !== (ins.signed_by || '')) draft.signed_by = values.signed_by;
+  if (values.signature_data !== (ins.signature_data || '')) draft.signature_data = values.signature_data;
+  return draft;
 }

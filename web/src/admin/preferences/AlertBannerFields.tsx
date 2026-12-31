@@ -16,9 +16,9 @@
  */
 
 import React from 'react';
-import type { BrandingForm, SetField } from './types.js';
+import type { PrefsForm } from './types.js';
 
-export default function AlertBannerFields({ form, setField }: { form: BrandingForm; setField: SetField }) {
+export default function AlertBannerFields({ form }: { form: PrefsForm }) {
   return (
     <>
       <h2 className="panel-title divided">Urgent Public Alert Banner</h2>
@@ -26,17 +26,13 @@ export default function AlertBannerFields({ form, setField }: { form: BrandingFo
         Display an urgent notice across the top of the Public Portal (e.g. snow emergency, water shutoff, or City Hall closure).
       </p>
       <label className="check-option gap-below">
-        <input
-          type="checkbox"
-          checked={form.alert_enabled}
-          onChange={(e) => setField('alert_enabled', e.target.checked)}
-        />
+        <input type="checkbox" {...form.register('alert_enabled')} />
         <span>Show urgent alert banner on Public Portal</span>
       </label>
       <div className="row gap-below">
         <div className="field field-sm">
           <label htmlFor="pref-alert-level">Severity</label>
-          <select id="pref-alert-level" value={form.alert_level} onChange={(e) => setField('alert_level', e.target.value)}>
+          <select id="pref-alert-level" {...form.register('alert_level')}>
             <option value="danger">Emergency (Red)</option>
             <option value="warning">Advisory / Notice (Amber)</option>
             <option value="info">Information (Blue)</option>
@@ -47,8 +43,7 @@ export default function AlertBannerFields({ form, setField }: { form: BrandingFo
           <input
             id="pref-alert-title"
             placeholder="e.g. Snow Emergency"
-            value={form.alert_title}
-            onChange={(e) => setField('alert_title', e.target.value)}
+            {...form.register('alert_title')}
           />
         </div>
       </div>
@@ -58,8 +53,7 @@ export default function AlertBannerFields({ form, setField }: { form: BrandingFo
           id="pref-alert-message"
           rows={2}
           placeholder="e.g. No street parking until 8:00 AM tomorrow for snow removal."
-          value={form.alert_message}
-          onChange={(e) => setField('alert_message', e.target.value)}
+          {...form.register('alert_message')}
         />
       </div>
       <div className="row gap-below">
@@ -69,8 +63,7 @@ export default function AlertBannerFields({ form, setField }: { form: BrandingFo
             id="pref-alert-link-url"
             type="url"
             placeholder="https://..."
-            value={form.alert_link_url}
-            onChange={(e) => setField('alert_link_url', e.target.value)}
+            {...form.register('alert_link_url')}
           />
         </div>
         <div className="field field-sm">
@@ -78,8 +71,7 @@ export default function AlertBannerFields({ form, setField }: { form: BrandingFo
           <input
             id="pref-alert-link-label"
             placeholder="More Details"
-            value={form.alert_link_label}
-            onChange={(e) => setField('alert_link_label', e.target.value)}
+            {...form.register('alert_link_label')}
           />
         </div>
       </div>

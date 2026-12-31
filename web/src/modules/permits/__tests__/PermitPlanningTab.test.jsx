@@ -165,7 +165,7 @@ describe('abutting property owners', () => {
     type('Parcel ID', '01-4');
     click('+ Add Neighbor');
     expect(screen.getByText('Abutting Property Owners (2)')).toBeInTheDocument();
-    expect(screen.getByLabelText('Owner Name')).toHaveValue('');
+    await waitFor(() => expect(screen.getByLabelText('Owner Name')).toHaveValue(''));
     click('Remove abutting owner Pat');
     expect(screen.getByText('Abutting Property Owners (1)')).toBeInTheDocument();
     click('Save Planning & Zoning');

@@ -15,10 +15,9 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React from 'react';
 import { formatDateOnly } from '../../../core/api.js';
 import { formatTime } from '../../../core/format.js';
-import type { PlanForm } from './PermitPlanningTab.jsx';
+import type { PlanForm } from './planForm.js';
 
 /** What the applicant sees of the planning case. */
 export default function PlanningFacts({ plan }: { plan: PlanForm }) {

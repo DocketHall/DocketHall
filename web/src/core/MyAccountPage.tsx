@@ -70,9 +70,8 @@ export default function MyAccountPage({ me, onNavigate }: MyAccountPageProps) {
   );
   const [tab, setTab] = useTab('my-account', tabs);
   usePageTitle(SHARED_TITLES[tab] || ownTabs.find((t) => t.id === tab)?.label);
-  const account = useAccountSummary();
-  const { data, loading, asking, loadError, reload } = account;
-  const actions = useAccountActions(account);
+  const { data, loading, asking, loadError, reload, setAddresses } = useAccountSummary();
+  const actions = useAccountActions();
 
   const parts = useMemo(
     () => switchedOn.filter((part) => isInstalled(part, data?.enabled_modules || [])),
@@ -139,9 +138,9 @@ export default function MyAccountPage({ me, onNavigate }: MyAccountPageProps) {
         handleRequestVerification={actions.handleRequestVerification}
       />
 
-      <ProfileCard account={account} username={user.username} actions={actions} />
+      <ProfileCard user={user} />
 
-      <AddressesCard addresses={user.addresses || []} checks={data?.address_checks} onChange={account.setAddresses} />
+      <AddressesCard addresses={user.addresses || []} checks={data?.address_checks} onChange={setAddresses} />
 
       <TwoFactorSection me={me} />
 

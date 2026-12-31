@@ -38,6 +38,9 @@ export const EMPTY_PHOTO_FORM: NewPhotoFields = {
   set_as_cover: false,
 };
 
+/** What is missing, said in our own words beside the field. */
+export const needed = (field: string, message: string) => Object.assign(new Error(message), { detail: [{ loc: [field], msg: message }] });
+
 export function albumPayload(form: AlbumFields) {
   return {
     title: form.title.trim(),
@@ -48,9 +51,8 @@ export function albumPayload(form: AlbumFields) {
   };
 }
 
-export function photoToForm(p: Photo) {
+export function photoToForm(p: Photo): PhotoFields {
   return {
-    id: p.id,
     title: p.title || '',
     alt_text: p.alt_text || '',
     caption: p.caption || '',

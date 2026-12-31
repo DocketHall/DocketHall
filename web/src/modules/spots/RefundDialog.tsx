@@ -15,14 +15,14 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useId, useState } from 'react';
+import React, { useId } from 'react';
 import BusyButton from '../../core/BusyButton.jsx';
 import Field from '../../core/Field.jsx';
-import FormError from '../../core/FormError.jsx';
+import Form from '../../core/Form.jsx';
+import { useAppForm } from '../../core/form.js';
 import ModalDialog from '../../core/ModalDialog.jsx';
 import CloseDialogButton from '../../core/CloseDialogButton.jsx';
 import { formatCents } from '../../core/money.js';
-import type { FormEvent } from 'react';
 import type { StaffSpotBooking, StaffSpotOrder } from './types.js';
 import { inSentence } from '../../core/words.js';
 
@@ -37,42 +37,30 @@ export default function RefundDialog({ order, booking, onRefund, onClose }: {
   onClose: () => void;
 }) {
   const titleId = useId();
-  const [reference, setReference] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<unknown>(null);
-
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setError(null);
-    try {
-      await onRefund(reference);
-      onClose();
-    } catch (err) {
-      setError(err);
-      setBusy(false);
-    }
-  }
+  const form = useAppForm({
+    values: { refund_ref: '' },
+    send: ({ refund_ref }) => onRefund(refund_ref),
+    done: onClose,
+  });
 
   return (
-    <ModalDialog onClose={onClose} busy={busy} ariaLabelledBy={titleId} className="modal-backdrop top">
+    <ModalDialog onClose={onClose} busy={form.busy} ariaLabelledBy={titleId} className="modal-backdrop top">
       <div className="modal-card sm">
         <div className="modal-header">
           <h2 id={titleId}>Cancel {booking.map_name} {booking.spot_label} for {order.buyer_name} and refund {formatCents(booking.price_cents)}?</h2>
         </div>
-        <form className="form-stack" onSubmit={submit}>
+        <Form of={form} className="form-stack">
           <Field label={order.payment_method === 'check' ? 'Refund check number' : 'Refund receipt number'}
             required
             hint={`Paid by ${inSentence('payment_method', order.payment_method)}. Give the money back yourself; this records it, and emails the buyer if they gave an address. The spot goes back on sale, and this cannot be undone.`}
           >
-            <input name="refund_ref" maxLength={128} value={reference} onChange={(e) => setReference(e.target.value)} />
+            <input maxLength={128} {...form.register('refund_ref')} />
           </Field>
-          <FormError error={error} />
           <div className="modal-footer">
             <CloseDialogButton>Keep reservation</CloseDialogButton>
-            <BusyButton type="submit" className="btn danger" busy={busy}>Cancel and refund</BusyButton>
+            <BusyButton type="submit" className="btn danger" busy={form.busy}>Cancel and refund</BusyButton>
           </div>
-        </form>
+        </Form>
       </div>
     </ModalDialog>
   );

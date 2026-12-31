@@ -17,20 +17,16 @@
 
 import React from 'react';
 import { formatMoney } from '../../core/api.js';
-import type { GeminiSettings } from './useGeminiSettings.js';
+import type { GeminiForm } from './GeminiTab.jsx';
+import type { AiStatus } from './types.js';
 
-export default function GeminiModelFields({ gemini }: { gemini: GeminiSettings }) {
-  const { geminiCfg, form, type } = gemini;
+export default function GeminiModelFields({ form, cfg }: { form: GeminiForm; cfg?: AiStatus }) {
   return (
     <>
       <div className="field">
         <label htmlFor="gemini-model">AI Model</label>
-        <select
-          id="gemini-model"
-          value={form.model}
-          onChange={(e) => type({ model: e.target.value })}
-        >
-          {(geminiCfg?.available_models || ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.8-flash', 'gemini-3.8-pro', 'muse-ember-1.1']).map((m) => (
+        <select id="gemini-model" {...form.register('model')}>
+          {(cfg?.available_models || ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.8-flash', 'gemini-3.8-pro', 'muse-ember-1.1']).map((m) => (
             <option key={m} value={m}>{m}</option>
           ))}
         </select>
@@ -44,15 +40,14 @@ export default function GeminiModelFields({ gemini }: { gemini: GeminiSettings }
           min="0"
           max="10000"
           step="0.25"
-          value={form.dailyCap}
-          onChange={(e) => type({ dailyCap: e.target.value })}
+          {...form.register('daily_spend_limit_usd')}
         />
-        {geminiCfg && (
+        {cfg && (
           <div className="muted help-text">
-            Today&apos;s estimated spend: ${(geminiCfg.today_spend_usd || 0).toFixed(4)}
-            {Number(geminiCfg.daily_spend_limit_usd) > 0
-              ? ` / ${formatMoney(Number(geminiCfg.daily_spend_limit_usd))} (${geminiCfg.today_requests || 0} calls)`
-              : ` (unlimited, ${geminiCfg.today_requests || 0} calls)`}
+            Today&apos;s estimated spend: ${(cfg.today_spend_usd || 0).toFixed(4)}
+            {Number(cfg.daily_spend_limit_usd) > 0
+              ? ` / ${formatMoney(Number(cfg.daily_spend_limit_usd))} (${cfg.today_requests || 0} calls)`
+              : ` (unlimited, ${cfg.today_requests || 0} calls)`}
           </div>
         )}
       </div>

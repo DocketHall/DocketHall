@@ -16,7 +16,7 @@
  */
 
 import React, { useState } from 'react';
-import type { FormEvent } from 'react';
+import { useWatch } from 'react-hook-form';
 import type { NotificationEvent, NotificationRule, NotificationUser } from './componentTypes.js';
 import { api } from './api.js';
 import { together } from './loaded.js';
@@ -24,7 +24,8 @@ import { useApi } from './useApi.js';
 import LoadingSkeleton from './LoadingSkeleton.jsx';
 import { useToast } from './toast.jsx';
 import BusyButton from './BusyButton.jsx';
-import FormError from './FormError.jsx';
+import Form from './Form.jsx';
+import { useAppForm } from './form.js';
 import LoadError from './LoadError.jsx';
 import NotificationEventRule, { EMPTY_RULE } from './NotificationEventRule.jsx';
 import type { ModuleNotificationOut, NotificationUserOut } from './apiTypes/index.js';
@@ -53,67 +54,19 @@ function RoutingForm({ moduleId, events, users, routing }: {
   moduleId: string; events: NotificationEvent[]; users: NotificationUser[]; routing: ModuleNotificationOut;
 }) {
   const showToast = useToast();
-  const [rules, setRules] = useState(() => savedRules(events, users, routing));
-  const [saving, setSaving] = useState(false);
-
-  function toggleUser(eventKey: string, userId: number) {
-    setRules((prev) => {
-      const cur = prev[eventKey] || EMPTY_RULE;
-      const exists = cur.user_ids.includes(userId);
-      const nextIds = exists
-        ? cur.user_ids.filter((id) => id !== userId)
-        : [...cur.user_ids, userId];
-      return {
-        ...prev,
-        [eventKey]: { ...cur, user_ids: nextIds },
-      };
-    });
-  }
-
-  function toggleChannel(eventKey: string, field: 'gavel_enabled' | 'email_enabled') {
-    setRules((prev) => {
-      const cur = prev[eventKey] || EMPTY_RULE;
-      return {
-        ...prev,
-        [eventKey]: { ...cur, [field]: cur[field] === false },
-      };
-    });
-  }
-
-  function setExtraEmails(eventKey: string, value: string) {
-    setRules((prev) => {
-      const cur = prev[eventKey] || EMPTY_RULE;
-      return {
-        ...prev,
-        [eventKey]: { ...cur, extra_emails: value },
-      };
-    });
-  }
-
-  const [saveError, setSaveError] = useState<unknown>(null);
-  async function handleSave(e: FormEvent) {
-    e.preventDefault();
-    setSaveError(null);
-    setSaving(true);
-    try {
-      const res = await api<ModuleNotificationOut>(`/api/integrations/notifications/${moduleId}`, {
-        method: 'PUT',
-        body: JSON.stringify({ rules }),
-      });
-      if (res?.rules) {
-        setRules((prev) => ({ ...prev, ...res.rules }));
-      }
+  const [saved, setSaved] = useState(() => savedRules(events, users, routing));
+  const form = useAppForm({
+    values: { rules: saved },
+    send: (values) => api<ModuleNotificationOut>(`/api/integrations/notifications/${moduleId}`, { method: 'PUT', body: JSON.stringify(values) }),
+    done: (res, values) => {
+      setSaved({ ...values.rules, ...res?.rules });
       showToast('Notification routing saved', 'ok');
-    } catch (err) {
-      setSaveError(err);
-    } finally {
-      setSaving(false);
-    }
-  }
+    },
+  });
+  const rules = useWatch({ control: form.control, name: 'rules' });
 
   return (
-    <form onSubmit={handleSave} className="stack-lg">
-      <FormError error={saveError} />
+    <Form of={form} className="stack-lg">
       {events.map((ev) => (
         <NotificationEventRule
           key={ev.key}
@@ -121,18 +74,16 @@ function RoutingForm({ moduleId, events, users, routing }: {
           event={ev}
           rule={rules[ev.key] || EMPTY_RULE}
           users={users}
-          onToggleChannel={toggleChannel}
-          onToggleUser={toggleUser}
-          onExtraEmails={setExtraEmails}
+          onChange={(rule) => form.set('rules', { ...form.getValues('rules'), [ev.key]: rule })}
         />
       ))}
 
       <div className="actions">
-        <BusyButton type="submit" className="btn primary" busy={saving}>
-          {saving ? 'Saving…' : 'Save Notification Routing'}
+        <BusyButton type="submit" className="btn primary" busy={form.busy}>
+          {form.busy ? 'Saving…' : 'Save Notification Routing'}
         </BusyButton>
       </div>
-    </form>
+    </Form>
   );
 }
 

@@ -15,25 +15,17 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useEffect, useMemo, useState, type SetStateAction } from 'react';
+import { useCallback, useEffect } from 'react';
 import { saveKnownContact } from '../contactPrefill.js';
-import { formPayload } from '../formFields.js';
 import { refresh } from '../loaded.js';
 import { useApi } from '../useApi.js';
 import type { SavedAddress } from '../types.js';
 import type { AccountSummaryOut } from '../apiTypes/index.js';
 
-export const NO_PROFILE = { first_name: '', last_name: '', email: '', phone: '' };
-
-/** The account's activity, and the profile form: what is on file until somebody types in it. */
+/** The account's activity and its addresses. */
 export function useAccountSummary() {
   const { data, loading, asking, error, reload, change } = useApi<AccountSummaryOut>('/api/my-account/summary', { fallback: 'Failed to load account summary' });
   const user = data?.user;
-  const onFile = useMemo(() => formPayload(NO_PROFILE, user), [user]);
-  const [typed, setTyped] = useState<typeof NO_PROFILE | null>(null);
-  const setProfile = useCallback((next: SetStateAction<typeof NO_PROFILE>) => {
-    setTyped((now) => (typeof next === 'function' ? next(now ?? onFile) : next));
-  }, [onFile]);
 
   useEffect(() => {
     if (!user) return;
@@ -46,7 +38,5 @@ export function useAccountSummary() {
     void refresh('/api/me');
   }, [change]);
 
-  return {
-    data, loading, asking, loadError: error, reload, profile: typed ?? onFile, setProfile, profileSaved: () => setTyped(null), setAddresses,
-  };
+  return { data, loading, asking, loadError: error, reload, setAddresses };
 }

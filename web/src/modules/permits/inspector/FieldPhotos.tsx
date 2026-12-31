@@ -17,15 +17,69 @@
 
 import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { announce } from '../../../core/announce.js';
-import type { ChangeEvent } from 'react';
-import type { FieldPhoto } from './storage.js';
+import { useToast } from '../../../core/toast.jsx';
+import { dataUrlToBlob, downscaleImageFile, isConnectionError } from './storage.js';
+import type { FieldPhoto, QueuedInspection } from './storage.js';
 import FileInput from '../../../core/FileInput.jsx';
 import { counted } from '../../../core/words.js';
 
-export default function FieldPhotos({ busy, handlePhotoCapture, activePhotos, removePhoto }: {
-  busy?: boolean; handlePhotoCapture: (e: ChangeEvent<HTMLInputElement>) => void; activePhotos: FieldPhoto[];
-  removePhoto: (id: string) => Promise<void>;
+export default function FieldPhotos({ ins, scope, online, busy, photos, addPhotos, removePhoto, uploadPhoto, onBusy, onError }: {
+  ins: QueuedInspection; scope: string; online: boolean; busy: boolean;
+  /** Those of this visit that are not uploaded yet. */
+  photos: FieldPhoto[];
+  addPhotos: (added: FieldPhoto[]) => Promise<boolean>; removePhoto: (id: string) => Promise<void>; uploadPhoto: (photo: FieldPhoto) => Promise<void>;
+  onBusy: (busy: boolean) => void; onError: (error: string) => void;
 }) {
+  const toast = useToast();
+
+  async function capture(input: HTMLInputElement) {
+    const files = Array.from(input.files || []);
+    if (!files.length) return;
+    onError('');
+    onBusy(true);
+    try {
+      const added: FieldPhoto[] = [];
+      for (const f of files) {
+        added.push({
+          id: `${scope}-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+          scope,
+          inspectionId: ins.id,
+          permitId: ins.permit_id,
+          name: f.name,
+          blob: dataUrlToBlob(await downscaleImageFile(f)),
+          savedAt: new Date().toISOString(),
+        });
+      }
+      const stored = await addPhotos(added);
+      let uploaded = 0;
+      let failure = '';
+      if (online) {
+        for (const photo of added) {
+          try {
+            await uploadPhoto(photo);
+            uploaded += 1;
+          } catch (err) {
+            if (isConnectionError(err)) break;
+            failure = `${photo.name || 'Photo'} was not accepted: ${(err as Error).message}`;
+          }
+        }
+      }
+      const waiting = added.length - uploaded;
+      if (uploaded > 0) toast(`Uploaded ${counted(uploaded, 'inspection photo')}`);
+      if (failure) onError(failure);
+      if (waiting > 0 && !stored) {
+        onError('This device could not store the photos. Keep this page open until they have been uploaded.');
+      } else if (waiting > 0 && !failure) {
+        toast(`Saved ${counted(waiting, 'photo')} on this device for upload`);
+      }
+    } catch (err) {
+      onError((err as Error).message || 'The photo could not be read');
+    } finally {
+      onBusy(false);
+      input.value = '';
+    }
+  }
+
   return (
     <div>
       <h3 className="panel-title">Field Photos (Camera Capture)</h3>
@@ -34,13 +88,13 @@ export default function FieldPhotos({ busy, handlePhotoCapture, activePhotos, re
         camera
         multiple
         aria-disabled={busy || undefined}
-        onChange={(e) => { if (!busy) handlePhotoCapture(e); }}
+        onChange={(e) => { if (!busy) void capture(e.target); }}
       />
-      {activePhotos.length > 0 && (
+      {photos.length > 0 && (
         <div className="muted small-text gap-above-sm">
-          {counted(activePhotos.length, 'photo')} on this device waiting to upload:
+          {counted(photos.length, 'photo')} on this device waiting to upload:
           <ul className="list-grid sublist">
-            {activePhotos.map((p) => (
+            {photos.map((p) => (
               <li key={p.id}>
                 {p.name || 'Photo'}{' '}
                 <button

@@ -15,35 +15,29 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import RichTextEditor from '../../../core/RichTextEditor.jsx';
 import Field from '../../../core/Field.jsx';
 import Tag from '../../../core/Tag.jsx';
-import type { Dispatch, SetStateAction } from 'react';
-import type { BlogCategory, PostForm } from './types.js';
+import { useWatch } from 'react-hook-form';
+import type { AppForm } from '../../../core/form.js';
+import RichTextField from '../RichTextField.jsx';
+import type { BlogCategory, PostFormValues } from './types.js';
 
 /** Title, byline, text, tags and display dates of a post. */
-interface BlogPostFieldsProps {
-  categories: BlogCategory[];
-  postForm: PostForm;
-  setPostForm: Dispatch<SetStateAction<PostForm>>;
-  parsedTagsPreview: string[];
-}
-
-export default function BlogPostFields({ categories, postForm, setPostForm, parsedTagsPreview }: BlogPostFieldsProps) {
+export default function BlogPostFields({ form, categories }: { form: AppForm<PostFormValues>; categories: BlogCategory[] }) {
+  const typedTags = useWatch({ control: form.control, name: 'tags_text' });
+  const tags = typedTags.split(',').map((t) => t.trim()).filter(Boolean);
   return (
     <>
       <div className="row gap-below">
         <Field label="Post Title" className="field-main" required>
           <input
             id="blog-post-title" placeholder="e.g. Spring Parks Improvement Schedule & Trail Updates"
-            value={postForm.title}
-            onChange={(e) => { const { value } = e.target; setPostForm((f) => ({ ...f, title: value })); }}
+            {...form.register('title')}
           />
         </Field>
         <Field label="Blog Category" className="field-md" required>
           <select id="blog-post-cat"
-            value={postForm.category_id}
-            onChange={(e) => { const { value } = e.target; setPostForm((f) => ({ ...f, category_id: value })); }}
+            {...form.register('category_id')}
           >
             {categories.map((c) => (
               <option key={c.id} value={c.id}>{c.name}</option>
@@ -56,8 +50,7 @@ export default function BlogPostFields({ categories, postForm, setPostForm, pars
             id="blog-post-author"
             aria-describedby="blog-post-author-hint"
             placeholder="e.g. City Administrator"
-            value={postForm.author_name}
-            onChange={(e) => { const { value } = e.target; setPostForm((f) => ({ ...f, author_name: value })); }}
+            {...form.register('author_name')}
           />
           <span id="blog-post-author-hint" className="muted fine-print">Shown as City Staff if left blank.</span>
         </div>
@@ -69,19 +62,18 @@ export default function BlogPostFields({ categories, postForm, setPostForm, pars
           id="blog-post-lead"
           rows={2}
           placeholder="Concise 1–2 sentence introduction shown in feed cards..."
-          value={postForm.lead_in}
-          onChange={(e) => { const { value } = e.target; setPostForm((f) => ({ ...f, lead_in: value })); }}
+          {...form.register('lead_in')}
         />
       </div>
 
       <div className="gap-below">
-        <RichTextEditor
+        <RichTextField
+          form={form}
+          name="body"
           id="blog-post-body"
           label="Full Post Content (Rich Custom Formatting)"
           rows={10}
           placeholder="Write your article using headings, bullet lists, callouts, links, or dividers..."
-          value={postForm.body}
-          onChange={(next: string) => setPostForm((f) => ({ ...f, body: next }))}
           helpText="Supports headings (H2/H3), bold, italic, text colors, bullet/numbered lists, quote callouts, links, and horizontal dividers."
         />
       </div>
@@ -92,12 +84,11 @@ export default function BlogPostFields({ categories, postForm, setPostForm, pars
           <input
             id="blog-post-tags"
             placeholder="e.g. Public Works, Parks, Budget"
-            value={postForm.tags_text}
-            onChange={(e) => { const { value } = e.target; setPostForm((f) => ({ ...f, tags_text: value })); }}
+            {...form.register('tags_text')}
           />
-          {parsedTagsPreview.length > 0 && (
+          {tags.length > 0 && (
             <div className="cluster gap-above-sm">
-              {parsedTagsPreview.map((t, idx) => (
+              {tags.map((t, idx) => (
                 <Tag key={`${t}-${idx}`} >{t}</Tag>
               ))}
             </div>
@@ -108,8 +99,7 @@ export default function BlogPostFields({ categories, postForm, setPostForm, pars
           <input
             id="blog-post-start"
             type="datetime-local"
-            value={postForm.publish_at}
-            onChange={(e) => { const { value } = e.target; setPostForm((f) => ({ ...f, publish_at: value })); }}
+            {...form.register('publish_at')}
           />
         </div>
         <div className="field field-sm">
@@ -117,8 +107,7 @@ export default function BlogPostFields({ categories, postForm, setPostForm, pars
           <input
             id="blog-post-stop"
             type="date"
-            value={postForm.expires_at}
-            onChange={(e) => { const { value } = e.target; setPostForm((f) => ({ ...f, expires_at: value })); }}
+            {...form.register('expires_at')}
           />
         </div>
       </div>

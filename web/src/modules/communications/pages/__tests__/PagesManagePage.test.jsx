@@ -56,6 +56,32 @@ describe('PagesManagePage', () => {
     expect(JSON.parse(calls('PATCH')[0][1].body)).toEqual({ summary: 'New' });
   });
 
+  it('adds a page, and keeps what was typed when that is refused', async () => {
+    show('pages');
+    fireEvent.click(await screen.findByRole('button', { name: '+ Add Page' }));
+    fireEvent.change(screen.getByLabelText('Page Title (required)'), { target: { value: 'Parks' } });
+    fireEvent.change(screen.getByLabelText(/^Page Content/), { target: { value: '# Parks' } });
+    mockApi.mockRejectedValueOnce(new Error('Not allowed'));
+    fireEvent.click(screen.getByRole('button', { name: 'Publish Page' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Not allowed');
+    expect(screen.getByLabelText(/^Page Content/)).toHaveValue('# Parks');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Publish Page' }));
+    await waitFor(() => expect(screen.getByLabelText(/^Page Content/)).toHaveValue(''));
+    expect(JSON.parse(calls('POST')[1][1].body)).toEqual({ title: 'Parks', category: 'City Services', summary: '', body: '# Parks', sort_order: 0, is_public: true });
+  });
+
+  it('changes a quick link', async () => {
+    show('links');
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit quick link Pay a bill' }));
+    fireEvent.change(screen.getByLabelText('Button Label (required)'), { target: { value: 'Pay a water bill' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Link' }));
+    await waitFor(() => expect(calls('PATCH')).toHaveLength(1));
+    expect(calls('PATCH')[0][0]).toBe('/api/pages/quick-links/7');
+    expect(JSON.parse(calls('PATCH')[0][1].body)).toEqual({ label: 'Pay a water bill' });
+    expect(await screen.findByRole('button', { name: '+ Add Quick Link' })).toBeInTheDocument();
+  });
+
   it('removes a quick link, which the server asks about', async () => {
     show('links');
     fireEvent.click(await findRowAction('Delete quick link Pay a bill'));

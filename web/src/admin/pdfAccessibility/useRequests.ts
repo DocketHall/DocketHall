@@ -15,6 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { useUnsavedChanges } from '../../core/unsavedChanges.js';
 import { useRef, useState } from 'react';
 import { api } from '../../core/api.js';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
@@ -48,6 +49,7 @@ export function useRequests({ shown, showToast }: { shown: boolean; showToast: S
     { fallback: 'Failed to load accessibility requests' },
   );
   const [reqNoteById, setReqNoteById] = useState<Record<string, TypedNote>>({});
+  useUnsavedChanges(Object.values(reqNoteById).some((note) => note.text !== note.was));
   const [requestResult, setRequestResult] = useState('');
   const requestsHeadingRef = useRef<HTMLHeadingElement>(null);
 

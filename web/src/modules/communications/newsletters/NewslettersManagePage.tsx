@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useState } from 'react';
+import React from 'react';
 import LoadError from '../../../core/LoadError.jsx';
 import TabList from '../../../core/TabList.jsx';
 import { listOf } from '../../../core/loaded.js';
@@ -45,7 +45,6 @@ export default function NewslettersManagePage({ me }: { me?: Holder }) {
   const audiences = loadedAudiences.data ?? NOBODY;
   const loadedDigests = useApi<DigestListOut>('/api/communications/newsletters/digests');
   const digests = listOf(loadedDigests.data?.digests);
-  const [digestError, setDigestError] = useState<unknown>(null);
 
   return (
     <section id="section-newsletters-manage">
@@ -74,15 +73,7 @@ export default function NewslettersManagePage({ me }: { me?: Holder }) {
 
       <div {...tabPanelAttrs('newsletters-manage', tab)}>
         {tab === 'send' && <SendEmailTab audiences={audiences} showToast={showToast} />}
-        {tab === 'digests' && (
-          <DigestsTab
-            audiences={audiences}
-            list={loadedDigests}
-            digestError={digestError ?? loadedDigests.failure}
-            setDigestError={setDigestError}
-            showToast={showToast}
-          />
-        )}
+        {tab === 'digests' && <DigestsTab audiences={audiences} list={loadedDigests} showToast={showToast} />}
         {tab === 'import' && (
           <MailchimpImportCard
             topics={audiences.lists.filter((l) => l.id !== 'all')}

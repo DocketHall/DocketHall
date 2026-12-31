@@ -15,54 +15,39 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { publicFetch } from '../../../core/publicFetch.js';
-import { accountContact, useLateContact, fillBlanks } from '../../../core/contactPrefill.js';
+import { accountContact } from '../../../core/contactPrefill.js';
 import { confirmAction } from '../../../core/ConfirmDialog.jsx';
+import { NOT_SENT, useAppForm } from '../../../core/form.js';
 import { validationError } from '../../../core/http.js';
 import { useStatusLookup } from '../../../core/useStatusLookup.js';
-import type { FormEvent } from 'react';
 import type { UserPayload } from '../../../core/types.js';
 import type { RecordsRequestReceipt } from '../types.js';
 import type { RecordsRequestReceiptOut, RecordsRequestStatusOut } from '../../../core/apiTypes/index.js';
 
 export const NO_REPLY = 'With no email or phone number, we cannot reply to you. You will get a request number, which is all you need to check on this request and download the records.';
 
+/** What the panel says once a request is in. */
+export type SentRequest = RecordsRequestReceipt & { email: string; noReply: boolean };
+
 /** A public records request: the form, what came back, and the status lookup. Kept while the panel is closed. */
 export function useFoiaRequest(me?: UserPayload | null) {
-  const initialContact = accountContact(me);
-  const [foiaForm, setFoiaForm] = useState({
-    requester_name: initialContact.name,
-    requester_email: initialContact.email,
-    requester_phone: initialContact.phone,
-    subject: '',
-    description: '',
-  });
-  useLateContact(me, ({ name, email, phone }) => (
-    setFoiaForm((typed) => fillBlanks(typed, { requester_name: name, requester_email: email, requester_phone: phone }))
-  ), accountContact);
-  const [foiaResult, setFoiaResult] = useState<(RecordsRequestReceipt & { noReply: boolean }) | null>(null);
-  const [foiaErr, setFoiaErr] = useState<unknown>(null);
-  const [foiaSubmitting, setFoiaSubmitting] = useState(false);
-  // Set before the confirmation opens, when a second press must do nothing yet.
-  const sendingRef = useRef(false);
+  const { name, email, phone } = accountContact(me);
+  const [sent, setSent] = useState<SentRequest | null>(null);
   const lookup = useStatusLookup<RecordsRequestStatusOut>('/api/records/requests/public-lookup', 'request_number');
   // The request that an emailed link names.
   const [linkedNumber, setLinkedNumber] = useState('');
 
-  async function submitFoia(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (sendingRef.current) return;
-    setFoiaErr(null);
-    setFoiaResult(null);
-    const subject = foiaForm.subject.trim();
-    if (!subject) {
-      setFoiaErr(validationError([{ loc: ['body', 'subject'], msg: 'Say which records you are asking for.' }]));
-      return;
-    }
-    const replyTo = [foiaForm.requester_email, foiaForm.requester_phone].map((v) => v.trim()).filter(Boolean).join(' or ');
-    sendingRef.current = true;
-    try {
+  const form = useAppForm({
+    values: { requester_name: name, requester_email: email, requester_phone: phone, subject: '', description: '' },
+    // The contact details stay for the next request.
+    blankAfter: (values) => ({ ...values, subject: '', description: '' }),
+    send: async (values) => {
+      setSent(null);
+      const subject = values.subject.trim();
+      if (!subject) throw validationError([{ loc: ['body', 'subject'], msg: 'Say which records you are asking for.' }]);
+      const replyTo = [values.requester_email, values.requester_phone].map((v) => v.trim()).filter(Boolean).join(' or ');
       const agreed = await confirmAction({
         title: 'Send this records request?',
         message: `You are asking for “${subject}”. ${replyTo ? `The city will reply to ${replyTo}.` : NO_REPLY}`,
@@ -70,31 +55,24 @@ export function useFoiaRequest(me?: UserPayload | null) {
         cancelLabel: 'Go Back',
         danger: false,
       });
-      if (!agreed) return;
-      setFoiaSubmitting(true);
-      const result = await publicFetch<RecordsRequestReceiptOut>('/api/records/requests/public', {
-        body: foiaForm,
+      if (!agreed) return NOT_SENT;
+      const receipt = await publicFetch<RecordsRequestReceiptOut>('/api/records/requests/public', {
+        body: values,
         fallback: 'Unable to submit public records request.',
       });
-      setFoiaResult({ ...result, noReply: !replyTo });
-      lookup.setNumber(result.request_number || '');
+      return { ...receipt, email: values.requester_email, noReply: !replyTo };
+    },
+    done: (receipt) => {
+      setSent(receipt);
+      lookup.setNumber(receipt.request_number || '');
       lookup.setFound(null);
-      setFoiaForm((f) => ({ ...f, subject: '', description: '' }));
-    } catch (err) {
-      setFoiaErr(err);
-    } finally {
-      sendingRef.current = false;
-      setFoiaSubmitting(false);
-    }
-  }
+    },
+  });
 
   function openRequest(number: string) {
     setLinkedNumber(number);
     void lookup.lookUp(number);
   }
 
-  return {
-    foiaForm, setFoiaForm, foiaResult, foiaErr, foiaSubmitting, submitFoia,
-    lookup, openRequest, linkedNumber,
-  };
+  return { form, sent, lookup, openRequest, linkedNumber };
 }

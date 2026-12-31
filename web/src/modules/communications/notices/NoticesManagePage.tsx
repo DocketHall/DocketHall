@@ -15,76 +15,36 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useEffect, useEffectEvent } from 'react';
 import { api } from '../../../core/api.js';
 import TabList from '../../../core/TabList.jsx';
-import { scrollBehavior } from '../../../core/a11y.js';
 import ModuleNotificationsCard from '../../../core/ModuleNotificationsCard.jsx';
-import { useOpenRecord } from '../../../core/address.js';
-import { useDetailFromUrl } from '../../../core/useDetailFromUrl.js';
-import { fetchAllPages } from '../../../core/fetchAllPages.js';
-import { noticeToForm, NOTICE_NOTIFICATION_EVENTS } from './manage/constants.js';
-import { useNoticesState } from './manage/useNoticesState.js';
+import { useTab } from '../../../core/address.js';
+import { usePageTitle } from '../../../core/pageTitle.js';
+import { useViewFocus } from '../../../core/useViewFocus.js';
+import { NOTICE_NOTIFICATION_EVENTS, NOTICE_TABS } from './manage/constants.js';
 import { useNoticesList } from './manage/useNoticesList.js';
-import { useNoticeEditing } from './manage/useNoticeEditing.js';
 import NoticeForm from './manage/NoticeForm.jsx';
-import PostsCard from './manage/PostsCard.jsx';
-import NoticeResponses from './manage/NoticeResponses.jsx';
-import { useEditAddress } from '../../../core/useEditAddress.js';
-import type { Notice, NoticeResponse } from '../types.js';
+import PostsAndResponses from './manage/PostsAndResponses.jsx';
+import { useFormRecord } from '../useFormRecord.js';
+import type { Notice } from '../types.js';
 import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
 import OpenProblem from '../../../core/OpenProblem.jsx';
 import type { StaffNoticeOut } from '../../../core/apiTypes/index.js';
 
 export default function NoticesManagePage() {
-  const [openId, openNotice] = useOpenRecord('notices-manage');
-  const state = useNoticesState();
-  const listed = useNoticesList(state);
-  const editing = useNoticeEditing({ ...state, ...listed, openNotice });
-  const vm = { ...state, ...listed, ...editing };
-  const {
-    tab, setTab, editingId, setEditingId, setBaseForm, setForm, setStoredFile, setRespPanel, showToast, respPanel, responsesHeadingRef,
-    items, list, stopEditing,
-  } = vm;
-
-  // A post just made stays open as it is, because its picture is still being sent.
-  function show(n: Notice | null) {
-    stopEditing();
-    if (!n) return;
-    setEditingId(n.id);
-    setBaseForm(noticeToForm(n));
-    setForm(noticeToForm(n));
-    setStoredFile(n.attachment_filename || '');
-    window.scrollTo({ top: 0, behavior: scrollBehavior() });
-  }
-
-  const opened = useDetailFromUrl({
-    id: openId,
-    selectedId: editingId,
+  const [tab, setTab] = useTab('notices-manage', NOTICE_TABS, { ofRecord: 'create' });
+  const posts = useNoticesList();
+  const { items, list } = posts;
+  const { record, visit, address, open, keep } = useFormRecord<Notice>('notices-manage', {
     items,
     ready: !list.asking, // a post opens as it is now, not as it was listed a while ago
-    onOpen: show,
-    onClose: () => show(null),
-    fetchOne: (id: number) => api<StaffNoticeOut>(`/api/notices/${id}`),
+    fetchOne: (id) => api<StaffNoticeOut>(`/api/notices/${id}`),
   });
+  const headingRef = useViewFocus(tab === 'create' ? record?.id || 'new' : null);
+  const notOpened = address.missing || Boolean(address.failed);
 
-  // A new post that was left is not there the next time.
-  const forget = useEffectEvent(stopEditing);
-  useEffect(() => { if (tab !== 'create') forget(); }, [tab]);
-
-  const notOpened = opened.missing || Boolean(opened.failed);
-
-  async function openResponses(n: Notice) {
-    try {
-      const rows = await fetchAllPages(`/api/notices/${n.id}/responses`, { rowsOf: (answer: { items?: NoticeResponse[] }) => answer.items || [], maxPages: Infinity });
-      setRespPanel({ notice: n, items: rows });
-    } catch (err) {
-      showToast((err as Error /* the request throws nothing else */).message || 'Failed to load responses', 'error');
-    }
-  }
-
-  // Action Items and emails to staff open the answers to a bid or a job posting.
-  useEditAddress('responses', { rows: items, editingId: respPanel?.notice.id, open: openResponses, close: () => setRespPanel(null) });
+  // The list adds whose responses are open.
+  usePageTitle({ list: '', create: record ? `Edit: ${record.title}` : 'Create Post', notifications: 'Email Notifications' }[tab]);
 
   return (
     <section id="section-notices-manage">
@@ -109,17 +69,13 @@ export default function NoticesManagePage() {
           ['notifications', 'Email Notifications'],
         ]}
       />
-      <OpenProblem opened={opened} what="post" />
-      {tab === 'create' && opened.opening && <LoadingSkeleton label="Loading the post…" />}
-      {tab === 'create' && !opened.opening && !notOpened && <NoticeForm vm={vm} />}
-
-      {(tab === 'list' || notOpened) && (
-      <>
-      <PostsCard vm={{ ...vm, startEdit: (n: Notice) => openNotice(n.id), openResponses }} />
-
-      {respPanel && <NoticeResponses respPanel={respPanel} setRespPanel={setRespPanel} responsesHeadingRef={responsesHeadingRef} />}
-      </>
+      <OpenProblem opened={address} what="post" />
+      {tab === 'create' && address.opening && <LoadingSkeleton label="Loading the post…" />}
+      {tab === 'create' && !address.opening && !notOpened && (
+        <NoticeForm key={visit} notice={record} headingRef={headingRef} onKeep={keep} onClose={(options) => setTab('list', options)} />
       )}
+
+      {(tab === 'list' || notOpened) && <PostsAndResponses posts={posts} startEdit={(n) => open(n.id)} />}
 
       {tab === 'notifications' && (
       <ModuleNotificationsCard

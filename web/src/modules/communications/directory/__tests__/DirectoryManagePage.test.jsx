@@ -64,6 +64,34 @@ describe('editing', () => {
     expect(JSON.parse(calls('PATCH')[0][1].body)).toEqual({ email: 'mill@example.com', website_url: 'https://example.com', latitude: null });
   });
 
+  it('keeps what was typed when the save is refused, and not for the next record', async () => {
+    show('locations');
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit location Old Mill' }));
+    fireEvent.change(screen.getByLabelText('Hours'), { target: { value: 'Always' } });
+    mockApi.mockRejectedValueOnce(new Error('Not allowed'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save Location' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Not allowed');
+    expect(screen.getByLabelText('Hours')).toHaveValue('Always');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(await screen.findByRole('button', { name: '+ Add Location' }));
+    expect(screen.queryByText('Not allowed')).toBeNull();
+    expect(screen.getByLabelText('Hours')).toHaveValue('');
+  });
+
+  it('is blank again after adding a contact', async () => {
+    show('contacts');
+    fireEvent.click(await screen.findByRole('button', { name: '+ Add Person' }));
+    fireEvent.change(screen.getByLabelText('Name (required)'), { target: { value: ' Pat Lee ' } });
+    fireEvent.click(screen.getByRole('checkbox', { name: /^Elected Official/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add Contact' }));
+    await waitFor(() => expect(calls('POST')).toHaveLength(1));
+    expect(JSON.parse(calls('POST')[0][1].body)).toEqual({
+      name: 'Pat Lee', title_role: '', department: '', email: '', phone: '', office_hours: '', notes: '', is_elected: true, sort_order: 0, is_public: true,
+    });
+    await waitFor(() => expect(screen.getByLabelText('Name (required)')).toHaveValue(''));
+  });
+
   it('lets staff order board seats and remove one', async () => {
     show('boards');
     fireEvent.click(await screen.findByRole('button', { name: 'Edit Parks Board seat Chair' }));

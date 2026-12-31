@@ -15,35 +15,37 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-
 import { useState } from 'react';
 import type { ImportPreview, ImportSummary } from '../types.js';
 
 export interface ProgressInfo { label: string; done: number; total: number }
 
+/** Sections that are not saved yet. `batches` are the uploads behind them, or null when they came from web addresses. */
+export interface Preview { tree: ImportPreview; batches: File[][] | null }
+
 export type ImportRun = ReturnType<typeof useImportRun>;
 
 /** What an import is doing and what it has produced, shared by every import method. */
 export function useImportRun() {
-  const [importPreview, setImportPreview] = useState<ImportPreview | null>(null);
-  // The uploads behind the preview, one entry per batch; null when the preview came from URLs
-  const [previewBatches, setPreviewBatches] = useState<File[][] | null>(null);
-  const [importBusy, setImportBusy] = useState(false);
-  const [progressInfo, setProgressInfo] = useState<ProgressInfo | null>(null);
-  const [importSummary, setImportSummary] = useState<ImportSummary | null>(null);
-  const [importError, setImportError] = useState<unknown>(null);
-  return {
-    importPreview,
-    setImportPreview,
-    previewBatches,
-    setPreviewBatches,
-    importBusy,
-    setImportBusy,
-    progressInfo,
-    setProgressInfo,
-    importSummary,
-    setImportSummary,
-    importError,
-    setImportError,
+  const [preview, setPreview] = useState<Preview | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState<ProgressInfo | null>(null);
+  const [summary, setSummary] = useState<ImportSummary | null>(null);
+  const [error, setError] = useState<unknown>(null);
+
+  /** Do one import, or a step of it, and say what went wrong. */
+  const perform = async (work: () => Promise<unknown>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await work();
+    } catch (err) {
+      setError(err);
+    } finally {
+      setProgress(null);
+      setBusy(false);
+    }
   };
+
+  return { preview, setPreview, busy, progress, setProgress, summary, setSummary, error, setError, perform };
 }

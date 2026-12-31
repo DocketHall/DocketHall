@@ -16,21 +16,21 @@
  */
 
 import { typeLabel } from './constants.js';
-import type { FormDraft, FormField } from '../../types.js';
+import type { FormField } from '../../types.js';
 
 interface FieldListProps {
-  formDraft: FormDraft;
-  startEditField: (field: FormField, index: number) => void;
-  removeField: (index: number) => void;
+  fields: FormField[];
+  onEdit: (index: number) => void;
+  onRemove: (index: number) => void;
 }
 
-export default function FieldList({ formDraft, startEditField, removeField }: FieldListProps) {
-  const labelOf = (key?: string) => formDraft.fields.find((f) => f.key === key)?.label;
+export default function FieldList({ fields, onEdit, onRemove }: FieldListProps) {
+  const labelOf = (key?: string) => fields.find((f) => f.key === key)?.label;
   return (
     <>
-    {(formDraft.fields || []).length > 0 && (
+    {fields.length > 0 && (
       <div className="stack-sm gap-between">
-        {formDraft.fields.map((f, idx) => (
+        {fields.map((f, idx) => (
           <div key={`${f.key}-${idx}`} className="panel box-pad between">
             <div>
               {f.section && <span className="muted">[{f.section}] </span>}
@@ -41,14 +41,14 @@ export default function FieldList({ formDraft, startEditField, removeField }: Fi
               )}
             </div>
             <div className="actions gap-sm">
-              <button aria-label={`Edit field: ${f.label}`} type="button" className="btn sm" aria-describedby={`frm-question-${idx}`} onClick={() => startEditField(f, idx)}>
+              <button aria-label={`Edit field: ${f.label}`} type="button" className="btn sm" aria-describedby={`frm-question-${idx}`} onClick={() => onEdit(idx)}>
                 Edit
               </button>
               <button
                 type="button"
                 className="btn sm danger"
                 aria-label={`Remove question ${f.label || idx + 1}`}
-                onClick={() => removeField(idx)}
+                onClick={() => onRemove(idx)}
               >
                 &times;
               </button>

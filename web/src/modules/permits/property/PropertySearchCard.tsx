@@ -32,6 +32,7 @@ export default function PropertySearchCard({
 }) {
   return (
     <div className="card">
+      {/* eslint-disable-next-line no-restricted-syntax -- a search changes nothing */}
       <form
         className="row"
         onSubmit={(e) => {

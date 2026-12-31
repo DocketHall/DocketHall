@@ -25,7 +25,7 @@ import type { CalendarEvent } from './types.js';
 
 export default function EventRow({ ev, editingEvId, openEvent, closeEvent }: {
   ev: CalendarEvent;
-  editingEvId: number | null;
+  editingEvId: number | undefined;
   openEvent: (ev: CalendarEvent) => void;
   closeEvent: () => void;
 }) {

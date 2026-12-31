@@ -15,96 +15,46 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useState } from 'react';
 import LoadError from '../../../core/LoadError.jsx';
-import { useToast } from '../../../core/toast.jsx';
-import { useOpenRecord, useTab } from '../../../core/address.js';
+import { useTab } from '../../../core/address.js';
+import { listOf } from '../../../core/loaded.js';
 import { usePageTitle } from '../../../core/pageTitle.js';
-
+import { useApi } from '../../../core/useApi.js';
+import { useKeepFocus } from '../../../core/useKeepFocus.js';
+import type { PublicBlogCategoryOut } from '../../../core/apiTypes/index.js';
 import { BlogCategoriesTab, BlogCommentsTab, BlogSettingsTab } from './BlogSecondaryTabs.jsx';
 import BlogManageHeader from './BlogManageHeader.jsx';
 import BlogPostsTab from './BlogPostsTab.jsx';
-import { useKeepFocus } from '../../../core/useKeepFocus.js';
-import { useBlogData } from './useBlogData.js';
-import { useCategoryFormState, usePostFormState } from './useBlogFormState.js';
-import { useCategoryActions } from './useCategoryActions.js';
-import { useHomeBlogSettings } from './useHomeBlogSettings.js';
-import { usePostActions } from './usePostActions.js';
-import {
-  BLOG_NOTIFICATION_EVENTS, BLOG_TABS, COMMENT_POLICY_OPTIONS, POLICY_LABELS, RSS_POLICY_OPTIONS,
-} from './blogFields.js';
-import OpenProblem from '../../../core/OpenProblem.jsx';
-import { useDetailFromUrl } from '../../../core/useDetailFromUrl.js';
-
-/** The lists have every post and category, so there is no request for one. */
-const notListed = () => Promise.reject(Object.assign(new Error(), { status: 404 }));
+import { useBlogComments, useBlogPosts } from './useBlogData.js';
+import { BLOG_TABS } from './blogFields.js';
 
 export default function BlogManagePage() {
   const keepRef = useKeepFocus();
   const [tab, setTab] = useTab('blog-manage', BLOG_TABS);
-  const data = useBlogData();
-  const post = usePostFormState(data.categories);
-  const category = useCategoryFormState();
-  const [saving, setSaving] = useState(false);
-  const showToast = useToast();
+  const loadedCategories = useApi<PublicBlogCategoryOut[]>('/api/blog/categories');
+  const categories = listOf(loadedCategories.data);
+  const list = useBlogPosts();
+  const comments = useBlogComments();
 
-  const home = useHomeBlogSettings(showToast);
-
-  const [postId, openPost] = useOpenRecord('blog-manage/posts', { closed: 'blog-manage' });
-  const [categoryId, openCategory] = useOpenRecord('blog-manage/categories');
-  const postActions = usePostActions({ post, openPost, setSaving, showToast });
-  const categoryActions = useCategoryActions({ category, openCategory, setSaving, showToast });
-  const { categories, posts, commentData } = data;
-  const { editPostId, postForm } = post;
-
-  const openedPost = useDetailFromUrl({
-    id: postId, selectedId: editPostId, items: posts, ready: data.postsLoaded,
-    onOpen: postActions.showPost, onClose: () => postActions.showPost(null), fetchOne: notListed,
-  });
-  const openedCategory = useDetailFromUrl({
-    id: categoryId, selectedId: category.editCatId, items: categories, ready: data.categoriesLoaded,
-    onOpen: categoryActions.showCategory, onClose: () => categoryActions.showCategory(null), fetchOne: notListed,
-  });
-
-  const pendingCount = commentData.counts?.pending || 0;
-
-  // The titles are keyed by tab, which the address decides.
-  usePageTitle(editPostId ? `Editing: ${postForm.title}` : ({ posts: 'Posts', categories: 'Categories', comments: 'Comments', settings: 'Settings' } as Record<string, string>)[tab]);
+  // The titles are keyed by tab, which the address decides. The form of a post adds which one is open.
+  usePageTitle(({ posts: 'Posts', categories: 'Categories', comments: 'Comments', settings: 'Settings' } as Record<string, string>)[tab]);
 
   return (
     <section ref={keepRef} id="section-blog-manage">
-      <BlogManageHeader tab={tab} setTab={setTab} postCount={posts.length} categoryCount={categories.length} pendingCount={pendingCount} />
+      <BlogManageHeader tab={tab} setTab={setTab} postCount={list.posts.length} categoryCount={categories.length} pendingCount={comments.queue.counts?.pending || 0} />
 
-      <OpenProblem opened={openedPost} what="post" />
-      <OpenProblem opened={openedCategory} what="category" />
-      {(tab === 'posts' || tab === 'categories') && data.categoriesError && (
-        <LoadError what="Blog categories" message={data.categoriesError} onRetry={data.retryCategories} />
+      {(tab === 'posts' || tab === 'categories') && loadedCategories.error && (
+        <LoadError what="Blog categories" message={loadedCategories.error} onRetry={loadedCategories.reload} />
       )}
-      {tab === 'posts' && (
-        <BlogPostsTab post={post} data={data} saving={saving} showToast={showToast} actions={postActions} openPost={openPost} />
-      )}
-
-      {tab === 'categories' && data.categoriesLoaded && (
-        <BlogCategoriesTab
-          headingRef={category.catHeadingRef}
-          categories={categories} editCatId={category.editCatId}
-          catForm={category.catForm} setCatForm={category.setCatForm}
-          COMMENT_POLICY_OPTIONS={COMMENT_POLICY_OPTIONS} RSS_POLICY_OPTIONS={RSS_POLICY_OPTIONS}
-          POLICY_LABELS={POLICY_LABELS} saving={saving} handleSaveCategory={categoryActions.handleSaveCategory} formError={category.categoryError}
-          resetCategoryForm={categoryActions.resetCategoryForm} catImageInputKey={category.catImageInputKey}
-          setCatImageFile={category.setCatImageFile} editingCatObj={category.editingCatObj} setEditingCatObj={category.setEditingCatObj}
-          startEditCategory={(c) => openCategory(c.id)} showToast={showToast}
-        />
-      )}
+      {tab === 'posts' && <BlogPostsTab categories={categories} list={list} />}
+      {tab === 'categories' && loadedCategories.data && <BlogCategoriesTab categories={categories} />}
       {tab === 'comments' && (
         <BlogCommentsTab
-          commentsError={data.commentsError} commentData={commentData} commentFilter={data.commentFilter} setCommentFilter={data.setCommentFilter}
-          onRetry={data.retryComments}
+          commentsError={comments.error} commentData={comments.queue} commentFilter={comments.status} setCommentFilter={comments.setStatus}
+          onRetry={comments.reload}
         />
       )}
-      {tab === 'settings' && (
-        <BlogSettingsTab {...home} events={BLOG_NOTIFICATION_EVENTS} />
-      )}
+      {tab === 'settings' && <BlogSettingsTab />}
     </section>
   );
 }

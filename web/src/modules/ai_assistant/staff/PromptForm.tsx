@@ -15,24 +15,23 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { type FormEventHandler, type Ref } from 'react';
+import React, { type Ref } from 'react';
+import { useWatch } from 'react-hook-form';
+import Form from '../../../core/Form.jsx';
+import type { AppForm } from '../../../core/form.js';
 import BusyButton from '../../../core/BusyButton.jsx';
 
 interface PromptFormProps {
   configured: boolean;
   inputRef: Ref<HTMLInputElement>;
-  prompt: string;
-  setPrompt: (prompt: string) => void;
+  form: AppForm<{ prompt: string }>;
   busy: boolean;
-  onSubmit: FormEventHandler<HTMLFormElement>;
 }
 
-export default function PromptForm({ configured, inputRef, prompt, setPrompt, busy, onSubmit }: PromptFormProps) {
+export default function PromptForm({ configured, inputRef, form, busy }: PromptFormProps) {
+  const prompt = useWatch({ control: form.control, name: 'prompt' });
   return (
-  <form
-    onSubmit={onSubmit}
-    className="icon-row box-pad-sm"
-  >
+  <Form of={form} className="icon-row box-pad-sm">
     <input
       ref={inputRef}
       type="text"
@@ -42,12 +41,12 @@ export default function PromptForm({ configured, inputRef, prompt, setPrompt, bu
       maxLength={2000}
       disabled={!configured}
       readOnly={busy}
-      onChange={(e) => setPrompt(e.target.value)}
+      onChange={(e) => form.set('prompt', e.target.value)}
       className="grow small-text flush-top flush-bottom"
     />
     <BusyButton type="submit" className="btn sm primary" busy={!configured || busy || !prompt.trim()}>
       Send
     </BusyButton>
-  </form>
+  </Form>
   );
 }

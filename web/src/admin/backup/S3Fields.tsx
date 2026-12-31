@@ -16,15 +16,15 @@
  */
 
 import React from 'react';
-import type { BackupPolicy, SetPolicy } from './types.js';
+import type { OffsiteForm } from './useOffsiteForm.js';
 
 interface S3FieldsProps {
-  policy: BackupPolicy;
-  setPolicy: SetPolicy;
+  form: OffsiteForm;
+  hasSecret: boolean;
 }
 
 /** The connection settings for an external bucket. */
-export default function S3Fields({ policy, setPolicy }: S3FieldsProps) {
+export default function S3Fields({ form, hasSecret }: S3FieldsProps) {
   return (
     <div className="card-grid">
       <div>
@@ -32,8 +32,7 @@ export default function S3Fields({ policy, setPolicy }: S3FieldsProps) {
         <input
           id="bk-s3-endpoint"
           placeholder="s3.amazonaws.com"
-          value={policy.s3_endpoint}
-          onChange={(e) => setPolicy({ s3_endpoint: e.target.value })}
+          {...form.register('s3_endpoint')}
         />
       </div>
       <div>
@@ -41,29 +40,26 @@ export default function S3Fields({ policy, setPolicy }: S3FieldsProps) {
         <input
           id="bk-s3-bucket"
           placeholder="city-backups"
-          value={policy.s3_bucket}
-          onChange={(e) => setPolicy({ s3_bucket: e.target.value })}
+          {...form.register('s3_bucket')}
         />
       </div>
       <div>
         <label htmlFor="bk-s3-ak" className="muted hint-label">Access Key</label>
         <input
           id="bk-s3-ak"
-          value={policy.s3_access_key}
-          onChange={(e) => setPolicy({ s3_access_key: e.target.value })}
+          {...form.register('s3_access_key')}
         />
       </div>
       <div>
         <label htmlFor="bk-s3-sk" className="muted hint-label">
-          Secret Key {policy.has_s3_secret ? '(saved)' : ''}
+          Secret Key {hasSecret ? '(saved)' : ''}
         </label>
         <input
           id="bk-s3-sk"
           type="password"
           autoComplete="new-password"
-          placeholder={policy.has_s3_secret ? '••••••••' : 'Enter secret key'}
-          value={policy.s3_secret_key}
-          onChange={(e) => setPolicy({ s3_secret_key: e.target.value })}
+          placeholder={hasSecret ? '••••••••' : 'Enter secret key'}
+          {...form.register('s3_secret_key')}
         />
       </div>
     </div>

@@ -17,12 +17,13 @@
 
 import React, { useState } from 'react';
 import LiveStatus from '../../core/LiveStatus.jsx';
-import type { BrandingImages } from './useBrandingImages.js';
+import { useCityLogo } from './useBrandingImages.js';
+import type { BrandingImageProps } from './useBrandingImages.js';
 import FileInput from '../../core/FileInput.jsx';
 import { useFileCheck } from '../../core/uploadKinds.js';
 
-export default function LogoField({ images }: { images: BrandingImages }) {
-  const { hasLogo, logoVersion, logoLoadErr, setLogoLoadErr, uploadLogoFile, handleRemoveLogo } = images;
+export default function LogoField({ branding, setMsg }: BrandingImageProps) {
+  const { saved, broken, setBroken, upload, remove } = useCityLogo({ branding, setMsg });
   const fitFiles = useFileCheck('city_logo');
   const [dragOver, setDragOver] = useState(false);
   return (
@@ -34,29 +35,29 @@ export default function LogoField({ images }: { images: BrandingImages }) {
     <div className="field">
       <label htmlFor="pref-logo-file">City Logo (prints on first page &amp; page header)</label>
     <div className="cluster-tight">
-      {hasLogo && !logoLoadErr && (
+      {saved && !broken && (
         <img
           id="pref-logo-preview"
           alt="City Logo"
-          src={`/api/branding/logo?v=${logoVersion}`}
-          onError={() => setLogoLoadErr(true)}
+          src={`/api/branding/logo?v=${branding.data?.logo_version}`}
+          onError={() => setBroken(true)}
           className="panel adm-image-preview"
         />
       )}
       <LiveStatus className="muted small-text">
-        {hasLogo && logoLoadErr && 'Logo image unavailable — upload a replacement or remove.'}
+        {saved && broken && 'Logo image unavailable — upload a replacement or remove.'}
       </LiveStatus>
       <FileInput
         id="pref-logo-file"
         kind="city_logo"
         onChange={async (e) => {
           const f = e.target.files?.[0];
-          await uploadLogoFile(f);
+          await upload(f);
           e.target.value = '';
         }}
       />
-      {hasLogo && (
-        <button type="button" id="pref-logo-remove" className="btn sm danger" onClick={handleRemoveLogo}>
+      {saved && (
+        <button type="button" id="pref-logo-remove" className="btn sm danger" onClick={remove}>
           Remove Logo
         </button>
       )}
@@ -70,7 +71,7 @@ export default function LogoField({ images }: { images: BrandingImages }) {
         e.preventDefault();
         setDragOver(false);
         const [f] = fitFiles(e.dataTransfer?.files);
-        if (f) await uploadLogoFile(f);
+        if (f) await upload(f);
       }}
     >
       Drag &amp; drop a city logo image here

@@ -29,12 +29,10 @@ import ReservationEditDialog from './ReservationEditDialog.jsx';
 import ReservationsPanel from './ReservationsPanel.jsx';
 import { upcomingFirst } from './calendarEvents.js';
 import { useCalendarData } from './useCalendarData.js';
-import { useEventEditor, useEventFormState } from './useEventEditor.js';
 import { useReservationActions } from './useReservationActions.js';
-import { reservationToEdit } from './reservationToEdit.js';
 import { useEditAddress } from '../../core/useEditAddress.js';
 import { useRows } from '../../core/useApi.js';
-import type { EditingReservation } from './ReservationEditDialog.jsx';
+import type { Reservation } from './types.js';
 import type { ReservationProgramOut } from '../../core/apiTypes/index.js';
 
 const HEADINGS: Record<string, string> = { reservations: 'Reservations & Rentals', events: 'City Events', programs: 'Programs & Activities' };
@@ -54,10 +52,7 @@ export default function CalendarManagePage() {
   if (tab === 'programs' && !programsOpened) setProgramsOpened(true);
   const programs = useRows<ReservationProgramOut>(programsOpened ? '/api/calendar/programs' : null);
   const [statusFilter, setStatusFilter] = useState('all');
-  const [editingRes, setEditingRes] = useState<EditingReservation | null>(null);
-  const [savingRes, setSavingRes] = useState(false);
-  const [resErr, setResErr] = useState<unknown>(null);
-  const eventForm = useEventFormState();
+  const [editingRes, setEditingRes] = useState<Reservation | null>(null);
   const heading = HEADINGS[tab] || 'Calendar & Events';
   usePageTitle(heading);
 
@@ -67,10 +62,9 @@ export default function CalendarManagePage() {
   const eventsPg = usePagination(useMemo(() => upcomingFirst(events), [events]), 25);
 
   const { busyResId, patchReservation } = useReservationActions(showToast);
-  const eventEditor = useEventEditor({ form: eventForm, events, showToast });
 
   useEditAddress('reservation', {
-    rows: reservations, editingId: editingRes?.id, open: (r) => setEditingRes(reservationToEdit(r)), close: () => setEditingRes(null),
+    rows: reservations, editingId: editingRes?.id, open: setEditingRes, close: () => setEditingRes(null),
   });
 
   function changeStatusFilter(next: string) {
@@ -113,8 +107,6 @@ export default function CalendarManagePage() {
         />
       ) : (
         <EventsPanel
-          form={eventForm}
-          editor={eventEditor}
           events={events}
           eventsPg={eventsPg}
           loading={loading}
@@ -123,15 +115,7 @@ export default function CalendarManagePage() {
       )}
 
       {editingRes && (
-        <ReservationEditDialog
-          editingRes={editingRes}
-          setEditingRes={setEditingRes}
-          savingRes={savingRes}
-          setSavingRes={setSavingRes}
-          resErr={resErr}
-          setResErr={setResErr}
-          showToast={showToast}
-        />
+        <ReservationEditDialog key={editingRes.id} reservation={editingRes} onClose={() => setEditingRes(null)} />
       )}
     </section>
   );

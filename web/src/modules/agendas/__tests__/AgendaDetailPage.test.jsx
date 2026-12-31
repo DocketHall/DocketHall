@@ -23,6 +23,7 @@ import { browserRejections } from '../../../test/unhandled.js';
 import { ApiError } from '../../../core/api.js';
 import { rowAction } from '../../../test/rowMenu.js';
 import { ToastProvider } from '../../../core/toast.jsx';
+import { hasUnsavedChanges } from '../../../core/unsavedChanges.js';
 import AgendaDetailPage from '../AgendaDetailPage.jsx';
 
 const mockApi = vi.fn();
@@ -188,7 +189,7 @@ describe('editing and comments', () => {
     fill('Meeting Time', '20:00');
     fireEvent.click(screen.getByRole('button', { name: 'Save Details' }));
     await screen.findByText('Saved.');
-    expect(mockApi.mock.calls.find(([, o]) => o?.method === 'PATCH')[1].opened).toEqual({ meeting_time: '7:00 PM' });
+    expect(mockApi.mock.calls.find(([, o]) => o?.method === 'PATCH')[1].opened).toMatchObject({ meeting_time: '7:00 PM' });
   });
 
   it('keeps unsaved details when something else on the agenda is saved', async () => {
@@ -712,6 +713,21 @@ describe('running an agenda from its page', () => {
       expect(sentBodies(mockApi, 'PATCH', PAGE)).toEqual([{
         body: 'Planning Board', media_url: 'https://example.org/june', media_type: 'video', media_captions_confirmed: false,
       }]);
+    });
+
+    it('counts both forms as saved after either was, and asks about typing in one that is off screen', async () => {
+      const type = (label, value) => { screen.getByLabelText(label).focus(); fill(label, value); };
+      acceptChanges();
+      await open('minutes');
+      type('Meeting Date (required)', '2090-07-01');
+      type(URL, 'https://example.org/june');
+      expect(hasUnsavedChanges()).toBe(true);
+      fireEvent.click(button('Save Recording'));
+      await screen.findByText('Saved.');
+      expect(hasUnsavedChanges()).toBe(false);
+      type(URL, 'https://example.org/july');
+      fireEvent.click(screen.getByRole('tab', { name: '1. Build & Items' }));
+      expect(hasUnsavedChanges()).toBe(true);
     });
 
     it('withdraws the captions check when the recording changes', async () => {

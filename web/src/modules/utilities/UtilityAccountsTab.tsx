@@ -21,7 +21,7 @@ import type { FilterChoice } from '../../core/filterChoices.js';
 import LoadError from '../../core/LoadError.jsx';
 import UtilityAccountsTable, { sideOf } from './UtilityAccountsTable.jsx';
 import UtilityNewAccountForm from './UtilityNewAccountForm.jsx';
-import UtilityTransferForm, { useAccountTransfer } from './UtilityAccountTransfer.jsx';
+import UtilityTransferForm from './UtilityAccountTransfer.jsx';
 import type { Thrown, UtilityAccount } from './types.js';
 import { SEARCH_LENGTH, hasEveryWord } from '../../core/searchWords.js';
 import type { UtilityAccountOut } from '../../core/apiTypes/index.js';
@@ -61,7 +61,7 @@ export default function UtilityAccountsTab({ outsideRatesMissing = false }: { ou
   const forSide = rowsFor(found, STATUS_CHOICES, statusFilter);
   const filtered = rowsFor(forStatus, STATUS_CHOICES, statusFilter);
 
-  const transfer = useAccountTransfer();
+  const [transferring, setTransferring] = useState<UtilityAccount | null>(null);
 
   const handleApprove = async (acct: UtilityAccount) => {
     const url = `/api/utilities/accounts/${acct.id}/approve`;
@@ -128,11 +128,11 @@ export default function UtilityAccountsTab({ outsideRatesMissing = false }: { ou
         ) : !filtered.length ? (
           <EmptyState>No utility accounts match your filter.</EmptyState>
         ) : (
-          <UtilityAccountsTable accounts={filtered} onApprove={handleApprove} onTransfer={transfer.openTransfer} onChangeSide={handleSide} />
+          <UtilityAccountsTable accounts={filtered} onApprove={handleApprove} onTransfer={setTransferring} onChangeSide={handleSide} />
         )}
       </div>
 
-      {transfer.transferSource && <UtilityTransferForm transfer={transfer} />}
+      {transferring && <UtilityTransferForm key={transferring.id} account={transferring} onClose={() => setTransferring(null)} />}
     </div>
   );
 }

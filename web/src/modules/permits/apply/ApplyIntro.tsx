@@ -15,22 +15,21 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React from 'react';
 import { projectValueProblem } from '../permitFees.js';
 import type { PortalSettings } from '../detailTypes.js';
-import type { ApplicationForm } from './useApplicationFields.js';
+import type { Application, Draft } from './application.js';
 
 const STEPS = ['Permit Type', 'Property & Details', 'Documents & Certification', 'Check & Submit'];
 
 /** Which steps are done and where the applicant is, in words as well as colour. */
-export function ApplySteps({ form, isAnnualLicense, documentsMissing }: {
-  form: ApplicationForm; isAnnualLicense: boolean; documentsMissing: boolean;
+export function ApplySteps({ answers, checking, isAnnualLicense, documentsMissing }: {
+  answers: Application; checking: boolean; isAnnualLicense: boolean; documentsMissing: boolean;
 }) {
-  const { typeId, useId, propertyAddress, projectDesc, estValue, acceptedTerms, checking } = form;
+  const { permit_type_id, permit_use_id, property_address, project_description, estimated_value, accepted_terms } = answers;
   const done = checking ? [true, true, !documentsMissing] : [
-    Boolean(typeId && useId),
-    Boolean((propertyAddress.trim() || isAnnualLicense) && projectDesc.trim() && !projectValueProblem(estValue)),
-    acceptedTerms && !documentsMissing,
+    Boolean(permit_type_id && permit_use_id),
+    Boolean((property_address.trim() || isAnnualLicense) && project_description.trim() && !projectValueProblem(estimated_value)),
+    accepted_terms && !documentsMissing,
   ];
   const firstOpen = done.indexOf(false);
   const current = checking ? 3 : firstOpen === -1 ? 2 : firstOpen;
@@ -45,30 +44,29 @@ export function ApplySteps({ form, isAnnualLicense, documentsMissing }: {
           {index + 1}. {step}
           {index === current && <span className="step-state">Current step</span>}
           {index !== current && done[index] && <span className="step-state">Done</span>}
-          {index === 2 && index !== current && documentsMissing && (checking || acceptedTerms) && <span className="step-state">Documents missing</span>}
+          {index === 2 && index !== current && documentsMissing && (checking || accepted_terms) && <span className="step-state">Documents missing</span>}
         </li>
       ))}
     </ol>
   );
 }
 
-export default function ApplyIntro({ form, settings, forSomeoneElse }: {
-  form: ApplicationForm; settings?: Partial<PortalSettings>; forSomeoneElse: boolean;
+export default function ApplyIntro({ draft, settings, forSomeoneElse }: {
+  draft: Draft | null; settings?: Partial<PortalSettings>; forSomeoneElse: boolean;
 }) {
-  const { correcting, correctingNote, draftId, draftNumber } = form;
   return (
     <>
       <div className="between gap-below">
         <h1 className="flush">
-          {correcting ? `Correct Application ${draftNumber}` : draftId ? `Resume Draft ${draftNumber}` : 'Apply for a Permit'}
+          {draft ? `${draft.correcting ? 'Correct Application' : 'Resume Draft'} ${draft.permit.permit_number || ''}` : 'Apply for a Permit'}
         </h1>
         <a href="/permits" target="_blank" rel="noreferrer" className="btn sm">View Public Permits Page<span className="sr-only"> (opens in new tab)</span></a>
       </div>
 
-      {correcting && (
+      {draft?.correcting && (
         <section className="card box-warn" aria-label="What the city asked for">
           <strong>What the city asked for</strong>
-          <p className="keep-lines flush">{correctingNote || 'See the messages on this permit for details.'}</p>
+          <p className="keep-lines flush">{draft.permit.review_notes || 'See the messages on this permit for details.'}</p>
         </section>
       )}
 

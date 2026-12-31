@@ -20,19 +20,36 @@ import LoadError from '../../core/LoadError.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
 import AlbumCard from './AlbumCard.jsx';
 import type { Album } from './types.js';
-import type { AlbumEditor, AlbumSelection } from './useGalleryState.js';
-import type { GalleryData } from './useGalleryData.js';
+import { api } from '../../core/api.js';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import { refresh, type Loaded } from '../../core/loaded.js';
+import { useToast } from '../../core/toast.jsx';
+import type { GalleryAlbumOut } from '../../core/apiTypes/index.js';
 
 interface AlbumListProps {
-  selection: AlbumSelection;
-  editor: AlbumEditor;
+  selectedId: number | null;
+  onSelect: (id: number | null) => void;
+  onEdit: (album: Album) => void;
   albums: Album[];
-  albumList: GalleryData['albumList'];
-  deleteAlbum: (album: Album) => void;
+  albumList: Loaded<GalleryAlbumOut[]>;
 }
 
-export default function AlbumList({ selection, editor, albums, albumList, deleteAlbum }: AlbumListProps) {
-  const { selectedAlbumId, setSelectedAlbumId } = selection;
+export default function AlbumList({ selectedId, onSelect, onEdit, albums, albumList }: AlbumListProps) {
+  const showToast = useToast();
+
+  const deleteAlbum = async (album: Album) => {
+    if (!(await confirmAction({ title: `Delete album "${album.title}" and all its photos?`, message: 'This cannot be undone.', confirmLabel: 'Delete', danger: true }))) return;
+    try {
+      await api(`/api/gallery/albums/${album.id}`, { method: 'DELETE' });
+      showToast('Album deleted', 'ok');
+      if (selectedId === album.id) onSelect(null);
+      await refresh('/api/gallery');
+    } catch (err) {
+      // api() rejects with an Error.
+      showToast((err as Error).message || 'Failed to delete album', 'error');
+    }
+  };
+
   return (
     <div className="card">
       <h2>Albums ({albums.length})</h2>
@@ -48,9 +65,9 @@ export default function AlbumList({ selection, editor, albums, albumList, delete
             <AlbumCard
               key={alb.id}
               alb={alb}
-              selectedAlbumId={selectedAlbumId}
-              setSelectedAlbumId={setSelectedAlbumId}
-              editor={editor}
+              selectedAlbumId={selectedId}
+              setSelectedAlbumId={onSelect}
+              onEdit={onEdit}
               deleteAlbum={deleteAlbum}
             />
           ))}

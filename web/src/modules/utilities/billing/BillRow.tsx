@@ -9,19 +9,17 @@
 
 import { formatDateOnly } from '../../../core/api.js';
 import StatusBadge from '../../../core/StatusBadge.jsx';
-import { OPEN_BILL_STATUSES, remainingCents, billPdfLabel, takesPayment } from '../../../core/billPayments.js';
-import { centsToAmount } from '../../../core/money.js';
+import { OPEN_BILL_STATUSES, billPdfLabel, takesPayment } from '../../../core/billPayments.js';
 import RowActions from '../../../core/RowActions.jsx';
 import type { UtilityBill } from '../types.js';
 import { inWords } from '../../../core/words.js';
 
-export default function BillRow({ b, stripeEnabled, setPaymentBill, setPayAmount, handlePayOnline, handleEmailBill }: {
+export default function BillRow({ b, stripeEnabled, onRecordPayment, onPayOnline, onEmail }: {
   b: UtilityBill;
   stripeEnabled: boolean;
-  setPaymentBill: (bill: UtilityBill) => void;
-  setPayAmount: (amount: string) => void;
-  handlePayOnline: (bill: UtilityBill) => void;
-  handleEmailBill: (bill: UtilityBill) => void;
+  onRecordPayment: (bill: UtilityBill) => void;
+  onPayOnline: (bill: UtilityBill) => void;
+  onEmail: (bill: UtilityBill) => void;
 }) {
   return (
     <tr key={b.id}>
@@ -44,10 +42,7 @@ export default function BillRow({ b, stripeEnabled, setPaymentBill, setPayAmount
             type="button"
             className="btn sm primary"
             aria-label={`Record Payment for bill ${b.reference_number}`}
-            onClick={() => {
-              setPaymentBill(b);
-              setPayAmount(centsToAmount(remainingCents(b)));
-            }}
+            onClick={() => onRecordPayment(b)}
           >
             Record Payment
           </button>
@@ -59,7 +54,7 @@ export default function BillRow({ b, stripeEnabled, setPaymentBill, setPayAmount
                 type="button"
                 className="btn sm"
                 aria-label={`Pay Online for bill ${b.reference_number}`}
-                onClick={() => handlePayOnline(b)}
+                onClick={() => onPayOnline(b)}
               >
                 Pay Online
               </button>
@@ -69,7 +64,7 @@ export default function BillRow({ b, stripeEnabled, setPaymentBill, setPayAmount
                 type="button"
                 className="btn sm"
                 aria-label={`Email Resident for bill ${b.reference_number}`}
-                onClick={() => handleEmailBill(b)}
+                onClick={() => onEmail(b)}
               >
                 Email Resident
               </button>

@@ -24,7 +24,7 @@ import StatusBadge from '../../core/StatusBadge.jsx';
 import { safeHttpUrl } from '../../core/safeUrl.js';
 import { useToast } from '../../core/toast.jsx';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
-import PermitDetailWorkspace from './PermitDetailWorkspace.jsx';
+import OpenPermit from './OpenPermit.jsx';
 import { buildPaymentUrl, payerFromPermit } from '../../core/paymentUrl.js';
 import { owedCents } from './permitFees.js';
 import { NOT_ISSUED_STATUSES } from './statuses.js';
@@ -38,10 +38,11 @@ import { fetchAllPages } from '../../core/fetchAllPages.js';
 import { useOpenRecord } from '../../core/address.js';
 import RequestAccessibleVersionButton from '../../core/RequestAccessibleVersionButton.jsx';
 import { hasPermission } from '../../core/roles.js';
-import type { Me, PermitDetail, ShowToast } from './detailTypes.js';
+import type { Me, ShowToast } from './detailTypes.js';
+import type { PermitSummary } from './types.js';
 import { todayIso } from '../../core/cityTime.js';
 import NotFoundNote from '../../core/NotFoundNote.jsx';
-import type { CatalogOut, PermitDetailOut } from '../../core/apiTypes/index.js';
+import type { CatalogOut, PermitDetailOut, PermitSummaryOut } from '../../core/apiTypes/index.js';
 
 interface MyPermitsPageProps {
   modulesMeta?: { id: string; features?: { inspections?: boolean } | null }[];
@@ -90,10 +91,10 @@ interface RowContext {
 }
 
 /** After a revoked renewal the server refuses the applicant, so only staff are offered another one. */
-const renewalBlocked = (p: PermitDetail, me?: Me | null) => Boolean(p.renewal_revoked) && !hasPermission(me, 'permits.manage');
+const renewalBlocked = (p: PermitSummary, me?: Me | null) => Boolean(p.renewal_revoked) && !hasPermission(me, 'permits.manage');
 
 // These two return fragments and are not components: RowActions reads the buttons themselves.
-function draftActions(p: PermitDetail, { openPermit, onNavigate, showToast }: RowContext) {
+function draftActions(p: PermitSummary, { openPermit, onNavigate, showToast }: RowContext) {
   return (
     <>
       <button
@@ -131,7 +132,7 @@ function draftActions(p: PermitDetail, { openPermit, onNavigate, showToast }: Ro
   );
 }
 
-function submittedActions(p: PermitDetail, { paymentUrl, renewingId, setRenewingId, openPermit, showToast, me }: RowContext) {
+function submittedActions(p: PermitSummary, { paymentUrl, renewingId, setRenewingId, openPermit, showToast, me }: RowContext) {
   return (
     <>
       <button type="button" className="btn sm primary" aria-label={`Open permit ${p.permit_number}`} onClick={() => openPermit(p.id)}>Open</button>
@@ -173,7 +174,7 @@ function submittedActions(p: PermitDetail, { paymentUrl, renewingId, setRenewing
 }
 
 /** What the applicant still owes the city, in documents and money. */
-function Outstanding({ p }: { p: PermitDetail }) {
+function Outstanding({ p }: { p: PermitSummary }) {
   const missing = NOT_ISSUED_STATUSES.includes(p.status) ? p.missing_documents || [] : [];
   const cents = owedCents(p) + Number(p.fee_summary?.escrow_due_cents || 0);
   return (
@@ -184,7 +185,7 @@ function Outstanding({ p }: { p: PermitDetail }) {
   );
 }
 
-function PermitRow({ p, me, context }: { p: PermitDetail; me: Me | null; context: RowContext }) {
+function PermitRow({ p, me, context }: { p: PermitSummary; me: Me | null; context: RowContext }) {
   const { openPermit } = context;
   return (
     <tr>
@@ -221,11 +222,11 @@ function PermitRow({ p, me, context }: { p: PermitDetail; me: Me | null; context
   );
 }
 
-const loadMine = (address: string) => fetchAllPages<PermitDetailOut>(address, { firstPageBare: true });
+const loadMine = (address: string) => fetchAllPages<PermitSummaryOut>(address, { firstPageBare: true });
 
 /** The applicant's permits and how to pay for them. Without the way to pay, the permits are still shown. */
 function useMyPermits() {
-  const { data, error, loading, reload, change } = useLoaded<PermitDetail[]>('rows', '/api/permits/mine', loadMine, { fallback: 'Your permits could not be loaded.' });
+  const { data, error, loading, reload, change } = useLoaded<PermitSummary[]>('rows', '/api/permits/mine', loadMine, { fallback: 'Your permits could not be loaded.' });
   const catalog = useApi<CatalogOut>('/api/permits/public/catalog');
   const settings = catalog.data?.settings;
   return {
@@ -258,8 +259,9 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, me = null 
   if (selectedPermit) {
     return (
       <section ref={keepRef} id="section-my-permits">
-        <PermitDetailWorkspace
-          permit={selectedPermit}
+        <OpenPermit
+          key={selectedPermit.id}
+          id={selectedPermit.id}
           me={me}
           isManager={false}
           inspectionsEnabled={inspectionsEnabled}

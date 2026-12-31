@@ -21,31 +21,32 @@ import { refresh } from '../../../core/loaded.js';
 import { uploadFile } from '../../../core/uploadFile.js';
 import { warnUploadCheck } from '../../../core/warnPdf.js';
 import { useToast } from '../../../core/toast.jsx';
-import type { Agenda, FormMessage } from '../types.js';
+import type { Agenda } from '../types.js';
 import type { MinutesUploadedOut } from '../../../core/apiTypes/index.js';
 
 interface MinutesPdfOptions {
   agenda: Agenda;
-  setMsg: (msg: FormMessage) => void;
+  /** Shows what was done, or nothing. */
+  say: (text: string) => void;
+  fail: (error: unknown) => void;
 }
 
 /** Uploading a pre-made minutes PDF and going back to the generated one. */
-export default function useMinutesPdf({ agenda, setMsg }: MinutesPdfOptions) {
+export default function useMinutesPdf({ agenda, say, fail }: MinutesPdfOptions) {
   const [uploadingMinutes, setUploadingMinutes] = useState(false);
   const showToast = useToast();
 
   async function handleUploadMinutesPdf(file: File | null | undefined) {
     if (!file) return;
     setUploadingMinutes(true);
-    setMsg({ text: '', isError: false });
+    say('');
     try {
       const { upload_check: check } = await uploadFile<MinutesUploadedOut>(`/api/agendas/${agenda.id}/minutes-pdf`, file);
       await refresh('/api/agendas');
-      setMsg({ text: `Uploaded pre-made minutes PDF (${file.name}).`, isError: false });
+      say(`Uploaded pre-made minutes PDF (${file.name}).`);
       warnUploadCheck(check, file, showToast);
     } catch (err) {
-      // What a failed request or upload throws is an Error.
-      setMsg({ text: (err as Error).message || 'Upload failed', isError: true });
+      fail(err);
     } finally {
       setUploadingMinutes(false);
     }
@@ -53,13 +54,13 @@ export default function useMinutesPdf({ agenda, setMsg }: MinutesPdfOptions) {
 
   async function handleRevertMinutesPdf() {
     setUploadingMinutes(true);
-    setMsg({ text: '', isError: false });
+    say('');
     try {
       await api(`/api/agendas/${agenda.id}/minutes-pdf`, { method: 'DELETE' });
       await refresh('/api/agendas');
-      setMsg({ text: 'Reverted to generated minutes PDF.', isError: false });
+      say('Reverted to generated minutes PDF.');
     } catch (err) {
-      setMsg({ text: (err as Error).message || 'Revert failed', isError: true });
+      fail(err);
     } finally {
       setUploadingMinutes(false);
     }

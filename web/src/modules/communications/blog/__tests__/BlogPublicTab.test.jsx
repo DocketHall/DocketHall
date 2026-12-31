@@ -57,6 +57,50 @@ describe('BlogPublicTab', () => {
     expect(screen.getByText('Thank you. Staff will review your comment.', onPage)).toBeInTheDocument();
   });
 
+  it('keeps a refused comment, and the name for the next one', async () => {
+    let refuse = true;
+    routes = (url, opts) => {
+      if (opts?.method === 'POST') return refuse ? reply({ detail: 'Too many comments' }, 429) : reply({ message: 'Thank you.' });
+      if (url.includes('/public/posts/')) return reply({ post: post(1), comments: [] });
+      return reply({ categories: [category], posts: [post(1)], tags: [] });
+    };
+    const at = (me) => <BlogPublicTab initialPostSlug="post-1" me={me} />;
+    const { rerender } = render(at(null));
+    fireEvent.change(await screen.findByLabelText('Your Name (required)'), { target: { value: 'Pat' } });
+    fireEvent.change(screen.getByLabelText('Comment (required)'), { target: { value: 'Hello ' } });
+    // Who is signed in is known late: only the empty box is filled in.
+    rerender(at({ first_name: 'Patricia', email: 'pat@example.com', permissions: [] }));
+    expect(screen.getByLabelText('Your Name (required)')).toHaveValue('Pat');
+    expect(screen.getByLabelText(/^Email/)).toHaveValue('pat@example.com');
+    fireEvent.click(screen.getByRole('button', { name: 'Submit Comment' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Too many comments');
+    expect(screen.getByLabelText('Comment (required)')).toHaveValue('Hello ');
+
+    refuse = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Submit Comment' }));
+    await waitFor(() => expect(screen.getByLabelText('Comment (required)')).toHaveValue(''));
+    expect(calls().filter((c) => c.method === 'POST')[1].body).toEqual({ author_name: 'Pat', author_email: 'pat@example.com', body: 'Hello', website: '' });
+    expect(screen.getByLabelText('Your Name (required)')).toHaveValue('Pat');
+  });
+
+  it('keeps the address when the confirmation email could not be sent', async () => {
+    let sent = false;
+    routes = (url, opts) => (opts?.method === 'POST'
+      ? reply({ message: sent ? 'Check your inbox' : 'The email could not be sent', email_sent: sent })
+      : reply({ categories: [], posts: [], tags: [] }));
+    render(<BlogPublicTab />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Subscribe by Email' }));
+    const email = screen.getByLabelText('Enter your email for new blog post alerts (required)');
+    fireEvent.change(email, { target: { value: 'pat@example.com' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Subscribe' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('The email could not be sent');
+    expect(email).toHaveValue('pat@example.com');
+    sent = true;
+    fireEvent.click(screen.getByRole('button', { name: 'Subscribe' }));
+    expect(await screen.findByRole('heading', { name: 'Check your inbox' })).toBeInTheDocument();
+    expect(email).toHaveValue('');
+  });
+
   it('shows validation errors as text', async () => {
     routes = (url, opts) => (opts?.method === 'POST'
       ? reply({ detail: [{ msg: 'Value error, Enter a valid email address' }] }, 422)
@@ -115,6 +159,48 @@ describe('BlogPublicTab', () => {
     expect(calls().filter((c) => c.method === 'PATCH')[1].body).toEqual({ is_published: true, publish_at: null });
   });
 
+  it('adds a post on the page itself, and keeps it open when that is refused', async () => {
+    let refuse = true;
+    routes = (url, opts) => {
+      if (opts?.method) return refuse ? reply({ detail: 'Not allowed' }, 400) : reply(post(9));
+      if (url.startsWith('/api/blog/categories')) return reply([category]);
+      return reply(url.startsWith('/api/blog/posts') ? [] : { categories: [category], posts: [], tags: [] });
+    };
+    render(<BlogPublicTab me={manager} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Live Edit: OFF' }));
+    fireEvent.click(await screen.findByRole('button', { name: '+ New Blog Post' }));
+    await waitFor(() => expect(screen.getByLabelText('Category (required)')).toHaveValue('1'));
+    fireEvent.change(screen.getByLabelText('Post Title (required)'), { target: { value: 'Parade' } });
+    fireEvent.change(screen.getByLabelText('Full Post Content'), { target: { value: 'At noon' } });
+    fireEvent.click(screen.getByLabelText('Publish Immediately'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save Post' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Not allowed');
+    expect(screen.getByLabelText('Full Post Content')).toHaveValue('At noon');
+
+    refuse = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Save Post' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(calls().filter((c) => c.method === 'POST')[1].body).toEqual({
+      category_id: 1, title: 'Parade', author_name: 'ed', lead_in: '', body: 'At noon', tags: '',
+      is_featured: false, is_published: false, include_in_rss: true, notify_subscribers: false,
+    });
+  });
+
+  it('saves only what was changed in the text of a category', async () => {
+    routes = (url, opts) => {
+      if (opts?.method) return reply(category);
+      if (url.startsWith('/api/blog/categories')) return reply([category]);
+      return reply(url.startsWith('/api/blog/posts') ? [post(1)] : { categories: [category], posts: [post(1)], tags: [] });
+    };
+    render(<BlogPublicTab me={manager} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Live Edit: OFF' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^News/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Category & Custom Text' }));
+    fireEvent.change(screen.getByLabelText('Custom Header Text on Category Page'), { target: { value: 'Hello ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Category Text' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(calls().find((c) => c.method === 'PATCH')).toMatchObject({ url: '/api/blog/categories/1', body: { header_text: 'Hello' } });
+  });
 });
 
 describe('focus', () => {

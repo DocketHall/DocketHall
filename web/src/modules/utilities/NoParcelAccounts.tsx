@@ -15,33 +15,53 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useState } from 'react';
+import { useWatch } from 'react-hook-form';
 import { api, formatMoney } from '../../core/api.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import DataTable from '../../core/DataTable.jsx';
+import { NOT_SENT, useAppForm } from '../../core/form.js';
 import { useToast } from '../../core/toast.jsx';
 import type { TaxRollEntry, Thrown } from './types.js';
+import type { UtilityAccountOut } from '../../core/apiTypes/index.js';
+
+function ParcelRow({ account, onSaved }: { account: TaxRollEntry; onSaved: () => unknown }) {
+  const showToast = useToast();
+  const form = useAppForm({
+    values: { parcel_id: '' },
+    send: async ({ parcel_id }) => {
+      try {
+        return await api<UtilityAccountOut>(`/api/utilities/accounts/${account.account_id}`, { method: 'PATCH', body: JSON.stringify({ parcel_id: parcel_id.trim() }) });
+      } catch (err) {
+        showToast((err as Thrown).message || 'Could not save the parcel ID', 'error');
+        return NOT_SENT;
+      }
+    },
+    done: async (_, { parcel_id }) => {
+      showToast(`${account.account_number} now has parcel ID ${parcel_id.trim()}`, 'ok');
+      await onSaved();
+    },
+  });
+  const parcel = useWatch({ control: form.control, name: 'parcel_id' });
+  return (
+    <tr>
+      <td><code>{account.account_number}</code></td>
+      <td>{account.customer_name}</td>
+      <td>{account.service_address || '—'}</td>
+      <td>{formatMoney(Number(account.utility_balance || 0))}</td>
+      <td>
+        <div className="actions">
+          <input aria-label={`Parcel ID for ${account.account_number}`} maxLength={64} {...form.register('parcel_id')} />
+          <BusyButton className="btn sm" busy={form.busy} unavailable={!parcel.trim()} onClick={() => form.submit()}>
+            Save <span className="sr-only">parcel ID for {account.account_number}</span>
+          </BusyButton>
+        </div>
+      </td>
+    </tr>
+  );
+}
 
 /** Unpaid accounts the county cannot collect from yet, each with a box for its missing parcel ID. */
 export default function NoParcelAccounts({ accounts, onSaved }: { accounts: TaxRollEntry[]; onSaved: () => unknown }) {
-  const showToast = useToast();
-  const [parcels, setParcels] = useState<Record<number, string>>({}); // typed, by account
-  const [saving, setSaving] = useState(0);
-
-  const handleSave = async (acct: TaxRollEntry) => {
-    const parcel = parcels[acct.account_id].trim();
-    setSaving(acct.account_id);
-    try {
-      await api(`/api/utilities/accounts/${acct.account_id}`, { method: 'PATCH', body: JSON.stringify({ parcel_id: parcel }) });
-      showToast(`${acct.account_number} now has parcel ID ${parcel}`, 'ok');
-      await onSaved();
-    } catch (err) {
-      showToast((err as Thrown).message || 'Could not save the parcel ID', 'error');
-    } finally {
-      setSaving(0);
-    }
-  };
-
   return (
     <>
       <h3>Left Out: No Parcel ID ({accounts.length})</h3>
@@ -61,32 +81,7 @@ export default function NoParcelAccounts({ accounts, onSaved }: { accounts: TaxR
             </tr>
           </thead>
           <tbody>
-            {accounts.map((it) => (
-              <tr key={it.account_id}>
-                <td><code>{it.account_number}</code></td>
-                <td>{it.customer_name}</td>
-                <td>{it.service_address || '—'}</td>
-                <td>{formatMoney(Number(it.utility_balance || 0))}</td>
-                <td>
-                  <div className="actions">
-                    <input
-                      aria-label={`Parcel ID for ${it.account_number}`}
-                      maxLength={64}
-                      value={parcels[it.account_id] || ''}
-                      onChange={(e) => setParcels({ ...parcels, [it.account_id]: e.target.value })}
-                    />
-                    <BusyButton
-                      className="btn sm"
-                      busy={saving === it.account_id}
-                      unavailable={!parcels[it.account_id]?.trim()}
-                      onClick={() => handleSave(it)}
-                    >
-                      Save <span className="sr-only">parcel ID for {it.account_number}</span>
-                    </BusyButton>
-                  </div>
-                </td>
-              </tr>
-            ))}
+            {accounts.map((it) => <ParcelRow key={it.account_id} account={it} onSaved={onSaved} />)}
           </tbody>
         </DataTable>
       </div>

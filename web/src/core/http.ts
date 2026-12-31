@@ -130,18 +130,6 @@ export function validationError(detail: { loc: string[]; msg: string }[]) {
 export const missingError = (field: string) => validationError([{ loc: ['body', field], msg: 'This is required' }]);
 
 const REAUTH_DETAIL = /^Recent password confirmation required/i;
-let _afterWrite: (() => unknown) | null = null;
-
-/** Call `fn` after every write the server accepts (see LeaveGuard.tsx). */
-export function setAfterWrite(fn: (() => unknown) | null) {
-  _afterWrite = fn;
-}
-
-/** For whatever sends requests: what was typed is saved once a write is accepted. */
-export function noteWrite(answer: Response, method = 'GET') {
-  if (answer.ok && !['GET', 'HEAD'].includes(method.toUpperCase())) _afterWrite?.();
-}
-
 let _reauthHandler: (() => unknown) | null = null;
 let _reauthInFlight: Promise<unknown> | null = null;
 
@@ -281,7 +269,6 @@ export async function apiFetch(path: string, opts: ApiOptions = {}): Promise<Res
   if (r.status === 401 && !skipAuthRedirect && !_signInHolds) {
     _leaveForSignIn();
   }
-  noteWrite(r, restOpts.method);
   return r;
 }
 

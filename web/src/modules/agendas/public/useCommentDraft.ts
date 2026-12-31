@@ -15,10 +15,11 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useMemo, useState } from 'react';
+import { useEffect, useEffectEvent, useMemo, useState } from 'react';
 import { api } from '../../../core/api.js';
 import { loadKnownContact } from '../../../core/contactPrefill.js';
-import type { FormEvent } from 'react';
+import { useAppForm } from '../../../core/form.js';
+import { missingError } from '../../../core/http.js';
 import type { UserPayload } from '../../../core/types.js';
 import type { PublicAgenda } from '../types.js';
 import type { SubmittedCommentOut } from '../../../core/apiTypes/index.js';
@@ -26,66 +27,50 @@ import type { SubmittedCommentOut } from '../../../core/apiTypes/index.js';
 /** Asks the visitor to sign in. */
 export type RequireAuth = (path: string, register: boolean, reason: string) => void;
 
-interface SubmitContext {
-  onRequireAuth?: RequireAuth;
-  selectedAgendaId: number | null;
-  /** Changes the meeting that the comment is about. */
+export type CommentDraft = ReturnType<typeof useCommentDraft>;
+
+interface CommentSource {
+  me: UserPayload | null | undefined;
+  /** The meeting that is open. */
+  agendaId: number | null;
+  /** Changes what is shown of that meeting. */
   changeDetail: (next: (now: PublicAgenda) => PublicAgenda) => void;
 }
 
 /** The public comment being written. Kept by the tab, so the words survive moving between meetings. */
-export function useCommentDraft(me: UserPayload | null | undefined) {
-  const [commentItemId, setCommentItemId] = useState('');
-  const [commentBody, setCommentBody] = useState('');
-  const [typedCommentName, setTypedCommentName] = useState<string | null>(null);
-  const [commentSubmitting, setCommentSubmitting] = useState(false);
-  const [commentMsg, setCommentMsg] = useState('');
-  const [commentErr, setCommentErr] = useState<string | Error>('');
+export function useCommentDraft({ me, agendaId, changeDetail }: CommentSource) {
   const knownName = useMemo(() => loadKnownContact(me).name, [me]);
-  const commentName = typedCommentName ?? (knownName.includes('@') ? '' : knownName);
+  // What the last comment was sent with stays for the next one. Without a name: the one that is known.
+  const [last, setLast] = useState<{ agenda_item_id: string; author_name: string | null }>({ agenda_item_id: '', author_name: null });
+  const [message, setMessage] = useState('');
+  const form = useAppForm({
+    values: { agenda_item_id: last.agenda_item_id, author_name: last.author_name ?? (knownName.includes('@') ? '' : knownName), body: '' },
+    blankAfter: true,
+    within: '/agendas',
+    send: ({ agenda_item_id, author_name, body }) => {
+      setMessage('');
+      if (!author_name.trim()) throw missingError('author_name');
+      if (!body.trim()) throw missingError('body');
+      return api<SubmittedCommentOut>(`/api/agendas/public/${agendaId}/comments`, {
+        method: 'POST',
+        body: JSON.stringify({ agenda_item_id: agenda_item_id ? Number(agenda_item_id) : null, author_name: author_name.trim(), body: body.trim() }),
+      });
+    },
+    done: (created, { agenda_item_id, author_name }) => {
+      setLast({ agenda_item_id, author_name });
+      setMessage('Your public comment has been submitted.');
+      changeDetail((now) => ({ ...now, public_comments: [created, ...(now.public_comments || [])] }));
+    },
+  });
 
   /** Drops what belonged to the meeting that was open before. */
-  const resetComment = useCallback(() => {
-    setCommentItemId('');
-    setCommentErr('');
-    setCommentMsg('');
-  }, []);
+  const openMeeting = useEffectEvent(() => {
+    setLast((now) => ({ ...now, agenda_item_id: '' }));
+    form.set('agenda_item_id', '');
+    form.setError(null);
+    setMessage('');
+  });
+  useEffect(() => { if (agendaId) openMeeting(); }, [agendaId]);
 
-  async function submitPublicComment(e: FormEvent, { onRequireAuth, selectedAgendaId, changeDetail }: SubmitContext) {
-    e.preventDefault();
-    if (!me) {
-      onRequireAuth?.('/app', false, 'Sign in to submit an online public comment.');
-      return;
-    }
-    const text = commentBody.trim();
-    const publicName = commentName.trim();
-    if (!text || !publicName || !selectedAgendaId || commentSubmitting) return;
-    const agendaId = selectedAgendaId;
-    setCommentSubmitting(true);
-    setCommentErr('');
-    setCommentMsg('');
-    try {
-      const created = await api<SubmittedCommentOut>(`/api/agendas/public/${agendaId}/comments`, {
-        method: 'POST',
-        body: JSON.stringify({
-          agenda_item_id: commentItemId ? Number(commentItemId) : null,
-          author_name: publicName,
-          body: text,
-        }),
-      });
-      setCommentBody('');
-      setCommentMsg('Your public comment has been submitted.');
-      changeDetail((now) => ({ ...now, public_comments: [created, ...(now.public_comments || [])] }));
-    } catch (err) {
-      // What a failed request or upload throws is an Error.
-      setCommentErr((err as Error).message ? err as Error : 'Failed to submit comment.');
-    } finally {
-      setCommentSubmitting(false);
-    }
-  }
-
-  return {
-    commentItemId, setCommentItemId, commentBody, setCommentBody, commentName, setTypedCommentName,
-    commentSubmitting, commentMsg, commentErr, resetComment, submitPublicComment,
-  };
+  return { form, message };
 }

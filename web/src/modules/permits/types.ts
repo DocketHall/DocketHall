@@ -20,10 +20,10 @@
  */
 
 import type {
-  Catalog, Contractor, Parcel, PermitDetail, PermitType, PermitUse, QueueInspection, WorkflowStep,
+  Catalog, Contractor, Parcel, PermitType, PermitUse, QueueInspection, WorkflowStep,
 } from './detailTypes.js';
 import type { ComplianceProgram } from './complianceTypes.js';
-import type { UpcomingRenewalsOut } from '../../core/apiTypes/index.js';
+import type { PermitSummaryOut, UpcomingRenewalsOut } from '../../core/apiTypes/index.js';
 
 export type { WorkflowStep };
 
@@ -35,8 +35,8 @@ export interface ReviewTag {
   assignedTo?: string | null;
 }
 
-/** A permit as the review queue and the permit screens read it: the same answer as PermitDetail. */
-export type PermitRecord = PermitDetail;
+/** A permit as the lists have it: one line, without what hangs off it. */
+export type PermitSummary = PermitSummaryOut;
 
 export type ScheduledInspection = QueueInspection;
 
@@ -56,38 +56,6 @@ export interface PublicCatalog {
 }
 
 export type { ComplianceProgram, Parcel };
-
-/** The new-parcel form: every input holds text. */
-export interface ParcelDraft {
-  parcel_id: string;
-  address: string;
-  building_name: string;
-  suite_name: string;
-  owner_name: string;
-  zoning_district: string;
-  latitude: string;
-  longitude: string;
-}
-
-/** The compliance program form. Its numbers are text while they are being typed. */
-export interface ComplianceForm {
-  program_type: string;
-  property_address: string;
-  parcel_id: string;
-  unit_count: number | string;
-  owner_name: string;
-  local_agent_name: string;
-  local_agent_phone: string;
-  local_agent_email: string;
-  cycle_months: number | string;
-  last_inspected_date: string;
-  next_inspection_date: string;
-  last_result: string;
-  inspector: string;
-  certificate_number: string;
-  status: string;
-  notes: string;
-}
 
 /** The signed-in user's own contractor registration. */
 export type ContractorRegistration = Contractor;

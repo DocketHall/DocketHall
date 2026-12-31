@@ -81,13 +81,34 @@ function outsidePayload(rates: Partial<RateValues>) {
 }
 
 /** A second set of rates to fill in: no amounts, measured in the same units as the first. */
-export function blankOutsideRates(settings: UtilitySettings): RateValues {
+export function blankOutsideRates(settings: Pick<UtilitySettings, 'water_unit_divisor' | 'sewer_unit_divisor'>): Outside {
   // outsidePayload builds its numbers from a list of keys, which its type cannot name.
-  return {
-    ...outsidePayload({}) as RateValues,
+  return outsideFields({
+    ...outsidePayload({}) as Required<RateValues>,
     water_unit_divisor: settings.water_unit_divisor,
     sewer_unit_divisor: settings.sewer_unit_divisor,
-  };
+  });
+}
+
+type Outside = { [K in keyof RateValues as `outside_${K}`]-?: Required<RateValues>[K] };
+
+const outsideFields = (rates: RateValues) => (
+  Object.fromEntries(Object.entries(rates).map(([key, value]) => [`outside_${key}`, value])) as Outside
+);
+
+/** The settings as the form holds them: side by side, with the outside rates named apart. */
+export type RatesFields = Omit<UtilitySettings, 'outside_rates'> & Outside & { outside_entered: boolean };
+
+export function settingsToForm(settings: UtilitySettings): RatesFields {
+  const { outside_rates: outside, ...own } = Object.fromEntries(SETTING_KEYS.map((k) => [k, settings[k]])) as unknown as UtilitySettings;
+  return { ...own, ...blankOutsideRates(settings), ...outsideFields(outside || {}), outside_entered: Boolean(outside) };
+}
+
+export function formToSettings({ outside_entered: entered, ...fields }: RatesFields): UtilitySettings {
+  const all = Object.entries(fields);
+  const own = all.filter(([key]) => !key.startsWith('outside_'));
+  const outside = all.filter(([key]) => key.startsWith('outside_')).map(([key, value]) => [key.slice('outside_'.length), value] as const);
+  return { ...Object.fromEntries(own), outside_rates: entered ? Object.fromEntries(outside) : null } as unknown as UtilitySettings;
 }
 
 /** The server's complaints about the outside rates, renamed to match that card's field names. */

@@ -15,53 +15,104 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { type FormEventHandler } from 'react';
-import Field from '../../../../core/Field.jsx';
-import type { BlogCategory, ModalSetter, PostModalForm } from '../types.js';
+import React from 'react';
+import { useWatch } from 'react-hook-form';
+import { api } from '../../../../core/api.js';
 import BusyButton from '../../../../core/BusyButton.jsx';
-import ModalDialog from '../../../../core/ModalDialog.jsx';
 import CloseDialogButton from '../../../../core/CloseDialogButton.jsx';
+import Field from '../../../../core/Field.jsx';
+import Form from '../../../../core/Form.jsx';
+import { useAppForm } from '../../../../core/form.js';
+import { changedFields } from '../../../../core/formFields.js';
+import { refresh } from '../../../../core/loaded.js';
+import ModalDialog from '../../../../core/ModalDialog.jsx';
 import ModalHeader from '../../../../core/ModalHeader.jsx';
-import RichTextEditor from '../../../../core/RichTextEditor.jsx';
+import type { BlogPostOut } from '../../../../core/apiTypes/index.js';
+import RichTextField from '../../RichTextField.jsx';
+import type { BlogCategory, ReadPost } from '../types.js';
+
+const isScheduled = (post: ReadPost | null) => post?.computed_status === 'scheduled';
+const isLive = (post: ReadPost | null) => Boolean(post?.is_published) && !isScheduled(post);
+
+const formOf = (post: ReadPost) => ({
+  category_id: String(post.category_id),
+  title: post.title || '',
+  author_name: post.author_name || '',
+  lead_in: post.lead_in || '',
+  body: post.body || '',
+  tags_text: Array.isArray(post.tags) ? post.tags.join(', ') : '',
+  is_featured: Boolean(post.is_featured),
+  // A scheduled post is not live yet, so the box starts clear; leaving it clear keeps the schedule.
+  is_published: isLive(post),
+  include_in_rss: Boolean(post.include_in_rss),
+  notify_subscribers: isLive(post) || isScheduled(post) ? Boolean(post.notify_on_publish) : true,
+});
+type PostFields = ReturnType<typeof formOf>;
+
+const payloadOf = ({ tags_text, ...form }: PostFields) => ({
+  ...form,
+  category_id: Number(form.category_id),
+  title: form.title.trim(),
+  author_name: form.author_name.trim(),
+  lead_in: form.lead_in.trim(),
+  body: form.body.trim(),
+  tags: tags_text,
+});
 
 interface PostModalProps {
-  postModal: PostModalForm;
-  setPostModal: ModalSetter<PostModalForm>;
-  savePostModal: FormEventHandler<HTMLFormElement>;
+  /** Null for a new post. */
+  post: ReadPost | null;
   categories: BlogCategory[];
-  modalBusy: boolean;
-  modalErr: string;
+  /** What a new post starts with. */
+  startsWith: Pick<PostFields, 'category_id' | 'author_name'>;
+  onClose: () => void;
+  onSaved: (saved: BlogPostOut) => void;
 }
 
-export default function PostModal({
-  postModal,
-  setPostModal,
-  savePostModal,
-  categories,
-  modalBusy,
-  modalErr,
-}: PostModalProps) {
+export default function PostModal({ post, categories, startsWith, onClose, onSaved }: PostModalProps) {
+  const form = useAppForm({
+    values: post ? formOf(post) : {
+      title: '', lead_in: '', body: '', tags_text: '', is_featured: false, is_published: true, include_in_rss: true, notify_subscribers: true, ...startsWith,
+    },
+    record: post?.id ?? null,
+    send: (values) => {
+      const payload = payloadOf(values);
+      if (!post) {
+        return api<BlogPostOut>('/api/blog/posts', { method: 'POST', body: JSON.stringify({ ...payload, notify_subscribers: values.is_published && values.notify_subscribers }) });
+      }
+      const changes = changedFields(payload, payloadOf(formOf(post)));
+      // No start date means "now"; an older date in the future would keep the post hidden.
+      const body = changes.is_published ? { ...changes, publish_at: null } : changes;
+      return api<BlogPostOut>(`/api/blog/posts/${post.id}`, { method: 'PATCH', body: JSON.stringify(body), opened: post });
+    },
+    done: async (saved) => {
+      onClose();
+      onSaved(saved);
+      await refresh('/api/blog');
+    },
+  });
+  const [published, notify] = useWatch({ control: form.control, name: ['is_published', 'notify_subscribers'] });
+  const live = isLive(post);
+  const goLiveLabel = live ? 'Published' : (isScheduled(post) ? 'Publish Now Instead of on Schedule' : 'Publish Immediately');
   return (
     <ModalDialog
       ariaLabelledBy="blog-post-modal-title"
-      onClose={() => setPostModal(null)}
-      busy={modalBusy}
+      onClose={onClose}
+      busy={form.busy}
       className="modal-backdrop"
     >
       <div className="modal-card lg">
-        <ModalHeader id="blog-post-modal-title">{postModal.id ? 'Live Edit: Blog Post' : 'Live Edit: New Blog Post'}</ModalHeader>
-        <form onSubmit={savePostModal}>
+        <ModalHeader id="blog-post-modal-title">{post ? 'Live Edit: Blog Post' : 'Live Edit: New Blog Post'}</ModalHeader>
+        <Form of={form} fields={{ body: 'live-post-body', tags: 'live-post-tags' }}>
           <div className="row gap-below">
             <Field label="Post Title" className="field-main" required>
               <input
-                id="live-post-title" value={postModal.title}
-                onChange={(e) => { const { value } = e.target; setPostModal((m) => ({ ...m, title: value })); }}
+                id="live-post-title" {...form.register('title')}
               />
             </Field>
             <Field label="Category" className="field-sm" required>
               <select id="live-post-cat"
-                value={postModal.category_id}
-                onChange={(e) => { const { value } = e.target; setPostModal((m) => ({ ...m, category_id: value })); }}
+                {...form.register('category_id')}
               >
                 {categories.map((c) => (
                   <option key={c.id} value={c.id}>{c.name}</option>
@@ -74,16 +125,14 @@ export default function PostModal({
               <label htmlFor="live-post-author">Author / Byline</label>
               <input
                 id="live-post-author"
-                value={postModal.author_name}
-                onChange={(e) => { const { value } = e.target; setPostModal((m) => ({ ...m, author_name: value })); }}
+                {...form.register('author_name')}
               />
             </div>
             <div className="field field-md">
               <label htmlFor="live-post-tags">Tags (comma-separated)</label>
               <input
                 id="live-post-tags"
-                value={postModal.tags_text}
-                onChange={(e) => { const { value } = e.target; setPostModal((m) => ({ ...m, tags_text: value })); }}
+                {...form.register('tags_text')}
               />
             </div>
           </div>
@@ -92,17 +141,16 @@ export default function PostModal({
             <textarea
               id="live-post-lead"
               rows={2}
-              value={postModal.lead_in}
-              onChange={(e) => { const { value } = e.target; setPostModal((m) => ({ ...m, lead_in: value })); }}
+              {...form.register('lead_in')}
             />
           </div>
           <div className="gap-below">
-            <RichTextEditor
+            <RichTextField
+              form={form}
+              name="body"
               id="live-post-body"
               label="Full Post Content"
               rows={8}
-              value={postModal.body}
-              onChange={(next: string) => setPostModal((m) => ({ ...m, body: next }))}
             />
           </div>
           <div className="cluster gap-below">
@@ -110,17 +158,15 @@ export default function PostModal({
               <input
                 type="checkbox"
                 className="keep-size"
-                checked={postModal.is_published}
-                onChange={(e) => { const { checked } = e.target; setPostModal((m) => ({ ...m, is_published: checked })); }}
+                {...form.register('is_published')}
               />
-              <span>{postModal.goLiveLabel || 'Publish Immediately'}</span>
+              <span>{goLiveLabel}</span>
             </label>
             <label className="check-option">
               <input
                 type="checkbox"
                 className="keep-size"
-                checked={postModal.is_featured}
-                onChange={(e) => { const { checked } = e.target; setPostModal((m) => ({ ...m, is_featured: checked })); }}
+                {...form.register('is_featured')}
               />
               <span>Featured</span>
             </label>
@@ -128,30 +174,28 @@ export default function PostModal({
               <input
                 type="checkbox"
                 className="keep-size"
-                checked={postModal.include_in_rss}
-                onChange={(e) => { const { checked } = e.target; setPostModal((m) => ({ ...m, include_in_rss: checked })); }}
+                {...form.register('include_in_rss')}
               />
               <span>Include in RSS</span>
             </label>
-            {!postModal.original?.is_published && <label className="check-option">
+            {!live && <label className="check-option">
               <input
                 type="checkbox"
                 className="keep-size"
-                disabled={!postModal.is_published}
-                checked={postModal.notify_subscribers && postModal.is_published}
-                onChange={(e) => { const { checked } = e.target; setPostModal((m) => ({ ...m, notify_subscribers: checked })); }}
+                disabled={!published}
+                checked={notify && published}
+                onChange={(e) => form.set('notify_subscribers', e.target.checked)}
               />
               <span>Notify Subscribers</span>
             </label>}
           </div>
-          {modalErr && <div className="error-msg gap-below" role="alert">{modalErr}</div>}
           <div className="actions">
-            <BusyButton type="submit" className="btn primary" busy={modalBusy}>
-              {modalBusy ? 'Saving…' : 'Save Post'}
+            <BusyButton type="submit" className="btn primary" busy={form.busy}>
+              {form.busy ? 'Saving…' : 'Save Post'}
             </BusyButton>
             <CloseDialogButton />
           </div>
-        </form>
+        </Form>
       </div>
     </ModalDialog>
   );

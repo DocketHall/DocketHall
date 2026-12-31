@@ -18,17 +18,11 @@
 import React from 'react';
 import { tabPanelAttrs } from '../../core/a11y.js';
 import { useTab } from '../../core/address.js';
-import BusyButton from '../../core/BusyButton.jsx';
+import Kept from '../../core/Kept.jsx';
 import { usePageTitle } from '../../core/pageTitle.js';
-import HomeServiceCards from './HomeServiceCards.jsx';
-import HomepageTab from './HomepageTab.jsx';
+import BrandingCard from './BrandingCard.jsx';
 import PrefsTabs from './PrefsTabs.jsx';
-import IdentityTab from './IdentityTab.jsx';
 import SystemUpdatesCard from './SystemUpdatesCard.jsx';
-import ThemeTab from './ThemeTab.jsx';
-import { useBrandingForm } from './useBrandingForm.js';
-import LoadError from '../../core/LoadError.jsx';
-import { useSpokenMessage } from '../../core/useSpokenMessage.js';
 
 const GENERAL_TABS = ['identity', 'homepage', 'theme'];
 const GENERAL_TABS_WITH_UPDATES = [...GENERAL_TABS, 'updates'];
@@ -41,10 +35,6 @@ interface GeneralPrefsPageProps {
 export default function GeneralPrefsPage({ user = null }: GeneralPrefsPageProps) {
   const canManageInfra = user?.can_manage_infra !== false;
   const visibleTabs = canManageInfra ? GENERAL_TABS_WITH_UPDATES : GENERAL_TABS;
-  const {
-    loaded, form, setForm, setField, loadError, loadBranding, saving, handleSave, msg, timezoneInUse, images,
-  } = useBrandingForm();
-  useSpokenMessage(msg);
   const [tab, setTab] = useTab('preferences-general', visibleTabs);
   usePageTitle(PAGE_TITLES[tab]);
 
@@ -54,33 +44,7 @@ export default function GeneralPrefsPage({ user = null }: GeneralPrefsPageProps)
         <PrefsTabs tab={tab} setTab={setTab} canManageInfra={canManageInfra} />
       <div {...tabPanelAttrs('prefs', tab)}>
 
-      {tab !== 'updates' && (
-        <div className="card">
-          {loadError && (
-            <LoadError message={`The current settings could not be loaded, so nothing can be saved yet. ${loadError}`} onRetry={loadBranding} />
-          )}
-          <form data-no-unsaved onSubmit={handleSave}>
-            {tab === 'identity' && (
-              <IdentityTab form={form} setField={setField} timezoneInUse={timezoneInUse} images={images} />
-            )}
-
-            {tab === 'homepage' && <HomepageTab form={form} setField={setField} />}
-
-            {tab === 'theme' && <ThemeTab form={form} setForm={setForm} />}
-
-            <div className="divided">
-              <HomeServiceCards form={form} setField={setField} />
-            </div>
-
-            <BusyButton type="submit" className="btn primary" busy={!loaded || saving}>
-              {saving ? 'Saving…' : 'Save General Preferences'}
-            </BusyButton>
-            {msg.text && (
-              <div className={msg.isError ? 'error-msg' : 'ok-msg'} role={msg.isError ? 'alert' : undefined}>{msg.text}</div>
-            )}
-          </form>
-        </div>
-      )}
+      <Kept shown={tab !== 'updates'}><BrandingCard tab={tab} /></Kept>
 
       {tab === 'updates' && canManageInfra && <SystemUpdatesCard />}
       </div>

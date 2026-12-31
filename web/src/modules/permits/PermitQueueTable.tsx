@@ -32,7 +32,7 @@ import { permitExpiryInfo } from './MyPermitsPage.jsx';
 import { DEADLINE_TONES, openDeadline, timeLeft } from './decisionDeadline.js';
 import { UNDECIDED_STATUSES } from './statuses.js';
 import { outstandingReviewTags } from './tabs/PermitWorkflowTab.jsx';
-import type { PermitRecord, ReviewTag } from './types.js';
+import type { PermitSummary, ReviewTag } from './types.js';
 import type { PermitDetailOut } from '../../core/apiTypes/index.js';
 
 interface RowProps {
@@ -42,7 +42,7 @@ interface RowProps {
   showToast: ShowToast;
 }
 
-function DecideByCell({ p }: { p: PermitRecord }) {
+function DecideByCell({ p }: { p: PermitSummary }) {
   const deadline = openDeadline(p);
   if (!deadline) return <span className="muted">—</span>;
   const tone = DEADLINE_TONES[deadline.urgency || ''];
@@ -54,7 +54,7 @@ function DecideByCell({ p }: { p: PermitRecord }) {
   );
 }
 
-function PermitQueueRow({ p, busy, setBusy, setSelectedId, showToast }: RowProps & { p: PermitRecord }) {
+function PermitQueueRow({ p, busy, setBusy, setSelectedId, showToast }: RowProps & { p: PermitSummary }) {
   return (
     <tr>
       <td>
@@ -132,13 +132,13 @@ interface PermitQueueTableProps extends RowProps {
   loadError?: string | null;
   onRetry: () => unknown;
   loaded?: boolean;
-  filtered: PermitRecord[];
-  permits: PermitRecord[];
+  filtered: PermitSummary[];
+  permits: PermitSummary[];
   statusFilter: string;
   setStatusFilter: (status: string) => void;
   search: string;
   pg: {
-    pageItems: PermitRecord[];
+    pageItems: PermitSummary[];
     page: number;
     totalPages: number;
     totalItems: number;

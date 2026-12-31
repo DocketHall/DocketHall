@@ -17,12 +17,13 @@
 
 import React, { useId, useState } from 'react';
 import { usePublicApi } from './usePublicApi.js';
-import type { FormEvent } from 'react';
 import { api } from './api.js';
 import BusyButton from './BusyButton.jsx';
-import { loadKnownContact, saveKnownContact } from './contactPrefill.js';
+import { loadKnownContact, saveKnownContact, useLateContact } from './contactPrefill.js';
 import Field from './Field.jsx';
-import FormError from './FormError.jsx';
+import Form from './Form.jsx';
+import { useAppForm } from './form.js';
+import type { AppForm } from './form.js';
 import ContactHint from './ContactHint.jsx';
 import ModalDialog from './ModalDialog.jsx';
 import CloseDialogButton from './CloseDialogButton.jsx';
@@ -66,16 +67,6 @@ function useCityContact() {
   return usePublicApi<AccessibilityContactOut>('/api/pdf/public/accessibility-contact').data ?? null;
 }
 
-/** Who is asking, filled in from what is known about them. */
-function useRequesterDetails(me: Me) {
-  // Read on every render: reading also keeps the stored details from going stale.
-  const known = loadKnownContact(me);
-  const [name, setName] = useState(known.name);
-  const [email, setEmail] = useState(known.email);
-  const [phone, setPhone] = useState(known.phone);
-  return { name, setName, email, setEmail, phone, setPhone };
-}
-
 function AskDirectly({ contact }: { contact: AccessibilityContact | null }) {
   const cityPhone = String(contact?.contact_phone || '').trim();
   const cityEmail = String(contact?.contact_email || '').trim();
@@ -91,55 +82,51 @@ function AskDirectly({ contact }: { contact: AccessibilityContact | null }) {
   );
 }
 
-type RequestFormProps = ReturnType<typeof useRequesterDetails> & {
+interface RequestValues {
+  document: string;
+  requester_name: string;
+  requester_email: string;
+  requester_phone: string;
+  notes: string;
+}
+
+function RequestForm({ form, documentTitle, documents, contact }: {
+  form: AppForm<RequestValues>;
   documentTitle: string;
   documents: RequestableDocument[];
   contact: AccessibilityContact | null;
-  error: unknown;
-  busy: boolean;
-  chosen: string;
-  setChosen: (value: string) => void;
-  notes: string;
-  setNotes: (value: string) => void;
-  onSubmit: (e: FormEvent) => void;
-};
-
-function RequestForm({
-  documentTitle, documents, contact, error, busy, chosen, setChosen, notes, setNotes,
-  name, setName, email, setEmail, phone, setPhone, onSubmit,
-}: RequestFormProps) {
+}) {
   const replyHintId = useId();
   return (
-    <form className="form-stack" onSubmit={onSubmit}>
+    <Form of={form} className="form-stack">
       <p className="field-hint">Document: <strong>{documentTitle}</strong></p>
       <AskDirectly contact={contact} />
-      <FormError error={error} />
       {documents.length > 1 && (
         <Field label="Which document?" required>
-          <select name="document" value={chosen} onChange={(e) => setChosen(e.target.value)}>
+          <select {...form.register('document')}>
             <option value="">Choose a document</option>
             {documents.map((d, i) => <option key={d.url} value={i}>{d.label}</option>)}
           </select>
         </Field>
       )}
       <Field label="Your name (optional)">
-        <input name="requester_name" type="text" autoComplete="name" maxLength={160} value={name} onChange={(e) => setName(e.target.value)} />
+        <input type="text" autoComplete="name" maxLength={160} {...form.register('requester_name')} />
       </Field>
       <ContactHint id={replyHintId} />
       <Field label="Email">
-        <input name="requester_email" aria-describedby={replyHintId} type="email" autoComplete="email" maxLength={EMAIL_LENGTH} value={email} onChange={(e) => setEmail(e.target.value)} />
+        <input aria-describedby={replyHintId} type="email" autoComplete="email" maxLength={EMAIL_LENGTH} {...form.register('requester_email')} />
       </Field>
       <Field label="Phone">
-        <input name="requester_phone" aria-describedby={replyHintId} type="tel" autoComplete="tel" maxLength={PHONE_LENGTH} value={phone} onChange={(e) => setPhone(e.target.value)} />
+        <input aria-describedby={replyHintId} type="tel" autoComplete="tel" maxLength={PHONE_LENGTH} {...form.register('requester_phone')} />
       </Field>
       <Field label="Format or accommodation details (optional)" hint="For example: web page, tagged PDF, large print.">
-        <textarea name="notes" rows={3} maxLength={1500} value={notes} onChange={(e) => setNotes(e.target.value)} />
+        <textarea rows={3} maxLength={1500} {...form.register('notes')} />
       </Field>
       <div className="modal-footer">
         <CloseDialogButton />
-        <BusyButton type="submit" className="btn primary" busy={busy}>{busy ? 'Sending…' : 'Submit Request'}</BusyButton>
+        <BusyButton type="submit" className="btn primary" busy={form.busy}>{form.busy ? 'Sending…' : 'Submit Request'}</BusyButton>
       </div>
-    </form>
+    </Form>
   );
 }
 
@@ -151,50 +138,40 @@ type RequestDialogProps = Required<Omit<RequestAccessibleVersionButtonProps, 'la
 
 /** Drawn only while it is open, so that what was typed goes with it. */
 function RequestDialog({ documentTitle, documentUrl, sourceType, sourceId, documents, me, onClose, onSent }: RequestDialogProps) {
-  const [busy, setBusy] = useState(false);
-  const [notes, setNotes] = useState('');
-  const [chosen, setChosen] = useState('');
-  const [error, setError] = useState<unknown>(null);
   const [doneMsg, setDoneMsg] = useState('');
   const titleId = useId();
   const contact = useCityContact();
-  const requester = useRequesterDetails(me);
-  const { name, email, phone } = requester;
-
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    if (busy) return;
-    const asked = documents[Number(chosen)] || (documents.length === 1 ? documents[0] : null);
-    const doc = asked || { title: documentTitle, url: documentUrl, sourceType, sourceId };
-    saveKnownContact({ name, email, phone });
-    setBusy(true);
-    setError(null);
-    try {
-      const res = await api<RemediationRequestReceiptOut>('/api/pdf/public/remediation-requests', {
+  const [known] = useState(() => loadKnownContact(me));
+  const form = useAppForm({
+    values: { document: '', requester_name: known.name, requester_email: known.email, requester_phone: known.phone, notes: '' },
+    send: (values) => {
+      const asked = documents.length === 1 ? documents[0] : values.document && documents[Number(values.document)];
+      const doc = asked || { title: documentTitle, url: documentUrl, sourceType, sourceId };
+      saveKnownContact({ name: values.requester_name, email: values.requester_email, phone: values.requester_phone });
+      return api<RemediationRequestReceiptOut>('/api/pdf/public/remediation-requests', {
         method: 'POST',
         body: JSON.stringify({
           source_type: doc.sourceType,
           source_id: doc.sourceId,
           document_title: String(doc.title).slice(0, 240),
           document_url: doc.url || (typeof window !== 'undefined' ? window.location.pathname : ''),
-          requester_name: name.trim(),
-          requester_email: email.trim(),
-          requester_phone: phone.trim(),
-          notes: notes.trim(),
+          requester_name: values.requester_name.trim(),
+          requester_email: values.requester_email.trim(),
+          requester_phone: values.requester_phone.trim(),
+          notes: values.notes.trim(),
         }),
       });
+    },
+    done: (res) => {
       const message = res?.message || 'Your accessibility request has been submitted.';
       setDoneMsg(message);
       onSent(message);
-    } catch (err) {
-      setError((err as Error | undefined)?.message ? err : 'Failed to submit accessibility request');
-    } finally {
-      setBusy(false);
-    }
-  }
+    },
+  });
+  useLateContact(me, ({ name, email, phone }) => form.prefill({ requester_name: name, requester_email: email, requester_phone: phone }));
 
   return (
-    <ModalDialog className="modal-backdrop" ariaLabelledBy={titleId} onClose={onClose} busy={busy}>
+    <ModalDialog className="modal-backdrop" ariaLabelledBy={titleId} onClose={onClose} busy={form.busy}>
       <div className="modal-card sm">
         <ModalHeader id={titleId}>Request an Accessible Version</ModalHeader>
         {doneMsg ? (
@@ -205,19 +182,7 @@ function RequestDialog({ documentTitle, documentUrl, sourceType, sourceId, docum
             </div>
           </div>
         ) : (
-          <RequestForm
-            {...requester}
-            documentTitle={documentTitle}
-            documents={documents}
-            contact={contact}
-            error={error}
-            busy={busy}
-            chosen={chosen}
-            setChosen={setChosen}
-            notes={notes}
-            setNotes={setNotes}
-            onSubmit={submit}
-          />
+          <RequestForm form={form} documentTitle={documentTitle} documents={documents} contact={contact} />
         )}
       </div>
     </ModalDialog>

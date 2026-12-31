@@ -17,38 +17,39 @@
 
 import React from 'react';
 import LiveStatus from '../../core/LiveStatus.jsx';
-import type { BrandingImages } from './useBrandingImages.js';
+import { useHeroImage } from './useBrandingImages.js';
+import type { BrandingImageProps } from './useBrandingImages.js';
 import FileInput from '../../core/FileInput.jsx';
 
-export default function HeroField({ images }: { images: BrandingImages }) {
-  const { hasHero, heroVersion, heroLoadErr, setHeroLoadErr, uploadHeroFile, handleRemoveHero } = images;
+export default function HeroField({ branding, setMsg }: BrandingImageProps) {
+  const { saved, broken, setBroken, upload, remove } = useHeroImage({ branding, setMsg });
   return (
   <div className="field gap-below">
     <label htmlFor="pref-hero-file">Public Portal Hero Banner Image (full-bleed welcome banner)</label>
     <div className="cluster-tight">
-      {hasHero && !heroLoadErr && (
+      {saved && !broken && (
         <img
           id="pref-hero-preview"
           alt="Public Portal Hero Banner"
-          src={`/api/branding/hero?v=${heroVersion}`}
-          onError={() => setHeroLoadErr(true)}
+          src={`/api/branding/hero?v=${branding.data?.hero_version}`}
+          onError={() => setBroken(true)}
           className="panel adm-image-preview"
         />
       )}
       <LiveStatus className="muted small-text">
-        {hasHero && heroLoadErr && 'Hero banner image unavailable — upload a replacement or remove.'}
+        {saved && broken && 'Hero banner image unavailable — upload a replacement or remove.'}
       </LiveStatus>
       <FileInput
         id="pref-hero-file"
         kind="city_banner"
         onChange={async (e) => {
           const f = e.target.files?.[0];
-          await uploadHeroFile(f);
+          await upload(f);
           e.target.value = '';
         }}
       />
-      {hasHero && (
-        <button type="button" id="pref-hero-remove" className="btn sm danger" onClick={handleRemoveHero}>
+      {saved && (
+        <button type="button" id="pref-hero-remove" className="btn sm danger" onClick={remove}>
           Remove Banner
         </button>
       )}

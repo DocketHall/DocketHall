@@ -19,18 +19,17 @@ import RowActions from '../../core/RowActions.jsx';
 import Tag from '../../core/Tag.jsx';
 import type { Album } from './types.js';
 import { openInstead } from '../../core/useEditAddress.js';
-import type { AlbumEditor } from './useGalleryState.js';
 import { counted } from '../../core/words.js';
 
 interface AlbumCardProps {
   alb: Album;
   selectedAlbumId: number | null;
   setSelectedAlbumId: (id: number) => void;
-  editor: AlbumEditor;
+  onEdit: (album: Album) => void;
   deleteAlbum: (album: Album) => void;
 }
 
-export default function AlbumCard({ alb, selectedAlbumId, setSelectedAlbumId, editor, deleteAlbum }: AlbumCardProps) {
+export default function AlbumCard({ alb, selectedAlbumId, setSelectedAlbumId, onEdit, deleteAlbum }: AlbumCardProps) {
   return (
     <div
       className="item-card"
@@ -70,7 +69,7 @@ export default function AlbumCard({ alb, selectedAlbumId, setSelectedAlbumId, ed
           type="button"
           className="btn sm"
           aria-label={`Edit album ${alb.title}`}
-          onClick={() => openInstead(() => editor.startEditAlbum(alb))}
+          onClick={() => openInstead(() => onEdit(alb))}
         >
           Edit
         </button>

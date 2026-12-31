@@ -87,6 +87,25 @@ describe('rosters and registration', () => {
     fireEvent.click(screen.getByLabelText('No limit'));
     fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
     await waitFor(() => expect(patches()).toEqual([{ capacity: 0 }]));
+    // As the server sent it, not as the form shows it.
+    expect(mockApi.mock.calls.find(([, o]) => o?.method === 'PATCH')[1].opened).toEqual(program(1));
+  });
+
+  it('keeps a category that is not offered any more, and the typing when it is refused', async () => {
+    cleanup();
+    const answer = mockApi.getMockImplementation();
+    mockApi.mockImplementation(async (path, opts) => {
+      if (opts?.method) throw new Error('Try later');
+      return path.startsWith('/api/calendar/programs?') ? [program(3, { category: 'Quilting' })] : answer(path, opts);
+    });
+    render(<ToastProvider><ProgramsManageTab /></ToastProvider>);
+    fireEvent.click(await findRowAction('Edit program Program 3'));
+    expect(screen.getByLabelText('Category')).toHaveValue('Quilting');
+    fireEvent.change(screen.getByLabelText('Location'), { target: { value: 'Gym' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Try later');
+    expect(screen.getByLabelText('Location')).toHaveValue('Gym');
+    expect(patches()).toEqual([{ location: 'Gym' }]);
   });
 
   it('names the people confirmed from the waitlist when capacity goes up', async () => {

@@ -7,40 +7,64 @@
  * License, or (at your option) any later version.
  */
 
+import { api } from '../../../core/api.js';
+import { remainingCents } from '../../../core/billPayments.js';
 import BusyButton from '../../../core/BusyButton.jsx';
-import FormError from '../../../core/FormError.jsx';
+import Form from '../../../core/Form.jsx';
+import { useAppForm } from '../../../core/form.js';
+import { withTold } from '../../../core/mailStatus.js';
+import { centsToAmount } from '../../../core/money.js';
 import RequiredMark from '../../../core/RequiredMark.jsx';
+import { useToast } from '../../../core/toast.jsx';
+import { refreshStatements } from './useBatchSending.js';
 import type { Ref } from 'react';
-import type { UtilityViewModel } from './useUtilityActions.js';
+import type { UtilityBill } from '../types.js';
 import WordOptions from '../../../core/WordOptions.jsx';
 import { PAID_BY } from '../../../core/words.js';
+import type { BillOut } from '../../../core/apiTypes/index.js';
 
-export default function RecordPaymentForm({ vm, headingRef }: { vm: UtilityViewModel; headingRef: Ref<HTMLHeadingElement> }) {
-  // BatchBilling shows this form only while a bill is chosen.
-  const paymentBill = vm.paymentBill!;
-  const { handleRecordPayment, recordError, payAmount, setPayAmount, payMethod, setPayMethod, payRef, setPayRef, recordingPayment, setPaymentBill } = vm;
+export default function RecordPaymentForm({ bill, method, headingRef, onRecorded, onCancel }: {
+  bill: UtilityBill;
+  /** How it is paid, unless staff choose another way. */
+  method: string;
+  headingRef: Ref<HTMLHeadingElement>;
+  onRecorded: (method: string) => void;
+  onCancel: () => void;
+}) {
+  const showToast = useToast();
+  const form = useAppForm({
+    values: { payment_amount: centsToAmount(remainingCents(bill)), payment_method: method, payment_ref: '' },
+    send: ({ payment_amount, ...payment }) => api<BillOut>(`/api/payments/bills/${bill.id}/record-payment`, {
+      method: 'POST',
+      body: { payment_amount: payment_amount.trim(), ...payment },
+    }),
+    done: async (saved, { payment_method }) => {
+      showToast(withTold(`Recorded payment on ${bill.reference_number}`, saved), 'ok');
+      onRecorded(payment_method);
+      await refreshStatements();
+    },
+  });
   return (
-    <form onSubmit={handleRecordPayment} className="card stack box-info">
-      <FormError error={recordError} />
-      <h2 ref={headingRef} tabIndex={-1} className="card-title">Record Payment — {paymentBill.reference_number} ({paymentBill.account_number})</h2>
+    <Form of={form} className="card stack box-info">
+      <h2 ref={headingRef} tabIndex={-1} className="card-title">Record Payment — {bill.reference_number} ({bill.account_number})</h2>
       <div className="card-grid">
-        <label className="field"><span>Amount ($)<RequiredMark /></span><input name="payment_amount" required maxLength={32} value={payAmount} onChange={(e) => setPayAmount(e.target.value)} /></label>
+        <label className="field"><span>Amount ($)<RequiredMark /></span><input required maxLength={32} {...form.register('payment_amount')} /></label>
         <label className="field">
           <span>Method</span>
-          <select value={payMethod} onChange={(e) => setPayMethod(e.target.value)}>
+          <select {...form.register('payment_method')}>
             <WordOptions kind="payment_method" only={PAID_BY} />
           </select>
         </label>
-        <label className="field"><span>Check / Reference #</span><input name="payment_ref" maxLength={128} value={payRef} onChange={(e) => setPayRef(e.target.value)} /></label>
+        <label className="field"><span>Check / Reference #</span><input maxLength={128} {...form.register('payment_ref')} /></label>
       </div>
       <div className="actions">
-        <BusyButton type="submit" className="btn primary" busy={recordingPayment}>
-          {recordingPayment ? 'Saving…' : 'Confirm Payment'}
+        <BusyButton type="submit" className="btn primary" busy={form.busy}>
+          {form.busy ? 'Saving…' : 'Confirm Payment'}
         </BusyButton>
-        <button type="button" className="btn" onClick={() => setPaymentBill(null)}>
+        <button type="button" className="btn" onClick={onCancel}>
           Cancel
         </button>
       </div>
-    </form>
+    </Form>
   );
 }

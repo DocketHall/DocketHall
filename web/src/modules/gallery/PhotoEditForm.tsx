@@ -17,47 +17,63 @@
 
 import BusyButton from '../../core/BusyButton.jsx';
 import Field from '../../core/Field.jsx';
-import FormError from '../../core/FormError.jsx';
-import type { FormEvent } from 'react';
-import type { PhotoEditor } from './useGalleryState.js';
+import Form from '../../core/Form.jsx';
+import type { Ref } from 'react';
+import { useWatch } from 'react-hook-form';
+import { api } from '../../core/api.js';
+import { useAppForm } from '../../core/form.js';
+import { changedFields } from '../../core/formFields.js';
+import { refresh } from '../../core/loaded.js';
+import { useToast } from '../../core/toast.jsx';
+import type { GalleryPhotoOut } from '../../core/apiTypes/index.js';
+import { needed, photoPayload, photoToForm } from './galleryFields.js';
+import type { Photo } from './types.js';
 
 interface PhotoEditFormProps {
-  /** The form is drawn only while a photo is being edited. */
-  editor: PhotoEditor;
-  busy: boolean;
-  savePhotoEdit: (e: FormEvent) => void;
+  photo: Photo;
+  headingRef: Ref<HTMLHeadingElement>;
+  onClose: () => void;
 }
 
-export default function PhotoEditForm({ editor, busy, savePhotoEdit }: PhotoEditFormProps) {
-  const { setEditingPhoto, photoHeadingRef, photoError } = editor;
-  // AlbumPhotos draws this form only while there is one.
-  const editingPhoto = editor.editingPhoto!;
+export default function PhotoEditForm({ photo, headingRef, onClose }: PhotoEditFormProps) {
+  const showToast = useToast();
+  const form = useAppForm({
+    values: photoToForm(photo),
+    record: photo.id,
+    send: async (values) => {
+      if (!values.alt_text.trim()) throw needed('alt_text', 'Alternative (Alt) Text cannot be empty');
+      const changes = changedFields(photoPayload(values), photoPayload(photoToForm(photo)));
+      await api<GalleryPhotoOut>(`/api/gallery/photos/${photo.id}`, { method: 'PATCH', body: JSON.stringify(changes), opened: photo });
+    },
+    done: async () => {
+      showToast('Photo details updated', 'ok');
+      onClose();
+      await refresh('/api/gallery');
+    },
+  });
+  const title = useWatch({ control: form.control, name: 'title' });
   return (
-    <form onSubmit={savePhotoEdit} className="box-info gap-below boxed-pad">
-      <FormError error={photoError} fields={{ title: 'edit-photo-title', credit: 'edit-photo-credit', alt_text: 'edit-photo-alt', caption: 'edit-photo-caption', publish_at: 'edit-photo-start', expires_at: 'edit-photo-stop' }} />
-      <h3 ref={photoHeadingRef} tabIndex={-1} className="panel-title">Edit Photo: {editingPhoto.title}</h3>
+    <Form of={form} className="box-info gap-below boxed-pad">
+      <h3 ref={headingRef} tabIndex={-1} className="panel-title">Edit Photo: {title}</h3>
       <div className="row">
         <div className="field field-grow">
           <label htmlFor="edit-photo-title">Photo Name</label>
           <input
             id="edit-photo-title"
-            value={editingPhoto.title}
-            onChange={(e) => { const { value } = e.target; setEditingPhoto((p) => ({ ...p!, title: value })); }}
+            {...form.register('title')}
           />
         </div>
         <div className="field field-grow">
           <label htmlFor="edit-photo-credit">Credit</label>
           <input
             id="edit-photo-credit"
-            value={editingPhoto.credit}
-            onChange={(e) => { const { value } = e.target; setEditingPhoto((p) => ({ ...p!, credit: value })); }}
+            {...form.register('credit')}
           />
         </div>
       </div>
       <Field label="Alt Text" required>
         <input
-          id="edit-photo-alt" value={editingPhoto.alt_text}
-          onChange={(e) => { const { value } = e.target; setEditingPhoto((p) => ({ ...p!, alt_text: value })); }}
+          id="edit-photo-alt" {...form.register('alt_text')}
         />
       </Field>
       <div className="row">
@@ -65,8 +81,7 @@ export default function PhotoEditForm({ editor, busy, savePhotoEdit }: PhotoEdit
           <label htmlFor="edit-photo-caption">Caption</label>
           <input
             id="edit-photo-caption"
-            value={editingPhoto.caption}
-            onChange={(e) => { const { value } = e.target; setEditingPhoto((p) => ({ ...p!, caption: value })); }}
+            {...form.register('caption')}
           />
         </div>
         <div className="field">
@@ -74,8 +89,7 @@ export default function PhotoEditForm({ editor, busy, savePhotoEdit }: PhotoEdit
           <input
             id="edit-photo-start"
             type="datetime-local"
-            value={editingPhoto.publish_at}
-            onChange={(e) => { const { value } = e.target; setEditingPhoto((p) => ({ ...p!, publish_at: value })); }}
+            {...form.register('publish_at')}
           />
         </div>
         <div className="field">
@@ -83,23 +97,21 @@ export default function PhotoEditForm({ editor, busy, savePhotoEdit }: PhotoEdit
           <input
             id="edit-photo-stop"
             type="date"
-            value={editingPhoto.expires_at || ''}
-            onChange={(e) => { const { value } = e.target; setEditingPhoto((p) => ({ ...p!, expires_at: value })); }}
+            {...form.register('expires_at')}
           />
         </div>
       </div>
       <label className="check-label gap-below">
         <input
           type="checkbox"
-          checked={editingPhoto.is_published}
-          onChange={(e) => { const { checked } = e.target; setEditingPhoto((p) => ({ ...p!, is_published: checked })); }}
+          {...form.register('is_published')}
         />
         Show This Photo to the Public
       </label>
       <div className="actions">
-        <BusyButton type="submit" className="btn sm primary" busy={busy}>Save Photo</BusyButton>
-        <button type="button" className="btn sm" onClick={() => setEditingPhoto(null)}>Cancel</button>
+        <BusyButton type="submit" className="btn sm primary" busy={form.busy}>Save Photo</BusyButton>
+        <button type="button" className="btn sm" onClick={onClose}>Cancel</button>
       </div>
-    </form>
+    </Form>
   );
 }

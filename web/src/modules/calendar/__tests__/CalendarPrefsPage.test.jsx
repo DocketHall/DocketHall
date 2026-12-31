@@ -250,6 +250,16 @@ describe('editing a facility', () => {
   });
 });
 
+it('keeps what was typed about a facility when it is refused', async () => {
+  await openPage([pavilion], { [`PATCH ${FACILITIES}/4`]: new Error('Try later') });
+  press('Edit facility Oakridge Pavilion');
+  const form = within(screen.getByRole('form', { name: 'Edit facility Oakridge Pavilion' }));
+  fireEvent.change(form.getByLabelText('Description'), { target: { value: 'By the pond' } });
+  press('Save Facility');
+  expect(await form.findByRole('alert')).toHaveTextContent('Try later');
+  expect(form.getByLabelText('Description')).toHaveValue('By the pond');
+});
+
 describe('the address of a facility being edited', () => {
   itHasAnAddress({
     base: '/app/preferences-calendar', edit: 'facility-4', show: () => openPage([pavilion, hall]),

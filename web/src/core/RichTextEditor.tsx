@@ -18,7 +18,7 @@
 import React, { useId, useState } from 'react';
 import RequiredMark from './RequiredMark.jsx';
 import type { ReactNode, RefObject } from 'react';
-import type { ApplyEdit, GalleryPicker, TextEditing } from './componentTypes.js';
+import type { ApplyEdit, TextEditing } from './componentTypes.js';
 import { getRichTextIssues } from './richTextA11y.js';
 import RichTextContent from './RichTextContent.jsx';
 import AccessibilityIssues from './richText/AccessibilityIssues.jsx';
@@ -26,7 +26,6 @@ import FormattingToolbar from './richText/FormattingToolbar.jsx';
 import ImageUrlDialog from './richText/ImageUrlDialog.jsx';
 import LinkDialog from './richText/LinkDialog.jsx';
 import PhotoPickerDialog from './richText/PhotoPickerDialog.jsx';
-import { useGalleryPicker } from './richText/useGalleryPicker.js';
 import { useTextEditing } from './richText/useTextEditing.js';
 
 interface RichTextEditorProps {
@@ -57,18 +56,19 @@ export default function RichTextEditor({
   const [selectedColor, setSelectedColor] = useState('#1d4ed8');
   // The text selected when the link dialog was opened; null while it is closed.
   const [linkSelection, setLinkSelection] = useState<string | null>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [photoQuery, setPhotoQuery] = useState('');
   const [imageUrlModalOpen, setImageUrlModalOpen] = useState(false);
   const [langMenuOpen, setLangMenuOpen] = useState(false);
   const [toolIndex, setToolIndex] = useState(0);
   const current = String(value || '');
-  // Both hooks start from null and [], which strict checking reads as never holding anything.
+  // The hook starts from null, which strict checking reads as never holding anything.
   const editing = useTextEditing(current, onChange) as TextEditing & {
     taRef: RefObject<HTMLTextAreaElement | null>;
     applyEdit: ApplyEdit;
     insertImageMarkdown: (url: string, alt?: string, caption?: string) => void;
   };
   const { taRef, applyEdit, insertImageMarkdown } = editing;
-  const picker = useGalleryPicker(insertImageMarkdown) as GalleryPicker & { pickerOpen: boolean; openPhotoPicker: () => void };
 
   const openLinkModal = () => {
     const el = taRef.current;
@@ -115,7 +115,7 @@ export default function RichTextEditor({
             toolIndex={toolIndex}
             setToolIndex={setToolIndex}
             onLink={openLinkModal}
-            onPhoto={picker.openPhotoPicker}
+            onPhoto={() => setPickerOpen(true)}
           />
           <textarea
             ref={taRef}
@@ -147,20 +147,25 @@ export default function RichTextEditor({
       {imageUrlModalOpen && (
         <ImageUrlDialog
           fieldId={fieldId}
-          onInsert={(url, alt) => {
-            picker.setPickerOpen(false);
-            insertImageMarkdown(url, alt);
-          }}
+          onInsert={insertImageMarkdown}
           onClose={() => setImageUrlModalOpen(false)}
         />
       )}
 
-      {picker.pickerOpen && (
+      {pickerOpen && (
         <PhotoPickerDialog
           fieldId={fieldId}
-          picker={picker}
-          insertImageMarkdown={insertImageMarkdown}
-          onUseUrl={() => setImageUrlModalOpen(true)}
+          query={photoQuery}
+          setQuery={setPhotoQuery}
+          onPick={(photo) => {
+            insertImageMarkdown(photo.image_url, photo.alt_text, photo.caption);
+            setPickerOpen(false);
+          }}
+          onUseUrl={() => {
+            setPickerOpen(false);
+            setImageUrlModalOpen(true);
+          }}
+          onClose={() => setPickerOpen(false)}
         />
       )}
     </div>

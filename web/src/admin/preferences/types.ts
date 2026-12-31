@@ -15,6 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import type { AppForm } from '../../core/form.js';
 import type { BrandingOut, SystemUpdateInfoOut } from '../../core/apiTypes/index.js';
 
 /** The general settings the preferences page edits, by their API names (api/app/branding_models.py). */
@@ -42,10 +43,7 @@ export type BrandingAnswer = BrandingOut;
 /** The part of the settings that fills the form. */
 export type BrandingSettings = Partial<BrandingForm>;
 
-export type SetField = <K extends keyof BrandingForm>(key: K, value: BrandingForm[K]) => void;
-
-/** Takes the fields that were changed. */
-export type SetForm = (fields: Partial<BrandingForm>) => void;
+export type PrefsForm = AppForm<BrandingForm>;
 
 export interface StatusLine {
   text: string;

@@ -16,41 +16,28 @@
  */
 
 import { useContext } from 'react';
+import { useWatch } from 'react-hook-form';
 import { CategoriesContext } from './recordFields.js';
-import type { RecordForm } from './recordFields.js';
 import WordOptions from '../../core/WordOptions.jsx';
+import type { AppForm } from '../../core/form.js';
+import type { RecordForm } from './recordFields.js';
 
 /** The editable fields of the open record. */
-export default function RecordEditFields({ editForm, setEditForm, canManage }: {
-  editForm: RecordForm;
-  setEditForm: (form: RecordForm) => void;
-  canManage: boolean;
-}) {
+export default function RecordEditFields({ form: { register, control }, canManage }: { form: AppForm<RecordForm>; canManage: boolean }) {
   const used = useContext(CategoriesContext);
+  const category = useWatch({ control, name: 'category' });
   // A select shows its first choice for a value it lacks, which would look like the record had another category.
-  const categories = used.includes(editForm.category) ? used : [...used, editForm.category];
+  const categories = used.includes(category) ? used : [...used, category];
   return (
     <>
       <div className="cluster">
         <label className="field-sm">
           <div className="muted small-text">Doc #</div>
-          <input
-            className="input"
-            disabled={!canManage}
-            name="doc_number"
-            value={editForm.doc_number}
-            onChange={(e) => setEditForm({ ...editForm, doc_number: e.target.value })}
-          />
+          <input className="input" disabled={!canManage} {...register('doc_number')} />
         </label>
         <label className="field-sm">
           <div className="muted small-text">Category</div>
-          <select
-            className="input"
-            disabled={!canManage}
-            name="category"
-            value={editForm.category}
-            onChange={(e) => setEditForm({ ...editForm, category: e.target.value })}
-          >
+          <select className="input" disabled={!canManage} value={category} {...register('category')}>
             {categories.map((c) => (
               <option key={c} value={c}>{c}</option>
             ))}
@@ -58,119 +45,46 @@ export default function RecordEditFields({ editForm, setEditForm, canManage }: {
         </label>
         <label className="field-sm">
           <div className="muted small-text">Status</div>
-          <select
-            className="input"
-            disabled={!canManage}
-            name="status"
-            value={editForm.status}
-            onChange={(e) => setEditForm({ ...editForm, status: e.target.value })}
-          >
+          <select className="input" disabled={!canManage} {...register('status')}>
             <WordOptions kind="record_status" />
           </select>
         </label>
         <label className="field-sm">
           <div className="muted small-text">Renewal Notice (days)</div>
-          <input
-            type="number"
-            min="0"
-            className="input"
-            disabled={!canManage}
-            name="renewal_notice_days"
-            value={editForm.renewal_notice_days}
-            onChange={(e) =>
-              setEditForm({ ...editForm, renewal_notice_days: e.target.value })
-            }
-          />
+          <input type="number" min="0" className="input" disabled={!canManage} {...register('renewal_notice_days')} />
         </label>
         <label className="field-sm">
           <div className="muted small-text">Effective Date</div>
-          <input
-            type="date"
-            className="input"
-            disabled={!canManage}
-            name="effective_date"
-            value={editForm.effective_date}
-            onChange={(e) =>
-              setEditForm({ ...editForm, effective_date: e.target.value })
-            }
-          />
+          <input type="date" className="input" disabled={!canManage} {...register('effective_date')} />
           <div className="muted small-text">Residents find a public record under this year. Without one, it is listed as Undated.</div>
         </label>
         <label className="field-sm">
           <div className="muted small-text">Expiration Date</div>
-          <input
-            type="date"
-            className="input"
-            disabled={!canManage}
-            name="expiration_date"
-            value={editForm.expiration_date}
-            onChange={(e) =>
-              setEditForm({ ...editForm, expiration_date: e.target.value })
-            }
-          />
+          <input type="date" className="input" disabled={!canManage} {...register('expiration_date')} />
         </label>
       </div>
       <label>
         <div className="muted small-text">Title</div>
-        <input
-          className="input"
-          disabled={!canManage}
-          name="title"
-          value={editForm.title}
-          onChange={(e) => setEditForm({ ...editForm, title: e.target.value })}
-        />
+        <input className="input" disabled={!canManage} {...register('title')} />
       </label>
       <label>
         <div className="muted small-text">Counterparty</div>
-        <input
-          className="input"
-          disabled={!canManage}
-          name="counterparty"
-          value={editForm.counterparty}
-          onChange={(e) => setEditForm({ ...editForm, counterparty: e.target.value })}
-        />
+        <input className="input" disabled={!canManage} {...register('counterparty')} />
       </label>
       <label>
         <div className="muted small-text">Tags</div>
-        <input
-          className="input"
-          disabled={!canManage}
-          name="tags"
-          value={editForm.tags}
-          onChange={(e) => setEditForm({ ...editForm, tags: e.target.value })}
-        />
+        <input className="input" disabled={!canManage} {...register('tags')} />
       </label>
       <label>
         <div className="muted small-text">Notes</div>
-        <textarea
-          className="input"
-          rows={2}
-          disabled={!canManage}
-          name="notes"
-          value={editForm.notes}
-          onChange={(e) => setEditForm({ ...editForm, notes: e.target.value })}
-        />
+        <textarea className="input" rows={2} disabled={!canManage} {...register('notes')} />
       </label>
       <label className="check">
-        <input
-          type="checkbox"
-          className="keep-size"
-          disabled={!canManage}
-          name="is_public"
-          checked={editForm.is_public}
-          onChange={(e) => setEditForm({ ...editForm, is_public: e.target.checked })}
-        />
+        <input type="checkbox" className="keep-size" disabled={!canManage} {...register('is_public')} />
         <span>Publicly visible</span>
       </label>
       <label className="check">
-        <input
-          type="checkbox"
-          className="keep-size"
-          disabled={!canManage}
-          name="auto_unpublish_on_expire"
-          checked={editForm.auto_unpublish_on_expire}
-          onChange={(e) => setEditForm({ ...editForm, auto_unpublish_on_expire: e.target.checked })}
-        />
+        <input type="checkbox" className="keep-size" disabled={!canManage} {...register('auto_unpublish_on_expire')} />
         <span>Auto-unpublish from Public Portal after Expiration Date</span>
       </label>
     </>

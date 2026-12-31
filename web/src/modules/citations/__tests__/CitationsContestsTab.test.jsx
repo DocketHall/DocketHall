@@ -202,9 +202,13 @@ describe('a refused decision', () => {
     });
     render(<CitationsContestsTab />);
     fireEvent.click(await screen.findByRole('button', { name: 'Review / Resolve citation CIT-1' }));
+    const amount = screen.getByLabelText('Adjusted Fine Amount ($)');
+    fireEvent.change(amount, { target: { value: '-5' } });
+    fireEvent.change(screen.getByLabelText(/Hearing Decision/), { target: { value: 'Reduced' } });
     fireEvent.click(screen.getByRole('button', { name: 'Uphold Citation' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Fine must be positive');
-    const amount = screen.getByLabelText('Adjusted Fine Amount ($)');
+    expect(amount).toHaveValue('-5');
+    expect(screen.getByLabelText(/Hearing Decision/)).toHaveValue('Reduced');
     // The field is marked just after the message appears.
     await waitFor(() => expect(amount).toHaveAttribute('aria-invalid', 'true'));
     await waitFor(() => expect(amount).toHaveFocus());

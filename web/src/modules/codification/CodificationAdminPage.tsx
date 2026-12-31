@@ -31,12 +31,13 @@ import { usePageTitle } from '../../core/pageTitle.js';
 import { useAddChapterForm } from './admin/AddChapterForm.jsx';
 import { useAddSectionForm } from './admin/AddSectionForm.jsx';
 import CodeTreeTab from './admin/CodeTreeTab.jsx';
-import EditChapterDialog, { chapterToEdit, useEditChapter } from './admin/EditChapterDialog.jsx';
+import EditChapterDialog, { chapterToEdit } from './admin/EditChapterDialog.jsx';
 import { useBulkActions } from './admin/useBulkActions.js';
 import { useCodeData } from './admin/useCodeData.js';
-import { chapterOrFirst, useSelection } from './admin/useSelection.js';
+import { useSelection } from './admin/useSelection.js';
 import LoadError from '../../core/LoadError.jsx';
 import type { UserPayload } from '../../core/types.js';
+import type { EditingChapter } from './types.js';
 
 const CODIFICATION_TABS = ['tree', 'import'];
 const CODE_URL = '/app/codification-admin';
@@ -48,7 +49,6 @@ interface CodificationAdminPageProps {
 export default function CodificationAdminPage({ me }: CodificationAdminPageProps) {
   const keepRef = useKeepFocus();
   const [editingId, openSection] = useOpenRecord('codification-admin/sections', { closed: 'codification-admin' });
-  const [chosenChapId, setNewSecChapId] = useState('');
 
   // Studio tabs & shared options
   const [tab, setTab] = useTab('codification-admin', CODIFICATION_TABS); // 'tree' | 'import'
@@ -72,11 +72,11 @@ export default function CodificationAdminPage({ me }: CodificationAdminPageProps
   const runBulkTableAction = useBulkActions({ selection, allChapters, showToast });
   // The forms are held here, so they survive a switch of tab or a visit to the section editor
   const chapterForm = useAddChapterForm({ within: CODE_URL, allChapters, showToast });
-  const sectionForm = useAddSectionForm({ within: CODE_URL, newSecChapId: chapterOrFirst(chosenChapId, allChapters), setNewSecChapId, showToast });
-  const edit = useEditChapter({ showToast });
+  const sectionForm = useAddSectionForm({ within: CODE_URL, allChapters, showToast });
+  const [editingChapter, setEditingChapter] = useState<EditingChapter | null>(null);
   useEditAddress('chapter', {
-    rows: allChapters, editingId: edit.editingChapter?.id,
-    open: (c) => edit.openChapter(chapterToEdit(c)), close: () => edit.setEditingChapter(null),
+    rows: allChapters, editingId: editingChapter?.id,
+    open: (c) => setEditingChapter(chapterToEdit(c)), close: () => setEditingChapter(null),
   });
 
   // Returns focus to the section's button when the editor closes.
@@ -145,11 +145,11 @@ export default function CodificationAdminPage({ me }: CodificationAdminPageProps
           sectionForm={sectionForm}
           onBulkAction={runBulkTableAction}
           showToast={showToast}
-          setEditingChapter={edit.openChapter}
+          setEditingChapter={setEditingChapter}
         />
       )}
 
-      <EditChapterDialog edit={edit} />
+      {editingChapter && <EditChapterDialog chapter={editingChapter} onClose={() => setEditingChapter(null)} showToast={showToast} />}
     </section>
   );
 }

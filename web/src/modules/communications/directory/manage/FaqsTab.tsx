@@ -23,52 +23,61 @@ import { api } from '../../../../core/api.js';
 import { refresh } from '../../../../core/loaded.js';
 import CreatePanel from '../../../../core/CreatePanel.jsx';
 import BusyButton from '../../../../core/BusyButton.jsx';
-import FormError from '../../../../core/FormError.jsx';
+import Form from '../../../../core/Form.jsx';
+import { formPayload } from '../../../../core/formFields.js';
 import RowActions from '../../../../core/RowActions.jsx';
-import { EMPTY_FAQ } from './constants.js';
-import type { DirectoryVm } from './useDirectoryEditors.js';
+import { EMPTY_FAQ, type FaqDraft } from './constants.js';
+import type { Faq } from '../../types.js';
+import { useOpenRow, useRowForm } from '../../rowForm.js';
 
-export default function FaqsTab({ vm }: { vm: DirectoryVm }) {
-  const { editFaqId, faqs, faqHeadingRef, saveFaq, faqError, faqForm, setFaqForm, busy, setEditFaqId, loadError, openFaq } = vm;
+const payloadOf = (values: FaqDraft) => {
+  const payload = formPayload(EMPTY_FAQ, values);
+  return { ...payload, category: payload.category || EMPTY_FAQ.category };
+};
+
+export default function FaqsTab({ faqs, loadError }: { faqs: Faq[]; loadError: string }) {
+  const { row, open, close, headingRef } = useOpenRow('faq', faqs);
+  const form = useRowForm({
+    path: '/api/directory/faqs', area: '/api/directory', blank: EMPTY_FAQ, row, payloadOf, added: 'FAQ added', updated: 'FAQ updated', onClose: close,
+  });
   return (
     <>
-      <CreatePanel label="+ Add FAQ" editing={Boolean(editFaqId)} savedCount={faqs.length}>
+      <CreatePanel label="+ Add FAQ" editing={Boolean(row)} savedCount={faqs.length}>
         <div className="card">
-          <h2 ref={faqHeadingRef} tabIndex={-1}>{editFaqId ? 'Edit FAQ' : 'Add Frequently Asked Question'}</h2>
-          <form onSubmit={saveFaq}>
-            <FormError error={faqError} fields={{ question: 'faq-q', category: 'faq-cat', sort_order: 'faq-sort', answer: 'faq-a' }} />
+          <h2 ref={headingRef} tabIndex={-1}>{row ? 'Edit FAQ' : 'Add Frequently Asked Question'}</h2>
+          <Form of={form}>
             <div className="row gap-below">
               <Field label="Question" className="field-main" required>
-                <input id="faq-q" placeholder="e.g. When is brush pickup or garbage day?" value={faqForm.question} onChange={(e) => { const { value } = e.target; setFaqForm((f) => ({ ...f, question: value })); }} />
+                <input id="faq-q" placeholder="e.g. When is brush pickup or garbage day?" {...form.register('question')} />
               </Field>
               <div className="field field-sm">
                 <label htmlFor="faq-cat">Category</label>
-                <input id="faq-cat" placeholder="e.g. General, Permits, Utilities" value={faqForm.category} onChange={(e) => { const { value } = e.target; setFaqForm((f) => ({ ...f, category: value })); }} />
+                <input id="faq-cat" placeholder="e.g. General, Permits, Utilities" {...form.register('category')} />
               </div>
               <div className="field input-xs">
                 <label htmlFor="faq-sort">Order</label>
-                <input id="faq-sort" type="number" value={faqForm.sort_order} onChange={(e) => { const { value } = e.target; setFaqForm((f) => ({ ...f, sort_order: value })); }} />
+                <input id="faq-sort" type="number" {...form.register('sort_order')} />
               </div>
             </div>
             <div className="field gap-below">
               <label htmlFor="faq-a">Answer</label>
-              <textarea id="faq-a" rows={3} placeholder="Clear answer for residents..." value={faqForm.answer} onChange={(e) => { const { value } = e.target; setFaqForm((f) => ({ ...f, answer: value })); }} />
+              <textarea id="faq-a" rows={3} placeholder="Clear answer for residents..." {...form.register('answer')} />
             </div>
             <label className="check-option gap-below">
-              <input type="checkbox" className="keep-size" checked={faqForm.is_public} onChange={(e) => { const { checked } = e.target; setFaqForm((f) => ({ ...f, is_public: checked })); }} />
+              <input type="checkbox" className="keep-size" {...form.register('is_public')} />
               <span>Visible on Public Portal</span>
             </label>
             <div className="actions">
-              <BusyButton type="submit" className="btn primary" busy={busy}>
-                {busy ? 'Saving…' : (editFaqId ? 'Save FAQ' : 'Add FAQ')}
+              <BusyButton type="submit" className="btn primary" busy={form.busy}>
+                {form.busy ? 'Saving…' : (row ? 'Save FAQ' : 'Add FAQ')}
               </BusyButton>
-              {editFaqId && (
-                <button type="button" className="btn" onClick={() => { setEditFaqId(null); setFaqForm({ ...EMPTY_FAQ }); }}>
+              {row && (
+                <button type="button" className="btn" onClick={close}>
                   Cancel
                 </button>
               )}
             </div>
-          </form>
+          </Form>
         </div>
       </CreatePanel>
 
@@ -93,7 +102,7 @@ export default function FaqsTab({ vm }: { vm: DirectoryVm }) {
                   <td><Tag tone={fq.is_public ? 'ok' : 'danger'}>{fq.is_public ? 'Public' : 'Hidden'}</Tag></td>
                   <td>
                     <RowActions label={`More actions for FAQ ${fq.question}`}>
-                      <button type="button" className="btn sm" aria-label={`Edit FAQ ${fq.question}`} onClick={() => openFaq(fq)}>Edit</button>
+                      <button type="button" className="btn sm" aria-label={`Edit FAQ ${fq.question}`} onClick={() => open(fq)}>Edit</button>
                       <button
                         type="button"
                         className="btn sm danger"

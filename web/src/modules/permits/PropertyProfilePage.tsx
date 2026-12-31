@@ -17,8 +17,8 @@
 
 import { useSearchParams } from 'react-router';
 import React, { useMemo, useState } from 'react';
+import { refresh } from '../../core/loaded.js';
 import LoadError from '../../core/LoadError.jsx';
-import { useToast } from '../../core/toast.jsx';
 import { useKeepFocus } from '../../core/useKeepFocus.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import { usePageTitle } from '../../core/pageTitle.js';
@@ -33,10 +33,7 @@ import PropertySearchCard from './property/PropertySearchCard.jsx';
 import SurveysCard from './property/SurveysCard.jsx';
 import { useParcelAddress, useParcelEditAddress } from './property/useParcelAddress.js';
 import { useParcelDirectory } from './property/useParcelDirectory.js';
-import { useParcelMap } from './property/useParcelMap.js';
-import { useParcelSave } from './property/useParcelSave.js';
 import { useProfileLoader } from './property/useProfileLoader.js';
-import { useSurveyUpload } from './property/useSurveyUpload.js';
 
 import type { EditingParcel } from './property/ProfileHeader.jsx';
 import NotFoundNote from '../../core/NotFoundNote.jsx';
@@ -57,19 +54,17 @@ export default function PropertyProfilePage({ onNavigate }: PropertyProfilePageP
   const { profile, loading, loadProfile, profileError, retryProfile } = useProfileLoader();
   const profileHeadingRef = useViewFocus(profile?.found ? profile.parcel.parcel_id : null);
   const [editingParcel, setEditingParcel] = useState<EditingParcel | null>(null);
-  const parcelHeadingRef = useViewFocus(editingParcel ? editingParcel.original?.parcel_id || 'new' : null);
-  const showToast = useToast();
+  const parcelInForm = editingParcel ? editingParcel.original?.parcel_id || 'new' : null;
+  const parcelHeadingRef = useViewFocus(parcelInForm);
   const { parcels, mapParcels, parcelsError, mapError, retryParcels, mapRegion, setMapRegion } = useParcelDirectory();
   const allParcels = useMemo(() => (mapParcels.length > 0 ? mapParcels : parcels), [mapParcels, parcels]);
-  const map = useParcelMap({ mapParcels, mapRegion, parcelId, address });
+  const [showMap, setShowMap] = useState(false);
 
   const openParcel = useParcelAddress({ namedParcel, namedAddress, setParcelId, setAddress, loadProfile, askAgain: retryProfile });
   useParcelEditAddress(profile, editingParcel, setEditingParcel);
 
   usePageTitle(profile?.found ? profile.parcel.address || `Parcel ${profile.parcel.parcel_id}` : null);
 
-  const { parcelError, savingParcel, saveParcel } = useParcelSave({ editingParcel, setEditingParcel, openParcel, showToast });
-  const survey = useSurveyUpload({ profile, showToast });
   const addProperty = () => setEditingParcel({
     parcel_id: parcelId.trim(),
     address: address.trim(),
@@ -92,14 +87,22 @@ export default function PropertyProfilePage({ onNavigate }: PropertyProfilePageP
             Unified property history linking Permits, Field Inspections, Recurring Compliance Programs, and Code Enforcement cases.
           </p>
         </div>
-        <button type="button" className="btn sm" aria-expanded={map.showMap} onClick={() => map.setShowMap((v) => !v)}>
-          {map.showMap ? 'Hide Parcel & GIS Map' : 'Interactive Parcel / GIS Map'}
+        <button type="button" className="btn sm" aria-expanded={showMap} onClick={() => setShowMap((v) => !v)}>
+          {showMap ? 'Hide Parcel & GIS Map' : 'Interactive Parcel / GIS Map'}
         </button>
       </div>
 
-      {map.showMap && (
-        <ParcelMapCard mapError={mapError} onRetry={retryParcels} map={map} mapParcels={mapParcels} mapRegion={mapRegion} setMapRegion={setMapRegion} openParcel={openParcel} />
-      )}
+      <ParcelMapCard
+        open={showMap}
+        mapParcels={mapParcels}
+        mapRegion={mapRegion}
+        setMapRegion={setMapRegion}
+        parcelId={parcelId}
+        address={address}
+        openParcel={openParcel}
+        mapError={mapError}
+        onRetry={retryParcels}
+      />
 
       <PropertySearchCard
         parcelId={parcelId}
@@ -117,13 +120,14 @@ export default function PropertyProfilePage({ onNavigate }: PropertyProfilePageP
 
       {editingParcel && (
         <ParcelForm
-          editingParcel={editingParcel}
-          // The form is open only while there is a parcel to change.
-          setEditingParcel={setEditingParcel as (change: (parcel: EditingParcel) => EditingParcel) => void}
+          key={parcelInForm}
+          editing={editingParcel}
           headingRef={parcelHeadingRef}
-          parcelError={parcelError}
-          savingParcel={savingParcel}
-          onSubmit={saveParcel}
+          onSaved={(saved) => {
+            setEditingParcel(null);
+            void refresh('/api/permits/parcels');
+            openParcel(saved.parcel_id || '', saved.address || '');
+          }}
           onCancel={() => setEditingParcel(null)}
         />
       )}
@@ -134,7 +138,7 @@ export default function PropertyProfilePage({ onNavigate }: PropertyProfilePageP
         <>
           <ProfileHeader profile={profile} headingRef={profileHeadingRef} onEdit={setEditingParcel} />
           <PermitsCard profile={profile} onNavigate={onNavigate} />
-          <SurveysCard profile={profile} survey={survey} />
+          <SurveysCard profile={profile} />
           <InspectionsCard profile={profile} />
           <ComplianceCard profile={profile} />
           <CodeCasesCard profile={profile} onNavigate={onNavigate} />

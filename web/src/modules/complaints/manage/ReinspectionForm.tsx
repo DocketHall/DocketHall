@@ -15,44 +15,43 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { useWatch } from 'react-hook-form';
 import BusyButton from '../../../core/BusyButton.jsx';
 import Field from '../../../core/Field.jsx';
-import FormError from '../../../core/FormError.jsx';
-import type { FormEvent } from 'react';
-import type { ReinspectionDraft } from './caseForms.js';
+import Form from '../../../core/Form.jsx';
+import { useAppForm } from '../../../core/form.js';
+import { api } from '../../../core/api.js';
+import { refresh } from '../../../core/loaded.js';
+import { withTold } from '../../../core/mailStatus.js';
+import { useToast } from '../../../core/toast.jsx';
+import { emptyReinspection } from './caseForms.js';
+import type { ApplyCase } from './useCaseSelection.js';
+import type { UserPayload } from '../../../core/types.js';
 import type { Complaint } from '../types.js';
 import { formatDateOnly } from '../../../core/format.js';
 import WordOptions from '../../../core/WordOptions.jsx';
+import type { StaffComplaintOut } from '../../../core/apiTypes/index.js';
 
-export default function ReinspectionForm({ selected, reinspForm, setReinspForm, onSubmit, busy, error }: {
-  selected: Complaint;
-  reinspForm: ReinspectionDraft;
-  setReinspForm: (draft: ReinspectionDraft) => void;
-  onSubmit: (e: FormEvent<HTMLFormElement>) => void;
-  busy: boolean;
-  error: unknown;
-}) {
-  const extended = reinspForm.outcome === 'extended';
+export default function ReinspectionForm({ selected, applyCase, me }: { selected: Complaint; applyCase: ApplyCase; me?: UserPayload | null }) {
+  const showToast = useToast();
+  const form = useAppForm({
+    values: emptyReinspection(me),
+    blankAfter: true,
+    send: (values) => api<StaffComplaintOut>(`/api/complaints/${selected.id}/reinspections`, { method: 'POST', body: JSON.stringify(values) }),
+    done: async (updated) => {
+      applyCase(updated);
+      showToast(withTold('Reinspection recorded', updated), 'ok');
+      await refresh('/api/complaints');
+    },
+  });
+  const outcome = useWatch({ control: form.control, name: 'outcome' });
+  const extended = outcome === 'extended';
   return (
-    <form
-      className="cluster-center"
-      onSubmit={onSubmit}
-    >
+    <Form of={form} className="cluster-center">
       <Field label={extended ? 'New compliance deadline' : 'Inspect date'} required={extended}>
-        <input
-          type="date"
-          className="input fit-width"
-          data-field="inspect_date"
-          value={reinspForm.inspect_date}
-          onChange={(e) => setReinspForm({ ...reinspForm, inspect_date: e.target.value })}
-        />
+        <input type="date" className="input fit-width" {...form.register('inspect_date')} />
       </Field>
-      <select aria-label="Outcome"
-        className="input fit-width"
-        data-field="outcome"
-        value={reinspForm.outcome}
-        onChange={(e) => setReinspForm({ ...reinspForm, outcome: e.target.value })}
-      >
+      <select aria-label="Outcome" className="input fit-width" {...form.register('outcome')}>
         <WordOptions kind="reinspection_outcome" />
       </select>
       <label className="labelled-field">
@@ -60,18 +59,12 @@ export default function ReinspectionForm({ selected, reinspForm, setReinspForm, 
         <input aria-label="Field observations / notes"
           className="input"
           placeholder="Field observations / notes..."
-          data-field="notes"
-          value={reinspForm.notes}
-          onChange={(e) => setReinspForm({ ...reinspForm, notes: e.target.value })}
+          {...form.register('notes')}
         />
       </label>
-      {reinspForm.outcome === 'in_compliance' && (
+      {outcome === 'in_compliance' && (
         <label className="icon-label small-text">
-          <input
-            type="checkbox"
-            checked={reinspForm.resolve_if_compliant}
-            onChange={(e) => setReinspForm({ ...reinspForm, resolve_if_compliant: e.target.checked })}
-          />
+          <input type="checkbox" {...form.register('resolve_if_compliant')} />
           <span>Resolve case</span>
         </label>
       )}
@@ -80,8 +73,7 @@ export default function ReinspectionForm({ selected, reinspForm, setReinspForm, 
           The date is the new deadline (current: {formatDateOnly(selected.nov_compliance_deadline || selected.reinspection_date, 'none')}).
         </span>
       )}
-      <BusyButton type="submit" className="btn sm primary" busy={busy}>Log</BusyButton>
-      <FormError error={error} />
-    </form>
+      <BusyButton type="submit" className="btn sm primary" busy={form.busy}>Log</BusyButton>
+    </Form>
   );
 }

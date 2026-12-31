@@ -15,36 +15,39 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { formatDateOnly } from '../../../core/api.js';
+import type { MouseEvent } from 'react';
+import { announce } from '../../../core/announce.js';
+import { api, formatDateOnly } from '../../../core/api.js';
+import { holdFocus } from '../../../core/holdFocus.js';
+import { refresh } from '../../../core/loaded.js';
 import StatusBadge from '../../../core/StatusBadge.jsx';
 import ReinspectionForm from './ReinspectionForm.jsx';
-import type { ReinspectionDraft } from './caseForms.js';
-import type { useCaseEntryActions } from './useCaseEntryActions.js';
-import type { Complaint } from '../types.js';
+import type { ApplyCase } from './useCaseSelection.js';
+import type { UserPayload } from '../../../core/types.js';
+import type { Complaint, Reinspection } from '../types.js';
+import type { StaffComplaintOut } from '../../../core/apiTypes/index.js';
 
-export default function CaseReinspections({ selected, canDelete, reinspForm, setReinspForm, error, actions }: {
+export default function CaseReinspections({ selected, applyCase, me, canDelete }: {
   selected: Complaint;
+  applyCase: ApplyCase;
+  me?: UserPayload | null;
   canDelete: boolean;
-  reinspForm: ReinspectionDraft;
-  setReinspForm: (draft: ReinspectionDraft) => void;
-  error: unknown;
-  actions: ReturnType<typeof useCaseEntryActions>;
 }) {
-  const { savingReinsp, handleLogReinspection, handleRemoveReinspection } = actions;
+  async function remove(e: MouseEvent<HTMLButtonElement>, ri: Reinspection) {
+    const restore = holdFocus(e.currentTarget);
+    applyCase(await api<StaffComplaintOut>(`/api/complaints/${selected.id}/reinspections/${ri.id}`, { method: 'DELETE' }));
+    await refresh('/api/complaints');
+    announce('Reinspection removed');
+    restore();
+  }
+
   return (
     <details open={(selected.reinspections || []).length > 0} className="divided">
       <summary className="disclosure gap-below-sm">
         Field Inspections &amp; Reinspections ({(selected.reinspections || []).length})
       </summary>
       <div className="stack-md">
-      <ReinspectionForm
-        selected={selected}
-        reinspForm={reinspForm}
-        setReinspForm={setReinspForm}
-        onSubmit={handleLogReinspection}
-        busy={savingReinsp}
-        error={error}
-      />
+      <ReinspectionForm selected={selected} applyCase={applyCase} me={me} />
       {(selected.reinspections || []).length > 0 && (
         <div className="stack-sm">
           {selected.reinspections.map((ri) => (
@@ -59,7 +62,7 @@ export default function CaseReinspections({ selected, canDelete, reinspForm, set
                   className="btn sm danger"
                   aria-label={`Remove reinspection on ${formatDateOnly(ri.inspect_date, 'TBD')}`}
                   data-focus-group="reinspection"
-                  onClick={(e) => handleRemoveReinspection(e, ri)}
+                  onClick={(e) => remove(e, ri)}
                 >
                   ×
                 </button>

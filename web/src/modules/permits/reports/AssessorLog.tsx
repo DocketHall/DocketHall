@@ -15,6 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { useState } from 'react';
 import ReportCutShort from './ReportCutShort.jsx';
 import LoadError from '../../../core/LoadError.jsx';
 import CsvLink from '../../../core/CsvLink.jsx';
@@ -22,11 +23,19 @@ import { formatDateOnly, formatMoney } from '../../../core/api.js';
 import DataTable from '../../../core/DataTable.jsx';
 import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../../core/EmptyState.jsx';
-import type { PermitReports } from './usePermitReports.js';
+import { listOf } from '../../../core/loaded.js';
+import { useApi } from '../../../core/useApi.js';
+import type { AssessorReportOut } from '../../../core/apiTypes/index.js';
 import { inWords } from '../../../core/words.js';
 
-export default function AssessorLog({ vm }: { vm: PermitReports }) {
-  const { assessorQs, assessorDateField, setAssessorDateField, assessorStart, setAssessorStart, assessorEnd, setAssessorEnd, assessorStatus, setAssessorStatus, assessorLoading, assessorError, loadAssessor, assessorRows, assessorTotalValue, assessorCut } = vm;
+export default function AssessorLog() {
+  const [dateField, setDateField] = useState('issued');
+  const [start, setStart] = useState('');
+  const [end, setEnd] = useState('');
+  const [status, setStatus] = useState('all');
+  const query = new URLSearchParams({ date_field: dateField, start_date: start, end_date: end, status }).toString();
+  const { data, loading, error, reload } = useApi<AssessorReportOut>(`/api/permits/reports/assessor?${query}`);
+  const rows = listOf(data?.rows);
   return (
     <div className="card report-card">
       <div className="between card-heading">
@@ -37,8 +46,8 @@ export default function AssessorLog({ vm }: { vm: PermitReports }) {
           </p>
         </div>
         <div className="actions">
-          <CsvLink className="btn sm primary" href={`/api/permits/reports/assessor.csv?${assessorQs}`}>Export CSV</CsvLink>
-          <a className="btn sm" href={`/api/permits/reports/assessor.pdf?${assessorQs}`} target="_blank" rel="noreferrer">
+          <CsvLink className="btn sm primary" href={`/api/permits/reports/assessor.csv?${query}`}>Export CSV</CsvLink>
+          <a className="btn sm" href={`/api/permits/reports/assessor.pdf?${query}`} target="_blank" rel="noreferrer">
             Export PDF
           <span className="sr-only"> (opens in new tab)</span></a>
         </div>
@@ -46,7 +55,7 @@ export default function AssessorLog({ vm }: { vm: PermitReports }) {
       <div className="row report-filters">
         <div className="field">
           <label htmlFor="permitsreportspage-date-field">Date Field</label>
-          <select id="permitsreportspage-date-field" value={assessorDateField} onChange={(e) => setAssessorDateField(e.target.value)}>
+          <select id="permitsreportspage-date-field" value={dateField} onChange={(e) => setDateField(e.target.value)}>
             <option value="issued">Permit / Issued Date</option>
             <option value="filed">File Date</option>
             <option value="closed">Closed Date</option>
@@ -54,15 +63,15 @@ export default function AssessorLog({ vm }: { vm: PermitReports }) {
         </div>
         <div className="field">
           <label htmlFor="permitsreportspage-from">From</label>
-          <input id="permitsreportspage-from" type="date" value={assessorStart} onChange={(e) => setAssessorStart(e.target.value)} />
+          <input id="permitsreportspage-from" type="date" value={start} onChange={(e) => setStart(e.target.value)} />
         </div>
         <div className="field">
           <label htmlFor="permitsreportspage-to">To</label>
-          <input id="permitsreportspage-to" type="date" value={assessorEnd} onChange={(e) => setAssessorEnd(e.target.value)} />
+          <input id="permitsreportspage-to" type="date" value={end} onChange={(e) => setEnd(e.target.value)} />
         </div>
         <div className="field field-roomy">
           <label htmlFor="permitsreportspage-permit-status">Permit Status</label>
-          <select id="permitsreportspage-permit-status" value={assessorStatus} onChange={(e) => setAssessorStatus(e.target.value)}>
+          <select id="permitsreportspage-permit-status" value={status} onChange={(e) => setStatus(e.target.value)}>
             <option value="all">Issued &amp; Closed</option>
             <option value="all_statuses">All Statuses (Excl. Draft)</option>
             <option value="issued">Issued Only</option>
@@ -70,11 +79,11 @@ export default function AssessorLog({ vm }: { vm: PermitReports }) {
           </select>
         </div>
       </div>
-      {assessorLoading ? (
+      {loading ? (
         <LoadingSkeleton variant="table" label="Loading assessor report…" />
-      ) : assessorError ? (
-        <LoadError message={assessorError} onRetry={loadAssessor} />
-      ) : !assessorRows.length ? (
+      ) : error ? (
+        <LoadError message={error} onRetry={reload} />
+      ) : !rows.length ? (
         <EmptyState>No permits match the selected assessor filters.</EmptyState>
       ) : (
         <div role="region" aria-label="Assessor Permit Log" tabIndex={0} className="table-scroll">
@@ -95,7 +104,7 @@ export default function AssessorLog({ vm }: { vm: PermitReports }) {
               </tr>
             </thead>
             <tbody>
-              {assessorRows.slice(0, 25).map((r) => (
+              {rows.slice(0, 25).map((r) => (
                 <tr key={r.permit_number}>
                   <td><strong>{r.permit_number}</strong></td>
                   <td>{formatDateOnly(r.file_date, '—')}</td>
@@ -113,16 +122,16 @@ export default function AssessorLog({ vm }: { vm: PermitReports }) {
             </tbody>
             <tfoot>
               <tr className="totals-row">
-                <td colSpan={8}>Total Project Value ({assessorRows.length} permits)</td>
-                <td className="number-column">{formatMoney(assessorTotalValue)}</td>
+                <td colSpan={8}>Total Project Value ({rows.length} permits)</td>
+                <td className="number-column">{formatMoney(Number(data?.total_project_value) || 0)}</td>
                 <td colSpan={2} />
               </tr>
             </tfoot>
           </DataTable>
-          {assessorCut && <ReportCutShort count={assessorRows.length} />}
-          {assessorRows.length > 25 && (
+          {data?.cut_short && <ReportCutShort count={rows.length} />}
+          {rows.length > 25 && (
             <p className="muted truncated-note">
-              Showing first 25 of {assessorRows.length} rows — use Export CSV or Export PDF for the full list.
+              Showing first 25 of {rows.length} rows — use Export CSV or Export PDF for the full list.
             </p>
           )}
         </div>

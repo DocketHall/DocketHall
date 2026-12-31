@@ -20,26 +20,38 @@ import LoadError from '../../../../core/LoadError.jsx';
 import DataTable from '../../../../core/DataTable.jsx';
 import LoadingSkeleton from '../../../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../../../core/EmptyState.jsx';
-import Pagination from '../../../../core/Pagination.jsx';
+import Pagination, { usePagination } from '../../../../core/Pagination.jsx';
+import type { Ref } from 'react';
+import { api } from '../../../../core/api.js';
+import { listOf } from '../../../../core/loaded.js';
+import { useRows } from '../../../../core/useApi.js';
+import type { FormSubmissionOut } from '../../../../core/apiTypes/index.js';
 import ResponseRow from './ResponseRow.jsx';
-import type { FormsVm } from './useFormsEditor.js';
-import type { CityForm } from '../../types.js';
+import type { CityForm, FormSubmission } from '../../types.js';
 
-/** The screen's state while a form's responses are open. */
-export type OpenFormVm = FormsVm & { selectedForm: CityForm };
+interface FormResponsesProps {
+  form: CityForm;
+  headingRef: Ref<HTMLHeadingElement>;
+  onClose: () => void;
+}
 
-export default function FormResponses({ vm }: { vm: OpenFormVm }) {
-  const { responsesHeadingRef, selectedForm, responses, setTab, subPg, updateSubmission } = vm;
+export default function FormResponses({ form, headingRef, onClose }: FormResponsesProps) {
+  const responses = useRows<FormSubmissionOut>(`/api/forms/${form.id}/submissions`);
+  const pg = usePagination(listOf(responses.data), 25);
+  const updateSubmission = async (id: number, change: Partial<FormSubmission>, opened?: Partial<FormSubmission>) => {
+    await api(`/api/forms/submissions/${id}`, { method: 'PATCH', body: JSON.stringify(change), opened });
+    responses.change((rows) => rows.map((row) => (row.id === id ? { ...row, ...change } : row)));
+  };
   return (
     <div className="card">
       <div className="between wraps-head">
-        <h2 ref={responsesHeadingRef} tabIndex={-1} className="flush">Responses: {selectedForm.title} ({subPg.totalItems})</h2>
+        <h2 ref={headingRef} tabIndex={-1} className="flush">Responses: {form.title} ({pg.totalItems})</h2>
         <div className="actions">
-          <CsvLink className="btn sm" href={`/api/forms/${selectedForm.id}/submissions.csv`}>Export CSV</CsvLink>
+          <CsvLink className="btn sm" href={`/api/forms/${form.id}/submissions.csv`}>Export CSV</CsvLink>
           <button
             type="button"
             className="btn sm"
-            onClick={() => setTab('list')}
+            onClick={onClose}
           >
             Close
           </button>
@@ -49,30 +61,30 @@ export default function FormResponses({ vm }: { vm: OpenFormVm }) {
         <LoadError what="Responses" message={responses.error} onRetry={responses.reload} />
       ) : responses.loading ? (
         <LoadingSkeleton variant="table" label="Loading responses…" />
-      ) : subPg.totalItems === 0 ? (
+      ) : pg.totalItems === 0 ? (
         <EmptyState>No submissions yet.</EmptyState>
       ) : (
         <>
         <p id="forms-autosave-hint" className="muted">A response's status saves as soon as you change it.</p>
-        <div role="region" tabIndex={0} aria-label={`Responses for ${selectedForm.title}`} className="scroll-x">
-        <DataTable aria-label={`Responses for ${selectedForm.title}`}>
+        <div role="region" tabIndex={0} aria-label={`Responses for ${form.title}`} className="scroll-x">
+        <DataTable aria-label={`Responses for ${form.title}`}>
           <thead>
             <tr><th scope="col">Submitted</th><th scope="col">Submitter</th><th scope="col">Responses</th><th scope="col">Status</th></tr>
           </thead>
           <tbody>
-            {subPg.pageItems.map((s) => (
-              <ResponseRow key={s.id} s={s} selectedForm={selectedForm} updateSubmission={updateSubmission} />
+            {pg.pageItems.map((s) => (
+              <ResponseRow key={s.id} s={s} selectedForm={form} updateSubmission={updateSubmission} />
             ))}
           </tbody>
         </DataTable>
         </div>
         <Pagination
-          page={subPg.page}
-          totalPages={subPg.totalPages}
-          totalItems={subPg.totalItems}
-          pageSize={subPg.pageSize}
-          onPageChange={subPg.setPage}
-          onPageSizeChange={subPg.setPageSize}
+          page={pg.page}
+          totalPages={pg.totalPages}
+          totalItems={pg.totalItems}
+          pageSize={pg.pageSize}
+          onPageChange={pg.setPage}
+          onPageSizeChange={pg.setPageSize}
         />
         </>
       )}

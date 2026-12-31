@@ -46,8 +46,8 @@ interface CodeNavigationOptions {
 export type CodeNavigation = ReturnType<typeof useCodeNavigation>;
 
 /**
- * Which page of the code is open, which the address names, and what is expanded beside it. The results of a search
- * lie over that page until one of them is opened or the search is emptied.
+ * Which page of the code is open, which the address names. The results of a search lie over that page until one of
+ * them is opened or the search is emptied.
  */
 export function useCodeNavigation({ fullChapters, q, setFocusRequest }: CodeNavigationOptions) {
   const location = useLocation();
@@ -55,22 +55,6 @@ export function useCodeNavigation({ fullChapters, q, setFocusRequest }: CodeNavi
   const { chapter, section, missing } = useMemo(() => findInAddress(fullChapters, location), [fullChapters, location]);
   const activeAnchorId = section ? location.hash.slice(1) : '';
   const [searching, setSearching] = useState(false);
-  const [inlineAllChildren, setInlineAllChildren] = useState(false);
-  const [expandedChapters, setExpandedChapters] = useState<Record<number, boolean>>({});
-  const [expandedSections, setExpandedSections] = useState<Record<number, boolean>>({});
-
-  // The table of contents opens at the page that is shown, and stays as the reader leaves it after that.
-  const shown = section ? `s${section.id}` : chapter ? `c${chapter.id}` : '';
-  const [openedFor, setOpenedFor] = useState('');
-  if (openedFor !== shown) {
-    setOpenedFor(shown);
-    setInlineAllChildren(false);
-    if (chapter) setExpandedChapters((now) => ({ ...now, [chapter.id]: true }));
-    if (section) {
-      const path = [section, ...(section.ancestors || [])].map(({ id }) => [id, true] as const);
-      setExpandedSections((now) => ({ ...now, ...Object.fromEntries(path) }));
-    }
-  }
   if (searching && !q.trim()) setSearching(false);
 
   // Where the link that opened this page leads, once there is something to scroll to.
@@ -90,7 +74,6 @@ export function useCodeNavigation({ fullChapters, q, setFocusRequest }: CodeNavi
 
   const open = useCallback((to: string) => {
     setSearching(false);
-    setInlineAllChildren(false);
     if (window.location.pathname + window.location.hash !== to) void navigate(to);
     else arrive(window.location.hash.slice(1)); // pressed again, or behind the results of a search
   }, [navigate, arrive]);
@@ -102,10 +85,6 @@ export function useCodeNavigation({ fullChapters, q, setFocusRequest }: CodeNavi
     if (!anchorId) document.getElementById('code-lib-reader-top')?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
   }, [open, fullChapters]);
 
-  const toggleSectionExpand = useCallback((secId: number, openState: boolean) => {
-    setExpandedSections((prev) => ({ ...prev, [secId]: openState }));
-  }, []);
-
   const page: ViewMode = section ? 'section' : chapter ? 'chapter' : 'overview';
   return {
     notFound: missing,
@@ -114,15 +93,8 @@ export function useCodeNavigation({ fullChapters, q, setFocusRequest }: CodeNavi
     activeChapterId: chapter?.id ?? null,
     activeSectionId: section?.id ?? null,
     activeAnchorId,
-    inlineAllChildren,
-    setInlineAllChildren,
-    expandedChapters,
-    setExpandedChapters,
-    expandedSections,
-    setExpandedSections,
     openOverview,
     openChapter,
     openSection,
-    toggleSectionExpand,
   };
 }

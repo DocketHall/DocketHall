@@ -15,11 +15,18 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import type { DirectoryVm } from './useDirectoryEditors.js';
+import type { DirectoryData } from './useDirectoryData.js';
 import TabList from '../../../../core/TabList.jsx';
 
-export default function DirectoryTabs({ vm }: { vm: DirectoryVm }) {
-  const { tab, setTab, contacts, resourcesOn, resources, boards, locations, faqs } = vm;
+interface DirectoryTabsProps {
+  tab: string;
+  setTab: (tab: string) => void;
+  resourcesOn: boolean;
+  lists: DirectoryData;
+}
+
+export default function DirectoryTabs({ tab, setTab, resourcesOn, lists }: DirectoryTabsProps) {
+  const { contacts, resources, boards, locations, faqs } = lists;
   return (
     <TabList
       label="Directory management sections"

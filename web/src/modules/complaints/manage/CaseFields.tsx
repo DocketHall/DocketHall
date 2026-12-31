@@ -15,11 +15,12 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { useWatch } from 'react-hook-form';
 import { ASSISTING_AGENCIES } from '../constants.jsx';
 import LoadError from '../../../core/LoadError.jsx';
-import type { useCodeSections } from './useCodeSections.js';
+import { useCodeSections } from './useCodeSections.js';
+import type { AppForm } from '../../../core/form.js';
 import type { CaseEditForm } from './caseForms.js';
-import type { CodeSection } from '../types.js';
 import { wordChoices } from '../../../core/words.js';
 import WordOptions from '../../../core/WordOptions.jsx';
 
@@ -27,13 +28,10 @@ import WordOptions from '../../../core/WordOptions.jsx';
 const STAGES_SET_BY_STATUS = ['formal_nov', 'closed'];
 
 /** The short fields of a case. */
-export default function CaseFields({ editForm, setEditForm, codeSections, codeLoad }: {
-  editForm: CaseEditForm;
-  setEditForm: (form: CaseEditForm) => void;
-  codeSections: CodeSection[];
-  codeLoad: ReturnType<typeof useCodeSections>['codeLoad'];
-}) {
-  const linked = codeSections.find((s) => s.id === editForm.code_section_id);
+export default function CaseFields({ form }: { form: AppForm<CaseEditForm> }) {
+  const { codeSections, codeLoad } = useCodeSections();
+  const [sectionId, ordinance, stage] = useWatch({ control: form.control, name: ['code_section_id', 'ordinance_section', 'enforcement_stage'] });
+  const linked = codeSections.find((s) => s.id === sectionId);
   return (
     <div className="field-row">
       <label>
@@ -41,9 +39,7 @@ export default function CaseFields({ editForm, setEditForm, codeSections, codeLo
         <input
           className="input"
           maxLength={300}
-          data-field="subject_property_address"
-          value={editForm.subject_property_address}
-          onChange={(e) => setEditForm({ ...editForm, subject_property_address: e.target.value })}
+          {...form.register('subject_property_address')}
         />
       </label>
       <label>
@@ -51,9 +47,7 @@ export default function CaseFields({ editForm, setEditForm, codeSections, codeLo
         <input
           className="input"
           maxLength={200}
-          data-field="subject_person_name"
-          value={editForm.subject_person_name}
-          onChange={(e) => setEditForm({ ...editForm, subject_person_name: e.target.value })}
+          {...form.register('subject_person_name')}
         />
       </label>
       <div>
@@ -65,10 +59,11 @@ export default function CaseFields({ editForm, setEditForm, codeSections, codeLo
             data-field="ordinance_section"
             list="case-code-sections"
             aria-describedby="case-ordinance-hint"
-            value={editForm.ordinance_section || linked?.label || ''}
+            value={ordinance || linked?.label || ''}
             onChange={(e) => {
               const typed = e.target.value;
-              setEditForm({ ...editForm, ordinance_section: typed, code_section_id: codeSections.find((s) => s.label === typed)?.id || 0 });
+              form.set('ordinance_section', typed);
+              form.set('code_section_id', codeSections.find((s) => s.label === typed)?.id || 0);
             }}
           />
           <datalist id="case-code-sections">
@@ -83,9 +78,7 @@ export default function CaseFields({ editForm, setEditForm, codeSections, codeLo
         <div className="muted small-text">Status</div>
         <select
           className="input"
-          data-field="status"
-          value={editForm.status}
-          onChange={(e) => setEditForm({ ...editForm, status: e.target.value })}
+          {...form.register('status')}
         >
           <WordOptions kind="complaint_status" />
         </select>
@@ -94,9 +87,7 @@ export default function CaseFields({ editForm, setEditForm, codeSections, codeLo
         <div className="muted small-text">Assisting Agency</div>
         <select
           className="input"
-          data-field="assisting_agency"
-          value={editForm.assisting_agency}
-          onChange={(e) => setEditForm({ ...editForm, assisting_agency: e.target.value })}
+          {...form.register('assisting_agency')}
         >
           {ASSISTING_AGENCIES.map((a) => <option key={a} value={a}>{a}</option>)}
         </select>
@@ -105,9 +96,7 @@ export default function CaseFields({ editForm, setEditForm, codeSections, codeLo
         <div className="muted small-text">Assigned Staff</div>
         <input
           className="input"
-          data-field="assigned_to"
-          value={editForm.assigned_to}
-          onChange={(e) => setEditForm({ ...editForm, assigned_to: e.target.value })}
+          {...form.register('assigned_to')}
         />
       </label>
       <label>
@@ -115,9 +104,7 @@ export default function CaseFields({ editForm, setEditForm, codeSections, codeLo
         <input
           type="date"
           className="input"
-          data-field="council_meeting_date"
-          value={editForm.council_meeting_date}
-          onChange={(e) => setEditForm({ ...editForm, council_meeting_date: e.target.value })}
+          {...form.register('council_meeting_date')}
         />
       </label>
       <div>
@@ -125,12 +112,13 @@ export default function CaseFields({ editForm, setEditForm, codeSections, codeLo
           <div className="muted small-text">Enforcement Stage</div>
           <select
             className="input"
-            data-field="enforcement_stage"
             aria-describedby="case-stage-hint"
-            value={editForm.enforcement_stage}
-            onChange={(e) => setEditForm({ ...editForm, enforcement_stage: e.target.value })}
+            data-field="enforcement_stage"
+            // Which choices there are depends on the stage, so the list and the value are drawn together.
+            value={stage}
+            onChange={(e) => form.set('enforcement_stage', e.target.value)}
           >
-            {wordChoices('enforcement_stage').filter((st) => !STAGES_SET_BY_STATUS.includes(st.value) || st.value === editForm.enforcement_stage).map((st) => (
+            {wordChoices('enforcement_stage').filter((st) => !STAGES_SET_BY_STATUS.includes(st.value) || st.value === stage).map((st) => (
               <option key={st.value} value={st.value}>{st.value === 'intake' ? 'No step taken yet' : st.label}</option>
             ))}
           </select>
@@ -142,9 +130,7 @@ export default function CaseFields({ editForm, setEditForm, codeSections, codeLo
         <input
           type="date"
           className="input"
-          data-field="reinspection_date"
-          value={editForm.reinspection_date}
-          onChange={(e) => setEditForm({ ...editForm, reinspection_date: e.target.value })}
+          {...form.register('reinspection_date')}
         />
       </label>
       <label>
@@ -152,9 +138,7 @@ export default function CaseFields({ editForm, setEditForm, codeSections, codeLo
         <input
           className="input"
           placeholder="e.g. $150.00"
-          data-field="citation_amount"
-          value={editForm.citation_amount}
-          onChange={(e) => setEditForm({ ...editForm, citation_amount: e.target.value })}
+          {...form.register('citation_amount')}
         />
       </label>
       {codeLoad.loadError && (

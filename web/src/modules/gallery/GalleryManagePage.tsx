@@ -15,51 +15,28 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useState } from 'react';
-import { useConfirmDialog } from '../../core/ConfirmDialog.jsx';
-import { useToast } from '../../core/toast.jsx';
+import { useOpenRecord } from '../../core/address.js';
+import { listOf } from '../../core/loaded.js';
 import { usePageTitle } from '../../core/pageTitle.js';
+import { useApi } from '../../core/useApi.js';
 import { useKeepFocus } from '../../core/useKeepFocus.js';
+import { useViewFocus } from '../../core/useViewFocus.js';
+import NotFoundNote from '../../core/NotFoundNote.jsx';
+import type { GalleryAlbumOut } from '../../core/apiTypes/index.js';
 import AlbumForm from './AlbumForm.jsx';
 import AlbumList from './AlbumList.jsx';
 import AlbumPhotos from './AlbumPhotos.jsx';
-import { useAlbumActions } from './useAlbumActions.js';
-import { useGalleryData } from './useGalleryData.js';
-import { useAlbumEditor, useAlbumSelection, usePhotoEditor } from './useGalleryState.js';
-import { usePhotoActions } from './usePhotoActions.js';
-import { photoToForm } from './galleryFields.js';
-import { useEditAddress } from '../../core/useEditAddress.js';
-import NotFoundNote from '../../core/NotFoundNote.jsx';
+import type { Album } from './types.js';
+import { useEditedRow } from './useEditedRow.js';
 
 export default function GalleryManagePage() {
   const keepRef = useKeepFocus();
-  const showToast = useToast();
-  const { askConfirm, confirmDialog } = useConfirmDialog();
-  const selection = useAlbumSelection();
-  const [busy, setBusy] = useState(false);
-  const albumEditor = useAlbumEditor();
-  const { selectedAlbumId } = selection;
-  const photoEditor = usePhotoEditor(selectedAlbumId);
-  const data = useGalleryData(selectedAlbumId);
-  const { albums, albumList } = data;
-  const { editingPhoto, setEditingPhoto } = photoEditor;
-  useEditAddress('album', {
-    rows: albums, editingId: albumEditor.editingAlbumId, open: albumEditor.startEditAlbum, close: albumEditor.closeAlbum,
-  });
-  // The photos are those of the open album, which has an address of its own.
-  useEditAddress('photo', {
-    rows: data.photos, editingId: editingPhoto?.id,
-    open: (p) => setEditingPhoto({ ...photoToForm(p), original: p }), close: () => setEditingPhoto(null),
-  });
-
-  const selectedAlbum = albums.find((a) => a.id === selectedAlbumId) || null;
-
-  const { saveAlbum, deleteAlbum } = useAlbumActions({
-    selection, editor: albumEditor, setBusy, showToast,
-  });
-  const photoActions = usePhotoActions({
-    selection, editor: photoEditor, setBusy, showToast, askConfirm,
-  });
+  const albumList = useApi<GalleryAlbumOut[]>('/api/gallery/albums', { fallback: 'Request failed' });
+  const albums = listOf(albumList.data);
+  const [selectedId, select] = useOpenRecord('gallery-manage');
+  const selectedAlbum = albums.find((a) => a.id === selectedId) || null;
+  const photosHeadingRef = useViewFocus(selectedId);
+  const editing = useEditedRow<Album>('album', albums);
 
   usePageTitle(selectedAlbum ? `Album: ${selectedAlbum.title}` : null);
 
@@ -77,28 +54,12 @@ export default function GalleryManagePage() {
         <span className="sr-only"> (opens in new tab)</span></a>
       </div>
 
-      {!albumList.asking && !albumList.error && Boolean(selectedAlbumId) && !selectedAlbum && <NotFoundNote what="album" />}
-      <AlbumForm editor={albumEditor} savedCount={albums.length} busy={busy} saveAlbum={saveAlbum} />
+      {!albumList.asking && !albumList.error && Boolean(selectedId) && !selectedAlbum && <NotFoundNote what="album" />}
+      <AlbumForm album={editing.row} headingRef={editing.headingRef} savedCount={albums.length} onClose={editing.close} onCreated={select} />
 
-      <AlbumList
-        selection={selection}
-        editor={albumEditor}
-        albums={albums}
-        albumList={albumList}
-        deleteAlbum={deleteAlbum}
-      />
+      <AlbumList selectedId={selectedId} onSelect={select} onEdit={editing.open} albums={albums} albumList={albumList} />
 
-      {selectedAlbum && (
-        <AlbumPhotos
-          selectedAlbum={selectedAlbum}
-          selection={selection}
-          data={data}
-          editor={photoEditor}
-          busy={busy}
-          actions={photoActions}
-        />
-      )}
-      {confirmDialog}
+      {selectedAlbum && <AlbumPhotos key={selectedAlbum.id} album={selectedAlbum} headingRef={photosHeadingRef} />}
     </section>
   );
 }

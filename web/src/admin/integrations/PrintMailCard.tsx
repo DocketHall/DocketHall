@@ -17,17 +17,73 @@
 
 import React from 'react';
 import Tag from '../../core/Tag.jsx';
+import { api } from '../../core/api.js';
 import BusyButton from '../../core/BusyButton.jsx';
-import FormError from '../../core/FormError.jsx';
+import Form from '../../core/Form.jsx';
+import { useAppForm } from '../../core/form.js';
+import type { AppForm } from '../../core/form.js';
+import { useApi } from '../../core/useApi.js';
 import MailVendorFields from './MailVendorFields.jsx';
+import { MAIL_API_URLS } from './mailVendors.js';
 import ReturnAddressFields from './ReturnAddressFields.jsx';
 import SettingsLoadError from './SettingsLoadError.jsx';
-import { usePrintMail } from './usePrintMail.js';
+import { useBesideForm } from './useBesideForm.js';
+import type { PrintMailConfig } from './types.js';
 import type { ShowToast } from '../../core/toast.jsx';
+import type { PrintMailConfigOut } from '../../core/apiTypes/index.js';
+
+const PATH = '/api/integrations/print-mail';
+
+const formOf = (cfg?: PrintMailConfig) => ({
+  enabled: Boolean(cfg?.enabled),
+  vendor: cfg?.vendor || 'lob',
+  api_url: cfg?.api_url || MAIL_API_URLS.lob,
+  api_key: '',
+  webhook_secret: '',
+  from_name: cfg?.from_name || '',
+  from_address_line1: cfg?.from_address_line1 || '',
+  from_city: cfg?.from_city || '',
+  from_state: cfg?.from_state || '',
+  from_zip: cfg?.from_zip || '',
+  address_placement: cfg?.address_placement || 'insert_blank_page',
+  color: Boolean(cfg?.color),
+});
+
+export type PrintMailForm = AppForm<ReturnType<typeof formOf>>;
 
 export function PrintMailCard({ showToast }: { showToast: ShowToast }) {
-  const mail = usePrintMail(showToast);
-  const { cfg, loadError, load, form, type, busy, error, removeConfig, save } = mail;
+  const { data: cfg, error: loadError, reload, change } = useApi<PrintMailConfigOut>(PATH, { fallback: 'Request failed.' });
+  const form = useAppForm({
+    values: formOf(cfg),
+    blankAfter: true, // the keys are not left on the page
+    send: (values) => api<PrintMailConfigOut>(PATH, {
+      method: 'PUT',
+      body: JSON.stringify({
+        ...values,
+        api_url: values.api_url.trim(),
+        api_key: values.api_key.trim() || undefined,
+        webhook_secret: values.webhook_secret.trim() || undefined,
+        from_name: values.from_name.trim(),
+        from_address_line1: values.from_address_line1.trim(),
+        from_city: values.from_city.trim(),
+        from_state: values.from_state.trim(),
+        from_zip: values.from_zip.trim(),
+      }),
+    }),
+    done: (updated) => {
+      change(() => updated);
+      showToast('Print & Mail settings saved', 'ok');
+    },
+  });
+  const [working, run] = useBesideForm(form);
+  const busy = form.busy || working;
+
+  const removeConfig = () => run(async () => {
+    const answer = await api<PrintMailConfigOut>(PATH, { method: 'DELETE' });
+    change(() => answer);
+    form.startOver();
+    showToast('Print & Mail configuration removed', 'ok');
+  });
 
   return (
     <div className="card">
@@ -43,24 +99,20 @@ export function PrintMailCard({ showToast }: { showToast: ShowToast }) {
         </Tag>
       </div>
 
-      <SettingsLoadError message={loadError} onRetry={load} />
+      <SettingsLoadError message={loadError} onRetry={reload} />
 
-      <form
-        className="stack"
-        onSubmit={save}
-      >
-        <FormError error={error} fields={{ vendor: 'mail-vendor', api_url: 'mail-api-url', api_key: 'mail-api-key', webhook_secret: 'mail-webhook-secret', from_name: 'mail-from-name', from_address_line1: 'mail-from-line1', from_city: 'mail-from-city', from_state: 'mail-from-state', from_zip: 'mail-from-zip', address_placement: 'mail-address-placement' }} />
-        <MailVendorFields mail={mail} />
+      <Form of={form} className="stack">
+        <MailVendorFields form={form} cfg={cfg} />
 
-        <ReturnAddressFields mail={mail} />
+        <ReturnAddressFields form={form} />
 
         <div className="cluster-section">
           <label className="check-option">
-            <input type="checkbox" checked={form.enabled} onChange={(e) => type({ enabled: e.target.checked })} />
+            <input type="checkbox" {...form.register('enabled')} />
             <span>Enable automated Print &amp; Mail dispatch for utility batches</span>
           </label>
           <label className="check-option">
-            <input type="checkbox" checked={form.color} onChange={(e) => type({ color: e.target.checked })} />
+            <input type="checkbox" {...form.register('color')} />
             <span>Print in color</span>
           </label>
         </div>
@@ -80,7 +132,7 @@ export function PrintMailCard({ showToast }: { showToast: ShowToast }) {
             </BusyButton>
           )}
         </div>
-      </form>
+      </Form>
     </div>
   );
 }

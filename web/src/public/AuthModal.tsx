@@ -17,19 +17,20 @@
 
 import React, { useEffect, useState, useRef } from 'react';
 import { usePublicApi } from '../core/usePublicApi.js';
-import type { FormEvent } from 'react';
 import ModalDialog from '../core/ModalDialog.jsx';
 import CloseDialogButton from '../core/CloseDialogButton.jsx';
 import ModalHeader from '../core/ModalHeader.jsx';
 import { safeAppRedirectPath } from '../core/safeUrl.js';
 import BusyButton from '../core/BusyButton.jsx';
-import FormError from '../core/FormError.jsx';
+import Form from '../core/Form.jsx';
 import LiveStatus from '../core/LiveStatus.jsx';
 import AuthFields from './AuthFields.jsx';
 import AuthStepLinks from './AuthStepLinks.jsx';
 import { DemoSignIn, MicrosoftSignIn } from './AuthOtherSignIns.jsx';
-import { confirmPasswordReset, MIN_PASSWORD_LENGTH, requestPasswordReset, checkResetLink, signInOrRegister } from './authRequests.js';
-import type { ApiError } from '../core/api.js';
+import { NOT_SENT, useAppForm } from '../core/form.js';
+import {
+  MIN_PASSWORD_LENGTH, NOTHING_TYPED, checkResetLink, confirmPasswordReset, register, requestPasswordReset, signIn,
+} from './authRequests.js';
 import type { AuthMode } from './types.js';
 import type { SsoProvidersOut } from '../core/apiTypes/index.js';
 
@@ -46,8 +47,14 @@ const SUBMIT_LABELS = {
   reset: 'Save New Password',
 };
 
-/** Drawn only while it is open, so that names and passwords go with it. */
-export default function AuthModal({ initialRegister, initialResetToken, nextUrl, reason, demoMode, onClose }: {
+/** What a step answered. */
+interface Answer {
+  info?: string;
+  resetFor?: string;
+}
+
+/** Drawn only while it is open, so that names and passwords go with it. Another way in needs another `key`. */
+export default function AuthModal({ initialRegister, initialResetToken = '', nextUrl, reason, demoMode, onClose }: {
   initialRegister?: boolean;
   initialResetToken?: string;
   nextUrl?: string;
@@ -56,45 +63,58 @@ export default function AuthModal({ initialRegister, initialResetToken, nextUrl,
   onClose: () => void;
 }) {
   const [mode, setMode] = useState<AuthMode>(initialResetToken ? 'reset' : (initialRegister ? 'register' : 'login'));
-  const [username, setUsername] = useState('');
-  const [email, setEmail] = useState('');
-  const [firstName, setFirstName] = useState('');
-  const [lastName, setLastName] = useState('');
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [identifier, setIdentifier] = useState('');
-  const [resetToken, setResetToken] = useState(initialResetToken || '');
   const [info, setInfo] = useState('');
-  const [error, setError] = useState<string | ApiError>('');
-  const [busy, setBusy] = useState(false);
   const [minLength, setMinLength] = useState(MIN_PASSWORD_LENGTH);
   const [checkingLink, setCheckingLink] = useState(Boolean(initialResetToken));
   const [needsCode, setNeedsCode] = useState(false);
-  const [totpCode, setTotpCode] = useState('');
+  /** Whose password was just reset. */
+  const [resetFor, setResetFor] = useState('');
+  const [demoBusy, setDemoBusy] = useState(false);
   // When the city does not answer, the button is simply not offered.
   const o365Enabled = usePublicApi<SsoProvidersOut>('/api/auth/sso-providers').data?.o365_enabled;
-  const totpRef = useRef<HTMLInputElement>(null);
-  const formRef = useRef<HTMLFormElement>(null);
+  const card = useRef<HTMLDivElement>(null);
+
+  const rawNext = safeAppRedirectPath(nextUrl);
+  const safeNext = rawNext.includes('#') ? rawNext : `${rawNext}${location.hash || ''}`;
+
+  const form = useAppForm({
+    values: { ...NOTHING_TYPED, username: resetFor },
+    guarded: mode === 'register',
+    blankAfter: mode === 'reset',
+    send: async (values): Promise<Answer | typeof NOT_SENT> => {
+      setInfo('');
+      if (mode === 'forgot') return { info: await requestPasswordReset(values.identifier) };
+      if (mode === 'reset') return { resetFor: await confirmPasswordReset(initialResetToken, values) };
+      if (mode === 'register') await register(values);
+      else if (!(await signIn(values, needsCode))) {
+        setNeedsCode(true);
+        setInfo('Enter the 6-digit code from your authenticator app to finish signing in.');
+        return NOT_SENT;
+      }
+      location.replace(safeNext);
+      return {};
+    },
+    done: (answer) => {
+      if (answer.info) setInfo(answer.info);
+      if (answer.resetFor === undefined) return;
+      setResetFor(answer.resetFor);
+      setMode('login');
+      setInfo('Password updated. You can now sign in with your new password.');
+    },
+  });
+  const busy = form.busy || demoBusy;
+  const { setError } = form;
 
   useEffect(() => {
-    if (needsCode) totpRef.current?.focus();
+    if (needsCode) card.current?.querySelector<HTMLInputElement>('#auth-totp')?.focus();
   }, [needsCode]);
 
   // Each step replaces the fields, and often the link that led to it.
   useEffect(() => {
-    formRef.current?.querySelector('input')?.focus();
+    card.current?.querySelector<HTMLInputElement>('form input')?.focus();
   }, [mode, checkingLink]);
 
   useEffect(() => {
-    if (initialResetToken) {
-      setMode('reset');
-      setResetToken(initialResetToken);
-    } else {
-      setMode(initialRegister ? 'register' : 'login');
-    }
-    setError('');
-    setInfo('');
-    setCheckingLink(Boolean(initialResetToken));
     if (!initialResetToken) return undefined;
     let gone = false;
     void checkResetLink(initialResetToken).then(({ problem, minLength }) => {
@@ -104,89 +124,29 @@ export default function AuthModal({ initialRegister, initialResetToken, nextUrl,
       if (!problem) return;
       // Straight to where they can ask for another one.
       setMode('forgot');
-      setResetToken('');
       setError(`${problem} Ask for a new one below.`);
     });
     return () => { gone = true; };
-  }, [initialRegister, initialResetToken]);
+  }, [initialResetToken, setError]);
 
-  const rawNext = safeAppRedirectPath(nextUrl);
-  const safeNext = rawNext.includes('#') ? rawNext : `${rawNext}${location.hash || ''}`;
-
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault();
-    if (busy) return;
-    setError('');
+  const goTo = (step: AuthMode) => {
+    setMode(step);
+    setError(null);
     setInfo('');
-    setBusy(true);
-    try {
-      if (mode === 'forgot') {
-        await requestPasswordReset(identifier, { setInfo });
-      } else if (mode === 'reset') {
-        await confirmPasswordReset(
-          { password, confirmPassword, resetToken },
-          { setUsername, setPassword, setConfirmPassword, setResetToken, setMode, setError, setInfo },
-        );
-      } else {
-        await signInOrRegister(
-          { registerMode: mode === 'register', firstName, lastName, email, username, password, needsCode, totpCode, safeNext },
-          { setNeedsCode, setError, setInfo },
-        );
-      }
-    } catch (err) {
-      setError(err as ApiError /* publicFetch throws nothing else */);
-    } finally {
-      setBusy(false);
-    }
-  }
+  };
 
   return (
     <ModalDialog className="modal-backdrop" ariaLabelledBy="auth-modal-title" onClose={onClose} busy={busy}>
-      <div className="modal-card sm">
+      <div ref={card} className="modal-card sm">
       <ModalHeader id="auth-modal-title">{HEADINGS[mode]}</ModalHeader>
       {reason && mode === 'login' && (
         <p className="muted small-text flush-top">{reason}</p>
       )}
       {demoMode && mode === 'login' && (
-        <DemoSignIn busy={busy} setBusy={setBusy} setError={setError} setInfo={setInfo} nextUrl={nextUrl} safeNext={safeNext} />
+        <DemoSignIn busy={busy} setBusy={setDemoBusy} setError={setError} setInfo={setInfo} nextUrl={nextUrl} safeNext={safeNext} />
       )}
-      {checkingLink && mode === 'reset' ? <p role="status">Checking your link…</p> : <form ref={formRef} data-no-unsaved={mode !== 'register' || undefined} onSubmit={handleSubmit}>
-        <AuthFields
-          mode={mode}
-          minLength={minLength}
-          identifier={identifier}
-          setIdentifier={setIdentifier}
-          password={password}
-          setPassword={setPassword}
-          confirmPassword={confirmPassword}
-          setConfirmPassword={setConfirmPassword}
-          firstName={firstName}
-          setFirstName={setFirstName}
-          lastName={lastName}
-          setLastName={setLastName}
-          email={email}
-          setEmail={setEmail}
-          username={username}
-          setUsername={setUsername}
-          needsCode={needsCode}
-          totpRef={totpRef}
-          totpCode={totpCode}
-          setTotpCode={setTotpCode}
-        />
-        <FormError
-          error={error}
-          fields={{
-            username: 'auth-username',
-            identifier: 'auth-ident',
-            first_name: 'auth-first-name',
-            last_name: 'auth-last-name',
-            email: 'auth-email',
-            password: 'auth-password',
-            new_password: 'auth-new-pw',
-            confirm_password: 'auth-confirm-pw',
-            totp_code: 'auth-totp',
-          }}
-        />
+      {checkingLink && mode === 'reset' ? <p role="status">Checking your link…</p> : <Form of={form}>
+        <AuthFields form={form} mode={mode} minLength={minLength} needsCode={needsCode} />
         <LiveStatus className="ok-msg">{info}</LiveStatus>
         <div className="dialog-actions gap-above">
           <CloseDialogButton />
@@ -194,21 +154,10 @@ export default function AuthModal({ initialRegister, initialResetToken, nextUrl,
             {busy ? 'Please wait…' : SUBMIT_LABELS[mode]}
           </BusyButton>
         </div>
-      </form>}
+      </Form>}
       {/* Below the form: it is for city accounts, which most people here do not have. */}
       {o365Enabled && mode === 'login' && <MicrosoftSignIn safeNext={safeNext} />}
-      <AuthStepLinks
-        mode={mode}
-        setMode={setMode}
-        username={username}
-        setUsername={setUsername}
-        email={email}
-        setEmail={setEmail}
-        identifier={identifier}
-        setIdentifier={setIdentifier}
-        setError={setError}
-        setInfo={setInfo}
-      />
+      <AuthStepLinks form={form} mode={mode} onStep={goTo} />
       </div>
     </ModalDialog>
   );

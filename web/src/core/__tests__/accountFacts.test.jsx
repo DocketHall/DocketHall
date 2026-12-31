@@ -74,6 +74,6 @@ it('offers the workspace beside the city services only to someone at the city', 
 });
 
 it('asks for a password as long as the server wants', () => {
-  render(<PasswordDialog me={{ min_password_length: 12 }} setPwOpen={() => {}} curPw="" setCurPw={() => {}} newPw="" setNewPw={() => {}} confirmPw="" setConfirmPw={() => {}} pwMsg={{}} setPwMsg={() => {}} />);
+  render(<PasswordDialog me={{ min_password_length: 12 }} onClose={() => {}} />);
   expect(screen.getByLabelText(/^New password \(at least 12 characters\)/)).toHaveAttribute('minLength', '12');
 });

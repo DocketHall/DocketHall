@@ -15,10 +15,10 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { findUses, PROJECT_CATEGORIES } from './projectCategories.js';
-import type { Catalog } from '../detailTypes.js';
-import type { ApplicationForm } from './useApplicationFields.js';
+import type { Catalog, PermitUse } from '../detailTypes.js';
+import type { ApplicationForm } from './application.js';
 
 /** The uses of the picked project category, matched on their names, else on their type's name. */
 function useBucketUses(activeBucket: string, catalog: Catalog) {
@@ -32,30 +32,35 @@ function useBucketUses(activeBucket: string, catalog: Catalog) {
   }, [activeBucket, catalog.types, catalog.uses]);
 }
 
-export default function ProjectFinder({ catalog, form }: { catalog: Catalog; form: ApplicationForm }) {
-  const {
-    useId, projectDesc, foundDesc, projectGoal, goalHint, activeBucket, setFoundDesc,
-    setTypeId, setUseId, setProjectDesc, setProjectGoal, setGoalHint, setActiveBucket,
-  } = form;
+export default function ProjectFinder({ catalog, form, useId }: { catalog: Catalog; form: ApplicationForm; useId: string }) {
+  const [goal, setGoal] = useState('');
+  const [hint, setHint] = useState('');
+  const [activeBucket, setActiveBucket] = useState('');
+  const [found, setFound] = useState(''); // the description that a search filled in
   const bucketUses = useBucketUses(activeBucket, catalog);
 
+  const choose = (use: PermitUse) => {
+    form.set('permit_type_id', String(use.permit_type_id));
+    form.set('permit_use_id', String(use.id));
+  };
+
   const findRightPermit = () => {
-    const q = projectGoal.trim().toLowerCase();
+    const q = goal.trim().toLowerCase();
     if (!q) return;
+    const description = form.getValues().project_description;
     const [best, ...others] = findUses(q, catalog);
     // An earlier search's words are replaced; what the applicant wrote or changed is kept.
-    const fromSearch = Boolean(foundDesc) && projectDesc === foundDesc;
-    if (fromSearch || (best && !projectDesc.trim())) {
-      setProjectDesc(projectGoal.trim());
-      setFoundDesc(projectGoal.trim());
+    const fromSearch = Boolean(found) && description === found;
+    if (fromSearch || (best && !description.trim())) {
+      form.set('project_description', goal.trim());
+      setFound(goal.trim());
     }
     if (best) {
-      setTypeId(String(best.permit_type_id));
-      setUseId(String(best.id));
+      choose(best);
       const also = [...new Set(others.map((u) => u.name))].filter((name) => name !== best.name).slice(0, 2).join('; ');
-      setGoalHint(`Matched permit: ${best.name}${also ? `. Also check: ${also}` : ''}`);
+      setHint(`Matched permit: ${best.name}${also ? `. Also check: ${also}` : ''}`);
     } else {
-      setGoalHint('No exact match found — please choose a permit type and use below.');
+      setHint('No exact match found — please choose a permit type and use below.');
     }
   };
 
@@ -73,7 +78,7 @@ export default function ProjectFinder({ catalog, form }: { catalog: Catalog; for
             aria-pressed={activeBucket === b.id}
             onClick={() => {
               setActiveBucket(b.id);
-              setGoalHint('');
+              setHint('');
             }}
             style={{
               textAlign: 'left',
@@ -95,8 +100,8 @@ export default function ProjectFinder({ catalog, form }: { catalog: Catalog; for
         <input
           id="perm-goal"
           placeholder="e.g., Put up a 6-foot cedar fence along my back lot line"
-          value={projectGoal}
-          onChange={(e) => setProjectGoal(e.target.value)}
+          value={goal}
+          onChange={(e) => setGoal(e.target.value)}
           className="field-lg"
         />
         <button
@@ -116,9 +121,8 @@ export default function ProjectFinder({ catalog, form }: { catalog: Catalog; for
               className={`btn sm${String(u.id) === useId ? ' primary' : ''}`}
               aria-pressed={String(u.id) === useId}
               onClick={() => {
-                setTypeId(String(u.permit_type_id));
-                setUseId(String(u.id));
-                setGoalHint(`Selected: ${u.name}`);
+                choose(u);
+                setHint(`Selected: ${u.name}`);
               }}
             >
               {u.name}
@@ -126,9 +130,9 @@ export default function ProjectFinder({ catalog, form }: { catalog: Catalog; for
           ))}
         </div>
       )}
-      {goalHint && (
+      {hint && (
         <div className="muted help-text" role="status">
-          {goalHint}
+          {hint}
         </div>
       )}
     </div>

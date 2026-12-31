@@ -18,16 +18,14 @@
 import ContractorDocRow from './ContractorDocRow.jsx';
 import ContractorDocUpload from './ContractorDocUpload.jsx';
 import type { Contractor } from '../detailTypes.js';
-import type { Contractors } from './useContractors.js';
 
-export default function ContractorDocs({ c, inputPrefix, vm }: { c: Contractor; inputPrefix: string; vm: Contractors }) {
-  const { showToast, docCategory, setDocCategory } = vm;
+export default function ContractorDocs({ c, inputPrefix }: { c: Contractor; inputPrefix: string }) {
   return (
     <div className="stack-sm gap-above-sm">
         {(c.documents || []).map((d) => (
-          <ContractorDocRow key={d.id} c={c} d={d} showToast={showToast} />
+          <ContractorDocRow key={d.id} c={c} d={d} />
         ))}
-        <ContractorDocUpload c={c} inputPrefix={inputPrefix} docCategory={docCategory} setDocCategory={setDocCategory} showToast={showToast} />
+        <ContractorDocUpload c={c} inputPrefix={inputPrefix} />
       </div>
   );
 }

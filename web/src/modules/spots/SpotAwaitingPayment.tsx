@@ -22,6 +22,7 @@ import { formatCents } from '../../core/money.js';
 import { formatDateOnly } from '../../core/api.js';
 import type { ReceivedPayment, RunAction, StaffSpotOrder, StaffSpotPeriod } from './types.js';
 import WordOptions from '../../core/WordOptions.jsx';
+import { useUnsavedChanges } from '../../core/unsavedChanges.js';
 import type { SpotOrderOut, SpotsReleasedOut } from '../../core/apiTypes/index.js';
 
 const BASE = '/api/calendar/spots';
@@ -35,6 +36,7 @@ export default function SpotAwaitingPayment({ awaiting, period, received, setRec
   busy: boolean;
   run: RunAction;
 }) {
+  useUnsavedChanges(Boolean(received.payment_ref));
   const releaseAll = () => run(() => api<SpotsReleasedOut>(`${BASE}/periods/${period.id}/release-unpaid`, { method: 'POST' }), 'Released');
 
   return (

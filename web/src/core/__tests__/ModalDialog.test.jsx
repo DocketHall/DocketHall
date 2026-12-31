@@ -22,7 +22,9 @@ import CloseDialogButton from '../CloseDialogButton.jsx';
 import { ConfirmDialogHost, confirmAction } from '../ConfirmDialog.jsx';
 import ModalDialog, { useDialog } from '../ModalDialog.jsx';
 import ModalHeader from '../ModalHeader.jsx';
-import { discardUnsavedChanges, hasUnsavedChanges, markSaved, watchUnsavedChanges } from '../unsavedChanges.js';
+import Form from '../Form.jsx';
+import { useAppForm } from '../form.js';
+import { discardUnsavedChanges, hasUnsavedChanges } from '../unsavedChanges.js';
 
 describe('ModalDialog', () => {
   function ModalHarness() {
@@ -167,19 +169,33 @@ describe('changes that are not saved', () => {
     return <button type="button" onClick={() => leave(go)}>Another record</button>;
   }
 
+  function CaseForm() {
+    const form = useAppForm({ values: { priority: 'low', notes: 'Old' }, send: async () => {} });
+    return (
+      <Form of={form}>
+        <select aria-label="Priority" {...form.register('priority')}><option>low</option><option>high</option></select>
+        <textarea aria-label="Notes" {...form.register('notes')} />
+        <button type="submit">Save case</button>
+      </Form>
+    );
+  }
+
+  function PageForm() {
+    const form = useAppForm({ values: { memo: '' }, send: async () => {} });
+    return <Form of={form}><input aria-label="Page field" {...form.register('memo')} /></Form>;
+  }
+
   function show(props = {}) {
     const onClose = vi.fn();
     const go = vi.fn();
     render(
       <>
         <ConfirmDialogHost />
-        <main><form><input aria-label="Page field" defaultValue="" /><button type="button">Save page</button></form></main>
+        <PageForm />
         <ModalDialog ariaLabelledBy="t" onClose={onClose} {...props}>
           <ModalHeader id="t">Edit case</ModalHeader>
           <input aria-label="Search people" />
-          <select aria-label="Priority" defaultValue="low"><option>low</option><option>high</option></select>
-          <textarea aria-label="Notes" defaultValue="Old" />
-          <button type="button">Save case</button>
+          <CaseForm />
           <Leave go={go} />
           <CloseDialogButton />
         </ModalDialog>
@@ -267,31 +283,15 @@ describe('changes that are not saved', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it('are gone once saved, and those of the page stay', () => {
-    const stop = watchUnsavedChanges();
+  it('are gone once saved, and those of the page stay', async () => {
     const { onClose } = show();
     type('Page field', 'typed');
     type('Notes', 'New');
     click('Save case');
-    markSaved();
+    await act(async () => {});
     click('Cancel');
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(hasUnsavedChanges()).toBe(true);
-    click('Save page');
-    markSaved();
-    expect(hasUnsavedChanges()).toBe(false);
-    stop();
-  });
-
-  it('are still watched on the page after the dialog has gone', () => {
-    const stop = watchUnsavedChanges();
-    const { rerender } = render(<main><textarea aria-label="Memo" /></main>);
-    const memo = <main><textarea aria-label="Memo" /></main>;
-    rerender(<>{memo}<ModalDialog ariaLabel="D" onClose={() => {}} /></>);
-    rerender(<>{memo}</>);
-    type('Memo', 'x');
-    expect(hasUnsavedChanges()).toBe(true);
-    stop();
   });
 
   it('cannot be lost while they are being saved', () => {

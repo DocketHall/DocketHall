@@ -1,3 +1,4 @@
+import { NOT_SENT, useAppForm } from '../../../core/form.js';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { publicStream } from '../../../core/publicFetch.js';
 import { aiHistoryPayload } from '../aiHistory.js';
@@ -29,7 +30,6 @@ type UpdateReply = (change: (m: ChatTurn) => ChatTurn) => void;
 async function streamAnswer({ text, history, embedded, activeTab, signal }: Question, update: UpdateReply) {
     const res = await publicStream('/api/ai/public/command/stream', {
       signal,
-      saves: false,
       body: {
         prompt: text,
         history,
@@ -69,7 +69,6 @@ export function useAskChat({ activeTab, embedded, inputRef }: {
   inputRef: RefObject<HTMLInputElement | null>;
 }) {
   const [messages, setMessages] = useState<ChatTurn[]>([]);
-  const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   // Spoken status: each answer is read once, when it has finished arriving.
@@ -77,8 +76,20 @@ export function useAskChat({ activeTab, embedded, inputRef }: {
   const streamAbortRef = useRef<AbortController | null>(null);
   useEffect(() => () => streamAbortRef.current?.abort(), []);
 
-  async function sendPrompt(rawText?: string) {
-    const text = (rawText ?? input).trim();
+  const form = useAppForm({
+    values: { prompt: '' },
+    blankAfter: true,
+    // The floating panel stays open from page to page.
+    guarded: embedded,
+    // The box is empty at once, for the next question. The conversation says how this one went.
+    send: async ({ prompt }) => {
+      if (!prompt.trim() || loading) return NOT_SENT;
+      void ask(prompt);
+    },
+  });
+
+  async function ask(question: string) {
+    const text = question.trim();
     if (!text || loading) return;
 
     const history = aiHistoryPayload(messages);
@@ -88,7 +99,7 @@ export function useAskChat({ activeTab, embedded, inputRef }: {
       { role: 'user', text },
       { role: 'assistant', text: '', statusText: 'Searching public records…', streaming: true },
     ]);
-    setInput('');
+    form.startOver();
     setError('');
     setLoading(true);
     setSpoken('Searching public records…');
@@ -127,7 +138,7 @@ export function useAskChat({ activeTab, embedded, inputRef }: {
         return prev.map((m, i) => (i === prev.length - 1 ? { ...m, streaming: false, statusText: '' } : m));
       });
       setSpoken('');
-      setInput((typed) => typed || text);
+      if (!form.getValues('prompt')) form.set('prompt', text);
       setError(err.message || UNREACHABLE);
     } finally {
       setLoading(false);
@@ -140,5 +151,5 @@ export function useAskChat({ activeTab, embedded, inputRef }: {
       setSpoken('');
   };
 
-  return { messages, input, setInput, loading, error, spoken, sendPrompt, clear };
+  return { messages, form, loading, error, spoken, ask, clear };
 }

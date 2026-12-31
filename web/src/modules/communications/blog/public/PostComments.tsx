@@ -19,7 +19,7 @@ import React from 'react';
 import { formatDate } from '../../../../core/api.js';
 import CommentForm from './CommentForm.jsx';
 import type { PostDetail } from '../types.js';
-import type { useCommentForm } from './useCommentForm.js';
+import type { UserPayload } from '../../../../core/types.js';
 
 const COMMENT_POLICY_LABELS: Record<string, string> = {
   disabled: 'Comments Closed',
@@ -27,9 +27,9 @@ const COMMENT_POLICY_LABELS: Record<string, string> = {
   open: 'Open Comments',
 };
 
-export default function PostComments({ detail, commentForm }: {
+export default function PostComments({ detail, me }: {
   detail: PostDetail;
-  commentForm: ReturnType<typeof useCommentForm>;
+  me?: UserPayload | null;
 }) {
   return (
     <div className="divided">
@@ -65,7 +65,7 @@ export default function PostComments({ detail, commentForm }: {
             <p className="muted gap-below flush-top">No approved comments yet. Be the first to share a comment below.</p>
           )}
 
-          <CommentForm policy={detail.post.effective_comment_policy} {...commentForm} />
+          <CommentForm key={detail.post.id} postId={detail.post.id} policy={detail.post.effective_comment_policy} me={me} />
         </>
       )}
     </div>

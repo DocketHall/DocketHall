@@ -62,8 +62,11 @@ interface AppFormOptions<T, Answer> {
   values: T;
   /** Which record this is. Another one starts afresh. */
   record?: string | number | null;
-  /** After it was sent, start again with `values`: for a form that adds things. */
-  blankAfter?: boolean;
+  /**
+   * After it was sent, start again: for a form that adds things. With `values`, or with what this function makes of
+   * what was sent, such as the same contact details.
+   */
+  blankAfter?: boolean | ((sent: T) => T);
   /** The address the page keeps this form under; see useUnsavedChanges. */
   within?: string;
   /** False when what is typed here is never worth a question, such as a number to look up. */
@@ -89,6 +92,8 @@ export function useAppForm<T extends FieldValues, Answer>({
   /** `saved` is what counts as unchanged; `opened` is what a field with typing in it held when it was opened. */
   const held = useRef({ record, saved: values, opened: values });
   const latest = useRef(values);
+  /** What `blankAfter` made to start again with, until `values` change. */
+  const next = useRef<T | null>(null);
   /** What was filled in for the person; see `prefill`. */
   const known = useRef<Partial<T>>({});
   const valuesJson = JSON.stringify(values);
@@ -112,13 +117,14 @@ export function useAppForm<T extends FieldValues, Answer>({
   useEffect(() => {
     latest.current = values;
     takeNewer.current = (newer) => {
+      next.current = null;
       const { record: before, saved, opened } = held.current;
       const form = getValues();
       const same = before === record;
       if (!same) known.current = {};
-      const next = withKnown(newer);
-      held.current = { record, saved: next, opened: same ? openedAfterRefresh(form, saved, opened, next) : next };
-      startFrom(next, same ? changedRecordFields(form, saved) : {});
+      const now = withKnown(newer);
+      held.current = { record, saved: now, opened: same ? openedAfterRefresh(form, saved, opened, now) : now };
+      startFrom(now, same ? changedRecordFields(form, saved) : {});
       if (!same) setError(null);
     };
   });
@@ -132,7 +138,7 @@ export function useAppForm<T extends FieldValues, Answer>({
 
   /** Put back what is saved, or the blank form. */
   const startOver = () => {
-    const saved = withKnown(latest.current);
+    const saved = withKnown(next.current ?? latest.current);
     held.current = { record, saved, opened: saved };
     setError(null);
     startFrom(saved);
@@ -170,6 +176,7 @@ export function useAppForm<T extends FieldValues, Answer>({
       if (answer === NOT_SENT) return;
       if (sentRecord === held.current.record) {
         // What was typed while it was on its way is not saved yet.
+        if (typeof blankAfter === 'function') next.current = blankAfter(sent);
         if (blankAfter) startOver();
         else keepAsSaved(sent);
       }

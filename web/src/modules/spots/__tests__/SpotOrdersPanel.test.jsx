@@ -245,6 +245,16 @@ describe('recording a paper application', () => {
     await settle();
   });
 
+  it('keeps what was typed while no spot is selected', async () => {
+    await openPanel([]);
+    fill();
+    press('Spot A3 selected, Dock A');
+    expect(screen.queryByLabelText(/^Applicant name/)).toBeNull();
+    press('Spot A3 open, Dock A');
+    expect(screen.getByLabelText(/^Applicant name/)).toHaveValue('Lee Fox');
+    expect(screen.getByLabelText(/^Boat name/)).toHaveValue('Heron');
+  });
+
   it('leaves out a spot that was picked and then dropped', async () => {
     await openPanel([]);
     press('Spot A1 open, Dock A');
@@ -338,6 +348,7 @@ describe('changing a reservation', () => {
     press('Cancel & refund Marina A1');
     fireEvent.change(screen.getByLabelText(/^Refund check number/), { target: { value: '9001' } });
     fireEvent.click(screen.getByRole('button', { name: 'Keep reservation' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     press('Cancel & refund Marina A3');
     expect(screen.getByLabelText(/^Refund receipt number/)).toHaveValue('');
   });

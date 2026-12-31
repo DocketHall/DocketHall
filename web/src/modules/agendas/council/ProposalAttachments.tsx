@@ -20,19 +20,19 @@ import Tag from '../../../core/Tag.jsx';
 import { formatSize } from '../../../core/api.js';
 import { holdFocus } from '../../../core/holdFocus.js';
 import FileInput from '../../../core/FileInput.jsx';
-import type { Dispatch, SetStateAction } from 'react';
 import { useFileCheck } from '../../../core/uploadKinds.js';
 
 interface ProposalAttachmentsProps {
-  queuedFiles: File[];
-  setQueuedFiles: Dispatch<SetStateAction<File[]>>;
+  files: File[];
+  onChange: (files: File[]) => void;
 }
 
 /** Files to send with the proposal, chosen or dropped, and removable until then. */
-export default function ProposalAttachments({ queuedFiles, setQueuedFiles }: ProposalAttachmentsProps) {
+export default function ProposalAttachments({ files, onChange }: ProposalAttachmentsProps) {
   const [dropActive, setDropActive] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const fitFiles = useFileCheck('agenda_file');
+  const add = (more: File[]) => { if (more.length) onChange([...files, ...more]); };
   return (
     <div className="field gap-below">
       <label id="cs-files-label" htmlFor="cs-files">Attachments (optional)</label>
@@ -49,8 +49,7 @@ export default function ProposalAttachments({ queuedFiles, setQueuedFiles }: Pro
         onDrop={(e) => {
           e.preventDefault();
           setDropActive(false);
-          const files = fitFiles(e.dataTransfer?.files);
-          if (files.length) setQueuedFiles(prev => [...prev, ...files]);
+          add(fitFiles(e.dataTransfer?.files));
         }}
       >
         Drag &amp; drop files here, or click to select attachments
@@ -63,14 +62,13 @@ export default function ProposalAttachments({ queuedFiles, setQueuedFiles }: Pro
         className="sr-only"
         tabIndex={-1}
         onChange={(e) => {
-          const files = Array.from(e.target.files || []);
-          if (files.length) setQueuedFiles(prev => [...prev, ...files]);
+          add(Array.from(e.target.files || []));
           e.target.value = '';
         }}
       />
-      {queuedFiles.length > 0 && (
+      {files.length > 0 && (
         <div id="cs-file-list" className="cluster gap-above-sm">
-          {queuedFiles.map((f, idx) => (
+          {files.map((f, idx) => (
             <Tag key={`${f.name}-${idx}`} className="icon-label">
               <span>{f.name} ({formatSize(f.size)})</span>
               <button
@@ -80,7 +78,7 @@ export default function ProposalAttachments({ queuedFiles, setQueuedFiles }: Pro
                 data-focus-group="queued-file"
                 onClick={(e) => {
                   const restore = holdFocus(e.currentTarget);
-                  setQueuedFiles(prev => prev.filter((_, i) => i !== idx));
+                  onChange(files.filter((_, i) => i !== idx));
                   restore();
                 }}
               >

@@ -15,12 +15,16 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { useWatch } from 'react-hook-form';
+import { api } from '../../../core/api.js';
 import DataTable from '../../../core/DataTable.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
-import FormError from '../../../core/FormError.jsx';
+import Form from '../../../core/Form.jsx';
+import { useAppForm } from '../../../core/form.js';
+import { useToast } from '../../../core/toast.jsx';
 import { STANDARD_TIERED_BRACKETS } from './constants.js';
 import BracketRow from './BracketRow.jsx';
-import type { CatalogAdmin } from './useCatalogAdmin.js';
+import type { PortalSettingsOut } from '../../../core/apiTypes/index.js';
 import type { ValuationBracket } from '../detailTypes.js';
 
 /** Puts a new bracket above the open-ended one, which stays last. */
@@ -30,35 +34,33 @@ function withNewBracket(brackets: ValuationBracket[]) {
   return last >= 0 && brackets[last].max_valuation == null ? [...brackets.slice(0, last), added, brackets[last]] : [...brackets, added];
 }
 
-export default function ValuationBracketsCard({ vm }: { vm: CatalogAdmin }) {
-  const { savingBrackets, handleSaveBrackets, settingsError, settings, setSettings } = vm;
+export default function ValuationBracketsCard({ settings, onSaved }: { settings: PortalSettingsOut; onSaved: (settings: PortalSettingsOut) => void }) {
+  const showToast = useToast();
+  const form = useAppForm({
+    // The request replaces every setting, so the instructions and links go with it.
+    values: settings,
+    send: (values, { opened }) => api<PortalSettingsOut>('/api/permits/admin/settings', { method: 'PUT', body: JSON.stringify(values), opened }),
+    done: (updated) => {
+      onSaved(updated);
+      showToast('Valuation fee brackets saved.', 'ok');
+    },
+  });
+  const typed = useWatch({ control: form.control, name: 'valuation_brackets' });
+  const brackets = Array.isArray(typed) ? typed : [];
+  const setBrackets = (next: ValuationBracket[]) => form.set('valuation_brackets', next);
   return (
     <div className="card">
-      <form onSubmit={handleSaveBrackets}>
-        <FormError error={settingsError} />
+      <Form of={form}>
         <div className="between section-heading">
           <div>
             <h2>Building Permit Valuation Fee Brackets</h2>
             <small className="muted">Used by the Fee Calculator on Permit Detail pages. List them from the lowest Max Valuation to the highest. Leave it blank for the last, open-ended one.</small>
           </div>
           <div className="actions">
-            <button
-              type="button"
-              className="btn sm"
-              onClick={() => {
-                setSettings(s => ({ ...s, valuation_brackets: STANDARD_TIERED_BRACKETS.map(b => ({ ...b })) }));
-              }}
-            >
+            <button type="button" className="btn sm" onClick={() => setBrackets(STANDARD_TIERED_BRACKETS.map((b) => ({ ...b })))}>
               Load Standard Tiered Preset
             </button>
-            <button
-              type="button"
-              className="btn sm"
-              onClick={() => setSettings(s => ({
-                ...s,
-                valuation_brackets: withNewBracket(Array.isArray(s.valuation_brackets) ? s.valuation_brackets : []),
-              }))}
-            >
+            <button type="button" className="btn sm" onClick={() => setBrackets(withNewBracket(brackets))}>
               + Add Bracket
             </button>
           </div>
@@ -78,14 +80,18 @@ export default function ValuationBracketsCard({ vm }: { vm: CatalogAdmin }) {
               </tr>
             </thead>
             <tbody>
-              {(Array.isArray(settings.valuation_brackets) ? settings.valuation_brackets : []).map((b, idx) => (
-                <BracketRow key={idx} b={b} idx={idx} setSettings={setSettings} />
+              {brackets.map((b, idx) => (
+                <BracketRow
+                  key={idx} bracket={b} number={idx + 1}
+                  onChange={(patch) => setBrackets(brackets.map((row, i) => (i === idx ? { ...row, ...patch } : row)))}
+                  onRemove={() => setBrackets(brackets.filter((_, i) => i !== idx))}
+                />
               ))}
             </tbody>
           </DataTable>
         </div>
-        <BusyButton type="submit" className="btn primary" busy={savingBrackets}>{savingBrackets ? 'Saving…' : 'Save Valuation Brackets'}</BusyButton>
-      </form>
+        <BusyButton type="submit" className="btn primary" busy={form.busy}>{form.busy ? 'Saving…' : 'Save Valuation Brackets'}</BusyButton>
+      </Form>
     </div>
   );
 }

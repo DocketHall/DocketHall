@@ -67,6 +67,16 @@ const submit = (result) => {
 };
 
 describe('Field Inspector drafts and photos', () => {
+  it('does not file a visit as finished when the question about it is answered with No', async () => {
+    answers[PATCH] = async () => { throw new NotConfirmed(); };
+    await open();
+    submit('passed');
+    await waitFor(() => expect(sentTo(PATCH)).toHaveLength(1));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Submit Result' })).toBeEnabled());
+    expect(readDrafts()).toEqual({});
+    expect(screen.getByLabelText('Inspection Result')).toHaveValue('passed');
+  });
+
   it('sends the result that was chosen, and asks for one when none was', async () => {
     await open();
     submit();
@@ -101,6 +111,18 @@ describe('Field Inspector drafts and photos', () => {
     submit('passed');
     expect(await screen.findByRole('alert')).toHaveTextContent('Inspection is locked');
     expect(readDrafts()).toEqual({});
+    expect(screen.getByLabelText('Inspection Result')).toHaveValue('passed');
+    expect(screen.getByRole('button', { name: 'Pass: Hurricane ties' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('leaves what was typed alone when the queue is refreshed', async () => {
+    await open();
+    fireEvent.change(screen.getByLabelText(/^Field Notes/), { target: { value: 'Ties missing' } });
+    mockApi.mockImplementation(async (path) => (path.includes('/queue') ? [{ ...inspection, scheduled_date: '2026-12-01', notes: 'Theirs', signed_by: 'Ann' }] : []));
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    expect(await screen.findByText(/Permit PRM-55 · (?!Unscheduled)/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Field Notes/)).toHaveValue('Ties missing');
+    expect(screen.getByLabelText(/^Signed By/)).toHaveValue('inspector');
   });
 
   it('saves a draft when the server cannot be reached', async () => {

@@ -98,6 +98,25 @@ describe('laying out a map', () => {
     await waitFor(() => expect(spoken()).toBe('Spot 7 is blocked'));
   });
 
+  it('adds a group, and numbers the next one on from it', async () => {
+    const GROUPS = '/api/calendar/spots/maps/1/groups';
+    const routes = { [`POST ${GROUPS}`]: () => { throw new Error('Try later'); } };
+    serveApi(mockApi, routes);
+    show({ maps: laidOut });
+    const box = (label) => screen.getByLabelText(label);
+    fireEvent.change(box('Name (rack, section, area)'), { target: { value: 'East' } });
+    fireEvent.change(box(/^Rows/), { target: { value: '3' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add spots' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Try later');
+    expect(box('Name (rack, section, area)')).toHaveValue('East');
+    routes[`POST ${GROUPS}`] = laidOut[0];
+    fireEvent.click(screen.getByRole('button', { name: 'Add spots' }));
+    await waitFor(() => expect(box('Name (rack, section, area)')).toHaveValue(''));
+    expect(apiCalls(mockApi, 'POST', GROUPS)[1][1].body).toEqual({ label: 'East', rows: 3, cols: 2, first_number: 1, prefix: '', pos_row: 1, pos_col: 1 });
+    expect(box(/^First number/)).toHaveValue(7);
+    expect(box(/^Rows/)).toHaveValue(3);
+  });
+
   it('shows on the form why a map or group was refused', async () => {
     serveApi(mockApi, {
       'POST /api/calendar/spots/maps': new ApiError('A map with that name already exists', 409, [{ loc: ['body', 'name'], msg: 'A map with that name already exists' }]),

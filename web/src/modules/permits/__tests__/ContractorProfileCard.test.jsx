@@ -153,3 +153,17 @@ it('does not offer to register while the registration could not be read', async 
   fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
   expect(await screen.findByDisplayValue('Oakridge Builders')).toBeInTheDocument();
 });
+
+it('keeps what was typed when it is refused', async () => {
+  mockApi.mockReset();
+  mockApi.mockImplementation(async (_, opts) => {
+    if (opts) throw new Error('That license belongs to another business');
+    return { contractor: { id: 7, business_name: 'Oakridge Builders', license_number: 'GC-900' } };
+  });
+  render(<ContractorProfileCard />);
+  const name = await screen.findByDisplayValue('Oakridge Builders');
+  fireEvent.change(name, { target: { value: 'Oakridge LLC' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save Registration Updates' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('That license belongs to another business');
+  expect(name).toHaveValue('Oakridge LLC');
+});

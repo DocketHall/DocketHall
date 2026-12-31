@@ -22,18 +22,11 @@ import { useApi } from '../../core/useApi.js';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
 import { useTab } from '../../core/address.js';
 import LoadError from '../../core/LoadError.jsx';
-import BusyButton from '../../core/BusyButton.jsx';
-import FormError from '../../core/FormError.jsx';
 import { usePageTitle } from '../../core/pageTitle.js';
-import BodiesEditor from './prefs/BodiesEditor.jsx';
-import CategoriesEditor from './prefs/CategoriesEditor.jsx';
-import CoverSheetFields from './prefs/CoverSheetFields.jsx';
 import DocumentTemplatesCard from './prefs/DocumentTemplatesCard.jsx';
 import MeetingTemplatesCard from './prefs/MeetingTemplatesCard.jsx';
-import SectionsEditor from './prefs/SectionsEditor.jsx';
-import usePrefsForm from './prefs/usePrefsForm.js';
+import PrefsForm from './prefs/PrefsForm.jsx';
 import PrefsTabs from './prefs/PrefsTabs.jsx';
-import { useSpokenMessage } from '../../core/useSpokenMessage.js';
 import type { AgendaPreferencesOut, AgendaTemplateOut } from '../../core/apiTypes/index.js';
 
 const AGENDA_PREF_TABS = ['cover', 'structure', 'templates', 'notifications'];
@@ -60,36 +53,6 @@ const AGENDA_NOTIFICATION_EVENTS = [
     description: 'Triggered when an agenda is published.',
   },
 ];
-
-/** The cover sheet and structure tabs share one form, which keeps what was typed while another tab is open. */
-function PrefsForm({ start, tab }: { start: AgendaPreferencesOut; tab: string }) {
-  const prefs = usePrefsForm(start);
-  const { msg, saving, handleSave } = prefs;
-  useSpokenMessage(msg);
-  if (tab !== 'cover' && tab !== 'structure') return null;
-  return (
-    <div className="card">
-      <form onSubmit={handleSave}>
-        {tab === 'cover' && <CoverSheetFields prefs={prefs} />}
-
-        {tab === 'structure' && (
-        <>
-        <BodiesEditor prefs={prefs} />
-        <SectionsEditor prefs={prefs} />
-        <CategoriesEditor prefs={prefs} />
-        </>
-        )}
-
-        <BusyButton type="submit" className="btn primary" busy={saving}>Save Preferences</BusyButton>
-        {msg.text && !msg.isError && <div className="ok-msg">{msg.text}</div>}
-        <FormError
-          error={msg.isError ? (msg.error || msg.text) : null}
-          fields={{ city_name: 'pref-city-name', meeting_location: 'pref-meeting-location', meeting_time: 'pref-meeting-time', other_notes: 'pref-other-notes', footer_disclosures: 'pref-footer-disclosures', posting_notice_hours: 'pref-notice-hours' }}
-        />
-      </form>
-    </div>
-  );
-}
 
 const TITLES: Record<string, string> = { cover: 'Cover Sheet & Timing', structure: 'Bodies, Sections & Categories', templates: 'Meeting Templates', notifications: 'Email Notifications' };
 

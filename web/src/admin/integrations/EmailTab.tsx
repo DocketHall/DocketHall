@@ -15,15 +15,25 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React from 'react';
+import React, { useState } from 'react';
 import Tag from '../../core/Tag.jsx';
-import { formatDate } from '../../core/api.js';
-import FormError from '../../core/FormError.jsx';
-import EmailActions from './EmailActions.jsx';
+import { api, formatDate } from '../../core/api.js';
+import BusyButton from '../../core/BusyButton.jsx';
+import Form from '../../core/Form.jsx';
+import { useAppForm } from '../../core/form.js';
+import type { AppForm } from '../../core/form.js';
+import { useToast } from '../../core/toast.jsx';
+import { useApi } from '../../core/useApi.js';
 import EmailServerFields from './EmailServerFields.jsx';
-import type { EmailSettings } from './useEmailSettings.js';
-import type { EmailConfig } from './types.js';
+import SectionLoadError from './SectionLoadError.jsx';
+import { DEFAULT_HOST, DEFAULT_PORT } from './mailServer.js';
+import { NO_STATUS, SETTINGS_FAILED, SETTINGS_PAGE } from './settingsPage.js';
+import { useBesideForm } from './useBesideForm.js';
+import type { EmailConfig, StatusLine } from './types.js';
 import { EMAIL_LENGTH } from '../../core/contactLimits.js';
+import type { EmailConfigOut, TestEmailSentOut } from '../../core/apiTypes/index.js';
+
+const PATH = '/api/integrations/email';
 
 function EmailSummary({ emailCfg }: { emailCfg: EmailConfig }) {
   return (
@@ -40,59 +50,129 @@ function EmailSummary({ emailCfg }: { emailCfg: EmailConfig }) {
   );
 }
 
-export default function EmailTab({ email, isManagedLocked }: { email: EmailSettings; isManagedLocked: boolean }) {
-  const { emailCfg, testRecipient, setTestRecipient, emailMsg, emailSaveError, saveEmail } = email;
+function EmailState({ cfg }: { cfg: EmailConfig }) {
+  if (cfg.configured) return <Tag tone="ok">Enabled</Tag>;
+  return <Tag tone="danger">{cfg.has_password && !cfg.enabled ? 'Configured (Disabled)' : 'Not Configured'}</Tag>;
+}
+
+const formOf = (cfg: EmailConfig | undefined, wanted: boolean) => ({
+  smtp_host: cfg?.smtp_host || DEFAULT_HOST,
+  smtp_port: String(cfg?.smtp_port || DEFAULT_PORT),
+  sender_email: cfg?.sender_email || '',
+  smtp_username: cfg?.smtp_username || '',
+  app_password: '',
+  enabled: cfg?.has_password ? Boolean(cfg.enabled) : wanted,
+});
+
+export default function EmailTab({ isManagedLocked }: { isManagedLocked: boolean }) {
+  const showToast = useToast();
+  const loaded = useApi<EmailConfigOut>(PATH, SETTINGS_FAILED);
+  const cfg = loaded.data;
+  // Without a password the server's switch is always off, so the person's own choice stays.
+  const [wanted, setWanted] = useState(true);
+  const [testRecipient, setTestRecipient] = useState('');
+  const [message, setMessage] = useState<StatusLine>(NO_STATUS);
+  const form = useAppForm({
+    values: formOf(cfg, wanted),
+    blankAfter: true, // the password is not left on the page
+    ...SETTINGS_PAGE,
+    send: ({ app_password, ...values }) => {
+      setMessage(NO_STATUS);
+      return api<EmailConfigOut>(PATH, {
+        method: 'PUT',
+        body: JSON.stringify({
+          smtp_host: values.smtp_host.trim() || DEFAULT_HOST,
+          smtp_port: Number(values.smtp_port) || DEFAULT_PORT,
+          smtp_username: values.smtp_username.trim(),
+          sender_email: values.sender_email.trim(),
+          enabled: values.enabled,
+          app_password: app_password.trim() || undefined,
+        }),
+      });
+    },
+    done: (updated, values) => {
+      setWanted(values.enabled);
+      loaded.change(() => updated);
+      setMessage({ text: 'Outgoing SMTP settings saved.', isError: false });
+      showToast('Email settings saved', 'ok');
+    },
+  });
+  const [working, run] = useBesideForm(form);
+  const busy = form.busy || working;
+
+  const sendTest = () => run(async () => {
+    setMessage({ text: 'Sending test email…', isError: false });
+    try {
+      const { config, message: text } = await api<TestEmailSentOut>(`${PATH}/test`, { method: 'POST', body: JSON.stringify({ to_email: testRecipient.trim() }) });
+      if (config) loaded.change(() => config);
+      setMessage({ text, isError: false });
+      showToast(text, 'ok');
+    } catch (err) {
+      setMessage({ text: (err as Error).message, isError: true });
+    }
+  });
+
+  const remove = () => run(async () => {
+    const updated = await api<EmailConfigOut>(PATH, { method: 'DELETE' });
+    setWanted(true);
+    loaded.change(() => updated);
+    form.startOver();
+    setTestRecipient('');
+    setMessage({ text: 'Email configuration removed.', isError: false });
+    showToast('Email configuration removed', 'ok');
+  });
+
   return (
-    <div className="card">
-      <div className="between gap-below">
-        <div>
-          <h2 className="flush">Outgoing Email Server (SMTP)</h2>
-          <p className="muted subtitle">
-            Configure the municipal or organization SMTP server used to send notifications (e.g., Amazon SES, Microsoft 365, Google Workspace, SendGrid, or Gmail with an{' '}
-            <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noreferrer">App Password<span className="sr-only"> (opens in new tab)</span></a>).
-            Configure who receives each notification type inside each module&apos;s Preferences page.
-          </p>
+    <>
+      <SectionLoadError message={loaded.error} onRetry={loaded.reload} />
+      <div className="card">
+        <div className="between gap-below">
+          <div>
+            <h2 className="flush">Outgoing Email Server (SMTP)</h2>
+            <p className="muted subtitle">
+              Configure the municipal or organization SMTP server used to send notifications (e.g., Amazon SES, Microsoft 365, Google Workspace, SendGrid, or Gmail with an{' '}
+              <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noreferrer">App Password<span className="sr-only"> (opens in new tab)</span></a>).
+              Configure who receives each notification type inside each module&apos;s Preferences page.
+            </p>
+          </div>
+          {cfg && <EmailState cfg={cfg} />}
         </div>
-        {emailCfg && (
-          <Tag tone={emailCfg.configured ? 'ok' : 'danger'}>
-            {emailCfg.configured ? 'Enabled' : (emailCfg.has_password && !emailCfg.enabled ? 'Configured (Disabled)' : 'Not Configured')}
-          </Tag>
-        )}
+
+        {!isManagedLocked && cfg?.has_password && <EmailSummary emailCfg={cfg} />}
+
+        <Form of={form} className="single-column column-narrow" fields={{ username: 'em-user' }}>
+          {!isManagedLocked && (
+            <>
+              <EmailServerFields form={form} cfg={cfg} />
+              <div className="field">
+                <label htmlFor="em-test-to">Test Email Recipient</label>
+                <input
+                  id="em-test-to"
+                  type="email"
+                  maxLength={EMAIL_LENGTH}
+                  autoComplete="email"
+                  placeholder="Enter email address to send a test message"
+                  value={testRecipient}
+                  onChange={(e) => setTestRecipient(e.target.value)}
+                />
+              </div>
+              <div className="actions">
+                <BusyButton type="submit" className="btn primary" busy={busy || !cfg}>{busy ? 'Saving…' : 'Save Email Settings'}</BusyButton>
+                <BusyButton className="btn" busy={busy || !cfg?.has_password || !testRecipient.trim()} onClick={sendTest}>Send Test Email</BusyButton>
+                {cfg?.has_password && <BusyButton className="btn danger" busy={busy} onClick={remove}>Remove Email Config</BusyButton>}
+              </div>
+            </>
+          )}
+
+          {message.text && (
+            <div className={message.isError ? 'error-msg' : 'ok-msg'} role={message.isError ? 'alert' : 'status'}>
+              {message.text}
+            </div>
+          )}
+        </Form>
       </div>
-
-      {!isManagedLocked && emailCfg?.has_password && <EmailSummary emailCfg={emailCfg} />}
-
-      <form
-        data-no-unsaved
-        onSubmit={saveEmail}
-        className="single-column column-narrow"
-      >
-        <FormError error={emailSaveError} fields={{ smtp_host: 'em-host', smtp_port: 'em-port', sender_email: 'em-sender', smtp_username: 'em-user', username: 'em-user' }} />
-        {!isManagedLocked && <EmailServerFields email={email} />}
-
-        {!isManagedLocked && (
-          <div className="field">
-            <label htmlFor="em-test-to">Test Email Recipient</label>
-            <input
-              id="em-test-to"
-              type="email"
-              maxLength={EMAIL_LENGTH}
-              autoComplete="email"
-              placeholder="Enter email address to send a test message"
-              value={testRecipient}
-              onChange={(e) => setTestRecipient(e.target.value)}
-            />
-          </div>
-        )}
-
-        <EmailActions email={email} isManagedLocked={isManagedLocked} />
-
-        {emailMsg.text && (
-          <div className={emailMsg.isError ? 'error-msg' : 'ok-msg'} role={emailMsg.isError ? 'alert' : 'status'}>
-            {emailMsg.text}
-          </div>
-        )}
-      </form>
-    </div>
+    </>
   );
 }
+
+export type EmailForm = AppForm<ReturnType<typeof formOf>>;

@@ -30,11 +30,7 @@ export const EMPTY_INTAKE = {
   conduct_description: '',
 };
 
-export type IntakeForm = typeof EMPTY_INTAKE;
-export type NovDraft = ReturnType<typeof emptyNov>;
-export type ReinspectionDraft = ReturnType<typeof emptyReinspection>;
 export type CaseEditForm = ReturnType<typeof caseToForm>;
-export type WorkOrderForm = ReturnType<typeof workOrderToForm>;
 
 export const emptyNov = (me?: UserPayload | null) => ({
   // A person's name is printed on the notice, never a sign-in name. The server adds the title on their account.
@@ -87,6 +83,3 @@ export const workOrderToForm = (wo: Partial<WorkOrder>) => {
     completion_notes: wo.completion_notes || '',
   };
 };
-
-/** What the edit dialog opens with. */
-export const orderToEdit = (wo: WorkOrder) => ({ id: wo.id, work_order_number: wo.work_order_number, ...workOrderToForm(wo) });

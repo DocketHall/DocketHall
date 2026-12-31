@@ -19,17 +19,24 @@
 import React from 'react';
 import Tag from '../../../core/Tag.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
-import type { UrlImport } from './useUrlImport.js';
+import type { DiscoveredUrl } from '../types.js';
+import type { UrlDiscovery } from './useUrlDiscovery.js';
 import { counted } from '../../../core/words.js';
-import { SEARCH_LENGTH } from '../../../core/searchWords.js';
+import { SEARCH_LENGTH, hasEveryWord } from '../../../core/searchWords.js';
 
-function DiscoveredToolbar({ urls, importBusy }: { urls: UrlImport; importBusy: boolean }) {
-  const { discoveredUrls, discoverPageTitle, urlFilter, setUrlFilter, selectedUrls, setSelectedUrls, runBatchedUrlImport } = urls;
+interface DiscoveredUrlsProps {
+  urls: UrlDiscovery;
+  importBusy: boolean;
+  onImport: (items: DiscoveredUrl[], commit: boolean) => void;
+}
+
+function DiscoveredToolbar({ urls: { found, filter, setFilter, selected, setSelected }, importBusy, onImport }: DiscoveredUrlsProps) {
+  const chosen = found.items.filter((it) => selected.has(it.url));
   return (
     <div className="between wraps-row">
       <div>
-        <strong>{counted(discoveredUrls.length, 'PDF Link')} Discovered</strong>
-        {discoverPageTitle && <span className="muted small-text gap-left">({discoverPageTitle})</span>}
+        <strong>{counted(found.items.length, 'PDF Link')} Discovered</strong>
+        {found.pageTitle && <span className="muted small-text gap-left">({found.pageTitle})</span>}
       </div>
       <div className="actions">
         <input
@@ -38,28 +45,28 @@ function DiscoveredToolbar({ urls, importBusy }: { urls: UrlImport; importBusy: 
           aria-label="Filter discovered URLs"
           placeholder="Filter PDFs…"
           className="input-sm"
-          value={urlFilter}
-          onChange={(e) => setUrlFilter(e.target.value)}
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
         />
-        <button type="button" className="btn sm" onClick={() => setSelectedUrls(new Set(discoveredUrls.map((i) => i.url)))}>
+        <button type="button" className="btn sm" onClick={() => setSelected(new Set(found.items.map((i) => i.url)))}>
           Select All
         </button>
-        <button type="button" className="btn sm" onClick={() => setSelectedUrls(new Set())}>
+        <button type="button" className="btn sm" onClick={() => setSelected(new Set())}>
           None
         </button>
-        <BusyButton type="button" className="btn sm" busy={importBusy || !selectedUrls.size} onClick={() => runBatchedUrlImport(false)}>
-          Analyze Selected ({selectedUrls.size})
+        <BusyButton type="button" className="btn sm" busy={importBusy || !selected.size} onClick={() => onImport(chosen, false)}>
+          Analyze Selected ({selected.size})
         </BusyButton>
-        <BusyButton type="button" className="btn sm primary" busy={importBusy || !selectedUrls.size} onClick={() => runBatchedUrlImport(true)}>
-          Import &amp; Codify Selected ({selectedUrls.size})
+        <BusyButton type="button" className="btn sm primary" busy={importBusy || !selected.size} onClick={() => onImport(chosen, true)}>
+          Import &amp; Codify Selected ({selected.size})
         </BusyButton>
       </div>
     </div>
   );
 }
 
-function DiscoveredTable({ urls }: { urls: UrlImport }) {
-  const { filteredUrls, selectedUrls, setSelectedUrls } = urls;
+function DiscoveredTable({ found, filter, selected, setSelected }: Pick<UrlDiscovery, 'found' | 'filter' | 'selected' | 'setSelected'>) {
+  const shown = found.items.filter((it) => hasEveryWord(filter, it.section_number, it.title, it.link_text, it.filename, it.url));
   return (
     <div role="region" tabIndex={0} aria-label="City Code import preview" className="scroll-y scroll-x panel">
       <table aria-label="City Code import preview">
@@ -67,15 +74,15 @@ function DiscoveredTable({ urls }: { urls: UrlImport }) {
           <tr><th scope="col" className="input-xs"><span className="sr-only">Select</span></th><th scope="col">Ch.</th><th scope="col">Sec.</th><th scope="col">Title / Link Label</th><th scope="col">Filename</th></tr>
         </thead>
         <tbody>
-          {filteredUrls.map((it) => (
+          {shown.map((it) => (
             <tr key={it.url}>
               <td>
                 <input aria-label="Select city code import option"
                   type="checkbox"
                   className="fit-width"
-                  checked={selectedUrls.has(it.url)}
+                  checked={selected.has(it.url)}
                   onChange={() => {
-                    setSelectedUrls((prev) => {
+                    setSelected((prev) => {
                       const next = new Set(prev);
                       if (next.has(it.url)) next.delete(it.url);
                       else next.add(it.url);
@@ -96,12 +103,13 @@ function DiscoveredTable({ urls }: { urls: UrlImport }) {
   );
 }
 
-export default function DiscoveredUrls({ urls, importBusy }: { urls: UrlImport; importBusy: boolean }) {
-  if (!urls.discoveredUrls.length) return null;
+export default function DiscoveredUrls({ urls, importBusy, onImport }: DiscoveredUrlsProps) {
+  const { found, filter, selected, setSelected } = urls;
+  if (!found.items.length) return null;
   return (
     <div className="surface box-pad gap-below">
-      <DiscoveredToolbar urls={urls} importBusy={importBusy} />
-      <DiscoveredTable urls={urls} />
+      <DiscoveredToolbar urls={urls} importBusy={importBusy} onImport={onImport} />
+      <DiscoveredTable found={found} filter={filter} selected={selected} setSelected={setSelected} />
     </div>
   );
 }

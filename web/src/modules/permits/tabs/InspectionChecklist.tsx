@@ -18,9 +18,10 @@
 import RequiredMark from '../../../core/RequiredMark.jsx';
 import RowTextBox from '../../../core/RowTextBox.jsx';
 import StatusBadge from '../../../core/StatusBadge.jsx';
-import { useSubmit } from '../../../core/useSubmit.js';
+import Form from '../../../core/Form.jsx';
+import type { AppForm } from '../../../core/form.js';
 import BusyButton from '../../../core/BusyButton.jsx';
-import React from 'react';
+import { useState } from 'react';
 import { api, formatSize } from '../../../core/api.js';
 import { useToast } from '../../../core/toast.jsx';
 import type { ChecklistEntry, Inspection, InspectionChanges, PermitDetail, PermitDocument } from '../detailTypes.js';
@@ -28,21 +29,17 @@ import { FileButton } from '../../../core/FileInput.jsx';
 import WordOptions from '../../../core/WordOptions.jsx';
 import type { PermitDetailOut } from '../../../core/apiTypes/index.js';
 
+/** A checklist item being added. */
+export interface NewItem { item: string }
+
 /** The row under an inspection with its field checklist and attached photos. */
-export default function InspectionChecklist({
-  permit, ins, cl, docs, isManager, patchInspection, newCheckItem, setNewCheckItem, busy, setBusy, onUpdated,
-}: {
+export default function InspectionChecklist({ permit, ins, cl, docs, isManager, patchInspection, newItem, onUpdated }: {
   permit: PermitDetail; ins: Inspection; cl: ChecklistEntry[]; docs: PermitDocument[]; isManager?: boolean;
   patchInspection: (ins: Inspection, body: InspectionChanges, opened?: Partial<Inspection>) => Promise<void>;
-  newCheckItem: string; setNewCheckItem: (item: string) => void; busy: boolean; setBusy: (busy: boolean) => void; onUpdated: (permit: PermitDetail) => void;
+  newItem: AppForm<NewItem>; onUpdated: (permit: PermitDetail) => void;
 }) {
   const showToast = useToast();
-  const [adding, addItem] = useSubmit(async () => {
-    await patchInspection(ins, {
-      checklist: [...cl, { item: newCheckItem.trim(), status: 'pending', note: '' }],
-    }, { checklist: cl });
-    setNewCheckItem('');
-  });
+  const [busy, setBusy] = useState(false);
 
   return (
     <tr>
@@ -88,22 +85,18 @@ export default function InspectionChecklist({
           </div>
         )}
         {isManager && (
-          <form
-            className="row"
-            onSubmit={addItem}
-          >
+          <Form of={newItem} className="row">
             <label className="labelled-field">
               <span>Add custom checklist item<RequiredMark /></span>
               <input
                 placeholder="Add custom checklist item…"
                 required
                 pattern=".*\S.*"
-                value={newCheckItem}
-                onChange={(e) => setNewCheckItem(e.target.value)}
+                {...newItem.register('item')}
               />
             </label>
-            <BusyButton type="submit" className="btn sm" busy={adding} aria-label={`Add Item to ${ins.inspection_type || 'inspection'} checklist`}>+ Add Item</BusyButton>
-          </form>
+            <BusyButton type="submit" className="btn sm" busy={newItem.busy} aria-label={`Add Item to ${ins.inspection_type || 'inspection'} checklist`}>+ Add Item</BusyButton>
+          </Form>
         )}
         <div className="divided stack-md">
           <div className="between">

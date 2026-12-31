@@ -16,119 +16,78 @@
  */
 
 import { useEffect, useEffectEvent, useState } from 'react';
+import { useAppForm } from '../../../core/form.js';
 import { publicFetch } from '../../../core/publicFetch.js';
-import { announce } from '../../../core/announce.js';
 import { validationError } from '../../../core/http.js';
-import { accountContact, useLateContact, fillBlanks } from '../../../core/contactPrefill.js';
+import { accountContact, useLateContact } from '../../../core/contactPrefill.js';
 import { useStatusLookup } from '../../../core/useStatusLookup.js';
 import { coordinateErrors } from './coordinates.js';
-import type { FormEvent } from 'react';
+import { positionOf } from './pinLocation.js';
 import type { UserPayload } from '../../../core/types.js';
 import type { Thrown } from '../types.js';
 import type { WorkOrderOut, WorkOrderStatusOut } from '../../../core/apiTypes/index.js';
 
+const BLANK = {
+  category: 'Pothole / Street', location: '', description: '', latitude: '', longitude: '', photo: [] as ArrayLike<File>,
+};
+
+/** Who asks. It stays in the form for the next request. */
+const reporterOf = (me: UserPayload | null | undefined) => {
+  const { name, email } = accountContact(me);
+  return { reporter_name: name, reporter_email: email };
+};
+
+/** The request is in by now, so a photo that is refused must not look as if nothing was sent. Gives back why it was refused. */
+async function sendPhoto(number: string, photo: File) {
+  const body = new FormData();
+  body.append('work_order_number', number);
+  body.append('file', photo);
+  try {
+    await publicFetch('/api/complaints/work-orders/public/photo', { body, fallback: 'The photo was not accepted.' });
+    return '';
+  } catch (err) {
+    return (err as Thrown).message || '';
+  }
+}
+
 /**
- * A 311 service request and the status lookup. Kept by the tab, so switching views keeps what was typed.
- * @param linkedNumber The request that an emailed link names, whose status is looked up at once
+ * A 311 service request. Kept by the tab, so switching views keeps what was typed.
+ * @param within The address of the tab
+ * @param onSent Called with the number of the request
  */
-export function useServiceRequest(me?: UserPayload | null, linkedNumber = '') {
-  const initialContact = accountContact(me);
-  const [woForm, setWoForm] = useState({
-    category: 'Pothole / Street',
-    location: '',
-    description: '',
-    reporter_name: initialContact.name,
-    reporter_email: initialContact.email,
-    latitude: '',
-    longitude: '',
-  });
-  const [woDone, setWoDone] = useState<(WorkOrderOut & { photoError?: string }) | null>(null);
-  const [photo, setPhoto] = useState<File | null>(null);
-  // A new key empties the file box.
-  const [photoBox, setPhotoBox] = useState(0);
-  const lookup = useStatusLookup<WorkOrderStatusOut>('/api/complaints/work-orders/public-lookup', 'work_order_number');
-  const [woSubmitting, setWoSubmitting] = useState(false);
-  const [woErr, setWoErr] = useState<unknown>(null);
+export function useServiceRequest(me: UserPayload | null | undefined, within: string, onSent: (number: string) => void) {
+  const [blank] = useState(() => ({ ...BLANK, ...reporterOf(me) }));
+  const [sent, setSent] = useState<(WorkOrderOut & { photoError: string }) | null>(null);
 
-  useLateContact(me, ({ name, email }) => setWoForm((typed) => fillBlanks(typed, { reporter_name: name, reporter_email: email })), accountContact);
-
-  async function submitRequest(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (woSubmitting) return;
-    setWoErr(null);
-    setWoDone(null);
-    const wrong = coordinateErrors(woForm.latitude, woForm.longitude);
-    if (wrong.length) {
-      setWoErr(validationError(wrong));
-      return;
-    }
-    setWoSubmitting(true);
-    const payload = {
-      ...woForm,
-      latitude: woForm.latitude.trim() !== '' ? Number(woForm.latitude) : null,
-      longitude: woForm.longitude.trim() !== '' ? Number(woForm.longitude) : null,
-    };
-    try {
-      const done = await publicFetch<WorkOrderOut>('/api/complaints/work-orders/public', {
-        body: payload,
+  const form = useAppForm({
+    values: blank,
+    blankAfter: ({ reporter_name, reporter_email }) => ({ ...BLANK, reporter_name, reporter_email }),
+    within,
+    send: async ({ photo: { 0: photo }, ...values }) => {
+      setSent(null);
+      const wrong = coordinateErrors(values.latitude, values.longitude);
+      if (wrong.length) throw validationError(wrong);
+      const order = await publicFetch<WorkOrderOut>('/api/complaints/work-orders/public', {
+        body: { ...values, ...positionOf(values) },
         fallback: 'Unable to submit 311 service request.',
       });
-      // The request is in by now, so a photo that is refused must not look as if nothing was sent.
-      let photoError = '';
-      if (photo) {
-        const sent = new FormData();
-        sent.append('work_order_number', done.work_order_number);
-        sent.append('file', photo);
-        try {
-          await publicFetch('/api/complaints/work-orders/public/photo', { body: sent, fallback: 'The photo was not accepted.' });
-        } catch (err) {
-          photoError = (err as Thrown).message;
-        }
-        setPhoto(null);
-        setPhotoBox((n) => n + 1);
-      }
-      setWoDone({ ...done, photoError });
-      // The number is ready to check.
-      lookup.setNumber(done.work_order_number || '');
-      lookup.setFound(null);
-      setWoForm((f) => ({ ...f, category: 'Pothole / Street', location: '', description: '', latitude: '', longitude: '' }));
-    } catch (err) {
-      setWoErr(err);
-    } finally {
-      setWoSubmitting(false);
-    }
-  }
+      return { ...order, photoError: photo ? await sendPhoto(order.work_order_number, photo) : '' };
+    },
+    done: (order) => {
+      setSent(order);
+      onSent(order.work_order_number || '');
+    },
+  });
+  useLateContact(me, () => form.prefill(reporterOf(me)), accountContact);
+  return { form, sent };
+}
 
-  function pinLocation() {
-    if (!navigator.geolocation) {
-      setWoErr('Geolocation is not supported by your browser.');
-      return;
-    }
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setWoForm((f) => ({
-          ...f,
-          latitude: pos.coords.latitude.toFixed(6),
-          longitude: pos.coords.longitude.toFixed(6),
-        }));
-        announce('Your location was added to the form.');
-      },
-      (err) => {
-        setWoErr(err?.message || 'Unable to access your GPS location.');
-      },
-    );
-  }
+export type ServiceRequestAppForm = ReturnType<typeof useServiceRequest>['form'];
 
-  function chooseLocation({ lat, lon }: { lat: number; lon: number }) {
-    setWoForm((f) => ({ ...f, latitude: lat.toFixed(6), longitude: lon.toFixed(6) }));
-    announce('The map location was added to the form.');
-  }
-
+/** Where a request stands. The one that an emailed link names is looked up at once. */
+export function useRequestLookup(linkedNumber: string) {
+  const lookup = useStatusLookup<WorkOrderStatusOut>('/api/complaints/work-orders/public-lookup', 'work_order_number');
   const openLinked = useEffectEvent((number: string) => { void lookup.lookUp(number); });
   useEffect(() => { if (linkedNumber) openLinked(linkedNumber); }, [linkedNumber]);
-
-  return {
-    woForm, setWoForm, woDone, woErr, woSubmitting, submitRequest, pinLocation, chooseLocation, setPhoto, photoBox,
-    lookup, linkedNumber,
-  };
+  return lookup;
 }

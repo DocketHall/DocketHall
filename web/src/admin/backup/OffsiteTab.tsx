@@ -15,70 +15,89 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React from 'react';
+import React, { useState } from 'react';
+import { useWatch } from 'react-hook-form';
 import ArchivePasswordFields from './ArchivePasswordFields.jsx';
-import { formatDate } from '../../core/api.js';
+import { api, formatDate } from '../../core/api.js';
 import BusyButton from '../../core/BusyButton.jsx';
-import FormError from '../../core/FormError.jsx';
+import Form from '../../core/Form.jsx';
+import { refresh } from '../../core/loaded.js';
+import { useToast } from '../../core/toast.jsx';
 import S3Fields from './S3Fields.jsx';
 import ScheduleFields from './ScheduleFields.jsx';
 import SnapshotsTable from './SnapshotsTable.jsx';
-import { OFFSITE_FIELDS } from './policy.js';
-import type { FormErrors } from './types.js';
-import type { BackupJobs } from './useBackupJobs.js';
-import type { BackupSettings } from './useBackupPolicy.js';
+import { useBackupPolicy } from './useBackupPolicy.js';
+import { useOffsiteForm } from './useOffsiteForm.js';
+import type { OffsiteRunOut } from '../../core/apiTypes/index.js';
 
-interface OffsiteTabProps {
-  settings: BackupSettings;
-  jobs: BackupJobs;
-  formErrors: FormErrors;
+/** `onRunError` is told why a backup failed, and '' when one starts. */
+export default function OffsiteTab({ onRunError }: { onRunError: (message: string) => void }) {
+  const { policy, snapshots, loaded, putSaved } = useBackupPolicy();
+  const form = useOffsiteForm(policy, putSaved);
+  const target = useWatch({ control: form.control, name: 'target_type' });
+  return (
+    <div className="card">
+      <div className="between wraps-head">
+        <div>
+          <h2 className="flush">Automated Scheduled Backups (S3 / Offsite Storage)</h2>
+          <p className="muted subtitle">
+            Schedule automatic snapshots to Local SeaweedFS or an external S3-compatible bucket.
+          </p>
+        </div>
+        <RunBackupButton onRunError={onRunError} />
+      </div>
+      <Form of={form} className="stack">
+        <label className="check-option strong">
+          <input type="checkbox" {...form.register('enabled')} />
+          Enable Scheduled Offsite Backups
+        </label>
+        <ScheduleFields form={form} />
+
+        {target === 's3_compatible' && <S3Fields form={form} hasSecret={policy.has_s3_secret} />}
+
+        <ArchivePasswordFields form={form} saved={Boolean(policy.has_archive_password)} />
+
+        <div className="actions">
+          <BusyButton type="submit" className="btn sm primary" busy={form.busy || !loaded}>
+            {form.busy ? 'Saving…' : 'Save Offsite Policy'}
+          </BusyButton>
+          {policy.last_offsite_backup_at && (
+            <span className="muted small-text">
+              Last snapshot: {formatDate(policy.last_offsite_backup_at)}
+            </span>
+          )}
+        </div>
+      </Form>
+
+      <SnapshotsTable snapshots={snapshots} />
+    </div>
+  );
 }
 
-export default function OffsiteTab({ settings, jobs, formErrors }: OffsiteTabProps) {
-  const { policy, setPolicy, loaded, snapshots, savingPolicy, savePolicy } = settings;
-  const { runningOffsite, runOffsiteNow, downloadingKey, downloadSnapshot } = jobs;
+function RunBackupButton({ onRunError }: { onRunError: (message: string) => void }) {
+  const showToast = useToast();
+  const [running, setRunning] = useState(false);
+
+  async function run() {
+    setRunning(true);
+    onRunError('');
+    try {
+      const res = await api<OffsiteRunOut>('/api/backup/run-offsite', { method: 'POST' });
+      showToast(`Uploaded offsite snapshot (${res.object_key})`, 'ok');
+      await refresh('/api/backup');
+    } catch (err) {
+      const msg = (err as Error).message || 'Offsite backup failed';
+      onRunError(msg);
+      showToast(msg, 'error');
+      await refresh('/api/backup');
+    } finally {
+      setRunning(false);
+    }
+  }
+
   return (
-  <div className="card">
-    <div className="between wraps-head">
-      <div>
-        <h2 className="flush">Automated Scheduled Backups (S3 / Offsite Storage)</h2>
-        <p className="muted subtitle">
-          Schedule automatic snapshots to Local SeaweedFS or an external S3-compatible bucket.
-        </p>
-      </div>
-      <BusyButton type="button" className="btn sm primary" onClick={runOffsiteNow} busy={runningOffsite}>
-        {runningOffsite ? 'Uploading…' : 'Run Offsite Backup Now'}
-      </BusyButton>
-    </div>
-    <form data-no-unsaved onSubmit={(e) => savePolicy(e, OFFSITE_FIELDS)} className="stack">
-      <FormError error={formErrors.offsite} fields={{ schedule_frequency: 'bk-sched-freq', target_type: 'bk-target-type', s3_prefix: 'bk-s3-prefix', retain_backups_count: 'bk-retain-cnt', s3_endpoint: 'bk-s3-endpoint', s3_bucket: 'bk-s3-bucket', s3_access_key: 'bk-s3-ak', s3_secret_key: 'bk-s3-sk', archive_password: 'bk-archive-pw', archive_password_confirm: 'bk-archive-pw-confirm' }} />
-      <label className="check-option strong">
-        <input
-          type="checkbox"
-          checked={!!policy.enabled}
-          onChange={(e) => setPolicy({ enabled: e.target.checked })}
-        />
-        Enable Scheduled Offsite Backups
-      </label>
-        <ScheduleFields policy={policy} setPolicy={setPolicy} />
-
-        {policy.target_type === 's3_compatible' && <S3Fields policy={policy} setPolicy={setPolicy} />}
-
-        <ArchivePasswordFields policy={policy} setPolicy={setPolicy} />
-
-      <div className="actions">
-        <BusyButton type="submit" className="btn sm primary" busy={savingPolicy || !loaded}>
-          {savingPolicy ? 'Saving…' : 'Save Offsite Policy'}
-        </BusyButton>
-        {policy.last_offsite_backup_at && (
-          <span className="muted small-text">
-            Last snapshot: {formatDate(policy.last_offsite_backup_at)}
-          </span>
-        )}
-      </div>
-    </form>
-
-      <SnapshotsTable snapshots={snapshots} downloadingKey={downloadingKey} downloadSnapshot={downloadSnapshot} />
-  </div>
+    <BusyButton type="button" className="btn sm primary" onClick={run} busy={running}>
+      {running ? 'Uploading…' : 'Run Offsite Backup Now'}
+    </BusyButton>
   );
 }

@@ -18,20 +18,17 @@
 
 import React from 'react';
 import { TRIAGE_LABELS } from './constants.js';
+import type { AuditFilterValues } from './useAudit.js';
 
 interface AuditFiltersProps {
-  moduleFilter: string;
-  setModuleFilter: (value: string) => void;
-  statusFilter: string;
-  setStatusFilter: (value: string) => void;
-  triageFilter: string;
-  setTriageFilter: (value: string) => void;
+  filters: AuditFilterValues;
+  setFilter: (name: keyof AuditFilterValues, value: string) => void;
 }
 
-export default function AuditFilters({ moduleFilter, setModuleFilter, statusFilter, setStatusFilter, triageFilter, setTriageFilter }: AuditFiltersProps) {
+export default function AuditFilters({ filters, setFilter }: AuditFiltersProps) {
   return (
     <div className="cluster gap-below">
-      <select value={moduleFilter} onChange={(e) => setModuleFilter(e.target.value)} aria-label="Filter by module" className="fit-width">
+      <select value={filters.module} onChange={(e) => setFilter('module', e.target.value)} aria-label="Filter by module" className="fit-width">
         <option value="all">All modules</option>
         <option value="Agendas">Agendas</option>
         <option value="City Notices">City Notices</option>
@@ -41,13 +38,13 @@ export default function AuditFilters({ moduleFilter, setModuleFilter, statusFilt
         <option value="Complaints">Complaints</option>
         <option value="Records Requests">Records Requests</option>
       </select>
-      <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label="Filter by compliance status" className="fit-width">
+      <select value={filters.status} onChange={(e) => setFilter('status', e.target.value)} aria-label="Filter by compliance status" className="fit-width">
         <option value="all">All statuses</option>
         <option value="non_compliant">Non-Compliant only</option>
         <option value="needs_attention">Needs Attention only</option>
         <option value="needs_review">Needs human review only</option>
       </select>
-      <select value={triageFilter} onChange={(e) => setTriageFilter(e.target.value)} aria-label="Filter by triage status" className="fit-width">
+      <select value={filters.triage} onChange={(e) => setFilter('triage', e.target.value)} aria-label="Filter by triage status" className="fit-width">
         <option value="all">All triage states</option>
         {Object.entries(TRIAGE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         <option value="companion_approved">Web version published</option>

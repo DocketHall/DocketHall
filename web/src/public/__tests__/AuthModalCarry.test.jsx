@@ -115,3 +115,36 @@ it('says how long the password must be for the account that the link is for', as
   expect(await screen.findByLabelText(/^New Password \(at least 12 characters\)/)).toHaveAttribute('minlength', '12');
   expect(screen.getByLabelText(/^Confirm New Password/)).toHaveAttribute('minlength', '12');
 });
+
+it('signs in with the new password once it is saved, under the name the link was for', async () => {
+  const replies = { '/api/password-reset/check': { problem: '' }, '/api/password-reset/confirm': { username: 'pat' } };
+  globalThis.fetch.mockImplementation(async (path) => ({ ok: true, status: 200, json: async () => replies[path] ?? {} }));
+  render(<AuthModal initialResetToken="abc" nextUrl="/app" reason="" onClose={() => {}} />);
+  const fill = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  await screen.findByLabelText(/^New Password/);
+  fill(/^New Password/, 'A-long-password-1');
+  fill(/^Confirm New Password/, 'A-long-password-2');
+  click('Save New Password');
+  expect(await screen.findByText(/Passwords do not match/)).toBeInTheDocument();
+  expect(screen.getByLabelText(/^New Password/)).toHaveValue('A-long-password-1');
+  fill(/^Confirm New Password/, 'A-long-password-1');
+  click('Save New Password');
+  expect(await screen.findByText(/You can now sign in with your new password/)).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByLabelText(/^Email or Username/)).toHaveValue('pat'));
+  expect(screen.getByLabelText(/^Password/)).toHaveValue('');
+  const [, sent] = globalThis.fetch.mock.calls.find(([path]) => path === '/api/password-reset/confirm');
+  expect(JSON.parse(sent.body)).toEqual({ token: 'abc', new_password: 'A-long-password-1' });
+});
+
+it('asks for the authenticator code when the account has one, and keeps what was typed', async () => {
+  globalThis.fetch.mockImplementation(async (path) => (path === '/api/login'
+    ? new Response(JSON.stringify({ detail: 'Code, please' }), { status: 401, headers: { 'X-TOTP-Required': 'true' } })
+    : { ok: true, status: 200, json: async () => ({}) }));
+  render(<AuthModal nextUrl="/app" reason="" onClose={() => {}} />);
+  fireEvent.change(screen.getByLabelText(/^Email or Username/), { target: { value: 'pat' } });
+  fireEvent.change(screen.getByLabelText(/^Password/), { target: { value: 'secret' } });
+  click('Sign In');
+  await waitFor(() => expect(screen.getByLabelText(/^Authenticator Code/)).toHaveFocus());
+  expect(screen.getByLabelText(/^Password/)).toHaveValue('secret');
+  expect(screen.queryByRole('alert')).toBeNull();
+});

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiCalls, sentBodies, serveApi } from '../../../test/api.js';
+import { permitLine } from '../../../test/permitLine.js';
 import { ConfirmDialogHost } from '../../../core/ConfirmDialog.jsx';
 import { PERMIT_PREFILL_STORAGE_KEY } from '../../../core/api.js';
 import { refresh } from '../../../core/loaded.js';
@@ -50,10 +51,10 @@ beforeEach(() => {
 describe('online payment', () => {
   it('is shown on the applicant pay button and refreshed after an online payment', async () => {
     const paid = { ...permit, fee_summary: { fees_assessed_cents: 12000, balance_due_cents: 0 } };
-    serve({ 'GET /api/payments/config': { enabled: true }, 'GET /api/permits/mine': [permit] });
+    serve({ 'GET /api/payments/config': { enabled: true }, 'GET /api/permits/mine': [permitLine(permit)], 'GET /api/permits/42': permit });
     render(<MyPermitsPage onNavigate={vi.fn()} />, { at: '/app/my-permits/42' });
     expect(await screen.findByRole('button', { name: 'Pay Fee Online ($40.00)' })).toBeInTheDocument();
-    serve({ 'GET /api/payments/config': { enabled: true }, 'GET /api/permits/mine': [paid] });
+    serve({ 'GET /api/payments/config': { enabled: true }, 'GET /api/permits/mine': [permitLine(paid)], 'GET /api/permits/42': paid });
     await act(async () => { await refresh(); }); // the app shell does this once the payment is confirmed
     await waitFor(() => expect(screen.queryByRole('button', { name: /^Pay Fee Online/ })).toBeNull());
     expect(screen.getByRole('heading', { name: /PRM-2026-0042/ })).toBeInTheDocument();
@@ -338,6 +339,20 @@ describe('staff actions', () => {
       expect(screen.getByLabelText(/^Optional Message/)).toHaveValue('Check the driveway');
       expect(screen.getByRole('checkbox', { name: 'City Engineer (pat)' })).toBeChecked();
     });
+  });
+
+  it('keeps a review request that is closed, and drops it on Cancel', async () => {
+    await show(permit);
+    const message = () => screen.getByLabelText(/^Optional Message/);
+    click('Request Review');
+    type(/^Optional Message/, 'Look');
+    click('Close');
+    expect(screen.queryByLabelText(/^Optional Message/)).toBeNull();
+    click('Request Review');
+    expect(message()).toHaveValue('Look');
+    click('Cancel');
+    click('Request Review');
+    expect(message()).toHaveValue('');
   });
 
   describe('a decision that something holds back', () => {
@@ -804,6 +819,17 @@ describe('across the workspace', () => {
     click('More permit actions');
     expect(screen.getByRole('menuitem', { name: '+ Create Follow-Up Permit' })).toBeInTheDocument();
     expect(screen.queryByRole('menuitem', { name: 'Certificate of Occupancy PDF' })).toBeNull();
+  });
+
+  it('says nothing about a missing inspection while permit inspections are off', async () => {
+    const built = { ...permit, status: 'issued', permit_kind: 'construction', inspections: [] };
+    await show(built);
+    fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'closed' } });
+    expect(screen.getByText(/No inspection was ever recorded/)).toBeInTheDocument();
+    cleanup();
+    await show(built, { inspectionsEnabled: false });
+    fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'closed' } });
+    expect(screen.queryByText(/No inspection was ever recorded/)).toBeNull();
   });
 
   it('keeps unsaved edits and the review request while another tab is open', async () => {

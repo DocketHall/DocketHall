@@ -15,10 +15,11 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useState } from 'react';
+import React from 'react';
 import Field from '../Field.jsx';
+import Form from '../Form.jsx';
+import { useAppForm } from '../form.js';
 import BusyButton from '../BusyButton.jsx';
-import type { FormEvent } from 'react';
 import type { ApplyEdit } from '../componentTypes.js';
 import ModalDialog from '../ModalDialog.jsx';
 import CloseDialogButton from '../CloseDialogButton.jsx';
@@ -32,33 +33,23 @@ interface LinkDialogProps {
 }
 
 export default function LinkDialog({ fieldId, initialText, applyEdit, onClose }: LinkDialogProps) {
-  const [linkUrl, setLinkUrl] = useState('https://');
-  const [linkText, setLinkText] = useState(initialText);
-  const [linkErr, setLinkErr] = useState('');
-
-  const handleInsertLinkSubmit = (e: FormEvent) => {
-    e.preventDefault();
-    const cleanUrl = linkUrl.trim();
-    if (!cleanUrl || cleanUrl === 'https://') {
-      setLinkErr('Please enter a valid link URL.');
-      return;
-    }
-    const labelText = linkText.trim();
-    if (!labelText) {
-      setLinkErr('Enter link text that says where the link goes.');
-      return;
-    }
-    onClose();
-    applyEdit((src, start, end) => {
-      const snippet = `[${labelText}](${cleanUrl})`;
-      const next = `${src.slice(0, start)}${snippet}${src.slice(end)}`;
-      return {
-        text: next,
+  const form = useAppForm({
+    values: { url: 'https://', text: initialText },
+    send: async ({ url, text }) => {
+      const link = { url: url.trim(), text: text.trim() };
+      if (!link.url || link.url === 'https://') throw new Error('Please enter a valid link URL.');
+      if (!link.text) throw new Error('Enter link text that says where the link goes.');
+      return link;
+    },
+    done: (link) => {
+      onClose();
+      applyEdit((src, start, end) => ({
+        text: `${src.slice(0, start)}[${link.text}](${link.url})${src.slice(end)}`,
         selStart: start + 1,
-        selEnd: start + 1 + labelText.length,
-      };
-    });
-  };
+        selEnd: start + 1 + link.text.length,
+      }));
+    },
+  });
 
   return (
     <ModalDialog className="modal-backdrop" ariaLabel="Insert Link" onClose={onClose}>
@@ -67,12 +58,11 @@ export default function LinkDialog({ fieldId, initialText, applyEdit, onClose }:
           <h2 className="card-title">Insert Link</h2>
           <CloseDialogButton className="btn sm">Close</CloseDialogButton>
         </div>
-        <form onSubmit={handleInsertLinkSubmit}>
+        <Form of={form}>
           <Field label="Link URL (https://..., /#..., or mailto:...)" className="gap-below" required>
             <input id={`${fieldId}-link-url`}
               type="text"
-              value={linkUrl}
-              onChange={(e) => { setLinkUrl(e.target.value); setLinkErr(''); }} />
+              {...form.register('url')} />
           </Field>
           <div className="field gap-below">
             <label htmlFor={`${fieldId}-link-text`}>Descriptive Link Text</label>
@@ -80,16 +70,14 @@ export default function LinkDialog({ fieldId, initialText, applyEdit, onClose }:
               id={`${fieldId}-link-text`}
               type="text"
               placeholder="e.g. Download 2026 Budget (PDF)"
-              value={linkText}
-              onChange={(e) => setLinkText(e.target.value)}
+              {...form.register('text')}
             />
           </div>
-          {linkErr && <div role="alert" className="error-msg gap-below-sm">{linkErr}</div>}
           <div className="actions actions-end gap-above-sm">
             <CloseDialogButton />
-            <BusyButton type="submit" className="btn primary" busy={false}>Insert Link</BusyButton>
+            <BusyButton type="submit" className="btn primary" busy={form.busy}>Insert Link</BusyButton>
           </div>
-        </form>
+        </Form>
       </div>
     </ModalDialog>
   );

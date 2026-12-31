@@ -23,77 +23,80 @@ import { api } from '../../../../core/api.js';
 import { refresh } from '../../../../core/loaded.js';
 import CreatePanel from '../../../../core/CreatePanel.jsx';
 import BusyButton from '../../../../core/BusyButton.jsx';
-import FormError from '../../../../core/FormError.jsx';
+import Form from '../../../../core/Form.jsx';
 import RowActions from '../../../../core/RowActions.jsx';
 import { EMPTY_CONTACT } from './constants.js';
-import type { DirectoryVm } from './useDirectoryEditors.js';
+import type { DirectoryContact } from '../../types.js';
+import { useOpenRow, useRowForm } from '../../rowForm.js';
 import { EMAIL_LENGTH } from '../../../../core/contactLimits.js';
 
-export default function ContactsTab({ vm }: { vm: DirectoryVm }) {
-  const { editContactId, contacts, contactHeadingRef, saveContact, contactError, contactForm, setContactForm, busy, setEditContactId, loadError, openContact } = vm;
+export default function ContactsTab({ contacts, loadError }: { contacts: DirectoryContact[]; loadError: string }) {
+  const { row, open, close, headingRef } = useOpenRow('contact', contacts);
+  const form = useRowForm({
+    path: '/api/directory/contacts', area: '/api/directory', blank: EMPTY_CONTACT, row, added: 'Contact added', updated: 'Contact updated', onClose: close,
+  });
   return (
     <>
-      <CreatePanel label="+ Add Person" editing={Boolean(editContactId)} savedCount={contacts.length}>
+      <CreatePanel label="+ Add Person" editing={Boolean(row)} savedCount={contacts.length}>
         <div className="card">
-          <h2 ref={contactHeadingRef} tabIndex={-1}>{editContactId ? 'Edit Directory Entry' : 'Add Staff Member or Council Official'}</h2>
-          <form onSubmit={saveContact}>
-            <FormError error={contactError} fields={{ name: 'dir-name', title_role: 'dir-role', department: 'dir-dept', email: 'dir-email', phone: 'dir-phone', office_hours: 'dir-hours', sort_order: 'dir-sort', notes: 'dir-notes' }} />
+          <h2 ref={headingRef} tabIndex={-1}>{row ? 'Edit Directory Entry' : 'Add Staff Member or Council Official'}</h2>
+          <Form of={form}>
             <div className="row gap-below">
               <Field label="Name" className="field-md" required>
-                <input id="dir-name" value={contactForm.name} onChange={(e) => { const { value } = e.target; setContactForm((f) => ({ ...f, name: value })); }} />
+                <input id="dir-name" {...form.register('name')} />
               </Field>
               <div className="field field-md">
                 <label htmlFor="dir-role">Title / Role</label>
-                <input id="dir-role" placeholder="e.g. Mayor, City Clerk, Building Official" value={contactForm.title_role} onChange={(e) => { const { value } = e.target; setContactForm((f) => ({ ...f, title_role: value })); }} />
+                <input id="dir-role" placeholder="e.g. Mayor, City Clerk, Building Official" {...form.register('title_role')} />
               </div>
               <div className="field field-sm">
                 <label htmlFor="dir-dept">Department</label>
-                <input id="dir-dept" placeholder="e.g. City Council, Administration" value={contactForm.department} onChange={(e) => { const { value } = e.target; setContactForm((f) => ({ ...f, department: value })); }} />
+                <input id="dir-dept" placeholder="e.g. City Council, Administration" {...form.register('department')} />
               </div>
             </div>
             <div className="row gap-below">
               <div className="field field-md">
                 <label htmlFor="dir-email">Email</label>
-                <input id="dir-email" type="email" maxLength={EMAIL_LENGTH} autoComplete="email" value={contactForm.email} onChange={(e) => { const { value } = e.target; setContactForm((f) => ({ ...f, email: value })); }} />
+                <input id="dir-email" type="email" maxLength={EMAIL_LENGTH} autoComplete="email" {...form.register('email')} />
               </div>
               <div className="field field-sm">
                 <label htmlFor="dir-phone">Phone</label>
-                <input id="dir-phone" value={contactForm.phone} onChange={(e) => { const { value } = e.target; setContactForm((f) => ({ ...f, phone: value })); }} />
+                <input id="dir-phone" {...form.register('phone')} />
               </div>
               <div className="field field-sm">
                 <label htmlFor="dir-hours">Office Hours (optional)</label>
-                <input id="dir-hours" placeholder="e.g. Mon–Thu 8am–4pm" value={contactForm.office_hours} onChange={(e) => { const { value } = e.target; setContactForm((f) => ({ ...f, office_hours: value })); }} />
+                <input id="dir-hours" placeholder="e.g. Mon–Thu 8am–4pm" {...form.register('office_hours')} />
               </div>
               <div className="field input-xs">
                 <label htmlFor="dir-sort">Order</label>
-                <input id="dir-sort" type="number" value={contactForm.sort_order} onChange={(e) => { const { value } = e.target; setContactForm((f) => ({ ...f, sort_order: value })); }} />
+                <input id="dir-sort" type="number" {...form.register('sort_order')} />
               </div>
             </div>
             <div className="field gap-below">
               <label htmlFor="dir-notes">Notes</label>
-              <input id="dir-notes" maxLength={2000} value={contactForm.notes} onChange={(e) => { const { value } = e.target; setContactForm((f) => ({ ...f, notes: value })); }} />
+              <input id="dir-notes" maxLength={2000} {...form.register('notes')} />
             </div>
             <div className="cluster-section">
               <label className="check-option">
-                <input type="checkbox" className="keep-size" checked={contactForm.is_elected} onChange={(e) => { const { checked } = e.target; setContactForm((f) => ({ ...f, is_elected: checked })); }} />
+                <input type="checkbox" className="keep-size" {...form.register('is_elected')} />
                 <span>Elected Official (City Council / Mayor)</span>
               </label>
               <label className="check-option">
-                <input type="checkbox" className="keep-size" checked={contactForm.is_public} onChange={(e) => { const { checked } = e.target; setContactForm((f) => ({ ...f, is_public: checked })); }} />
+                <input type="checkbox" className="keep-size" {...form.register('is_public')} />
                 <span>Visible on Public Portal</span>
               </label>
             </div>
             <div className="actions">
-              <BusyButton type="submit" className="btn primary" busy={busy}>
-                {busy ? 'Saving…' : (editContactId ? 'Save Contact' : 'Add Contact')}
+              <BusyButton type="submit" className="btn primary" busy={form.busy}>
+                {form.busy ? 'Saving…' : (row ? 'Save Contact' : 'Add Contact')}
               </BusyButton>
-              {editContactId && (
-                <button type="button" className="btn" onClick={() => { setEditContactId(null); setContactForm({ ...EMPTY_CONTACT }); }}>
+              {row && (
+                <button type="button" className="btn" onClick={close}>
                   Cancel
                 </button>
               )}
             </div>
-          </form>
+          </Form>
         </div>
       </CreatePanel>
 
@@ -123,7 +126,7 @@ export default function ContactsTab({ vm }: { vm: DirectoryVm }) {
                   <td><Tag tone={c.is_public ? 'ok' : 'danger'}>{c.is_public ? 'Public' : 'Hidden'}</Tag></td>
                   <td>
                     <RowActions label={`More actions for contact ${c.name}`}>
-                      <button type="button" className="btn sm" aria-label={`Edit contact ${c.name}`} onClick={() => openContact(c)}>Edit</button>
+                      <button type="button" className="btn sm" aria-label={`Edit contact ${c.name}`} onClick={() => open(c)}>Edit</button>
                       <button
                         type="button"
                         className="btn sm danger"

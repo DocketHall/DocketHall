@@ -17,16 +17,7 @@
 
 import type { BackupPolicy } from './types.js';
 
-export const OFFSITE_FIELDS: (keyof BackupPolicy)[] = [
-  'enabled', 'schedule_frequency', 'target_type', 's3_endpoint', 's3_bucket', 's3_prefix', 's3_access_key',
-  's3_secret_key', 's3_secure', 'encrypt_archives', 'archive_password', 'retain_backups_count',
-];
-export const RETENTION_FIELDS: (keyof BackupPolicy)[] = ['retention_enabled', 'retention_complaints_years', 'retention_foia_years', 'retention_audit_years'];
-export const NUMBER_FIELDS = new Set<keyof BackupPolicy>([
-  'retain_backups_count', 'retention_complaints_years', 'retention_foia_years', 'retention_audit_years',
-]);
-
-export const DEFAULT_POLICY: BackupPolicy = {
+const DEFAULTS = {
   enabled: false,
   schedule_frequency: 'daily',
   target_type: 'local_s3',
@@ -34,12 +25,8 @@ export const DEFAULT_POLICY: BackupPolicy = {
   s3_bucket: '',
   s3_prefix: 'backups/',
   s3_access_key: '',
-  s3_secret_key: '',
   s3_secure: true,
   encrypt_archives: true,
-  archive_password: '',
-  // Typed twice, because nobody can open a backup made with a mistyped password. Never sent.
-  archive_password_confirm: '',
   retain_backups_count: 30,
   retention_enabled: false,
   retention_complaints_years: 0,
@@ -50,3 +37,9 @@ export const DEFAULT_POLICY: BackupPolicy = {
   last_offsite_backup_at: null,
   last_retention_run_at: null,
 };
+export const DEFAULT_POLICY: BackupPolicy = DEFAULTS;
+
+/** The counts of a form as the server takes them. */
+export const withNumbers = <T extends object>(changes: T, counts: (keyof T)[]) => (
+  Object.fromEntries(Object.entries(changes).map(([key, value]) => [key, counts.includes(key as keyof T) ? Number(value) : value]))
+);

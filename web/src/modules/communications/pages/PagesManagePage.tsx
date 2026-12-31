@@ -15,50 +15,23 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useEffect, useRef, useState, type FormEvent } from 'react';
+import React, { useState } from 'react';
 import LoadError from '../../../core/LoadError.jsx';
 import TabList from '../../../core/TabList.jsx';
 import { api } from '../../../core/api.js';
 import { listOf, refresh, together } from '../../../core/loaded.js';
 import { useApi } from '../../../core/useApi.js';
-import { changedFields, formPayload } from '../../../core/formFields.js';
-import { scrollBehavior } from '../../../core/a11y.js';
 import { useToast } from '../../../core/toast.jsx';
 import { useTab } from '../../../core/address.js';
-import { useEditAddress } from '../../../core/useEditAddress.js';
 
 const PAGES_TABS = ['pages', 'links'];
 import BusyButton from '../../../core/BusyButton.jsx';
 import { useKeepFocus } from '../../../core/useKeepFocus.js';
-import { useViewFocus } from '../../../core/useViewFocus.js';
 import { usePageTitle } from '../../../core/pageTitle.js';
 import InfoPagesTab from './InfoPagesTab.jsx';
 import QuickLinksTab from './QuickLinksTab.jsx';
-import type { CityPage, QuickLink } from '../types.js';
 import { counted } from '../../../core/words.js';
 import type { QuickLinkOut, SeededPagesOut, StaffPageOut } from '../../../core/apiTypes/index.js';
-
-/** A record as its form holds it: the order is text while it is typed. */
-type Draft<T> = Omit<T, 'id' | 'slug' | 'sort_order'> & { sort_order: number | string };
-export type PageDraft = Draft<CityPage>;
-export type LinkDraft = Draft<QuickLink>;
-
-const EMPTY_PAGE: PageDraft = {
-  title: '',
-  category: 'City Services',
-  summary: '',
-  body: '',
-  sort_order: 0,
-  is_public: true,
-};
-
-const EMPTY_LINK: LinkDraft = {
-  label: '',
-  description: '',
-  url: '',
-  sort_order: 0,
-  is_public: true,
-};
 
 export default function PagesManagePage() {
   const keepRef = useKeepFocus();
@@ -69,82 +42,8 @@ export default function PagesManagePage() {
   const pages = listOf(loadedPages.data);
   const links = listOf(loadedLinks.data);
 
-  const [pageForm, setPageForm] = useState<PageDraft>({ ...EMPTY_PAGE });
-  const [editPageId, setEditPageId] = useState<number | null>(null);
-  const pageHeadingRef = useViewFocus(editPageId);
-  const [pageError, setPageError] = useState<unknown>(null);
-  useEffect(() => { setPageError(null); }, [editPageId]);
-
-  const [linkForm, setLinkForm] = useState<LinkDraft>({ ...EMPTY_LINK });
-  const [editLinkId, setEditLinkId] = useState<number | null>(null);
-  const linkHeadingRef = useViewFocus(editLinkId);
-  const [linkError, setLinkError] = useState<unknown>(null);
-  useEffect(() => { setLinkError(null); }, [editLinkId]);
-
   const [busy, setBusy] = useState(false);
-  // The records as they were opened, so that saving sends only what was changed.
-  const openedRef = useRef<{ page: CityPage | null; link: QuickLink | null }>({ page: null, link: null });
   const showToast = useToast();
-
-  const openPage = (row: CityPage) => { openedRef.current.page = row; setEditPageId(row.id); setPageForm({ ...row }); window.scrollTo?.({ top: 0, behavior: scrollBehavior() }); };
-  useEditAddress('page', {
-    rows: pages, editingId: editPageId, open: openPage,
-    close: () => { setEditPageId(null); setPageForm({ ...EMPTY_PAGE }); },
-  });
-  const openLink = (row: QuickLink) => { openedRef.current.link = row; setEditLinkId(row.id); setLinkForm({ ...row }); };
-  useEditAddress('link', {
-    rows: links, editingId: editLinkId, open: openLink,
-    close: () => { setEditLinkId(null); setLinkForm({ ...EMPTY_LINK }); },
-  });
-
-  const savePage = async (e: FormEvent) => {
-    e.preventDefault();
-    setPageError(null);
-    setBusy(true);
-    try {
-      const payload = formPayload(EMPTY_PAGE, pageForm);
-      payload.category = payload.category || 'City Services';
-      if (editPageId) {
-        const opened = openedRef.current.page!; // kept when it was opened
-        await api(`/api/pages/${editPageId}`, { method: 'PATCH', body: JSON.stringify(changedFields(payload, formPayload(EMPTY_PAGE, opened))), opened });
-        showToast('Page updated', 'ok');
-      } else {
-        await api('/api/pages', { method: 'POST', body: JSON.stringify(payload) });
-        showToast('Page created', 'ok');
-      }
-      setEditPageId(null);
-      setPageForm({ ...EMPTY_PAGE });
-      await refresh('/api/pages');
-    } catch (err) {
-      setPageError(err);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const saveLink = async (e: FormEvent) => {
-    e.preventDefault();
-    setLinkError(null);
-    setBusy(true);
-    try {
-      const payload = formPayload(EMPTY_LINK, linkForm);
-      if (editLinkId) {
-        const opened = openedRef.current.link!; // kept when it was opened
-        await api(`/api/pages/quick-links/${editLinkId}`, { method: 'PATCH', body: JSON.stringify(changedFields(payload, formPayload(EMPTY_LINK, opened))), opened });
-        showToast('Quick link updated', 'ok');
-      } else {
-        await api('/api/pages/quick-links', { method: 'POST', body: JSON.stringify(payload) });
-        showToast('Quick link added', 'ok');
-      }
-      setEditLinkId(null);
-      setLinkForm({ ...EMPTY_LINK });
-      await refresh('/api/pages');
-    } catch (err) {
-      setLinkError(err);
-    } finally {
-      setBusy(false);
-    }
-  };
 
   // Keyed by tab, which the address decides.
   usePageTitle(({ pages: 'Info Pages', links: 'Quick Links' } as Record<string, string>)[tab]);
@@ -196,37 +95,9 @@ export default function PagesManagePage() {
         ]}
       />
 
-      {tab === 'pages' && (
-        <InfoPagesTab
-          editPageId={editPageId}
-          pages={pages}
-          pageHeadingRef={pageHeadingRef}
-          savePage={savePage}
-          pageError={pageError}
-          pageForm={pageForm}
-          setPageForm={setPageForm}
-          busy={busy}
-          setEditPageId={setEditPageId}
-          EMPTY_PAGE={EMPTY_PAGE}
-          openPage={openPage}
-        />
-      )}
+      {tab === 'pages' && <InfoPagesTab pages={pages} />}
 
-      {tab === 'links' && (
-        <QuickLinksTab
-          editLinkId={editLinkId}
-          links={links}
-          linkHeadingRef={linkHeadingRef}
-          saveLink={saveLink}
-          linkError={linkError}
-          linkForm={linkForm}
-          setLinkForm={setLinkForm}
-          busy={busy}
-          setEditLinkId={setEditLinkId}
-          EMPTY_LINK={EMPTY_LINK}
-          openLink={openLink}
-        />
-      )}
+      {tab === 'links' && <QuickLinksTab links={links} />}
     </section>
   );
 }

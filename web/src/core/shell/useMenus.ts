@@ -16,17 +16,13 @@
  */
 
 import { useMemo } from 'react';
-import { hasPermission, isAdministrator } from '../api.js';
-import type { ModuleStatusPayload, NavGroup, UserPayload } from '../types.js';
+import type { ModuleStatusPayload, NavGroup } from '../types.js';
+import { hasAdminMenu } from './menuAccess.js';
+import type { MenuAccess } from './menuAccess.js';
 import type { NavView } from './useNavPreferences.js';
 
-// The staff whose uploads are checked (each module's `StoredPdfKind` on the server)
-const PDF_PERMISSIONS = ['agendas.manage', 'codification.manage', 'complaints.manage', 'notices.manage', 'permits.manage', 'records.manage'];
-
 /** The menus this person sees, and which of the two is showing. */
-export function useMenus({ me, modulesMeta, navView, openSubmenus }: {
-  me: UserPayload | null; modulesMeta: ModuleStatusPayload[]; navView: NavView; openSubmenus: Record<string, boolean>;
-}) {
+export function useMenus({ access, modulesMeta, navView }: { access: MenuAccess; modulesMeta: ModuleStatusPayload[]; navView: NavView }) {
   const { staffModuleMenus, memberModuleMenus } = useMemo(() => {
     // Residents see what a menu is for ("Report an Issue"); staff see the department's name.
     const buildMenus = (predicate: (group: NavGroup) => boolean, useGroupLabel = false) => modulesMeta
@@ -45,33 +41,12 @@ export function useMenus({ me, modulesMeta, navView, openSubmenus }: {
     };
   }, [modulesMeta]);
 
-  const isAdmin = isAdministrator(me);
-  const canManageSettings = hasPermission(me, 'settings.manage');
-  const canCheckPdfs = canManageSettings || PDF_PERMISSIONS.some((p) => hasPermission(me, p));
-  const canVerifyAddresses = hasPermission(me, 'residents.verify');
-  const canManageBilling = hasPermission(me, 'billing.manage');
-  const canManageBlog = hasPermission(me, 'blog.manage');
-  const hasAdminMenu = isAdmin || canCheckPdfs || canVerifyAddresses || canManageBilling;
-  const hasStaffView = staffModuleMenus.length > 0 || hasAdminMenu || canManageBlog;
+  const hasStaffView = staffModuleMenus.length > 0 || hasAdminMenu(access) || access.canManageBlog;
   const hasMemberView = memberModuleMenus.length > 0;
   const effectiveNavView: NavView = (hasStaffView && hasMemberView)
     ? navView
     : (hasStaffView ? 'staff' : 'member');
   const moduleMenus = effectiveNavView === 'staff' ? staffModuleMenus : memberModuleMenus;
 
-  const collapsibleGroupIds = useMemo(() => {
-    const ids = moduleMenus.filter(m => m.items.length > 1).map(m => m.id);
-    if (effectiveNavView === 'staff' && hasAdminMenu) {
-      ids.push('admin-site-access', 'admin-compliance-system');
-    }
-    return ids;
-  }, [moduleMenus, effectiveNavView, hasAdminMenu]);
-
-  const allGroupsOpen = collapsibleGroupIds.length > 0 && collapsibleGroupIds.every(id => !!openSubmenus[id]);
-
-  return {
-    staffModuleMenus, memberModuleMenus, isAdmin, canManageSettings, canCheckPdfs, canVerifyAddresses, canManageBilling, canManageBlog,
-    hasAdminMenu,
-    hasStaffView, hasMemberView, effectiveNavView, moduleMenus, collapsibleGroupIds, allGroupsOpen,
-  };
+  return { staffModuleMenus, memberModuleMenus, moduleMenus, hasStaffView, hasMemberView, effectiveNavView };
 }

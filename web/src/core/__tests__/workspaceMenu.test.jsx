@@ -20,6 +20,8 @@ import React, { useRef } from 'react';
 import { createEvent, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ConfirmDialogHost } from '../ConfirmDialog.jsx';
+import Form from '../Form.jsx';
+import { useAppForm } from '../form.js';
 import NavLink from '../shell/NavLink.jsx';
 import SideNav from '../shell/SideNav.jsx';
 import { useMobileNav } from '../shell/useMobileNav.js';
@@ -30,10 +32,11 @@ afterEach(() => window.history.replaceState(null, '', '/'));
 describe('a workspace menu entry', () => {
   function Workspace() {
     const navigate = useGo(() => {});
+    const form = useAppForm({ values: { title: '' }, send: async () => {} });
     return (
       <>
         <NavLink section="records-repo" navigate={navigate}>Records</NavLink>
-        <main><form><label>Title <input /></label></form></main>
+        <main><Form of={form}><label>Title <input {...form.register('title')} /></label></Form></main>
         <ConfirmDialogHost />
       </>
     );
@@ -43,7 +46,6 @@ describe('a workspace menu entry', () => {
     window.history.replaceState(null, '', '/app/agendas');
     render(<Workspace />);
     const field = screen.getByLabelText('Title');
-    fireEvent.focusIn(field);
     fireEvent.input(field, { target: { value: 'Half done' } });
     fireEvent.click(screen.getByRole('link', { name: 'Records' }));
     expect(await screen.findByRole('dialog', { name: 'Leave without saving?' })).toBeInTheDocument();
@@ -95,21 +97,26 @@ describe('the menu drawer on phones', () => {
 
 describe('the menu filter', () => {
   const props = {
-    mobileNavOpen: false, mobileNavTop: 0, hasStaffView: true, hasMemberView: false, effectiveNavView: 'staff', uiMode: 'full',
-    activeSection: '', path: '', navigate: () => {}, badges: {}, features: {}, frontendMods: {}, openSubmenus: {}, setOpenSubmenus: () => {},
-    setMenuFilter: () => {}, collapsibleGroupIds: [], hasAdminMenu: true, isAdmin: true,
-    moduleMenus: [{ id: 'records', name: 'Records', items: [{ section: 'records-repo', label: 'Repository' }] }],
+    mobileNavOpen: false, mobileNavTop: 0, activeSection: '', path: '', navigate: () => {}, badges: {}, features: {}, frontendMods: {},
+    prefs: { uiMode: 'full', openSubmenus: {}, setOpenSubmenus: () => {} },
+    menus: {
+      hasStaffView: true, hasMemberView: false, effectiveNavView: 'staff', memberModuleMenus: [],
+      moduleMenus: [{ id: 'records', name: 'Records', items: [{ section: 'records-repo', label: 'Repository' }] }],
+    },
   };
+  const filterBy = (text) => fireEvent.change(screen.getByRole('searchbox', { name: 'Filter navigation menu' }), { target: { value: text } });
 
   it('says so when nothing in the menu matches', () => {
-    const { rerender } = render(<SideNav {...props} menuFilter="zzz" />);
+    const { rerender } = render(<SideNav {...props} access={{ isAdmin: true }} />);
+    filterBy('zzz');
     expect(screen.getByText('Nothing in the menu matches “zzz”.')).toBeInTheDocument();
     for (const found of ['repos', 'audit', '']) {
-      rerender(<SideNav {...props} menuFilter={found} />);
+      filterBy(found);
       expect(screen.queryByText(/Nothing in the menu/)).not.toBeInTheDocument();
     }
     // Somebody without the administration menu does not find its entries.
-    rerender(<SideNav {...props} hasAdminMenu={false} menuFilter="audit" />);
+    rerender(<SideNav {...props} access={{ canManageBlog: true }} />);
+    filterBy('audit');
     expect(screen.getByText('Nothing in the menu matches “audit”.')).toBeInTheDocument();
   });
 });

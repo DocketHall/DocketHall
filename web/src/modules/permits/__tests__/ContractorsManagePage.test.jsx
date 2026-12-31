@@ -393,6 +393,7 @@ describe('editing a contractor', () => {
     click('Edit contractor Oakridge Builders');
     type('Phone', '555-0199');
     click('Cancel');
+    fireEvent.click(await screen.findByRole('button', { name: 'Discard changes' }));
     expect(await rowOf('Oakridge Builders')).toHaveTextContent('555-0100');
     expect(mockApi.mock.calls.every(([, opts]) => !opts?.method)).toBe(true);
     fireEvent.click(screen.getByRole('tab', { name: '+ Register Contractor' }));

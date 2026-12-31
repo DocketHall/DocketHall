@@ -19,6 +19,7 @@ import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NotConfirmed } from '../../../../core/api.js';
+import { ConfirmDialogHost } from '../../../../core/ConfirmDialog.jsx';
 import { ToastProvider } from '../../../../core/toast.jsx';
 import BlogManagePage from '../BlogManagePage.jsx';
 import { findRowAction } from '../../../../test/rowMenu.js';
@@ -42,7 +43,7 @@ const writes = () => mockApi.mock.calls.filter(([, o]) => o?.method);
 
 function show(at = '') {
   if (at) history.replaceState(null, '', `/app/blog-manage${at}`);
-  return render(<ToastProvider><BlogManagePage /></ToastProvider>);
+  return render(<ToastProvider><BlogManagePage /><ConfirmDialogHost /></ToastProvider>);
 }
 
 describe('BlogManagePage', () => {
@@ -158,6 +159,29 @@ describe('BlogManagePage', () => {
     expect(screen.queryByText(/Nothing was changed/)).toBeNull();
   });
 
+  it('keeps the text of a post, and the picture chosen for it, when the save is refused', async () => {
+    show('/posts/5');
+    await screen.findByRole('heading', { name: 'Edit Blog Post' });
+    await waitFor(() => expect(document.title).toContain('Editing: Trail update'));
+    fireEvent.change(screen.getByLabelText(/^Full Post Content/), { target: { value: 'New text' } });
+    fireEvent.change(screen.getByLabelText(/Featured Cover Image/), { target: { files: [new File(['x'], 'a.png', { type: 'image/png' })] } });
+    fireEvent.click(screen.getByRole('radio', { name: 'Describe this image' }));
+    fireEvent.change(screen.getByLabelText('Image description (required)'), { target: { value: 'A trail' } });
+    mockApi.mockRejectedValueOnce(new Error('Not allowed'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Not allowed');
+    expect(screen.getByLabelText(/^Full Post Content/)).toHaveValue('New text');
+    expect(screen.getByLabelText('Image description (required)')).toHaveValue('A trail');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await screen.findByRole('button', { name: '+ New Post' });
+    const [, [, patch], [path, upload]] = writes();
+    expect(JSON.parse(patch.body)).toEqual({ body: 'New text', image_alt: 'A trail' });
+    expect(path).toBe('/api/blog/posts/5/image');
+    expect(upload.body.get('image_alt')).toBe('A trail');
+    expect(upload.body.get('file').name).toBe('a.png');
+  });
+
   it('closes the editor of a post that is deleted', async () => {
     show();
     fireEvent.click(await screen.findByRole('button', { name: 'Edit post Trail update' }));
@@ -189,6 +213,9 @@ describe('BlogManagePage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save & Publish Post' }));
     await screen.findByText(/image was not uploaded/);
     fireEvent.click(await screen.findByRole('button', { name: 'Edit post Pool hours' }));
+    // The picture is still waiting to be sent.
+    fireEvent.click(await screen.findByRole('button', { name: 'Discard changes' }));
+    await waitFor(() => expect(screen.getByLabelText('Post Title (required)')).toHaveValue('Pool hours'));
     expect(screen.queryByText(/image was not uploaded/)).not.toBeInTheDocument();
   });
 

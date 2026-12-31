@@ -19,7 +19,7 @@
  * types.ts.
  */
 
-import type { ElementType, ComponentType, Dispatch, FormEvent, Ref, SetStateAction } from 'react';
+import type { ElementType, ComponentType, Dispatch, SetStateAction } from 'react';
 import type { WorkspaceRoute } from './shell/resolveRoute.js';
 import type { SavedAddress } from './savedAddresses.js';
 import type { AccountData, UnpaidItem } from './myAccount/types.js';
@@ -123,89 +123,13 @@ export type Failure = { message?: string; status?: number } | null | undefined;
 
 export type Features = Record<string, Record<string, boolean>>;
 
-// The billing screens. Each shape is what one of the billing hooks returns.
-
-export interface BillForm {
-  bill_type: string;
-  reference_number: string;
-  account_number: string;
-  payer_name: string;
-  payer_email: string;
-  service_address: string;
-  description: string;
-  amount_due: string;
-  due_date: string;
-  notes: string;
-  gl_account_code: string;
-}
+// The billing screens.
 
 export interface ImportError {
   row: number;
   error: string;
   reference_number?: string | null;
   account_number?: string | null;
-}
-
-export interface BillTools {
-  csvRef: Ref<HTMLInputElement>;
-  sendImportEmails: boolean;
-  setSendImportEmails: (send: boolean) => void;
-  importing: boolean;
-  importError?: unknown;
-  handleImportCsv: (event: FormEvent<HTMLFormElement>) => void;
-  importErrors?: ImportError[] | null;
-  lateFeeType: string;
-  setLateFeeType: (type: string) => void;
-  lateFeeFlat: string;
-  setLateFeeFlat: (fee: string) => void;
-  lateFeeEmails: boolean;
-  setLateFeeEmails: (send: boolean) => void;
-  applyingLateFees: boolean;
-  lateFeeError?: unknown;
-  handleApplyLateFees: (event: FormEvent<HTMLFormElement>) => void;
-}
-
-export interface RefundState {
-  refundReason: string;
-  setRefundReason: (reason: string) => void;
-  cancelDebt: boolean;
-  setCancelDebt: (cancel: boolean) => void;
-  isFullRefund: boolean;
-}
-
-export interface PaymentState extends RefundState {
-  paymentBill: BillRecord | null;
-  setPaymentBill: (bill: null) => void;
-  paymentMode: string;
-  payAmount: string;
-  setPayAmount: (amount: string) => void;
-  payMethod: string;
-  setPayMethod: (method: string) => void;
-  payRef: string;
-  setPayRef: (reference: string) => void;
-  recordingPayment: boolean;
-  paymentError?: unknown;
-  submitRecordPayment: (event: FormEvent<HTMLFormElement>) => void;
-}
-
-export interface LedgerState {
-  bills: BillRecord[];
-  loading: boolean;
-  loadError: string;
-  hasMore: boolean;
-  loadingMore: boolean;
-  moreError: string;
-  statusFilter: string;
-  q: string;
-  retry: () => unknown;
-  loadOlderBills: () => unknown;
-}
-
-export interface LedgerFilters {
-  setQ: (q: string) => void;
-  typeFilter: string;
-  setTypeFilter: (type: string) => void;
-  setStatusFilter: (status: string) => void;
 }
 
 export interface BillPages {
@@ -216,35 +140,6 @@ export interface BillPages {
   pageSize: number;
   setPage: (page: number) => void;
   setPageSize: (size: number) => void;
-}
-
-export interface BillDraft {
-  form: BillForm;
-  setForm: Setter<BillForm>;
-  lineItemsText: string;
-  setLineItemsText: (text: string) => void;
-  saving: boolean;
-  createError?: unknown;
-  handleCreate: (event: FormEvent<HTMLFormElement>) => void;
-  payerFrom?: string;
-  takeFocus: () => boolean;
-}
-
-export interface Reconciliation {
-  recFrom: string;
-  setRecFrom: (date: string) => void;
-  recTo: string;
-  setRecTo: (date: string) => void;
-  recType: string;
-  setRecType: (type: string) => void;
-  recStatus: string;
-  setRecStatus: (status: string) => void;
-  recTotalRows: number;
-  recParams: string | URLSearchParams;
-  recLoading: boolean;
-  recError: string;
-  recSummary: { gl_account_code: string; count: number; billed: string; collected: string; outstanding: string }[];
-  retry: () => unknown;
 }
 
 // The rich text editor.
@@ -258,24 +153,6 @@ export interface GalleryPhoto {
   album_title: string;
   caption: string;
   image_url: string;
-}
-
-export interface GalleryPicker {
-  setPickerOpen: (open: boolean) => void;
-  pickerLoading: boolean;
-  galleryPhotos: GalleryPhoto[];
-  galleryAlbums: { id: number; title: string }[];
-  galleryQuery: string;
-  setGalleryQuery: (query: string) => void;
-  galleryUnavailable: boolean;
-  quickAlbumId: string;
-  setQuickAlbumId: (id: string) => void;
-  setQuickUploadFile: (file: File | null) => void;
-  quickAlt: string;
-  setQuickAlt: (alt: string) => void;
-  quickBusy: boolean;
-  quickErr: string;
-  handleQuickUpload: (event: FormEvent<HTMLFormElement>) => void;
 }
 
 /** Changes the text around the selection. */
@@ -336,17 +213,6 @@ export interface FrontendModule {
 
 /** first_name, last_name, email and phone. */
 export type Profile = Record<string, string>;
-
-/** The help guide editor's fields. */
-export interface GuideForm {
-  slug: string;
-  title: string;
-  category: string;
-  audience: string;
-  sort_order: number | string;
-  body: string;
-  is_published: boolean;
-}
 
 export type NotificationRule = IntegrationRuleOut;
 

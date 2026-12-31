@@ -6,7 +6,7 @@ import { useWorkspacePath } from '../shell/routes.js';
 
 const opens = (path) => resolveRoute(path, permits.routes, { id: 1, role: 'member', permissions: ['permits.submit'] })?.activeSection;
 
-// The addresses card checkout sends a permit's payer back to (api/app/modules/permits/online_payments.py).
+// The addresses card checkout sends a permit's payer back to (api/app/modules/permits/fees/online_payments.py).
 describe('returning from card checkout for a permit', () => {
   afterEach(() => window.history.replaceState(null, '', '/'));
 

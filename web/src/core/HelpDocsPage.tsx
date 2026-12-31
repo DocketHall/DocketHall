@@ -17,8 +17,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { matchPath, useLocation, useNavigate, useNavigationType } from 'react-router';
-import type { FormEvent } from 'react';
-import type { GuideForm, HelpGuide } from './componentTypes.js';
+import type { HelpGuide } from './componentTypes.js';
 import type { UserPayload } from './types.js';
 import { confirmAction } from './ConfirmDialog.jsx';
 import { api, hasPermission } from './api.js';
@@ -38,29 +37,6 @@ import { useRecordMiss } from './helpFeedback.js';
 import { usePageTitle } from './pageTitle.js';
 import { countFound, useResultAnnouncement } from './useResultAnnouncement.js';
 import type { HelpGuideOut } from './apiTypes/index.js';
-
-const EMPTY_FORM: GuideForm = {
-  slug: '',
-  title: '',
-  category: 'General',
-  audience: 'all',
-  sort_order: 100,
-  body: '',
-  is_published: true,
-};
-
-/** The fields of the editor, filled from an existing guide. */
-function formFromGuide(doc: HelpGuide) {
-  return {
-    slug: doc.slug || '',
-    title: doc.title || '',
-    category: doc.category || 'General',
-    audience: doc.audience || 'all',
-    sort_order: doc.sort_order ?? 100,
-    body: doc.body || '',
-    is_published: doc.is_published !== false,
-  };
-}
 
 function pageTitleFor(editing: boolean, editingGuide: HelpGuide | null, selectedDoc: HelpGuide | null) {
   if (!editing) return selectedDoc?.title;
@@ -104,8 +80,6 @@ export default function HelpDocsPage({ me }: { me?: UserPayload | null }) {
   const [audienceFilter, setAudienceFilter] = useState('');
   const [editing, setEditing] = useState(false);
   const [editingGuide, setEditingGuide] = useState<HelpGuide | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [form, setForm] = useState(EMPTY_FORM);
   const showToast = useToast();
   const editorRef = useViewFocus(editing ? `edit-${editingGuide?.slug ?? 'new'}` : '');
 
@@ -140,42 +114,20 @@ export default function HelpDocsPage({ me }: { me?: UserPayload | null }) {
   }, [shownSlug, anchor, byLink, editing, location.key]);
 
   const startNew = () => {
-    setSaveError(null);
-    setForm({ ...EMPTY_FORM });
     setEditingGuide(null);
     setEditing(true);
   };
 
   const startEdit = (doc: HelpGuide) => {
-    setSaveError(null);
-    setForm(formFromGuide(doc));
     setEditingGuide(doc);
     setEditing(true);
   };
 
-  const [saveError, setSaveError] = useState<unknown>(null);
-  const handleSave = async (e: FormEvent) => {
-    e.preventDefault();
-    setSaveError(null);
-    if (saving) return;
-    setSaving(true);
-    try {
-      const payload = {
-        ...form,
-        sort_order: String(form.sort_order).trim() === '' ? 100 : Number(form.sort_order),
-      };
-      const saved = editingGuide
-        ? await api<HelpGuideOut>(`/api/docs/${editingGuide.slug}`, { method: 'PUT', body: JSON.stringify(payload), opened: formFromGuide(editingGuide) })
-        : await api<HelpGuideOut>('/api/docs', { method: 'POST', body: JSON.stringify(payload) });
-      showToast('Documentation saved', 'ok');
-      setEditing(false);
-      await refresh('/api/docs');
-      if (saved?.slug) void navigate(guideUrl(saved.slug), { state: SAVED });
-    } catch (err) {
-      setSaveError(err);
-    } finally {
-      setSaving(false);
-    }
+  const handleSaved = async (saved: HelpGuideOut) => {
+    showToast('Documentation saved', 'ok');
+    setEditing(false);
+    await refresh('/api/docs');
+    if (saved?.slug) void navigate(guideUrl(saved.slug), { state: SAVED });
   };
 
   // For a city's own guide this deletes it; for a built-in one it puts the shipped text back.
@@ -239,13 +191,9 @@ export default function HelpDocsPage({ me }: { me?: UserPayload | null }) {
         <div className="card flush-bottom">
           {editing ? (
             <HelpDocsEditor
-              form={form}
-              setForm={setForm}
               editingGuide={editingGuide}
-              saving={saving}
-              saveError={saveError}
               headingRef={editorRef}
-              onSubmit={handleSave}
+              onSaved={handleSaved}
               onCancel={() => guardNavigation(() => setEditing(false))}
             />
           ) : selectedDoc ? (

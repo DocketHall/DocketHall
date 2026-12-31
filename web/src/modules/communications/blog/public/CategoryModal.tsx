@@ -15,65 +15,72 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { type FormEventHandler } from 'react';
-import Field from '../../../../core/Field.jsx';
-import type { CategoryModalForm, ModalSetter } from '../types.js';
+import React from 'react';
+import { api } from '../../../../core/api.js';
 import BusyButton from '../../../../core/BusyButton.jsx';
-import ModalDialog from '../../../../core/ModalDialog.jsx';
 import CloseDialogButton from '../../../../core/CloseDialogButton.jsx';
+import Field from '../../../../core/Field.jsx';
+import Form from '../../../../core/Form.jsx';
+import { useAppForm } from '../../../../core/form.js';
+import { refresh } from '../../../../core/loaded.js';
+import ModalDialog from '../../../../core/ModalDialog.jsx';
 import ModalHeader from '../../../../core/ModalHeader.jsx';
-import RichTextEditor from '../../../../core/RichTextEditor.jsx';
+import RichTextField from '../../RichTextField.jsx';
+import type { BlogCategory } from '../types.js';
+import type { PublicBlogCategoryOut } from '../../../../core/apiTypes/index.js';
 
-interface CategoryModalProps {
-  catModal: CategoryModalForm;
-  setCatModal: ModalSetter<CategoryModalForm>;
-  saveCatModal: FormEventHandler<HTMLFormElement>;
-  modalBusy: boolean;
-  modalErr: string;
-}
-
-export default function CategoryModal({ catModal, setCatModal, saveCatModal, modalBusy, modalErr }: CategoryModalProps) {
+export default function CategoryModal({ category, onClose }: { category: BlogCategory; onClose: () => void }) {
+  const form = useAppForm({
+    values: { name: category.name || '', description: category.description || '', header_text: category.header_text || '' },
+    record: category.id,
+    send: (values, { changes, opened }) => api<PublicBlogCategoryOut>(`/api/blog/categories/${category.id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(Object.fromEntries(Object.entries(changes).map(([name, text]) => [name, text.trim()]))),
+      opened,
+    }),
+    done: async () => {
+      onClose();
+      await refresh('/api/blog');
+    },
+  });
   return (
     <ModalDialog
       ariaLabelledBy="blog-cat-modal-title"
-      onClose={() => setCatModal(null)}
-      busy={modalBusy}
+      onClose={onClose}
+      busy={form.busy}
       className="modal-backdrop"
     >
       <div className="modal-card md">
         <ModalHeader id="blog-cat-modal-title">Live Edit: Category &amp; Custom Text</ModalHeader>
-        <form onSubmit={saveCatModal}>
+        <Form of={form} fields={{ header_text: 'live-cat-header' }}>
           <Field label="Category Name" className="gap-below" required>
             <input
-              id="live-cat-name" value={catModal.name}
-              onChange={(e) => { const { value } = e.target; setCatModal((m) => ({ ...m, name: value })); }}
+              id="live-cat-name" {...form.register('name')}
             />
           </Field>
           <div className="field gap-below">
             <label htmlFor="live-cat-desc">Short Description</label>
             <input
               id="live-cat-desc"
-              value={catModal.description}
-              onChange={(e) => { const { value } = e.target; setCatModal((m) => ({ ...m, description: value })); }}
+              {...form.register('description')}
             />
           </div>
           <div className="gap-below">
-            <RichTextEditor
+            <RichTextField
+              form={form}
+              name="header_text"
               id="live-cat-header"
               label="Custom Header Text on Category Page"
               rows={6}
-              value={catModal.header_text}
-              onChange={(next: string) => setCatModal((m) => ({ ...m, header_text: next }))}
             />
           </div>
-          {modalErr && <div className="error-msg gap-below" role="alert">{modalErr}</div>}
           <div className="actions">
-            <BusyButton type="submit" className="btn primary" busy={modalBusy}>
-              {modalBusy ? 'Saving…' : 'Save Category Text'}
+            <BusyButton type="submit" className="btn primary" busy={form.busy}>
+              {form.busy ? 'Saving…' : 'Save Category Text'}
             </BusyButton>
             <CloseDialogButton />
           </div>
-        </form>
+        </Form>
       </div>
     </ModalDialog>
   );

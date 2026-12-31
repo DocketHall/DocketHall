@@ -18,13 +18,14 @@
 import React from 'react';
 import TabList from '../../core/TabList.jsx';
 import Tag from '../../core/Tag.jsx';
-import type { SlaRule, SlaSummary } from './types.js';
+import type { DeadlineRuleOut } from '../../core/apiTypes/index.js';
+import type { SlaSummary } from './types.js';
 
 interface SlaTabsProps {
   tab: string;
   setTab: (tab: string) => void;
   summary: SlaSummary;
-  rules: SlaRule[];
+  rules: DeadlineRuleOut[];
 }
 
 export default function SlaTabs({ tab, setTab, summary, rules }: SlaTabsProps) {

@@ -20,7 +20,6 @@
  * api/app/modules/permits send it. A caught error is read `as Error`: `api()` only throws those.
  */
 
-import type { Dispatch, SetStateAction } from 'react';
 import type { UserPayload } from '../../core/types.js';
 import type {
   AssignableStaffOut,
@@ -158,12 +157,3 @@ export type Survey = PermitSurveyOut;
 /** Everything recorded at one property. `parcel.id` is null when the property is not registered. */
 export type PropertyProfile = PropertyProfileOut;
 
-/** What `useRecordForm` hands back, for one set of values. */
-export interface RecordForm<T> {
-  form: T;
-  setForm: Dispatch<SetStateAction<T>>;
-  changes: () => Partial<T>;
-  opened: () => object;
-  markSaved: () => void;
-  reset: () => void;
-}

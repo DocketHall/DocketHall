@@ -32,9 +32,9 @@ import DirectoryTab from './DirectoryTab.jsx';
 import GrantsDialog from './GrantsDialog.jsx';
 import PasswordBanner from './PasswordBanner.jsx';
 import TwoFactorCard from '../../core/myAccount/TwoFactorCard.jsx';
-import { useGrants } from './useGrants.js';
 import { useNewUserForm } from './useNewUserForm.js';
 import { usePermissionCatalog } from './usePermissionCatalog.js';
+import { usePositions } from './usePositions.js';
 import type { UserPayload } from '../../core/types.js';
 import type { StaffAccountOut } from '../../core/apiTypes/index.js';
 import type { CatalogPermission, DirectoryUser, TemporaryPassword } from './types.js';
@@ -73,11 +73,13 @@ export default function UsersPage({ me, permissionsCatalog = NO_PERMISSIONS }: U
       setTab('directory');
     },
   });
-  const { positions, typePermissions } = form;
-  const grants = useGrants({ positions });
+  const { positions, typePermissions, failed } = usePositions();
+  // The account as it was when its permissions were opened.
+  const [grantsUser, setGrantsUser] = useState<DirectoryUser | null>(null);
+  const closeGrants = () => setGrantsUser(null);
   // An administrator has every permission, so there is nothing to grant.
   useEditAddress('grants', {
-    rows: users.filter((u) => u.role !== 'admin'), editingId: grants.grantsUser?.id, open: grants.openGrantsModal, close: grants.closeGrants,
+    rows: users.filter((u) => u.role !== 'admin'), editingId: grantsUser?.id, open: setGrantsUser, close: closeGrants,
   });
 
   const changeRole = async (u: DirectoryUser, nextRole: string) => {
@@ -119,7 +121,14 @@ export default function UsersPage({ me, permissionsCatalog = NO_PERMISSIONS }: U
       <div {...tabPanelAttrs('users', tab)}>
 
       {tab === 'add' && (
-        <AddUserTab form={form} groupedPerms={groupedPerms} permissionsCatalog={permissionsCatalog} />
+        <AddUserTab
+          form={form}
+          positions={positions}
+          positionsFailed={failed}
+          typePermissions={typePermissions}
+          groupedPerms={groupedPerms}
+          permissionsCatalog={permissionsCatalog}
+        />
       )}
 
       {tab === 'security' && !me?.is_platform_support && (
@@ -140,14 +149,16 @@ export default function UsersPage({ me, permissionsCatalog = NO_PERMISSIONS }: U
           onRetry={directory.reload}
           filters={{ userSearch, setUserSearch, roleFilter, setRoleFilter }}
           me={me}
-          rowProps={{ permByKey, openGrantsModal: grants.openGrantsModal, changeRole, showPassword }}
+          rowProps={{ permByKey, openGrantsModal: setGrantsUser, changeRole, showPassword }}
         />
       )}
 
       </div>
-      {grants.grantsUser && (
+      {grantsUser && (
         <GrantsDialog
-          grants={{ ...grants, grantsUser: grants.grantsUser }}
+          key={grantsUser.id}
+          account={grantsUser}
+          onClose={closeGrants}
           positions={positions}
           groupedPerms={groupedPerms}
           typePermissions={typePermissions}

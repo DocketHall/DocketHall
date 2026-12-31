@@ -15,47 +15,33 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useState } from 'react';
+import React from 'react';
 import BusyButton from '../../core/BusyButton.jsx';
 import Field from '../../core/Field.jsx';
-import FormError from '../../core/FormError.jsx';
+import Form from '../../core/Form.jsx';
+import { useAppForm } from '../../core/form.js';
 
 interface ReasonFormProps {
   label: string;
   sendLabel: string;
-  onSend: (reason: string) => Promise<void>;
+  /** Gets the reason, and rejects when it did not work. */
+  send: (reason: string) => Promise<unknown>;
+  onSent: () => void;
   onCancel: () => void;
 }
 
-/** Asks why, before something is refused or ended. `onSend` gets the reason, and rejects when it did not work. */
-export default function ReasonForm({ label, sendLabel, onSend, onCancel }: ReasonFormProps) {
-  const [reason, setReason] = useState('');
-  const [error, setError] = useState<unknown>(null);
-  const [busy, setBusy] = useState(false);
-
-  const send = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (busy) return;
-    setError(null);
-    setBusy(true);
-    try {
-      await onSend(reason);
-    } catch (err) {
-      setError(err);
-      setBusy(false);
-    }
-  };
-
+/** Asks why, before something is refused or ended. */
+export default function ReasonForm({ label, sendLabel, send, onSent, onCancel }: ReasonFormProps) {
+  const form = useAppForm({ values: { reason: '' }, send: ({ reason }) => send(reason), done: onSent });
   return (
-    <form className="form-stack" onSubmit={send} aria-label={label}>
+    <Form of={form} className="form-stack" aria-label={label}>
       <Field label="Reason" hint="The resident sees this." required>
-        <input name="reason" autoFocus maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+        <input autoFocus maxLength={500} {...form.register('reason')} />
       </Field>
-      <FormError error={error} />
       <div className="form-actions">
-        <BusyButton type="submit" className="btn danger" busy={busy}>{sendLabel}</BusyButton>
+        <BusyButton type="submit" className="btn danger" busy={form.busy}>{sendLabel}</BusyButton>
         <button type="button" className="btn" onClick={onCancel}>Cancel</button>
       </div>
-    </form>
+    </Form>
   );
 }

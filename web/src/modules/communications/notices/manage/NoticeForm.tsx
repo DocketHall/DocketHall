@@ -18,30 +18,114 @@
 import { getLinkTextWarnings } from '../../../../core/a11y.js';
 import Field from '../../../../core/Field.jsx';
 import BusyButton from '../../../../core/BusyButton.jsx';
-import FormError from '../../../../core/FormError.jsx';
+import Form from '../../../../core/Form.jsx';
+import { useState } from 'react';
+import type { Ref } from 'react';
+import { useWatch } from 'react-hook-form';
+import { api, NotConfirmed } from '../../../../core/api.js';
+import { useAppForm } from '../../../../core/form.js';
+import { holdFocus } from '../../../../core/holdFocus.js';
+import { refresh } from '../../../../core/loaded.js';
+import { editedFields } from '../../../../core/recordForm.js';
+import { useToast } from '../../../../core/toast.jsx';
+import { uploadFile } from '../../../../core/uploadFile.js';
+import type { StaffNoticeOut } from '../../../../core/apiTypes/index.js';
+import { EMPTY_FORM, markDescriptionError, noticeToForm } from './constants.js';
+import { useNoticeCategories } from './useNoticeCategories.js';
 import NoticeAttachmentFields from './NoticeAttachmentFields.jsx';
-import type { NoticesVm } from './useNoticeEditing.js';
+import type { Notice, NoticeDraft, NoticeFormValues } from '../../types.js';
 
-export default function NoticeForm({ vm }: { vm: NoticesVm }) {
-  const { editHeadingRef, editingId, handleSubmit, form, setForm, categories, saveErr, saving, setTab } = vm;
+interface NoticeFormProps {
+  /** Null for a new post. */
+  notice: Notice | null;
+  headingRef: Ref<HTMLHeadingElement>;
+  /** Go on editing this post, which was just saved. */
+  onKeep: (saved: Notice) => void;
+  onClose: (options?: { saved?: boolean }) => void;
+}
+
+const trimmed = (draft: NoticeDraft) => (
+  Object.fromEntries(Object.entries(draft).map(([name, value]) => [name, typeof value === 'string' ? value.trim() : value])) as unknown as NoticeDraft
+);
+
+/** Give it another `key` for another post. */
+export default function NoticeForm({ notice, headingRef, onKeep, onClose }: NoticeFormProps) {
+  const showToast = useToast();
+  const categories = useNoticeCategories();
+  // Not what is saved meanwhile: a new post with a file is a draft at first, and its box still says to publish it.
+  const [values] = useState<NoticeFormValues>(() => ({ ...(notice ? noticeToForm(notice) : EMPTY_FORM), file: null }));
+
+  const [filesStored, setFilesStored] = useState(0);
+
+  /** Save the text, then the file, then what remains: publishing waits until the file is accepted. */
+  async function save({ file, ...typed }: NoticeFormValues) {
+    const payload = trimmed(typed);
+    let saved = notice;
+    try {
+      if (!saved) {
+        const created = await api<StaffNoticeOut>('/api/notices', { method: 'POST', body: JSON.stringify(file ? { ...payload, is_published: false } : payload) });
+        if (!file) return;
+        saved = created;
+        onKeep(saved);
+      }
+      if (file) {
+        const uploaded = await uploadFile<StaffNoticeOut>(`/api/notices/${saved.id}/attachment`, file, { alt_text: payload.attachment_alt });
+        payload.attachment_url = uploaded.attachment_url;
+        saved = { ...saved, attachment_url: uploaded.attachment_url, attachment_alt: payload.attachment_alt, attachment_filename: uploaded.attachment_filename || file.name };
+        onKeep(saved);
+        fileStored(uploaded.attachment_url);
+      }
+      const opened = noticeToForm(saved);
+      const changes = editedFields(opened, payload);
+      if (Object.keys(changes).length) await api<StaffNoticeOut>(`/api/notices/${saved.id}`, { method: 'PATCH', body: JSON.stringify(changes), opened });
+    } catch (err) {
+      void refresh('/api/notices');
+      const shown = markDescriptionError(err);
+      if (notice || !saved) throw shown;
+      throw Object.assign(new Error(`Saved as a draft, not published.${err instanceof NotConfirmed ? '' : ` ${shown.message}`}`), { detail: shown.detail });
+    }
+  }
+
+  const form = useAppForm({
+    values,
+    send: async (typed) => {
+      // The form is left on success, taking the pressed button with it.
+      const restore = notice ? null : holdFocus();
+      await save(typed);
+      return restore;
+    },
+    done: async (restore) => {
+      showToast(notice ? 'Post updated' : 'Post created', 'ok');
+      onClose({ saved: true });
+      restore?.();
+      await refresh('/api/notices');
+    },
+  });
+
+  /** It is not sent a second time when only the rest is refused. */
+  function fileStored(url: string) {
+    form.set('attachment_url', url);
+    form.set('file', null);
+    setFilesStored((n) => n + 1);
+  }
+
+  const body = useWatch({ control: form.control, name: 'body' });
   return (
     <div className="card">
-      <h2 ref={editHeadingRef} tabIndex={-1}>{editingId ? 'Edit Post' : 'Create News, Notice, Bid, or Job Posting'}</h2>
-      <form onSubmit={handleSubmit}>
+      <h2 ref={headingRef} tabIndex={-1}>{notice ? 'Edit Post' : 'Create News, Notice, Bid, or Job Posting'}</h2>
+      <Form of={form} fields={{ alt_text: 'notice-alt' }}>
         <div className="row gap-below">
           <Field label="Title" className="field-main" required>
             <input
               id="notice-title" placeholder="e.g. Public Hearing: Zoning Ordinance Amendment / Street Sweeping RFP"
-              value={form.title}
-              onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, title: value })); }}
+              {...form.register('title')}
             />
           </Field>
           <div className="field field-sm">
             <label htmlFor="notice-cat">Category</label>
             <select
               id="notice-cat"
-              value={form.category}
-              onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, category: value })); }}
+              {...form.register('category')}
             >
               {categories.map((c) => (
                 <option key={c.value} value={c.value}>{c.label}</option>
@@ -53,8 +137,7 @@ export default function NoticeForm({ vm }: { vm: NoticesVm }) {
             <input
               id="notice-dept"
               placeholder="e.g. Public Works, City Clerk"
-              value={form.department}
-              onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, department: value })); }}
+              {...form.register('department')}
             />
           </div>
         </div>
@@ -64,8 +147,7 @@ export default function NoticeForm({ vm }: { vm: NoticesVm }) {
           <input
             id="notice-summary"
             placeholder="1–2 sentence overview for residents or vendors..."
-            value={form.summary}
-            onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, summary: value })); }}
+            {...form.register('summary')}
           />
         </div>
 
@@ -75,23 +157,22 @@ export default function NoticeForm({ vm }: { vm: NoticesVm }) {
             id="notice-body"
             rows={4}
             placeholder="Full announcement, hearing time/location, bid specifications, or job qualifications..."
-            value={form.body}
-            onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, body: value })); }}
+            {...form.register('body')}
           />
-          {getLinkTextWarnings(form.body).map((w) => (
+          {getLinkTextWarnings(body).map((w) => (
             <div key={w} className="muted text-warn subtitle" role="status">{w}</div>
           ))}
         </div>
 
-        <NoticeAttachmentFields vm={vm} />
+        {/* The box is empty again once its file is stored. */}
+        <NoticeAttachmentFields key={filesStored} form={form} notice={notice} />
 
         <div className="cluster-section">
           <label className="check-option">
             <input
               type="checkbox"
               className="keep-size"
-              checked={form.is_published}
-              onChange={(e) => { const { checked } = e.target; setForm((f) => ({ ...f, is_published: checked })); }}
+              {...form.register('is_published')}
             />
             <span>Published on Public Portal</span>
           </label>
@@ -99,38 +180,35 @@ export default function NoticeForm({ vm }: { vm: NoticesVm }) {
             <input
               type="checkbox"
               className="keep-size"
-              checked={form.is_pinned}
-              onChange={(e) => { const { checked } = e.target; setForm((f) => ({ ...f, is_pinned: checked })); }}
+              {...form.register('is_pinned')}
             />
             <span>Pin to top</span>
           </label>
-          {(!editingId || !vm.baseForm.is_published) && (
+          {!notice?.is_published && (
             <label className="check-option">
               <input
                 type="checkbox"
                 className="keep-size"
-                checked={form.notify_subscribers}
-                onChange={(e) => { const { checked } = e.target; setForm((f) => ({ ...f, notify_subscribers: checked })); }}
+                {...form.register('notify_subscribers')}
               />
               <span>Email News, Notices &amp; Bids Subscribers When Published</span>
             </label>
           )}
         </div>
 
-        <FormError error={saveErr} fields={{ title: 'notice-title', category: 'notice-cat', department: 'notice-dept', summary: 'notice-summary', body: 'notice-body', contact_info: 'notice-contact', attachment_url: 'notice-url', attachment_alt: 'notice-alt', alt_text: 'notice-alt', deadline_at: 'notice-deadline', expires_at: 'notice-expires' }} />
         <div className="actions">
-          <BusyButton type="submit" className="btn primary" busy={saving}>
-            {saving ? 'Saving…' : (editingId ? 'Save Changes' : 'Publish Post')}
+          <BusyButton type="submit" className="btn primary" busy={form.busy}>
+            {form.busy ? 'Saving…' : (notice ? 'Save Changes' : 'Publish Post')}
           </BusyButton>
           <button
             type="button"
             className="btn"
-            onClick={() => setTab('list')}
+            onClick={() => onClose()}
           >
             Cancel
           </button>
         </div>
-      </form>
+      </Form>
     </div>
   );
 }

@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { publicFetch } from '../../../core/publicFetch.js';
 import { listOf, useLoaded } from '../../../core/loaded.js';
 import { usePublicApi } from '../../../core/usePublicApi.js';
@@ -32,47 +32,47 @@ const loadPublished = (address: string) => fetchAllPages<AgendaOut>(address, {
 
 const keyOf = (c: { source_type: string; source_id: number }) => `${c.source_type}:${c.source_id}`;
 
-/** The published meetings, which have accessible versions, and the board, year and word filters over them. */
+/** Every published meeting. */
 export function useAgendaList() {
-  const list = useLoaded<AgendaOut[]>('rows', '/api/agendas/public', loadPublished, { fallback: LIST_ERROR });
-  const agendas = listOf(list.data);
-  const { data: companions } = usePublicApi<PublicCompanionsOut>('/api/pdf/public/companions?source_type=agenda_packet,agenda_minutes');
-  const { companionKeys, updatingKeys, archivedEntries } = useMemo(() => ({
-    companionKeys: new Set(companions?.items?.map(keyOf)),
-    updatingKeys: new Set(companions?.updating?.map(keyOf)),
-    archivedEntries: new Map(companions?.archived?.map((c) => [keyOf(c), c.url])),
-  }), [companions]);
-  const [q, setQ] = useState('');
-  const [bodyFilter, setBodyFilter] = useState('');
-  const [yearFilter, setYearFilter] = useState('');
+  const { data, loading, error, reload } = useLoaded<AgendaOut[]>('rows', '/api/agendas/public', loadPublished, { fallback: LIST_ERROR });
+  return { agendas: listOf(data), loading, error, reload };
+}
 
-  const bodyOptions = useMemo(() => {
-    const set = new Set<string>();
-    for (const a of agendas) {
-      if (a.body) set.add(a.body);
-    }
-    return [...set].sort((a, b) => a.localeCompare(b));
-  }, [agendas]);
+/** The accessible versions of packets and minutes, each by a key such as "agenda_packet:7". */
+export interface Companions {
+  ready: Set<string>;
+  updating: Set<string>;
+  /** The address of an archived document in the document archive. */
+  archived: Map<string, string>;
+}
 
-  const yearOptions = useMemo(() => {
-    const set = new Set<string>();
-    for (const a of agendas) {
-      const y = (a.meeting_date || '').slice(0, 4);
-      if (/^\d{4}$/.test(y)) set.add(y);
-    }
-    return [...set].sort((a, b) => b.localeCompare(a));
-  }, [agendas]);
+export function useCompanions(): Companions {
+  const { data } = usePublicApi<PublicCompanionsOut>('/api/pdf/public/companions?source_type=agenda_packet,agenda_minutes');
+  return useMemo(() => ({
+    ready: new Set(data?.items?.map(keyOf)),
+    updating: new Set(data?.updating?.map(keyOf)),
+    archived: new Map(data?.archived?.map((c) => [keyOf(c), c.url])),
+  }), [data]);
+}
 
-  const filtered = useMemo(() => {
-    return agendas.filter((a) => {
-      if (bodyFilter && a.body !== bodyFilter) return false;
-      if (yearFilter && !(a.meeting_date || '').startsWith(yearFilter)) return false;
-      return hasEveryWord(q, a.title, a.body, a.meeting_date);
-    });
-  }, [agendas, q, bodyFilter, yearFilter]);
+export interface MeetingFilter {
+  q: string;
+  body: string;
+  year: string;
+}
 
+export const NO_FILTER: MeetingFilter = { q: '', body: '', year: '' };
+
+export const filterMeetings = (agendas: AgendaOut[], { q, body, year }: MeetingFilter) => agendas.filter((a) => (
+  (!body || a.body === body) && (a.meeting_date || '').startsWith(year) && hasEveryWord(q, a.title, a.body, a.meeting_date)
+));
+
+/** The boards and the years to choose from, the latest year first. */
+export function filterOptions(agendas: AgendaOut[]) {
+  const bodies = new Set(agendas.map((a) => a.body).filter((body): body is string => Boolean(body)));
+  const years = new Set(agendas.map((a) => (a.meeting_date || '').slice(0, 4)).filter((year) => /^\d{4}$/.test(year)));
   return {
-    companionKeys, updatingKeys, archivedEntries, loading: list.loading, loadErr: list.error, loadAgendas: list.reload, q, setQ, bodyFilter, setBodyFilter,
-    yearFilter, setYearFilter, bodyOptions, yearOptions, filtered,
+    bodies: [...bodies].sort((a, b) => a.localeCompare(b)),
+    years: [...years].sort((a, b) => b.localeCompare(a)),
   };
 }

@@ -24,22 +24,18 @@ import { useToast } from '../../core/toast.jsx';
 import { useOpenRecord, useTab } from '../../core/address.js';
 import { useEditAddress } from '../../core/useEditAddress.js';
 import { usePageTitle } from '../../core/pageTitle.js';
-import { editedFields } from '../../core/recordForm.js';
-import { useUnsavedChanges } from '../../core/unsavedChanges.js';
 import FoiaRequestsTab from './FoiaRequestsTab.jsx';
 import FoiaEditDialog from './FoiaEditDialog.jsx';
 import NewRecordForm from './NewRecordForm.jsx';
 import RecordsHeader from './RecordsHeader.jsx';
+import RecordDetail from './RecordDetail.jsx';
 import RepositoryTab from './RepositoryTab.jsx';
 import { useDetailFromUrl } from '../../core/useDetailFromUrl.js';
 import { useKeepFocus } from '../../core/useKeepFocus.js';
 import { useRecordActions } from './useRecordActions.js';
 import { useRecordLists } from './useRecordLists.js';
 import { useSelectedRecord } from './useSelectedRecord.js';
-import {
-  EMPTY_FORM, RECORDS_NOTIFICATION_EVENTS, RECORDS_TABS, recordToForm, renewalDays, requestToEdit, CategoriesContext,
-} from './recordFields.js';
-import type { FormEvent } from 'react';
+import { RECORDS_NOTIFICATION_EVENTS, RECORDS_TABS, requestToEdit, CategoriesContext } from './recordFields.js';
 import type { UserPayload } from '../../core/types.js';
 import type { EditingFoia, RepositoryRecord } from './types.js';
 import OpenProblem from '../../core/OpenProblem.jsx';
@@ -50,24 +46,15 @@ export default function RecordsPage({ me }: { me?: UserPayload | null; initialTa
   const showToast = useToast();
   const canManage = hasPermission(me, 'records.manage');
 
-  const [createError, setCreateError] = useState<unknown>(null);
-
   const foiaOn = useFeature('records', 'foia_requests');
   // A request names who asked, so it is only for staff who answer it.
   const foiaShown = foiaOn && canManage;
   const tabs = useMemo(() => RECORDS_TABS.filter((t) => t !== 'foia' || foiaShown), [foiaShown]);
   const [tab, setTab] = useTab('records-repo', tabs);
   const [openId, openRecord] = useOpenRecord('records-repo');
-  const [newForm, setNewForm] = useState({ ...EMPTY_FORM });
-  const [savingNew, setSavingNew] = useState(false);
 
-  const record = useSelectedRecord();
-  const { selected, setSelected, edit, setEdit, selectedIdRef, applyRecord } = record;
-  useUnsavedChanges(Boolean(edit) && Object.keys(editedFields(edit!.base, edit!.form)).length > 0, {
-    discard: () => setEdit((prev) => prev && { ...prev, form: prev.base }),
-  });
+  const { selected, recordHeadingRef, show, isOpen, applyRecord } = useSelectedRecord();
   const [editingFoia, setEditingFoia] = useState<EditingFoia | null>(null);
-  const [savingFoia, setSavingFoia] = useState(false);
 
   const lists = useRecordLists(tab);
   const { list, foiaList } = lists;
@@ -81,17 +68,9 @@ export default function RecordsPage({ me }: { me?: UserPayload | null; initialTa
 
   // A list from an earlier visit or search may be older than the open record, and would undo what was just saved.
   useEffect(() => {
-    const fresh = current && items.find((x) => x.id === selectedIdRef.current);
+    const fresh = current && items.find((x) => isOpen(x.id));
     if (fresh) applyRecord(fresh);
-  }, [items, current, applyRecord, selectedIdRef]);
-
-  function show(rec: RepositoryRecord | null) {
-    if (rec && selectedIdRef.current === rec.id) return;
-    selectedIdRef.current = rec?.id ?? null;
-    setSelected(rec);
-    const form = rec && recordToForm(rec);
-    setEdit(form && { base: form, form });
-  }
+  }, [items, current, applyRecord, isOpen]);
 
   const opened = useDetailFromUrl({
     id: openId,
@@ -103,35 +82,14 @@ export default function RecordsPage({ me }: { me?: UserPayload | null; initialTa
     fetchOne: (id: number) => api<StaffRecordOut>(`/api/records/${id}`),
   });
 
-  async function handleCreate(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setCreateError(null);
-    if (!newForm.title.trim()) {
-      setCreateError({ message: 'Title is required', detail: [{ loc: ['title'], msg: 'Title is required' }] });
-      return;
-    }
-    setSavingNew(true);
-    try {
-      const created = await api<StaffRecordOut>('/api/records', {
-        method: 'POST',
-        body: JSON.stringify({
-          ...newForm,
-          renewal_notice_days: renewalDays(newForm.renewal_notice_days),
-        }),
-      });
-      showToast('Record created', 'ok');
-      setNewForm({ ...EMPTY_FORM });
-      show(created);
-      openRecord(created.id, { saved: true });
-      await refresh('/api/records');
-    } catch (err) {
-      setCreateError(err);
-    } finally {
-      setSavingNew(false);
-    }
-  }
+  const onCreated = async (created: StaffRecordOut) => {
+    showToast('Record created', 'ok');
+    show(created);
+    openRecord(created.id, { saved: true });
+    await refresh('/api/records');
+  };
 
-  const actions = useRecordActions({ record, closeDetail: () => openRecord(null, { saved: true }), showToast });
+  const actions = useRecordActions({ selected, applyRecord, isOpen, closeDetail: () => openRecord(null, { saved: true }), showToast });
 
   usePageTitle(selected ? selected.title : ({ repository: 'Repository', foia: 'FOIA Requests', add: 'New Record', notifications: 'Notifications' } as Record<string, string>)[tab]);
 
@@ -146,26 +104,24 @@ export default function RecordsPage({ me }: { me?: UserPayload | null; initialTa
       )}
 
       {tab === 'add' && canManage && (
-        <NewRecordForm
-          newForm={newForm}
-          setNewForm={setNewForm}
-          onSubmit={handleCreate}
-          createError={createError}
-          savingNew={savingNew}
-          onCancel={() => setTab('repository')}
-        />
+        <NewRecordForm onCreated={onCreated} onCancel={() => setTab('repository')} />
       )}
 
       {tab === 'repository' && (
-        <RepositoryTab
-          me={me}
-          lists={lists}
-          record={record}
-          actions={actions}
-          canManage={canManage}
-          openDetail={(rec) => openRecord(rec.id)}
-          closeDetail={() => openRecord(null)}
-        />
+        <RepositoryTab filters={lists.filters} list={list} pg={lists.pg} selected={selected} openDetail={(rec) => openRecord(rec.id)}>
+          {selected && (
+            <RecordDetail
+              me={me}
+              selected={selected}
+              headingRef={recordHeadingRef}
+              onSaved={applyRecord}
+              actions={actions}
+              canManage={canManage}
+              closeDetail={() => openRecord(null)}
+              showToast={showToast}
+            />
+          )}
+        </RepositoryTab>
       )}
 
       {tab === 'notifications' && canManage && (
@@ -177,14 +133,7 @@ export default function RecordsPage({ me }: { me?: UserPayload | null; initialTa
       )}
 
       {editingFoia && (
-        <FoiaEditDialog
-          editingFoia={editingFoia}
-          setEditingFoia={setEditingFoia}
-          savingFoia={savingFoia}
-          setSavingFoia={setSavingFoia}
-          changeRequests={foiaList.change}
-          showToast={showToast}
-        />
+        <FoiaEditDialog editing={editingFoia} onClose={() => setEditingFoia(null)} changeRequests={foiaList.change} showToast={showToast} />
       )}
     </div>
     </CategoriesContext.Provider>

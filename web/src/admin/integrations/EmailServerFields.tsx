@@ -18,19 +18,18 @@
 import React from 'react';
 import Field from '../../core/Field.jsx';
 import EmailPasswordField from './EmailPasswordField.jsx';
-import type { EmailSettings } from './useEmailSettings.js';
+import type { EmailForm } from './EmailTab.jsx';
+import type { EmailConfig } from './types.js';
 import { EMAIL_LENGTH } from '../../core/contactLimits.js';
 
-export default function EmailServerFields({ email }: { email: EmailSettings }) {
-  const { form, type } = email;
+export default function EmailServerFields({ form, cfg }: { form: EmailForm; cfg?: EmailConfig }) {
   return (
     <>
       <div className="card-grid">
         <Field label="SMTP Host" required>
           <input
             id="em-host" placeholder="smtp.gmail.com"
-            value={form.smtpHost}
-            onChange={(e) => type({ smtpHost: e.target.value })}
+            {...form.register('smtp_host')}
           />
         </Field>
         <Field label="SMTP Port" required>
@@ -38,8 +37,7 @@ export default function EmailServerFields({ email }: { email: EmailSettings }) {
             id="em-port"
             type="number" min={1}
             max={65535}
-            value={form.smtpPort}
-            onChange={(e) => type({ smtpPort: e.target.value })}
+            {...form.register('smtp_port')}
           />
         </Field>
       </div>
@@ -49,8 +47,7 @@ export default function EmailServerFields({ email }: { email: EmailSettings }) {
           id="em-sender"
           type="email"
           maxLength={EMAIL_LENGTH} autoComplete="email" placeholder="e.g. notifications@cityofexample.gov"
-          value={form.senderEmail}
-          onChange={(e) => type({ senderEmail: e.target.value })}
+          {...form.register('sender_email')}
         />
       </Field>
 
@@ -61,19 +58,14 @@ export default function EmailServerFields({ email }: { email: EmailSettings }) {
           type="text"
           autoComplete="off"
           placeholder="Leave blank to use Sender Email, or enter SES SMTP username"
-          value={form.smtpUsername}
-          onChange={(e) => type({ smtpUsername: e.target.value })}
+          {...form.register('smtp_username')}
         />
       </div>
 
-      <EmailPasswordField email={email} />
+      <EmailPasswordField form={form} cfg={cfg} />
 
       <label className="check-option">
-        <input
-          type="checkbox"
-          checked={form.emailEnabled}
-          onChange={(e) => type({ emailEnabled: e.target.checked })}
-        />
+        <input type="checkbox" {...form.register('enabled')} />
         <span>Enable outgoing email notifications</span>
       </label>
     </>

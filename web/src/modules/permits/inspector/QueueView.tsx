@@ -19,11 +19,31 @@ import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
 import TabList from '../../../core/TabList.jsx';
 import RouteMap from './RouteMap.jsx';
 import QueueCard from './QueueCard.jsx';
-import type { InspectorView } from './useInspectionActions.js';
-import { SEARCH_LENGTH } from '../../../core/searchWords.js';
+import { todayIso } from '../../../core/api.js';
+import type { QueuedInspection } from './storage.js';
+import type { MapParcel, Me } from '../detailTypes.js';
+import { hasEveryWord, SEARCH_LENGTH } from '../../../core/searchWords.js';
 
-export default function QueueView({ vm }: { vm: InspectorView }) {
-  const { tab, setTab, search, setSearch, parcels, queue, openInspection, loading, filteredQueue, pendingIds, draftIds } = vm;
+/** Whether a visit belongs under this tab. */
+function isUnder(tab: string, ins: QueuedInspection, myName: string) {
+  if (tab === 'completed') return ins.result !== 'scheduled' && ins.result !== 'cancelled';
+  if (tab === 'cancelled') return ins.result === 'cancelled';
+  if (ins.result !== 'scheduled') return tab === 'map';
+  if (tab === 'today') return !ins.scheduled_date || ins.scheduled_date <= todayIso();
+  if (tab === 'mine') return !myName || (ins.inspector || '').toLowerCase().includes(myName);
+  return true;
+}
+
+export default function QueueView({ tab, setTab, search, setSearch, queue, parcels, loading, me, draftIds, pendingIds, onOpen }: {
+  tab: string; setTab: (tab: string) => void; search: string; setSearch: (search: string) => void;
+  queue: QueuedInspection[]; parcels: MapParcel[]; loading: boolean; me?: Me | null;
+  draftIds: Set<string>; pendingIds: Set<string>; onOpen: (id: number) => void;
+}) {
+  const myName = (me?.username || '').toLowerCase();
+  const visits = queue.filter((ins) => (
+    isUnder(tab, ins, myName) && hasEveryWord(search, ins.permit_number, ins.property_address, ins.inspection_type, ins.inspector)
+  ));
+  const openInspection = (ins: QueuedInspection) => onOpen(ins.id);
   return (
     <div className="card">
       <div className="cluster-between gap-below">
@@ -51,11 +71,11 @@ export default function QueueView({ vm }: { vm: InspectorView }) {
             <RouteMap parcels={parcels} queue={queue} openInspection={openInspection} />
           ) : loading && !queue.length ? (
         <LoadingSkeleton variant="table" label="Loading inspections…" />
-      ) : !filteredQueue.length ? (
+      ) : !visits.length ? (
         <p className="muted flush">No inspections match this queue view.</p>
       ) : (
             <div className="stack-md">
-              {filteredQueue.map((ins) => (
+              {visits.map((ins) => (
                 <QueueCard key={ins.id} ins={ins} hasDraft={draftIds.has(String(ins.id))} waiting={pendingIds.has(String(ins.id))} openInspection={openInspection} />
               ))}
             </div>

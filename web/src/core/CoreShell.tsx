@@ -22,7 +22,7 @@ import { useToast } from './toast.jsx';
 import { FeaturesContext, isFeatureOn } from './features.js';
 import PageBody from './shell/PageBody.jsx';
 import PageTopline from './shell/PageTopline.jsx';
-import PasswordDialog, { usePasswordDialog } from './shell/PasswordDialog.jsx';
+import PasswordDialog from './shell/PasswordDialog.jsx';
 import { CORE_ROUTES } from './shell/coreRoutes.js';
 import { movedAddress, resolveRoute } from './shell/resolveRoute.js';
 import type { WorkspaceRoute } from './shell/resolveRoute.js';
@@ -36,6 +36,8 @@ import { useActivePage } from './shell/useActivePage.js';
 import { useAutoOpenSubmenu } from './shell/useAutoOpenSubmenu.js';
 import { useBannerOffset } from './shell/useBannerOffset.js';
 import { useRedirects } from './shell/useRedirects.js';
+import { menuAccess } from './shell/menuAccess.js';
+import type { MenuAccess } from './shell/menuAccess.js';
 import { useMenus } from './shell/useMenus.js';
 import { useMobileNav } from './shell/useMobileNav.js';
 import { useGo } from './shell/useGo.js';
@@ -61,18 +63,19 @@ type WorkspaceData = Omit<ReturnType<typeof useWorkspaceData>, 'me'> & {
 
 /** What the administration pages need of the shell. */
 export type AdminContext = Pick<WorkspaceData, 'me' | 'permissionsCatalog'>
-  & Pick<ReturnType<typeof useMenus>, 'isAdmin' | 'canManageSettings' | 'canCheckPdfs' | 'canVerifyAddresses'>;
+  & Pick<MenuAccess, 'isAdmin' | 'canManageSettings' | 'canCheckPdfs' | 'canVerifyAddresses'>;
 
 interface ResolvedPageInput {
   data: WorkspaceData;
-  menus: ReturnType<typeof useMenus>;
+  access: MenuAccess;
+  staffModuleMenus: ModuleMenuData[];
   path: string;
   adminRoutes?: AdminRoutes;
 }
 
-function useResolvedPage({ data, menus, path, adminRoutes }: ResolvedPageInput) {
+function resolvePage({ data, access, staffModuleMenus, path, adminRoutes }: ResolvedPageInput) {
   const { me, permissionsCatalog, features, frontendMods, startup } = data;
-  const { isAdmin, canManageSettings, canCheckPdfs, canVerifyAddresses, staffModuleMenus } = menus;
+  const { isAdmin, canManageSettings, canCheckPdfs, canVerifyAddresses } = access;
   const modules = Object.values(frontendMods) as FrontendModule[]; // the registry's entries
   const routes = [
     ...(adminRoutes?.({ me, permissionsCatalog, isAdmin, canManageSettings, canCheckPdfs, canVerifyAddresses }) || []),
@@ -90,43 +93,14 @@ function useResolvedPage({ data, menus, path, adminRoutes }: ResolvedPageInput) 
   return { resolved, movedTo, homeSection, routeMissing, switchedOff, activeSection: resolved?.activeSection || '' };
 }
 
-/**
- * The shell's state and effects.
- */
-function useShell(adminRoutes?: AdminRoutes) {
-  const [menuFilter, setMenuFilter] = useState('');
-  const headerRef = useRef(null);
-  const mainRef = useRef(null);
-  const prefs = useNavPreferences();
-  const password = usePasswordDialog();
-  const showToast = useToast();
-  const path = useWorkspacePath();
-  // The hook's state starts as null, which strict checking reads as a user that is never there.
-  const data = useWorkspaceData() as WorkspaceData;
-  const { me, modulesMeta, features } = data;
-  const menus = useMenus({ me, modulesMeta, navView: prefs.navView, openSubmenus: prefs.openSubmenus });
-  const session = useSession({ sessionExpiresAt: data.sessionExpiresAt, setSessionExpiresAt: data.setSessionExpiresAt, mainRef, showToast });
-  const mobile = useMobileNav(headerRef);
-  const navigate = useGo(mobile.setMobileNavOpen);
-  useAutoOpenSubmenu(path, menus.moduleMenus, prefs.setOpenSubmenus);
-  const page = useResolvedPage({ data, menus, path, adminRoutes });
-  const { homeSection, routeMissing, activeSection } = page;
-  useRedirects({ me, ready: data.startup === 'ready', path, movedTo: page.movedTo, homeSection });
-  const { activeNavMeta, sectionTitle } = useActivePage({
-    path, menus, activeSection, routeMissing, setNavView: prefs.setNavView, cityTitle: data.branding.cityTitle,
-  });
-  useSectionFocus({ path, activeSection, sectionTitle, mainRef });
-  const headerHeight = useBannerOffset({ headerRef, sessionWarnMinutes: session.sessionWarnMinutes, sessionExpired: session.sessionExpired });
-
-  const modules = Object.values(data.frontendMods) as FrontendModule[]; // the registry's entries
-  const headerTools = me?.does_staff_work ? modules.flatMap(m => (m.HeaderTool ? [{ id: m.id, Tool: m.HeaderTool }] : [])) : [];
-  const residentTools = me?.browses_as_resident
-    ? modules.flatMap(m => (m.ResidentTool && isFeatureOn(features, m.id, m.ResidentTool.feature) ? [{ id: m.id, Tool: m.ResidentTool.Tool }] : []))
-    : [];
-
+/** What the modules add around the page: tools in the header for staff, and tools for residents. */
+function moduleTools({ me, features, frontendMods }: WorkspaceData) {
+  const modules = Object.values(frontendMods) as FrontendModule[]; // the registry's entries
   return {
-    ...data, ...prefs, ...menus, ...session, ...mobile, ...page, password, showToast, path, navigate,
-    menuFilter, setMenuFilter, headerRef, mainRef, activeNavMeta, headerHeight, headerTools, residentTools,
+    headerTools: me?.does_staff_work ? modules.flatMap(m => (m.HeaderTool ? [{ id: m.id, Tool: m.HeaderTool }] : [])) : [],
+    residentTools: me?.browses_as_resident
+      ? modules.flatMap(m => (m.ResidentTool && isFeatureOn(features, m.id, m.ResidentTool.feature) ? [{ id: m.id, Tool: m.ResidentTool.Tool }] : []))
+      : [],
   };
 }
 
@@ -135,54 +109,119 @@ function useShell(adminRoutes?: AdminRoutes) {
  * `adminRoutes` is from admin/routes.ts; core/ does not import the administration pages.
  */
 export default function CoreShell({ adminRoutes }: { adminRoutes?: AdminRoutes }) {
-  const shell = useShell(adminRoutes);
-  const { me, branding, mainRef, sessionWarnMinutes, sessionExpired, activeSection, resolved, switchedOff, password } = shell;
-  const { openPasswordDialog, pwOpen } = password;
+  const headerRef = useRef(null);
+  const mainRef = useRef(null);
+  const [changingPassword, setChangingPassword] = useState(false);
+  const showToast = useToast();
+  const path = useWorkspacePath();
+  // The hook's state starts as null, which strict checking reads as a user that is never there.
+  const data = useWorkspaceData() as WorkspaceData;
+  const { me, modulesMeta, features, branding, startup } = data;
+
+  const prefs = useNavPreferences();
+  const access = menuAccess(me);
+  const menus = useMenus({ access, modulesMeta, navView: prefs.navView });
+  useAutoOpenSubmenu(path, menus.moduleMenus, prefs.setOpenSubmenus);
+  const { mobileNavOpen, setMobileNavOpen, mobileNavTop, mobileMenuToggleRef, navRef, toggleMobileNav } = useMobileNav(headerRef);
+  const navigate = useGo(setMobileNavOpen);
+
+  const page = resolvePage({ data, access, staffModuleMenus: menus.staffModuleMenus, path, adminRoutes });
+  const { resolved, homeSection, routeMissing, switchedOff, activeSection } = page;
+  useRedirects({ me, ready: startup === 'ready', path, movedTo: page.movedTo, homeSection });
+  const { activeNavMeta, sectionTitle } = useActivePage({
+    path, menus, activeSection, routeMissing, setNavView: prefs.setNavView, cityTitle: branding.cityTitle,
+  });
+  useSectionFocus({ path, activeSection, sectionTitle, mainRef });
+
+  const session = useSession({ sessionExpiresAt: data.sessionExpiresAt, setSessionExpiresAt: data.setSessionExpiresAt, mainRef, showToast });
+  const { sessionWarnMinutes, sessionExpired } = session;
+  const headerHeight = useBannerOffset({ headerRef, sessionWarnMinutes, sessionExpired });
+  const { headerTools, residentTools } = moduleTools(data);
 
   if (me?.must_change_password) {
     return (
       <main id="main-content" ref={mainRef} tabIndex={-1}>
-        <PasswordDialog {...password} me={me} isFirst />
+        <PasswordDialog me={me} isFirst />
       </main>
     );
   }
 
   return (
-    <FeaturesContext.Provider value={shell.features}>
+    <FeaturesContext.Provider value={features}>
       <a className="skip-link" href="#main-content" onClick={(e) => { const el = document.getElementById('main-content'); if (el) { e.preventDefault(); el.focus(); el.scrollIntoView?.(); } }}>Skip to main content</a>
       <DemoBanner demoMode={branding.demoMode} />
-      <ShellHeader {...shell} openPasswordDialog={openPasswordDialog} />
+      <ShellHeader
+        headerRef={headerRef}
+        branding={branding}
+        me={me}
+        mobileMenuToggleRef={mobileMenuToggleRef}
+        mobileNavOpen={mobileNavOpen}
+        toggleMobileNav={toggleMobileNav}
+        headerTools={headerTools}
+        navigate={navigate}
+        path={path}
+        openPasswordDialog={() => setChangingPassword(true)}
+        showToast={showToast}
+      />
 
       <div className="shell">
-        {me && <SideNav {...shell} />}
+        {me && (
+          <SideNav
+            navRef={navRef}
+            mobileNavOpen={mobileNavOpen}
+            mobileNavTop={mobileNavTop}
+            menus={menus}
+            access={access}
+            prefs={prefs}
+            frontendMods={data.frontendMods}
+            badges={data.badges}
+            features={features}
+            path={path}
+            activeSection={activeSection}
+            activeNavMeta={activeNavMeta}
+            navigate={navigate}
+          />
+        )}
 
         <main id="main-content" ref={mainRef} tabIndex={-1}>
-          {(sessionWarnMinutes !== null || sessionExpired) && <SessionBanners {...shell} />}
+          {(sessionWarnMinutes !== null || sessionExpired) && <SessionBanners headerHeight={headerHeight} {...session} />}
 
-          <AccountBanners {...shell} openPasswordDialog={openPasswordDialog} />
+          <AccountBanners me={me} overdueBackup={data.overdueBackup} openPasswordDialog={() => setChangingPassword(true)} showToast={showToast} />
 
           {resolved?.component && !switchedOff && (
             <PageTopline
-              activeNavMeta={shell.activeNavMeta}
+              activeNavMeta={activeNavMeta}
               activeSection={activeSection}
-              navigate={shell.navigate}
+              navigate={navigate}
               me={me}
               cityTitle={branding.cityTitle}
-              path={shell.path}
+              path={path}
             />
           )}
 
-          <PageBody {...shell} />
+          <PageBody
+            switchedOff={switchedOff}
+            path={path}
+            resolved={resolved}
+            routeMissing={routeMissing}
+            startup={startup}
+            startWorkspace={data.startWorkspace}
+            me={me}
+            isAdmin={access.isAdmin}
+            navigate={navigate}
+            homeSection={homeSection}
+            modulesMeta={modulesMeta}
+          />
         </main>
       </div>
 
       <ShellFooter />
 
-      {shell.residentTools.map((tool) => (
+      {residentTools.map((tool) => (
         <ErrorBoundary key={tool.id} optional><React.Suspense fallback={null}><tool.Tool activeTab={activeSection} /></React.Suspense></ErrorBoundary>
       ))}
 
-      {pwOpen && <PasswordDialog {...password} me={me} />}
+      {changingPassword && <PasswordDialog me={me} onClose={() => setChangingPassword(false)} />}
     </FeaturesContext.Provider>
   );
 }

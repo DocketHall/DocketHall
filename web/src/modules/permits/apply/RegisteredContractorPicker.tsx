@@ -15,14 +15,10 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React from 'react';
 import Field from '../../../core/Field.jsx';
-import { api, formatDateOnly } from '../../../core/api.js';
-import type { MutableRefObject } from 'react';
-import type { ContractorCheck } from '../detailTypes.js';
-import type { ApplicationForm } from './useApplicationFields.js';
-import type { Labels } from './applicationLabels.js';
-import type { ContractorCheckOut } from '../../../core/apiTypes/index.js';
+import { formatDateOnly } from '../../../core/api.js';
+import type { ContractorCheck, RegisteredContractor } from '../detailTypes.js';
+import type { Application, ApplicationForm } from './application.js';
 
 function SelectedContractor({ id, name, license, check }: {
   id: string; name: string; license: string; check: ContractorCheck | null;
@@ -53,38 +49,22 @@ function SelectedContractor({ id, name, license, check }: {
   );
 }
 
-export default function RegisteredContractorPicker({ form, isReq, seqRef, contractorsOn }: {
-  form: ApplicationForm; isReq: (field: string) => boolean; labels?: Labels; seqRef: MutableRefObject<number>; contractorsOn: boolean;
+export default function RegisteredContractorPicker({ form, answers, isReq, registeredContractors, contractorCheck }: {
+  form: ApplicationForm; answers: Application; isReq: (field: string) => boolean;
+  registeredContractors: RegisteredContractor[]; contractorCheck: ContractorCheck | null;
 }) {
-  const {
-    contractorId, contractorName, contractorLicense, contractorCheck, registeredContractors,
-    setContractorId, setContractorName, setContractorLicense, setContractorCheck, setManualContractor,
-  } = form;
-
-  const pick = async (val: string) => {
-    setContractorId(val);
-    setContractorCheck(null);
-    if (!val) {
-      seqRef.current += 1;
-      setContractorName('');
-      setContractorLicense('');
-      setContractorCheck(null);
-      return;
-    }
-    const match = registeredContractors.find((c) => String(c.id) === val);
-    if (match) {
-      setContractorName(match.business_name || '');
-      setContractorLicense(match.license_number || '');
-    }
-    const seq = ++seqRef.current;
-    const res = contractorsOn && await api<ContractorCheckOut>(`/api/permits/contractors/check?contractor_id=${encodeURIComponent(val)}`).catch(() => null);
-    if (seq === seqRef.current) setContractorCheck(res || null);
+  const pick = (id: string) => {
+    form.set('contractor_id', id);
+    const match = registeredContractors.find((c) => String(c.id) === id);
+    if (id && !match) return;
+    form.set('contractor_name', match?.business_name || '');
+    form.set('contractor_license', match?.license_number || '');
   };
 
   return (
     <>
       <Field label="Select Registered Contractor" required={isReq('contractor_name') || isReq('contractor_license')}>
-        <select id="perm-contractor-select" name="contractor_id" value={contractorId} onChange={(e) => pick(e.target.value)}>
+        <select id="perm-contractor-select" name="contractor_id" value={answers.contractor_id} onChange={(e) => pick(e.target.value)}>
           <option value="">— Choose a registered contractor —</option>
           {registeredContractors.map((c) => (
             <option key={c.id} value={String(c.id)} disabled={c.insurance_expired}>
@@ -98,15 +78,14 @@ export default function RegisteredContractorPicker({ form, isReq, seqRef, contra
           type="button"
           className="link-btn"
           onClick={() => {
-            setManualContractor(true);
-            setContractorId('');
-            setContractorCheck(null);
+            form.set('manual_contractor', true);
+            form.set('contractor_id', '');
           }}
         >
           Contractor not listed? Enter manually
         </button>
       </div>
-      <SelectedContractor id={contractorId} name={contractorName} license={contractorLicense} check={contractorCheck} />
+      <SelectedContractor id={answers.contractor_id} name={answers.contractor_name} license={answers.contractor_license} check={contractorCheck} />
     </>
   );
 }

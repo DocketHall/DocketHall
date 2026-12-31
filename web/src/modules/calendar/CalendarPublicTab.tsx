@@ -15,18 +15,19 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useState } from 'react';
+import React from 'react';
 import LoadError from '../../core/LoadError.jsx';
 import CalendarCard from './public/CalendarCard.jsx';
 import FacilityReservationCard from './public/FacilityReservationCard.jsx';
-import { useCalendarData } from './public/useCalendarData.js';
-import { useReservationForm } from './public/useReservationForm.js';
-import { useReservationLookup } from './public/useReservationLookup.js';
+import { isDay } from './public/months.js';
+import { usePickedDay } from './public/usePickedDay.js';
+import { usePublicCalendar } from './public/usePublicCalendar.js';
 import BrowseRentalsCard from './public/BrowseRentalsCard.jsx';
 import PaymentNotice from './public/PaymentNotice.jsx';
 import { useCheckoutReturn } from '../../public/useCheckoutReturn.js';
 import PaymentConfigError from '../../public/PaymentConfigError.jsx';
 import ProgramsPublicSection from './ProgramsPublicSection.jsx';
+import type { Me } from './public/useReservationForm.js';
 
 /**
  * mode "all" is the calendar with everything that can be reserved; "calendar" is the calendar alone,
@@ -36,7 +37,7 @@ import ProgramsPublicSection from './ProgramsPublicSection.jsx';
 export default function CalendarPublicTab({
   me = null, features = {}, mode = 'all', facilityId = null, day = '', onBrowseRentals = null,
 }: {
-  me?: Parameters<typeof useReservationForm>[0]['me'];
+  me?: Me;
   features?: Record<string, boolean>;
   mode?: string;
   facilityId?: number | null;
@@ -45,27 +46,48 @@ export default function CalendarPublicTab({
   onBrowseRentals?: (() => void) | null;
 }) {
   const single = mode === 'facility';
-  const [busy, setBusy] = useState(false);
   const { config, paymentsEnabled, payMsg } = useCheckoutReturn(!single);
-  const calendar = useCalendarData({ single, facilityId, day });
-  const lookup = useReservationLookup(setBusy);
-  const request = useReservationForm({ me, calendar, busy, setBusy, paymentsEnabled, setResLookupNum: lookup.setNumber });
-  const { data, loadError, loadMonth } = calendar;
+  const { month, setMonth, date, pick } = usePickedDay(day);
+  const { items, slots, facilities, loading, error, reload } = usePublicCalendar(month, { single, onlyFacility: facilityId });
 
   return (
     <div className="stack-lg">
       <PaymentNotice payMsg={payMsg} />
       {mode !== 'calendar' && <PaymentConfigError config={config} />}
-      {!single && <CalendarCard calendar={calendar} features={features} />}
+      {!single && (
+        <CalendarCard
+          month={month}
+          onMonth={setMonth}
+          date={date}
+          onDate={pick}
+          items={items}
+          loading={loading}
+          error={error}
+          onRetry={reload}
+          noSuchDay={Boolean(day) && !isDay(day)}
+          showReservations={features.reservations !== false}
+        />
+      )}
 
       {mode === 'calendar' && onBrowseRentals && <BrowseRentalsCard onBrowseRentals={onBrowseRentals} />}
 
-      {single && loadError && (
-        <LoadError what="The request form" message={loadError} onRetry={loadMonth} />
+      {single && error && (
+        <LoadError what="The request form" message={error} onRetry={reload} />
       )}
 
-      {features.reservations !== false && (single || (mode === 'all' && (data.facilities || []).length > 0)) && (
-        <FacilityReservationCard single={single} calendar={calendar} request={request} lookup={lookup} paymentsEnabled={paymentsEnabled} busy={busy} />
+      {features.reservations !== false && (single || (mode === 'all' && facilities.length > 0)) && (
+        <FacilityReservationCard
+          me={me}
+          single={single}
+          facilities={facilities}
+          slots={slots}
+          failed={Boolean(error)}
+          month={month}
+          onMonth={setMonth}
+          date={date}
+          onDate={pick}
+          paymentsEnabled={paymentsEnabled}
+        />
       )}
 
       {mode === 'all' && features.programs !== false && <ProgramsPublicSection me={me} stripeEnabled={paymentsEnabled} />}

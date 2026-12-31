@@ -19,7 +19,8 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import SpotsPublicSection from '../SpotsPublicSection.jsx';
-import SpotPeriodsPanel, { periodPayload } from '../SpotPeriodsPanel.jsx';
+import SpotPeriodsPanel from '../SpotPeriodsPanel.jsx';
+import { periodPayload } from '../periodForm.js';
 import { serveUploadKind } from '../../../test/uploadKinds.js';
 
 const PERIOD = {

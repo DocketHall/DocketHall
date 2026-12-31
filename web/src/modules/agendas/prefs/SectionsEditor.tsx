@@ -16,18 +16,15 @@
  */
 
 import React from 'react';
+import { useWatch } from 'react-hook-form';
 import Tag from '../../../core/Tag.jsx';
 import { holdFocus } from '../../../core/holdFocus.js';
 import AddName from './AddName.jsx';
-import type usePrefsForm from './usePrefsForm.js';
-
-interface SectionsEditorProps {
-  prefs: ReturnType<typeof usePrefsForm>;
-}
+import type { ListEditorProps } from './prefsFields.js';
 
 /** Suggested section headings. */
-export default function SectionsEditor({ prefs }: SectionsEditorProps) {
-  const { sections, setSections, newSection, setNewSection } = prefs;
+export default function SectionsEditor({ form, adding, onAdding }: ListEditorProps) {
+  const sections = useWatch({ control: form.control, name: 'sections' });
   return (
     <>
       <h2 className="panel-title">Agenda Sections</h2>
@@ -43,7 +40,7 @@ export default function SectionsEditor({ prefs }: SectionsEditorProps) {
               aria-label={`Remove ${s}`}
               className="icon-button"
               data-focus-group="pref-section"
-                onClick={(e) => { const restore = holdFocus(e.currentTarget); setSections(prev => prev.filter((_, i) => i !== idx)); restore(); }}
+                onClick={(e) => { const restore = holdFocus(e.currentTarget); form.set('sections', sections.filter((_, i) => i !== idx)); restore(); }}
             >
               &times;
             </button>
@@ -55,10 +52,10 @@ export default function SectionsEditor({ prefs }: SectionsEditorProps) {
         label="Add section"
         hint="Add section (e.g. Executive Session)"
         buttonLabel="Add Section"
-        value={newSection}
-        onChange={setNewSection}
+        value={adding.section}
+        onChange={(section) => onAdding({ section })}
         names={sections}
-        onAdd={(name) => setSections(prev => [...prev, name])}
+        onAdd={(name) => form.set('sections', [...sections, name])}
       />
     </>
   );

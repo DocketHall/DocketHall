@@ -18,18 +18,18 @@
 import { formatDate } from '../../core/api.js';
 import Tag from '../../core/Tag.jsx';
 import { openInstead } from '../../core/useEditAddress.js';
-import { photoStatus, photoToForm } from './galleryFields.js';
-import type { EditingPhoto, Photo } from './types.js';
+import { photoStatus } from './galleryFields.js';
+import type { Photo } from './types.js';
 import type { PhotoActions } from './usePhotoActions.js';
 
 interface PhotoCardProps {
   p: Photo;
   coverPhotoId: number | null;
-  setEditingPhoto: (photo: EditingPhoto) => void;
+  onEdit: (photo: Photo) => void;
   actions: PhotoActions;
 }
 
-export default function PhotoCard({ p, coverPhotoId, setEditingPhoto, actions }: PhotoCardProps) {
+export default function PhotoCard({ p, coverPhotoId, onEdit, actions }: PhotoCardProps) {
   const { setAlbumCover, copyMarkdown, deletePhoto } = actions;
   const isCover = coverPhotoId === p.id;
   return (
@@ -59,7 +59,7 @@ export default function PhotoCard({ p, coverPhotoId, setEditingPhoto, actions }:
         <button type="button" className="btn sm" aria-label={`Copy for Blog: ${p.title || 'photo'}`} onClick={() => copyMarkdown(p)}>
           Copy for Blog
         </button>
-        <button type="button" className="btn sm" aria-label={`Edit photo ${p.title || p.id}`} onClick={() => openInstead(() => setEditingPhoto({ ...photoToForm(p), original: p }))}>
+        <button type="button" className="btn sm" aria-label={`Edit photo ${p.title || p.id}`} onClick={() => openInstead(() => onEdit(p))}>
           Edit
         </button>
         <button type="button" className="btn sm danger" aria-label={`Delete photo ${p.title || p.id}`} onClick={() => deletePhoto(p)}>

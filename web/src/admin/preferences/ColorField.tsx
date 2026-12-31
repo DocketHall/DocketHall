@@ -17,21 +17,21 @@
 
 import React from 'react';
 import { DEFAULT_THEME, applyTheme, footerColor } from '../../core/theme.js';
-import { themeOf } from './settings.js';
-import type { BrandingForm, SetForm, ThemeKey } from './types.js';
+import type { PrefsForm, ThemeKey } from './types.js';
+import { useThemeColors } from './useThemeColors.js';
 
 interface ColorFieldProps {
   colorKey: ThemeKey;
   label: string;
-  form: BrandingForm;
-  setForm: SetForm;
+  form: PrefsForm;
 }
 
 /** A picker and a hex field for one theme color, previewed as it changes. */
-export default function ColorField({ colorKey: key, label, form, setForm }: ColorFieldProps) {
-  const val = form[key] || DEFAULT_THEME[key];
+export default function ColorField({ colorKey: key, label, form }: ColorFieldProps) {
+  const [colors, setColors] = useThemeColors(form);
+  const val = colors[key];
   // A blank footer color is automatic, so the picker shows what the site will use.
-  const shown = key === 'theme_footer_bg' ? footerColor(themeOf(form)) : val;
+  const shown = key === 'theme_footer_bg' ? footerColor(colors) : val;
   const pickerVal = /^#[0-9a-f]{6}$/i.test(shown) ? shown : DEFAULT_THEME[key];
   return (
     <div className="field">
@@ -42,8 +42,8 @@ export default function ColorField({ colorKey: key, label, form, setForm }: Colo
           aria-labelledby={`pref-${key}-label`}
           value={pickerVal}
           onChange={(e) => {
-            const next = { ...themeOf(form), [key]: e.target.value };
-            setForm(next);
+            const next = { ...colors, [key]: e.target.value };
+            setColors(next);
             applyTheme(next);
           }}
           className="adm-swatch"
@@ -54,8 +54,8 @@ export default function ColorField({ colorKey: key, label, form, setForm }: Colo
           placeholder={key === 'theme_footer_bg' ? 'Automatic' : undefined}
           maxLength={7}
           onChange={(e) => {
-            const next = { ...themeOf(form), [key]: e.target.value };
-            setForm(next);
+            const next = { ...colors, [key]: e.target.value };
+            setColors(next);
             if (/^#[0-9a-f]{6}$/i.test(e.target.value)) applyTheme(next);
           }}
         />

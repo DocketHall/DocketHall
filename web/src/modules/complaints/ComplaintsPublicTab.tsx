@@ -20,10 +20,10 @@ import React, { useEffect, useState } from 'react';
 import { AttachmentRetry } from './EvidenceUpload.jsx';
 import { refresh } from '../../core/loaded.js';
 import { useOrdinancePresets } from './useOrdinancePresets.js';
-import ServiceRequestForm from './public/ServiceRequestForm.jsx';
+import ServiceRequestForm, { ServiceRequestTracker } from './public/ServiceRequestForm.jsx';
 import ComplaintForm from './public/ComplaintForm.jsx';
 import ComplaintLog from './public/ComplaintLog.jsx';
-import { useServiceRequest } from './public/useServiceRequest.js';
+import { useRequestLookup, useServiceRequest } from './public/useServiceRequest.js';
 import { useComplaintFiling } from './public/useComplaintFiling.js';
 import { useComplaintLog } from './public/useComplaintLog.js';
 import type { Resident } from './types.js';
@@ -35,6 +35,8 @@ const VIEW_OF_SLUG: Record<string, string> = { report: 'file', request: '311', l
 const isRequestNumber = (slug: string) => /^WO-/i.test(slug);
 const viewOfSlug = (slug: string) => VIEW_OF_SLUG[slug] || (isRequestNumber(slug) ? '311' : slug && 'log');
 
+/** Every view is at an address below this one, so moving between them loses no typing. */
+const PAGE = '/complaints';
 const VIEW_ADDRESSES: Record<string, string> = { 311: 'request', file: 'report', log: 'log' };
 
 function ComplaintViews({ features, subView, showView }: {
@@ -79,28 +81,37 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
     setPicked(view);
     onItemChange?.(slug);
   };
-  const service = useServiceRequest(me, isRequestNumber(initialItemId) ? initialItemId : '');
+  const linkedNumber = isRequestNumber(initialItemId) ? initialItemId : '';
+  const lookup = useRequestLookup(linkedNumber);
+  const request = useServiceRequest(me, PAGE, (number) => {
+    // The number is ready to check.
+    lookup.setNumber(number);
+    lookup.setFound(null);
+  });
   const state = useComplaintLog(recordSlug);
-  const filing = useComplaintFiling(me, () => { void refresh('/api/complaints'); });
-  const { pending, setPending, submitting, retryAttachments, finishFiling } = filing;
+  const filing = useComplaintFiling(me, () => { void refresh('/api/complaints'); }, { within: PAGE });
+  const { pending } = filing;
 
   return (
     <div className="stack-lg">
       <ComplaintViews features={features} subView={subView} showView={showView} />
 
       {subView === '311' ? (
-        <ServiceRequestForm service={service} me={me} />
+        <>
+          <ServiceRequestForm form={request.form} sent={request.sent} me={me} />
+          <ServiceRequestTracker lookup={lookup} linkedNumber={linkedNumber} />
+        </>
       ) : subView === 'file' && pending ? (
         <AttachmentRetry
           complaint={pending.complaint}
           failed={pending.failed}
-          busy={submitting}
-          onRetry={retryAttachments}
-          onReplace={(list) => setPending((p) => ({ ...p!, files: list.length ? list : p!.failed.map((x) => x.file) }))}
-          onFinish={() => finishFiling(pending.complaint)}
+          busy={filing.retrying}
+          onRetry={filing.retry}
+          onReplace={filing.replaceFiles}
+          onFinish={filing.finish}
         />
       ) : subView === 'file' ? (
-        <ComplaintForm me={me} onRequireAuth={onRequireAuth} filing={filing} ordinances={ordinances} />
+        <ComplaintForm me={me} onRequireAuth={onRequireAuth} form={filing.form} filed={filing.filed} ordinances={ordinances} />
       ) : (
         <ComplaintLog state={state} onItemChange={showRecord} />
       )}

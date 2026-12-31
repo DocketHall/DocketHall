@@ -92,6 +92,18 @@ describe('late fee preview and certified roll', () => {
   });
 });
 
+it('keeps a parcel ID that was refused', async () => {
+  serveApi(mockApi, {
+    'GET /api/utilities/tax-certification': { items: [], count: 0, total_certified: 0, no_parcel: [{ account_id: 2, account_number: 'U-2', customer_name: 'Pat', utility_balance: 70 }] },
+    'PATCH /api/utilities/accounts/2': () => { throw new Error('Try later'); },
+  }, { fallback: [], anyQuery: true });
+  render(<ToastProvider><UtilityDelinquencyTab settings={null} /></ToastProvider>);
+  fireEvent.change(await screen.findByLabelText('Parcel ID for U-2'), { target: { value: 'PAR-2' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save parcel ID for U-2' }));
+  expect(await screen.findByText('Try later')).toBeInTheDocument();
+  expect(screen.getByLabelText('Parcel ID for U-2')).toHaveValue('PAR-2');
+});
+
 describe('late fees and tax roll', () => {
   beforeEach(() => {
     mockApi.mockReset();

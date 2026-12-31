@@ -16,24 +16,43 @@
  */
 
 import React from 'react';
+import { api } from '../api.js';
 import Field from '../Field.jsx';
+import Form from '../Form.jsx';
 import BusyButton from '../BusyButton.jsx';
-import type { GalleryPicker } from '../componentTypes.js';
 import FileInput from '../FileInput.jsx';
+import { useAppForm } from '../form.js';
+import type { GalleryAlbumOut, GalleryPhotoOut } from '../apiTypes/index.js';
 
-export default function QuickUploadForm({ fieldId, picker }: { fieldId: string; picker: GalleryPicker }) {
-  const {
-    galleryAlbums, quickAlbumId, setQuickAlbumId, setQuickUploadFile, quickAlt, setQuickAlt, quickBusy,
-    quickErr, handleQuickUpload,
-  } = picker;
+interface QuickUploadFormProps {
+  fieldId: string;
+  albums: GalleryAlbumOut[];
+  onUploaded: (photo: GalleryPhotoOut) => void;
+}
+
+export default function QuickUploadForm({ fieldId, albums, onUploaded }: QuickUploadFormProps) {
+  const form = useAppForm({
+    values: { album: String(albums[0].id), file: null as File | null, alt_text: '' },
+    send: async ({ album, file, alt_text }) => {
+      if (!album || !file) throw new Error('Select an album and an image file.');
+      const alt = alt_text.trim();
+      if (!alt) throw new Error('Alternative (Alt) Text is required.');
+      const body = new FormData();
+      body.append('file', file);
+      body.append('alt_text', alt);
+      body.append('title', alt.slice(0, 60));
+      return api<GalleryPhotoOut>(`/api/gallery/albums/${album}/photos`, { method: 'POST', body });
+    },
+    done: (photo) => { if (photo?.image_url) onUploaded(photo); },
+  });
   return (
-    <form onSubmit={handleQuickUpload} className="surface box-pad">
+    <Form of={form} fields={{ file: `${fieldId}-gal-file` }} className="surface box-pad">
       <strong className="option-title">Or Upload a New Photo to Gallery</strong>
       <div className="row">
         <div className="field grow">
           <label htmlFor={`${fieldId}-gal-alb`}>Album</label>
-          <select id={`${fieldId}-gal-alb`} value={quickAlbumId} onChange={(e) => setQuickAlbumId(e.target.value)}>
-            {galleryAlbums.map((a) => (
+          <select id={`${fieldId}-gal-alb`} {...form.register('album')}>
+            {albums.map((a) => (
               <option key={a.id} value={String(a.id)}>{a.title}</option>
             ))}
           </select>
@@ -43,21 +62,19 @@ export default function QuickUploadForm({ fieldId, picker }: { fieldId: string; 
           <FileInput
             id={`${fieldId}-gal-file`}
             kind="web_picture"
-            onChange={(e) => setQuickUploadFile(e.target.files?.[0] || null)}
+            onChange={(e) => form.set('file', e.target.files?.[0] || null)}
           />
         </div>
       </div>
       <Field label="Alternative (Alt) Text" required>
         <input id={`${fieldId}-gal-alt`}
           placeholder="Describe the picture for screen readers..."
-          value={quickAlt}
-          onChange={(e) => setQuickAlt(e.target.value)}
+          {...form.register('alt_text')}
         />
       </Field>
-      {quickErr && <div role="alert" className="text-error help-text">{quickErr}</div>}
-      <BusyButton type="submit" className="btn sm primary" busy={quickBusy}>
-        {quickBusy ? 'Uploading…' : 'Upload & Insert'}
+      <BusyButton type="submit" className="btn sm primary" busy={form.busy}>
+        {form.busy ? 'Uploading…' : 'Upload & Insert'}
       </BusyButton>
-    </form>
+    </Form>
   );
 }

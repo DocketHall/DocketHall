@@ -491,6 +491,17 @@ describe('the Add User form', () => {
     expect(screen.queryByText(/Temporary password/)).not.toBeInTheDocument();
   });
 
+  it('keeps a half-filled form while another tab is shown', async () => {
+    await openUsers([adminRow], { 'POST /api/users': new Error('Not now') });
+    fill();
+    await screen.findByRole('alert');
+    fireEvent.click(screen.getByRole('tab', { name: /Users Directory/ }));
+    fireEvent.click(screen.getByRole('tab', { name: '+ Add User' }));
+    expect(screen.getByLabelText(/^First Name/)).toHaveValue('Max ');
+    expect(screen.getByLabelText('User Type')).toHaveValue('admin_staff');
+    expect(screen.getByLabelText('Review permits')).toBeChecked();
+  });
+
   it('groups permissions under the name of their part of the site', async () => {
     await openUsers([adminRow]);
     fireEvent.click(screen.getByRole('tab', { name: '+ Add User' }));

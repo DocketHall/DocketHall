@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import type { HtmlPreview, PreviewProps } from './types.js';
+import type { HtmlPreview } from './types.js';
 
 const FRAME: React.CSSProperties = { width: '100%', height: '55vh', border: '1px solid var(--cd-slate-200)', borderRadius: '8px' };
 
@@ -46,21 +46,28 @@ function ConvertedText({ pages }: { pages: HtmlPreview['pages'] }) {
   );
 }
 
+interface PreviewPanesProps {
+  preview: HtmlPreview;
+  /** The page as it is now, with what was typed. */
+  html?: string;
+  /** Where the source PDF is, when it is shown beside the page. */
+  beside: string;
+}
+
 /** The web version, beside the source PDF when that is asked for. */
-export default function PreviewPanes({ htmlPreview, splitView, sourceUrl, uploadBlobUrl }: PreviewProps) {
-  const beside = splitView && (sourceUrl || uploadBlobUrl);
-  const framed = htmlPreview.saved || htmlPreview.from_tags || htmlPreview.editing;
+export default function PreviewPanes({ preview, html, beside }: PreviewPanesProps) {
+  const framed = preview.saved || preview.from_tags || preview.editing;
   return (
     <div style={{ display: 'grid', gridTemplateColumns: beside ? 'repeat(auto-fit, minmax(260px, 1fr))' : 'minmax(0, 1fr)', gap: '.75rem', marginTop: '.6rem' }}>
-      {beside && <iframe title="Original source PDF" src={sourceUrl || uploadBlobUrl} style={FRAME} />}
+      {beside && <iframe title="Original source PDF" src={beside} style={FRAME} />}
       {framed ? (
         <iframe
-          title={htmlPreview.saved ? 'Saved web version' : 'Preview of the unsaved version'}
+          title={preview.saved ? 'Saved web version' : 'Preview of the unsaved version'}
           sandbox=""
-          srcDoc={htmlPreview.html}
+          srcDoc={html}
           style={{ ...FRAME, background: 'var(--cd-white)' }}
         />
-      ) : <ConvertedText pages={htmlPreview.pages} />}
+      ) : <ConvertedText pages={preview.pages} />}
     </div>
   );
 }

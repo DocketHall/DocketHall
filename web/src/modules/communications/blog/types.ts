@@ -75,40 +75,5 @@ export interface PostForm {
   image_alt: string;
 }
 
-/** What Live Edit on the public page edits of a post. */
-export interface PostModalFields {
-  category_id: string;
-  title: string;
-  author_name: string;
-  lead_in: string;
-  body: string;
-  tags_text: string;
-  is_featured: boolean;
-  is_published: boolean;
-  include_in_rss: boolean;
-  notify_subscribers: boolean;
-}
-
-export interface PostModalForm extends PostModalFields {
-  /** Null for a new post. */
-  id: number | null;
-  goLiveLabel?: string;
-  /** What an edited post was opened with. */
-  original?: Record<string, unknown>;
-  /** That post as the server sent it. */
-  loaded?: ReadPost;
-}
-
-export interface CategoryModalForm {
-  id: number;
-  name: string;
-  description: string;
-  header_text: string;
-  comment_policy: string;
-  rss_policy: string;
-  /** The same fields as they were when the dialog opened. */
-  original?: CategoryModalForm;
-}
-
-/** Sets, changes or closes the draft of an open dialog. */
-export type ModalSetter<T> = (next: T | null | ((draft: T) => T)) => void;
+/** The whole form of a post, with the picture to upload after it. */
+export type PostFormValues = PostForm & { image: File | null };

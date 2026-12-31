@@ -19,13 +19,12 @@ import React from 'react';
 import { formatDate } from '../../../core/api.js';
 import BusyButton from '../../../core/BusyButton.jsx';
 import Field from '../../../core/Field.jsx';
-import FormError from '../../../core/FormError.jsx';
+import Form from '../../../core/Form.jsx';
 import SentConfirmation from '../../../core/SentConfirmation.jsx';
 import SpeakerSignupSection from '../SpeakerSignupSection.jsx';
-import type { FormEvent } from 'react';
 import type { UserPayload } from '../../../core/types.js';
 import type { AgendaComment, PublicAgenda } from '../types.js';
-import type { RequireAuth, useCommentDraft } from './useCommentDraft.js';
+import type { CommentDraft, RequireAuth } from './useCommentDraft.js';
 
 interface CommentListProps {
   comments: AgendaComment[];
@@ -59,25 +58,12 @@ function CommentList({ comments }: CommentListProps) {
   );
 }
 
-interface CommentFormProps {
-  items: PublicAgenda['items'];
-  draft: ReturnType<typeof useCommentDraft>;
-  onSubmit: (e: FormEvent) => void;
-}
-
-function CommentForm({ items, draft, onSubmit }: CommentFormProps) {
-  const { commentItemId, setCommentItemId, commentName, setTypedCommentName, commentBody, setCommentBody, commentErr, commentMsg, commentSubmitting } = draft;
-
+function CommentForm({ items, draft: { form, message } }: { items: PublicAgenda['items']; draft: CommentDraft }) {
   return (
-    <form onSubmit={onSubmit} className="stack-md">
+    <Form of={form} className="stack-md">
       <div className="cluster-center">
         <label htmlFor="public-comment-item" className="muted small-text">Agenda Item:</label>
-        <select
-          id="public-comment-item"
-          value={commentItemId}
-          onChange={(e) => setCommentItemId(e.target.value)}
-          className="fit-width"
-        >
+        <select id="public-comment-item" className="fit-width" {...form.register('agenda_item_id')}>
           <option value="">General Meeting Comment</option>
           {items.map((it) => (
             <option key={it.id} value={it.id}>{it.title}</option>
@@ -89,32 +75,18 @@ function CommentForm({ items, draft, onSubmit }: CommentFormProps) {
         hint="Everyone can see this name beside your comment. Your email address is never shown. City staff can see which account posted it."
         required
       >
-        <input
-          data-field="author_name"
-          type="text"
-          autoComplete="name"
-          maxLength={80}
-          value={commentName}
-          onChange={(e) => setTypedCommentName(e.target.value)}
-        />
+        <input type="text" autoComplete="name" maxLength={80} {...form.register('author_name')} />
       </Field>
       <Field label="Public comment for the record" required>
-        <textarea
-          data-field="body"
-          rows={3}
-          placeholder="Write your public comment for the record…"
-          value={commentBody}
-          onChange={(e) => setCommentBody(e.target.value)}
-        />
+        <textarea rows={3} placeholder="Write your public comment for the record…" {...form.register('body')} />
       </Field>
-      <FormError error={commentErr} />
-      {commentMsg && <SentConfirmation heading={commentMsg} />}
+      {message && <SentConfirmation heading={message} />}
       <div>
-        <BusyButton type="submit" className="btn sm primary" busy={commentSubmitting}>
-          {commentSubmitting ? 'Submitting…' : 'Submit Public Comment'}
+        <BusyButton type="submit" className="btn sm primary" busy={form.busy}>
+          {form.busy ? 'Submitting…' : 'Submit Public Comment'}
         </BusyButton>
       </div>
-    </form>
+    </Form>
   );
 }
 
@@ -123,11 +95,10 @@ interface AgendaCommentsProps {
   onRequireAuth?: RequireAuth;
   agendaId: number;
   agendaDetail: PublicAgenda;
-  draft: ReturnType<typeof useCommentDraft>;
-  onSubmit: (e: FormEvent) => void;
+  draft: CommentDraft;
 }
 
-export default function AgendaComments({ me, onRequireAuth, agendaId: selectedAgendaId, agendaDetail, draft, onSubmit }: AgendaCommentsProps) {
+export default function AgendaComments({ me, onRequireAuth, agendaId: selectedAgendaId, agendaDetail, draft }: AgendaCommentsProps) {
   return (
     <div className="divided">
       <CommentList comments={agendaDetail.public_comments} />
@@ -147,7 +118,7 @@ export default function AgendaComments({ me, onRequireAuth, agendaId: selectedAg
           </button>
         </div>
       ) : (
-        <CommentForm items={agendaDetail.items || []} draft={draft} onSubmit={onSubmit} />
+        <CommentForm items={agendaDetail.items || []} draft={draft} />
       )}
       <SpeakerSignupSection
         me={me}

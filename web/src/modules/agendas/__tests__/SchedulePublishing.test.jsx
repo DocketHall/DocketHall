@@ -45,10 +45,11 @@ describe('publishing an agenda later', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Server busy');
   });
 
-  it('refuses a time that has passed', () => {
+  it('refuses a time that has passed, and keeps it to be corrected', async () => {
     show();
     schedule('2001-01-05T09:30');
-    expect(screen.getByRole('alert')).toHaveTextContent('have not passed');
+    expect(await screen.findByRole('alert')).toHaveTextContent('have not passed');
+    expect(screen.getByLabelText('Publish At (required)')).toHaveValue('2001-01-05T09:30');
     expect(mockApi).not.toHaveBeenCalled();
   });
 

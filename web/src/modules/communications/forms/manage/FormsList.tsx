@@ -20,10 +20,8 @@ import LoadError from '../../../../core/LoadError.jsx';
 import Tag from '../../../../core/Tag.jsx';
 import { api } from '../../../../core/api.js';
 import { refresh } from '../../../../core/loaded.js';
-import { scrollBehavior } from '../../../../core/a11y.js';
 import RowActions from '../../../../core/RowActions.jsx';
 import type { CityForm } from '../../types.js';
-import type { FormsVm } from './useFormsEditor.js';
 
 function statusOf(frm: CityForm) {
   if (!frm.is_public) return 'Hidden';
@@ -31,16 +29,22 @@ function statusOf(frm: CityForm) {
 }
 
 interface FormsListProps {
-  vm: FormsVm;
+  forms: CityForm[];
+  error: string;
+  onRetry: () => unknown;
+  /** The form whose responses are shown. */
+  selectedId?: number;
+  onEdit: (id: number) => void;
+  /** Null when that form is deleted. */
+  onResponses: (id: number | null) => void;
 }
 
-export default function FormsList({ vm }: FormsListProps) {
-  const { allForms, forms, setTab, selectedForm, openForm, showResponses } = vm;
+export default function FormsList({ forms, error, onRetry, selectedId, onEdit, onResponses }: FormsListProps) {
   return (
     <div className="card">
       <h2>Configured Forms &amp; Polls ({forms.length})</h2>
-      {allForms.error && (
-        <LoadError what="Forms" message={allForms.error} onRetry={allForms.reload} />
+      {error && (
+        <LoadError what="Forms" message={error} onRetry={onRetry} />
       )}
       <div role="region" tabIndex={0} aria-label="Configured Forms & Polls" className="scroll-x">
       <DataTable aria-label="Configured Forms & Polls">
@@ -59,15 +63,12 @@ export default function FormsList({ vm }: FormsListProps) {
               <td><Tag tone={frm.is_public && !frm.is_closed ? 'ok' : 'danger'}>{statusOf(frm)}</Tag></td>
               <td>
                 <RowActions label={`More actions for form ${frm.title}`}>
-                  <button type="button" className="btn sm primary" aria-label={`Responses for ${frm.title}`} onClick={() => showResponses(frm)}>Responses</button>
+                  <button type="button" className="btn sm primary" aria-label={`Responses for ${frm.title}`} onClick={() => onResponses(frm.id)}>Responses</button>
                   <button
                     type="button"
                     className="btn sm"
                     aria-label={`Edit form ${frm.title}`}
-                    onClick={() => {
-                      openForm(frm.id);
-                      window.scrollTo({ top: 0, behavior: scrollBehavior() });
-                    }}
+                    onClick={() => onEdit(frm.id)}
                   >
                     Edit
                   </button>
@@ -77,7 +78,7 @@ export default function FormsList({ vm }: FormsListProps) {
                     aria-label={`Delete form ${frm.title}`}
                     onClick={async () => {
                       await api(`/api/forms/${frm.id}`, { method: 'DELETE' });
-                      if (selectedForm?.id === frm.id) setTab('list', { saved: true });
+                      if (selectedId === frm.id) onResponses(null);
                       await refresh('/api/forms');
                     }}
                   >

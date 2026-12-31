@@ -38,7 +38,6 @@ import PublicTabContent from './public/home/PublicTabContent.jsx';
 import { buildVisibleTabs, cardOf, isPublicTabAllowed, isTabOn } from './public/home/tabs.js';
 import useEmailVerification from './public/home/useEmailVerification.js';
 import useHomeData from './public/home/useHomeData.js';
-import useHomeTextEditor from './public/home/useHomeTextEditor.js';
 import useRouteHeading from './public/home/useRouteHeading.js';
 import type { HomeContentProps } from './public/home/PublicTabContent.jsx';
 import type { AuthModalState, OpenAuth, PublicBranding, PublicFeatures, PublicUser, SelectTab } from './public/types.js';
@@ -172,7 +171,7 @@ function PublicHomePage() {
   const [pickedCategory, setServiceCategory] = useState<string | null>(null);
   const [reserveTitle, setReserveTitle] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
-  const editor = useHomeTextEditor(branding, setBranding);
+  const [editingText, setEditingText] = useState(false);
   const [authModal, setAuthModal] = useState(() => initialAuthModal(params));
 
   // An emailed link opened in a tab that already shows this page changes only the fragment.
@@ -228,7 +227,7 @@ function PublicHomePage() {
       <main id="main-content" ref={mainRef} tabIndex={-1} className="portal-main-flush">
         <EmailVerificationBanners verification={verification} me={me} setAuthModal={setAuthModal} />
         {showHero && (
-          <HeroBanner branding={branding} canEditHomeText={canEditHomeText} onEditText={editor.openHomeEditor} selectTab={selectTab} />
+          <HeroBanner branding={branding} canEditHomeText={canEditHomeText} onEditText={() => setEditingText(true)} selectTab={selectTab} />
         )}
 
         <div className="home-main">
@@ -250,7 +249,7 @@ function PublicHomePage() {
           selectTab={selectTab}
           setSearchOpen={setSearchOpen}
           canEditHomeText={canEditHomeText}
-          onEditText={editor.openHomeEditor}
+          onEditText={() => setEditingText(true)}
           openAuth={openAuth}
           serviceCategory={serviceCategory}
           setServiceCategory={setServiceCategory}
@@ -264,6 +263,7 @@ function PublicHomePage() {
 
       {authModal.open && (
         <AuthModal
+          key={authModal.resetToken || String(authModal.register)}
           initialRegister={authModal.register}
           initialResetToken={authModal.resetToken}
           nextUrl={authModal.nextUrl}
@@ -272,7 +272,7 @@ function PublicHomePage() {
           onClose={() => setAuthModal((prev) => ({ ...prev, open: false, resetToken: '' }))}
         />
       )}
-      {editor.homeEditOpen && <HomeTextDialog editor={editor} branding={branding} />}
+      {editingText && <HomeTextDialog branding={branding} setBranding={setBranding} onClose={() => setEditingText(false)} />}
       <FloatingTools activeTab={activeTab} enabledModules={enabledModules} publicFeatures={publicFeatures} />
       <PublicFooter branding={branding} onSelectTab={selectTab} isTabAllowed={tabAllowed} features={switches} signedIn={Boolean(me)} />
     </div>

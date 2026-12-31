@@ -16,16 +16,27 @@
  */
 
 import React from 'react';
+import { useWatch } from 'react-hook-form';
 import LiveStatus from '../../core/LiveStatus.jsx';
 import RequiredMark from '../../core/RequiredMark.jsx';
-import type { EmailSettings } from './useEmailSettings.js';
+import { DEFAULT_HOST, DEFAULT_PORT } from './mailServer.js';
+import type { EmailForm } from './EmailTab.jsx';
+import type { EmailConfig } from './types.js';
 
-export default function EmailPasswordField({ email }: { email: EmailSettings }) {
-  const { emailCfg, smtpNeedsPassword, form, type } = email;
+/** The server does not use the saved password for another host, port or name. */
+const isAnotherServer = (cfg: EmailConfig | undefined, host: string, port: string, username: string) => (
+  (host.trim() || DEFAULT_HOST).toLowerCase() !== (cfg?.smtp_host || DEFAULT_HOST).toLowerCase()
+  || (Number(port) || DEFAULT_PORT) !== (cfg?.smtp_port || DEFAULT_PORT)
+  || username.trim() !== (cfg?.smtp_username || '')
+);
+
+export default function EmailPasswordField({ form, cfg }: { form: EmailForm; cfg?: EmailConfig }) {
+  const [host, port, username] = useWatch({ control: form.control, name: ['smtp_host', 'smtp_port', 'smtp_username'] });
+  const smtpNeedsPassword = Boolean(cfg?.has_password) && isAnotherServer(cfg, host, port, username);
   return (
     <div className="field">
       <label htmlFor="em-pass">
-        {!emailCfg?.has_password
+        {!cfg?.has_password
           ? 'SMTP Password / App Password'
           : smtpNeedsPassword
             ? 'SMTP Password / App Password (enter it again)'
@@ -38,9 +49,8 @@ export default function EmailPasswordField({ email }: { email: EmailSettings }) 
         autoComplete="new-password"
         required={smtpNeedsPassword}
         aria-describedby={smtpNeedsPassword ? 'em-pass-note' : undefined}
-        placeholder={emailCfg?.has_password && !smtpNeedsPassword ? 'Enter new password to replace…' : 'Enter SMTP password or App Password'}
-        value={form.appPassword}
-        onChange={(e) => type({ appPassword: e.target.value })}
+        placeholder={cfg?.has_password && !smtpNeedsPassword ? 'Enter new password to replace…' : 'Enter SMTP password or App Password'}
+        {...form.register('app_password')}
       />
       <LiveStatus id="em-pass-note" className="subtitle">
         {smtpNeedsPassword && 'You changed the SMTP server, port, or username. Enter the SMTP password again so the saved one is not sent to a different server.'}

@@ -17,30 +17,24 @@
 
 import React from 'react';
 import BusyButton from '../../core/BusyButton.jsx';
-
-interface BulkTriageProps {
-  selected: string[];
-  bulkBusy: boolean;
-  bulkResult: string;
-  bulkTriage: (nextStatus: string) => void;
-}
+import type { BulkSorting } from './useBulkTriage.js';
 
 /**
  * Change several files at once. Only choices that are easy to take back are offered: exempt files cannot be selected,
  * because changing them discards the recorded exemption.
  */
-export default function BulkTriage({ selected, bulkBusy, bulkResult, bulkTriage }: BulkTriageProps) {
+export default function BulkTriage({ selected, busy, result, sort }: Pick<BulkSorting, 'selected' | 'busy' | 'result' | 'sort'>) {
   const unavailable = selected.length === 0;
   return (
     <div className="cluster-center gap-below small-text">
       <span>{selected.length} selected</span>
-      <BusyButton className="btn sm" busy={bulkBusy} unavailable={unavailable} onClick={() => bulkTriage('archive_candidate')}>
+      <BusyButton className="btn sm" busy={busy} unavailable={unavailable} onClick={() => sort('archive_candidate')}>
         Set to Archive candidate
       </BusyButton>
-      <BusyButton className="btn sm" busy={bulkBusy} unavailable={unavailable} onClick={() => bulkTriage('active')}>
+      <BusyButton className="btn sm" busy={busy} unavailable={unavailable} onClick={() => sort('active')}>
         Set to Active
       </BusyButton>
-      <span role="status">{bulkBusy ? 'Saving…' : bulkResult}</span>
+      <span role="status">{busy ? 'Saving…' : result}</span>
     </div>
   );
 }

@@ -16,159 +16,137 @@
  */
 
 import { useState } from 'react';
+import { useAppForm } from '../../../core/form.js';
+import type { AppForm } from '../../../core/form.js';
 import { publicFetch } from '../../../core/publicFetch.js';
-import { announce } from '../../../core/announce.js';
 import { todayIso } from '../../../core/api.js';
 import { validationError } from '../../../core/http.js';
 import { accountContact, useLateContact } from '../../../core/contactPrefill.js';
 import { coordinateErrors } from './coordinates.js';
+import { positionOf } from './pinLocation.js';
 import { uploadEvidence } from '../EvidenceUpload.jsx';
-import type { FormEvent } from 'react';
-import type { UserPayload } from '../../../core/types.js';
 import type { FailedFile } from '../../../core/sendEach.js';
-import type { FiledComplaint, Thrown } from '../types.js';
-import { receiptNote } from '../../../core/receiptNote.js';
+import type { FiledComplaint, Resident } from '../types.js';
 import type { FiledComplaintOut } from '../../../core/apiTypes/index.js';
+
+const INCIDENT = {
+  conduct_description: '',
+  subject_property_address: '',
+  subject_person_name: '',
+  ordinance_section: '',
+  date_observed: '',
+  latitude: '',
+  longitude: '',
+  files: [] as ArrayLike<File>,
+  files_confidential: false,
+};
+
+/** Who complains. It stays in the form for the next complaint. */
+const complainantOf = (me: Resident | null | undefined) => {
+  const { name, email, phone, address } = accountContact(me);
+  return { complainant_name: name, complainant_email: email, complainant_phone: phone, complainant_address: address };
+};
+
+const blankFor = (me: Resident | null | undefined) => (
+  { ...INCIDENT, is_anonymous: false, is_real_property_complaint: true, ...complainantOf(me) }
+);
+
+export type ComplaintFields = ReturnType<typeof blankFor>;
+export type ComplaintAppForm = AppForm<ComplaintFields>;
+
+/** A complaint that is filed. `files` go along on the next try, because `failed` were not accepted. */
+interface Attaching {
+  complaint: FiledComplaint;
+  email: string;
+  confidential: boolean;
+  failed: FailedFile[];
+  files: File[];
+}
 
 const sendPublic = (body: object) => publicFetch<FiledComplaintOut>('/api/complaints/public', { fallback: 'Failed to submit complaint', body });
 
+function checkComplaint({ conduct_description, date_observed, latitude, longitude }: ComplaintFields) {
+  if (!conduct_description.trim()) {
+    throw validationError([{ loc: ['body', 'conduct_description'], msg: 'Please describe the specific conduct complained about.' }]);
+  }
+  const wrong = coordinateErrors(latitude, longitude);
+  if (date_observed && date_observed > todayIso()) {
+    wrong.unshift({ loc: ['body', 'date_observed'], msg: 'The date observed cannot be in the future.' });
+  }
+  if (wrong.length) throw validationError(wrong);
+}
+
+function bodyOf({ files: _files, files_confidential: _confidential, latitude, longitude, ...values }: ComplaintFields) {
+  const hidden = { complainant_name: '', complainant_email: '', complainant_phone: '', complainant_address: '' };
+  return {
+    ...values,
+    ...(values.is_anonymous && hidden),
+    ...positionOf({ latitude, longitude }),
+    intake_channel: values.is_anonymous ? 'anonymous' : 'written',
+  };
+}
+
 /**
  * A code complaint and its attachments. Kept by the tab, so switching views keeps what was typed.
- * `onFiled` is told of the complaint once it and its attachments are in; `send` files it.
+ * `onFiled` is told of the complaint once it and its attachments are in; `send` files it; `within` is the address of the tab.
  */
-export function useComplaintFiling(me: UserPayload | null | undefined, onFiled: (created: FiledComplaint) => void, send: (body: object) => Promise<FiledComplaint> = sendPublic) {
-  const initialContact = accountContact(me);
-  const [isAnonymous, setIsAnonymous] = useState(false);
-  const [isRealProperty, setIsRealProperty] = useState(true);
-  const [complainantName, setComplainantName] = useState(() => initialContact.name);
-  const [complainantEmail, setComplainantEmail] = useState(() => initialContact.email);
-  const [complainantPhone, setComplainantPhone] = useState(() => initialContact.phone);
-  const [complainantAddress, setComplainantAddress] = useState(() => initialContact.address);
+export function useComplaintFiling(
+  me: Resident | null | undefined, onFiled: (created: FiledComplaint) => void,
+  { send = sendPublic, within }: { send?: (body: object) => Promise<FiledComplaint>; within?: string } = {},
+) {
+  const [blank] = useState(() => blankFor(me));
+  // A complaint that is filed but still missing attachments.
+  const [pending, setPending] = useState<Attaching | null>(null);
+  const [retrying, setRetrying] = useState(false);
+  const [filed, setFiled] = useState<{ complaint: FiledComplaint; email: string } | null>(null);
 
-  useLateContact(me, (known) => {
-    setComplainantName((typed) => typed || known.name);
-    setComplainantEmail((typed) => typed || known.email);
-    setComplainantPhone((typed) => typed || known.phone);
-    setComplainantAddress((typed) => typed || known.address);
-  }, accountContact);
-  const [subjectProperty, setSubjectProperty] = useState('');
-  const [subjectPerson, setSubjectPerson] = useState('');
-  const [ordinance, setOrdinance] = useState('');
-  const [dateObserved, setDateObserved] = useState('');
-  const [conduct, setConduct] = useState('');
-  const [compLat, setCompLat] = useState('');
-  const [compLng, setCompLng] = useState('');
-  const [files, setFiles] = useState<File[]>([]);
-  const [filesConfidential, setFilesConfidential] = useState(false);
-  const [fileInputKey, setFileInputKey] = useState(0);
-  // A complaint that is filed but still missing attachments: { complaint, failed, files }
-  const [pending, setPending] = useState<{ complaint: FiledComplaint; failed: FailedFile[]; files: File[] } | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-  const [formMsg, setFormMsg] = useState<{ text: string; isError: boolean; error?: unknown; number?: string }>({ text: '', isError: false });
-
-  const clearFormMsg = () => setFormMsg({ text: '', isError: false });
-
-  function finishFiling(created: FiledComplaint) {
+  function finish({ complaint, email }: Pick<Attaching, 'complaint' | 'email'>) {
     setPending(null);
-    setFormMsg({
-      text: `Complaint ${created.complaint_number} filed at no cost. Confidential complainant details are protected under applicable public-records law. ${receiptNote('receipt_held_back' in created && created.receipt_held_back, complainantEmail)}`.trim(),
-      isError: false,
-      number: created.complaint_number,
-    });
-    setConduct('');
-    setSubjectProperty('');
-    setSubjectPerson('');
-    setOrdinance('');
-    setDateObserved('');
-    setCompLat('');
-    setCompLng('');
-    setFiles([]);
-    setFilesConfidential(false);
-    setFileInputKey((k) => k + 1);
-    onFiled(created);
+    setFiled({ complaint, email });
+    onFiled(complaint);
   }
 
-  async function attachFiles(created: FiledComplaint, list: File[]) {
-    const failed = await uploadEvidence(created, list, filesConfidential);
-    if (failed.length) setPending({ complaint: created, failed, files: failed.map((x) => x.file) });
-    else finishFiling(created);
+  const settle = (sent: Attaching) => {
+    if (sent.failed.length) setPending(sent);
+    else finish(sent);
+  };
+
+  async function attach({ complaint, email, confidential, files }: Omit<Attaching, 'failed'>): Promise<Attaching> {
+    const failed = await uploadEvidence(complaint, files, confidential);
+    return { complaint, email, confidential, failed, files: failed.map((x) => x.file) };
   }
 
-  async function retryAttachments() {
-    setSubmitting(true);
+  const form = useAppForm({
+    values: blank,
+    blankAfter: (values) => ({ ...values, ...INCIDENT }),
+    within,
+    send: async (values) => {
+      setFiled(null);
+      checkComplaint(values);
+      // The box may be emptied or filled again while this is on its way.
+      const files = Array.from(values.files);
+      const complaint = await send(bodyOf(values));
+      return attach({ complaint, email: values.complainant_email, confidential: values.files_confidential, files });
+    },
+    done: settle,
+  });
+  useLateContact(me, () => form.prefill(complainantOf(me)), accountContact);
+
+  async function retry() {
+    setRetrying(true);
     try {
-      await attachFiles(pending!.complaint, pending!.files);
+      settle(await attach(pending!));
     } finally {
-      setSubmitting(false);
+      setRetrying(false);
     }
-  }
-
-  async function handleFileComplaint(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (submitting) return;
-    setFormMsg({ text: '', isError: false });
-    if (!conduct.trim()) {
-      const text = 'Please describe the specific conduct complained about.';
-      setFormMsg({ text, isError: true, error: { message: text, detail: [{ loc: ['body', 'conduct_description'], msg: text }] } });
-      return;
-    }
-    const wrong = coordinateErrors(compLat, compLng);
-    if (dateObserved && dateObserved > todayIso()) {
-      wrong.unshift({ loc: ['body', 'date_observed'], msg: 'The date observed cannot be in the future.' });
-    }
-    if (wrong.length) {
-      const error = validationError(wrong);
-      setFormMsg({ text: error.message, isError: true, error });
-      return;
-    }
-    setSubmitting(true);
-    try {
-      const created = await send({
-        intake_channel: isAnonymous ? 'anonymous' : 'written',
-        is_anonymous: isAnonymous,
-        is_real_property_complaint: isRealProperty,
-        complainant_name: isAnonymous ? '' : complainantName,
-        complainant_email: isAnonymous ? '' : complainantEmail,
-        complainant_phone: isAnonymous ? '' : complainantPhone,
-        complainant_address: isAnonymous ? '' : complainantAddress,
-        subject_property_address: subjectProperty,
-        subject_person_name: subjectPerson,
-        ordinance_section: ordinance,
-        date_observed: dateObserved,
-        conduct_description: conduct,
-        latitude: compLat !== '' ? Number(compLat) : null,
-        longitude: compLng !== '' ? Number(compLng) : null,
-      });
-      await attachFiles(created, files);
-    } catch (err) {
-      setFormMsg({ text: (err as Thrown).message || 'Failed to submit complaint', isError: true, error: err });
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  function pinComplaintLocation() {
-    if (!navigator.geolocation) {
-      setFormMsg({ text: 'Geolocation is not supported by your browser.', isError: true });
-      return;
-    }
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setCompLat(pos.coords.latitude.toFixed(6));
-        setCompLng(pos.coords.longitude.toFixed(6));
-        announce('Your location was added to the form.');
-      },
-      (err) => {
-        setFormMsg({ text: err?.message || 'Unable to access your GPS location.', isError: true });
-      },
-    );
   }
 
   return {
-    isAnonymous, setIsAnonymous, isRealProperty, setIsRealProperty, complainantName, setComplainantName,
-    complainantEmail, setComplainantEmail, complainantPhone, setComplainantPhone, complainantAddress, setComplainantAddress,
-    subjectProperty, setSubjectProperty, subjectPerson, setSubjectPerson, ordinance, setOrdinance, dateObserved, setDateObserved,
-    conduct, setConduct, compLat, setCompLat, compLng, setCompLng, setFiles, filesConfidential, setFilesConfidential,
-    fileInputKey, pending, setPending, submitting, formMsg, clearFormMsg, finishFiling, retryAttachments, handleFileComplaint, pinComplaintLocation,
+    form, pending, retrying, retry, filed,
+    /** Try these files instead of the ones that failed. */
+    replaceFiles: (files: File[]) => setPending((p) => p && { ...p, files: files.length ? files : p.failed.map((x) => x.file) }),
+    /** Go on without the files that failed. */
+    finish: () => finish(pending!),
+    forgetFiled: () => setFiled(null),
   };
 }

@@ -15,19 +15,26 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { formatDateOnly } from '../../../core/api.js';
+import { api, formatDateOnly } from '../../../core/api.js';
+import { refresh } from '../../../core/loaded.js';
+import { useToast } from '../../../core/toast.jsx';
 import Tag from '../../../core/Tag.jsx';
-import React from 'react';
+import { useState } from 'react';
 import DataTable from '../../../core/DataTable.jsx';
 import EmptyState from '../../../core/EmptyState.jsx';
 import SurveyForm from './SurveyForm.jsx';
 import FileCheckNote from '../../../core/FileCheckNote.jsx';
 import type { PropertyProfile } from '../detailTypes.js';
-import type { SurveyUpload } from './useSurveyUpload.js';
 import { inWords } from '../../../core/words.js';
 
-export default function SurveysCard({ profile, survey }: { profile: PropertyProfile; survey: SurveyUpload }) {
-  const { showSurveyForm, setShowSurveyForm } = survey;
+export default function SurveysCard({ profile }: { profile: PropertyProfile }) {
+  const showToast = useToast();
+  const [showSurveyForm, setShowSurveyForm] = useState(false);
+  const removeSurvey = async (id: number, filename: string) => {
+    await api(`/api/permits/surveys/${id}`, { method: 'DELETE' });
+    showToast(`Deleted ${filename}`, 'ok');
+    void refresh('/api/permits/parcels');
+  };
   return (
     <div className="card">
       <div className="between wraps-row">
@@ -43,7 +50,7 @@ export default function SurveysCard({ profile, survey }: { profile: PropertyProf
           </button>
         )}
       </div>
-      {showSurveyForm && profile.parcel?.id && <SurveyForm survey={survey} />}
+      {showSurveyForm && profile.parcel?.id && <SurveyForm key={profile.parcel.id} parcelId={profile.parcel.id} onClose={() => setShowSurveyForm(false)} />}
       {!(profile.surveys || []).length ? (
         <EmptyState>No surveys on file for this property yet.</EmptyState>
       ) : (
@@ -64,7 +71,7 @@ export default function SurveysCard({ profile, survey }: { profile: PropertyProf
                     Download PDF
                   <span className="sr-only"> (opens in new tab)</span></a>
                   {' '}
-                  <button type="button" className="btn sm danger" aria-label={`Delete survey ${s.filename}`} onClick={() => survey.removeSurvey(s.id, s.filename)}>Delete</button>
+                  <button type="button" className="btn sm danger" aria-label={`Delete survey ${s.filename}`} onClick={() => removeSurvey(s.id, s.filename)}>Delete</button>
                   <FileCheckNote url={`/api/permits/surveys/${s.id}/accessibility`} name={s.filename} />
                 </td>
               </tr>

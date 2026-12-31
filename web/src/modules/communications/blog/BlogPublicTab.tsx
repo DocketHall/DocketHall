@@ -26,13 +26,10 @@ import PostView from './public/PostView.jsx';
 import { useActivePostSlug } from './public/useActivePostSlug.js';
 import { useBlogFeed } from './public/useBlogFeed.js';
 import { useBlogPost } from './public/useBlogPost.js';
-import { useCommentForm } from './public/useCommentForm.js';
 import type { UserPayload } from '../../../core/types.js';
-import type { CategoryModalForm, ModalSetter, PostModalForm } from './types.js';
+import type { BlogCategory, ReadPost } from './types.js';
 import { useCopyPostLink } from './public/useCopyPostLink.js';
-import { useLiveEditModals } from './public/useLiveEditModals.js';
 import { usePostFocus } from './public/usePostFocus.js';
-import { useSubscribe } from './public/useSubscribe.js';
 import { hasPermission } from '../../../core/roles.js';
 
 interface BlogPublicTabProps {
@@ -55,8 +52,6 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
     categories, posts, postsPg, tags, loading, feedError, hasMore, moreBusy, loadFeed, loadMorePosts,
   } = useBlogFeed({ liveEdit, canManage, selectedCat, selectedTag, q });
   const { detail, detailLoading, detailError, reloadPost } = useBlogPost({ activePostSlug, canManage });
-  const commentForm = useCommentForm({ me, detail });
-  const subscribe = useSubscribe();
 
   const { postHeadingRef } = usePostFocus({
     activePostSlug, detail, detailLoading, loading,
@@ -69,12 +64,9 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
     [categories, selectedCat]
   );
 
-  const {
-    postModal, setPostModal, catModal, setCatModal, modalBusy, modalErr,
-    openNewPostModal, openEditPostModal, openEditCatModal, savePostModal, saveCatModal,
-  } = useLiveEditModals({
-    me, categories, activeCategoryObj, activePostSlug, selectPostSlug,
-  });
+  // What is open for editing on the page itself.
+  const [editedPost, setEditedPost] = useState<ReadPost | 'new' | null>(null);
+  const [editedCategory, setEditedCategory] = useState<BlogCategory | null>(null);
 
   const canEdit = liveEdit && canManage;
   const filterByTag = (t: string) => {
@@ -84,19 +76,18 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
 
   return (
     <div className="stack-lg">
-      {canManage && <LiveEditBar liveEdit={liveEdit} setLiveEdit={setLiveEdit} onNewPost={openNewPostModal} />}
+      {canManage && <LiveEditBar liveEdit={liveEdit} setLiveEdit={setLiveEdit} onNewPost={() => setEditedPost('new')} />}
 
       <FeedToolbar
         q={q}
         setQ={setQ}
-        subscribe={subscribe}
         filters={{
           categories, tags, selectedCat, setSelectedCat, selectedTag, setSelectedTag, selectPostSlug,
         }}
       />
 
       {!activePostSlug && hasCategoryHeader(activeCategoryObj, canEdit) && (
-        <CategoryHeader activeCategoryObj={activeCategoryObj! /* or the header is only offered for editing */} canEdit={canEdit} onEdit={openEditCatModal} />
+        <CategoryHeader activeCategoryObj={activeCategoryObj! /* or the header is only offered for editing */} canEdit={canEdit} onEdit={() => setEditedCategory(activeCategoryObj)} />
       )}
 
       {activePostSlug ? (
@@ -109,10 +100,10 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
           copyMsg={copyMsg}
           copyPostLink={copyPostLink}
           canEdit={canEdit}
-          onEdit={openEditPostModal}
+          onEdit={setEditedPost}
           onBack={() => selectPostSlug('')}
           onTag={filterByTag}
-          commentForm={commentForm}
+          me={me}
         />
       ) : (
         <PostList
@@ -122,7 +113,7 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
           posts={posts}
           postsPg={postsPg}
           canEdit={canEdit}
-          onEdit={openEditPostModal}
+          onEdit={setEditedPost}
           onRead={selectPostSlug}
           hasMore={hasMore}
           moreBusy={moreBusy}
@@ -130,26 +121,17 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
         />
       )}
 
-      {postModal && (
+      {editedPost && (
         <PostModal
-          postModal={postModal}
-          setPostModal={setPostModal as ModalSetter<PostModalForm> /* the dialog is open only with a draft */}
-          savePostModal={savePostModal}
+          post={editedPost === 'new' ? null : editedPost}
           categories={categories}
-          modalBusy={modalBusy}
-          modalErr={modalErr}
+          startsWith={{ category_id: String(activeCategoryObj?.id || categories[0]?.id || ''), author_name: me?.username || '' }}
+          onClose={() => setEditedPost(null)}
+          onSaved={(saved) => { if (activePostSlug && saved.slug) selectPostSlug(saved.slug); }}
         />
       )}
 
-      {catModal && (
-        <CategoryModal
-          catModal={catModal}
-          setCatModal={setCatModal as ModalSetter<CategoryModalForm>}
-          saveCatModal={saveCatModal}
-          modalBusy={modalBusy}
-          modalErr={modalErr}
-        />
-      )}
+      {editedCategory && <CategoryModal category={editedCategory} onClose={() => setEditedCategory(null)} />}
     </div>
   );
 }

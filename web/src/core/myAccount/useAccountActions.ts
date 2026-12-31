@@ -16,23 +16,16 @@
  */
 
 import { useState } from 'react';
-import type { FormEvent } from 'react';
-import type { AccountData, UnpaidItem } from './types.js';
-import type { NO_PROFILE } from './useAccountSummary.js';
+import type { UnpaidItem } from './types.js';
 import { api } from '../api.js';
 import { refresh } from '../loaded.js';
-import { saveKnownContact } from '../contactPrefill.js';
-import { changedFields, formPayload } from '../formFields.js';
 import { safeHttpUrl } from '../safeUrl.js';
 import { useToast } from '../toast.jsx';
 import type { CheckoutOut, VerificationSentOut } from '../apiTypes/index.js';
 
-/** Paying online, saving the profile and asking for a verification email. */
-export function useAccountActions({ data, profile, profileSaved }: {
-  data: AccountData | null | undefined; profile: typeof NO_PROFILE; profileSaved: () => void;
-}) {
+/** Paying online and asking for a verification email. */
+export function useAccountActions() {
   const showToast = useToast();
-  const [savingProfile, setSavingProfile] = useState(false);
   const [sendingVerify, setSendingVerify] = useState(false);
   const [payingKey, setPayingKey] = useState('');
 
@@ -56,37 +49,6 @@ export function useAccountActions({ data, profile, profileSaved }: {
     }
   };
 
-  const [profileError, setProfileError] = useState<unknown>(null);
-  const handleSaveProfile = async (e: FormEvent) => {
-    e.preventDefault();
-    setProfileError(null);
-    setSavingProfile(true);
-    try {
-      const clean = formPayload(profile, profile);
-      const changes = changedFields(clean, formPayload(profile, data?.user));
-      if (!Object.keys(changes).length) {
-        showToast('No changes to save', 'ok');
-        return;
-      }
-      await api('/api/my-account/profile', {
-        method: 'PUT',
-        body: JSON.stringify(changes),
-      });
-      saveKnownContact({
-        name: [clean.first_name, clean.last_name].filter(Boolean).join(' '),
-        email: clean.email,
-        phone: clean.phone,
-      });
-      showToast('Profile updated', 'ok');
-      await refresh('/api/my-account', '/api/me');
-      profileSaved();
-    } catch (err) {
-      setProfileError(err);
-    } finally {
-      setSavingProfile(false);
-    }
-  };
-
   const handleRequestVerification = async () => {
     setSendingVerify(true);
     try {
@@ -102,8 +64,5 @@ export function useAccountActions({ data, profile, profileSaved }: {
     }
   };
 
-  return {
-    savingProfile, sendingVerify, payingKey, profileError, handlePayOnline, handleSaveProfile,
-    handleRequestVerification,
-  };
+  return { sendingVerify, payingKey, handlePayOnline, handleRequestVerification };
 }

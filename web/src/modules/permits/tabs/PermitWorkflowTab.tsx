@@ -94,7 +94,7 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
           </div>
         )}
 
-        {isManager && <WorkflowStepForm permit={permit} staffUsers={staffUsers} busy={busy} setBusy={setBusy} onUpdated={onUpdated} />}
+        {isManager && <WorkflowStepForm permit={permit} staffUsers={staffUsers} onUpdated={onUpdated} />}
 
         <WorkflowStepsTable
           permit={permit} workflow={workflow} isManager={isManager} staffUsers={staffUsers} busy={busy} setBusy={setBusy}
@@ -102,7 +102,7 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
         />
       </div>
 
-      <PermitMessages permit={permit} isManager={isManager} busy={busy} setBusy={setBusy} onUpdated={onUpdated} />
+      <PermitMessages permit={permit} isManager={isManager} onUpdated={onUpdated} />
     </div>
   );
 }

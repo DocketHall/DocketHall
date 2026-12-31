@@ -15,34 +15,56 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { useWatch } from 'react-hook-form';
 import BusyButton from '../../core/BusyButton.jsx';
 import Field from '../../core/Field.jsx';
-import FormError from '../../core/FormError.jsx';
+import Form from '../../core/Form.jsx';
 import EventTimeField from './EventTimeField.jsx';
-import type { FormEvent } from 'react';
-import type { useEventFormState } from './useEventEditor.js';
+import { api } from '../../core/api.js';
+import { useAppForm } from '../../core/form.js';
+import { changedFields, formPayload } from '../../core/formFields.js';
+import { refresh } from '../../core/loaded.js';
+import { useToast } from '../../core/toast.jsx';
+import { EMPTY_EVENT } from './calendarEvents.js';
+import type { CalendarEvent } from './types.js';
+import type { CalendarEventOut } from '../../core/apiTypes/index.js';
 
-export default function EventForm({ form, saveEvent, closeEvent }: {
-  form: ReturnType<typeof useEventFormState>;
-  saveEvent: (e: FormEvent) => void;
-  closeEvent: () => void;
-}) {
-  const { evForm, setEvForm, evErr, savingEv, editingEvId } = form;
+/** Adds an event, or changes the one in `editing`. */
+export default function EventForm({ editing, onClose }: { editing: CalendarEvent | null; onClose: () => void }) {
+  const showToast = useToast();
+  const form = useAppForm({
+    values: formPayload(EMPTY_EVENT, editing ?? EMPTY_EVENT),
+    record: editing?.id,
+    blankAfter: !editing,
+    send: async (values, { opened }) => {
+      const payload = formPayload(EMPTY_EVENT, values);
+      if (!editing) return api<CalendarEventOut>('/api/calendar/events', { method: 'POST', body: JSON.stringify(payload) });
+      const changes = changedFields(payload, opened);
+      if (!Object.keys(changes).length) return null;
+      return api<CalendarEventOut>(`/api/calendar/events/${editing.id}`, { method: 'PATCH', body: JSON.stringify(changes), opened: editing });
+    },
+    done: async (saved) => {
+      showToast(editing ? 'Calendar event updated' : 'Calendar event added', 'ok');
+      if (saved?.rental_warning) {
+        showToast(`Saved, but ${saved.rental_warning}. Contact the renter or move the event.`, 'error');
+      }
+      onClose();
+      await refresh('/api/calendar');
+    },
+  });
+  const [start, end] = useWatch({ control: form.control, name: ['start_time', 'end_time'] });
   return (
-    <form
-      onSubmit={saveEvent}
-      className="stack gap-below"
-    >
+    <Form of={form} className="stack gap-below">
       <div className="row">
         <Field label="Event Title" className="field-main" required>
-          <input id="calendarmanagepage-event-title" placeholder="e.g. City Hall Closed — Thanksgiving" value={evForm.title} onChange={(e) => { const { value } = e.target; setEvForm(f => ({ ...f, title: value })); }} />
+          <input id="calendarmanagepage-event-title" placeholder="e.g. City Hall Closed — Thanksgiving" {...form.register('title')} />
         </Field>
         <Field label="Date" className="field-sm" required>
-          <input id="calendarmanagepage-date" type="date" value={evForm.event_date} onChange={(e) => { const { value } = e.target; setEvForm(f => ({ ...f, event_date: value })); }} />
+          <input id="calendarmanagepage-date" type="date" {...form.register('event_date')} />
         </Field>
         <div className="field field-sm">
           <label htmlFor="calendarmanagepage-category">Category</label>
-          <select id="calendarmanagepage-category" value={evForm.category} onChange={(e) => { const { value } = e.target; setEvForm(f => ({ ...f, category: value })); }}>
+          <select id="calendarmanagepage-category" {...form.register('category')}>
             <option value="Community Event">Community Event</option>
             <option value="Holiday / Closure">Holiday / Closure</option>
             <option value="Public Works">Public Works</option>
@@ -52,34 +74,33 @@ export default function EventForm({ form, saveEvent, closeEvent }: {
         </div>
       </div>
       <div className="row">
-        <EventTimeField id="calendarmanagepage-start-time" label="Start Time" value={evForm.start_time} onChange={(v) => setEvForm(f => ({ ...f, start_time: v }))} />
-        <EventTimeField id="calendarmanagepage-end-time" label="End Time" value={evForm.end_time} onChange={(v) => setEvForm(f => ({ ...f, end_time: v }))} />
+        <EventTimeField id="calendarmanagepage-start-time" name="start_time" label="Start Time" value={start} onChange={(v) => form.set('start_time', v)} />
+        <EventTimeField id="calendarmanagepage-end-time" name="end_time" label="End Time" value={end} onChange={(v) => form.set('end_time', v)} />
         <div className="field field-sm">
           <label htmlFor="calendarmanagepage-location">Location</label>
-          <input id="calendarmanagepage-location" placeholder="e.g. Community Center" value={evForm.location} onChange={(e) => { const { value } = e.target; setEvForm(f => ({ ...f, location: value })); }} />
+          <input id="calendarmanagepage-location" placeholder="e.g. Community Center" {...form.register('location')} />
         </div>
         <div className="field field-main">
           <label htmlFor="calendarmanagepage-notes-description">Notes / Description</label>
-          <input id="calendarmanagepage-notes-description" value={evForm.description} onChange={(e) => { const { value } = e.target; setEvForm(f => ({ ...f, description: value })); }} />
+          <input id="calendarmanagepage-notes-description" {...form.register('description')} />
         </div>
       </div>
-      <FormError error={evErr} fields={{ title: 'calendarmanagepage-event-title', event_date: 'calendarmanagepage-date', category: 'calendarmanagepage-category', start_time: 'calendarmanagepage-start-time', end_time: 'calendarmanagepage-end-time', location: 'calendarmanagepage-location', description: 'calendarmanagepage-notes-description' }} />
       <div className="actions">
         <label className="check-label">
-          <input type="checkbox" checked={!!evForm.is_public} onChange={(e) => { const { checked } = e.target; setEvForm(f => ({ ...f, is_public: checked })); }} />
+          <input type="checkbox" {...form.register('is_public')} />
           Public Event
         </label>
-        <BusyButton type="submit" className="btn sm primary" busy={savingEv}>{editingEvId ? 'Save Event' : 'Add Calendar Event'}</BusyButton>
-        {editingEvId && (
+        <BusyButton type="submit" className="btn sm primary" busy={form.busy}>{editing ? 'Save Event' : 'Add Calendar Event'}</BusyButton>
+        {editing && (
           <button
             type="button"
             className="btn sm"
-            onClick={closeEvent}
+            onClick={onClose}
           >
             Cancel Edit
           </button>
         )}
       </div>
-    </form>
+    </Form>
   );
 }

@@ -95,6 +95,22 @@ describe('records requests', () => {
     expect(screen.getByLabelText(/^Records Subject/)).toHaveValue('Paving bids');
   });
 
+  it('keeps a request that was refused, also while its panel is closed, and the contact details for the next one', async () => {
+    routes['POST /api/records/requests/public'] = () => reply({ detail: 'Try again later' }, 503);
+    ask({ 'Email (optional)': 'pat@example.com' });
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Hide Data Request' }));
+    expect(screen.queryByLabelText(/^Records Subject/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Request Public Record/ }));
+    expect(screen.getByLabelText(/^Records Subject/)).toHaveValue('Paving bids');
+    routes['POST /api/records/requests/public'] = () => reply({ request_number: 'PRR-9', due_date: '2030-02-01' }, 201);
+    fireEvent.click(screen.getByRole('button', { name: 'Submit Request' }));
+    expect(await screen.findByText(/Request received/)).toBeInTheDocument();
+    expect(sent('POST /api/records/requests/public')).toHaveLength(2);
+    expect(screen.getByLabelText(/^Records Subject/)).toHaveValue('');
+    expect(screen.getByLabelText('Email (optional)')).toHaveValue('pat@example.com');
+  });
+
   it('takes a request with no contact details, and shows its answer from the number alone', async () => {
     const number = 'PRR-2030-0001-ABCDEF012345';
     routes['POST /api/records/requests/public'] = () => reply({ request_number: number, due_date: '2030-02-01' }, 201);

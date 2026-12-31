@@ -158,6 +158,17 @@ describe('ProgramsPublicSection', () => {
     expect(screen.getByRole('textbox', { name: 'Participant Name' })).toHaveValue('Sam');
   });
 
+  it('keeps what was typed when the form is closed and opened again', async () => {
+    serveFetch({ [LIST]: () => reply([SOCCER]) });
+    render(<ProgramsPublicSection />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Register for Youth Soccer' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Participant Name' }), { target: { value: 'Sam' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('textbox', { name: 'Participant Name' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Register for Youth Soccer' }));
+    expect(screen.getByRole('textbox', { name: 'Participant Name' })).toHaveValue('Sam');
+  });
+
   it('looks up a registration by its number', async () => {
     serveFetch({
       [LIST]: () => reply([SOCCER]),

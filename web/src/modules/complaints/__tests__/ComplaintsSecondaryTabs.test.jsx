@@ -19,6 +19,7 @@ import React, { useState } from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OralIntakeTab, ReinspectionQueueTab, WorkOrdersTab } from '../ComplaintsSecondaryTabs.jsx';
+import { sentBodies } from '../../../test/api.js';
 import { reply, stubFetch } from '../../../test/fetch.js';
 import { rowAction } from '../../../test/rowMenu.js';
 
@@ -33,7 +34,7 @@ function WorkOrders({ showToast, setEditingWo }) {
   return <WorkOrdersTab list={loaded} woList={orders} setWoList={setOrders} setEditingWo={setEditingWo} canDelete showToast={showToast} />;
 }
 
-beforeEach(() => mockApi.mockReset());
+beforeEach(() => { mockApi.mockReset(); });
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -55,7 +56,7 @@ describe('WorkOrdersTab', () => {
     const setEditingWo = vi.fn();
     render(<WorkOrders showToast={vi.fn()} setEditingWo={setEditingWo} />);
     fireEvent.click(screen.getByRole('button', { name: 'Edit work order WO-5' }));
-    expect(setEditingWo).toHaveBeenCalledWith(expect.objectContaining({ id: 5, priority: 'normal' }));
+    expect(setEditingWo).toHaveBeenCalledWith(expect.objectContaining({ id: 5, work_order_number: 'WO-5' }));
   });
 
   it('takes a deleted order out of the list', async () => {
@@ -86,24 +87,33 @@ describe('ReinspectionQueueTab', () => {
 });
 
 describe('OralIntakeTab', () => {
-  it('collects the complaint and submits it', () => {
-    stubFetch({ '/api/complaints/settings': () => reply({ ordinance_presets: [] }) });
-    const submit = vi.fn((e) => e.preventDefault());
-    let latest;
-    function Intake() {
-      const [form, setForm] = useState({
-        intake_channel: 'oral', complainant_name: '', complainant_phone: '',
-        subject_property_address: '', ordinance_section: '', conduct_description: '',
-      });
-      latest = form;
-      return <OralIntakeTab oralForm={form} setOralForm={setForm} handleLogOral={submit} saving={false} error={null} />;
-    }
-    render(<Intake />);
+  beforeEach(() => { stubFetch({ '/api/complaints/settings': () => reply({ ordinance_presets: [] }) }); });
+
+  const log = () => {
+    const onCreated = vi.fn();
+    render(<OralIntakeTab showToast={vi.fn()} onCreated={onCreated} />);
     fireEvent.change(screen.getByRole('combobox', { name: /^Intake Channel/ }), { target: { value: 'written' } });
     fireEvent.change(screen.getByRole('textbox', { name: /^Conduct Description/ }), { target: { value: 'Tall grass' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save Complaint' }));
-    expect(submit).toHaveBeenCalledTimes(1);
-    expect(latest).toMatchObject({ intake_channel: 'written', conduct_description: 'Tall grass' });
+    return onCreated;
+  };
+
+  it('collects the complaint, submits it and starts blank again', async () => {
+    mockApi.mockResolvedValue({ id: 4, complaint_number: 'CMP-4' });
+    const onCreated = log();
+    await waitFor(() => expect(onCreated).toHaveBeenCalledWith(expect.objectContaining({ complaint_number: 'CMP-4' })));
+    const posts = sentBodies(mockApi, 'POST', '/api/complaints');
+    expect(posts).toHaveLength(1);
+    expect(posts[0]).toMatchObject({ intake_channel: 'written', conduct_description: 'Tall grass' });
+    expect(screen.getByRole('textbox', { name: /^Conduct Description/ })).toHaveValue('');
+  });
+
+  it('keeps the typing when it is refused', async () => {
+    mockApi.mockImplementation(async () => { throw new Error('Try later'); });
+    const onCreated = log();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Try later');
+    expect(screen.getByRole('textbox', { name: /^Conduct Description/ })).toHaveValue('Tall grass');
+    expect(onCreated).not.toHaveBeenCalled();
   });
 });
 

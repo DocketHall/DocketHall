@@ -103,6 +103,8 @@ const LATER: NextStep['kind'][] = ['visits', 'results', 'as_built', 'close'];
 
 interface PermitNextStepProps {
   permit: NextStepPermit & Pick<PermitDetail, 'id' | 'review_notes' | 'statutory_clock' | 'applicant_email'>;
+  /** The address its forms are kept under. */
+  within?: string;
   username?: string;
   inspectionsEnabled?: boolean;
   onUpdated: (permit: PermitDetail) => void;
@@ -155,7 +157,7 @@ function GoOn({ next, go, busy, approveStep, approve, setStatus, onOpenFees, onO
   }
 }
 
-function NextStepPanel({ next, permit, onUpdated, onOpenFees, onOpenTab }: Omit<PermitNextStepProps, 'username' | 'inspectionsEnabled'> & { next: NextStep }) {
+function NextStepPanel({ next, permit, within, onUpdated, onOpenFees, onOpenTab }: Omit<PermitNextStepProps, 'username' | 'inspectionsEnabled'> & { next: NextStep }) {
   const [asking, setAsking] = useState<'' | 'changes' | 'deny'>('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -192,7 +194,7 @@ function NextStepPanel({ next, permit, onUpdated, onOpenFees, onOpenTab }: Omit<
 
   return (
     <section className="card box-info" aria-label="Next step">
-      <DecideBy permit={permit} onUpdated={onUpdated} onChange={() => onOpenTab('planning')} />
+      <DecideBy permit={permit} within={within} onUpdated={onUpdated} onChange={() => onOpenTab('planning')} />
       <div className="between wraps">
         <div>
           <strong>Next step:</strong> {nextStepText(next, permit, clear)}
@@ -219,10 +221,11 @@ function NextStepPanel({ next, permit, onUpdated, onOpenFees, onOpenTab }: Omit<
       <WhatIsLeft {...left} onOpenTab={onOpenTab} />
       <FormError error={error} />
       {asking === 'changes' && reviewing && (
-        <RequestChangesForm permit={permit} step={next.step} onUpdated={onUpdated} onClose={() => setAsking('')} />
+        <RequestChangesForm permit={permit} within={within} step={next.step} onUpdated={onUpdated} onClose={() => setAsking('')} />
       )}
       {asking === 'deny' && reviewing && (
         <TellApplicantForm<PermitDetail>
+          within={within}
           question="Why is the application denied?"
           button="Deny Application"
           done="Application denied"

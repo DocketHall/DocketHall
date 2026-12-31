@@ -18,19 +18,19 @@
 import React, { useCallback, useState } from 'react';
 import ApplicationForm from './ApplicationForm.jsx';
 import HoldClock from './HoldClock.jsx';
-import { useLateContact, fillBlanks, loadKnownContact } from '../../core/contactPrefill.js';
 import SpotPickStep from './SpotPickStep.jsx';
 import { SpotSaleStatus, SpotSectionNotices } from './SpotSectionNotices.jsx';
 import { CheckAndPayStep, EmailLinkStep, ReservedStep } from './SpotOrderSteps.jsx';
-import { carryAnswers } from './spotReservationApi.js';
+import { carryAnswers, store } from './spotReservationApi.js';
+import { useLookOnReturn, useOrderLookup } from './useOrderLookup.js';
 import { useReservationSteps } from './useReservationSteps.js';
 import { useSpotLayout, useSpotPeriods, useStoredOrder } from './useSpotCatalog.js';
+import { EMPTY_DRAFT, useDetailsForm, useHoldForm } from './useSpotForms.js';
 import { useSpotOrderActions } from './useSpotOrderActions.js';
+import type { loadKnownContact } from '../../core/contactPrefill.js';
 import type { PickedSpot, PublicSpotOrder, ShownSpotOrder, SpotDraft } from './types.js';
 
 export { carryAnswers };
-
-const EMPTY_DRAFT: SpotDraft = { answers: {}, address: '', accepted: false, file: null };
 
 const returningFromPayment = () => new URLSearchParams(window.location.search).get('payment') === 'success';
 
@@ -54,14 +54,8 @@ export default function SpotsPublicSection({ me = null, stripeEnabled = false, p
   const [confirming] = useState(returningFromPayment);
   const { periods, periodsError, periodId, setPeriodId, mapId, setMapId, loadPeriods } = useSpotPeriods(linkName);
   const [picked, setPicked] = useState(() => new Map<number, PickedSpot>());
-  const [buyer, setBuyer] = useState(() => {
-    const known = loadKnownContact(me);
-    return { name: known.name, email: known.email, phone: known.phone };
-  });
-  useLateContact(me, ({ name, email, phone }) => setBuyer((typed) => fillBlanks(typed, { name, email, phone })));
   const [order, setOrder] = useState<ShownSpotOrder | null>(null);
-  const [draft, setDraft] = useState(EMPTY_DRAFT);
-  const [busy, setBusy] = useState(false);
+  const [draft, setDraft] = useState({ attempt: 0, values: EMPTY_DRAFT });
   const [notice, setNotice] = useState('');
   const { chosenStep, error, setError, problem, setProblem, linkNote, setLinkNote, heading, goTo } = useReservationSteps();
 
@@ -75,13 +69,54 @@ export default function SpotsPublicSection({ me = null, stripeEnabled = false, p
   const dropOrder = useCallback(() => setOrder(null), []);
   useStoredOrder({ paymentChecks, showOrder, dropOrder, setProblem, setNotice });
   const { layout, layoutError, loadLayout } = useSpotLayout(periodId, mapId, picked, setPicked);
-  const { lookAgain, run, hold, release, extend, sendDetails, payNow, payLater, reserveAnother } = useSpotOrderActions({
-    order, setOrder, showOrder, periods, periodId, setPeriodId, picked, setPicked, buyer, draft, setDraft, emptyDraft: EMPTY_DRAFT,
-    step, goTo, setBusy, setError, setProblem, setLinkNote, setNotice,
+
+  const startDraft = (values: SpotDraft) => setDraft((d) => ({ attempt: d.attempt + 1, values }));
+  const { leaveOrder, lookAgain, hasRunOut } = useOrderLookup({
+    order, showOrder, dropOrder, goTo, setProblem, setLinkNote,
+    onConfirmed: (said) => {
+      startDraft(EMPTY_DRAFT);
+      setNotice(said);
+    },
+    onRanOut: (held, now) => {
+      if (!periods?.some((p) => p.id === now.period.id && p.on_sale)) return;
+      setPeriodId(String(now.period.id));
+      setPicked(new Map(held.bookings.map((b) => [b.spot_id, { id: b.spot_id, label: b.spot_label, price_cents: b.price_cents, mapName: b.map_name }])));
+    },
+  });
+  useLookOnReturn(step === 'link', lookAgain);
+
+  const details = useDetailsForm({
+    order, attempt: draft.attempt, values: draft.values, shown: step === 'form', hasRunOut,
+    onSaved: (o) => {
+      showOrder(o);
+      goTo('check');
+    },
+  });
+  const hold = useHoldForm({
+    me, periodId, picked,
+    onSending: () => setNotice(''),
+    onHeld: (o) => {
+      store(o.order_number);
+      const { answers } = details.getValues();
+      if (Object.keys(answers).length) details.set('answers', carryAnswers(answers, o.bookings));
+      details.setError(null);
+      showOrder(o);
+      setPicked(new Map());
+      goTo('');
+    },
   });
 
+  /** The other details stay for the next reservation, but the answers are about these spots. */
+  const giveUpOrder = () => {
+    startDraft({ ...details.getValues(), answers: {} });
+    leaveOrder();
+  };
+  const actions = useSpotOrderActions({ order, showOrder, goTo, setError, hasRunOut, onReleased: giveUpOrder });
+  const { release } = actions;
+  const busy = actions.busy || details.busy;
+
   // Every step but 'pick' has an order, which the `!`s below rely on.
-  const clock = order && <HoldClock order={order} busy={busy} onExtend={extend} onRunOut={lookAgain} />;
+  const clock = order && <HoldClock order={order} busy={busy} onExtend={actions.extend} onRunOut={lookAgain} />;
 
   return (
     <div className="card" id="spot-reservations">
@@ -89,27 +124,26 @@ export default function SpotsPublicSection({ me = null, stripeEnabled = false, p
       <SpotSectionNotices notice={notice} problem={problem} periodsError={periodsError} onRetry={loadPeriods} confirming={step === 'confirming'} />
 
       {step === 'reserved' && (
-        <ReservedStep order={order!} headingRef={heading} error={error} busy={busy} onReserveAnother={reserveAnother} onRelease={release} />
+        <ReservedStep order={order!} headingRef={heading} error={error} busy={busy} onReserveAnother={giveUpOrder} onRelease={release} />
       )}
 
       {step === 'link' && (
         <EmailLinkStep
           order={order!} headingRef={heading} clock={clock} linkNote={linkNote} error={error} busy={busy} onRelease={release}
-          onOpened={() => run(() => lookAgain({ asked: true }))} onBackToPayment={() => goTo('check')}
+          onOpened={() => actions.run(() => lookAgain({ asked: true }))} onBackToPayment={() => goTo('check')}
         />
       )}
 
       {step === 'form' && (
         <ApplicationForm
-          me={me} order={order!} draft={draft} setDraft={setDraft} busy={busy} error={error} headingRef={heading} clock={clock}
-          onSubmit={sendDetails} onRelease={release}
+          me={me} order={order!} form={details} busy={busy} error={error} headingRef={heading} clock={clock} onRelease={release}
         />
       )}
 
       {step === 'check' && (
         <CheckAndPayStep
           order={order!} headingRef={heading} clock={clock} stripeEnabled={stripeEnabled} error={error} busy={busy}
-          onPayNow={payNow} onPayLater={payLater} onChangeDetails={() => goTo('form')} onRelease={release}
+          onPayNow={actions.payNow} onPayLater={actions.payLater} onChangeDetails={() => goTo('form')} onRelease={release}
         />
       )}
 
@@ -118,7 +152,7 @@ export default function SpotsPublicSection({ me = null, stripeEnabled = false, p
         <SpotPickStep
           me={me} stripeEnabled={stripeEnabled} headingRef={heading} periods={periods!} period={period} mapId={mapId} layout={layout}
           layoutError={layoutError} loadLayout={loadLayout} picked={picked} setPicked={setPicked} setMapId={setMapId} setPeriodId={setPeriodId}
-          buyer={buyer} setBuyer={setBuyer} error={error} busy={busy} onHold={hold}
+          form={hold}
         />
       )}
     </div>

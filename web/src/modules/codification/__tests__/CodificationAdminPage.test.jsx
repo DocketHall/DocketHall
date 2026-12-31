@@ -21,6 +21,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { jsonResponse } from '../../../test/fetch.js';
 import { ConfirmDialogHost } from '../../../core/ConfirmDialog.jsx';
 import { refresh } from '../../../core/loaded.js';
+import { hasUnsavedChanges } from '../../../core/unsavedChanges.js';
 import CodificationAdminPage from '../CodificationAdminPage.jsx';
 import { itHasAnAddress } from '../../../test/editAddress.js';
 
@@ -102,6 +103,64 @@ describe('City Code admin page', () => {
     expect(within(screen.getByLabelText('Chapter')).getAllByRole('option')).toHaveLength(2);
     fireEvent.click(screen.getByRole('tab', { name: /Bulk Import/ }));
     expect(within(await screen.findByLabelText('Target Chapter')).getAllByRole('option')).toHaveLength(3);
+  });
+
+  it('adds a chapter, and keeps what was typed when it is refused or another tab is opened', async () => {
+    routes.push(['POST', '/codification/chapters', () => jsonResponse({ detail: 'That prefix is taken' }, 409)]);
+    render(<CodificationAdminPage me={{ role: 'admin' }} />);
+    const prefix = () => screen.getByLabelText('Chapter Prefix (required)');
+    const title = () => screen.getByLabelText('New Chapter Title (required)');
+    await screen.findByRole('checkbox', { name: 'Select all sections in 2XX' });
+    fireEvent.change(prefix(), { target: { value: ' 3XX ' } });
+    fireEvent.change(title(), { target: { value: 'Water' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add Chapter' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('That prefix is taken');
+    fireEvent.click(screen.getByRole('tab', { name: /Bulk Import/ }));
+    fireEvent.click(screen.getByRole('tab', { name: /Code Tree/ }));
+    expect(window.confirm).not.toHaveBeenCalled();
+    expect(title()).toHaveValue('Water');
+    routes.unshift(['POST', '/codification/chapters', () => jsonResponse({})]);
+    fireEvent.click(screen.getByRole('button', { name: 'Add Chapter' }));
+    await waitFor(() => expect(prefix()).toHaveValue(''));
+    expect(JSON.parse(callsTo('POST', '/codification/chapters')[1].body)).toEqual({ code_prefix: '3XX', title: 'Water', sort_order: 3 });
+  });
+
+  it('adds sections to the chosen chapter, which stays chosen for the next one', async () => {
+    let answer = () => jsonResponse({ detail: 'That number is taken' }, 409);
+    routes.push(['POST', '/codification/sections', () => answer()]);
+    render(<CodificationAdminPage me={{ role: 'admin' }} />);
+    await screen.findByRole('checkbox', { name: 'Select all sections in 2XX' });
+    const chapter = screen.getByLabelText('Chapter');
+    expect(chapter).toHaveValue('1');
+    fireEvent.change(chapter, { target: { value: '2' } });
+    fireEvent.change(screen.getByLabelText('Parent Section (optional)'), { target: { value: '8' } });
+    expect(hasUnsavedChanges()).toBe(false);
+    fireEvent.change(screen.getByLabelText('Section # (required)'), { target: { value: '201.5' } });
+    fireEvent.change(screen.getByLabelText('New Section Title (required)'), { target: { value: 'Sheds' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add Section' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('That number is taken');
+    expect(screen.getByLabelText('New Section Title (required)')).toHaveValue('Sheds');
+    answer = () => jsonResponse({ warnings: ['Its number is out of order.'] });
+    fireEvent.click(screen.getByRole('button', { name: 'Add Section' }));
+    expect(await screen.findByText(/out of order/)).toBeInTheDocument();
+    expect(JSON.parse(callsTo('POST', '/codification/sections')[1].body)).toEqual({ chapter_id: 2, parent_id: 8, section_number: '201.5', title: 'Sheds' });
+    expect(screen.getByLabelText('New Section Title (required)')).toHaveValue('');
+    expect(chapter).toHaveValue('2');
+    expect(screen.getByLabelText('Parent Section (optional)')).toHaveValue('8');
+  });
+
+  it('keeps the new title of a chapter when it could not be saved', async () => {
+    routes.push(['PATCH', '/chapters/1', () => jsonResponse({ detail: 'Try again' }, 500)]);
+    render(<CodificationAdminPage me={{ role: 'admin' }} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit chapter 1XX' }));
+    fireEvent.change(screen.getByLabelText('Chapter Title (required)'), { target: { value: 'Basics' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Chapter' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Try again');
+    expect(screen.getByLabelText('Chapter Title (required)')).toHaveValue('Basics');
+    routes.unshift(['PATCH', '/chapters/1', () => jsonResponse({})]);
+    fireEvent.click(screen.getByRole('button', { name: 'Save Chapter' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(JSON.parse(callsTo('PATCH', '/chapters/1')[1].body)).toEqual({ code_prefix: '1XX', title: 'Basics' });
   });
 
   it('opens a section with focus on its heading and follows Back', async () => {

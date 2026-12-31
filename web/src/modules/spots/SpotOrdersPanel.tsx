@@ -26,12 +26,10 @@ import { listOf, refresh, useLoaded } from '../../core/loaded.js';
 import SpotPaperSaleForm from './SpotPaperSaleForm.jsx';
 import SpotAwaitingPayment from './SpotAwaitingPayment.jsx';
 import SpotReservationsTable from './SpotReservationsTable.jsx';
-import type { FormEvent } from 'react';
-import type { PaperSale, SpotAnswers, StaffSpotBooking, StaffSpotMap, StaffSpotOrder, StaffSpotPeriod } from './types.js';
+import type { StaffSpotBooking, StaffSpotMap, StaffSpotOrder, StaffSpotPeriod } from './types.js';
 import type { SpotOrderOut } from '../../core/apiTypes/index.js';
 
 const BASE = '/api/calendar/spots';
-const EMPTY_SALE: PaperSale = { name: '', email: '', phone: '', address: '', payment_method: 'check', payment_ref: '', application_received: false };
 
 /** Who holds each spot: confirmed and held bookings only. */
 function bookingHolders(orders: StaffSpotOrder[]) {
@@ -53,9 +51,6 @@ export default function SpotOrdersPanel({ maps, periods }: { maps: StaffSpotMap[
   const { data, error: loadError, reload } = useLoaded<StaffSpotOrder[]>('rows', periodId ? `${BASE}/orders?period_id=${periodId}` : null, loadOrders);
   const loaded = data ?? null; // null until read, so a spot is never shown as open by mistake
   const [picked, setPicked] = useState(() => new Set<number>());
-  const [sale, setSale] = useState(EMPTY_SALE);
-  const [answers, setAnswers] = useState<Record<number, SpotAnswers>>({});
-  const [saleError, setSaleError] = useState<unknown>(null);
   const [refunding, setRefunding] = useState<{ order: StaffSpotOrder; booking: StaffSpotBooking } | null>(null); // the order and booking whose check or cash is given back
   const [received, setReceived] = useState({ payment_method: 'check', payment_ref: '' });
   const [busy, setBusy] = useState(false);
@@ -72,8 +67,8 @@ export default function SpotOrdersPanel({ maps, periods }: { maps: StaffSpotMap[
   const spotLabels = new Map(maps.flatMap((m) => m.groups.flatMap((g) => g.spots.map((s) => [s.id, `${m.name} ${s.label}`]))));
   const rows = orders.flatMap((o) => o.bookings.map((b) => ({ o, b })));
 
-  /** Resolves to whether it worked. A refusal is a toast, unless `onError` shows it in a form. */
-  async function run(action: () => Promise<unknown>, done: string, onError: (err: unknown) => void = (err) => showToast((err as Error).message, 'error')) {
+  /** Resolves to whether it worked. A refusal is a toast. */
+  async function run(action: () => Promise<unknown>, done: string) {
     setBusy(true);
     let worked = false;
     try {
@@ -81,7 +76,7 @@ export default function SpotOrdersPanel({ maps, periods }: { maps: StaffSpotMap[
       showToast(done);
       worked = true;
     } catch (err) {
-      onError(err);
+      showToast((err as Error).message, 'error');
     }
     await refresh('/api/calendar/spots');
     setBusy(false);
@@ -91,20 +86,6 @@ export default function SpotOrdersPanel({ maps, periods }: { maps: StaffSpotMap[
   function choosePeriod(id: string) {
     setPeriodId(id);
     setPicked(new Set());
-  }
-
-  async function sell(e: FormEvent) {
-    e.preventDefault();
-    setSaleError(null);
-    const ok = await run(() => api<SpotOrderOut>(`${BASE}/orders`, {
-      method: 'POST',
-      body: { ...sale, period_id: period!.id, spot_ids: chosen, answers: Object.fromEntries(chosen.filter((id) => answers[id]).map((id) => [id, answers[id]])) },
-    }), 'Reservation recorded', setSaleError);
-    if (ok) {
-      setSale(EMPTY_SALE);
-      setPicked(new Set());
-      setAnswers({});
-    }
   }
 
   const cancelUrl = (b: StaffSpotBooking) => `${BASE}/bookings/${b.id}/cancel`;
@@ -117,8 +98,8 @@ export default function SpotOrdersPanel({ maps, periods }: { maps: StaffSpotMap[
     await run(() => api(cancelUrl(b), { method: 'POST', body: { refund, refund_ref: '' } }), 'Cancelled');
   }
 
-  async function giveBack(reference: string) {
-    await api(cancelUrl(refunding!.booking), { method: 'POST', body: { refund: true, refund_ref: reference } });
+  async function giveBack(booking: StaffSpotBooking, reference: string) {
+    await api(cancelUrl(booking), { method: 'POST', body: { refund: true, refund_ref: reference } });
     showToast('Cancelled');
     await refresh('/api/calendar/spots');
   }
@@ -171,19 +152,14 @@ export default function SpotOrdersPanel({ maps, periods }: { maps: StaffSpotMap[
         )}
       </div>
 
-      {chosen.length > 0 && (
-        <SpotPaperSaleForm
-          period={period} chosen={chosen} spotLabels={spotLabels} sale={sale} setSale={setSale} answers={answers} setAnswers={setAnswers}
-          saleError={saleError} busy={busy} onSubmit={sell}
-        />
-      )}
+      <SpotPaperSaleForm period={period} chosen={chosen} spotLabels={spotLabels} onSold={() => setPicked(new Set())} />
 
       {awaiting.length > 0 && (
         <SpotAwaitingPayment awaiting={awaiting} period={period} received={received} setReceived={setReceived} busy={busy} run={run} />
       )}
 
       <SpotReservationsTable rows={rows} loaded={loaded} period={period} busy={busy} run={run} cancel={cancel} />
-      {refunding && <RefundDialog order={refunding.order} booking={refunding.booking} onRefund={giveBack} onClose={() => setRefunding(null)} />}
+      {refunding && <RefundDialog order={refunding.order} booking={refunding.booking} onRefund={(reference) => giveBack(refunding.booking, reference)} onClose={() => setRefunding(null)} />}
     </>
   );
 }

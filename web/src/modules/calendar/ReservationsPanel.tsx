@@ -20,7 +20,6 @@ import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
 import Pagination, { type usePagination } from '../../core/Pagination.jsx';
 import ReservationRow from './ReservationRow.jsx';
-import type { EditingReservation } from './ReservationEditDialog.jsx';
 import type { useReservationActions } from './useReservationActions.js';
 import type { Reservation } from './types.js';
 import WordOptions from '../../core/WordOptions.jsx';
@@ -37,7 +36,7 @@ export default function ReservationsPanel({
   loadError: string;
   busyResId: number | null;
   patchReservation: ReturnType<typeof useReservationActions>['patchReservation'];
-  setEditingRes: (editing: EditingReservation) => void;
+  setEditingRes: (reservation: Reservation) => void;
 }) {
   return (
     <div className="card">

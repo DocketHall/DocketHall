@@ -25,6 +25,7 @@ import FormError from '../../../core/FormError.jsx';
 import { withTold } from '../../../core/mailStatus.js';
 import { holdFocus } from '../../../core/holdFocus.js';
 import { useRowDraft } from '../../../core/useRowDraft.js';
+import { useUnsavedChanges } from '../../../core/unsavedChanges.js';
 import RowActions from '../../../core/RowActions.jsx';
 import { isAgendaFinalized } from '../backlog/agendaRules.js';
 import { meetingChoice } from '../council/proposalFields.js';
@@ -65,6 +66,27 @@ function acceptedText(sub: Submission) {
   return `On ${sub.accepted_agenda_title}${sub.accepted_agenda_date ? ` (${formatDateOnly(sub.accepted_agenda_date)})` : ''}`;
 }
 
+const NEW_TITLE = 'Regular Meeting';
+
+/** The meeting that is made for this proposal. */
+function NewAgendaFields({ sub, title, setTitle, date }: {
+  sub: Submission; title: string; setTitle: (title: string) => void; date: ReturnType<typeof useRowDraft<string>>;
+}) {
+  useUnsavedChanges(title !== NEW_TITLE || date.changed);
+  return (
+    <div className="gap-above-sm stack-sm">
+      <label className="labelled-field">
+        <span>New agenda title</span>
+        <input name="new_agenda_title" aria-label={`New agenda title for ${sub.title}`} placeholder="New agenda title" value={title} onChange={(e) => setTitle(e.target.value)} />
+      </label>
+      <label className="labelled-field">
+        <span>Meeting date</span>
+        <input id={`new-agenda-date-${sub.id}`} name="new_agenda_date" aria-label={`Meeting date of the new agenda for ${sub.title}`} type="date" value={date.value} onChange={(e) => date.set(e.target.value)} />
+      </label>
+    </div>
+  );
+}
+
 interface SubmissionRowProps {
   sub: Submission;
   agendas: AgendaSummary[];
@@ -83,7 +105,7 @@ export default function SubmissionRow({ sub, agendas, proposalBodies, categories
 
   const [chosenAgenda, setSelAgenda] = useState(defaultSel);
   const selAgenda = chosenAgenda === '__new__' || targetOptions.some(a => String(a.id) === chosenAgenda) ? chosenAgenda : defaultSel;
-  const [newTitle, setNewTitle] = useState('Regular Meeting');
+  const [newTitle, setNewTitle] = useState(NEW_TITLE);
   const newDate = useRowDraft(sub.target_date || '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Error | null>(null);
@@ -149,18 +171,7 @@ export default function SubmissionRow({ sub, agendas, proposalBodies, categories
             {dayIsMissing && selAgenda !== '__new__' && (
               <div className="muted small-text">There is no open agenda for {formatDateOnly(sub.target_date)}.</div>
             )}
-            {selAgenda === '__new__' && (
-              <div className="gap-above-sm stack-sm">
-                <label className="labelled-field">
-                  <span>New agenda title</span>
-                  <input name="new_agenda_title" aria-label={`New agenda title for ${sub.title}`} placeholder="New agenda title" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} />
-                </label>
-                <label className="labelled-field">
-                  <span>Meeting date</span>
-                  <input id={`new-agenda-date-${sub.id}`} name="new_agenda_date" aria-label={`Meeting date of the new agenda for ${sub.title}`} type="date" value={newDate.value} onChange={(e) => newDate.set(e.target.value)} />
-                </label>
-              </div>
-            )}
+            {selAgenda === '__new__' && <NewAgendaFields sub={sub} title={newTitle} setTitle={setNewTitle} date={newDate} />}
           </>
         )}
         <FormError error={error} fields={{ new_agenda_date: `new-agenda-date-${sub.id}` }} />

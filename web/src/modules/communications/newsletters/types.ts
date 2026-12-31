@@ -43,6 +43,12 @@ export const SECTION_KIND_LABELS: Record<DigestSection['kind'], string> = {
   note: 'Did You Know?',
 };
 
+/** Nobody is never sent as a choice: the server takes an empty list to mean every subscriber. */
+export function someoneIn(audiences: string[]) {
+  if (!audiences.length) throw new Error('Select at least one mailing list or DocketHall group.');
+  return audiences;
+}
+
 export function toggleIn(list: string[], id: string): string[] {
   return list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
 }

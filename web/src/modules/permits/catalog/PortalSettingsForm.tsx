@@ -15,54 +15,72 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import FormError from '../../../core/FormError.jsx';
+import { useState } from 'react';
+import { api } from '../../../core/api.js';
 import BusyButton from '../../../core/BusyButton.jsx';
-import type { CatalogAdmin } from './useCatalogAdmin.js';
+import Form from '../../../core/Form.jsx';
+import { useAppForm } from '../../../core/form.js';
+import { useToast } from '../../../core/toast.jsx';
+import type { PortalSettingsOut } from '../../../core/apiTypes/index.js';
 
-export default function PortalSettingsForm({ vm }: { vm: CatalogAdmin }) {
-  const { savingSettings, handleSaveSettings, settingsError, settings, setSettings, msg } = vm;
+const SAVED_TEXT = 'Portal settings saved.';
+
+export default function PortalSettingsForm({ settings, onSaved }: { settings: PortalSettingsOut; onSaved: (settings: PortalSettingsOut) => void }) {
+  const showToast = useToast();
+  const [saved, setSaved] = useState(false);
+  const form = useAppForm({
+    // The request replaces every setting, so the fee brackets go with it.
+    values: settings,
+    send: (values, { opened }) => {
+      setSaved(false);
+      return api<PortalSettingsOut>('/api/permits/admin/settings', { method: 'PUT', body: JSON.stringify(values), opened });
+    },
+    done: (updated) => {
+      onSaved(updated);
+      setSaved(true);
+      showToast(SAVED_TEXT, 'ok');
+    },
+  });
   return (
     <div className="card">
       <h2>Public Portal Instructions &amp; Payment Links</h2>
-      <form onSubmit={handleSaveSettings}>
-        <FormError error={settingsError} />
+      <Form of={form}>
         <div className="field form-row">
           <label htmlFor="permitcatalogadminpage-general-instructions">General Instructions</label>
-          <textarea id="permitcatalogadminpage-general-instructions" name="general_instructions" rows={3} value={settings.general_instructions} onChange={(e) => { const { value } = e.target; setSettings(s => ({ ...s, general_instructions: value })); }} />
+          <textarea id="permitcatalogadminpage-general-instructions" rows={3} {...form.register('general_instructions')} />
         </div>
         <div className="field form-row">
           <label htmlFor="permitcatalogadminpage-required-documents-checklist">Required Documents Checklist</label>
-          <textarea id="permitcatalogadminpage-required-documents-checklist" name="required_documents_note" rows={3} value={settings.required_documents_note} onChange={(e) => { const { value } = e.target; setSettings(s => ({ ...s, required_documents_note: value })); }} />
+          <textarea id="permitcatalogadminpage-required-documents-checklist" rows={3} {...form.register('required_documents_note')} />
         </div>
         <div className="row form-row">
           <div className="field field-grow">
             <label htmlFor="permitcatalogadminpage-fee-schedule-link-label">Fee Schedule Link Label</label>
-            <input id="permitcatalogadminpage-fee-schedule-link-label" name="fee_schedule_label" value={settings.fee_schedule_label} onChange={(e) => { const { value } = e.target; setSettings(s => ({ ...s, fee_schedule_label: value })); }} />
+            <input id="permitcatalogadminpage-fee-schedule-link-label" {...form.register('fee_schedule_label')} />
           </div>
           <div className="field field-wide">
             <label htmlFor="permitcatalogadminpage-fee-schedule-url-optional-pd">Fee Schedule URL (optional PDF or webpage)</label>
-            <input id="permitcatalogadminpage-fee-schedule-url-optional-pd" name="fee_schedule_url" placeholder="https://..." value={settings.fee_schedule_url} onChange={(e) => { const { value } = e.target; setSettings(s => ({ ...s, fee_schedule_url: value })); }} />
+            <input id="permitcatalogadminpage-fee-schedule-url-optional-pd" placeholder="https://..." {...form.register('fee_schedule_url')} />
           </div>
         </div>
         <div className="row form-row">
           <div className="field field-wide">
             <label htmlFor="permitcatalogadminpage-payment-instructions">Payment Instructions</label>
-            <input id="permitcatalogadminpage-payment-instructions" name="payment_instructions" value={settings.payment_instructions} onChange={(e) => { const { value } = e.target; setSettings(s => ({ ...s, payment_instructions: value })); }} />
+            <input id="permitcatalogadminpage-payment-instructions" {...form.register('payment_instructions')} />
             <small className="muted">While Stripe card payment is on and there is an external payment page, emails leave these out and ask the applicant to sign in and pay by card.</small>
           </div>
           <div className="field field-grow">
             <label htmlFor="permitcatalogadminpage-external-payment-url-optiona">External Payment URL (optional)</label>
-            <input id="permitcatalogadminpage-external-payment-url-optiona" name="payment_url"
+            <input id="permitcatalogadminpage-external-payment-url-optiona"
               placeholder="https://secure.cpteller.com/terminal/portal/?op=..."
-              value={settings.payment_url}
-              onChange={(e) => { const { value } = e.target; setSettings(s => ({ ...s, payment_url: value })); }}
+              {...form.register('payment_url')}
             />
             <small className="muted">CP Teller / IntelliPay links automatically pre-fill Permit #, applicant info, and flat fees.</small>
           </div>
         </div>
-        <BusyButton type="submit" className="btn primary" busy={savingSettings}>{savingSettings ? 'Saving…' : 'Save Portal Settings'}</BusyButton>
-        {msg.text && <div className="ok-msg" role="status">{msg.text}</div>}
-      </form>
+        <BusyButton type="submit" className="btn primary" busy={form.busy}>{form.busy ? 'Saving…' : 'Save Portal Settings'}</BusyButton>
+        {saved && <div className="ok-msg" role="status">{SAVED_TEXT}</div>}
+      </Form>
     </div>
   );
 }

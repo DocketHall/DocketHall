@@ -77,7 +77,6 @@ export default function ImportAgendaDialog({ currentAgendaId, onClose }: ImportA
         <label htmlFor="import-source-agenda">Source Agenda</label>
         <select
           id="import-source-agenda"
-          data-no-unsaved // chooses what the list shows
           aria-disabled={busy || undefined}
           value={sourceId}
           onChange={(e) => { if (!busy) { setChosenId(e.target.value); setMoveErr(null); } }}

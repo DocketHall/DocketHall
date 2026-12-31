@@ -15,16 +15,36 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React from 'react';
+import React, { useState } from 'react';
 import Tag from '../../core/Tag.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
+import { api } from '../../core/api.js';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import { refresh } from '../../core/loaded.js';
+import { useToast } from '../../core/toast.jsx';
+import type { ShowToast } from '../../core/toast.jsx';
 import { useRowDraft } from '../../core/useRowDraft.js';
 import { Finding, summaryBadge, triageBadge } from './badges.jsx';
 import { TRIAGE_LABELS, WEB_VERSION_LABELS } from './constants.js';
+import { putTriage, sayTriaged } from './triage.js';
 import type { AuditItem } from './types.js';
-import type { AuditView } from './useAuditActions.js';
 
-type RowProps = AuditView & { it: AuditItem; rowKey: string };
+/** What a row opens on the page. */
+export interface RowActions {
+  onExempt: (item: AuditItem) => void;
+  onReview: (item: AuditItem) => void;
+  onOpenVersion: (item: AuditItem) => void;
+}
+
+interface AuditRowProps extends RowActions {
+  it: AuditItem;
+  selected: boolean;
+  onSelect: (item: AuditItem) => void;
+  /** Changes when several files were set together. */
+  sortedTogether: number;
+  repairing: boolean;
+  onRepair: (item: AuditItem) => void;
+}
 
 function DocumentCell({ it }: { it: AuditItem }) {
   return (
@@ -44,19 +64,45 @@ function DocumentCell({ it }: { it: AuditItem }) {
   );
 }
 
-function SelectCell({ it, rowKey, selected, toggleSelected }: RowProps) {
+function SelectCell({ it, selected, onSelect }: Pick<AuditRowProps, 'it' | 'selected' | 'onSelect'>) {
   return (
     <td data-label="Select">
       {it.triage_status !== 'archived_exempt' && !it.check_only && (
-        <input type="checkbox" aria-label={`Select ${it.title}`} checked={selected.includes(rowKey)} onChange={() => toggleSelected(rowKey)} />
+        <input type="checkbox" aria-label={`Select ${it.title}`} checked={selected} onChange={() => onSelect(it)} />
       )}
     </td>
   );
 }
 
-function TriageCell({ it, rowKey, triageBusyKey, saveTriage }: RowProps) {
+function TriageCell({ it, onExempt }: Pick<AuditRowProps, 'it' | 'onExempt'>) {
+  const showToast = useToast();
   const stored = it.triage_status || 'active';
   const choice = useRowDraft<string>(stored, it);
+  const [saving, setSaving] = useState(false);
+
+  const save = async () => {
+    if (choice.value === 'archived_exempt') {
+      onExempt(it);
+      return;
+    }
+    if (stored === 'archived_exempt' && !(await confirmAction({
+      title: `Remove the exemption of "${it.title}"?`,
+      message: 'The exemption and its reason will be removed. To exempt the file again, somebody must confirm every condition again.',
+      confirmLabel: 'Remove exemption',
+      danger: true,
+    }))) return;
+    setSaving(true);
+    try {
+      await putTriage(it, { triage_status: choice.value, exempt_reason: '' });
+      sayTriaged(showToast, it, choice.value);
+      await refresh('/api/pdf/audit');
+    } catch (err) {
+      showToast((err as Error).message || 'The triage status could not be saved', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   if (it.check_only) {
     return <td data-label="Triage" className="small-text"><span className="muted">Not sorted</span></td>;
   }
@@ -76,10 +122,10 @@ function TriageCell({ it, rowKey, triageBusyKey, saveTriage }: RowProps) {
           <BusyButton
             className="btn sm"
             aria-label={`Save triage status for ${it.title}`}
-            busy={triageBusyKey === rowKey}
-            onClick={() => choice.commit(() => saveTriage(it, choice.value))}
+            busy={saving}
+            onClick={() => choice.commit(save)}
           >
-            {triageBusyKey === rowKey ? 'Saving…' : 'Save'}
+            {saving ? 'Saving…' : 'Save'}
           </BusyButton>
         )}
         {it.exempt_reason && (
@@ -117,10 +163,10 @@ function FindingsCells({ it }: { it: AuditItem }) {
   );
 }
 
-function PdfFixButtons({ it, rowKey, remediatingKey, openStoredHtml, remediateStored }: RowProps) {
+function PdfFixButtons({ it, repairing, onRepair, onOpenVersion }: Pick<AuditRowProps, 'it' | 'repairing' | 'onRepair' | 'onOpenVersion'>) {
   let fixLabel = it.is_finalized ? 'Finalized (locked)' : 'Fix metadata and OCR';
   const fixName = `${fixLabel}: ${it.title}`;
-  if (remediatingKey === rowKey) fixLabel = 'Updating…';
+  if (repairing) fixLabel = 'Updating…';
   if (it.is_pdf === false) {
     return <span className="small-text">Fix in the original program and upload again, or publish a web page.</span>;
   }
@@ -130,7 +176,7 @@ function PdfFixButtons({ it, rowKey, remediatingKey, openStoredHtml, remediateSt
         type="button"
         className={`btn sm${it.is_tagged === false || it.is_finalized ? ' primary' : ''}`}
         aria-label={`Web version: ${it.title}`}
-        onClick={() => openStoredHtml(it)}
+        onClick={() => onOpenVersion(it)}
       >
         Web version
       </button>
@@ -138,9 +184,9 @@ function PdfFixButtons({ it, rowKey, remediatingKey, openStoredHtml, remediateSt
         className="btn sm"
         aria-label={fixName}
         title={it.is_finalized ? 'A finalized agenda’s PDF cannot be changed. Publish a web version instead.' : undefined}
-        busy={remediatingKey === rowKey}
+        busy={repairing}
         unavailable={Boolean(it.is_finalized)}
-        onClick={() => remediateStored(it)}
+        onClick={() => onRepair(it)}
       >
         {fixLabel}
       </BusyButton>
@@ -148,8 +194,26 @@ function PdfFixButtons({ it, rowKey, remediatingKey, openStoredHtml, remediateSt
   );
 }
 
-function ActionsCell(props: RowProps) {
-  const { it, openReview, undoReview } = props;
+/** Takes back the record that a person checked a file. */
+async function undoReview(item: AuditItem, reviewedBy: string, showToast: ShowToast) {
+  if (!(await confirmAction({
+    title: `Undo the review of "${item.title}"?`,
+    message: `The review by ${reviewedBy} will be removed. The audit log keeps a copy.`,
+    confirmLabel: 'Undo Review',
+    danger: true,
+  }))) return;
+  try {
+    await api(`/api/pdf/reviews/${item.source_type}/${item.source_id}`, { method: 'DELETE' });
+    showToast(`Removed the review of "${item.title}"`, 'ok');
+    await refresh('/api/pdf/audit');
+  } catch (err) {
+    showToast((err as Error).message || 'The review could not be removed', 'error');
+  }
+}
+
+function ActionsCell({ it, repairing, onRepair, onOpenVersion, onReview }: Pick<AuditRowProps, 'it' | 'repairing' | 'onRepair' | 'onOpenVersion' | 'onReview'>) {
+  const showToast = useToast();
+  const review = it.human_review;
   const failing = (it.checks || []).some((c) => c.status === 'fail');
   if (it.check_only) {
     return <td data-label="Actions" className="small-text narrow">Checked only. Open it from its own screen.</td>;
@@ -157,16 +221,16 @@ function ActionsCell(props: RowProps) {
   return (
     <td data-label="Actions" className="nowrap">
       <div className="cluster">
-        <PdfFixButtons {...props} />
-        {it.human_review ? (
-          <button type="button" className="btn sm" aria-label={`Undo review: ${it.title}`} onClick={() => undoReview(it)}>Undo review</button>
+        <PdfFixButtons it={it} repairing={repairing} onRepair={onRepair} onOpenVersion={onOpenVersion} />
+        {review ? (
+          <button type="button" className="btn sm" aria-label={`Undo review: ${it.title}`} onClick={() => undoReview(it, review.reviewed_by, showToast)}>Undo review</button>
         ) : (
           <BusyButton
             className="btn sm"
             aria-label={`Mark reviewed: ${it.title}`}
             title={failing ? 'Fix the failed checks first.' : undefined}
             unavailable={failing}
-            onClick={() => openReview(it)}
+            onClick={() => onReview(it)}
           >
             Mark reviewed
           </BusyButton>
@@ -181,16 +245,15 @@ function ActionsCell(props: RowProps) {
   );
 }
 
-export default function AuditRow(props: AuditView & { it: AuditItem }) {
-  const rowKey = `${props.it.source_type}:${props.it.source_id}`;
+export default function AuditRow({ it, selected, onSelect, sortedTogether, repairing, onRepair, onExempt, onReview, onOpenVersion }: AuditRowProps) {
   return (
     <tr>
-      <SelectCell {...props} rowKey={rowKey} />
-      <DocumentCell {...props} />
-      <td data-label="Module" className="small-text">{props.it.module}</td>
-      <TriageCell key={props.bulkRounds} {...props} rowKey={rowKey} />
-      <FindingsCells {...props} />
-      <ActionsCell {...props} rowKey={rowKey} />
+      <SelectCell it={it} selected={selected} onSelect={onSelect} />
+      <DocumentCell it={it} />
+      <td data-label="Module" className="small-text">{it.module}</td>
+      <TriageCell key={sortedTogether} it={it} onExempt={onExempt} />
+      <FindingsCells it={it} />
+      <ActionsCell it={it} repairing={repairing} onRepair={onRepair} onOpenVersion={onOpenVersion} onReview={onReview} />
     </tr>
   );
 }

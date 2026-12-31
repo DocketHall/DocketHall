@@ -16,66 +16,68 @@
  */
 
 import React from 'react';
-import type { ChangeEvent, FormEvent } from 'react';
-import type { Setter } from '../componentTypes.js';
-import type { NO_PROFILE } from './useAccountSummary.js';
+import type { AccountUser } from '../componentTypes.js';
+import { api } from '../api.js';
 import BusyButton from '../BusyButton.jsx';
 import Field from '../Field.jsx';
-import FormError from '../FormError.jsx';
+import Form from '../Form.jsx';
 import { EMAIL_LENGTH, PHONE_LENGTH } from '../contactLimits.js';
+import { saveKnownContact } from '../contactPrefill.js';
+import { NOT_SENT, useAppForm } from '../form.js';
+import { formPayload } from '../formFields.js';
+import { refresh } from '../loaded.js';
+import { useToast } from '../toast.jsx';
+import type { MyAccountProfileOut } from '../apiTypes/index.js';
 
-type Profile = typeof NO_PROFILE;
+const NO_PROFILE = { first_name: '', last_name: '', email: '', phone: '' };
 
-interface ProfileCardProps {
-  account: { profile: Profile; setProfile: Setter<Profile> };
-  username: string;
-  actions: {
-    handleSaveProfile: (event: FormEvent<HTMLFormElement>) => void;
-    profileError?: unknown;
-    savingProfile: boolean;
-  };
-}
-
-export default function ProfileCard({ account, username, actions }: ProfileCardProps) {
-  const { profile, setProfile } = account;
-  const { handleSaveProfile, profileError, savingProfile } = actions;
-  // As api/app/auth/usernames.py: a username that is an email address does not sign in once the address is another.
-  const signsIn = username.includes('@') ? 'You sign in with this address.' : `You sign in with your username, ${username}, or with this address.`;
-  const field = (name: keyof Profile) => ({
-    name,
-    value: profile[name],
-    onChange: (e: ChangeEvent<HTMLInputElement>) => {
-      const { value } = e.target;
-      setProfile((p) => ({ ...p, [name]: value }));
+export default function ProfileCard({ user }: { user: AccountUser }) {
+  const showToast = useToast();
+  const form = useAppForm({
+    values: formPayload(NO_PROFILE, user),
+    send: async (_values, { changes }) => {
+      if (!Object.keys(changes).length) {
+        showToast('No changes to save', 'ok');
+        return NOT_SENT;
+      }
+      const body = Object.fromEntries(Object.entries(changes).map(([key, value]) => [key, value.trim()]));
+      return api<MyAccountProfileOut>('/api/my-account/profile', { method: 'PUT', body: JSON.stringify(body) });
+    },
+    done: async (_answer, values) => {
+      const { first_name, last_name, email, phone } = formPayload(NO_PROFILE, values);
+      saveKnownContact({ name: [first_name, last_name].filter(Boolean).join(' '), email, phone });
+      showToast('Profile updated', 'ok');
+      await refresh('/api/my-account', '/api/me');
     },
   });
+  // As api/app/auth/usernames.py: a username that is an email address does not sign in once the address is another.
+  const signsIn = user.username.includes('@') ? 'You sign in with this address.' : `You sign in with your username, ${user.username}, or with this address.`;
   return (
     <div className="card">
       <h2 className="flush-top">Profile</h2>
-      <form onSubmit={handleSaveProfile} className="form-stack">
+      <Form of={form} className="form-stack">
         <div className="field-row">
           <Field label="First Name">
-            <input {...field('first_name')} autoComplete="given-name" maxLength={100} />
+            <input {...form.register('first_name')} autoComplete="given-name" maxLength={100} />
           </Field>
           <Field label="Last Name">
-            <input {...field('last_name')} autoComplete="family-name" maxLength={100} />
+            <input {...form.register('last_name')} autoComplete="family-name" maxLength={100} />
           </Field>
         </div>
         <div className="field-row">
           <Field label="Email address" hint={`${signsIn} After you change it, only the new address signs in, not the old one.`}>
-            <input {...field('email')} type="email" autoComplete="email" maxLength={EMAIL_LENGTH} />
+            <input {...form.register('email')} type="email" autoComplete="email" maxLength={EMAIL_LENGTH} />
           </Field>
           <Field label="Phone (optional)" hint="Fills in the phone number on forms.">
-            <input {...field('phone')} type="tel" autoComplete="tel" maxLength={PHONE_LENGTH} />
+            <input {...form.register('phone')} type="tel" autoComplete="tel" maxLength={PHONE_LENGTH} />
           </Field>
         </div>
-        <FormError error={profileError} />
         <div className="form-actions">
-          <BusyButton type="submit" className="btn primary" busy={savingProfile}>
-            {savingProfile ? 'Saving…' : 'Save Profile'}
+          <BusyButton type="submit" className="btn primary" busy={form.busy}>
+            {form.busy ? 'Saving…' : 'Save Profile'}
           </BusyButton>
         </div>
-      </form>
+      </Form>
     </div>
   );
 }

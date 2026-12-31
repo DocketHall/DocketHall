@@ -18,14 +18,14 @@
 import React, { createContext, useContext, useLayoutEffect, useMemo, useRef } from 'react';
 import DialogShell from './DialogShell.jsx';
 import type { DialogShellProps } from './DialogShell.jsx';
-import { guardDialog, hasEditedFields, useUnsavedChanges, watchFields } from './unsavedChanges.js';
+import { guardDialog, hasChangesIn, useUnsavedChanges } from './unsavedChanges.js';
 
 interface ModalDialogProps extends DialogShellProps {
   /** Takes the dialog off the screen. Called once nothing is lost by it, so the caller never asks. */
   onClose?: () => void;
   /** Work is under way: nothing closes the dialog until it ends. */
   busy?: unknown;
-  /** There are changes that its fields do not show, such as those made with buttons. */
+  /** There are changes outside its forms, such as those made with buttons. */
   unsaved?: boolean;
 }
 
@@ -42,7 +42,7 @@ const DialogContext = createContext<DialogControls>({ leave: (go) => go(), busy:
 /** For what is drawn inside a ModalDialog. The buttons that close it are CloseDialogButton and ModalHeader. */
 export const useDialog = () => useContext(DialogContext);
 
-/** Every dialog but a question. However it is closed, it asks first when a field in it was changed and not saved. */
+/** Every dialog but a question. However it is closed, it asks first when a form in it was changed and not saved. */
 export default function ModalDialog({ onClose, busy = false, unsaved = false, children, ...rest }: ModalDialogProps) {
   const card = useRef<HTMLDivElement>(null);
   const now = useRef({ onClose, busy, unsaved });
@@ -53,10 +53,7 @@ export default function ModalDialog({ onClose, busy = false, unsaved = false, ch
   });
 
   // For Back and closing the tab. Leaving the page closes the dialog too, if the page itself stays.
-  useUnsavedChanges(() => now.current.unsaved || hasEditedFields(card.current), { discard: () => now.current.onClose?.() });
-
-  // Before the shell moves the focus in, which is when the first field's value is noted.
-  useLayoutEffect(() => watchFields(), []);
+  useUnsavedChanges(() => now.current.unsaved || hasChangesIn(card.current), { discard: () => now.current.onClose?.() });
 
   const { leave, requestClose } = useMemo(() => {
     const leaveDialog = (go: () => void) => {

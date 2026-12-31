@@ -16,13 +16,15 @@
  */
 
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { useWatch } from 'react-hook-form';
 import { publicFetch } from '../../core/publicFetch.js';
 import LoadError from '../../core/LoadError.jsx';
 import Tag from '../../core/Tag.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import Field from '../../core/Field.jsx';
-import FormError from '../../core/FormError.jsx';
+import Form from '../../core/Form.jsx';
+import { NOT_SENT, useAppForm } from '../../core/form.js';
 import { usePageTitle } from '../../core/pageTitle.js';
 import { linkedDocument } from '../../core/linkedDocument.js';
 import RequestAccessibleVersionButton from '../../core/RequestAccessibleVersionButton.jsx';
@@ -39,7 +41,7 @@ import { listOf, useSettled } from '../../core/loaded.js';
 import { formatDateOnly } from '../../core/format.js';
 import QuickLinks from './pages/QuickLinks.jsx';
 import AccessibilityResults from './pages/AccessibilityResults.jsx';
-import type { Dispatch, FormEvent, RefObject, SetStateAction } from 'react';
+import type { RefObject } from 'react';
 import type { UserPayload } from '../../core/types.js';
 import type { PollResults, PublicForm, PublicPage } from './types.js';
 import SentConfirmation from '../../core/SentConfirmation.jsx';
@@ -309,50 +311,69 @@ function PollResultsPanel({ form, results }: { form: PublicForm; results: PollRe
   );
 }
 
-/** What the person has typed into the open form. */
-interface Draft {
-  subName: string;
-  setSubName: (name: string) => void;
-  subEmail: string;
-  setSubEmail: (email: string) => void;
-  subPhone: string;
-  setSubPhone: (phone: string) => void;
-  responses: Record<string, unknown>;
-  setResponses: Dispatch<SetStateAction<Record<string, unknown>>>;
+/** An answer that was sent: its number, and whether the email about it was held back. */
+interface Submitted {
+  id: number;
+  note: string;
 }
 
 interface ResponseFormProps {
   form: PublicForm;
-  signedIn: boolean;
-  needsSignIn: boolean;
-  draft: Draft;
-  error: unknown;
-  busy: boolean;
-  onSubmit: (e: FormEvent<HTMLFormElement>) => void;
+  me: TabProps['me'];
+  onSent: (submitted: Submitted, results: PublicForm['poll_results']) => void;
 }
 
-function ResponseForm({ form, signedIn, needsSignIn, draft, error, busy, onSubmit }: ResponseFormProps) {
-  const { subName, setSubName, subEmail, setSubEmail, subPhone, setSubPhone, responses, setResponses } = draft;
-  const noReply = !form.allow_anonymous && !subEmail.trim() && !subPhone.trim();
+function ResponseForm({ form, me, onSent }: ResponseFormProps) {
+  const isPoll = form.form_kind === 'poll';
+  const needsSignIn = isPoll && !form.allow_anonymous && !me;
+  const [values] = useState(() => {
+    const known = loadKnownContact(me);
+    return { submitter_name: known.name, submitter_email: known.email, submitter_phone: known.phone, responses: {} };
+  });
+  // Questions about the sender start with what is known; anything already typed or cleared stays.
+  const answers = (typed: Record<string, unknown>) => ({ ...answersFromContact(form.fields, loadKnownContact(me)), ...typed });
+  const draft = useAppForm({
+    values,
+    send: async (typed) => {
+      if (needsSignIn) return NOT_SENT;
+      const responses = answers(typed.responses);
+      const receipt = await publicFetch<FormReceiptOut>(`/api/forms/public/${form.id}/submit`, {
+        body: {
+          submitter_name: typed.submitter_name.trim(),
+          submitter_email: typed.submitter_email.trim(),
+          submitter_phone: isPoll ? '' : typed.submitter_phone.trim(),
+          responses,
+        },
+        fallback: 'Submission failed',
+      });
+      saveKnownContact(contactFromAnswers(form.fields, responses));
+      saveKnownContact({ name: typed.submitter_name, email: typed.submitter_email, phone: typed.submitter_phone });
+      return receipt;
+    },
+    done: (receipt, typed) => onSent({ id: receipt.id, note: receiptNote(receipt.receipt_held_back, typed.submitter_email) }, receipt.poll_results),
+  });
+  useLateContact(me, (known) => draft.prefill({ submitter_name: known.name, submitter_email: known.email, submitter_phone: known.phone }));
+  const [email, phone, typed] = useWatch({ control: draft.control, name: ['submitter_email', 'submitter_phone', 'responses'] });
+  const noReply = !form.allow_anonymous && !email.trim() && !phone.trim();
   return (
-    <form className="form-stack" onSubmit={onSubmit}>
+    <Form of={draft} className="form-stack">
       {form.form_kind === 'poll' && (
         <p className="flush">
           {form.allow_anonymous
             ? 'This is an informal poll. Anyone can vote without signing in, so the results are not an official count.'
-            : `Each person can vote once.${signedIn ? '' : ' Sign in to your account to vote.'}`}
+            : `Each person can vote once.${me ? '' : ' Sign in to your account to vote.'}`}
         </p>
       )}
       {form.form_kind !== 'poll' && (
         <div className="field-row">
           <Field label={form.allow_anonymous ? 'Your Name (optional)' : 'Your Name'} required={!form.allow_anonymous}>
-            <input name="submitter_name" autoComplete="name" maxLength={160} value={subName} onChange={(e) => setSubName(e.target.value)} />
+            <input autoComplete="name" maxLength={160} {...draft.register('submitter_name')} />
           </Field>
           <Field label={form.allow_anonymous ? 'Email (optional)' : 'Email'}>
-            <input name="submitter_email" type="email" autoComplete="email" maxLength={EMAIL_LENGTH} value={subEmail} onChange={(e) => setSubEmail(e.target.value)} />
+            <input type="email" autoComplete="email" maxLength={EMAIL_LENGTH} {...draft.register('submitter_email')} />
           </Field>
           <Field label={form.allow_anonymous ? 'Phone (optional)' : 'Phone'}>
-            <input name="submitter_phone" type="tel" autoComplete="tel" maxLength={PHONE_LENGTH} value={subPhone} onChange={(e) => setSubPhone(e.target.value)} />
+            <input type="tel" autoComplete="tel" maxLength={PHONE_LENGTH} {...draft.register('submitter_phone')} />
           </Field>
         </div>
       )}
@@ -360,16 +381,14 @@ function ResponseForm({ form, signedIn, needsSignIn, draft, error, busy, onSubmi
         <ContactHint />
       )}
 
-      <CustomFieldsRenderer fields={form.fields || []} value={responses} onChange={setResponses} />
-
-      <FormError error={error} />
+      <CustomFieldsRenderer fields={form.fields || []} value={answers(typed)} onChange={(next) => draft.set('responses', next)} />
 
       <div className="form-actions">
-        <BusyButton type="submit" className="btn primary" busy={busy} disabled={needsSignIn}>
-          {busy ? 'Submitting…' : (form.form_kind === 'poll' ? 'Submit Vote' : 'Submit Form')}
+        <BusyButton type="submit" className="btn primary" busy={draft.busy} disabled={needsSignIn}>
+          {draft.busy ? 'Submitting…' : (form.form_kind === 'poll' ? 'Submit Vote' : 'Submit Form')}
         </BusyButton>
       </div>
-    </form>
+    </Form>
   );
 }
 
@@ -385,16 +404,17 @@ function MissingForm({ id }: { id: string }) {
   );
 }
 
-interface ActiveFormPanelProps extends ResponseFormProps {
+interface ActiveFormPanelProps {
+  form: PublicForm;
+  me: TabProps['me'];
   headingRef: RefObject<HTMLHeadingElement | null>;
-  /** The answer just sent: its number, and whether the email about it was held back. */
-  submitted: { id: number; note: string } | null;
-  onAnother: () => void;
+  onResults: (results: PollResults) => void;
   onClose: () => void;
 }
 
-function ActiveFormPanel({ headingRef, submitted, onAnother, onClose, ...formProps }: ActiveFormPanelProps) {
-  const { form } = formProps;
+/** Give it the number of the form as its `key`: answers and thanks belong to one form only. */
+function ActiveFormPanel({ form, me, headingRef, onResults, onClose }: ActiveFormPanelProps) {
+  const [submitted, setSubmitted] = useState<Submitted | null>(null);
   return (
     <div className="card">
       <div className="between gap-below">
@@ -415,13 +435,20 @@ function ActiveFormPanel({ headingRef, submitted, onAnother, onClose, ...formPro
         >
           {submitted.note && <p>{submitted.note}</p>}
           {form.form_kind !== 'poll' && (
-            <button type="button" className="btn sm" onClick={onAnother}>
+            <button type="button" className="btn sm" onClick={() => setSubmitted(null)}>
               Submit Another Response
             </button>
           )}
         </SentConfirmation>
       ) : (
-        <ResponseForm {...formProps} />
+        <ResponseForm
+          form={form}
+          me={me}
+          onSent={(sent, results) => {
+            setSubmitted(sent);
+            if (results) onResults(results);
+          }}
+        />
       )}
 
       {form.form_kind === 'poll' && form.show_poll_results && form.poll_results && (
@@ -432,88 +459,25 @@ function ActiveFormPanel({ headingRef, submitted, onAnother, onClose, ...formPro
 }
 
 export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }: TabProps) {
-  const initialContact = loadKnownContact(me);
   const { data, loading, error: loadError, reload, change } = usePublicApi<PublicFormOut[]>('/api/forms/public');
   const forms = listOf(data);
-  const [activeFormId, setActiveFormId] = useState<number | null>(() => (initialItemId ? Number(initialItemId) || null : null));
-  const [subName, setSubName] = useState(initialContact.name);
-  const [subEmail, setSubEmail] = useState(initialContact.email);
-  const [subPhone, setSubPhone] = useState(initialContact.phone);
-  useLateContact(me, (known) => {
-    setSubName((typed) => typed || known.name);
-    setSubEmail((typed) => typed || known.email);
-    setSubPhone((typed) => typed || known.phone);
-  });
-  const [responses, setResponses] = useState<Record<string, unknown>>({});
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<unknown>(null);
-  const [submitted, setSubmitted] = useState<ActiveFormPanelProps['submitted']>(null);
-  // State updates too late to stop a second click in the same moment.
-  const submittingRef = useRef(false);
-
-  useEffect(() => {
-    setActiveFormId(initialItemId ? (Number(initialItemId) || null) : null);
-  }, [initialItemId]);
-
-  // A result or thank-you message belongs to one form only.
-  useEffect(() => {
-    setSubmitted(null);
-    setResponses({});
-    setError(null);
-  }, [activeFormId]);
+  const [activeFormId, setActiveFormId] = useState<number | null>(() => Number(initialItemId) || null);
+  useEffect(() => { setActiveFormId(Number(initialItemId) || null); }, [initialItemId]);
 
   const activeForm = forms.find((f) => f.id === activeFormId) || null;
-  const formFields = activeForm?.fields;
-  const { email: myEmail, first_name: myFirstName, last_name: myLastName } = me || {};
-  // Questions about the sender start with what is known; anything already typed or cleared stays.
-  const fillKnown = useCallback((typed: Record<string, unknown>) => ({
-    ...answersFromContact(formFields, loadKnownContact({ email: myEmail, first_name: myFirstName, last_name: myLastName })),
-    ...typed,
-  }), [formFields, myEmail, myFirstName, myLastName]);
-  useEffect(() => { setResponses((typed) => fillKnown(typed)); }, [fillKnown, activeFormId]);
-  const needsSignIn = activeForm?.form_kind === 'poll' && !activeForm.allow_anonymous && !me;
   const formHeadingRef = useViewFocus(activeFormId, { ready: Boolean(activeForm) });
   usePageTitle(activeForm?.title);
 
-  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    if (!activeForm || needsSignIn || submittingRef.current) return;
-    submittingRef.current = true;
-    setBusy(true);
-    setError(null);
-    try {
-      const receipt = await publicFetch<FormReceiptOut>(`/api/forms/public/${activeForm.id}/submit`, {
-        body: {
-          submitter_name: subName.trim(),
-          submitter_email: subEmail.trim(),
-          submitter_phone: activeForm.form_kind === 'poll' ? '' : subPhone.trim(),
-          responses,
-        },
-        fallback: 'Submission failed',
-      });
-      saveKnownContact(contactFromAnswers(formFields, responses));
-      saveKnownContact({ name: subName, email: subEmail, phone: subPhone });
-      setResponses(fillKnown({}));
-      setSubmitted({ id: receipt.id, note: receiptNote(receipt.receipt_held_back, subEmail) });
-      if (receipt.poll_results) {
-        change((rows) => rows.map((f) => (f.id === activeForm.id ? { ...f, poll_results: receipt.poll_results } : f)));
-      }
-    } catch (err) {
-      setError(err);
-    } finally {
-      submittingRef.current = false;
-      setBusy(false);
-    }
+  /** The page follows the address, which stays as it is when somebody keeps what they were typing. */
+  const show = (id: number | null) => {
+    if (onItemChange) onItemChange(id ? String(id) : '');
+    else setActiveFormId(id);
   };
 
   const openForm = (id: number) => {
     // Pressed again, it takes the person back to the form they are filling in.
-    if (id === activeFormId) {
-      formHeadingRef.current?.focus();
-      return;
-    }
-    setActiveFormId(id);
-    onItemChange?.(String(id));
+    if (id === activeFormId) formHeadingRef.current?.focus();
+    else show(id);
   };
 
   return (
@@ -530,17 +494,12 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }: 
 
       {activeForm && (
         <ActiveFormPanel
+          key={activeForm.id}
           form={activeForm}
-          signedIn={Boolean(me)}
-          needsSignIn={needsSignIn}
-          draft={{ subName, setSubName, subEmail, setSubEmail, subPhone, setSubPhone, responses, setResponses }}
-          error={error}
-          busy={busy}
-          onSubmit={handleSubmit}
+          me={me}
           headingRef={formHeadingRef}
-          submitted={submitted}
-          onAnother={() => { setSubmitted(null); setError(null); }}
-          onClose={() => { setActiveFormId(null); onItemChange?.(''); }}
+          onResults={(results) => change((rows) => rows.map((f) => (f.id === activeForm.id ? { ...f, poll_results: results } : f)))}
+          onClose={() => show(null)}
         />
       )}
     </div>

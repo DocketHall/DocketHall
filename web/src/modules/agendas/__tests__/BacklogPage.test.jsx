@@ -386,10 +386,11 @@ describe('creating a todo from an agenda item', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it('sends nothing when cancelled', () => {
+  it('asks before what was typed is lost, and sends nothing when cancelled', async () => {
     const { onClose } = openModal();
     fireEvent.click(button('Cancel'));
-    expect(onClose).toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole('button', { name: 'Discard changes' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(mockApi).not.toHaveBeenCalled();
   });
 });

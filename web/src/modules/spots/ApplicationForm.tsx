@@ -16,42 +16,38 @@
  */
 
 import React from 'react';
+import { useWatch } from 'react-hook-form';
 import RequiredMark from '../../core/RequiredMark.jsx';
 import AddressPicker from '../../core/AddressPicker.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import Field from '../../core/Field.jsx';
+import Form from '../../core/Form.jsx';
 import FormError from '../../core/FormError.jsx';
 import SpotAnswerFields from './SpotAnswerFields.jsx';
 import { formatCents } from '../../core/money.js';
-import type { Dispatch, FormEvent, ReactNode, Ref, SetStateAction } from 'react';
+import type { ReactNode, Ref } from 'react';
 import type { SavedAddress } from '../../core/savedAddresses.js';
-import type { PublicSpotBooking, ShownSpotOrder, SpotDraft } from './types.js';
+import type { PublicSpotBooking, ShownSpotOrder } from './types.js';
+import type { DetailsAppForm } from './useSpotForms.js';
 import FileInput from '../../core/FileInput.jsx';
 
-/** What the city asks before it takes payment for the held spots. `draft` lives in the page, so it outlasts a hold. */
-export default function ApplicationForm({ me = null, order, draft, setDraft, busy, error, headingRef, clock, onSubmit, onRelease }: {
+/** What the city asks before it takes payment for the held spots. `error` is about the buttons beside the form. */
+export default function ApplicationForm({ me = null, order, form, busy, error, headingRef, clock, onRelease }: {
   me?: { addresses?: SavedAddress[] } | null;
   order: ShownSpotOrder;
-  draft: SpotDraft;
-  setDraft: Dispatch<SetStateAction<SpotDraft>>;
+  form: DetailsAppForm;
   busy: boolean;
   error: unknown;
   headingRef: Ref<HTMLHeadingElement>;
   clock: ReactNode;
-  onSubmit: () => void;
   onRelease: () => void;
 }) {
   const { period, bookings } = order;
-  const set = (patch: Partial<SpotDraft>) => setDraft((d) => ({ ...d, ...patch }));
+  const [answers, address, file] = useWatch({ control: form.control, name: ['answers', 'address', 'file'] });
   const name = (b: PublicSpotBooking) => `${b.map_name}, spot ${b.spot_label}`;
 
-  function submit(e: FormEvent) {
-    e.preventDefault();
-    onSubmit();
-  }
-
   return (
-    <form className="form-stack spot-application" onSubmit={submit} aria-label="Finish your reservation">
+    <Form of={form} className="form-stack spot-application" aria-label="Finish your reservation">
       <h3 ref={headingRef}>Your details</h3>
       {clock}
       {period.fields.length === 0 && <ul>{bookings.map((b) => <li key={b.id}>{name(b)} ({formatCents(b.price_cents)})</li>)}</ul>}
@@ -61,9 +57,9 @@ export default function ApplicationForm({ me = null, order, draft, setDraft, bus
           <SpotAnswerFields
             id={b.id}
             fields={period.fields}
-            values={draft.answers[b.spot_id]}
-            onChange={(values) => setDraft((d) => ({ ...d, answers: { ...d.answers, [b.spot_id]: values } }))}
-            above={i > 0 ? { label: name(bookings[i - 1]), values: draft.answers[bookings[i - 1].spot_id] } : null}
+            values={answers[b.spot_id]}
+            onChange={(values) => form.set('answers', { ...answers, [b.spot_id]: values })}
+            above={i > 0 ? { label: name(bookings[i - 1]), values: answers[bookings[i - 1].spot_id] } : null}
           />
         </fieldset>
       ))}
@@ -76,23 +72,25 @@ export default function ApplicationForm({ me = null, order, draft, setDraft, bus
           required
           maxLength={256}
           name="address"
-          value={draft.address}
-          onChange={(address) => set({ address })}
+          value={address}
+          onChange={(text) => form.set('address', text)}
+          onPrefill={(text) => form.prefill({ address: text })}
         />
       )}
       {period.attachment_required && (
         <Field label={period.attachment_label || 'Required document'}
-          required={!order.details_complete && !draft.file}
-          hint={draft.file ? `We will use ${draft.file.name} unless you choose another file.` : order.details_complete ? 'We have your file. Choose another only to replace it.' : undefined}
+          required={!order.details_complete && !file}
+          hint={file ? `We will use ${file.name} unless you choose another file.` : order.details_complete ? 'We have your file. Choose another only to replace it.' : undefined}
         >
-          <FileInput name="file" kind="spot_application" onChange={(e) => set({ file: e.target.files?.[0] || null })} />
+          {/* Not registered: the file outlasts this box, which is drawn anew after each step. */}
+          <FileInput name="file" kind="spot_application" onChange={(e) => form.set('file', e.target.files?.[0] || null)} />
         </Field>
       )}
       {period.waiver_text.trim() && (
         <div>
           <div className="spot-waiver" role="region" aria-label="Agreement" tabIndex={0}>{period.waiver_text}</div>
           <label className="check">
-            <input type="checkbox" name="waiver_accepted" required checked={draft.accepted} onChange={(e) => set({ accepted: e.target.checked })} />
+            <input type="checkbox" required {...form.register('waiver_accepted')} />
             <span>I accept this agreement<RequiredMark /></span>
           </label>
         </div>
@@ -102,6 +100,6 @@ export default function ApplicationForm({ me = null, order, draft, setDraft, bus
         <BusyButton type="submit" className="btn primary" busy={busy}>Continue</BusyButton>
         <BusyButton className="btn" busy={busy} onClick={onRelease}>Release these spots</BusyButton>
       </div>
-    </form>
+    </Form>
   );
 }

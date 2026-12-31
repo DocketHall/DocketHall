@@ -18,7 +18,7 @@
 import { useNextMeeting } from './useNextMeeting.js';
 import LoadError from '../../../core/LoadError.jsx';
 import type { CalendarMeeting } from './useNextMeeting.js';
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { formatDateOnly, formatTime } from '../../../core/api.js';
 import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../../core/EmptyState.jsx';
@@ -28,17 +28,21 @@ import AgendaRow from './AgendaRow.jsx';
 import type { RefObject } from 'react';
 import type { AgendaSummary } from '../types.js';
 import type { usePagination } from '../../../core/Pagination.jsx';
-import type { useAgendaList } from './useAgendaList.js';
-import type { AgendaView } from './AgendaRow.jsx';
+import { filterOptions } from './useAgendaList.js';
+import type { MeetingFilter, useAgendaList } from './useAgendaList.js';
+import type { RowShared } from './AgendaRow.jsx';
 import { SEARCH_LENGTH } from '../../../core/searchWords.js';
 
 interface AgendaFiltersProps {
-  list: ReturnType<typeof useAgendaList>;
+  agendas: AgendaSummary[];
+  filter: MeetingFilter;
+  onFilter: (next: MeetingFilter) => void;
   headingRef: RefObject<HTMLParagraphElement | null>;
 }
 
-function AgendaFilters({ list, headingRef: listHeadingRef }: AgendaFiltersProps) {
-  const { bodyFilter, setBodyFilter, bodyOptions, yearFilter, setYearFilter, yearOptions, q, setQ } = list;
+function AgendaFilters({ agendas, filter, onFilter, headingRef: listHeadingRef }: AgendaFiltersProps) {
+  const { bodies, years } = useMemo(() => filterOptions(agendas), [agendas]);
+  const change = (part: Partial<MeetingFilter>) => onFilter({ ...filter, ...part });
 
   return (
     <div className="between gap-below">
@@ -46,21 +50,21 @@ function AgendaFilters({ list, headingRef: listHeadingRef }: AgendaFiltersProps)
         Published meeting agendas, packets, and approved minutes.
       </p>
       <div className="cluster-center shrinkable">
-        <select aria-label="Filter by Board" value={bodyFilter} onChange={(e) => setBodyFilter(e.target.value)} className="fit-width">
+        <select aria-label="Filter by Board" value={filter.body} onChange={(e) => change({ body: e.target.value })} className="fit-width">
           <option value="">All Boards</option>
-          {bodyOptions.map((b) => <option key={b} value={b}>{b}</option>)}
+          {bodies.map((b) => <option key={b} value={b}>{b}</option>)}
         </select>
-        <select aria-label="Filter by Year" value={yearFilter} onChange={(e) => setYearFilter(e.target.value)} className="fit-width">
+        <select aria-label="Filter by Year" value={filter.year} onChange={(e) => change({ year: e.target.value })} className="fit-width">
           <option value="">All Years</option>
-          {yearOptions.map((y) => <option key={y} value={y}>{y}</option>)}
+          {years.map((y) => <option key={y} value={y}>{y}</option>)}
         </select>
         <input
           maxLength={SEARCH_LENGTH}
           aria-label="Search meetings"
           className="excerpt"
           placeholder="Search meetings…"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
+          value={filter.q}
+          onChange={(e) => change({ q: e.target.value })}
         />
       </div>
     </div>
@@ -81,7 +85,7 @@ function clockOf(time: string | null | undefined) {
   return `${String(hour).padStart(2, '0')}:${m[2]}`;
 }
 
-function MeetingTable({ meetings, view, label }: { meetings: AgendaSummary[]; view: AgendaView; label: string }) {
+function MeetingTable({ meetings, label, ...shared }: RowShared & { meetings: AgendaSummary[]; label: string }) {
   return (
     <div role="region" tabIndex={0} aria-label={label} className="scroll-x">
       <DataTable>
@@ -90,7 +94,7 @@ function MeetingTable({ meetings, view, label }: { meetings: AgendaSummary[]; vi
           <tr><th scope="col">Meeting</th><th scope="col">Body</th><th scope="col">Date</th><th scope="col">Time</th><th scope="col">Items</th><th scope="col">Documents</th></tr>
         </thead>
         <tbody>
-          {meetings.map((a) => <AgendaRow key={a.id} a={a} view={view} />)}
+          {meetings.map((a) => <AgendaRow key={a.id} a={a} {...shared} />)}
         </tbody>
       </DataTable>
     </div>
@@ -113,16 +117,18 @@ function CalendarNotice({ meeting }: { meeting: CalendarMeeting }) {
   );
 }
 
-interface AgendaListProps {
+interface AgendaListProps extends RowShared {
   list: ReturnType<typeof useAgendaList>;
+  filter: MeetingFilter;
+  onFilter: (next: MeetingFilter) => void;
+  /** The meetings that the filter leaves, and the pages of the past ones among them. */
+  filtered: AgendaSummary[];
   pg: ReturnType<typeof usePagination<AgendaSummary>>;
-  view: AgendaView;
   headingRef: RefObject<HTMLParagraphElement | null>;
 }
 
-export default function AgendaList({ list, pg, view, headingRef }: AgendaListProps) {
-  const { loading, loadErr, loadAgendas, filtered, q, bodyFilter, yearFilter } = list;
-  const searching = Boolean(q || bodyFilter || yearFilter);
+export default function AgendaList({ list, filter, onFilter, filtered, pg, headingRef, ...shared }: AgendaListProps) {
+  const searching = Boolean(filter.q || filter.body || filter.year);
   const upcoming = upcomingFirst(filtered);
   const next = upcoming.find((a) => !a.cancelled_at);
   const sooner = useSoonerMeeting(next?.meeting_date, !searching);
@@ -133,11 +139,11 @@ export default function AgendaList({ list, pg, view, headingRef }: AgendaListPro
 
   return (
     <>
-      <AgendaFilters list={list} headingRef={headingRef} />
-      {loading ? (
+      <AgendaFilters agendas={list.agendas} filter={filter} onFilter={onFilter} headingRef={headingRef} />
+      {list.loading ? (
         <LoadingSkeleton variant="table" label="Loading agendas…" />
-      ) : loadErr ? (
-        <LoadError message={loadErr} onRetry={loadAgendas} />
+      ) : list.error ? (
+        <LoadError message={list.error} onRetry={list.reload} />
       ) : !filtered.length ? (
         <EmptyState role="status">
           {searching ? 'No published agendas match your search.' : 'No agendas are published yet.'}
@@ -155,7 +161,7 @@ export default function AgendaList({ list, pg, view, headingRef }: AgendaListPro
                   {next.meeting_time ? ` at ${formatTime(next.meeting_time)}` : ''}
                 </p>
               )}
-              <MeetingTable meetings={upcoming} view={view} label="Upcoming meeting agendas" />
+              <MeetingTable meetings={upcoming} {...shared} label="Upcoming meeting agendas" />
             </section>
           )}
           {pastCount > 0 && (
@@ -166,7 +172,7 @@ export default function AgendaList({ list, pg, view, headingRef }: AgendaListPro
               </button>
               {showPast && (
                 <>
-                  <MeetingTable meetings={pg.pageItems} view={view} label="Past meeting agendas and minutes" />
+                  <MeetingTable meetings={pg.pageItems} {...shared} label="Past meeting agendas and minutes" />
                   <Pagination
                     page={pg.page}
                     totalPages={pg.totalPages}

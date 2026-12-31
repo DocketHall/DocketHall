@@ -19,46 +19,49 @@ import { api } from '../../../core/api.js';
 import { refresh } from '../../../core/loaded.js';
 import Field from '../../../core/Field.jsx';
 import RequiredMark from '../../../core/RequiredMark.jsx';
-import type { ShowToast } from '../../../core/toast.jsx';
-import type { usePostFormState } from './useBlogFormState.js';
+import { useToast } from '../../../core/toast.jsx';
+import { useWatch } from 'react-hook-form';
+import type { AppForm } from '../../../core/form.js';
+import type { BlogPost, PostFormValues } from './types.js';
 import FileInput from '../../../core/FileInput.jsx';
 import type { BlogPostOut } from '../../../core/apiTypes/index.js';
 
+interface BlogPostImageFieldProps {
+  form: AppForm<PostFormValues>;
+  post: BlogPost | null;
+  /** Another number when another post is opened, which empties the box. */
+  visit: number;
+  onKeep: (post: BlogPost) => void;
+}
+
 /** The cover image of a post and its description for screen readers. */
-type PostState = ReturnType<typeof usePostFormState>;
-
-type BlogPostImageFieldProps = Pick<PostState,
-  'postForm' | 'setPostForm' | 'postImageFile' | 'setPostImageFile' | 'postImageInputKey' | 'editingPostObj' | 'setEditingPostObj'> & {
-  showToast: ShowToast;
-};
-
-export default function BlogPostImageField({
-  postForm, setPostForm, postImageFile, setPostImageFile, postImageInputKey,
-  editingPostObj, setEditingPostObj, showToast,
-}: BlogPostImageFieldProps) {
+export default function BlogPostImageField({ form, post, visit, onKeep }: BlogPostImageFieldProps) {
+  const showToast = useToast();
+  const [image, mode] = useWatch({ control: form.control, name: ['image', 'image_mode'] });
   return (
     <div className="field field-lg">
       <label htmlFor="blog-post-img">Featured Cover Image</label>
       <FileInput
-        key={postImageInputKey}
+        key={visit}
         id="blog-post-img"
         kind="web_picture"
-        onChange={(e) => setPostImageFile(e.target.files?.[0] || null)}
+        onChange={(e) => form.set('image', e.target.files?.[0] || null)}
       />
-      {editingPostObj?.has_image && (
+      {post?.has_image && (
         <div className="cluster-center gap-above-sm">
           <img
-            src={`${editingPostObj.image_url}?v=${editingPostObj.updated_at || ''}`}
-            alt={editingPostObj.image_alt || ''}
+            src={`${post.image_url}?v=${post.updated_at || ''}`}
+            alt={post.image_alt || ''}
             className="com-thumb"
           />
           <button
             type="button"
             className="btn sm danger"
             onClick={async () => {
-              const updated = await api<BlogPostOut>(`/api/blog/posts/${editingPostObj.id}/image`, { method: 'DELETE' });
-              setEditingPostObj(updated);
-              setPostForm((f) => ({ ...f, image_mode: '', image_alt: '' }));
+              const updated = await api<BlogPostOut>(`/api/blog/posts/${post.id}/image`, { method: 'DELETE' });
+              form.set('image_mode', '');
+              form.set('image_alt', '');
+              onKeep(updated);
               await refresh('/api/blog');
               showToast('Cover image removed', 'ok');
             }}
@@ -67,25 +70,24 @@ export default function BlogPostImageField({
           </button>
         </div>
       )}
-      {(postImageFile || editingPostObj?.has_image) && (
+      {(image || post?.has_image) && (
         <fieldset className="form-section list-grid gap-above-sm">
           <legend className="small-strong">Cover image for screen reader users<RequiredMark /></legend>
           <label className="checkbox-row">
-            <input type="radio" name="blog-img-mode" required className="keep-size" checked={postForm.image_mode === 'describe'} onChange={() => setPostForm((f) => ({ ...f, image_mode: 'describe' }))} />
+            <input type="radio" value="describe" required className="keep-size" {...form.register('image_mode')} />
             <span>Describe this image</span>
           </label>
           <label className="checkbox-row">
-            <input type="radio" name="blog-img-mode" required className="keep-size" checked={postForm.image_mode === 'decorative'} onChange={() => setPostForm((f) => ({ ...f, image_mode: 'decorative' }))} />
+            <input type="radio" value="decorative" required className="keep-size" {...form.register('image_mode')} />
             <span>Decorative (adds no information)</span>
           </label>
-          {postForm.image_mode === 'describe' && (
+          {mode === 'describe' && (
             <Field label="Image description" className="gap-above-sm" required>
               <input
                 id="blog-post-img-alt"
-                data-field="image_alt" maxLength={500}
+                maxLength={500}
                 placeholder="What the picture shows, including any text in it"
-                value={postForm.image_alt}
-                onChange={(e) => { const { value } = e.target; setPostForm((f) => ({ ...f, image_alt: value })); }}
+                {...form.register('image_alt')}
               />
             </Field>
           )}

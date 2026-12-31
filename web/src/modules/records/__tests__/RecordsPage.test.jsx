@@ -97,6 +97,26 @@ describe('editing and listing records', () => {
     expect(JSON.parse(calls('PATCH', '/api/records/4')[0][1].body)).toEqual({ tags: 'roads' });
   });
 
+  it('keeps the edits of a record that could not be saved, and asks nothing once they are', async () => {
+    handlers['GET /api/records'] = () => ({ items: [record, { ...record, id: 5, title: 'Lease' }] });
+    handlers['PATCH /api/records/4'] = () => { throw new Error('The record is locked'); };
+    window.confirm = vi.fn(() => false);
+    render(<RecordsPage me={admin} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Paving contract' }));
+    fireEvent.change(screen.getByLabelText('Notes'), { target: { value: 'Signed' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('The record is locked');
+    expect(screen.getByLabelText('Notes')).toHaveValue('Signed');
+    handlers['PATCH /api/records/4'] = ({ body }) => ({ ...record, ...JSON.parse(body) });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await waitFor(() => expect(calls('PATCH', '/api/records/4')).toHaveLength(2));
+    expect(calls('PATCH', '/api/records/4')[1][1].opened).toMatchObject({ notes: 'Keep me', title: 'Paving contract' });
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    fireEvent.click(await screen.findByRole('button', { name: 'Lease' }));
+    expect(await screen.findByRole('heading', { name: 'Lease' })).toBeInTheDocument();
+    expect(window.confirm).not.toHaveBeenCalled();
+  });
+
   it('opens a linked record that is not in the list, and stays closed after Close', async () => {
     handlers['GET /api/records/50'] = () => ({ ...record, id: 50, title: 'Old lease' });
     render(<RecordsPage me={admin} />, { at: '/app/records-repo/50' });
@@ -182,6 +202,24 @@ describe('editing and listing records', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(window.confirm).toHaveBeenCalledTimes(1));
     expect(screen.getByLabelText('Assigned To')).toHaveValue('Lee');
+  });
+
+  it('saves only what was changed in a request, and keeps the typing when it is refused', async () => {
+    const row = { id: 7, request_number: 'PRR-7', status: 'in_review', assigned_to: 'Lee', due_date: '2026-12-15', fee_estimate: '', response_notes: '' };
+    handlers['GET /api/records/requests'] = () => [row];
+    handlers['PATCH /api/records/requests/7'] = () => { throw new Error('Enter one amount'); };
+    render(<RecordsPage me={admin} />, { at: '/app/records-repo/foia?edit=request-7' });
+    fireEvent.change(await screen.findByLabelText('Fee Estimate'), { target: { value: 'some' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Details' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Enter one amount');
+    expect(screen.getByLabelText('Fee Estimate')).toHaveValue('some');
+    handlers['PATCH /api/records/requests/7'] = ({ body }) => ({ ...row, ...JSON.parse(body) });
+    fireEvent.change(screen.getByLabelText('Fee Estimate'), { target: { value: '$25.00' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Details' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const { body, opened } = calls('PATCH', '/api/records/requests/7')[1][1];
+    expect(JSON.parse(body)).toEqual({ fee_estimate: '$25.00' });
+    expect(opened).toEqual({ assigned_to: 'Lee', due_date: '2026-12-15', fee_estimate: '', response_notes: '' });
   });
 
   it('says when the list is cut off and loads the next page', async () => {

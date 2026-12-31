@@ -15,37 +15,29 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { rebaseEdit } from '../../core/recordForm.js';
+import { useCallback, useRef, useState } from 'react';
 import { useViewFocus } from '../../core/useViewFocus.js';
-import { recordToForm } from './recordFields.js';
-import type { RecordForm } from './recordFields.js';
 import type { RepositoryRecord } from './types.js';
 
-/** The open record, its unsaved edits, and how newer server data is merged into them. */
+/** The open record. What is typed about it is kept by RecordEditForm. */
 export function useSelectedRecord() {
-  const [editError, setEditError] = useState<unknown>(null);
   const [selected, setSelected] = useState<RepositoryRecord | null>(null);
   const recordHeadingRef = useViewFocus(selected?.id);
-  useEffect(() => { setEditError(null); }, [selected?.id]);
-  // The open record's form plus the values it was opened with, so a save sends only edits.
-  const [edit, setEdit] = useState<{ base: RecordForm; form: RecordForm; opened?: RecordForm } | null>(null);
-  const editForm = edit?.form;
-  // Only the open record's panel calls this, so there is an edit to add to.
-  const setEditForm = (form: RecordForm) => setEdit((prev) => ({ ...prev!, form }));
   const selectedIdRef = useRef<number | null>(null);
 
-  /** Show newer server data for the open record without losing unsaved edits. */
-  const applyRecord = useCallback((updated: RepositoryRecord, sent: Partial<RecordForm> = {}) => {
-    if (!updated?.id || selectedIdRef.current !== updated.id) return;
-    setSelected(updated);
-    setEdit((prev) => (prev
-      ? rebaseEdit(prev, recordToForm(updated), sent)
-      : prev));
-  }, []);
-
-  return {
-    selected, setSelected, recordHeadingRef, edit, setEdit, editForm, setEditForm,
-    editError, setEditError, selectedIdRef, applyRecord,
+  const show = (rec: RepositoryRecord | null) => {
+    if (rec && selectedIdRef.current === rec.id) return;
+    selectedIdRef.current = rec?.id ?? null;
+    setSelected(rec);
   };
+
+  /** Whether this record is still the open one, for what comes after an answer. */
+  const isOpen = useCallback((id: number) => selectedIdRef.current === id, []);
+
+  /** Take newer server data for the open record. */
+  const applyRecord = useCallback((updated: RepositoryRecord) => {
+    if (updated?.id && isOpen(updated.id)) setSelected(updated);
+  }, [isOpen]);
+
+  return { selected, recordHeadingRef, show, isOpen, applyRecord };
 }

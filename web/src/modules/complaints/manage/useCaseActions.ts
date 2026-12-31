@@ -18,127 +18,51 @@
 import { useState } from 'react';
 import { api } from '../../../core/api.js';
 import { refresh } from '../../../core/loaded.js';
-import { withTold } from '../../../core/mailStatus.js';
-import { focusElement } from '../../../core/useViewFocus.js';
-import { editedFields } from '../../../core/recordForm.js';
-import { emptyNov } from './caseForms.js';
-import type { FormEvent, RefObject } from 'react';
-import type { useToast } from '../../../core/toast.jsx';
-import type { UserPayload } from '../../../core/types.js';
-import type { useCaseDrafts } from './useCaseDrafts.js';
-import type { useCaseSelection } from './useCaseSelection.js';
+import { useToast } from '../../../core/toast.jsx';
 import type { Complaint, Thrown } from '../types.js';
-import type { StaffComplaintOut, StaffWorkOrderOut } from '../../../core/apiTypes/index.js';
+import type { StaffWorkOrderOut } from '../../../core/apiTypes/index.js';
 
-/** Save, notice of violation, work order and delete for the open case. */
-export function useCaseActions({ me, selection, drafts, leaveDeleted, setTab, showToast, detailHeadingRef, pageHeadingRef }: {
-  me?: UserPayload | null;
-  selection: ReturnType<typeof useCaseSelection>;
-  drafts: ReturnType<typeof useCaseDrafts>;
-  leaveDeleted: () => void;
-  setTab: (tab: string) => void;
-  showToast: ReturnType<typeof useToast>;
-  detailHeadingRef: RefObject<HTMLElement | null>;
-  pageHeadingRef: RefObject<HTMLElement | null>;
+/** What the buttons below the open case do besides saving it. */
+export function useCaseActions(selected: Complaint, { onError, onOrderMade, onDeleted }: {
+  onError: (error: unknown) => void;
+  onOrderMade: () => void;
+  onDeleted: () => void;
 }) {
-  const { selected, edit, selectedIdRef, applyCase } = selection;
-  const { novForm, setNovForm, setShowNov, setError } = drafts;
-  const [saving, setSaving] = useState(false);
-  const [issuingNov, setIssuingNov] = useState(false);
+  const showToast = useToast();
   const [creatingWo, setCreatingWo] = useState(false);
 
-  async function handleSaveCase(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (!selected || !edit) return;
-    const changes = editedFields(edit.base, edit.form);
-    if (!Object.keys(changes).length) {
-      showToast('No changes to save', 'ok');
-      return;
-    }
-    setSaving(true);
-    setError('case', null);
-    try {
-      const updated = await api<StaffComplaintOut>(`/api/complaints/${selected.id}`, {
-        method: 'PATCH',
-        body: JSON.stringify(changes),
-        opened: edit.opened ?? edit.base,
-      });
-      applyCase(updated, changes);
-      showToast(withTold('Complaint updated', updated), 'ok');
-      await refresh('/api/complaints');
-    } catch (err) {
-      setError('case', err);
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  async function handleIssueNov(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (!selected || issuingNov) return;
-    setIssuingNov(true);
-    setError('nov', null);
-    try {
-      const updated = await api<StaffComplaintOut>(`/api/complaints/${selected.id}/nov`, {
-        method: 'POST',
-        body: JSON.stringify({
-          issuing_official: novForm.issuing_official,
-          violation_datetime: [novForm.violation_date, novForm.violation_time].filter(Boolean).join('T'),
-          observed_violation: novForm.observed_violation,
-          required_action: novForm.required_action,
-          compliance_deadline: novForm.compliance_deadline,
-        }),
-      });
-      if (selectedIdRef.current === updated.id) {
-        applyCase(updated);
-        setShowNov(false);
-        setNovForm(emptyNov(me));
-        // The notice form, with the pressed button, has just closed.
-        setTimeout(() => focusElement(detailHeadingRef.current), 0);
-      }
-      showToast(withTold('Notice of Violation issued', updated), 'ok');
-      await refresh('/api/complaints');
-    } catch (err) {
-      setError('nov', err);
-    } finally {
-      setIssuingNov(false);
-    }
-  }
-
-  async function handleCreateWorkOrder() {
+  async function createWorkOrder() {
     setCreatingWo(true);
     try {
       const wo = await api<StaffWorkOrderOut>('/api/complaints/work-orders', {
         method: 'POST',
         body: JSON.stringify({
-          source_complaint_id: selected!.id,
+          source_complaint_id: selected.id,
           category: 'Other',
-          location: selected!.subject_property_address || '',
-          description: `From ${selected!.complaint_number}: ${selected!.conduct_description}`.slice(0, 5000), // the most a work order takes
+          location: selected.subject_property_address || '',
+          description: `From ${selected.complaint_number}: ${selected.conduct_description}`.slice(0, 5000), // the most a work order takes
           assigned_crew: 'Public Works',
         }),
       });
       showToast(`Created Work Order ${wo.work_order_number}`, 'ok');
-      setTab('work_orders');
-      // The pressed button leaves with the case panel.
-      setTimeout(() => focusElement(pageHeadingRef.current), 0);
+      onOrderMade();
     } catch (err) {
-      setError('case', err);
+      onError(err);
     } finally {
       setCreatingWo(false);
     }
   }
 
-  async function handleDeleteCase(c: Complaint) {
+  async function deleteCase() {
     try {
-      await api(`/api/complaints/${c.id}`, { method: 'DELETE' });
+      await api(`/api/complaints/${selected.id}`, { method: 'DELETE' });
       showToast('Complaint deleted', 'ok');
-      leaveDeleted();
+      onDeleted();
       await refresh('/api/complaints');
     } catch (err) {
       showToast((err as Thrown).message || 'Failed to delete complaint', 'error');
     }
   }
 
-  return { saving, issuingNov, creatingWo, handleSaveCase, handleIssueNov, handleCreateWorkOrder, handleDeleteCase };
+  return { creatingWo, createWorkOrder, deleteCase };
 }

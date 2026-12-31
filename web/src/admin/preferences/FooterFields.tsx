@@ -16,10 +16,10 @@
  */
 
 import React from 'react';
-import type { BrandingForm, SetField } from './types.js';
+import type { PrefsForm } from './types.js';
 
 /** The public portal footer's text and links. */
-export default function FooterFields({ form, setField }: { form: BrandingForm; setField: SetField }) {
+export default function FooterFields({ form }: { form: PrefsForm }) {
   return (
     <>
       <h2 className="panel-title divided">Public Portal Footer</h2>
@@ -32,8 +32,7 @@ export default function FooterFields({ form, setField }: { form: BrandingForm; s
           id="pref-footer-text"
           rows={2}
           placeholder="e.g. City Hall · 101 Main St · Mon–Fri 8:00 AM–4:30 PM · (555) 123-4567"
-          value={form.footer_text}
-          onChange={(e) => setField('footer_text', e.target.value)}
+          {...form.register('footer_text')}
         />
       </div>
       <div className="field gap-below">
@@ -43,8 +42,7 @@ export default function FooterFields({ form, setField }: { form: BrandingForm; s
           rows={4}
           maxLength={2000}
           placeholder={'Water Emergency | 555-123-4567\nSewer Emergency | 555-123-4568'}
-          value={form.footer_important_numbers}
-          onChange={(e) => setField('footer_important_numbers', e.target.value)}
+          {...form.register('footer_important_numbers')}
         />
         <div className="muted help-text">911 is always listed first.</div>
       </div>
@@ -55,8 +53,7 @@ export default function FooterFields({ form, setField }: { form: BrandingForm; s
             id="pref-city-website-url"
             type="url"
             placeholder="https://www.cityofexample.gov"
-            value={form.city_website_url}
-            onChange={(e) => setField('city_website_url', e.target.value)}
+            {...form.register('city_website_url')}
           />
         </div>
         <div className="field field-sm">
@@ -64,8 +61,7 @@ export default function FooterFields({ form, setField }: { form: BrandingForm; s
           <input
             id="pref-city-website-label"
             placeholder="Visit Main City Website"
-            value={form.city_website_label}
-            onChange={(e) => setField('city_website_label', e.target.value)}
+            {...form.register('city_website_label')}
           />
         </div>
       </div>
@@ -76,8 +72,7 @@ export default function FooterFields({ form, setField }: { form: BrandingForm; s
             id="pref-directory-url"
             type="url"
             placeholder="https://www.cityofexample.gov/staff-directory/"
-            value={form.directory_url}
-            onChange={(e) => setField('directory_url', e.target.value)}
+            {...form.register('directory_url')}
           />
         </div>
         <div className="field field-sm">
@@ -85,8 +80,7 @@ export default function FooterFields({ form, setField }: { form: BrandingForm; s
           <input
             id="pref-directory-label"
             placeholder="Contact / Directory"
-            value={form.directory_label}
-            onChange={(e) => setField('directory_label', e.target.value)}
+            {...form.register('directory_label')}
           />
         </div>
       </div>

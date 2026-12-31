@@ -17,16 +17,15 @@
 
 import { api } from '../../../core/api.js';
 import { refresh } from '../../../core/loaded.js';
+import { useToast } from '../../../core/toast.jsx';
 import Tag from '../../../core/Tag.jsx';
 import FileCheckNote from '../../../core/FileCheckNote.jsx';
-import type { Contractor, ContractorDocument, ShowToast } from '../detailTypes.js';
+import type { Contractor, ContractorDocument } from '../detailTypes.js';
 
-export default function ContractorDocRow({ c, d, showToast }: {
-  c: Contractor; d: ContractorDocument; showToast: ShowToast;
-}) {
+export default function ContractorDocRow({ c, d }: { c: Contractor; d: ContractorDocument }) {
+  const showToast = useToast();
   return (
     <div
-      key={d.id}
       style={{
         display: 'flex',
         alignItems: 'center',

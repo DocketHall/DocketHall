@@ -94,6 +94,15 @@ describe('SLA rules', () => {
     expect(hasUnsavedChanges()).toBe(false);
   });
 
+  it('keeps what was typed in a rule while the alerts are shown', async () => {
+    const form = await open();
+    change(form, /^Target/, '5');
+    fireEvent.click(screen.getByRole('tab', { name: /Active Alerts/ }));
+    expect(screen.queryByRole('form', { name: 'Records requests' })).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: /SLA Rules/ }));
+    expect(within(screen.getByRole('form', { name: 'Records requests' })).getByLabelText(/^Target/)).toHaveValue(5);
+  });
+
   it('shows a refusal by the server inside the rule it is about', async () => {
     const form = await open({ 'PATCH /api/sla/rules/foia': new Error('target_days must be between 1 and 365') });
     change(form, /^Target/, '900');

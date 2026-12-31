@@ -15,7 +15,6 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useState } from 'react';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import { AttachmentRetry } from './EvidenceUpload.jsx';
@@ -24,7 +23,6 @@ import { useComplaintFiling } from './public/useComplaintFiling.js';
 import { useOrdinancePresets } from './useOrdinancePresets.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import type { Resident } from './types.js';
-import type { FiledComplaint } from './types.js';
 import type { StaffComplaintOut } from '../../core/apiTypes/index.js';
 
 const send = (body: object) => api<StaffComplaintOut>('/api/complaints', { method: 'POST', body: JSON.stringify(body) });
@@ -33,12 +31,9 @@ const send = (body: object) => api<StaffComplaintOut>('/api/complaints', { metho
 export default function ComplaintsFilePage({ me, onNavigate }: { me?: Resident | null; onNavigate: (section: string) => void }) {
   const showToast = useToast();
   const ordinances = useOrdinancePresets();
-  const [submittedRec, setSubmittedRec] = useState<FiledComplaint | null>(null);
-  const filing = useComplaintFiling(me, (created) => {
-    setSubmittedRec(created);
-    showToast(`Complaint ${created.complaint_number} submitted`, 'ok');
-  }, send);
-  const { pending, setPending, submitting, retryAttachments, finishFiling, clearFormMsg } = filing;
+  const filing = useComplaintFiling(me, (created) => showToast(`Complaint ${created.complaint_number} submitted`, 'ok'), { send });
+  const { pending } = filing;
+  const submittedRec = filing.filed?.complaint;
   // The retry panel and the "filed" card replace the pressed button.
   const outcomeRef = useViewFocus(pending ? 'retry' : submittedRec ? 'filed' : null);
 
@@ -79,7 +74,7 @@ export default function ComplaintsFilePage({ me, onNavigate }: { me?: Resident |
             <button
               type="button"
               className="btn sm"
-              onClick={() => { clearFormMsg(); setSubmittedRec(null); }}
+              onClick={filing.forgetFiled}
             >
               File Another Complaint
             </button>
@@ -92,13 +87,13 @@ export default function ComplaintsFilePage({ me, onNavigate }: { me?: Resident |
           headingRef={outcomeRef}
           complaint={pending.complaint}
           failed={pending.failed}
-          busy={submitting}
-          onRetry={retryAttachments}
-          onReplace={(list) => setPending((p) => ({ ...p!, files: list.length ? list : p!.failed.map((x) => x.file) }))}
-          onFinish={() => finishFiling(pending.complaint)}
+          busy={filing.retrying}
+          onRetry={filing.retry}
+          onReplace={filing.replaceFiles}
+          onFinish={filing.finish}
         />
       ) : !submittedRec && (
-        <ComplaintForm me={me} filing={filing} ordinances={ordinances} heading="" />
+        <ComplaintForm me={me} form={filing.form} filed={null} ordinances={ordinances} heading="" />
       )}
     </div>
   );

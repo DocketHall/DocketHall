@@ -21,21 +21,26 @@ import EmptyState from '../../../../core/EmptyState.jsx';
 import Pagination from '../../../../core/Pagination.jsx';
 import LoadError from '../../../../core/LoadError.jsx';
 import PostRow from './PostRow.jsx';
-import type { NoticesVm } from './useNoticeEditing.js';
+import { useNoticeCategories } from './useNoticeCategories.js';
+import type { NoticesList } from './useNoticesList.js';
 import type { Notice } from '../../types.js';
 import { SEARCH_LENGTH } from '../../../../core/searchWords.js';
 
-/** The screen's state, and what a row can ask of the screen. */
-export type PostsVm = NoticesVm & { startEdit: (notice: Notice) => void; openResponses: (notice: Notice) => void };
+interface PostsCardProps {
+  posts: NoticesList;
+  startEdit: (notice: Notice) => void;
+  openResponses: (notice: Notice) => void;
+}
 
-export default function PostsCard({ vm }: { vm: PostsVm }) {
-  const { items, list, catFilter, setCatFilter, categories, q, setQ, pg, startEdit, openResponses } = vm;
+export default function PostsCard({ posts, startEdit, openResponses }: PostsCardProps) {
+  const { items, list, pg, filter, change } = posts;
+  const categories = useNoticeCategories();
   return (
     <div className="card">
       <div className="between wraps-head">
         <h2 className="flush">All Posts ({items.length}{list.hasMore ? '+' : ''})</h2>
         <div className="cluster">
-          <select aria-label="Filter notices by category" value={catFilter} onChange={(e) => setCatFilter(e.target.value)} className="keep-size">
+          <select aria-label="Filter notices by category" value={filter.category} onChange={(e) => change({ category: e.target.value })} className="keep-size">
             <option value="">All Categories</option>
             {categories.map((c) => (
               <option key={c.value} value={c.value}>{c.label}</option>
@@ -43,8 +48,8 @@ export default function PostsCard({ vm }: { vm: PostsVm }) {
           </select>
           <input maxLength={SEARCH_LENGTH} aria-label="Search posts"
             placeholder="Search posts…"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
+            value={filter.q}
+            onChange={(e) => change({ q: e.target.value })}
             className="min-lg"
           />
         </div>
@@ -55,7 +60,7 @@ export default function PostsCard({ vm }: { vm: PostsVm }) {
         <LoadingSkeleton variant="table" label="Loading posts…" />
       ) : items.length === 0 ? !list.error && (
         <EmptyState>
-          {q.trim() || catFilter ? 'No posts match your search or category.' : 'No posts yet. Create your first news item, public notice, bid/RFP, or job posting above.'}
+          {filter.q.trim() || filter.category ? 'No posts match your search or category.' : 'No posts yet. Create your first news item, public notice, bid/RFP, or job posting above.'}
         </EmptyState>
       ) : (
         <>

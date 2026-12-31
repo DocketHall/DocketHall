@@ -15,98 +15,92 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import FilterChips from '../../../core/FilterChips.jsx';
 import MoreDetails from '../MoreDetails.jsx';
-import type useAgendaFilters from './useAgendaFilters.js';
+import { namesOf, NO_FILTER, stageChoices } from './agendaFilter.js';
+import type { AgendaFilter } from './agendaFilter.js';
+import type { AgendaCategory, AgendaSummary } from '../types.js';
 import { SEARCH_LENGTH } from '../../../core/searchWords.js';
 
-interface AgendaFilterBarProps {
-  filters: ReturnType<typeof useAgendaFilters>;
+interface MultiFilterProps {
+  label: string;
+  /** What it says while nothing is chosen. */
+  all: string;
+  choices: string[];
+  chosen: string[];
+  onChange: (chosen: string[]) => void;
 }
 
-export default function AgendaFilterBar({ filters }: AgendaFilterBarProps) {
-  const {
-    stageFilter, setStageFilter, search, setSearch, selectedBodies, setSelectedBodies, selectedCats, setSelectedCats,
-    dateFrom, setDateFrom, dateTo, setDateTo, clearFilters, bodyFilterChoices, catFilterChoices, stages, forStage,
-  } = filters;
+function MultiFilter({ label, all, choices, chosen, onChange }: MultiFilterProps) {
+  return (
+    <div className="field field-md">
+      <label>{label}</label>
+      <details
+        className="multi-filter"
+        onBlur={(e) => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false; }}
+        onKeyDown={(e) => { if (e.key === 'Escape' && e.currentTarget.open) { e.currentTarget.open = false; e.currentTarget.querySelector('summary')?.focus(); } }}
+      >
+        <summary>
+          <span>{chosen.length ? `${chosen.length} selected` : all}</span>
+        </summary>
+        <div className="multi-filter-menu">
+          {choices.map((name) => (
+            <label key={name}>
+              <input
+                type="checkbox"
+                checked={chosen.includes(name)}
+                onChange={(e) => onChange(e.target.checked ? [...chosen, name] : chosen.filter((x) => x !== name))}
+              />
+              <span>{name}</span>
+            </label>
+          ))}
+        </div>
+      </details>
+    </div>
+  );
+}
+
+interface AgendaFilterBarProps {
+  agendas: AgendaSummary[];
+  bodies: string[];
+  categories: AgendaCategory[];
+  filter: AgendaFilter;
+  onFilter: (next: AgendaFilter) => void;
+  /** The agendas that match all but the stage, which the stages count. */
+  matched: AgendaSummary[];
+}
+
+export default function AgendaFilterBar({ agendas, bodies, categories, filter, onFilter, matched }: AgendaFilterBarProps) {
+  const change = (part: Partial<AgendaFilter>) => onFilter({ ...filter, ...part });
+  const bodyChoices = useMemo(() => namesOf(bodies, agendas.map((a) => a.body)), [bodies, agendas]);
+  const categoryChoices = useMemo(() => namesOf(categories.map((c) => c.name), agendas.map((a) => a.status)), [categories, agendas]);
+  const { from, to } = filter;
   return (
     <>
-      <FilterChips label="Agenda status filter" className="actions gap-below" choices={stages} rows={forStage} value={stageFilter} onChange={setStageFilter} />
+      <FilterChips label="Agenda status filter" className="actions gap-below" choices={stageChoices(categories)} rows={matched} value={filter.stage} onChange={(stage) => change({ stage })} />
       <div className="row gap-below">
         <div className="field field-md">
           <label htmlFor="filter-agenda-search">Search</label>
-          <input id="filter-agenda-search" maxLength={SEARCH_LENGTH} type="search" placeholder="Filter by title…" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <input id="filter-agenda-search" maxLength={SEARCH_LENGTH} type="search" placeholder="Filter by title…" value={filter.q} onChange={(e) => change({ q: e.target.value })} />
         </div>
       </div>
       <MoreDetails label="More filters" className="gap-below">
       <div className="row gap-above-sm">
-        <div className="field field-md">
-          <label>Body</label>
-          <details
-            className="multi-filter"
-            onBlur={(e) => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false; }}
-            onKeyDown={(e) => { if (e.key === 'Escape' && e.currentTarget.open) { e.currentTarget.open = false; e.currentTarget.querySelector('summary')?.focus(); } }}
-          >
-            <summary>
-              <span>{selectedBodies.length ? `${selectedBodies.length} selected` : 'All Bodies'}</span>
-            </summary>
-            <div className="multi-filter-menu">
-              {bodyFilterChoices.map(b => (
-                <label key={b}>
-                  <input
-                    type="checkbox"
-                    checked={selectedBodies.includes(b)}
-                    onChange={(e) => { const { checked } = e.target; setSelectedBodies(prev => (checked ? [...prev, b] : prev.filter(x => x !== b))); }}
-                  />
-                  <span>{b}</span>
-                </label>
-              ))}
-            </div>
-          </details>
-        </div>
-        <div className="field field-md">
-          <label>Category</label>
-          <details
-            className="multi-filter"
-            onBlur={(e) => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false; }}
-            onKeyDown={(e) => { if (e.key === 'Escape' && e.currentTarget.open) { e.currentTarget.open = false; e.currentTarget.querySelector('summary')?.focus(); } }}
-          >
-            <summary>
-              <span>{selectedCats.length ? `${selectedCats.length} selected` : 'All Categories'}</span>
-            </summary>
-            <div className="multi-filter-menu">
-              {catFilterChoices.map(c => (
-                <label key={c}>
-                  <input
-                    type="checkbox"
-                    checked={selectedCats.includes(c)}
-                    onChange={(e) => { const { checked } = e.target; setSelectedCats(prev => (checked ? [...prev, c] : prev.filter(x => x !== c))); }}
-                  />
-                  <span>{c}</span>
-                </label>
-              ))}
-            </div>
-          </details>
-        </div>
+        <MultiFilter label="Body" all="All Bodies" choices={bodyChoices} chosen={filter.bodies} onChange={(chosen) => change({ bodies: chosen })} />
+        <MultiFilter label="Category" all="All Categories" choices={categoryChoices} chosen={filter.categories} onChange={(chosen) => change({ categories: chosen })} />
         <div className="field">
           <label htmlFor="filter-agenda-date-from">From Date</label>
-          <input id="filter-agenda-date-from" type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
+          <input id="filter-agenda-date-from" type="date" value={from} onChange={(e) => change({ from: e.target.value })} />
         </div>
         <div className="field">
           <label htmlFor="filter-agenda-date-to">To Date</label>
-          <input id="filter-agenda-date-to" type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
+          <input id="filter-agenda-date-to" type="date" value={to} onChange={(e) => change({ to: e.target.value })} />
         </div>
-        <button
-          type="button"
-          className="btn sm"
-          onClick={clearFilters}
-        >
-          Clear Filters
-        </button>
+        <button type="button" className="btn sm" onClick={() => onFilter(NO_FILTER)}>Clear Filters</button>
       </div>
       </MoreDetails>
-      {dateFrom && dateTo && dateFrom > dateTo && (
+      {from && to && from > to && (
         <p role="status" className="box-pad box-warn gap-below">
           From Date is after To Date, so no agenda can match. Change one of them.
         </p>

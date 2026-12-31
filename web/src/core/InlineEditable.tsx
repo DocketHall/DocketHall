@@ -19,6 +19,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, ElementType, KeyboardEvent, SyntheticEvent } from 'react';
 import { useToast } from './toast.jsx';
 import { announce } from './announce.js';
+import { useUnsavedChanges } from './unsavedChanges.js';
 
 /** The open field's accessible name, worked out from the control's `title`. */
 function editorLabel(title: string, ariaLabel: string, placeholder: string) {
@@ -94,6 +95,7 @@ export function InlineEditable({
   const [refused, setRefused] = useState(false);
   const { display, setSaving } = useShownWhileSaving(value);
   const showToast = useToast();
+  useUnsavedChanges(() => editing && draft.trim() !== openedRef.current);
 
   useEffect(() => {
     if (editing && takeFocusRef.current && inputRef.current) {

@@ -15,6 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { useState } from 'react';
 import EmptyState from '../../core/EmptyState.jsx';
 import PdfComplianceButton from '../../core/PdfComplianceButton.jsx';
 import FileCheckNote from '../../core/FileCheckNote.jsx';
@@ -26,16 +27,15 @@ import FileInput from '../../core/FileInput.jsx';
 import { useFileCheck } from '../../core/uploadKinds.js';
 
 /** Files attached to the open record: drop zone and list. */
-export default function RecordFiles({ me, selected, canManage, dragOver, setDragOver, uploading, uploadFiles, handleDeleteFile }: {
+export default function RecordFiles({ me, selected, canManage, uploading, uploadFiles, onDeleteFile }: {
   me?: UserPayload | null;
   selected: RepositoryRecord;
   canManage: boolean;
-  dragOver: boolean;
-  setDragOver: (over: boolean) => void;
   uploading: boolean;
   uploadFiles: (files: FileList | File[]) => void;
-  handleDeleteFile: (fileId: number) => void;
+  onDeleteFile: (fileId: number) => void;
 }) {
+  const [dragOver, setDragOver] = useState(false);
   const fitFiles = useFileCheck('record_file');
   return (
     <div className="divided">
@@ -112,7 +112,7 @@ export default function RecordFiles({ me, selected, canManage, dragOver, setDrag
                     type="button"
                     className="btn sm danger"
                     aria-label={`Remove file ${f.filename || f.id}`}
-                    onClick={() => handleDeleteFile(f.id)}
+                    onClick={() => onDeleteFile(f.id)}
                   >
                     Remove
                   </button>

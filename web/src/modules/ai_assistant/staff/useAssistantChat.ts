@@ -19,6 +19,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import { aiHistoryPayload } from '../aiHistory.js';
 import { announce } from '../../../core/announce.js';
 import { api } from '../../../core/api.js';
+import { NOT_SENT, useAppForm } from '../../../core/form.js';
 import { useToast } from '../../../core/toast.jsx';
 import { readCommandStream } from './readCommandStream.js';
 import { reportActions } from './reportActions.js';
@@ -60,7 +61,6 @@ export function useAssistantChat({ onNavigate, currentRoute, inputRef }: {
 }) {
   const streamAbortRef = useRef<AbortController | null>(null);
   useEffect(() => () => streamAbortRef.current?.abort(), []);
-  const [prompt, setPrompt] = useState('');
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [messages, setMessages] = useState<ChatTurn[]>([]);
@@ -73,6 +73,17 @@ export function useAssistantChat({ onNavigate, currentRoute, inputRef }: {
     busyRef.current = busy || confirming;
   }, [messages, busy, confirming]);
 
+  const form = useAppForm({
+    values: { prompt: '' },
+    blankAfter: true,
+    guarded: false, // the panel stays open from page to page
+    // The box is empty at once. The conversation says how the command went.
+    send: async ({ prompt }) => {
+      if (!prompt.trim() || busyRef.current) return NOT_SENT;
+      void runPrompt(prompt);
+    },
+  });
+
   async function runPrompt(rawText: string) {
     const text = String(rawText || '').trim();
     if (!text || busyRef.current) return;
@@ -82,7 +93,7 @@ export function useAssistantChat({ onNavigate, currentRoute, inputRef }: {
       { role: 'user', text },
       { role: 'assistant', text: '', statusText: 'Thinking…', streaming: true, actions: [], pendingActions: [] },
     ]);
-    setPrompt('');
+    form.startOver();
     setBusy(true);
     announce('Thinking…');
     const updateLastAssistant: UpdateReply = (updater) => {
@@ -177,5 +188,5 @@ export function useAssistantChat({ onNavigate, currentRoute, inputRef }: {
     updateAction(msgIndex, actionIndex, { state: 'cancelled', error: '' });
   }
 
-  return { prompt, setPrompt, busy: busy || confirming, thinking: busy, messages, setMessages, runPrompt, handleConfirm, handleCancel };
+  return { form, busy: busy || confirming, thinking: busy, messages, setMessages, runPrompt, handleConfirm, handleCancel };
 }

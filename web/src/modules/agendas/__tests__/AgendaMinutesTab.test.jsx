@@ -163,9 +163,10 @@ describe('drafting, uploading and approving', () => {
 
   it('sends draft minutes to a subsequent agenda for approval', async () => {
     const onNavigate = vi.fn();
+    let refusal = 'That agenda is published.';
     mockApi.mockImplementation(async (path, opts) => {
       if (path.startsWith('/api/agendas/council-members')) return { members: [] };
-      if (path === '/api/agendas') {
+      if (/^\/api\/agendas(\?|$)/.test(path)) {
         return [
           { id: 10, title: 'City Council Regular Meeting', meeting_date: '2026-08-12' },
           { id: 12, title: 'Published Meeting', meeting_date: '2026-08-19', finalized_at: '2026-08-15T12:00:00Z' },
@@ -174,6 +175,7 @@ describe('drafting, uploading and approving', () => {
       }
       if (path === '/api/agendas/preferences') return { sections: ['Call to Order', 'Consent Agenda'] };
       if (path === '/api/agendas/10/minutes/send-for-approval' && opts?.method === 'POST') {
+        if (refusal) throw new Error(refusal);
         return {
           ok: true,
           target_agenda_id: 11,
@@ -197,14 +199,16 @@ describe('drafting, uploading and approving', () => {
       expect(screen.getByRole('button', { name: 'Add to Agenda' })).not.toBeDisabled();
     });
 
+    fireEvent.change(screen.getByLabelText('Recommended Motion'), { target: { value: 'Approve them' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add to Agenda' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('That agenda is published.');
+    expect(screen.getByLabelText('Recommended Motion')).toHaveValue('Approve them');
 
-    await waitFor(() => {
-      expect(mockApi).toHaveBeenCalledWith(
-        '/api/agendas/10/minutes/send-for-approval',
-        expect.objectContaining({ method: 'POST' }),
-      );
-    });
+    refusal = '';
+    fireEvent.click(screen.getByRole('button', { name: 'Add to Agenda' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    const bodies = mockApi.mock.calls.filter(([, opts]) => opts?.method === 'POST').map(([, opts]) => JSON.parse(opts.body));
+    expect(bodies[1]).toMatchObject({ target_agenda_id: 11, section: 'Consent Agenda', recommended_motion: 'Approve them' });
 
     const openLink = await screen.findByRole('button', { name: /Open Target Agenda/i });
     fireEvent.click(openLink);
@@ -342,6 +346,22 @@ describe('votes and unsaved notes', () => {
       expect(field()).toHaveFocus();
     });
 
+    it('takes the clerk to the refusal of a pressed Save, also after one that came by itself', async () => {
+      routes['PATCH /api/agendas/10'] = () => { throw new Error('Too long'); };
+      await show();
+      const field = screen.getByLabelText(/^Attendance/);
+      field.focus();
+      fireEvent.change(field, { target: { value: 'Present: Lee' } });
+      await pause();
+      await pause();
+      expect(field).toHaveFocus();
+      fireEvent.click(screen.getByRole('button', { name: /Save Attendance/ }));
+      await pause();
+      await pause();
+      expect(screen.getByRole('alert')).toHaveFocus();
+      expect(field).toHaveValue('Present: Lee');
+    });
+
     it('leaves approved minutes alone until a button is pressed', async () => {
       agenda.minutes_status = 'approved';
       await show();
@@ -381,7 +401,7 @@ describe('votes and unsaved notes', () => {
         minutes_roll_call: [], minutes_vote: '', minutes_action: '',
       }],
     ]));
-    expect(sentOpened()).toEqual([{ minutes_roll_call: [{ member: 'Lee', vote: 'aye' }], minutes_vote: '1-0', minutes_action: 'Passed' }]);
+    expect(sentOpened()).toMatchObject([{ minutes_roll_call: [{ member: 'Lee', vote: 'aye' }], minutes_vote: '1-0', minutes_action: 'Passed' }]);
   });
 
   it('says what an item held when the clerk began, even after a later copy of the agenda arrives', async () => {
@@ -399,7 +419,7 @@ describe('votes and unsaved notes', () => {
     await waitFor(() => expect(sent('PATCH')[1]).toEqual(
       ['/api/agendas/10/items/1', { minutes_motion_by: 'Lee' }],
     ));
-    expect(sentOpened()[1]).toEqual({ minutes_motion_by: '' });
+    expect(sentOpened()[1]).toMatchObject({ minutes_motion_by: '' });
   });
 
   const spoken = () => document.getElementById('cd-announcer-polite');

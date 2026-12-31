@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useMemo } from 'react';
+import React from 'react';
 import { useEditAddress } from '../../core/useEditAddress.js';
 import { usePagination } from '../../core/Pagination.jsx';
 import { listOf } from '../../core/loaded.js';
@@ -25,7 +25,6 @@ import { useViewFocus } from '../../core/useViewFocus.js';
 import ProgramEditorForm from './programs/ProgramEditorForm.jsx';
 import ProgramList from './programs/ProgramList.jsx';
 import ProgramRoster from './programs/ProgramRoster.jsx';
-import { PROGRAM_CATEGORIES } from './programs/programForm.js';
 import useProgramEditor from './programs/useProgramEditor.js';
 import useProgramRoster from './programs/useProgramRoster.js';
 import type { ReservationProgramOut } from '../../core/apiTypes/index.js';
@@ -40,34 +39,18 @@ export default function ProgramsManageTab() {
     reloadRoster, openRoster, updateRegistration,
   } = useProgramRoster(programs);
 
-  const {
-    editingId, form, setForm, saving, saveErr, closeEditor, saveProgram, startEdit, deleteProgram,
-  } = useProgramEditor({ rosterProg, closeRoster });
-  const formHeadingRef = useViewFocus(editingId);
+  const { editing, startEdit, closeEditor, deleteProgram } = useProgramEditor({ rosterProg, closeRoster });
+  const formHeadingRef = useViewFocus(editing?.id);
   const rosterHeadingRef = useViewFocus(rosterProg?.id);
-  usePageTitle(rosterProg ? `Roster: ${rosterProg.title}` : editingId ? `Edit: ${form.title}` : '');
-  const categories = useMemo(
-    () => (PROGRAM_CATEGORIES.includes(form.category) ? PROGRAM_CATEGORIES : [form.category, ...PROGRAM_CATEGORIES]),
-    [form.category],
-  );
+  usePageTitle(rosterProg ? `Roster: ${rosterProg.title}` : editing ? `Edit: ${editing.title}` : '');
 
-  useEditAddress('program', { rows: programs, editingId, open: startEdit, close: closeEditor });
+  useEditAddress('program', { rows: programs, editingId: editing?.id, open: startEdit, close: closeEditor });
   // Action Items and emails to staff open the roster of a program.
   useEditAddress('roster', { rows: programs, editingId: rosterProg?.id, open: openRoster, close: closeRoster });
 
   return (
     <div className="stack-lg">
-      <ProgramEditorForm
-        headingRef={formHeadingRef}
-        editingId={editingId}
-        form={form}
-        setForm={setForm}
-        categories={categories}
-        saving={saving}
-        saveErr={saveErr}
-        saveProgram={saveProgram}
-        closeEditor={closeEditor}
-      />
+      <ProgramEditorForm headingRef={formHeadingRef} editing={editing} onClose={closeEditor} />
 
       <ProgramList
         programs={programs}

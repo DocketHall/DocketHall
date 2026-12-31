@@ -30,6 +30,7 @@ import { ReaderAccount } from './reader/readerAccount.js';
 import { useCodeTree, useCompanionIds } from './reader/useCodeData.js';
 import { useCodeNavigation } from './reader/useCodeNavigation.js';
 import { useCodeSearch, useSearchMatches } from './reader/useCodeSearch.js';
+import { useContentsExpansion } from './reader/useContentsExpansion.js';
 import { useCopySectionLink } from './reader/useCopySectionLink.js';
 import type { CodeChapter, TreeSection, ViewMode } from './types.js';
 
@@ -92,6 +93,7 @@ export default function CodeLibraryViewer({ branding = {}, me = null }: CodeLibr
 
   const activeChapter = nav.activeChapterId ? chapterById.get(nav.activeChapterId) : null;
   const activeSection = nav.activeSectionId ? sectionById.get(nav.activeSectionId) : null;
+  const expansion = useContentsExpansion(activeChapter, activeSection);
   const { prevSection, nextSection } = neighbours(orderedReadableSections, activeSection);
 
   usePageTitle(pageName(viewMode, activeChapter, activeSection));
@@ -126,7 +128,14 @@ export default function CodeLibraryViewer({ branding = {}, me = null }: CodeLibr
             loadFailed={loadFailed}
             q={q}
             subsectionTocCache={subsectionTocCache}
-            {...nav}
+            viewMode={viewMode}
+            activeChapterId={nav.activeChapterId}
+            activeSectionId={nav.activeSectionId}
+            activeAnchorId={nav.activeAnchorId}
+            expansion={expansion}
+            openOverview={openOverview}
+            openChapter={openChapter}
+            openSection={openSection}
           />
         )}
 
@@ -192,8 +201,6 @@ export default function CodeLibraryViewer({ branding = {}, me = null }: CodeLibr
               {...reading}
               activeSection={activeSection}
               activeChapter={activeChapter}
-              inlineAllChildren={nav.inlineAllChildren}
-              setInlineAllChildren={nav.setInlineAllChildren}
               prevSection={prevSection}
               nextSection={nextSection}
             />

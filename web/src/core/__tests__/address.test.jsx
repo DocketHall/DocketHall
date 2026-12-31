@@ -3,6 +3,8 @@ import { fireEvent, goBack, goTo, render, screen } from '@testing-library/react'
 import { useNavigate } from 'react-router';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { SAVED, useOpenRecord, useTab } from '../address.js';
+import Form from '../Form.jsx';
+import { useAppForm } from '../form.js';
 import { ConfirmDialogHost } from '../ConfirmDialog.jsx';
 
 const TABS = ['repository', 'add', 'foia'];
@@ -21,17 +23,19 @@ function Page() {
       <button type="button" onClick={() => open(null)}>close</button>
       <button type="button" onClick={() => navigate('/app/agendas', { state: SAVED })}>saved</button>
       <button type="button" onClick={() => navigate('/app/records-repo?sort=name')}>sort</button>
-      <form><label>Title <input /></label></form>
+      <TitleForm />
       <ConfirmDialogHost />
     </main>
   );
 }
+function TitleForm() {
+  const form = useAppForm({ values: { title: '' }, send: async () => {} });
+  return <Form of={form}><label>Title <input {...form.register('title')} /></label></Form>;
+}
 const press = (name) => fireEvent.click(screen.getByRole('button', { name }));
 const shown = () => screen.getByTestId('shown').textContent;
 const type = () => {
-  const field = screen.getByLabelText('Title');
-  fireEvent.focusIn(field);
-  fireEvent.input(field, { target: { value: 'Half done' } });
+  fireEvent.input(screen.getByLabelText('Title'), { target: { value: 'Half done' } });
 };
 
 beforeEach(() => at('/app/records-repo'));

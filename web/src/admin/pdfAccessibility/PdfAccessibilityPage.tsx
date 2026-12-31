@@ -20,6 +20,7 @@ import React, { useState } from 'react';
 import TabList from '../../core/TabList.jsx';
 import { tabPanelAttrs } from '../../core/a11y.js';
 import PdfExportChecklist from '../../core/PdfExportChecklist.jsx';
+import Kept from '../../core/Kept.jsx';
 import { useToast } from '../../core/toast.jsx';
 import { listOf } from '../../core/loaded.js';
 import { useApi } from '../../core/useApi.js';
@@ -33,10 +34,12 @@ import ReviewDialog from './ReviewDialog.jsx';
 import SettingsTab from './SettingsTab.jsx';
 import UploadTab from './UploadTab.jsx';
 import { useAudit } from './useAudit.js';
-import { useAuditActions } from './useAuditActions.js';
-import { useCompanionReview, usePreviewState } from './useCompanionReview.js';
+import { useBulkTriage } from './useBulkTriage.js';
+import { useRepair } from './useRepair.js';
 import { useRequests } from './useRequests.js';
-import { useUploadActions, useUploadState } from './useUpload.js';
+import { loadVersion } from './webVersions.js';
+import type { Shown } from './PreviewDialog.jsx';
+import type { AuditItem } from './types.js';
 import type { PdfPolicyOut } from '../../core/apiTypes/index.js';
 
 const TABS = ['audit', 'upload', 'requests', 'settings'];
@@ -58,29 +61,6 @@ function useOpened(shown: boolean) {
   return opened || shown;
 }
 
-/** The page's data and actions. */
-function usePdfAccessibility(tab: string, canManageSettings: boolean) {
-  const showToast = useToast();
-  const upload = useUploadState();
-  const preview = usePreviewState();
-  const audit = useAudit(useOpened(canManageSettings && tab === 'audit'));
-  const requests = useRequests({ shown: tab === 'requests', showToast });
-  // The settings tab asks for the same answer. What it warns of stays while other tabs are shown.
-  const settings = useApi<PdfPolicyOut>(useOpened(tab === 'settings') ? '/api/pdf/settings' : null);
-  const rescan = async () => { await Promise.all([audit.loadAudit(), settings.reload()]); };
-  const auditActions = useAuditActions({ auditItems: audit.auditItems, showToast });
-  const review = useCompanionReview(preview, showToast);
-  const uploadActions = useUploadActions(upload, { preview, showToast });
-
-  return {
-    warnings: listOf(settings.data?.warnings ?? audit.warnings),
-    audit: { ...audit, ...auditActions, loadAudit: rescan, openStoredHtml: review.openStoredHtml },
-    upload: { ...upload, ...uploadActions },
-    requests,
-    preview: { ...preview, ...review, uploadBlobUrl: upload.uploadBlobUrl },
-  };
-}
-
 interface PdfAccessibilityPageProps {
   canManageSettings?: boolean;
   canAnswerRequests?: boolean;
@@ -91,8 +71,27 @@ export default function PdfAccessibilityPage({ canManageSettings = false, canAns
   const tabs = canManageSettings ? TABS : staffTabs;
   const [tab, setTab] = useTab('pdf-accessibility', tabs);
   usePageTitle(TAB_TITLES[tab]);
-  const { warnings, audit, upload, requests, preview } = usePdfAccessibility(tab, canManageSettings);
-  const openRequests = audit.auditSummary?.open_requests;
+  const showToast = useToast();
+  const audit = useAudit(useOpened(canManageSettings && tab === 'audit'));
+  const bulk = useBulkTriage(audit.items);
+  const repairs = useRepair();
+  const requests = useRequests({ shown: tab === 'requests', showToast });
+  // The settings tab asks for the same answer. What it warns of stays while other tabs are shown.
+  const settings = useApi<PdfPolicyOut>(useOpened(tab === 'settings') ? '/api/pdf/settings' : null);
+  const warnings = listOf(settings.data?.warnings ?? audit.warnings);
+  const openRequests = audit.summary?.open_requests;
+  const [exempting, setExempting] = useState<AuditItem | null>(null);
+  const [reviewing, setReviewing] = useState<AuditItem | null>(null);
+  const [shown, setShown] = useState<Shown | null>(null);
+
+  const rescan = async () => { await Promise.all([audit.reload(), settings.reload()]); };
+  const openVersion = async (item: AuditItem) => {
+    try {
+      setShown({ item, ...(await loadVersion(item)) });
+    } catch (err) {
+      showToast((err as Error).message || 'The web version could not be opened', 'error');
+    }
+  };
 
   return (
     <section id="section-pdf-accessibility">
@@ -121,15 +120,19 @@ export default function PdfAccessibilityPage({ canManageSettings = false, canAns
       )}
 
       <div {...tabPanelAttrs('pdf', tab)}>
-        {tab === 'audit' && <AuditTab {...audit} />}
-        {tab === 'upload' && <UploadTab {...upload} />}
+        {tab === 'audit' && (
+          <AuditTab audit={audit} bulk={bulk} repairs={repairs} onRescan={rescan} onExempt={setExempting} onReview={setReviewing} onOpenVersion={openVersion} />
+        )}
+        <Kept shown={tab === 'upload'}>
+          <UploadTab onConverted={(preview, uploadUrl) => setShown({ item: null, preview, uploadUrl })} />
+        </Kept>
         {tab === 'requests' && <RequestsTab {...requests} />}
         {tab === 'settings' && <SettingsTab />}
       </div>
 
-      {audit.exemptModal && <ExemptDialog {...audit} />}
-      {audit.reviewItem && <ReviewDialog {...audit} reviewItem={audit.reviewItem} />}
-      {preview.htmlPreview && <PreviewDialog {...preview} htmlPreview={preview.htmlPreview} />}
+      {exempting && <ExemptDialog item={exempting} complianceDate={audit.complianceDate} onClose={() => setExempting(null)} />}
+      {reviewing && <ReviewDialog item={reviewing} onClose={() => setReviewing(null)} />}
+      {shown && <PreviewDialog shown={shown} onClose={() => setShown(null)} />}
     </section>
   );
 }

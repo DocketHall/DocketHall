@@ -15,90 +15,80 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { type Dispatch, type FormEventHandler, type Ref, type SetStateAction } from 'react';
+import React from 'react';
+import { useWatch } from 'react-hook-form';
 import Field from '../../../core/Field.jsx';
 import RequiredMark from '../../../core/RequiredMark.jsx';
 import Tag from '../../../core/Tag.jsx';
 import type { QuickLink } from '../types.js';
-import type { LinkDraft } from './PagesManagePage.jsx';
+import { useOpenRow, useRowForm } from '../rowForm.js';
 import DataTable from '../../../core/DataTable.jsx';
 import { api } from '../../../core/api.js';
 import { refresh } from '../../../core/loaded.js';
 import CreatePanel from '../../../core/CreatePanel.jsx';
 import { getLinkTextWarnings } from '../../../core/a11y.js';
 import BusyButton from '../../../core/BusyButton.jsx';
-import FormError from '../../../core/FormError.jsx';
+import Form from '../../../core/Form.jsx';
 import RowActions from '../../../core/RowActions.jsx';
 
-interface QuickLinksTabProps {
-  editLinkId: number | null;
-  links: QuickLink[];
-  linkHeadingRef: Ref<HTMLHeadingElement>;
-  saveLink: FormEventHandler<HTMLFormElement>;
-  linkError: unknown;
-  linkForm: LinkDraft;
-  setLinkForm: Dispatch<SetStateAction<LinkDraft>>;
-  busy: boolean;
-  setEditLinkId: (id: number | null) => void;
-  EMPTY_LINK: LinkDraft;
-  openLink: (link: QuickLink) => void;
-}
+/** A link as its form holds it: the order is text while it is typed. */
+type LinkDraft = Omit<QuickLink, 'id' | 'sort_order'> & { sort_order: number | string };
 
-export default function QuickLinksTab({
-  editLinkId,
-  links,
-  linkHeadingRef,
-  saveLink,
-  linkError,
-  linkForm,
-  setLinkForm,
-  busy,
-  setEditLinkId,
-  EMPTY_LINK,
-  openLink,
-}: QuickLinksTabProps) {
+const EMPTY_LINK: LinkDraft = {
+  label: '',
+  description: '',
+  url: '',
+  sort_order: 0,
+  is_public: true,
+};
+
+export default function QuickLinksTab({ links }: { links: QuickLink[] }) {
+  const { row, open, close, headingRef } = useOpenRow('link', links);
+  const form = useRowForm({
+    path: '/api/pages/quick-links', area: '/api/pages', blank: EMPTY_LINK, row, added: 'Quick link added', updated: 'Quick link updated', onClose: close,
+  });
+  const label = useWatch({ control: form.control, name: 'label' });
   return (
     <>
-      <CreatePanel label="+ Add Quick Link" editing={Boolean(editLinkId)} savedCount={links.length}>
+      <CreatePanel label="+ Add Quick Link" editing={Boolean(row)} savedCount={links.length}>
         <div className="card">
-          <h2 ref={linkHeadingRef} tabIndex={-1}>{editLinkId ? 'Edit Quick Link' : 'Add Quick Link'}</h2>
-          <form onSubmit={saveLink}>
-            <FormError error={linkError} fields={{ label: 'ql-lbl', url: 'ql-url', sort_order: 'ql-sort', description: 'ql-desc' }} />
+          <h2 ref={headingRef} tabIndex={-1}>{row ? 'Edit Quick Link' : 'Add Quick Link'}</h2>
+          <Form of={form}>
             <div className="row gap-below">
               <div className="field field-md">
                 <label htmlFor="ql-lbl">Button Label<RequiredMark /></label>
-                <input id="ql-lbl" required placeholder="e.g. Pay Water Bill, Report Streetlight Outage" value={linkForm.label} onChange={(e) => { const { value } = e.target; setLinkForm((f) => ({ ...f, label: value })); }} />
-                {getLinkTextWarnings(linkForm.label, { isStandaloneLabel: true }).map((w) => (
+                <input id="ql-lbl" required placeholder="e.g. Pay Water Bill, Report Streetlight Outage" {...form.register('label')} />
+                {getLinkTextWarnings(label, { isStandaloneLabel: true }).map((w) => (
                   <div key={w} className="muted text-warn subtitle" role="status">{w}</div>
                 ))}
               </div>
               <Field label="Target URL or Portal Path" className="field-main" required>
-                <input id="ql-url" placeholder="e.g. /permits or https://..." value={linkForm.url} onChange={(e) => { const { value } = e.target; setLinkForm((f) => ({ ...f, url: value })); }} />
+                <input id="ql-url" placeholder="e.g. /permits or https://..." {...form.register('url')} />
               </Field>
               <div className="field input-xs">
                 <label htmlFor="ql-sort">Order</label>
-                <input id="ql-sort" type="number" value={linkForm.sort_order} onChange={(e) => { const { value } = e.target; setLinkForm((f) => ({ ...f, sort_order: value })); }} />
+                <input id="ql-sort" type="number" {...form.register('sort_order')} />
               </div>
             </div>
             <div className="field gap-below">
               <label htmlFor="ql-desc">Short Description (optional)</label>
-              <input id="ql-desc" value={linkForm.description} onChange={(e) => { const { value } = e.target; setLinkForm((f) => ({ ...f, description: value })); }} />
+              <input id="ql-desc" {...form.register('description')} />
             </div>
             <label className="check-option gap-below">
-              <input type="checkbox" className="keep-size" checked={linkForm.is_public} onChange={(e) => { const { checked } = e.target; setLinkForm((f) => ({ ...f, is_public: checked })); }} />
+              <input type="checkbox" className="keep-size" {...form.register('is_public')} />
               <span>Visible on Public Portal</span>
             </label>
             <div className="actions">
-              <BusyButton type="submit" className="btn primary" busy={busy}>
-                {busy ? 'Saving…' : (editLinkId ? 'Save Link' : 'Add Quick Link')}
+              <BusyButton type="submit" className="btn primary" busy={form.busy}>
+                {form.busy ? 'Saving…' : (row ? 'Save Link' : 'Add Quick Link')}
               </BusyButton>
-              {editLinkId && (
-                <button type="button" className="btn" onClick={() => { setEditLinkId(null); setLinkForm({ ...EMPTY_LINK }); }}>
+              {row && (
+                <button type="button" className="btn" onClick={close}>
                   Cancel
                 </button>
               )}
             </div>
-          </form>
+          </Form>
         </div>
       </CreatePanel>
 
@@ -120,7 +110,7 @@ export default function QuickLinksTab({
                 <td><Tag tone={l.is_public ? 'ok' : 'danger'}>{l.is_public ? 'Public' : 'Hidden'}</Tag></td>
                 <td>
                   <RowActions label={`More actions for quick link ${l.label}`}>
-                    <button type="button" className="btn sm" aria-label={`Edit quick link ${l.label}`} onClick={() => openLink(l)}>Edit</button>
+                    <button type="button" className="btn sm" aria-label={`Edit quick link ${l.label}`} onClick={() => open(l)}>Edit</button>
                     <button
                       type="button"
                       className="btn sm danger"

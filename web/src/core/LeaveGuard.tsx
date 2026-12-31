@@ -18,21 +18,17 @@
 import { useEffect, useRef } from 'react';
 import { useBlocker } from 'react-router';
 import type { BlockerFunction } from 'react-router';
-import { askToDiscard, discardUnsavedChanges, hasUnsavedChanges, watchUnsavedChanges } from './unsavedChanges.js';
+import { askToDiscard, hasUnsavedChanges, watchTabClosing } from './unsavedChanges.js';
 import { SAVED } from './address.js';
-import { setAfterWrite } from './http.js';
-import { markSaved } from './unsavedChanges.js';
 
-/** Whether a move has to wait for an answer. A move that loses nothing starts the fields afresh. */
+/** Whether a move has to wait for an answer. */
 const holds: BlockerFunction = ({ currentLocation: from, nextLocation: to, historyAction }) => {
   const samePage = from.pathname === to.pathname;
   // Back also closes a form that has its own address. Any other change of the same page leaves its fields alone.
   if (samePage && (historyAction !== 'POP' || from.search === to.search)) return false;
   if (historyAction === 'REPLACE') return false;
   if (historyAction === 'PUSH' && (to.state as typeof SAVED | null)?.saved) return false;
-  if (hasUnsavedChanges(to.pathname)) return true;
-  discardUnsavedChanges(to.pathname);
-  return false;
+  return hasUnsavedChanges(to.pathname);
 };
 
 /** Asks before a link, Back or closing the tab loses what somebody typed. Each site has one. */
@@ -46,13 +42,6 @@ export default function LeaveGuard() {
     void askToDiscard(blocker.location.pathname).then((ok) => (ok ? blocker.proceed() : blocker.reset()));
   }, [blocker]);
 
-  useEffect(() => {
-    const stop = watchUnsavedChanges();
-    setAfterWrite(markSaved);
-    return () => {
-      setAfterWrite(null);
-      stop();
-    };
-  }, []);
+  useEffect(() => watchTabClosing(), []);
   return null;
 }

@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { expectNumbersToMatchRows } from '../../../test/filters.js';
 import { apiCalls, serveApi } from '../../../test/api.js';
+import { permitLine } from '../../../test/permitLine.js';
 import { ConfirmDialogHost } from '../../../core/ConfirmDialog.jsx';
 import PermitsReviewPage from '../PermitsReviewPage.jsx';
 
@@ -69,6 +70,20 @@ describe('parcel directory', () => {
     await waitFor(() => expect(callsTo('/api/permits/parcels', 'POST')).toHaveLength(1));
     expect(bodyOf(callsTo('/api/permits/parcels', 'POST')[0])).toEqual({ parcel_id: 'P-9', owner_name: 'New Owner' });
   });
+
+  it('keeps a parcel that is refused, and asks before hiding it', async () => {
+    serve({ 'GET /api/permits': [], 'GET /api/permits/parcels?q=': [], 'POST /api/permits/parcels': new Error('Parcel P-9 exists already') });
+    render(<><ConfirmDialogHost /><PermitsReviewPage onNavigate={vi.fn()} /></>);
+    const id = () => screen.getByLabelText('Parcel ID (required)');
+    fireEvent.click(screen.getByRole('button', { name: 'Parcel Directory' }));
+    fireEvent.change(id(), { target: { value: 'P-9' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add Parcel' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Parcel P-9 exists already');
+    expect(id()).toHaveValue('P-9');
+    fireEvent.click(screen.getByRole('button', { name: 'Hide Parcel Directory' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Keep editing' }));
+    expect(id()).toHaveValue('P-9');
+  });
 });
 
 describe('reviewing a permit', () => {
@@ -104,11 +119,11 @@ describe('reviewing a permit', () => {
 
   it('says when to decide, and lists the soonest first', async () => {
     const due = (id, deadline_date, days_remaining, urgency, over = {}) => ({
-      ...samplePermit, id, permit_number: `PRM-${id}`, statutory_clock: { started: true, applies: true, deadline_date, days_remaining, urgency }, ...over,
+      ...permitLine(samplePermit), id, permit_number: `PRM-${id}`, statutory_clock: { started: true, applies: true, deadline_date, days_remaining, urgency }, ...over,
     });
     mockApi.mockImplementation(async (path) => (path === '/api/permits' ? [
       due(1, '2027-02-20', 52, 'ok'), due(2, '2027-01-05', 6, 'warning'), due(3, '2026-12-20', -10, 'overdue'),
-      due(4, '2026-12-01', -29, 'completed', { status: 'approved' }), { ...samplePermit, id: 5, permit_number: 'PRM-5' },
+      due(4, '2026-12-01', -29, 'completed', { status: 'approved' }), { ...permitLine(samplePermit), id: 5, permit_number: 'PRM-5' },
     ] : []));
     render(<PermitsReviewPage onNavigate={vi.fn()} />);
     const rows = () => screen.getAllByRole('row').slice(1).map((row) => [row.cells[0].textContent, row.cells[6].textContent]);
@@ -124,7 +139,8 @@ describe('reviewing a permit', () => {
     let currentPermit = { ...samplePermit };
 
     mockApi.mockImplementation(async (path, opts) => {
-      if (path === '/api/permits') return [currentPermit];
+      if (path === '/api/permits') return [permitLine(currentPermit)];
+      if (path === '/api/permits/55' && !opts?.method) return currentPermit;
       if (path === '/api/permits/55' && opts?.method === 'PATCH') {
         const body = JSON.parse(opts.body);
         currentPermit = { ...currentPermit, ...body };
@@ -215,7 +231,8 @@ describe('reviewing a permit', () => {
     ];
 
     mockApi.mockImplementation(async (path, opts) => {
-      if (path === '/api/permits') return [currentPermit];
+      if (path === '/api/permits') return [permitLine(currentPermit)];
+      if (path === '/api/permits/55' && !opts?.method) return currentPermit;
       if (path === '/api/permits/staff-users') return staffList;
       if (path === '/api/permits/55/send-for-review' && opts?.method === 'POST') {
         const body = JSON.parse(opts.body);

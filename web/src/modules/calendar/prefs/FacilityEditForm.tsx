@@ -15,53 +15,39 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { changedFields } from '../../../core/formFields.js';
-import React, { useState } from 'react';
+import React from 'react';
 import Field from '../../../core/Field.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
-import FormError from '../../../core/FormError.jsx';
+import Form from '../../../core/Form.jsx';
 import { announce } from '../../../core/announce.js';
 import { api } from '../../../core/api.js';
+import { useAppForm } from '../../../core/form.js';
 import { refresh } from '../../../core/loaded.js';
-import type { FormEvent } from 'react';
 import type { Facility } from '../types.js';
+import type { ReservationFacilityOut } from '../../../core/apiTypes/index.js';
 
 /** What can be changed here; the fees are edited in the table itself. */
 export default function FacilityEditForm({ fac, onClose }: { fac: Facility; onClose: () => void }) {
-  const [opened] = useState({
-    name: fac.name, description: fac.description || '', capacity: fac.capacity || '', rules: fac.rules || '',
+  const form = useAppForm({
+    values: { name: fac.name, description: fac.description || '', capacity: fac.capacity || '', rules: fac.rules || '' },
+    send: async (_, { changes, opened }) => {
+      if (!Object.keys(changes).length) return;
+      await api<ReservationFacilityOut>(`/api/calendar/facilities/${fac.id}`, { method: 'PATCH', body: JSON.stringify(changes), opened });
+    },
+    done: async (_, { name }) => {
+      await refresh('/api/calendar');
+      announce(`${name} saved`);
+      onClose();
+    },
   });
-  const [form, setForm] = useState(opened);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<unknown>(null);
-  const id = (field: string) => `facility-${fac.id}-${field}`;
-  const field = (name: keyof typeof form, label: string, required = false) => (
+  const field = (name: 'name' | 'capacity' | 'description' | 'rules', label: string, required = false) => (
     <Field label={label} required={required} className="field-lg">
-      <input id={id(name)} value={form[name]} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, [name]: value })); }} />
+      <input {...form.register(name)} />
     </Field>
   );
 
-  async function save(e: FormEvent) {
-    e.preventDefault();
-    setSaving(true);
-    setError(null);
-    try {
-      const changes = changedFields(form, opened);
-      if (Object.keys(changes).length) {
-        await api(`/api/calendar/facilities/${fac.id}`, { method: 'PATCH', body: JSON.stringify(changes), opened });
-      }
-      await refresh('/api/calendar');
-      announce(`${form.name} saved`);
-      onClose();
-    } catch (err) {
-      setError(err);
-    } finally {
-      setSaving(false);
-    }
-  }
-
   return (
-    <form onSubmit={save} className="stack" aria-label={`Edit facility ${fac.name}`}>
+    <Form of={form} className="stack" aria-label={`Edit facility ${fac.name}`}>
       <div className="row">
         {field('name', 'Facility Name', true)}
         {field('capacity', 'Capacity (optional)')}
@@ -70,11 +56,10 @@ export default function FacilityEditForm({ fac, onClose }: { fac: Facility; onCl
         {field('description', 'Description')}
         {field('rules', 'Rental Rules / Notes')}
       </div>
-      <FormError error={error} fields={{ name: id('name'), capacity: id('capacity'), description: id('description'), rules: id('rules') }} />
       <div className="cluster">
-        <BusyButton type="submit" className="btn sm primary" busy={saving}>Save Facility</BusyButton>
+        <BusyButton type="submit" className="btn sm primary" busy={form.busy}>Save Facility</BusyButton>
         <button type="button" className="btn sm" onClick={onClose}>Cancel</button>
       </div>
-    </form>
+    </Form>
   );
 }

@@ -64,7 +64,7 @@ export default function ItemCard({
   const cardRef = useRef<HTMLDivElement>(null);
   const fitFiles = useFileCheck('agenda_file');
   const upload = useItemUpload({ agenda, item, onAgendaUpdated });
-  const { handleUploadFiles } = upload;
+  const [dropError, setDropError] = useState<unknown>(null);
 
   const docs = item.documents || [];
   // Nothing can be moved or added here, so there is nothing to drop either.
@@ -119,7 +119,10 @@ export default function ItemCard({
           e.preventDefault();
           e.stopPropagation();
           setFileDragOver(false);
-          await handleUploadFiles(fitFiles(e.dataTransfer.files));
+          const files = fitFiles(e.dataTransfer.files);
+          if (upload.uploading) return;
+          setDropError(null);
+          await upload.upload(files).catch(setDropError);
           return;
         }
         if (dragSectionRef.current !== null) return;
@@ -195,7 +198,7 @@ export default function ItemCard({
             ))}
           </ul>
 
-          <ItemAttachments agenda={agenda} item={item} upload={upload} onAgendaUpdated={onAgendaUpdated} />
+          <ItemAttachments agenda={agenda} item={item} upload={upload} dropError={dropError} onAgendaUpdated={onAgendaUpdated} />
         </>
       )}
     </div>

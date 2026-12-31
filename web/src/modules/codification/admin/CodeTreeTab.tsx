@@ -57,7 +57,7 @@ export default function CodeTreeTab({ data, view, selection, chapterForm, sectio
 
         <AddChapterForm form={chapterForm} />
 
-        <AddSectionForm form={sectionForm} allChapters={allChapters} />
+        <AddSectionForm {...sectionForm} allChapters={allChapters} />
         <p className="muted small-text gap-above-sm flush-bottom">New sections start as drafts. Residents see them after you publish.</p>
       </div>
 

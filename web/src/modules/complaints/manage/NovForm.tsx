@@ -17,11 +17,17 @@
 
 import BusyButton from '../../../core/BusyButton.jsx';
 import RequiredMark from '../../../core/RequiredMark.jsx';
-import FormError from '../../../core/FormError.jsx';
-import { todayIso } from '../../../core/api.js';
-import type { FormEvent } from 'react';
-import type { NovDraft } from './caseForms.js';
+import Form from '../../../core/Form.jsx';
+import { useAppForm } from '../../../core/form.js';
+import { api, todayIso } from '../../../core/api.js';
+import { refresh } from '../../../core/loaded.js';
+import { withTold } from '../../../core/mailStatus.js';
+import { useToast } from '../../../core/toast.jsx';
+import { emptyNov } from './caseForms.js';
+import type { ApplyCase } from './useCaseSelection.js';
+import type { UserPayload } from '../../../core/types.js';
 import type { Complaint } from '../types.js';
+import type { StaffComplaintOut } from '../../../core/apiTypes/index.js';
 
 type CaseBasis = Pick<Complaint, 'ordinance_section' | 'code_section_id' | 'subject_property_address' | 'subject_person_name'>;
 
@@ -33,14 +39,30 @@ function missingForNotice(c: CaseBasis): string[] {
   return missing;
 }
 
-export default function NovForm({ selected, novForm, setNovForm, onSubmit, busy, error }: {
-  selected: CaseBasis;
-  novForm: NovDraft;
-  setNovForm: (draft: NovDraft) => void;
-  onSubmit: (e: FormEvent<HTMLFormElement>) => void;
-  busy: boolean;
-  error: unknown;
+/** Draws nothing until `shown`, and keeps what was typed when it is closed again. */
+export default function NovForm({ selected, applyCase, me, shown, onIssued }: {
+  selected: Complaint;
+  applyCase: ApplyCase;
+  me?: UserPayload | null;
+  shown: boolean;
+  onIssued: () => void;
 }) {
+  const showToast = useToast();
+  const form = useAppForm({
+    values: emptyNov(me),
+    blankAfter: true,
+    send: ({ violation_date, violation_time, ...notice }) => api<StaffComplaintOut>(`/api/complaints/${selected.id}/nov`, {
+      method: 'POST',
+      body: JSON.stringify({ ...notice, violation_datetime: [violation_date, violation_time].filter(Boolean).join('T') }),
+    }),
+    done: async (updated) => {
+      applyCase(updated);
+      onIssued();
+      showToast(withTold('Notice of Violation issued', updated), 'ok');
+      await refresh('/api/complaints');
+    },
+  });
+  if (!shown) return null;
   const missing = missingForNotice(selected);
   if (missing.length > 0) {
     return (
@@ -54,10 +76,7 @@ export default function NovForm({ selected, novForm, setNovForm, onSubmit, busy,
     );
   }
   return (
-    <form
-      onSubmit={onSubmit}
-      className="box-error box-pad list-grid"
-    >
+    <Form of={form} className="box-error box-pad list-grid" fields={{ violation_datetime: 'nov-violation-date' }}>
       <strong>Issue Notice of Violation</strong>
       <p className="muted small-text flush">
         This records the notice and makes its PDF. Print and deliver it yourself: the owner is not emailed. Whoever complained is emailed that a notice was issued.
@@ -69,21 +88,18 @@ export default function NovForm({ selected, novForm, setNovForm, onSubmit, busy,
             className="input"
             required
             placeholder="Name and title"
-            data-field="issuing_official"
-            value={novForm.issuing_official}
-            onChange={(e) => setNovForm({ ...novForm, issuing_official: e.target.value })}
+            {...form.register('issuing_official')}
           />
         </label>
         <label>
           <div className="muted small-text">Date of Violation<RequiredMark /></div>
           <input
+            id="nov-violation-date"
             type="date"
             className="input"
             required
             max={todayIso()}
-            data-field="violation_datetime"
-            value={novForm.violation_date}
-            onChange={(e) => setNovForm({ ...novForm, violation_date: e.target.value })}
+            {...form.register('violation_date')}
           />
         </label>
         <label>
@@ -91,8 +107,7 @@ export default function NovForm({ selected, novForm, setNovForm, onSubmit, busy,
           <input
             type="time"
             className="input"
-            value={novForm.violation_time}
-            onChange={(e) => setNovForm({ ...novForm, violation_time: e.target.value })}
+            {...form.register('violation_time')}
           />
         </label>
         <label>
@@ -101,9 +116,7 @@ export default function NovForm({ selected, novForm, setNovForm, onSubmit, busy,
             type="date"
             className="input"
             required
-            data-field="compliance_deadline"
-            value={novForm.compliance_deadline}
-            onChange={(e) => setNovForm({ ...novForm, compliance_deadline: e.target.value })}
+            {...form.register('compliance_deadline')}
           />
         </label>
       </div>
@@ -115,9 +128,7 @@ export default function NovForm({ selected, novForm, setNovForm, onSubmit, busy,
           maxLength={5000}
           required
           aria-describedby="nov-observed-hint"
-          data-field="observed_violation"
-          value={novForm.observed_violation}
-          onChange={(e) => setNovForm({ ...novForm, observed_violation: e.target.value })}
+          {...form.register('observed_violation')}
         />
       </label>
       <p id="nov-observed-hint" className="muted small-text flush">
@@ -129,15 +140,12 @@ export default function NovForm({ selected, novForm, setNovForm, onSubmit, busy,
           className="input"
           rows={2}
           required
-          data-field="required_action"
-          value={novForm.required_action}
-          onChange={(e) => setNovForm({ ...novForm, required_action: e.target.value })}
+          {...form.register('required_action')}
         />
       </label>
-      <BusyButton type="submit" className="btn danger" busy={busy}>
-        {busy ? 'Issuing…' : 'Issue This Notice'}
+      <BusyButton type="submit" className="btn danger" busy={form.busy}>
+        {form.busy ? 'Issuing…' : 'Issue This Notice'}
       </BusyButton>
-      <FormError error={error} />
-    </form>
+    </Form>
   );
 }

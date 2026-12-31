@@ -62,4 +62,18 @@ describe('ComplaintPrefsPage', () => {
       hearing_body: 'Board of Appeals', hearing_request_days: 21, hearing_instructions: 'Write to the clerk.',
     });
   });
+
+  it('shows the presets as the server keeps them, and keeps the typing when refused', async () => {
+    routes['PUT /api/complaints/settings'] = () => reply({ detail: 'Try later' }, 500);
+    render(<ComplaintPrefsPage />);
+    const presets = await screen.findByLabelText(/^Ordinance \/ Category Presets/);
+    fireEvent.change(presets, { target: { value: 'Noise\n\n  Signs ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Complaint Settings' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Try later');
+    expect(presets).toHaveValue('Noise\n\n  Signs ');
+    routes['PUT /api/complaints/settings'] = () => reply({ ordinance_presets: ['Noise', 'Signs'], max_compliance_days: 60 });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Complaint Settings' }));
+    await waitFor(() => expect(presets).toHaveValue('Noise\nSigns'));
+    expect(JSON.parse(sent('PUT /api/complaints/settings')[1].body)).toEqual({ ordinance_presets: ['Noise', 'Signs'] });
+  });
 });

@@ -16,20 +16,12 @@
  */
 
 /**
- * How an open form keeps track of what to send and what a reload may replace. Every form saves
- * only what was changed (`changedFields`), and never loses unsaved typing to newer server data.
- * Pick by who holds the values:
- *
- * - `useRecordForm`: one record at a time; another record starts a fresh form.
- * - `useRecordEdits`: drafts are kept for each record while the screen moves between them.
- * - `editedFields` and `rebaseEdit`: the screen holds `{ base, form }` itself.
- *
- * The two hooks tell `unsavedChanges.js` about their edits, so leaving with some asks first. Pass
- * `within` when the page keeps the form while moving between addresses under it. A screen that
- * holds `{ base, form }` itself calls `useUnsavedChanges`.
+ * What was typed against what is saved: which fields to send, what they held before, and what newer data from the
+ * server may replace. `useAppForm` (form.ts) is built on it, and it is what a form uses. `useRecordEdits` is for a
+ * screen that keeps drafts of several records while it moves between them, as the live meeting does.
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { changedFields } from './formFields.js';
 import { useUnsavedChanges } from './unsavedChanges.js';
 
@@ -72,54 +64,6 @@ export function openedAfterRefresh<T extends object>(form: T, base: T, opened: T
   const typed = Object.keys(changedFields(form, base, sameTrimmed)) as (keyof T)[];
   const kept = typed.filter((name) => !sameTrimmed(form[name], next[name])).map((name) => [name, opened[name]]);
   return { ...next, ...Object.fromEntries(kept) };
-}
-
-/**
- * Edit form for a record that other actions on the page may also refresh. When the same
- * record comes back from the server, fields the user has edited are kept and the rest take
- * the new values; a different record starts a fresh form.
- *
- * `changes()` returns only the edited fields, `opened()` what they held before, `markSaved()` is called after a successful
- * save, and `reset()` discards edits.
- */
-export function useRecordForm<T extends object>(
-  recordId: string | number | null | undefined, values: T, { within = '' }: { within?: string } = {},
-) {
-  const valuesJson = JSON.stringify(values);
-  const [form, setForm] = useState<T>(values);
-  const baseRef = useRef({ recordId, values });
-  // What each field held when the person opened it. For a field with typing in it, a refresh does not change that.
-  const openedRef = useRef<T>(values);
-
-  useEffect(() => {
-    const prev = baseRef.current;
-    const next = JSON.parse(valuesJson);
-    baseRef.current = { recordId, values: next };
-    if (prev.recordId !== recordId) openedRef.current = next;
-    setForm((cur) => {
-      if (prev.recordId !== recordId) return next;
-      openedRef.current = openedAfterRefresh(cur, prev.values, openedRef.current, next);
-      // Every field of the form counts, including any it had no value for when opened.
-      return { ...next, ...changedFields(cur, prev.values, sameTrimmed) };
-    });
-  }, [recordId, valuesJson]);
-
-  const changes = () => changedRecordFields(form, baseRef.current.values);
-  const reset = () => setForm(baseRef.current.values);
-  useUnsavedChanges(() => Object.keys(changes()).length > 0, { within, discard: reset });
-
-  return {
-    form,
-    setForm,
-    changes,
-    /** For `opened` of the request that saves. */
-    opened: () => openedRef.current,
-    markSaved: () => {
-      baseRef.current = { ...baseRef.current, values: form };
-      openedRef.current = form;
-    },
-    reset,
-  };
 }
 
 const sameEdit = (a: unknown, b: unknown) => (Array.isArray(a) || Array.isArray(b)

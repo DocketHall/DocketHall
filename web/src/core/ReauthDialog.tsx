@@ -3,11 +3,12 @@
  * Licensed under the GNU Affero General Public License v3.0+
  */
 
-import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { publicFetch } from './publicFetch.js';
 import { usePublicApi } from './usePublicApi.js';
 import Field from './Field.jsx';
-import type { FormEvent } from 'react';
+import Form from './Form.jsx';
+import { useAppForm } from './form.js';
 import { setReauthHandler } from './api.js';
 import type { ApiError } from './http.js';
 import DialogShell from './DialogShell.jsx';
@@ -74,26 +75,49 @@ function MicrosoftConfirm({ onConfirmed }: { onConfirmed: () => void }) {
   );
 }
 
+function PasswordForm({ onConfirmed, onCancel }: { onConfirmed: () => void; onCancel: () => void }) {
+  const [needsCode, setNeedsCode] = useState(false);
+  const form = useAppForm({
+    values: { password: '', totp_code: '' },
+    guarded: false,
+    send: async ({ password, totp_code }) => {
+      try {
+        await publicFetch('/api/reauth', { body: { password, totp_code: totp_code.trim() }, fallback: 'Could not confirm your password.' });
+      } catch (err) {
+        if (!(err as ApiError).needsCode) throw err; // publicFetch throws nothing else
+        setNeedsCode(true);
+        throw new Error('Enter the 6-digit code from your authenticator app.');
+      }
+    },
+    done: onConfirmed,
+  });
+  return (
+    <Form of={form}>
+      <Field label="Password" required>
+        <input type="password" autoComplete="current-password" {...form.register('password')} />
+      </Field>
+      {needsCode && (
+        <Field label="Authenticator code" required>
+          <input type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={16} {...form.register('totp_code')} />
+        </Field>
+      )}
+      <div className="actions actions-end gap-above-sm">
+        <button type="button" className="btn" onClick={onCancel}>Cancel</button>
+        <BusyButton type="submit" className="btn primary" busy={form.busy}>{form.busy ? 'Confirming…' : 'Confirm'}</BusyButton>
+      </div>
+    </Form>
+  );
+}
+
 export default function ReauthDialogHost() {
   const [open, setOpen] = useState(false);
-  const [password, setPassword] = useState('');
-  const [code, setCode] = useState('');
-  const [needsCode, setNeedsCode] = useState(false);
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
   const ssoEnabled = Boolean(usePublicApi<SsoProvidersOut>(open ? '/api/auth/sso-providers' : null).data?.o365_enabled);
   const resolverRef = useRef<((ok: boolean) => void) | null>(null);
-  const passwordId = useId();
-  const codeId = useId();
 
   const finish = useCallback((ok: boolean) => {
     const resolve = resolverRef.current;
     resolverRef.current = null;
     setOpen(false);
-    setPassword('');
-    setCode('');
-    setNeedsCode(false);
-    setError('');
     resolve?.(ok);
   }, []);
 
@@ -111,24 +135,6 @@ export default function ReauthDialogHost() {
 
   if (!open) return null;
 
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    setError('');
-    try {
-      await publicFetch('/api/reauth', { body: { password, totp_code: code.trim() }, saves: false, fallback: 'Could not confirm your password.' });
-      finish(true);
-    } catch (err) {
-      const { message, needsCode: asksForCode } = err as ApiError; // publicFetch throws nothing else
-      if (asksForCode) setNeedsCode(true);
-      setError(asksForCode
-        ? 'Enter the 6-digit code from your authenticator app.'
-        : message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
   return (
     <DialogShell
       className="modal-backdrop cor-reauth-backdrop"
@@ -138,34 +144,7 @@ export default function ReauthDialogHost() {
       <div className="modal-card sm">
         <h2 id="reauth-title" className="flush-top">Confirm your password</h2>
         <p className="muted">For security, please confirm your password to continue with this change.</p>
-        <form onSubmit={submit}>
-          <Field label="Password" required>
-            <input
-              id={passwordId}
-              type="password"
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)} />
-          </Field>
-          {needsCode && (
-            <Field label="Authenticator code" required>
-              <input
-                id={codeId}
-                type="text"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                maxLength={16}
-                value={code}
-                onChange={(e) => setCode(e.target.value)}
-              />
-            </Field>
-          )}
-          {error && <div className="error-msg" role="alert">{error}</div>}
-          <div className="actions actions-end gap-above-sm">
-            <button type="button" className="btn" onClick={() => finish(false)}>Cancel</button>
-            <BusyButton type="submit" className="btn primary" busy={busy}>{busy ? 'Confirming…' : 'Confirm'}</BusyButton>
-          </div>
-        </form>
+        <PasswordForm onConfirmed={() => finish(true)} onCancel={() => finish(false)} />
         {ssoEnabled && (
           <MicrosoftConfirm onConfirmed={() => finish(true)} />
         )}

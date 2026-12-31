@@ -15,10 +15,12 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { useState } from 'react';
 import { formatSize } from '../../../core/api.js';
 import Tag from '../../../core/Tag.jsx';
 import FileCheckNote from '../../../core/FileCheckNote.jsx';
-import type { useDocumentActions } from './useDocumentActions.js';
+import { useDocumentActions } from './useDocumentActions.js';
+import type { ApplyCase } from './useCaseSelection.js';
 import type { Complaint, ComplaintDocument } from '../types.js';
 import FileInput from '../../../core/FileInput.jsx';
 import { inWords, counted } from '../../../core/words.js';
@@ -34,16 +36,10 @@ function DocStatusBadges({ doc }: { doc: ComplaintDocument }) {
   );
 }
 
-export default function CaseDocuments({ selected, canDelete, docCategory, setDocCategory, docConfidential, setDocConfidential, actions }: {
-  selected: Complaint;
-  canDelete: boolean;
-  docCategory: string;
-  setDocCategory: (category: string) => void;
-  docConfidential: boolean;
-  setDocConfidential: (confidential: boolean) => void;
-  actions: ReturnType<typeof useDocumentActions>;
-}) {
-  const { uploading, handleUploadDoc, handleDocVisibility, handleDeleteDoc } = actions;
+export default function CaseDocuments({ selected, applyCase, canDelete }: { selected: Complaint; applyCase: ApplyCase; canDelete: boolean }) {
+  const [category, setCategory] = useState('investigation_report');
+  const [confidential, setConfidential] = useState(true);
+  const { uploading, handleUploadDoc, handleDocVisibility, handleDeleteDoc } = useDocumentActions(selected, applyCase);
   return (
     <details open={(selected.documents || []).length > 0} className="divided">
       <summary className="disclosure gap-below-sm">
@@ -53,8 +49,8 @@ export default function CaseDocuments({ selected, canDelete, docCategory, setDoc
       <div className="cluster-center">
         <select aria-label="Document category"
           className="input fit-width"
-          value={docCategory}
-          onChange={(e) => setDocCategory(e.target.value)}
+          value={category}
+          onChange={(e) => setCategory(e.target.value)}
         >
           <WordOptions kind="complaint_document" />
         </select>
@@ -62,8 +58,8 @@ export default function CaseDocuments({ selected, canDelete, docCategory, setDoc
           <input
             type="checkbox"
             className="keep-size"
-            checked={docConfidential}
-            onChange={(e) => setDocConfidential(e.target.checked)}
+            checked={confidential}
+            onChange={(e) => setConfidential(e.target.checked)}
           />
           <span>Confidential (exclude from public log)</span>
         </label>
@@ -73,7 +69,7 @@ export default function CaseDocuments({ selected, canDelete, docCategory, setDoc
           aria-disabled={uploading || undefined}
           onClick={(e) => { if (uploading) e.preventDefault(); }}
           onChange={(e) => {
-            void handleUploadDoc(e.target.files);
+            void handleUploadDoc(e.target.files, { category, confidential });
             e.target.value = '';
           }}
         />

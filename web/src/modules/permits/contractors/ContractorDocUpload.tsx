@@ -19,14 +19,13 @@ import { useState } from 'react';
 import FormError from '../../../core/FormError.jsx';
 import { api } from '../../../core/api.js';
 import { refresh } from '../../../core/loaded.js';
-import type { Dispatch, SetStateAction } from 'react';
-import type { Contractor, ShowToast } from '../detailTypes.js';
+import { useToast } from '../../../core/toast.jsx';
+import type { Contractor } from '../detailTypes.js';
 import FileInput from '../../../core/FileInput.jsx';
 
-export default function ContractorDocUpload({ c, inputPrefix, docCategory, setDocCategory, showToast }: {
-  c: Contractor; inputPrefix: string; docCategory: string; setDocCategory: Dispatch<SetStateAction<string>>;
-  showToast: ShowToast;
-}) {
+export default function ContractorDocUpload({ c, inputPrefix }: { c: Contractor; inputPrefix: string }) {
+  const showToast = useToast();
+  const [docCategory, setDocCategory] = useState('Certificate of Insurance');
   const [uploadError, setUploadError] = useState<unknown>(null);
   return (
     <div className="cluster-center">

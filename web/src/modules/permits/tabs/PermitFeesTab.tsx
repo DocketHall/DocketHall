@@ -15,7 +15,6 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useState } from 'react';
 import RequestAccessibleVersionButton from '../../../core/RequestAccessibleVersionButton.jsx';
 import FeeSummaryCards from './FeeSummaryCards.jsx';
 import FeeCalculator from './FeeCalculator.jsx';
@@ -27,8 +26,6 @@ import type { FeeSummary, Me, PermitDetail } from '../detailTypes.js';
 export default function PermitFeesTab({ permit, me = null, isManager, paymentAsked = 0, onUpdated }: {
   permit: PermitDetail; me?: Me | null; isManager?: boolean; paymentAsked?: number; onUpdated: (permit: PermitDetail) => void;
 }) {
-  const [busy, setBusy] = useState(false);
-
   const fs: FeeSummary = permit.fee_summary || {};
   const entries = permit.fee_entries || [];
 
@@ -50,8 +47,8 @@ export default function PermitFeesTab({ permit, me = null, isManager, paymentAsk
 
       {isManager && (
         <>
-          <FeeCalculator permit={permit} busy={busy} setBusy={setBusy} onUpdated={onUpdated} />
-          <FeeEntryForm permit={permit} paymentAsked={paymentAsked} busy={busy} setBusy={setBusy} onUpdated={onUpdated} />
+          <FeeCalculator permit={permit} onUpdated={onUpdated} />
+          <FeeEntryForm permit={permit} paymentAsked={paymentAsked} onUpdated={onUpdated} />
           {!entries.length && Number(fs.fees_assessed_cents) > 0 && (
             <p className="muted flush-top">
               This permit has a quoted fee of {formatCents(fs.fees_assessed_cents)}. Itemized fees you add here replace the quote;
@@ -61,7 +58,7 @@ export default function PermitFeesTab({ permit, me = null, isManager, paymentAsk
         </>
       )}
 
-      <FeeLedgerTable permit={permit} entries={entries} isManager={isManager} busy={busy} setBusy={setBusy} onUpdated={onUpdated} />
+      <FeeLedgerTable permit={permit} entries={entries} isManager={isManager} onUpdated={onUpdated} />
     </div>
   );
 }

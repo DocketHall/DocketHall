@@ -195,3 +195,26 @@ it('leaves the caret where the person types when newer values arrive', async () 
   expect(box).toHaveValue('one X two');
   expect(box.selectionStart).toBe(5);
 });
+
+it('starts the next one with what is kept of the last, at once and after starting over', async () => {
+  function Requests() {
+    const form = useAppForm({ values: { email: '', subject: '' }, blankAfter: (sent) => ({ ...sent, subject: '' }), send: async () => {} });
+    return (
+      <Form of={form}>
+        <input aria-label="Email" {...form.register('email')} />
+        <input aria-label="Subject" {...form.register('subject')} />
+        <button type="button" onClick={form.startOver}>Start over</button>
+      </Form>
+    );
+  }
+  render(<Requests />);
+  fireEvent.change(box('Email'), { target: { value: 'pat@example.com' } });
+  fireEvent.change(box('Subject'), { target: { value: 'Bids' } });
+  fireEvent.submit(box('Subject').form);
+  await waitFor(() => expect(box('Subject')).toHaveValue(''));
+  expect(box('Email')).toHaveValue('pat@example.com');
+  expect(hasUnsavedChanges()).toBe(false);
+  fireEvent.change(box('Subject'), { target: { value: 'Minutes' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Start over' }));
+  expect([box('Email').value, box('Subject').value]).toEqual(['pat@example.com', '']);
+});

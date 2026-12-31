@@ -19,11 +19,17 @@ import { useState } from 'react';
 import { useEditAddress } from '../../../core/useEditAddress.js';
 import type { PermitType, PermitUse, ShowToast } from '../detailTypes.js';
 
+/** Opens or closes every category at once. `v` changes with each press. */
+export interface ExpandSignal {
+  open: boolean;
+  v: number;
+}
+
 export interface PermitCategoryProps {
   permitType: PermitType;
   uses: PermitUse[];
   showToast: ShowToast;
-  expandSignal?: { open: boolean; v: number } | null;
+  expandSignal?: ExpandSignal | null;
 }
 
 /** What is open in one category: the category itself, its settings, and one of its items. Each form keeps its own values. */

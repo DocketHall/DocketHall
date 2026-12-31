@@ -74,7 +74,7 @@ export default function SpeakerTimerCard({ agendaId, items }: SpeakerTimerCardPr
         </span>
         <label className="labelled-field">
           <span>Speaker name (optional)</span>
-          <input aria-label="Speaker name (optional)" data-no-unsaved
+          <input aria-label="Speaker name (optional)"
             placeholder="Speaker name (optional)"
             value={speakerName}
             onChange={(e) => setSpeakerName(e.target.value)}

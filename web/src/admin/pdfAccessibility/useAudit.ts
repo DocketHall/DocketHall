@@ -19,7 +19,10 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from '../../core/api.js';
 import type { ApiError } from '../../core/http.js';
 import { listOf, useLoaded } from '../../core/loaded.js';
-import type { AuditItem, AuditTotals, AuditAnswer } from './types.js';
+import { keyOf } from './triage.js';
+import type { AuditTotals, AuditAnswer } from './types.js';
+
+export interface AuditFilterValues { module: string; status: string; triage: string }
 
 const SUMMED_COUNTS = [
   'total', 'scanned', 'needs_review', 'human_reviewed', 'needs_attention', 'non_compliant',
@@ -35,8 +38,6 @@ function addSummaries(prev: AuditTotals, next: AuditTotals): AuditTotals {
     : next.average_score;
   return out;
 }
-
-const keyOf = (item: AuditItem) => `${item.source_type}:${item.source_id}`;
 
 function addPage(now: AuditAnswer, more: AuditAnswer): AuditAnswer {
   const seen = new Set(now.items.map(keyOf));
@@ -67,10 +68,8 @@ async function askWhenThereIsRoom(address: string, wanted: () => boolean, onBusy
  * server does that for few people at a time, so it waits until the list has been `opened`.
  */
 export function useAudit(opened: boolean) {
-  const [moduleFilter, setModuleFilter] = useState('all');
-  const [statusFilter, setStatusFilter] = useState('all');
-  const [triageFilter, setTriageFilter] = useState('all');
-  const address = opened ? `/api/pdf/audit?${new URLSearchParams({ module: moduleFilter, status: statusFilter, triage: triageFilter })}` : null;
+  const [filters, setFilters] = useState<AuditFilterValues>({ module: 'all', status: 'all', triage: 'all' });
+  const address = opened ? `/api/pdf/audit?${new URLSearchParams({ ...filters })}` : null;
   const [waitingForScan, setWaitingForScan] = useState(false);
   const [checkingMore, setCheckingMore] = useState(false);
   const [moreErr, setMoreErr] = useState('');
@@ -90,11 +89,11 @@ export function useAudit(opened: boolean) {
     return askWhenThereIsRoom(at, () => onScreen.current === list && newest.current[at] === mine, () => setWaitingForScan(true));
   };
   const audit = useLoaded<AuditAnswer>('one', address, (at) => scan(at), { keep: true, fallback: 'The stored files could not be checked' });
-  const auditSummary = audit.data?.summary;
+  const summary = audit.data?.summary;
 
   /** The server says where it stopped, because it counts the files it checked and not the ones that match. */
   const checkMore = async () => {
-    const offset = auditSummary?.next_offset;
+    const offset = summary?.next_offset;
     if (!address || !offset) return;
     setCheckingMore(true);
     try {
@@ -107,11 +106,20 @@ export function useAudit(opened: boolean) {
     }
   };
 
-  const loadingAudit = audit.asking || checkingMore;
+  const loading = audit.asking || checkingMore;
   return {
-    moduleFilter, setModuleFilter, statusFilter, setStatusFilter, triageFilter, setTriageFilter,
-    loadingAudit, waitingForScan: loadingAudit && waitingForScan, auditErr: audit.error || moreErr, auditSummary,
-    auditItems: listOf(audit.data?.items), complianceDate: audit.data?.compliance_date || '', warnings: audit.data?.warnings,
-    loadAudit: audit.reload, checkMore,
+    filters,
+    setFilter: (name: keyof AuditFilterValues, value: string) => setFilters((now) => ({ ...now, [name]: value })),
+    items: listOf(audit.data?.items),
+    summary,
+    complianceDate: audit.data?.compliance_date || '',
+    warnings: audit.data?.warnings,
+    loading,
+    waitingForScan: loading && waitingForScan,
+    error: audit.error || moreErr,
+    reload: audit.reload,
+    checkMore,
   };
 }
+
+export type Audit = ReturnType<typeof useAudit>;

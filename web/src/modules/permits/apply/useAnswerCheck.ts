@@ -20,22 +20,21 @@ import { validationError } from '../../../core/http.js';
 import { focusElement } from '../../../core/useViewFocus.js';
 import { sectionId } from './ApplicationSection.jsx';
 import { projectValueProblem } from '../permitFees.js';
-import type { ApplicationForm } from './useApplicationFields.js';
+import type { Application, ApplicationForm } from './application.js';
 
 /** What must be fixed before the answers are worth reading back, or null. */
-export function unfinished({ typeId, useId, estValue }: Pick<ApplicationForm, 'typeId' | 'useId' | 'estValue'>) {
-  const value = projectValueProblem(estValue);
+export function unfinished({ permit_type_id, permit_use_id, estimated_value }: Application) {
+  const value = projectValueProblem(estimated_value);
   const missing = [
-    ...(typeId ? [] : [{ loc: ['body', 'permit_type_id'], msg: 'Choose a permit type' }]),
-    ...(useId ? [] : [{ loc: ['body', 'permit_use_id'], msg: 'Choose what the permit is for' }]),
+    ...(permit_type_id ? [] : [{ loc: ['body', 'permit_type_id'], msg: 'Choose a permit type' }]),
+    ...(permit_use_id ? [] : [{ loc: ['body', 'permit_use_id'], msg: 'Choose what the permit is for' }]),
     ...(value ? [{ loc: ['body', 'estimated_value'], msg: value }] : []),
   ];
   return missing.length ? validationError(missing) : null;
 }
 
 /** Moves between the form and the page that shows its answers, with focus on what was opened. */
-export function useAnswerCheck({ form }: { form: ApplicationForm }) {
-  const { checking, setChecking, setErr } = form;
+export function useAnswerCheck(form: ApplicationForm, checking: boolean, setChecking: (checking: boolean) => void) {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const returnTo = useRef('');
 
@@ -49,13 +48,13 @@ export function useAnswerCheck({ form }: { form: ApplicationForm }) {
   }, [checking]);
 
   const check = () => {
-    const error = unfinished(form);
-    setErr(error);
+    const error = unfinished(form.getValues());
+    form.setError(error);
     if (!error) setChecking(true);
   };
   const change = (section: string) => {
     returnTo.current = section;
-    setErr(null);
+    form.setError(null);
     setChecking(false);
   };
   return { headingRef, check, change };

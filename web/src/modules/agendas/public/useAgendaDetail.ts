@@ -22,7 +22,7 @@ import type { ApiError } from '../../../core/api.js';
 import type { PublicAgendaOut } from '../../../core/apiTypes/index.js';
 
 /** The meeting whose items and comments are open; follows the address. */
-export function useAgendaDetail(initialItemId: string | number | null | undefined, onOpen: () => void) {
+export function useAgendaDetail(initialItemId: string | number | null | undefined) {
   const [selectedAgendaId, setSelectedAgendaId] = useState<number | null>(null);
   const [missing, setMissing] = useState(false);
   const { data, loading, error, failure, reload, change } = useApi<PublicAgendaOut>(
@@ -36,9 +36,8 @@ export function useAgendaDetail(initialItemId: string | number | null | undefine
   const openAgendaDetail = useCallback((agendaId: number) => {
     setSelectedAgendaId(agendaId);
     setMissing(false);
-    onOpen();
     window.scrollTo?.({ top: 0, behavior: scrollBehavior() });
-  }, [onOpen]);
+  }, []);
 
   const prevInitialIdRef = useRef(initialItemId);
   useEffect(() => {

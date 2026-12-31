@@ -22,7 +22,7 @@ export {
 } from './session.js';
 export { signOut } from './signedIn.js';
 export {
-  ApiError, NotConfirmed, api, apiFetch, formatApiError, holdSignInRedirect, missingError, setAfterWrite, setQuestionHandler, setReauthHandler,
+  ApiError, NotConfirmed, api, apiFetch, formatApiError, holdSignInRedirect, missingError, setQuestionHandler, setReauthHandler,
 } from './http.js';
 export {
   meansFinalized, formatDate, formatDateOnly, formatLocalDate, formatSize, formatTime, readableDates,

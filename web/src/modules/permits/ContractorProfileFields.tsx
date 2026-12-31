@@ -15,8 +15,9 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React from 'react';
+import { useWatch } from 'react-hook-form';
 import Field from '../../core/Field.jsx';
+import type { AppForm } from '../../core/form.js';
 import type { ContractorProfileForm } from './types.js';
 import { EMAIL_LENGTH, PHONE_LENGTH } from '../../core/contactLimits.js';
 
@@ -33,32 +34,31 @@ const LICENSE_TYPES = [
 ];
 
 interface FieldsProps {
-  form: ContractorProfileForm;
-  setForm: (form: ContractorProfileForm) => void;
+  form: AppForm<ContractorProfileForm>;
 }
 
-function BusinessFields({ form, setForm, userEmail }: FieldsProps & { userEmail?: string }) {
+function BusinessFields({ form, userEmail }: FieldsProps & { userEmail?: string }) {
+  const email = useWatch({ control: form.control, name: 'email' });
   return (
     <>
       <div className="row gap-below">
         <Field label="Business Name" className="field-md" required>
           <input
-            id="self-ctr-biz" value={form.business_name}
-            onChange={(e) => setForm({ ...form, business_name: e.target.value })}
+            id="self-ctr-biz"
+            {...form.register('business_name')}
           />
         </Field>
         <Field label="State License #" className="field-md" required>
           <input
-            id="self-ctr-lic" value={form.license_number}
-            onChange={(e) => setForm({ ...form, license_number: e.target.value })}
+            id="self-ctr-lic"
+            {...form.register('license_number')}
           />
         </Field>
         <div className="field field-md">
           <label htmlFor="self-ctr-type">Trade / License Type</label>
           <select
             id="self-ctr-type"
-            value={form.license_type}
-            onChange={(e) => setForm({ ...form, license_type: e.target.value })}
+            {...form.register('license_type')}
           >
             {LICENSE_TYPES.map((lt) => (
               <option key={lt} value={lt}>{lt}</option>
@@ -73,8 +73,7 @@ function BusinessFields({ form, setForm, userEmail }: FieldsProps & { userEmail?
           <input
             id="self-ctr-contact"
             autoComplete="name"
-            value={form.contact_name}
-            onChange={(e) => setForm({ ...form, contact_name: e.target.value })}
+            {...form.register('contact_name')}
           />
         </div>
         <div className="field field-md">
@@ -86,13 +85,13 @@ function BusinessFields({ form, setForm, userEmail }: FieldsProps & { userEmail?
             autoComplete="email"
             readOnly
             aria-describedby="self-ctr-email-hint"
-            value={form.email}
+            {...form.register('email')}
           />
           <small id="self-ctr-email-hint" className="muted">
             Renewal reminders go here. Only the verified email address of your account can be used{userEmail ? '' : ', so verify yours at the top of this page first'}.
           </small>
-          {userEmail && form.email.toLowerCase() !== userEmail.toLowerCase() && (
-            <button type="button" className="btn sm" onClick={() => setForm({ ...form, email: userEmail })}>Use {userEmail}</button>
+          {userEmail && email.toLowerCase() !== userEmail.toLowerCase() && (
+            <button type="button" className="btn sm" onClick={() => form.set('email', userEmail)}>Use {userEmail}</button>
           )}
         </div>
         <div className="field field-sm">
@@ -102,8 +101,7 @@ function BusinessFields({ form, setForm, userEmail }: FieldsProps & { userEmail?
             type="tel"
             maxLength={PHONE_LENGTH}
             autoComplete="tel"
-            value={form.phone}
-            onChange={(e) => setForm({ ...form, phone: e.target.value })}
+            {...form.register('phone')}
           />
         </div>
       </div>
@@ -113,15 +111,14 @@ function BusinessFields({ form, setForm, userEmail }: FieldsProps & { userEmail?
         <input
           id="self-ctr-addr"
           autoComplete="street-address"
-          value={form.address}
-          onChange={(e) => setForm({ ...form, address: e.target.value })}
+          {...form.register('address')}
         />
       </div>
     </>
   );
 }
 
-function CredentialFields({ form, setForm }: FieldsProps) {
+function CredentialFields({ form }: FieldsProps) {
   return (
     <>
       <div className="row gap-below">
@@ -130,24 +127,21 @@ function CredentialFields({ form, setForm }: FieldsProps) {
           <input
             id="self-ctr-lic-exp"
             type="date"
-            value={form.license_expires_at}
-            onChange={(e) => setForm({ ...form, license_expires_at: e.target.value })}
+            {...form.register('license_expires_at')}
           />
         </div>
         <div className="field field-md">
           <label htmlFor="self-ctr-ins-carrier">Insurance Carrier</label>
           <input
             id="self-ctr-ins-carrier"
-            value={form.insurance_carrier}
-            onChange={(e) => setForm({ ...form, insurance_carrier: e.target.value })}
+            {...form.register('insurance_carrier')}
           />
         </div>
         <div className="field field-sm">
           <label htmlFor="self-ctr-ins-pol">Policy #</label>
           <input
             id="self-ctr-ins-pol"
-            value={form.insurance_policy_no}
-            onChange={(e) => setForm({ ...form, insurance_policy_no: e.target.value })}
+            {...form.register('insurance_policy_no')}
           />
         </div>
         <div className="field field-sm">
@@ -155,8 +149,7 @@ function CredentialFields({ form, setForm }: FieldsProps) {
           <input
             id="self-ctr-ins-exp"
             type="date"
-            value={form.insurance_expires_at}
-            onChange={(e) => setForm({ ...form, insurance_expires_at: e.target.value })}
+            {...form.register('insurance_expires_at')}
           />
         </div>
       </div>
@@ -167,8 +160,7 @@ function CredentialFields({ form, setForm }: FieldsProps) {
           <input
             id="self-ctr-bond"
             placeholder="e.g. $25,000"
-            value={form.bond_amount}
-            onChange={(e) => setForm({ ...form, bond_amount: e.target.value })}
+            {...form.register('bond_amount')}
           />
         </div>
         <div className="field field-sm">
@@ -176,8 +168,7 @@ function CredentialFields({ form, setForm }: FieldsProps) {
           <input
             id="self-ctr-bond-exp"
             type="date"
-            value={form.bond_expires_at}
-            onChange={(e) => setForm({ ...form, bond_expires_at: e.target.value })}
+            {...form.register('bond_expires_at')}
           />
         </div>
       </div>
@@ -189,11 +180,11 @@ function CredentialFields({ form, setForm }: FieldsProps) {
 }
 
 /** The inputs of a contractor's registration: the business, its license, insurance and bond. */
-export default function ContractorProfileFields({ form, setForm, userEmail }: FieldsProps & { userEmail?: string }) {
+export default function ContractorProfileFields({ form, userEmail }: FieldsProps & { userEmail?: string }) {
   return (
     <>
-      <BusinessFields form={form} setForm={setForm} userEmail={userEmail} />
-      <CredentialFields form={form} setForm={setForm} />
+      <BusinessFields form={form} userEmail={userEmail} />
+      <CredentialFields form={form} />
     </>
   );
 }

@@ -15,20 +15,18 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { ApiError, formatApiError, noteWrite, refusalFallback } from './http.js';
+import { ApiError, formatApiError, refusalFallback } from './http.js';
 
 type PublicOptions = Omit<RequestInit, 'body'> & {
   /** Sent as JSON, or as it is when it is a FormData. Sent with POST unless `method` says otherwise. */
   body?: unknown;
   /** What to say when the server gives no reason. */
   fallback?: string;
-  /** False for a request that saves nothing of what was typed, such as a check. */
-  saves?: boolean;
 };
 
 /** Send a request for a public page. What comes back was accepted; anything else is thrown as an ApiError. */
 export async function publicStream(
-  url: string, { body, fallback = 'Request failed. Please try again.', headers, saves = true, ...opts }: PublicOptions = {},
+  url: string, { body, fallback = 'Request failed. Please try again.', headers, ...opts }: PublicOptions = {},
 ): Promise<Response> {
   const init: RequestInit = { credentials: 'same-origin', ...opts };
   if (body !== undefined) init.method ??= 'POST';
@@ -44,7 +42,6 @@ export async function publicStream(
     if (init.signal?.aborted) throw err; // the page itself stopped asking
     throw new ApiError('Network error. Check your connection and try again.');
   }
-  if (saves) noteWrite(r, init.method);
   if (r.ok) return r;
   const data = await r.json().catch(() => null);
   const refused = new ApiError(formatApiError(data, refusalFallback(r.status) || fallback), r.status, data?.detail);

@@ -15,33 +15,35 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { useState } from 'react';
 import DataTable from '../../core/DataTable.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
 import Pagination, { type usePagination } from '../../core/Pagination.jsx';
 import EventForm from './EventForm.jsx';
 import EventRow from './EventRow.jsx';
-import type { useEventEditor, useEventFormState } from './useEventEditor.js';
+import { useEditAddress } from '../../core/useEditAddress.js';
+import { useViewFocus } from '../../core/useViewFocus.js';
 import type { CalendarEvent } from './types.js';
 
 /** City events, holidays and closures: the form and the list. */
-export default function EventsPanel({ form, editor, events, eventsPg, loading, loadError }: {
-  form: ReturnType<typeof useEventFormState>;
-  editor: ReturnType<typeof useEventEditor>;
+export default function EventsPanel({ events, eventsPg, loading, loadError }: {
   events: CalendarEvent[];
   eventsPg: ReturnType<typeof usePagination<CalendarEvent>>;
   loading: boolean;
   loadError: string;
 }) {
-  const { eventsHeadingRef, editingEvId } = form;
-  const { openEvent, closeEvent, saveEvent } = editor;
+  const [editing, setEditing] = useState<CalendarEvent | null>(null);
+  const closeEvent = () => setEditing(null);
+  const headingRef = useViewFocus(editing?.id);
+  useEditAddress('event', { rows: events, editingId: editing?.id, open: setEditing, close: closeEvent });
   return (
     <div className="card">
-      <h2 ref={eventsHeadingRef} tabIndex={-1}>City Events, Holidays &amp; Closures</h2>
+      <h2 ref={headingRef} tabIndex={-1}>City Events, Holidays &amp; Closures</h2>
       <p className="muted">
         Finalized council/board meetings appear on the Public Calendar automatically. Add community events, holidays, or public works notices below.
       </p>
-      <EventForm form={form} saveEvent={saveEvent} closeEvent={closeEvent} />
+      <EventForm editing={editing} onClose={closeEvent} />
 
       {!events.length && (loading || loadError) ? (
         loading && <LoadingSkeleton variant="table" label="Loading events…" />
@@ -56,7 +58,7 @@ export default function EventsPanel({ form, editor, events, eventsPg, loading, l
           </thead>
           <tbody>
                 {eventsPg.pageItems.map((ev) => (
-                  <EventRow key={ev.id} ev={ev} editingEvId={editingEvId} openEvent={openEvent} closeEvent={closeEvent} />
+                  <EventRow key={ev.id} ev={ev} editingEvId={editing?.id} openEvent={setEditing} closeEvent={closeEvent} />
                 ))}
           </tbody>
         </DataTable>

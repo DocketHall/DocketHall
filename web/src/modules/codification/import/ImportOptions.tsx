@@ -17,9 +17,10 @@
 
 
 import React from 'react';
+import type { ChangeEvent } from 'react';
 import type { UserPayload } from '../../../core/types.js';
 import type { CodeChapter } from '../types.js';
-import type { ImportSettings } from './useImportOptions.js';
+import type { ImportSettings } from './importSettings.js';
 import { isAdministrator } from '../../../core/roles.js';
 
 /** The options shared by the import methods. */
@@ -27,24 +28,17 @@ interface ImportOptionsProps {
   me?: UserPayload | null;
   chapters: CodeChapter[];
   studioTab: string;
-  options: ImportSettings;
+  settings: ImportSettings;
+  onChange: (settings: ImportSettings) => void;
 }
 
-export default function ImportOptions({ me, chapters, studioTab, options }: ImportOptionsProps) {
-  const {
-    importTargetChapId,
-    setImportTargetChapId,
-    importOverwrite,
-    setImportOverwrite,
-    importSplitChildren,
-    setImportSplitChildren,
-    importEnableOcr,
-    setImportEnableOcr,
-    importPublishImmediately,
-    setImportPublishImmediately,
-    failingPdfsReason,
-    setFailingPdfsReason,
-  } = options;
+export default function ImportOptions({ me, chapters, studioTab, settings, onChange }: ImportOptionsProps) {
+  const box = (name: 'split_children' | 'enable_ocr' | 'overwrite_existing' | 'publish_immediately') => ({
+    type: 'checkbox',
+    className: 'fit-width',
+    checked: settings[name],
+    onChange: (e: ChangeEvent<HTMLInputElement>) => onChange({ ...settings, [name]: e.target.checked }),
+  });
   return (
     <>
     {/* Shared Parsing & Publishing Options */}
@@ -52,7 +46,7 @@ export default function ImportOptions({ me, chapters, studioTab, options }: Impo
       {studioTab !== 'sync' && (
         <div className="field field-lg">
           <label htmlFor="codification-import-target">Target Chapter</label>
-          <select id="codification-import-target" value={importTargetChapId} onChange={(e) => setImportTargetChapId(e.target.value)}>
+          <select id="codification-import-target" value={settings.target_chapter_id} onChange={(e) => onChange({ ...settings, target_chapter_id: e.target.value })}>
             <option value="">Auto-detect chapters from PDFs / filenames</option>
             {chapters.map(c => (
               <option key={c.id} value={c.id}>{c.code_prefix} — {c.title}</option>
@@ -62,28 +56,28 @@ export default function ImportOptions({ me, chapters, studioTab, options }: Impo
       )}
       <div className="cluster-tight small-text pad-below">
         <label className="icon-label">
-          <input type="checkbox" className="fit-width" checked={importSplitChildren} onChange={(e) => setImportSplitChildren(e.target.checked)} />
+          <input {...box('split_children')} />
           <span>Auto-split sub-sections (101 → 101.010…)</span>
         </label>
         <label className="icon-label">
-          <input type="checkbox" className="fit-width" checked={importEnableOcr} onChange={(e) => setImportEnableOcr(e.target.checked)} />
+          <input {...box('enable_ocr')} />
           <span>OCR fallback (scanned/corrupt fonts)</span>
         </label>
         {studioTab !== 'sync' && (
           <>
             <label className="icon-label">
-              <input type="checkbox" className="fit-width" checked={importOverwrite} onChange={(e) => setImportOverwrite(e.target.checked)} />
+              <input {...box('overwrite_existing')} />
               <span>Overwrite existing</span>
             </label>
             <label className="icon-label">
-              <input type="checkbox" className="fit-width" checked={importPublishImmediately} onChange={(e) => setImportPublishImmediately(e.target.checked)} />
+              <input {...box('publish_immediately')} />
               <span>Publish immediately</span>
             </label>
           </>
         )}
       </div>
     </div>
-    {studioTab !== 'sync' && !importPublishImmediately && (
+    {studioTab !== 'sync' && !settings.publish_immediately && (
       <p className="muted small-text gap-below flush-top">
         New sections are saved as drafts. Sections that are already public are left unchanged and listed in the result.
       </p>
@@ -95,8 +89,8 @@ export default function ImportOptions({ me, chapters, studioTab, options }: Impo
         <input
           id="codification-failing-pdfs-reason"
           maxLength={500}
-          value={failingPdfsReason}
-          onChange={(e) => setFailingPdfsReason(e.target.value)}
+          value={settings.failing_pdfs_reason}
+          onChange={(e) => onChange({ ...settings, failing_pdfs_reason: e.target.value })}
           placeholder="Leave blank to import the text without attaching those PDFs"
         />
       </div>

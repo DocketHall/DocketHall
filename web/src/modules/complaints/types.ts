@@ -38,14 +38,6 @@ export type Resident = UserPayload & { addresses?: SavedAddress[] };
 /** What a failed request throws: api and publicFetch throw an Error. The casts in catch blocks rely on it. */
 export type Thrown = Error & { status?: number };
 
-/** An open form and the values it was opened with, so a save sends only edits. */
-export interface Edit<F> {
-  base: F;
-  form: F;
-  /** What a field with typing in it held before, once a refresh has changed `base`. */
-  opened?: F;
-}
-
 export type ComplaintDocument = ComplaintDocumentOut;
 
 export type Reinspection = ReinspectionOut;

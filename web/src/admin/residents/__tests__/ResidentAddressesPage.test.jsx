@@ -91,6 +91,32 @@ it('saves who counts as a resident', async () => {
   await waitFor(() => expect(writes()).toEqual([['PUT', '/api/residency/settings', { ...RULES, enabled: true, connections: ['owner'], owner_years: 5 }]]));
 });
 
+it.each([
+  ['requests', 'Decline Pat Lee', 'Decline'],
+  ['verified', 'End the verification of Pat Lee', 'End verification'],
+])('keeps the reason when it was refused (%s)', async (tab, open, send) => {
+  show(tab);
+  fireEvent.click(await screen.findByRole('button', { name: open }));
+  fireEvent.change(screen.getByLabelText(/^Reason/), { target: { value: 'The lease has ended' } });
+  mockApi.mockRejectedValueOnce(new Error('Somebody has already decided'));
+  fireEvent.click(button(send));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Somebody has already decided');
+  expect(screen.getByLabelText(/^Reason/)).toHaveValue('The lease has ended');
+});
+
+it('keeps the rules as chosen when they are refused, or name nobody', async () => {
+  show('rules');
+  fireEvent.click(await screen.findByLabelText('People who rent it'));
+  mockApi.mockRejectedValueOnce(new Error('Not now'));
+  fireEvent.click(button('Save Rules'));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Not now');
+  expect(screen.getByLabelText('People who rent it')).not.toBeChecked();
+  fireEvent.click(screen.getByLabelText('People who own it'));
+  fireEvent.click(button('Save Rules'));
+  expect(await screen.findByText(/Choose at least one group/)).toBeInTheDocument();
+  expect(writes()).toHaveLength(1);
+});
+
 it('shows each person the tabs they may use', async () => {
   const { unmount } = show('', { canManageSettings: false });
   await screen.findByText('Pat Lee');

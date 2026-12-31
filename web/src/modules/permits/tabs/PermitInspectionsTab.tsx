@@ -19,11 +19,13 @@ import { withTold } from '../../../core/mailStatus.js';
 import RowTextBox from '../../../core/RowTextBox.jsx';
 import React, { useState } from 'react';
 import { api, formatDateOnly } from '../../../core/api.js';
+import { NOT_SENT, useAppForm } from '../../../core/form.js';
 import { useToast } from '../../../core/toast.jsx';
 import DataTable from '../../../core/DataTable.jsx';
 import EmptyState from '../../../core/EmptyState.jsx';
 import InspectionScheduling from './InspectionScheduling.jsx';
 import InspectionChecklist from './InspectionChecklist.jsx';
+import type { NewItem } from './InspectionChecklist.jsx';
 import VisitDay from './VisitDay.jsx';
 import VisitResult from './VisitResult.jsx';
 import type { Inspection, InspectionChanges, PermitDetail, StaffUser } from '../detailTypes.js';
@@ -39,8 +41,6 @@ export default function PermitInspectionsTab({ permit, isManager, staffUsers = [
   permit: PermitDetail; isManager?: boolean; staffUsers?: StaffUser[]; onUpdated: (permit: PermitDetail) => void;
 }) {
   const [openChecklistId, setOpenChecklistId] = useState<number | null>(null);
-  const [newCheckItem, setNewCheckItem] = useState('');
-  const [busy, setBusy] = useState(false);
   const showToast = useToast();
 
   const inspections = permit.inspections || [];
@@ -48,19 +48,35 @@ export default function PermitInspectionsTab({ permit, isManager, staffUsers = [
   const hasActions = isManager || inspections.some((ins) => ins.can_cancel);
 
   /** `opened` is what a changed text held when the person began. The result is a menu, which shows what it replaces. */
+  async function saveInspection(ins: Inspection, body: InspectionChanges, opened?: Partial<Inspection>) {
+    const updated = await api<PermitDetailOut>(`/api/permits/${permit.id}/inspections/${ins.id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+      opened,
+    });
+    onUpdated(updated);
+    if (updated.told) showToast(withTold(`${ins.inspection_type} saved`, updated), 'ok');
+  }
+
   async function patchInspection(ins: Inspection, body: InspectionChanges, opened?: Partial<Inspection>) {
     try {
-      const updated = await api<PermitDetailOut>(`/api/permits/${permit.id}/inspections/${ins.id}`, {
-        method: 'PATCH',
-        body: JSON.stringify(body),
-        opened,
-      });
-      onUpdated(updated);
-      if (updated.told) showToast(withTold(`${ins.inspection_type} saved`, updated), 'ok');
+      await saveInspection(ins, body, opened);
     } catch (err) {
       showToast((err as Error).message, 'error');
     }
   }
+
+  // Kept here, so that hiding the checklist keeps what was typed.
+  const newItem = useAppForm<NewItem, void>({
+    values: { item: '' },
+    blankAfter: true,
+    send: async ({ item }) => {
+      const ins = inspections.find((one) => one.id === openChecklistId);
+      if (!ins) return NOT_SENT;
+      const checklist = Array.isArray(ins.checklist) ? ins.checklist : [];
+      return saveInspection(ins, { checklist: [...checklist, { item: item.trim(), status: 'pending', note: '' }] }, { checklist });
+    },
+  });
 
   async function cancelVisit(ins: Inspection) {
     try {
@@ -81,7 +97,7 @@ export default function PermitInspectionsTab({ permit, isManager, staffUsers = [
           {staffUsers.map((s) => <option key={s.id} value={s.username} />)}
         </datalist>
       )}
-      <InspectionScheduling permit={permit} isManager={isManager} busy={busy} setBusy={setBusy} onUpdated={onUpdated} />
+      <InspectionScheduling permit={permit} isManager={isManager} onUpdated={onUpdated} />
 
       {!inspections.length ? (
         <EmptyState>No inspections scheduled yet.</EmptyState>
@@ -165,7 +181,7 @@ export default function PermitInspectionsTab({ permit, isManager, staffUsers = [
                   {isOpen && (
                     <InspectionChecklist
                       permit={permit} ins={ins} cl={cl} docs={docs} isManager={isManager} patchInspection={patchInspection}
-                      newCheckItem={newCheckItem} setNewCheckItem={setNewCheckItem} busy={busy} setBusy={setBusy} onUpdated={onUpdated}
+                      newItem={newItem} onUpdated={onUpdated}
                     />
                   )}
                 </React.Fragment>

@@ -18,7 +18,7 @@
 import React, { type Ref } from 'react';
 import LoadError from '../../../../core/LoadError.jsx';
 import type { ReadPost, PostDetail } from '../types.js';
-import type { useCommentForm } from './useCommentForm.js';
+import type { UserPayload } from '../../../../core/types.js';
 import LoadingSkeleton from '../../../../core/LoadingSkeleton.jsx';
 import PostArticle from './PostArticle.jsx';
 
@@ -34,7 +34,7 @@ interface PostViewProps {
   onEdit: (post: ReadPost) => void;
   onBack: () => void;
   onTag: (tag: string) => void;
-  commentForm: ReturnType<typeof useCommentForm>;
+  me?: UserPayload | null;
 }
 
 export default function PostView({
@@ -49,7 +49,7 @@ export default function PostView({
   onEdit,
   onBack,
   onTag,
-  commentForm,
+  me,
 }: PostViewProps) {
   return (
     <div className="card flush-bottom">
@@ -81,7 +81,7 @@ export default function PostView({
           detail={detail}
           headingRef={headingRef}
           onTag={onTag}
-          commentForm={commentForm}
+          me={me}
         />
       )}
     </div>

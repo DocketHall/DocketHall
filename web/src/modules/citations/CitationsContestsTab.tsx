@@ -16,12 +16,6 @@
  */
 
 import React, { useState } from 'react';
-import { api } from '../../core/api.js';
-import { amountToCents } from '../../core/billPayments.js';
-import { refresh } from '../../core/loaded.js';
-import { withTold } from '../../core/mailStatus.js';
-import { centsToAmount } from '../../core/money.js';
-import { useToast } from '../../core/toast.jsx';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
 import { usePages } from '../../core/useApi.js';
 import { useKeepFocus } from '../../core/useKeepFocus.js';
@@ -43,82 +37,21 @@ const CITATION_NOTIFICATION_EVENTS = [
 ];
 
 const PAGE_SIZE = 200;
-const MAX_NOTES = 5000; // as the server allows
-
-/** While contested, dispute_notes holds the resident's reason. Afterwards it holds the whole record. */
-const contestReason = (citation: CitationBill) => (citation.dispute_status === 'contested' ? (citation.dispute_notes || '').trim() : '');
-const withReason = (reason: string, decision: string) => `Resident: ${reason}\nDecision: ${decision}`;
-
-/** How long a decision can be, so that it still fits in one field under the resident's reason. */
-function decisionLimit(citation: CitationBill) {
-  const reason = contestReason(citation);
-  return reason ? Math.max(0, MAX_NOTES - withReason(reason, '').length) : MAX_NOTES;
-}
 
 export default function CitationsContestsTab() {
   const keepRef = useKeepFocus();
-  const showToast = useToast();
   const [filter, setFilter] = useState('contested');
   const queue = usePages<BillOut>(
     `/api/payments/bills?bill_type=citation&dispute_status=${filter === 'all' ? 'any' : filter}`, PAGE_SIZE,
     { fallback: 'Failed to load contested citations' },
   );
   const [reviewing, setReviewing] = useState<CitationBill | null>(null);
-  const [resolutionNotes, setResolutionNotes] = useState('');
-  const [adjustedAmount, setAdjustedAmount] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [resolveError, setResolveError] = useState<unknown>(null);
   const reviewHeadingRef = useViewFocus(reviewing?.id);
   usePageTitle(reviewing ? `Hearing Review: ${reviewing.reference_number}` : null);
 
-  function openReview(c: CitationBill) {
-    setReviewing(c);
-    setResolveError(null);
-    // While contested, dispute_notes holds the resident's reason, which is not the city's decision.
-    setResolutionNotes(c.dispute_status === 'contested' ? '' : c.dispute_notes || '');
-    setAdjustedAmount(centsToAmount(amountToCents(c.amount_due)));
-  }
-
+  const close = () => setReviewing(null);
   // The email about a contest leads to ?edit=contest-<id>.
-  useEditAddress('contest', { rows: queue.items, editingId: reviewing?.id, open: openReview, close: () => setReviewing(null) });
-
-  async function resolveContest(outcome: CitationBill['dispute_status']) {
-    if (!reviewing) return;
-    setSaving(true);
-    setResolveError(null);
-    try {
-      const payload: Partial<Pick<CitationBill, 'dispute_status' | 'dispute_notes' | 'payment_status' | 'amount_due'>> = { dispute_status: outcome };
-      const notes = resolutionNotes.trim();
-      const reason = contestReason(reviewing);
-      const { dispute_notes, amount_due } = reviewing; // kept since the dialog was opened
-      if (!reason) {
-        payload.dispute_notes = notes;
-      } else if (notes) {
-        // One field stores both, so keep the resident's reason above the decision.
-        payload.dispute_notes = withReason(reason, notes);
-      }
-      if (outcome === 'dismissed') {
-        payload.payment_status = 'waived';
-      } else if (adjustedAmount !== '' && amountToCents(adjustedAmount) !== amountToCents(reviewing.amount_due)) {
-        payload.amount_due = String(adjustedAmount);
-      }
-      const saved = await api<BillOut>(`/api/payments/bills/${reviewing.id}`, {
-        method: 'PATCH',
-        body: JSON.stringify(payload),
-        opened: { dispute_notes, amount_due },
-      });
-      showToast(
-        withTold(`Citation ${reviewing.reference_number} ${outcome === 'dismissed' ? 'dismissed & waived' : 'upheld'}`, saved),
-        'ok',
-      );
-      setReviewing(null);
-      await refresh('/api/payments');
-    } catch (err) {
-      setResolveError(err);
-    } finally {
-      setSaving(false);
-    }
-  }
+  useEditAddress('contest', { rows: queue.items, editingId: reviewing?.id, open: setReviewing, close });
 
   return (
     <div ref={keepRef} className="single-column">
@@ -128,22 +61,10 @@ export default function CitationsContestsTab() {
           Review online resident contest requests, record hearing outcomes, adjust fines, or dismiss citations.
         </p>
       </div>
-      <CitationHearingQueue filter={filter} setFilter={setFilter} queue={queue} openReview={openReview} />
+      <CitationHearingQueue filter={filter} setFilter={setFilter} queue={queue} openReview={setReviewing} />
 
       {reviewing && (
-        <CitationHearingReview
-          reviewHeadingRef={reviewHeadingRef}
-          reviewing={reviewing}
-          setReviewing={setReviewing}
-          resolveError={resolveError}
-          adjustedAmount={adjustedAmount}
-          setAdjustedAmount={setAdjustedAmount}
-          decisionLimit={decisionLimit}
-          resolutionNotes={resolutionNotes}
-          setResolutionNotes={setResolutionNotes}
-          saving={saving}
-          resolveContest={resolveContest}
-        />
+        <CitationHearingReview key={reviewing.id} headingRef={reviewHeadingRef} citation={reviewing} onClose={close} />
       )}
 
       <ModuleNotificationsCard

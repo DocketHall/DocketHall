@@ -91,7 +91,7 @@ export type SpotAnswers = Record<string, string>;
 export interface SpotDraft {
   answers: Record<string, SpotAnswers>;
   address: string;
-  accepted: boolean;
+  waiver_accepted: boolean;
   file: File | null;
 }
 
@@ -117,6 +117,8 @@ export interface PaperSale {
   payment_method: string;
   payment_ref: string;
   application_received: boolean;
+  /** By spot id. */
+  answers: Record<number, SpotAnswers>;
 }
 
 export interface ReceivedPayment {
@@ -124,5 +126,5 @@ export interface ReceivedPayment {
   payment_ref: string;
 }
 
-/** Runs one request. A refusal is a toast, unless `onError` shows it in a form. Resolves to whether it worked. */
-export type RunAction = (action: () => Promise<unknown>, done: string, onError?: (err: unknown) => void) => Promise<boolean>;
+/** Runs one request. A refusal is a toast. Resolves to whether it worked. */
+export type RunAction = (action: () => Promise<unknown>, done: string) => Promise<boolean>;

@@ -17,26 +17,27 @@
 
 import RecordEditForm from './RecordEditForm.jsx';
 import RecordFiles from './RecordFiles.jsx';
+import type { Ref } from 'react';
+import type { useToast } from '../../core/toast.jsx';
 import type { UserPayload } from '../../core/types.js';
+import type { RepositoryRecord } from './types.js';
 import type { useRecordActions } from './useRecordActions.js';
-import type { useSelectedRecord } from './useSelectedRecord.js';
 
 /** Side panel for the open record. */
-export default function RecordDetail({ me, record, actions, canManage, closeDetail }: {
+export default function RecordDetail({ me, selected, headingRef, onSaved, actions, canManage, closeDetail, showToast }: {
   me?: UserPayload | null;
-  record: ReturnType<typeof useSelectedRecord>;
+  selected: RepositoryRecord;
+  headingRef: Ref<HTMLHeadingElement>;
+  onSaved: (updated: RepositoryRecord) => void;
   actions: ReturnType<typeof useRecordActions>;
   canManage: boolean;
   closeDetail: () => void;
+  showToast: ReturnType<typeof useToast>;
 }) {
-  // RepositoryTab shows this panel only while a record and its form are set.
-  const selected = record.selected!;
-  const editForm = record.editForm!;
-  const { recordHeadingRef, setEditForm, editError } = record;
   return (
     <div className="card stack-lg">
       <div className="head-row">
-        <h2 ref={recordHeadingRef} tabIndex={-1} className="card-title shrinkable wrap-anywhere">{selected.title}</h2>
+        <h2 ref={headingRef} tabIndex={-1} className="card-title shrinkable wrap-anywhere">{selected.title}</h2>
         <button
           type="button"
           className="btn sm"
@@ -46,26 +47,15 @@ export default function RecordDetail({ me, record, actions, canManage, closeDeta
         </button>
       </div>
 
-      <RecordEditForm
-        selected={selected}
-        editForm={editForm}
-        setEditForm={setEditForm}
-        canManage={canManage}
-        editError={editError}
-        savingEdit={actions.savingEdit}
-        onSubmit={actions.handleSaveEdit}
-        onDelete={actions.handleDeleteRecord}
-      />
+      <RecordEditForm selected={selected} canManage={canManage} onSaved={onSaved} onDelete={actions.deleteRecord} showToast={showToast} />
 
       <RecordFiles
         me={me}
         selected={selected}
         canManage={canManage}
-        dragOver={actions.dragOver}
-        setDragOver={actions.setDragOver}
         uploading={actions.uploading}
         uploadFiles={actions.uploadFiles}
-        handleDeleteFile={actions.handleDeleteFile}
+        onDeleteFile={actions.deleteFile}
       />
     </div>
   );

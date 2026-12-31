@@ -18,22 +18,24 @@
 import React, { useMemo, useState } from 'react';
 import { listOf, useLoaded, useSettled } from '../../core/loaded.js';
 import { useApi } from '../../core/useApi.js';
+import { guardNavigation } from '../../core/unsavedChanges.js';
 import { useToast } from '../../core/toast.jsx';
 import { useOpenRecord } from '../../core/address.js';
 import { usePagination } from '../../core/Pagination.jsx';
-import PermitDetailWorkspace from './PermitDetailWorkspace.jsx';
+import OpenPermit from './OpenPermit.jsx';
 import { useKeepFocus } from '../../core/useKeepFocus.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import { countFound, useResultAnnouncement } from '../../core/useResultAnnouncement.js';
 import { fetchAllPages } from '../../core/fetchAllPages.js';
 import DailyInspectionQueue from './DailyInspectionQueue.jsx';
-import ParcelDirectory, { EMPTY_PARCEL } from './ParcelDirectory.jsx';
+import ParcelDirectory from './ParcelDirectory.jsx';
 import PermitQueueFilters from './PermitQueueFilters.jsx';
 import PermitQueueTable from './PermitQueueTable.jsx';
 import { filterPermits, permitFeeTotals, searchPermits } from './permitQueueFilter.js';
-import type { Me, PermitDetail } from './detailTypes.js';
+import type { Me } from './detailTypes.js';
+import type { PermitSummary } from './types.js';
 import NotFoundNote from '../../core/NotFoundNote.jsx';
-import type { ParcelOut, PermitDetailOut, PermitInspectionOut } from '../../core/apiTypes/index.js';
+import type { ParcelOut, PermitInspectionOut, PermitSummaryOut } from '../../core/apiTypes/index.js';
 
 interface PermitsReviewPageProps {
   me?: Me | null;
@@ -57,10 +59,9 @@ function usePanels(showInspQueue: boolean, showParcels: boolean, parcelQuery: st
 
 export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavigate }: PermitsReviewPageProps) {
   const keepRef = useKeepFocus();
-  const [parcelError, setParcelError] = useState<unknown>(null);
   const permitsMod = Array.isArray(modulesMeta) ? modulesMeta.find((m) => m.id === 'permits') : null;
   const inspectionsEnabled = permitsMod?.features ? permitsMod.features.inspections !== false : true;
-  const queue = useLoaded<PermitDetail[]>('rows', '/api/permits', loadList<PermitDetailOut>, { fallback: 'Permits could not be loaded.' });
+  const queue = useLoaded<PermitSummary[]>('rows', '/api/permits', loadList<PermitSummaryOut>, { fallback: 'Permits could not be loaded.' });
   const { error: loadError } = queue;
   const loaded = Boolean(queue.data);
   const permits = listOf(queue.data);
@@ -72,7 +73,6 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
   const [showInspQueue, setShowInspQueue] = useState(false);
   const [parcelQuery, setParcelQuery] = useState('');
   const { visits, parcels } = usePanels(showInspQueue, showParcels, parcelQuery);
-  const [newParcel, setNewParcel] = useState(EMPTY_PARCEL);
   const showToast = useToast();
 
   const filtered = useMemo(() => filterPermits(permits, statusFilter, search, me), [permits, statusFilter, search, me]);
@@ -94,8 +94,9 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
   if (selectedPermit) {
     return (
       <section ref={keepRef} id="section-permits-review">
-        <PermitDetailWorkspace
-          permit={selectedPermit}
+        <OpenPermit
+          key={selectedPermit.id}
+          id={selectedPermit.id}
           me={me}
           isManager
           inspectionsEnabled={inspectionsEnabled}
@@ -120,7 +121,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
               {showInspQueue ? 'Hide Inspection Queue' : 'Daily Inspection Queue'}
             </button>
           )}
-          <button type="button" className="btn sm" aria-expanded={showParcels} onClick={() => setShowParcels(v => !v)}>
+          <button type="button" className="btn sm" aria-expanded={showParcels} onClick={() => (showParcels ? guardNavigation(() => setShowParcels(false)) : setShowParcels(true))}>
             {showParcels ? 'Hide Parcel Directory' : 'Parcel Directory'}
           </button>
           <button type="button" className="btn sm primary" onClick={() => onNavigate('#permits-review/new')}>
@@ -134,7 +135,6 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
 
       {showParcels && (
         <ParcelDirectory
-          newParcel={newParcel} setNewParcel={setNewParcel} busy={busy} setBusy={setBusy} parcelError={parcelError} setParcelError={setParcelError}
           parcels={parcels.data} parcelQuery={parcelQuery} setParcelQuery={setParcelQuery} onRetry={parcels.reload} loadError={parcels.error}
         />
       )}

@@ -88,6 +88,7 @@ export default function GlobalSearchBar({ onSelectTab }: { onSelectTab: SelectTa
 
   return (
     <div>
+      {/* eslint-disable-next-line no-restricted-syntax -- a search opens another page */}
       <form onSubmit={runSearch} className="row inline-row">
         <input
             ref={inputRef}

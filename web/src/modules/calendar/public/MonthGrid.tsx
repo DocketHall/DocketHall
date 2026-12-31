@@ -18,7 +18,7 @@
 import React from 'react';
 import { formatTime } from '../../../core/api.js';
 import { WEEKDAYS, kindLabel } from './labels.js';
-import type { useCalendarData } from './useCalendarData.js';
+import { isoOf, monthLabel, weeksOf } from './months.js';
 import type { CalendarItem } from '../types.js';
 import { formatDateOnly } from '../../../core/format.js';
 import { counted } from '../../../core/words.js';
@@ -55,13 +55,16 @@ function DayCell({ dayNum, weekday, iso, items, selected, onPick }: {
   );
 }
 
-export default function MonthGrid({ calendar }: { calendar: ReturnType<typeof useCalendarData> }) {
-  const { month, monthLabel, weeks, itemsByDay, evDate, setEvDate } = calendar;
+export default function MonthGrid({ month, items, date, onDate }: {
+  month: string; items: CalendarItem[]; date: string; onDate: (iso: string) => void;
+}) {
+  const byDay: Record<string, CalendarItem[]> = {};
+  for (const it of items) (byDay[it.event_date] ||= []).push(it);
 
   return (
     <div role="region" aria-label="Calendar month" tabIndex={0}>
     <table className="cal-grid">
-      <caption className="sr-only">{`Events in ${monthLabel}`}</caption>
+      <caption className="sr-only">{`Events in ${monthLabel(month)}`}</caption>
       <thead>
         <tr>
           {WEEKDAYS.map((d) => (
@@ -70,12 +73,12 @@ export default function MonthGrid({ calendar }: { calendar: ReturnType<typeof us
         </tr>
       </thead>
       <tbody>
-        {weeks.map((week, w) => (
+        {weeksOf(month).map((week, w) => (
           <tr key={`${month}-w${w}`}>
             {week.map((dayNum, i) => {
               if (!dayNum) return <td key={`pad-${w}-${i}`} className="cal-pad" />;
-              const iso = `${month}-${String(dayNum).padStart(2, '0')}`;
-              return <DayCell key={iso} dayNum={dayNum} weekday={WEEKDAYS[i]} iso={iso} items={itemsByDay[iso] || []} selected={evDate === iso} onPick={setEvDate} />;
+              const iso = isoOf(month, dayNum);
+              return <DayCell key={iso} dayNum={dayNum} weekday={WEEKDAYS[i]} iso={iso} items={byDay[iso] || []} selected={date === iso} onPick={onDate} />;
             })}
           </tr>
         ))}

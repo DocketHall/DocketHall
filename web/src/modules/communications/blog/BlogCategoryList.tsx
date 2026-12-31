@@ -21,18 +21,17 @@ import DataTable from '../../../core/DataTable.jsx';
 import { api } from '../../../core/api.js';
 import { refresh } from '../../../core/loaded.js';
 import RowActions from '../../../core/RowActions.jsx';
+import { POLICY_LABELS } from './blogFields.js';
 import type { BlogCategory } from './types.js';
 
 interface BlogCategoryListProps {
   categories: BlogCategory[];
-  POLICY_LABELS: Record<string, string>;
   startEditCategory: (category: BlogCategory) => void;
   closeDeletedCategory: (id: number) => void;
 }
 
 export default function BlogCategoryList({
   categories,
-  POLICY_LABELS,
   startEditCategory,
   closeDeletedCategory,
 }: BlogCategoryListProps) {

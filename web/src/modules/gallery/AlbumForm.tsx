@@ -18,31 +18,56 @@
 import CreatePanel from '../../core/CreatePanel.jsx';
 import Field from '../../core/Field.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
-import FormError from '../../core/FormError.jsx';
-import type { FormEvent } from 'react';
-import type { AlbumEditor } from './useGalleryState.js';
+import Form from '../../core/Form.jsx';
+import type { Ref } from 'react';
+import { api } from '../../core/api.js';
+import { useAppForm } from '../../core/form.js';
+import { changedFields } from '../../core/formFields.js';
+import { refresh } from '../../core/loaded.js';
+import { useToast } from '../../core/toast.jsx';
+import type { GalleryAlbumOut } from '../../core/apiTypes/index.js';
+import { EMPTY_ALBUM, albumPayload, needed } from './galleryFields.js';
+import type { Album } from './types.js';
 
 interface AlbumFormProps {
-  editor: AlbumEditor;
+  /** Null for a new album. */
+  album: Album | null;
+  headingRef: Ref<HTMLHeadingElement>;
   savedCount: number;
-  busy: boolean;
-  saveAlbum: (e: FormEvent) => void;
+  onClose: () => void;
+  onCreated: (id: number) => void;
 }
 
-export default function AlbumForm({ editor, savedCount, busy, saveAlbum }: AlbumFormProps) {
-  const { editingAlbumId, closeAlbum, albumHeadingRef, albumError, albumForm, setAlbumForm } = editor;
+export default function AlbumForm({ album, headingRef, savedCount, onClose, onCreated }: AlbumFormProps) {
+  const showToast = useToast();
+  const form = useAppForm({
+    values: album ? { ...EMPTY_ALBUM, ...albumPayload(album) } : EMPTY_ALBUM,
+    record: album?.id ?? null,
+    blankAfter: !album,
+    send: async (values) => {
+      if (!values.title.trim()) throw needed('title', 'Album title is required');
+      const payload = albumPayload(values);
+      if (!album) return api<GalleryAlbumOut>('/api/gallery/albums', { method: 'POST', body: JSON.stringify(payload) });
+      const changes = changedFields(payload, albumPayload(album));
+      return api<GalleryAlbumOut>(`/api/gallery/albums/${album.id}`, { method: 'PATCH', body: JSON.stringify(changes), opened: album });
+    },
+    done: async (saved) => {
+      showToast(album ? 'Album updated' : 'Album created', 'ok');
+      if (!album) onCreated(saved.id);
+      onClose();
+      await refresh('/api/gallery');
+    },
+  });
   return (
-    <CreatePanel label="+ Add Album" editing={Boolean(editingAlbumId)} savedCount={savedCount}>
+    <CreatePanel label="+ Add Album" editing={Boolean(album)} savedCount={savedCount}>
       <div className="card">
-        <h2 ref={albumHeadingRef} tabIndex={-1}>{editingAlbumId ? 'Edit Album' : 'Create Photo Album'}</h2>
-        <form onSubmit={saveAlbum}>
-          <FormError error={albumError} fields={{ title: 'gal-album-title', sort_order: 'gal-album-sort', description: 'gal-album-desc' }} />
+        <h2 ref={headingRef} tabIndex={-1}>{album ? 'Edit Album' : 'Create Photo Album'}</h2>
+        <Form of={form}>
           <div className="row">
             <Field label="Album Title" className="field-main" required>
               <input
                 id="gal-album-title" placeholder="e.g. Summer Concert Series 2026"
-                value={albumForm.title}
-                onChange={(e) => { const { value } = e.target; setAlbumForm((f) => ({ ...f, title: value })); }}
+                {...form.register('title')}
               />
             </Field>
             <div className="field input-xs">
@@ -50,8 +75,7 @@ export default function AlbumForm({ editor, savedCount, busy, saveAlbum }: Album
               <input
                 id="gal-album-sort"
                 type="number"
-                value={albumForm.sort_order}
-                onChange={(e) => { const { value } = e.target; setAlbumForm((f) => ({ ...f, sort_order: value })); }}
+                {...form.register('sort_order')}
               />
             </div>
           </div>
@@ -60,43 +84,40 @@ export default function AlbumForm({ editor, savedCount, busy, saveAlbum }: Album
             <input
               id="gal-album-desc"
               placeholder="Short summary shown under the album title"
-              value={albumForm.description}
-              onChange={(e) => { const { value } = e.target; setAlbumForm((f) => ({ ...f, description: value })); }}
+              {...form.register('description')}
             />
           </div>
           <div className="cluster-section">
             <label className="icon-label">
               <input
                 type="checkbox"
-                checked={albumForm.is_public}
-                onChange={(e) => { const { checked } = e.target; setAlbumForm((f) => ({ ...f, is_public: checked })); }}
+                {...form.register('is_public')}
               />
               Show on Public Gallery
             </label>
             <label className="icon-label">
               <input
                 type="checkbox"
-                checked={albumForm.allow_likes}
-                onChange={(e) => { const { checked } = e.target; setAlbumForm((f) => ({ ...f, allow_likes: checked })); }}
+                {...form.register('allow_likes')}
               />
               Allow Thumbs-Up Favorites
             </label>
           </div>
           <div className="actions">
-            <BusyButton type="submit" className="btn primary" busy={busy}>
-              {editingAlbumId ? 'Save Album' : '+ Create Album'}
+            <BusyButton type="submit" className="btn primary" busy={form.busy}>
+              {album ? 'Save Album' : '+ Create Album'}
             </BusyButton>
-            {editingAlbumId && (
+            {album && (
               <button
                 type="button"
                 className="btn"
-                onClick={closeAlbum}
+                onClick={onClose}
               >
                 Cancel
               </button>
             )}
           </div>
-        </form>
+        </Form>
       </div>
     </CreatePanel>
   );

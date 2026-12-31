@@ -20,8 +20,8 @@ import type { CommentQueue } from './types.js';
 import { api } from '../../../core/api.js';
 import { listOf, useLoaded } from '../../../core/loaded.js';
 import { usePagination } from '../../../core/Pagination.jsx';
-import { useApi, useRows } from '../../../core/useApi.js';
-import type { BlogCommentQueueOut, BlogPostOut, PublicBlogCategoryOut } from '../../../core/apiTypes/index.js';
+import { useRows } from '../../../core/useApi.js';
+import type { BlogCommentQueueOut, BlogPostOut } from '../../../core/apiTypes/index.js';
 
 const NO_COMMENTS: CommentQueue = { items: [], counts: { pending: 0, approved: 0, rejected: 0 } };
 const PAGE = 500;
@@ -37,29 +37,26 @@ async function loadComments(address: string): Promise<CommentQueue> {
   }
 }
 
-/** Categories, posts and comments with their filters. */
-export function useBlogData() {
-  const [catFilter, setCatFilter] = useState('');
-  const [statusFilter, setStatusFilter] = useState('');
-  const [q, setQ] = useState('');
-  const [commentFilter, setCommentFilter] = useState('pending');
+export type BlogPosts = ReturnType<typeof useBlogPosts>;
 
+/** The posts that fit the filters. */
+export function useBlogPosts() {
+  const [filter, setFilter] = useState({ category: '', status: '', q: '' });
   const params = new URLSearchParams();
-  if (catFilter) params.set('category_id', catFilter);
-  if (statusFilter) params.set('status', statusFilter);
-  if (q.trim()) params.set('q', q.trim());
-  const query = params.size ? `?${params}` : '';
-
-  const categories = useApi<PublicBlogCategoryOut[]>('/api/blog/categories');
-  const posts = useRows<BlogPostOut>(`/api/blog/posts${query}`);
-  const comments = useLoaded<CommentQueue>('rows', `/api/blog/comments?status=${encodeURIComponent(commentFilter || 'all')}`, loadComments, { keep: true });
-  const postsPg = usePagination(listOf(posts.data), 25);
-
+  if (filter.category) params.set('category_id', filter.category);
+  if (filter.status) params.set('status', filter.status);
+  if (filter.q.trim()) params.set('q', filter.q.trim());
+  const { data, error, reload } = useRows<BlogPostOut>(`/api/blog/posts${params.size ? `?${params}` : ''}`);
+  const posts = listOf(data);
   return {
-    categories: listOf(categories.data), categoriesError: categories.error, retryCategories: categories.reload,
-    posts: listOf(posts.data), postsError: posts.error, retryPosts: posts.reload, postsPg,
-    commentData: comments.data ?? NO_COMMENTS, commentsError: comments.error, retryComments: comments.reload,
-    postsLoaded: posts.data !== undefined, categoriesLoaded: categories.data !== undefined,
-    catFilter, setCatFilter, statusFilter, setStatusFilter, q, setQ, commentFilter, setCommentFilter,
+    posts, loaded: data !== undefined, error, reload, pages: usePagination(posts, 25),
+    filter, change: (next: Partial<typeof filter>) => setFilter((now) => ({ ...now, ...next })),
   };
+}
+
+/** The comments with the chosen status. */
+export function useBlogComments() {
+  const [status, setStatus] = useState('pending');
+  const { data = NO_COMMENTS, error, reload } = useLoaded<CommentQueue>('rows', `/api/blog/comments?status=${encodeURIComponent(status || 'all')}`, loadComments, { keep: true });
+  return { queue: data, error, reload, status, setStatus };
 }

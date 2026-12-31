@@ -15,38 +15,16 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { api } from '../../../core/api.js';
-import { refresh } from '../../../core/loaded.js';
-import { useSubmit } from '../../../core/useSubmit.js';
-import BusyButton from '../../../core/BusyButton.jsx';
-import FormError from '../../../core/FormError.jsx';
+import { useState } from 'react';
+import NewCategoryForm from './NewCategoryForm.jsx';
 import PermitCategoryCard from './PermitCategoryCard.jsx';
-import type { CatalogAdmin } from './useCatalogAdmin.js';
+import { useToast } from '../../../core/toast.jsx';
+import type { ExpandSignal } from './usePermitCategory.js';
+import type { PermitType, PermitUse } from '../detailTypes.js';
 
-export default function PermitCategoriesCard({ vm }: { vm: CatalogAdmin }) {
-  const { setExpandSignal, newTypeName, setTypeError, types, newTypeKind, newTypeExpRule, setNewTypeName, typeError, setNewTypeKind, setNewTypeExpRule, uses, showToast, expandSignal } = vm;
-  const [adding, addCategory] = useSubmit(async () => {
-    setTypeError(null);
-    if (!newTypeName.trim()) {
-      setTypeError({ message: 'Type a name for the new category.', detail: [{ loc: ['name'], msg: 'Type a name for the new category.' }] });
-      return;
-    }
-    try {
-      await api('/api/permits/admin/types', {
-        method: 'POST',
-        body: JSON.stringify({
-          name: newTypeName.trim(),
-          sort_order: types.length + 1,
-          kind: newTypeKind,
-          expiration_rule: newTypeExpRule,
-        }),
-      });
-      setNewTypeName('');
-      await refresh('/api/permits');
-    } catch (err) {
-      setTypeError(err);
-    }
-  });
+export default function PermitCategoriesCard({ types, uses }: { types: PermitType[]; uses: PermitUse[] }) {
+  const [expandSignal, setExpandSignal] = useState<ExpandSignal | null>(null);
+  const showToast = useToast();
   return (
     <div className="card">
       <div className="between card-heading">
@@ -65,39 +43,7 @@ export default function PermitCategoriesCard({ vm }: { vm: CatalogAdmin }) {
         Inside each category, add specific <strong>Permit Items</strong> (e.g., Deck, New Home) with their fee and required attachments (COI, Plans, Survey).
       </p>
 
-      <form
-        className="row ruled gap-below"
-        onSubmit={addCategory}
-      >
-        <FormError error={typeError} />
-        <div className="field field-wide">
-          <label htmlFor="permitcatalogadminpage-new-permit-category">New Permit Category</label>
-          <input id="permitcatalogadminpage-new-permit-category" placeholder="e.g. Small Craft Permits, Golf Cart Permits" name="name" value={newTypeName} onChange={(e) => setNewTypeName(e.target.value)} />
-        </div>
-        <div className="field field-grow">
-          <label htmlFor="permitcatalogadminpage-form-style-2">Form Style</label>
-          <select id="permitcatalogadminpage-form-style-2"
-            name="kind" value={newTypeKind}
-            onChange={(e) => {
-              const k = e.target.value;
-              setNewTypeKind(k);
-              if (k === 'annual_license' && newTypeExpRule === 'none') setNewTypeExpRule('calendar_year');
-            }}
-          >
-            <option value="construction">Zoning / Construction</option>
-            <option value="annual_license">Annual License / Permit</option>
-          </select>
-        </div>
-        <div className="field field-grow">
-          <label htmlFor="permitcatalogadminpage-auto-expiration-on-issue">Auto-Expiration on Issue</label>
-          <select id="permitcatalogadminpage-auto-expiration-on-issue" name="expiration_rule" value={newTypeExpRule} onChange={(e) => setNewTypeExpRule(e.target.value)}>
-            <option value="none">None</option>
-            <option value="calendar_year">End of Year (Dec 31)</option>
-            <option value="one_year">1 Year (365 days)</option>
-          </select>
-        </div>
-        <BusyButton type="submit" className="btn sm primary" busy={adding}>{adding ? 'Adding…' : '+ Add Category'}</BusyButton>
-      </form>
+      <NewCategoryForm sortOrder={types.length + 1} />
 
       {types.map((t) => (
         <PermitCategoryCard

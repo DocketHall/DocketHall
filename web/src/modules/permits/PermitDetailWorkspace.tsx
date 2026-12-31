@@ -16,7 +16,7 @@
  */
 
 
-import React, { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import LoadError from '../../core/LoadError.jsx';
 import { useFeature } from '../../core/features.js';
 import { refresh } from '../../core/loaded.js';
@@ -29,6 +29,7 @@ import { outstandingReviewTags } from './tabs/PermitWorkflowTab.jsx';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import { usePageTitle } from '../../core/pageTitle.js';
 import { useKeepFocus } from '../../core/useKeepFocus.js';
+import ApplicantStatus from './workspace/ApplicantStatus.jsx';
 import AsBuiltCard from './workspace/AsBuiltCard.jsx';
 import CloseoutNotice from './workspace/CloseoutNotice.jsx';
 import FeeStrip from './workspace/FeeStrip.jsx';
@@ -39,11 +40,9 @@ import PermitTabList from './workspace/PermitTabList.jsx';
 import PermitTabPanel from './workspace/PermitTabPanel.jsx';
 import SendForReviewForm from './workspace/SendForReviewForm.jsx';
 import WorkspaceHeader from './workspace/WorkspaceHeader.jsx';
-import { usePermitActions } from './workspace/usePermitActions.js';
-import { usePermitData } from './workspace/usePermitData.js';
-import { usePermitForms } from './workspace/usePermitForms.js';
+import { usePermitCheckout } from './workspace/usePermitCheckout.js';
+import { usePermitLookups } from './workspace/usePermitLookups.js';
 import { usePaymentAsked } from './workspace/usePaymentAsked.js';
-import { useWorkspaceDrafts } from './workspace/useWorkspaceDrafts.js';
 import { useTab } from '../../core/address.js';
 import type { Me, PermitDetail } from './detailTypes.js';
 
@@ -66,10 +65,10 @@ export default function PermitDetailWorkspace({ permit, me, isManager = false, i
     keepPermit(updated);
     void refresh(`/api/permits/${permitId}/next`, `/api/ai/permits/${permitId}/reviews`);
   }, [keepPermit, permitId]);
-  // Each tab has its own address under the permit's. `forms` and `drafts` are kept between tabs.
+  // Each tab has its own address under the permit's. What is typed in the forms is kept between tabs.
   const section = `${isManager ? 'permits-review' : 'my-permits'}/${permit.id}`;
   const within = `/app/${section}`;
-  const drafts = useWorkspaceDrafts(within);
+  const [sendReviewOpen, setSendReviewOpen] = useState(false);
   const [picked, setTab] = useTab(section, PERMIT_TABS);
   const planningShown = isManager || hasPlanning(permit);
   const shown: Record<string, boolean> = { inspections: inspectionsEnabled, planning: planningShown };
@@ -78,16 +77,14 @@ export default function PermitDetailWorkspace({ permit, me, isManager = false, i
   const keepRef = useKeepFocus();
   const { paymentAsked, askPayment } = usePaymentAsked(tab, setTab);
   usePageTitle(`${permit.permit_number}: ${tab.charAt(0).toUpperCase()}${tab.slice(1)}`);
-  const forms = usePermitForms(permit, within);
   const contractorsOn = useFeature('permits', 'contractors');
   const showToast = useToast();
-  const data = usePermitData({ permit, isManager, contractorsOn });
-  const actions = usePermitActions({ permit, onUpdated, setAiState: data.setAiState, setAiError: data.setAiError, showToast });
-  const { busy, setBusy } = actions;
-  const { sendReviewOpen, setSendReviewOpen } = drafts;
+  const {
+    staffUsers, registeredContractors, customFieldDefs, linkCandidates,
+    paymentsEnabled, externalPayUrl, payInstructions, lookupFailures, retryLookups,
+  } = usePermitLookups(permit, isManager, contractorsOn);
+  const { busy, startPermitCheckout } = usePermitCheckout(permit.id, showToast);
 
-  // A draft's fee is payable once the application is submitted.
-  const amountDue = amountDueOn(permit);
   const outstandingTags = outstandingReviewTags(permit);
   const readyForCloseout = (
     isManager
@@ -97,7 +94,7 @@ export default function PermitDetailWorkspace({ permit, me, isManager = false, i
 
   return (
     <div ref={keepRef}>
-      <div data-unsaved-within={within}>
+      <div>
       <WorkspaceHeader
         permit={permit}
         me={me}
@@ -113,46 +110,36 @@ export default function PermitDetailWorkspace({ permit, me, isManager = false, i
         showToast={showToast}
       />
 
-      {data.lookupFailures.length > 0 && (
-        <LoadError message={`Could not load ${data.lookupFailures.join(', ')}. Some choices may be missing.`} onRetry={data.retryLookups} />
+      {lookupFailures.length > 0 && (
+        <LoadError message={`Could not load ${lookupFailures.join(', ')}. Some choices may be missing.`} onRetry={retryLookups} />
       )}
 
       <FeeStrip
         permit={permit}
-        paymentsEnabled={data.paymentsEnabled}
-        externalPayUrl={data.externalPayUrl}
+        paymentsEnabled={paymentsEnabled}
+        externalPayUrl={externalPayUrl}
         busy={busy}
-        startPermitCheckout={actions.startPermitCheckout}
+        startPermitCheckout={startPermitCheckout}
         setTab={setTab}
       />
 
-      {isManager && <PermitNextStep key={permit.id} permit={permit} username={me?.username} inspectionsEnabled={inspectionsEnabled} onUpdated={onUpdated} onOpenFees={askPayment} onOpenTab={setTab} />}
+      {isManager && <PermitNextStep key={permit.id} within={within} permit={permit} username={me?.username} inspectionsEnabled={inspectionsEnabled} onUpdated={onUpdated} onOpenFees={askPayment} onOpenTab={setTab} />}
       {!isManager && permit.status === 'needs_info' && (
         <ApplicantChangesPanel permit={permit} onUpdated={onUpdated} onOpenDocuments={() => setTab('documents')} />
       )}
 
-      {isManager && sendReviewOpen && (
-        <SendForReviewForm {...drafts} permit={permit} staffUsers={data.staffUsers} onUpdated={onUpdated} showToast={showToast} />
+      {isManager && (
+        <SendForReviewForm permit={permit} within={within} staffUsers={staffUsers} open={sendReviewOpen} onClose={() => setSendReviewOpen(false)} onUpdated={onUpdated} />
       )}
 
       </div>
 
       <PermitAlerts isManager={isManager} permit={permit} tab={tab} setTab={setTab} />
 
-      {readyForCloseout && <CloseoutNotice inspectionsEnabled={inspectionsEnabled} permit={permit} busy={busy} setBusy={setBusy} onUpdated={onUpdated} showToast={showToast} />}
+      {readyForCloseout && <CloseoutNotice inspectionsEnabled={inspectionsEnabled} permit={permit} onUpdated={onUpdated} />}
 
       {permit.as_built_status && permit.as_built_status !== 'not_required' && (
-        <AsBuiltCard
-          permit={permit}
-          me={me}
-          isManager={isManager}
-          busy={busy}
-          setBusy={setBusy}
-          onUpdated={onUpdated}
-          showToast={showToast}
-          asBuiltNote={drafts.asBuiltNote}
-          setAsBuiltNote={drafts.setAsBuiltNote}
-        />
+        <AsBuiltCard permit={permit} within={within} me={me} isManager={isManager} onUpdated={onUpdated} />
       )}
 
       <PermitTabList planningShown={planningShown} permit={permit} tab={tab} setTab={setTab} isManager={isManager} inspectionsEnabled={inspectionsEnabled} />
@@ -165,21 +152,34 @@ export default function PermitDetailWorkspace({ permit, me, isManager = false, i
         me={me}
         isManager={isManager}
         inspectionsEnabled={inspectionsEnabled}
-        staffUsers={data.staffUsers}
+        staffUsers={staffUsers}
         paymentAsked={paymentAsked}
         onUpdated={onUpdated}
       >
         <OverviewTab
-          {...forms}
-          {...drafts}
-          {...data}
-          {...actions}
           permit={permit}
+          within={within}
           isManager={isManager}
-          amountDue={amountDue}
+          inspectionsEnabled={inspectionsEnabled}
+          contractorsOn={contractorsOn}
+          staffUsers={staffUsers}
+          registeredContractors={registeredContractors}
+          customFieldDefs={customFieldDefs}
+          linkCandidates={linkCandidates}
           outstandingTags={outstandingTags}
+          onAddReviewer={() => setSendReviewOpen(true)}
           onUpdated={onUpdated}
-          showToast={showToast}
+          applicantStatus={(
+            <ApplicantStatus
+              permit={permit}
+              paymentsEnabled={paymentsEnabled}
+              externalPayUrl={externalPayUrl}
+              payInstructions={payInstructions}
+              amountDue={amountDueOn(permit)}
+              busy={busy}
+              startPermitCheckout={startPermitCheckout}
+            />
+          )}
         />
       </PermitTabPanel>
       </div>

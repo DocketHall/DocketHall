@@ -16,35 +16,32 @@
  */
 
 import React from 'react';
-import FormError from '../../../core/FormError.jsx';
 import { formatDateOnly, formatTime } from '../../../core/api.js';
 import { weekday } from '../../../core/cityTime.js';
 import MoreDetails from '../MoreDetails.jsx';
 import MeetingDetailsForm from './MeetingDetailsForm.jsx';
 import type { ComponentProps } from 'react';
-import type { Agenda, FormMessage } from '../types.js';
+import type { Agenda } from '../types.js';
 
 interface MeetingDetailsCardProps extends ComponentProps<typeof MeetingDetailsForm> {
   agenda: Agenda;
-  saveMsg: FormMessage;
+  message: string;
 }
 
 /** Board, date and time on one line, which opens to change them. */
-export default function MeetingDetailsCard({ agenda, saveMsg, ...form }: MeetingDetailsCardProps) {
+export default function MeetingDetailsCard({ agenda, message, form, ...rest }: MeetingDetailsCardProps) {
   const day = agenda.meeting_date;
   const when = day ? `${weekday(day)}, ${formatDateOnly(day)}` : 'No date yet';
-  const msg = saveMsg.recording ? null : saveMsg;
   return (
     <div className="gap-below">
       <MoreDetails
         className=""
-        open={!day || Boolean(msg?.isError)}
+        open={!day || Boolean(form.error)}
         label={<>{[agenda.body, when, formatTime(agenda.meeting_time)].filter(Boolean).join(' · ')} <span className="small-text">(change)</span></>}
       >
-        <MeetingDetailsForm {...form} />
+        <MeetingDetailsForm form={form} {...rest} />
       </MoreDetails>
-      {msg?.text && !msg.isError && <span className="ok-msg flush">{msg.text}</span>}
-      <FormError error={msg?.isError ? (msg.error || msg.text) : null} fields={{ body: 'detail-body-select', meeting_date: 'detail-date-input', meeting_time: 'detail-time-input' }} />
+      {message && <span className="ok-msg flush">{message}</span>}
     </div>
   );
 }

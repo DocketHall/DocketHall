@@ -17,9 +17,9 @@
 
 import { formatDateOnly, formatMoney } from '../../../core/api.js';
 import type { LedgerConfig } from './constants.js';
-import type { LedgerRowData } from './usePermitReports.js';
+import type { LedgerRowOut } from '../../../core/apiTypes/index.js';
 
-export default function LedgerRow({ r, cfg }: { r: LedgerRowData; cfg: LedgerConfig }) {
+export default function LedgerRow({ r, cfg }: { r: LedgerRowOut; cfg: LedgerConfig }) {
   return (
     <tr key={r.permit_number}>
       <td><code>{r.permit_number}</code></td>

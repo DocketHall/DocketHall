@@ -23,7 +23,7 @@ import { rowsFor } from '../../core/filterChoices.js';
 import type { FilterChoice } from '../../core/filterChoices.js';
 import { CITY_ACTION_STATUSES, DECIDED_STATUSES, FINISHED_STATUSES } from './statuses.js';
 import type { UserPayload } from '../../core/types.js';
-import type { PermitRecord, ReviewTag } from './types.js';
+import type { PermitSummary, ReviewTag } from './types.js';
 import { inWords } from '../../core/words.js';
 import { hasEveryWord } from '../../core/searchWords.js';
 
@@ -33,16 +33,16 @@ const STATUSES = [
 
 type Viewer = Pick<UserPayload, 'username'> | null | undefined;
 
-function isExpiring(p: PermitRecord) {
+function isExpiring(p: PermitSummary) {
   return Boolean(permitExpiryInfo(p.expires_at)?.tone);
 }
 
 /** The reviews still wanted: a finished permit wants none, whatever its steps say. */
-function openReviews(p: PermitRecord) {
+function openReviews(p: PermitSummary) {
   return FINISHED_STATUSES.includes(p.status) ? [] : outstandingReviewTags(p);
 }
 
-function isWaitingOn(p: PermitRecord, me?: Viewer) {
+function isWaitingOn(p: PermitSummary, me?: Viewer) {
   const uname = me?.username || '';
   const tags = openReviews(p);
   const matchesStep = uname && tags.some((t: ReviewTag) => t.assignedTo === uname);
@@ -51,26 +51,26 @@ function isWaitingOn(p: PermitRecord, me?: Viewer) {
 }
 
 /** The queue's filters: what is asked of a permit beyond its status, then the statuses. The server's are tested against the same tests/fixtures/permit_queue_filters.json. */
-export const queueChoices = (me?: Viewer): FilterChoice<PermitRecord>[] => [
+export const queueChoices = (me?: Viewer): FilterChoice<PermitSummary>[] => [
   { id: 'needs_action', label: 'Needs City Action', test: (p) => CITY_ACTION_STATUSES.includes(p.status) },
   { id: 'all', label: 'All' },
-  ...(me?.username ? [{ id: 'waiting_on_me', label: 'Waiting on Me', test: (p: PermitRecord) => isWaitingOn(p, me) }] : []),
+  ...(me?.username ? [{ id: 'waiting_on_me', label: 'Waiting on Me', test: (p: PermitSummary) => isWaitingOn(p, me) }] : []),
   { id: 'outstanding_review', label: 'Has Outstanding Review', test: (p) => openReviews(p).length > 0 },
   { id: 'statutory_clock', label: 'Has a Decision Deadline', test: (p) => Boolean(openDeadline(p)) },
   { id: 'expiring', label: 'Expiring Soon / Expired', test: isExpiring },
   { id: 'annual_license', label: 'Annual Licenses Only', test: (p) => p.permit_kind === 'annual_license' },
-  ...STATUSES.map((id) => ({ id, label: inWords('permit_status', id), test: (p: PermitRecord) => p.status === id })),
+  ...STATUSES.map((id) => ({ id, label: inWords('permit_status', id), test: (p: PermitSummary) => p.status === id })),
 ];
 
 /** The permits that the search box leaves. */
-export function searchPermits(permits: PermitRecord[], search: string) {
+export function searchPermits(permits: PermitSummary[], search: string) {
   return permits.filter((p) => (
     hasEveryWord(search, p.permit_number, p.permit_type_name, p.permit_use_name, p.applicant_name, p.property_address, p.parcel_id)
   ));
 }
 
 /** The permits the queue shows, in the order it shows them. */
-export function filterPermits(permits: PermitRecord[], statusFilter: string, search: string, me?: Viewer) {
+export function filterPermits(permits: PermitSummary[], statusFilter: string, search: string, me?: Viewer) {
   const rows = rowsFor(searchPermits(permits, search), queueChoices(me), statusFilter);
   // YYYY-MM-DD sorts as text.
   if (statusFilter === 'statutory_clock') return [...rows].sort((a, b) => openDeadline(a)!.date.localeCompare(openDeadline(b)!.date));
@@ -82,7 +82,7 @@ export function filterPermits(permits: PermitRecord[], statusFilter: string, sea
  * The fees of the permits shown, written as dollars. The parts add up to the total: an overpayment is taken off,
  * and is left out, like the other rarer parts, when there is none.
  */
-export function permitFeeTotals(filtered: Pick<PermitRecord, 'fee_summary'>[]) {
+export function permitFeeTotals(filtered: Pick<PermitSummary, 'fee_summary'>[]) {
   let [total, paid, waived, unpaid, notCollected, overpaid] = [0, 0, 0, 0, 0, 0];
   for (const { fee_summary: s } of filtered) {
     total += Number(s?.fees_assessed_cents) || 0;

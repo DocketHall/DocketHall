@@ -147,6 +147,37 @@ describe('inside or outside the city', () => {
   });
 });
 
+describe('what was typed', () => {
+  const account = { id: 1, account_number: 'U-1', customer_name: 'Ann', service_address: '1 Oak St', status: 'active', last_read_value: 1200 };
+  const refused = () => { throw new Error('Try later'); };
+  const routes = { 'GET /api/utilities/accounts': [account], 'POST /api/utilities/accounts': refused, 'POST /api/utilities/accounts/1/transfer': refused };
+
+  beforeEach(() => {
+    mockApi.mockReset();
+    serveApi(mockApi, routes, { fallback: [], anyQuery: true });
+  });
+
+  it('about a new account stays when it is refused', async () => {
+    render(<UtilityAccountsTab />);
+    fireEvent.click(screen.getByRole('button', { name: '+ New Utility Account' }));
+    const box = screen.getByLabelText(/^Account/);
+    fireEvent.change(box, { target: { value: 'U-9' } });
+    fireEvent.submit(box.closest('form'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Try later');
+    expect(box).toHaveValue('U-9');
+  });
+
+  it('about a transfer stays when it is refused', async () => {
+    render(<UtilityAccountsTab />);
+    fireEvent.click(await screen.findByRole('button', { name: /transfer/i }));
+    expect(screen.getByLabelText('Final Meter Read')).toHaveValue(1200);
+    fireEvent.change(screen.getByLabelText(/New Resident Name/), { target: { value: 'Carol' } });
+    fireEvent.submit(screen.getByRole('button', { name: 'Complete Account Transfer' }).closest('form'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Try later');
+    expect(screen.getByLabelText(/New Resident Name/)).toHaveValue('Carol');
+  });
+});
+
 it('lists as many accounts as each choice says', async () => {
   const account = (id, status, outside_city = false) => ({ id, account_number: `U-${id}`, customer_name: `Customer ${id}`, status, outside_city });
   serveApi(mockApi, { '/api/utilities/accounts': [account(1, 'active'), account(2, 'active', true), account(3, 'pending'), account(4, 'closed', true), account(5, 'pending')] });

@@ -18,26 +18,19 @@
 import React, { useRef, useState } from 'react';
 import { announce } from '../../core/announce.js';
 import BusyButton from '../../core/BusyButton.jsx';
-import Field from '../../core/Field.jsx';
-import FormError from '../../core/FormError.jsx';
 import RowTextBox from '../../core/RowTextBox.jsx';
+import { NewGroupForm, NewMapForm } from './SpotMapForms.jsx';
 import SpotDiagram from './SpotDiagram.jsx';
 import { api } from '../../core/api.js';
 import { refresh } from '../../core/loaded.js';
 import { useToast } from '../../core/toast.jsx';
-import type { FormEvent, MouseEvent } from 'react';
+import type { MouseEvent } from 'react';
 import type { StaffSpot, StaffSpotGroup, StaffSpotMap } from './types.js';
 import type { DeletedOut, SpotMapOut } from '../../core/apiTypes/index.js';
 
 const BASE = '/api/calendar/spots';
 const SCENE_CHOICES: [string, string][] = [['', 'Nothing'], ['lake', 'Lake and beach'], ['road', 'Road']];
 const STYLE_CHOICES: [string, string][] = [['', 'Plain boxes'], ['rack', 'Storage racks']];
-type NumberKey = 'rows' | 'cols' | 'first_number' | 'pos_row' | 'pos_col';
-/** A new group as the form holds it: numbers are text once typed. */
-type GroupForm = Record<NumberKey, number | string> & { label: string; prefix: string };
-
-const EMPTY_GROUP: GroupForm = { label: '', rows: 4, cols: 2, first_number: 1, prefix: '', pos_row: 1, pos_col: 1 };
-
 export default function SpotMapsPanel({ maps, permitTypes, canChoosePermit = false }: {
   maps: StaffSpotMap[];
   permitTypes: { id: number; name: string }[];
@@ -45,16 +38,12 @@ export default function SpotMapsPanel({ maps, permitTypes, canChoosePermit = fal
 }) {
   const showToast = useToast();
   const [mapId, setMapId] = useState('');
-  const [name, setName] = useState('');
-  const [group, setGroup] = useState(EMPTY_GROUP);
-  const [mapError, setMapError] = useState<unknown>(null);
-  const [groupError, setGroupError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const current = maps.find((m) => String(m.id) === String(mapId)) || maps[0] || null;
 
-  /** Resolves to the answer, or null. A refusal is a toast, unless `onError` shows it in a form. */
-  async function run<T>(action: () => Promise<T>, done = '', onError: (err: unknown) => void = (err) => showToast((err as Error).message, 'error')) {
+  /** Resolves to the answer, or null. A refusal is a toast. */
+  async function run<T>(action: () => Promise<T>, done = '') {
     setBusy(true);
     try {
       const result = await action();
@@ -62,30 +51,11 @@ export default function SpotMapsPanel({ maps, permitTypes, canChoosePermit = fal
       await refresh('/api/calendar/spots');
       return result;
     } catch (err) {
-      onError(err);
+      showToast((err as Error).message, 'error');
       return null;
     } finally {
       setBusy(false);
     }
-  }
-
-  async function createMap(e: FormEvent) {
-    e.preventDefault();
-    setMapError(null);
-    const made = await run(() => api<SpotMapOut>(`${BASE}/maps`, { method: 'POST', body: { name } }), 'Map added', setMapError);
-    if (made) {
-      setName('');
-      setMapId(String(made.id));
-    }
-  }
-
-  async function addGroup(e: FormEvent) {
-    e.preventDefault();
-    setGroupError(null);
-    const body = { ...group };
-    for (const key of ['rows', 'cols', 'first_number', 'pos_row', 'pos_col'] as const) body[key] = Number(body[key]);
-    const made = await run(() => api<SpotMapOut>(`${BASE}/maps/${current.id}/groups`, { method: 'POST', body }), 'Spots added', setGroupError);
-    if (made) setGroup({ ...group, label: '', first_number: Number(body.first_number) + Number(body.rows) * Number(body.cols) });
   }
 
   const removeMap = (id: number) => run(() => api<DeletedOut>(`${BASE}/maps/${id}`, { method: 'DELETE' }), 'Deleted');
@@ -114,23 +84,11 @@ export default function SpotMapsPanel({ maps, permitTypes, canChoosePermit = fal
     }
   }
 
-  const number = (key: NumberKey, label: string, min: number, max: number) => (
-    <Field label={label} required>
-      <input name={key} type="number" min={min} max={max} value={group[key]} onChange={(e) => setGroup({ ...group, [key]: e.target.value })} />
-    </Field>
-  );
-
   return (
     <>
       <div className="card">
         <h2>Maps</h2>
-        <form className="form-stack" onSubmit={createMap}>
-          <Field label="New map name" required>
-            <input name="name" maxLength={200} value={name} onChange={(e) => setName(e.target.value)} />
-          </Field>
-          <FormError error={mapError} />
-          <div className="form-actions"><BusyButton type="submit" className="btn primary" busy={busy}>Add map</BusyButton></div>
-        </form>
+        <NewMapForm onAdded={(id) => setMapId(String(id))} />
         {current && (
           <div className="row gap-above">
             <div className="field">
@@ -188,23 +146,7 @@ export default function SpotMapsPanel({ maps, permitTypes, canChoosePermit = fal
         <>
           <div className="card">
             <h2>Add a group of spots</h2>
-            <form className="form-stack" onSubmit={addGroup}>
-              <Field label="Name (rack, section, area)">
-                <input name="label" maxLength={128} value={group.label} onChange={(e) => setGroup({ ...group, label: e.target.value })} />
-              </Field>
-              <div className="field-row short">
-                {number('rows', 'Rows', 1, 100)}
-                {number('cols', 'Spots per row', 1, 100)}
-                {number('first_number', 'First number', 0, 1000000)}
-                <Field label="Number prefix">
-                  <input name="prefix" maxLength={12} value={group.prefix} onChange={(e) => setGroup({ ...group, prefix: e.target.value })} />
-                </Field>
-                {number('pos_row', 'Diagram row', 1, 50)}
-                {number('pos_col', 'Diagram column', 1, 12)}
-              </div>
-              <FormError error={groupError} />
-              <div className="form-actions"><BusyButton type="submit" className="btn primary" busy={busy}>Add spots</BusyButton></div>
-            </form>
+            <NewGroupForm mapId={current.id} />
           </div>
           <div className="card">
             <h2>{current.name}</h2>

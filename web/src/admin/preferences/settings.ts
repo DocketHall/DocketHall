@@ -29,7 +29,7 @@ export const COLOR_FIELDS: { key: ThemeKey; label: string }[] = [
   { key: 'theme_footer_bg', label: 'Footer Background (blank matches the primary accent)' },
 ];
 
-const THEME_KEYS = COLOR_FIELDS.map((f) => f.key);
+export const THEME_KEYS = COLOR_FIELDS.map((f) => f.key);
 const TEXT_KEYS: TextKey[] = [
   'city_title', 'city_timezone', 'alert_title', 'alert_message', 'alert_link_url', 'alert_link_label', 'footer_text', 'footer_important_numbers',
   'office_address', 'office_phone', 'records_law_name',

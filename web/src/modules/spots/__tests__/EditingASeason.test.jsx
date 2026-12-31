@@ -78,6 +78,34 @@ describe('editing a season', () => {
     expect(screen.getByLabelText(/^Sales open/)).toHaveAttribute('aria-invalid', 'true');
   });
 
+  it('sends a new season whole, and marks a price that is no amount', async () => {
+    serveApi(mockApi, { 'POST /api/calendar/spots/periods': season });
+    show();
+    const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    type(/^Name/, 'Winter show');
+    type(/^Sales open/, '2031-11-01T08:00');
+    type(/^Starts/, '2031-12-01T08:00');
+    type(/^Ends/, '2031-12-02T17:00');
+    type(/^Price per spot/, 'lots');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Marina' }));
+    press('Add a question');
+    fireEvent.change(screen.getByLabelText(/^Question 1/, { selector: 'input' }), { target: { value: 'Stall size' } });
+    fireEvent.change(screen.getByLabelText('Answer type'), { target: { value: 'select' } });
+    type(/^Choices/, 'Small, Large');
+    press('Save');
+    await waitFor(() => expect(screen.getByLabelText(/^Price per spot/)).toHaveAttribute('aria-invalid', 'true'));
+    expect(mockApi).not.toHaveBeenCalled();
+    type(/^Price per spot/, '12.50');
+    press('Save');
+    await waitFor(() => expect(screen.getByLabelText(/^Name/)).toHaveValue(''));
+    expect(apiCalls(mockApi, 'POST', '/api/calendar/spots/periods')[0][1].body).toEqual({
+      name: 'Winter show', sales_open_at: '2031-11-01T08:00', sales_close_at: '', starts_at: '2031-12-01T08:00', ends_at: '2031-12-02T17:00',
+      price_cents: 1250, hold_minutes: 10, map_ids: [1], waiver_text: '', address_required: false, attachment_required: false, attachment_label: '',
+      is_active: true, pay_later_days: 0, pay_later_instructions: '', link_name: '', residents_only: false, household_limit: 0,
+      fields: [{ key: 'stall_size', label: 'Stall size', type: 'select', required: false, options: ['Small', 'Large'] }],
+    });
+  });
+
   it('says that a map is needed instead of refusing to save without a word', async () => {
     show();
     fireEvent.click(rowAction('Edit Summer docks'));

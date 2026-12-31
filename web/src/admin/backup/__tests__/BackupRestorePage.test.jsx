@@ -90,7 +90,7 @@ describe('policies and restore', () => {
     fireEvent.click(screen.getByRole('tab', { name: /Offsite/ }));
     fireEvent.click(screen.getByRole('checkbox', { name: 'Encrypt Offsite Backups' }));
     const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
-    type(/^Archive Password/, 'correct horse battery');
+    type(/^Archive Password \(at least/, 'correct horse battery');
     type('Confirm Archive Password (required)', 'correct horse batery');
     const save = () => fireEvent.submit(screen.getByLabelText(/^Confirm Archive Password/).closest('form'));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Save Offsite Policy' })).not.toHaveAttribute('aria-disabled'));
@@ -104,6 +104,40 @@ describe('policies and restore', () => {
     await waitFor(() => expect(calls('PUT', '/api/backup/policy')).toHaveLength(1));
     expect(sentBody('PUT', '/api/backup/policy')).toMatchObject({ encrypt_archives: true, archive_password: 'correct horse battery' });
     expect(sentBody('PUT', '/api/backup/policy')).not.toHaveProperty('archive_password_confirm');
+  });
+
+  it('saves the reminder, and keeps what was typed when that is refused', async () => {
+    const routes = { '/api/backup/status': { reminder_days: 7 }, 'PUT /api/backup/settings': new Error('Try later') };
+    serve(routes);
+    render(<BackupRestorePage />);
+    const days = await screen.findByLabelText(/^Backup Reminder Interval/);
+    await waitFor(() => expect(days).toHaveValue(7));
+    fireEvent.change(days, { target: { value: '30' } });
+    fireEvent.submit(days.closest('form'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Try later');
+    expect(days).toHaveValue(30);
+    expect(hasUnsavedChanges()).toBe(true);
+    routes['PUT /api/backup/settings'] = {};
+    routes['/api/backup/status'] = { reminder_days: 30 };
+    fireEvent.submit(days.closest('form'));
+    await waitFor(() => expect(mockToast).toHaveBeenCalledWith('Backup reminder set to every 30 days', 'ok'));
+    expect(sentBody('PUT', '/api/backup/settings')).toEqual({ reminder_days: 30 });
+    expect(hasUnsavedChanges()).toBe(false);
+  });
+
+  it('keeps retention settings that were refused, also while another tab is shown', async () => {
+    serve({ '/api/backup/policy': { policy, snapshots: [] }, 'PUT /api/backup/policy': new Error('Try later') });
+    render(<BackupRestorePage />);
+    fireEvent.click(screen.getByRole('tab', { name: /Retention/ }));
+    const years = screen.getByLabelText('Audit Log Entries (Years)');
+    await waitFor(() => expect(years).toHaveValue(3));
+    fireEvent.change(years, { target: { value: '10' } });
+    fireEvent.submit(years.closest('form'));
+    await waitFor(() => expect(sentBody('PUT', '/api/backup/policy')).toEqual({ retention_audit_years: 10 }));
+    expect(await screen.findByText('Try later')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: /Offsite/ }));
+    fireEvent.click(screen.getByRole('tab', { name: /Retention/ }));
+    expect(screen.getByLabelText('Audit Log Entries (Years)')).toHaveValue(10);
   });
 
   it('blocks saving a policy that could not be loaded', async () => {

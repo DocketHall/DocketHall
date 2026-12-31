@@ -17,45 +17,32 @@
 
 import React from 'react';
 import Field from '../../../core/Field.jsx';
-import type { ChangeEvent } from 'react';
+import type { AppForm } from '../../../core/form.js';
+import type { RegistrationDraft } from './useProgramRegistration.js';
 import ContactHint from '../../../core/ContactHint.jsx';
 import { EMAIL_LENGTH, PHONE_LENGTH } from '../../../core/contactLimits.js';
 
-/** The registration form as typed. */
-export interface RegistrationDraft {
-  participant_name: string;
-  participant_age: string;
-  guardian_name: string;
-  contact_email: string;
-  contact_phone: string;
-  emergency_contact: string;
-  notes: string;
-}
-
-export default function ProgramRegistrationFields({ regForm, setReg }: {
-  regForm: RegistrationDraft;
-  setReg: (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => void;
-}) {
+export default function ProgramRegistrationFields({ form }: { form: AppForm<RegistrationDraft> }) {
   return (
     <>
       <fieldset className="form-section">
         <legend>Who is taking part</legend>
         <div className="field-row">
           <Field label="Participant Name" required>
-            <input name="participant_name" autoComplete="name" maxLength={160} value={regForm.participant_name} onChange={setReg} />
+            <input autoComplete="name" maxLength={160} {...form.register('participant_name')} />
           </Field>
           <Field label="Participant Age (optional)">
-            <input name="participant_age" maxLength={40} value={regForm.participant_age} onChange={setReg} />
+            <input maxLength={40} {...form.register('participant_age')} />
           </Field>
         </div>
         <Field label="Parent / Guardian (if youth)">
-          <input name="guardian_name" maxLength={160} value={regForm.guardian_name} onChange={setReg} />
+          <input maxLength={160} {...form.register('guardian_name')} />
         </Field>
         <Field label="Emergency Contact (optional)" hint="A name and a phone number.">
-          <input name="emergency_contact" maxLength={200} value={regForm.emergency_contact} onChange={setReg} />
+          <input maxLength={200} {...form.register('emergency_contact')} />
         </Field>
         <Field label="Notes / Allergies (optional)">
-          <textarea name="notes" rows={2} maxLength={2000} value={regForm.notes} onChange={setReg} />
+          <textarea rows={2} maxLength={2000} {...form.register('notes')} />
         </Field>
       </fieldset>
       <fieldset className="form-section">
@@ -63,10 +50,10 @@ export default function ProgramRegistrationFields({ regForm, setReg }: {
         <ContactHint />
         <div className="field-row">
           <Field label="Contact Email">
-            <input name="contact_email" type="email" autoComplete="email" maxLength={EMAIL_LENGTH} value={regForm.contact_email} onChange={setReg} />
+            <input type="email" autoComplete="email" maxLength={EMAIL_LENGTH} {...form.register('contact_email')} />
           </Field>
           <Field label="Contact Phone">
-            <input name="contact_phone" type="tel" autoComplete="tel" maxLength={PHONE_LENGTH} value={regForm.contact_phone} onChange={setReg} />
+            <input type="tel" autoComplete="tel" maxLength={PHONE_LENGTH} {...form.register('contact_phone')} />
           </Field>
         </div>
       </fieldset>

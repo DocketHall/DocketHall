@@ -4,41 +4,28 @@
  */
 
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { stubFetch } from '../../test/fetch.js';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 import { ConfirmDialogHost } from '../ConfirmDialog.jsx';
-import { publicFetch } from '../publicFetch.js';
-import { discardUnsavedChanges, guardNavigation, hasUnsavedChanges, markSaved, useUnsavedChanges, watchUnsavedChanges } from '../unsavedChanges.js';
+import Form from '../Form.jsx';
+import { useAppForm } from '../form.js';
+import { discardUnsavedChanges, guardNavigation, hasUnsavedChanges, useUnsavedChanges, watchTabClosing } from '../unsavedChanges.js';
 
-let stop;
+const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 
-beforeEach(() => { stop = watchUnsavedChanges(); });
-
-afterEach(() => stop());
-
-function type(label, value) {
-  const el = screen.getByLabelText(label);
-  fireEvent.focusIn(el);
-  fireEvent.change(el, { target: { value } });
+function TitleForm({ name = 'Title', saved = 'Old', send = async () => {} }) {
+  const form = useAppForm({ values: { title: saved }, send });
+  return (
+    <Form of={form}>
+      <input aria-label={name} {...form.register('title')} />
+      <button type="submit">Save {name}</button>
+    </Form>
+  );
 }
 
-const page = (
-  <>
-    <ConfirmDialogHost />
-    <main>
-      <input aria-label="Search permits" />
-      <form onSubmit={(e) => e.preventDefault()}>
-        <input aria-label="Title" defaultValue="Old" />
-        <button type="submit">Save</button>
-      </form>
-    </main>
-  </>
-);
-
 describe('unsaved changes', () => {
-  it('ignores search boxes and text put back as it was', () => {
-    render(page);
+  it('are none for a box outside every form, and for text put back as it was', () => {
+    render(<><input aria-label="Search permits" /><TitleForm /></>);
     type('Search permits', 'fence');
     expect(hasUnsavedChanges()).toBe(false);
     type('Title', 'New');
@@ -47,8 +34,8 @@ describe('unsaved changes', () => {
     expect(hasUnsavedChanges()).toBe(false);
   });
 
-  it('asks before leaving, and only leaves when told to', async () => {
-    render(page);
+  it('are asked about before leaving, which happens only when told to', async () => {
+    render(<><ConfirmDialogHost /><TitleForm /></>);
     type('Title', 'New');
     const go = vi.fn();
     guardNavigation(go);
@@ -61,45 +48,26 @@ describe('unsaved changes', () => {
     expect(hasUnsavedChanges()).toBe(false);
   });
 
-  it('leaves the edits of other forms alone when one form is saved', () => {
-    render(<main>{['One', 'Two'].map((name) => (
-      <form key={name} onSubmit={(e) => e.preventDefault()}><input aria-label={name} /><button type="submit">Save {name}</button></form>
-    ))}</main>);
+  it('stay in the other forms when one is saved', async () => {
+    render(<><TitleForm name="One" /><TitleForm name="Two" /></>);
     type('One', 'a');
     type('Two', 'b');
     fireEvent.click(screen.getByRole('button', { name: 'Save One' }));
-    markSaved();
+    await act(async () => {});
     expect(hasUnsavedChanges()).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Save Two' }));
-    markSaved();
-    expect(hasUnsavedChanges()).toBe(false);
+    await waitFor(() => expect(hasUnsavedChanges()).toBe(false));
   });
 
-  it('ignores a search box that only its label names, and text the browser filled in', () => {
-    render(<main>
-      <label htmlFor="s">Search people</label><input id="s" />
-      <form><input aria-label="Key" type="password" /></form>
-    </main>);
-    type('Search people', 'lee');
-    fireEvent.input(screen.getByLabelText('Key'), { target: { value: 'saved password' } });
-    expect(hasUnsavedChanges()).toBe(false);
-  });
-
-  it('counts a value from the moment the field is entered, not from an earlier record', () => {
-    const { rerender } = render(<main><form><input aria-label="Title" value="First" onChange={() => {}} /></form></main>);
-    fireEvent.focusIn(screen.getByLabelText('Title'));
-    rerender(<main><form><input aria-label="Title" value="Second" onChange={() => {}} /></form></main>);
-    expect(hasUnsavedChanges()).toBe(false);
-  });
-
-  it('stops asking once the form is saved', () => {
-    render(page);
+  it('hold the tab open', () => {
+    const stop = watchTabClosing();
+    const close = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+    render(<TitleForm />);
+    expect(close()).toBe(false);
     type('Title', 'New');
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    markSaved();
-    const go = vi.fn();
-    guardNavigation(go);
-    expect(go).toHaveBeenCalledTimes(1);
+    expect(close()).toBe(true);
+    stop();
+    expect(close()).toBe(false);
   });
 });
 
@@ -137,15 +105,4 @@ describe('changes a screen declares', () => {
     rerender(<Screen dirty discard={discard} />);
     expect(hasUnsavedChanges()).toBe(true);
   });
-});
-
-it('asks nothing on the public site once the form was sent', async () => {
-  stubFetch({ '/api/docs/feedback': {} });
-  render(page);
-  type('Title', 'New');
-  expect(hasUnsavedChanges()).toBe(true);
-  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-  await publicFetch('/api/docs/feedback', { body: {} });
-  expect(hasUnsavedChanges()).toBe(false);
-  vi.unstubAllGlobals();
 });

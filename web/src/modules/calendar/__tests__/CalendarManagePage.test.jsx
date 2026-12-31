@@ -87,6 +87,43 @@ describe('events and lists', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save Event' }));
     await waitFor(() => expect(calls('PATCH')).toHaveLength(1));
     expect(JSON.parse(calls('PATCH')[0][1].body)).toEqual({ location: 'Library' });
+    expect(calls('PATCH')[0][1].opened).toEqual(events[0]);
+  });
+
+  it('adds an event, and keeps the typing when it is refused', async () => {
+    const answer = mockApi.getMockImplementation();
+    let refuse = true;
+    mockApi.mockImplementation(async (path, opts) => {
+      if (opts?.method && refuse) throw new Error('Try later');
+      return answer(path, opts);
+    });
+    show('events');
+    fireEvent.change(await screen.findByLabelText(/^Event Title/), { target: { value: ' Fair ' } });
+    fireEvent.change(screen.getByLabelText(/^Date/), { target: { value: '2099-06-01' } });
+    fireEvent.click(screen.getByLabelText('Public Event'));
+    fireEvent.click(screen.getByRole('button', { name: 'Add Calendar Event' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Try later');
+    expect(screen.getByLabelText(/^Event Title/)).toHaveValue(' Fair ');
+    refuse = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Add Calendar Event' }));
+    await waitFor(() => expect(screen.getByLabelText(/^Event Title/)).toHaveValue(''));
+    expect(JSON.parse(calls('POST')[1][1].body)).toEqual({
+      title: 'Fair', event_date: '2099-06-01', start_time: '', end_time: '', location: '', category: 'Community Event', description: '', is_public: false,
+    });
+    expect(screen.getByLabelText('Public Event')).toBeChecked();
+  });
+
+  it('keeps what was typed about a reservation when it is refused', async () => {
+    reservations = [reservation(7, { event_date: '2099-05-05' })];
+    const answer = mockApi.getMockImplementation();
+    mockApi.mockImplementation(async (path, opts) => { if (opts?.method) throw new Error('Try later'); return answer(path, opts); });
+    show('reservations');
+    fireEvent.click(await findRowAction('Edit or Write to Renter'));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('Staff Notes'), { target: { value: 'Called' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Try later');
+    expect(within(dialog).getByLabelText('Staff Notes')).toHaveValue('Called');
   });
 
   it('deletes an event, which the server asks about', async () => {

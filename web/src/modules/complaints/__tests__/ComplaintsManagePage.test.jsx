@@ -553,6 +553,30 @@ describe('staff work on complaints', () => {
       await settle();
     });
 
+    it('keeps a half-written notice while its form is closed', async () => {
+      await openCase();
+      press('Issue Notice of Violation');
+      type(/^Required Compliance Action/, 'Quiet');
+      press('Issue Notice of Violation');
+      expect(screen.queryByLabelText(/^Required Compliance Action/)).not.toBeInTheDocument();
+      press('Issue Notice of Violation');
+      expect(screen.getByLabelText(/^Required Compliance Action/)).toHaveValue('Quiet');
+    });
+
+    it('shows the stage that a notice sets', async () => {
+      const { change } = await openCase();
+      expect(within(screen.getByLabelText('Enforcement Stage')).queryByRole('option', { name: /Notice/i })).not.toBeInTheDocument();
+      change(`POST ${CASE}/nov`, { status: 'notice_of_violation', enforcement_stage: 'formal_nov' });
+      press('Issue Notice of Violation');
+      type(/^Date of Violation/, '2026-01-05');
+      type(/^Compliance Deadline/, '2026-04-30');
+      type(/^Observed Violation/, 'x');
+      type(/^Required Compliance Action/, 'Quiet');
+      press(/^Issue This Notice$/);
+      await waitFor(() => expect(screen.getByLabelText('Enforcement Stage')).toHaveValue('formal_nov'));
+      await settle();
+    });
+
     it.each([
       [{ ordinance_section: ' ' }, ['Ordinance Section']],
       [{ subject_property_address: '', subject_person_name: '' }, ['Property / Location, or People Involved']],
@@ -732,6 +756,7 @@ describe('staff work on complaints', () => {
       fireEvent.click(screen.getByLabelText(internal));
       fireEvent.click(screen.getByLabelText('Confidential (exclude from public log)'));
       press('COM-2026-0042');
+      await screen.findByRole('heading', { name: 'COM-2026-0042' });
       expect(screen.getByLabelText(internal)).not.toBeChecked();
       expect(screen.getByLabelText('Confidential (exclude from public log)')).toBeChecked();
     });

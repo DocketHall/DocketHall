@@ -20,7 +20,7 @@
 import React from 'react';
 import MicrosoftLogo from '../core/MicrosoftLogo.jsx';
 import { publicFetch } from '../core/publicFetch.js';
-import { clearClientSessionCaches,  } from '../core/api.js';
+import { clearClientSessionCaches } from '../core/api.js';
 
 const DEMO_ROLES = [
   ['clerk', 'Try as City Clerk'],

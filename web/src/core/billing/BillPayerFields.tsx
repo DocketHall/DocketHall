@@ -16,24 +16,23 @@
  */
 
 import React from 'react';
-import type { Setter } from '../componentTypes.js';
-import type { BillForm } from '../componentTypes.js';
+import type { BillForm } from './useCreateBill.js';
 import { EMAIL_LENGTH } from '../contactLimits.js';
 
-export default function BillPayerFields({ form, setForm }: { form: BillForm; setForm: Setter<BillForm> }) {
+export default function BillPayerFields({ form }: { form: BillForm }) {
   return (
     <div className="row gap-below">
       <div className="field field-sm">
         <label htmlFor="bill-name">Payer Name</label>
-        <input id="bill-name" value={form.payer_name} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, payer_name: value })); }} />
+        <input id="bill-name" {...form.register('payer_name')} />
       </div>
       <div className="field field-md">
         <label htmlFor="bill-email">Payer Email (links to My Account)</label>
-        <input id="bill-email" type="email" maxLength={EMAIL_LENGTH} autoComplete="email" value={form.payer_email} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, payer_email: value })); }} />
+        <input id="bill-email" type="email" maxLength={EMAIL_LENGTH} autoComplete="email" {...form.register('payer_email')} />
       </div>
       <div className="field field-md">
         <label htmlFor="bill-addr">Service / Property Address</label>
-        <input id="bill-addr" value={form.service_address} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, service_address: value })); }} />
+        <input id="bill-addr" {...form.register('service_address')} />
       </div>
     </div>
   );

@@ -18,37 +18,22 @@
 import { useContext } from 'react';
 import RequiredMark from '../../core/RequiredMark.jsx';
 import { CategoriesContext } from './recordFields.js';
-import type { RecordForm } from './recordFields.js';
 import WordOptions from '../../core/WordOptions.jsx';
+import type { UseFormRegister } from 'react-hook-form';
+import type { RecordForm } from './recordFields.js';
 
 /** The grid of short fields on the new-record form. */
-export default function NewRecordFields({ newForm, setNewForm }: {
-  newForm: RecordForm;
-  setNewForm: (form: RecordForm) => void;
-}) {
+export default function NewRecordFields({ register }: { register: UseFormRegister<RecordForm> }) {
   const categories = useContext(CategoriesContext);
   return (
-    <div
-      className="card-grid"
-    >
+    <div className="card-grid">
       <label>
         <div className="muted small-text">Document #</div>
-        <input
-          className="input"
-          name="doc_number"
-          value={newForm.doc_number}
-          onChange={(e) => setNewForm({ ...newForm, doc_number: e.target.value })}
-          placeholder="e.g. RES-2026-014"
-        />
+        <input className="input" placeholder="e.g. RES-2026-014" {...register('doc_number')} />
       </label>
       <label>
         <div className="muted small-text">Category</div>
-        <select
-          className="input"
-          name="category"
-          value={newForm.category}
-          onChange={(e) => setNewForm({ ...newForm, category: e.target.value })}
-        >
+        <select className="input" {...register('category')}>
           {categories.map((c) => (
             <option key={c} value={c}>{c}</option>
           ))}
@@ -56,79 +41,34 @@ export default function NewRecordFields({ newForm, setNewForm }: {
       </label>
       <label>
         <div className="muted small-text">Status</div>
-        <select
-          className="input"
-          name="status"
-          value={newForm.status}
-          onChange={(e) => setNewForm({ ...newForm, status: e.target.value })}
-        >
+        <select className="input" {...register('status')}>
           <WordOptions kind="record_status" />
         </select>
       </label>
       <label>
         <div className="muted small-text">Title<RequiredMark /></div>
-        <input
-          className="input"
-          required
-          name="title"
-          value={newForm.title}
-          onChange={(e) => setNewForm({ ...newForm, title: e.target.value })}
-          placeholder="Document title"
-        />
+        <input className="input" required placeholder="Document title" {...register('title')} />
       </label>
       <label>
         <div className="muted small-text">Counterparty / Vendor</div>
-        <input
-          className="input"
-          name="counterparty"
-          value={newForm.counterparty}
-          onChange={(e) => setNewForm({ ...newForm, counterparty: e.target.value })}
-          placeholder="Vendor or organization"
-        />
+        <input className="input" placeholder="Vendor or organization" {...register('counterparty')} />
       </label>
       <label>
         <div className="muted small-text">Effective Date</div>
-        <input
-          type="date"
-          className="input"
-          name="effective_date"
-          value={newForm.effective_date}
-          onChange={(e) => setNewForm({ ...newForm, effective_date: e.target.value })}
-        />
-          <div className="muted small-text">Residents find a public record under this year. Without one, it is listed as Undated.</div>
+        <input type="date" className="input" {...register('effective_date')} />
+        <div className="muted small-text">Residents find a public record under this year. Without one, it is listed as Undated.</div>
       </label>
       <label>
         <div className="muted small-text">Expiration Date</div>
-        <input
-          type="date"
-          className="input"
-          name="expiration_date"
-          value={newForm.expiration_date}
-          onChange={(e) => setNewForm({ ...newForm, expiration_date: e.target.value })}
-        />
+        <input type="date" className="input" {...register('expiration_date')} />
       </label>
       <label>
         <div className="muted small-text">Renewal Notice (days)</div>
-        <input
-          type="number"
-          min="0"
-          className="input"
-          name="renewal_notice_days"
-          value={newForm.renewal_notice_days}
-          onChange={(e) =>
-            setNewForm({ ...newForm, renewal_notice_days: e.target.value })
-          }
-        />
+        <input type="number" min="0" className="input" {...register('renewal_notice_days')} />
       </label>
       <label>
         <div className="muted small-text">Tags</div>
-        <input
-          className="input"
-          name="tags"
-          value={newForm.tags}
-          onChange={(e) => setNewForm({ ...newForm, tags: e.target.value })}
-          placeholder="comma-separated tags"
-        />
+        <input className="input" placeholder="comma-separated tags" {...register('tags')} />
       </label>
     </div>
   );

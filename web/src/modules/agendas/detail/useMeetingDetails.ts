@@ -16,74 +16,107 @@
  */
 
 import { useState } from 'react';
+import type { FocusEvent } from 'react';
 import { api, toTimeInputValue } from '../../../core/api.js';
 import { announce } from '../../../core/announce.js';
-import { useRecordEdits } from '../../../core/recordForm.js';
+import { NOT_SENT, useAppForm } from '../../../core/form.js';
+import type { AppForm } from '../../../core/form.js';
 import { useRentalWarning } from '../rentalWarning.js';
-import type { FormEvent } from 'react';
-import type { Agenda, FormMessage, UpdateAgenda } from '../types.js';
+import type { Agenda, UpdateAgenda } from '../types.js';
 import type { AgendaDetailOut } from '../../../core/apiTypes/index.js';
 
-function savedDetails(agenda: Agenda | null) {
-  return {
-    body: agenda?.body || '',
-    meeting_date: agenda?.meeting_date || '',
-    meeting_time: toTimeInputValue(agenda?.meeting_time),
-    media_url: agenda?.media_url || '',
-    media_type: agenda?.media_type || '',
-    media_transcript: agenda?.media_transcript || '',
-    media_captions_confirmed: Boolean(agenda?.media_captions_confirmed),
-  };
-}
+const savedDetails = (agenda: Agenda | null) => ({
+  body: agenda?.body || '',
+  meeting_date: agenda?.meeting_date || '',
+  meeting_time: toTimeInputValue(agenda?.meeting_time),
+  media_url: agenda?.media_url || '',
+  media_type: agenda?.media_type || '',
+  media_transcript: agenda?.media_transcript || '',
+  media_captions_confirmed: Boolean(agenda?.media_captions_confirmed),
+});
 
-/** The meeting details form: what has been typed, its save message and the caption actions. */
+export type DetailsForm = AppForm<ReturnType<typeof savedDetails>>;
+
+/** For two <Form>s of one form, which knows of one at a time: the one in use. The form itself says what is unsaved in both. */
+export const sharedForm = (form: DetailsForm) => ({
+  onFocus: (e: FocusEvent<HTMLFormElement>) => form.attach(e.currentTarget),
+});
+
+/** Where a message belongs: beside the board and date, or beside the recording. */
+type Place = 'details' | 'recording';
+
+/** The meeting details and the recording. They have a form each and save together: either sends whatever was changed. */
 export default function useMeetingDetails(agendaId: number, agenda: Agenda | null, setAgenda: UpdateAgenda) {
-  const { values: details, changed, opened: before, setValues: setDetails, markSaved } = useRecordEdits(agendaId, savedDetails(agenda), { within: `/app/agendas/${agendaId}` });
-  // The time box only takes "19:00", and the server knows the time as it is saved, such as "7:00 PM".
-  const opened = before.meeting_time === toTimeInputValue(agenda?.meeting_time) ? { ...before, meeting_time: agenda?.meeting_time } : before;
-  const [saveMsg, setSaveMsg] = useState<FormMessage>({ text: '', isError: false, error: null });
+  const [place, setPlace] = useState<Place>('details');
+  const [message, setMessage] = useState('');
   const warnOfRental = useRentalWarning();
-  /** The meeting details and the recording save together: each form sends whatever was changed. */
-  const saveDetails = async (e: FormEvent, recording: boolean, setBusy: (busy: boolean) => void) => {
-    e.preventDefault();
-    if (!Object.keys(changed).length) {
-      setSaveMsg({ text: 'No changes to save.', isError: false, recording });
-      announce('No changes to save');
-      return;
-    }
-    const payload = { ...changed };
-    if ('media_url' in changed || 'media_type' in changed) {
-      payload.media_url = details.media_url.trim();
-      payload.media_type = payload.media_url ? (details.media_type || 'video') : '';
-      // A confirmation covers one recording, so always say what it is for this one.
-      payload.media_captions_confirmed = details.media_captions_confirmed;
-    }
-    setSaveMsg({ text: '', isError: false });
-    setBusy(true);
-    try {
-      const saved = await api<AgendaDetailOut>(`/api/agendas/${agendaId}`, { method: 'PATCH', body: JSON.stringify(payload), opened });
+  const form = useAppForm({
+    values: savedDetails(agenda),
+    record: agendaId,
+    within: `/app/agendas/${agendaId}`,
+    send: async (values, { changes, opened }) => {
+      if (!Object.keys(changes).length) {
+        setMessage('No changes to save.');
+        announce('No changes to save');
+        return NOT_SENT;
+      }
+      setMessage('');
+      const payload = { ...changes };
+      if ('media_url' in changes || 'media_type' in changes) {
+        payload.media_url = values.media_url.trim();
+        payload.media_type = payload.media_url ? (values.media_type || 'video') : '';
+        // A confirmation covers one recording, so always say what it is for this one.
+        payload.media_captions_confirmed = values.media_captions_confirmed;
+      }
+      // The time box only takes "19:00", and the server knows the time as it is saved, such as "7:00 PM".
+      const meeting_time = opened.meeting_time === toTimeInputValue(agenda?.meeting_time) ? agenda?.meeting_time : opened.meeting_time;
+      return api<AgendaDetailOut>(`/api/agendas/${agendaId}`, { method: 'PATCH', body: JSON.stringify(payload), opened: { ...opened, meeting_time } });
+    },
+    done: (saved) => {
       setAgenda(saved);
       warnOfRental(saved);
-      markSaved(changed);
-      setSaveMsg({ text: 'Saved.', isError: false, recording });
+      setMessage('Saved.');
       announce('Meeting details saved');
-    } catch (err) {
-      // What a failed request or upload throws is an Error.
-      setSaveMsg({ text: (err as Error).message, isError: true, error: err, recording });
-    } finally {
-      setBusy(false);
-    }
+    },
+  });
+
+  const say = (text: string, where: Place = 'details') => {
+    form.setError(null);
+    setPlace(where);
+    setMessage(text);
   };
+  const fail = (error: unknown, where: Place = 'details') => {
+    setPlace(where);
+    setMessage('');
+    form.setError(error);
+  };
+
+  /** The form of one place, which shows only the error of its own button. Give its <Form> `sharedForm` too. */
+  const formAt = (where: Place): DetailsForm => ({
+    ...form,
+    error: place === where ? form.error : null,
+    submit: (e) => {
+      setPlace(where);
+      return form.submit(e);
+    },
+  });
+  const messageAt = (where: Place) => (place === where && !form.error ? message : '');
+
   const changeCaptions = async (options: { method: string; body?: BodyInit }, done: string) => {
-    setSaveMsg({ text: '', isError: false });
+    say('', 'recording');
     try {
-      setAgenda(await api(`/api/agendas/${agendaId}/captions`, options));
+      setAgenda(await api<AgendaDetailOut>(`/api/agendas/${agendaId}/captions`, options));
       announce(done);
-      setSaveMsg({ text: `${done}.`, isError: false, recording: true });
+      say(`${done}.`, 'recording');
     } catch (err) {
-      // What a failed request or upload throws is an Error.
-      setSaveMsg({ text: (err as Error).message, isError: true, error: err, recording: true });
+      fail(err, 'recording');
     }
   };
-  return { details, setDetails, saveDetails, saveMsg, setSaveMsg, changeCaptions };
+
+  return {
+    details: { form: formAt('details'), message: messageAt('details') },
+    recording: { form: formAt('recording'), message: messageAt('recording'), changeCaptions },
+    say,
+    fail,
+  };
 }

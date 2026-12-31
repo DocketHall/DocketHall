@@ -53,6 +53,19 @@ it('sends the chosen archive as a request the server accepts from this site', as
   expect(new Headers(sent.headers).get('X-Requested-With')).toBeTruthy();
 });
 
+it('keeps the password that was typed when a restore is refused', async () => {
+  show('manual');
+  globalThis.fetch.mockImplementation(async () => new Response(JSON.stringify({ detail: 'Wrong archive password' }), { status: 400, headers: { 'Content-Type': 'application/json' } }));
+  const input = screen.getByLabelText(/Restore from Archive/);
+  const password = screen.getByLabelText('Archive Password (if encrypted)');
+  fireEvent.change(input, { target: { files: [new File(['x'], 'backup.zip')] } });
+  fireEvent.change(password, { target: { value: 'nearly right' } });
+  fireEvent.submit(input.closest('form'));
+  expect(await screen.findByText('Wrong archive password')).toBeInTheDocument();
+  expect(password).toHaveValue('nearly right');
+  expect(screen.queryByText('Restoring archive…')).not.toBeInTheDocument();
+});
+
 it('lists what a restored archive was made without', async () => {
   answers['/api/backup/import'] = { row_counts: {}, restored_files: 0, warnings: ['Missing storage object records/gone.pdf: not found'] };
   show('manual');
@@ -99,5 +112,5 @@ it('says that offsite backups are readable until they are encrypted, and sends t
   fireEvent.submit(password.closest('form'));
   await waitFor(() => expect(puts()).toEqual([{ encrypt_archives: true, archive_password: 'kept somewhere safe' }]));
   await waitFor(() => expect(password).toHaveValue(''));
-  expect(password).not.toBeRequired();
+  await waitFor(() => expect(password).not.toBeRequired());
 });

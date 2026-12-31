@@ -16,15 +16,17 @@
  */
 
 import React, { useState } from 'react';
+import { useWatch } from 'react-hook-form';
 import { api } from '../../../core/api.js';
 import { allAyes, itemMinutes, rollCallRows, trimmed, voteChange } from '../rollCall.js';
-import { useRecordEdits } from '../../../core/recordForm.js';
+import type { ItemMinutes } from '../rollCall.js';
+import { NOT_SENT, useAppForm } from '../../../core/form.js';
 import { announce } from '../../../core/announce.js';
 import BusyButton from '../../../core/BusyButton.jsx';
-import FormError from '../../../core/FormError.jsx';
+import Form from '../../../core/Form.jsx';
+import { useUnsavedChanges } from '../../../core/unsavedChanges.js';
 import useAutosave from './useAutosave.js';
-import type { FormEvent } from 'react';
-import type { AgendaItem, FormMessage, UpdateAgenda } from '../types.js';
+import type { AgendaItem, UpdateAgenda } from '../types.js';
 import type { AgendaDetailOut } from '../../../core/apiTypes/index.js';
 
 interface ItemMinutesCardProps {
@@ -39,15 +41,37 @@ interface ItemMinutesCardProps {
 }
 
 export default function ItemMinutesCard({ agendaId, item, rosterMembers, attendance = '', locked = false, onSaved }: ItemMinutesCardProps) {
-  const saved = itemMinutes(item);
-  const edits = useRecordEdits(item.id, saved);
-  const { changed, opened, setValues, markSaved } = edits;
-  const values = edits.values;
+  const [message, setMessage] = useState('');
+  const form = useAppForm({
+    values: itemMinutes(item),
+    record: item.id,
+    send: async (_, { changes, opened }) => {
+      if (!Object.keys(changes).length) {
+        setMessage('No changes to save.');
+        announce('No changes to save');
+        return NOT_SENT;
+      }
+      setMessage('');
+      return api<AgendaDetailOut>(`/api/agendas/${agendaId}/items/${item.id}`, { method: 'PATCH', body: JSON.stringify(trimmed(changes)), opened });
+    },
+    done: (updated) => {
+      onSaved?.(updated);
+      setMessage('Saved.');
+      announce(`Minutes saved for item ${item.position}`);
+    },
+  });
+  const autosave = useAutosave(form, !locked);
+  const [minutes_roll_call, minutes_vote, minutes_action] = useWatch({ control: form.control, name: ['minutes_roll_call', 'minutes_vote', 'minutes_action'] });
+  const outcome = { minutes_vote, minutes_action };
   const [addedMembers, setAddedMembers] = useState<string[]>([]);
   const [newMember, setNewMember] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<FormMessage>({ text: '', isError: false });
-  const rollCall = rollCallRows(values.minutes_roll_call, [...rosterMembers, ...addedMembers]);
+  useUnsavedChanges(Boolean(newMember.trim()));
+  const rollCall = rollCallRows(minutes_roll_call, [...rosterMembers, ...addedMembers]);
+
+  /** The votes, and the tally and the outcome that follow them. */
+  const setVotes = (change: Partial<ItemMinutes>) => {
+    for (const [name, value] of Object.entries(change)) form.set(name as keyof ItemMinutes, value);
+  };
 
   function addMemberToRollCall() {
     const m = newMember.trim();
@@ -58,42 +82,6 @@ export default function ItemMinutesCard({ agendaId, item, rosterMembers, attenda
     setNewMember('');
   }
 
-  /** Whether it was saved. */
-  const save = async (byItself = false) => {
-    setBusy(true);
-    setMsg({ text: '', isError: false });
-    try {
-      const updated = await api<AgendaDetailOut>(`/api/agendas/${agendaId}/items/${item.id}`, {
-        method: 'PATCH',
-        body: JSON.stringify(trimmed(changed)),
-        opened,
-      });
-      onSaved?.(updated);
-      markSaved(changed);
-      setMsg({ text: 'Saved.', isError: false });
-      announce(`Minutes saved for item ${item.position}`);
-      return true;
-    } catch (err) {
-      // What a failed request or upload throws is an Error.
-      setMsg({ text: (err as Error).message, isError: true, error: err, byItself });
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  };
-  const autosave = useAutosave(changed, !locked, () => save(true));
-
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (busy) return;
-    if (!Object.keys(changed).length) {
-      setMsg({ text: 'No changes to save.', isError: false });
-      announce('No changes to save');
-      return;
-    }
-    await save();
-  };
-
   return (
     <div className="card" role="group" onBlur={autosave.onBlur} aria-labelledby={`minutes-item-${item.id}`}>
       <div className="between wraps-head">
@@ -103,28 +91,27 @@ export default function ItemMinutesCard({ agendaId, item, rosterMembers, attenda
           <input id={`agendaminutestab-ord-res-${item.id}`}
             className="input-sm"
             placeholder="e.g. Ord. 2026-04"
-            value={values.ordinance_number}
-            onChange={(e) => setValues({ ordinance_number: e.target.value })}
+            {...form.register('ordinance_number')}
           />
         </div>
       </div>
-      <form onSubmit={handleSubmit}>
+      <Form of={form} takeFocus={!autosave.byItself} onSubmitCapture={autosave.onSubmitCapture} fields={{ ordinance_number: `agendaminutestab-ord-res-${item.id}` }}>
         <div className="row gap-below">
           <div className="field field-sm">
             <label htmlFor={`agendaminutestab-action-taken-${item.id}`}>Action Taken</label>
-            <input id={`agendaminutestab-action-taken-${item.id}`} list="minutes-action-datalist" placeholder="e.g. Passed / Approved" value={values.minutes_action} onChange={(e) => setValues({ minutes_action: e.target.value })} />
+            <input id={`agendaminutestab-action-taken-${item.id}`} list="minutes-action-datalist" placeholder="e.g. Passed / Approved" {...form.register('minutes_action')} />
           </div>
           <div className="field field-sm">
             <label htmlFor={`agendaminutestab-motion-by-${item.id}`}>Motion By</label>
-            <input id={`agendaminutestab-motion-by-${item.id}`} placeholder="e.g. Councilmember Lee" value={values.minutes_motion_by} onChange={(e) => setValues({ minutes_motion_by: e.target.value })} />
+            <input id={`agendaminutestab-motion-by-${item.id}`} placeholder="e.g. Councilmember Lee" {...form.register('minutes_motion_by')} />
           </div>
           <div className="field field-sm">
             <label htmlFor={`agendaminutestab-seconded-by-${item.id}`}>Seconded By</label>
-            <input id={`agendaminutestab-seconded-by-${item.id}`} placeholder="e.g. Councilmember Patel" value={values.minutes_second_by} onChange={(e) => setValues({ minutes_second_by: e.target.value })} />
+            <input id={`agendaminutestab-seconded-by-${item.id}`} placeholder="e.g. Councilmember Patel" {...form.register('minutes_second_by')} />
           </div>
           <div className="field field-sm">
             <label htmlFor={`agendaminutestab-vote-tally-${item.id}`}>Vote Tally</label>
-            <input id={`agendaminutestab-vote-tally-${item.id}`} placeholder="e.g. 5-0" value={values.minutes_vote} onChange={(e) => setValues({ minutes_vote: e.target.value })} />
+            <input id={`agendaminutestab-vote-tally-${item.id}`} placeholder="e.g. 5-0" {...form.register('minutes_vote')} />
           </div>
         </div>
 
@@ -133,7 +120,7 @@ export default function ItemMinutesCard({ agendaId, item, rosterMembers, attenda
             <div className="small-text"><h4 className="plain-heading">Roll-Call Votes</h4></div>
             <div className="inline-group align-end">
               {rollCall.length > 0 && (
-                <button type="button" className="btn sm" aria-label={`All Ayes: item ${item.position}`} onClick={() => setValues(allAyes(values, rollCall, attendance, { fillOutcome: true }))}>All Ayes</button>
+                <button type="button" className="btn sm" aria-label={`All Ayes: item ${item.position}`} onClick={() => setVotes(allAyes(outcome, rollCall, attendance, { fillOutcome: true }))}>All Ayes</button>
               )}
               <label className="labelled-field">
                 <span>Add councilmember</span>
@@ -170,7 +157,7 @@ export default function ItemMinutesCard({ agendaId, item, rosterMembers, attenda
                           className="btn sm"
                           aria-pressed={active}
                           aria-label={`${lbl}: ${rc.member}, item ${item.position}`}
-                          onClick={() => setValues(voteChange(values, rollCall, rc.member, vk, { fillOutcome: true }))}
+                          onClick={() => setVotes(voteChange(outcome, rollCall, rc.member, vk, { fillOutcome: true }))}
                           style={{
                             background: active ? clr : 'var(--cd-white)',
                             color: active ? 'var(--cd-white)' : 'var(--cd-slate-700)',
@@ -190,20 +177,13 @@ export default function ItemMinutesCard({ agendaId, item, rosterMembers, attenda
 
         <div className="field gap-below">
           <label htmlFor={`agendaminutestab-minutes-discussion-notes-${item.id}`}>Minutes / Discussion Notes</label>
-          <textarea id={`agendaminutestab-minutes-discussion-notes-${item.id}`} rows={2} placeholder="Summary of discussion, public comment, or conditions..." value={values.minutes_notes} onChange={(e) => setValues({ minutes_notes: e.target.value })} />
+          <textarea id={`agendaminutestab-minutes-discussion-notes-${item.id}`} rows={2} placeholder="Summary of discussion, public comment, or conditions..." {...form.register('minutes_notes')} />
         </div>
         <div className="actions">
-          <BusyButton type="submit" className="btn sm primary" aria-label={`Save Item Minutes: item ${item.position}`} busy={busy}>Save Item Minutes</BusyButton>
-          {msg.text && !msg.isError && <span className="ok-msg flush">{msg.text}</span>}
+          <BusyButton type="submit" className="btn sm primary" aria-label={`Save Item Minutes: item ${item.position}`} busy={form.busy}>Save Item Minutes</BusyButton>
+          {message && !form.error && <span className="ok-msg flush">{message}</span>}
         </div>
-        <div>
-          <FormError
-            error={msg.isError ? (msg.error || msg.text) : null}
-            takeFocus={!msg.byItself}
-            fields={{ minutes_action: `agendaminutestab-action-taken-${item.id}`, minutes_motion_by: `agendaminutestab-motion-by-${item.id}`, minutes_second_by: `agendaminutestab-seconded-by-${item.id}`, minutes_vote: `agendaminutestab-vote-tally-${item.id}`, minutes_notes: `agendaminutestab-minutes-discussion-notes-${item.id}`, ordinance_number: `agendaminutestab-ord-res-${item.id}` }}
-          />
-        </div>
-      </form>
+      </Form>
     </div>
   );
 }

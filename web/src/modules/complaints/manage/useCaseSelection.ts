@@ -16,29 +16,19 @@
  */
 
 import { useCallback, useRef, useState } from 'react';
-import { rebaseEdit } from '../../../core/recordForm.js';
-import { caseToForm } from './caseForms.js';
-import type { CaseEditForm } from './caseForms.js';
-import type { Complaint, Edit } from '../types.js';
+import type { Complaint } from '../types.js';
 
-/** The open case and its form. */
+/** Show newer server data for the open case. An answer about a case that is no longer open is ignored. */
+export type ApplyCase = (updated: Complaint) => void;
+
+/** The open case. Each of its forms keeps its own typing. */
 export function useCaseSelection() {
   const [selected, setSelected] = useState<Complaint | null>(null);
-  // The open case's form plus the values it was opened with, so a save sends only edits.
-  const [edit, setEdit] = useState<Edit<CaseEditForm> | null>(null);
-  const editForm = edit?.form;
-  // Only the open case's panel calls this, so there is an edit to add to.
-  const setEditForm = (form: CaseEditForm) => setEdit((prev) => ({ ...prev!, form }));
   const selectedIdRef = useRef<number | null>(null);
 
-  /** Show newer server data for the open case without losing unsaved edits. */
-  const applyCase = useCallback((updated: Complaint, sent: Partial<CaseEditForm> = {}) => {
-    if (!updated?.id || selectedIdRef.current !== updated.id) return;
-    setSelected(updated);
-    setEdit((prev) => (prev
-      ? rebaseEdit(prev, caseToForm(updated), sent)
-      : prev));
+  const applyCase: ApplyCase = useCallback((updated) => {
+    if (updated?.id && selectedIdRef.current === updated.id) setSelected(updated);
   }, []);
 
-  return { selected, setSelected, edit, setEdit, editForm, setEditForm, selectedIdRef, applyCase };
+  return { selected, setSelected, selectedIdRef, applyCase };
 }

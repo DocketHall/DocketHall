@@ -23,7 +23,7 @@ import type {
   WaitingRemovalOut,
 } from '../../core/apiTypes/index.js';
 
-/** The offsite and retention settings (`/api/backup/policy`). Counts are text while being typed. */
+/** The offsite and retention settings (`/api/backup/policy`), which share one record on the server. */
 export interface BackupPolicy {
   enabled: boolean;
   schedule_frequency: string;
@@ -32,16 +32,14 @@ export interface BackupPolicy {
   s3_bucket: string;
   s3_prefix: string;
   s3_access_key: string;
-  s3_secret_key: string;
   s3_secure: boolean;
   encrypt_archives: boolean;
-  archive_password: string;
-  archive_password_confirm: string;
-  retain_backups_count: number | string;
+  retain_backups_count: number;
   retention_enabled: boolean;
-  retention_complaints_years: number | string;
-  retention_foia_years: number | string;
-  retention_audit_years: number | string;
+  retention_complaints_years: number;
+  retention_foia_years: number;
+  retention_audit_years: number;
+  /** The passwords are never answered, only whether there is one. */
   has_s3_secret: boolean;
   has_archive_password: boolean;
   last_offsite_backup_at: string | null;
@@ -52,17 +50,7 @@ export interface BackupPolicy {
   last_backup_warning?: string;
 }
 
-/** Takes the fields that were typed. */
-export type SetPolicy = (typed: Partial<BackupPolicy>) => void;
-
 export type Snapshot = BackupSnapshotOut;
-
-/** The forms that show their own errors. */
-export type BackupForm = 'reminder' | 'restore' | 'offsite' | 'retention';
-
-export type FormErrors = Partial<Record<BackupForm, unknown>>;
-
-export type SetFormError = (form: BackupForm, error: unknown) => void;
 
 /** `/api/backup/readiness`. */
 export type Readiness = ReadinessOut;

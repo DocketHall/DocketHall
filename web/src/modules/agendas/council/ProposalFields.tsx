@@ -16,16 +16,20 @@
  */
 
 import React from 'react';
+import { useWatch } from 'react-hook-form';
 import Field from '../../../core/Field.jsx';
 import type { EditedSubmission, TargetAgenda } from '../types.js';
 import MoreDetails from '../MoreDetails.jsx';
 import type { ReactNode } from 'react';
 import { ANOTHER_DATE, meetingChoice, toFields } from './proposalFields.js';
 import type { ProposalDraft } from './proposalFields.js';
+import type { AppForm } from '../../../core/form.js';
+
+/** What the form holds: the proposal, and the files waiting to go with it. */
+export type ProposalValues = ProposalDraft & { files: File[] };
 
 interface ProposalFieldsProps {
-  fields: ProposalDraft;
-  setField: (name: keyof ProposalDraft, value: string) => void;
+  form: AppForm<ProposalValues>;
   editing: EditedSubmission | null;
   targets: TargetAgenda[];
   /** Something in the folded part needs attention. */
@@ -35,29 +39,31 @@ interface ProposalFieldsProps {
 }
 
 /** A title and why it matters are enough. Staff can fill in the rest. */
-export default function ProposalFields({ fields, setField, editing, targets, hasError, children }: ProposalFieldsProps) {
+export default function ProposalFields({ form, editing, targets, hasError, children }: ProposalFieldsProps) {
   const saved = editing ? toFields(editing) : null;
-  const moreOpen = hasError || Boolean(saved && (saved.section || saved.motion || saved.fiscal));
-  const chooseMeeting = (choice: string) => {
-    setField('targetAgendaId', choice);
-    // Or the proposal would ask for one meeting and another day.
-    if (choice !== ANOTHER_DATE) { setField('targetDate', ''); setField('targetNote', ''); }
-  };
+  const moreOpen = hasError || Boolean(saved && (saved.section || saved.recommended_motion || saved.fiscal_impact));
+  const meeting = useWatch({ control: form.control, name: 'target_agenda_id' });
+  const chooser = form.register('target_agenda_id', {
+    onChange: (e: { target: { value: string } }) => {
+      // Or the proposal would ask for one meeting and another day.
+      if (e.target.value !== ANOTHER_DATE) { form.set('target_date', ''); form.set('target_note', ''); }
+    },
+  });
   return (
     <>
       <div className="row gap-below">
         <Field label="Item Title" className="field-main" required>
-          <input id="cs-title" placeholder="e.g. Resolution Supporting Park Trail Grant" value={fields.title} onChange={(e) => setField('title', e.target.value)} />
+          <input id="cs-title" placeholder="e.g. Resolution Supporting Park Trail Grant" {...form.register('title')} />
         </Field>
       </div>
       <div className="field gap-below">
         <label htmlFor="cs-desc">Description / Background</label>
-        <textarea id="cs-desc" rows={3} placeholder="e.g., Why this item is needed, who it affects, and any background for the council packet..." value={fields.description} onChange={(e) => setField('description', e.target.value)} />
+        <textarea id="cs-desc" rows={3} placeholder="e.g., Why this item is needed, who it affects, and any background for the council packet..." {...form.register('description')} />
       </div>
       <div className="row gap-below">
         <div className="field field-md">
           <label htmlFor="cs-target-agenda">Requested Agenda (optional)</label>
-          <select id="cs-target-agenda" value={fields.targetAgendaId} onChange={(e) => chooseMeeting(e.target.value)}>
+          <select id="cs-target-agenda" {...chooser} value={meeting}>
             <option value="">Any upcoming agenda</option>
             {editing?.target_agenda_id && !targets.some(a => a.id === editing.target_agenda_id) && (
               <option value={editing.target_agenda_id}>{editing.target_agenda_title || 'Previously requested agenda'} (no longer open)</option>
@@ -68,15 +74,15 @@ export default function ProposalFields({ fields, setField, editing, targets, has
             <option value={ANOTHER_DATE}>Another date…</option>
           </select>
         </div>
-        {fields.targetAgendaId === ANOTHER_DATE && (
+        {meeting === ANOTHER_DATE && (
           <>
             <div className="field">
               <label htmlFor="cs-target-date">Requested Meeting Date (optional)</label>
-              <input id="cs-target-date" type="date" value={fields.targetDate} onChange={(e) => setField('targetDate', e.target.value)} />
+              <input id="cs-target-date" type="date" {...form.register('target_date')} />
             </div>
             <div className="field field-md">
               <label htmlFor="cs-target-note">Timing Note (optional)</label>
-              <input id="cs-target-note" placeholder="e.g. Before the budget hearing" value={fields.targetNote} onChange={(e) => setField('targetNote', e.target.value)} />
+              <input id="cs-target-note" placeholder="e.g. Before the budget hearing" {...form.register('target_note')} />
             </div>
           </>
         )}
@@ -86,15 +92,15 @@ export default function ProposalFields({ fields, setField, editing, targets, has
         <div className="row gap-above-sm">
         <div className="field field-sm">
           <label htmlFor="cs-section">Suggested Section (optional)</label>
-          <input id="cs-section" placeholder="e.g. New Business" value={fields.section} onChange={(e) => setField('section', e.target.value)} />
+          <input id="cs-section" placeholder="e.g. New Business" {...form.register('section')} />
         </div>
         <div className="field field-md">
           <label htmlFor="cs-motion">Recommended Motion (optional)</label>
-          <input id="cs-motion" placeholder="e.g. Move to approve..." value={fields.motion} onChange={(e) => setField('motion', e.target.value)} />
+          <input id="cs-motion" placeholder="e.g. Move to approve..." {...form.register('recommended_motion')} />
         </div>
         <div className="field field-md">
           <label htmlFor="cs-fiscal">Fiscal Impact (optional)</label>
-          <input id="cs-fiscal" placeholder="e.g. None / $5,000" value={fields.fiscal} onChange={(e) => setField('fiscal', e.target.value)} />
+          <input id="cs-fiscal" placeholder="e.g. None / $5,000" {...form.register('fiscal_impact')} />
         </div>
         </div>
       </MoreDetails>

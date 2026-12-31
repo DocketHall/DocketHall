@@ -32,7 +32,7 @@ import PaginatedAgendaSection from './list/PaginatedAgendaSection.jsx';
 import QueueTab from './list/QueueTab.jsx';
 import QuickStartCard from './list/QuickStartCard.jsx';
 import { queueName } from './list/queueName.js';
-import useAgendaFilters from './list/useAgendaFilters.js';
+import { matching, NO_FILTER, sectionsOf } from './list/agendaFilter.js';
 import useAgendaListData from './list/useAgendaListData.js';
 
 // `create` is the list with the New Agenda dialog over it, so that the dialog has an address.
@@ -56,7 +56,8 @@ export default function AgendasListPage({ onNavigate }: AgendasListPageProps) {
     agendas, bodies, proposalBodies, categories, templates, submissions, dueBacklogCount, loaded, loadError, reload,
     subsErr, retrySubs,
   } = useAgendaListData({ backlogOn, proposalsOn });
-  const filters = useAgendaFilters({ agendas, bodies, categories });
+  const [filter, setFilter] = useState(NO_FILTER);
+  const matched = useMemo(() => matching(agendas, filter), [agendas, filter]);
 
   usePageTitle(tab === 'queue' ? queueLabel : tab === 'create' ? 'New Agenda' : '');
 
@@ -113,9 +114,9 @@ export default function AgendasListPage({ onNavigate }: AgendasListPageProps) {
 
       {loaded && tab !== 'queue' && (
       <div className="card">
-        <AgendaFilterBar filters={filters} />
+        <AgendaFilterBar agendas={agendas} bodies={bodies} categories={categories} filter={filter} onFilter={setFilter} matched={matched} />
 
-        {filters.groupedSections.map(sec => (
+        {sectionsOf(matched, filter.stage, categories).map(sec => (
           <PaginatedAgendaSection
             key={sec.name}
             sec={sec}

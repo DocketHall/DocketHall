@@ -15,7 +15,11 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import type { StatusLine } from './types.js';
+
 /** What is typed in a section stays while another tab of this page is shown. */
 export const SETTINGS_PAGE = { within: '/app/integrations' };
 
 export const SETTINGS_FAILED = { fallback: 'Could not load these settings.' };
+
+export const NO_STATUS: StatusLine = { text: '', isError: false };

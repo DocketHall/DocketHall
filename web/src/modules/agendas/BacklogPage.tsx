@@ -95,7 +95,7 @@ export default function BacklogPage({ onNavigate, embedded = false }: BacklogPag
         ]}
       />
 
-      {tab === 'add' && <AddBacklogCard todo={newTodo} bodies={bodies} />}
+      {tab === 'add' && <AddBacklogCard form={newTodo} bodies={bodies} />}
 
       {tab === 'list' && (
       <div className="card">

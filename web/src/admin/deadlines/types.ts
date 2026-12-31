@@ -15,15 +15,11 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import type { WhileTyped } from '../../core/types.js';
 import type {
   DeadlineAlertOut,
   DeadlineAlertsOut,
-  DeadlineRuleOut,
   DeadlineSummaryOut,
 } from '../../core/apiTypes/index.js';
-/** A deadline rule (api/app/sla.py, `_row_to_rule`). The day counts are text while being typed. */
-export type SlaRule = WhileTyped<DeadlineRuleOut, 'target_days' | 'warning_days'>;
 
 export type SlaSummary = DeadlineSummaryOut;
 

@@ -18,22 +18,23 @@
 
 import { withTold } from '../../../core/mailStatus.js';
 import StatusBadge from '../../../core/StatusBadge.jsx';
-import React, { useState } from 'react';
+import { useRef, useState } from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 import { api, formatDate } from '../../../core/api.js';
-import type { Me, PermitDetail, ShowToast } from '../detailTypes.js';
+import { useAppForm } from '../../../core/form.js';
+import { useToast } from '../../../core/toast.jsx';
+import type { Me, PermitDetail } from '../detailTypes.js';
 import FileInput from '../../../core/FileInput.jsx';
 import type { PermitDetailOut } from '../../../core/apiTypes/index.js';
 
-interface Card {
-  permit: PermitDetail; busy: boolean; setBusy: (busy: boolean) => void; onUpdated: (permit: PermitDetail) => void; showToast: ShowToast;
-}
-interface Note { asBuiltNote: string; setAsBuiltNote: (note: string) => void }
+interface Card { permit: PermitDetail; onUpdated: (permit: PermitDetail) => void }
 
 const hasDrawing = (permit: PermitDetail) => (permit.documents || []).some((d) => d.doc_category === 'As-Built' && !d.is_superseded);
 
-function ApplicantUpload({ permit, busy, setBusy, onUpdated, showToast }: Card) {
+function ApplicantUpload({ permit, onUpdated }: Card) {
+  const showToast = useToast();
+  const [busy, setBusy] = useState(false);
   const [uploadError, setUploadError] = useState<unknown>(null);
   return (
     <div>
@@ -75,47 +76,50 @@ function ApplicantUpload({ permit, busy, setBusy, onUpdated, showToast }: Card) 
   );
 }
 
-function StaffReview({ permit, busy, setBusy, onUpdated, showToast, asBuiltNote, setAsBuiltNote }: Card & Note) {
-  const [reviewError, setReviewError] = useState<unknown>(null);
-  const review = async (action: string, done: string) => {
-    setReviewError(null);
-    setBusy(true);
-    try {
-      const updated = await api<PermitDetailOut>(`/api/permits/${permit.id}/as-built/review`, {
-        method: 'POST',
-        body: JSON.stringify({ action, notes: asBuiltNote.trim() }),
-      });
-      setAsBuiltNote('');
+function StaffReview({ permit, within, onUpdated }: Card & { within: string }) {
+  const showToast = useToast();
+  const decision = useRef({ action: '', done: '' });
+  const form = useAppForm({
+    values: { notes: '' },
+    record: permit.id,
+    blankAfter: true,
+    within,
+    send: ({ notes }) => api<PermitDetailOut>(`/api/permits/${permit.id}/as-built/review`, {
+      method: 'POST',
+      body: JSON.stringify({ action: decision.current.action, notes: notes.trim() }),
+    }),
+    done: (updated) => {
       onUpdated(updated);
-      showToast(withTold(done, updated), 'ok');
-    } catch (err) {
-      setReviewError(err);
-    } finally {
-      setBusy(false);
-    }
+      showToast(withTold(decision.current.done, updated), 'ok');
+    },
+  });
+  const review = (action: string, done: string) => {
+    decision.current = { action, done };
+    void form.submit();
   };
   return (
+    // No <form>: Enter in the note must not approve the drawing.
     <div className="row inline-row">
-      <FormError error={reviewError} />
+      <FormError error={form.error} />
       <label className="labelled-field">
         <span>Optional review note</span>
-        <input name="notes" value={asBuiltNote} onChange={(e) => setAsBuiltNote(e.target.value)} />
+        <input {...form.register('notes')} />
       </label>
       {hasDrawing(permit) ? (
-        <BusyButton type="button" className="btn sm primary" busy={busy} onClick={() => review('approve', 'As-Built approved')}>
+        <BusyButton type="button" className="btn sm primary" busy={form.busy} onClick={() => review('approve', 'As-Built approved')}>
           Approve As-Built
         </BusyButton>
       ) : (
         <span className="muted">No drawing has been uploaded, so there is nothing to approve yet.</span>
       )}
-      <BusyButton type="button" className="btn sm" busy={busy} onClick={() => review('request_revisions', 'Revisions requested on As-Built')}>
+      <BusyButton type="button" className="btn sm" busy={form.busy} onClick={() => review('request_revisions', 'Revisions requested on As-Built')}>
         Request Revisions
       </BusyButton>
     </div>
   );
 }
 
-export default function AsBuiltCard({ permit, me = null, isManager, busy, setBusy, onUpdated, showToast, asBuiltNote, setAsBuiltNote }: Card & Note & { isManager?: boolean; me?: Me | null }) {
+export default function AsBuiltCard({ permit, within = '', me = null, isManager, onUpdated }: Card & { within?: string; isManager?: boolean; me?: Me | null }) {
   return (
     <div className={`${permit.as_built_status === 'approved' ? 'box-success' : 'surface'} box-pad gap-below`}>
       <div className="between">
@@ -139,10 +143,10 @@ export default function AsBuiltCard({ permit, me = null, isManager, busy, setBus
           )}
         </div>
         {!isManager && ['pending_submission', 'revision_requested'].includes(permit.as_built_status) && (
-          <ApplicantUpload permit={permit} busy={busy} setBusy={setBusy} onUpdated={onUpdated} showToast={showToast} />
+          <ApplicantUpload permit={permit} onUpdated={onUpdated} />
         )}
         {isManager && permit.as_built_status !== 'approved' && (permit.as_built_deciders.includes(me?.username || '') ? (
-          <StaffReview permit={permit} busy={busy} setBusy={setBusy} onUpdated={onUpdated} showToast={showToast} asBuiltNote={asBuiltNote} setAsBuiltNote={setAsBuiltNote} />
+          <StaffReview permit={permit} within={within} onUpdated={onUpdated} />
         ) : (
           <span className="muted">The {permit.as_built_approver_job} or an administrator reviews this drawing.</span>
         ))}

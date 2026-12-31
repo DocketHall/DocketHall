@@ -68,6 +68,21 @@ describe('NotifyMeCard and search failures', () => {
     expect(email).toHaveValue('other@example.com');
   });
 
+  it('empties the email after a sign-up and keeps the topics', async () => {
+    routes['/api/subscriptions/topics'] = reply({ topics: [{ id: 'agendas', label: 'Agendas' }, { id: 'notices', label: 'Notices' }] });
+    routes['/api/subscriptions/subscribe'] = reply({ message: 'Check your email.' });
+    render(<NotifyMeCard me={{ email: 'pat@example.com' }} />);
+    const email = await screen.findByRole('textbox');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Notices' }));
+    fireEvent.submit(email.closest('form'));
+    expect(await screen.findByText('Check your email.')).toBeInTheDocument();
+    const [, sent] = fetch.mock.calls.find(([url]) => url.includes('/subscribe'));
+    expect(JSON.parse(sent.body)).toEqual({ email: 'pat@example.com', topics: ['notices'] });
+    await waitFor(() => expect(email).toHaveValue(''));
+    expect(screen.getByRole('checkbox', { name: 'Notices' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Agendas' })).not.toBeChecked();
+  });
+
   it('takes a person who came from My Account to the form', async () => {
     routes['/api/subscriptions/topics'] = reply({ topics: [{ id: 'agendas', label: 'Agendas' }] });
     const first = render(<NotifyMeCard />);

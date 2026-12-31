@@ -15,15 +15,14 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
 import { api } from '../../../core/api.js';
 import { refresh } from '../../../core/loaded.js';
 import { addToSummary, buildUploadBatches, emptySummary, mergePreviewTree, saveByBatch, sectionClashes, sortChosenFiles, summaryText } from './importHelpers.js';
-import type { ChangeEvent } from 'react';
+import { uploadForm } from './importSettings.js';
 import type { ShowToast } from '../../../core/toast.jsx';
 import type { ImportPreview } from '../types.js';
-import type { ImportSettings } from './useImportOptions.js';
+import type { ImportSettings } from './importSettings.js';
 import type { ImportRun } from './useImportRun.js';
 import { counted } from '../../../core/words.js';
 import type { CodePdfImportOut } from '../../../core/apiTypes/index.js';
@@ -31,126 +30,94 @@ import type { CodePdfImportOut } from '../../../core/apiTypes/index.js';
 /** The files chosen for upload, and analyzing or importing them batch by batch. */
 interface PdfImportOptions {
   run: ImportRun;
-  options: ImportSettings;
+  settings: ImportSettings;
   showToast: ShowToast;
 }
 
 export type PdfImport = ReturnType<typeof usePdfImport>;
 
-export function usePdfImport({ run, options, showToast }: PdfImportOptions) {
-  const { setImportPreview, setPreviewBatches, setImportBusy, setImportError, setProgressInfo, setImportSummary } = run;
-  const { uploadForm, importTargetChapId } = options;
-  const [importFiles, setImportFiles] = useState<File[]>([]);
-  const [skippedFiles, setSkippedFiles] = useState<string[]>([]);
-  const [isDragging, setIsDragging] = useState(false);
+export function usePdfImport({ run, settings, showToast }: PdfImportOptions) {
+  const [files, setFiles] = useState<File[]>([]);
+  const [skipped, setSkipped] = useState<string[]>([]);
 
-  const queueFiles = useCallback((rawList: ArrayLike<File> | null | undefined) => {
-    const { valid, skipped } = sortChosenFiles(Array.from(rawList || []));
-    setSkippedFiles(skipped);
-    if (!valid.length) {
-      setImportError({ message: 'No .pdf or .zip files were found in what you chose.' });
+  const queueFiles = (chosen: File[]) => {
+    const sorted = sortChosenFiles(chosen);
+    setSkipped(sorted.skipped);
+    if (!sorted.valid.length) {
+      run.setError(new Error('No .pdf or .zip files were found in what you chose.'));
       return;
     }
-    setImportError(null);
-    setImportFiles(valid);
-    setImportPreview(null);
-    setImportSummary(null);
-  }, [setImportError, setImportPreview, setImportSummary]);
-
-  // Clear the input so choosing the same files again still counts as a change
-  const queueFromInput = (e: ChangeEvent<HTMLInputElement>) => {
-    const picked = Array.from(e.target.files || []);
-    e.target.value = '';
-    if (picked.length) queueFiles(picked);
+    run.setError(null);
+    setFiles(sorted.valid);
+    run.setPreview(null);
+    run.setSummary(null);
   };
 
-  const runBatchedPdfImport = async (commit: boolean) => {
-    if (!importFiles.length) return;
-    const batches = buildUploadBatches(importFiles);
-    setImportBusy(true);
-    setImportError(null);
-    setImportSummary(null);
-    const summary = emptySummary();
-    let doneBatches = 0;
-    const showProgress = (verb: string, i: number) => setProgressInfo({
-      label: `${verb} batch ${i + 1}/${batches.length} (${batches[i].map((f) => f.name).join(', ')})`,
-      done: batches.slice(0, i).flat().length,
-      total: importFiles.length,
-    });
-    const send = (i: number, save: boolean) => {
-      showProgress(save ? 'Importing' : 'Analyzing', i);
-      return api<CodePdfImportOut>('/api/codification/import-pdfs', { method: 'POST', body: uploadForm(batches[i], save) });
-    };
-    const analyzeAll = async () => {
-      const responses: Partial<ImportPreview>[] = [];
-      for (const i of batches.keys()) responses.push(await send(i, false));
-      return mergePreviewTree(responses);
-    };
-    try {
-      let merged: ImportPreview | null = null;
-      if (!commit || batches.length > 1) merged = await analyzeAll();
-      // One request cannot see the sections of another, so batches are compared before any is saved
-      const clashes = commit && merged ? sectionClashes(merged.chapters, Boolean(importTargetChapId)) : [];
-      if (clashes.length) {
-        setImportPreview(merged);
-        setPreviewBatches(batches);
-        setImportError({ message: 'Nothing was imported, because some sections have the same number. Correct them in the preview, then save it.' });
-        return;
-      }
-      if (commit && merged) {
-        await saveByBatch({
-          batches,
-          chapters: merged.chapters,
-          uploadForm,
-          onStart: (i) => showProgress('Importing', i),
-          onSaved: (i, res) => {
-            addToSummary(summary, res);
-            doneBatches = i + 1;
-          },
-        });
+  const importFiles = async (commit: boolean) => {
+    if (!files.length) return;
+    await run.perform(async () => {
+      run.setSummary(null);
+      const batches = buildUploadBatches(files);
+      const summary = emptySummary();
+      let doneBatches = 0;
+      const showProgress = (verb: string, i: number) => run.setProgress({
+        label: `${verb} batch ${i + 1}/${batches.length} (${batches[i].map((f) => f.name).join(', ')})`,
+        done: batches.slice(0, i).flat().length,
+        total: files.length,
+      });
+      const send = (i: number, save: boolean) => {
+        showProgress(save ? 'Importing' : 'Analyzing', i);
+        return api<CodePdfImportOut>('/api/codification/import-pdfs', { method: 'POST', body: uploadForm(settings, batches[i], save) });
+      };
+      const analyzeAll = async () => {
+        const responses: Partial<ImportPreview>[] = [];
+        for (const i of batches.keys()) responses.push(await send(i, false));
+        return mergePreviewTree(responses);
+      };
+      try {
+        if (!commit) {
+          const tree = await analyzeAll();
+          run.setPreview({ tree, batches });
+          showToast(`Analyzed ${counted(tree.files_processed, 'PDF')} — ${counted(tree.total_nodes || tree.total_sections, 'node')}`, 'ok');
+          return;
+        }
+        if (batches.length > 1) {
+          const merged = await analyzeAll();
+          // One request cannot see the sections of another, so batches are compared before any is saved
+          if (sectionClashes(merged.chapters, Boolean(settings.target_chapter_id)).length) {
+            run.setPreview({ tree: merged, batches });
+            throw new Error('Nothing was imported, because some sections have the same number. Correct them in the preview, then save it.');
+          }
+          await saveByBatch({
+            batches,
+            chapters: merged.chapters,
+            uploadForm: (batch, save) => uploadForm(settings, batch, save),
+            onStart: (i) => showProgress('Importing', i),
+            onSaved: (i, res) => {
+              addToSummary(summary, res);
+              doneBatches = i + 1;
+            },
+          });
+          summary.files_processed = merged.files_processed;
+          summary.ocr_files = merged.ocr_files;
+          summary.failed.unshift(...merged.failed);
+          summary.warnings = [...new Set([...merged.warnings, ...summary.warnings])];
+        } else {
+          addToSummary(summary, await send(0, true));
+        }
         doneBatches = batches.length;
-        summary.files_processed = merged.files_processed;
-        summary.ocr_files = merged.ocr_files;
-        summary.failed.unshift(...merged.failed);
-        summary.warnings = [...new Set([...merged.warnings, ...summary.warnings])];
-      } else if (commit) {
-        addToSummary(summary, await send(0, true));
-        doneBatches = 1;
-      }
-      if (!commit) {
-        setImportPreview(merged);
-        setPreviewBatches(batches);
-        // Without commit, the files were analyzed above.
-        showToast(`Analyzed ${counted(merged!.files_processed, 'PDF')} — ${counted(merged!.total_nodes || merged!.total_sections, 'node')}`, 'ok');
-      } else {
-        setImportPreview(null);
+        run.setPreview(null);
         showToast(`Imported ${counted(summary.files_processed, 'PDF')}: ${summaryText(summary)}`, summary.failed.length ? 'error' : 'ok');
+      } finally {
+        if (doneBatches) {
+          // Leave only what still has to be imported, so trying again does not repeat finished files
+          setFiles(batches.slice(doneBatches).flat());
+          run.setSummary(summary);
+          await refresh('/api/codification');
+        }
       }
-    } catch (err) {
-      setImportError(err);
-    } finally {
-      if (commit && doneBatches) {
-        // Leave only what still has to be imported, so trying again does not repeat finished files
-        setImportFiles(batches.slice(doneBatches).flat());
-        setImportSummary(summary);
-        await refresh('/api/codification');
-      }
-      setProgressInfo(null);
-      setImportBusy(false);
-    }
+    });
   };
 
-  const totalSelectedMb = (importFiles.reduce((sum, f) => sum + (f.size || 0), 0) / (1024 * 1024)).toFixed(1);
-
-  return {
-    importFiles,
-    setImportFiles,
-    skippedFiles,
-    isDragging,
-    setIsDragging,
-    queueFiles,
-    queueFromInput,
-    runBatchedPdfImport,
-    totalSelectedMb,
-  };
+  return { files, setFiles, skipped, queueFiles, importFiles };
 }

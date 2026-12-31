@@ -1,3 +1,6 @@
+import { useWatch } from 'react-hook-form';
+import Form from '../../core/Form.jsx';
+import type { AppForm } from '../../core/form.js';
 import React, { useEffect, useRef, useState, type CSSProperties, type Ref, type RefObject } from 'react';
 import BusyButton from '../../core/BusyButton.jsx';
 import { attachDialogA11y, scrollBehavior } from '../../core/a11y.js';
@@ -60,27 +63,20 @@ function Launcher({ buttonRef, onOpen }: { buttonRef: Ref<HTMLButtonElement>; on
 
 interface AskFormProps {
   inputRef: RefObject<HTMLInputElement | null>;
-  input: string;
-  setInput: (input: string) => void;
+  form: AppForm<{ prompt: string }>;
   loading: boolean;
-  sendPrompt: () => void;
 }
 
-function AskForm({ inputRef, input, setInput, loading, sendPrompt }: AskFormProps) {
+function AskForm({ inputRef, form, loading }: AskFormProps) {
+  const input = useWatch({ control: form.control, name: 'prompt' });
   return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        sendPrompt();
-      }}
-      className="icon-row box-pad-sm"
-    >
+    <Form of={form} className="icon-row box-pad-sm">
       <input
         ref={inputRef}
         type="text"
         aria-label="Ask a question about city services"
         value={input}
-        onChange={(e) => setInput(e.target.value)}
+        onChange={(e) => form.set('prompt', e.target.value)}
         placeholder="Ask about city rules, upcoming meetings, permits, or events..."
         maxLength={2000}
         className="grow small-text flush-top flush-bottom"
@@ -93,7 +89,7 @@ function AskForm({ inputRef, input, setInput, loading, sendPrompt }: AskFormProp
       >
         Send
       </BusyButton>
-    </form>
+    </Form>
   );
 }
 
@@ -105,7 +101,7 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
   const inputRef = useRef<HTMLInputElement>(null);
   const wasOpenRef = useRef(false);
   const status = useAskStatus();
-  const { messages, input, setInput, loading, error, spoken, sendPrompt, clear } = useAskChat({ activeTab, embedded, inputRef });
+  const { messages, form, loading, error, spoken, ask, clear } = useAskChat({ activeTab, embedded, inputRef });
 
   useEffect(() => {
     if (open || embedded) {
@@ -169,7 +165,7 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
         className="stack-md box-pad surface svc-ai-log"
       >
         {messages.length === 0 ? (
-          <Welcome onAsk={sendPrompt} />
+          <Welcome onAsk={ask} />
         ) : (
           messages.map((m, idx) => <Message key={idx} message={m} outsideSites={status.outsideSites} />)
         )}
@@ -185,7 +181,7 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
       </div>
 
 
-      <AskForm inputRef={inputRef} input={input} setInput={setInput} loading={loading} sendPrompt={sendPrompt} />
+      <AskForm inputRef={inputRef} form={form} loading={loading} />
       <div
         className="muted hint-label box-pad-sm"
       >

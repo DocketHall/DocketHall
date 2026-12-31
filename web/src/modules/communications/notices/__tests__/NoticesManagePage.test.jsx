@@ -121,10 +121,11 @@ describe('posts and files', () => {
 
   it('drops a chosen file when another post is opened', async () => {
     handlers['PATCH /api/notices/2'] = () => notice(2);
-    render(<NoticesManagePage me={{ role: 'admin' }} />);
+    render(<><NoticesManagePage me={{ role: 'admin' }} /><ConfirmDialogHost /></>);
     fireEvent.click(await screen.findByRole('button', { name: 'Edit notice Notice 1' }));
     choose();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Discard changes' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Edit notice Notice 2' }));
     fireEvent.change(screen.getByLabelText('Title (required)'), { target: { value: 'Renamed' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
@@ -191,7 +192,7 @@ describe('editor focus and save errors', () => {
   });
 
   it('focuses the editor, keeps a save error on the form, and returns focus on cancel', async () => {
-    render(<NoticesManagePage />);
+    render(<><NoticesManagePage /><ConfirmDialogHost /></>);
     const edit = await screen.findByRole('button', { name: 'Edit notice Street sweeping' });
     edit.focus();
     fireEvent.click(edit);
@@ -205,7 +206,9 @@ describe('editor focus and save errors', () => {
     expect((await screen.findByRole('alert')).textContent).toBe('Title is taken');
     await waitFor(() => expect(title.getAttribute('aria-invalid')).toBe('true'));
 
+    expect(title).toHaveValue('Other');
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Discard changes' }));
     await waitFor(() => expect(document.activeElement?.getAttribute('aria-label')).toBe('Edit notice Street sweeping'));
   });
 });

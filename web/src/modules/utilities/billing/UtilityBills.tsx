@@ -11,18 +11,45 @@ import DataTable from '../../../core/DataTable.jsx';
 import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
 import { BILLS_LIMIT } from './constants.js';
 import BillRow from './BillRow.jsx';
-import type { UtilityViewModel } from './useUtilityActions.js';
+import { api } from '../../../core/api.js';
+import { safeHttpUrl } from '../../../core/safeUrl.js';
+import { useToast } from '../../../core/toast.jsx';
+import { useStatementEmail } from './useBatchSending.js';
+import type { Thrown, UtilityBill } from '../types.js';
+import type { CheckoutOut } from '../../../core/apiTypes/index.js';
 
-export default function UtilityBills({ vm }: { vm: UtilityViewModel }) {
-  const { bills, listsLoaded, listsError, csvImportOn, stripeEnabled, setPaymentBill, setPayAmount, handlePayOnline, handleEmailBill } = vm;
+export default function UtilityBills({ bills, loaded, failed, csvImportOn, stripeEnabled, onRecordPayment }: {
+  bills: UtilityBill[];
+  loaded: boolean;
+  failed: boolean;
+  csvImportOn: boolean;
+  stripeEnabled: boolean;
+  onRecordPayment: (bill: UtilityBill) => void;
+}) {
+  const showToast = useToast();
+  const sendEmails = useStatementEmail();
+
+  async function payOnline(bill: UtilityBill) {
+    try {
+      const res = await api<CheckoutOut>('/api/payments/checkout', {
+        method: 'POST',
+        body: JSON.stringify({ item_type: 'bill', item_id: bill.id }),
+      });
+      const safeUrl = safeHttpUrl(res?.checkout_url);
+      if (safeUrl) window.location.assign(safeUrl);
+    } catch (err) {
+      showToast((err as Thrown).message || 'Failed to start online payment', 'error');
+    }
+  }
+
   return (
     <div className="card stack">
       <h2 className="card-title">Utility Bills ({bills.length}{bills.length === BILLS_LIMIT ? '+' : ''})</h2>
       {bills.length === BILLS_LIMIT && (
         <p className="flush">Showing the newest {BILLS_LIMIT} bills. Older ones are in the Statements &amp; Ledger view.</p>
       )}
-      {!listsLoaded ? (
-        !listsError && <LoadingSkeleton variant="table" label="Loading bills…" />
+      {!loaded ? (
+        !failed && <LoadingSkeleton variant="table" label="Loading bills…" />
       ) : bills.length === 0 ? (
         <p className="muted flush">No utility bills generated yet.{csvImportOn ? ' Upload a CSV above to get started.' : ''}</p>
       ) : (
@@ -43,7 +70,7 @@ export default function UtilityBills({ vm }: { vm: UtilityViewModel }) {
             </thead>
             <tbody>
                 {bills.map((b) => (
-                  <BillRow key={b.id} b={b} stripeEnabled={stripeEnabled} setPaymentBill={setPaymentBill} setPayAmount={setPayAmount} handlePayOnline={handlePayOnline} handleEmailBill={handleEmailBill} />
+                  <BillRow key={b.id} b={b} stripeEnabled={stripeEnabled} onRecordPayment={onRecordPayment} onPayOnline={payOnline} onEmail={(bill) => sendEmails(`/api/utilities/bills/${bill.id}/email`)} />
                 ))}
             </tbody>
           </DataTable>

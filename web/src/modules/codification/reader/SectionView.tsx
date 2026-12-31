@@ -131,7 +131,7 @@ export default function SectionView({
       )}
 
       {(activeSection.children || []).length > 0 ? (
-        <SectionChildren {...childProps} />
+        <SectionChildren key={activeSection.id} {...childProps} />
       ) : !activeSection.body ? (
         <NoExtractedText section={activeSection} companionIds={companionIds} />
       ) : null}

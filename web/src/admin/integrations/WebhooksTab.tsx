@@ -25,61 +25,13 @@ import WebhookCreateForm from './WebhookCreateForm.jsx';
 import WebhookList from './WebhookList.jsx';
 import WebhookDeliveries from './WebhookDeliveries.jsx';
 import type { Webhook } from './types.js';
-import type { RecentDeliveryOut, StaffWebhookOut, WebhookOverviewOut } from '../../core/apiTypes/index.js';
+import type { RecentDeliveryOut, WebhookOverviewOut } from '../../core/apiTypes/index.js';
 
 export default function WebhooksTab() {
   const showToast = useToast();
   const overview = useApi<WebhookOverviewOut>('/api/integrations/webhooks', { fallback: 'Failed to load webhooks' });
 
-  const [name, setName] = useState('');
-  const [targetUrl, setTargetUrl] = useState('');
-  const [secret, setSecret] = useState('');
-  const [selectedEvents, setSelectedEvents] = useState(['*']);
-  const [saving, setSaving] = useState(false);
-  const [createdSecret, setCreatedSecret] = useState('');
   const [testingId, setTestingId] = useState<number | null>(null);
-
-  function toggleEvent(key: string) {
-    if (key === '*') {
-      setSelectedEvents((prev) => (prev.includes('*') ? [] : ['*']));
-      return;
-    }
-    setSelectedEvents((prev) => {
-      const base = prev.filter((k) => k !== '*');
-      return base.includes(key) ? base.filter((k) => k !== key) : [...base, key];
-    });
-  }
-
-  const [createError, setCreateError] = useState<unknown>(null);
-  async function createWebhook(e: React.FormEvent) {
-    e.preventDefault();
-    setCreateError(null);
-    setSaving(true);
-    setCreatedSecret('');
-    try {
-      const res = await api<StaffWebhookOut>('/api/integrations/webhooks', {
-        method: 'POST',
-        body: JSON.stringify({
-          name: name.trim(),
-          target_url: targetUrl.trim(),
-          secret: secret.trim(),
-          events: selectedEvents.length ? selectedEvents : ['*'],
-          enabled: true,
-        }),
-      });
-      if (res.signing_secret) setCreatedSecret(res.signing_secret);
-      showToast(`Webhook "${res.name}" created`, 'ok');
-      setName('');
-      setTargetUrl('');
-      setSecret('');
-      setSelectedEvents(['*']);
-      await refresh('/api/integrations/webhooks');
-    } catch (err) {
-      setCreateError(err);
-    } finally {
-      setSaving(false);
-    }
-  }
 
   async function toggleEnabled(hook: Webhook) {
     try {
@@ -136,30 +88,7 @@ export default function WebhooksTab() {
           Receivers should check <code>X-DocketHall-Signature-V2: t=…,v1=…</code>. It is the HMAC-SHA256 of <code>timestamp.body</code> with your signing secret. Refuse a request whose <code>t</code> is more than five minutes old. The older <code>X-DocketHall-Signature</code> header has no time in it, so it cannot show that a request is being repeated. It is still sent for receivers already set up to use it.
         </p>
 
-        {createdSecret && (
-          <div
-            role="alert"
-            className="box-success box-pad small-text text-success gap-below"
-          >
-            <strong>Signing Secret (copy now):</strong>{' '}
-            <code className="adm-select-all">{createdSecret}</code>
-          </div>
-        )}
-
-        <WebhookCreateForm
-          createWebhook={createWebhook}
-          createError={createError}
-          name={name}
-          setName={setName}
-          targetUrl={targetUrl}
-          setTargetUrl={setTargetUrl}
-          secret={secret}
-          setSecret={setSecret}
-          selectedEvents={selectedEvents}
-          toggleEvent={toggleEvent}
-          eventsCatalog={listOf(overview.data?.events)}
-          saving={saving}
-        />
+        <WebhookCreateForm eventsCatalog={listOf(overview.data?.events)} />
       </div>
 
       <WebhookList
