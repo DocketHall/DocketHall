@@ -22,7 +22,7 @@ import { useToast } from '../../core/toast.jsx';
 import type { OffsiteRunOut, RetentionRunOut } from '../../core/apiTypes/index.js';
 
 /** Running a backup or a cleanup now, and downloading a snapshot. */
-export function useBackupJobs({ onRefreshBackupBanner }: { onRefreshBackupBanner?: () => unknown }) {
+export function useBackupJobs() {
   const showToast = useToast();
   const [runningOffsite, setRunningOffsite] = useState(false);
   const [offsiteError, setOffsiteError] = useState('');
@@ -35,7 +35,6 @@ export function useBackupJobs({ onRefreshBackupBanner }: { onRefreshBackupBanner
     try {
       const res = await api<OffsiteRunOut>('/api/backup/run-offsite', { method: 'POST' });
       showToast(`Uploaded offsite snapshot (${res.object_key})`, 'ok');
-      await onRefreshBackupBanner?.();
       await refresh('/api/backup');
     } catch (err) {
       const msg = (err as Error).message || 'Offsite backup failed';

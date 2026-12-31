@@ -28,7 +28,6 @@ import SystemUpdatesCard from './SystemUpdatesCard.jsx';
 import ThemeTab from './ThemeTab.jsx';
 import { useBrandingForm } from './useBrandingForm.js';
 import LoadError from '../../core/LoadError.jsx';
-import type { BrandingChange } from './types.js';
 import { useSpokenMessage } from '../../core/useSpokenMessage.js';
 
 const GENERAL_TABS = ['identity', 'homepage', 'theme'];
@@ -36,16 +35,15 @@ const GENERAL_TABS_WITH_UPDATES = [...GENERAL_TABS, 'updates'];
 const PAGE_TITLES: Record<string, string> = { identity: 'Identity & Footer', homepage: 'Homepage Text & Alerts', theme: 'Color Theme', updates: 'System Updates' };
 
 interface GeneralPrefsPageProps {
-  onBrandingChange?: (change: BrandingChange) => void;
   user?: { can_manage_infra?: boolean } | null;
 }
 
-export default function GeneralPrefsPage({ onBrandingChange, user = null }: GeneralPrefsPageProps) {
+export default function GeneralPrefsPage({ user = null }: GeneralPrefsPageProps) {
   const canManageInfra = user?.can_manage_infra !== false;
   const visibleTabs = canManageInfra ? GENERAL_TABS_WITH_UPDATES : GENERAL_TABS;
   const {
     loaded, form, setForm, setField, loadError, loadBranding, saving, handleSave, msg, timezoneInUse, images,
-  } = useBrandingForm(onBrandingChange);
+  } = useBrandingForm();
   useSpokenMessage(msg);
   const [tab, setTab] = useTab('preferences-general', visibleTabs);
   usePageTitle(PAGE_TITLES[tab]);

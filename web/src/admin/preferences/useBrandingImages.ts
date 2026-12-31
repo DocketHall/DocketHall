@@ -19,21 +19,17 @@ import { useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { api } from '../../core/api.js';
 import type { Loaded } from '../../core/loaded.js';
-import type { BrandingChange, StatusLine } from './types.js';
+import type { StatusLine } from './types.js';
 import type { BrandingOut, SavedBrandingOut } from '../../core/apiTypes/index.js';
 
 /** The city logo and hero banner, which are saved as soon as they are chosen. */
-export function useBrandingImages({ branding, cityTitle, setMsg, onBrandingChange }: {
+export function useBrandingImages({ branding, setMsg }: {
   branding: Loaded<BrandingOut>;
-  cityTitle: string;
   setMsg: (msg: StatusLine) => void;
-  onBrandingChange?: (change: BrandingChange) => void;
 }) {
   const hasLogo = Boolean(branding.data?.has_city_logo);
   const hasHero = Boolean(branding.data?.has_hero_image);
-  const [logoVer, setLogoVer] = useState(() => Date.now());
   const [logoLoadErr, setLogoLoadErr] = useState(false);
-  const [heroVer, setHeroVer] = useState(() => Date.now());
   const [heroLoadErr, setHeroLoadErr] = useState(false);
 
   const showSaved = (images: Partial<BrandingOut>) => branding.change((now) => ({ ...now, ...images }));
@@ -51,12 +47,9 @@ export function useBrandingImages({ branding, cityTitle, setMsg, onBrandingChang
       const fd = new FormData();
       fd.append('file', file);
       const data = await api<SavedBrandingOut>('/api/branding/logo', { method: 'POST', body: fd });
-      const ver = Date.now();
-      showSaved({ has_city_logo: !!data.has_city_logo });
-      setLogoVer(ver);
+      showSaved({ has_city_logo: data.has_city_logo, logo_version: data.logo_version });
       setLogoLoadErr(false);
       setMsg({ text: 'City logo uploaded.', isError: false });
-      onBrandingChange?.({ cityTitle: data.city_title ?? cityTitle, hasLogo: !!data.has_city_logo, logoVer: ver });
     } catch (err) {
       setMsg({ text: (err as Error).message, isError: true });
     }
@@ -75,9 +68,7 @@ export function useBrandingImages({ branding, cityTitle, setMsg, onBrandingChang
       const fd = new FormData();
       fd.append('file', file);
       const data = await api<SavedBrandingOut>('/api/branding/hero', { method: 'POST', body: fd });
-      const ver = Date.now();
-      showSaved({ has_hero_image: !!data.has_hero_image });
-      setHeroVer(ver);
+      showSaved({ has_hero_image: data.has_hero_image, hero_version: data.hero_version });
       setHeroLoadErr(false);
       setMsg({ text: 'Hero banner image uploaded.', isError: false });
     } catch (err) {
@@ -90,8 +81,7 @@ export function useBrandingImages({ branding, cityTitle, setMsg, onBrandingChang
     setMsg({ text: '', isError: false });
     try {
       const saved = await api<SavedBrandingOut>('/api/branding/hero', { method: 'DELETE' });
-      showSaved({ has_hero_image: !!saved.has_hero_image });
-      setHeroVer(Date.now());
+      showSaved({ has_hero_image: saved.has_hero_image, hero_version: saved.hero_version });
       setHeroLoadErr(false);
       setMsg({ text: 'Hero banner image removed.', isError: false });
     } catch (err) {
@@ -104,19 +94,16 @@ export function useBrandingImages({ branding, cityTitle, setMsg, onBrandingChang
     setMsg({ text: '', isError: false });
     try {
       const saved = await api<SavedBrandingOut>('/api/branding/logo', { method: 'DELETE' });
-      const ver = Date.now();
-      showSaved({ has_city_logo: !!saved.has_city_logo });
-      setLogoVer(ver);
+      showSaved({ has_city_logo: saved.has_city_logo, logo_version: saved.logo_version });
       setLogoLoadErr(false);
       setMsg({ text: 'City logo removed.', isError: false });
-      onBrandingChange?.({ cityTitle: saved.city_title ?? cityTitle, hasLogo: !!saved.has_city_logo, logoVer: ver });
     } catch (err) {
       setMsg({ text: (err as Error).message, isError: true });
     }
   };
 
   return {
-    hasLogo, logoVer, logoLoadErr, setLogoLoadErr, hasHero, heroVer,
+    hasLogo, logoVersion: branding.data?.logo_version, logoLoadErr, setLogoLoadErr, hasHero, heroVersion: branding.data?.hero_version,
     heroLoadErr, setHeroLoadErr, uploadLogoFile, uploadHeroFile, handleRemoveHero, handleRemoveLogo,
   };
 }

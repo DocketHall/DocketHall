@@ -15,6 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { refresh } from './loaded.js';
 import { ApiError, apiFetch, formatApiError } from './http.js';
 import type { ShowToast } from './toast.jsx';
 import { clearClientSessionCaches } from './session.js';
@@ -45,11 +46,11 @@ async function _saveResponse(res: Response, fallbackFilename: string, errorPrefi
   return true;
 }
 
-export async function downloadBackupArchive(onAfter?: (() => unknown) | null, showToast?: ShowToast) {
+export async function downloadBackupArchive(showToast?: ShowToast) {
   const res = await apiFetch('/api/backup/export', { skipAuthRedirect: true });
   const downloaded = await _saveResponse(res, 'dockethall_backup.zip', 'Backup export failed');
   if (!downloaded) return;
-  if (onAfter) await onAfter();
+  await refresh('/api/backup');
   if (showToast) showToast('Backup archive downloaded', 'ok');
 }
 

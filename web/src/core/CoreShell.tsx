@@ -15,11 +15,11 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useMemo, useRef, useState } from 'react';
-import type { FrontendModule, ModuleMenuData, SessionUser, Setter } from './componentTypes.js';
+import React, { useRef, useState } from 'react';
+import type { FrontendModule, ModuleMenuData, SessionUser } from './componentTypes.js';
 import { DemoBanner } from './PublicChrome.jsx';
 import { useToast } from './toast.jsx';
-import { FeaturesContext, featuresFromModules, isFeatureOn } from './features.js';
+import { FeaturesContext, isFeatureOn } from './features.js';
 import PageBody from './shell/PageBody.jsx';
 import PageTopline from './shell/PageTopline.jsx';
 import PasswordDialog, { usePasswordDialog } from './shell/PasswordDialog.jsx';
@@ -55,31 +55,27 @@ function homeSectionFor(me: { has_workspace?: boolean } | null | undefined, staf
 }
 
 /** The page for the current address, and whether it exists and is switched on. */
-type WorkspaceData = Omit<ReturnType<typeof useWorkspaceData>, 'me' | 'setMe'> & {
+type WorkspaceData = Omit<ReturnType<typeof useWorkspaceData>, 'me'> & {
   me: SessionUser | null;
-  setMe: Setter<SessionUser | null>;
 };
 
 /** What the administration pages need of the shell. */
-export type AdminContext = Pick<WorkspaceData, 'me' | 'permissionsCatalog' | 'applyBranding' | 'refreshBackupBanner' | 'reloadModules'>
-  & Pick<ReturnType<typeof useMenus>, 'isAdmin' | 'canManageSettings' | 'canCheckPdfs' | 'canVerifyAddresses'>
-  & { reminderDays?: number };
+export type AdminContext = Pick<WorkspaceData, 'me' | 'permissionsCatalog'>
+  & Pick<ReturnType<typeof useMenus>, 'isAdmin' | 'canManageSettings' | 'canCheckPdfs' | 'canVerifyAddresses'>;
 
 interface ResolvedPageInput {
   data: WorkspaceData;
   menus: ReturnType<typeof useMenus>;
   path: string;
-  features: ReturnType<typeof featuresFromModules>;
   adminRoutes?: AdminRoutes;
 }
 
-function useResolvedPage({ data, menus, path, features, adminRoutes }: ResolvedPageInput) {
-  const { me, permissionsCatalog, applyBranding, backupStatus, refreshBackupBanner, reloadModules, frontendMods, startup } = data;
+function useResolvedPage({ data, menus, path, adminRoutes }: ResolvedPageInput) {
+  const { me, permissionsCatalog, features, frontendMods, startup } = data;
   const { isAdmin, canManageSettings, canCheckPdfs, canVerifyAddresses, staffModuleMenus } = menus;
-  const reminderDays = backupStatus.reminder_days;
   const modules = Object.values(frontendMods) as FrontendModule[]; // the registry's entries
   const routes = [
-    ...(adminRoutes?.({ me, permissionsCatalog, applyBranding, reminderDays, refreshBackupBanner, reloadModules, isAdmin, canManageSettings, canCheckPdfs, canVerifyAddresses }) || []),
+    ...(adminRoutes?.({ me, permissionsCatalog, isAdmin, canManageSettings, canCheckPdfs, canVerifyAddresses }) || []),
     ...CORE_ROUTES,
     ...modules.flatMap((mod) => mod.routes || []),
   ];
@@ -107,14 +103,13 @@ function useShell(adminRoutes?: AdminRoutes) {
   const path = useWorkspacePath();
   // The hook's state starts as null, which strict checking reads as a user that is never there.
   const data = useWorkspaceData() as WorkspaceData;
-  const { me, modulesMeta } = data;
+  const { me, modulesMeta, features } = data;
   const menus = useMenus({ me, modulesMeta, navView: prefs.navView, openSubmenus: prefs.openSubmenus });
-  const features = useMemo(() => featuresFromModules(modulesMeta), [modulesMeta]);
   const session = useSession({ sessionExpiresAt: data.sessionExpiresAt, setSessionExpiresAt: data.setSessionExpiresAt, mainRef, showToast });
   const mobile = useMobileNav(headerRef);
   const navigate = useGo(mobile.setMobileNavOpen);
   useAutoOpenSubmenu(path, menus.moduleMenus, prefs.setOpenSubmenus);
-  const page = useResolvedPage({ data, menus, path, features, adminRoutes });
+  const page = useResolvedPage({ data, menus, path, adminRoutes });
   const { homeSection, routeMissing, activeSection } = page;
   useRedirects({ me, ready: data.startup === 'ready', path, movedTo: page.movedTo, homeSection });
   const { activeNavMeta, sectionTitle } = useActivePage({
@@ -130,7 +125,7 @@ function useShell(adminRoutes?: AdminRoutes) {
     : [];
 
   return {
-    ...data, ...prefs, ...menus, ...session, ...mobile, ...page, password, features, showToast, path, navigate,
+    ...data, ...prefs, ...menus, ...session, ...mobile, ...page, password, showToast, path, navigate,
     menuFilter, setMenuFilter, headerRef, mainRef, activeNavMeta, headerHeight, headerTools, residentTools,
   };
 }
@@ -147,7 +142,7 @@ export default function CoreShell({ adminRoutes }: { adminRoutes?: AdminRoutes }
   if (me?.must_change_password) {
     return (
       <main id="main-content" ref={mainRef} tabIndex={-1}>
-        <PasswordDialog {...password} me={me} setMe={shell.setMe} onFirstChange={shell.startWorkspace} />
+        <PasswordDialog {...password} me={me} isFirst />
       </main>
     );
   }
@@ -187,7 +182,7 @@ export default function CoreShell({ adminRoutes }: { adminRoutes?: AdminRoutes }
         <ErrorBoundary key={tool.id} fallback={null}><React.Suspense fallback={null}><tool.Tool activeTab={activeSection} /></React.Suspense></ErrorBoundary>
       ))}
 
-      {pwOpen && <PasswordDialog {...password} me={me} setMe={shell.setMe} />}
+      {pwOpen && <PasswordDialog {...password} me={me} />}
     </FeaturesContext.Provider>
   );
 }

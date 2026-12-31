@@ -41,12 +41,10 @@ const TAB_TITLES: Record<string, string> = { onboarding: 'Onboarding', manual: '
 
 interface BackupRestorePageProps {
   reminderDays?: number;
-  onRefreshBackupBanner?: () => unknown;
-  onRestored?: () => unknown;
   user?: { permissions?: string[]; can_manage_infra?: boolean } | null;
 }
 
-export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner, onRestored, user = null }: BackupRestorePageProps) {
+export default function BackupRestorePage({ user = null }: BackupRestorePageProps) {
   // Archives, policies and storage need infrastructure access; the reminder needs an administrator.
   const isManagedLocked = user?.can_manage_infra === false;
   const isAdmin = !user || isAdministrator(user);
@@ -60,8 +58,8 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
   const checklist = useReadiness();
   const settings = useBackupPolicy({ isManagedLocked, setFormError });
   const { policy, policyError, loadPolicy } = settings;
-  const archive = useArchiveForms({ reminderDays, onRefreshBackupBanner, onRestored, setFormError });
-  const jobs = useBackupJobs({ onRefreshBackupBanner });
+  const archive = useArchiveForms({ setFormError });
+  const jobs = useBackupJobs();
 
   return (
     <section id="section-preferences-backup">
@@ -77,7 +75,6 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
           isManagedLocked={isManagedLocked}
           archive={archive}
           formErrors={formErrors}
-          onRefreshBackupBanner={onRefreshBackupBanner}
         />
       )}
 

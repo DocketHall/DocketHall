@@ -67,6 +67,8 @@ class SavedBrandingOut(Answer):
     has_city_logo: bool
     hero_image_key: str = LEFT_OUT
     has_hero_image: bool
+    logo_version: str
+    hero_version: str
     city_timezone: str = LEFT_OUT
     city_timezone_effective: str = LEFT_OUT
     demo_mode: bool = LEFT_OUT

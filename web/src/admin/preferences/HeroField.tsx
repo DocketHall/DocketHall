@@ -21,7 +21,7 @@ import type { BrandingImages } from './useBrandingImages.js';
 import FileInput from '../../core/FileInput.jsx';
 
 export default function HeroField({ images }: { images: BrandingImages }) {
-  const { hasHero, heroVer, heroLoadErr, setHeroLoadErr, uploadHeroFile, handleRemoveHero } = images;
+  const { hasHero, heroVersion, heroLoadErr, setHeroLoadErr, uploadHeroFile, handleRemoveHero } = images;
   return (
   <div className="field gap-below">
     <label htmlFor="pref-hero-file">Public Portal Hero Banner Image (full-bleed welcome banner)</label>
@@ -30,7 +30,7 @@ export default function HeroField({ images }: { images: BrandingImages }) {
         <img
           id="pref-hero-preview"
           alt="Public Portal Hero Banner"
-          src={`/api/branding/hero?t=${heroVer}`}
+          src={`/api/branding/hero?v=${heroVersion}`}
           onError={() => setHeroLoadErr(true)}
           className="panel adm-image-preview"
         />

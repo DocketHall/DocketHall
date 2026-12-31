@@ -15,14 +15,25 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { useQueries } from '@tanstack/react-query';
 import { api } from './api.js';
 import { fetchAllPages } from './fetchAllPages.js';
-import { fullPages, useLoaded, useLoadedPages, type LoadOptions, type PagesOptions } from './loaded.js';
+import { fullPages, loadedData, useLoaded, useLoadedPages, type LoadOptions, type PagesOptions } from './loaded.js';
 
 /** What an address answers to somebody signed in. Name the type: `useApi<MeOut>('/api/me')`. */
 export function useApi<T = unknown>(address: string | null, options?: LoadOptions) {
   return useLoaded<T>('one', address, (at) => api<T>(at), options);
 }
+
+/** What each of several addresses answers, in their order: undefined until it is here, or when it does not come. */
+export function useEachApi(addresses: string[]): unknown[] {
+  return useQueries({
+    queries: addresses.map((address) => ({ queryKey: ['one', address], queryFn: () => api(address) })),
+    combine: dataOfEach,
+  }, loadedData);
+}
+
+const dataOfEach = (answers: { data: unknown }[]) => answers.map((answer) => answer.data);
 
 /** Every row of a list, however many pages the server sends it in. */
 export function useRows<Row>(address: string | null, options?: LoadOptions) {

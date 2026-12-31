@@ -345,6 +345,8 @@ class AgendaPreferencesOut(Answer):
     has_city_logo: bool
     hero_image_key: str
     has_hero_image: bool
+    logo_version: str
+    hero_version: str
     city_name: str
     include_item_cover_sheets: bool
     include_page_numbers: bool

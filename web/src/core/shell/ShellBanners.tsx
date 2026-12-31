@@ -35,9 +35,8 @@ interface SessionBannersProps {
 
 interface AccountBannersProps {
   me?: SessionUser | null;
-  backupStatus: BackupStatus;
+  overdueBackup: BackupStatus | null;
   openPasswordDialog: () => void;
-  refreshBackupBanner: () => void;
   showToast: ShowToast;
 }
 
@@ -79,7 +78,7 @@ export function SessionBanners({ headerHeight, sessionWarnMinutes, sessionCapped
 }
 
 /** Warnings about this account and this installation. */
-export function AccountBanners({ me, backupStatus, openPasswordDialog, refreshBackupBanner, showToast }: AccountBannersProps) {
+export function AccountBanners({ me, overdueBackup, openPasswordDialog, showToast }: AccountBannersProps) {
   const siteAddressMissing = useSiteAddressMissing(isAdministrator(me));
   return (
     <>
@@ -110,17 +109,17 @@ export function AccountBanners({ me, backupStatus, openPasswordDialog, refreshBa
         </div>
       )}
 
-      {backupStatus.overdue && me?.can_manage_infra && (
+      {overdueBackup && me?.can_manage_infra && (
         <div className="banner show tone-error box-error" role="alert">
           <span>
-            {backupStatus.last_backup_at
-              ? `Backup reminder: Last backup was ${counted(backupStatus.days_since_backup ?? 0, 'day')} ago (interval: every ${counted(backupStatus.reminder_days ?? 0, 'day')}).`
-              : `Backup reminder: No backup has been downloaded yet (interval: every ${backupStatus.reminder_days} days).`}
+            {overdueBackup.last_backup_at
+              ? `Backup reminder: Last backup was ${counted(overdueBackup.days_since_backup ?? 0, 'day')} ago (interval: every ${counted(overdueBackup.reminder_days ?? 0, 'day')}).`
+              : `Backup reminder: No backup has been downloaded yet (interval: every ${overdueBackup.reminder_days} days).`}
           </span>
           <button
             type="button"
             className="btn sm primary"
-            onClick={() => downloadBackupArchive(refreshBackupBanner, showToast).catch((e: Error) => showToast(e.message, 'error'))}
+            onClick={() => downloadBackupArchive(showToast).catch((e: Error) => showToast(e.message, 'error'))}
           >
             Download Backup Now
           </button>

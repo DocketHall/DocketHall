@@ -20,7 +20,6 @@ import Field from '../../core/Field.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import LiveStatus from '../../core/LiveStatus.jsx';
 import { downloadBackupArchive } from '../../core/api.js';
-import { refresh } from '../../core/loaded.js';
 import FormError from '../../core/FormError.jsx';
 import { useToast } from '../../core/toast.jsx';
 import type { FormErrors } from './types.js';
@@ -31,10 +30,9 @@ interface ManualTabProps {
   isManagedLocked: boolean;
   archive: ArchiveForms;
   formErrors: FormErrors;
-  onRefreshBackupBanner?: () => unknown;
 }
 
-export default function ManualTab({ isManagedLocked, archive, formErrors, onRefreshBackupBanner }: ManualTabProps) {
+export default function ManualTab({ isManagedLocked, archive, formErrors }: ManualTabProps) {
   const { days, setDays, msg, missing, reenter, fileRef, passwordRef, savingReminder, handleReminderSave, restoring, handleRestore } = archive;
   const showToast = useToast();
   return (
@@ -53,7 +51,7 @@ export default function ManualTab({ isManagedLocked, archive, formErrors, onRefr
             type="button"
             id="backup-export-btn"
             className="btn primary"
-            onClick={() => downloadBackupArchive(onRefreshBackupBanner, showToast).then(() => refresh('/api/backup')).catch(e => showToast(e.message, 'error'))}
+            onClick={() => downloadBackupArchive(showToast).catch(e => showToast(e.message, 'error'))}
           >
             Download Full Archive (.zip)
           </button>

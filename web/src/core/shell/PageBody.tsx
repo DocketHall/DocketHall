@@ -37,16 +37,15 @@ interface PageBodyProps {
   navigate: Navigate;
   homeSection: string;
   modulesMeta: ModuleStatusPayload[];
-  setBadge: (name: string, count: number) => void;
 }
 
-export default function PageBody({ switchedOff, resolved, routeMissing, startup, startWorkspace, me, isAdmin, navigate, homeSection, modulesMeta, setBadge }: PageBodyProps) {
+export default function PageBody({ switchedOff, resolved, routeMissing, startup, startWorkspace, me, isAdmin, navigate, homeSection, modulesMeta }: PageBodyProps) {
   const ActiveComponent = resolved?.component;
   if (switchedOff) return <FeatureOff isAdmin={isAdmin} onNavigate={navigate} />;
   if (ActiveComponent) {
     return (
       <Suspense fallback={<LoadingSkeleton variant="detail" label="Loading workspace section…" />}>
-        <ActiveComponent me={me} modulesMeta={modulesMeta} onNavigate={navigate} onBadge={setBadge} {...resolved?.props} />
+        <ActiveComponent me={me} modulesMeta={modulesMeta} onNavigate={navigate} {...resolved?.props} />
       </Suspense>
     );
   }

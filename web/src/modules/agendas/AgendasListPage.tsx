@@ -40,10 +40,9 @@ const AGENDA_LIST_TABS = ['agendas', 'queue', 'create'];
 
 interface AgendasListPageProps {
   onNavigate: (hash: string) => void;
-  onBadge?: (name: string, count: number) => void;
 }
 
-export default function AgendasListPage({ onNavigate, onBadge }: AgendasListPageProps) {
+export default function AgendasListPage({ onNavigate }: AgendasListPageProps) {
   const [guideOpen, setGuideOpen] = useState(false);
 
   const backlogOn = useFeature('agendas', 'backlog');
@@ -56,7 +55,7 @@ export default function AgendasListPage({ onNavigate, onBadge }: AgendasListPage
   const {
     agendas, bodies, proposalBodies, categories, templates, submissions, dueBacklogCount, loaded, loadError, reload,
     subsErr, retrySubs,
-  } = useAgendaListData({ backlogOn, proposalsOn, onBadge });
+  } = useAgendaListData({ backlogOn, proposalsOn });
   const filters = useAgendaFilters({ agendas, bodies, categories });
 
   usePageTitle(tab === 'queue' ? queueLabel : tab === 'create' ? 'New Agenda' : '');

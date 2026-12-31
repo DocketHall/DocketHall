@@ -601,15 +601,13 @@ describe('numbers', () => {
       '/api/agendas/templates': [],
       '/api/agendas/council/submissions': [1, 2].map((id) => ({ id, title: `Bench ${id}`, status: 'pending', documents: [] })),
     }, { anyQuery: true });
-    const onBadge = vi.fn();
-    render(<AgendasListPage onNavigate={vi.fn()} onBadge={onBadge} />);
+    render(<AgendasListPage onNavigate={vi.fn()} />);
     await screen.findByText('Budget draft');
     const shown = () => ['Budget draft', 'Budget final', 'Parks'].filter((title) => screen.queryByText(title)).length;
     const group = screen.getByRole('group', { name: 'Agenda status filter' });
     await expectNumbersToMatchRows(group, shown);
     fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'budget' } });
     await expectNumbersToMatchRows(group, shown);
-    expect(onBadge).toHaveBeenCalledWith('council_submissions', 2);
     expect(screen.getByRole('tab', { name: /^Proposals ?2$/ })).toBeInTheDocument();
   });
 });

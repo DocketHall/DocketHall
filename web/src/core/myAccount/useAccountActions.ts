@@ -77,9 +77,8 @@ export function useAccountActions({ data, profile, profileSaved }: {
         email: clean.email,
         phone: clean.phone,
       });
-      window.dispatchEvent(new CustomEvent('dockethall:me-updated', { detail: clean }));
       showToast('Profile updated', 'ok');
-      await refresh('/api/my-account');
+      await refresh('/api/my-account', '/api/me');
       profileSaved();
     } catch (err) {
       setProfileError(err);

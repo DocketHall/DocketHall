@@ -22,7 +22,7 @@ import FileInput from '../../core/FileInput.jsx';
 import { useFileCheck } from '../../core/uploadKinds.js';
 
 export default function LogoField({ images }: { images: BrandingImages }) {
-  const { hasLogo, logoVer, logoLoadErr, setLogoLoadErr, uploadLogoFile, handleRemoveLogo } = images;
+  const { hasLogo, logoVersion, logoLoadErr, setLogoLoadErr, uploadLogoFile, handleRemoveLogo } = images;
   const fitFiles = useFileCheck('city_logo');
   const [dragOver, setDragOver] = useState(false);
   return (
@@ -38,7 +38,7 @@ export default function LogoField({ images }: { images: BrandingImages }) {
         <img
           id="pref-logo-preview"
           alt="City Logo"
-          src={`/api/branding/logo?t=${logoVer}`}
+          src={`/api/branding/logo?v=${logoVersion}`}
           onError={() => setLogoLoadErr(true)}
           className="panel adm-image-preview"
         />

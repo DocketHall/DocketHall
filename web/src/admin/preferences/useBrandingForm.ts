@@ -23,11 +23,11 @@ import { applyTheme } from '../../core/theme.js';
 import { useApi } from '../../core/useApi.js';
 import { changedSettings, formFromBranding, themeOf } from './settings.js';
 import { useBrandingImages } from './useBrandingImages.js';
-import type { BrandingChange, BrandingForm, SetField, StatusLine } from './types.js';
+import type { BrandingForm, SetField, StatusLine } from './types.js';
 import type { BrandingOut, SavedBrandingOut } from '../../core/apiTypes/index.js';
 
 /** The general settings being edited, the city's images, and the status line they share. */
-export function useBrandingForm(onBrandingChange?: (change: BrandingChange) => void) {
+export function useBrandingForm() {
   const branding = useApi<BrandingOut>('/api/branding', { fallback: 'Could not load the current settings.' });
   const loaded = Boolean(branding.data);
   // `saved` is what the server has; only fields that differ from it are sent on save.
@@ -37,8 +37,7 @@ export function useBrandingForm(onBrandingChange?: (change: BrandingChange) => v
   const setField: SetField = (key, value) => edits.setValues({ [key]: value });
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<StatusLine>({ text: '', isError: false });
-  const images = useBrandingImages({ branding, cityTitle: form.city_title, setMsg, onBrandingChange });
-  const { hasLogo, logoVer } = images;
+  const images = useBrandingImages({ branding, setMsg });
 
   // A previewed theme that was not saved ends with the page.
   const savedTheme = useRef(loaded ? themeOf(saved) : null);
@@ -64,7 +63,6 @@ export function useBrandingForm(onBrandingChange?: (change: BrandingChange) => v
       edits.markSaved(form);
       applyTheme(themeOf(next));
       setMsg({ text: 'General preferences saved.', isError: false });
-      onBrandingChange?.({ cityTitle: next.city_title, hasLogo, logoVer });
     } catch (err) {
       setMsg({ text: (err as Error).message, isError: true });
     } finally {

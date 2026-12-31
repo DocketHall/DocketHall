@@ -15,6 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { refresh } from '../../core/loaded.js';
 import React, { useState } from 'react';
 import { api } from '../../core/api.js';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
@@ -28,7 +29,7 @@ import ModulePresets from './ModulePresets.jsx';
 import type { AdminModule, ModuleFeature, ModulePreset } from './types.js';
 import type { AdminModuleOut, ModulePresetOut } from '../../core/apiTypes/index.js';
 
-export default function ModulesPage({ onModulesChanged }: { onModulesChanged?: () => unknown }) {
+export default function ModulesPage() {
   const loadedModules = useApi<AdminModuleOut[]>('/api/modules/admin', { fallback: 'Could not load modules.' });
   // Without the presets the modules can still be chosen one by one.
   const loadedPresets = useApi<ModulePresetOut[]>('/api/modules/admin/presets');
@@ -68,7 +69,7 @@ export default function ModulesPage({ onModulesChanged }: { onModulesChanged?: (
       });
       applyModule(updated, mod.id);
       showToast(`${mod.name} ${!mod.enabled ? 'enabled' : 'disabled'}`, 'ok');
-      await onModulesChanged?.();
+      await refresh('/api/modules');
     } catch (err) {
       setSaveError(new Error(`${mod.name} was not changed. ${(err as Error).message}`));
     } finally {
@@ -99,7 +100,7 @@ export default function ModulesPage({ onModulesChanged }: { onModulesChanged?: (
         features: m.features.map((f) => (f.key === feat.key ? { ...f, enabled } : f)),
       })));
       showToast(`${feat.label} ${!feat.enabled ? 'enabled' : 'disabled'}`, 'ok');
-      await onModulesChanged?.();
+      await refresh('/api/modules');
     } catch (err) {
       setSaveError(new Error(`${feat.label} was not changed. ${(err as Error).message}`));
     } finally {
@@ -122,7 +123,7 @@ export default function ModulesPage({ onModulesChanged }: { onModulesChanged?: (
       });
       loadedModules.change(() => updated);
       showToast(`Applied "${preset.label}" profile`, 'ok');
-      await onModulesChanged?.();
+      await refresh('/api/modules');
     } catch (err) {
       setSaveError(new Error(`"${preset.label}" was not applied. ${(err as Error).message}`));
     } finally {

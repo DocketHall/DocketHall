@@ -56,7 +56,7 @@ export default function ShellHeader({
           <img
             id="brand-logo"
             alt="City Logo"
-            src={`/api/branding/logo?t=${branding.logoVer}`}
+            src={`/api/branding/logo?v=${branding.logoVersion}`}
             onError={(e) => { e.currentTarget.hidden = true; }}
           />
         )}

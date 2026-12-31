@@ -317,7 +317,7 @@ export interface HeaderTool {
 
 export interface ShellBranding {
   hasLogo?: boolean;
-  logoVer?: string | number;
+  logoVersion?: string;
   cityTitle?: string;
 }
 

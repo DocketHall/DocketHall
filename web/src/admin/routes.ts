@@ -16,10 +16,9 @@
  */
 
 import React from 'react';
-import { api, hasPermission } from '../core/api.js';
+import { hasPermission } from '../core/api.js';
 import type { AdminContext } from '../core/CoreShell.jsx';
 import type { WorkspaceRoute } from '../core/shell/resolveRoute.js';
-import type { BrandingOut } from '../core/apiTypes/index.js';
 
 const UsersPage = React.lazy(() => import('./users/UsersPage.jsx'));
 const ResidentAddressesPage = React.lazy(() => import('./residents/ResidentAddressesPage.jsx'));
@@ -33,30 +32,17 @@ const LateFeesPage = React.lazy(() => import('./lateFees/LateFeesPage.jsx'));
 const PdfAccessibilityPage = React.lazy(() => import('./pdfAccessibility/PdfAccessibilityPage.jsx'));
 
 /** Pages for the system administrator alone. */
-const systemPages = ({ me, permissionsCatalog, reloadModules }: AdminContext): WorkspaceRoute[] => [
+const systemPages = ({ me, permissionsCatalog }: AdminContext): WorkspaceRoute[] => [
   { path: 'users/:tab?', component: UsersPage, props: { me, permissionsCatalog } },
-  { path: 'modules', component: ModulesPage, props: { onModulesChanged: reloadModules } },
+  { path: 'modules', component: ModulesPage },
   { path: 'integrations/:tab?', component: IntegrationsPage, props: { user: me } },
   { path: 'audit', component: AuditLogPage },
 ];
 
-const settingsPages = ({ me, applyBranding, reminderDays, refreshBackupBanner }: AdminContext): WorkspaceRoute[] => [
-  { path: 'preferences-general/:tab?', component: GeneralPrefsPage, props: { user: me, onBrandingChange: applyBranding } },
+const settingsPages = ({ me }: AdminContext): WorkspaceRoute[] => [
+  { path: 'preferences-general/:tab?', component: GeneralPrefsPage, props: { user: me } },
   { path: 'sla-rules/:tab?', component: SlaEscalationPage },
-  {
-    path: 'preferences-backup/:tab?',
-    component: BackupRestorePage,
-    props: {
-      user: me,
-      reminderDays,
-      onRefreshBackupBanner: refreshBackupBanner,
-      onRestored: async () => {
-        const b = await api<BrandingOut>('/api/branding').catch(() => null);
-        if (b) applyBranding({ cityTitle: b.city_title || '', hasLogo: !!b.has_city_logo, logoVer: Date.now() });
-        await refreshBackupBanner();
-      },
-    },
-  },
+  { path: 'preferences-backup/:tab?', component: BackupRestorePage, props: { user: me } },
 ];
 
 /** The site administration pages this person may open. */

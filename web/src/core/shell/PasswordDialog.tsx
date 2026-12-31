@@ -17,9 +17,10 @@
 
 import React, { useState } from 'react';
 import Field from '../Field.jsx';
+import { refresh } from '../loaded.js';
 import { useSubmit } from '../useSubmit.js';
 import BusyButton from '../BusyButton.jsx';
-import type { SessionUser, Setter } from '../componentTypes.js';
+import type { SessionUser } from '../componentTypes.js';
 import ModalDialog from '../ModalDialog.jsx';
 import ModalHeader from '../ModalHeader.jsx';
 import CloseDialogButton from '../CloseDialogButton.jsx';
@@ -45,8 +46,7 @@ type Me = SessionUser | null;
 
 type PasswordDialogProps = Omit<ReturnType<typeof usePasswordDialog>, 'pwOpen' | 'openPasswordDialog'> & {
   me?: Me;
-  setMe: Setter<Me>;
-  onFirstChange?: () => void;
+  isFirst?: boolean;
   pwOpen?: boolean;
   openPasswordDialog?: () => void;
 };
@@ -71,9 +71,9 @@ function PasswordFields({ me, curPw, setCurPw, newPw, setNewPw, confirmPw, setCo
   );
 }
 
-/** With `onFirstChange` it cannot be closed: the server refuses everything until a first or temporary password is replaced. */
+/** With `isFirst` it cannot be closed: the server refuses everything until a first or temporary password is replaced. */
 export default function PasswordDialog(props: PasswordDialogProps) {
-  const { me, onFirstChange, setMe, setPwOpen, curPw, setCurPw, newPw, setNewPw, confirmPw, setConfirmPw, pwMsg, setPwMsg } = props;
+  const { me, isFirst, setPwOpen, curPw, setCurPw, newPw, setNewPw, confirmPw, setConfirmPw, pwMsg, setPwMsg } = props;
 
   const [updating, submit] = useSubmit(async () => {
     setPwMsg({ text: '', isError: true });
@@ -87,15 +87,14 @@ export default function PasswordDialog(props: PasswordDialogProps) {
         body: JSON.stringify({ current_password: curPw, new_password: newPw }),
       });
       setCurPw(''); setNewPw(''); setConfirmPw('');
-      setMe(prev => (prev ? { ...prev, is_default_password: newPw === 'admin', must_change_password: false } : prev));
       setPwMsg({ text: 'Password updated.', isError: false });
-      onFirstChange?.();
+      await refresh('/api/me');
     } catch (err) {
       setPwMsg({ text: (err as Error).message, isError: true }); // api() throws errors
     }
   });
 
-  const close = onFirstChange ? undefined : () => setPwOpen(false);
+  const close = isFirst ? undefined : () => setPwOpen(false);
   const signOut = async () => {
     const outcome = await signOutWithFieldWork(me);
     if (outcome === 'signed-out') location.replace('/');
@@ -105,14 +104,14 @@ export default function PasswordDialog(props: PasswordDialogProps) {
   return (
     <ModalDialog className="modal-backdrop" ariaLabelledBy="pw-dialog-title" onClose={close}>
       <div className="modal-card sm">
-      <ModalHeader id="pw-dialog-title">{onFirstChange ? 'Choose Your Own Password' : 'Change Password'}</ModalHeader>
-      {onFirstChange && <p>The password you signed in with is temporary. Choose your own to continue.</p>}
+      <ModalHeader id="pw-dialog-title">{isFirst ? 'Choose Your Own Password' : 'Change Password'}</ModalHeader>
+      {isFirst && <p>The password you signed in with is temporary. Choose your own to continue.</p>}
       <form onSubmit={submit}>
         <PasswordFields {...props} />
         {pwMsg.text && <div id="pw-dialog-msg" className={pwMsg.isError ? 'error-msg' : 'ok-msg'} role={pwMsg.isError ? 'alert' : 'status'}>{pwMsg.text}</div>}
         <div className="modal-footer">
           <CloseDialogButton />
-          {onFirstChange && <button type="button" className="btn" onClick={signOut}>Sign Out</button>}
+          {isFirst && <button type="button" className="btn" onClick={signOut}>Sign Out</button>}
           <BusyButton type="submit" className="btn primary" busy={updating}>{updating ? 'Updating…' : 'Update Password'}</BusyButton>
         </div>
       </form>

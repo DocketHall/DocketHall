@@ -17,11 +17,12 @@
 
 import React from 'react';
 import axe from 'axe-core';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import MyAccountPage from '../MyAccountPage.jsx';
 import { ConfirmDialogHost } from '../ConfirmDialog.jsx';
 import { ApiError } from '../api.js';
+import { useApi } from '../useApi.js';
 import { itHasAnAddress } from '../../test/editAddress.js';
 
 const mockApi = vi.fn();
@@ -53,8 +54,9 @@ beforeEach(() => {
 
 it('adds an address, tells the rest of the app, and returns to the button', async () => {
   await open([]);
-  const told = vi.fn();
-  window.addEventListener('dockethall:me-updated', told, { once: true });
+  renderHook(() => useApi('/api/me'));
+  const asked = () => answers.mock.calls.filter(([path]) => path === '/api/me').length;
+  const before = asked();
   type('Phone (optional)', '651-555-0142');
   button('Add an address').focus();
   fireEvent.click(button('Add an address'));
@@ -72,7 +74,7 @@ it('adds an address, tells the rest of the app, and returns to the button', asyn
   expect(await screen.findByText('12 Oak St, Oakridge, MN 55000')).toBeInTheDocument();
   const { id: _, ...sent } = HOME;
   expect(writes()).toEqual([['POST', '/api/my-account/addresses', sent]]);
-  expect(told.mock.calls[0][0].detail).toEqual({ addresses: [HOME] });
+  await waitFor(() => expect(asked()).toBe(before + 1));
   await waitFor(() => expect(button('Add an address')).toHaveFocus());
   expect(screen.getByLabelText('Phone (optional)')).toHaveValue('651-555-0142');
 });

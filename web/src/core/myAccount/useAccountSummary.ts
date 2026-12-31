@@ -18,6 +18,7 @@
 import { useCallback, useEffect, useMemo, useState, type SetStateAction } from 'react';
 import { saveKnownContact } from '../contactPrefill.js';
 import { formPayload } from '../formFields.js';
+import { refresh } from '../loaded.js';
 import { useApi } from '../useApi.js';
 import type { SavedAddress } from '../types.js';
 import type { AccountSummaryOut } from '../apiTypes/index.js';
@@ -42,7 +43,7 @@ export function useAccountSummary() {
 
   const setAddresses = useCallback((addresses: SavedAddress[]) => {
     change((now) => ({ ...now, user: { ...now.user, addresses } }));
-    window.dispatchEvent(new CustomEvent('dockethall:me-updated', { detail: { addresses } }));
+    void refresh('/api/me');
   }, [change]);
 
   return {

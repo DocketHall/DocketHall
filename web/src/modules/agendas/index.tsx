@@ -17,7 +17,6 @@
 
 import React from 'react';
 import type { Params } from 'react-router';
-import { api } from '../../core/api.js';
 import type { CouncilSubmissionDetailOut } from '../../core/apiTypes/index.js';
 
 const AgendasListPage = React.lazy(() => import('./AgendasListPage.jsx'));
@@ -33,7 +32,8 @@ const agendasModule = {
   badges: [{
     name: 'council_submissions',
     permission: 'agendas.manage',
-    count: () => api<CouncilSubmissionDetailOut[]>('/api/agendas/council/submissions').then((waiting) => waiting.length),
+    address: '/api/agendas/council/submissions',
+    count: (waiting: unknown) => (waiting as CouncilSubmissionDetailOut[]).length,
   }],
   prefNavItems: [
     { section: 'preferences-agenda', label: 'Agenda Preferences', permission: 'agendas.manage' },

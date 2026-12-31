@@ -47,7 +47,9 @@ class BrandingOut(PublicAnswer):
     city_timezone: str
     city_timezone_effective: str
     has_city_logo: bool
+    logo_version: str
     has_hero_image: bool
+    hero_version: str
     alert_enabled: bool
     alert_level: str
     alert_title: str

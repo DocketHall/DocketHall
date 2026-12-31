@@ -15,7 +15,6 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useEffect } from 'react';
 import { listOf, together } from '../../../core/loaded.js';
 import { useApi, useRows } from '../../../core/useApi.js';
 import { categoriesOf } from '../backlog/agendaRules.js';
@@ -31,24 +30,18 @@ import type {
 interface ListSource {
   backlogOn: boolean;
   proposalsOn: boolean;
-  onBadge?: (name: string, count: number) => void;
 }
 
 const SAID = { fallback: 'Agendas could not be loaded.' };
 
 /** Agendas, preferences, templates and to-dos, shown together, and the proposals. */
-export default function useAgendaListData({ backlogOn, proposalsOn, onBadge }: ListSource) {
+export default function useAgendaListData({ backlogOn, proposalsOn }: ListSource) {
   const agendas = useRows<AgendaOut>('/api/agendas', SAID);
   const prefs = useApi<AgendaPreferencesOut>('/api/agendas/preferences', SAID);
   const templates = useApi<AgendaTemplateOut[]>('/api/agendas/templates', SAID);
   const backlog = useRows<BacklogItemOut>(backlogOn ? '/api/agendas/backlog' : null, SAID);
   const { error: loadError, reload } = together(agendas, prefs, templates, backlog);
   const subs = useApi<CouncilSubmissionDetailOut[]>(proposalsOn ? '/api/agendas/council/submissions' : null, { fallback: 'Proposals could not be loaded.' });
-
-  const waiting = subs.data?.length;
-  useEffect(() => {
-    if (waiting !== undefined) onBadge?.('council_submissions', waiting);
-  }, [waiting, onBadge]);
 
   return {
     agendas: listOf(agendas.data), bodies: listOf(prefs.data?.bodies), proposalBodies: listOf(prefs.data?.proposal_bodies),

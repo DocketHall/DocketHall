@@ -43,8 +43,9 @@ describe('ModulesPage', () => {
 
   it('keeps both of two feature toggles whose answers arrive out of order', async () => {
     const pending = [];
+    let stored = mods(true, true);
     serve({
-      '/api/modules/admin': mods(true, true),
+      '/api/modules/admin': () => stored,
       'PATCH /api/modules/admin/permits': () => new Promise((resolve) => { pending.push(resolve); }),
     });
     render(<ModulesPage />);
@@ -52,6 +53,7 @@ describe('ModulesPage', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: /Online payments/ }));
     fireEvent.click(screen.getByRole('checkbox', { name: /Inspections/ }));
     await waitFor(() => expect(pending).toHaveLength(2));
+    stored = mods(false, false);
     pending[1](mods(false, false));
     pending[0](mods(false, true));
     await waitFor(() => expect(screen.getByRole('checkbox', { name: /Online payments/ })).toBeEnabled());

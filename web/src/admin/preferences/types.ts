@@ -52,12 +52,5 @@ export interface StatusLine {
   isError: boolean;
 }
 
-/** What `onBrandingChange` is told, so the shell's header can follow. */
-export interface BrandingChange {
-  cityTitle: string | undefined;
-  hasLogo: boolean;
-  logoVer: number;
-}
-
 /** `/api/system/updates` (api/app/updates.py). */
 export type SystemUpdateInfo = SystemUpdateInfoOut;

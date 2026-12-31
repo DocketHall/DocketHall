@@ -60,7 +60,7 @@ const admin = { id: 1, username: 'pat', role: 'admin', permissions: ['*'] };
 const found = async (page, props) => {
   const Page = page;
   window.history.replaceState(null, '', props.address || '/');
-  render(<ToastProvider><Suspense fallback={null}><Page {...props} me={admin} onNavigate={() => {}} onBadge={() => {}} /></Suspense></ToastProvider>);
+  render(<ToastProvider><Suspense fallback={null}><Page {...props} me={admin} onNavigate={() => {}} /></Suspense></ToastProvider>);
   return (await screen.findByText(/^That .* was not found\.$/, {}, { timeout: 8000 })).textContent;
 };
 

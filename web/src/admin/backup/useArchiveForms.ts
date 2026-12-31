@@ -15,6 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { refresh } from '../../core/loaded.js';
 import { useEffect, useRef, useState } from 'react';
 import { useSubmit } from '../../core/useSubmit.js';
 import { api, holdSignInRedirect } from '../../core/api.js';
@@ -22,16 +23,16 @@ import { useToast } from '../../core/toast.jsx';
 import { useUnsavedChanges } from '../../core/unsavedChanges.js';
 import type { SetFormError } from './types.js';
 import { counted } from '../../core/words.js';
-import type { RestoreResultOut } from '../../core/apiTypes/index.js';
+import { useApi } from '../../core/useApi.js';
+import type { BackupStatusOut, RestoreResultOut } from '../../core/apiTypes/index.js';
 
 /** The reminder interval and restoring from an archive. */
-export function useArchiveForms({ reminderDays, onRefreshBackupBanner, onRestored, setFormError }: {
-  reminderDays?: number;
-  onRefreshBackupBanner?: () => unknown;
-  onRestored?: () => unknown;
+export function useArchiveForms({ setFormError }: {
   setFormError: SetFormError;
 }) {
   const showToast = useToast();
+  const { data: status } = useApi<BackupStatusOut>('/api/backup/status');
+  const reminderDays = status?.reminder_days;
   const [days, setDays] = useState(String(reminderDays ?? 0));
   useUnsavedChanges(Number(days || 0) !== Number(reminderDays ?? 0), { within: '/app/preferences-backup' });
   const [msg, setMsg] = useState('');
@@ -52,7 +53,7 @@ export function useArchiveForms({ reminderDays, onRefreshBackupBanner, onRestore
         method: 'PUT',
         body: JSON.stringify({ reminder_days: num }),
       });
-      await onRefreshBackupBanner?.();
+      await refresh('/api/backup');
       showToast(num > 0 ? `Backup reminder set to every ${counted(num, 'day')}` : 'Backup reminder disabled', 'ok');
     } catch (err) {
       setFormError('reminder', err);
@@ -83,7 +84,7 @@ export function useArchiveForms({ reminderDays, onRefreshBackupBanner, onRestore
       setReenter(data.must_reenter || []);
       if (data.warnings?.length) showToast('Archive restored, but it was incomplete', 'error');
       else showToast('Archive restored', 'ok');
-      await onRestored?.();
+      await refresh('/api/branding', '/api/backup');
     } catch (err) {
       setMsg('');
       setFormError('restore', err);

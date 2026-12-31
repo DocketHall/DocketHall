@@ -27,7 +27,7 @@ import type { WorkspaceRoute } from './shell/resolveRoute.js';
  *   - prefNavItems: Array<{ section: string, label: string, permission?: string }>
  *   - advancedSections: string[], the entries that only the full menu shows
  *   - featurePages: Array<[RegExp, string]>, pages that exist only while a switch of the module is on
- *   - badges: Array<{ name, permission, count: () => Promise<number> }>, a number beside the menu entry whose
+ *   - badges: Array<{ name, permission, address, count: (answer) => number }>, a number beside the menu entry whose
  *     `badge` is this name, which is also the name of the switch it belongs to
  *   - HeaderTool: a component in the header, for staff
  *   - ResidentTool: { Tool, feature }, a component on residents' pages while that switch of the module is on
@@ -35,7 +35,9 @@ import type { WorkspaceRoute } from './shell/resolveRoute.js';
 export interface ModuleBadge {
   name: string;
   permission: string;
-  count: () => Promise<number>;
+  /** What is asked for, and how many things its answer says are waiting. */
+  address: string;
+  count: (answer: unknown) => number;
 }
 
 /** What a module's index.tsx exports, as listed above. */
