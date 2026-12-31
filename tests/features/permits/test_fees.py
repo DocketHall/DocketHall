@@ -112,7 +112,7 @@ class FeesTests(unittest.TestCase):
     def test_permit_ledger_and_renewals_behavioral(self):
         if str(API_ROOT) not in sys.path:
             pass
-        from app.modules.permits import fee_routes, renewals as fr
+        from app.modules.permits import fee_changes, fee_ledger, renewals as fr
         from fastapi import HTTPException
 
         # Terminal permit blocked
@@ -123,22 +123,22 @@ class FeesTests(unittest.TestCase):
                 return res
 
         with self.assertRaises(HTTPException) as ctx:
-            fee_routes._lock_mutable_permit(_TerminalPermitConn(), 12)
+            fee_ledger.lock_mutable_permit(_TerminalPermitConn(), 12)
         self.assertEqual(ctx.exception.status_code, 409)
 
         # Stripe and paid payment entries immutable
         with self.assertRaises(HTTPException) as ctx:
-            fee_routes._require_mutable_fee_entry("payment", "stripe", action="delete")
+            fee_changes._require_mutable_fee_entry("payment", "stripe", action="delete")
         self.assertEqual(ctx.exception.status_code, 409)
 
         with self.assertRaises(HTTPException) as ctx:
-            fee_routes._require_mutable_fee_entry("payment", "check", action="modify")
+            fee_changes._require_mutable_fee_entry("payment", "check", action="modify")
         self.assertEqual(ctx.exception.status_code, 409)
 
         # A recorded payment or refund is protected whatever its stored status
         for entry_type in ("payment", "refund"):
             with self.assertRaises(HTTPException) as ctx:
-                fee_routes._require_mutable_fee_entry(entry_type, "check", action="delete")
+                fee_changes._require_mutable_fee_entry(entry_type, "check", action="delete")
             self.assertEqual(ctx.exception.status_code, 409)
 
         # Concurrent renewal does not send duplicate email when ON CONFLICT returns None
@@ -376,7 +376,8 @@ def test_reopening_paid_fees_only_affects_unpaid_fee_lines_on_that_permit(admin_
 
 def test_fee_entry_guards_cover_overpay_escrow_reopen_and_finished_permits(admin_client, applicant_client):
     from fastapi import HTTPException
-    from app.modules.permits.fee_routes import _pay_fee_line, _status_after_edit
+    from app.modules.permits.fee_changes import _status_after_edit
+    from app.modules.permits.fee_ledger import pay_fee_line
     from tests.support.questions import agree
 
     def _entry_ids(permit):
@@ -388,11 +389,11 @@ def test_fee_entry_guards_cover_overpay_escrow_reopen_and_finished_permits(admin
     assert _status_after_edit(paid_fee, 6000, "paid", False) == "unpaid"
     assert _status_after_edit(paid_fee, 4000, None, False) is None
 
-    # 2. _pay_fee_line: refuses paying more than owed on the line
+    # 2. pay_fee_line: refuses paying more than owed on the line
     permit = _ledger_permit(admin_client, applicant_client, ("fee", 5000, "unpaid"))
     fee_id = _entry_ids(permit)[0]
     with pytest.raises(HTTPException) as exc:
-        _on_ledger(_pay_fee_line, permit["id"], fee_id, 6000, method="check", reference="", username="admin")
+        _on_ledger(pay_fee_line, permit["id"], fee_id, 6000, method="check", reference="", username="admin")
     assert exc.value.status_code == 400
 
     # 3. Escrow refund exceeding deposit and deleting needed deposit are refused
@@ -489,7 +490,7 @@ def test_a_fee_is_owed_again_once_the_waiver_that_covered_it_is_deleted(admin_cl
     ({"entry_type": "fee", "status": "unpaid"}, 1500, None, 0),
 ])
 def test_what_a_change_waives_is_only_what_it_adds(existing, cents, status, waives):
-    from app.modules.permits.fee_routes import _newly_waived
+    from app.modules.permits.fee_changes import _newly_waived
 
     assert _newly_waived({**existing, "amount_cents": 1000}, cents, status) == waives
 

@@ -337,7 +337,7 @@ def test_a_fine_is_billed_even_while_citations_are_turned_off(admin_client):
     complaint = f"CMP-{_uid()}"
     _save_fine(complaint, 5000)
     bill = sql("SELECT * FROM municipal_bills WHERE account_number = %s", complaint)
-    assert (bill["bill_type"], bill["amount_due_cents"], bill["payment_status"], bill["due_date"]) == ("citation", 5000, "unpaid", "")
+    assert (bill["bill_type"], bill["amount_due_cents"], bill["payment_status"], bill["due_date"]) == ("citation", 5000, "unpaid", None)
     assert (bill["service_address"], bill["description"], bill["created_by"]) == ("1 Elm St", "Code Enforcement Citation (4-2)", "system")
     assert bill["line_items"] == [{"label": "Code Enforcement Citation (4-2)", "amount": "$50.00"}]
     assert bill["statement_meta"] == {"citation_fine_cents": 5000}

@@ -152,15 +152,13 @@ def test_the_assistant_searches_what_the_reader_may_see(admin_client):
     make(admin_client, "Shown", is_public=True, notes="secret plan", tags="zebra")
     make(admin_client, "Hidden", notes="zebra")
     expired = make(admin_client, "Expired", is_public=True, auto_unpublish_on_expire=True, expiration_date="2020-01-01", doc_number="Zebra-1")
-    unreadable = make(admin_client, "Unreadable", is_public=True, auto_unpublish_on_expire=True, tags="zebra")
-    sql("UPDATE repository_documents SET expiration_date = 'when it ends' WHERE id = %s", unreadable)  # from an old import
     ok(admin_client.post(f"/api/records/{expired}/files", files={"file": ("map.txt", b"text", "text/plain")}), 201)
 
     def titles(*terms, internal=False):
         return [r["title"] for r in search(*terms, internal=internal)]
 
     assert titles("ZEBRA") == titles() == ["Shown"]
-    assert titles("zebra", internal=True) == titles(internal=True) == ["Unreadable", "Expired", "Hidden", "Shown"]
+    assert titles("zebra", internal=True) == titles(internal=True) == ["Expired", "Hidden", "Shown"]
     assert titles("secret") == titles("map") == []
     assert titles("secret", "map", internal=True) == ["Expired", "Shown"]
     assert search("zebra")[0]["notes"] == ""

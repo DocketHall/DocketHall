@@ -15,6 +15,7 @@
 
 """Bulk import of bills from CSV."""
 
+from datetime import date
 import secrets
 import uuid
 from decimal import Decimal
@@ -24,7 +25,7 @@ from fastapi import HTTPException
 
 from .. import mail
 from ..ask_first import ask_first
-from ..dates import iso_date
+from ..dates import day_text, read_date
 from ..audit import record_audit
 from ..csv_utils import read_csv_upload
 from ..email_addresses import validate_optional_email
@@ -62,7 +63,7 @@ class _ImportRow(NamedTuple):
     service_address: str
     description: str
     amount_due_cents: int
-    due_date: str
+    due_date: date | None
 
 
 class _Saved(NamedTuple):
@@ -102,7 +103,8 @@ def _check_row(row: dict, bill_type: str) -> _ImportRow:
     except ValueError:
         raise _RowProblem("Invalid payer_email") from None
     try:
-        due_date = iso_date(row.get("due_date") or "")
+        typed_due = _text(row, "due_date")
+        due_date = read_date(typed_due) if typed_due else None
     except ValueError:
         raise _RowProblem("Invalid due_date; expected YYYY-MM-DD or MM/DD/YYYY") from None
     return _ImportRow(
@@ -145,7 +147,7 @@ def _changes(before: Row, after: Row) -> list[dict]:
         if column == "payment_status":
             return words_for("bill_status", bill[column])
         if column != "amount_due_cents":
-            return bill[column] or ""
+            return day_text(bill[column]) if column == "due_date" else bill[column] or ""
         with_fee = f" ({format_cents(bill[column] - fee)} and a late fee of {format_cents(fee)})" if fee else ""
         return f"{format_cents(bill[column])}{with_fee}"
 

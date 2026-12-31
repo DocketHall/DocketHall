@@ -22,7 +22,7 @@ from .. import audit, registry
 from ..db import pool
 from ..notifications import pending_action_items
 from ..offers import MeetingDefaults
-from ..registry_routes import ModuleToggleIn, change_module
+from ..module_switches import ModuleToggleIn, change_module
 from ..site_settings.general import update_general_preferences
 from ..site_settings.models import GeneralPreferencesIn
 from ..tool_call import ToolCall, ToolResult

@@ -18,6 +18,7 @@
 The actions on selected sections, in ``bulk_actions``, use the same two steps.
 """
 
+from datetime import date
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -25,6 +26,7 @@ from fastapi.concurrency import run_in_threadpool
 from psycopg import sql
 from pydantic import BaseModel, Field
 
+from ...dates import day_from
 from ...storage import CODE_PDF, document_bucket, document_storage
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
@@ -98,14 +100,14 @@ def _reextract_single_section(
             return (False, used_ocr)
         next_art = cur_art or sec_data.get("article") or ""
         next_ord = cur_ord or sec_data.get("ordinance_ref") or ""
-        next_eff = cur_eff or sec_data.get("effective_date") or ""
+        next_eff = cur_eff or day_from(sec_data.get("effective_date"))
         next_ntype = "series" if next_kids else "section"
     else:
         next_body = ""
         next_kids = all_secs
         next_art = cur_art or ""
         next_ord = cur_ord or ""
-        next_eff = cur_eff or ""
+        next_eff = cur_eff
         next_ntype = "series"
 
     with pool.connection() as conn:
@@ -129,7 +131,7 @@ def _split_or_reformat_row(
     sec_num: str,
     cur_body: str,
     cur_ord: str,
-    cur_eff: str,
+    cur_eff: date | None,
     src_url: str,
     has_children: bool,
     allow_split: bool,
@@ -147,7 +149,7 @@ def _split_or_reformat_row(
             require_printable(preamble)
             meta = extract_ordinance_metadata(cleaned, src_url)
             next_ord = cur_ord or meta["ordinance_ref"]
-            next_eff = cur_eff or meta["effective_date"]
+            next_eff = cur_eff or day_from(meta["effective_date"])
             with pool.connection() as conn:
                 conn.execute(
                     "UPDATE code_sections SET node_type = 'series', body = %s, ordinance_ref = %s, effective_date = %s, updated_at = now() WHERE id = %s",
@@ -163,7 +165,7 @@ def _split_or_reformat_row(
     if allow_reformat:
         meta = extract_ordinance_metadata(cleaned, src_url)
         next_ord = cur_ord or meta["ordinance_ref"]
-        next_eff = cur_eff or meta["effective_date"]
+        next_eff = cur_eff or day_from(meta["effective_date"])
         if cleaned != cur_body or next_ord != cur_ord or next_eff != cur_eff:
             require_printable(cleaned)
             with pool.connection() as conn:
@@ -245,7 +247,7 @@ def _run_bulk_linked_worker(body: BulkImportLinkedIn, user: dict) -> dict:
                     sec_num,
                     cur_body or "",
                     cur_ord or "",
-                    cur_eff or "",
+                    cur_eff,
                     src,
                     has_children,
                     allow_split=(body.split_children and body.split_existing_monoliths),

@@ -14,6 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """The text of one section: from its PDF, tidied, or split into sections of its own; and its history."""
+from datetime import date
 from dataclasses import dataclass, field
 import hashlib
 import io
@@ -25,6 +26,7 @@ from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, UploadF
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
+from ...dates import day_from, day_text
 from ...file_use import remove_unused_files
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
@@ -70,7 +72,7 @@ class _Extracted:
 
     body: str = ""
     ordinance_ref: str = ""
-    effective_date: str = ""
+    effective_date: date | None = None
     article: str = ""
     children: list[dict] = field(default_factory=list)
     used_ocr: bool = False
@@ -91,14 +93,14 @@ def _read_parsed(found: _Extracted, parsed: dict, orig_name: str) -> None:
     if len(all_secs) == 1:
         found.body = (all_secs[0].get("body") or "").strip()
         found.ordinance_ref = all_secs[0].get("ordinance_ref") or ""
-        found.effective_date = all_secs[0].get("effective_date") or ""
+        found.effective_date = day_from(all_secs[0].get("effective_date"))
         found.article = all_secs[0].get("article") or ""
         found.children = list(all_secs[0].get("children") or [])
     else:
         found.body = clean_pdf_pages(parsed.get("pages_text") or [])
         meta = extract_ordinance_metadata(found.body, orig_name)
         found.ordinance_ref = meta["ordinance_ref"]
-        found.effective_date = meta["effective_date"]
+        found.effective_date = day_from(meta["effective_date"])
     require_printable(found.body)
 
 
@@ -153,7 +155,7 @@ def _keep_existing_text(old: Row, found: _Extracted, replace_text: bool) -> bool
 
 def _save_extracted_text(
     conn: Conn, section_id: int, obj_key: str, orig_name: str, old: Row, found: _Extracted, user: dict
-) -> tuple[str, str, int]:
+) -> tuple[str, date | None, int]:
     """Replace the section's text. Returns its ordinance, its date and the number of sections made inside it."""
     next_ord = old["ordinance_ref"] or found.ordinance_ref
     next_eff = old["effective_date"] or found.effective_date
@@ -238,7 +240,7 @@ def _save_section_pdf(
         "body": final_body,
         "updated_at": updated_at,
         "ordinance_ref": next_ord,
-        "effective_date": next_eff,
+        "effective_date": day_text(next_eff),
     }
     return changed, old["object_key"] or "", originals
 
@@ -319,7 +321,7 @@ def list_section_revisions(section_id: int, _: dict = Depends(require_permission
         ).fetchall()
     return [
         {
-            "id": r["id"], "ordinance_number": r["ordinance_number"], "effective_date": r["effective_date"],
+            "id": r["id"], "ordinance_number": r["ordinance_number"], "effective_date": day_text(r["effective_date"]),
             "change_summary": r["change_summary"], "previous_body": r["previous_body"], "new_body": r["new_body"],
             "edited_by": r["edited_by"], "created_at": r["created_at"].isoformat() if r["created_at"] else None,
         }
@@ -422,7 +424,7 @@ def reformat_section_body(
         row = conn.execute(q, (section_id,)).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Section not found")
-        cur_body, cur_ord, cur_eff = row["body"] or "", row["ordinance_ref"] or "", row["effective_date"] or ""
+        cur_body, cur_ord, cur_eff = row["body"] or "", row["ordinance_ref"] or "", row["effective_date"]
         updated_at = row["updated_at"]
         source_body = payload.body if (payload is not None and payload.body is not None) else cur_body
         if apply:
@@ -430,7 +432,7 @@ def reformat_section_body(
         cleaned = clean_pdf_pages([source_body])
         meta = extract_ordinance_metadata(cleaned)
         next_ord = cur_ord or meta["ordinance_ref"]
-        next_eff = cur_eff or meta["effective_date"]
+        next_eff = cur_eff or day_from(meta["effective_date"])
         if apply and (cleaned != cur_body or next_ord != cur_ord or next_eff != cur_eff):
             require_printable(cleaned)
             updated_at = returned_row(conn.execute(
@@ -454,7 +456,7 @@ def reformat_section_body(
         "id": section_id,
         "body": cleaned,
         "ordinance_ref": next_ord,
-        "effective_date": next_eff,
+        "effective_date": day_text(next_eff),
         "subsection_count": count_subsections(cleaned),
         "updated_at": updated_at.isoformat(),
         "applied": apply,
@@ -479,7 +481,7 @@ def split_section_into_children_endpoint(
         row = conn.execute(q, (section_id,)).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Section not found")
-        chap_id, sec_num, cur_body, cur_ord, cur_eff = row["chapter_id"], row["section_number"], row["body"] or "", row["ordinance_ref"] or "", row["effective_date"] or ""
+        chap_id, sec_num, cur_body, cur_ord, cur_eff = row["chapter_id"], row["section_number"], row["body"] or "", row["ordinance_ref"] or "", row["effective_date"]
         updated_at = row["updated_at"]
         source_body = payload.body if (payload is not None and payload.body is not None) else cur_body
         if apply:
@@ -491,7 +493,7 @@ def split_section_into_children_endpoint(
         updated = 0
         meta = extract_ordinance_metadata(cleaned)
         next_ord = cur_ord or meta["ordinance_ref"]
-        next_eff = cur_eff or meta["effective_date"]
+        next_eff = cur_eff or day_from(meta["effective_date"])
         if apply and len(children) >= 2:
             ask_to_split(sec_num, len(children))
             require_printable(preamble)
@@ -522,7 +524,7 @@ def split_section_into_children_endpoint(
         "scheme": scheme,
         "preamble": preamble,
         "ordinance_ref": next_ord,
-        "effective_date": next_eff,
+        "effective_date": day_text(next_eff),
         "children_count": len(children),
         "children": [
             {"section_number": c["section_number"], "title": c["title"], "body_length": len(c.get("body") or "")}

@@ -37,10 +37,10 @@ def why_not_withdraw(status: str, purchased: bool) -> str:
     return ""
 
 
-def why_not_cancel(state: str, day: str, today: date) -> str:
-    """`state` is the `visit_state`, and `day` the date asked for or set, or ""."""
+def why_not_cancel(state: str, day: date | None, today: date) -> str:
+    """`state` is the `visit_state`, and `day` the date asked for or set, if any."""
     if state not in STATES_TO_COME:
         return f"This inspection is {in_sentence('inspection_result', state)}, so there is no visit to cancel."
-    if day and day <= today.isoformat():
+    if day and day <= today:
         return "The day of this inspection has come, so you cannot cancel it here. Contact City Hall."
     return ""

@@ -118,12 +118,12 @@ def find_cases(
     ).fetchall()
 
 
-def case_counts(conn: Conn, today: str) -> Row:
+def case_counts(conn: Conn, today: date) -> Row:
     return returned_row(conn.execute(
         "SELECT "
         "  COUNT(*) AS total, "
         "  COUNT(*) FILTER (WHERE status NOT IN ('resolved', 'dismissed')) AS open_count, "
-        "  COUNT(*) FILTER (WHERE status = 'notice_of_violation' AND COALESCE(BTRIM(nov_compliance_deadline), '') <> '' AND BTRIM(nov_compliance_deadline) < %s) AS overdue_nov_count, "
+        "  COUNT(*) FILTER (WHERE status = 'notice_of_violation' AND nov_compliance_deadline < %s) AS overdue_nov_count, "
         "  ROUND(AVG(GREATEST(0.0, EXTRACT(EPOCH FROM (COALESCE(resolved_at, updated_at) - created_at)) / 86400.0)) "
         "        FILTER (WHERE status IN ('resolved', 'dismissed') AND created_at IS NOT NULL AND COALESCE(resolved_at, updated_at) IS NOT NULL)::numeric, 1) AS avg_resolution_days "
         "FROM complaints",
@@ -338,8 +338,8 @@ def cases_with_a_date(conn: Conn, limit: int, offset: int) -> list[Row]:
         "       enforcement_stage, reinspection_date, nov_compliance_deadline, assigned_to, status "
         "FROM complaints "
         "WHERE status NOT IN ('resolved', 'dismissed') "
-        "AND (reinspection_date <> '' OR nov_compliance_deadline <> '') "
-        "ORDER BY LEAST(NULLIF(reinspection_date, ''), NULLIF(nov_compliance_deadline, '')) ASC NULLS LAST, id ASC "
+        "AND (reinspection_date IS NOT NULL OR nov_compliance_deadline IS NOT NULL) "
+        "ORDER BY LEAST(reinspection_date, nov_compliance_deadline) ASC, id ASC "
         "LIMIT %s OFFSET %s",
         (limit, offset),
     ).fetchall()
@@ -351,7 +351,7 @@ def lock_dates(conn: Conn, complaint_id: int) -> Row | None:
     ).fetchone()
 
 
-def insert_reinspection(conn: Conn, complaint_id: int, *, inspect_date: str, inspector: str, outcome: str, notes: str) -> None:
+def insert_reinspection(conn: Conn, complaint_id: int, *, inspect_date: date, inspector: str, outcome: str, notes: str) -> None:
     conn.execute(
         "INSERT INTO complaint_reinspections (complaint_id, inspect_date, inspector, outcome, notes) "
         "VALUES (%s, %s, %s, %s, %s)",
@@ -359,19 +359,19 @@ def insert_reinspection(conn: Conn, complaint_id: int, *, inspect_date: str, ins
     )
 
 
-def schedule_visit(conn: Conn, complaint_id: int, inspect_date: str) -> None:
+def schedule_visit(conn: Conn, complaint_id: int, inspect_date: date) -> None:
     conn.execute(
         "UPDATE complaints SET reinspection_date = %s, enforcement_stage = 'reinspection', updated_at = now() WHERE id = %s",
         (inspect_date, complaint_id),
     )
 
 
-def extend_dates(conn: Conn, complaint_id: int, new_date: str) -> None:
+def extend_dates(conn: Conn, complaint_id: int, new_date: date) -> None:
     """Move whichever date the case is waiting on; leaving either behind keeps it overdue."""
     conn.execute(
         "UPDATE complaints SET "
-        "nov_compliance_deadline = CASE WHEN nov_compliance_deadline <> '' THEN %s ELSE '' END, "
-        "reinspection_date = CASE WHEN reinspection_date <> '' AND reinspection_date < %s THEN %s ELSE reinspection_date END, "  # harmless: a date equal to the new one already is the new one
+        "nov_compliance_deadline = CASE WHEN nov_compliance_deadline IS NOT NULL THEN %s::date END, "
+        "reinspection_date = CASE WHEN reinspection_date < %s THEN %s ELSE reinspection_date END, "  # harmless: a date equal to the new one already is the new one
         "updated_at = now() WHERE id = %s",
         (new_date, new_date, new_date, complaint_id),
     )
@@ -383,13 +383,12 @@ def return_to_reinspection(conn: Conn, complaint_id: int) -> None:
     )
 
 
-def delete_reinspection(conn: Conn, complaint_id: int, reinspection_id: int) -> str | None:
+def delete_reinspection(conn: Conn, complaint_id: int, reinspection_id: int) -> Row | None:
     """Delete it and return the day it was on."""
-    row = conn.execute(
+    return conn.execute(
         "DELETE FROM complaint_reinspections WHERE id = %s AND complaint_id = %s RETURNING inspect_date",
         (reinspection_id, complaint_id),
     ).fetchone()
-    return row["inspect_date"] if row else None
 
 
 # ------------------------------------------------------------------ for other modules
@@ -410,11 +409,10 @@ def cases_at_address(conn: Conn, pattern: str) -> list[CodeCase]:
 def case_totals(conn: Conn, today: date) -> CaseTotals:
     rows = conn.execute("SELECT status, nov_compliance_deadline, reinspection_date FROM complaints").fetchall()
     still_open = [r for r in rows if r["status"] not in ("resolved", "dismissed")]
-    day = today.isoformat()
     overdue = sum(
         1 for r in still_open
-        if (r["nov_compliance_deadline"] and r["nov_compliance_deadline"] < day)
-        or (r["reinspection_date"] and r["reinspection_date"] < day)
+        if (r["nov_compliance_deadline"] and r["nov_compliance_deadline"] < today)
+        or (r["reinspection_date"] and r["reinspection_date"] < today)
     )
     return CaseTotals(total=len(rows), open=len(still_open), overdue=overdue)
 

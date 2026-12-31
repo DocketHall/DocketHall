@@ -15,5 +15,18 @@
 
 """Changes to the tables of complaints and code enforcement since they were first released."""
 from ...migrations import Migration
+from ...text_to_dates import TextToDates
 
-MIGRATIONS: tuple[Migration, ...] = ()
+MIGRATIONS: tuple[Migration, ...] = (
+    TextToDates(
+        version="0001",
+        name="case_dates",
+        columns=(
+            ("complaints", "date_observed"),
+            ("complaints", "nov_compliance_deadline"),
+            ("complaints", "council_meeting_date"),
+            ("complaints", "reinspection_date"),
+            ("complaint_reinspections", "inspect_date"),
+        ),
+    ),
+)

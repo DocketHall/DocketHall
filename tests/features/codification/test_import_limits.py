@@ -230,7 +230,7 @@ def import_tree(client, sections, **chapter):
 
 
 @pytest.mark.parametrize(("field", "limit"), [
-    ("section_number", 64), ("summary", 4000), ("body", 500_000), ("ordinance_ref", 120), ("effective_date", 40),
+    ("section_number", 64), ("summary", 4000), ("body", 500_000), ("ordinance_ref", 120),
 ])
 def test_an_imported_section_has_the_limits_of_the_section_form(admin_client, field, limit):
     child = {"section_number": "9-1", "title": "Dogs", field: "9" * (limit + 1)}

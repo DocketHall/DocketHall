@@ -433,8 +433,8 @@ def test_a_bill_closed_since_it_was_looked_up_is_not_written_over(admin_client, 
 
     make_bill(admin_client, bill_type="license", reference_number="LIC-1")
     sql("UPDATE municipal_bills SET payment_status = %s", status)
-    values = {column: "" for column in ("account_number", "payer_email", "service_address", "description", "due_date")} | {
-        "reference_number": "LIC-1", "bill_type": "license", "payer_name": "New Name", "amount_due_cents": 500, "created_by": "admin", "payment_status": "unpaid"}
+    values = {column: "" for column in ("account_number", "payer_email", "service_address", "description")} | {
+        "due_date": None, "reference_number": "LIC-1", "bill_type": "license", "payer_name": "New Name", "amount_due_cents": 500, "created_by": "admin", "payment_status": "unpaid"}
     with pool.connection() as conn:
         assert bool(upsert_open_bill(conn, values)) is changed
     assert (bill("LIC-1")["payer_name"] == "New Name") is changed

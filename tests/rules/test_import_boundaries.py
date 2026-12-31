@@ -36,11 +36,11 @@ LAYERS = {
     "core": """
         answers ask_first audit audit_names bounded_types child_process civic_time contact_answers crypto csv_utils dates db document_privacy document_privacy_worker
         email_addresses env
-        external_search facility_answers field_errors http_client images key_masks locks metrics migrations money observability page_reader paging performance_groups phone_numbers picture_process picture_worker read_deadline render_limits
-        rows saved_secrets search_words separate_process slugs stand_ins storage tenancy tenant_state tool_call two_editors unique_names untrusted_text web_addresses words writes
+        external_search facility_answers field_errors http_client images key_masks locks metrics migration migrations money observability page_reader paging performance_groups phone_numbers picture_process picture_worker read_deadline render_limits
+        rows saved_secrets search_words separate_process slugs stand_ins storage tenancy tenant_state text_to_dates tool_call two_editors unique_names untrusted_text web_addresses words writes
     """,
     "services": """
-        announcements auth body_guard confirm_pages email_layout feature_gate file_use integration_queries integrations job_runs lookup_guard mail mail_server module_answers module_checks module_parts module_queries newsletter_digest_layout newsletter_digests notification_items offers outbox
+        announcements auth body_guard confirm_pages email_layout feature_gate file_use integration_queries integrations job_runs lookup_guard mail mail_server module_answers module_checks module_parts module_queries module_switches newsletter_digest_layout newsletter_digests notification_items offers outbox
         payable payment_links payment_receipts pdf pdf_accessibility positions public_limits public_names rate_limit receipts registry registry_models registry_routes reserve_links residency saved_contact site_settings
         stripe_api subscriptions subscriptions_models told tool_helpers user_queries webhook_delivery webhooks
     """,
@@ -234,6 +234,22 @@ def test_no_imports_of_another_features_routes():
         if f"{target}.{name}" in routes and _feature(module) != _feature(target)
     )
     assert not found, f"These import a route. Move its work into a function that both can call:{found}"
+
+
+def _is_route_file(module):
+    return module.rpartition(".")[2] == "routes" or module.endswith("_routes")
+
+
+def test_a_route_file_gives_away_only_its_router():
+    """What a route does for others, such as the assistant, is in a module both can call."""
+    assert any(_is_route_file(module) for module in _modules()), "No route files were found, so this checked nothing"
+    found = "".join(
+        f"\n  {module} -> {target}.{name}"
+        for module in _modules()
+        for target, name in _imports(module)
+        if name and _is_route_file(target) and not name.endswith("router")
+    )
+    assert not found, f"Move these out of the route file, to the module that has its rules:{found}"
 
 
 def _module_folder(module):

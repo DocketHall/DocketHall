@@ -154,10 +154,10 @@ def _past_due(conn: Conn, kinds: set[str] | frozenset[str], cutoff: date, *, not
     held = NOT_SENT_YET if mail.is_set_up(conn) else "FALSE"
     return sql.SQL(
         "payment_status IN ('unpaid', 'partial') "
-        "AND due_date ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' AND due_date < %s AND bill_type = ANY(%s) "
+        "AND due_date < %s AND bill_type = ANY(%s) "
         "AND dispute_status NOT IN ('contested', 'dismissed', 'waived') AND "
         + ("" if not_sent else "NOT ") + f"({held}) "
-    ), (cutoff.isoformat(), sorted(kinds))
+    ), (cutoff, sorted(kinds))
 
 
 def _overdue(conn: Conn, kinds: set[str] | frozenset[str], cutoff: date, *, not_sent: bool = False) -> tuple[sql.Composable, tuple]:

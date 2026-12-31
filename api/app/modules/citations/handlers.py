@@ -17,6 +17,7 @@
 """What the assistant's tools for this module do. ``tools.py`` says who may use each."""
 from __future__ import annotations
 
+from ...dates import day_text
 from ...money import format_cents
 from ...payments.bills import BillIn, enter_bill
 from ...tool_call import ToolCall, ToolResult
@@ -45,7 +46,7 @@ def list_citations_tool(call: ToolCall) -> ToolResult:
         {
             "ok": True,
             "citations": [
-                {"reference_number": r["reference_number"], "payer_name": wrap_untrusted(r["payer_name"]), "service_address": wrap_untrusted(r["service_address"]), "description": wrap_untrusted((r["description"] or "")[:200]), "amount_due": format_cents(r["amount_due_cents"]), "due_date": r["due_date"], "payment_status": r["payment_status"]}
+                {"reference_number": r["reference_number"], "payer_name": wrap_untrusted(r["payer_name"]), "service_address": wrap_untrusted(r["service_address"]), "description": wrap_untrusted((r["description"] or "")[:200]), "amount_due": format_cents(r["amount_due_cents"]), "due_date": day_text(r["due_date"]), "payment_status": r["payment_status"]}
                 for r in rows
             ],
         },

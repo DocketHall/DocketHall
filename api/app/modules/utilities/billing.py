@@ -22,7 +22,7 @@ from typing import NamedTuple
 from fastapi import HTTPException
 from psycopg.types.json import Jsonb
 
-from ...dates import iso_date, date_text, require_order
+from ...dates import date_text, day_from, iso_date, require_order
 from ... import mail
 from ...ask_first import ask_first
 from ...audit import record_audit
@@ -129,11 +129,12 @@ def _usage(body: GenerateBillIn) -> _Usage:
                 detail=f"{BACKWARDS_READING} For a replaced or rolled-over meter, enter the usage as the consumption.",
             )
         used = _consumption(reading)
+        read_on = date_text(reading.cur_date, "Enter the date of the reading as YYYY-MM-DD")
         total += used
         meter_rows.append({
             "meter_id": reading.meter_id,
             "prev_date": reading.prev_date,
-            "cur_date": reading.cur_date,
+            "cur_date": read_on,
             "prev_read": reading.prev_read,
             "cur_read": reading.cur_read,
             "prev_read_display": _shown(reading.prev_read),
@@ -246,7 +247,7 @@ def _insert_statement(conn: Conn, customer: _Customer, charges: _Charges, statem
             "service_address": customer.service_address,
             "description": statement_description(statement_meta["service_period"]),
             "amount_due_cents": read_cents(charges.total_due),
-            "due_date": statement_meta["due_date"],
+            "due_date": day_from(statement_meta["due_date"]),
             "line_items": Jsonb(charges.line_items),
             "gl_account_code": customer.gl_account_code,
             "statement_meta": Jsonb(statement_meta),
@@ -275,7 +276,7 @@ def _carry_forward_on_account(conn: Conn, account: dict, bill: Row, credit_left:
         )
     last = meter_rows[-1] if meter_rows else {}
     queries.update_account(conn, account["id"], {
-        "last_read_date": last.get("cur_date") or account["last_read_date"],
+        "last_read_date": day_from(last.get("cur_date") or account["last_read_date"]),
         "last_read_value": last.get("cur_read", account["last_read_value"]),
         "previous_balance": Decimal(bill["amount_due_cents"]) / 100 - credit_left,
     })

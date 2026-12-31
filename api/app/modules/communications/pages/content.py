@@ -23,6 +23,8 @@ from .links import shown_link
 from .models import PageIn, PagePatch
 from .statement import fill_statement_tokens
 from . import queries
+from ....audit import record_audit
+from ....auth.config import require_not_demo_mode
 from ....civic_time import city_today
 from ....db import pool
 from ....field_errors import field_error
@@ -83,7 +85,8 @@ def _empty_page() -> HTTPException:
     return field_error("Write the page's content before you publish it, or save it unpublished.", "body")
 
 
-def add_page(body: PageIn, username: str) -> dict:
+def add_page(body: PageIn, user: dict) -> dict:
+    require_not_demo_mode("Creating city pages")
     title = body.title
     if body.is_public and not body.body.strip():
         raise _empty_page()
@@ -95,7 +98,7 @@ def add_page(body: PageIn, username: str) -> dict:
         "category": body.category.strip() or "City Services",
         "sort_order": body.sort_order,
         "is_public": body.is_public,
-        "updated_by": username,
+        "updated_by": user["username"],
     }
     with pool.connection() as conn:
         for _ in range(5):
@@ -104,23 +107,26 @@ def add_page(body: PageIn, username: str) -> dict:
                     row = queries.insert_page(conn, {"slug": _free_slug(conn, base_slug), **values}, queries.PAGE_COLS)
                     if body.is_public:  # asked last, about what can be saved
                         ask_to_make_public(f"the page “{title}”")
+                record_audit(user["username"], "pages.create", "city_pages", str(row["id"]), f"Created page '{row['title']}'", conn=conn)
                 return shown_page(row)
             except UniqueViolation:  # someone took it meanwhile
                 continue
         raise HTTPException(status_code=409, detail="Page slug already exists")
 
 
-def change_page(page_id: int, body: PagePatch, username: str) -> dict:
+def change_page(page_id: int, body: PagePatch, user: dict) -> dict:
+    require_not_demo_mode("Updating city pages")
     changes = {field: value.strip() if isinstance(value, str) else value for field, value in body if value is not None}
     with pool.connection() as conn:
         stored = queries.lock_page(conn, page_id)
-        row = queries.update_page(conn, page_id, changes, username, queries.PAGE_COLS)
+        row = queries.update_page(conn, page_id, changes, user["username"], queries.PAGE_COLS)
         if not row:
             raise HTTPException(status_code=404, detail="Page not found")
         if row["is_public"] and not row["body"] and {"is_public", "body"} & changes.keys():
             raise _empty_page()  # rolls the change back
         if row["is_public"] and stored and not stored["is_public"]:
             ask_to_make_public(f"the page “{row['title']}”")
+    record_audit(user["username"], "pages.update", "city_pages", str(page_id), f"Updated page #{page_id}")
     return shown_page(row)
 
 

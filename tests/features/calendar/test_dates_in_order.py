@@ -15,6 +15,8 @@
 
 """Events, board terms and news posts cannot end before they start."""
 
+from datetime import date
+
 import pytest
 
 from tests.support.payments import ok, sql
@@ -57,7 +59,7 @@ def test_a_board_term_cannot_end_before_it_starts(admin_client):
     assert admin_client.post(SEATS, json=seat).status_code == 400
     made = ok(admin_client.post(SEATS, json={**seat, "term_end": "2030-01-01"}), 201)
     assert admin_client.patch(f"{SEATS}/{made['id']}", json={"term_start": "2031-01-01"}).status_code == 400
-    assert sql("SELECT term_start FROM city_board_members WHERE id = %s", made["id"]) == ("2030-01-01",)
+    assert sql("SELECT term_start FROM city_board_members WHERE id = %s", made["id"]) == (date(2030, 1, 1),)
     ok(admin_client.patch(f"{SEATS}/{made['id']}", json={"term_end": ""}))
 
 

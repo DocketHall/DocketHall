@@ -75,6 +75,16 @@ def parse_optional_date(
         raise _refusal(error, value, field) from exc
 
 
+def day_text(day: date | None) -> str:
+    """A stored date as an answer has it, 2026-08-16, or "" for none."""
+    return day.isoformat() if day else ""
+
+
+def day_from(text: str | None) -> date | None:
+    """The date in text that this app wrote, 2026-08-16, or None for an empty one. Raises ValueError for anything else."""
+    return date.fromisoformat(text) if text else None
+
+
 def date_text(raw: str | None, error: str = BAD_DAY, *, field: str = "") -> str:
     """A typed date for a column that holds text, or ""."""
     day = parse_optional_date(raw, error, field=field)

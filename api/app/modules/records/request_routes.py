@@ -17,6 +17,7 @@
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
 
+from ...dates import day_text
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
 from ...db import pool
@@ -53,7 +54,7 @@ def submit_public_foia_request(body: FoiaRequestIn, request: Request):
         "request_number": row["request_number"],
         "subject": row["subject"],
         "status": row["status"],
-        "due_date": row["due_date"],
+        "due_date": day_text(row["due_date"]),
         "created_at": row["created_at"].isoformat() if row["created_at"] else None,
         **({"receipt_held_back": True} if row["receipt_held_back"] else {}),
     }
@@ -71,7 +72,7 @@ def lookup_public_foia_request(request: Request, request_number: str = Query("",
         "subject": row["subject"],
         "department": row["department"],
         "status": row["status"],
-        "due_date": row["due_date"],
+        "due_date": day_text(row["due_date"]),
         "fee_estimate": row["fee_estimate"],
         "response_notes": row["response_notes"],
         "fulfillment_filename": row["fulfillment_filename"] or "",

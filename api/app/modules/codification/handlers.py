@@ -19,7 +19,8 @@ from __future__ import annotations
 
 from ...auth.roles import has_permission
 from . import queries
-from .routes import ChapterIn, SectionIn, SectionPatch, add_chapter, add_section, edit_section
+from .models import ChapterIn, SectionIn, SectionPatch
+from .services import add_chapter, add_section, edit_section
 from ...db import pool
 from ...rows import returned_row
 from ...tool_call import ToolCall, ToolResult

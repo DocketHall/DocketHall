@@ -14,6 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """How each kind of directory entry is shown."""
+from ....dates import day_text
 from ....rows import Row
 
 
@@ -73,8 +74,8 @@ def seat(r: Row) -> dict:
         "seat_name": r["seat_name"],
         "member_name": r["member_name"],
         "email": r["email"],
-        "term_start": r["term_start"],
-        "term_end": r["term_end"],
+        "term_start": day_text(r["term_start"]),
+        "term_end": day_text(r["term_end"]),
         "is_vacant": bool(r["is_vacant"]),
         "is_public": bool(r["is_public"]),
         "sort_order": r["sort_order"],

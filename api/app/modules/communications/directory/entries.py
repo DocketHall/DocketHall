@@ -18,11 +18,14 @@
 An entry's request has the same field names as its table has columns.
 """
 
+from datetime import date
 from fastapi import HTTPException, Response
 from pydantic import BaseModel
 
+from ....audit import record_audit
+from ....auth.config import require_not_demo_mode
 from ....web_addresses import web_address
-from ....dates import require_order
+from ....dates import parse_optional_date, require_order
 from ....announcements import ask_to_make_public
 from ....ask_first import ask_to_delete
 from . import shown
@@ -77,16 +80,22 @@ def contacts() -> list[dict]:
         return [shown.contact(r) for r in queries.all_contacts(conn)]
 
 
-def add_contact(body: ContactIn) -> dict:
+def add_contact(body: ContactIn, user: dict) -> dict:
+    require_not_demo_mode("Creating directory contacts")
     values = _typed(body)
     with pool.connection() as conn:
-        return shown.contact(queries.insert_contact(conn, values))
+        contact = shown.contact(queries.insert_contact(conn, values))
+    record_audit(user["username"], "directory.contact_create", "city_directory_entries", contact["id"], contact["name"])
+    return contact
 
 
-def change_contact(contact_id: int, body: ContactPatch) -> dict:
+def change_contact(contact_id: int, body: ContactPatch, user: dict) -> dict:
+    require_not_demo_mode("Updating directory contacts")
     changes = _typed(body)
     with pool.connection() as conn:
-        return shown.contact(_found(queries.update_contact(conn, contact_id, changes), "Directory contact not found"))
+        contact = shown.contact(_found(queries.update_contact(conn, contact_id, changes), "Directory contact not found"))
+    record_audit(user["username"], "directory.contact_update", "city_directory_entries", contact_id, f"Updated contact #{contact_id}")
+    return contact
 
 
 def remove_contact(contact_id: int) -> str:
@@ -111,7 +120,8 @@ def faqs() -> list[dict]:
         return [shown.faq(r) for r in queries.all_faqs(conn)]
 
 
-def add_faq(body: FaqIn) -> dict:
+def add_faq(body: FaqIn, user: dict) -> dict:
+    require_not_demo_mode("Creating FAQs")
     values = _typed(body)
     values["category"] = values["category"] or "General"
     _require_answer(values["is_public"], values["answer"])
@@ -119,10 +129,13 @@ def add_faq(body: FaqIn) -> dict:
         added = queries.insert_faq(conn, values)
         if added["is_public"]:  # asked last, about what can be saved
             ask_to_make_public(f"the question “{added['question']}”")
-        return shown.faq(added)
+        faq = shown.faq(added)
+    record_audit(user["username"], "directory.faq_create", "city_faqs", faq["id"], faq["question"][:80])
+    return faq
 
 
-def change_faq(faq_id: int, body: FaqPatch) -> dict:
+def change_faq(faq_id: int, body: FaqPatch, user: dict) -> dict:
+    require_not_demo_mode("Updating FAQs")
     changes = _typed(body)
     with pool.connection() as conn:
         stored = queries.lock_faq(conn, faq_id)
@@ -131,7 +144,9 @@ def change_faq(faq_id: int, body: FaqPatch) -> dict:
         _require_answer(row["is_public"], row["answer"])
         if row["is_public"] and stored and not stored["is_public"]:
             ask_to_make_public(f"the question “{row['question']}”")
-        return shown.faq(row)
+        faq = shown.faq(row)
+    record_audit(user["username"], "directory.faq_update", "city_faqs", faq_id, f"Updated FAQ #{faq_id}")
+    return faq
 
 
 def remove_faq(faq_id: int) -> None:
@@ -174,8 +189,16 @@ def remove_resource(resource_id: int) -> str:
 # ------------------------------------------------------------------ board and commission seats
 
 
-def _check_term(start: str, end: str) -> None:
+def _check_term(start: date | None, end: date | None) -> None:
     require_order(start, end, "The term ends before it starts.", "term_end")
+
+
+def _term(body: BoardMemberIn | BoardMemberPatch) -> dict[str, date | None]:
+    """The dates that were sent. An empty one takes the date away."""
+    return {
+        name: parse_optional_date(getattr(body, name), field=name)
+        for name in ("term_start", "term_end") if getattr(body, name) is not None
+    }
 
 
 def seats() -> list[dict]:
@@ -192,7 +215,7 @@ def _check_holder(seat: dict | Row) -> None:
 
 
 def add_seat(body: BoardMemberIn) -> dict:
-    values = _typed(body)
+    values = {**_typed(body), **_term(body)}
     _check_holder(values)
     _check_term(values["term_start"], values["term_end"])
     with pool.connection() as conn:
@@ -200,7 +223,7 @@ def add_seat(body: BoardMemberIn) -> dict:
 
 
 def change_seat(seat_id: int, body: BoardMemberPatch) -> dict:
-    changes = _typed(body)
+    changes = {**_typed(body), **_term(body)}
     with pool.connection() as conn:
         row = _found(queries.update_seat(conn, seat_id, changes), "Board member not found")
         # Raising rolls the change back.

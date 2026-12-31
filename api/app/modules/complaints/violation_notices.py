@@ -144,7 +144,7 @@ def issue_notice(complaint_id: int, body: NoticeOfViolationIn, user: dict) -> di
                 "nov_violation_datetime": happened,
                 "nov_observed_violation": observed,
                 "nov_required_action": action,
-                "nov_compliance_deadline": deadline,
+                "nov_compliance_deadline": due,
                 "nov_hearing_days": hearing_days,
             })
             _check_case(row)  # refusing here undoes the notice just recorded

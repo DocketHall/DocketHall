@@ -23,6 +23,8 @@ from psycopg.errors import UniqueViolation
 
 from ...told import who_is_told
 from ...ask_first import ask_to_delete
+from ...audit import record_audit
+from ...auth.config import require_not_demo_mode
 from ...civic_time import city_today
 from ...db import pool
 from ...field_errors import field_error
@@ -71,7 +73,8 @@ def list_facilities() -> list[dict]:
         return [facility_dict(r) for r in queries.all_facilities(conn)]
 
 
-def create_facility(body: FacilityIn) -> dict:
+def create_facility(body: FacilityIn, user: dict) -> dict:
+    require_not_demo_mode("Creating facilities")
     values = _cleaned(body)
     name = values["name"]
     for field, check in _CHECKS.items():
@@ -83,6 +86,7 @@ def create_facility(body: FacilityIn) -> dict:
                 row = queries.insert_facility(conn, values, queries.FACILITY_COLS)
         except UniqueViolation:
             raise HTTPException(status_code=409, detail=f"Facility '{name}' already exists") from None
+    record_audit(user["username"], "calendar.facility_create", "reservable_facilities", str(row["id"]), f"Created facility {row['name']}")
     return facility_dict(row)
 
 

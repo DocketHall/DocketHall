@@ -23,10 +23,10 @@ def test_the_choices_come_from_every_public_record(admin_client, anon_client):
         "categories": ["agreement", "Contract", "Staff Report"], "years": ["2024", "2011", "Undated"]}
 
 
-def test_a_date_that_is_not_a_date_gives_no_year(admin_client, anon_client):
+def test_a_record_without_a_category_adds_no_empty_choice(admin_client, anon_client):
     record = make(admin_client, "Odd", category="Policy")
-    sql("UPDATE repository_documents SET effective_date = 'May 2020', category = '' WHERE id = %s", record)
-    assert ok(anon_client.get(FILTERS)) == {"categories": [], "years": []}
+    sql("UPDATE repository_documents SET category = '' WHERE id = %s", record)
+    assert ok(anon_client.get(FILTERS)) == {"categories": [], "years": ["Undated"]}
 
 
 def test_a_long_category_can_be_chosen(admin_client, anon_client):

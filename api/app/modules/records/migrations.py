@@ -15,5 +15,27 @@
 
 """Changes to the tables of public records since they were first made."""
 from ...migrations import Migration
+from ...rows import Conn
+from ...text_to_dates import TextToDates, unreadable
 
-MIGRATIONS: tuple[Migration, ...] = ()
+
+def _keep_hidden(conn: Conn) -> None:
+    """A record that was to come off the site on a day nobody can read was not public. Without a day it would be."""
+    ids = [row["id"] for row in unreadable(conn, "repository_documents", "expiration_date")]
+    conn.execute(
+        "UPDATE repository_documents SET is_public = FALSE WHERE id = ANY(%s) AND auto_unpublish_on_expire", (ids,)
+    )
+
+
+MIGRATIONS: tuple[Migration, ...] = (
+    TextToDates(
+        version="0001",
+        name="record_dates",
+        columns=(
+            ("repository_documents", "effective_date"),
+            ("repository_documents", "expiration_date"),
+            ("public_records_requests", "due_date"),
+        ),
+        first=_keep_hidden,
+    ),
+)

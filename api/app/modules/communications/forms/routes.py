@@ -76,10 +76,8 @@ def create_form(body: FormIn, user: dict = Depends(require_permission("forms.man
 
 @router.patch("/{form_id}")
 def update_form(form_id: int, body: FormPatch, user: dict = Depends(require_permission("forms.manage"))):
-    require_not_demo_mode("Updating forms")
-    form = definitions.update(form_id, body)
-    record_audit(user["username"], "form.update", "city_forms", form_id, f"Updated form #{form_id}")
-    return form
+    # audit-exempt: definitions.update calls record_audit()
+    return definitions.update(form_id, body, user)
 
 
 @router.delete("/{form_id}")

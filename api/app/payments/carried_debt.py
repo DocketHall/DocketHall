@@ -171,9 +171,9 @@ def not_yet_due_cents(conn: Conn, account_numbers: Iterable[str], today: date) -
         f"SELECT {BILL_COLS} FROM municipal_bills "
         "WHERE bill_type = 'utility' "
         "AND UPPER(account_number) = ANY(%s) "  # harmless: the totals are kept by account, and the caller asks for its own
-        "AND ((payment_status IN ('unpaid', 'partial') AND (COALESCE(due_date, '') = '' OR due_date >= %s)) "
+        "AND ((payment_status IN ('unpaid', 'partial') AND (due_date IS NULL OR due_date >= %s)) "
         "OR (payment_status = 'rolled_over' AND due_date >= %s))",
-        (sorted(n.upper() for n in account_numbers), today.isoformat(), today.isoformat()),
+        (sorted(n.upper() for n in account_numbers), today, today),
     ).fetchall()
     totals: dict[str, int] = {}
     for bill in rows:
@@ -194,7 +194,7 @@ def certify_open_statements(conn: Conn, account_number: str, today: date, after_
         "AND payment_status IN ('unpaid', 'partial') ORDER BY id DESC FOR UPDATE",
         (account_number,),
     ).fetchall()
-    late = {bill["id"] for bill in bills if bill["due_date"] and bill["due_date"] < today.isoformat()}
+    late = {bill["id"] for bill in bills if bill["due_date"] and bill["due_date"] < today}
     not_due = not_yet_due_cents(conn, [account_number], today).get(account_number.upper(), 0)
     # Of statements rolled into these, whose own due date has not come.
     carried_not_due = not_due - sum(own_unpaid_cents(bill) for bill in bills if bill["id"] not in late)

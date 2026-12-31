@@ -25,6 +25,7 @@ from urllib.parse import quote
 from fastapi import HTTPException
 from psycopg.errors import ForeignKeyViolation, UniqueViolation
 
+from ...dates import day_text, parse_optional_date
 from ...announcements import new_to_public, note_public
 from ...file_use import remove_unused_files
 from ...web_addresses import web_address
@@ -180,7 +181,7 @@ def add_section(body: SectionIn, user: dict) -> dict:
         "chapter_id": body.chapter_id, "parent_id": body.parent_id, "node_type": norm_node_type(body.node_type),
         "section_number": sec_num, "article": body.article.strip(), "title": title, "summary": body.summary.strip(),
         "body": body.body.strip(), "ordinance_ref": body.ordinance_ref.strip(),
-        "effective_date": body.effective_date.strip(),
+        "effective_date": parse_optional_date(body.effective_date, field="effective_date"),
         "source_pdf_url": web_address(body.source_pdf_url, "source_pdf_url"),
         "sort_order": body.sort_order, "is_published": body.is_published,
     }
@@ -220,6 +221,8 @@ def _changed_values(current: dict, changes: dict) -> dict:
             continue
         if key == "node_type":
             val = norm_node_type(val)
+        elif key == "effective_date":
+            val = parse_optional_date(val, field="effective_date")
         elif key == "source_pdf_url":
             val = web_address(val, "source_pdf_url")
         elif isinstance(val, str):
@@ -290,6 +293,7 @@ def apply_section_update(conn: Conn, section_id: int, changes: dict, user: dict)
         node_type=new["node_type"] or "section",
         article=new["article"] or "",
         has_uploaded_pdf=bool(new["object_key"]),
+        effective_date=day_text(new["effective_date"]),
         updated_at=new["updated_at"].isoformat() if new["updated_at"] else None,
         changed_fields=sorted(updates),
         announce=_announcement(was_visible, section_publicly_visible(conn, section_id), text_changed),

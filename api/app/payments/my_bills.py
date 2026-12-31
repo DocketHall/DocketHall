@@ -16,6 +16,7 @@
 
 """A resident's own bills, for their My Account page."""
 
+from ..dates import day_text
 from ..module_parts import AccountPage
 from ..money import format_cents
 from .bill_kinds import bill_kinds
@@ -41,7 +42,7 @@ def bills_for_email(page: AccountPage, enabled: set[str]) -> list[dict]:
             "service_address": r["service_address"] or "",
             "description": r["description"] or "",
             "amount_due": format_cents(r["amount_due_cents"]),
-            "due_date": r["due_date"] or "",
+            "due_date": day_text(r["due_date"]),
             "payment_status": r["payment_status"] or "unpaid",
             "created_at": r["created_at"].isoformat() if r["created_at"] else None,
             "amount_paid": format_cents(r["amount_paid_cents"]),

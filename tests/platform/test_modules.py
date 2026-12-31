@@ -23,7 +23,7 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 from app import registry as registry_mod
-from app import registry_routes
+from app import module_switches, registry_routes
 from fastapi import HTTPException
 
 
@@ -58,10 +58,10 @@ class ModulesTests(unittest.TestCase):
         self.assertIsNotNone(target_mid)
 
         with (
-            patch.object(registry_routes, "require_not_demo_mode"),
-            patch.object(registry_routes.pool, "connection", return_value=fake_cm),
+            patch.object(module_switches, "require_not_demo_mode"),
+            patch.object(module_switches.pool, "connection", return_value=fake_cm),
             patch.object(registry_routes, "list_modules_admin", return_value=[]),
-            patch.object(registry_routes, "record_audit") as mock_audit,
+            patch.object(module_switches, "record_audit") as mock_audit,
         ):
             # Only unknown keys -> no features_updated audit
             registry_routes.toggle_module_admin(

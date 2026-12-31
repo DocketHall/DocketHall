@@ -39,26 +39,15 @@ from .documents import document_category
 from .loading import _PERMIT_COLS, SUBMITTED_AT, check_permit_access, get_permit_or_404, hydrate_permits
 from .whose_permit import resolve_applicant_email
 from .fees import permit_payment_received
-from .workflow import clear_answered_request, maybe_trigger_as_built_pending, require_as_built_approver
-from .status_changes import apply_permit_status_change
-from .models import AsBuiltReviewIn, PermitPatchIn, WorkflowStepPatch
+from .workflow import require_as_built_approver
+from .models import AsBuiltReviewIn, PermitPatchIn
 from .reviewers import reviewers
 from .related_records import type_settings_by_id
-from .review_steps import change_step, sync_assigned_to_from_workflow
-from .schema import CITY_ACTION_PERMIT_STATUSES, DECIDED_PERMIT_STATUSES, FINISHED_PERMIT_STATUSES, PAYMENT_STATUSES, PERMIT_STATUSES, UNDECIDED_PERMIT_STATUSES
+from .schema import CITY_ACTION_PERMIT_STATUSES, DECIDED_PERMIT_STATUSES, FINISHED_PERMIT_STATUSES, UNDECIDED_PERMIT_STATUSES
 from ...paging import Limit, Offset, PAGE_SIZE, Search, cut_page
 from .response_models import PermitStatusOut
+from .edits import edit_permit
 from .links import own_permit_link
-from .edits import (
-    without_paid_status,
-    audited_changes,
-    confirm_parcel,
-    describe_decision_changes,
-    describe_detail_changes,
-    log_permit_activity,
-    save_permit_fields,
-    send_permit_update_notices,
-)
 from ...words import words_for, counted
 
 router = APIRouter()
@@ -217,62 +206,6 @@ def update_permit(
 ):
     # audit-exempt: edit_permit calls record_audit()
     return edit_permit(permit_id, body, user, request=request)
-
-
-def edit_permit(permit_id: int, body: PermitPatchIn, user: dict, *, request: Request | None = None) -> dict:
-    """Save what staff changed, and tell the applicant and the staff who follow permits."""
-    if body.status is not None and body.status not in PERMIT_STATUSES:
-        raise HTTPException(status_code=400, detail="Invalid permit status")
-    if body.payment_status is not None and body.payment_status not in PAYMENT_STATUSES:
-        raise HTTPException(status_code=400, detail="Invalid payment status")
-
-    with pool.connection() as conn, conn.transaction():
-        locked = conn.execute("SELECT id FROM permits WHERE id = %s FOR UPDATE", (permit_id,)).fetchone()
-        if not locked:
-            raise HTTPException(status_code=404, detail="Permit not found")
-        cur = get_permit_or_404(conn, permit_id)
-        applicant_email = resolve_applicant_email(conn, cur)
-        next_status = body.status if body.status is not None else cur["status"]
-        body = without_paid_status(body, cur)
-        save_permit_fields(conn, permit_id, body, cur, user)
-        saved = get_permit_or_404(conn, permit_id)  # before the status change, which has its own audit entry
-        notes_changed = body.review_notes is not None and body.review_notes.strip() != cur["review_notes"]
-        if body.approves_step is not None:
-            change_step(conn, permit_id, body.approves_step, WorkflowStepPatch(status="approved"), user["username"])
-            sync_assigned_to_from_workflow(conn, permit_id)
-        status_change = None
-        if next_status != cur["status"]:
-            status_change = apply_permit_status_change(
-                conn,
-                permit_id,
-                next_status,
-                user,
-                review_notes=body.review_notes if notes_changed else None,
-                set_expiration=body.expires_at is None,
-                in_history=False,
-            )
-        changes = confirm_parcel(conn, permit_id, body, cur, user)
-        email_changes: list[str] = []
-        describe_decision_changes(body, cur, saved, changes, email_changes)
-        describe_detail_changes(body, cur, saved, changes, email_changes)
-        if notes_changed:
-            email_changes.append("Review Notes updated")
-        if cur["status"] == "needs_info" and next_status not in ("needs_info", "denied") and not notes_changed:
-            clear_answered_request(conn, permit_id, user["username"])
-        if next_status == "issued":
-            maybe_trigger_as_built_pending(conn, permit_id)
-        log_permit_activity(conn, permit_id, body, user, changes, notes_changed)
-        edited = audited_changes(changes, status_changed=bool(status_change), notes_changed=notes_changed)
-        if edited:
-            record_audit(
-                user["username"], "permit.updated", "permits", cur["permit_number"],
-                f"{cur['permit_number']}: {', '.join(edited)}", conn=conn,
-            )
-        result = get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
-        send_permit_update_notices(
-            conn, request, body, cur, user, result, status_change, next_status, applicant_email, email_changes
-        )
-    return result
 
 
 @router.delete("/{permit_id}")

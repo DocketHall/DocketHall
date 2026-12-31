@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Requests for public records: when one is due, who is told, and what its status allows."""
-from datetime import timedelta
+from datetime import date, timedelta
 import secrets
 import uuid
 
@@ -39,7 +39,7 @@ from ...site_settings.contact import city_hall
 from ...sla import get_sla_target_days
 from .queries import change_request, delete_request_row, insert_request, lock_request, matching_requests, number_request
 from .models import FoiaRequestIn, FoiaRequestPatch
-from ...dates import date_text, in_words
+from ...dates import day_text, in_words, parse_optional_date
 from .links import request_link
 from ...words import in_sentence, words_for, counted
 
@@ -57,7 +57,7 @@ def request_answer(r: Row) -> dict:
         "description": r["description"],
         "department": r["department"],
         "status": r["status"],
-        "due_date": r["due_date"],
+        "due_date": day_text(r["due_date"]),
         "assigned_to": r["assigned_to"],
         "fee_estimate": r["fee_estimate"],
         "response_notes": r["response_notes"],
@@ -78,7 +78,7 @@ def submit_request(body: FoiaRequestIn, request: Request) -> dict:
     if not subj:
         raise field_error("Say which records you are asking for", "subject")
     today = city_today()
-    due = (today + timedelta(days=get_sla_target_days("foia_deadline", 10))).isoformat()
+    due = (today + timedelta(days=get_sla_target_days("foia_deadline", 10)))
     with pool.connection() as conn, conn.transaction():
         req_id = insert_request(conn, {
             "request_number": f"PRR-{today.year}-{uuid.uuid4().hex[:8].upper()}",
@@ -182,10 +182,10 @@ def _require_answer(row: Row) -> None:
         )
 
 
-def _require_due_after_received(conn: Conn, due_date: str, locked: Row) -> None:
+def _require_due_after_received(conn: Conn, due_date: date | None, locked: Row) -> None:
     """Refuse a new due date before the day the request came in. One saved earlier does not stop other changes."""
     received = locked["created_at"].astimezone(city_timezone(conn)).date()
-    if due_date and due_date != locked["due_date"] and due_date < received.isoformat():
+    if due_date and due_date != locked["due_date"] and due_date < received:
         raise field_error(f"The request came in on {in_words(received)}. Choose that day or a later one.", "due_date")
 
 
@@ -195,13 +195,13 @@ def edit_foia_request(req_id: int, body: FoiaRequestPatch, user: dict) -> dict:
     norm_status = body.status.strip().lower() if body.status is not None else None
     if norm_status is not None and norm_status not in FOIA_STATUSES:
         raise HTTPException(status_code=400, detail="Invalid FOIA request status")
-    due_date = date_text(body.due_date, field="due_date") if body.due_date is not None else None
+    # An empty date takes the date away.
+    due = {} if body.due_date is None else {"due_date": parse_optional_date(body.due_date, field="due_date")}
     if body.fee_estimate is not None:
         require_plain_amount(body.fee_estimate, "fee_estimate")
     changes = {
         "status": norm_status,
         "assigned_to": body.assigned_to.strip() if body.assigned_to is not None else None,
-        "due_date": due_date,
         "fee_estimate": body.fee_estimate.strip() if body.fee_estimate is not None else None,
         "response_notes": body.response_notes.strip() if body.response_notes is not None else None,
     }
@@ -209,10 +209,10 @@ def edit_foia_request(req_id: int, body: FoiaRequestPatch, user: dict) -> dict:
         locked = lock_request(conn, req_id)
         if not locked:
             raise HTTPException(status_code=404, detail="Records request not found")
-        if due_date is not None:
-            _require_due_after_received(conn, due_date, locked)
+        if due:
+            _require_due_after_received(conn, due["due_date"], locked)
         prev_status = (locked["status"] or "").strip().lower()
-        row = change_request(conn, req_id, {name: value for name, value in changes.items() if value is not None})
+        row = change_request(conn, req_id, {**{name: value for name, value in changes.items() if value is not None}, **due})
         if norm_status is not None or body.response_notes is not None:
             _require_answer(row)
         told = ""
@@ -232,7 +232,7 @@ def requests_as_csv(username: str) -> Response:
     for r in rows:
         lines.append([
             r["request_number"], r["requester_name"], r["requester_email"], r["subject"], r["assigned_to"],
-            r["due_date"], words_for("records_request_status", r["status"]), r["requester_phone"],
+            day_text(r["due_date"]), words_for("records_request_status", r["status"]), r["requester_phone"],
         ])
     return csv_download("foia-requests.csv", lines, cut_short=cut, log=Downloaded(
         username, "records.foia_export", "public_records_requests", "", f"Exported {counted(len(rows), 'records request')} as CSV",

@@ -18,7 +18,9 @@ from __future__ import annotations
 
 import re
 
+from ...dates import day_text
 from ...auth.roles import has_permission
+from .casework import edit_complaint
 from .filing import create_complaint_row
 from .listings import case_open_to, cases_open_to
 from .models import ComplaintCreateIn, ComplaintPatchIn
@@ -28,7 +30,6 @@ from .public import (
     add_work_order,
     edit_work_order,
 )
-from .staff_routes import edit_complaint
 from .work_orders import find_orders
 from ...tool_call import ToolCall, ToolResult
 from ...tool_helpers import id_by_number, sent_args, text_arg
@@ -59,7 +60,7 @@ def list_complaints_tool(call: ToolCall) -> ToolResult:
                     "description": wrap_untrusted((r["conduct_description"] or "")[:300]),
                     "status": r["status"],
                     "enforcement_stage": r["enforcement_stage"],
-                    "date_observed": wrap_untrusted(r["date_observed"]),
+                    "date_observed": day_text(r["date_observed"]),
                 }
                 for r in rows
             ],
@@ -91,7 +92,7 @@ def get_complaint_details_tool(call: ToolCall) -> ToolResult:
                 "subject_person_name": wrap_untrusted(case["subject_person_name"]),
                 "ordinance_section": wrap_untrusted(case["ordinance_section"]),
                 "conduct_description": wrap_untrusted(case["conduct_description"]),
-                "date_observed": wrap_untrusted(case["date_observed"]),
+                "date_observed": case["date_observed"],
                 "status": case["status"],
                 "assigned_to": case["assigned_to"],
                 "investigation_report": case["investigation_report"],

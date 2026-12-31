@@ -62,7 +62,7 @@ from .bill_fields import (
     check_line_items,
     check_new_citation,
     row_to_bill,
-    due_date_text,
+    read_due_date,
 )
 from .bill_kinds import find_bill_kind, public_bill_types
 from .bill_status import GIVEN_UP_BILL_STATUSES, OPEN_BILL_STATUSES, SETTLED_BILL_STATUSES, drops_paid_citation, open_status, overpaid_cents, owed_cents, takes_payment, unpaid_cents
@@ -112,7 +112,7 @@ _VALID_DISPUTE_STATUSES = frozenset({"", "none", "contested", "upheld", "dismiss
 # Saved as typed, apart from surrounding spaces.
 _TEXT_FIELDS = (
     "bill_type", "account_number", "payer_name", "payer_email",
-    "service_address", "description", "due_date",
+    "service_address", "description",
     "payment_method", "payment_ref", "notes",
     "dispute_notes", "gl_account_code",
 )
@@ -163,6 +163,9 @@ def _bill_changes(
         if val is not None:
             sets.append(sql.SQL("{} = %s").format(sql.Identifier(field)))
             params.append(val.strip())
+    if body.due_date is not None:
+        sets.append(sql.SQL("due_date = %s"))
+        params.append(read_due_date(body.due_date))
     if due_cents is not None:
         sets.append(sql.SQL("amount_due_cents = %s"))
         params.append(due_cents)
@@ -256,7 +259,7 @@ def enter_bill(body: BillIn, user: dict) -> dict:
     require_bill_type_permission(user, body.bill_type)
     refuse_new_bills_while_off(body.bill_type)
     due_cents = require_amount(body.amount_due, "amount_due")
-    clean_due = due_date_text(body.due_date)
+    clean_due = read_due_date(body.due_date)
     line_items_json = json.dumps([li.model_dump() for li in (body.line_items or [])])
     kind = find_bill_kind(body.bill_type)
     prefix = kind.number_prefix if kind else "BILL"
@@ -382,7 +385,7 @@ def edit_bill(bill_id: int, body: BillPatchIn, user: dict) -> dict:
     """Change a bill. A changed payment is also kept in its transactions, and utility balances follow."""
     due_cents = require_amount(body.amount_due, "amount_due") if body.amount_due is not None else None
     typed_paid = optional_amount(body.amount_paid, "amount_paid") if body.amount_paid is not None else None
-    clean_due_date = due_date_text(body.due_date)
+    clean_due_date = read_due_date(body.due_date)
     normalized_dispute = _read_dispute_status(body.dispute_status)
     with pool.connection() as conn, conn.transaction():
         existing = _lock_bill_for_edit(conn, bill_id, body, user)

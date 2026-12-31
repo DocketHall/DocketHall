@@ -81,7 +81,7 @@ class PlanningDataTests(unittest.TestCase):
         from app.integrations.notification_routing import ModuleNotificationsIn
         from app.modules.permits.models import InspectionIn, PermitCreateIn, PermitTypeIn
         from app.modules.permits.workflow_routes import PermitWatchersIn
-        from app.registry_routes import ModuleToggleIn
+        from app.module_switches import ModuleToggleIn
 
         with self.assertRaises(ValidationError):
             PermitCreateIn(permit_type_id=1, custom_data={"big": "x" * (65 * 1024)})
@@ -113,7 +113,7 @@ class PlanningDataTests(unittest.TestCase):
         from app.modules.complaints.models import ComplaintCreateIn
         from app.modules.communications.directory import LocationIn
         from app.payments.late_fees import LateFeeIn
-        from app.modules.permits.fee_routes import FeeCalculateIn
+        from app.modules.permits.fee_changes import FeeCalculateIn
         from app.modules.permits.models import FeeEntryIn, ParcelIn
         from app.modules.permits.doli_ledger import LedgerConfigIn
         from app.modules.utilities.rates import UtilitySettingsIn

@@ -21,7 +21,7 @@ from fastapi import HTTPException
 from psycopg import sql
 from typing import Any
 
-from ...dates import date_text
+from ...dates import date_text, day_from
 from ...field_errors import field_error
 from ...auth.roles import has_permission
 from ...rows import Conn, Row
@@ -281,7 +281,7 @@ def hydrate_permits(conn: Conn, rows: list[Row], include_internal: bool = True) 
         checklist = _document_checklist(r, documents, checklists.get(r["permit_use_id"], []), insured)
         inspections = insp_by_permit.get(r["id"], [])
         for visit in inspections:
-            visit["can_cancel"] = not include_internal and not why_not_cancel(visit["state"], visit["scheduled_date"], today)
+            visit["can_cancel"] = not include_internal and not why_not_cancel(visit["state"], day_from(visit["scheduled_date"]), today)
         out.append({
             **_permit_fields(r, include_internal, type_meta.get(r["permit_type_id"], {}), today, zone),
             "renewal_revoked": r["id"] in renewal_revoked,

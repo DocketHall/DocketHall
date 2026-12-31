@@ -19,6 +19,7 @@ from decimal import Decimal
 
 from fastapi import Depends
 
+from ...dates import day_text
 from ...auth.sessions import require_permission
 
 
@@ -111,7 +112,7 @@ def row_to_account(r) -> dict:
         "service_address": r["service_address"],
         "billing_cycle": r["billing_cycle"],
         "meter_id": r["meter_id"],
-        "last_read_date": r["last_read_date"],
+        "last_read_date": day_text(r["last_read_date"]),
         "last_read_value": float(r["last_read_value"] or 0),
         "previous_balance": float(r["previous_balance"] or 0),
         "gl_account_code": r["gl_account_code"],

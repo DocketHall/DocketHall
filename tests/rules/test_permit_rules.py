@@ -112,9 +112,10 @@ def test_the_browsers_status_lists_are_the_servers():
 
 def test_a_used_license_number_is_refused_in_one_place():
     """Four statements saved one, with four messages. The index in the database decides; `unused_license_number` says so."""
-    for name in ("contractor_routes.py", "contractor_self_routes.py"):
+    for name, statements in {"contractor_changes.py": 2, "contractor_self_routes.py": 1}.items():
         text = (PERMITS / name).read_text(encoding="utf-8")
-        assert "UniqueViolation" not in text and text.count("with unused_license_number(") == 1, name
+        assert text.count("except UniqueViolation") == (name == "contractor_changes.py"), name  # the one that says so
+        assert text.count("with unused_license_number(") == statements, name
 
 
 # Route files whose deletions ask nothing, and why.

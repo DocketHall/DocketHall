@@ -16,6 +16,7 @@
 
 """What the assistant can do with this module."""
 
+from ...dates import day_text
 from ...tool_helpers import cents_arg, rest_action, text_arg
 from ...module_parts import AssistantTool
 from ...money import format_cents
@@ -45,7 +46,7 @@ def _list_utility_bills(call: ToolCall) -> ToolResult:
         {
             "ok": True,
             "utility_bills": [
-                {"reference_number": r["reference_number"], "account_number": r["account_number"], "payer_name": wrap_untrusted(r["payer_name"]), "service_address": wrap_untrusted(r["service_address"]), "amount_due": format_cents(r["amount_due_cents"]), "due_date": r["due_date"], "payment_status": r["payment_status"]}
+                {"reference_number": r["reference_number"], "account_number": r["account_number"], "payer_name": wrap_untrusted(r["payer_name"]), "service_address": wrap_untrusted(r["service_address"]), "amount_due": format_cents(r["amount_due_cents"]), "due_date": day_text(r["due_date"]), "payment_status": r["payment_status"]}
                 for r in rows
             ],
         },

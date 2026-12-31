@@ -15,5 +15,15 @@
 
 """Changes to the tables of the website and communications since they were first made."""
 from ...migrations import Migration
+from ...text_to_dates import TextToDates
 
-MIGRATIONS: tuple[Migration, ...] = ()
+MIGRATIONS: tuple[Migration, ...] = (
+    TextToDates(
+        version="0001",
+        name="board_terms",
+        columns=(
+            ("city_board_members", "term_start"),
+            ("city_board_members", "term_end"),
+        ),
+    ),
+)

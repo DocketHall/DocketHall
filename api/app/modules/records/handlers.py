@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import logging
 
+from ...dates import day_text
 from ... import db, storage
 from ...auth.roles import has_permission
 from ...db import pool
@@ -107,7 +108,7 @@ def list_foia_requests_tool(call: ToolCall) -> ToolResult:
         {
             "ok": True,
             "foia_requests": [
-                {"request_number": r["request_number"], "requester_name": wrap_untrusted(r["requester_name"]), "subject": wrap_untrusted(r["subject"]), "department": wrap_untrusted(r["department"]), "status": r["status"], "due_date": r["due_date"], "assigned_to": r["assigned_to"]}
+                {"request_number": r["request_number"], "requester_name": wrap_untrusted(r["requester_name"]), "subject": wrap_untrusted(r["subject"]), "department": wrap_untrusted(r["department"]), "status": r["status"], "due_date": day_text(r["due_date"]), "assigned_to": r["assigned_to"]}
                 for r in rows
             ],
         },

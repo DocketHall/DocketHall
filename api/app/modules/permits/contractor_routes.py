@@ -28,28 +28,19 @@ from ...auth.config import require_not_demo_mode
 from ...auth.roles import has_permission
 from ...auth.sessions import require_permission
 from ...civic_time import city_today
-from ...dates import parse_optional_date
 from ...db import pool
-from ...mail import send_direct_email
 from ...paging import Limit, Offset, PAGE_SIZE, Search, cut_page
-from ...rows import returned_row
-from ...told import was_told
 from . import contractor_document_routes, contractor_self_routes, queries
-from .contractor_changes import save_contractor, typed_changes, unused_license_number
 from .contractors import (
     _CONTRACTOR_COLS,
-    approval_email,
-    ask_before_stopping,
     attach_contractor_documents,
     check_contractor_compliance,
-    contractor_update_summary,
-    refuse_approving_expired_license,
     row_to_contractor,
 )
+from .contractor_changes import add_contractor, edit_contractor
 from .licensing_staff import require_licensing_staff
 from .renewal_bills import bills_that_stay, contractor_bill_start
-from .revocation import follow_contractor_status
-from .models import CONTRACTOR_STATUSES, ContractorIn, ContractorPatch
+from .models import ContractorIn, ContractorPatch
 
 router = APIRouter()
 
@@ -165,86 +156,10 @@ def list_contractor_permits(
     ]
 
 
-def add_contractor(body: ContractorIn, user: dict) -> dict:
-    """Add a contractor license to the registry."""
-    lic = body.license_number
-    biz = body.business_name
-    status = body.status.strip().lower()
-    if status not in CONTRACTOR_STATUSES:
-        raise HTTPException(status_code=400, detail="Invalid contractor status")
-    lic_exp = parse_optional_date(body.license_expires_at, "License expiration date must be YYYY-MM-DD")
-    ins_exp = parse_optional_date(body.insurance_expires_at, "Insurance expiration date must be YYYY-MM-DD")
-    bond_exp = parse_optional_date(body.bond_expires_at, "Bond expiration date must be YYYY-MM-DD")
-
-    with pool.connection() as conn:
-        refuse_approving_expired_license(conn, lic_exp, becomes=status)
-        with unused_license_number():
-            row = returned_row(conn.execute(
-                "INSERT INTO contractor_licenses "
-                "(license_number, business_name, license_type, contact_name, email, phone, address, "
-                " license_expires_at, insurance_carrier, insurance_policy_no, insurance_expires_at, "
-                " bond_amount, bond_expires_at, status, notes) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
-                f"RETURNING {_CONTRACTOR_COLS}",
-                (
-                    lic,
-                    biz,
-                    body.license_type.strip() or "General Contractor",
-                    body.contact_name.strip(),
-                    body.email,
-                    body.phone,
-                    body.address.strip(),
-                    lic_exp,
-                    body.insurance_carrier.strip(),
-                    body.insurance_policy_no.strip(),
-                    ins_exp,
-                    body.bond_amount.strip(),
-                    bond_exp,
-                    status,
-                    body.notes.strip(),
-                ),
-            ))
-    record_audit(user["username"], "permits.contractor_create", "contractor_licenses", str(row["id"]), f"{lic} ({biz})")
-    return row_to_contractor(row, city_today())
-
-
 @router.post("/contractors", status_code=201)
 def create_contractor(body: ContractorIn, user: dict = Depends(require_licensing_staff)):
+    # audit-exempt: add_contractor calls record_audit()
     return add_contractor(body, user)
-
-
-def edit_contractor(contractor_id: int, body: ContractorPatch, user: dict) -> dict:
-    """Change a contractor license. Fields left as None stay."""
-    new_status = body.status.strip().lower() if body.status is not None else None
-    if new_status is not None and new_status not in CONTRACTOR_STATUSES:
-        raise HTTPException(status_code=400, detail="Invalid contractor status")
-    with pool.connection() as conn, conn.transaction():
-        cur = conn.execute(
-            sql.SQL("SELECT {} FROM contractor_licenses WHERE id = %s FOR UPDATE").format(sql.SQL(_CONTRACTOR_COLS)),
-            (contractor_id,),
-        ).fetchone()
-        if not cur:
-            raise HTTPException(status_code=404, detail="Contractor license not found")
-        changes = typed_changes(body)
-        if new_status is not None:
-            changes["status"] = new_status
-            if new_status != "pending":
-                changes["license_checked"] = True
-        refuse_approving_expired_license(
-            conn, changes.get("license_expires_at", cur["license_expires_at"]), was=cur["status"], becomes=new_status or cur["status"],
-        )
-        row = save_contractor(conn, contractor_id, changes)
-        ask_before_stopping(conn, cur, new_status)  # after everything that could refuse the change
-        follow_contractor_status(conn, contractor_id, new_status or cur["status"], actor=user["username"])
-        contractor = row_to_contractor(row, city_today(conn))
-        if cur["status"] == "pending" and row["status"] == "active":
-            subject, text = approval_email(contractor)
-            sent = bool(row["email"]) and send_direct_email(
-                [row["email"]], subject, text, link_path="/app/my-account/contractor", conn=conn,
-            )
-            contractor["told"] = was_told(row["email"], sent)
-        record_audit(user["username"], "permits.contractor_update", "contractor_licenses", str(contractor_id), contractor_update_summary(contractor_id, cur["status"], row["status"]), conn=conn)
-    return contractor
 
 
 @router.patch("/contractors/{contractor_id}")
@@ -253,6 +168,7 @@ def update_contractor(
     body: ContractorPatch,
     user: dict = Depends(require_licensing_staff),
 ):
+    # audit-exempt: edit_contractor calls record_audit()
     return edit_contractor(contractor_id, body, user)
 
 

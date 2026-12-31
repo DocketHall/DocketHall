@@ -56,6 +56,7 @@ A batch cannot be undone as a whole. An unpaid bill with no payments can be dele
 - "Missing account_number or customer_name": fill in both on that row.
 - "Fill in mailing_city, mailing_state and mailing_zip together": the row has only some of them. Without all three no letter can be sent.
 - "Invalid mailing_zip": a ZIP that starts with 0 loses it in some spreadsheets. Format that column as text.
+- "Invalid cur_date or service_period_to": write the date as 2026-12-31 or 12/31/2026.
 - "The current reading is lower than the previous reading": check both readings, or enter `total_consumption`.
 - "This account owes …, but the previous balance given is …": leave `previous_balance` blank. To lower the debt, record the payment or use `adjustments`. If the file replaces a statement you made by mistake, delete that bill first.
 - "This account has a credit of …, but the previous balance given is …": leave `previous_balance` blank to use the credit. When the file says `0.00`, the credit is used, and the result says so.

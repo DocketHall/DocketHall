@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from fastapi import HTTPException
 
+from ...dates import parse_optional_date
 from ... import mail
 from ...file_use import remove_unused_files
 from ...told import was_told
@@ -48,10 +49,9 @@ _TEXTS = (
     "ordinance_section",
     "subject_property_address",
     "subject_person_name",
-    "council_meeting_date",
     "final_resolution",
-    "reinspection_date",
 )
+_DATES = ("council_meeting_date", "reinspection_date")
 
 def _fine_cents(text: str) -> int | None:
     """The cents of a fine typed as "50" or "$1,250.00"; None when the box is empty."""
@@ -126,6 +126,11 @@ def _text_changes(body: ComplaintPatchIn, prev: Row, *, reopened: bool) -> Chang
     return texts
 
 
+def _date_changes(body: ComplaintPatchIn) -> Changes:
+    """The dates that were sent. An empty one takes the date away."""
+    return {field: parse_optional_date(getattr(body, field), field=field) for field in _DATES if getattr(body, field) is not None}
+
+
 def _check_stage(row: Row) -> None:
     """A stage chosen by hand may not say that an open case is closed, or that a closed one is still being worked on."""
     if (row["enforcement_stage"] == "closed") != (row["status"] in CLOSED):
@@ -166,7 +171,7 @@ def _bill_fine(conn: Conn, row: Row, fine_cents: int, actor: str) -> list[str]:
         ordinance_section=row["ordinance_section"] or "",
         fine_cents=fine_cents,
         violator_name=row["subject_person_name"] or "",
-        due_date=row["nov_compliance_deadline"] or "",
+        due_date=row["nov_compliance_deadline"],
         actor_username=actor,
     )
 
@@ -225,6 +230,7 @@ def edit_complaint(
         saved = {
             **(status_changes(prev, status) if status is not None else {}),
             **_text_changes(body, prev, reopened=reopened),
+            **_date_changes(body),
             **_observed_changes(body.nov_observed_violation, prev),
             **changes,
         }

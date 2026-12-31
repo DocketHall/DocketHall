@@ -46,13 +46,13 @@ def permit(admin_client):
         "project_description = %s, estimated_value = %s, custom_data = jsonb_build_object('a', %s::text), "
         "planning_data = jsonb_build_object('a', %s::text) WHERE id = %s", *[EVIL] * 9, made["id"])
     sql("INSERT INTO permit_documents (permit_id, filename, doc_category, object_key) VALUES (%s, %s, %s, 'k')", made["id"], EVIL, EVIL)
-    sql("INSERT INTO permit_inspections (permit_id, inspection_type, scheduled_date, notes) VALUES (%s, %s, %s, %s)", made["id"], EVIL, EVIL, EVIL)
+    sql("INSERT INTO permit_inspections (permit_id, inspection_type, scheduled_date, notes) VALUES (%s, %s, '2026-03-02', %s)", made["id"], EVIL, EVIL)
     return made["permit_number"]
 
 
 def test_permit_text_is_marked(permit):
     assert resident_fields(done("list_permits")) == {"address"}
-    assert resident_fields(done("list_inspections")) == {"property_address", "inspection_type", "scheduled_date", "notes"}
+    assert resident_fields(done("list_inspections")) == {"property_address", "inspection_type", "notes"}
     assert resident_fields(done("get_permit_details", permit_number=permit)) == {
         "applicant_name", "applicant_phone", "owner_name", "property_address", "parcel_id", "project_description",
         "estimated_value", "custom_data", "planning_data", "filename", "doc_type",
@@ -62,11 +62,11 @@ def test_permit_text_is_marked(permit):
 @pytest.mark.parametrize("tool,args,insert,fields", [
     ("list_complaints", {},
      "complaints (complaint_number, subject_property_address, ordinance_section, conduct_description, date_observed) "
-     "VALUES ('CMP-1', %s, %s, %s, %s)", "property_address ordinance_section description date_observed"),
+     "VALUES ('CMP-1', %s, %s, %s, '2026-03-02')", "property_address ordinance_section description"),
     ("get_complaint_details", {"complaint_number": "CMP-1"},
      "complaints (complaint_number, complainant_name, subject_property_address, subject_person_name, ordinance_section, "
-     "conduct_description, date_observed) VALUES ('CMP-1', %s, %s, %s, %s, %s, %s)",
-     "complainant_name subject_property_address subject_person_name ordinance_section conduct_description date_observed"),
+     "conduct_description, date_observed) VALUES ('CMP-1', %s, %s, %s, %s, %s, '2026-03-02')",
+     "complainant_name subject_property_address subject_person_name ordinance_section conduct_description"),
     ("list_action_items", {},
      "public_works_orders (work_order_number, category, location, description) VALUES ('WO-1', %s, %s, %s)", "title detail"),
     ("list_work_orders", {},

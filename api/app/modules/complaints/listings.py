@@ -134,7 +134,7 @@ def staff_queue(user: dict, text: str, status: str, limit: int, offset: int) -> 
         sections = linked_sections(conn, [r["code_section_id"] for r in rows])
         hidden = restricted_doc_counts(conn, ids, user)
         orders = work_order_queries.orders_from_cases(conn, ids)
-        counts = queries.case_counts(conn, city_today(conn).isoformat())
+        counts = queries.case_counts(conn, city_today(conn))
     items = [
         {
             **serialize_private(
