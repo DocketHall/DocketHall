@@ -56,13 +56,15 @@ class FileProblemsOut(Answer):
 class PdfIssueOut(Answer):
     rule: str
     description: str
-    failed_checks: int
+    failed_checks: int = LEFT_OUT
 
 
 class PdfUaValidationOut(Answer):
     available: bool
-    compliant: bool
+    # None when the file was not checked: `message` says why.
+    compliant: bool | None
     profile: str
     failed_rules: int
     failed_checks: int
     issues: list[PdfIssueOut]
+    message: str = LEFT_OUT
