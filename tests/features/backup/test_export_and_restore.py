@@ -17,7 +17,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import hashlib
 import io
 import json
@@ -27,7 +26,7 @@ import uuid
 import zipfile
 from contextlib import contextmanager, nullcontext
 from unittest import mock
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 from app.backup import archive, export, offsite, restore, tables
@@ -854,7 +853,7 @@ class ExportAndRestoreTests(unittest.TestCase):
 
         fake_pool = type("_FakePool", (), {"connection": staticmethod(_fake_conn_ctx)})()
         fake_file = MagicMock()
-        fake_file.read = AsyncMock(side_effect=[buf.getvalue(), b""])
+        fake_file.file.read = MagicMock(side_effect=[buf.getvalue(), b""])
         with (
             patch.object(archive, "require_not_demo_mode"),
             patch.object(archive, "ask_first"),
@@ -864,7 +863,7 @@ class ExportAndRestoreTests(unittest.TestCase):
             patch.object(restore, "document_storage", return_value=MagicMock()),
             patch.object(restore, "document_bucket", return_value="bkt"),
         ):
-            res = asyncio.run(archive.import_archive(fake_file, {"username": "admin", "role": "admin"}, {}))
+            res = archive.import_archive(fake_file, {"username": "admin", "role": "admin"}, {})
 
         self.assertEqual(res["status"], "restored")
         inserts = [p for q, p in conn.executed if "INSERT INTO" in str(q) and p]

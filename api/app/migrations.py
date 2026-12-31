@@ -101,6 +101,15 @@ MIGRATIONS: tuple[Migration, ...] = (
             ADD CONSTRAINT address_verifications_proof_kind_allowed CHECK (proof_kind IN ('utility_bill', 'lease', 'tax_statement', 'photo_id', 'other'));
         """,
     ),
+    Migration(
+        version="0005",
+        name="daily_jobs_by_date",
+        # A job that ran today, before the upgrade, does not run again today.
+        up="""
+        ALTER TABLE core_job_runs ADD COLUMN run_on DATE, ADD COLUMN tries INTEGER NOT NULL DEFAULT 0;
+        UPDATE core_job_runs SET run_on = last_run_at::date, tries = 1;
+        """,
+    ),
 )
 
 

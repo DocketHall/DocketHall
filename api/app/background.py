@@ -30,13 +30,16 @@ import logging
 from fastapi.concurrency import run_in_threadpool
 
 from . import backup, registry, sla, tenancy
-from .messages import outbox
+from .messages import mail, outbox
 from .monitoring import job_runs, metrics
+from .auth import platform_support, user_queries
 from .auth.config import is_demo_mode
-from .db import advisory_lock
+from .auth.schema import delete_expired_sessions
+from .db import advisory_lock, pool
 from .env import settings as env_settings
 from .db.locks import AdvisoryLock
 from .payments.late_fees import run_daily_late_fees_and_delinquency
+from .values.civic_time import city_today
 
 logger = logging.getLogger(__name__)
 
@@ -140,8 +143,30 @@ def run_queue_jobs_for_all_tenants(should_stop: Callable[[], bool] = lambda: Fal
     _in_each_city(_run_queue_jobs, should_stop)
 
 
+def _forget_expired_sessions() -> None:
+    with pool.connection() as conn:
+        delete_expired_sessions(conn)
+
+
+def _tell_admins_of_failure(label: str, error: str) -> None:
+    """Nobody looks at the log of a small city."""
+    job = label.rpartition(".")[2].replace("_", " ")
+    try:
+        with pool.connection() as conn:
+            mail.send_direct_email(
+                user_queries.admin_addresses(conn), f"A nightly job failed: {job}",
+                f"DocketHall tried the job \"{job}\" {job_runs.MOST_TRIES_A_DAY} times today and it failed each time. "
+                f"It is tried again tomorrow.\n\nThe last error was:\n{error}",
+                conn=conn,
+            )
+    except Exception:
+        logger.exception("The administrators could not be told that the daily job %s failed", label)
+
+
 def _run_daily_jobs(slug: str, should_stop: Callable[[], bool]) -> None:
+    today = city_today()
     daily: list[tuple[str, Callable[[], object]]] = [
+        ("expired_sessions", _forget_expired_sessions),
         ("sla_escalation_digest", sla.run_sla_escalation_digest),
         # Before the modules' jobs, so that a bill one of them adds today is not charged a late fee today.
         ("late_fees_and_delinquency", run_daily_late_fees_and_delinquency),
@@ -155,11 +180,14 @@ def _run_daily_jobs(slug: str, should_stop: Callable[[], bool]) -> None:
         if should_stop():
             return
         try:
-            if job_runs.claim_daily_run(label):
+            if job_runs.claim_daily_run(label, today):
                 fn()
+                job_runs.record_success(label)
         except Exception as exc:
             logger.exception("Daily job %s failed for tenant %s", label, slug)
-            job_runs.record_failure(label, f"{type(exc).__name__}: {exc}")
+            error = f"{type(exc).__name__}: {exc}"
+            if job_runs.record_failure(label, error):
+                _tell_admins_of_failure(label, error)
 
 
 def run_daily_jobs_for_all_tenants(should_stop: Callable[[], bool] = lambda: False) -> None:
@@ -168,6 +196,7 @@ def run_daily_jobs_for_all_tenants(should_stop: Callable[[], bool] = lambda: Fal
 
     with advisory_lock(AdvisoryLock.DAILY_JOBS) as acquired:
         if acquired:
+            platform_support.forget_expired_tokens()
             _in_each_city(_run_daily_jobs, should_stop)
 
 
@@ -222,7 +251,8 @@ class BackgroundWork:
     def start(self) -> None:
         loops: list[tuple[float, Callable[[], None], str]] = []
         if self.jobs:
-            # Each job runs at most once a day; checking often means a restart cannot skip one.
+            # Each job runs once on each date of the city, soon after midnight. Checking often means that a restart
+            # cannot skip one, and that one that failed is tried again.
             loops.append((DAILY_JOB_CHECK_SECONDS, self.daily, "Daily digest loop failed"))
             loops.append((MINUTE_JOB_SECONDS, self.every_minute, "Minute job loop failed"))
             loops.append((QUEUE_JOB_SECONDS, self.work_on_queues, "Queue job loop failed"))

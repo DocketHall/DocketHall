@@ -44,6 +44,7 @@ Each city has its own PostgreSQL schema. The default city uses `public`; others 
 - What many functions look up for one page, such as which modules are on, is read once in a request (`db/request_memory.py`). Whoever changes it calls `forget`.
 - `storage.get_storage_client()` prefixes file keys with `tenants/<slug>/` for every city but the default. Always use it for files.
 - Work that runs outside a request, including background threads, must enter a tenant context itself.
+- A city whose upgrade fails at the start is closed: its pages answer 503 and its jobs do not run, while the other cities open. The next start tries again.
 
 ## Audit log
 
@@ -246,13 +247,13 @@ Files at the top of `api/app/` are either started by themselves (`main.py`, `wor
 | `accounts/` | Users, My Account, notifications, the audit log's screen |
 | `setup/` | What is done to a server or city before it serves anybody |
 
-`tests/rules/test_import_boundaries.py` lists every name by layer and fails on an import that goes up or makes a loop. A new module needs a line there. There are no exceptions: move the shared code down a layer, or have the feature register what the other code needs, as `StoredPdfKind` and `PayableKind` do. That rule covers Python imports only.
+`[tool.importlinter]` in `pyproject.toml` lists every name by layer, and `lint-imports` fails on an import that goes up or makes a loop. A new package needs a line there. `tests/rules/test_import_boundaries.py` runs it. There are no exceptions: move the shared code down a layer, or have the feature register what the other code needs, as `StoredPdfKind` and `PayableKind` do. That rule covers Python imports only.
 
 **Tables:** only the feature that owns a table writes to it, and only the owner's module reads it. The owner is whichever one creates the table. Every module may read the accounts, the audit log, the list of modules and the bills. To use another feature's data, call one of its functions and pass your connection, so that changes are saved together: `payments/bill_queries.py`, `integrations/queries.py` (settings of outside services) and `auth/session_queries.py` are examples. If the owner is a module, use [what it offers](#when-one-module-uses-another). `tests/rules/test_table_owners.py` checks writing, and `table_writes.txt` lists the few writes that still break the rule. `tests/rules/test_table_reads.py` checks reading. No other feature reads the `site_settings` table directly: use `site_settings/queries.py`, such as `load_city_title`.
 
 ### Inside a feature
 
-Only some features have a separate service or query layer (files named `queries.py`, `*_queries.py` or `services.py`; `saving/writes.py` builds their one-row statements). Many route files check the request, apply the rules and run SQL in the same function. `tests/rules/routes_with_sql.txt` lists them, and `test_sql_in_routes.py` fails when one runs more SQL than before or a new one runs any. In new and refactored code, keep routes (request and permission), rules and SQL apart, as `modules/spots/` does. In `payments/` and `accounts/users.py` the SQL is apart, but the rules are still beside the routes. See Phase 4 of the [engineering checklist](ENGINEERING_CHECKLIST.md).
+A file with routes checks the request and the permission and runs no SQL: `tests/rules/test_sql_in_routes.py` refuses it. The SQL is in a query module beside it, named `queries.py` or `*_queries.py` (`saving/writes.py` builds one-row statements). A query function takes the connection, so that the route or the rule decides what is saved together. Rules that more than one route needs, or that the assistant shares, are in a module of their own. `modules/spots/` is a good example. A route that takes a file is a plain `def`, which FastAPI runs in a thread. A database call from an `async` function makes every other request wait, and a test that makes one fails.
 
 A rule that refuses raises a kind of `Refusal` from `refusals.py`, such as `NotFound` or `Conflict`, with a sentence for the person who asked. `answers/refused.py` is the only place that turns one into an answer to a request; the assistant and the background jobs catch it and use the same sentence. Ruff refuses FastAPI's `HTTPException`.
 
@@ -287,12 +288,14 @@ The API process does it, unless a worker is running (`python -m app.worker`, the
 | Work | How often | Where |
 | --- | --- | --- |
 | Modules' `jobs.minute`: publish scheduled notices, agendas and blog posts | Every minute | `background.py` |
-| Daily jobs, in this order: overdue digest, late fees, modules' `jobs.daily` (compliance digest, renewals), off-site backup, retention | Checked every 10 minutes; each runs at most once a day per city | `background.py`, `monitoring/job_runs.py` |
+| Daily jobs, in this order: overdue digest, late fees, modules' `jobs.daily` (compliance digest, renewals), off-site backup, retention | Checked every 10 minutes; each succeeds at most once on each date of the city | `background.py`, `monitoring/job_runs.py` |
 | Modules' `jobs.queue`: make the PDFs of published agendas, one at a time, with retries | Checked every 10 seconds | `background.py`, `modules/agendas/packet_queue.py` |
 | Send saved email, text and webhook messages | Continuously | `messages/outbox.py` |
 | Log basic numbers | Every five minutes | `monitoring/metrics.py` |
 
 `background.py` runs the shared jobs itself and asks each module for the rest, so it names none. A module's jobs run only in cities that have it on. A daily run is recorded in `core_job_runs` as `<module>.<job>`, also while the module is off, so switching a module on can take up to a day to start its daily jobs.
+
+A daily job that fails, or is cut off by a crash, is tried again the same day: at most four times, with longer waits between them. After the last one the city's administrators are emailed. So a daily job must be safe to run again after it stopped halfway: save its work and its emails in one transaction, or mark each piece as done.
 
 The first two take a database lock, so only one process runs them at a time. Queue jobs do not, so each piece of work must be claimed before it is started. A worker records a heartbeat in `core_job_runs`, and the API leaves its work alone while that is fresh; if the worker stops, the API takes the work back after about 90 seconds (scheduled jobs at their next check).
 

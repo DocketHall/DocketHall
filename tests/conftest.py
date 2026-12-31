@@ -21,7 +21,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.support.connections import nested, watch_connections
+from tests.support.connections import nested, on_the_event_loop, watch_connections
 from tests.support.database import create_worker_database
 from tests.support.email_links import watch_email_links
 from tests.support.row_reads import by_position, watch_row_reads
@@ -144,6 +144,14 @@ def _one_connection_at_a_time():
     nested.clear()
     yield
     assert not nested, "Pass the connection on, or use pool.reading() for a short read:\n" + "\n".join(nested)
+
+
+@pytest.fixture(autouse=True)
+def _no_database_on_the_event_loop():
+    """While an async function waits for the database, the server answers nobody."""
+    on_the_event_loop.clear()
+    yield
+    assert not on_the_event_loop, "Make the route a plain function (`def`), or use run_in_threadpool:\n" + "\n".join(sorted(set(on_the_event_loop)))
 
 
 @pytest.fixture(autouse=True)

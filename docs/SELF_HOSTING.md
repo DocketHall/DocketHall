@@ -70,13 +70,18 @@ Sign in and check records and files before you delete the old volumes.
 
 ### Knowing that the site is down
 
-A server set up by the installer runs `scripts/health-check.sh` every five minutes: containers, database, document storage and disk space. Failures are written to `/var/log/dockethall/health.log` and nobody is told. To be told, create a check at a monitoring service that alerts you when an expected call stays away, and save its address:
+A server set up by the installer runs `scripts/health-check.sh` every five minutes: containers, database, document storage and disk space. Failures are written to `/var/log/dockethall/health.log`. At the second failure in a row, and when a nightly backup fails, the administrators of the first city get an email, if the site has email set up and still runs. A site that is down cannot send one, so set at least one of these too:
+
+- `ALERT_WEBHOOK_URL`: an address that is sent the message, such as an incoming webhook of Slack or Teams.
+- `HEALTH_PING_URL` and `BACKUP_PING_URL`: checks at a monitoring service that alerts you when an expected call stays away.
 
 ```bash
-echo 'HEALTH_PING_URL=https://monitoring.example.com/ping/your-check' | sudo tee /etc/dockethall/health.env
+echo 'ALERT_WEBHOOK_URL=https://hooks.example.com/your-hook' | sudo tee -a /etc/dockethall/health.env
+echo 'HEALTH_PING_URL=https://monitoring.example.com/ping/your-check' | sudo tee -a /etc/dockethall/health.env
+echo 'BACKUP_PING_URL=https://monitoring.example.com/ping/your-backups' | sudo tee -a /etc/dockethall/backup.env
 ```
 
-The script calls it whenever everything is well, so you also hear about it when the whole server is down. It looks at the server's first city only.
+The health check calls its address whenever everything is well, so you also hear about it when the whole server is down. It looks at the server's first city only.
 
 ### In-app upgrades
 

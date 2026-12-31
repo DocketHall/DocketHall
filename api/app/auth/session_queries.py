@@ -70,6 +70,28 @@ def new_reset_token(conn: Conn, user_id: int, email: str, ttl: timedelta) -> str
     return token
 
 
+def lock_reset_token(conn: Conn, token_hash: str) -> Row | None:
+    """A password reset link that still works, with its account. Only the link is locked."""
+    return conn.execute(
+        "SELECT t.user_id, u.username, u.role, COALESCE(t.email, '') AS token_email, COALESCE(u.email, '') AS email "
+        "FROM password_reset_tokens t "
+        "JOIN users u ON u.id = t.user_id "
+        "WHERE t.token_hash = %s AND t.used_at IS NULL AND t.expires_at > now() AND u.is_active = TRUE "
+        "FOR UPDATE OF t",
+        (token_hash,),
+    ).fetchone()
+
+
+def reset_token_state(conn: Conn, token_hash: str) -> Row | None:
+    """Whether a password reset link was used and whether it still works, with the role of its account."""
+    return conn.execute(
+        "SELECT u.role, t.used_at IS NOT NULL AS used, t.expires_at > now() AND u.is_active "
+        "AND (t.email = '' OR LOWER(BTRIM(t.email)) = LOWER(BTRIM(u.email))) AS works "
+        "FROM password_reset_tokens t JOIN users u ON u.id = t.user_id WHERE t.token_hash = %s",
+        (token_hash,),
+    ).fetchone()
+
+
 def claim_reset_token(conn: Conn, token_hash: str) -> bool:
     """Use up a password reset link. False if it was used or has expired."""
     return conn.execute(
@@ -77,6 +99,18 @@ def claim_reset_token(conn: Conn, token_hash: str) -> bool:
         "WHERE token_hash = %s AND used_at IS NULL AND expires_at > now() RETURNING user_id",
         (token_hash,),
     ).fetchone() is not None
+
+
+def lock_verification_token(conn: Conn, token_hash: str) -> Row | None:
+    """An email verification link that still works, with its account. Only the link is locked."""
+    return conn.execute(
+        "SELECT t.user_id, t.email AS token_email, u.username, u.email "
+        "FROM email_verification_tokens t "
+        "JOIN users u ON u.id = t.user_id "
+        "WHERE t.token_hash = %s AND t.used_at IS NULL AND t.expires_at > now() AND u.is_active = TRUE "
+        "FOR UPDATE OF t",
+        (token_hash,),
+    ).fetchone()
 
 
 def claim_verification_token(conn: Conn, token_hash: str) -> bool:

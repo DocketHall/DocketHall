@@ -28,7 +28,7 @@ Someone with command-line and administrator access to the server.
 4. Upgrade. Back up first. On a turnkey server, use the **System Updates** tab of [**General & Branding**](/app/preferences-general). Otherwise follow the guide.
 5. Back up. Use [**Backup & Restore**](/app/preferences-backup), and also server backups stored off the server. Turnkey servers run nightly backups; set `RESTIC_REPOSITORY` to keep them elsewhere. A server backup fails when it cannot include the documents; the self-hosting guide explains what to do with an external S3 provider.
 6. Check health with `./scripts/health-check.sh`.
-   To be told when the site is down, set `HEALTH_PING_URL` as the self-hosting guide describes.
+   On a turnkey server, administrators are emailed when a nightly backup fails or the health check fails twice in a row. To be told also when the whole server is down, set `HEALTH_PING_URL` as the self-hosting guide describes.
 7. Test a restore on a separate server: install DocketHall there, then run `./scripts/restore-server.sh latest`. The self-hosting guide has the details.
 
 ## What happens next

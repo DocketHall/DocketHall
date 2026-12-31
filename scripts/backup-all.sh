@@ -17,13 +17,19 @@
 # Nightly backup of the primary stack and every secondary city on this host.
 # Run by /etc/cron.d/dockethall with /etc/dockethall/backup.env loaded; see
 # backup-offsite.sh for the settings. Each city is backed up even if another
-# fails; the exit status is non-zero if any did.
+# fails; the exit status is non-zero if any did, and somebody is told (alert.sh).
+#
+# Optional env:
+#   BACKUP_PING_URL  Address to call after each backup that worked. A monitoring service that expects the call tells
+#                    you when it stays away, also when this never ran.
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 STACKS_DIR="${STACKS_DIR:-/etc/dockethall/stacks}"
 PRIMARY_STACK="${STACK_NAME:-dockethall}"
 FAILED=""
+# shellcheck source=scripts/alert.sh
+. "${SCRIPT_DIR}/alert.sh"
 
 STACK_NAME="$PRIMARY_STACK" "${SCRIPT_DIR}/backup-offsite.sh" || FAILED="$PRIMARY_STACK"
 
@@ -46,5 +52,11 @@ done
 
 if [ -n "$FAILED" ]; then
   echo "ERROR: Backup failed for: ${FAILED}" >&2
+  STACK_NAME="$PRIMARY_STACK" tell_somebody "The nightly backup failed" \
+    "No backup was made for: ${FAILED# }. The reason is in /var/log/dockethall/backup.log on the server."
   exit 1
+fi
+
+if [ -n "${BACKUP_PING_URL:-}" ]; then
+  curl -fsS --max-time 10 --retry 2 -o /dev/null "$BACKUP_PING_URL" || echo "WARNING: BACKUP_PING_URL could not be reached" >&2
 fi

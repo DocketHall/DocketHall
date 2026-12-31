@@ -17,6 +17,7 @@
 import base64
 import hashlib
 import logging
+from typing import TypeGuard
 
 from cryptography.fernet import Fernet, InvalidToken, MultiFernet
 
@@ -40,7 +41,7 @@ def _normalize_fernet_key(raw_key: str) -> bytes:
 
 
 def _get_multi_fernet() -> MultiFernet:
-    raw = read_secret("SECRETS_ENCRYPTION_KEY_FILE", "SECRETS_ENCRYPTION_KEY")
+    raw = _own_key()
     if raw:
         keys = [Fernet(_normalize_fernet_key(part)) for part in raw.split(",") if part.strip()]
         if keys:
@@ -79,6 +80,29 @@ def _get_multi_fernet() -> MultiFernet:
 def check_key() -> None:
     """Stop the start, with what to do about it, rather than fail at the first password somebody saves."""
     _get_multi_fernet()
+    if depends_on_session_secret():
+        logger.warning(
+            "SECRETS_ENCRYPTION_KEY is not set, so saved passwords and keys are encrypted with a key made from "
+            "SESSION_SECRET. Changing SESSION_SECRET would make all of them unreadable. Set SECRETS_ENCRYPTION_KEY to a "
+            "long random value, then enter the passwords and keys again."
+        )
+
+
+def _own_key() -> str:
+    return read_secret("SECRETS_ENCRYPTION_KEY_FILE", "SECRETS_ENCRYPTION_KEY")
+
+
+def depends_on_session_secret() -> bool:
+    return not any(key.strip() for key in _own_key().split(",")) and bool(read_secret("SESSION_SECRET_FILE", "SESSION_SECRET"))
+
+
+def is_encrypted(value: object) -> TypeGuard[str]:
+    return isinstance(value, str) and value.startswith(_ENC_PREFIX)
+
+
+def cannot_be_read(ciphertext: str | None) -> bool:
+    """Whether a secret is stored but the current key does not open it."""
+    return bool(ciphertext) and not decrypt_secret(ciphertext)
 
 
 def encrypt_secret(plaintext: str | None) -> str:

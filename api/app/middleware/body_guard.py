@@ -31,7 +31,9 @@ import anyio
 from fastapi import HTTPException, Request, params
 from fastapi.responses import JSONResponse
 from fastapi.routing import iter_route_contexts
+from psycopg_pool import PoolTimeout
 from starlette.concurrency import run_in_threadpool
+from ..answers.refused import BUSY
 from ..env import settings as env_settings
 from ..auth import sessions as auth_sessions
 from .. import registry, tenancy
@@ -234,7 +236,10 @@ class _IncomingBody:
         self.checked_user = True
         if not tenancy.has_city():
             return
-        self.user = await run_in_threadpool(auth_sessions.current_user, self.request)
+        try:
+            self.user = await run_in_threadpool(auth_sessions.current_user, self.request)
+        except PoolTimeout as exc:
+            raise HTTPException(status_code=503, detail=BUSY, headers={"Retry-After": "10"}) from exc
         if not self.user:
             return
         self.staff = _is_staff(self.user)

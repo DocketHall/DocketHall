@@ -22,7 +22,7 @@ from typing import NamedTuple
 
 from fastapi import APIRouter
 from psycopg.types.json import Jsonb
-from psycopg_pool import PoolClosed
+from psycopg_pool import PoolClosed, PoolTimeout
 
 from ..env import settings as env_settings
 from ..auth.config import is_demo_mode
@@ -200,6 +200,8 @@ def _switches() -> dict[str, _Switch]:
         return once("modules", _read_switches)
     except PoolClosed:
         return {module_id: _Switch(True, {}) for module_id in _default_enabled_set()}
+    except PoolTimeout:
+        raise
     except Exception as exc:
         logger.warning("Failed to query modules; failing closed", exc_info=True)
         raise Busy("Service temporarily unavailable") from exc
@@ -375,6 +377,8 @@ def get_hidden_home_cards() -> set[str]:
         return {str(c).strip().lower() for c in cards if c and str(c).strip()}
     except PoolClosed:
         return set()
+    except PoolTimeout:
+        raise
     except Exception as exc:
         logger.warning("Failed to query hidden home cards; failing closed", exc_info=True)
         raise Busy("Service temporarily unavailable") from exc

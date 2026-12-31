@@ -62,6 +62,26 @@ def get_current_tenant_schema() -> str:
     return schema
 
 
+# Cities whose upgrade failed when this process started. Their tables may not fit the code, so nothing may use them.
+_set_aside: set[str] = set()
+
+
+def set_aside(slug: str) -> None:
+    _set_aside.add(slug)
+
+
+def open_all_again() -> None:
+    _set_aside.clear()
+
+
+def is_set_aside(slug: str) -> bool:
+    return slug in _set_aside
+
+
+def cities_set_aside() -> list[str]:
+    return sorted(_set_aside)
+
+
 @contextmanager
 def tenant_context(slug: str, schema: str):
     if not SCHEMA_RE.match(schema):

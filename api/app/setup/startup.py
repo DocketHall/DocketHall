@@ -26,10 +26,11 @@ from ..middleware import body_guard
 from ..schema_changes import server_tables
 from . import new_city
 from ..ai_assistant import catalog
+from ..backup.unreadable_secrets import log_unreadable_secrets
 from ..auth import platform_support
 from ..auth.config import is_demo_mode
 from ..auth.schema import delete_expired_sessions, issue_first_password
-from ..db import advisory_lock, open_pool, pool, wait_for_database
+from ..db import advisory_lock, open_pool, pool, tenant_state, wait_for_database
 from ..env import settings as env_settings
 from ..db.locks import AdvisoryLock
 from ..modules import register_builtin_modules
@@ -55,6 +56,7 @@ def _at_every_start(conn: Conn, modules: list[registry.CivicModule]) -> None:
     sla.add_missing_rules(conn)
     integrations.apply_server_mail_settings(conn)
     delete_expired_sessions(conn)
+    log_unreadable_secrets(conn, tenancy.get_current_tenant_slug())
     if is_demo_mode():
         for module in modules:
             if module.add_demo_data:
@@ -78,6 +80,23 @@ def _one_process_at_a_time() -> Iterator[None]:
         time.sleep(2)
 
 
+def _bring_cities_up_to_date() -> None:
+    """A city that cannot be brought up to date is closed until the next start; the others open."""
+    tenant_state.open_all_again()
+    cities = tenancy.all_cities()
+    failed: Exception | None = None
+    for slug, schema in cities:
+        try:
+            bootstrap_tenant_schema(slug, schema)
+        except Exception as exc:
+            logger.exception("City %s could not be brought up to date. Nothing in it was changed, and it stays closed", slug)
+            tenant_state.set_aside(slug)
+            failed = exc
+    # With every city closed there is nothing to open, and Docker puts the earlier version back.
+    if failed and len(tenant_state.cities_set_aside()) == len(cities):
+        raise failed
+
+
 def prepare() -> None:
     """Check the settings, open the database and bring every city's tables up to date."""
     env_settings.validate()
@@ -91,5 +110,4 @@ def prepare() -> None:
     with _one_process_at_a_time():
         server_tables.bring_up_to_date()
         platform_support.forget_expired_tokens()
-        for slug, schema in tenancy.all_cities():
-            bootstrap_tenant_schema(slug, schema)
+        _bring_cities_up_to_date()

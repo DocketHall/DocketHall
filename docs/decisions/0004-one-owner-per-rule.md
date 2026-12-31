@@ -27,6 +27,10 @@ A rule is written once, on the server where that is possible, and everything els
 | A permit's history, and a permit's number | `api/app/modules/permits/activity.py`, `api/app/modules/permits/applications/queries.py` |
 | The history of a section of the City Code | `insert_revision` in `api/app/modules/codification/queries.py` |
 | Reading an uploaded spreadsheet: encoding, headings, extra columns, limits | `read_csv_upload` in `api/app/answers/csv_utils.py` |
+| Whether a daily job still has to run today, and when a failed one is tried again | `api/app/monitoring/job_runs.py` |
+| Telling the server's administrators that a backup or a health check failed | `scripts/alert.sh`, which emails through `api/app/setup/tell_admins.py` |
+| Whether a saved password or key can still be read | `api/app/backup/unreadable_secrets.py` |
+| Whether a piece of an address is a record's number or its name | `is_id` in `api/app/values/slugs.py` |
 | Whether a stored file is still used, before it is deleted | `api/app/registry/file_use.py`, from the columns modules list in `Files.stored` |
 | Which passwords people may choose | `api/app/auth/passwords.py`, `validate_password_strength` |
 | What a phone number and an email address look like | `Phone`, `ListedPhone` (one the city publishes) and `Email` in `api/app/values/bounded_types.py` |

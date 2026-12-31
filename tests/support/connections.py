@@ -17,6 +17,7 @@
 
 from collections.abc import Iterator
 from contextlib import contextmanager
+import asyncio
 import sys
 import threading
 
@@ -24,6 +25,7 @@ from tests.support.paths import REPO
 
 APP = str(REPO / "api" / "app")
 nested: list[str] = []
+on_the_event_loop: list[str] = []
 _mine = threading.local()
 
 
@@ -41,6 +43,14 @@ def _app_line() -> str:
     return f"{name.removeprefix(APP)}:{frame.f_lineno}" if name.startswith(APP) else ""
 
 
+def _runs_the_event_loop() -> bool:
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return False
+    return True
+
+
 def watch_connections() -> None:
     """Every connection of the pool is taken here, for a city (``pool``) or for the whole server (``raw_connection``)."""
     from app.db import _raw_pool
@@ -51,6 +61,8 @@ def watch_connections() -> None:
     def watched(timeout: float | None = None) -> Iterator:
         holding = _mine.__dict__.setdefault("lines", [])
         line = _app_line()
+        if line and _runs_the_event_loop():
+            on_the_event_loop.append(line)
         if line and any(holding):
             nested.append(f"{line} wants a connection while {next(filter(None, reversed(holding)))} holds one")
         holding.append(line)

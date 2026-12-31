@@ -15,14 +15,18 @@
 
 """Remembers when each daily job last ran, so a restart neither skips nor repeats it."""
 
+from datetime import date
 import logging
 
 from ..db import pool, raw_connection
 
 logger = logging.getLogger(__name__)
 
-# Slightly under a day, so a job checked every few minutes does not drift later each day.
-DAILY_INTERVAL_MINUTES = 23 * 60 + 45
+# A failed job is tried again on the same day: after half an hour, then after one, then after an hour and a half.
+MOST_TRIES_A_DAY = 4
+WAIT_MINUTES = 30
+# Kept while a job runs, so one that is cut off by a crash counts as failed and is tried again.
+NOT_FINISHED = "It did not finish."
 
 TABLES = """
 CREATE TABLE core_job_runs (
@@ -33,31 +37,42 @@ CREATE TABLE core_job_runs (
 """
 
 
-def claim_daily_run(job_key: str) -> bool:
-    """Record a run now and return True if this job has not run in the last day.
+def claim_daily_run(job_key: str, today: date) -> bool:
+    """Record a run on ``today``, the city's date, and return True if the job still has to run on it.
 
-    The run is recorded before the work starts, so a job that crashes the process is not
-    retried in a loop.
+    A job that has finished never runs twice on one date, however often the server starts.
     """
     with pool.connection() as conn:
         row = conn.execute(
-            "INSERT INTO core_job_runs (job_key) VALUES (%s) "
-            "ON CONFLICT (job_key) DO UPDATE SET last_run_at = now(), last_error = '' "
-            "WHERE core_job_runs.last_run_at <= now() - make_interval(mins => %s) "
+            "INSERT INTO core_job_runs AS run (job_key, run_on, tries, last_error) VALUES (%(key)s, %(today)s, 1, %(error)s) "
+            "ON CONFLICT (job_key) DO UPDATE SET last_run_at = now(), run_on = EXCLUDED.run_on, last_error = EXCLUDED.last_error, "
+            "tries = CASE WHEN run.run_on = EXCLUDED.run_on THEN run.tries + 1 ELSE 1 END "
+            "WHERE run.run_on IS NULL OR run.run_on < EXCLUDED.run_on "
+            "OR (run.run_on = EXCLUDED.run_on AND run.last_error <> '' AND run.tries < %(most)s "
+            "AND run.last_run_at <= now() - make_interval(mins => %(wait)s * run.tries)) "
             "RETURNING job_key",
-            (job_key, DAILY_INTERVAL_MINUTES),
+            {"key": job_key, "today": today, "error": NOT_FINISHED, "most": MOST_TRIES_A_DAY, "wait": WAIT_MINUTES},
         ).fetchone()
     return row is not None
 
 
-def record_failure(job_key: str, error: str) -> None:
+def record_success(job_key: str) -> None:
+    with pool.connection() as conn:
+        conn.execute("UPDATE core_job_runs SET last_error = '' WHERE job_key = %s", (job_key,))
+
+
+def record_failure(job_key: str, error: str) -> bool:
+    """Keep why the job failed, and say whether that was its last try today."""
     try:
         with pool.connection() as conn:
-            conn.execute(
-                "UPDATE core_job_runs SET last_error = %s WHERE job_key = %s", (error[:500], job_key)
-            )
+            row = conn.execute(
+                "UPDATE core_job_runs SET last_error = %s WHERE job_key = %s RETURNING tries >= %s AS last_try",
+                (error[:500] or NOT_FINISHED, job_key, MOST_TRIES_A_DAY),
+            ).fetchone()
+            return bool(row and row["last_try"])
     except Exception:
         logger.warning("Could not record the failure of daily job %s", job_key, exc_info=True)
+        return False
 
 
 def record_heartbeat(key: str) -> None:

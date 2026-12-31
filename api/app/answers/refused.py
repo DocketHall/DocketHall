@@ -14,11 +14,19 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 """The one place where a refused rule becomes an answer to a request."""
 
+import logging
+
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from psycopg_pool import PoolTimeout
 
 from ..refusals import Refusal
 from ..saving.ask_first import AskFirst
+
+
+logger = logging.getLogger(__name__)
+
+BUSY = "The site is very busy. Please try again in a moment."
 
 
 async def _answer(_request: Request, exc: Refusal) -> JSONResponse:
@@ -28,5 +36,16 @@ async def _answer(_request: Request, exc: Refusal) -> JSONResponse:
     return JSONResponse(status_code=exc.status_code, content=content, headers=exc.headers)
 
 
+def answer_busy() -> JSONResponse:
+    """Every database connection was in use for too long, or the database does not answer."""
+    return JSONResponse(status_code=503, content={"detail": BUSY}, headers={"Retry-After": "10"})
+
+
+async def _no_connection(_request: Request, exc: PoolTimeout) -> JSONResponse:
+    logger.error("No database connection was free: %s", exc)
+    return answer_busy()
+
+
 def answer_refusals(app: FastAPI) -> None:
     app.exception_handler(Refusal)(_answer)
+    app.exception_handler(PoolTimeout)(_no_connection)

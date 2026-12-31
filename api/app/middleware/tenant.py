@@ -18,8 +18,11 @@
 from fastapi import Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
+from psycopg_pool import PoolTimeout
 
 from .. import tenancy
+from ..answers.refused import answer_busy
+from ..db import tenant_state
 from ..db.request_memory import one_request
 
 
@@ -27,13 +30,21 @@ async def tenant_middleware(request: Request, call_next):
     path = request.scope["path"]
     if path == "/api/health" or path.startswith("/api/platform/"):
         return await call_next(request)
-    resolved = await run_in_threadpool(
-        tenancy.resolve_tenant_for_request,
-        request.headers.get("host", ""),
-        request.headers.get("x-tenant-slug", ""),
-    )
+    try:
+        resolved = await run_in_threadpool(
+            tenancy.resolve_tenant_for_request,
+            request.headers.get("host", ""),
+            request.headers.get("x-tenant-slug", ""),
+        )
+    except PoolTimeout:
+        return answer_busy()
     if resolved is None:
         return JSONResponse(status_code=404, content={"detail": "Unknown tenant"})
     slug, schema = resolved
+    if tenant_state.is_set_aside(slug):
+        return JSONResponse(status_code=503, content={"detail": "This site is being updated. Please try again later."}, headers={"Retry-After": "600"})
     with tenancy.tenant_context(slug, schema), one_request():
-        return await call_next(request)
+        try:
+            return await call_next(request)
+        except PoolTimeout:  # in another middleware; a route's is answered by the app
+            return answer_busy()

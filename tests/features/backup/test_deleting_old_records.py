@@ -45,7 +45,7 @@ def run_daily_jobs():
     """Let a day pass, and the background work come round."""
     from app import background
 
-    sql("UPDATE core_job_runs SET last_run_at = now() - interval '2 days'")
+    sql("UPDATE core_job_runs SET last_run_at = now() - interval '2 days', run_on = run_on - 2")
     background.run_daily_jobs_for_all_tenants()
 
 
