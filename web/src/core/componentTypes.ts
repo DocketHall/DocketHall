@@ -19,8 +19,8 @@
  * types.ts.
  */
 
-import type { ComponentType, Dispatch, FormEvent, Ref, SetStateAction } from 'react';
-import type { Page } from './shell/resolveRoute.js';
+import type { ElementType, ComponentType, Dispatch, FormEvent, Ref, SetStateAction } from 'react';
+import type { WorkspaceRoute } from './shell/resolveRoute.js';
 import type { SavedAddress } from './savedAddresses.js';
 import type { AccountData, UnpaidItem } from './myAccount/types.js';
 import type { MePayload, StaffBill, UserPayload } from './types.js';
@@ -306,7 +306,7 @@ export interface ActiveNavMeta {
 
 export interface ResolvedPage {
   // The props are the page's own, handed to it as they came.
-  component?: Page['component'] | null;
+  component?: ElementType | null;
   props?: object;
 }
 
@@ -329,6 +329,7 @@ export type BackupStatus = BackupStatusOut;
 /** What the shell reads from a module's frontend entry. */
 export interface FrontendModule {
   id: string;
+  routes?: WorkspaceRoute[];
   featurePages?: [RegExp, string][];
   HeaderTool?: HeaderTool['Tool'];
   ResidentTool?: { feature: string; Tool: ComponentType<{ activeTab: string }> };

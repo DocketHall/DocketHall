@@ -1,9 +1,8 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, goBack, goTo, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import FormError from '../FormError.jsx';
 import { ApiError, formatApiError } from '../api.js';
-import { pushUrl } from '../router.js';
 
 describe('FormError', () => {
   it('marks and focuses the field the server named', async () => {
@@ -155,11 +154,12 @@ describe('FormError', () => {
     it.each([
       ['any field, when none is blamed', () => change('Phone')],
       ['a new attempt', () => fireEvent.submit(screen.getByLabelText('Email').closest('form'))],
-      ['another tab', () => act(() => pushUrl('/app/users/add'))],
-      ['the Back button', () => act(() => { window.dispatchEvent(new Event('popstate')); })],
-    ])('after %s', (_, act_) => {
+      ['another tab', () => goTo('/app/users/add')],
+      ['the Back button', () => goBack()],
+    ])('after %s', async (_, act_) => {
+      window.history.pushState(null, '', '/app/users');
       show(new Error('That did not work'));
-      act_();
+      await act_();
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
       window.history.replaceState(null, '', '/');
     });
@@ -168,11 +168,11 @@ describe('FormError', () => {
       const answer = show('Down');
       fireEvent.submit(screen.getByLabelText('Email').closest('form'));
       expect(screen.getByRole('alert')).toHaveTextContent('Down');
-      act(() => pushUrl('/app/users/add'));
+      goTo('/app/users/add');
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
       fireEvent.submit(screen.getByLabelText('Email').closest('form'));
       expect(screen.getByRole('alert')).toHaveTextContent('Down');
-      act(() => pushUrl('/app/users'));
+      goTo('/app/users');
       answer('');
       answer('Down');
       expect(screen.getByRole('alert')).toHaveTextContent('Down');

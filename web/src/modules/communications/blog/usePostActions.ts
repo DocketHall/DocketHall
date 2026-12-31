@@ -15,42 +15,45 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, type FormEvent, type RefObject } from 'react';
+import type { FormEvent } from 'react';
 import type { ShowToast } from '../../../core/toast.jsx';
-import type { BlogPost, SetTab } from './types.js';
+import type { BlogPost } from './types.js';
 import type { usePostFormState } from './useBlogFormState.js';
 import { api } from '../../../core/api.js';
 import { changedFields } from '../../../core/formFields.js';
 import { scrollBehavior } from '../../../core/a11y.js';
 import { refresh } from '../../../core/loaded.js';
-import { pushAppUrl } from '../../../core/useUrlTab.js';
 import { EMPTY_POST, postPayload, postToForm } from './blogFields.js';
+import type { useOpenRecord } from '../../../core/address.js';
 import type { BlogPostOut } from '../../../core/apiTypes/index.js';
 
 interface PostActionsOptions {
   post: ReturnType<typeof usePostFormState>;
-  setTab: SetTab;
-  openedItemRef: RefObject<string>;
-  leaveItemUrl: (section: string) => void;
+  /** Change the address to another post, or to none. */
+  openPost: ReturnType<typeof useOpenRecord>[1];
   setSaving: (saving: boolean) => void;
   showToast: ShowToast;
 }
 
 /** Saving, opening and clearing the post form. */
-export function usePostActions({ post, setTab, openedItemRef, leaveItemUrl, setSaving, showToast }: PostActionsOptions) {
+export function usePostActions({ post, openPost, setSaving, showToast }: PostActionsOptions) {
   const {
     postForm, setPostForm, editPostId, setEditPostId, setPostError, editingPostObj, setEditingPostObj,
     postImageFile, setPostImageFile, setPostImageInputKey,
   } = post;
 
-  const resetPostForm = () => {
-    leaveItemUrl('posts');
+  const clear = () => {
     setPostError(null);
     setEditPostId(null);
     setEditingPostObj(null);
     setPostImageFile(null);
     setPostImageInputKey((k) => k + 1);
     setPostForm({ ...EMPTY_POST });
+  };
+
+  const resetPostForm = () => {
+    clear();
+    openPost(null, { saved: true });
   };
 
   const closeDeletedPost = (id: number) => { if (id === editPostId) resetPostForm(); };
@@ -83,6 +86,12 @@ export function usePostActions({ post, setTab, openedItemRef, leaveItemUrl, setS
         showToast('Blog post saved', 'ok');
       }
       if (postImageFile && saved?.id) {
+        // The post itself exists now: keep editing it, so that saving again does not add a second one.
+        setEditPostId(saved.id);
+        openPost(saved.id, { saved: true });
+        setEditingPostObj(saved);
+        // Keep the description typed for the picture that still has to be uploaded.
+        setPostForm({ ...postToForm(saved), image_mode: postForm.image_mode, image_alt: postForm.image_alt });
         const fd = new FormData();
         fd.append('file', postImageFile);
         fd.append('image_alt', payload.image_alt);
@@ -90,11 +99,6 @@ export function usePostActions({ post, setTab, openedItemRef, leaveItemUrl, setS
         try {
           await api(`/api/blog/posts/${saved.id}/image`, { method: 'POST', body: fd });
         } catch (err) {
-          // The post itself exists now: keep editing it, so that saving again does not add a second one.
-          setEditPostId(saved.id);
-          setEditingPostObj(saved);
-          // Keep the description typed for the picture that still has to be uploaded.
-          setPostForm({ ...postToForm(saved), image_mode: postForm.image_mode, image_alt: postForm.image_alt });
           void refresh('/api/blog');
           setPostError(`The post was saved, but its image was not uploaded: ${(err as Error /* api() throws nothing else */).message}. Save again to retry.`);
           return;
@@ -109,21 +113,15 @@ export function usePostActions({ post, setTab, openedItemRef, leaveItemUrl, setS
     }
   };
 
-  const startEditPost = useCallback((p: BlogPost, pushUrl = true) => {
-    setTab('posts', { skipUrl: true });
-    if (pushUrl && typeof history !== 'undefined' && typeof location !== 'undefined') {
-      const target = `/app/blog-manage/posts/${p.id}`;
-      openedItemRef.current = `posts/${p.id}`;
-      if (location.pathname !== target) pushAppUrl(target);
-    }
-    setPostError(null);
+  /** Fill the form in with the post in the address, or empty it. */
+  const showPost = (p: BlogPost | null) => {
+    clear();
+    if (!p) return;
     setEditPostId(p.id);
     setEditingPostObj(p);
-    setPostImageFile(null);
-    setPostImageInputKey((k) => k + 1);
     setPostForm(postToForm(p));
     window.scrollTo({ top: 0, behavior: scrollBehavior() });
-  }, [setTab, openedItemRef, setPostError, setEditPostId, setEditingPostObj, setPostImageFile, setPostImageInputKey, setPostForm]);
+  };
 
-  return { resetPostForm, closeDeletedPost, handleSavePost, startEditPost };
+  return { resetPostForm, closeDeletedPost, handleSavePost, showPost };
 }

@@ -16,11 +16,11 @@
  */
 
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import TabList from '../../core/TabList.jsx';
 import { useToast } from '../../core/toast.jsx';
 import { buildSectionMap, flattenTreeSections } from './codeHelpers.jsx';
-import { pushAppUrl, useUrlTab } from '../../core/useUrlTab.js';
+import { useOpenRecord, useTab } from '../../core/address.js';
 
 import { SectionEditor } from './SectionEditor.jsx';
 import CodificationImportStudio from './CodificationImportStudio.jsx';
@@ -28,8 +28,6 @@ import { useKeepFocus } from '../../core/useKeepFocus.js';
 import { useEditAddress } from '../../core/useEditAddress.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import { usePageTitle } from '../../core/pageTitle.js';
-import { onLocationChange } from '../../core/router.js';
-import { guardNavigation } from '../../core/unsavedChanges.js';
 import { useAddChapterForm } from './admin/AddChapterForm.jsx';
 import { useAddSectionForm } from './admin/AddSectionForm.jsx';
 import CodeTreeTab from './admin/CodeTreeTab.jsx';
@@ -45,23 +43,15 @@ const CODE_URL = '/app/codification-admin';
 
 interface CodificationAdminPageProps {
   me?: UserPayload | null;
-  initialTab?: string;
-  initialSectionId?: number | null;
 }
 
-function sectionIdFromUrl() {
-  if (typeof location === 'undefined') return null;
-  const m = location.pathname.match(/^\/app\/codification-admin\/sections\/(\d+)$/);
-  return m ? Number(m[1]) : null;
-}
-
-export default function CodificationAdminPage({ me, initialTab = '', initialSectionId = null }: CodificationAdminPageProps) {
+export default function CodificationAdminPage({ me }: CodificationAdminPageProps) {
   const keepRef = useKeepFocus();
-  const [editingId, setEditingId] = useState(() => initialSectionId || sectionIdFromUrl());
+  const [editingId, openSection] = useOpenRecord('codification-admin/sections', { closed: 'codification-admin' });
   const [chosenChapId, setNewSecChapId] = useState('');
 
   // Studio tabs & shared options
-  const [tab, setTab] = useUrlTab('codification-admin', CODIFICATION_TABS, 'tree', initialTab); // 'tree' | 'import'
+  const [tab, setTab] = useTab('codification-admin', CODIFICATION_TABS); // 'tree' | 'import'
   // Multi-select bulk codify bar on chapters table
   const [expandedChapters, setExpandedChapters] = useState<Record<number, boolean>>({});
   const [expandedAdminRows, setExpandedAdminRows] = useState<Record<number, boolean>>({});
@@ -73,21 +63,6 @@ export default function CodificationAdminPage({ me, initialTab = '', initialSect
   // The editor is filled in once, so not from what an earlier visit to this page had loaded.
   const [answered, setAnswered] = useState(false);
   if (!asking && !loadErr && !answered) setAnswered(true);
-
-  // Follow the address bar: Back and Forward, and links to a section from elsewhere
-  useEffect(() => {
-    return onLocationChange(() => setEditingId(sectionIdFromUrl()));
-  }, []);
-  useEffect(() => {
-    setEditingId(initialSectionId || sectionIdFromUrl());
-  }, [initialSectionId]);
-
-  const openSection = (id: number | null) => {
-    setEditingId(id);
-    const target = id ? `${CODE_URL}/sections/${id}` : CODE_URL;
-    if (location.pathname !== target) pushAppUrl(target);
-  };
-  const askThenOpen = (id: number | null) => guardNavigation(() => openSection(id), { to: id ? `${CODE_URL}/sections/${id}` : CODE_URL });
 
   const sectionMap = useMemo(() => buildSectionMap(allChapters), [allChapters]);
   const editingSec = useMemo(() => (editingId && answered
@@ -114,14 +89,14 @@ export default function CodificationAdminPage({ me, initialTab = '', initialSect
         key={editingSec.id}
         section={editingSec}
         allSectionsMap={sectionMap}
-        onBack={() => askThenOpen(null)}
+        onBack={() => openSection(null)}
       />
     );
   }
 
   const view = {
     search,
-    openSection: askThenOpen,
+    openSection,
     expandedChapters,
     setExpandedChapters,
     expandedAdminRows,

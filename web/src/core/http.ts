@@ -132,7 +132,7 @@ export const missingError = (field: string) => validationError([{ loc: ['body', 
 const REAUTH_DETAIL = /^Recent password confirmation required/i;
 let _afterWrite: (() => unknown) | null = null;
 
-/** Call `fn` after every write the server accepts (see useUnsavedWarning). */
+/** Call `fn` after every write the server accepts (see LeaveGuard.tsx). */
 export function setAfterWrite(fn: (() => unknown) | null) {
   _afterWrite = fn;
 }

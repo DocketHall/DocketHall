@@ -23,7 +23,7 @@ import DataTable from '../../core/DataTable.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
-import { pushAppUrl } from '../../core/useUrlTab.js';
+import { useOpenRecord } from '../../core/address.js';
 import LoadError from '../../core/LoadError.jsx';
 import { useDetailFromUrl } from '../../core/useDetailFromUrl.js';
 import { useLoadedPages, useSettled } from '../../core/loaded.js';
@@ -249,7 +249,7 @@ function useLog(q: string, statusFilter: string) {
   return { ...pages, loading: pages.asking, error: pages.error || pages.moreError };
 }
 
-export default function ComplaintLogPage({ initialId = null }: { initialId?: number | string | null }) {
+export default function ComplaintLogPage() {
   const novOn = useFeature('complaints', 'nov_enforcement');
   const [q, setQ] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
@@ -264,18 +264,13 @@ export default function ComplaintLogPage({ initialId = null }: { initialId?: num
   const detailHeadingRef = useViewFocus(selected?.id);
   usePageTitle(selected ? selected.complaint_number : '');
 
-  function selectCase(c: Complaint | null, pushUrl = true) {
-    setChosen(c);
-    const target = c ? `/app/complaints-log/${c.id}` : '/app/complaints-log';
-    if (pushUrl && location.pathname !== target) pushAppUrl(target);
-  }
-
+  const [openId, openEntry] = useOpenRecord('complaints-log');
   const opened = useDetailFromUrl({
-    initialId,
+    id: openId,
     selectedId: selected?.id,
     items,
     ready: log.first !== undefined && !log.asking, // an entry that is new in the log is not missing
-    onOpen: (c) => selectCase(c, false),
+    onOpen: setChosen,
     onClose: () => setChosen(null),
     fetchOne: () => Promise.reject(Object.assign(new Error(), { status: 404 })), // the log has no request for one entry
   });
@@ -302,7 +297,7 @@ export default function ComplaintLogPage({ initialId = null }: { initialId?: num
             <EmptyState>No complaints in the log book match the current filters.</EmptyState>
           ) : (
             <>
-            <LogTable rows={pg.pageItems} selectedId={selected?.id} onSelect={selectCase} />
+            <LogTable rows={pg.pageItems} selectedId={selected?.id} onSelect={(c) => openEntry(c.id)} />
             <Pagination
               page={pg.page}
               totalPages={pg.totalPages}
@@ -316,7 +311,7 @@ export default function ComplaintLogPage({ initialId = null }: { initialId?: num
           )}
         </div>
 
-        {selected && <CaseDetail selected={selected} headingRef={detailHeadingRef} novOn={novOn} onClose={() => selectCase(null)} />}
+        {selected && <CaseDetail selected={selected} headingRef={detailHeadingRef} novOn={novOn} onClose={() => openEntry(null)} />}
       </div>
     </div>
   );

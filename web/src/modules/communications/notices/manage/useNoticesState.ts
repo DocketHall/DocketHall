@@ -18,7 +18,7 @@
 import { useRef, useState } from 'react';
 import { useFeature } from '../../../../core/features.js';
 import { useToast } from '../../../../core/toast.jsx';
-import { useUrlTab } from '../../../../core/useUrlTab.js';
+import { useTab } from '../../../../core/address.js';
 import { uploadFile } from '../../../../core/uploadFile.js';
 import { usePageTitle } from '../../../../core/pageTitle.js';
 import { useViewFocus } from '../../../../core/useViewFocus.js';
@@ -26,7 +26,7 @@ import { NOTICE_TABS, NOTICE_CATEGORIES, EMPTY_FORM } from './constants.js';
 import type { NoticeDraft } from '../../types.js';
 import type { ResponsePanel } from './NoticeResponses.jsx';
 
-export function useNoticesState({ initialTab }: { initialTab: string }) {
+export function useNoticesState() {
   const [catFilter, setCatFilter] = useState('');
   const bidsOn = useFeature('communications', 'bids');
   const jobsOn = useFeature('communications', 'jobs');
@@ -38,7 +38,7 @@ export function useNoticesState({ initialTab }: { initialTab: string }) {
   const [editingId, setEditingId] = useState<number | null>(null);
   // Name of the file already uploaded to the open post.
   const [storedFile, setStoredFile] = useState('');
-  const [tab, setTab] = useUrlTab('notices-manage', NOTICE_TABS, 'list', initialTab);
+  const [tab, setTab] = useTab('notices-manage', NOTICE_TABS, { ofRecord: 'create' });
   const [attachFile, setAttachFile] = useState<File | null>(null);
   const [fileInputKey, setFileInputKey] = useState(0);
   const attachFileRef = useRef<File | null>(null);

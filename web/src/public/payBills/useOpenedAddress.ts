@@ -17,7 +17,7 @@
 
 import { useEffect, useRef } from 'react';
 import { publicFetch } from '../../core/publicFetch.js';
-import { replaceUrl } from '../../core/router.js';
+import { useSetQuery } from '../../core/address.js';
 import { PAYMENT_NOT_APPLIED } from '../../core/paymentMessages.js';
 import type { VerifySessionOut } from '../../core/apiTypes/index.js';
 
@@ -31,6 +31,7 @@ export function useOpenedAddress({ openNamedBill, setPayMsg, setPayErr }: {
   setPayErr: (message: string) => void;
 }) {
   const opened = useRef(false);
+  const setQuery = useSetQuery();
 
   useEffect(() => {
     if (opened.current) return;
@@ -48,15 +49,11 @@ export function useOpenedAddress({ openNamedBill, setPayMsg, setPayErr }: {
               ? 'Payment received. Thank you!'
               : 'Your payment is still processing. Your balance will update once it clears.');
           }
-          const rest = new URLSearchParams(window.location.search);
-          rest.delete('payment');
-          rest.delete('session_id');
-          const qs = rest.toString();
-          replaceUrl(`${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash}`, window.history.state);
+          setQuery({ payment: '', session_id: '' });
         })
         .catch(() => setPayErr('We could not confirm your payment yet. If you were charged, please do not pay again; contact the city.'));
     }
     // Afterwards, so that the bill shows what was just paid.
     if (ref) void paymentChecked.then(() => openNamedBill(ref));
-  }, [openNamedBill, setPayMsg, setPayErr]);
+  }, [openNamedBill, setPayMsg, setPayErr, setQuery]);
 }

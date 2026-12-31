@@ -18,7 +18,7 @@ describe('PermitApplyPage typed contractor license', () => {
       }
       return [];
     });
-    render(<PermitApplyPage initialTypeId={1} initialUseId={11} />);
+    render(<PermitApplyPage />, { at: '/app/permits-apply?type=1&use=11' });
 
     const license = await screen.findByLabelText(/Contractor State License/);
     fireEvent.change(license, { target: { value: 'MN-PL-1' } });

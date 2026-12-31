@@ -25,7 +25,7 @@ import { useToast } from '../../core/toast.jsx';
 import LoadError from '../../core/LoadError.jsx';
 import { uploadFile } from '../../core/uploadFile.js';
 import { warnUploadCheck } from '../../core/warnPdf.js';
-import { useUrlTab } from '../../core/useUrlTab.js';
+import { useTab } from '../../core/address.js';
 import AddBacklogCard, { EMPTY_ITEM } from './backlog/AddBacklogCard.jsx';
 import BacklogFilterBar from './backlog/BacklogFilterBar.jsx';
 import BacklogItemCard from './backlog/BacklogItemCard.jsx';
@@ -48,17 +48,16 @@ interface BacklogPageProps {
 export default function BacklogPage({ onNavigate, embedded = false }: BacklogPageProps) {
   const { items, agendas, bodies, sections, loaded, loadError, reload } = useBacklogData();
 
-  // The same list is reached from the Agendas tabs and from its own menu entry.
-  const base = window.location.pathname.startsWith('/app/backlog') ? 'backlog' : 'agendas/queue';
-  const [tab, setTab] = useUrlTab(base, BACKLOG_TABS, 'list', '', { guard: false });
+  const [tab, setTab] = useTab('agendas/queue', BACKLOG_TABS);
   const [dragOverId, setDragOverId] = useState<number | null>(null);
   const showToast = useToast();
   const filters = useBacklogFilters(items);
   const { folderOptions, filteredItems } = filters;
   const newTodo = useTodoForm(EMPTY_ITEM, {
+    within: '/app/agendas/queue',
     onSaved: async () => {
       showToast('Added to Todos & Backlog', 'ok');
-      setTab('list');
+      setTab('list', { saved: true });
       await refresh('/api/agendas');
     },
   });

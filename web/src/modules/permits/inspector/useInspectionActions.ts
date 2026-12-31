@@ -157,7 +157,7 @@ export function useInspectionActions(state: ActiveInspection) {
     toast(`Inspection marked ${result}`);
     setSyncErrors(photoError ? [`Photos for ${activeIns.inspection_type} are still on this device: ${photoError}`] : []);
     await loadQueue();
-    setSelectedId(null, { guard: false });
+    setSelectedId(null, { saved: true });
     setBusy(false);
   }
 

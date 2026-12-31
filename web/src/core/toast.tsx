@@ -16,12 +16,13 @@
  */
 
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { useNavigationType } from 'react-router';
 import type { ReactNode } from 'react';
 import { announce } from './announce.js';
 import { ConfirmDialogHost } from './ConfirmDialog.jsx';
 import ReauthDialogHost from './ReauthDialog.jsx';
 import { NOT_CONFIRMED } from './http.js';
-import { URL_PUSHED_EVENT } from './router.js';
+import { useOnMove } from './address.js';
 
 interface ToastAction {
   label: string;
@@ -146,24 +147,22 @@ export function ToastProvider({ children }: { children?: ReactNode }) {
   }, []);
   useEffect(() => {
     const acted = () => { stepRef.current += 1; };
-    const wentBack = () => { acted(); dropEarlierErrors(); };
     const moved = (e: MouseEvent) => {
       acted();
       if ((e.target as Element).closest?.('[role="tab"]')) dropEarlierErrors(); // a click's target is an element
     };
     document.addEventListener('click', moved, true);
     document.addEventListener('submit', dropEarlierErrors, true);
-    window.addEventListener(URL_PUSHED_EVENT, dropEarlierErrors);
-    window.addEventListener('popstate', wentBack);
-    window.addEventListener('hashchange', dropEarlierErrors);
     return () => {
       document.removeEventListener('click', moved, true);
       document.removeEventListener('submit', dropEarlierErrors, true);
-      window.removeEventListener(URL_PUSHED_EVENT, dropEarlierErrors);
-      window.removeEventListener('popstate', wentBack);
-      window.removeEventListener('hashchange', dropEarlierErrors);
     };
   }, [dropEarlierErrors]);
+  const type = useNavigationType();
+  useOnMove(() => {
+    if (type === 'POP') stepRef.current += 1; // Back is an action of its own, and no click
+    dropEarlierErrors();
+  });
 
   const removeToast = useCallback((id: number) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));

@@ -160,10 +160,9 @@ describe('posts and files', () => {
 
   it('stays closed after a post opened from a link is cancelled', async () => {
     window.history.replaceState(null, '', '/app/notices-manage/2');
-    const { rerender } = render(<NoticesManagePage initialNoticeId={2} />);
+    render(<NoticesManagePage />);
     fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
     expect(window.location.pathname).toBe('/app/notices-manage');
-    rerender(<NoticesManagePage initialNoticeId={null} />);
     await act(async () => { refresh(); });
     expect(screen.queryByLabelText('Title (required)')).not.toBeInTheDocument();
   });

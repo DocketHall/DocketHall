@@ -62,17 +62,16 @@ const toSend = (form: ComplianceForm) => ({
 });
 
 interface ComplianceProgramsPageProps {
-  initialTab?: string;
   me?: UserPayload | null;
 }
 
-export default function ComplianceProgramsPage({ initialTab = '', me = null }: ComplianceProgramsPageProps) {
+export default function ComplianceProgramsPage({ me = null }: ComplianceProgramsPageProps) {
   const keepRef = useKeepFocus();
   const {
     items, loading, loadError, reload, tab, setTab, showToast, filter, setFilter, form, setForm, editId, editHeadingRef, open, backToList, save,
     saveError, busy, sendReminders,
   } = useRegister<ComplianceProgram, ComplianceForm>({
-    url: '/api/permits/compliance-programs', page: 'compliance-programs', entry: 'program', emptyForm: EMPTY_FORM, initialTab, check, toSend,
+    url: '/api/permits/compliance-programs', page: 'compliance-programs', entry: 'program', emptyForm: EMPTY_FORM, check, toSend,
     added: 'Compliance program added', updated: 'Compliance program updated',
   });
   const [recording, setRecording] = useState<ComplianceProgram | null>(null);
@@ -131,7 +130,7 @@ export default function ComplianceProgramsPage({ initialTab = '', me = null }: C
       {tab === 'add' && (
         <ComplianceProgramForm
           form={form} setForm={setForm} editId={editId} headingRef={editHeadingRef} saveError={saveError} busy={busy} onSubmit={save}
-          onCancel={backToList}
+          onCancel={() => backToList()}
         />
       )}
 

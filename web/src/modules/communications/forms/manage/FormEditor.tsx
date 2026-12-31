@@ -23,7 +23,7 @@ import FieldBuilder from './FieldBuilder.jsx';
 import type { FormsVm } from './useFormsEditor.js';
 
 export default function FormEditor({ vm }: { vm: FormsVm }) {
-  const { editHeadingRef, editingId, saveForm, saveError, formDraft, setFormDraft, startEditField, removeField, busy, cancelEditing } = vm;
+  const { editHeadingRef, editingId, saveForm, saveError, formDraft, setFormDraft, startEditField, removeField, busy, setTab } = vm;
   return (
     <div className="card">
       <h2 ref={editHeadingRef} tabIndex={-1}>{editingId ? 'Edit Form / Poll' : 'Create New Form or Opinion Poll'}</h2>
@@ -89,7 +89,7 @@ export default function FormEditor({ vm }: { vm: FormsVm }) {
           <BusyButton type="submit" className="btn primary" busy={busy}>
             {busy ? 'Saving…' : (editingId ? 'Save Form' : 'Create Form')}
           </BusyButton>
-          <button type="button" className="btn" onClick={cancelEditing}>
+          <button type="button" className="btn" onClick={() => setTab('list')}>
             Cancel
           </button>
         </div>

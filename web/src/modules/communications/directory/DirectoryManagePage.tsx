@@ -17,7 +17,7 @@
 
 import { useMemo } from 'react';
 import LoadError from '../../../core/LoadError.jsx';
-import { useUrlTab } from '../../../core/useUrlTab.js';
+import { useTab } from '../../../core/address.js';
 import { useFeature } from '../../../core/features.js';
 import { useKeepFocus } from '../../../core/useKeepFocus.js';
 import { usePageTitle } from '../../../core/pageTitle.js';
@@ -31,11 +31,11 @@ import FaqsTab from './manage/FaqsTab.jsx';
 import LocationsTab from './manage/LocationsTab.jsx';
 import DirectoryTabs from './manage/DirectoryTabs.jsx';
 
-export default function DirectoryManagePage({ initialTab = '' }: { initialTab?: string }) {
+export default function DirectoryManagePage() {
   const keepRef = useKeepFocus();
   const resourcesOn = useFeature('communications', 'resources');
   const tabs = useMemo(() => DIRECTORY_TABS.filter((t) => t !== 'resources' || resourcesOn), [resourcesOn]);
-  const [tab, setTab] = useUrlTab('directory-manage', tabs, 'contacts', initialTab);
+  const [tab, setTab] = useTab('directory-manage', tabs);
   const data = useDirectoryData(resourcesOn);
   const vm = { ...data, ...useDirectoryEditors(data), tab, setTab, tabs, resourcesOn };
   const { loadError, reload } = vm;

@@ -16,53 +16,42 @@
  */
 
 import { flattenTreeSections } from '../codeHelpers.jsx';
-import { pushUrl } from '../../../core/router.js';
-import type { CodeChapter, ViewMode } from '../types.js';
+import type { CodeChapter, SectionTarget, TreeSection } from '../types.js';
 
-/** The number after `/code/` or `/codification/`: '' without one, or undefined on another page. */
-function numberInPath(page: string) {
-  const m = window.location.pathname.match(new RegExp(`^/${page}(?:/([^/]+))?/?$`));
-  if (!m) return undefined;
+const same = (value: unknown, wanted: string) => String(value ?? '').trim().toLowerCase() === wanted;
+
+/** The number after `/codification/`, as somebody may have typed it. */
+function numberInPath(pathname: string) {
+  const part = pathname.match(/^\/(?:code|codification)\/([^/]+)/)?.[1] || '';
   try {
-    return decodeURIComponent(m[1] || '');
+    return decodeURIComponent(part);
   } catch {
-    return m[1];
+    return part;
   }
 }
 
-/** The section (or chapter) number the address bar names, lower-cased. */
-export function readTarget(initialSection: string, params: URLSearchParams) {
-  const target = numberInPath('codification') || params.get('sec') || initialSection || '';
-  return target.trim().toLowerCase();
+/** The chapter or section with this number, or with this id where nothing has it as its number. */
+function find(chapters: CodeChapter[], wanted: string): { chapter?: CodeChapter; section?: TreeSection } {
+  const sections = chapters.flatMap((ch) => flattenTreeSections(ch.sections || [], ch, []).map((section) => ({ chapter: ch, section })));
+  return sections.find(({ section }) => same(section.section_number, wanted))
+    || chapters.filter((ch) => same(ch.code_prefix, wanted)).map((chapter) => ({ chapter }))[0]
+    || sections.find(({ section }) => String(section.id) === wanted)
+    || chapters.filter((ch) => String(ch.id) === wanted).map((chapter) => ({ chapter }))[0]
+    || {};
 }
 
-export function findSection(list: CodeChapter[], target: string) {
-  for (const ch of list) {
-    const found = flattenTreeSections(ch.sections || [], ch, []).find(
-      (s) => String(s.section_number || '').trim().toLowerCase() === target || String(s.id) === target,
-    );
-    if (found) return { chapter: ch, found };
-  }
-  return null;
+/** What the address names: `/codification/<number>`, or `?sec=` and `?ch=` in links that were sent out earlier. */
+export function findInAddress(chapters: CodeChapter[], { pathname, search }: { pathname: string; search: string }) {
+  const query = new URLSearchParams(search);
+  const wanted = (numberInPath(pathname) || query.get('sec') || query.get('ch') || '').trim().toLowerCase();
+  const found = wanted ? find(chapters, wanted) : {};
+  return { ...found, missing: Boolean(wanted && chapters.length && !found.chapter) };
 }
 
-export function findChapter(list: CodeChapter[], chTarget: string) {
-  return chTarget && list.find(
-    (c) => String(c.code_prefix || '').trim().toLowerCase() === chTarget || String(c.id) === chTarget,
-  );
-}
-
-/** Put what is on screen in the address bar. */
-export function pushCodeUrl(mode: ViewMode, chPrefix?: string, secNum?: string, anchorId: string | null = '') {
-  if (typeof window === 'undefined') return;
-  let target = '/codification';
-  if (mode === 'chapter' && chPrefix) {
-    target = `/codification/${encodeURIComponent(chPrefix)}`;
-  } else if (mode === 'section' && secNum) {
-    target = `/codification/${encodeURIComponent(secNum)}${anchorId ? `#${anchorId}` : ''}`;
-  }
-  const current = window.location.pathname + window.location.hash;
-  if (current !== target) {
-    pushUrl(target);
-  }
+/** The address of a chapter or a section. One whose number is missing, or is also that of another, goes by its id. */
+export function codeAddress(chapters: CodeChapter[], page: CodeChapter | SectionTarget) {
+  const number = String(('section_number' in page ? page.section_number : page.code_prefix) || '').trim();
+  const found = number ? find(chapters, number.toLowerCase()) : {};
+  const opens = 'section_number' in page ? found.section?.id === page.id : !found.section && found.chapter?.id === page.id;
+  return `/codification/${encodeURIComponent(opens ? number : page.id)}`;
 }

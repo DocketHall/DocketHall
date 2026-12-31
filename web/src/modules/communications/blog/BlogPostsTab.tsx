@@ -29,9 +29,10 @@ interface BlogPostsTabProps {
   saving: boolean;
   showToast: ShowToast;
   actions: ReturnType<typeof usePostActions>;
+  openPost: (id: number) => void;
 }
 
-export default function BlogPostsTab({ post, data, saving, showToast, actions }: BlogPostsTabProps) {
+export default function BlogPostsTab({ post, data, saving, showToast, actions, openPost }: BlogPostsTabProps) {
   const { editPostId } = post;
   const { categories, posts } = data;
   return (
@@ -47,7 +48,7 @@ export default function BlogPostsTab({ post, data, saving, showToast, actions }:
         />
       </CreatePanel>
 
-      <BlogPostList data={data} startEditPost={actions.startEditPost} closeDeletedPost={actions.closeDeletedPost} />
+      <BlogPostList data={data} startEditPost={(p) => openPost(p.id)} closeDeletedPost={actions.closeDeletedPost} />
     </>
   );
 }

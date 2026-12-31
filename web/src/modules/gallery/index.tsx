@@ -23,14 +23,7 @@ const galleryModule = {
   id: 'gallery',
   prefNavItems: [],
   routes: [
-    {
-      match: (hash: string) => {
-        const m = hash.match(/^gallery-manage(?:\/(\d+))?$/);
-        return m ? { initialAlbumId: m[1] ? Number(m[1]) : null } : null;
-      },
-      permission: 'gallery.manage',
-      component: GalleryManagePage,
-    },
+    { path: 'gallery-manage/:id?', permission: 'gallery.manage', component: GalleryManagePage },
   ],
 };
 

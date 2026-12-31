@@ -47,16 +47,15 @@ describe('editing and listing records', () => {
 
   it.each([['records.manage', 1], ['records.view', 0]])('lists the records requests for %s only with the right to answer them', async (permission, asked) => {
     window.history.replaceState(null, '', '/app/records-repo/foia');
-    render(<RecordsPage me={{ username: 'pat', role: 'non_admin_staff', permissions: [permission] }} initialTab="foia" />);
+    render(<RecordsPage me={{ username: 'pat', role: 'non_admin_staff', permissions: [permission] }} />, { at: '/app/records-repo/foia' });
     await waitFor(() => expect(calls('GET', '/api/records')).toHaveLength(1));
     await waitFor(() => expect(calls('GET', '/api/records/requests')).toHaveLength(asked));
     expect(screen.queryAllByRole('tab', { name: /FOIA/ })).toHaveLength(asked);
   });
 
   it('opens the request that an email links to', async () => {
-    window.history.replaceState(null, '', '/app/records-repo/foia?edit=request-7');
     handlers['GET /api/records/requests'] = () => [{ id: 7, request_number: 'PRR-7', subject: 'Budget', status: 'in_review', assigned_to: 'Lee' }];
-    render(<RecordsPage me={admin} initialTab="foia" />);
+    render(<RecordsPage me={admin} />, { at: '/app/records-repo/foia?edit=request-7' });
     const dialog = await screen.findByRole('dialog', { name: /PRR-7/ });
     expect(within(dialog).getByDisplayValue('Lee')).toBeInTheDocument();
   });
@@ -99,12 +98,10 @@ describe('editing and listing records', () => {
   });
 
   it('opens a linked record that is not in the list, and stays closed after Close', async () => {
-    window.history.replaceState(null, '', '/app/records-repo/50');
     handlers['GET /api/records/50'] = () => ({ ...record, id: 50, title: 'Old lease' });
-    const { rerender } = render(<RecordsPage me={admin} initialId={50} />);
+    render(<RecordsPage me={admin} />, { at: '/app/records-repo/50' });
     expect(await screen.findByRole('heading', { name: 'Old lease' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
-    rerender(<RecordsPage me={admin} initialId={null} />);
     await act(async () => { refresh(); });
     expect(screen.queryByRole('heading', { name: 'Old lease' })).not.toBeInTheDocument();
     expect(window.location.pathname).toBe('/app/records-repo');
@@ -128,7 +125,7 @@ describe('editing and listing records', () => {
   it('makes a record with everything that was typed', async () => {
     window.history.replaceState(null, '', '/app/records-repo/add');
     handlers['POST /api/records'] = ({ body }) => ({ ...record, ...JSON.parse(body), id: 9 });
-    render(<RecordsPage me={admin} initialTab="add" />);
+    render(<RecordsPage me={admin} />, { at: '/app/records-repo/add' });
     const typed = {
       doc_number: 'RES-14', category: 'Resolution', title: 'Snow routes', counterparty: 'County', effective_date: '2026-01-05',
       expiration_date: '2027-01-05', renewal_notice_days: '45', status: 'pending', tags: 'roads, winter', notes: 'Signed copy at the desk',
@@ -148,7 +145,7 @@ describe('editing and listing records', () => {
   it('keeps what was typed when a new record is refused', async () => {
     window.history.replaceState(null, '', '/app/records-repo/add');
     handlers['POST /api/records'] = () => { throw new Error('That number is taken'); };
-    render(<RecordsPage me={admin} initialTab="add" />);
+    render(<RecordsPage me={admin} />, { at: '/app/records-repo/add' });
     fireEvent.change(await screen.findByLabelText(/^Title/), { target: { value: 'Snow routes' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save Record' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('That number is taken');
@@ -287,9 +284,8 @@ describe('switched-off FOIA requests', () => {
   it('has no FOIA tab and asks for no requests', async () => {
     render(
       <FeaturesContext.Provider value={{ records: { foia_requests: false } }}>
-        <RecordsPage me={{ role: 'admin', permissions: ['records.manage'] }} initialTab="foia" />
-      </FeaturesContext.Provider>,
-    );
+        <RecordsPage me={{ role: 'admin', permissions: ['records.manage'] }} />
+      </FeaturesContext.Provider>, { at: '/app/records-repo/foia' });
     expect(await screen.findByRole('tab', { name: /Document Repository/ })).toHaveAttribute('aria-selected', 'true');
     expect(screen.queryByRole('tab', { name: /FOIA/ })).not.toBeInTheDocument();
     expect(mockApi.mock.calls.some(([path]) => path.startsWith('/api/records/requests'))).toBe(false);

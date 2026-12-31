@@ -6,7 +6,8 @@
 import React, { Suspense } from 'react';
 import { render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { findAdminPage } from '../../admin/routes.jsx';
+import { adminRoutes } from '../../admin/routes.jsx';
+import { movedAddress, resolveRoute } from '../shell/resolveRoute.js';
 import { reply } from '../../test/fetch.js';
 import { ToastProvider } from '../toast.jsx';
 
@@ -36,26 +37,29 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-async function open(address, component, props) {
-  const Page = component;
-  window.history.replaceState(null, '', `/app/${address}`);
-  render(<ToastProvider><Suspense fallback={null}><Page me={ME} user={ME} onNavigate={() => {}} {...props} /></Suspense></ToastProvider>);
+const everywhere = { ...ME, permissions: ['*'] };
+const pageAt = (address) => resolveRoute(movedAddress(address, routes) || address, routes, everywhere);
+
+async function open(address, { component: Page, props }) {
+  render(
+    <ToastProvider><Suspense fallback={null}><Page me={ME} user={ME} onNavigate={() => {}} {...props} /></Suspense></ToastProvider>,
+    { at: `/app/${address}` },
+  );
   await screen.findAllByRole('button', { name: 'Try Again' }, { timeout: 4000 });
 }
 
 it('every page of every module is in the list below', () => {
-  expect(routes.filter((r) => !ADDRESSES.some((a) => r.match(a))).map((r) => String(r.match))).toEqual([]);
+  const opened = new Set(ADDRESSES.map((address) => pageAt(address)?.component));
+  expect(routes.filter((r) => r.component && !opened.has(r.component)).map((r) => r.path)).toEqual([]);
 });
 
 it.each(ADDRESSES)('%s offers to try again when nothing can be loaded', async (address) => {
-  const route = routes.find((r) => r.match(address));
-  await open(address, route.component, route.match(address));
+  await open(movedAddress(address, routes) || address, pageAt(address));
   // An empty form in the place of a saved record looks like one that lost everything.
   if (/\/\d+$/.test(address)) expect(screen.queryByRole('heading', { name: /^(Create|New|Add) / })).toBeNull();
 });
 
 it.each(ADMIN)('%s offers to try again when nothing can be loaded', async (address) => {
   const ctx = { me: ME, isAdmin: true, canManageSettings: true, canCheckPdfs: true, canVerifyAddresses: true, applyBranding: () => {}, refreshBackupBanner: () => {} };
-  const { component, props } = findAdminPage(address, '', ctx);
-  await open(address, component, props);
+  await open(address, resolveRoute(address, adminRoutes(ctx), everywhere));
 });

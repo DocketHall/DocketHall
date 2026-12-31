@@ -20,7 +20,7 @@ import { useFeature } from '../../core/features.js';
 import { listOf } from '../../core/loaded.js';
 import { useApi } from '../../core/useApi.js';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
-import { useUrlTab } from '../../core/useUrlTab.js';
+import { useTab } from '../../core/address.js';
 import LoadError from '../../core/LoadError.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
@@ -93,9 +93,9 @@ function PrefsForm({ start, tab }: { start: AgendaPreferencesOut; tab: string })
 
 const TITLES: Record<string, string> = { cover: 'Cover Sheet & Timing', structure: 'Bodies, Sections & Categories', templates: 'Meeting Templates', notifications: 'Email Notifications' };
 
-export default function AgendaPrefsPage({ initialTab = '' }: { initialTab?: string }) {
+export default function AgendaPrefsPage() {
   const proposalsOn = useFeature('agendas', 'council_submissions');
-  const [tab, setTab] = useUrlTab('preferences-agenda', AGENDA_PREF_TABS, 'cover', initialTab);
+  const [tab, setTab] = useTab('preferences-agenda', AGENDA_PREF_TABS);
   usePageTitle(TITLES[tab]);
   const templates = useApi<AgendaTemplateOut[]>('/api/agendas/templates');
   const prefs = useApi<AgendaPreferencesOut>('/api/agendas/preferences', { once: true, fallback: 'Preferences could not be loaded.' });

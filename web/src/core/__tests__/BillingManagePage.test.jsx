@@ -137,7 +137,8 @@ describe('BillingManagePage', () => {
   it.each([[3, 'Applied late fees to 3 overdue bills (2 emailed)'], [0, 'No overdue bills of type "Municipal Citation" need a late fee']])('says what applying late fees did to %s bills', async (applied, said) => {
     const path = '/api/payments/bills/apply-late-fees';
     serve({ [`POST ${path}`]: { applied, emailed: 2 } });
-    renderBilling({ initialTab: 'tools', fixedBillType: 'citation' });
+    window.history.replaceState(null, '', '/app/license-fees/tools');
+    renderBilling({ fixedBillType: 'citation' });
     fireEvent.click(await screen.findByRole('button', { name: 'Apply Late Fees to Overdue Bills' }));
     expect(await screen.findByText(said)).toBeInTheDocument();
     expect(mockApi.mock.calls.find(([p]) => p === path)[1].body).toEqual({ bill_type: 'citation', flat_fee: expect.any(String), send_emails: false });
@@ -146,7 +147,8 @@ describe('BillingManagePage', () => {
   it('says which overdue statements were left out when nothing was charged', async () => {
     const left_out = '1 overdue statement is left out until emailed to the customer.';
     serve({ 'POST /api/payments/bills/apply-late-fees': { applied: 0, emailed: 0, left_out } });
-    renderBilling({ initialTab: 'tools', fixedBillType: 'citation' });
+    window.history.replaceState(null, '', '/app/license-fees/tools');
+    renderBilling({ fixedBillType: 'citation' });
     fireEvent.click(await screen.findByRole('button', { name: 'Apply Late Fees to Overdue Bills' }));
     expect(await screen.findByText(`No overdue bills of type "Municipal Citation" need a late fee. ${left_out}`)).toBeInTheDocument();
   });
@@ -186,15 +188,15 @@ describe('BillingManagePage', () => {
   });
 
   it('asks every bill for a due date that has not passed, and only a citation for its violation', async () => {
-    window.history.replaceState(null, '', '/app/citations-manage/create');
     serve({});
-    const { unmount } = renderBilling({ initialTab: 'create', fixedBillType: 'citation', sectionKey: 'citations-manage' });
+    window.history.replaceState(null, '', '/app/citations-manage/create');
+    const { unmount } = renderBilling({ fixedBillType: 'citation', sectionKey: 'citations-manage' });
     expect(await screen.findByLabelText('Description (required)')).toBeRequired();
     expect(screen.getByLabelText('Due Date')).toHaveAttribute('min', todayIso());
     expect(screen.getByText(/property address\.$/)).toBeInTheDocument();
     unmount();
     window.history.replaceState(null, '', '/app/license-fees/create');
-    renderBilling({ initialTab: 'create', fixedBillType: 'license' });
+    renderBilling({ fixedBillType: 'license' });
     expect(await screen.findByLabelText('Description')).not.toBeRequired();
     expect(screen.getByLabelText('Due Date')).toHaveAttribute('min', todayIso());
     expect(screen.queryByText(/property address\.$/)).not.toBeInTheDocument();
@@ -202,13 +204,15 @@ describe('BillingManagePage', () => {
 
   it('requires a bill type for late fees when the page shows every type', async () => {
     serve({});
-    renderBilling({ initialTab: 'tools', fixedBillType: 'license' });
+    window.history.replaceState(null, '', '/app/license-fees/tools');
+    renderBilling({ fixedBillType: 'license' });
     expect(await screen.findByLabelText('Bill Type (required)')).toBeRequired();
   });
 
   it('lists the rows an import rejected', async () => {
     serve({ 'POST /api/payments/bills/import-csv': { created: 1, updated: 0, emailed: 0, errors: [{ row: 3, reference_number: 'CIT-9', error: 'Invalid due_date' }] } });
-    renderBilling({ initialTab: 'tools', fixedBillType: 'license' });
+    window.history.replaceState(null, '', '/app/license-fees/tools');
+    renderBilling({ fixedBillType: 'license' });
     const input = await screen.findByLabelText(/^Import bills from a CSV file/);
     fireEvent.change(input, { target: { files: [new File(['x'], 'b.csv', { type: 'text/csv' })] } });
     fireEvent.submit(input.closest('form'));
@@ -217,7 +221,8 @@ describe('BillingManagePage', () => {
 
   it.each([['license', /Saving emails the bill to pat@example.com, if outgoing email is set up/], ['utility', /Saving emails nobody/]])('says before a %s bill is saved whether it is emailed', async (fixedBillType, said) => {
     serve({});
-    renderBilling({ initialTab: 'create', fixedBillType });
+    window.history.replaceState(null, '', '/app/license-fees/create');
+    renderBilling({ fixedBillType });
     expect(screen.queryByText(/^Saving emails/)).toBeNull();
     fireEvent.change(await screen.findByLabelText(/^Payer Email/), { target: { value: 'pat@example.com' } });
     expect(screen.getByText(said)).toBeInTheDocument();

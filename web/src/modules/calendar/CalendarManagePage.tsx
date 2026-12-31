@@ -19,7 +19,7 @@ import { useMemo, useState } from 'react';
 import LoadError from '../../core/LoadError.jsx';
 import { usePagination } from '../../core/Pagination.jsx';
 import { useToast } from '../../core/toast.jsx';
-import { useUrlTab } from '../../core/useUrlTab.js';
+import { useTab } from '../../core/address.js';
 import ProgramsManageTab from './ProgramsManageTab.jsx';
 import { usePageTitle } from '../../core/pageTitle.js';
 import { useFeature } from '../../core/features.js';
@@ -39,7 +39,7 @@ import type { ReservationProgramOut } from '../../core/apiTypes/index.js';
 
 const HEADINGS: Record<string, string> = { reservations: 'Reservations & Rentals', events: 'City Events', programs: 'Programs & Activities' };
 
-export default function CalendarManagePage({ initialTab = '' }: { initialTab?: string }) {
+export default function CalendarManagePage() {
   const showToast = useToast();
   const rentalsOn = useFeature('reservations', 'reservations');
   const programsOn = useFeature('reservations', 'programs');
@@ -48,7 +48,7 @@ export default function CalendarManagePage({ initialTab = '' }: { initialTab?: s
     () => [rentalsOn && 'reservations', eventsOn && 'events', programsOn && 'programs'].filter(Boolean) as string[], // the filter drops each false
     [rentalsOn, eventsOn, programsOn],
   );
-  const [tab, setTab] = useUrlTab('calendar-manage', tabs, tabs[0], initialTab);
+  const [tab, setTab] = useTab('calendar-manage', tabs);
   // The number of programs is shown from the first time their tab is opened.
   const [programsOpened, setProgramsOpened] = useState(false);
   if (tab === 'programs' && !programsOpened) setProgramsOpened(true);

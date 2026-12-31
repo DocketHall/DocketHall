@@ -9,7 +9,7 @@
 
 import BillingManagePage from '../../core/BillingManagePage.jsx';
 import { useFeature } from '../../core/features.js';
-import { useUrlTab } from '../../core/useUrlTab.js';
+import { useTab } from '../../core/address.js';
 import UtilityAccountsTab from './UtilityAccountsTab.jsx';
 import UtilityDelinquencyTab from './UtilityDelinquencyTab.jsx';
 import { UTILITY_TABS } from './billing/constants.js';
@@ -19,10 +19,10 @@ import RatesForm from './billing/RatesForm.jsx';
 import BatchBilling from './billing/BatchBilling.jsx';
 import LoadError from '../../core/LoadError.jsx';
 
-export default function UtilityBillingWorkspace({ initialTab = '' }: { initialTab?: string }) {
+export default function UtilityBillingWorkspace() {
   const data = useUtilityData();
   const lateFeesOn = useFeature('utilities', 'late_fees');
-  const [section] = useUrlTab('utilities-manage', UTILITY_TABS, 'batch', initialTab);
+  const [section] = useTab('utilities-manage', UTILITY_TABS);
   const vm = { ...data, ...useUtilityActions(data) };
   const { settingsError, retrySettings, savedSettings } = vm;
 

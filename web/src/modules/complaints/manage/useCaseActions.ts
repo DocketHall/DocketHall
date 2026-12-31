@@ -31,11 +31,11 @@ import type { Complaint, Thrown } from '../types.js';
 import type { StaffComplaintOut, StaffWorkOrderOut } from '../../../core/apiTypes/index.js';
 
 /** Save, notice of violation, work order and delete for the open case. */
-export function useCaseActions({ me, selection, drafts, closeCase, setTab, showToast, detailHeadingRef, pageHeadingRef }: {
+export function useCaseActions({ me, selection, drafts, leaveDeleted, setTab, showToast, detailHeadingRef, pageHeadingRef }: {
   me?: UserPayload | null;
   selection: ReturnType<typeof useCaseSelection>;
   drafts: ReturnType<typeof useCaseDrafts>;
-  closeCase: () => void;
+  leaveDeleted: () => void;
   setTab: (tab: string) => void;
   showToast: ReturnType<typeof useToast>;
   detailHeadingRef: RefObject<HTMLElement | null>;
@@ -133,7 +133,7 @@ export function useCaseActions({ me, selection, drafts, closeCase, setTab, showT
     try {
       await api(`/api/complaints/${c.id}`, { method: 'DELETE' });
       showToast('Complaint deleted', 'ok');
-      closeCase();
+      leaveDeleted();
       await refresh('/api/complaints');
     } catch (err) {
       showToast((err as Thrown).message || 'Failed to delete complaint', 'error');

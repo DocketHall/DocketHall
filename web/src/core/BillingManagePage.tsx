@@ -20,7 +20,7 @@ import type { Ledger } from './componentTypes.js';
 import { tabPanelAttrs } from './a11y.js';
 import PaymentReversalsCard from './PaymentReversalsCard.jsx';
 import UnappliedPaymentsCard from './UnappliedPaymentsCard.jsx';
-import { useUrlTab } from './useUrlTab.js';
+import { useTab } from './address.js';
 import { usePagination } from './Pagination.jsx';
 import { usePageTitle } from './pageTitle.js';
 import BillingTabs from './billing/BillingTabs.jsx';
@@ -43,17 +43,16 @@ interface BillingManagePageProps {
   fixedBillType?: string;
   pageTitle?: string;
   pageSubtitle?: string;
-  initialTab?: string;
   hideTabs?: boolean;
   sectionKey?: string;
   lateFeesOn?: boolean;
 }
 
-export default function BillingManagePage({ fixedBillType = 'utility', pageTitle = '', pageSubtitle = '', initialTab = '', hideTabs = false, sectionKey = 'license-fees', lateFeesOn = true }: BillingManagePageProps) {
+export default function BillingManagePage({ fixedBillType = 'utility', pageTitle = '', pageSubtitle = '', hideTabs = false, sectionKey = 'license-fees', lateFeesOn = true }: BillingManagePageProps) {
   const ledger = (LEDGERS as Record<string, Ledger>)[fixedBillType] || LEDGERS.utility;
   const allTypes = ledger.types.join(',');
   const tabs = useMemo(() => BILLING_TABS.filter((t) => t !== 'tools' || lateFeesOn), [lateFeesOn]);
-  const [tab, setTab] = useUrlTab(sectionKey, tabs, 'ledger', initialTab);
+  const [tab, setTab] = useTab(sectionKey, tabs);
   usePageTitle(hideTabs ? '' : ({ ledger: 'Bills & Ledger', create: 'Create Bill', tools: 'Import & Late Fees', reconciliation: 'Reconciliation' } as Record<string, string>)[tab]);
   const ledgerState = useBills(allTypes);
   const { bills, hasMore } = ledgerState;

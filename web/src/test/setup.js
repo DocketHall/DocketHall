@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup, configure } from '@testing-library/react';
+import { configure } from '@testing-library/dom';
 import { afterEach } from 'vitest';
 import { cancelWaitingMessages } from '../core/announce.js';
 import { dropHeldFocus } from '../core/holdFocus.js';
@@ -19,8 +19,8 @@ if (!globalThis.localStorage || typeof globalThis.localStorage.getItem !== 'func
   };
 }
 
+// library.jsx clears the page before this. It is not imported here: what it imports could not be mocked in a test.
 afterEach(() => {
-  cleanup();
   forgetLoaded();
   cancelWaitingMessages();
   dropHeldFocus();

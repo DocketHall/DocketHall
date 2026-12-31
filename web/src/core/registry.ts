@@ -16,15 +16,15 @@
  */
 
 import type { ElementType } from 'react';
+import type { WorkspaceRoute } from './shell/resolveRoute.js';
 
 /**
  * The staff pages of each feature a city can turn off, found by looking in src/modules.
  *
  * A folder is loaded when the server lists a module with the folder's name. Its index.tsx exports:
  *   - id: string (matches backend CivicModule.id)
- *   - routes: Array<{ match: (hash) => object | null, permission?: string, component: React.LazyExoticComponent }>
+ *   - routes: WorkspaceRoute[], its pages and the address of each (shell/resolveRoute.ts)
  *   - prefNavItems: Array<{ section: string, label: string, permission?: string }>
- *   - menuEntries: { [address]: section }, for an address that belongs to another entry of the menu
  *   - advancedSections: string[], the entries that only the full menu shows
  *   - featurePages: Array<[RegExp, string]>, pages that exist only while a switch of the module is on
  *   - badges: Array<{ name, permission, count: () => Promise<number> }>, a number beside the menu entry whose
@@ -41,9 +41,8 @@ export interface ModuleBadge {
 /** What a module's index.tsx exports, as listed above. */
 export interface FrontendModule {
   id: string;
-  routes?: { match: (hash: string) => object | null; permission?: string; component: ElementType }[];
+  routes?: WorkspaceRoute[];
   prefNavItems?: { section: string; label: string; permission?: string }[];
-  menuEntries?: Record<string, string>;
   advancedSections?: string[];
   featurePages?: [RegExp, string][];
   badges?: ModuleBadge[];

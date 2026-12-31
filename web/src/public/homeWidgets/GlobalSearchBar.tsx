@@ -23,7 +23,7 @@ import BusyButton from '../../core/BusyButton.jsx';
 import ServiceIcon from '../../core/ServiceIcon.jsx';
 import { safeHttpUrl, isExternalHttpUrl } from '../../core/safeUrl.js';
 import { announce } from '../../core/announce.js';
-import { replaceUrl } from '../../core/router.js';
+import { useSetQuery } from '../../core/address.js';
 import type { SelectTab } from '../types.js';
 import type { SearchResult } from '../../core/componentTypes.js';
 import { counted } from '../../core/words.js';
@@ -35,14 +35,6 @@ const PARAM = 'search';
 /** The search is kept in the address, so that Back and a refresh show it again. */
 const searchInAddress = () => (new URLSearchParams(location.search).get(PARAM) || '').trim().slice(0, SEARCH_LENGTH);
 
-function keepInAddress(term: string) {
-  const query = new URLSearchParams(location.search);
-  if (term) query.set(PARAM, term);
-  else query.delete(PARAM);
-  const text = query.toString();
-  replaceUrl(`${location.pathname}${text ? `?${text}` : ''}${location.hash}`);
-}
-
 /** One result of `/api/public/search`. */
 export default function GlobalSearchBar({ onSelectTab }: { onSelectTab: SelectTab }) {
   const [q, setQ] = useState(searchInAddress);
@@ -51,6 +43,8 @@ export default function GlobalSearchBar({ onSelectTab }: { onSelectTab: SelectTa
   const [busy, setBusy] = useState(false);
   const [hint, setHint] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
+  const setQuery = useSetQuery();
+  const keepInAddress = (term: string) => setQuery({ [PARAM]: term });
 
   const find = useCallback(async (term: string) => {
     setHint('');

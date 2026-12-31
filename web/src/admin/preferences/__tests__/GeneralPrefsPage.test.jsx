@@ -86,11 +86,11 @@ const save = () => press('Save General Preferences');
 const writes = () => mockApi.mock.calls.filter(([, opts]) => opts?.method && opts.method !== 'GET');
 
 /** Open the page with these settings, saving into them as the server does. The answers may be changed later. */
-async function openPage(settings = {}, routes = {}, props = {}) {
+async function openPage(settings = {}, routes = {}, { at = '/app/preferences-general', ...props } = {}) {
   const table = { '/api/branding': { ...branding, ...settings }, ...routes };
   table['PUT /api/branding'] ??= (opts) => { table['/api/branding'] = { ...table['/api/branding'], ...JSON.parse(opts.body) }; return table['/api/branding']; };
   serve(table);
-  render(<GeneralPrefsPage {...props} />);
+  render(<GeneralPrefsPage {...props} />, { at });
   await settle();
   return table;
 }
@@ -330,7 +330,7 @@ describe('system updates', () => {
     upgrade_status: { state: 'idle' }, recent_commits: [{ sha: 'bbb2222', full_sha: 'bbb2222ffff', message: 'Fix the fee table', date: '', url: '' }],
   };
   const UPDATES = '/api/system/updates';
-  const openUpdates = (answer, props = {}) => openPage({}, { [UPDATES]: answer }, { initialTab: 'updates', ...props });
+  const openUpdates = (answer, props = {}) => openPage({}, { [UPDATES]: answer }, { at: '/app/preferences-general/updates', ...props });
   afterEach(() => vi.useRealTimers());
 
   it('is not offered to someone the server would refuse', async () => {

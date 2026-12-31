@@ -15,11 +15,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useRef } from 'react';
 import TabList from '../../../core/TabList.jsx';
-import type { CityForm } from '../types.js';
 import ModuleNotificationsCard from '../../../core/ModuleNotificationsCard.jsx';
-import { pushAppUrl } from '../../../core/useUrlTab.js';
 import { useKeepFocus } from '../../../core/useKeepFocus.js';
 import { FORM_NOTIFICATION_EVENTS } from './manage/constants.js';
 import { useFormsData } from './manage/useFormsData.js';
@@ -28,43 +25,15 @@ import FormEditor from './manage/FormEditor.jsx';
 import FormsList from './manage/FormsList.jsx';
 import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
 import OpenProblem from '../../../core/OpenProblem.jsx';
-import type { OpenedByAddress } from '../../../core/useDetailFromUrl.js';
 import FormResponses, { type OpenFormVm } from './manage/FormResponses.jsx';
 
-interface FormsManagePageProps {
-  initialTab?: string;
-  initialFormId?: number | null;
-  initialView?: string;
-}
-
-export default function FormsManagePage({ initialTab = '', initialFormId = null, initialView = '' }: FormsManagePageProps) {
+export default function FormsManagePage() {
   const keepRef = useKeepFocus();
-  const state = useFormsData({ initialTab });
-  const { allForms, selectedForm, setSelectedFormId } = state;
-  const reloadResponses = state.responses.reload;
-  // The address already acted on, so that reloading the list does not open a form again.
-  const openedRef = useRef('');
-
-  const selectedId = selectedForm?.id;
-  const showResponses = useCallback((frm: CityForm, pushUrl = true) => {
-    if (frm.id === selectedId) void reloadResponses(); // pressed again, to see what has come in
-    setSelectedFormId(frm.id);
-    if (pushUrl && typeof location !== 'undefined') {
-      const target = `/app/forms-manage/${frm.id}/submissions`;
-      openedRef.current = `${frm.id}/submissions`;
-      if (location.pathname !== target) pushAppUrl(target);
-    }
-  }, [selectedId, reloadResponses, setSelectedFormId]);
-
-  const vm = { ...state, ...useFormsEditor(state, showResponses, openedRef, initialFormId, initialView) };
-  const { forms, tab, setTab, openNewForm } = vm;
-  // The form in the address, until it is open: an empty form in its place would look like the saved one.
-  const notOpen: OpenedByAddress | null = initialFormId && vm.editingId !== initialFormId ? {
-    missing: !allForms.asking && !allForms.error && !forms.some((f) => f.id === initialFormId),
-    failed: allForms.asking ? '' : allForms.error,
-    opening: allForms.asking,
-    retry: allForms.reload,
-  } : null;
+  const state = useFormsData();
+  const vm = { ...state, ...useFormsEditor(state) };
+  const { forms, tab, setTab, selectedForm, opened } = vm;
+  // Until the form in the address is open, an empty one in its place would look like the saved one.
+  const notOpen = opened.missing || Boolean(opened.failed) || opened.opening;
 
   return (
     <section ref={keepRef} id="section-forms-manage">
@@ -72,7 +41,7 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
         <h1 className="flush">Forms &amp; Opinion Polls</h1>
         <div className="actions">
           {tab !== 'create' && (
-            <button type="button" className="btn primary" onClick={openNewForm}>
+            <button type="button" className="btn primary" onClick={() => setTab('create')}>
               + Create Form / Poll
             </button>
           )}
@@ -83,18 +52,18 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
       <TabList
         label="Forms management sections"
         tab={tab === 'notifications' ? tab : 'list'}
-        onTab={(next) => { if (next === 'list') setSelectedFormId(null); setTab(next); }}
+        onTab={setTab}
         tabs={[
           ['list', `Forms & Polls (${forms.length})`],
           ['notifications', 'Email Notifications'],
         ]}
       />
-      {tab === 'create' && (notOpen ? <OpenProblem opened={notOpen} what="form" /> : <FormEditor vm={vm} />)}
-      {tab === 'create' && notOpen?.opening && <LoadingSkeleton label="Loading the form…" />}
+      {tab === 'create' && (notOpen ? <OpenProblem opened={opened} what="form" /> : <FormEditor vm={vm} />)}
+      {tab === 'create' && opened.opening && <LoadingSkeleton label="Loading the form…" />}
 
       {tab === 'list' && (
       <>
-      <FormsList vm={vm} openedRef={openedRef} showResponses={showResponses} />
+      <FormsList vm={vm} />
 
       {selectedForm && <FormResponses vm={vm as OpenFormVm /* a form is selected */} />}
       </>

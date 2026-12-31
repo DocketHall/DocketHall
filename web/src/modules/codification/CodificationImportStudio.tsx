@@ -20,7 +20,7 @@ import React from 'react';
 import { useToast } from '../../core/toast.jsx';
 import FormError from '../../core/FormError.jsx';
 import { useUnsavedChanges } from '../../core/unsavedChanges.js';
-import { useUrlTab } from '../../core/useUrlTab.js';
+import { useTab } from '../../core/address.js';
 import ImportOptions from './import/ImportOptions.jsx';
 import ImportPreviewPanel from './import/ImportPreviewPanel.jsx';
 import ImportProgress from './import/ImportProgress.jsx';
@@ -47,7 +47,7 @@ interface CodificationImportStudioProps {
 
 export default function CodificationImportStudio({ me, chapters }: CodificationImportStudioProps) {
   const showToast = useToast();
-  const [studioTab, setStudioTab] = useUrlTab('codification-admin/import', STUDIO_TABS, 'upload');
+  const [studioTab, setStudioTab] = useTab('codification-admin/import', STUDIO_TABS);
   // The tabs unmount when switched, so what they hold is kept here
   const run = useImportRun();
   const options = useImportOptions();

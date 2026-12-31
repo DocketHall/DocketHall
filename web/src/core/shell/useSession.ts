@@ -15,17 +15,20 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useRef } from 'react';
 import type { ShowToast } from '../toast.jsx';
 import type { RefObject } from 'react';
 import { api } from '../api.js';
 import { refresh } from '../loaded.js';
-import { replaceUrl } from '../router.js';
+import { useSetQuery } from '../address.js';
 import { PAYMENT_NOT_APPLIED } from '../paymentMessages.js';
 import type { SessionExtendedOut, VerifySessionOut } from '../apiTypes/index.js';
 
 // Confirm a Stripe payment once, whichever section the resident returns to.
 function usePaymentConfirmation(showToast: ShowToast) {
+  const setQuery = useSetQuery();
+  const latest = useRef(setQuery);
+  useEffect(() => { latest.current = setQuery; });
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     const sid = params.get('session_id');
@@ -40,11 +43,7 @@ function usePaymentConfirmation(showToast: ShowToast) {
           );
         }
         void refresh();
-        const rest = new URLSearchParams(location.search);
-        rest.delete('payment');
-        rest.delete('session_id');
-        const qs = rest.toString();
-        replaceUrl(`${location.pathname}${qs ? `?${qs}` : ''}`);
+        latest.current({ payment: '', session_id: '' });
       })
       .catch(() => showToast('We could not confirm your payment yet. If you were charged, please do not pay again; contact the city.', 'error'));
   }, [showToast]);

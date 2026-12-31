@@ -15,6 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { useLocation } from 'react-router';
 import React, { useEffect, useRef, useState } from 'react';
 import { publicFetch } from '../../../core/publicFetch.js';
 import BusyButton from '../../../core/BusyButton.jsx';
@@ -23,7 +24,6 @@ import DataTable from '../../../core/DataTable.jsx';
 import StatusBadge from '../../../core/StatusBadge.jsx';
 import FormError from '../../../core/FormError.jsx';
 import { validationError } from '../../../core/http.js';
-import { onHashChange } from '../../../core/router.js';
 import type { FormEvent } from 'react';
 import type { PermitDetail } from '../detailTypes.js';
 import type { PermitStatusOut } from '../../../core/apiTypes/index.js';
@@ -38,13 +38,10 @@ export default function PermitLookupCard() {
 
   // The footer's "Track Permit Status" link opens this page at the lookup.
   const inputRef = useRef<HTMLInputElement>(null);
+  const address = useLocation();
   useEffect(() => {
-    const focusLookup = () => {
-      if (location.hash === '#permit-status') inputRef.current?.focus();
-    };
-    focusLookup();
-    return onHashChange(focusLookup);
-  }, []);
+    if (address.hash === '#permit-status') inputRef.current?.focus();
+  }, [address]);
 
   const searchPermits = async (e: FormEvent) => {
     e.preventDefault();

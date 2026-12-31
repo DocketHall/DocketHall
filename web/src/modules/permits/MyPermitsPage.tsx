@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import LoadError from '../../core/LoadError.jsx';
 import Tag from '../../core/Tag.jsx';
 import { api, formatMoney, formatDateOnly } from '../../core/api.js';
@@ -35,7 +35,7 @@ import { listOf, refresh, useLoaded } from '../../core/loaded.js';
 import { useApi } from '../../core/useApi.js';
 import RowActions from '../../core/RowActions.jsx';
 import { fetchAllPages } from '../../core/fetchAllPages.js';
-import { guardNavigation } from '../../core/unsavedChanges.js';
+import { useOpenRecord } from '../../core/address.js';
 import RequestAccessibleVersionButton from '../../core/RequestAccessibleVersionButton.jsx';
 import { hasPermission } from '../../core/roles.js';
 import type { Me, PermitDetail, ShowToast } from './detailTypes.js';
@@ -46,7 +46,6 @@ import type { CatalogOut, PermitDetailOut } from '../../core/apiTypes/index.js';
 interface MyPermitsPageProps {
   modulesMeta?: { id: string; features?: { inspections?: boolean } | null }[];
   onNavigate: (to: string) => void;
-  initialId?: number | null;
   me?: Me | null;
 }
 
@@ -235,24 +234,15 @@ function useMyPermits() {
   };
 }
 
-export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId = null, me = null }: MyPermitsPageProps) {
+export default function MyPermitsPage({ modulesMeta = [], onNavigate, me = null }: MyPermitsPageProps) {
   const keepRef = useKeepFocus();
   const permitsMod = Array.isArray(modulesMeta) ? modulesMeta.find((m) => m.id === 'permits') : null;
   const inspectionsEnabled = permitsMod?.features ? permitsMod.features.inspections !== false : true;
   const { permits, loaded, loadError, reload, change, paymentInfo } = useMyPermits();
   const pg = usePagination(permits, 25);
-  const [selectedId, setSelectedId] = useState(initialId || null);
+  const [selectedId, openPermit] = useOpenRecord('my-permits');
   const [renewingId, setRenewingId] = useState<number | null>(null);
   const showToast = useToast();
-
-  useEffect(() => {
-    setSelectedId(initialId || null);
-  }, [initialId]);
-
-  const openPermit = useCallback((id: number | null) => {
-    setSelectedId(id || null);
-    onNavigate?.(id ? `my-permits/${id}` : 'my-permits');
-  }, [onNavigate]);
 
   const selectedPermit = useMemo(
     () => permits.find(p => p.id === selectedId) || null,
@@ -274,7 +264,7 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
           isManager={false}
           inspectionsEnabled={inspectionsEnabled}
           onUpdated={(updated) => change((list) => list.map(x => (x.id === updated.id ? updated : x)))}
-          onBack={() => guardNavigation(() => openPermit(null))}
+          onBack={() => openPermit(null)}
         />
       </section>
     );

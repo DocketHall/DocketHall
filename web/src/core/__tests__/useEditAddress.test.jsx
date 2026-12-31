@@ -1,7 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { getWorkspaceRoute } from '../shell/routes.js';
 import { useEditAddress } from '../useEditAddress.js';
 
 const ROWS = [{ id: 3 }, { id: 4 }];
@@ -50,21 +49,24 @@ describe('useEditAddress', () => {
     expect(result.current.editingId).toBe(3);
   });
 
+  it('stays closed on a screen that lists its rows anew each time it is drawn', () => {
+    at('/app/pages-manage');
+    const opened = [];
+    const { result } = renderHook(() => {
+      const [editingId, setEditingId] = useState(null);
+      useEditAddress('page', { rows: ROWS.filter(() => true), editingId, open: (r) => { opened.push(r.id); if (opened.length < 9) setEditingId(r.id); }, close: () => setEditingId(null) });
+      return { editingId, setEditingId };
+    });
+    act(() => result.current.setEditingId(3));
+    act(() => result.current.setEditingId(null));
+    expect(result.current.editingId).toBeNull();
+    expect(opened).toEqual([]);
+  });
+
   it('ignores another kind of row', () => {
     at('/app/pages-manage?edit=link-3');
     const { result } = renderHook(useScreen, { initialProps: { rows: ROWS } });
     expect(result.current.editingId).toBeNull();
     expect(address()).toBe('/app/pages-manage?edit=link-3');
-  });
-});
-
-describe('the workspace route', () => {
-  it('leaves the row being edited out, so the page still matches', () => {
-    at('/app/pages-manage/links?edit=link-3');
-    expect(getWorkspaceRoute()).toBe('pages-manage/links');
-    at('/app/properties?parcel=12&edit=page-1');
-    expect(getWorkspaceRoute()).toBe('properties?parcel=12');
-    at('/app/properties?parcel=12');
-    expect(getWorkspaceRoute()).toBe('properties?parcel=12');
   });
 });

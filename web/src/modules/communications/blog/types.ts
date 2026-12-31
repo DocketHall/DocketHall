@@ -112,6 +112,3 @@ export interface CategoryModalForm {
 
 /** Sets, changes or closes the draft of an open dialog. */
 export type ModalSetter<T> = (next: T | null | ((draft: T) => T)) => void;
-
-/** Switches the tab of the Blog screen. */
-export type SetTab = (tab: string, options?: { skipUrl?: boolean }) => void;

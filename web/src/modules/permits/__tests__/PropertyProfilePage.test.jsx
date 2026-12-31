@@ -3,14 +3,13 @@
  * Licensed under the GNU Affero General Public License v3.0+
  */
 
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiCalls, sentBodies, serveApi } from '../../../test/api.js';
 import { ToastProvider } from '../../../core/toast.jsx';
 import PropertyProfilePage, { pointBounds } from '../PropertyProfilePage.jsx';
 import { addressNow, backTo, goTo, itHasAnAddress } from '../../../test/editAddress.js';
-import { onLocationChange } from '../../../core/router.js';
 
 const mockApi = vi.fn();
 /** What is loaded is drawn a tick after it arrives. */
@@ -36,7 +35,7 @@ describe('property page', () => {
       'GET /api/permits/parcels/profile?parcel_id=P-1': { found: true, parcel, permits: [], inspections: [], code_enforcement: [], compliance_programs: [] },
       'PATCH /api/permits/parcels/1': parcel,
     });
-    render(<PropertyProfilePage initialParcel="P-1" onNavigate={vi.fn()} />);
+    render(<PropertyProfilePage onNavigate={vi.fn()} />, { at: '/app/properties?parcel=P-1' });
     fireEvent.click(await screen.findByRole('button', { name: 'Edit Property' }));
     fireEvent.change(screen.getByLabelText('Owner Name'), { target: { value: 'New' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save Property' }));
@@ -138,11 +137,11 @@ describe('property records', () => {
     .map(({ lot: _lot, block: _block, ...parcel }) => parcel);
   const empty = { found: true, permits: [], inspections: [], surveys: [], compliance_programs: [], code_enforcement: [] };
   const onNavigate = vi.fn();
-  const show = async (routes = {}, props = {}) => {
+  const show = async (routes = {}, at = '/app/properties') => {
     const profiles = [elm, oak].flatMap((parcel) => [`parcel_id=${parcel.parcel_id}`, new URLSearchParams({ parcel_id: parcel.parcel_id, address: parcel.address })]
       .map((query) => [`GET ${PARCELS}/profile?${query}`, { ...empty, parcel }]));
     serveApi(mockApi, { [`GET ${PARCELS}`]: [elm, oak], [`GET ${PARCELS}/map`]: onMap, ...Object.fromEntries(profiles), ...routes });
-    render(<ToastProvider><PropertyProfilePage onNavigate={onNavigate} {...props} /></ToastProvider>);
+    render(<ToastProvider><PropertyProfilePage onNavigate={onNavigate} /></ToastProvider>, { at });
     await settle();
   };
   const message = (text) => waitFor(() => expect(document.getElementById('toast-container')).toHaveTextContent(text));
@@ -167,7 +166,7 @@ describe('property records', () => {
         compliance_programs: [{ id: 5, program_type: 'Rental', unit_count: 2, owner_name: 'Pat', local_agent_name: 'Sam', next_inspection_date: '2027-01-02', last_result: 'passed', due_status: 'ok' }],
         code_enforcement: [{ id: 6, complaint_number: 'C-6', ordinance_section: '12.3', enforcement_stage: 'formal_nov', status: 'council_review', reinspection_date: '2026-07-08' }],
       },
-    }, { initialParcel: 'P-1' });
+    }, '/app/properties?parcel=P-1');
     await opened('1 Elm St');
     const row = (table) => within(screen.getByRole('table', { name: table })).getAllByRole('row')[1];
     expect(row('Permits')).toHaveTextContent('PRM-42Building — DeckElm Co (GC-1)Issued4 Mar 2026');
@@ -182,7 +181,7 @@ describe('property records', () => {
   });
 
   it('says so when a property has no history', async () => {
-    await show({}, { initialParcel: 'P-1' });
+    await show({}, '/app/properties?parcel=P-1');
     await opened('1 Elm St');
     for (const text of ['No permits linked to this property.', 'No surveys on file for this property yet.', 'No permit inspections recorded for this property.', 'No code enforcement cases on record for this address.']) {
       expect(screen.getByText(text)).toBeInTheDocument();
@@ -255,7 +254,7 @@ describe('property records', () => {
   });
 
   it('keeps what was typed when saving is refused, and drops it on Cancel', async () => {
-    await show({ [`PATCH ${PARCELS}/1`]: new Error('Lot is too long') }, { initialParcel: 'P-1' });
+    await show({ [`PATCH ${PARCELS}/1`]: new Error('Lot is too long') }, '/app/properties?parcel=P-1');
     await opened('1 Elm St');
     click('Edit Property');
     type('Lot', '44');
@@ -269,7 +268,7 @@ describe('property records', () => {
 
   it('saves the details under another parcel ID, and says that the first parcel is unchanged', async () => {
     const copy = { ...elm, id: 7, parcel_id: 'P-7' };
-    await show({ [`POST ${PARCELS}`]: copy, [`GET ${PARCELS}/profile?parcel_id=P-7&address=1+Elm+St`]: { ...empty, parcel: copy } }, { initialParcel: 'P-1' });
+    await show({ [`POST ${PARCELS}`]: copy, [`GET ${PARCELS}/profile?parcel_id=P-7&address=1+Elm+St`]: { ...empty, parcel: copy } }, '/app/properties?parcel=P-1');
     await opened('1 Elm St');
     click('Edit Property');
     type('Parcel ID (required)', 'P-7');
@@ -299,7 +298,7 @@ describe('property records', () => {
       await show({
         [`GET ${PARCELS}/profile?parcel_id=P-1`]: () => ({ ...empty, parcel: elm, surveys }),
         [`POST ${SURVEYS}`]: () => { surveys = [{ id: 8, survey_type: 'topographic', survey_date: '2019-05-06' }]; return surveys[0]; },
-      }, { initialParcel: 'P-1' });
+      }, '/app/properties?parcel=P-1');
       await opened('1 Elm St');
       fill();
       save();
@@ -312,7 +311,7 @@ describe('property records', () => {
     });
 
     it('keeps what was typed when it is refused', async () => {
-      await show({ [`POST ${SURVEYS}`]: new Error('File is empty or exceeds max size') }, { initialParcel: 'P-1' });
+      await show({ [`POST ${SURVEYS}`]: new Error('File is empty or exceeds max size') }, '/app/properties?parcel=P-1');
       await opened('1 Elm St');
       fill();
       save();
@@ -326,14 +325,14 @@ describe('property records', () => {
       await show({
         [`GET ${PARCELS}/profile?parcel_id=P-1`]: () => ({ ...empty, parcel: elm, surveys }),
         'DELETE /api/permits/surveys/8': () => { surveys = []; return { deleted: true, id: 8 }; },
-      }, { initialParcel: 'P-1' });
+      }, '/app/properties?parcel=P-1');
       fireEvent.click(await screen.findByRole('button', { name: 'Delete survey lot.pdf' }));
       expect(await screen.findByText('No surveys on file for this property yet.')).toBeInTheDocument();
       await message('Deleted lot.pdf');
     });
 
     it('is offered only for a saved parcel', async () => {
-      await show({ [`GET ${PARCELS}/profile?address=5+Elm+St`]: { ...empty, parcel: { id: null, parcel_id: '', address: '5 Elm St' } } }, { initialAddress: '5 Elm St' });
+      await show({ [`GET ${PARCELS}/profile?address=5+Elm+St`]: { ...empty, parcel: { id: null, parcel_id: '', address: '5 Elm St' } } }, '/app/properties?address=5+Elm+St');
       await opened('5 Elm St');
       expect(screen.queryByRole('button', { name: '+ Upload Historical Survey' })).toBeNull();
     });
@@ -404,17 +403,10 @@ describe('the address of a property', () => {
     'GET /api/permits/parcels': [elm], 'GET /api/permits/parcels/map': [elm],
     'GET /api/permits/parcels/profile?parcel_id=P-1&address=1+Elm+St': { found: true, parcel: elm, permits: [], inspections: [], surveys: [], compliance_programs: [], code_enforcement: [] },
   };
-  /** Gives the page what its address says, as the workspace does. */
-  function Workspace() {
-    const [query, setQuery] = useState(location.search);
-    useEffect(() => onLocationChange(() => setQuery(location.search), { app: true }), []);
-    const named = new URLSearchParams(query);
-    return <PropertyProfilePage onNavigate={vi.fn()} initialParcel={named.get('parcel') || ''} initialAddress={named.get('address') || ''} />;
-  }
   const show = async () => {
     mockApi.mockReset();
     serveApi(mockApi, routes);
-    render(<ToastProvider><Workspace /></ToastProvider>);
+    render(<ToastProvider><PropertyProfilePage onNavigate={vi.fn()} /></ToastProvider>);
     await settle();
   };
   const heading = () => screen.queryByRole('heading', { level: 2, name: '1 Elm St' });

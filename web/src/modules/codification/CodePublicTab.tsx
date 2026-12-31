@@ -20,10 +20,9 @@ import CodeLibraryViewer from './CodeLibraryViewer.jsx';
 
 interface CodePublicTabProps {
   branding?: { city_title?: string };
-  initialSection?: string;
   me?: { email?: string } | null;
 }
 
-export default function CodePublicTab({ branding = {}, initialSection = '', me = null }: CodePublicTabProps) {
-  return <CodeLibraryViewer branding={branding} initialSection={initialSection} me={me} />;
+export default function CodePublicTab({ branding = {}, me = null }: CodePublicTabProps) {
+  return <CodeLibraryViewer branding={branding} me={me} />;
 }

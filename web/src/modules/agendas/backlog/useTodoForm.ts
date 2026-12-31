@@ -18,6 +18,7 @@
 import { useState } from 'react';
 import { api } from '../../../core/api.js';
 import { holdFocus } from '../../../core/holdFocus.js';
+import { useUnsavedChanges } from '../../../core/unsavedChanges.js';
 import { useSubmit } from '../../../core/useSubmit.js';
 
 /** What every new to-do can say. A screen that asks for more adds the names to `start`. */
@@ -34,7 +35,11 @@ export type TodoForm = ReturnType<typeof useTodoForm>;
  */
 export function useTodoForm(
   start: typeof EMPTY_TODO & Record<string, string>,
-  { source, onSaved }: { source?: object; onSaved: () => unknown },
+  { source, within, onSaved }: {
+    source?: object; onSaved: () => unknown;
+    /** The address under which the page keeps what was typed, when that is more than the form's own tab. */
+    within?: string;
+  },
 ) {
   const [values, setValues] = useState<typeof start>(start);
   const [error, setError] = useState<Error | null>(null);
@@ -60,6 +65,8 @@ export function useTodoForm(
       setError(err as Error); // what a failed request throws is an Error
     }
   });
+
+  useUnsavedChanges(Boolean(within) && Object.keys(start).some((name) => values[name] !== start[name]), { within, discard: () => setValues(start) });
 
   /** What the field called `name` needs. */
   const field = (name: string) => ({

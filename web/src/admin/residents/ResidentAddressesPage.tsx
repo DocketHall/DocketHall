@@ -19,7 +19,7 @@ import React from 'react';
 import TabList from '../../core/TabList.jsx';
 import { tabPanelAttrs } from '../../core/a11y.js';
 import { usePageTitle } from '../../core/pageTitle.js';
-import { useUrlTab } from '../../core/useUrlTab.js';
+import { useTab } from '../../core/address.js';
 import RequestsTab from './RequestsTab.jsx';
 import RulesTab from './RulesTab.jsx';
 import VerifiedTab from './VerifiedTab.jsx';
@@ -30,13 +30,12 @@ const PANELS: Record<string, React.ComponentType> = { requests: RequestsTab, ver
 interface ResidentAddressesPageProps {
   canVerifyAddresses?: boolean;
   canManageSettings?: boolean;
-  initialTab?: string;
 }
 
 /** Where staff check residents' addresses, and set who counts as a resident. */
-export default function ResidentAddressesPage({ canVerifyAddresses, canManageSettings, initialTab = '' }: ResidentAddressesPageProps) {
+export default function ResidentAddressesPage({ canVerifyAddresses, canManageSettings }: ResidentAddressesPageProps) {
   const tabs = [...(canVerifyAddresses ? ['requests', 'verified'] : []), ...(canManageSettings ? ['rules'] : [])];
-  const [tab, setTab] = useUrlTab('resident-addresses', tabs, tabs[0], initialTab);
+  const [tab, setTab] = useTab('resident-addresses', tabs);
   usePageTitle(LABELS[tab]);
   const Panel = PANELS[tab];
   return (

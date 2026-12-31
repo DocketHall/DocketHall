@@ -23,7 +23,7 @@ import PdfExportChecklist from '../../core/PdfExportChecklist.jsx';
 import { useToast } from '../../core/toast.jsx';
 import { listOf } from '../../core/loaded.js';
 import { useApi } from '../../core/useApi.js';
-import { useUrlTab } from '../../core/useUrlTab.js';
+import { useTab } from '../../core/address.js';
 import { usePageTitle } from '../../core/pageTitle.js';
 import AuditTab from './AuditTab.jsx';
 import ExemptDialog from './ExemptDialog.jsx';
@@ -89,7 +89,7 @@ interface PdfAccessibilityPageProps {
 export default function PdfAccessibilityPage({ canManageSettings = false, canAnswerRequests = canManageSettings }: PdfAccessibilityPageProps) {
   const staffTabs = canAnswerRequests ? AGENDA_STAFF_TABS : OTHER_STAFF_TABS;
   const tabs = canManageSettings ? TABS : staffTabs;
-  const [tab, setTab] = useUrlTab('pdf-accessibility', tabs, tabs[0]);
+  const [tab, setTab] = useTab('pdf-accessibility', tabs);
   usePageTitle(TAB_TITLES[tab]);
   const { warnings, audit, upload, requests, preview } = usePdfAccessibility(tab, canManageSettings);
   const openRequests = audit.auditSummary?.open_requests;

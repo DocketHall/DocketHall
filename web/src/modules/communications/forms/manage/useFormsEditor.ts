@@ -15,69 +15,25 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useEffect, type FormEvent, type RefObject } from 'react';
-import type { CityForm, FormField, FormSubmission } from '../../types.js';
+import { useEffect, useEffectEvent, type FormEvent } from 'react';
+import type { FormField, FormSubmission } from '../../types.js';
 import type { useFormsData } from './useFormsData.js';
 import { api, missingError } from '../../../../core/api.js';
 import { refresh } from '../../../../core/loaded.js';
 import { changedFields } from '../../../../core/formFields.js';
 import { announce } from '../../../../core/announce.js';
-import { onLocationChange } from '../../../../core/router.js';
-import { guardNavigation } from '../../../../core/unsavedChanges.js';
+import { useDetailFromUrl } from '../../../../core/useDetailFromUrl.js';
 import { EMPTY_FORM, formToDraft, draftPayload, otherDates } from './constants.js';
-
-export type ShowResponses = (form: CityForm, pushUrl?: boolean) => void;
 
 /** What the parts of the Forms screen read: its data and what can be done with it. */
 export type FormsVm = ReturnType<typeof useFormsData> & ReturnType<typeof useFormsEditor>;
 
-export function useFormsEditor(
-  state: ReturnType<typeof useFormsData>,
-  showResponses: ShowResponses,
-  openedRef: RefObject<string>,
-  initialFormId: number | null,
-  initialView: string,
-) {
-  const { responses, forms, setSelectedFormId, editingId, populateEditDraft, setTab, fLabel, fSection, fType, fReq, fNotBefore, setFNotBefore, fOptionList, setFormDraft, editingFieldIdx, setEditingFieldIdx, setFLabel, setFOptionList, setFReq, setFSection, setFType, resetFieldBuilder, setEditingId, setEditingForm, setSaveError, busy, formDraft, setBusy, editingForm, showToast } = state;
+export function useFormsEditor(state: ReturnType<typeof useFormsData>) {
+  const { responses, forms, allForms, editId, editingId, populateEditDraft, tab, setTab, fLabel, fSection, fType, fReq, fNotBefore, setFNotBefore, fOptionList, setFormDraft, editingFieldIdx, setEditingFieldIdx, setFLabel, setFOptionList, setFReq, setFSection, setFType, resetFieldBuilder, setEditingId, setEditingForm, setSaveError, busy, formDraft, setBusy, editingForm, showToast } = state;
   const updateSubmission = async (id: number, change: Partial<FormSubmission>, opened?: Partial<FormSubmission>) => {
     await api(`/api/forms/submissions/${id}`, { method: 'PATCH', body: JSON.stringify(change), opened });
     responses.change((rows) => rows.map((row) => (row.id === id ? { ...row, ...change } : row)));
   };
-
-  const syncFromUrl = useCallback(() => {
-    if (typeof location === 'undefined' || forms.length === 0) return;
-    let key = '';
-    if (/^\/app\/forms-manage(\/|$)/.test(location.pathname)) {
-      key = location.pathname.match(/^\/app\/forms-manage\/(\d+(?:\/submissions)?)$/)?.[1] || '';
-    } else if (initialFormId) {
-      key = initialView === 'submissions' ? `${initialFormId}/submissions` : String(initialFormId);
-    }
-    if (openedRef.current === key) return;
-    if (!key) {
-      if (openedRef.current.endsWith('/submissions')) setSelectedFormId(null);
-      openedRef.current = '';
-      return;
-    }
-    const frm = forms.find((f) => f.id === parseInt(key, 10));
-    if (!frm) return;
-    openedRef.current = key;
-    if (key.endsWith('/submissions')) {
-      showResponses(frm, false);
-    } else {
-      // Coming back to the form that is still open must not discard unsaved typing.
-      if (editingId !== frm.id) populateEditDraft(frm);
-      setTab('create', { skipUrl: true });
-    }
-  }, [editingId, forms, initialFormId, initialView, showResponses, populateEditDraft, setTab, openedRef, setSelectedFormId]);
-
-  useEffect(() => {
-    syncFromUrl();
-  }, [syncFromUrl]);
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return undefined;
-    return onLocationChange(() => syncFromUrl());
-  }, [syncFromUrl]);
 
   const buildDraftField = (current: FormField[], index: number) => {
     const existing = current[index];
@@ -148,8 +104,23 @@ export function useFormsEditor(
     setEditingForm(null);
     setFormDraft({ ...EMPTY_FORM });
     resetFieldBuilder();
-    setTab('list');
   };
+
+  // A list that was not read says nothing about whether the form is there.
+  const failed = editId !== null && editingId !== editId && allForms.error;
+  const byAddress = useDetailFromUrl({
+    id: editId,
+    selectedId: editingId,
+    items: forms,
+    ready: !allForms.asking && !allForms.error,
+    onOpen: populateEditDraft,
+    onClose: closeEditor,
+    fetchOne: () => Promise.reject(Object.assign(new Error(), { status: 404 })), // the list has every form
+  });
+  const opened = failed ? { missing: false, failed, opening: allForms.asking, retry: () => { void allForms.reload(); } } : byAddress;
+  // A new form that was left is not there the next time.
+  const forget = useEffectEvent(closeEditor);
+  useEffect(() => { if (tab !== 'create') forget(); }, [tab]);
 
   const saveForm = async (e: FormEvent) => {
     e.preventDefault();
@@ -181,6 +152,7 @@ export function useFormsEditor(
         showToast('Form created', 'ok');
       }
       closeEditor();
+      setTab('list', { saved: true });
       await refresh('/api/forms');
     } catch (err) {
       setSaveError(err);
@@ -189,19 +161,5 @@ export function useFormsEditor(
     }
   };
 
-  /** A blank builder, leaving any form that was being edited. */
-  const cancelEditing = () => guardNavigation(closeEditor);
-
-  const openNewForm = () => guardNavigation(() => {
-    if (editingId) {
-      setEditingId(null);
-      setEditingForm(null);
-      setFormDraft({ ...EMPTY_FORM });
-      resetFieldBuilder();
-    }
-    setSelectedFormId(null);
-    setTab('create');
-  });
-
-  return { updateSubmission, syncFromUrl, buildDraftField, commitDraftField, startEditField, removeField, cancelEditing, saveForm, openNewForm };
+  return { opened, updateSubmission, commitDraftField, startEditField, removeField, saveForm };
 }

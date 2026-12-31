@@ -16,7 +16,6 @@
  */
 
 import { publicFetch } from '../../core/publicFetch.js';
-import { replaceUrl } from '../../core/router.js';
 import type { PublicSpotOrderOut, ReleasedOut } from '../../core/apiTypes/index.js';
 import type { SpotAnswers } from './types.js';
 
@@ -38,22 +37,13 @@ export const sendOrderDetails = (number: string, body: FormData) => (
 export const isUnpaid = (order: { status: string }) => order.status === 'held' || order.status === 'awaiting_payment';
 export const hasEnded = (err: { status?: number }) => err.status === 404 || err.status === 409;
 
-/** The unpaid reservation that a link in an email or in My Account opens. */
-const inAddress = () => new URLSearchParams(location.search).get('order') || '';
-
 export const store = (value: string) => {
-  if (inAddress()) replaceUrl(location.pathname);
   try {
     if (value) sessionStorage.setItem(STORAGE_KEY, value);
     else sessionStorage.removeItem(STORAGE_KEY);
   } catch { /* private browsing: the hold simply cannot be resumed */ }
 };
 export const readStored = () => {
-  const linked = inAddress();
-  if (linked) {
-    store(linked);
-    return linked;
-  }
   try { return sessionStorage.getItem(STORAGE_KEY) || ''; } catch { return ''; }
 };
 

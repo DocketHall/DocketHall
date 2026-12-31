@@ -60,6 +60,7 @@ describe('payment links and contractor view', () => {
   it('offers two-factor sign-in to staff, and to whoever still has it on', async () => {
     mockApi.mockImplementation(async (path, opts) => (opts?.method ? {} : sampleAccount));
     const heading = () => screen.queryByRole('heading', { name: 'Two-Factor Sign-In for Your Account' });
+    window.history.replaceState(null, '', '/app/my-account');
     const { rerender } = render(<MyAccountPage me={me} onNavigate={vi.fn()} />);
     expect(await screen.findByText('Open Permits')).toBeInTheDocument();
     expect(heading()).not.toBeInTheDocument();
@@ -120,15 +121,16 @@ describe('payment links and contractor view', () => {
     expect(payLinks[2].getAttribute('href')).toContain('Comments=CIT-2026-0009&Amount=19.80');
   });
 
-  it('renders standalone Contractor Registration view when initialTab=contractor', async () => {
+  it('renders standalone Contractor Registration view at its own address', async () => {
     mockApi.mockResolvedValue(sampleAccount);
-    const { rerender } = render(<MyAccountPage me={me} onNavigate={vi.fn()} initialTab="contractor" />);
+    window.history.replaceState(null, '', '/app/my-account/contractor');
+    const { rerender } = render(<MyAccountPage me={me} onNavigate={vi.fn()} />);
 
     expect(await screen.findByText('Contractor Registration')).toBeInTheDocument();
     // Only a confirmed address may be a contractor's, so another one is not filled in.
     expect(screen.getByTestId('contractor-profile-card')).not.toHaveTextContent('res@example.com');
     mockApi.mockResolvedValue({ ...sampleAccount, user: { ...sampleAccount.user, email_verified: true } });
-    rerender(<MyAccountPage key="again" me={me} onNavigate={vi.fn()} initialTab="contractor" />);
+    rerender(<MyAccountPage key="again" me={me} onNavigate={vi.fn()} />);
     await waitFor(() => expect(screen.getByTestId('contractor-profile-card')).toHaveTextContent('res@example.com'));
   });
 });

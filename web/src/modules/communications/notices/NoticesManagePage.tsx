@@ -15,11 +15,12 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { useEffect, useEffectEvent } from 'react';
 import { api } from '../../../core/api.js';
 import TabList from '../../../core/TabList.jsx';
 import { scrollBehavior } from '../../../core/a11y.js';
 import ModuleNotificationsCard from '../../../core/ModuleNotificationsCard.jsx';
-import { pushAppUrl } from '../../../core/useUrlTab.js';
+import { useOpenRecord } from '../../../core/address.js';
 import { useDetailFromUrl } from '../../../core/useDetailFromUrl.js';
 import { fetchAllPages } from '../../../core/fetchAllPages.js';
 import { noticeToForm, NOTICE_NOTIFICATION_EVENTS } from './manage/constants.js';
@@ -30,50 +31,46 @@ import NoticeForm from './manage/NoticeForm.jsx';
 import PostsCard from './manage/PostsCard.jsx';
 import NoticeResponses from './manage/NoticeResponses.jsx';
 import { useEditAddress } from '../../../core/useEditAddress.js';
-import { guardNavigation } from '../../../core/unsavedChanges.js';
 import type { Notice, NoticeResponse } from '../types.js';
 import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
 import OpenProblem from '../../../core/OpenProblem.jsx';
 import type { StaffNoticeOut } from '../../../core/apiTypes/index.js';
 
-interface NoticesManagePageProps {
-  initialTab?: string;
-  initialNoticeId?: number | null;
-}
-
-export default function NoticesManagePage({ initialTab = '', initialNoticeId = null }: NoticesManagePageProps) {
-  const state = useNoticesState({ initialTab });
+export default function NoticesManagePage() {
+  const [openId, openNotice] = useOpenRecord('notices-manage');
+  const state = useNoticesState();
   const listed = useNoticesList(state);
-  const editing = useNoticeEditing({ ...state, ...listed });
+  const editing = useNoticeEditing({ ...state, ...listed, openNotice });
   const vm = { ...state, ...listed, ...editing };
   const {
     tab, setTab, editingId, setEditingId, setBaseForm, setForm, setStoredFile, setRespPanel, showToast, respPanel, responsesHeadingRef,
-    items, list, clearAttachment, stopEditing,
+    items, list, stopEditing,
   } = vm;
 
-  function startEdit(n: Notice, pushUrl = true) {
-    if (editingId !== n.id) {
-      clearAttachment();
-      setEditingId(n.id);
-      setBaseForm(noticeToForm(n));
-      setForm(noticeToForm(n));
-      setStoredFile(n.attachment_filename || '');
-    }
-    setTab('create', { skipUrl: true });
-    const target = `/app/notices-manage/${n.id}`;
-    if (pushUrl && location.pathname !== target) pushAppUrl(target);
+  // A post just made stays open as it is, because its picture is still being sent.
+  function show(n: Notice | null) {
+    stopEditing();
+    if (!n) return;
+    setEditingId(n.id);
+    setBaseForm(noticeToForm(n));
+    setForm(noticeToForm(n));
+    setStoredFile(n.attachment_filename || '');
     window.scrollTo({ top: 0, behavior: scrollBehavior() });
   }
 
   const opened = useDetailFromUrl({
-    initialId: initialNoticeId,
+    id: openId,
     selectedId: editingId,
     items,
     ready: !list.asking, // a post opens as it is now, not as it was listed a while ago
-    onOpen: (n: Notice) => startEdit(n, false),
-    onClose: () => { if (editingId) stopEditing(); },
+    onOpen: show,
+    onClose: () => show(null),
     fetchOne: (id: number) => api<StaffNoticeOut>(`/api/notices/${id}`),
   });
+
+  // A new post that was left is not there the next time.
+  const forget = useEffectEvent(stopEditing);
+  useEffect(() => { if (tab !== 'create') forget(); }, [tab]);
 
   const notOpened = opened.missing || Boolean(opened.failed);
 
@@ -95,7 +92,7 @@ export default function NoticesManagePage({ initialTab = '', initialNoticeId = n
         <h1 className="flush">News, Notices, Bids &amp; Jobs</h1>
         <div className="actions">
           {tab !== 'create' && (
-            <button type="button" className="btn primary" onClick={() => guardNavigation(() => { if (editingId) stopEditing(); setTab('create'); })}>
+            <button type="button" className="btn primary" onClick={() => setTab('create')}>
               + Create Post
             </button>
           )}
@@ -118,7 +115,7 @@ export default function NoticesManagePage({ initialTab = '', initialNoticeId = n
 
       {(tab === 'list' || notOpened) && (
       <>
-      <PostsCard vm={{ ...vm, startEdit, openResponses }} />
+      <PostsCard vm={{ ...vm, startEdit: (n: Notice) => openNotice(n.id), openResponses }} />
 
       {respPanel && <NoticeResponses respPanel={respPanel} setRespPanel={setRespPanel} responsesHeadingRef={responsesHeadingRef} />}
       </>

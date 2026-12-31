@@ -33,7 +33,7 @@ const RULES = { enabled: false, connections: ['owner', 'renter'], must_live_ther
 let requests;
 const button = (name) => screen.getByRole('button', { name });
 const writes = () => mockApi.mock.calls.filter(([, o]) => o?.method).map(([path, o]) => [o.method, path, JSON.parse(o.body)]);
-const show = (tab, props = {}) => render(<main><ResidentAddressesPage canVerifyAddresses canManageSettings initialTab={tab} {...props} /></main>);
+const show = (tab, props = {}) => render(<main><ResidentAddressesPage canVerifyAddresses canManageSettings {...props} /></main>, { at: `/app/resident-addresses/${tab || ''}` });
 
 beforeEach(() => {
   window.history.replaceState(null, '', '/app/resident-addresses');

@@ -19,7 +19,7 @@ import { useState, type SetStateAction } from 'react';
 import { useSubmit } from '../../../core/useSubmit.js';
 import { api } from '../../../core/api.js';
 import { useToast } from '../../../core/toast.jsx';
-import { useUrlTab } from '../../../core/useUrlTab.js';
+import { useTab } from '../../../core/address.js';
 import { usePageTitle } from '../../../core/pageTitle.js';
 import { listOf } from '../../../core/loaded.js';
 import { useApi } from '../../../core/useApi.js';
@@ -39,7 +39,7 @@ const NO_SETTINGS: PortalSettings = {
   valuation_brackets: [],
 };
 
-export function useCatalogAdmin(initialTab?: string) {
+export function useCatalogAdmin() {
   const { data, error: loadError, reload } = useApi<StaffCatalogOut>('/api/permits/admin/catalog', { fallback: 'The permit settings could not be loaded.' });
   // From the first change on, the form keeps what is typed and what it was opened with: the catalog is loaded again beside it.
   const [edit, setEdit] = useState<{ opened: PortalSettings; form: PortalSettings } | null>(null);
@@ -82,7 +82,7 @@ export function useCatalogAdmin(initialTab?: string) {
   const [savingSettings, handleSaveSettings] = useSubmit(() => saveSettings('Portal settings saved.'));
   const [savingBrackets, handleSaveBrackets] = useSubmit(() => saveSettings('Valuation fee brackets saved.'));
 
-  const [tab, setTab] = useUrlTab('preferences-permits', PERMIT_ADMIN_TABS, 'catalog', initialTab);
+  const [tab, setTab] = useTab('preferences-permits', PERMIT_ADMIN_TABS);
 
   const titles: Record<string, string> = { catalog: 'Catalog', portal: 'Portal Settings', notifications: 'Notifications' };
   usePageTitle(titles[tab]);

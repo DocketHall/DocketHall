@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { stubFetch } from '../../test/fetch.js';
 import { ConfirmDialogHost } from '../ConfirmDialog.jsx';
 import { publicFetch } from '../publicFetch.js';
-import { discardUnsavedChanges, guardNavigation, hasUnsavedChanges, markSaved, useUnsavedChanges, useUnsavedWarning, watchUnsavedChanges } from '../unsavedChanges.js';
+import { discardUnsavedChanges, guardNavigation, hasUnsavedChanges, markSaved, useUnsavedChanges, watchUnsavedChanges } from '../unsavedChanges.js';
 
 let stop;
 
@@ -141,8 +141,7 @@ describe('changes a screen declares', () => {
 
 it('asks nothing on the public site once the form was sent', async () => {
   stubFetch({ '/api/docs/feedback': {} });
-  const Site = () => { useUnsavedWarning(); return page; };
-  render(<Site />);
+  render(page);
   type('Title', 'New');
   expect(hasUnsavedChanges()).toBe(true);
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));

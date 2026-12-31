@@ -20,7 +20,6 @@ import LoadError from '../../../../core/LoadError.jsx';
 import DataTable from '../../../../core/DataTable.jsx';
 import LoadingSkeleton from '../../../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../../../core/EmptyState.jsx';
-import { pushAppUrl } from '../../../../core/useUrlTab.js';
 import Pagination from '../../../../core/Pagination.jsx';
 import ResponseRow from './ResponseRow.jsx';
 import type { FormsVm } from './useFormsEditor.js';
@@ -30,7 +29,7 @@ import type { CityForm } from '../../types.js';
 export type OpenFormVm = FormsVm & { selectedForm: CityForm };
 
 export default function FormResponses({ vm }: { vm: OpenFormVm }) {
-  const { responsesHeadingRef, selectedForm, responses, setSelectedFormId, subPg, updateSubmission } = vm;
+  const { responsesHeadingRef, selectedForm, responses, setTab, subPg, updateSubmission } = vm;
   return (
     <div className="card">
       <div className="between wraps-head">
@@ -40,10 +39,7 @@ export default function FormResponses({ vm }: { vm: OpenFormVm }) {
           <button
             type="button"
             className="btn sm"
-            onClick={() => {
-              setSelectedFormId(null);
-              if (location.pathname !== '/app/forms-manage') pushAppUrl('/app/forms-manage');
-            }}
+            onClick={() => setTab('list')}
           >
             Close
           </button>

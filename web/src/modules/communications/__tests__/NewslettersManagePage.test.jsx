@@ -43,7 +43,7 @@ function show(me, lists, tab) {
     [`POST ${URL}/send`]: { queued: true, recipient_count: 4 },
     [`PUT ${URL}/digests/5`]: DRAFT,
   });
-  render(<NewslettersManagePage me={me} initialTab={tab} />);
+  render(<NewslettersManagePage me={me} />, { at: tab && `/app/newsletters-manage/${tab}` });
 }
 
 beforeEach(() => {
@@ -263,7 +263,7 @@ describe('the weekly digest', () => {
 
 describe('the address of a digest being edited', () => {
   itHasAnAddress({
-    base: '/app/newsletters-manage/digests', edit: 'digest-5', show: () => show(admin, [NOTICES, EVERYONE], 'digests'), form: 'Subtitle',
+    base: '/app/newsletters-manage/digests', edit: 'digest-5', show: () => show(admin, [NOTICES, EVERYONE]), form: 'Subtitle',
     press: async () => fireEvent.click(await screen.findByRole('button', { name: /^Edit/ })),
   });
 });

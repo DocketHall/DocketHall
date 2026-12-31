@@ -44,7 +44,7 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 async function open() {
-  render(<FieldInspectorPage me={me} initialTab="scheduled" />);
+  render(<FieldInspectorPage me={me} />, { at: '/app/field-inspector/scheduled' });
   fireEvent.click(await screen.findByRole('button', { name: 'Inspect Framing for 1 Elm' }));
 }
 
@@ -171,7 +171,7 @@ describe('Field Inspector drafts and photos', () => {
   it('lists drafts the server refused and keeps them', async () => {
     localStorage.setItem(draftsKey, JSON.stringify({ 101: { owner_user_id: 5, permit_id: 55, result: 'failed', finished: true, saved_at: 'old' } }));
     answers[PATCH] = () => { throw rejected; };
-    render(<FieldInspectorPage me={me} initialTab="scheduled" />);
+    render(<FieldInspectorPage me={me} />, { at: '/app/field-inspector/scheduled' });
     expect(await screen.findByRole('alert')).toHaveTextContent('Inspection is locked');
     expect(readDrafts()['101'].result).toBe('failed');
   });
@@ -183,7 +183,7 @@ describe('Field Inspector drafts and photos', () => {
     expect(readDrafts()['101']).toMatchObject({ result: 'failed', finished: false });
     cleanup();
 
-    render(<FieldInspectorPage me={me} initialTab="scheduled" />);
+    render(<FieldInspectorPage me={me} />, { at: '/app/field-inspector/scheduled' });
     expect(await screen.findByText('Offline Draft')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Sync/ })).toBeNull();
     fireEvent(window, new Event('offline'));
@@ -214,7 +214,7 @@ describe('Field Inspector drafts and photos', () => {
   it('makes a visit a draft again when the inspector decides not to pass it', async () => {
     localStorage.setItem(draftsKey, JSON.stringify({ 101: { owner_user_id: 5, permit_id: 55, result: 'passed', finished: true, saved_at: 'old' } }));
     answers[PATCH] = () => { throw new NotConfirmed(); };
-    render(<FieldInspectorPage me={me} initialTab="scheduled" />);
+    render(<FieldInspectorPage me={me} />, { at: '/app/field-inspector/scheduled' });
     expect(await screen.findByRole('alert')).toHaveTextContent('kept as a draft');
     expect(readDrafts()['101']).toMatchObject({ result: 'passed', finished: false });
     expect(screen.queryByRole('button', { name: /^Sync/ })).toBeNull();

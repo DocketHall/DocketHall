@@ -18,7 +18,7 @@
 import React, { useState } from 'react';
 import { tabPanelAttrs } from '../../core/a11y.js';
 import StorageFilesPanel from './StorageFilesPanel.jsx';
-import { useUrlTab } from '../../core/useUrlTab.js';
+import { useTab } from '../../core/address.js';
 import { usePageTitle } from '../../core/pageTitle.js';
 import BackupAlerts from './BackupAlerts.jsx';
 import BackupTabs from './BackupTabs.jsx';
@@ -44,16 +44,15 @@ interface BackupRestorePageProps {
   onRefreshBackupBanner?: () => unknown;
   onRestored?: () => unknown;
   user?: { permissions?: string[]; can_manage_infra?: boolean } | null;
-  initialTab?: string;
 }
 
-export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner, onRestored, user = null, initialTab = '' }: BackupRestorePageProps) {
+export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner, onRestored, user = null }: BackupRestorePageProps) {
   // Archives, policies and storage need infrastructure access; the reminder needs an administrator.
   const isManagedLocked = user?.can_manage_infra === false;
   const isAdmin = !user || isAdministrator(user);
   let tabs = BACKUP_TABS;
   if (isManagedLocked) tabs = isAdmin ? BACKUP_TABS_ADMIN_ONLY : BACKUP_TABS_STAFF;
-  const [tab, setTab] = useUrlTab('preferences-backup', tabs, tabs[0], initialTab);
+  const [tab, setTab] = useTab('preferences-backup', tabs);
   usePageTitle(TAB_TITLES[tab]);
   // One per form: { reminder, restore, offsite, retention }
   const [formErrors, setFormErrors] = useState<FormErrors>({});

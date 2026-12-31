@@ -20,12 +20,12 @@ import { refresh } from '../../../../core/loaded.js';
 import { checkPdfFileBeforeUpload } from '../../../../core/a11y.js';
 import { isOfficeFile } from '../../../../core/fileProblems.js';
 import { officeWarning } from '../../../../core/warnPdf.js';
-import { pushAppUrl } from '../../../../core/useUrlTab.js';
 import { editedFields } from '../../../../core/recordForm.js';
 import { holdFocus } from '../../../../core/holdFocus.js';
 import { EMPTY_FORM, noticeToForm, markDescriptionError } from './constants.js';
 import type { ChangeEvent, FormEvent } from 'react';
 import type { useNoticesList } from './useNoticesList.js';
+import type { useOpenRecord } from '../../../../core/address.js';
 import type { useNoticesState } from './useNoticesState.js';
 import type { StaffNoticeOut } from '../../../../core/apiTypes/index.js';
 
@@ -34,8 +34,8 @@ type Listed = ReturnType<typeof useNoticesState> & ReturnType<typeof useNoticesL
 /** What the parts of the Notices screen read: the form, the list and what can be done with them. */
 export type NoticesVm = Listed & ReturnType<typeof useNoticeEditing>;
 
-export function useNoticeEditing(state: Listed) {
-  const { attachFileRef, setAttachFile, setPdfWarn, setFileInputKey, baseForm, setForm, setEditingId, setBaseForm, setStoredFile, setSaveErr, saving, form, setSaving, editingId, attachFile, uploadFile, showToast, setTab } = state;
+export function useNoticeEditing(state: Listed & { openNotice: ReturnType<typeof useOpenRecord>[1] }) {
+  const { attachFileRef, setAttachFile, setPdfWarn, setFileInputKey, baseForm, setForm, setEditingId, setBaseForm, setStoredFile, setSaveErr, saving, form, setSaving, editingId, attachFile, uploadFile, showToast, setTab, openNotice } = state;
   // A chosen file belongs to one post: it must never follow staff to another one.
   function clearAttachment() {
     attachFileRef.current = null;
@@ -100,7 +100,7 @@ export function useNoticeEditing(state: Listed) {
           base = noticeToForm(created);
           setEditingId(id);
           setBaseForm(base);
-          pushAppUrl(`/app/notices-manage/${id}`);
+          openNotice(id, { saved: true });
         }
       }
       if (attachFile) {
@@ -121,7 +121,7 @@ export function useNoticeEditing(state: Listed) {
       }
       showToast(editingId ? 'Post updated' : 'Post created', 'ok');
       stopEditing();
-      setTab('list');
+      setTab('list', { saved: true });
       restore?.();
     } catch (err) {
       const shown = markDescriptionError(err);

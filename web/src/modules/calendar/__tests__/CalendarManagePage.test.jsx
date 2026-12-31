@@ -34,7 +34,7 @@ describe('events and lists', () => {
   let reservations;
   let failing;
   const calls = (method) => mockApi.mock.calls.filter(([, o]) => o?.method === method);
-  const show = (tab) => render(<ToastProvider><CalendarManagePage initialTab={tab} /></ToastProvider>);
+  const show = (tab) => render(<ToastProvider><CalendarManagePage /></ToastProvider>, { at: tab && `/app/calendar-manage/${tab}` });
 
   beforeEach(() => {
     failing = false;
@@ -244,11 +244,10 @@ describe('switched-off calendar features', () => {
     mockApi.mockImplementation(async () => []);
   });
 
-  const show = (calendar, initialTab = '') => render(
+  const show = (calendar, tab = '') => render(
     <FeaturesContext.Provider value={{ reservations: calendar }}>
-      <ToastProvider><CalendarManagePage initialTab={initialTab} /></ToastProvider>
-    </FeaturesContext.Provider>,
-  );
+      <ToastProvider><CalendarManagePage /></ToastProvider>
+    </FeaturesContext.Provider>, { at: tab && `/app/calendar-manage/${tab}` });
 
   it('leaves only events, and asks the server for nothing else', async () => {
     show({ reservations: false, programs: false }, 'programs');
@@ -270,7 +269,7 @@ describe('the address of a reservation being edited', () => {
     mockApi.mockReset();
     mockApi.mockImplementation(async (path) => (path.includes('/reservations')
       ? [{ id: 7, reservation_number: 'RES-7', facility_name: 'Hall', event_date: '2099-01-01', fee_amount: '$5.00', payment_status: 'unpaid', status: 'pending' }] : []));
-    render(<ToastProvider><CalendarManagePage initialTab="reservations" /></ToastProvider>);
+    render(<ToastProvider><CalendarManagePage /></ToastProvider>);
   };
   itHasAnAddress({
     base: '/app/calendar-manage/reservations', edit: 'reservation-7', show, form: 'Staff Notes',

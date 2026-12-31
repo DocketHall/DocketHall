@@ -17,7 +17,7 @@
 
 import React from 'react';
 import { tabPanelAttrs } from '../../core/a11y.js';
-import { useUrlTab } from '../../core/useUrlTab.js';
+import { useTab } from '../../core/address.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import { usePageTitle } from '../../core/pageTitle.js';
 import HomeServiceCards from './HomeServiceCards.jsx';
@@ -37,18 +37,17 @@ const PAGE_TITLES: Record<string, string> = { identity: 'Identity & Footer', hom
 
 interface GeneralPrefsPageProps {
   onBrandingChange?: (change: BrandingChange) => void;
-  initialTab?: string;
   user?: { can_manage_infra?: boolean } | null;
 }
 
-export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', user = null }: GeneralPrefsPageProps) {
+export default function GeneralPrefsPage({ onBrandingChange, user = null }: GeneralPrefsPageProps) {
   const canManageInfra = user?.can_manage_infra !== false;
   const visibleTabs = canManageInfra ? GENERAL_TABS_WITH_UPDATES : GENERAL_TABS;
   const {
     loaded, form, setForm, setField, loadError, loadBranding, saving, handleSave, msg, timezoneInUse, images,
   } = useBrandingForm(onBrandingChange);
   useSpokenMessage(msg);
-  const [tab, setTab] = useUrlTab('preferences-general', visibleTabs, 'identity', initialTab);
+  const [tab, setTab] = useTab('preferences-general', visibleTabs);
   usePageTitle(PAGE_TITLES[tab]);
 
   return (

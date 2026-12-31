@@ -21,11 +21,11 @@ import { api, hasPermission } from '../../core/api.js';
 import { refresh } from '../../core/loaded.js';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
 import { useToast } from '../../core/toast.jsx';
-import { pushAppUrl, useUrlTab } from '../../core/useUrlTab.js';
+import { useOpenRecord, useTab } from '../../core/address.js';
 import { useEditAddress } from '../../core/useEditAddress.js';
 import { usePageTitle } from '../../core/pageTitle.js';
 import { editedFields } from '../../core/recordForm.js';
-import { guardNavigation, useUnsavedChanges } from '../../core/unsavedChanges.js';
+import { useUnsavedChanges } from '../../core/unsavedChanges.js';
 import FoiaRequestsTab from './FoiaRequestsTab.jsx';
 import FoiaEditDialog from './FoiaEditDialog.jsx';
 import NewRecordForm from './NewRecordForm.jsx';
@@ -45,7 +45,7 @@ import type { EditingFoia, RepositoryRecord } from './types.js';
 import OpenProblem from '../../core/OpenProblem.jsx';
 import type { StaffRecordOut } from '../../core/apiTypes/index.js';
 
-export default function RecordsPage({ me, initialTab = '', initialId = null }: { me?: UserPayload | null; initialTab?: string; initialId?: number | null }) {
+export default function RecordsPage({ me }: { me?: UserPayload | null; initialTab?: string }) {
   const keepRef = useKeepFocus();
   const showToast = useToast();
   const canManage = hasPermission(me, 'records.manage');
@@ -56,7 +56,8 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }: {
   // A request names who asked, so it is only for staff who answer it.
   const foiaShown = foiaOn && canManage;
   const tabs = useMemo(() => RECORDS_TABS.filter((t) => t !== 'foia' || foiaShown), [foiaShown]);
-  const [tab, setTab] = useUrlTab('records-repo', tabs, 'repository', initialTab);
+  const [tab, setTab] = useTab('records-repo', tabs);
+  const [openId, openRecord] = useOpenRecord('records-repo');
   const [newForm, setNewForm] = useState({ ...EMPTY_FORM });
   const [savingNew, setSavingNew] = useState(false);
 
@@ -84,32 +85,21 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }: {
     if (fresh) applyRecord(fresh);
   }, [items, current, applyRecord, selectedIdRef]);
 
-  function openDetail(rec: RepositoryRecord, pushUrl = true) {
-    if (selectedIdRef.current !== rec.id) {
-      selectedIdRef.current = rec.id;
-      setSelected(rec);
-      const form = recordToForm(rec);
-      setEdit({ base: form, form });
-    }
-    if (tab !== 'repository') setTab('repository', { skipUrl: true });
-    const target = `/app/records-repo/${rec.id}`;
-    if (pushUrl && location.pathname !== target) pushAppUrl(target);
-  }
-
-  function closeDetail(pushUrl = true) {
-    selectedIdRef.current = null;
-    setSelected(null);
-    setEdit(null);
-    if (pushUrl && location.pathname !== '/app/records-repo') pushAppUrl('/app/records-repo');
+  function show(rec: RepositoryRecord | null) {
+    if (rec && selectedIdRef.current === rec.id) return;
+    selectedIdRef.current = rec?.id ?? null;
+    setSelected(rec);
+    const form = rec && recordToForm(rec);
+    setEdit(form && { base: form, form });
   }
 
   const opened = useDetailFromUrl({
-    initialId,
+    id: openId,
     selectedId: selected?.id,
     items,
     ready: list.loaded || Boolean(list.error),
-    onOpen: (rec: RepositoryRecord) => openDetail(rec, false),
-    onClose: () => closeDetail(false),
+    onOpen: show,
+    onClose: () => show(null),
     fetchOne: (id: number) => api<StaffRecordOut>(`/api/records/${id}`),
   });
 
@@ -131,7 +121,8 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }: {
       });
       showToast('Record created', 'ok');
       setNewForm({ ...EMPTY_FORM });
-      openDetail(created);
+      show(created);
+      openRecord(created.id, { saved: true });
       await refresh('/api/records');
     } catch (err) {
       setCreateError(err);
@@ -140,7 +131,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }: {
     }
   }
 
-  const actions = useRecordActions({ record, closeDetail, showToast });
+  const actions = useRecordActions({ record, closeDetail: () => openRecord(null, { saved: true }), showToast });
 
   usePageTitle(selected ? selected.title : ({ repository: 'Repository', foia: 'FOIA Requests', add: 'New Record', notifications: 'Notifications' } as Record<string, string>)[tab]);
 
@@ -172,8 +163,8 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }: {
           record={record}
           actions={actions}
           canManage={canManage}
-          openDetail={(rec) => { if (rec.id !== selected?.id) void guardNavigation(() => openDetail(rec)); }}
-          closeDetail={() => guardNavigation(() => closeDetail())}
+          openDetail={(rec) => openRecord(rec.id)}
+          closeDetail={() => openRecord(null)}
         />
       )}
 

@@ -24,11 +24,11 @@ vi.mock('../registry.js', () => ({
       advancedSections: ['preferences-permits'],
       routes: [
         {
-          match: (h) => (h.startsWith('permits-review') ? {} : null),
+          path: 'permits-review/:id?',
           component: () => <div data-testid="staff-permits-view">Staff Permits</div>,
         },
         {
-          match: (h) => (h === 'my-permits' ? {} : null),
+          path: 'my-permits',
           component: () => <div data-testid="resident-permits-view">Resident Permits</div>,
         },
       ],

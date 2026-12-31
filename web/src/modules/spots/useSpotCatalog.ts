@@ -19,6 +19,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { refresh } from '../../core/loaded.js';
 import { usePublicApi } from '../../core/usePublicApi.js';
 import { periodToShow } from './periodToShow.js';
+import { useSetQuery } from '../../core/address.js';
 import { findOrder, isUnpaid, readStored, store } from './spotReservationApi.js';
 import type { Dispatch, SetStateAction } from 'react';
 import type { PickedSpot, PublicSpotOrder, PublicSpotPeriod } from './types.js';
@@ -50,8 +51,15 @@ export function useStoredOrder({ paymentChecks, showOrder, dropOrder, setProblem
   setProblem: (problem: string) => void;
   setNotice: (notice: string) => void;
 }) {
+  const setQuery = useSetQuery();
   useEffect(() => {
     if (paymentChecks) void refresh('/api/calendar/spots/public');
+    // A link in an email or in My Account names an unpaid reservation.
+    const linked = new URLSearchParams(window.location.search).get('order');
+    if (linked) {
+      store(linked);
+      setQuery({ order: '' });
+    }
     const number = readStored();
     // An answer that was asked for before the payment was checked must not bring the Pay button back.
     let outdated = false;
@@ -73,7 +81,7 @@ export function useStoredOrder({ paymentChecks, showOrder, dropOrder, setProblem
         });
     }
     return () => { outdated = true; };
-  }, [paymentChecks, showOrder, dropOrder, setProblem, setNotice]);
+  }, [paymentChecks, showOrder, dropOrder, setProblem, setNotice, setQuery]);
 }
 
 /** The chosen map with what is open on it now. */

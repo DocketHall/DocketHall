@@ -34,8 +34,6 @@
  */
 import { useEffect, useRef } from 'react';
 import { confirmAction } from './ConfirmDialog.jsx';
-import { setAfterWrite } from './http.js';
-import { addressOnScreen, beforeBackForward, noteAddress, pushUrl } from './router.js';
 
 /** A field somebody can type in: a form control, or an element with `contenteditable`. */
 type Field = HTMLElement & Partial<Pick<HTMLInputElement, 'type' | 'checked' | 'files' | 'value' | 'labels'>>;
@@ -51,7 +49,6 @@ const baselines = new Map<Field, { value: unknown; edited: boolean }>();
 /** What screens declare with useUnsavedChanges. */
 const declared = new Set<Declared>();
 let saveScope: Element | null = null;
-let bypass = false;
 
 /** A ModalDialog. A question is not one: what is typed there is an answer. */
 const DIALOG = '[data-dialog-fields]';
@@ -174,7 +171,7 @@ export function hasUnsavedChanges(to = '') {
 
 /**
  * Stop asking about what a move to `to` would lose. For a screen that has already asked in its
- * own words; otherwise use guardNavigation.
+ * own words; LeaveGuard.tsx asks about every other move.
  */
 export function discardUnsavedChanges(to = '') {
   // Listed first: a dialog declares the fields that are forgotten here.
@@ -199,8 +196,8 @@ export function markSaved() {
 }
 
 /**
- * Run `go` now, or after the user agrees to discard what they typed. Use it for everything
- * that replaces or closes what is on screen: another record, Close, Back to the list.
+ * Run `go` now, or after the user agrees to discard what they typed. Use it for what replaces or closes something
+ * on screen without a move to another address, such as Cancel. LeaveGuard.tsx asks about every move.
  * `to` is the address being moved to, when only drafts that do not survive the move should count.
  * Returns whether navigation went ahead.
  */
@@ -211,19 +208,23 @@ export function guardNavigation(go: () => void, { to = '' }: { to?: string } = {
     go();
     return true;
   }
-  return confirmAction({
+  return askToDiscard(to).then((ok) => {
+    if (ok) go();
+    return ok;
+  });
+}
+
+/** Ask whether a move to `to` may lose what was typed. Yes discards it. */
+export async function askToDiscard(to = ''): Promise<boolean> {
+  const ok = await confirmAction({
     title: 'Leave without saving?',
     message: 'You have changes on this page that have not been saved. If you leave now, they will be lost.',
     confirmLabel: 'Discard changes',
     cancelLabel: 'Keep editing',
     danger: true,
-  }).then((ok: unknown) => {
-    if (ok) {
-      discardUnsavedChanges(to);
-      go();
-    }
-    return Boolean(ok);
   });
+  if (ok) discardUnsavedChanges(to);
+  return Boolean(ok);
 }
 
 /** Run `go`, which closes this dialog or replaces what is in it, once nothing the person entered is lost by it. */
@@ -237,22 +238,6 @@ export async function guardDialog(dialog: Element | null, unsaved: boolean, go: 
   }))) return;
   for (const el of fieldsIn(dialog)) baselines.delete(el);
   go();
-}
-
-function onPopState(e: PopStateEvent) {
-  const to = location.pathname;
-  if (bypass || !hasUnsavedChanges(to)) {
-    bypass = false;
-    discardUnsavedChanges(to);
-    noteAddress();
-    return;
-  }
-  e.stopImmediatePropagation();
-  pushUrl(addressOnScreen()); // Back is undone while the person decides
-  void guardNavigation(() => {
-    bypass = true;
-    history.back();
-  }, { to });
 }
 
 function onBeforeUnload(e: BeforeUnloadEvent) {
@@ -284,27 +269,12 @@ export function watchFields() {
   };
 }
 
-/** Start watching. Call before anything else listens for popstate; returns a stop function. */
+/** Watch a whole site: its fields, and the closing of its tab. Returns a function that stops. LeaveGuard.tsx holds links and Back. */
 export function watchUnsavedChanges() {
-  noteAddress();
   const stopFields = watchFields();
-  const stopHoldingBack = beforeBackForward(onPopState);
   window.addEventListener('beforeunload', onBeforeUnload);
   return () => {
     stopFields();
-    stopHoldingBack();
     window.removeEventListener('beforeunload', onBeforeUnload);
   };
-}
-
-/** For whatever draws a whole site: typed text is not lost by Back, a link or closing the tab without a question. */
-export function useUnsavedWarning() {
-  useEffect(() => {
-    const stop = watchUnsavedChanges();
-    setAfterWrite(markSaved);
-    return () => {
-      setAfterWrite(null);
-      stop();
-    };
-  }, []);
 }

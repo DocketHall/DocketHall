@@ -24,15 +24,15 @@ const idText = (value: number | null | undefined) => (value ? String(value) : ''
 
 type InitialId = number | null | undefined;
 
-export function preselect(data: Catalog, initialTypeId: InitialId, initialUseId: InitialId, set: ApplicationSetters) {
+export function preselect(data: Catalog, typeId: InitialId, useId: InitialId, set: ApplicationSetters) {
   const { setTypeId, setUseId } = set;
   const types = data.types || [];
   const uses = data.uses || [];
-  const chosenType = initialTypeId && types.find(t => t.id === initialTypeId);
+  const chosenType = typeId && types.find(t => t.id === typeId);
   if (chosenType) {
     setTypeId(String(chosenType.id));
     const typeUses = uses.filter(u => u.permit_type_id === chosenType.id);
-    const chosenUse = (initialUseId && typeUses.find(u => u.id === initialUseId)) || (typeUses.length === 1 && typeUses[0]);
+    const chosenUse = (useId && typeUses.find(u => u.id === useId)) || (typeUses.length === 1 && typeUses[0]);
     if (chosenUse) setUseId(String(chosenUse.id));
   }
 }

@@ -110,7 +110,7 @@ export default function ContractorForm({ vm }: { vm: Contractors }) {
             {busy ? 'Saving…' : (editId ? 'Save License' : 'Add Contractor License')}
           </BusyButton>
           {editId && (
-            <button type="button" className="btn" onClick={backToList}>
+            <button type="button" className="btn" onClick={() => backToList()}>
               Cancel
             </button>
           )}

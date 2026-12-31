@@ -41,7 +41,7 @@ A box is ticked only when the change is in the code and its checks have passed. 
 ## 5. Web app
 
 - [ ] Load and save through one query library (TanStack Query), with caching, no duplicate requests and no late answers.
-- [ ] One router (React Router) for the public site and the workspace, with the address as the only copy of where the person is.
+- [x] One router (React Router) for the public site and the workspace, with the address as the only copy of where the person is.
 - [ ] Split the hooks that hand back dozens of unrelated values.
 - [ ] Contain an error in one page, so that the rest of the workspace stays.
 - [ ] Track unsaved changes from form state (React Hook Form), not by reading the page.

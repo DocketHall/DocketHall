@@ -121,8 +121,8 @@ describe('changing agenda settings', () => {
 
   const button = (name) => screen.getByRole('button', { name });
   const fill = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
-  const open = async (initialTab, ready) => {
-    render(<ToastProvider><AgendaPrefsPage initialTab={initialTab} /></ToastProvider>);
+  const open = async (tab, ready) => {
+    render(<ToastProvider><AgendaPrefsPage /></ToastProvider>, { at: tab && `/app/preferences-agenda/${tab}` });
     await screen.findByRole('button', { name: ready });
   };
   const save = () => fireEvent.click(button('Save Preferences'));
@@ -294,7 +294,7 @@ describe('changing agenda settings', () => {
 
     it('shows why the templates did not load and tries again', async () => {
       table[TEMPLATES] = new Error('Templates offline');
-      render(<AgendaPrefsPage initialTab="templates" />);
+      render(<AgendaPrefsPage />, { at: '/app/preferences-agenda/templates' });
       expect(await screen.findByText('Templates offline')).toBeInTheDocument();
       expect(screen.queryByText('No saved meeting templates.')).not.toBeInTheDocument();
       table[TEMPLATES] = meetingTemplates;
@@ -315,7 +315,7 @@ describe('changing agenda settings', () => {
     it('loads the templates on Try again', async () => {
       const saved = table[DOC_TEMPLATES];
       table[DOC_TEMPLATES] = new Error('Templates offline');
-      render(<AgendaPrefsPage initialTab="templates" />);
+      render(<AgendaPrefsPage />, { at: '/app/preferences-agenda/templates' });
       const problem = (await screen.findByText('Templates offline')).closest('[role="alert"]');
       table[DOC_TEMPLATES] = saved;
       fireEvent.click(within(problem).getByRole('button', { name: 'Try Again' }));
@@ -382,7 +382,7 @@ describe('the address of a document template being edited', () => {
       '/api/agendas/templates': [],
       '/api/agendas/doc-templates': [{ id: 2, name: 'Street ordinance', doc_kind: 'ordinance', description: '', body_template: 'BE IT ORDAINED', is_system: false }],
     });
-    render(<ToastProvider><AgendaPrefsPage initialTab="templates" /></ToastProvider>);
+    render(<ToastProvider><AgendaPrefsPage /></ToastProvider>);
   };
   itHasAnAddress({
     base: '/app/preferences-agenda/templates', edit: 'template-2', show, form: 'Name (required)',

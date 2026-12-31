@@ -16,7 +16,7 @@
  */
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { publicFetch } from '../core/publicFetch.js';
+import { matchPath, useLocation, useNavigate } from 'react-router';
 import LoadError from '../core/LoadError.jsx';
 import HelpMarkdown from '../core/HelpMarkdown.jsx';
 import { searchGuides, snippet } from '../core/helpSearch.js';
@@ -26,34 +26,20 @@ import { focusElement, useViewFocus } from '../core/useViewFocus.js';
 import { countFound, useResultAnnouncement } from '../core/useResultAnnouncement.js';
 import HelpFeedback from '../core/HelpFeedback.jsx';
 import { useRecordMiss } from '../core/helpFeedback.js';
-import { onLocationChange, pushUrl } from '../core/router.js';
+import { usePublicApi } from '../core/usePublicApi.js';
 import type { HelpGuide } from '../core/componentTypes.js';
 import type { PublicGuideOut } from '../core/apiTypes/index.js';
 
 /** A guide anyone may read, from `/api/docs/public`. */
 type PublicGuide = Pick<HelpGuide, 'slug' | 'title' | 'body' | 'category' | 'routes'>;
 
-const slugInUrl = () => window.location.pathname.match(/^\/help\/([a-z0-9-]+)/)?.[1] || null;
-
 /** The guides anyone may read, at `/help` and `/help/<guide>`. */
 export default function HelpPublicTab() {
-  const [guides, setGuides] = useState<PublicGuide[] | null>(null);
-  const [error, setError] = useState('');
+  const { data: guides, error, reload } = usePublicApi<PublicGuideOut[]>('/api/docs/public', { fallback: 'The help guides could not be loaded.' });
+  const { pathname, hash, key } = useLocation();
+  const navigate = useNavigate();
+  const slug = matchPath('/help/:slug', pathname)?.params.slug || null;
   const [query, setQuery] = useState('');
-  const [slug, setSlug] = useState(slugInUrl);
-  const [opened, setOpened] = useState<{ anchor?: string } | null>(null);
-
-  const load = () => {
-    setError('');
-    publicFetch<PublicGuideOut[]>('/api/docs/public', { fallback: 'The help guides could not be loaded.' })
-      .then(setGuides)
-      .catch((e) => setError(e.message));
-  };
-  useEffect(load, []);
-
-  useEffect(() => {
-    return onLocationChange(() => setSlug(slugInUrl()));
-  }, []);
 
   const found = useMemo<PublicGuide[]>(() => searchGuides(guides || [], query), [guides, query]);
   const guide = guides?.find((g) => g.slug === slug) || null;
@@ -66,27 +52,23 @@ export default function HelpPublicTab() {
 
   useEffect(() => {
     if (!shown) return;
-    const anchor = opened?.anchor || window.location.hash.slice(1);
+    const anchor = hash.slice(1);
     const target = anchor ? document.getElementById(anchor) : null;
     if (target) {
       target.scrollIntoView?.();
       focusElement(target);
     }
-  }, [shown, opened]);
+  }, [shown, hash, key]);
 
-  const open = (next: string | null, anchor?: string) => {
-    pushUrl(next ? `/help/${next}${anchor ? `#${anchor}` : ''}` : '/help');
-    setSlug(next);
-    setOpened({ anchor });
-  };
+  const open = (next: string | null, anchor?: string) => navigate(next ? `/help/${next}${anchor ? `#${anchor}` : ''}` : '/help');
 
   const linkTo = (g: PublicGuide) => (
-    <a href={`/help/${g.slug}`} onClick={(e) => { e.preventDefault(); open(g.slug); }}>{g.title}</a>
+    <a href={`/help/${g.slug}`} onClick={(e) => { e.preventDefault(); void open(g.slug); }}>{g.title}</a>
   );
 
   if (error) {
     return (
-      <LoadError message={error} onRetry={load} />
+      <LoadError message={error} onRetry={reload} />
     );
   }
   if (!guides) return <LiveStatus className="muted">Loading help…</LiveStatus>;
@@ -95,7 +77,7 @@ export default function HelpPublicTab() {
     return (
       <article className="card" id="section-help">
         <p className="help-no-print flush-top">
-          <a href="/help" onClick={(e) => { e.preventDefault(); open(null); }}>All help guides</a>
+          <a href="/help" onClick={(e) => { e.preventDefault(); void open(null); }}>All help guides</a>
         </p>
         <h2 ref={headingRef} className="flush-top">{guide.title}</h2>
         <button type="button" className="btn sm help-no-print" onClick={() => window.print()}>Print</button>

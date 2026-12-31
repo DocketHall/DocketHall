@@ -3,24 +3,22 @@
  * Licensed under the GNU Affero General Public License v3.0+
  */
 
-import { useEffect, useRef, useState } from 'react';
-import { onLocationChange } from './router.js';
+import { useEffect, useRef } from 'react';
+import { useLocation, useNavigate } from 'react-router';
 import { guardNavigation } from './unsavedChanges.js';
-import { pushAppUrl } from './useUrlTab.js';
 
 const PARAM = 'edit';
 
-function idInUrl(kind: string) {
-  const match = (new URLSearchParams(location.search).get(PARAM) || '').match(/^([a-z]+)-(\d+)$/);
+function idIn(search: string, kind: string) {
+  const match = (new URLSearchParams(search).get(PARAM) || '').match(/^([a-z]+)-(\d+)$/);
   return match && match[1] === kind ? Number(match[2]) : null;
 }
 
-function urlWith(value: string) {
-  const query = new URLSearchParams(location.search);
+function withEdit(search: string, value: string) {
+  const query = new URLSearchParams(search);
   if (value) query.set(PARAM, value);
   else query.delete(PARAM);
-  const search = query.toString();
-  return `${location.pathname}${search ? `?${search}` : ''}`;
+  return query.toString();
 }
 
 /**
@@ -47,31 +45,36 @@ export function openInstead(open: () => void) {
 export function useEditAddress<Row extends { id: number }>(kind: string, { rows, editingId, open, close, replace = false }: {
   rows: Row[]; editingId: number | null | undefined; open: (row: Row) => void; close: () => void; replace?: boolean;
 }) {
-  const [wanted, setWanted] = useState(() => idInUrl(kind));
+  const { search } = useLocation();
+  const navigate = useNavigate();
+  const wanted = idIn(search, kind);
   const latest = useRef({ editingId, open, close, replace });
   const shownRef = useRef(editingId);
   const wantedRef = useRef(wanted);
 
   useEffect(() => { latest.current = { editingId, open, close, replace }; });
-  useEffect(() => onLocationChange(() => setWanted(idInUrl(kind)), { app: true }), [kind]);
+
+  // Both effects read the address as it is now: the first may have changed it since this was drawn.
 
   // The screen opened or closed the form: the address follows.
   useEffect(() => {
     const was = shownRef.current;
     shownRef.current = editingId;
-    if (was === editingId || !location.pathname.startsWith('/app/')) return;
+    const { pathname, search: now } = window.location;
+    if (was === editingId || !pathname.startsWith('/app/')) return;
+    const inAddress = idIn(now, kind);
     if (editingId) {
-      if (idInUrl(kind) !== editingId) pushAppUrl(urlWith(`${kind}-${editingId}`), { replace: latest.current.replace });
-    } else if (idInUrl(kind) === was) {
-      pushAppUrl(urlWith(''), { replace: true });
+      if (inAddress !== editingId) void navigate({ pathname, search: withEdit(now, `${kind}-${editingId}`) }, { replace: latest.current.replace });
+    } else if (inAddress === was) {
+      void navigate({ pathname, search: withEdit(now, '') }, { replace: true });
     }
-  }, [kind, editingId]);
+  }, [kind, editingId, navigate]);
 
   // The address changed, or the rows arrived: the form follows.
   useEffect(() => {
     const before = wantedRef.current;
     wantedRef.current = wanted;
-    const id = idInUrl(kind);
+    const id = idIn(window.location.search, kind);
     const { editingId: shown } = latest.current;
     if (id === (shown || null)) return;
     const row = rows.find((r) => r.id === id);

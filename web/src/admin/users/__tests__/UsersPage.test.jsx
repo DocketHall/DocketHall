@@ -162,10 +162,10 @@ const lee = person({ id: 4, username: 'lee@home.example', email: 'lee@home.examp
 const otherAdmin = person({ id: 5, username: 'boss', email: 'boss@oakridge.example', first_name: 'Kim', last_name: 'Day', title: '', role: 'admin' });
 
 /** Render the page signed in as the administrator, and wait for the list. */
-async function openUsers(users, routes = {}, props = {}) {
+async function openUsers(users, routes = {}, { at = '/app/users', ...props } = {}) {
   const table = { [LIST]: users, ...routes };
   serve(table);
-  render(<UsersPage me={admin} permissionsCatalog={catalog} {...props} />);
+  render(<UsersPage me={admin} permissionsCatalog={catalog} {...props} />, { at });
   await waitFor(() => expect(screen.getByRole('tab', { name: `Users Directory (${users.length})` })).toBeInTheDocument());
   return table;
 }
@@ -519,7 +519,7 @@ describe('extra module grants', () => {
     fireEvent.click(dialog.getByRole('button', { name: 'Save Grants' }));
     expect(await within(row(pat.username)).findByText('Manage permits')).toBeInTheDocument();
     expect(sentBody('PATCH', '/api/users/2')).toEqual({ permissions: ['records.manage', 'tree_care.view', 'permits.manage'] });
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
   it('clears every extra grant, but only once saved', async () => {
@@ -582,7 +582,7 @@ describe('two-factor sign-in', () => {
   };
 
   it('turns off with the password and a code, and shows the new status', async () => {
-    const routes = await openUsers([withCode], {}, { initialTab: 'security' });
+    const routes = await openUsers([withCode], {}, { at: '/app/users/security' });
     expect(screen.getByText('On')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Set Up/ })).not.toBeInTheDocument();
     routes['POST /api/auth/totp/disable'] = () => { routes[LIST] = [adminRow]; return { totp_enabled: false }; };
@@ -593,7 +593,7 @@ describe('two-factor sign-in', () => {
   });
 
   it('shows a wrong password without treating the session as over', async () => {
-    await openUsers([withCode], { 'POST /api/auth/totp/disable': new Error('Invalid password') }, { initialTab: 'security' });
+    await openUsers([withCode], { 'POST /api/auth/totp/disable': new Error('Invalid password') }, { at: '/app/users/security' });
     fill('Turn Off Two-Factor Sign-In');
     expect(await screen.findByRole('alert')).toHaveTextContent('Invalid password');
     expect(calls('POST', '/api/auth/totp/disable')[0][1].skipAuthRedirect).toBe(true);
@@ -602,12 +602,12 @@ describe('two-factor sign-in', () => {
   });
 
   it('is about the signed-in administrator, not other people', async () => {
-    await openUsers([adminRow, { ...otherAdmin, totp_enabled: true }], {}, { initialTab: 'security' });
+    await openUsers([adminRow, { ...otherAdmin, totp_enabled: true }], {}, { at: '/app/users/security' });
     expect(screen.getByText('Off')).toBeInTheDocument();
   });
 
   it('is not offered to a temporary support account', async () => {
-    await openUsers([adminRow, pat], {}, { me: { ...admin, is_platform_support: true }, initialTab: 'security' });
+    await openUsers([adminRow, pat], {}, { me: { ...admin, is_platform_support: true }, at: '/app/users/security' });
     expect(screen.queryByRole('tab', { name: /Two-Factor/ })).not.toBeInTheDocument();
     expect(screen.queryByText(/for Your Account/)).not.toBeInTheDocument();
   });

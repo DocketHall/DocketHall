@@ -17,12 +17,11 @@
 
 import Tag from '../../../core/Tag.jsx';
 import TabList from '../../../core/TabList.jsx';
-import type { SetTab } from './types.js';
 
 /** Page title, feed links and the section tabs. */
 interface BlogManageHeaderProps {
   tab: string;
-  setTab: SetTab;
+  setTab: (tab: string) => void;
   postCount: number;
   categoryCount: number;
   pendingCount: number;

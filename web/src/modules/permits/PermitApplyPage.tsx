@@ -15,6 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { useSearchParams } from 'react-router';
 import React, { useMemo, useRef, type FormEvent } from 'react';
 import LoadError from '../../core/LoadError.jsx';
 import { useFeature } from '../../core/features.js';
@@ -82,16 +83,16 @@ const PROPERTY_FIELDS = ['parcel_id', 'owner_name', 'estimated_value', 'contract
 const canSaveDraft = (me: UserPayload | null, fromQueue?: boolean) => !fromQueue || hasPermission(me, 'permits.submit');
 
 interface PermitApplyPageProps {
-  initialTypeId?: number | null;
-  initialUseId?: number | null;
   /** Opened from the review queue: staff go back there, and not to My Permits. */
   fromQueue?: boolean;
   onNavigate: (section: string) => void;
   me?: UserPayload | null;
 }
 
-export default function PermitApplyPage({ initialTypeId = null, initialUseId = null, fromQueue, onNavigate, me = null }: PermitApplyPageProps) {
+export default function PermitApplyPage({ fromQueue, onNavigate, me = null }: PermitApplyPageProps) {
   const keepRef = useKeepFocus();
+  // A link from the city's pages names what is applied for.
+  const [chosen] = useSearchParams();
   // Staff enter applications for other people, so nothing of their own is filled in.
   const forSomeoneElse = hasPermission(me, 'permits.manage');
   const initialContact = useMemo(
@@ -103,7 +104,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
   const contractorSeqRef = useRef(0);
   const showToast = useToast();
   const { catalog, linkCandidates, registeredContractors, failed } = useLoadApplication({
-    initialTypeId, initialUseId, me, forSomeoneElse, contractorsOn, set: setters,
+    typeId: Number(chosen.get('type')) || null, useId: Number(chosen.get('use')) || null, me, forSomeoneElse, contractorsOn, set: setters,
   });
   const form = { ...typed, linkCandidates, registeredContractors };
   const surveyNotice = useSurveyNotice(form.propertyAddress, form.parcelId);

@@ -54,11 +54,11 @@ describe('finished visits', () => {
     const visit = { id: 1, permit_id: 55, permit_number: 'PRM-55', property_address: '1 Elm', inspection_type: 'Framing', scheduled_date: '', result: 'passed' };
     mockApi.mockReset();
     mockApi.mockImplementation(async (path) => (path.includes('inspections/queue') ? [visit, { ...visit, id: 2, inspection_type: 'Final', result: 'cancelled' }] : []));
-    const { unmount } = render(<FieldInspectorPage initialTab="completed" />);
+    const { unmount } = render(<FieldInspectorPage />, { at: '/app/field-inspector/completed' });
     expect(await screen.findByRole('button', { name: 'Inspect Framing for 1 Elm' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Inspect Final for 1 Elm' })).toBeNull();
     unmount();
-    render(<FieldInspectorPage initialTab="cancelled" />);
+    render(<FieldInspectorPage />, { at: '/app/field-inspector/cancelled' });
     expect(await screen.findByRole('button', { name: 'Inspect Final for 1 Elm' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Inspect Framing for 1 Elm' })).toBeNull();
   });

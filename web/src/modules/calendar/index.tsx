@@ -28,19 +28,11 @@ const calendarModule = {
   ],
   routes: [
     {
-      match: (hash: string) => {
-        if (hash === 'calendar-manage') return {};
-        const m = hash.match(/^calendar-manage\/(reservations|events|programs)$/);
-        return m ? { initialTab: m[1] } : null;
-      },
+      path: ['calendar-manage', 'calendar-manage/reservations', 'calendar-manage/events', 'calendar-manage/programs'],
       permission: 'calendar.manage',
       component: CalendarManagePage,
     },
-    {
-      match: (hash: string) => (hash === 'preferences-calendar' ? {} : null),
-      permission: 'calendar.manage',
-      component: CalendarPrefsPage,
-    },
+    { path: 'preferences-calendar', permission: 'calendar.manage', component: CalendarPrefsPage },
   ],
 };
 

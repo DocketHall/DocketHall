@@ -17,7 +17,7 @@
 
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { NOT_CONFIRMED, fieldFromLoc, fieldNameFromLoc, formatApiError, plainValidationMessage } from './http.js';
-import { URL_PUSHED_EVENT } from './router.js';
+import { useOnMove } from './address.js';
 
 const FOCUS_DELAY = 150;  // ms
 
@@ -150,20 +150,19 @@ export default function FormError({ error, fields, takeFocus = true }: {
       if (!stillWrong.size && !plain) setOutdated(error);
     };
     const onAttempt = () => { if (!plain) setOutdated(error); };
-    const onLeave = () => setOutdated(error);
     form.addEventListener('input', onInput);
     form.addEventListener('submit', onAttempt);
-    window.addEventListener(URL_PUSHED_EVENT, onLeave);
-    window.addEventListener('popstate', onLeave);
     return () => {
       form.removeEventListener('input', onInput);
       form.removeEventListener('submit', onAttempt);
-      window.removeEventListener(URL_PUSHED_EVENT, onLeave);
-      window.removeEventListener('popstate', onLeave);
       for (const prefix of prefixes) prefix.textContent = '';
       marked.forEach(unmark);
     };
   }, [error, id, hidden]);
+  // One that comes with the move, such as a saved post whose picture was refused, belongs to where the person is now.
+  const before = useRef(error);
+  useOnMove(() => { if (before.current === error) setOutdated(error); });
+  useEffect(() => { before.current = error; });
   useEffect(() => {
     if (!error || !takeFocus || !ref.current) return undefined;
     // When the message and the focus come together, VoiceOver sometimes drops the message.

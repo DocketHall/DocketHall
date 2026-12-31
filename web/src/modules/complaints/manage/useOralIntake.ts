@@ -25,8 +25,8 @@ import type { Complaint } from '../types.js';
 import type { StaffComplaintOut } from '../../../core/apiTypes/index.js';
 
 /** The oral / staff complaint form. */
-export function useOralIntake({ openCase, setError, showToast }: {
-  openCase: (complaint: Complaint) => void;
+export function useOralIntake({ showCreated, setError, showToast }: {
+  showCreated: (complaint: Complaint) => void;
   setError: (key: string, value: unknown) => void;
   showToast: ReturnType<typeof useToast>;
 }) {
@@ -45,7 +45,7 @@ export function useOralIntake({ openCase, setError, showToast }: {
       });
       showToast(`Logged ${created.complaint_number}`, 'ok');
       setOralForm(EMPTY_INTAKE);
-      openCase(created);
+      showCreated(created);
       await refresh('/api/complaints');
     } catch (err) {
       setError('oral', err);

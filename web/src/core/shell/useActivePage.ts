@@ -23,8 +23,8 @@ import { setSectionTitle } from '../pageTitle.js';
 import { findNavItem } from './routes.js';
 
 /** Where the current page sits in the menus, which menu shows it, and the browser title. */
-export function useActivePage({ hash, menus, activeSection, routeMissing, setNavView, cityTitle }: {
-  hash: string;
+export function useActivePage({ path, menus, activeSection, routeMissing, setNavView, cityTitle }: {
+  path: string;
   menus: { moduleMenus: ModuleMenu[]; staffModuleMenus: ModuleMenu[]; memberModuleMenus: ModuleMenu[] };
   activeSection: string | null | undefined;
   routeMissing: boolean;
@@ -36,26 +36,25 @@ export function useActivePage({ hash, menus, activeSection, routeMissing, setNav
   const activeNavMeta = useMemo((): NavMeta | null => {
     if (routeMissing) return { groupLabel: 'Workspace', itemLabel: 'Page not found' };
     // Look in both views: a member page can be opened while the Staff menu is showing.
-    const cleanHash = hash.split('?')[0];
-    const found = findNavItem([...moduleMenus, ...staffModuleMenus, ...memberModuleMenus], cleanHash, activeSection);
+        const found = findNavItem([...moduleMenus, ...staffModuleMenus, ...memberModuleMenus], path, activeSection);
     if (found) {
       return {
         groupLabel: found.mod.name,
         itemLabel: found.item.label,
         section: found.item.section,
-        recordId: cleanHash.match(/\/(\d+)(?:\/|$)/)?.[1] || '',
+        recordId: path.match(/\/(\d+)(?:\/|$)/)?.[1] || '',
       };
     }
-    return resolveNavMeta({ routePath: cleanHash, activeSection, menus: [] });
-  }, [hash, moduleMenus, staffModuleMenus, memberModuleMenus, activeSection, routeMissing]);
+    return resolveNavMeta({ routePath: path, activeSection, menus: [] });
+  }, [path, moduleMenus, staffModuleMenus, memberModuleMenus, activeSection, routeMissing]);
 
   // Opening a page that only the other menu lists switches to that menu, so it is highlighted.
   useEffect(() => {
-    const route = hash.split('?')[0];
+    const route = path;
     if (!activeSection || findNavItem(moduleMenus, route, activeSection)) return;
     if (findNavItem(memberModuleMenus, route, activeSection)) setNavView('member');
     else if (findNavItem(staffModuleMenus, route, activeSection)) setNavView('staff');
-  }, [hash, activeSection, moduleMenus, memberModuleMenus, staffModuleMenus, setNavView]);
+  }, [path, activeSection, moduleMenus, memberModuleMenus, staffModuleMenus, setNavView]);
 
   const sectionTitle = activeNavMeta ? `${activeNavMeta.itemLabel}${activeNavMeta.recordId ? ` #${activeNavMeta.recordId}` : ''}` : '';
   useEffect(() => {

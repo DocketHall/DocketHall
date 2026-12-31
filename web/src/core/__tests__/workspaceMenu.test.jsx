@@ -23,14 +23,13 @@ import { ConfirmDialogHost } from '../ConfirmDialog.jsx';
 import NavLink from '../shell/NavLink.jsx';
 import SideNav from '../shell/SideNav.jsx';
 import { useMobileNav } from '../shell/useMobileNav.js';
-import { useNavigate } from '../shell/useNavigate.js';
-import { watchUnsavedChanges } from '../unsavedChanges.js';
+import { useGo } from '../shell/useGo.js';
 
 afterEach(() => window.history.replaceState(null, '', '/'));
 
 describe('a workspace menu entry', () => {
-  function Workspace({ setHash }) {
-    const navigate = useNavigate(setHash, () => {});
+  function Workspace() {
+    const navigate = useGo(() => {});
     return (
       <>
         <NavLink section="records-repo" navigate={navigate}>Records</NavLink>
@@ -42,18 +41,15 @@ describe('a workspace menu entry', () => {
 
   it('asks about unsaved changes on an ordinary click', async () => {
     window.history.replaceState(null, '', '/app/agendas');
-    const stop = watchUnsavedChanges();
-    const setHash = vi.fn();
-    render(<Workspace setHash={setHash} />);
+    render(<Workspace />);
     const field = screen.getByLabelText('Title');
     fireEvent.focusIn(field);
     fireEvent.input(field, { target: { value: 'Half done' } });
     fireEvent.click(screen.getByRole('link', { name: 'Records' }));
     expect(await screen.findByRole('dialog', { name: 'Leave without saving?' })).toBeInTheDocument();
-    expect(setHash).not.toHaveBeenCalled();
+    expect(window.location.pathname).toBe('/app/agendas');
     fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
-    await vi.waitFor(() => expect(setHash).toHaveBeenCalledWith('records-repo'));
-    stop();
+    await vi.waitFor(() => expect(window.location.pathname).toBe('/app/records-repo'));
   });
 
   it.each(['metaKey', 'ctrlKey', 'shiftKey'])('leaves a click with %s to the browser', (key) => {
@@ -100,7 +96,7 @@ describe('the menu drawer on phones', () => {
 describe('the menu filter', () => {
   const props = {
     mobileNavOpen: false, mobileNavTop: 0, hasStaffView: true, hasMemberView: false, effectiveNavView: 'staff', uiMode: 'full',
-    activeSection: '', hash: '', navigate: () => {}, badges: {}, features: {}, frontendMods: {}, openSubmenus: {}, setOpenSubmenus: () => {},
+    activeSection: '', path: '', navigate: () => {}, badges: {}, features: {}, frontendMods: {}, openSubmenus: {}, setOpenSubmenus: () => {},
     setMenuFilter: () => {}, collapsibleGroupIds: [], hasAdminMenu: true, isAdmin: true,
     moduleMenus: [{ id: 'records', name: 'Records', items: [{ section: 'records-repo', label: 'Repository' }] }],
   };

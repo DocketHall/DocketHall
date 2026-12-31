@@ -15,29 +15,15 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React from 'react';
 import UtilityBillingWorkspace from './UtilityBillingWorkspace.jsx';
-
-function UtilitiesManageWrapper({ initialTab = '' }: { initialTab?: string }) {
-  return <UtilityBillingWorkspace initialTab={initialTab} />;
-}
 
 const utilitiesModule = {
   id: 'utilities',
   // The page opens on this tab when the address names none.
-  menuEntries: { 'utilities-manage': 'utilities-manage/batch' },
   advancedSections: ['utilities-manage/delinquency', 'utilities-manage/rates'],
   prefNavItems: [],
   routes: [
-    {
-      match: (hash: string) => {
-        if (hash === 'utilities-manage') return {};
-        const m = hash.match(/^utilities-manage\/([^/?#]+)$/);
-        return m ? { initialTab: m[1] } : null;
-      },
-      permission: 'utilities.manage',
-      component: UtilitiesManageWrapper,
-    },
+    { path: 'utilities-manage/:tab?', permission: 'utilities.manage', component: UtilityBillingWorkspace, section: 'utilities-manage/batch' },
   ],
 };
 

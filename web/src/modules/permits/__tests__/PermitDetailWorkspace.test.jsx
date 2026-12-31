@@ -51,7 +51,7 @@ describe('online payment', () => {
   it('is shown on the applicant pay button and refreshed after an online payment', async () => {
     const paid = { ...permit, fee_summary: { fees_assessed_cents: 12000, balance_due_cents: 0 } };
     serve({ 'GET /api/payments/config': { enabled: true }, 'GET /api/permits/mine': [permit] });
-    render(<MyPermitsPage initialId={42} onNavigate={vi.fn()} />);
+    render(<MyPermitsPage onNavigate={vi.fn()} />, { at: '/app/my-permits/42' });
     expect(await screen.findByRole('button', { name: 'Pay Fee Online ($40.00)' })).toBeInTheDocument();
     serve({ 'GET /api/payments/config': { enabled: true }, 'GET /api/permits/mine': [paid] });
     await act(async () => { await refresh(); }); // the app shell does this once the payment is confirmed

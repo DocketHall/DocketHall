@@ -15,6 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { useSearchParams } from 'react-router';
 import React, { useMemo, useState } from 'react';
 import LoadError from '../../core/LoadError.jsx';
 import { useToast } from '../../core/toast.jsx';
@@ -44,14 +45,15 @@ export { pointBounds } from './property/mapGeometry.js';
 
 interface PropertyProfilePageProps {
   onNavigate: (section: string) => void;
-  initialParcel?: string;
-  initialAddress?: string;
 }
 
-export default function PropertyProfilePage({ onNavigate, initialParcel = '', initialAddress = '' }: PropertyProfilePageProps) {
+export default function PropertyProfilePage({ onNavigate }: PropertyProfilePageProps) {
   const keepRef = useKeepFocus();
-  const [parcelId, setParcelId] = useState(initialParcel);
-  const [address, setAddress] = useState(initialAddress);
+  const [named] = useSearchParams();
+  const namedParcel = named.get('parcel') || '';
+  const namedAddress = named.get('address') || '';
+  const [parcelId, setParcelId] = useState(namedParcel);
+  const [address, setAddress] = useState(namedAddress);
   const { profile, loading, loadProfile, profileError, retryProfile } = useProfileLoader();
   const profileHeadingRef = useViewFocus(profile?.found ? profile.parcel.parcel_id : null);
   const [editingParcel, setEditingParcel] = useState<EditingParcel | null>(null);
@@ -61,7 +63,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
   const allParcels = useMemo(() => (mapParcels.length > 0 ? mapParcels : parcels), [mapParcels, parcels]);
   const map = useParcelMap({ mapParcels, mapRegion, parcelId, address });
 
-  const openParcel = useParcelAddress({ initialParcel, initialAddress, setParcelId, setAddress, loadProfile, askAgain: retryProfile });
+  const openParcel = useParcelAddress({ namedParcel, namedAddress, setParcelId, setAddress, loadProfile, askAgain: retryProfile });
   useParcelEditAddress(profile, editingParcel, setEditingParcel);
 
   usePageTitle(profile?.found ? profile.parcel.address || `Parcel ${profile.parcel.parcel_id}` : null);

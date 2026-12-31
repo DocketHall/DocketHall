@@ -110,7 +110,7 @@ describe('forms with an address', () => {
   const show = () => {
     mockApi.mockReset();
     mockApi.mockImplementation(async (path) => (path === '/api/gallery/albums' ? [album] : [photo]));
-    render(<ToastProvider><ConfirmDialogHost /><main><GalleryManagePage initialAlbumId={location.pathname.endsWith('/1') ? 1 : undefined} /></main></ToastProvider>);
+    render(<ToastProvider><ConfirmDialogHost /><main><GalleryManagePage /></main></ToastProvider>);
   };
   const press = (name) => async () => fireEvent.click(await screen.findByRole('button', { name }));
   afterEach(() => goTo('/'));

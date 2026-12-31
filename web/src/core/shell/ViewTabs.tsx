@@ -24,11 +24,11 @@ interface ViewTabsProps {
   setNavView: (view: NavView) => void;
   activeSection: string;
   memberModuleMenus: ModuleMenuData[];
-  hash: string;
+  path: string;
   navigate: Navigate;
 }
 
-export default function ViewTabs({ effectiveNavView, setNavView, activeSection, memberModuleMenus, hash, navigate }: ViewTabsProps) {
+export default function ViewTabs({ effectiveNavView, setNavView, activeSection, memberModuleMenus, path, navigate }: ViewTabsProps) {
   const showStaff = () => {
     setNavView('staff');
     const isMemberOnly = activeSection === 'my-account' || memberModuleMenus.some((m) => m.items.some((it) => it.section === activeSection));
@@ -40,7 +40,7 @@ export default function ViewTabs({ effectiveNavView, setNavView, activeSection, 
   };
   const showMember = () => {
     setNavView('member');
-    const clean = hash.split('?')[0];
+    const clean = path;
     const inMenu = (section: string) => memberModuleMenus.some((m) => m.items.some((it) => it.section === section));
     const isMemberRoute = activeSection === 'my-account' || inMenu(activeSection) || inMenu(clean);
     if (!isMemberRoute) {

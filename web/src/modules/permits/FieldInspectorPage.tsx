@@ -29,12 +29,10 @@ import NotFoundNote from '../../core/NotFoundNote.jsx';
 
 interface FieldInspectorPageProps {
   me?: UserPayload | null;
-  initialTab?: string;
-  initialInspectionId?: number | null;
 }
 
-export default function FieldInspectorPage({ me, initialTab = '', initialInspectionId = null }: FieldInspectorPageProps) {
-  const state = useInspectorState({ me, initialTab, initialInspectionId });
+export default function FieldInspectorPage({ me }: FieldInspectorPageProps) {
+  const state = useInspectorState({ me });
   const loaded = useQueueLoading(useFieldPhotoQueue(state));
   const vm = useInspectionActions(useActiveInspection(useInspectionSync(loaded)));
   const { keepRef, activeIns, loading, loadError, selectedId } = vm;

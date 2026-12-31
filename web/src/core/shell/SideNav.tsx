@@ -94,7 +94,7 @@ function nothingFound(props: SideNavProps) {
 }
 
 export default function SideNav(props: SideNavProps) {
-  const { navRef, mobileNavOpen, mobileNavTop, hasStaffView, hasMemberView, effectiveNavView, activeSection, hash, navigate, moduleMenus, hasAdminMenu } = props;
+  const { navRef, mobileNavOpen, mobileNavTop, hasStaffView, hasMemberView, effectiveNavView, activeSection, path, navigate, moduleMenus, hasAdminMenu } = props;
   return (
     <nav
       id="menu"
@@ -109,7 +109,7 @@ export default function SideNav(props: SideNavProps) {
         <div className="ruled gap-below-sm">
           <NavLink
             section="my-account"
-            active={activeSection === 'my-account' && !hash.split('?')[0].startsWith('my-account/')}
+            active={activeSection === 'my-account' && !path.startsWith('my-account/')}
             navigate={navigate}
           >
             <ServiceIcon id="account" size={15} />

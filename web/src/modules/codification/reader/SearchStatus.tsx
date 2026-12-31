@@ -23,10 +23,10 @@ interface SearchStatusProps {
   viewMode: ViewMode;
   searchMatchCount: number;
   searchFailed: boolean;
-  setViewMode: (mode: ViewMode) => void;
+  showSearch: () => void;
 }
 
-export default function SearchStatus({ q, viewMode, searchMatchCount, searchFailed, setViewMode }: SearchStatusProps) {
+export default function SearchStatus({ q, viewMode, searchMatchCount, searchFailed, showSearch }: SearchStatusProps) {
   return (
     <>
       {q.trim() && viewMode !== 'search' && (
@@ -34,7 +34,7 @@ export default function SearchStatus({ q, viewMode, searchMatchCount, searchFail
           <span className="muted small-text">
             Showing section while filtering for <strong>“{q.trim()}”</strong> ({searchMatchCount} matches)
           </span>
-          <button type="button" className="btn sm" onClick={() => setViewMode('search')}>
+          <button type="button" className="btn sm" onClick={showSearch}>
             <span aria-hidden="true">&larr;</span> Back to Search Results
           </button>
         </div>

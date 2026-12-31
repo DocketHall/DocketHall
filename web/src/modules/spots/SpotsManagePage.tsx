@@ -27,7 +27,7 @@ import SpotOrdersPanel from './SpotOrdersPanel.jsx';
 import SpotPeriodsPanel from './SpotPeriodsPanel.jsx';
 import { useKeepFocus } from '../../core/useKeepFocus.js';
 import { usePageTitle } from '../../core/pageTitle.js';
-import { useUrlTab } from '../../core/useUrlTab.js';
+import { useTab } from '../../core/address.js';
 import type { UserPayload } from '../../core/types.js';
 import type { PermitTypeChoiceOut, SpotMapOut, StaffSpotPeriodOut } from '../../core/apiTypes/index.js';
 
@@ -35,8 +35,8 @@ const SAID = { fallback: 'Spot sales could not be loaded.' };
 const VIEWS: [string, string][] = [['orders', 'Reservations'], ['maps', 'Maps & Layout'], ['periods', 'Seasons & Sales']];
 const VIEW_IDS = VIEWS.map(([id]) => id);
 
-export default function SpotsManagePage({ me = null, initialTab = '' }: { me?: UserPayload | null; initialTab?: string }) {
-  const [view, setView] = useUrlTab('spots', VIEW_IDS, 'orders', initialTab);
+export default function SpotsManagePage({ me = null }: { me?: UserPayload | null }) {
+  const [view, setView] = useTab('spots', VIEW_IDS);
   usePageTitle(VIEWS.find(([id]) => id === view)?.[1]);
   const keepRef = useKeepFocus();
   const mapsRead = useApi<SpotMapOut[]>('/api/calendar/spots/maps', SAID);

@@ -23,7 +23,7 @@ import { hasEveryWord } from '../searchWords.js';
 
 export interface ModuleMenuProps {
   mod: ModuleMenuData;
-  hash: string;
+  path: string;
   activeSection: string;
   navigate: Navigate;
   badges: Record<string, number>;

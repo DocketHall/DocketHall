@@ -24,11 +24,11 @@ import { EMPTY_TODO, type TodoForm } from './useTodoForm.js';
 /** What a new item of the backlog starts with. */
 export const EMPTY_ITEM = { ...EMPTY_TODO, section: '', presenter: '', folder: '', recommended_motion: '', fiscal_impact: '' };
 
-/** Adds an item to the backlog. The page holds what was typed, so that it is kept while the person looks at the list. */
+/** Adds an item to the backlog. The page holds what was typed, so that it is kept while the person looks at the list, and tells the guard about it. */
 export default function AddBacklogCard({ todo, bodies }: { todo: TodoForm; bodies: string[] }) {
   const { field, busy, onSubmit } = todo;
   return (
-    <div className="card">
+    <div className="card" data-no-unsaved>
       <h2>Add Todo or Backlog Item</h2>
       <form onSubmit={onSubmit}>
         <TodoFields todo={todo} bodies={bodies}>

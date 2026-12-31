@@ -17,7 +17,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useToast } from '../../../core/toast.jsx';
-import { useUrlItemId, useUrlTab } from '../../../core/useUrlTab.js';
+import { useOpenRecord, useTab } from '../../../core/address.js';
 import { announce } from '../../../core/announce.js';
 import { useViewFocus } from '../../../core/useViewFocus.js';
 import { useKeepFocus } from '../../../core/useKeepFocus.js';
@@ -27,16 +27,14 @@ import type { Drafts, FieldPhoto } from './storage.js';
 
 export type InspectorState = ReturnType<typeof useInspectorState>;
 
-export function useInspectorState({ me, initialTab, initialInspectionId }: {
-  me?: Me | null; initialTab?: string; initialInspectionId?: number | null;
-}) {
+export function useInspectorState({ me }: { me?: Me | null }) {
   const { scope, draftsKey, cacheKey, parcelsKey } = useMemo(() => inspectorStorageKeys(me), [me]);
   const [drafts, setDrafts] = useState(() => readJsonStorage<Drafts>(draftsKey, {}));
   const [online, setOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
-  const [tab, setTab] = useUrlTab('field-inspector', FIELD_TABS, 'today', initialTab);
+  const [tab, setTab] = useTab('field-inspector', FIELD_TABS);
   const [search, setSearch] = useState('');
-  const [selectedId, setSelectedId] = useUrlItemId(`field-inspector/${tab}`, initialInspectionId, {
-    within: 'field-inspector', closed: tab === 'today' ? 'field-inspector' : `field-inspector/${tab}`,
+  const [selectedId, setSelectedId] = useOpenRecord(`field-inspector/${tab}`, {
+    closed: tab === 'today' ? 'field-inspector' : `field-inspector/${tab}`,
   });
   const [syncing, setSyncing] = useState(false);
   const syncingRef = useRef(false);

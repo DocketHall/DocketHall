@@ -18,7 +18,7 @@
 import React, { Suspense } from 'react';
 import LoadError from '../LoadError.jsx';
 import type { Navigate } from '../componentTypes.js';
-import type { UserPayload } from '../types.js';
+import type { ModuleStatusPayload, UserPayload } from '../types.js';
 import type { ResolvedPage } from '../componentTypes.js';
 import LoadingSkeleton from '../LoadingSkeleton.jsx';
 import FeatureOff from '../FeatureOff.jsx';
@@ -36,15 +36,17 @@ interface PageBodyProps {
   isAdmin: boolean;
   navigate: Navigate;
   homeSection: string;
+  modulesMeta: ModuleStatusPayload[];
+  setBadge: (name: string, count: number) => void;
 }
 
-export default function PageBody({ switchedOff, resolved, routeMissing, startup, startWorkspace, me, isAdmin, navigate, homeSection }: PageBodyProps) {
+export default function PageBody({ switchedOff, resolved, routeMissing, startup, startWorkspace, me, isAdmin, navigate, homeSection, modulesMeta, setBadge }: PageBodyProps) {
   const ActiveComponent = resolved?.component;
   if (switchedOff) return <FeatureOff isAdmin={isAdmin} onNavigate={navigate} />;
   if (ActiveComponent) {
     return (
       <Suspense fallback={<LoadingSkeleton variant="detail" label="Loading workspace section…" />}>
-        <ActiveComponent {...resolved?.props} />
+        <ActiveComponent me={me} modulesMeta={modulesMeta} onNavigate={navigate} onBadge={setBadge} {...resolved?.props} />
       </Suspense>
     );
   }

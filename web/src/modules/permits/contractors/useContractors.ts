@@ -35,9 +35,9 @@ function check(form: typeof EMPTY_FORM) {
   return missing.length ? validationError(missing) : amountError({ bond_amount: form.bond_amount });
 }
 
-export function useContractors(initialTab?: string) {
+export function useContractors() {
   const register = useRegister<Contractor, typeof EMPTY_FORM>({
-    url: '/api/permits/contractors', page: 'contractors', entry: 'contractor', emptyForm: EMPTY_FORM, initialTab, check,
+    url: '/api/permits/contractors', page: 'contractors', entry: 'contractor', emptyForm: EMPTY_FORM, check,
     added: 'Contractor license added', updated: 'Contractor license updated',
   });
   const { items, editId } = register;

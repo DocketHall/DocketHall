@@ -20,14 +20,13 @@ import { listOf, useSettled } from '../../../core/loaded.js';
 import { usePublicApi } from '../../../core/usePublicApi.js';
 import { announce } from '../../../core/announce.js';
 import { flattenTreeSections } from '../codeHelpers.jsx';
-import type { Dispatch, SetStateAction } from 'react';
-import type { CodeChapter, ViewMode } from '../types.js';
+import type { CodeChapter } from '../types.js';
 import { counted } from '../../../core/words.js';
 import { hasEveryWord } from '../../../core/searchWords.js';
 import type { CodeOut } from '../../../core/apiTypes/index.js';
 
 /** What the code has for `q`: the last answer until the next one is here, and null when there is no search. */
-export function useCodeSearch(q: string, setViewMode: Dispatch<SetStateAction<ViewMode>>) {
+export function useCodeSearch(q: string, showSearch: () => void) {
   const term = useSettled(q.trim(), 200);
   const found = usePublicApi<CodeOut>(term ? `/api/codification/public?q=${encodeURIComponent(term)}` : null, { keep: true });
   const answered = Boolean(term && found.data && !found.stale);
@@ -36,9 +35,8 @@ export function useCodeSearch(q: string, setViewMode: Dispatch<SetStateAction<Vi
   if (term ? answered && !searching : searching) setSearching(!searching);
 
   useEffect(() => {
-    if (!term) setViewMode((prev) => (prev === 'search' ? 'overview' : prev));
-    else if (answered) setViewMode('search');
-  }, [term, answered, setViewMode]);
+    if (term && answered) showSearch();
+  }, [term, answered, showSearch]);
 
   return { searchResults: searching && found.data ? listOf(found.data.chapters) : null, searchFailed: Boolean(term && found.error) };
 }

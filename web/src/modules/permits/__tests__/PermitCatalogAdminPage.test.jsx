@@ -80,8 +80,8 @@ function serveCatalog({ types = [building, golfCart], uses = [deck, garage], set
   });
   return catalog;
 }
-const show = async (props) => {
-  render(<ToastProvider><PermitCatalogAdminPage {...props} /></ToastProvider>);
+const show = async (at) => {
+  render(<ToastProvider><PermitCatalogAdminPage /></ToastProvider>, { at });
   await settle();
 };
 const openEditor = async () => { await show(); click('Edit Category & Form for Building'); };
@@ -562,7 +562,7 @@ describe('valuation fee brackets', () => {
 describe('portal settings', () => {
   it('saves the public instructions and links', async () => {
     serveCatalog();
-    await show({ initialTab: 'portal' });
+    await show('/app/preferences-permits/portal');
     expect(screen.getByLabelText('General Instructions')).toHaveValue('Apply before you build.');
     type('General Instructions', 'Apply first.');
     type('Required Documents Checklist', 'Survey');
@@ -580,7 +580,7 @@ describe('portal settings', () => {
 
   it('shows why saving was refused and keeps what was typed', async () => {
     serveCatalog({}, { [`PUT ${SETTINGS}`]: new Error('Enter a web address that starts with https:// or http://') });
-    await show({ initialTab: 'portal' });
+    await show('/app/preferences-permits/portal');
     type('External Payment URL (optional)', 'pay.example.com');
     click('Save Portal Settings');
     expect((await screen.findAllByRole('alert'))[0]).toHaveTextContent('Enter a web address that starts with https:// or http://');

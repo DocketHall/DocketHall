@@ -15,41 +15,44 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, type FormEvent, type RefObject } from 'react';
+import type { FormEvent } from 'react';
 import type { ShowToast } from '../../../core/toast.jsx';
-import type { BlogCategory, SetTab } from './types.js';
+import type { useOpenRecord } from '../../../core/address.js';
+import type { BlogCategory } from './types.js';
 import type { useCategoryFormState } from './useBlogFormState.js';
 import { api } from '../../../core/api.js';
 import { changedFields } from '../../../core/formFields.js';
 import { scrollBehavior } from '../../../core/a11y.js';
 import { refresh } from '../../../core/loaded.js';
-import { pushAppUrl } from '../../../core/useUrlTab.js';
 import { EMPTY_CATEGORY, categoryPayload, categoryToForm } from './blogFields.js';
 import type { PublicBlogCategoryOut } from '../../../core/apiTypes/index.js';
 
 interface CategoryActionsOptions {
   category: ReturnType<typeof useCategoryFormState>;
-  setTab: SetTab;
-  openedItemRef: RefObject<string>;
-  leaveItemUrl: (section: string) => void;
+  /** Change the address to another category, or to none. */
+  openCategory: ReturnType<typeof useOpenRecord>[1];
   setSaving: (saving: boolean) => void;
   showToast: ShowToast;
 }
 
 /** Saving, opening and clearing the category form. */
-export function useCategoryActions({ category, setTab, openedItemRef, leaveItemUrl, setSaving, showToast }: CategoryActionsOptions) {
+export function useCategoryActions({ category, openCategory, setSaving, showToast }: CategoryActionsOptions) {
   const {
     setCategoryError, catForm, setCatForm, editCatId, setEditCatId, editingCatObj, setEditingCatObj,
     catImageFile, setCatImageFile, setCatImageInputKey,
   } = category;
 
-  const resetCategoryForm = () => {
-    leaveItemUrl('categories');
+  const clear = () => {
     setEditCatId(null);
     setEditingCatObj(null);
     setCatImageFile(null);
     setCatImageInputKey((k) => k + 1);
     setCatForm({ ...EMPTY_CATEGORY });
+  };
+
+  const resetCategoryForm = () => {
+    clear();
+    openCategory(null, { saved: true });
   };
 
   const handleSaveCategory = async (e: FormEvent) => {
@@ -79,14 +82,16 @@ export function useCategoryActions({ category, setTab, openedItemRef, leaveItemU
         showToast('Blog category created', 'ok');
       }
       if (catImageFile && saved?.id) {
+        // The category itself exists now: keep editing it, so that saving again does not add a second one.
+        setEditCatId(saved.id);
+        openCategory(saved.id, { saved: true });
+        setEditingCatObj(saved);
+        setCatForm(categoryToForm(saved));
         const fd = new FormData();
         fd.append('file', catImageFile);
         try {
           await api(`/api/blog/categories/${saved.id}/image`, { method: 'POST', body: fd });
         } catch (err) {
-          setEditCatId(saved.id);
-          setEditingCatObj(saved);
-          setCatForm(categoryToForm(saved));
           void refresh('/api/blog');
           setCategoryError(`The category was saved, but its image was not uploaded: ${(err as Error /* api() throws nothing else */).message}. Save again to retry.`);
           return;
@@ -101,20 +106,15 @@ export function useCategoryActions({ category, setTab, openedItemRef, leaveItemU
     }
   };
 
-  const startEditCategory = useCallback((c: BlogCategory, pushUrl = true) => {
-    setTab('categories', { skipUrl: true });
-    if (pushUrl && typeof history !== 'undefined' && typeof location !== 'undefined') {
-      const target = `/app/blog-manage/categories/${c.id}`;
-      openedItemRef.current = `categories/${c.id}`;
-      if (location.pathname !== target) pushAppUrl(target);
-    }
+  /** Fill the form in with the category in the address, or empty it. */
+  const showCategory = (c: BlogCategory | null) => {
+    clear();
+    if (!c) return;
     setEditCatId(c.id);
     setEditingCatObj(c);
-    setCatImageFile(null);
-    setCatImageInputKey((k) => k + 1);
     setCatForm(categoryToForm(c));
     window.scrollTo({ top: 0, behavior: scrollBehavior() });
-  }, [setTab, openedItemRef, setEditCatId, setEditingCatObj, setCatImageFile, setCatImageInputKey, setCatForm]);
+  };
 
-  return { resetCategoryForm, handleSaveCategory, startEditCategory };
+  return { resetCategoryForm, handleSaveCategory, showCategory };
 }

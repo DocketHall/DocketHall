@@ -37,7 +37,7 @@ vi.mock('../../../core/BillingManagePage.jsx', () => ({
 }));
 
 const serve = (routes) => serveApi(mockApi, routes, { fallback: [], anyQuery: true });
-const show = (ui) => render(<><ConfirmDialogHost />{ui}</>);
+const show = (ui, options) => render(<><ConfirmDialogHost />{ui}</>, options);
 
 beforeEach(() => {
   mockApi.mockReset();
@@ -48,7 +48,7 @@ describe('utility rates', () => {
   it('cannot be saved until the current rates have loaded', async () => {
     let fail = true;
     serve({ 'GET /api/utilities/settings': () => { if (fail) throw new Error('Server unavailable'); return { water_rate_per_unit: 4.25, late_fee_mode: 'both' }; } });
-    show(<UtilityBillingWorkspace initialTab="rates" />);
+    show(<UtilityBillingWorkspace />, { at: '/app/utilities-manage/rates' });
     expect(await screen.findByRole('alert')).toHaveTextContent('Server unavailable');
     expect(screen.getByRole('button', { name: /Save Rates/ })).toHaveAttribute('aria-disabled', 'true');
     fail = false;
@@ -60,7 +60,7 @@ describe('utility rates', () => {
 
   it('saves only the settings that changed', async () => {
     serve({ 'GET /api/utilities/settings': { water_rate_per_unit: 4.25, late_fee_mode: 'percent' }, 'PUT /api/utilities/settings': (o) => JSON.parse(o.body) });
-    show(<UtilityBillingWorkspace initialTab="rates" />);
+    show(<UtilityBillingWorkspace />, { at: '/app/utilities-manage/rates' });
     await screen.findByDisplayValue('4.25');
     fireEvent.change(screen.getByLabelText('Late Fee Calculation Mode'), { target: { value: 'both' } });
     fireEvent.change(screen.getByLabelText('Flat Late Fee ($)'), { target: { value: '20' } });
@@ -77,7 +77,7 @@ describe('a charge of $0', () => {
       'GET /api/utilities/settings': { water_rate_per_unit: 4, outside_rates: { water_rate_per_unit: 9 } },
       'PUT /api/utilities/settings': (o) => JSON.parse(o.body),
     });
-    show(<UtilityBillingWorkspace initialTab="rates" />);
+    show(<UtilityBillingWorkspace />, { at: '/app/utilities-manage/rates' });
     await screen.findByDisplayValue('9');
     const [inside, outside] = screen.getAllByLabelText('A $0 sewer charge is correct');
     fireEvent.click(inside);
@@ -97,7 +97,7 @@ describe('rates outside the city', () => {
 
   it('are a second set, saved whole', async () => {
     serve({ 'GET /api/utilities/settings': SETTINGS, 'PUT /api/utilities/settings': (o) => ({ ...SETTINGS, ...JSON.parse(o.body) }) });
-    show(<UtilityBillingWorkspace initialTab="rates" />);
+    show(<UtilityBillingWorkspace />, { at: '/app/utilities-manage/rates' });
     await screen.findByDisplayValue('4');
     expect(screen.getByText(/cannot be billed from meter readings/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '+ Enter Outside Rates' }));
@@ -122,7 +122,7 @@ describe('rates outside the city', () => {
         throw new ApiError('refused', 422, [{ loc: ['body', 'outside_rates', 'water_min_charge'], msg: 'Too small' }]);
       },
     });
-    show(<UtilityBillingWorkspace initialTab="rates" />);
+    show(<UtilityBillingWorkspace />, { at: '/app/utilities-manage/rates' });
     await screen.findByDisplayValue('9');
     fireEvent.change(outside().getByLabelText('Water Minimum Charge ($)'), { target: { value: '-1' } });
     fireEvent.submit(screen.getByRole('button', { name: /Save Rates/ }).closest('form'));
@@ -132,7 +132,7 @@ describe('rates outside the city', () => {
 
   it('can be removed', async () => {
     serve({ 'GET /api/utilities/settings': { ...SETTINGS, outside_rates: { water_rate_per_unit: 9 } }, 'PUT /api/utilities/settings': SETTINGS });
-    show(<UtilityBillingWorkspace initialTab="rates" />);
+    show(<UtilityBillingWorkspace />, { at: '/app/utilities-manage/rates' });
     fireEvent.click(await screen.findByRole('button', { name: 'Remove Outside Rates' }));
     fireEvent.click(screen.getByRole('button', { name: /Save Rates/ }));
     await waitFor(() => expect(sentBodies(mockApi, 'PUT', '/api/utilities/settings')).toEqual([{ outside_rates: null }]));
@@ -150,7 +150,7 @@ describe('emails about new statements', () => {
       'POST /api/utilities/import-csv': { batch_id: 'B2', created_count: 3, pdf_url: '/x.pdf', errors: [] },
       'POST /api/utilities/batches/B2/email': () => { waiting = 0; return { emailed: 2 }; },
     });
-    show(<UtilityBillingWorkspace initialTab="batch" />);
+    show(<UtilityBillingWorkspace />, { at: '/app/utilities-manage/batch' });
     expect(await screen.findByText('2 not sent yet')).toBeInTheDocument();
     const input = screen.getByLabelText('Meter readings CSV file');
     fireEvent.change(input, { target: { files: [new File(['x'], 'u.csv', { type: 'text/csv' })] } });
@@ -170,7 +170,7 @@ describe('emails about new statements', () => {
       'GET /api/utilities/batches': [batch, { ...batch, batch_id: 'B1', held_count: 0 }],
       'POST /api/utilities/batches/B2/email': () => { throw new ApiError('Outgoing email is not set up', 409); },
     });
-    show(<UtilityBillingWorkspace initialTab="batch" />);
+    show(<UtilityBillingWorkspace />, { at: '/app/utilities-manage/batch' });
     fireEvent.click(await findRowAction('Email Residents for batch B2'));
     await waitFor(() => expect(mockToast).toHaveBeenCalledWith('Outgoing email is not set up', 'error'));
     expect(() => rowAction('Email Residents for batch B1')).toThrow();
@@ -182,7 +182,7 @@ describe('emails about new statements', () => {
       'GET /api/payments/bills': [bill, { ...bill, id: 4, reference_number: 'UTIL-4', notice_held: false }],
       'POST /api/utilities/bills/3/email': { emailed: 1 },
     });
-    show(<UtilityBillingWorkspace initialTab="batch" />);
+    show(<UtilityBillingWorkspace />, { at: '/app/utilities-manage/batch' });
     fireEvent.click(await findRowAction('Email Resident for bill UTIL-3'));
     await waitFor(() => expect(posts()).toEqual(['/api/utilities/bills/3/email']));
     expect(() => rowAction('Email Resident for bill UTIL-4')).toThrow();
@@ -198,7 +198,7 @@ describe('utility batches', () => {
       'GET /api/utilities/batches': [batch],
       'POST /api/utilities/batches/B1/mail': () => queue.shift(),
     });
-    show(<UtilityBillingWorkspace initialTab="batch" />);
+    show(<UtilityBillingWorkspace />, { at: '/app/utilities-manage/batch' });
     fireEvent.click(await screen.findByRole('button', { name: 'Send via Mail Service for batch B1' }));
     await waitFor(() => expect(mockToast).toHaveBeenCalled());
     return queue;
@@ -220,7 +220,7 @@ describe('utility batches', () => {
       'GET /api/utilities/batches': [batch],
       'POST /api/utilities/batches/B1/mail': () => queue.shift() || new Promise((resolve) => { finish = resolve; }),
     });
-    show(<UtilityBillingWorkspace initialTab="batch" />);
+    show(<UtilityBillingWorkspace />, { at: '/app/utilities-manage/batch' });
     fireEvent.click(await screen.findByRole('button', { name: 'Send via Mail Service for batch B1' }));
     const progress = 'Mailing batch B1: 200 sent, 250 to go…';
     expect(await screen.findByText(progress, { selector: 'p' })).not.toHaveAttribute('role');
@@ -242,7 +242,7 @@ describe('utility batches', () => {
     ['in_transit', 'In Transit', 'info'], ['delivered', 'Delivered', 'ok'], ['returned', 'Returned', 'danger'],
   ])('says in words that a mailed bill is %s', async (mail_status, words, tone) => {
     serve({ 'GET /api/payments/bills': [{ id: 3, reference_number: 'UTIL-3', amount_due: '$5.00', payment_status: 'unpaid', mail_status }] });
-    show(<UtilityBillingWorkspace initialTab="batch" />);
+    show(<UtilityBillingWorkspace />, { at: '/app/utilities-manage/batch' });
     expect(await screen.findByText(words)).toHaveClass(tone);
   });
 
@@ -253,7 +253,7 @@ describe('utility batches', () => {
         { id: 5, reference_number: 'UTIL-5', account_number: 'A', amount_due: '$0.00', amount_paid: '$0.00', balance_due: '$0.00', payment_status: 'paid' }],
       'POST /api/utilities/import-csv': { batch_id: 'B2', created_count: 1, errors: [{ row: 4, account_number: 'A-9', error: 'Invalid due_date' }] },
     });
-    show(<UtilityBillingWorkspace initialTab="batch" />);
+    show(<UtilityBillingWorkspace />, { at: '/app/utilities-manage/batch' });
     const record = await screen.findByRole('button', { name: 'Record Payment for bill UTIL-3' });
     record.focus();
     fireEvent.click(record);
@@ -298,7 +298,7 @@ describe('sub-views and city rules', () => {
       return {};
     });
 
-    const { container } = render(<UtilityBillingWorkspace initialTab="rates" />);
+    const { container } = render(<UtilityBillingWorkspace />, { at: '/app/utilities-manage/rates' });
     expect(container.querySelector('.tabs')).toBeNull();
 
     expect(await screen.findByDisplayValue('Oakridge Water')).toBeInTheDocument();

@@ -21,11 +21,9 @@ import Tag from '../../../../core/Tag.jsx';
 import { api } from '../../../../core/api.js';
 import { refresh } from '../../../../core/loaded.js';
 import { scrollBehavior } from '../../../../core/a11y.js';
-import { pushAppUrl } from '../../../../core/useUrlTab.js';
 import RowActions from '../../../../core/RowActions.jsx';
-import type { RefObject } from 'react';
 import type { CityForm } from '../../types.js';
-import type { FormsVm, ShowResponses } from './useFormsEditor.js';
+import type { FormsVm } from './useFormsEditor.js';
 
 function statusOf(frm: CityForm) {
   if (!frm.is_public) return 'Hidden';
@@ -34,12 +32,10 @@ function statusOf(frm: CityForm) {
 
 interface FormsListProps {
   vm: FormsVm;
-  openedRef: RefObject<string>;
-  showResponses: ShowResponses;
 }
 
-export default function FormsList({ vm, openedRef, showResponses }: FormsListProps) {
-  const { allForms, forms, populateEditDraft, setTab, selectedForm, setSelectedFormId } = vm;
+export default function FormsList({ vm }: FormsListProps) {
+  const { allForms, forms, setTab, selectedForm, openForm, showResponses } = vm;
   return (
     <div className="card">
       <h2>Configured Forms &amp; Polls ({forms.length})</h2>
@@ -69,11 +65,7 @@ export default function FormsList({ vm, openedRef, showResponses }: FormsListPro
                     className="btn sm"
                     aria-label={`Edit form ${frm.title}`}
                     onClick={() => {
-                      populateEditDraft(frm);
-                      setTab('create', { skipUrl: true });
-                      const target = `/app/forms-manage/${frm.id}`;
-                      openedRef.current = String(frm.id);
-                      if (location.pathname !== target) pushAppUrl(target);
+                      openForm(frm.id);
                       window.scrollTo({ top: 0, behavior: scrollBehavior() });
                     }}
                   >
@@ -85,7 +77,7 @@ export default function FormsList({ vm, openedRef, showResponses }: FormsListPro
                     aria-label={`Delete form ${frm.title}`}
                     onClick={async () => {
                       await api(`/api/forms/${frm.id}`, { method: 'DELETE' });
-                      if (selectedForm?.id === frm.id) setSelectedFormId(null);
+                      if (selectedForm?.id === frm.id) setTab('list', { saved: true });
                       await refresh('/api/forms');
                     }}
                   >

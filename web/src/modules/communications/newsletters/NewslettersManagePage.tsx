@@ -25,7 +25,7 @@ import { usePageTitle } from '../../../core/pageTitle.js';
 import { isAdministrator } from '../../../core/roles.js';
 import type { Holder } from '../../../core/roles.js';
 import { useToast } from '../../../core/toast.jsx';
-import { useUrlTab } from '../../../core/useUrlTab.js';
+import { useTab } from '../../../core/address.js';
 import { DigestsTab } from './DigestsTab.jsx';
 import { MailchimpImportCard } from './MailchimpImportCard.jsx';
 import { SendEmailTab } from './SendEmailTab.jsx';
@@ -35,12 +35,12 @@ import type { DigestListOut, NewsletterAudiencesOut } from '../../../core/apiTyp
 const TABS = ['send', 'digests'];
 const NOBODY: AudienceData = { lists: [], groups: [] };
 
-export default function NewslettersManagePage({ me, initialTab = '' }: { me?: Holder; initialTab?: string }) {
+export default function NewslettersManagePage({ me }: { me?: Holder }) {
   usePageTitle('Newsletters & Groups');
   const showToast = useToast();
   // The server lets only an administrator add subscribers.
   const mayImport = isAdministrator(me);
-  const [tab, setTab] = useUrlTab('newsletters-manage', mayImport ? [...TABS, 'import'] : TABS, 'send', initialTab);
+  const [tab, setTab] = useTab('newsletters-manage', mayImport ? [...TABS, 'import'] : TABS);
   const loadedAudiences = useApi<NewsletterAudiencesOut>('/api/communications/newsletters/audiences', { fallback: 'Could not load audiences.' });
   const audiences = loadedAudiences.data ?? NOBODY;
   const loadedDigests = useApi<DigestListOut>('/api/communications/newsletters/digests');

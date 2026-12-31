@@ -121,23 +121,6 @@ class FrontendTests(unittest.TestCase):
                 missing.append((os.path.relpath(path, WEB_SRC), diff))
         self.assertEqual(missing, [], f"Unimported JSX components found: {missing}")
 
-    def test_detail_pages_with_initial_id_sync_url(self):
-        """Pages accepting an initial item ID prop must update the URL when opening/closing items."""
-        files = [str(p) for p in source_files(Path(WEB_SRC) / "modules", MARKUP) if p.stem.endswith("Page")]
-        unsynced = []
-        id_prop_re = re.compile(r"\binitial(?:Id|FormId|NoticeId|SectionId|ItemId)\b")
-        sync_re = re.compile(r"\b(?:useUrlItemId|pushAppUrl|history\.pushState|onNavigate)\b")
-        for path in sorted(files):
-            with open(path, encoding="utf-8") as f:
-                txt = f.read()
-            if id_prop_re.search(txt) and not sync_re.search(txt):
-                unsynced.append(os.path.relpath(path, WEB_SRC))
-        self.assertEqual(
-            unsynced,
-            [],
-            f"Pages accept an initial item ID but never push item URLs: {unsynced}",
-        )
-
     def test_input_values_are_read_before_state_updaters(self):
         """React may restore a controlled input before a queued updater runs, losing the change."""
         lazy = re.compile(r"\bset[A-Z]\w*\(\(?\w+\)? =>[^\n]*\b(?:e|ev|evt|event)\.target\.(?:value|checked)\b")

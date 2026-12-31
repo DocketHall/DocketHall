@@ -26,9 +26,9 @@ import PortalSettingsForm from './catalog/PortalSettingsForm.jsx';
 import PermitCategoriesCard from './catalog/PermitCategoriesCard.jsx';
 import ValuationBracketsCard from './catalog/ValuationBracketsCard.jsx';
 
-export default function PermitCatalogAdminPage({ initialTab = '' }: { initialTab?: string }) {
+export default function PermitCatalogAdminPage() {
   const keepRef = useKeepFocus();
-  const vm = useCatalogAdmin(initialTab);
+  const vm = useCatalogAdmin();
   const { types, loadError, reload, settingsLoaded, tab, setTab } = vm;
 
   return (

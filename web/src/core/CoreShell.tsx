@@ -16,15 +16,17 @@
  */
 
 import React, { useMemo, useRef, useState } from 'react';
-import type { FrontendModule, ModuleMenuData, Navigate, SessionUser, Setter } from './componentTypes.js';
+import type { FrontendModule, ModuleMenuData, SessionUser, Setter } from './componentTypes.js';
 import { DemoBanner } from './PublicChrome.jsx';
 import { useToast } from './toast.jsx';
 import { FeaturesContext, featuresFromModules, isFeatureOn } from './features.js';
 import PageBody from './shell/PageBody.jsx';
 import PageTopline from './shell/PageTopline.jsx';
 import PasswordDialog, { usePasswordDialog } from './shell/PasswordDialog.jsx';
-import { resolveRoute } from './shell/resolveRoute.js';
-import type { RouteContext } from './shell/resolveRoute.js';
+import { CORE_ROUTES } from './shell/coreRoutes.js';
+import { movedAddress, resolveRoute } from './shell/resolveRoute.js';
+import type { WorkspaceRoute } from './shell/resolveRoute.js';
+import { useWorkspacePath } from './shell/routes.js';
 import { AccountBanners, SessionBanners } from './shell/ShellBanners.jsx';
 import ErrorBoundary from './ErrorBoundary.jsx';
 import ShellFooter from './shell/ShellFooter.jsx';
@@ -33,18 +35,17 @@ import SideNav from './shell/SideNav.jsx';
 import { useActivePage } from './shell/useActivePage.js';
 import { useAutoOpenSubmenu } from './shell/useAutoOpenSubmenu.js';
 import { useBannerOffset } from './shell/useBannerOffset.js';
-import { useHomeRedirect } from './shell/useHomeRedirect.js';
+import { useRedirects } from './shell/useRedirects.js';
 import { useMenus } from './shell/useMenus.js';
 import { useMobileNav } from './shell/useMobileNav.js';
-import { useNavigate } from './shell/useNavigate.js';
+import { useGo } from './shell/useGo.js';
 import { useNavPreferences } from './shell/useNavPreferences.js';
-import { useRouteHash } from './shell/useRouteHash.js';
 import { useSectionFocus } from './shell/useSectionFocus.js';
 import { useSession } from './shell/useSession.js';
 import { useWorkspaceData } from './shell/useWorkspaceData.js';
 
-/** The lookup in admin/routes.js, which knows what it is given. */
-type FindAdminPage = NonNullable<RouteContext['findAdminPage']>;
+/** The table in admin/routes.ts. */
+export type AdminRoutes = (ctx: AdminContext) => WorkspaceRoute[];
 
 /** The first page this person works from. */
 function homeSectionFor(me: { has_workspace?: boolean } | null | undefined, staffModuleMenus: ModuleMenuData[]) {
@@ -59,45 +60,51 @@ type WorkspaceData = Omit<ReturnType<typeof useWorkspaceData>, 'me' | 'setMe'> &
   setMe: Setter<SessionUser | null>;
 };
 
+/** What the administration pages need of the shell. */
+export type AdminContext = Pick<WorkspaceData, 'me' | 'permissionsCatalog' | 'applyBranding' | 'refreshBackupBanner' | 'reloadModules'>
+  & Pick<ReturnType<typeof useMenus>, 'isAdmin' | 'canManageSettings' | 'canCheckPdfs' | 'canVerifyAddresses'>
+  & { reminderDays?: number };
+
 interface ResolvedPageInput {
   data: WorkspaceData;
   menus: ReturnType<typeof useMenus>;
-  hash: string;
-  navigate: Navigate;
+  path: string;
   features: ReturnType<typeof featuresFromModules>;
-  findAdminPage?: FindAdminPage;
+  adminRoutes?: AdminRoutes;
 }
 
-function useResolvedPage({ data, menus, hash, navigate, features, findAdminPage }: ResolvedPageInput) {
-  const { me, modulesMeta, permissionsCatalog, applyBranding, backupStatus, refreshBackupBanner, reloadModules, frontendMods, setBadge, startup } = data;
+function useResolvedPage({ data, menus, path, features, adminRoutes }: ResolvedPageInput) {
+  const { me, permissionsCatalog, applyBranding, backupStatus, refreshBackupBanner, reloadModules, frontendMods, startup } = data;
   const { isAdmin, canManageSettings, canCheckPdfs, canVerifyAddresses, staffModuleMenus } = menus;
   const reminderDays = backupStatus.reminder_days;
-  const resolved = useMemo(() => resolveRoute({
-    me, modulesMeta, hash, isAdmin, canManageSettings, canCheckPdfs, canVerifyAddresses, permissionsCatalog, applyBranding,
-    reminderDays, refreshBackupBanner, reloadModules, frontendMods, navigate, setBadge, findAdminPage,
-  }), [me, modulesMeta, hash, isAdmin, canManageSettings, canCheckPdfs, canVerifyAddresses, permissionsCatalog, applyBranding, reminderDays, refreshBackupBanner, reloadModules, frontendMods, navigate, setBadge, findAdminPage]);
+  const modules = Object.values(frontendMods) as FrontendModule[]; // the registry's entries
+  const routes = [
+    ...(adminRoutes?.({ me, permissionsCatalog, applyBranding, reminderDays, refreshBackupBanner, reloadModules, isAdmin, canManageSettings, canCheckPdfs, canVerifyAddresses }) || []),
+    ...CORE_ROUTES,
+    ...modules.flatMap((mod) => mod.routes || []),
+  ];
+  const resolved = resolveRoute(path, routes, me);
+  const movedTo = resolved ? '' : movedAddress(path, routes);
 
   const homeSection = homeSectionFor(me, staffModuleMenus);
-  const routePathNow = hash.split('?')[0];
-  const routeMissing = Boolean(me && !resolved && startup === 'ready' && routePathNow);
-  const switchedOff = Boolean(resolved) && (Object.values(frontendMods) as FrontendModule[]).some(
-    (mod) => mod.featurePages?.some(([path, key]) => path.test(routePathNow) && !isFeatureOn(features, mod.id, key)),
+  const routeMissing = Boolean(me && !resolved && !movedTo && startup === 'ready' && path);
+  const switchedOff = Boolean(resolved) && modules.some(
+    (mod) => mod.featurePages?.some(([pages, key]) => pages.test(path) && !isFeatureOn(features, mod.id, key)),
   );
-  return { resolved, homeSection, routeMissing, switchedOff, activeSection: resolved?.activeSection || '' };
+  return { resolved, movedTo, homeSection, routeMissing, switchedOff, activeSection: resolved?.activeSection || '' };
 }
 
 /**
- * The shell's state and effects. The order of these hooks is the order their effects run in:
- * the unsaved-changes guard is registered before anything listens for the address.
+ * The shell's state and effects.
  */
-function useShell(findAdminPage?: FindAdminPage) {
+function useShell(adminRoutes?: AdminRoutes) {
   const [menuFilter, setMenuFilter] = useState('');
   const headerRef = useRef(null);
   const mainRef = useRef(null);
   const prefs = useNavPreferences();
   const password = usePasswordDialog();
   const showToast = useToast();
-  const { hash, setHash } = useRouteHash();
+  const path = useWorkspacePath();
   // The hook's state starts as null, which strict checking reads as a user that is never there.
   const data = useWorkspaceData() as WorkspaceData;
   const { me, modulesMeta } = data;
@@ -105,15 +112,15 @@ function useShell(findAdminPage?: FindAdminPage) {
   const features = useMemo(() => featuresFromModules(modulesMeta), [modulesMeta]);
   const session = useSession({ sessionExpiresAt: data.sessionExpiresAt, setSessionExpiresAt: data.setSessionExpiresAt, mainRef, showToast });
   const mobile = useMobileNav(headerRef);
-  const navigate = useNavigate(setHash, mobile.setMobileNavOpen);
-  useAutoOpenSubmenu(hash, menus.moduleMenus, prefs.setOpenSubmenus);
-  const page = useResolvedPage({ data, menus, hash, navigate, features, findAdminPage });
-  const { resolved, homeSection, routeMissing, activeSection } = page;
-  useHomeRedirect({ me, resolved, startup: data.startup, hash, homeSection, setHash });
+  const navigate = useGo(mobile.setMobileNavOpen);
+  useAutoOpenSubmenu(path, menus.moduleMenus, prefs.setOpenSubmenus);
+  const page = useResolvedPage({ data, menus, path, features, adminRoutes });
+  const { homeSection, routeMissing, activeSection } = page;
+  useRedirects({ me, ready: data.startup === 'ready', path, movedTo: page.movedTo, homeSection });
   const { activeNavMeta, sectionTitle } = useActivePage({
-    hash, menus, activeSection, routeMissing, setNavView: prefs.setNavView, cityTitle: data.branding.cityTitle,
+    path, menus, activeSection, routeMissing, setNavView: prefs.setNavView, cityTitle: data.branding.cityTitle,
   });
-  useSectionFocus({ hash, activeSection, sectionTitle, mainRef });
+  useSectionFocus({ path, activeSection, sectionTitle, mainRef });
   const headerHeight = useBannerOffset({ headerRef, sessionWarnMinutes: session.sessionWarnMinutes, sessionExpired: session.sessionExpired });
 
   const modules = Object.values(data.frontendMods) as FrontendModule[]; // the registry's entries
@@ -123,17 +130,17 @@ function useShell(findAdminPage?: FindAdminPage) {
     : [];
 
   return {
-    ...data, ...prefs, ...menus, ...session, ...mobile, ...page, password, features, showToast, hash, navigate,
+    ...data, ...prefs, ...menus, ...session, ...mobile, ...page, password, features, showToast, path, navigate,
     menuFilter, setMenuFilter, headerRef, mainRef, activeNavMeta, headerHeight, headerTools, residentTools,
   };
 }
 
 /**
  * The signed-in workspace.
- * `findAdminPage` is from admin/routes.js; core/ does not import the administration pages.
+ * `adminRoutes` is from admin/routes.ts; core/ does not import the administration pages.
  */
-export default function CoreShell({ findAdminPage }: { findAdminPage?: FindAdminPage }) {
-  const shell = useShell(findAdminPage);
+export default function CoreShell({ adminRoutes }: { adminRoutes?: AdminRoutes }) {
+  const shell = useShell(adminRoutes);
   const { me, branding, mainRef, sessionWarnMinutes, sessionExpired, activeSection, resolved, switchedOff, password } = shell;
   const { openPasswordDialog, pwOpen } = password;
 
@@ -166,7 +173,7 @@ export default function CoreShell({ findAdminPage }: { findAdminPage?: FindAdmin
               navigate={shell.navigate}
               me={me}
               cityTitle={branding.cityTitle}
-              hash={shell.hash}
+              path={shell.path}
             />
           )}
 

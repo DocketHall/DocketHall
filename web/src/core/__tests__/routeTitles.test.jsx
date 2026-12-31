@@ -3,6 +3,7 @@ import { act, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import CoreShell from '../CoreShell.jsx';
 import { resolveNavMeta } from '../routeMeta.js';
+import { resolveRoute } from '../shell/resolveRoute.js';
 import { ToastProvider } from '../toast.jsx';
 import utilitiesModule from '../../modules/utilities/index.jsx';
 
@@ -70,7 +71,7 @@ describe('route titles', () => {
   });
 
   it('names the tab a page opens on when its address names none', () => {
-    const activeSection = utilitiesModule.menuEntries['utilities-manage'];
+    const { activeSection } = resolveRoute('utilities-manage', utilitiesModule.routes, { id: 1, role: 'admin', permissions: ['*'] });
     const utilities = toMenu([['utilities-manage/accounts', 'Accounts & Transfers'], ['utilities-manage/batch', 'Meter Reader & Billing']]);
     expect(resolveNavMeta({ routePath: 'utilities-manage', activeSection, menus: utilities }).itemLabel).toBe('Meter Reader & Billing');
     expect(resolveNavMeta({ routePath: 'utilities-manage/accounts', activeSection, menus: utilities }).itemLabel).toBe('Accounts & Transfers');

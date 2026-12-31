@@ -44,8 +44,8 @@ function useOwnDetails(wanted: boolean, contractorsOn: boolean, set: Application
 }
 
 /** Loads the catalog and fills in whatever is already known about this application. */
-export function useLoadApplication({ initialTypeId, initialUseId, me, forSomeoneElse, contractorsOn, set }: {
-  initialTypeId?: number | null; initialUseId?: number | null; me?: Me | null; forSomeoneElse: boolean;
+export function useLoadApplication({ typeId, useId, me, forSomeoneElse, contractorsOn, set }: {
+  typeId?: number | null; useId?: number | null; me?: Me | null; forSomeoneElse: boolean;
   contractorsOn: boolean; set: ApplicationSetters;
 }) {
   const [draftId, setDraftId] = useState<number | null>(null);
@@ -64,10 +64,10 @@ export function useLoadApplication({ initialTypeId, initialUseId, me, forSomeone
   useEffect(() => {
     const handed = takeHandoff(set);
     if (handed) setDraftId(handed);
-  }, [initialTypeId, initialUseId, forSomeoneElse, contractorsOn, set]);
+  }, [typeId, useId, forSomeoneElse, contractorsOn, set]);
   useEffect(() => {
-    if (catalog.data) preselect(catalog.data, initialTypeId, initialUseId, set);
-  }, [catalog.data, initialTypeId, initialUseId, set]);
+    if (catalog.data) preselect(catalog.data, typeId, useId, set);
+  }, [catalog.data, typeId, useId, set]);
   useEffect(() => {
     if (draft.data && ['draft', 'needs_info'].includes(draft.data.status)) restoreDraft(draft.data, set);
   }, [draft.data, set]);

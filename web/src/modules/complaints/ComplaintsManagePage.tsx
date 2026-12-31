@@ -17,12 +17,12 @@
 
 import { useRef, useState } from 'react';
 import { useToast } from '../../core/toast.jsx';
-import { pushAppUrl, useUrlTab } from '../../core/useUrlTab.js';
+import { useTab } from '../../core/address.js';
 import { useFeature } from '../../core/features.js';
 import { useEditAddress } from '../../core/useEditAddress.js';
 import { usePageTitle } from '../../core/pageTitle.js';
 import { editedFields } from '../../core/recordForm.js';
-import { guardNavigation, useUnsavedChanges } from '../../core/unsavedChanges.js';
+import { useUnsavedChanges } from '../../core/unsavedChanges.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import AssetsManageTab from './AssetsManageTab.jsx';
 import { OralIntakeTab, ReinspectionQueueTab, WorkOrdersTab } from './ComplaintsSecondaryTabs.jsx';
@@ -56,14 +56,14 @@ function useEditedOrder(rows: WorkOrder[]) {
   return [editing, setEditing] as const;
 }
 
-export default function ComplaintsManagePage({ me, initialId = null, initialTab = '' }: { me?: UserPayload | null; initialId?: number | null; initialTab?: string }) {
+export default function ComplaintsManagePage({ me }: { me?: UserPayload | null }) {
   const showToast = useToast();
-  const { canViewPrivate, canDelete, managesCases, makesOrders, tabs, firstTab } = useManageAccess(me);
+  const { canViewPrivate, canDelete, managesCases, makesOrders, tabs } = useManageAccess(me);
   const [q, setQ] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
 
   const novOn = useFeature('complaints', 'nov_enforcement');
-  const [tab, setTab] = useUrlTab('complaints-manage', tabs, firstTab, initialTab);
+  const [tab, setTab] = useTab('complaints-manage', tabs);
 
   const selection = useCaseSelection();
   const { selected, editForm, selectedIdRef, applyCase } = selection;
@@ -91,12 +91,10 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
   useCaseRefresh({ queue, applyCase, selectedIdRef });
   const { codeSections, codeLoad } = useCodeSections();
 
-  const { openCase, closeCase, openById, opened } = useCaseNavigation({
-    selection, resetCaseDrafts, tab, setTab, queue, initialId, showToast, pushAppUrl,
-  });
-  const oral = useOralIntake({ openCase, setError, showToast });
+  const { openCase, closeCase, showCreated, leaveDeleted, opened } = useCaseNavigation({ selection, resetCaseDrafts, queue });
+  const oral = useOralIntake({ showCreated, setError, showToast });
   const caseActions = useCaseActions({
-    me, selection, drafts, closeCase, setTab, showToast, detailHeadingRef, pageHeadingRef,
+    me, selection, drafts, leaveDeleted, setTab, showToast, detailHeadingRef, pageHeadingRef,
   });
   const documentActions = useDocumentActions({ selection, drafts, showToast });
   const entryActions = useCaseEntryActions({ me, selection, drafts, showToast });
@@ -116,7 +114,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
         <AssetsManageTab canDelete={canDelete} />
       )}
       {tab === 'reinspection' && (
-        <ReinspectionQueueTab list={reinspections} onOpen={(id) => guardNavigation(() => openById(id))} />
+        <ReinspectionQueueTab list={reinspections} onOpen={openCase} />
       )}
       {tab === 'intake' && (
         <OralIntakeTab oralForm={oral.oralForm} setOralForm={oral.setOralForm} handleLogOral={oral.handleLogOral} saving={oral.savingOral} error={errors.oral} />
@@ -129,7 +127,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
           <QueueFilters q={q} setQ={setQ} statusFilter={statusFilter} setStatusFilter={setStatusFilter} />
 
           <div className={`split-detail-layout${selected ? '' : ' single'}`}>
-            <QueueList queue={queue} pg={pg} selected={selected} openCase={(c) => { if (c.id !== selected?.id) void guardNavigation(() => openCase(c)); }} />
+            <QueueList queue={queue} pg={pg} selected={selected} openCase={(c) => openCase(c.id)} />
 
             {selected && editForm && (
               <CaseDetail
@@ -145,7 +143,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                 canDelete={canDelete}
                 canViewPrivate={canViewPrivate}
                 headingRef={detailHeadingRef}
-                onClose={() => guardNavigation(() => closeCase())}
+                onClose={closeCase}
               />
             )}
           </div>

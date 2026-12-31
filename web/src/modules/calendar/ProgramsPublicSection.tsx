@@ -24,7 +24,7 @@ import BusyButton from '../../core/BusyButton.jsx';
 import { loadKnownContact, useLateContact, fillBlanks, saveKnownContact } from '../../core/contactPrefill.js';
 import { hasPayableFee } from '../../core/money.js';
 import { startCheckout } from '../../public/startCheckout.js';
-import { replaceUrl } from '../../core/router.js';
+import { useSetQuery } from '../../core/address.js';
 import ProgramSectionHeading from './public/ProgramSectionHeading.jsx';
 import ProgramCard from './public/ProgramCard.jsx';
 import ProgramRegistrationForm from './public/ProgramRegistrationForm.jsx';
@@ -54,6 +54,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
   programId?: number | null;
 }) {
   const single = programId !== null;
+  const setQuery = useSetQuery();
   const initialContact = loadKnownContact(me);
   const { data, error: loadError, reload } = usePublicApi<PublicProgramOut[]>('/api/calendar/programs/public');
   const programs = listOf(data);
@@ -113,11 +114,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
       setPlace(confirmedNotice(d));
       lookup.setNumber(d.registration_number);
       setToConfirm(null);
-      const rest = new URLSearchParams(window.location.search);
-      rest.delete('confirm_registration');
-      rest.delete('program');
-      const qs = rest.toString();
-      replaceUrl(`${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash}`, window.history.state);
+      setQuery({ confirm_registration: '', program: '' });
     } catch (err) {
       setProblem((err as Error).message || 'Your spot could not be confirmed');
     } finally {

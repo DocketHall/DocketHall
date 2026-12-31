@@ -22,7 +22,7 @@ import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import { api } from '../../core/api.js';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
 import { useToast } from '../../core/toast.jsx';
-import { useUrlTab } from '../../core/useUrlTab.js';
+import { useTab } from '../../core/address.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import { usePageTitle } from '../../core/pageTitle.js';
 import { mailIsSetUp } from '../../core/mailStatus.js';
@@ -80,11 +80,10 @@ const TAB_TITLES: Record<string, string> = { alerts: 'Overdue Alerts', rules: 'S
 
 interface SlaEscalationPageProps {
   onNavigate?: (hash: string) => void;
-  initialTab?: string;
 }
 
-export default function SlaEscalationPage({ onNavigate, initialTab = '' }: SlaEscalationPageProps) {
-  const [tab, setTab] = useUrlTab('sla-rules', SLA_TABS, 'alerts', initialTab);
+export default function SlaEscalationPage({ onNavigate }: SlaEscalationPageProps) {
+  const [tab, setTab] = useTab('sla-rules', SLA_TABS);
   usePageTitle(TAB_TITLES[tab]);
   const loadedRules = useApi<DeadlineRulesOut>('/api/sla/rules', WHEN_FAILED);
   const loadedAlerts = useApi<DeadlineAlertsOut>('/api/sla/alerts', WHEN_FAILED);

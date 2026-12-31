@@ -23,7 +23,7 @@ import { ROLE_LABELS as ROLE_NAMES, api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import { listOf, refresh } from '../../core/loaded.js';
 import { useRows } from '../../core/useApi.js';
-import { useUrlTab } from '../../core/useUrlTab.js';
+import { useTab } from '../../core/address.js';
 import { useEditAddress } from '../../core/useEditAddress.js';
 import { usePageTitle } from '../../core/pageTitle.js';
 import AccessTokensTab from './AccessTokensTab.jsx';
@@ -45,15 +45,14 @@ const TAB_TITLES: Record<string, string> = { directory: 'Users Directory', add: 
 interface UsersPageProps {
   me?: UserPayload & { personal_access_tokens_enabled?: boolean };
   permissionsCatalog?: CatalogPermission[];
-  initialTab?: string;
 }
 
 const USERS_TABS = ['directory', 'add', 'security', 'tokens'];
 const ROLE_LABELS: Partial<Record<string, string>> = ROLE_NAMES;
 const NO_PERMISSIONS: CatalogPermission[] = [];
 
-export default function UsersPage({ me, permissionsCatalog = NO_PERMISSIONS, initialTab = '' }: UsersPageProps) {
-  const [tab, setTab] = useUrlTab('users', USERS_TABS, 'directory', initialTab);
+export default function UsersPage({ me, permissionsCatalog = NO_PERMISSIONS }: UsersPageProps) {
+  const [tab, setTab] = useTab('users', USERS_TABS);
   usePageTitle(TAB_TITLES[tab]);
   const directory = useRows<StaffAccountOut>('/api/users');
   const users: DirectoryUser[] = listOf(directory.data);

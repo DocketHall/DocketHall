@@ -159,7 +159,12 @@ const LATE_CONTACT = {
 
 /** The files that own what the others may not write for themselves. */
 const OWNERS = ['src/core/contactPrefill.ts', 'src/core/{http,publicFetch}.ts', 'src/core/safeUrl.{js,ts}', 'src/core/{FilterChips,SearchForm,Tag,RequiredMark,TabList,LoadError}.tsx', 'src/core/shell/ViewTabs.tsx', 'src/core/{ModalHeader,ModalDialog,ConfirmDialog,ReauthDialog}.tsx'];
-const ONE_OWNER = [...NEVER, HTTP_REGEX, ...COUNTED_FILTERS, ...CODE_WORDS, ...OWN_CLOCK, ...QUESTIONS, ...BY_ROLE, ROW_COPIES, ...DIALOG_CLOSE, ...DIALOG_STATE, SPOKEN_CODE, ...SUBMIT_BUTTON, BADGE, ...REQUIRED_MARK, TABS, TRY_AGAIN, ...LOST_LOADS, HAND_LOADED, FETCH, LATE_CONTACT];
+// Outside React Router's own history, no screen hears of the change.
+const ADDRESS_BY_HAND = [
+  { selector: 'CallExpression[callee.property.name=/^(pushState|replaceState)$/]', message: 'Change the address with `useNavigate` or a hook of core/address.ts, so that every screen follows it.' },
+  { selector: "CallExpression[callee.property.name='addEventListener'][arguments.0.value='popstate']", message: 'Read the address with `useLocation`, or a hook of core/address.ts.' },
+];
+const ONE_OWNER = [...NEVER, ...ADDRESS_BY_HAND, HTTP_REGEX, ...COUNTED_FILTERS, ...CODE_WORDS, ...OWN_CLOCK, ...QUESTIONS, ...BY_ROLE, ROW_COPIES, ...DIALOG_CLOSE, ...DIALOG_STATE, SPOKEN_CODE, ...SUBMIT_BUTTON, BADGE, ...REQUIRED_MARK, TABS, TRY_AGAIN, ...LOST_LOADS, HAND_LOADED, FETCH, LATE_CONTACT];
 
 export default [
   { ignores: ['dist/**', 'node_modules/**', 'scripts/**', 'src/core/apiTypes/**'] },
@@ -229,7 +234,7 @@ export default [
   },
   {
     files: ['src/**/*.{js,jsx,ts,tsx}'],
-    ignores: [...OWNERS, 'src/**/*.test.{js,jsx,ts,tsx}', 'src/**/__tests__/**'],
+    ignores: [...OWNERS, 'src/**/*.test.{js,jsx,ts,tsx}', 'src/**/__tests__/**', 'src/test/**'],
     rules: { 'no-restricted-syntax': ['error', ...ONE_OWNER] },
   },
   {

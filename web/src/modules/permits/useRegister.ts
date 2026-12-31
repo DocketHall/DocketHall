@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useEffectEvent, useState, type FormEvent } from 'react';
 import { api } from '../../core/api.js';
 import { fetchAllPages } from '../../core/fetchAllPages.js';
 import { listOf, refresh, useLoaded, useSettled } from '../../core/loaded.js';
@@ -23,7 +23,7 @@ import { changedRecordFields } from '../../core/recordForm.js';
 import { reminderSummary, type ReminderResult } from '../../core/sentCount.js';
 import { useToast } from '../../core/toast.jsx';
 import { useEditAddress } from '../../core/useEditAddress.js';
-import { useUrlTab } from '../../core/useUrlTab.js';
+import { useTab } from '../../core/address.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
 
 const TABS = ['directory', 'add'];
@@ -36,7 +36,6 @@ interface RegisterOptions<Form> {
   entry: string;
   /** The names here are the fields that are sent. */
   emptyForm: Form;
-  initialTab?: string;
   /** What is wrong with the form, if anything, before it is sent. */
   check: (form: Form) => unknown;
   /** Values that are not sent as they were typed. */
@@ -51,10 +50,10 @@ const trimmed = (form: object) => Object.fromEntries(
 
 /** A register that staff keep: a list with a search and filters, and one form that adds an entry or changes it. */
 export function useRegister<Row extends { id: number }, Form extends object>({
-  url, page, entry, emptyForm, initialTab, check, toSend, added, updated,
+  url, page, entry, emptyForm, check, toSend, added, updated,
 }: RegisterOptions<Form>) {
   const showToast = useToast();
-  const [tab, setTab] = useUrlTab(page, TABS, 'directory', initialTab);
+  const [tab, setTab] = useTab(page, TABS);
   const [filters, setFilters] = useState<Record<string, string>>({});
   const [form, setForm] = useState<Form>(emptyForm);
   const [original, setOriginal] = useState<Row | null>(null);
@@ -80,7 +79,10 @@ export function useRegister<Row extends { id: number }, Form extends object>({
     setForm(Object.fromEntries(Object.entries(emptyForm).map(([key, blank]) => [key, (row as Record<string, unknown>)[key] ?? blank])) as Form);
   };
   useEditAddress(entry, { rows: items, editingId: editId, open, replace: true, close });
-  const backToList = () => { close(); setTab('directory'); };
+  const backToList = (options?: { saved?: boolean }) => setTab('directory', options);
+  // An entry that was left is not there the next time.
+  const forget = useEffectEvent(close);
+  useEffect(() => { if (tab !== 'add') forget(); }, [tab]);
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
@@ -93,7 +95,7 @@ export function useRegister<Row extends { id: number }, Form extends object>({
       if (original) await api(`${url}/${original.id}`, { method: 'PATCH', body: JSON.stringify(changedRecordFields(values, original)), opened: original });
       else await api(url, { method: 'POST', body: JSON.stringify(values) });
       showToast(original ? updated : added);
-      backToList();
+      backToList({ saved: true });
       await refresh('/api/permits');
     } catch (err) {
       setSaveError(err);

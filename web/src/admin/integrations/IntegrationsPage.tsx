@@ -19,7 +19,7 @@ import React from 'react';
 import LoadError from '../../core/LoadError.jsx';
 import { tabPanelAttrs } from '../../core/a11y.js';
 import { useToast } from '../../core/toast.jsx';
-import { useUrlTab } from '../../core/useUrlTab.js';
+import { useTab } from '../../core/address.js';
 import { PrintMailCard, StripePaymentsCard } from './IntegrationsCards.jsx';
 import WebhooksTab from './WebhooksTab.jsx';
 import UnsentMessagesCard from './UnsentMessagesCard.jsx';
@@ -42,14 +42,13 @@ const TAB_TITLES: Record<string, string> = { email: 'Outgoing Email', subscriber
 
 interface IntegrationsPageProps {
   user?: { can_manage_infra?: boolean; is_platform_support?: boolean } | null;
-  initialTab?: string;
 }
 
-export default function IntegrationsPage({ user = null, initialTab = '' }: IntegrationsPageProps) {
+export default function IntegrationsPage({ user = null }: IntegrationsPageProps) {
   // Email, Google, AI, Print & Mail and webhook settings need infrastructure access.
   const isManagedLocked = user?.can_manage_infra === false;
   const showToast = useToast();
-  const [tab, setTab] = useUrlTab('integrations', INTEGRATIONS_TABS, 'email', initialTab);
+  const [tab, setTab] = useTab('integrations', INTEGRATIONS_TABS);
   usePageTitle(TAB_TITLES[tab]);
   // Every section's state lives here, so what is typed survives switching tabs.
   const google = useGoogleSettings(showToast);

@@ -51,7 +51,7 @@ describe('choosing and submitting', () => {
       'POST /api/permits/88/documents': () => { uploads += 1; if (uploads === 1) throw fail(400, 'Too large'); return {}; },
       'POST /api/permits/88/submit': { id: 88, permit_number: 'PRM-1', status: 'submitted' },
     });
-    const { container } = render(<PermitApplyPage initialTypeId={1} initialUseId={11} onNavigate={onNavigate} />);
+    const { container } = render(<PermitApplyPage onNavigate={onNavigate} />, { at: '/app/permits-apply?type=1&use=11' });
     await screen.findByRole('option', { name: 'Building' });
     fireEvent.change(container.querySelector('input[type=file]'), { target: { files: [new File(['x'], 'plan.pdf')] } });
     checkAndSend();
@@ -68,7 +68,7 @@ describe('choosing and submitting', () => {
   it('asks openly for a building only where the city needs one', async () => {
     const shown = async (required_fields) => {
       serve({ 'GET /api/permits/catalog': { ...catalog, types: [{ ...catalog.types[0], required_fields }] } });
-      const { unmount } = render(<PermitApplyPage initialTypeId={1} initialUseId={11} onNavigate={vi.fn()} />);
+      const { unmount } = render(<PermitApplyPage onNavigate={vi.fn()} />, { at: '/app/permits-apply?type=1&use=11' });
       await screen.findByRole('option', { name: 'Building' });
       const inside = screen.getByLabelText(/^Building Name/).closest('details');
       const project = screen.getByLabelText(/^Project Name/).closest('details');
@@ -100,7 +100,7 @@ describe('choosing and submitting', () => {
 
   it('refuses a project value in words at its field, before the answers are read back', async () => {
     serve({ 'GET /api/permits/catalog': { ...catalog, types: [{ id: 1, name: 'Building', pricing_mode: 'valuation' }] } });
-    render(<PermitApplyPage initialTypeId={1} initialUseId={11} onNavigate={vi.fn()} />);
+    render(<PermitApplyPage onNavigate={vi.fn()} />, { at: '/app/permits-apply?type=1&use=11' });
     await screen.findByRole('option', { name: 'Building' });
     const value = screen.getByRole('textbox', { name: /Estimated/ });
     expect(value).toBeRequired();
@@ -120,7 +120,7 @@ describe('choosing and submitting', () => {
 
   it('does not call the documents step done while a required document is missing', async () => {
     serve({ 'GET /api/permits/catalog': { ...catalog, uses: [{ ...catalog.uses[0], requires_plans: true }] } });
-    const { container } = render(<PermitApplyPage initialTypeId={1} initialUseId={11} onNavigate={vi.fn()} />);
+    const { container } = render(<PermitApplyPage onNavigate={vi.fn()} />, { at: '/app/permits-apply?type=1&use=11' });
     await screen.findByRole('option', { name: 'Building' });
     fireEvent.click(container.querySelector('input[name=accepted_terms]'));
     const step = () => within(screen.getByRole('list', { name: 'Application progress' })).getByText(/Documents & Certification/);
@@ -135,7 +135,7 @@ describe('choosing and submitting', () => {
       'GET /api/permits/catalog': { ...catalog, types: [{ id: 1, name: 'Building', pricing_mode: 'valuation' }] },
       'GET /api/permits/uses/11/price?estimated_value=%241%2C500': { fee_text: '$54.00' },
     });
-    render(<PermitApplyPage initialTypeId={1} initialUseId={11} onNavigate={vi.fn()} />);
+    render(<PermitApplyPage onNavigate={vi.fn()} />, { at: '/app/permits-apply?type=1&use=11' });
     await screen.findByRole('option', { name: 'Building' });
     const summary = within(screen.getByRole('complementary', { name: 'Application Summary' }));
     expect(summary.getByText('Worked out from your project value')).toBeInTheDocument();
@@ -150,7 +150,7 @@ describe('choosing and submitting', () => {
 
   it('shows the fee that will be charged', async () => {
     serve({ 'GET /api/permits/catalog': catalog });
-    render(<PermitApplyPage initialTypeId={1} onNavigate={vi.fn()} />);
+    render(<PermitApplyPage onNavigate={vi.fn()} />, { at: '/app/permits-apply?type=1' });
     expect(await screen.findByText('$150.00 + $1.00 surcharge')).toBeInTheDocument();
     expect(screen.queryByText(/\$75\.00/)).toBeNull();
   });
@@ -178,7 +178,7 @@ describe('applying as a resident', () => {
       return {};
     });
 
-    render(<PermitApplyPage initialTypeId={1} initialUseId={11} onNavigate={onNavigate} />);
+    render(<PermitApplyPage onNavigate={onNavigate} />, { at: '/app/permits-apply?type=1&use=11' });
 
     await waitFor(() => {
       expect(screen.getByText(/I certify that the information and documents provided/i)).toBeInTheDocument();
@@ -224,7 +224,7 @@ describe('applying as a resident', () => {
       return [];
     });
 
-    render(<PermitApplyPage initialTypeId={1} initialUseId={11} onNavigate={onNavigate} />);
+    render(<PermitApplyPage onNavigate={onNavigate} />, { at: '/app/permits-apply?type=1&use=11' });
 
     const select = await screen.findByLabelText(/Select Registered Contractor/i);
     fireEvent.change(select, { target: { value: '7' } });
@@ -266,11 +266,10 @@ describe('applying as a resident', () => {
 
     render(
       <PermitApplyPage
-        initialTypeId={1}
-        initialUseId={11}
+       
+       
         me={{ id: 15, username: 'president_test', email: 'pat.resident@example.com', role: 'applicant' }}
-      />,
-    );
+      />, { at: '/app/permits-apply?type=1&use=11' });
 
     await waitFor(() => {
       expect(screen.getByLabelText(/Email/i)).toHaveValue('pat.resident@example.com');
@@ -292,9 +291,8 @@ describe('applying as a resident', () => {
     render(
       <>
         <ConfirmDialogHost />
-        <PermitApplyPage initialTypeId={1} initialUseId={11} onNavigate={onNavigate} me={{ id: 2, email: 'clerk@example.com', permissions: ['permits.manage'] }} />
-      </>,
-    );
+        <PermitApplyPage onNavigate={onNavigate} me={{ id: 2, email: 'clerk@example.com', permissions: ['permits.manage'] }} />
+      </>, { at: '/app/permits-apply?type=1&use=11' });
     await screen.findByText('Entering an application for someone else.');
     expect(screen.getByLabelText(/Email/i)).toHaveValue('');
     expect(mockApi).not.toHaveBeenCalledWith('/api/permits/mine');
@@ -323,11 +321,11 @@ describe('filling in an application', () => {
     ],
   };
   const onNavigate = vi.fn();
-  const show = async (routes = {}, props = {}) => {
+  const show = async (routes = {}, { at = '/app/permits-apply?type=1&use=11', ...props } = {}) => {
     serveApi(mockApi, {
       'GET /api/permits/catalog': catalog, 'GET /api/permits/mine': [], [`POST ${PERMITS}`]: { id: 88, permit_number: 'PRM-88', status: 'submitted' }, ...routes,
     });
-    render(<ToastProvider><PermitApplyPage initialTypeId={1} initialUseId={11} onNavigate={onNavigate} {...props} /></ToastProvider>);
+    render(<ToastProvider><PermitApplyPage onNavigate={onNavigate} {...props} /></ToastProvider>, { at });
     await settle();
   };
   const message = (text) => waitFor(() => expect(document.getElementById('toast-container')).toHaveTextContent(text));
@@ -495,7 +493,7 @@ describe('filling in an application', () => {
       },
       [`PATCH ${PERMITS}/88/draft`]: { id: 88, permit_number: 'DRAFT-88', status: 'draft' },
       [`POST ${PERMITS}/88/submit`]: { id: 88, permit_number: 'PRM-88', status: 'submitted' },
-    }, { initialTypeId: null, initialUseId: null });
+    }, { at: '/app/permits-apply' });
     expect(await screen.findByRole('heading', { name: 'Resume Draft DRAFT-88' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Owner / Self-Performed' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByLabelText(/^Project Description/)).toHaveValue('New shed');
@@ -519,7 +517,7 @@ describe('filling in an application', () => {
       sessionStorage.setItem('dockethall_permit_draft_id', '88');
       await show({
         [`GET ${PERMITS}/88`]: { ...draft, ...over }, 'GET /api/permits/link-candidates': candidates, [`PATCH ${PERMITS}/88/draft`]: draft,
-      }, { initialTypeId: null, initialUseId: null });
+      }, { at: '/app/permits-apply' });
       await screen.findByRole('heading', { name: /Draft DRAFT-88|Correct Application/ });
     };
     const patched = () => sentBodies(mockApi, 'PATCH', `${PERMITS}/88/draft`);
@@ -593,7 +591,7 @@ describe('filling in an application', () => {
 
   describe('finding the right permit', () => {
     it('chooses the best match for a description', async () => {
-      await show({}, { initialTypeId: null, initialUseId: null });
+      await show({}, { at: '/app/permits-apply' });
       type(/^Not sure\? Describe your project/, 'Put up a shed');
       click('Find Right Permit');
       expect(screen.getByRole('status')).toHaveTextContent('Matched permit: Shed');
@@ -603,7 +601,7 @@ describe('filling in an application', () => {
     });
 
     it('says when nothing matches', async () => {
-      await show({}, { initialTypeId: null, initialUseId: null });
+      await show({}, { at: '/app/permits-apply' });
       type(/^Not sure\? Describe your project/, 'zzz');
       click('Find Right Permit');
       expect(screen.getByRole('status')).toHaveTextContent('No exact match found');
@@ -611,7 +609,7 @@ describe('filling in an application', () => {
     });
 
     it('replaces the last search\'s words in the description, but not the applicant\'s own', async () => {
-      await show({}, { initialTypeId: null, initialUseId: null });
+      await show({}, { at: '/app/permits-apply' });
       const search = (words) => { type(/^Not sure\? Describe your project/, words); click('Find Right Permit'); };
       const description = () => screen.getByLabelText(/^Project Description/);
       search('Put up a shed');
@@ -639,7 +637,7 @@ describe('filling in an application', () => {
   });
 
   it('sends applicants to the reservation pages for permits that come with a reservation', async () => {
-    await show({}, { initialTypeId: 3, initialUseId: 31 });
+    await show({}, { at: '/app/permits-apply?type=3&use=31' });
     expect(screen.getByRole('link', { name: 'Make a reservation' })).toHaveAttribute('href', '/reserve');
     for (const name of ['Check Your Answers', 'Save Draft']) expect(screen.getByRole('button', { name })).toHaveAttribute('aria-disabled', 'true');
     click('Save Draft');

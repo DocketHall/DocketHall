@@ -25,9 +25,8 @@ import { shownItems } from './menuMatches.js';
 import type { ModuleMenuProps } from './menuMatches.js';
 import { findNavItem } from './routes.js';
 
-function SubmenuItem({ it, mod, hash, activeSection, navigate, badges, features }: ModuleMenuProps & { it: NavItem }) {
-  const cleanHash = hash.split('?')[0];
-  const isItemActive = !it.href && findNavItem([mod], cleanHash, activeSection)?.item === it;
+function SubmenuItem({ it, mod, path, activeSection, navigate, badges, features }: ModuleMenuProps & { it: NavItem }) {
+    const isItemActive = !it.href && findNavItem([mod], path, activeSection)?.item === it;
   return (
     <NavLink section={it.section} href={it.href} active={isItemActive} navigate={navigate}>
       {<ServiceIcon id={it.icon || it.section} size={13} />}
@@ -41,19 +40,18 @@ function SubmenuItem({ it, mod, hash, activeSection, navigate, badges, features 
 
 /** One module: a single link when it has one page, otherwise a group that opens. */
 export default function ModuleMenu(props: ModuleMenuProps) {
-  const { mod, hash, activeSection, navigate, effectiveNavView, openSubmenus, setOpenSubmenus } = props;
+  const { mod, path, activeSection, navigate, effectiveNavView, openSubmenus, setOpenSubmenus } = props;
   const shown = shownItems(mod, props);
   if (!shown) return null;
   const { q, modeItems, visibleItems } = shown;
-  const cleanHash = hash.split('?')[0];
-
+  
   if (modeItems.length === 1) {
     const it = visibleItems[0];
     return (
       <NavLink
         section={it.section}
         href={it.href}
-        active={!it.href && (activeSection === it.section || cleanHash === it.section)}
+        active={!it.href && (activeSection === it.section || path === it.section)}
         navigate={navigate}
         title={it.label}
       >
@@ -65,7 +63,7 @@ export default function ModuleMenu(props: ModuleMenuProps) {
     );
   }
 
-  const hasActiveChild = findNavItem([mod], cleanHash, activeSection) !== null;
+  const hasActiveChild = findNavItem([mod], path, activeSection) !== null;
   const isOpen = q ? true : (openSubmenus[mod.id] !== undefined ? !!openSubmenus[mod.id] : hasActiveChild);
   return (
     <div className="nav-group">

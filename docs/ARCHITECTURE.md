@@ -175,6 +175,15 @@ await refresh('/api/blog');   // everything on screen whose address begins so is
 - Several loads that a page shows as one: `together(a, b)`.
 - `api()` and `publicFetch()` are for saving, and for asking once when somebody presses a button.
 
+## Addresses in the web app
+
+React Router moves both the public site and the workspace. The address is the only copy of where the person is: a page reads its tab and its open record from it, with the hooks in `web/src/core/address.ts`, and holds neither in state. So Back, a reload and a link in an email all show the same thing.
+
+- A module lists its pages in `index.tsx`, with the address of each as React Router writes it: `agendas/:agendaId`. `core/shell/resolveRoute.ts` finds the page and checks the permission. An address that a page used to have stays in the list with `movedTo`.
+- A press on a row only changes the address. The record opens because the address names it. That way `core/LeaveGuard.tsx` can ask about unsaved changes before anything on screen has changed.
+- A move that follows a save passes `{ saved: true }`, because nothing is left to ask about.
+- A test opens a page at its address: `render(<RecordsPage />, { at: '/app/records-repo/7' })`.
+
 ## Layers
 
 Each module or package directly under `api/app/` is in one layer, and may import its own layer and the ones below it:

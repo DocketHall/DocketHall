@@ -20,6 +20,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { reply, serveFetch } from '../../../test/fetch.js';
 import MyComplaintsPage from '../MyComplaintsPage.jsx';
+import { resolveRoute } from '../../../core/shell/resolveRoute.js';
 import complaintsModule from '../index.jsx';
 
 vi.mock('../../../core/ModuleNotificationsCard.jsx', () => ({ default: () => null }));
@@ -33,11 +34,11 @@ beforeEach(() => {
 
 describe('MyComplaintsPage', () => {
   it('opens at the report an emailed link names', async () => {
-    const route = complaintsModule.routes.find((r) => r.match('my-complaints'));
-    expect(route.match('my-complaints/7')).toEqual({ initialId: 7 });
+    const page = (path) => resolveRoute(path, complaintsModule.routes, { permissions: ['*'] })?.component;
+    expect(page('my-complaints/7')).toBe(page('my-complaints'));
     const report = (id) => ({ id, complaint_number: `CMP-${id}`, status: 'submitted', conduct_description: 'Grass', messages: [] });
     routes['GET /api/complaints/mine'] = () => reply({ items: [report(3), report(7)] });
-    render(<MyComplaintsPage me={{ username: 'pat' }} onNavigate={() => {}} initialId={7} />);
+    render(<MyComplaintsPage me={{ username: 'pat' }} onNavigate={() => {}} />, { at: '/app/my-complaints/7' });
     await waitFor(() => expect(screen.getByRole('heading', { name: /CMP-7/ })).toHaveFocus());
   });
 

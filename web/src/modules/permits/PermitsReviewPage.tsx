@@ -19,7 +19,7 @@ import React, { useMemo, useState } from 'react';
 import { listOf, useLoaded, useSettled } from '../../core/loaded.js';
 import { useApi } from '../../core/useApi.js';
 import { useToast } from '../../core/toast.jsx';
-import { useUrlItemId } from '../../core/useUrlTab.js';
+import { useOpenRecord } from '../../core/address.js';
 import { usePagination } from '../../core/Pagination.jsx';
 import PermitDetailWorkspace from './PermitDetailWorkspace.jsx';
 import { useKeepFocus } from '../../core/useKeepFocus.js';
@@ -39,7 +39,6 @@ interface PermitsReviewPageProps {
   me?: Me | null;
   modulesMeta?: { id: string; features?: { inspections?: boolean } | null }[];
   onNavigate: (to: string) => void;
-  initialId?: number | null;
 }
 
 const loadList = <Row,>(address: string) => fetchAllPages<Row>(address, { firstPageBare: true });
@@ -56,7 +55,7 @@ function usePanels(showInspQueue: boolean, showParcels: boolean, parcelQuery: st
   return { visits, parcels };
 }
 
-export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavigate, initialId = null }: PermitsReviewPageProps) {
+export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavigate }: PermitsReviewPageProps) {
   const keepRef = useKeepFocus();
   const [parcelError, setParcelError] = useState<unknown>(null);
   const permitsMod = Array.isArray(modulesMeta) ? modulesMeta.find((m) => m.id === 'permits') : null;
@@ -66,7 +65,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
   const loaded = Boolean(queue.data);
   const permits = listOf(queue.data);
   const [busy, setBusy] = useState(false);
-  const [selectedId, setSelectedId] = useUrlItemId('permits-review', initialId);
+  const [selectedId, setSelectedId] = useOpenRecord('permits-review');
   const [statusFilter, setStatusFilter] = useState('needs_action');
   const [search, setSearch] = useState('');
   const [showParcels, setShowParcels] = useState(false);
@@ -102,7 +101,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
           inspectionsEnabled={inspectionsEnabled}
           onUpdated={(updated) => queue.change((list) => list.map(x => (x.id === updated.id ? updated : x)))}
           onDeleted={(gone) => {
-            setSelectedId(null, { guard: false });
+            setSelectedId(null, { saved: true });
             queue.change((list) => list.filter(x => x.id !== gone.id));
           }}
           onBack={() => setSelectedId(null)}

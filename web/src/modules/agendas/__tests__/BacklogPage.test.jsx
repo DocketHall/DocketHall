@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import { hasUnsavedChanges } from '../../../core/unsavedChanges.js';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiCalls, sentBodies, serveApi } from '../../../test/api.js';
@@ -163,6 +164,17 @@ describe('adding a backlog item', () => {
     }]);
     fireEvent.click(screen.getByRole('tab', { name: '+ Add Todo Item' }));
     expect(screen.getByLabelText('Title (required)')).toHaveValue('');
+  });
+
+  it('keeps a half-typed item while the list is looked at, and asks before the page is left', async () => {
+    await openForm();
+    fireEvent.click(screen.getByRole('tab', { name: /^Todos & Backlog/ }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: '+ Add Todo Item' }));
+    expect(screen.getByLabelText('Description / Notes')).toHaveValue('Two blocks');
+    fireEvent.click(screen.getByRole('tab', { name: /^Todos & Backlog/ }));
+    expect(hasUnsavedChanges('/app/agendas/queue/add')).toBe(false);
+    expect(hasUnsavedChanges('/app/calendar-manage')).toBe(true);
   });
 
   it('sends no date or month for a one-time item without a due date', async () => {

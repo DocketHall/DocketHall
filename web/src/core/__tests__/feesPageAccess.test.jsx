@@ -16,11 +16,10 @@
  */
 
 import { describe, expect, it } from 'vitest';
+import { CORE_ROUTES } from '../shell/coreRoutes.js';
 import { resolveRoute } from '../shell/resolveRoute.js';
 
-const open = (...permissions) => resolveRoute({
-  me: { id: 1, role: 'non_admin_staff', permissions }, hash: 'license-fees', frontendMods: {}, modulesMeta: [],
-});
+const open = (...permissions) => resolveRoute('license-fees', CORE_ROUTES, { id: 1, role: 'non_admin_staff', permissions });
 
 describe('License & Other Fees', () => {
   it.each(['licensing.manage', 'billing.manage'])('opens with %s', (permission) => {

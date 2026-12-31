@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, goTo, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '../../../../core/toast.jsx';
 import DirectoryManagePage from '../DirectoryManagePage.jsx';
@@ -35,7 +35,10 @@ describe('editing', () => {
   };
   let failing;
   const calls = (method) => mockApi.mock.calls.filter(([, o]) => o?.method === method);
-  const show = (tab) => render(<ToastProvider><DirectoryManagePage initialTab={tab} /></ToastProvider>);
+  const show = (tab = '') => {
+    history.replaceState(null, '', `/app/directory-manage/${tab}`);
+    render(<ToastProvider><DirectoryManagePage /></ToastProvider>);
+  };
 
   beforeEach(() => {
     failing = '';
@@ -115,10 +118,11 @@ describe('adding an FAQ', () => {
       return {};
     });
 
-    const { rerender } = render(<DirectoryManagePage initialTab="boards" />);
+    history.replaceState(null, '', '/app/directory-manage/boards');
+    render(<DirectoryManagePage />);
     expect(await screen.findByText('Planning Commission')).toBeInTheDocument();
 
-    rerender(<DirectoryManagePage initialTab="faqs" />);
+    goTo('/app/directory-manage/faqs');
     expect(await screen.findByText('When are meetings?')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: '+ Add FAQ' }));

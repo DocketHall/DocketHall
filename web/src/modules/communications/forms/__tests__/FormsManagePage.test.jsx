@@ -118,7 +118,7 @@ describe('editing a saved form', () => {
 
   it('clears only the closing date and leaves the form address after saving', async () => {
     history.replaceState(null, '', '/app/forms-manage/1');
-    show({ initialTab: 'create', initialFormId: 1 });
+    show();
     await screen.findByRole('button', { name: 'Save Form' });
     fireEvent.change(screen.getByLabelText('Closes After Date'), { target: { value: '' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save Form' }));
@@ -143,7 +143,7 @@ describe('editing a saved form', () => {
 
   it('closes the responses and their address together', async () => {
     history.replaceState(null, '', '/app/forms-manage/1/submissions');
-    show({ initialTab: 'list', initialFormId: 1, initialView: 'submissions' });
+    show();
     fireEvent.click(await screen.findByRole('button', { name: 'Close' }));
     expect(location.pathname).toBe('/app/forms-manage');
     expect(screen.queryByText('Survey resident')).toBeNull();
@@ -222,7 +222,8 @@ describe('building forms and reading responses', () => {
       return [];
     });
 
-    render(<FormsManagePage initialTab="create" />);
+    history.replaceState(null, '', '/app/forms-manage/create');
+    render(<FormsManagePage />);
 
     fireEvent.change(screen.getByLabelText(/Title \(required\)/i), {
       target: { value: "choose Oakridge's mascot" },
@@ -311,7 +312,8 @@ describe('building forms and reading responses', () => {
       return [];
     });
 
-    render(<FormsManagePage initialTab="create" />);
+    history.replaceState(null, '', '/app/forms-manage/create');
+    render(<FormsManagePage />);
 
     fireEvent.change(screen.getByLabelText(/Title \(required\)/i), {
       target: { value: 'Mascot Poll' },
@@ -335,7 +337,8 @@ describe('building forms and reading responses', () => {
       return [];
     });
 
-    render(<FormsManagePage initialTab="create" />);
+    history.replaceState(null, '', '/app/forms-manage/create');
+    render(<FormsManagePage />);
 
     fireEvent.change(screen.getByLabelText(/Title \(required\)/i), {
       target: { value: 'Squirrel Survey' },

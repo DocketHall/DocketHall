@@ -47,8 +47,8 @@ export default {
       launcher: { order: 40, label: 'City Code', href: '/codification' },
       hero: { order: 50, label: 'City Code' },
       Page: CodePublicTab,
-      props: ({ branding, slug, me }: SitePage) => (
-        { branding, initialSection: slug, me }
+      props: ({ branding, me }: SitePage) => (
+        { branding, me }
       ),
     },
   ],

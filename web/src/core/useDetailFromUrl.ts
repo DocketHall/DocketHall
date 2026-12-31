@@ -29,15 +29,16 @@ export interface OpenedByAddress {
 }
 
 /**
- * Open the item named in the URL once per navigation, and close it when the URL goes
- * back to the list. An item the user has closed is not reopened by a list refresh.
+ * Open the item named in the address once per move, and close it when the address goes back to the list. To open or
+ * close one, change the address. An item the user has closed is not reopened by a list refresh.
  * Items missing from the loaded list (filtered out or on a later page) are fetched.
  * Give what it returns to OpenProblem.
  */
 export function useDetailFromUrl<T extends { id: number }>({
-  initialId, selectedId, items, ready, onOpen, onClose, fetchOne,
+  id, selectedId, items, ready, onOpen, onClose, fetchOne,
 }: {
-  initialId?: number | string | null;
+  /** What the address names, from `useOpenRecord`. */
+  id: number | null;
   selectedId?: number | null;
   items: T[];
   ready: boolean;
@@ -59,7 +60,7 @@ export function useDetailFromUrl<T extends { id: number }>({
   });
 
   useEffect(() => {
-    const target = Number(initialId) || null;
+    const target = id;
     if (target === handledRef.current) return;
     setProblem({ missing: false, failed: '' });
     if (!target) {
@@ -93,9 +94,9 @@ export function useDetailFromUrl<T extends { id: number }>({
         setProblem(err?.status === 404 ? { missing: true, failed: '' } : { missing: false, failed: err?.message || 'the city did not answer' });
       },
     );
-  }, [initialId, items, ready, selectedId, attempt]);
+  }, [id, items, ready, selectedId, attempt]);
 
-  const wanted = Number(initialId) || null;
+  const wanted = id;
   const retry = () => {
     handledRef.current = null;
     setSettled(null);

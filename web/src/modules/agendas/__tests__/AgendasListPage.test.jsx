@@ -181,8 +181,8 @@ describe('agenda actions', () => {
 
   const button = (name) => rowAction(name);
   const fill = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
-  const open = async (initialTab, ready) => {
-    render(<ToastProvider><AgendasListPage onNavigate={onNavigate} initialTab={initialTab} /></ToastProvider>);
+  const open = async (tab, ready) => {
+    render(<ToastProvider><AgendasListPage onNavigate={onNavigate} /></ToastProvider>, { at: tab && `/app/agendas/${tab}` });
     await findRowAction(ready);
   };
   const answer = async (name) => {
@@ -503,13 +503,11 @@ describe('agenda actions', () => {
       await open('queue', ACCEPT);
       expect(list().open).toBe(false);
       cleanup();
-      window.history.replaceState(null, '', '/app/agendas/queue/add');
-      await open('queue', ACCEPT);
+      await open('queue/add', ACCEPT);
       expect(list().open).toBe(true);
       cleanup();
-      window.history.replaceState(null, '', '/app/agendas/queue');
       subs = [];
-      render(<ToastProvider><AgendasListPage onNavigate={onNavigate} initialTab="queue" /></ToastProvider>);
+      render(<ToastProvider><AgendasListPage onNavigate={onNavigate} /></ToastProvider>, { at: '/app/agendas/queue' });
       await screen.findByText('No proposals are waiting.');
       expect(list().open).toBe(true);
     });
@@ -539,7 +537,7 @@ describe('agenda actions', () => {
 
     it('shows why the proposals did not load and tries again', async () => {
       routes[SUBS] = new Error('Proposals offline');
-      render(<ToastProvider><AgendasListPage onNavigate={onNavigate} initialTab="queue" /></ToastProvider>);
+      render(<ToastProvider><AgendasListPage onNavigate={onNavigate} /></ToastProvider>, { at: '/app/agendas/queue' });
       const alert = (await screen.findByText('Proposals offline')).closest('[role="alert"]');
       routes[SUBS] = subs;
       fireEvent.click(within(alert).getByRole('button', { name: 'Try Again' }));
@@ -562,11 +560,10 @@ describe('switched-off agenda features', () => {
     mockApi.mockImplementation(async (path) => (path === '/api/agendas/preferences' ? { bodies: ['City Council'] } : []));
   });
 
-  const show = (agendas, initialTab) => render(
+  const show = (agendas, tab) => render(
     <FeaturesContext.Provider value={{ agendas }}>
-      <AgendasListPage initialTab={initialTab} onNavigate={() => {}} />
-    </FeaturesContext.Provider>,
-  );
+      <AgendasListPage onNavigate={() => {}} />
+    </FeaturesContext.Provider>, { at: tab && `/app/agendas/${tab}` });
   const asked = (path) => mockApi.mock.calls.some(([p]) => p.split('?')[0] === path);
 
   it('shows only council proposals when the backlog is off', async () => {

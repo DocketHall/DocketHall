@@ -22,6 +22,7 @@ import EmptyState from '../../core/EmptyState.jsx';
 import { useToast } from '../../core/toast.jsx';
 import LoadError from '../../core/LoadError.jsx';
 import { listOf, refresh } from '../../core/loaded.js';
+import { useOpenRecord } from '../../core/address.js';
 import { useApi } from '../../core/useApi.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
@@ -32,20 +33,21 @@ import type { MyComplaintsOut, StaffComplaintOut } from '../../core/apiTypes/ind
 
 type ServiceRequest = Pick<WorkOrder, 'work_order_number' | 'category' | 'location' | 'status'>;
 
-export default function MyComplaintsPage({ onNavigate, initialId }: { onNavigate: (section: string) => void; initialId?: number }) {
+export default function MyComplaintsPage({ onNavigate }: { onNavigate: (section: string) => void }) {
   const showToast = useToast();
   const mine = useApi<MyComplaintsOut>('/api/complaints/mine', { fallback: 'The list could not be loaded.' });
   const { loading } = mine;
   const items: Complaint[] = listOf(mine.data?.items);
   const requests: ServiceRequest[] = listOf(mine.data?.service_requests);
-  const linkedIsListed = items.some((c) => c.id === initialId);
+  const [linkedId] = useOpenRecord('my-complaints');
+  const linkedIsListed = items.some((c) => c.id === linkedId);
   // An emailed link names one report: bring it into view once the list is there.
   useEffect(() => {
     if (!linkedIsListed) return;
-    const heading = document.getElementById(`my-report-${initialId}`);
+    const heading = document.getElementById(`my-report-${linkedId}`);
     heading?.scrollIntoView?.();
     heading?.focus();
-  }, [linkedIsListed, initialId]);
+  }, [linkedIsListed, linkedId]);
   const [replyById, setReplyById] = useState<Record<number, string>>({});
   const [sendingId, setSendingId] = useState<number | null>(null);
   const [replyErr, setReplyErr] = useState<Record<number, unknown>>({});
@@ -65,7 +67,7 @@ export default function MyComplaintsPage({ onNavigate, initialId }: { onNavigate
       </div>
 
       <div className="card">
-        {!mine.asking && !mine.error && Boolean(initialId) && !linkedIsListed && <NotFoundNote what="report" />}
+        {!mine.asking && !mine.error && linkedId !== null && !linkedIsListed && <NotFoundNote what="report" />}
         {mine.error && <LoadError message={mine.error} onRetry={mine.reload} />}
         {loading ? (
           <LoadingSkeleton variant="table" label="Loading your reports…" />

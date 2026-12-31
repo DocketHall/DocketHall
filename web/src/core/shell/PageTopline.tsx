@@ -29,10 +29,10 @@ interface PageToplineProps {
   navigate: Navigate;
   me?: UserPayload | null;
   cityTitle?: string;
-  hash: string;
+  path: string;
 }
 
-export default function PageTopline({ activeNavMeta, activeSection, navigate, me, cityTitle, hash }: PageToplineProps) {
+export default function PageTopline({ activeNavMeta, activeSection, navigate, me, cityTitle, path }: PageToplineProps) {
   return (
     <div className="page-topline">
       <Breadcrumb
@@ -53,7 +53,7 @@ export default function PageTopline({ activeNavMeta, activeSection, navigate, me
         // A new tab, so that a half-filled form stays as it is.
         <a
           className="btn sm"
-          href={`/app/help?screen=${encodeURIComponent(hash.split('?')[0] || activeSection)}`}
+          href={`/app/help?screen=${encodeURIComponent(path || activeSection)}`}
           target="_blank"
           rel="noreferrer"
           title="Help for this screen"

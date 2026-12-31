@@ -19,7 +19,7 @@ import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { AccountPart, AccountUser, Navigate } from './componentTypes.js';
 import { tabPanelAttrs } from './a11y.js';
 import LoadingSkeleton from './LoadingSkeleton.jsx';
-import { useUrlTab } from './useUrlTab.js';
+import { useTab } from './address.js';
 import { FeaturesContext, isFeatureOn } from './features.js';
 import { usePageTitle } from './pageTitle.js';
 import AccountHeader from './myAccount/AccountHeader.jsx';
@@ -43,7 +43,6 @@ const SHARED_TITLES: Record<string, string> = { bills: 'Bills & Citations', form
 interface MyAccountPageProps {
   me?: AccountUser | null;
   onNavigate: Navigate;
-  initialTab?: string;
 }
 
 /** The address that messages may go to. */
@@ -61,7 +60,7 @@ function TwoFactorSection({ me }: { me?: AccountUser | null }) {
   return <TwoFactorCard enabled={enabled} loaded onChanged={async () => setChangedTo(!enabled)} />;
 }
 
-export default function MyAccountPage({ me, onNavigate, initialTab = '' }: MyAccountPageProps) {
+export default function MyAccountPage({ me, onNavigate }: MyAccountPageProps) {
   const features = useContext(FeaturesContext);
   const switchedOn = useMemo<AccountPart[]>(() => partsFor(me, (moduleId: string, key: string) => isFeatureOn(features, moduleId, key)), [me, features]);
   const ownTabs = switchedOn.flatMap((part) => part.tab || []);
@@ -69,7 +68,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }: MyAcc
     () => ['all', ...switchedOn.flatMap((part) => [part.tab, part.page]).filter(Boolean).map((t) => t!.id), 'bills', 'forms'],
     [switchedOn],
   );
-  const [tab, setTab] = useUrlTab('my-account', tabs, 'all', initialTab);
+  const [tab, setTab] = useTab('my-account', tabs);
   usePageTitle(SHARED_TITLES[tab] || ownTabs.find((t) => t.id === tab)?.label);
   const account = useAccountSummary();
   const { data, loading, asking, loadError, reload } = account;

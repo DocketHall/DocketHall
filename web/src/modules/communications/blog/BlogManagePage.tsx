@@ -15,10 +15,10 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import LoadError from '../../../core/LoadError.jsx';
 import { useToast } from '../../../core/toast.jsx';
-import { pushAppUrl, useUrlTab } from '../../../core/useUrlTab.js';
+import { useOpenRecord, useTab } from '../../../core/address.js';
 import { usePageTitle } from '../../../core/pageTitle.js';
 
 import { BlogCategoriesTab, BlogCommentsTab, BlogSettingsTab } from './BlogSecondaryTabs.jsx';
@@ -29,16 +29,19 @@ import { useBlogData } from './useBlogData.js';
 import { useCategoryFormState, usePostFormState } from './useBlogFormState.js';
 import { useCategoryActions } from './useCategoryActions.js';
 import { useHomeBlogSettings } from './useHomeBlogSettings.js';
-import { useOpenBlogItem } from './useOpenBlogItem.js';
 import { usePostActions } from './usePostActions.js';
 import {
-  BLOG_NOTIFICATION_EVENTS, BLOG_TABS, COMMENT_POLICY_OPTIONS, ITEM_PATH_RE, POLICY_LABELS, RSS_POLICY_OPTIONS,
+  BLOG_NOTIFICATION_EVENTS, BLOG_TABS, COMMENT_POLICY_OPTIONS, POLICY_LABELS, RSS_POLICY_OPTIONS,
 } from './blogFields.js';
-import NotFoundNote from '../../../core/NotFoundNote.jsx';
+import OpenProblem from '../../../core/OpenProblem.jsx';
+import { useDetailFromUrl } from '../../../core/useDetailFromUrl.js';
 
-export default function BlogManagePage({ initialTab = '', initialItemId = null }: { initialTab?: string; initialItemId?: number | null }) {
+/** The lists have every post and category, so there is no request for one. */
+const notListed = () => Promise.reject(Object.assign(new Error(), { status: 404 }));
+
+export default function BlogManagePage() {
   const keepRef = useKeepFocus();
-  const [tab, setTab] = useUrlTab('blog-manage', BLOG_TABS, 'posts', initialTab);
+  const [tab, setTab] = useTab('blog-manage', BLOG_TABS);
   const data = useBlogData();
   const post = usePostFormState(data.categories);
   const category = useCategoryFormState();
@@ -47,28 +50,20 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
 
   const home = useHomeBlogSettings(showToast);
 
-  // The item address already acted on, so that later list reloads do not open a form again.
-  const openedItemRef = useRef('');
-
-  // Leaving an item must also leave its address, or a reload or Back would open it again.
-  const leaveItemUrl = (section: string) => {
-    const m = typeof location === 'undefined' ? null : location.pathname.match(ITEM_PATH_RE);
-    if (m && m[1] === section) {
-      pushAppUrl(section === 'posts' ? '/app/blog-manage' : `/app/blog-manage/${section}`, { replace: true });
-    }
-  };
-
-  const shared = { setTab, openedItemRef, leaveItemUrl, setSaving, showToast };
-  const postActions = usePostActions({ post, ...shared });
-  const categoryActions = useCategoryActions({ category, ...shared });
-  const { startEditPost } = postActions;
-  const { startEditCategory } = categoryActions;
+  const [postId, openPost] = useOpenRecord('blog-manage/posts', { closed: 'blog-manage' });
+  const [categoryId, openCategory] = useOpenRecord('blog-manage/categories');
+  const postActions = usePostActions({ post, openPost, setSaving, showToast });
+  const categoryActions = useCategoryActions({ category, openCategory, setSaving, showToast });
   const { categories, posts, commentData } = data;
   const { editPostId, postForm } = post;
 
-  const missing = useOpenBlogItem({
-    categories, posts, postsLoaded: data.postsLoaded, categoriesLoaded: data.categoriesLoaded, editCatId: category.editCatId, editPostId, initialItemId, initialTab, setTab,
-    startEditCategory, startEditPost, openedItemRef,
+  const openedPost = useDetailFromUrl({
+    id: postId, selectedId: editPostId, items: posts, ready: data.postsLoaded,
+    onOpen: postActions.showPost, onClose: () => postActions.showPost(null), fetchOne: notListed,
+  });
+  const openedCategory = useDetailFromUrl({
+    id: categoryId, selectedId: category.editCatId, items: categories, ready: data.categoriesLoaded,
+    onOpen: categoryActions.showCategory, onClose: () => categoryActions.showCategory(null), fetchOne: notListed,
   });
 
   const pendingCount = commentData.counts?.pending || 0;
@@ -80,12 +75,13 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
     <section ref={keepRef} id="section-blog-manage">
       <BlogManageHeader tab={tab} setTab={setTab} postCount={posts.length} categoryCount={categories.length} pendingCount={pendingCount} />
 
-      {missing && <NotFoundNote what={missing} />}
+      <OpenProblem opened={openedPost} what="post" />
+      <OpenProblem opened={openedCategory} what="category" />
       {(tab === 'posts' || tab === 'categories') && data.categoriesError && (
         <LoadError what="Blog categories" message={data.categoriesError} onRetry={data.retryCategories} />
       )}
       {tab === 'posts' && (
-        <BlogPostsTab post={post} data={data} saving={saving} showToast={showToast} actions={postActions} />
+        <BlogPostsTab post={post} data={data} saving={saving} showToast={showToast} actions={postActions} openPost={openPost} />
       )}
 
       {tab === 'categories' && data.categoriesLoaded && (
@@ -97,7 +93,7 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
           POLICY_LABELS={POLICY_LABELS} saving={saving} handleSaveCategory={categoryActions.handleSaveCategory} formError={category.categoryError}
           resetCategoryForm={categoryActions.resetCategoryForm} catImageInputKey={category.catImageInputKey}
           setCatImageFile={category.setCatImageFile} editingCatObj={category.editingCatObj} setEditingCatObj={category.setEditingCatObj}
-          startEditCategory={startEditCategory} showToast={showToast}
+          startEditCategory={(c) => openCategory(c.id)} showToast={showToast}
         />
       )}
       {tab === 'comments' && (

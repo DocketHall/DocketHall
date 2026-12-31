@@ -44,7 +44,7 @@ import { usePermitData } from './workspace/usePermitData.js';
 import { usePermitForms } from './workspace/usePermitForms.js';
 import { usePaymentAsked } from './workspace/usePaymentAsked.js';
 import { useWorkspaceDrafts } from './workspace/useWorkspaceDrafts.js';
-import { useUrlTab } from '../../core/useUrlTab.js';
+import { useTab } from '../../core/address.js';
 import type { Me, PermitDetail } from './detailTypes.js';
 
 interface PermitDetailWorkspaceProps {
@@ -70,7 +70,7 @@ export default function PermitDetailWorkspace({ permit, me, isManager = false, i
   const section = `${isManager ? 'permits-review' : 'my-permits'}/${permit.id}`;
   const within = `/app/${section}`;
   const drafts = useWorkspaceDrafts(within);
-  const [picked, setTab] = useUrlTab(section, PERMIT_TABS, 'overview');
+  const [picked, setTab] = useTab(section, PERMIT_TABS);
   const planningShown = isManager || hasPlanning(permit);
   const shown: Record<string, boolean> = { inspections: inspectionsEnabled, planning: planningShown };
   const tab = shown[picked] === false ? 'overview' : picked;

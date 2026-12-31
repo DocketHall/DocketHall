@@ -35,7 +35,7 @@ beforeEach(() => {
 
 afterEach(() => vi.restoreAllMocks());
 
-const show = (tab) => render(<><ConfirmDialogHost /><BackupRestorePage reminderDays={0} initialTab={tab} onRefreshBackupBanner={vi.fn()} onRestored={vi.fn()} /></>);
+const show = (tab) => render(<><ConfirmDialogHost /><BackupRestorePage reminderDays={0} onRefreshBackupBanner={vi.fn()} onRestored={vi.fn()} /></>, { at: `/app/preferences-backup/${tab || ''}` });
 
 it('sends the chosen archive as a request the server accepts from this site', async () => {
   answers['/api/backup/import'] = { row_counts: { agendas: 2, users: 1 }, restored_files: 4 };

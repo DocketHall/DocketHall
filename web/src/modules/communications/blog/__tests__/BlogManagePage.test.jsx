@@ -40,8 +40,9 @@ let postsFail;
 let listed;
 const writes = () => mockApi.mock.calls.filter(([, o]) => o?.method);
 
-function show(props = {}) {
-  return render(<ToastProvider><BlogManagePage {...props} /></ToastProvider>);
+function show(at = '') {
+  if (at) history.replaceState(null, '', `/app/blog-manage${at}`);
+  return render(<ToastProvider><BlogManagePage /></ToastProvider>);
 }
 
 describe('BlogManagePage', () => {
@@ -106,7 +107,7 @@ describe('BlogManagePage', () => {
 
   it('opens a linked post once and does not reopen it after Cancel', async () => {
     history.replaceState(null, '', '/app/blog-manage/posts/5');
-    show({ initialTab: 'posts', initialItemId: 5 });
+    show();
     await screen.findByRole('heading', { name: 'Edit Blog Post' });
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(location.pathname).toBe('/app/blog-manage');
@@ -117,6 +118,7 @@ describe('BlogManagePage', () => {
 
   it('does not create a second post when a failed image is retried', async () => {
     imageFails = true;
+    listed = [post, { ...post, id: 6, slug: 'pool', title: 'Pool hours' }];
     show();
     await screen.findByRole('button', { name: 'Edit post Trail update' });
     fireEvent.click(screen.getByRole('button', { name: '+ New Post' }));
@@ -167,7 +169,7 @@ describe('BlogManagePage', () => {
   });
 
   it('says that a category needs a name', async () => {
-    show({ initialTab: 'categories' });
+    show('/categories');
     fireEvent.click(await screen.findByRole('button', { name: '+ Add Category' }));
     fireEvent.change(screen.getByLabelText('Blog Category Name (required)'), { target: { value: '  ' } });
     fireEvent.submit(screen.getByLabelText('Blog Category Name (required)').closest('form'));
@@ -177,6 +179,7 @@ describe('BlogManagePage', () => {
 
   it('drops the message about one post when another is opened', async () => {
     imageFails = true;
+    listed = [post, { ...post, id: 6, slug: 'pool', title: 'Pool hours' }];
     show();
     await screen.findByRole('button', { name: 'Edit post Trail update' });
     fireEvent.click(screen.getByRole('button', { name: '+ New Post' }));
@@ -185,7 +188,7 @@ describe('BlogManagePage', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Decorative (adds no information)' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save & Publish Post' }));
     await screen.findByText(/image was not uploaded/);
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit post Trail update' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit post Pool hours' }));
     expect(screen.queryByText(/image was not uploaded/)).not.toBeInTheDocument();
   });
 
@@ -201,7 +204,7 @@ describe('BlogManagePage', () => {
   });
 
   it('deletes a comment, which the server asks about', async () => {
-    show({ initialTab: 'comments' });
+    show('/comments');
     fireEvent.click(await findRowAction('Delete comment by Pat'));
     await waitFor(() => expect(writes().map(([path, o]) => `${o.method} ${path}`)).toEqual([`DELETE /api/blog/comments/${comment.id}`]));
   });

@@ -35,7 +35,7 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 function importReadings() {
-  render(<UtilityBillingWorkspace initialTab="batch" />);
+  render(<UtilityBillingWorkspace />, { at: '/app/utilities-manage/batch' });
   const input = screen.getByLabelText('Meter readings CSV file');
   fireEvent.change(input, { target: { files: [new File(['x'], 'readings.csv')] } });
   fireEvent.submit(input.closest('form'));
@@ -63,7 +63,7 @@ it.each([
 
 it('links every part of a batch too large for one PDF', async () => {
   answers['/api/utilities/batches'] = [{ batch_id: 'B1', billing_date: '2026-12-01', bill_count: 450, paid_count: 0, pdf_url: '/b1.pdf' }];
-  render(<UtilityBillingWorkspace initialTab="batch" />);
+  render(<UtilityBillingWorkspace />, { at: '/app/utilities-manage/batch' });
   expect(await findRowAction(/Statements 401 to 450 PDF for batch B1/)).toHaveAttribute('href', '/b1.pdf?limit=200&offset=400');
 });
 

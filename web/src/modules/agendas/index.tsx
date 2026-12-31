@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import type { Params } from 'react-router';
 import { api } from '../../core/api.js';
 import type { CouncilSubmissionDetailOut } from '../../core/apiTypes/index.js';
 
@@ -27,7 +28,6 @@ const FinalizedAgendasPage = React.lazy(() => import('./FinalizedAgendasPage.jsx
 
 const agendasModule = {
   id: 'agendas',
-  menuEntries: { backlog: 'agendas', preferences: 'preferences-agenda' },
   advancedSections: ['preferences-agenda'],
   featurePages: [[/^(council|agendas\/queue\/propose)$/, 'council_submissions']],
   badges: [{
@@ -40,53 +40,23 @@ const agendasModule = {
   ],
   routes: [
     {
-      match: (hash: string) => {
-        const m = hash.match(/^agendas\/(\d+)(?:\/(contents|live|minutes))?$/);
-        return m ? { agendaId: Number(m[1]), tab: m[2] || 'edit' } : null;
-      },
+      path: ['agendas/:agendaId', 'agendas/:agendaId/contents', 'agendas/:agendaId/live', 'agendas/:agendaId/minutes'],
       permission: 'agendas.manage',
       component: AgendaDetailPage,
+      props: ({ agendaId }: Params) => ({ agendaId: Number(agendaId) }),
     },
+    // The members' form, for staff who enter a proposal: it belongs to the staff menu.
+    { path: 'agendas/queue/propose', permission: 'agendas.manage', component: CouncilPage, props: { staffView: true } },
     {
-      match: (hash: string) => {
-        if (hash === 'agendas') return {};
-        if (hash === 'agendas/queue/add') return { initialTab: 'queue' };
-        const m = hash.match(/^agendas\/(agendas|queue|create)$/);
-        return m ? { initialTab: m[1] } : null;
-      },
+      path: ['agendas', 'agendas/agendas', 'agendas/queue', 'agendas/queue/add', 'agendas/create'],
       permission: 'agendas.manage',
       component: AgendasListPage,
     },
-    {
-      // The members' form, for staff who enter a proposal: it belongs to the staff menu.
-      match: (hash: string) => (hash === 'agendas/queue/propose' ? { staffView: true } : null),
-      permission: 'agendas.manage',
-      component: CouncilPage,
-    },
-    {
-      match: (hash: string) => (hash === 'backlog' || hash === 'backlog/add' ? { initialTab: 'queue' } : null),
-      permission: 'agendas.manage',
-      component: AgendasListPage,
-    },
-    {
-      match: (hash: string) => {
-        if (hash === 'preferences-agenda' || hash === 'preferences') return {};
-        const m = hash.match(/^(?:preferences-agenda|preferences)\/([^/?#]+)$/);
-        return m ? { initialTab: m[1] } : null;
-      },
-      permission: 'agendas.manage',
-      component: AgendaPrefsPage,
-    },
-    {
-      match: (hash: string) => (hash === 'finalized-agendas' ? {} : null),
-      permission: 'agendas.view',
-      component: FinalizedAgendasPage,
-    },
-    {
-      match: (hash: string) => (hash === 'council' ? {} : null),
-      permission: 'agendas.submit',
-      component: CouncilPage,
-    },
+    { path: 'backlog/*', movedTo: 'agendas/queue/*' },
+    { path: 'preferences-agenda/:tab?', permission: 'agendas.manage', component: AgendaPrefsPage },
+    { path: 'preferences/*', movedTo: 'preferences-agenda/*' },
+    { path: 'finalized-agendas', permission: 'agendas.view', component: FinalizedAgendasPage },
+    { path: 'council', permission: 'agendas.submit', component: CouncilPage },
   ],
 };
 

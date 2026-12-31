@@ -60,7 +60,7 @@ describe('SLA rules', () => {
   const permits = rule('permits', 'Permit reviews');
   const open = async (routes = {}) => {
     serve({ '/api/sla/rules': { rules: [foia, permits] }, '/api/sla/alerts': { summary: {}, alerts: [] }, ...routes });
-    render(<SlaEscalationPage initialTab="rules" />);
+    render(<SlaEscalationPage />, { at: '/app/sla-rules/rules' });
     return within(await screen.findByRole('form', { name: 'Records requests' }));
   };
   const change = (form, label, value) => fireEvent.change(form.getByLabelText(label), { target: { value } });

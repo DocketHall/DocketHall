@@ -19,7 +19,7 @@ describe('PermitApplyPage field labels', () => {
       }
       return [];
     });
-    render(<PermitApplyPage initialTypeId={1} initialUseId={11} />);
+    render(<PermitApplyPage />, { at: '/app/permits-apply?type=1&use=11' });
 
     expect(await screen.findByLabelText('Land Address (required)')).toBeRequired();
     for (const name of ['Building Name', 'Suite / Unit ID', 'Parcel Number', 'Owner Name', 'Estimated Project Value']) {

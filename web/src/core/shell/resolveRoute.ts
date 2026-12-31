@@ -15,91 +15,68 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React from 'react';
 import type { ElementType } from 'react';
+import { generatePath, matchPath } from 'react-router';
+import type { Params } from 'react-router';
 import { hasPermission } from '../api.js';
-import type { FrontendModule } from '../registry.js';
-import type { ModuleStatusPayload, UserPayload } from '../types.js';
-import type { PermissionOut } from '../apiTypes/index.js';
+import type { UserPayload } from '../types.js';
 
-export interface Page {
+/** A page of the workspace. */
+export interface PageRoute {
+  /**
+   * Its address after `/app/`, as React Router writes it: `agendas/:agendaId/:tab?`. A part named `id`, or whose name
+   * ends in `Id`, is a number. The page reads its tab and its open record from the address itself (core/address.ts).
+   */
+  path: string | string[];
+  /** Who may open it: anyone with the permission, or with one of several. */
+  permission?: string | string[];
+  component: ElementType;
+  props?: object | ((params: Params) => object);
+  /** The menu entry it belongs to. Left out, the first part of the address. */
+  section?: string;
+}
+
+/** An address that a page used to have. Emails and bookmarks still have it. */
+export interface MovedRoute {
+  path: string;
+  /** `*` is what followed in the old address. */
+  movedTo: string;
+}
+
+export type WorkspaceRoute = PageRoute | MovedRoute;
+
+export interface ResolvedPage {
   component: ElementType;
   props: object;
   activeSection: string;
 }
 
-/** What the shell knows when it picks a page. */
-export interface RouteContext {
-  me: UserPayload | null;
-  hash: string;
-  modulesMeta: ModuleStatusPayload[];
-  frontendMods: Record<string, FrontendModule>;
-  navigate: (hash: string) => void;
-  setBadge: (name: string, count: number) => void;
-  findAdminPage?: (basePath: string, subSeg: string, ctx: RouteContext & { me: UserPayload }) => Page | null | undefined;
-  // For the pages in src/admin.
-  isAdmin?: boolean;
-  canManageSettings?: boolean;
-  canCheckPdfs?: boolean;
-  canVerifyAddresses?: boolean;
-  permissionsCatalog?: PermissionOut[];
-  applyBranding: (branding: { cityTitle?: string; hasLogo?: boolean; logoVer?: number; demoMode?: boolean }) => void;
-  reminderDays?: number;
-  refreshBackupBanner: () => unknown;
-  reloadModules?: () => unknown;
+function matching(pattern: string, path: string): Params | null {
+  const params = matchPath(`/${pattern}`, `/${path}`)?.params;
+  if (!params) return null;
+  return Object.entries(params).every(([name, value]) => !/(^id|Id)$/.test(name) || !value || /^\d+$/.test(value)) ? params : null;
 }
 
-const HelpDocsPage = React.lazy(() => import('../HelpDocsPage.jsx'));
-const MyAccountPage = React.lazy(() => import('../MyAccountPage.jsx'));
-const BillingManagePage = React.lazy(() => import('../BillingManagePage.jsx'));
-const ActionItemsPage = React.lazy(() => import('../ActionItemsPage.jsx'));
-
-/** What the shell draws, and the menu entry it belongs to. */
-export const page = (component: ElementType, props: object, activeSection: string): Page => ({ component, props, activeSection });
-
-/** The bills that belong to no module's own page. */
-function feesPage(basePath: string, subSeg: string, { me }: RouteContext) {
-  if (basePath === 'license-fees' && (hasPermission(me, 'licensing.manage') || hasPermission(me, 'billing.manage'))) {
-    return page(BillingManagePage, {
-      fixedBillType: 'license',
-      pageTitle: 'License & Other Fees',
-      pageSubtitle: 'License renewal bills and miscellaneous city fees: record payments, issue bills, apply late fees, and reconcile revenue.',
-      initialTab: subSeg,
-      sectionKey: 'license-fees',
-    }, 'license-fees');
+/** The new address of a page that has moved, or '' when `path` is not one. */
+export function movedAddress(path: string, routes: WorkspaceRoute[]): string {
+  for (const route of routes) {
+    const params = 'movedTo' in route && matching(route.path, path);
+    if (params) return generatePath(`/${route.movedTo}`, params).slice(1);
   }
-  return null;
+  return '';
 }
 
-/** Pages anyone signed in can open. */
-function personalPage(basePath: string, subSeg: string, { me, navigate }: RouteContext) {
-  if (basePath === 'action-items') return page(ActionItemsPage, { me, onNavigate: navigate }, 'action-items');
-  if (basePath === 'help' || basePath === 'docs') return page(HelpDocsPage, { me }, 'help');
-  if (basePath === 'my-account') return page(MyAccountPage, { me, onNavigate: navigate, initialTab: subSeg }, 'my-account');
-  return null;
-}
-
-/** Pages the installed modules register. */
-function modulePage(basePath: string, { me, modulesMeta, hash, frontendMods, navigate, setBadge }: RouteContext) {
-  for (const mod of Object.values(frontendMods)) {
-    for (const r of (mod.routes || [])) {
-      if (r.permission && !hasPermission(me, r.permission)) continue;
-      const params = r.match(hash);
-      if (params) {
-        return page(r.component, { ...params, me, modulesMeta, onNavigate: navigate, onBadge: setBadge }, mod.menuEntries?.[basePath] || basePath);
-      }
+/** The page at an address, or null when there is none that this person may open. The first route that fits is it. */
+export function resolveRoute(path: string, routes: WorkspaceRoute[], me: UserPayload | null): ResolvedPage | null {
+  if (!me) return null;
+  for (const route of routes) {
+    if ('movedTo' in route || (route.permission && !hasPermission(me, route.permission))) continue;
+    for (const pattern of [route.path].flat()) {
+      const params = matching(pattern, path);
+      if (!params) continue;
+      const props = typeof route.props === 'function' ? route.props(params) : route.props || {};
+      return { component: route.component, props, activeSection: route.section || path.split('/')[0] };
     }
   }
   return null;
-}
-
-/** The page for an address, or null when there is none this person may open. `findAdminPage` looks in src/admin. */
-export function resolveRoute(ctx: RouteContext) {
-  if (!ctx.me) return null;
-  const routePath = ctx.hash.split('?')[0];
-  const [basePath, subSeg = ''] = routePath.split('/');
-  return ctx.findAdminPage?.(basePath, subSeg, ctx as RouteContext & { me: UserPayload }) // there is a user by now
-    || feesPage(basePath, subSeg, ctx)
-    || personalPage(basePath, subSeg, ctx)
-    || modulePage(basePath, ctx);
 }

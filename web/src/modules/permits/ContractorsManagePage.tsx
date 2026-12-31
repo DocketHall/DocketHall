@@ -24,9 +24,9 @@ import ContractorForm from './contractors/ContractorForm.jsx';
 import ContractorDirectory from './contractors/ContractorDirectory.jsx';
 import MailOffNote from '../../core/MailOffNote.jsx';
 
-export default function ContractorsManagePage({ initialTab = '' }: { initialTab?: string }) {
+export default function ContractorsManagePage() {
   const keepRef = useKeepFocus();
-  const vm = useContractors(initialTab);
+  const vm = useContractors();
   const { tab, setTab, editId, form, sendReminders, compliantCount, nonCompliantCount, expiringCount } = vm;
 
   const tabTitles: Record<string, string> = { directory: 'Registered Contractors', add: 'Register Contractor' };

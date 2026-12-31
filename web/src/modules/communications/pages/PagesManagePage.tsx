@@ -24,7 +24,7 @@ import { useApi } from '../../../core/useApi.js';
 import { changedFields, formPayload } from '../../../core/formFields.js';
 import { scrollBehavior } from '../../../core/a11y.js';
 import { useToast } from '../../../core/toast.jsx';
-import { useUrlTab } from '../../../core/useUrlTab.js';
+import { useTab } from '../../../core/address.js';
 import { useEditAddress } from '../../../core/useEditAddress.js';
 
 const PAGES_TABS = ['pages', 'links'];
@@ -60,9 +60,9 @@ const EMPTY_LINK: LinkDraft = {
   is_public: true,
 };
 
-export default function PagesManagePage({ initialTab = '' }: { initialTab?: string }) {
+export default function PagesManagePage() {
   const keepRef = useKeepFocus();
-  const [tab, setTab] = useUrlTab('pages-manage', PAGES_TABS, 'pages', initialTab);
+  const [tab, setTab] = useTab('pages-manage', PAGES_TABS);
   const loadedPages = useApi<StaffPageOut[]>('/api/pages', { fallback: 'Pages could not be loaded' });
   const loadedLinks = useApi<QuickLinkOut[]>('/api/pages/quick-links', { fallback: 'Pages could not be loaded' });
   const { error: loadError, reload } = together(loadedPages, loadedLinks);

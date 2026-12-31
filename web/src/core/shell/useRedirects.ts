@@ -16,23 +16,22 @@
  */
 
 import { useEffect } from 'react';
-import { replaceUrl } from '../router.js';
+import { useLocation, useNavigate } from 'react-router';
 import type { UserPayload } from '../types.js';
 
-export function useHomeRedirect({ me, resolved, startup, hash, homeSection, setHash }: {
+/** Corrects an address with no page of its own: `/app` opens the first page this person works from, and an old address its new one. */
+export function useRedirects({ me, ready, path, movedTo, homeSection }: {
   me: UserPayload | null;
-  resolved: unknown;
-  startup: string;
-  hash: string;
+  ready: boolean;
+  path: string;
+  movedTo: string;
   homeSection: string | null | undefined;
-  setHash: (hash: string) => void;
 }) {
-  // /app opens the first page this person works from. An address that does not exist
-  // is reported below instead, so a bad link never looks like a different page.
+  const navigate = useNavigate();
+  const { search } = useLocation();
+  // Any other address with no page is reported on screen, so a bad link never looks like a different page.
+  const to = movedTo || (path ? '' : homeSection);
   useEffect(() => {
-    if (!me || resolved || startup !== 'ready' || hash.split('?')[0] || !homeSection) return;
-    const target = `${homeSection}${location.search || ''}`;
-    replaceUrl(`/app/${target}`);
-    setHash(target);
-  }, [me, resolved, startup, hash, homeSection, setHash]);
+    if (me && ready && to) void navigate({ pathname: `/app/${to}`, search }, { replace: true });
+  }, [me, ready, to, search, navigate]);
 }

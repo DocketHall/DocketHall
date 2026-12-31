@@ -31,11 +31,11 @@ import { photoToForm } from './galleryFields.js';
 import { useEditAddress } from '../../core/useEditAddress.js';
 import NotFoundNote from '../../core/NotFoundNote.jsx';
 
-export default function GalleryManagePage({ initialAlbumId = null }: { initialAlbumId?: number | null }) {
+export default function GalleryManagePage() {
   const keepRef = useKeepFocus();
   const showToast = useToast();
   const { askConfirm, confirmDialog } = useConfirmDialog();
-  const selection = useAlbumSelection(initialAlbumId);
+  const selection = useAlbumSelection();
   const [busy, setBusy] = useState(false);
   const albumEditor = useAlbumEditor();
   const { selectedAlbumId } = selection;

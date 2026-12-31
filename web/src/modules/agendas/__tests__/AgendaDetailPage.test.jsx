@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, goBack, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiCalls, sentBodies, serveApi } from '../../../test/api.js';
 import { browserRejections } from '../../../test/unhandled.js';
@@ -68,9 +68,7 @@ describe('lifecycle stages', () => {
 
   it('renders 3 lifecycle stages on AgendaDetailPage and switches Meeting & Minutes modes', async () => {
     const onNavigate = vi.fn();
-    const { rerender } = render(
-      <AgendaDetailPage agendaId={10} tab="edit" onNavigate={onNavigate} />
-    );
+    render(<AgendaDetailPage agendaId={10} onNavigate={onNavigate} />, { at: '/app/agendas/10' });
 
     await waitFor(() => {
       expect(screen.getByRole('tab', { name: '1. Build & Items' })).toBeInTheDocument();
@@ -79,16 +77,15 @@ describe('lifecycle stages', () => {
     expect(screen.getByRole('tab', { name: '3. Meeting & Minutes' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('tab', { name: '2. Packet & Publish' }));
-    expect(onNavigate).toHaveBeenCalledWith('#agendas/10/contents');
-
-    rerender(<AgendaDetailPage agendaId={10} tab="contents" onNavigate={onNavigate} />);
+    expect(window.location.pathname).toBe('/app/agendas/10/contents');
     expect(screen.getByRole('heading', { name: 'Ready to publish?' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /^Full Packet PDF/i })).toBeInTheDocument();
 
-    rerender(<AgendaDetailPage agendaId={10} tab="live" onNavigate={onNavigate} />);
+    fireEvent.click(screen.getByRole('tab', { name: '3. Meeting & Minutes' }));
+    expect(window.location.pathname).toBe('/app/agendas/10/live');
     expect(screen.getByRole('button', { name: 'Live Clerk Console' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Full Minutes & PDF' }));
-    expect(onNavigate).toHaveBeenCalledWith('#agendas/10/minutes');
+    expect(window.location.pathname).toBe('/app/agendas/10/minutes');
   });
 });
 
@@ -281,7 +278,7 @@ describe('running an agenda from its page', () => {
   const button = (name) => screen.getByRole('button', { name });
   const fill = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
   const open = async (tab) => {
-    render(<ToastProvider><AgendaDetailPage agendaId={10} tab={tab} onNavigate={onNavigate} /></ToastProvider>);
+    render(<ToastProvider><AgendaDetailPage agendaId={10} onNavigate={onNavigate} /></ToastProvider>, { at: `/app/agendas/10/${tab || ''}` });
     await screen.findByRole('button', { name: 'More Actions' });
   };
   const answer = async (name) => {
@@ -365,18 +362,17 @@ describe('running an agenda from its page', () => {
       fireEvent.click(button(/^Set the date/));
       expect(screen.getByLabelText('Meeting Date (required)')).toHaveFocus();
       fireEvent.click(button(/^Go to the item/));
-      expect(onNavigate).toHaveBeenLastCalledWith('#agendas/10');
-      fireEvent.click(button(/^Go to the recording/));
-      expect(onNavigate).toHaveBeenLastCalledWith('#agendas/10/minutes');
+      expect(window.location.pathname).toBe('/app/agendas/10');
+      await goBack();
+      fireEvent.click(await screen.findByRole('button', { name: /^Go to the recording/ }));
+      expect(window.location.pathname).toBe('/app/agendas/10/minutes');
     });
 
     it('goes to the item once its stage is drawn', async () => {
       agenda.items = [{ id: 7, position: 1, title: 'Map', documents: [], minutes_roll_call: [] }];
       routes[`${PAGE}/readiness`] = { ...READY, problems: [{ text: 'Item 1: describe the picture.', fix: 'item', item_id: 7 }] };
-      const page = (tab) => <ToastProvider><AgendaDetailPage agendaId={10} tab={tab} onNavigate={onNavigate} /></ToastProvider>;
-      const { rerender } = render(page('contents'));
+      await open('contents');
       fireEvent.click(await screen.findByRole('button', { name: /^Go to the item/ }));
-      rerender(page('edit'));
       await waitFor(() => expect(document.getElementById('agenda-item-7')).toHaveFocus());
     });
 
@@ -394,13 +390,13 @@ describe('running an agenda from its page', () => {
     const item = { id: 7, position: 1, title: 'Map', documents: [], minutes_roll_call: [] };
     const past = { status: 'Finalized Agendas', finalized_at: '2020-01-01T00:00:00Z', meeting_date: '2020-01-10' };
     it.each([
-      ['a draft with items', { items: [item] }, 'Next: Check and Publish', '#agendas/10/contents'],
-      ['a meeting that was held', past, 'Next: Write the Minutes', '#agendas/10/minutes'],
+      ['a draft with items', { items: [item] }, 'Next: Check and Publish', '/app/agendas/10/contents'],
+      ['a meeting that was held', past, 'Next: Write the Minutes', '/app/agendas/10/minutes'],
     ])('leads on from %s', async (_, fields, name, to) => {
       Object.assign(agenda, fields);
       await open();
       fireEvent.click(button(name));
-      expect(onNavigate).toHaveBeenCalledWith(to);
+      expect(window.location.pathname).toBe(to);
     });
 
     it.each([

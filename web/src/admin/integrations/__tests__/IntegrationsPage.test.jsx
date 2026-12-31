@@ -51,7 +51,7 @@ describe('IntegrationsPage', () => {
 
   it('one failed section does not blank the others, and cannot be saved over', async () => {
     serve({ ...base, '/api/integrations/o365': new Error('Lookup failed') });
-    render(<IntegrationsPage initialTab="o365" />);
+    render(<IntegrationsPage />, { at: '/app/integrations/o365' });
     expect(await screen.findByText(/Lookup failed/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Save/ })).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByRole('tab', { name: /Subscribers.*\(250\)/ })).toBeInTheDocument();
@@ -59,7 +59,7 @@ describe('IntegrationsPage', () => {
 
   it('has nothing unsaved until something is changed, and keeps a change when another tab is shown', async () => {
     serve({ ...base, '/api/integrations/email': { smtp_host: 'mail.oakridge.example', smtp_port: 25, has_password: true, enabled: false } });
-    render(<IntegrationsPage initialTab="o365" />);
+    render(<IntegrationsPage />, { at: '/app/integrations/o365' });
     const tenant = await screen.findByDisplayValue('t');
     expect(hasUnsavedChanges()).toBe(false);
     fireEvent.change(tenant, { target: { value: 'other' } });
@@ -71,7 +71,7 @@ describe('IntegrationsPage', () => {
 
   it('confirms and reports a failed subscriber removal', async () => {
     serve({ ...base, 'DELETE /api/subscriptions/9': new Error('Try later') });
-    render(<IntegrationsPage initialTab="subscribers" />);
+    render(<IntegrationsPage />, { at: '/app/integrations/subscribers' });
     fireEvent.click(await screen.findByRole('button', { name: /Remove subscriber r@x.org/ }));
     await waitFor(() => expect(mockToast).toHaveBeenCalledWith('Try later', 'error'));
     expect(mockConfirm).toHaveBeenCalledTimes(1);
@@ -90,7 +90,7 @@ describe('IntegrationsPage', () => {
   it('switching the mail vendor switches the address, and the webhook secret is sent', async () => {
     const mail = { vendor: 'lob', api_url: 'https://api.lob.com/v1/letters', enabled: false };
     serve({ ...base, '/api/integrations/print-mail': mail, 'PUT /api/integrations/print-mail': mail });
-    const { container } = render(<IntegrationsPage initialTab="print_mail" />);
+    const { container } = render(<IntegrationsPage />, { at: '/app/integrations/print_mail' });
     await waitFor(() => expect(container.querySelector('#mail-api-url')).toHaveValue(mail.api_url));
     fireEvent.change(screen.getByDisplayValue(/Lob/), { target: { value: 'postgrid' } });
     expect(container.querySelector('#mail-api-url')).toHaveValue('https://api.postgrid.com/print-mail/v1/letters');
@@ -108,7 +108,7 @@ describe('saved SMTP password', () => {
     mockApi.mockImplementation(async (path) => (path === '/api/integrations/email'
       ? { smtp_host: 'smtp.example.com', smtp_port: 587, smtp_username: '', sender_email: 'a@example.com', has_password: true, password_masked: '••••', enabled: true }
       : {}));
-    render(<IntegrationsPage user={{ role: 'admin', is_infra_admin: true }} initialTab="email" />);
+    render(<IntegrationsPage user={{ role: 'admin', is_infra_admin: true }} />, { at: '/app/integrations/email' });
     const host = await screen.findByDisplayValue('smtp.example.com');
     const password = screen.getByLabelText(/^Replace SMTP Password/);
     expect(password).not.toBeRequired();
@@ -152,7 +152,7 @@ async function openTab(tab, routes = {}, props = {}) {
   for (const key of ['google', 'email', 'o365', 'ai', 'stripe', 'mail']) table[paths[key]] = saved[key];
   Object.assign(table, routes);
   serve(table);
-  render(<IntegrationsPage initialTab={tab} {...props} />);
+  render(<IntegrationsPage {...props} />, { at: `/app/integrations/${tab || ''}` });
   await settle();
   return table;
 }

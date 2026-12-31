@@ -148,5 +148,3 @@ export function categoryPayload(form: CategoryForm) {
     sort_order: Number(form.sort_order) || 0,
   };
 }
-
-export const ITEM_PATH_RE = /^\/app\/blog-manage\/(posts|categories)\/(\d+)$/;

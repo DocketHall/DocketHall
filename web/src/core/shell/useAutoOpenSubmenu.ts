@@ -21,10 +21,10 @@ import type { ModuleMenu } from '../routeMeta.js';
 
 /** Opens the menu group that holds the current page. */
 export function useAutoOpenSubmenu(
-  hash: string, moduleMenus: ModuleMenu[], setOpenSubmenus: Dispatch<SetStateAction<Record<string, boolean>>>,
+  path: string, moduleMenus: ModuleMenu[], setOpenSubmenus: Dispatch<SetStateAction<Record<string, boolean>>>,
 ) {
   useEffect(() => {
-    const routePath = hash.split('?')[0];
+    const routePath = path;
     const baseSec = routePath.split('/')[0];
     const toOpen: string[] = [];
     for (const mod of moduleMenus) {
@@ -46,5 +46,5 @@ export function useAutoOpenSubmenu(
         return next;
       });
     }
-  }, [hash, moduleMenus, setOpenSubmenus]);
+  }, [path, moduleMenus, setOpenSubmenus]);
 }

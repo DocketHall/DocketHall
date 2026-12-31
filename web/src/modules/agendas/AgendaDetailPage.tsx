@@ -35,6 +35,7 @@ import BacklogSuggestions from './detail/BacklogSuggestions.jsx';
 import MeetingDetailsCard from './detail/MeetingDetailsCard.jsx';
 import MeetingStage from './detail/MeetingStage.jsx';
 import NextStep from './detail/NextStep.jsx';
+import { useTab } from '../../core/address.js';
 import useGoTo from './detail/useGoTo.js';
 import useReadiness from './detail/useReadiness.js';
 import PacketStage from './detail/PacketStage.jsx';
@@ -48,10 +49,11 @@ import type { UserPayload } from '../../core/types.js';
 import type { BacklogItem, Readiness } from './types.js';
 import type { AgendaDetailOut, MinutesUploadedOut, PacketUploadedOut } from '../../core/apiTypes/index.js';
 
+const STAGES = ['edit', 'contents', 'live', 'minutes'];
+
 interface PageProps {
   me?: UserPayload | null;
   agendaId: number;
-  tab?: string;
   onNavigate: (hash: string) => void;
 }
 
@@ -60,7 +62,8 @@ export default function AgendaDetailPage(props: PageProps) {
   return <AgendaDetail key={props.agendaId} {...props} />;
 }
 
-function AgendaDetail({ me = null, agendaId, tab = 'edit', onNavigate }: PageProps) {
+function AgendaDetail({ me = null, agendaId, onNavigate }: PageProps) {
+  const [activeTab, setTab] = useTab(`agendas/${agendaId}`, STAGES);
   const {
     agenda, setAgenda, loadError, reload, agendasList, configuredBodies, configuredSections,
     configuredCategories, defaultMeetingTime, postingNoticeHours, backlogMatches,
@@ -74,7 +77,7 @@ function AgendaDetail({ me = null, agendaId, tab = 'edit', onNavigate }: PagePro
   const final = isAgendaFinalized(agenda, configuredCategories);
   const { readiness, error: readinessErr, retry } = useReadiness(agenda, !final);
   const goTo = useGoTo();
-  const headingRef = useAgendaPageFocus(agendaId, agenda, tab);
+  const headingRef = useAgendaPageFocus(agendaId, agenda, activeTab);
   const [importOpen, setImportOpen] = useState(false);
   const showToast = useToast();
   const { askConfirm, confirmDialog } = useConfirmDialog();
@@ -133,12 +136,7 @@ function AgendaDetail({ me = null, agendaId, tab = 'edit', onNavigate }: PagePro
     });
   };
 
-  const activeTab = (tab === 'contents' || tab === 'live' || tab === 'minutes') ? tab : 'edit';
   const isMeetingStage = activeTab === 'live' || activeTab === 'minutes';
-  const setTab = (nextTab: string) => {
-    const suffix = nextTab === 'edit' ? '' : `/${nextTab}`;
-    onNavigate(`#agendas/${agenda.id}${suffix}`);
-  };
 
   const fix = ({ fix: where, item_id: itemId }: Readiness['problems'][number]) => {
     if (where === 'item') setTab('edit');

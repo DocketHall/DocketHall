@@ -16,6 +16,7 @@
  */
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { matchPath, useLocation, useNavigate, useNavigationType } from 'react-router';
 import type { FormEvent } from 'react';
 import type { GuideForm, HelpGuide } from './componentTypes.js';
 import type { UserPayload } from './types.js';
@@ -27,8 +28,7 @@ import { DocketHallLogo } from './PublicChrome.jsx';
 import { useToast } from './toast.jsx';
 import { focusElement, useViewFocus } from './useViewFocus.js';
 import { guideUrl } from './HelpMarkdown.jsx';
-import { pushAppUrl } from './useUrlTab.js';
-import { onLocationChange } from './router.js';
+import { SAVED, useOnMove, useSetQuery } from './address.js';
 import { guardNavigation } from './unsavedChanges.js';
 import { guidesForScreen, searchGuides } from './helpSearch.js';
 import HelpDocsArticle from './HelpDocsArticle.jsx';
@@ -48,8 +48,6 @@ const EMPTY_FORM: GuideForm = {
   body: '',
   is_published: true,
 };
-
-const slugInUrl = () => window.location.pathname.match(/^\/app\/(?:help|docs)\/([a-z0-9-]+)/)?.[1] || null;
 
 /** The fields of the editor, filled from an existing guide. */
 function formFromGuide(doc: HelpGuide) {
@@ -95,13 +93,14 @@ function useGuideSearch(docs: HelpGuide[], screen: string, search: string, audie
 
 export default function HelpDocsPage({ me }: { me?: UserPayload | null }) {
   const canManage = hasPermission(me, 'settings.manage');
-  const [selectedSlug, setSelectedSlug] = useState(slugInUrl);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const setQuery = useSetQuery();
+  const selectedSlug = matchPath('/app/help/:slug', location.pathname)?.params.slug || null;
   const headingRef = useRef<HTMLHeadingElement>(null);
-  // The guide a link just asked for: its heading takes focus once it is on screen.
-  const [opened, setOpened] = useState<{ slug: string; anchor?: string } | null>(null);
   const [search, setSearch] = useState('');
   // Set by a screen's "?" button: show the guides for that screen.
-  const [screen, setScreen] = useState(() => new URLSearchParams(window.location.search).get('screen') || '');
+  const screen = new URLSearchParams(location.search).get('screen') || '';
   const [audienceFilter, setAudienceFilter] = useState('');
   const [editing, setEditing] = useState(false);
   const [editingGuide, setEditingGuide] = useState<HelpGuide | null>(null);
@@ -121,34 +120,24 @@ export default function HelpDocsPage({ me }: { me?: UserPayload | null }) {
   );
   usePageTitle(pageTitleFor(editing, editingGuide, selectedDoc));
 
-  useEffect(() => {
-    const onRoute = () => { setSelectedSlug(slugInUrl()); setEditing(false); };
-    return onLocationChange(onRoute, { app: true });
-  }, []);
+  useOnMove(() => setEditing(false));
 
-  const openGuide = (slug: string, anchor?: string) => {
-    setEditing(false);
-    pushAppUrl(guideUrl(slug, anchor));
-    setSelectedSlug(slug);
-    setOpened({ slug, anchor });
-  };
-
-  // A half-written guide is lost when another one opens or the editor closes.
-  const askThenOpen = (slug: string, anchor?: string) => guardNavigation(() => openGuide(slug, anchor));
+  const openGuide = (slug: string, anchor?: string) => navigate(guideUrl(slug, anchor));
 
   const shownSlug = selectedDoc?.slug;
   // A link to a heading, followed or loaded directly: the guide has to render before it can scroll.
+  const anchor = location.hash.slice(1);
+  const byLink = useNavigationType() === 'PUSH';
   useEffect(() => {
     if (!shownSlug || editing) return;
-    const anchor = opened?.anchor || window.location.hash.slice(1);
     const target = anchor ? document.getElementById(anchor) : null;
     if (target) {
       target.scrollIntoView?.();
       focusElement(target);
-    } else if (opened) {
+    } else if (byLink) {
       focusElement(headingRef.current);
     }
-  }, [shownSlug, opened, editing]);
+  }, [shownSlug, anchor, byLink, editing, location.key]);
 
   const startNew = () => {
     setSaveError(null);
@@ -181,7 +170,7 @@ export default function HelpDocsPage({ me }: { me?: UserPayload | null }) {
       showToast('Documentation saved', 'ok');
       setEditing(false);
       await refresh('/api/docs');
-      if (saved?.slug) openGuide(saved.slug);
+      if (saved?.slug) void navigate(guideUrl(saved.slug), { state: SAVED });
     } catch (err) {
       setSaveError(err);
     } finally {
@@ -201,8 +190,7 @@ export default function HelpDocsPage({ me }: { me?: UserPayload | null }) {
       showToast(revert ? 'Built-in guide restored' : 'Documentation deleted', 'ok');
       setEditing(false);
       if (!revert) {
-        pushAppUrl('/app/help', { replace: true });
-        setSelectedSlug(null);
+        void navigate('/app/help', { replace: true });
       }
       await refresh('/api/docs');
     } catch (err) {
@@ -237,14 +225,14 @@ export default function HelpDocsPage({ me }: { me?: UserPayload | null }) {
           onAudienceFilter={setAudienceFilter}
           audiences={[...new Set(docs.map((d) => d.audience))]}
           screen={screen}
-          onShowAll={() => setScreen('')}
+          onShowAll={() => setQuery({ screen: '' })}
           hasGuides={docs.length > 0}
           hasScreenGuides={forScreen.length > 0}
           loadError={guides.error}
           onRetry={guides.reload}
           grouped={grouped}
           activeSlug={editing ? undefined : selectedDoc?.slug}
-          onOpenGuide={askThenOpen}
+          onOpenGuide={openGuide}
           canManage={canManage}
         />
 
@@ -268,7 +256,7 @@ export default function HelpDocsPage({ me }: { me?: UserPayload | null }) {
               headingRef={headingRef}
               onEdit={startEdit}
               onRemove={handleRemove}
-              onOpenGuide={askThenOpen}
+              onOpenGuide={openGuide}
             />
           ) : (
             <p className="muted flush">Select a guide on the left to read.</p>

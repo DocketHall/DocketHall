@@ -31,29 +31,9 @@ const licensingModule = {
   ],
   prefNavItems: [],
   routes: [
-    {
-      match: (hash: string) => {
-        if (hash === 'contractors') return {};
-        const m = hash.match(/^contractors\/([^/?#]+)$/);
-        return m ? { initialTab: m[1] } : null;
-      },
-      permission: 'licensing.manage',
-      component: ContractorsManagePage,
-    },
-    {
-      match: (hash: string) => {
-        if (hash === 'compliance-programs') return {};
-        const m = hash.match(/^compliance-programs\/([^/?#]+)$/);
-        return m ? { initialTab: m[1] } : null;
-      },
-      permission: 'licensing.manage',
-      component: ComplianceProgramsPage,
-    },
-    {
-      match: (hash: string) => (hash === 'renewals' ? {} : null),
-      permission: 'licensing.manage',
-      component: RenewalsPage,
-    },
+    { path: 'contractors/:tab?', permission: 'licensing.manage', component: ContractorsManagePage },
+    { path: 'compliance-programs/:tab?', permission: 'licensing.manage', component: ComplianceProgramsPage },
+    { path: 'renewals', permission: 'licensing.manage', component: RenewalsPage },
   ],
 };
 

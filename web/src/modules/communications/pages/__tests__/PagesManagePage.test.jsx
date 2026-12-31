@@ -29,7 +29,10 @@ const page = { id: 3, slug: 'trash', title: 'Trash', category: 'City Services', 
 const link = { id: 7, label: 'Pay a bill', description: '', url: '/pay', sort_order: 0, is_public: true };
 let failing;
 const calls = (method) => mockApi.mock.calls.filter(([, o]) => o?.method === method);
-const show = (tab) => render(<ToastProvider><PagesManagePage initialTab={tab} /></ToastProvider>);
+const show = (tab = '') => {
+  history.replaceState(null, '', `/app/pages-manage/${tab}`);
+  render(<ToastProvider><PagesManagePage /></ToastProvider>);
+};
 
 describe('PagesManagePage', () => {
   beforeEach(() => {

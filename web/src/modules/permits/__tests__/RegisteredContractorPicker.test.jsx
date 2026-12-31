@@ -16,7 +16,7 @@ async function pickContractor(contractor) {
     if (path === '/api/permits/contractors/check?contractor_id=7') return { matched: true, compliant: true, issues: [], contractor };
     return [];
   });
-  render(<PermitApplyPage initialTypeId={1} initialUseId={11} />);
+  render(<PermitApplyPage />, { at: '/app/permits-apply?type=1&use=11' });
   const select = await screen.findByLabelText(/^Select Registered Contractor/);
   await screen.findByRole('option', { name: /North Builders/ });
   fireEvent.change(select, { target: { value: '7' } });
@@ -51,7 +51,7 @@ it('shows a contractor whose insurance has expired, and does not let them be cho
     }
     return [];
   });
-  render(<PermitApplyPage initialTypeId={1} initialUseId={11} />);
+  render(<PermitApplyPage />, { at: '/app/permits-apply?type=1&use=11' });
   expect((await screen.findByRole('option', { name: 'North Builders (GC-7) · Insurance expired' })).disabled).toBe(true);
   expect(screen.getByRole('option', { name: 'South Builders (GC-8)' }).disabled).toBe(false);
 });

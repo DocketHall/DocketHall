@@ -20,7 +20,7 @@ import { useToast } from '../../core/toast.jsx';
 import AgendaQuickGuideModal from './AgendaQuickGuideModal.jsx';
 import { useFeature } from '../../core/features.js';
 import LoadError from '../../core/LoadError.jsx';
-import { useUrlTab } from '../../core/useUrlTab.js';
+import { useTab } from '../../core/address.js';
 import { usePageTitle } from '../../core/pageTitle.js';
 import { focusElement } from '../../core/useViewFocus.js';
 import { agendaReturn } from './agendaReturn.js';
@@ -41,10 +41,9 @@ const AGENDA_LIST_TABS = ['agendas', 'queue', 'create'];
 interface AgendasListPageProps {
   onNavigate: (hash: string) => void;
   onBadge?: (name: string, count: number) => void;
-  initialTab?: string;
 }
 
-export default function AgendasListPage({ onNavigate, onBadge, initialTab = 'agendas' }: AgendasListPageProps) {
+export default function AgendasListPage({ onNavigate, onBadge }: AgendasListPageProps) {
   const [guideOpen, setGuideOpen] = useState(false);
 
   const backlogOn = useFeature('agendas', 'backlog');
@@ -52,7 +51,7 @@ export default function AgendasListPage({ onNavigate, onBadge, initialTab = 'age
   const queueOn = backlogOn || proposalsOn;
   const queueLabel = queueName(proposalsOn);
   const tabs = useMemo(() => AGENDA_LIST_TABS.filter((t) => t !== 'queue' || queueOn), [queueOn]);
-  const [tab, setTab] = useUrlTab('agendas', tabs, 'agendas', initialTab);
+  const [tab, setTab] = useTab('agendas', tabs);
   const showToast = useToast();
   const {
     agendas, bodies, proposalBodies, categories, templates, submissions, dueBacklogCount, loaded, loadError, reload,

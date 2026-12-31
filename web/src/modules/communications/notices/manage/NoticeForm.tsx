@@ -19,12 +19,11 @@ import { getLinkTextWarnings } from '../../../../core/a11y.js';
 import Field from '../../../../core/Field.jsx';
 import BusyButton from '../../../../core/BusyButton.jsx';
 import FormError from '../../../../core/FormError.jsx';
-import { guardNavigation } from '../../../../core/unsavedChanges.js';
 import NoticeAttachmentFields from './NoticeAttachmentFields.jsx';
 import type { NoticesVm } from './useNoticeEditing.js';
 
 export default function NoticeForm({ vm }: { vm: NoticesVm }) {
-  const { editHeadingRef, editingId, handleSubmit, form, setForm, categories, saveErr, saving, stopEditing, setTab } = vm;
+  const { editHeadingRef, editingId, handleSubmit, form, setForm, categories, saveErr, saving, setTab } = vm;
   return (
     <div className="card">
       <h2 ref={editHeadingRef} tabIndex={-1}>{editingId ? 'Edit Post' : 'Create News, Notice, Bid, or Job Posting'}</h2>
@@ -126,7 +125,7 @@ export default function NoticeForm({ vm }: { vm: NoticesVm }) {
           <button
             type="button"
             className="btn"
-            onClick={() => guardNavigation(() => { stopEditing(); setTab('list'); })}
+            onClick={() => setTab('list')}
           >
             Cancel
           </button>

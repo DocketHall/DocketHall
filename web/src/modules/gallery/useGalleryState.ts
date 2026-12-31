@@ -16,7 +16,7 @@
  */
 
 import { useEffect, useState } from 'react';
-import { useUrlItemId } from '../../core/useUrlTab.js';
+import { useOpenRecord } from '../../core/address.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import { EMPTY_ALBUM, EMPTY_PHOTO_FORM } from './galleryFields.js';
 import type { Album, EditingPhoto } from './types.js';
@@ -26,8 +26,8 @@ export type AlbumEditor = ReturnType<typeof useAlbumEditor>;
 export type PhotoEditor = ReturnType<typeof usePhotoEditor>;
 
 /** Which album is open (from the address), and the upload error for it. */
-export function useAlbumSelection(initialAlbumId: number | null) {
-  const [selectedAlbumId, setSelectedAlbumId] = useUrlItemId('gallery-manage', initialAlbumId);
+export function useAlbumSelection() {
+  const [selectedAlbumId, setSelectedAlbumId] = useOpenRecord('gallery-manage');
   const photosHeadingRef = useViewFocus(selectedAlbumId, { ready: Boolean(selectedAlbumId) });
   const [uploadError, setUploadError] = useState<unknown>(null);
   useEffect(() => { setUploadError(null); }, [selectedAlbumId]);

@@ -27,83 +27,23 @@ const FieldInspectorPage = React.lazy(() => import('./FieldInspectorPage.jsx'));
 
 const permitsModule = {
   id: 'permits',
-  menuEntries: { 'permits-catalog-admin': 'preferences-permits' },
   advancedSections: ['field-inspector', 'properties', 'permits-reports', 'preferences-permits'],
   featurePages: [[/^permits-reports$/, 'reports'], [/^properties$/, 'property_360']],
   prefNavItems: [
     { section: 'preferences-permits', label: 'Permit Preferences', permission: 'permits.manage' },
   ],
   routes: [
-    {
-      // The application form as staff use it for someone else: under the queue, so that the Staff menu stays.
-      match: (hash: string) => (hash === 'permits-review/new' ? { fromQueue: true } : null),
-      permission: 'permits.manage',
-      component: PermitApplyPage,
-    },
-    {
-      match: (hash: string) => {
-        const [path, qs] = hash.split('?');
-        if (path !== 'permits-apply' && path !== 'permit-apply') return null;
-        const p = new URLSearchParams(qs || '');
-        return {
-          initialTypeId: p.get('type') ? Number(p.get('type')) : null,
-          initialUseId: p.get('use') ? Number(p.get('use')) : null,
-        };
-      },
-      permission: ['permits.submit', 'permits.manage'],
-      component: PermitApplyPage,
-    },
-    {
-      match: (hash: string) => {
-        if (hash === 'my-permits') return {};
-        const m = hash.match(/^my-permits\/(\d+)(?:\/[a-z]+)?$/);
-        return m ? { initialId: Number(m[1]) } : null;
-      },
-      permission: ['permits.submit', 'permits.manage'],
-      component: MyPermitsPage,
-    },
-    {
-      match: (hash: string) => {
-        if (hash === 'permits-review') return {};
-        const m = hash.match(/^permits-review\/(\d+)(?:\/[a-z]+)?$/);
-        return m ? { initialId: Number(m[1]) } : null;
-      },
-      permission: 'permits.manage',
-      component: PermitsReviewPage,
-    },
-    {
-      match: (hash: string) => (hash === 'permits-reports' ? {} : null),
-      permission: 'permits.manage',
-      component: PermitsReportsPage,
-    },
-    {
-      match: (hash: string) => {
-        if (hash === 'field-inspector') return {};
-        const m = hash.match(/^field-inspector\/([a-z]+)(?:\/(\d+))?$/);
-        return m ? { initialTab: m[1], initialInspectionId: m[2] ? Number(m[2]) : null } : null;
-      },
-      permission: 'permits.manage',
-      component: FieldInspectorPage,
-    },
-    {
-      match: (hash: string) => {
-        const [path, qs] = hash.split('?');
-        if (path !== 'properties') return null;
-        const p = new URLSearchParams(qs || '');
-        return { initialParcel: p.get('parcel') || '', initialAddress: p.get('address') || '' };
-      },
-      permission: 'permits.manage',
-      component: PropertyProfilePage,
-    },
-    {
-      match: (hash: string) => {
-        if (hash === 'preferences-permits' || hash === 'permits-catalog-admin') return {};
-        const m = hash.match(/^(?:preferences-permits|permits-catalog-admin)\/([^/?#]+)$/);
-        return m ? { initialTab: m[1] } : null;
-      },
-      permission: 'permits.manage',
-      component: PermitCatalogAdminPage,
-    },
+    // The application form as staff use it for someone else: under the queue, so that the Staff menu stays.
+    { path: 'permits-review/new', permission: 'permits.manage', component: PermitApplyPage, props: { fromQueue: true } },
+    { path: 'permits-apply', permission: ['permits.submit', 'permits.manage'], component: PermitApplyPage },
+    { path: 'permit-apply', movedTo: 'permits-apply' },
+    { path: 'my-permits/:id?/:tab?', permission: ['permits.submit', 'permits.manage'], component: MyPermitsPage },
+    { path: 'permits-review/:id?/:tab?', permission: 'permits.manage', component: PermitsReviewPage },
+    { path: 'permits-reports', permission: 'permits.manage', component: PermitsReportsPage },
+    { path: 'field-inspector/:tab?/:id?', permission: 'permits.manage', component: FieldInspectorPage },
+    { path: 'properties', permission: 'permits.manage', component: PropertyProfilePage },
+    { path: 'preferences-permits/:tab?', permission: 'permits.manage', component: PermitCatalogAdminPage },
+    { path: 'permits-catalog-admin/*', movedTo: 'preferences-permits/*' },
   ],
 };
 

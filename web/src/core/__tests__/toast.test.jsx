@@ -16,10 +16,10 @@
  */
 
 import React from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, goBack, goTo, render, screen } from '@testing-library/react';
+import { useNavigate } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api.js';
-import { pushUrl } from '../router.js';
 import { ToastProvider, useToast } from '../toast.jsx';
 
 describe('ToastProvider', () => {
@@ -66,6 +66,7 @@ describe('unhandled API failures', () => {
 describe('an error message', () => {
   function Harness() {
     const showToast = useToast();
+    const navigate = useNavigate();
     return (
       <div>
         <button type="button" onClick={() => showToast('Request failed', 'error')}>Fail</button>
@@ -75,8 +76,8 @@ describe('an error message', () => {
         <button type="button" onClick={() => showToast('Uploaded, but hard to read', 'warning')}>Warn</button>
         <button type="button" role="tab" aria-selected="false">Next tab</button>
         <form onSubmit={(e) => e.preventDefault()}><button type="submit">Try again</button></form>
-        <button type="button" onClick={() => pushUrl('/app/elsewhere')}>Leave</button>
-        <button type="button" onClick={() => { showToast('Saved, but not sent', 'error'); pushUrl('/app/record'); }}>Fail and open</button>
+        <button type="button" onClick={() => navigate('/app/elsewhere')}>Leave</button>
+        <button type="button" onClick={() => { showToast('Saved, but not sent', 'error'); navigate('/app/record'); }}>Fail and open</button>
       </div>
     );
   }
@@ -108,10 +109,11 @@ describe('an error message', () => {
     }
   });
 
-  it('goes when the browser goes back', () => {
+  it('goes when the browser goes back', async () => {
+    window.history.pushState(null, '', '/app/elsewhere');
     start();
     press('Fail');
-    act(() => { window.dispatchEvent(new Event('popstate')); });
+    await goBack();
     expect(screen.queryByText('Request failed')).not.toBeInTheDocument();
   });
 
@@ -119,7 +121,7 @@ describe('an error message', () => {
     start();
     press('Fail');
     fireEvent.click(document.body);
-    act(() => { window.dispatchEvent(new Event('hashchange')); });
+    goTo('#section-2');
     expect(screen.queryByText('Request failed')).not.toBeInTheDocument();
   });
 

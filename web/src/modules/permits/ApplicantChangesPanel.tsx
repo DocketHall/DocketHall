@@ -15,12 +15,12 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { useNavigate } from 'react-router';
 import React, { useState } from 'react';
 import { api } from '../../core/api.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import { useToast } from '../../core/toast.jsx';
-import { pushAppUrl } from '../../core/useUrlTab.js';
 import type { PermitRecord } from './types.js';
 import type { PermitDetailOut } from '../../core/apiTypes/index.js';
 
@@ -32,6 +32,7 @@ interface ApplicantChangesPanelProps {
 }
 
 export default function ApplicantChangesPanel({ permit, onUpdated, onOpenDocuments }: ApplicantChangesPanelProps) {
+  const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const showToast = useToast();
@@ -48,7 +49,7 @@ export default function ApplicantChangesPanel({ permit, onUpdated, onOpenDocumen
           className="btn sm primary"
           onClick={() => {
             sessionStorage.setItem('dockethall_permit_draft_id', String(permit.id));
-            pushAppUrl('/app/permits-apply');
+            void navigate('/app/permits-apply');
           }}
         >
           Edit Application
