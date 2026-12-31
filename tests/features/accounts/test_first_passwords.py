@@ -120,3 +120,34 @@ def test_a_temporary_password_is_looked_up_and_retired_for_its_own_account_only(
     statuses = [browser().post("/api/login", json={"username": h["username"], "password": h["generated_password"]}).status_code
                 for h in hires]
     assert statuses == [401, 200]
+
+
+@pytest.mark.parametrize(("server", "password"), [
+    ({"MANAGED_HOSTING": "true"}, "random"),
+    ({"MANAGED_HOSTING": "true", "DEMO_MODE": "true"}, "admin"),
+    ({"MANAGED_HOSTING": "true", "DOCKETHALL_TEST_PG": "1"}, "admin"),
+    ({"ALLOW_DEFAULT_ADMIN_PASSWORD": "true"}, "admin"),
+    ({}, "refused"),
+])
+def test_only_a_demo_or_a_server_that_allows_it_starts_with_the_built_in_password(monkeypatch, server, password):
+    """For a server that was given no first password."""
+    from app.auth import schema
+
+    for name in ("MANAGED_HOSTING", "DEMO_MODE", "DOCKETHALL_TEST_PG", "ALLOW_DEFAULT_ADMIN_PASSWORD",
+                 "ADMIN_INITIAL_PASSWORD", "ADMIN_INITIAL_PASSWORD_FILE"):
+        monkeypatch.delenv(name, raising=False)
+    for name, value in server.items():
+        monkeypatch.setenv(name, value)
+    given = []
+    monkeypatch.setattr(schema, "_add_admin", lambda conn, first, must_change: given.append((first, must_change)))
+    if password == "refused":
+        with pytest.raises(RuntimeError, match="must be configured before first startup"):
+            schema.add_defaults(None)
+        assert given == []
+        return
+    schema.add_defaults(None)
+    [(first, must_change)] = given
+    if password == "admin":
+        assert (first, must_change) == ("admin", True)
+    else:
+        assert len(first) >= 24 and first != "admin" and must_change is False
