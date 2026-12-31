@@ -347,7 +347,7 @@ class SecurityGuardTests(unittest.TestCase):
             finally:
                 security_guard.ROOT, security_guard.API_APP, security_guard.WEB_SRC = orig
         joined = "\n".join(findings)
-        for rel in ("api/app/main.py", "api/app/payments/late_fees.py", "web/nginx_server_common.conf", "web/src"):
+        for rel in ("api/app/sign_in/sso_oidc.py", "web/src"):
             self.assertIn(f"{rel}: ", joined)
 
 

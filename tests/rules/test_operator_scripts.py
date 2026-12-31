@@ -95,6 +95,33 @@ def test_an_external_provider_can_be_left_to_back_up_its_own_documents(tmp_path)
     assert "the documents are NOT in it" in proc.stdout
 
 
+def test_an_encrypted_backup_leaves_nothing_readable_behind(tmp_path):
+    stub(tmp_path / "bin", "gpg", 'while [ "$1" != "-o" ]; do shift; done; cat > /dev/null; echo secret > "$2"')
+    proc = back_up(tmp_path, SEAWEEDFS, "db api seaweedfs", BACKUP_GPG_PASSPHRASE="correct horse")
+    assert proc.returncode == 0, proc.stderr
+    [folder] = (path for path in (tmp_path / "backups").iterdir() if path.is_dir())
+    assert [path.name for path in folder.iterdir()] == ["backup.tar.gpg"]
+
+
+def test_only_the_owner_can_read_a_backup(tmp_path):
+    assert back_up(tmp_path, SEAWEEDFS, "db api seaweedfs").returncode == 0
+    open_to_others = [path for path in (tmp_path / "backups").rglob("*") if path.stat().st_mode & 0o077]
+    assert open_to_others == []
+
+
+@pytest.mark.parametrize(("setting", "value"), [
+    ("DOMAIN", "a.example.org; rm -rf /"), ("DOMAIN", "-a.example.org"), ("DOCKETHALL_PORT", "80"), ("DOCKETHALL_PORT", "8080 "), ("INSTALL_DIR", "/opt/$(id)"),
+])
+def test_the_installer_refuses_a_setting_that_could_do_harm(tmp_path, setting, value):
+    stub(tmp_path / "bin", "id", "echo 0")
+    for name in ("apt-get", "curl", "docker", "git", "systemctl"):
+        stub(tmp_path / "bin", name, f'echo {name} >> "{tmp_path}/did"')
+    proc = run(tmp_path / "bin", ["bash", SCRIPTS / "install-vps.sh"], **{setting: value})
+    assert proc.returncode != 0
+    assert "ERROR" in proc.stderr
+    assert not (tmp_path / "did").exists()
+
+
 def purge(tmp_path: Path, rm: str = "exit 0", nodes: str = "one", prefix: str = "") -> subprocess.CompletedProcess:
     stub(tmp_path / "bin", "docker", f"""
 echo "$*" >> "{tmp_path}/calls"

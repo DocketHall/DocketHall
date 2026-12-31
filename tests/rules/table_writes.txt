@@ -1,7 +1,5 @@
 app.modules.codification.schema -> pdf_triage_status
-app.accounts.my_account -> users
 app.people.residency -> address_verifications
 app.people.residency -> residency_settings
 app.people.saved_contact -> user_addresses
 app.sign_in.account_writes -> users
-app.sign_in.sso -> users

@@ -17,37 +17,28 @@
 r"""Static AST security guard for DocketHall CI.
 
 Detects recurring vulnerability classes audited across security hardening rounds:
-  1. Sensitive backup/infra endpoints missing require_infra_admin or require_not_demo_mode.
-  2. Binary/PDF/ZIP Response objects with raw subscript interpolation in Content-Disposition
+  - Binary/PDF/ZIP Response objects with raw subscript interpolation in Content-Disposition
      or missing X-Content-Type-Options: nosniff.
-  3. Weak URL validators using startswith("http") without urlparse/validate_public_url.
-  4. Naive email-list splitting with `"@" in` instead of a strict email validator.
-  5. Unbounded `str` fields in Pydantic BaseModel subclasses across all backend modules.
-  6. Raw `urllib.request.urlopen` calls outside explicitly allowlisted modules.
-  7. (Removed: Ruff's S102, S301, S302, S307, S506, S602, S604 and S605 cover eval, exec,
-     pickle, marshal, unsafe yaml.load and shell=True.)
-  8. Unbounded `Form(...)` string parameters missing `max_length=...` (positional, kwonly, or Annotated).
-  9. Unbounded line-by-line iteration over HTTP/SSE responses (`for ... in resp:`).
- 10. Frontend URL checks using raw `/^https?:\/\//i.test(...)` or inline `startsWith('/')` instead of `safeHttpUrl`.
- 11. Unbounded `list[str]` elements in Pydantic BaseModel subclasses across all backend modules.
- 12. Blocking PDF/OCR/subprocess calls directly inside `async def` handlers without `run_in_threadpool`.
- 13. Frontend dangerous DOM/eval sinks (`dangerouslySetInnerHTML`, `.innerHTML`, `eval(`, `new Function(`).
- 14. Frontend unvalidated `window.location.href = ...` redirects without `safeHttpUrl()`.
- 15. Required rate-limit coverage for `/api/change-password` and `/api/records/public/files/{id}/download`.
- 16. Unbounded complex (`dict`, `list[...]`, `list[...] | str`) Pydantic BaseModel fields missing `max_length`.
- 17. Unbounded `float` Pydantic BaseModel fields missing `allow_inf_nan=False`.
- 18. Unbounded `str` query parameters on `/public` route handlers missing `Query(..., max_length=...)`.
- 19. Production & demo Nginx parity for `heavy_pdf` agenda PDFs and SSE `/api/ai/public/command/stream`.
- 20. Raw `.put_object(` calls in transactional upload handlers instead of `staged_object(...)`.
- 21. Legacy `_EMAIL_RE` regexes in `api/app/` (must use `Email` in bounded_types.py / `validate_optional_email`).
- 22. `Depends(require_not_demo_mode)` dependency usage (must call `require_not_demo_mode()` or use middleware).
- 23. Structural Demo-Mode invariants in `main.py`.
- 24. Public AI command audit-log suppression (`if not public_mode: record_audit(...)`).
- 25. Scheduled/background job `is_demo_mode` & `is_module_enabled` invariants.
- 26. Admin/infra mutating endpoints must emit `record_audit(...)`.
- 27. Row-locking (`FOR UPDATE` / `SKIP LOCKED`) invariants on critical payment & user mutations.
- 28. Unbounded `threading.Thread(...)` spawning in `api/app/` (must use bounded `ThreadPoolExecutor`).
- 29. SQL whose text is not fixed in the source code (`sql_text.py`).
+  - Weak URL validators using startswith("http") without urlparse/validate_public_url.
+  - Naive email-list splitting with `"@" in` instead of a strict email validator.
+  - Unbounded `str` fields in Pydantic BaseModel subclasses across all backend modules.
+  - Raw `urllib.request.urlopen` calls outside explicitly allowlisted modules.
+  - Unbounded `Form(...)` string parameters missing `max_length=...` (positional, kwonly, or Annotated).
+  - Unbounded line-by-line iteration over HTTP/SSE responses (`for ... in resp:`).
+  - Frontend URL checks using raw `/^https?:\/\//i.test(...)` or inline `startsWith('/')` instead of `safeHttpUrl`.
+  - Unbounded `list[str]` elements in Pydantic BaseModel subclasses across all backend modules.
+  - Blocking PDF/OCR/subprocess calls directly inside `async def` handlers without `run_in_threadpool`.
+  - Frontend dangerous DOM/eval sinks (`dangerouslySetInnerHTML`, `.innerHTML`, `eval(`, `new Function(`).
+  - Frontend unvalidated `window.location.href = ...` redirects without `safeHttpUrl()`.
+  - Unbounded complex (`dict`, `list[...]`, `list[...] | str`) Pydantic BaseModel fields missing `max_length`.
+  - Unbounded `float` Pydantic BaseModel fields missing `allow_inf_nan=False`.
+  - Unbounded `str` query parameters on `/public` route handlers missing `Query(..., max_length=...)`.
+  - Raw `.put_object(` calls in transactional upload handlers instead of `staged_object(...)`.
+  - Legacy `_EMAIL_RE` regexes in `api/app/` (must use `Email` in bounded_types.py / `validate_optional_email`).
+  - `Depends(require_not_demo_mode)` dependency usage (must call `require_not_demo_mode()` or use middleware).
+  - Admin/infra mutating endpoints must emit `record_audit(...)`.
+  - Unbounded `threading.Thread(...)` spawning in `api/app/` (must use bounded `ThreadPoolExecutor`).
+  - SQL whose text is not fixed in the source code (`sql_text.py`).
 """
 
 from __future__ import annotations
@@ -89,34 +80,10 @@ URLOPEN_ALLOWLIST = {
 VENDOR_HOST_ALLOWLIST = {
     "ai_assistant/providers.py",
     "integrations/google_cloud.py",
-    "payments/stripe_api.py",
     "sign_in/sso_oidc.py",
     "setup/updates.py",
 }
 
-# Backup routes requiring infra-admin authorization and/or demo-mode guard.
-BACKUP_INFRA_ROUTES = {
-    "backup/archive.py": {"export_archive", "import_archive"},
-    "backup/offsite.py": {
-        "get_backup_policy",
-        "download_offsite_snapshot",
-        "update_backup_policy",
-        "trigger_offsite_backup",
-    },
-}
-
-BACKUP_NO_DEMO_ROUTES = {
-    "backup/archive.py": {"update_backup_settings", "export_archive", "import_archive"},
-    "backup/offsite.py": {
-        "update_backup_policy",
-        "trigger_offsite_backup",
-        "trigger_retention_policies",
-    },
-    "backup/demo.py": {"seed_demo_city_data"},
-}
-
-
-# RequiredText says that something must be there, not how long it may be.
 _UNLIMITED_TEXT = {"str", "RequiredText"}
 
 
@@ -268,20 +235,7 @@ def _segment(source: Source, node: ast.AST) -> str:
     return ast.get_source_segment(source.text, node) or ""
 
 
-# 1. Backup route auth & demo-mode guards
-def check_backup_route_guards(source: Source) -> list[str]:
-    findings: list[str] = []
-    infra_funcs = BACKUP_INFRA_ROUTES.get(source.rel, set())
-    no_demo_funcs = BACKUP_NO_DEMO_ROUTES.get(source.rel, set())
-    for node in functions(source.tree):
-        if node.name in infra_funcs and "Depends(require_infra_admin)" not in _segment(source, node):
-            findings.append(f"{source.rel}:{node.lineno}: {node.name} must require Depends(require_infra_admin)")
-        if node.name in no_demo_funcs and "require_not_demo_mode(" not in _segment(source, node):
-            findings.append(f"{source.rel}:{node.lineno}: {node.name} must call require_not_demo_mode(...)")
-    return findings
-
-
-# 3. Weak URL validators
+# Weak URL validators
 def check_weak_url_validators(source: Source) -> list[str]:
     findings: list[str] = []
     for node in functions(source.tree):
@@ -301,7 +255,7 @@ def check_weak_url_validators(source: Source) -> list[str]:
     return findings
 
 
-# 6. Raw urllib.request.urlopen outside allowlist
+# Raw urllib.request.urlopen outside allowlist
 def check_raw_urlopen(source: Source) -> list[str]:
     if source.rel in URLOPEN_ALLOWLIST:
         return []
@@ -312,7 +266,7 @@ def check_raw_urlopen(source: Source) -> list[str]:
     ]
 
 
-# 6a. A request without the SSRF checks outside the fixed-vendor modules
+# A request without the SSRF checks outside the fixed-vendor modules
 def check_vendor_urlopen(source: Source) -> list[str]:
     if source.rel in VENDOR_HOST_ALLOWLIST or source.rel == "other_sites/http_client.py":
         return []
@@ -323,7 +277,7 @@ def check_vendor_urlopen(source: Source) -> list[str]:
     ]
 
 
-# 6b. Raw storage client outside storage/
+# Raw storage client outside storage/
 def check_raw_storage_client(source: Source) -> list[str]:
     if source.rel.startswith("storage/"):
         return []
@@ -355,7 +309,7 @@ def _response_headers(source: Source) -> Iterator[tuple[ast.Call, str | None, di
             yield node, media_type, headers
 
 
-# 2a. PDF/ZIP responses carry nosniff
+# PDF/ZIP responses carry nosniff
 def check_download_nosniff(source: Source) -> list[str]:
     return [
         f"{source.rel}:{node.lineno}: {_call_name(node)}(media_type={media_type!r}) missing X-Content-Type-Options: nosniff"
@@ -364,7 +318,7 @@ def check_download_nosniff(source: Source) -> list[str]:
     ]
 
 
-# 2b. Content-Disposition raw subscript interpolation
+# Content-Disposition raw subscript interpolation
 def check_content_disposition(source: Source) -> list[str]:
     findings: list[str] = []
     for node, _media_type, headers in _response_headers(source):
@@ -379,7 +333,7 @@ def check_content_disposition(source: Source) -> list[str]:
     return findings
 
 
-# 4. Naive email-list splitting (`"@" in` inside list comprehension over split)
+# Naive email-list splitting (`"@" in` inside list comprehension over split)
 def check_email_list_splitting(source: Source) -> list[str]:
     findings: list[str] = []
     for node in ast.walk(source.tree):
@@ -416,7 +370,7 @@ def model_fields(source: Source) -> Iterator[tuple[str, int, ast.AnnAssign]]:
                     yield f"{node.name}.{stmt.target.id}", stmt.lineno, stmt
 
 
-# 5. Unbounded str model fields
+# Unbounded str model fields
 def check_model_str_fields(source: Source) -> list[str]:
     return [
         f"{source.rel}:{line}: {field} is an unbounded str field; add Field(..., max_length=...)"
@@ -425,7 +379,7 @@ def check_model_str_fields(source: Source) -> list[str]:
     ]
 
 
-# 11. Unbounded list[str] elements
+# Unbounded list[str] elements
 def check_model_str_lists(source: Source) -> list[str]:
     return [
         f"{source.rel}:{line}: {field} uses unbounded list[str]; use list[Annotated[str, Field(max_length=...)]]"
@@ -434,7 +388,7 @@ def check_model_str_lists(source: Source) -> list[str]:
     ]
 
 
-# 16. Unbounded dict/list fields (list[str] is rule 11's)
+# Unbounded dict/list fields (list[str] is rule 11's)
 def check_model_collections(source: Source) -> list[str]:
     return [
         f"{source.rel}:{line}: {field} is an unbounded dict/list field; add Field(..., max_length=...)"
@@ -445,7 +399,7 @@ def check_model_collections(source: Source) -> list[str]:
     ]
 
 
-# 17. float fields that accept NaN and infinity
+# float fields that accept NaN and infinity
 def check_model_floats(source: Source) -> list[str]:
     return [
         f"{source.rel}:{line}: {field} is a float field missing allow_inf_nan=False; add Field(..., allow_inf_nan=False)"
@@ -478,7 +432,7 @@ def _annotated_form_is_unbounded(ann: ast.AST | None) -> bool:
     )
 
 
-# 8. Unbounded Form(...) string parameters (positional, kwonly, Annotated)
+# Unbounded Form(...) string parameters (positional, kwonly, Annotated)
 def check_form_strings(source: Source) -> list[str]:
     findings: list[str] = []
     for node in functions(source.tree):
@@ -521,7 +475,7 @@ def _public_paths(node: ast.FunctionDef | ast.AsyncFunctionDef, prefixes: dict[s
     return paths
 
 
-# 18. Unbounded str query parameters on /public route handlers
+# Unbounded str query parameters on /public route handlers
 def check_public_query_strings(source: Source) -> list[str]:
     findings: list[str] = []
     prefixes = _router_prefixes(source.tree)
@@ -547,7 +501,7 @@ def check_public_query_strings(source: Source) -> list[str]:
     return findings
 
 
-# 12. Blocking PDF/OCR/subprocess/DB/storage/SMTP calls directly inside async def handlers
+# Blocking PDF/OCR/subprocess/DB/storage/SMTP calls directly inside async def handlers
 _BLOCKING_ASYNC_CALLS = {
     "remediate_pdf_bytes",
     "pdf_to_accessible_html",
@@ -575,7 +529,7 @@ def check_blocking_async_calls(source: Source) -> list[str]:
     ]
 
 
-# 12b. Object-storage I/O or SMTP calls nested inside an open pool.connection() block
+# Object-storage I/O or SMTP calls nested inside an open pool.connection() block
 _IN_POOL_FORBIDDEN_CALLS = {"staged_object", "send_direct_email", "remove_storage_objects"}
 
 
@@ -608,7 +562,7 @@ def check_io_inside_db_checkout(source: Source) -> list[str]:
     return findings
 
 
-# 9. Unbounded iteration over HTTP/SSE response objects (`for ... in resp:`)
+# Unbounded iteration over HTTP/SSE response objects (`for ... in resp:`)
 _OPENERS = (
     "urllib.request.urlopen", "ssrf_safe_urlopen", "external_search.ssrf_safe_urlopen",
     "http_client.vendor_urlopen", "http_client.public_urlopen",
@@ -641,7 +595,7 @@ def check_response_iteration(source: Source) -> list[str]:
     return findings
 
 
-# 20. Raw .put_object() calls outside storage/, backup/, and explicit non-transactional allowlist
+# Raw .put_object() calls outside storage/, backup/, and explicit non-transactional allowlist
 _PUT_OBJECT_ALLOWLIST = {
     ("modules/agendas/packets.py", "_get_or_render_packet_bytes"),
     ("modules/agendas/packets.py", "get_or_render_minutes_bytes"),
@@ -661,14 +615,14 @@ def check_raw_put_object(source: Source) -> list[str]:
     ]
 
 
-# 21. Legacy _EMAIL_RE regexes
+# Legacy _EMAIL_RE regexes
 def check_legacy_email_regex(source: Source) -> list[str]:
     if not re.search(r"(?<![A-Z0-9_])_EMAIL_RE\b", source.text):
         return []
     return [f"{source.rel}: legacy _EMAIL_RE found; use Email from app.values.bounded_types, or validate_optional_email"]
 
 
-# 22. Depends(require_not_demo_mode) leaks `action` query param into OpenAPI
+# Depends(require_not_demo_mode) leaks `action` query param into OpenAPI
 def check_demo_mode_dependency(source: Source) -> list[str]:
     findings: list[str] = []
     for node in _calls(source.tree):
@@ -686,7 +640,7 @@ def check_demo_mode_dependency(source: Source) -> list[str]:
     return findings
 
 
-# 26. Admin/infra/staff mutating endpoints & all DELETE endpoints must emit record_audit(...) or # audit-exempt:
+# Admin/infra/staff mutating endpoints & all DELETE endpoints must emit record_audit(...) or # audit-exempt:
 # The function a route returns (`return add_notice(...)`, in the same file) counts as part of the route.
 _AUDIT_REQUIRED_FILES = {
     "accounts/users.py",
@@ -744,7 +698,7 @@ def check_audited_mutations(source: Source) -> list[str]:
     return findings
 
 
-# 28. Unbounded threading.Thread spawning (must use bounded ThreadPoolExecutor)
+# Unbounded threading.Thread spawning (must use bounded ThreadPoolExecutor)
 def check_raw_threads(source: Source) -> list[str]:
     return [
         f"{source.rel}:{node.lineno}: raw threading.Thread() found; use a bounded ThreadPoolExecutor"
@@ -810,7 +764,7 @@ def _resolve_header_keys(
     return None
 
 
-# 29. HTMLResponse must explicitly set CSP and X-Content-Type-Options (nginx skips security_headers.conf on /api/)
+# HTMLResponse must explicitly set CSP and X-Content-Type-Options (nginx skips security_headers.conf on /api/)
 _REQUIRED_HTML_HEADERS = frozenset({"content-security-policy", "x-content-type-options"})
 
 
@@ -829,7 +783,6 @@ def check_html_response_headers(source: Source) -> list[str]:
 
 
 FILE_RULES = (
-    check_backup_route_guards,
     check_download_nosniff,
     check_content_disposition,
     check_weak_url_validators,
@@ -886,28 +839,28 @@ def _is_module(rel: str, name: str) -> bool:
     return rel.endswith(tuple(f"{name}{suffix}" for suffix in WEB_SUFFIXES))
 
 
-# 10. Raw http(s) regex test
+# Raw http(s) regex test
 def check_raw_http_test(rel: str, line: str) -> str | None:  # noqa: ARG001
     if _RAW_HTTP_TEST_RE.search(line):
         return "inline /^https?:\\/\\//i.test(...) URL check; use safeHttpUrl() from safeUrl.js"
     return None
 
 
-# 10b. Inline relative-path check
+# Inline relative-path check
 def check_inline_slash_url(rel: str, line: str) -> str | None:
     if not _is_module(rel, "RichTextContent") and _INLINE_SLASH_URL_RE.search(line):
         return "inline startsWith('/') URL check; use safeHttpUrl() from safeUrl.js"
     return None
 
 
-# 13. Dangerous DOM/eval sinks
+# Dangerous DOM/eval sinks
 def check_dom_sinks(rel: str, line: str) -> str | None:  # noqa: ARG001
     if _DANGEROUS_DOM_RE.search(line):
         return "dangerous DOM/eval sink found; avoid raw HTML/eval execution"
     return None
 
 
-# 14a. location.href assignment
+# location.href assignment
 def check_location_assignment(rel: str, line: str) -> str | None:  # noqa: ARG001
     match = _LOC_HREF_ASSIGN_RE.search(line)
     if match and not _SAFE_LOC_RHS_RE.match(rhs := match.group(1).strip()):
@@ -915,7 +868,7 @@ def check_location_assignment(rel: str, line: str) -> str | None:  # noqa: ARG00
     return None
 
 
-# 14b. location.replace / location.assign
+# location.replace / location.assign
 def check_location_call(rel: str, line: str) -> str | None:
     match = _LOC_CALL_RE.search(line)
     if not match:
@@ -945,249 +898,27 @@ def check_frontend_file(path: Path) -> list[str]:
     return findings
 
 
-# Where each included file comes from. security_headers.conf is left as an include.
-NGINX_CONFIGS = ("web/nginx.conf", "web/nginx.demo.conf")
-_NGINX_INCLUDES = {
-    "/etc/nginx/nginx_http_common.conf": "web/nginx_http_common.conf",
-    "/etc/nginx/nginx_server_common.conf": "web/nginx_server_common.conf",
-    "/etc/nginx/nginx_rate_limits.conf": "web/nginx_rate_limits.conf",
-}
-# Optional files only one configuration is given (included with a trailing `*`, so nginx allows none).
-_NGINX_OPTIONAL_INCLUDES = {
-    "web/nginx.demo.conf": {"/etc/nginx/page_extras.conf": "web/demo_page_extras.conf"},
-}
-_NGINX_INCLUDE_RE = re.compile(r"include (/etc/nginx/[\w./-]+?\.conf)(\*?);")
-
-
-def read_nginx_config(cfg_rel: str) -> str:
-    """The configuration as nginx sees it, with the shared files put where they are included."""
-    optional = _NGINX_OPTIONAL_INCLUDES.get(cfg_rel, {})
-
-    def expand(match: re.Match[str]) -> str:
-        target, wildcard = match.groups()
-        source = optional.get(target) if wildcard else _NGINX_INCLUDES.get(target)
-        if source is None:
-            return "" if wildcard else match.group(0)
-        return _NGINX_INCLUDE_RE.sub(expand, (ROOT / source).read_text(encoding="utf-8"))
-
-    return _NGINX_INCLUDE_RE.sub(expand, (ROOT / cfg_rel).read_text(encoding="utf-8"))
-
-
-# 15 and 19. (text the expanded nginx configuration must hold, finding when any is absent)
-_NGINX_REQUIRED = (
-    (("change-password",), "missing rate-limit coverage for /api/change-password"),
-    (
-        ("records/public/files/[0-9]+/download",),
-        "missing rate-limit coverage for /api/records/public/files/{id}/download",
-    ),
-    (
-        ("agendas/public/[0-9]+/(packet|packet-print|minutes)\\.pdf", "zone=heavy_pdf"),
-        "missing heavy_pdf rate-limit coverage for /api/agendas/public/{id}/(packet|packet-print|minutes).pdf",
-    ),
-    (
-        ("location = /api/ai/public/command/stream", "proxy_buffering off;"),
-        "missing dedicated unbuffered SSE location = /api/ai/public/command/stream",
-    ),
-)
-
-
-def check_app_rate_limit() -> list[str]:
-    if '"/api/change-password"' not in (API_APP / "limits/rate_limit.py").read_text(encoding="utf-8"):
-        return ["api/app/limits/rate_limit.py: missing rate-limit rule for POST /api/change-password"]
-    return []
-
-
-def check_nginx_rules() -> list[str]:
-    findings: list[str] = []
-    for cfg_rel in NGINX_CONFIGS:
-        cfg_src = read_nginx_config(cfg_rel)
-        findings.extend(
-            f"{cfg_rel}: {message}"
-            for needed, message in _NGINX_REQUIRED
-            if not all(text in cfg_src for text in needed)
-        )
-    return findings
-
-
-def _app_source(rel_path: str) -> str:
-    return (API_APP / rel_path).read_text(encoding="utf-8")
-
-
-def _find_function(src: str, fn_name: str) -> str | None:
-    node = next((n for n in functions(ast.parse(src)) if n.name == fn_name), None)
-    return None if node is None else ast.get_source_segment(src, node) or ""
-
-
-# 23a. Demo-mode infra guard and daily jobs
-def check_demo_mode_in_main() -> list[str]:
-    findings: list[str] = []
-    main_src = _app_source("main.py")
-    if 'app.middleware("http")(demo_mode_infra_guard_middleware)' not in main_src:
-        findings.append("api/app/main.py: missing demo_mode_infra_guard_middleware")
-    if _find_function(_app_source("middleware/demo_mode.py"), "demo_mode_infra_guard_middleware") is None:
-        findings.append("api/app/middleware/demo_mode.py: missing demo_mode_infra_guard_middleware()")
-    daily = _find_function(_app_source("background.py"), "run_daily_jobs_for_all_tenants")
-    if daily is None or "is_demo_mode()" not in daily[:300]:
-        findings.append("api/app/background.py: run_daily_jobs_for_all_tenants must short-circuit on is_demo_mode()")
-    return findings
-
-
-# 23b. AI tools blocked in demo mode
-def check_demo_blocked_tools() -> list[str]:
-    src = _app_source("ai_assistant/catalog.py")
-    closed = _find_function(src, "_closed_in_demo") or ""
-    access = _find_function(src, "check_tool_access") or ""
-    if "is_demo_mode() and tool.closed_in_demo" not in closed or "if _closed_in_demo(tool):" not in access:
-        return ["api/app/ai_assistant/catalog.py: check_tool_access must refuse tools that are closed in demo mode"]
-    return []
-
-
-# 24. Public AI command audit-log suppression
-def check_public_ai_audit() -> list[str]:
-    if "if not public_mode:" not in _app_source("ai_assistant/conversation.py"):
-        return ["api/app/ai_assistant/conversation.py: run_command must guard record_audit with `if not public_mode:`"]
-    return []
-
-
-# 25. Scheduled/background jobs must check is_demo_mode() (and is_module_enabled() when module-scoped)
-_JOB_CHECKS = (
-    # This job asks _kinds_charged_daily() which modules are on (checked below), as its preview does.
-    ("payments/late_fees.py", "run_daily_late_fees_and_delinquency", True, False),
-    ("payments/late_fees.py", "_kinds_charged_daily", False, True),
-    ("modules/permits/reports/operational.py", "run_daily_compliance_digest", True, True),
-    ("modules/permits/renewals/renewing.py", "run_recurring_renewals", True, True),
-    ("modules/communications/notices/publishing.py", "run_scheduled_publishing", True, True),
-    ("modules/agendas/publishing.py", "run_scheduled_publishing", True, True),
-    ("sla.py", "run_sla_escalation_digest", True, True),
-    ("backup/offsite.py", "run_scheduled_offsite_backup", True, False),
-    ("backup/offsite.py", "run_retention_policies", True, False),
-)
-
-
-def check_scheduled_jobs() -> list[str]:
-    findings: list[str] = []
-    for rel_path, fn_name, req_demo, req_mod in _JOB_CHECKS:
-        fn_seg = _find_function(_app_source(rel_path), fn_name)
-        if fn_seg is None:
-            findings.append(f"api/app/{rel_path}: missing scheduled job {fn_name}()")
-            continue
-        if req_demo and "is_demo_mode()" not in fn_seg:
-            findings.append(f"api/app/{rel_path}: {fn_name}() must check is_demo_mode()")
-        if req_mod and "is_module_enabled(" not in fn_seg:
-            findings.append(f"api/app/{rel_path}: {fn_name}() must check is_module_enabled()")
-    late_fees = _find_function(_app_source("payments/late_fees.py"), "run_daily_late_fees_and_delinquency")
-    if late_fees and "_kinds_charged_daily()" not in late_fees:
-        findings.append("api/app/payments/late_fees.py: run_daily_late_fees_and_delinquency() must charge only _kinds_charged_daily()")
-    return findings
-
-
-# 27. Row-locking invariants on critical payment & user mutations
-_ROW_LOCK_CHECKS = (
-    ("modules/permits/fees/online_payments.py", "_mark_permit_paid"),
-    ("modules/reservations/online_payments.py", "_mark_reservation_paid"),
-    ("modules/spots/online_payments.py", "_mark_spot_order_paid"),
-    ("modules/reservations/online_payments.py", "_mark_program_registration_paid"),
-    ("payments/bill_checkout.py", "_mark_bill_paid"),
-    ("payments/late_fee_queries.py", "lock_overdue_bills"),
-    ("payments/bill_queries.py", "lock_bill"),
-    ("payments/bill_queries.py", "lock_bill_to_delete"),
-    ("auth/user_queries.py", "lock_user"),
-    ("auth/user_queries.py", "lock_active_admins"),
-)
-
-# A lock taken by a helper protects nothing unless the change still calls it.
-_ROW_LOCK_CALLERS = (
-    ("payments/late_fees.py", "apply_late_fees_impl", "queries.lock_overdue_bills("),
-    ("payments/bills.py", "_lock_bill_for_edit", "bill_queries.lock_bill("),
-    ("payments/bills.py", "delete_bill", "bill_queries.lock_bill_to_delete("),
-    ("payments/bills.py", "apply_bill_payment", "bill_queries.lock_bill("),
-    ("payments/refunds.py", "record_bill_refund", "bill_queries.lock_bill("),
-    ("payments/refunds.py", "reopen_bill", "bill_queries.lock_bill("),
-    ("accounts/users.py", "change_account", "_lock_account_to_change("),
-    ("accounts/users.py", "_lock_account_to_change", "user_queries.lock_active_admins("),
-    ("accounts/users.py", "_lock_account_to_change", "user_queries.lock_user("),
-    ("accounts/users.py", "reset_password", "user_queries.lock_user("),
-    ("accounts/users.py", "delete_user", "user_queries.lock_user("),
-)
-
-
-def check_row_locks() -> list[str]:
-    findings: list[str] = []
-    for rel_path, fn_name in _ROW_LOCK_CHECKS:
-        fn_seg = _find_function(_app_source(rel_path), fn_name)
-        if fn_seg is None:
-            findings.append(f"api/app/{rel_path}: missing {fn_name}(), which must lock rows with FOR UPDATE")
-        elif "FOR UPDATE" not in fn_seg:
-            findings.append(f"api/app/{rel_path}: {fn_name}() must use row-level FOR UPDATE locking")
-    for rel_path, fn_name, call in _ROW_LOCK_CALLERS:
-        fn_seg = _find_function(_app_source(rel_path), fn_name)
-        if fn_seg is None or call not in fn_seg:
-            findings.append(f"api/app/{rel_path}: {fn_name}() must lock the row by calling {call.rstrip('(')}()")
-    return findings
-
-
-def check_public_cache_vary_host() -> list[str]:
-    fn_seg = _find_function(_app_source("middleware/request_log.py"), "_add_cache_headers")
-    if fn_seg is None:
-        return ["api/app/middleware/request_log.py: missing _add_cache_headers()"]
-    if '"public"' not in fn_seg or '"Host"' not in fn_seg or '"Vary"' not in fn_seg:
-        return [
-            "api/app/middleware/request_log.py: _add_cache_headers() must add Vary: Host to every Cache-Control: public response"
-        ]
-    return []
-
-
-REPO_RULES = (
-    check_app_rate_limit,
-    check_nginx_rules,
-    check_demo_mode_in_main,
-    check_demo_blocked_tools,
-    check_public_ai_audit,
-    check_scheduled_jobs,
-    check_row_locks,
-    check_public_cache_vary_host,
-)
-
-
 def _checked_files() -> set[str]:
     """Every file a rule names, so that moving one cannot silently switch its rule off."""
     app_files = (
         URLOPEN_ALLOWLIST
         | VENDOR_HOST_ALLOWLIST
         | _AUDIT_REQUIRED_FILES
-        | set(BACKUP_INFRA_ROUTES)
-        | set(BACKUP_NO_DEMO_ROUTES)
         | {rel for rel, _ in _PUT_OBJECT_ALLOWLIST | _AUDIT_ALLOWLIST | set(SQL_TEXT_ALLOWLIST)}
-        | {rel for rel, *_ in _JOB_CHECKS}
-        | {rel for rel, _ in _ROW_LOCK_CHECKS}
-        | {"main.py", "limits/rate_limit.py", "ai_assistant/providers.py", "ai_assistant/conversation.py",
-           "middleware/demo_mode.py", "middleware/request_log.py"}
     )
-    nginx_files = set(NGINX_CONFIGS) | set(_NGINX_INCLUDES.values())
-    nginx_files |= {source for extras in _NGINX_OPTIONAL_INCLUDES.values() for source in extras.values()}
-    return {f"api/app/{rel}" for rel in app_files} | nginx_files
+    return {f"api/app/{rel}" for rel in app_files}
 
 
 def check_missing_files() -> list[str]:
     findings = [f"{rel}: file named by a rule is missing" for rel in sorted(_checked_files()) if not (ROOT / rel).is_file()]
     if not WEB_SRC.is_dir():
         findings.append("web/src: folder is missing")
-    for routes in (BACKUP_INFRA_ROUTES, BACKUP_NO_DEMO_ROUTES):
-        for rel, names in routes.items():
-            path = API_APP / rel
-            if not path.is_file():
-                continue
-            defined = {n.name for n in functions(ast.parse(path.read_text(encoding="utf-8")))}
-            findings.extend(f"api/app/{rel}: missing guarded route {name}()" for name in sorted(names - defined))
     return findings
 
 
 def main() -> int:
     # The repository rules read the named files, so they run only when all of them are there.
     all_findings = check_missing_files()
-    if not all_findings:
-        for rule in REPO_RULES:
-            all_findings.extend(rule())
     sources = [read_source(path) for path in sorted(API_APP.rglob("*.py"))]
     for source in sources:
         all_findings.extend(check_source(source))

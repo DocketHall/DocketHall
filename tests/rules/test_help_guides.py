@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from security_guard import read_nginx_config
+from tests.support.nginx import read_nginx_config
 from app import docs, main  # noqa: F401  (importing the app registers every module)
 from app.registry import get_all_registered_modules
 

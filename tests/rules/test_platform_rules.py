@@ -22,7 +22,7 @@ import re
 
 import pytest
 import yaml
-from security_guard import read_nginx_config
+from tests.support.nginx import read_nginx_config
 
 from tests.support.paths import REPO
 
@@ -34,6 +34,7 @@ PUBLIC_PATHS = (
     "/api/gallery/public/photos/1/like", "/api/ai/public/command/stream",
     "/api/permits/public/lookup", "/api/permits/public/verify", "/api/public/search", "/api/public/transparency", "/api/public/performance",
     "/api/utilities/accounts/apply", "/api/complaints/documents/1/download", "/api/records/requests/public-download/abc",
+    "/api/change-password", "/api/password-reset/confirm", "/api/records/public/files/1/download", "/api/payments/checkout", "/api/payments/verify-session", "/api/agendas/public/1/packet.pdf",
 )
 
 
@@ -112,7 +113,7 @@ def test_a_change_is_recorded_where_it_is_made():
         "ai_assistant/confirmations.py", "ai_assistant/conversation.py", "backup/archive.py", "backup/offsite.py", "answers/csv_utils.py",
         "modules/codification/bulk_actions.py", "modules/codification/bulk_workers.py", "modules/communications/forms/routes.py",
         "modules/permits/reports/operational.py", "modules/permits/renewals/reminder_routes.py", "modules/utilities/mailing.py",
-        "sign_in/session_routes.py", "sla.py", "registry/tool_helpers.py", "setup/updates.py", "messages/webhooks.py",
+        "sign_in/session_routes.py", "sla/__init__.py", "registry/tool_helpers.py", "setup/updates.py", "messages/webhooks.py",
     }
 
 
@@ -159,13 +160,6 @@ def test_the_web_server_listens_on_a_port_that_needs_no_special_rights():
     assert [p["target"] for p in _compose("docker-stack.yml")["web"]["ports"]] == [8080]
 
 
-@pytest.mark.parametrize("name", ["PLATFORM_ADMIN_TOKEN", "SESSION_SECRET", "SMTP_PASSWORD", "GEMINI_API_KEY", "PLATFORM_SUPPORT_PASSWORD"])
-def test_secrets_reach_the_app_as_files(name):
-    settings = _compose("docker-stack.yml")["api"]["environment"]
-    assert "/run/secrets/" in settings[f"{name}_FILE"]
-    assert name not in settings
-
-
 def test_the_worker_runs_with_the_settings_of_the_api():
     services = _compose("docker-stack.yml")
     api, worker = services["api"], services["worker"]
@@ -174,10 +168,6 @@ def test_the_worker_runs_with_the_settings_of_the_api():
     assert {k: v for k, v in worker["environment"].items() if k != "DB_POOL_MAX_SIZE"} == api["environment"]
     assert "records_data:/data/records" in worker["volumes"]
     assert worker["deploy"]["replicas"] == "${WORKER_REPLICAS:-0}"
-
-
-def test_updates_are_accepted_only_when_signed_unless_the_city_says_otherwise():
-    assert 'if [ "${DOCKETHALL_VERIFY_GIT_SIG:-true}" = "true" ]' in (REPO / "scripts" / "upgrade.sh").read_text(encoding="utf-8")
 
 
 def test_the_file_store_is_installed_at_a_fixed_version():

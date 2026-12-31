@@ -22,7 +22,7 @@ import unittest
 from pathlib import Path
 
 from app.values.field_errors import field_error
-from security_guard import read_nginx_config
+from tests.support.nginx import read_nginx_config
 
 from tests.support.paths import REPO, stylesheet
 from tests.support.web_source import MARKUP, source_files

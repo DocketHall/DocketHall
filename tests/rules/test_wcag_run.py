@@ -136,7 +136,7 @@ def test_a_criterion_that_did_not_pass_is_listed(released, results, expected):
 
 
 def test_a_change_to_the_matterhorn_test_makes_only_its_results_old(released):
-    write(released, "scripts/matterhorn_checks.py", "changed")
+    write(released, "e2e/a11y/tools/matterhorn_checks.py", "changed")
     commit(released)
     assert problems(released, "pdf").startswith("[pdf] The Matterhorn results came from commit")
     assert "The PDF results" not in problems(released, "pdf")
@@ -156,9 +156,9 @@ def test_what_a_run_writes_does_not_make_that_run_old():
 
 
 def test_every_step_says_what_it_does_and_needs():
-    steps = sorted((REPO / "scripts").glob("wcag-step-*.sh"))
+    steps = sorted((REPO / "e2e/a11y/tools").glob("wcag-step-*.sh"))
     assert steps
-    known = set(re.findall(r"^      (\w+)\) ", (REPO / "scripts/wcag-run.sh").read_text(encoding="utf-8"), re.MULTILINE))
+    known = set(re.findall(r"^      (\w+)\) ", (REPO / "e2e/a11y/tools/wcag-run.sh").read_text(encoding="utf-8"), re.MULTILINE))
     for step in steps:
         text = step.read_text(encoding="utf-8")
         assert re.fullmatch(r"wcag-step-(web|pdf)-\d\d-[a-z-]+\.sh", step.name)

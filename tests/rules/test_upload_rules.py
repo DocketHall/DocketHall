@@ -69,7 +69,7 @@ def test_an_upload_is_read_by_its_kind():
         "storage/reading.py",
         "backup/archive.py",  # written to disk in pieces
         "modules/codification/bulk_import.py",  # many files at once, with a limit for all of them
-    }, "Use read_upload or read_upload_now with a kind of storage/file_types.py."
+    }, "Use read_upload or read_upload with a kind of storage/file_types.py."
 
 
 def test_a_size_limit_for_uploads_is_only_in_the_list():

@@ -28,7 +28,7 @@ from pathlib import Path
 import check_action_pins
 import yaml
 
-from security_guard import read_nginx_config
+from tests.support.nginx import read_nginx_config
 
 from tests.support.paths import REPO
 

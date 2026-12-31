@@ -40,7 +40,7 @@ from functools import cache
 
 import pytest
 
-from tests.rules.test_import_boundaries import LAYERS
+from tests.rules.test_import_boundaries import layers
 from tests.rules.test_module_names import _module_ids
 from tests.rules.test_table_owners import APP, CREATE, EXEMPT, _feature, _owners, _strings
 
@@ -217,7 +217,7 @@ def _app():
 def test_the_check_knows_whose_each_table_and_feature_is():
     unknown = {table for _, text in _strings() for table in CREATE.findall(text)} - _owner_of().keys()
     assert not unknown, f"Add to OF_EXEMPT: {sorted(unknown)}"
-    unknown = set(LAYERS["features"].split()) - SHARED_FEATURES
+    unknown = set(layers()["features"]) - SHARED_FEATURES
     assert not unknown, f"Move into modules/, or add to SHARED_FEATURES if no city can turn it off: {sorted(unknown)}"
 
 
