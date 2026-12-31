@@ -1088,15 +1088,26 @@ _ROW_LOCK_CHECKS = (
     ("modules/spots/online_payments.py", "_mark_spot_order_paid"),
     ("modules/reservations/online_payments.py", "_mark_program_registration_paid"),
     ("payments/bill_checkout.py", "_mark_bill_paid"),
-    ("payments/late_fees.py", "apply_late_fees_impl"),
-    ("payments/bills.py", "delete_bill"),
-    ("users.py", "_lock_account_to_change"),
-    ("users.py", "delete_user"),
+    ("payments/late_fee_queries.py", "lock_overdue_bills"),
+    ("payments/bill_queries.py", "lock_bill"),
+    ("payments/bill_queries.py", "lock_bill_to_delete"),
+    ("user_queries.py", "lock_user"),
+    ("user_queries.py", "lock_active_admins"),
 )
 
 # A lock taken by a helper protects nothing unless the change still calls it.
 _ROW_LOCK_CALLERS = (
+    ("payments/late_fees.py", "apply_late_fees_impl", "queries.lock_overdue_bills("),
+    ("payments/bills.py", "_lock_bill_for_edit", "bill_queries.lock_bill("),
+    ("payments/bills.py", "delete_bill", "bill_queries.lock_bill_to_delete("),
+    ("payments/bills.py", "apply_bill_payment", "bill_queries.lock_bill("),
+    ("payments/refunds.py", "record_bill_refund", "bill_queries.lock_bill("),
+    ("payments/refunds.py", "reopen_bill", "bill_queries.lock_bill("),
     ("users.py", "change_account", "_lock_account_to_change("),
+    ("users.py", "_lock_account_to_change", "user_queries.lock_active_admins("),
+    ("users.py", "_lock_account_to_change", "user_queries.lock_user("),
+    ("users.py", "reset_password", "user_queries.lock_user("),
+    ("users.py", "delete_user", "user_queries.lock_user("),
 )
 
 

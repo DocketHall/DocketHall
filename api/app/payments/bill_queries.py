@@ -174,6 +174,94 @@ def change_charge(
     )
 
 
+def get_bill(conn: Conn, bill_id: int) -> Row | None:
+    return conn.execute(f"SELECT {BILL_COLS} FROM municipal_bills WHERE id = %s", (bill_id,)).fetchone()
+
+
+def lock_bill(conn: Conn, bill_id: int) -> Row | None:
+    """The bill, locked. Lock its utility account first."""
+    return conn.execute(f"SELECT {BILL_COLS} FROM municipal_bills WHERE id = %s FOR UPDATE", (bill_id,)).fetchone()
+
+
+def lock_bill_to_delete(conn: Conn, bill_id: int) -> Row | None:
+    """The same, with `has_transactions`."""
+    return conn.execute(
+        f"SELECT {BILL_COLS}, EXISTS (SELECT 1 FROM bill_transactions t WHERE t.bill_id = municipal_bills.id) AS has_transactions "
+        "FROM municipal_bills WHERE id = %s FOR UPDATE",
+        (bill_id,),
+    ).fetchone()
+
+
+def bill_type_of(conn: Conn, bill_id: int) -> str | None:
+    """None if there is no such bill."""
+    row = conn.execute("SELECT bill_type FROM municipal_bills WHERE id = %s", (bill_id,)).fetchone()
+    return row["bill_type"] if row else None
+
+
+def bill_with_reference(conn: Conn, reference_number: str) -> Row | None:
+    """The bill with this number, in any capitals."""
+    return conn.execute(
+        "SELECT id, bill_type, reference_number, payer_email FROM municipal_bills WHERE UPPER(reference_number) = UPPER(%s)",
+        (reference_number,),
+    ).fetchone()
+
+
+def change_bill(conn: Conn, bill_id: int, changes: dict) -> Row | None:
+    """Save what staff corrected. `payment_status` is always in it, and decides when the bill was paid."""
+    sets: list[sql.Composable] = [sql.SQL("updated_at = now()")]
+    sets += [sql.SQL("{} = %s").format(sql.Identifier(column)) for column in changes]
+    if changes["payment_status"] == "paid":
+        sets.append(sql.SQL("paid_at = COALESCE(paid_at, now())"))
+    elif changes["payment_status"] in OPEN_BILL_STATUSES:
+        sets.append(sql.SQL("paid_at = NULL"))
+    return conn.execute(
+        sql.SQL("UPDATE municipal_bills SET {} WHERE id = %s RETURNING {}").format(sql.SQL(", ").join(sets), sql.SQL(BILL_COLS)),
+        (*changes.values(), bill_id),
+    ).fetchone()
+
+
+def save_payment(conn: Conn, bill_id: int, *, paid_cents: int, status: str, method: str, payment_ref: str, notes: str) -> Row:
+    """Set what has been paid on a locked bill. Blank notes keep those it has."""
+    return returned_row(conn.execute(
+        "UPDATE municipal_bills SET "
+        "amount_paid_cents = %s, payment_method = %s, payment_ref = %s, "
+        "payment_status = %s, "
+        "paid_at = CASE WHEN %s = 'paid' THEN COALESCE(paid_at, now()) ELSE paid_at END, "
+        "notes = COALESCE(NULLIF(%s, ''), notes), "
+        f"updated_at = now() WHERE id = %s RETURNING {BILL_COLS}",
+        (paid_cents, method, payment_ref, status, status, notes, bill_id),
+    ))
+
+
+def save_refund(conn: Conn, bill_id: int, *, paid_cents: int, status: str) -> Row:
+    """Set what is still paid on a locked bill after a refund."""
+    return returned_row(conn.execute(
+        "UPDATE municipal_bills SET "
+        "amount_paid_cents = %s, payment_status = %s, "
+        "paid_at = CASE WHEN %s = 'paid' THEN paid_at ELSE NULL END, "
+        f"updated_at = now() WHERE id = %s RETURNING {BILL_COLS}",
+        (paid_cents, status, status, bill_id),
+    ))
+
+
+def reopen_bill(conn: Conn, bill_id: int, *, paid_cents: int | None, status: str) -> Row:
+    """Ask for a locked bill again."""
+    return returned_row(conn.execute(
+        "UPDATE municipal_bills SET payment_status = %s, amount_paid_cents = %s, "
+        "paid_at = CASE WHEN %s = 'paid' THEN paid_at ELSE NULL END, updated_at = now(), "
+        # Waived again later, it is staff's own waiver, which reinstating a contractor must not undo.
+        "statement_meta = statement_meta - 'waived_on_revocation', "
+        # Asked for again, it is no longer dismissed: it can be contested, and be late, like any other.
+        "dispute_status = CASE WHEN dispute_status IN ('dismissed', 'waived') THEN '' ELSE dispute_status END "
+        f"WHERE id = %s RETURNING {BILL_COLS}",
+        (status, paid_cents, status, bill_id),
+    ))
+
+
+def delete_bill(conn: Conn, bill_id: int) -> None:
+    conn.execute("DELETE FROM municipal_bills WHERE id = %s", (bill_id,))
+
+
 def waive_fine(conn: Conn, bill_id: int) -> Row:
     """Cancel the bill of a fine that was cleared, keeping it on record with a fine of 0."""
     return returned_row(conn.execute(

@@ -18,10 +18,9 @@ from collections import Counter
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from psycopg import sql
 
 from ..dates import date_text
-from ..civic_time import CITY_TIMEZONE_SQL, city_timezone
+from ..civic_time import city_timezone
 from ..auth.roles import has_permission
 from ..csv_utils import Downloaded, csv_download, csv_moment
 from ..db import pool
@@ -34,27 +33,12 @@ from .bills import (
     require_bill_type_permission,
     require_billing_staff,
 )
+from .reconciliation_queries import DETAIL_COLS, ledger_rows
 from ..money import format_cents
 from .models import ReconciliationOut
 from ..words import words_for, counted
 
 router = APIRouter()
-
-
-# The columns that decide the totals, and the rest of a bill's line in the file.
-_TOTAL_COLS = ("bill_type", "gl_account_code", "payment_status", "amount_due_cents", "amount_paid_cents")
-_DETAIL_COLS = (
-    "reference_number", "account_number", "payer_name", "service_address", "description", "payment_method", "payment_ref",
-)
-
-
-# When a bill was paid: in full, or else its latest payment that staff did not void.
-_PAID_AT = (
-    "COALESCE(paid_at, CASE WHEN amount_paid_cents > 0 THEN (SELECT MAX(made.created_at) FROM ("
-    "SELECT t.kind, t.created_at, LEAD(t.kind) OVER (ORDER BY t.id) AS next_kind "
-    "FROM bill_transactions t WHERE t.bill_id = municipal_bills.id) made "
-    "WHERE made.kind IN ('payment', 'moved_in') AND made.next_kind IS DISTINCT FROM 'void') END)"
-)
 
 
 def _fees_requested(user: dict, req_types: list[str]) -> tuple[list[FeeLines], list[str]]:
@@ -79,31 +63,10 @@ def _fees_requested(user: dict, req_types: list[str]) -> tuple[list[FeeLines], l
 def _bill_lines(
     allowed_bills: set[str], req_bills: list[str], clean_from: str, clean_to: str, payment_status: str, totals: bool
 ) -> list[LedgerLine]:
-    clauses = [sql.SQL("bill_type = ANY(%s)")]
-    params: list = [sorted(allowed_bills)]
-    if req_bills:
-        clauses.append(sql.SQL("bill_type = ANY(%s)"))
-        params.append(req_bills)
-    if payment_status:
-        clauses.append(sql.SQL("payment_status = %s"))
-        params.append(payment_status)
-    if clean_from:
-        clauses.append(sql.SQL(f"COALESCE({_PAID_AT}, created_at) >= (%s::date)::timestamp AT TIME ZONE {CITY_TIMEZONE_SQL}"))
-        params.append(clean_from)
-    if clean_to:
-        clauses.append(sql.SQL(f"COALESCE({_PAID_AT}, created_at) < (%s::date + 1)::timestamp AT TIME ZONE {CITY_TIMEZONE_SQL}"))
-        params.append(clean_to)
-    decide = sql.SQL(", ").join(map(sql.Identifier, _TOTAL_COLS))
-    query = (
-        sql.SQL("SELECT {decide}, COUNT(*) AS count FROM municipal_bills WHERE {where} GROUP BY {decide}")
-        if totals
-        else sql.SQL("SELECT {decide}, {detail}, {paid_at} AS paid_at FROM municipal_bills WHERE {where} ORDER BY id DESC")
-    ).format(
-        decide=decide, detail=sql.SQL(", ").join(map(sql.Identifier, _DETAIL_COLS)), paid_at=sql.SQL(_PAID_AT),
-        where=sql.SQL(" AND ").join(clauses),
-    )
     with pool.connection() as conn:
-        rows = conn.execute(query, tuple(params)).fetchall()
+        rows = ledger_rows(
+            conn, allowed_bills, only=req_bills, date_from=clean_from, date_to=clean_to, payment_status=payment_status, totals=totals
+        )
     return [
         LedgerLine(
             bill_type=r["bill_type"],
@@ -113,7 +76,7 @@ def _bill_lines(
             collected_cents=r["amount_paid_cents"] or 0,
             outstanding_cents=owed_cents(r),
             **({"reference_number": "", "count": r["count"]} if totals
-               else {"paid_at": r["paid_at"], **{c: r[c] or "" for c in _DETAIL_COLS}}),
+               else {"paid_at": r["paid_at"], **{c: r[c] or "" for c in DETAIL_COLS}}),
         )
         for r in rows
     ]

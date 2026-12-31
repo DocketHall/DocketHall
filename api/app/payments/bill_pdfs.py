@@ -17,7 +17,6 @@
 import re
 from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from psycopg import sql
 from fastapi.responses import Response
 
 from ..dates import dates_in, in_words
@@ -30,9 +29,9 @@ from ..rows import Conn
 from ..stripe_api import get_external_payment_url
 from .bill_emails import citations_site
 from .bill_kinds import public_bill_types
+from .bill_queries import get_bill
 from .bill_status import OPEN_BILL_STATUSES
 from .bills import (
-    _BILL_COLS,
     require_bill_type_permission,
     require_billing_staff,
     row_to_bill,
@@ -41,6 +40,7 @@ from .bills import (
     pay_link,
 )
 from .mailing_addresses import postal_lines
+from .stripe_queries import stripe_settings
 from ..pdf.letterhead import letterhead_html
 from ..pdf.ua import data_table_html, esc, esc_lines, kv_table_html, render_pdf_ua
 from ..registry import is_feature_enabled
@@ -64,7 +64,7 @@ def online_pay_base(conn: Conn) -> str:
     """This site's address, when a resident can look up a utility bill on it and pay online. Else empty."""
     if "utility" not in public_bill_types():
         return ""
-    stripe = conn.execute("SELECT enabled, api_key FROM core_integrations WHERE provider = 'stripe'").fetchone()
+    stripe = stripe_settings(conn)
     if not (stripe and stripe["enabled"] and stripe["api_key"]) and not get_external_payment_url(conn):
         return ""
     return mail.email_base_url()
@@ -347,10 +347,7 @@ def _bill_file_name(bill: dict, pdf: bytes, fallback: str) -> str:
 @router.get("/bills/{bill_id}/receipt.pdf")
 def download_staff_bill_pdf(bill_id: int, user: dict = Depends(require_billing_staff)):
     with pool.connection() as conn:
-        r = conn.execute(
-            sql.SQL("SELECT {} FROM municipal_bills WHERE id = %s").format(sql.SQL(_BILL_COLS)),
-            (bill_id,),
-        ).fetchone()
+        r = get_bill(conn, bill_id)
         if not r:
             raise HTTPException(status_code=404, detail="Bill not found")
         require_bill_type_permission(user, r["bill_type"])
