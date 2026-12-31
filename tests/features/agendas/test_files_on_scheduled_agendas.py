@@ -96,26 +96,27 @@ def test_a_picture_needs_its_description(clerk, scheduled):
     assert ok(clerk.patch(url, json={"alt_text": "The old park"}))["items"][0]["documents"][0]["alt_text"] == "The old park"
 
 
-@pytest.mark.parametrize("make_copy", [False, True])
+@pytest.mark.parametrize("copy", [False, True])
 @pytest.mark.parametrize("file, status", [(PDF, 422), (PHOTO, 400)])
-def test_an_item_does_not_bring_such_a_file_from_another_agenda(clerk, scheduled, make_copy, file, status):
+def test_an_item_does_not_bring_such_a_file_from_another_agenda(clerk, scheduled, copy, file, status):
     draft = draft_with(clerk, file)
     item = draft["items"][0]["id"]
-    target = {"target_agenda_id": scheduled["id"], "make_copy": make_copy}
+    target = {"target_agenda_id": scheduled["id"], "copy": copy}
     assert clerk.post(f"/api/agendas/{draft['id']}/items/{item}/move", json=target).status_code == status
     assert clerk.post(f"/api/agendas/{draft['id']}/sections/move", json={**target, "section": "New Business"}).status_code == status
     assert names(clerk, scheduled) == ["Paving"] and names(clerk, draft) == ["Parks"]
     patch_agenda(clerk, scheduled["id"], scheduled_publish_at="")
     ok(clerk.post(f"/api/agendas/{draft['id']}/items/{item}/move", json=target))
     assert names(clerk, scheduled) == ["Paving", "Parks"]
+    assert names(clerk, draft) == (["Parks"] if copy else [])
 
 
-@pytest.mark.parametrize("make_copy", [False, True])
-def test_an_item_does_not_bring_such_a_file_from_the_backlog(clerk, scheduled, make_copy):
+@pytest.mark.parametrize("copy", [False, True])
+def test_an_item_does_not_bring_such_a_file_from_the_backlog(clerk, scheduled, copy):
     draft = draft_with(clerk)
     item = draft["items"][0]["id"]
     ok(clerk.post(f"/api/agendas/{draft['id']}/items/{item}/move-to-backlog"))
-    body = {"target_agenda_id": scheduled["id"], "make_copy": make_copy}
+    body = {"target_agenda_id": scheduled["id"], "copy": copy}
     assert clerk.post(f"/api/agendas/backlog/{item}/assign", json=body).status_code == 422
     assert names(clerk, scheduled) == ["Paving"]
 
