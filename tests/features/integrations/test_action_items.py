@@ -297,14 +297,10 @@ class ActionItemsTests(unittest.TestCase):
         self.assertIsNotNone(rate_limit.match_rate_limit_rule("POST", "/api/notifications/resolve"))
         self.assertIsNotNone(rate_limit.match_rate_limit_rule("POST", "/api/notifications/resolve-all"))
 
-        req = MagicMock()
         user = {"id": 5, "username": "resident", "role": "applicant"}
 
-        with (
-            patch.object(notifications, "_require_user", return_value=user),
-            self.assertRaises(HTTPException) as ctx1,
-        ):
-            notifications.resolve_notification(notifications.ResolveOneIn(item_key="not a key"), req)
+        with self.assertRaises(HTTPException) as ctx1:
+            notifications.resolve_notification(notifications.ResolveOneIn(item_key="not a key"), user)
         self.assertEqual(ctx1.exception.status_code, 400)
 
         conn = _FakeConn([])
@@ -313,11 +309,8 @@ class ActionItemsTests(unittest.TestCase):
         def _ctx():
             yield conn
 
-        with (
-            patch.object(notifications, "_require_user", return_value=user),
-            patch.object(notifications, "pool", type("_P", (), {"connection": staticmethod(_ctx)})()),
-        ):
-            res = notifications.resolve_notification(notifications.ResolveOneIn(item_key="complaint-42"), req)
+        with patch.object(notifications, "pool", type("_P", (), {"connection": staticmethod(_ctx)})()):
+            res = notifications.resolve_notification(notifications.ResolveOneIn(item_key="complaint-42"), user)
         self.assertTrue(res["ok"])
         self.assertTrue(any("DELETE FROM user_notification_resolutions" in q for q, _ in conn.cur.executed))
 
