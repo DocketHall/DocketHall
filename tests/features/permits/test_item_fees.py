@@ -1,9 +1,11 @@
 """What each catalog item charges on submission, and the escrow it needs before issuance."""
 
+import time
 import uuid
 
 import pytest
 
+from app.modules.permits.fees import quoted_fee_cents
 from tests.support.payments import sql
 from tests.support.questions import agree
 
@@ -48,6 +50,17 @@ def test_the_listed_fee_is_billed_and_the_note_is_only_read(admin_client, applic
     assert permit["fee_amount"] == listed
     assert (use["fee_amount"], use["fee_note"]) == (listed, "$5 more for a corner lot")
     assert use["fee_text"] == (f"{shown} · " if shown else "") + "$5 more for a corner lot"
+
+
+@pytest.mark.parametrize("listed", ["$40/yr", "$40 / year", "$40   per year", "$40 annually", "  $40\t/yr "])
+def test_a_yearly_fee_is_read_however_it_is_spaced(listed):
+    assert quoted_fee_cents(listed) == 4000
+
+
+def test_a_long_run_of_spaces_in_a_fee_is_read_quickly():
+    started = time.perf_counter()
+    assert quoted_fee_cents("a" + " " * 30_000 + "b") == 0
+    assert time.perf_counter() - started < 1  # milliseconds, or several seconds when each space is tried as a start
 
 
 @pytest.mark.parametrize("wrong", ["-50", "abc", "1,23", "Varies", "$150.00 + $100.00/hr", "$50.00 + $20.00 deposit"])

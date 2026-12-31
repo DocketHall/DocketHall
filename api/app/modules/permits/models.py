@@ -25,6 +25,8 @@ from ...money import read_cents, require_one_amount
 from ...payments.bill_fields import PaymentMethodIfAny
 from .decision_deadline import MOST_DAYS
 
+PERMIT_FEE_LENGTH = 500  # characters in the fee of one permit, which may be in words
+
 class ValuationBracketIn(BaseModel):
     max_valuation: float | None = Field(default=None, gt=0.0, le=1_000_000_000.0, allow_inf_nan=False)
     base_fee: float = Field(default=0.0, ge=0.0, le=1_000_000.0, allow_inf_nan=False)
@@ -247,7 +249,7 @@ class PermitLinkIn(BaseModel):
 
 class PermitPatchIn(BaseModel):
     status: str | None = Field(default=None, max_length=120)
-    fee_amount: str | None = Field(default=None, max_length=500)
+    fee_amount: str | None = Field(default=None, max_length=PERMIT_FEE_LENGTH)
     payment_status: str | None = Field(default=None, max_length=1000)
     review_notes: str | None = Field(default=None, max_length=20000)
     assigned_to: str | None = Field(default=None, max_length=500)
