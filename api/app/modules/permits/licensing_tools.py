@@ -14,12 +14,12 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 
-"""What the assistant can do with this module. The work is in ``handlers.py``."""
+"""What the assistant can do with contractors and compliance programs. The work is in ``licensing_handlers.py``."""
 
 from ...dates import in_words
 from ...module_parts import AssistantTool
 from ...tool_helpers import rest_action
-from . import handlers
+from . import licensing_handlers as handlers
 
 TOOLS: list[AssistantTool] = [
     AssistantTool(

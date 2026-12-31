@@ -43,7 +43,7 @@ def test_every_kind_of_bill_the_pay_page_names_can_be_looked_up(admin_client, an
 @pytest.mark.parametrize(("bill_type", "public"), [("license", False), ("misc", True)])
 def test_license_bills_close_with_their_module(admin_client, anon_client, bill_type, public):
     bill = make_bill(admin_client, bill_type=bill_type)
-    turn_off("licensing")
+    turn_off("permits")
     assert len(lookup(anon_client, bill)) == int(public)
 
 
@@ -146,7 +146,7 @@ def test_an_unverified_email_opens_nothing(admin_client, applicant_client):
 def test_an_owner_does_not_see_bills_of_a_module_that_is_off(admin_client, owner):
     client, email = owner
     bill = make_bill(admin_client, bill_type="license", payer_email=email)
-    turn_off("licensing")
+    turn_off("permits")
     assert lookup(client, bill, verify="") == []
     assert receipt(client, bill, verify="").status_code == 404
 

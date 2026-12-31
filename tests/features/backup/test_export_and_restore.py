@@ -232,7 +232,7 @@ def test_backup_export_and_import_restores_all_stored_data(admin_client):  # noq
     mods_res = admin_client.get("/api/modules/admin")
     assert mods_res.status_code == 200, mods_res.text
     mods = {m["id"]: m["enabled"] for m in mods_res.json()}
-    assert mods["licensing"] is True
+    assert mods["permits"] is True
     assert mods["codification"] is True
 
     contractors_after = admin_client.get("/api/permits/contractors").json()

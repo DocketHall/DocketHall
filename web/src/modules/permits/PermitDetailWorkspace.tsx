@@ -79,7 +79,7 @@ export default function PermitDetailWorkspace({ permit, me, isManager = false, i
   const { paymentAsked, askPayment } = usePaymentAsked(tab, setTab);
   usePageTitle(`${permit.permit_number}: ${tab.charAt(0).toUpperCase()}${tab.slice(1)}`);
   const forms = usePermitForms(permit, within);
-  const contractorsOn = useFeature('licensing', 'contractors');
+  const contractorsOn = useFeature('permits', 'contractors');
   const showToast = useToast();
   const data = usePermitData({ permit, isManager, contractorsOn });
   const actions = usePermitActions({ permit, onUpdated, setAiState: data.setAiState, setAiError: data.setAiError, showToast });

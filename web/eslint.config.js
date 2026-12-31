@@ -249,7 +249,7 @@ export default [
     ignores: ['src/**/__tests__/**'],
     plugins: { local: { rules: { 'module-folders': moduleFolders } } },
     rules: {
-      'local/module-folders': ['error', { allowed: { licensing: ['permits'], reservations: ['calendar'] } }],
+      'local/module-folders': ['error', { allowed: { reservations: ['calendar'] } }],
     },
   },
   {

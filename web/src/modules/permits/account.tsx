@@ -15,6 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import ContractorProfileCard from './ContractorProfileCard.jsx';
 import { owedCents } from './permitFees.js';
 import type { MyAccountPermitOut } from '../../core/apiTypes/index.js';
 
@@ -27,8 +28,7 @@ interface AccountData {
   permits?: AccountPermit[];
 }
 
-/** What this module adds to My Account. See core/myAccount/accountParts.js. */
-export default {
+const permits = {
   order: 10,
   permission: 'permits.submit',
   tiles: ({ counts, inspections = [] }: AccountData) => [
@@ -51,3 +51,19 @@ export default {
       view: { label: 'View Permit', to: `my-permits/${p.id}` },
     })),
 };
+
+const contractors = {
+  order: 15,
+  feature: 'contractors',
+  links: () => [{ label: 'Contractor Registration →', to: 'my-account/contractor' }],
+  manages: 'contractor credentials',
+  page: {
+    id: 'contractor',
+    title: 'Contractor Registration',
+    text: 'Register your business, upload proof of insurance (COI), and keep your municipal license up to date.',
+    Page: ContractorProfileCard,
+  },
+};
+
+/** What this module adds to My Account. See core/myAccount/accountParts.js. */
+export default [permits, contractors];

@@ -18,6 +18,7 @@ import re
 from collections.abc import Mapping
 
 from ...migrations import Migration
+from ...module_queries import fold_module
 from ...money import read_cents
 from ...rows import Conn
 from ...text_to_cents import OldAmount, TextToCents, one_amount
@@ -123,5 +124,12 @@ MIGRATIONS: tuple[Migration, ...] = (
             'closed', 'withdrawn', 'revoked', 'expired', 'cancelled'
         ));
         """,
+    ),
+    # Licensing was a module of its own. Where it was off, its pages stay off.
+    Migration(
+        version="0006",
+        name="licensing_is_part_of_permits",
+        up=lambda conn: fold_module(conn, "licensing", into="permits", features=("contractors", "compliance_programs", "renewals")),
+        repeat_on_restore=True,
     ),
 )

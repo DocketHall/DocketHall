@@ -17,8 +17,6 @@
 
 from __future__ import annotations
 
-import importlib.util
-import sys
 import unittest
 from unittest.mock import MagicMock, patch
 
@@ -31,28 +29,6 @@ from tests.support.rows import row
 from tests.support.questions import agree
 
 REPO_ROOT = REPO
-
-def _load_module(name: str, rel_path: str):
-    spec = importlib.util.spec_from_file_location(name, REPO_ROOT / rel_path)
-    assert spec and spec.loader
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
-
-API_ROOT = REPO_ROOT / "api"
-
-class _FakeConnBase:
-    """Minimal context-manager connection stub supporting conn.transaction()."""
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *args):
-        return False
-
-    def transaction(self):
-        return self
-
 
 def renew(client, permit):
     return agree(client, "POST", f"/api/permits/{permit['id']}/renew")
@@ -89,18 +65,26 @@ def test_a_permit_is_renewed_again_only_after_the_last_renewal_ended(admin_clien
     assert renew(applicant_client, permit).status_code == expected
 
 
+class _FakeConnBase:
+    """Minimal context-manager connection stub supporting conn.transaction()."""
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+    def transaction(self):
+        return self
+
+
 class LinksAndRenewalsTests(unittest.TestCase):
     def test_permit_link_post_is_rate_limited(self):
-        rl = _load_module("app._rate_limit_r118", "api/app/rate_limit.py")
-        rule = rl.match_rate_limit_rule("POST", "/api/permits/42/links")
-        self.assertIsNotNone(rule)
-        self.assertEqual(rule[0], "/api/permits/links")
-        self.assertGreater(rule[1], 0)
-        self.assertGreater(rule[2], 0)
+        from app import main, rate_limit  # noqa: F401  (main adds the modules' rules)
+
+        self.assertEqual(rate_limit.match_rate_limit_rule("POST", "/api/permits/42/links"), ("/api/permits/*/links$", 20, 60))
 
     def test_renew_permit_validates_and_finalizes_valid_issued_permit(self):
-        if str(API_ROOT) not in sys.path:
-            pass
         from app.modules.permits import applications
         from app.modules.permits import renewals as wf
         from fastapi import HTTPException

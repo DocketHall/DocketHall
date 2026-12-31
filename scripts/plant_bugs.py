@@ -168,9 +168,9 @@ AREAS: dict[str, tuple[list[str], list[str]]] = {
     ),
     # Licensing, citations, and what the assistant may do for a person.
     "licensing": (
-        ["modules/licensing", "modules/permits/contractors.py", "modules/permits/contractor_routes.py", "modules/permits/contractor_changes.py",
+        ["modules/permits/contractors.py", "modules/permits/contractor_routes.py", "modules/permits/contractor_changes.py",
          "modules/permits/compliance.py", "modules/permits/compliance_rows.py", "modules/permits/compliance_certificate.py",
-         "modules/permits/renewals.py", "modules/permits/licensing_records.py", "modules/permits/spreadsheet_imports.py"],
+         "modules/permits/renewals.py", "modules/permits/licensing_handlers.py", "modules/permits/spreadsheet_imports.py"],
         ["features/licensing", "features/permits/test_contractor_insurance.py", "features/permits/test_contractor_privacy.py",
          "features/permits/test_links_and_renewals.py", "features/permits/test_renewal_visibility.py",
          "features/permits/test_spreadsheet_imports.py", "features/permits/test_deadline_dates.py",

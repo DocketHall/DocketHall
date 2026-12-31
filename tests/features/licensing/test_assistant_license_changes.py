@@ -12,15 +12,11 @@
 #
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
-"""Bills for licenses, registrations and inspections that are up for renewal."""
-
 """What the assistant changes on a contractor license."""
 
 import pytest
-from fastapi import HTTPException
 
 from tests.support.assistant import ADMIN, act
-from tests.support.modules import leave_out
 from tests.support.payments import sql
 from tests.support.permits import make_contractor
 
@@ -47,13 +43,3 @@ def test_an_expired_license_is_not_approved(admin_client):
     answer, action = act(TOOL, {"contractor_id": contractor["id"], "status": "active"}, ADMIN)
     assert (answer["ok"], action) == (False, None) and "expired on 1 Jan 2020" in answer["error"]
     assert sql("SELECT status FROM contractor_licenses WHERE id = %s", contractor["id"]) == ("pending",)
-
-
-def test_without_the_permits_module_the_tool_says_what_is_missing(monkeypatch):
-    from app.modules.licensing import handlers
-
-    leave_out(monkeypatch, "permits")
-    with pytest.raises(HTTPException) as refused:
-        handlers.update_contractor_license_tool({"contractor_id": 1, "phone": "555-0100"}, ADMIN)
-    assert (refused.value.status_code, refused.value.detail) == (
-        404, "Contractors and compliance programs need the permits module")

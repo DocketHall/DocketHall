@@ -114,7 +114,7 @@ def _programs_at(conn: Conn, pid: str, address_re: str) -> list[Row]:
             sql.SQL(_COMP_COLS), sql.SQL(" OR ").join(clauses)
         ),
         params,
-    ).fetchall() if clauses and is_feature_enabled("licensing", "compliance_programs") else []
+    ).fetchall() if clauses and is_feature_enabled("permits", "compliance_programs") else []
 
 
 def _code_cases_at(conn: Conn, user: dict, address_re: str) -> list[dict]:

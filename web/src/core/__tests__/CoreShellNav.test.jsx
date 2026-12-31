@@ -77,7 +77,7 @@ describe('CoreShell navigation, Admin split, Simple/Full & Staff/Resident switch
               ],
             },
             {
-              id: 'licensing',
+              id: 'permits',
               name: 'Licensing & Compliance',
               nav_groups: [
                 {

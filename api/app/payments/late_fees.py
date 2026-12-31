@@ -347,7 +347,7 @@ def _kinds_charged_daily() -> list[BillKind]:
         if is_module_enabled(kind.module)
         and (not kind.late_fee_feature or is_feature_enabled(kind.module, kind.late_fee_feature))
     ]
-    if is_module_enabled("licensing") or is_module_enabled("permits"):
+    if is_module_enabled("permits"):
         kinds.extend(GENERAL_KINDS)
     return kinds
 

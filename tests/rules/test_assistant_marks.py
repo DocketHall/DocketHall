@@ -54,8 +54,8 @@ WRITTEN_BY_STAFF = {
     "complaints.get_complaint_details_tool": "assigned_to complaint_number content_type date_observed documents enforcement_stage final_resolution intake_channel investigation_report is_anonymous nov_compliance_deadline nov_required_action size_bytes status",
     "complaints.list_complaints_tool": "complaint_number date_observed enforcement_stage status",
     "complaints.list_work_orders_tool": "assigned_crew priority status work_order_number",
-    "licensing.list_compliance_programs_tool": "certificate_number cycle_months id inspector last_inspected_date last_result next_inspection_date program_type status unit_count",
-    "licensing.list_contractor_licenses_tool": "license_expires_at status",
+    "permits.list_compliance_programs_tool": "certificate_number cycle_months id inspector last_inspected_date last_result next_inspection_date program_type status unit_count",
+    "permits.list_contractor_licenses_tool": "license_expires_at status",
     "permits.get_permit_details_tool": "submitted_at content_type estimated_value_cents fee_amount_cents id is_superseded payment_status permit_number permit_type_name permit_use_name review_notes revision_round size_bytes status",
     "permits.list_inspections_tool": "id inspector permit_number result scheduled_date",
     "permits.list_parcels_tool": "id zoning_district",
@@ -101,7 +101,7 @@ def unmarked_fields(function: ast.AST) -> set[str]:
 
 def _reading_functions() -> dict[str, ast.FunctionDef]:
     changing = _changing_functions()
-    paths = [*APP.glob("modules/*/handlers.py"), *APP.glob("modules/*/tools.py"), *APP.glob("ai_assistant/*_tools.py")]
+    paths = [*APP.glob("modules/*/*handlers.py"), *APP.glob("modules/*/*tools.py"), *APP.glob("ai_assistant/*_tools.py")]
     found = {}
     for path in paths:
         module = ".".join(path.relative_to(APP.parent).with_suffix("").parts)

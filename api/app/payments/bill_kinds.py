@@ -15,17 +15,12 @@
 
 """What differs from one type of bill to the next.
 
-The module that issues a type supplies it (``Billing.bill_kinds``). The types here belong to none of them alone.
+The module that issues a type supplies it (``Billing.bill_kinds``). The type here belongs to none of them alone.
 """
 from ..payable import BillKind
 from ..registry import is_module_enabled, is_public_card_enabled, module_bill_kinds
 
-# Licensing and permits both charge these.
 GENERAL_KINDS = (
-    BillKind(
-        "license", module="licensing", label="License", number_prefix="LIC",
-        permission="licensing.manage", ledger_route="license-fees", account_in_reference=True,
-    ),
     BillKind(
         "misc", module="", label="Other", number_prefix="FEE",
         permission="licensing.manage", ledger_route="license-fees", account_in_reference=True,
@@ -61,7 +56,7 @@ def public_bill_types() -> set[str]:
     """
     shown = {kind.bill_type for kind in bill_kinds() if kind.public_card and is_public_card_enabled(kind.public_card)}
     if shown:
-        shown |= {kind.bill_type for kind in GENERAL_KINDS} & types_in_use()
+        shown |= {kind.bill_type for kind in bill_kinds() if not kind.public_card} & types_in_use()
     return shown
 
 

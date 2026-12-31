@@ -24,11 +24,21 @@ const PermitCatalogAdminPage = React.lazy(() => import('./PermitCatalogAdminPage
 const PermitsReportsPage = React.lazy(() => import('./PermitsReportsPage.jsx'));
 const PropertyProfilePage = React.lazy(() => import('./PropertyProfilePage.jsx'));
 const FieldInspectorPage = React.lazy(() => import('./FieldInspectorPage.jsx'));
+const ContractorsManagePage = React.lazy(() => import('./ContractorsManagePage.jsx'));
+const ComplianceProgramsPage = React.lazy(() => import('./ComplianceProgramsPage.jsx'));
+const RenewalsPage = React.lazy(() => import('./RenewalsPage.jsx'));
 
 const permitsModule = {
   id: 'permits',
-  advancedSections: ['field-inspector', 'properties', 'permits-reports', 'preferences-permits'],
-  featurePages: [[/^permits-reports$/, 'reports'], [/^properties$/, 'property_360']],
+  advancedSections: ['field-inspector', 'properties', 'permits-reports', 'preferences-permits', 'compliance-programs', 'renewals'],
+  featurePages: [
+    [/^permits-reports$/, 'reports'],
+    [/^properties$/, 'property_360'],
+    [/^contractors(\/|$)/, 'contractors'],
+    [/^my-account\/contractor$/, 'contractors'],
+    [/^compliance-programs(\/|$)/, 'compliance_programs'],
+    [/^renewals$/, 'renewals'],
+  ],
   prefNavItems: [
     { section: 'preferences-permits', label: 'Permit Preferences', permission: 'permits.manage' },
   ],
@@ -42,6 +52,9 @@ const permitsModule = {
     { path: 'permits-reports', permission: 'permits.manage', component: PermitsReportsPage },
     { path: 'field-inspector/:tab?/:id?', permission: 'permits.manage', component: FieldInspectorPage },
     { path: 'properties', permission: 'permits.manage', component: PropertyProfilePage },
+    { path: 'contractors/:tab?', permission: 'licensing.manage', component: ContractorsManagePage },
+    { path: 'compliance-programs/:tab?', permission: 'licensing.manage', component: ComplianceProgramsPage },
+    { path: 'renewals', permission: 'licensing.manage', component: RenewalsPage },
     { path: 'preferences-permits/:tab?', permission: 'permits.manage', component: PermitCatalogAdminPage },
     { path: 'permits-catalog-admin/*', movedTo: 'preferences-permits/*' },
   ],

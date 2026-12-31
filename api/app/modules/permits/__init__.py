@@ -19,10 +19,9 @@ from ...module_parts import (
     StoredPdfKind, StoredPdfTable,
 )
 from ...registry import CivicModule
-from . import ai_review_routes, all_routes, pages, schema, tools
+from . import ai_review_routes, all_routes, licensing_tools, pages, schema, tools
 from .address_records import ADDRESS_RECORDS
 from .operational_report import run_daily_compliance_digest
-from .licensing_records import LICENSING_RECORDS
 from .migrations import MIGRATIONS
 from .online_payments import PERMIT_PAYMENTS
 from .reconciliation import PERMIT_FEE_LINES
@@ -31,6 +30,7 @@ from .sold_permits import PERMIT_SALES
 from .renewal_bills import lock_renewals_charged_on
 from .status_changes import go_on_when_bill_is_paid
 from ...offers import PaidBills
+from ...payable import BillKind
 
 BACKUP_TABLES: list[BackupTable] = [
     (
@@ -217,10 +217,13 @@ BACKUP_TABLES: list[BackupTable] = [
 MODULE = CivicModule(
     id="permits",
     name="City Permitting",
-    description="Online permit catalog, applications, document uploads, field inspections, and staff review.",
+    description="Online permit catalog, applications, document uploads, field inspections, staff review, contractor licenses, rental and fire inspections, and renewals.",
     position=20,
     presets={
-        "standard": {"inspections": True, "field_inspector": True, "property_360": True, "reports": False},
+        "standard": {
+            "inspections": True, "field_inspector": True, "property_360": True, "reports": False,
+            "contractors": False, "compliance_programs": False, "renewals": False,
+        },
     },
     routers=[all_routes.router, ai_review_routes.router],
     tables=schema.TABLES,
@@ -231,12 +234,16 @@ MODULE = CivicModule(
     permissions=[
         {"key": "permits.manage", "label": "Review Permits & Manage Permit Catalog"},
         {"key": "permits.submit", "label": "Apply for Permits & Track My Permits"},
+        {"key": "licensing.manage", "label": "Manage Contractors, Compliance Programs & Renewals"},
     ],
     features=[
         {"key": "inspections", "label": "Permit Inspections", "description": "Schedule and record building/site inspections on permits and generate Certificates of Occupancy.", "default": True},
         {"key": "field_inspector", "label": "Field Inspector Mode", "description": "Mobile-friendly daily inspection queue and checklist interface for field inspectors.", "default": True},
         {"key": "property_360", "label": "Property & Parcel Profile", "description": "Unified parcel lookup linking permits, complaints, and inspections.", "default": True, "routes": [r"^/api/permits/parcels/profile$"]},
         {"key": "reports", "label": "Reports & Revenue Analytics", "description": "Permit volume, fee revenue, and turnaround reporting.", "default": True, "routes": [r"^/api/permits/reports(/|$)"]},
+        {"key": "contractors", "label": "Contractor Licensing & Registry", "description": "Track contractor licenses, insurance, and bond expirations.", "default": True, "routes": [r"^/api/permits/contractors(/|$)"]},
+        {"key": "compliance_programs", "label": "Rental & Fire Compliance Programs", "description": "Recurring inspection cycles for rental properties and businesses.", "default": True, "routes": [r"^/api/permits/compliance-programs(/|$)"]},
+        {"key": "renewals", "label": "Recurring Renewals & License Fees", "description": "The pages for renewal bills, and for license and other fees. Annual permits are still billed for renewal when this is off.", "default": True},
     ],
     nav_groups=[
         {
@@ -260,6 +267,27 @@ MODULE = CivicModule(
             "items": [
                 {"section": "permits-apply", "label": "Apply for a Permit", "permission": "permits.submit"},
                 {"section": "my-permits", "label": "My Permits", "permission": "permits.submit"},
+            ],
+        },
+        {
+            "id": "licensing-staff",
+            "label": "Licensing & Compliance",
+            "section_title": "Staff",
+            "permission": "licensing.manage",
+            "items": [
+                {"section": "contractors", "label": "Contractors & Licenses", "permission": "licensing.manage", "feature": "contractors"},
+                {"section": "compliance-programs", "label": "Rental & Fire Compliance", "permission": "licensing.manage", "feature": "compliance_programs"},
+                {"section": "renewals", "label": "Recurring Renewals", "permission": "licensing.manage", "feature": "renewals"},
+                {"section": "license-fees", "label": "License & Other Fees", "permission": "licensing.manage", "feature": "renewals", "icon": "pay"},
+            ],
+        },
+        {
+            "id": "licensing-resident",
+            "label": "Licensing & Contractors",
+            "section_title": "Applicant",
+            "permission": "permits.submit",
+            "items": [
+                {"section": "my-account/contractor", "label": "Contractor Registration", "permission": "permits.submit", "feature": "contractors", "icon": "contractors"},
             ],
         },
     ],
@@ -298,7 +326,15 @@ MODULE = CivicModule(
         bell=BellItems(pages.action_items),
         deadlines=(pages.DEADLINE, pages.DECISION_DEADLINE),
     ),
-    billing=Billing(payables=(PERMIT_PAYMENTS,), fee_lines=PERMIT_FEE_LINES, payment_page=pages.payment_page),
+    billing=Billing(
+        payables=(PERMIT_PAYMENTS,), fee_lines=PERMIT_FEE_LINES, payment_page=pages.payment_page,
+        bill_kinds=(
+            BillKind(
+                "license", module="permits", label="License", number_prefix="LIC",
+                permission="licensing.manage", ledger_route="license-fees", account_in_reference=True,
+            ),
+        ),
+    ),
     files=Files(
         stored=(
             StoredFiles("permit_documents", "object_key", "Permit {label}", "'#' || permit_id::text || ' ' || COALESCE(NULLIF(filename, ''), id::text)"),
@@ -359,6 +395,6 @@ MODULE = CivicModule(
         },
     ),
     content_tables=("permit_types",),
-    assistant_tools=tools.TOOLS,
-    offers=(ADDRESS_RECORDS, PERMIT_SALES, LICENSING_RECORDS, PaidBills(go_on_when_bill_is_paid, lock_renewals_charged_on)),
+    assistant_tools=[*tools.TOOLS, *licensing_tools.TOOLS],
+    offers=(ADDRESS_RECORDS, PERMIT_SALES, PaidBills(go_on_when_bill_is_paid, lock_renewals_charged_on)),
 )

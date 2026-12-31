@@ -44,7 +44,7 @@ def test_a_bill_of_a_type_that_no_module_issues_is_a_plain_bill(monkeypatch):
 def test_every_type_is_described_once_by_the_module_that_issues_it():
     assert sorted(kind.bill_type for kind in bill_kinds()) == sorted(ALL_BILL_TYPES)
     assert {kind.bill_type: kind.module for kind in bill_kinds() if kind.module} == {
-        "utility": "utilities", "citation": "citations", "license": "licensing",
+        "utility": "utilities", "citation": "citations", "license": "permits",
     }
     for module in registry.get_all_registered_modules():
         assert {kind.module for kind in module.billing.bill_kinds} <= {module.id}
@@ -101,7 +101,7 @@ def test_a_bill_without_a_number_gets_one_for_its_type(admin_client, bill_type, 
     assert make_bill(admin_client, bill_type=bill_type)["reference_number"].startswith(f"{prefix}-")
 
 
-@pytest.mark.parametrize(("module", "bill_type"), [("utilities", "utility"), ("citations", "citation"), ("licensing", "license")])
+@pytest.mark.parametrize(("module", "bill_type"), [("utilities", "utility"), ("citations", "citation"), ("permits", "license")])
 def test_staff_still_handle_the_bills_of_a_module_that_is_off(admin_client, module, bill_type):
     bill = make_bill(admin_client, bill_type=bill_type)
     turn_off(module)
@@ -110,7 +110,7 @@ def test_staff_still_handle_the_bills_of_a_module_that_is_off(admin_client, modu
     assert paid["payment_status"] == "paid"
 
 
-@pytest.mark.parametrize(("module", "bill_type"), [("utilities", "utility"), ("citations", "citation"), ("licensing", "license")])
+@pytest.mark.parametrize(("module", "bill_type"), [("utilities", "utility"), ("citations", "citation"), ("permits", "license")])
 def test_no_bills_are_added_for_a_module_that_is_off(admin_client, module, bill_type):
     fee = make_bill(admin_client, bill_type="misc")
     turn_off(module)

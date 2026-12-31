@@ -8,7 +8,7 @@ function problems(file, code) {
   const config = /** @type {any} */ ({
     files: ['**/*.{js,jsx,ts,tsx}'],
     plugins: { local: { rules: { 'module-folders': moduleFolders } } },
-    rules: { 'local/module-folders': ['error', { allowed: { licensing: ['permits'] } }] },
+    rules: { 'local/module-folders': ['error', { allowed: { reservations: ['calendar'] } }] },
   });
   return new Linter({ cwd: WEB_ROOT }).verify(code, [config], path.join(WEB_ROOT, 'src', file)).map((m) => m.message);
 }
@@ -51,7 +51,7 @@ it.each([
   ['modules/spots/tabs/a.js', 'import', '../b.js'],
   ['modules/spots/tabs/a.js', 'import', '../../../core/c.js'],
   ['modules/spots/tabs/a.js', 'lazy import', '../../../public/d.js'],
-  ['modules/licensing/index.js', 'import', '../permits/a.js'],
+  ['modules/reservations/index.js', 'import', '../calendar/a.js'],
   ['core/registry.js', 'glob', '../modules/*/index.jsx'],
 ])('%s may have an %s of %s', (file, form, address) => {
   expect(problems(file, FORMS[form](address))).toEqual([]);

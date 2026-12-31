@@ -100,7 +100,7 @@ export default function PermitApplyPage({ fromQueue, onNavigate, me = null }: Pe
     [me, forSomeoneElse],
   );
   const { form: typed, setters } = useApplicationFields(initialContact);
-  const contractorsOn = useFeature('licensing', 'contractors');
+  const contractorsOn = useFeature('permits', 'contractors');
   const contractorSeqRef = useRef(0);
   const showToast = useToast();
   const { catalog, linkCandidates, registeredContractors, failed } = useLoadApplication({

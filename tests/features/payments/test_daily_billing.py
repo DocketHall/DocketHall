@@ -45,8 +45,8 @@ def test_bills_of_a_module_that_is_off_get_no_late_fee(admin_client, daily_run, 
     assert charged == {"utility", "citation"} - {bill_type}
 
 
-@pytest.mark.parametrize(("off", "charged"), [(["licensing"], True), (["permits"], True), (["licensing", "permits"], False)])
-def test_licenses_and_other_fees_get_late_fees_while_licensing_or_permits_is_on(admin_client, daily_run, off, charged):
+@pytest.mark.parametrize(("off", "charged"), [([], True), (["permits"], False)])
+def test_licenses_and_other_fees_get_late_fees_while_permits_is_on(admin_client, daily_run, off, charged):
     bills = [_overdue(admin_client, kind) for kind in ("license", "misc")]
     sql("UPDATE core_modules SET enabled = FALSE WHERE module_id = ANY(%s)", off)
     daily_run()

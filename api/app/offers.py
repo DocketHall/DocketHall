@@ -25,7 +25,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, datetime
-from typing import Any, ClassVar, NamedTuple, Protocol
+from typing import ClassVar, NamedTuple, Protocol
 
 from .stand_ins import SYSTEM
 from .rows import Conn, Row
@@ -377,29 +377,3 @@ class AddressRecords(Offer):
 
     # The records whose address starts with one of these house numbers.
     by_house_number: Callable[[Conn, list[str]], list[AddressRecord]]
-
-
-class SearchContractors(Protocol):
-    def __call__(self, conn: Conn, text: str, status: str, *, limit: int) -> list[Row]: ...
-
-
-class SearchPrograms(Protocol):
-    def __call__(self, conn: Conn, words: list[str], program_type: str, status: str, *, limit: int) -> list[Row]: ...
-
-
-@dataclass(frozen=True)
-class LicensingRecords(Offer):
-    """The contractors and recurring inspection programs that permits refer to, for the module that manages them.
-
-    What is saved is given by the names of the fields on the screens, and refused as it is there. Each change is saved
-    on a connection of its own, with its audit entry, and returns the record.
-    """
-
-    search_contractors: SearchContractors
-    # The ID of the contractor with this license number. Raises an HTTPException when there is none.
-    contractor_id: Callable[[str], int]
-    add_contractor: Callable[[dict[str, Any], dict], dict]
-    edit_contractor: Callable[[int, dict[str, Any], dict], dict]
-    search_programs: SearchPrograms
-    add_program: Callable[[dict[str, Any], dict], dict]
-    record_inspection: Callable[[int, dict[str, Any], dict], dict]

@@ -363,7 +363,7 @@ def _visible_renewals(items: list[dict]) -> list[dict]:
     features = {"compliance_program": "compliance_programs", "contractor": "contractors"}
     return [
         it for it in items
-        if it["category"] not in features or is_feature_enabled("licensing", features[it["category"]])
+        if it["category"] not in features or is_feature_enabled("permits", features[it["category"]])
     ]
 
 
