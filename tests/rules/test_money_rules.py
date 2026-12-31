@@ -41,7 +41,8 @@ def test_the_server_reads_a_typed_amount_only_in_money_py():
     """Taking the commas out by hand reads "1,23" as 123 dollars."""
     pattern = r"""replace\((["'])[,$]\1, ?(["'])\2\)"""
     readings = "modules/utilities/imports.py"  # `_num_field`: meter readings, not money
-    copies = _places(API, (".py",), pattern, {"money.py"})
+    # fee_formulas.py reads numbers of hours too, and takes a comma only between thousands.
+    copies = _places(API, (".py",), pattern, {"money.py", "fee_formulas.py"})
     assert [c for c in copies if not c.startswith(readings)] == [], "Use a reader in app/money.py"
     assert len(copies) <= 1
 
