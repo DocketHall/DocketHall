@@ -213,8 +213,14 @@ AREAS: dict[str, tuple[list[str], list[str]]] = {
          "platform/test_city_separation.py", "platform/test_demo_restrictions.py"],
     ),
 }
+# Tests that ask every route, whatever part of the app it belongs to, so every area is tried with them too.
+TESTS_OF_EVERY_ROUTE = ["platform/test_demo_restrictions.py"]
+
 # Where a bug that gets past stops a pull request. Elsewhere it is only reported.
 BLOCKING_AREAS = ("money", "sign-in", "who sees what")
+
+# The function that starts the app.
+STARTS_THE_APP = ("api/app/main.py", "lifespan")
 
 # Programs that run in a process of their own, where nothing can tell which test ran a line, and the file that starts each.
 STARTED_BY = {
@@ -614,7 +620,7 @@ class Result:
     bug: Bug
     verdict: str
     detail: str = ""
-    left_out: int = 0  # tests that run the line but were too slow to try
+    left_out: int = 0  # tests that run the line themselves but were too slow to try
 
 
 def _any_order(bug: Bug, test: str) -> int:  # noqa: ARG001 - the weekly run goes by time alone
@@ -637,13 +643,30 @@ class Tests:
         started = {c for found in starter.values() for c in found if c.endswith("|run")}
         return started.union(*(ran.get(line, set()) for line in bug.lines))
 
+    def that_ran(self, bug: Bug) -> set[str]:
+        """The tests that ran this statement themselves, not only while a fixture prepared them."""
+        return {c.rpartition("|")[0] for c in self.contexts(bug) if c.endswith("|run")}
+
     def for_bug(self, bug: Bug) -> list[str]:
-        """The tests that ran this statement, closest and then quickest first. All of them if it only ran while the app started."""
+        """The tests that ran this statement, closest and then quickest first, and then those whose fixtures ran it.
+
+        All tests if it only ran while the app started.
+        """
         contexts = self.contexts(bug)
-        names = {c.rpartition("|")[0] for c in contexts if c.endswith("|run")}
+        ran = self.that_ran(bug)
+        names = ran | {c.rpartition("|")[0] for c in contexts if c.endswith("|setup")}
         if contexts and not names:
             names = set(self.seconds)
-        return sorted(names & set(self.seconds), key=lambda n: (self.rank(bug, n), self.seconds[n], n))
+        return sorted(names & set(self.seconds), key=lambda n: (n not in ran, self.rank(bug, n), self.seconds[n], n))
+
+    def that_fit(self, names: list[str]) -> list[str]:
+        """Those there is time for, and always the first. A slow one is passed over, so that it does not keep out quicker ones after it."""
+        chosen, left = names[:1], self.most_seconds - sum(self.seconds[n] for n in names[:1])
+        for name in names[1:]:
+            if self.seconds[name] <= left:
+                chosen.append(name)
+                left -= self.seconds[name]
+        return chosen
 
 
 def _pytest(tree: Path, arguments: list[str], result: Path, *, timeout: float | None = None, **env: str) -> tuple[int | None, dict, str]:
@@ -689,20 +712,28 @@ def try_unchanged(tree: Path, work: Path, paths: list[str], processes: int) -> T
         except ValueError:
             continue
         tests.by_line[name] = {line: set(found) for line, found in measured.contexts_by_lineno(file).items()}
+    forget_who_started_the_app(tests.by_line, (tree / STARTS_THE_APP[0]).read_text(encoding="utf-8"))
     return tests
+
+
+def forget_who_started_the_app(by_line: dict[str, dict[int, set[str]]], source: str) -> None:
+    """The app starts in the fixtures of the first test that needs it. What it runs then says nothing about that test."""
+    path, function = STARTS_THE_APP
+    body = next(n for n in ast.parse(source).body if isinstance(n, ast.FunctionDef | ast.AsyncFunctionDef) and n.name == function).body
+    lines = by_line.get(path, {})
+    first = {c for n in range(body[0].lineno, body[-1].lineno + 1) for c in lines.get(n, ()) if c.endswith("|setup")}
+    for found in (found for ran in by_line.values() for found in ran.values() if found & first):
+        found -= first
+        found.add("")
 
 
 def try_bug(bug: Bug, tree: Path, work: Path, tests: Tests, database: str) -> Result:
     names = tests.for_bug(bug)
     if not names:
         return Result(bug, NOT_RUN)
-    chosen, seconds = [], 0.0
-    for name in names:
-        seconds += tests.seconds[name]
-        if chosen and seconds > tests.most_seconds:
-            break
-        chosen.append(name)
-    left_out = len(names) - len(chosen)
+    chosen = tests.that_fit(names)
+    # Fixtures such as a sign-in run some lines for nearly every test, so those are tried only as far as time allows.
+    left_out = len(tests.that_ran(bug) & set(names) - set(chosen))
     selected = work / f"{database}.tests.json"
     selected.write_text(json.dumps(chosen))
     file = tree / bug.path
@@ -1011,6 +1042,11 @@ def blocks(path: str) -> bool:
     return any(path == target or path.startswith(f"{target}/") for target in targets)
 
 
+def tests_of(area: str) -> list[str]:
+    """The files and folders with the tests that should notice."""
+    return [f"tests/{test}" for test in dict.fromkeys([*AREAS[area][1], *TESTS_OF_EVERY_ROUTE])]
+
+
 def area_files(area: str) -> list[str]:
     found: list[str] = []
     # A file named by itself in another area belongs to that one, whose tests check it.
@@ -1092,7 +1128,7 @@ def main() -> None:
             print(f"{bug.path}:{bug.line} {bug.what}")
         print(f"{len(bugs)} bugs")
         return
-    tests, results = run(bugs, given.tests or [f"tests/{t}" for t in AREAS[area][1]], given.processes, given.minutes)
+    tests, results = run(bugs, given.tests or tests_of(area), given.processes, given.minutes)
     _say(given, area, week, tests, results, len(bugs))
 
 

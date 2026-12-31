@@ -138,3 +138,11 @@ def test_demo_sites_send_no_bulletins(admin_client, sent, monkeypatch):
     monkeypatch.setenv("DEMO_MODE", "true")
     assert admin_client.post(URL, json=bulletin()).status_code == 403
     assert not sent
+
+
+@pytest.mark.parametrize("topic", ["notices", "all"])
+def test_nobody_who_stopped_a_topic_gets_its_bulletin(admin_client, sent, topic):
+    reader, left = subscribe("notices"), subscribe("notices")
+    sql("UPDATE public_subscriptions SET is_active = FALSE WHERE email = %s", left)
+    assert ok(agree(admin_client, "POST", URL, json=bulletin(topic)))["recipient_count"] == 1
+    assert [m["to"] for m in sent if m["subject"] == "[DocketHall] Update"] == [[reader]]

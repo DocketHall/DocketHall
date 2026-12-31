@@ -138,3 +138,10 @@ def test_a_renewal_is_offered_when_the_server_would_accept_it(admin_client, appl
     assert ok(applicant_client.get(f"/api/permits/{permit['id']}"))["renewable"] is offered
     if offered:
         ok(renew(applicant_client, permit), 201)
+
+
+def test_a_permit_that_comes_with_a_reservation_is_not_renewed_by_itself(admin_client, applicant_client, monkeypatch):
+    permit = permit_with_status(admin_client, applicant_client, "issued")
+    monkeypatch.setattr("app.modules.permits.sold_permits.permit_types_sold_by_modules", lambda conn: {permit["permit_type_id"]})
+    refused = renew(admin_client, permit)
+    assert refused.status_code == 409 and "comes with a reservation" in refused.json()["detail"]

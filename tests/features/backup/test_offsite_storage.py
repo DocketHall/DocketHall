@@ -279,3 +279,9 @@ def test_a_copy_that_was_saved_is_not_a_failure_when_old_ones_cannot_be_deleted(
     assert policy["last_offsite_key"] == done["object_key"] and not policy.get("last_offsite_error")
     assert "older copies could not be deleted" in policy["last_backup_warning"]
     assert _backup_items(admin_client) == []
+
+
+def test_an_address_inside_the_server_is_refused_when_it_is_typed(admin_client, network):
+    network("10.0.0.5")
+    assert agree(admin_client, "PUT", "/api/backup/policy", json=OUTSIDE).status_code == 400
+    assert ok(admin_client.get("/api/backup/policy"))["policy"]["s3_endpoint"] == ""

@@ -25,6 +25,7 @@ from starlette.requests import Request
 
 from app.auth import sessions, tokens
 from app.auth.config import session_token_hash
+from tests.support.accounts import make_user, token_browser
 
 
 def _make_request(
@@ -733,3 +734,13 @@ def test_a_token_lasts_ninety_days_unless_another_time_is_chosen(api_client, mon
             "SELECT round(extract(epoch FROM expires_at - now()) / 86400) AS days FROM personal_access_tokens WHERE id = %s", (made.json()["token"]["id"],),
         ).fetchone()
     assert row["days"] == 90
+
+
+def test_a_read_only_token_reads_but_changes_nothing(api_client, monkeypatch):
+    monkeypatch.setenv("ENABLE_EXPERIMENTAL_FEATURES", "true")
+    reads, writes = (token_browser(make_user("admin_staff"), "agendas.view", "agendas.manage", access_mode=mode) for mode in ("read", "read_write"))
+    todo = {"json": {"title": "Fix the sign"}}
+    assert reads.get("/api/agendas/backlog").status_code == 200
+    refused = reads.post("/api/agendas/backlog", **todo)
+    assert (refused.status_code, refused.json()["detail"]) == (403, "This personal access token is read-only.")
+    assert writes.post("/api/agendas/backlog", **todo).status_code == 201

@@ -157,3 +157,13 @@ def test_applicants_only_find_active_contractors_by_id(admin_client, applicant_c
     check = f"/api/permits/contractors/check?contractor_id={contractor}"
     assert ok(applicant_client.get(check))["matched"] is found
     assert ok(admin_client.get(check))["matched"] is True
+
+
+def test_the_link_that_is_removed_is_the_one_that_was_named(admin_client, applicant_client):
+    draft = make_permit(admin_client, applicant_client, save_as_draft=True)
+    ok(link(admin_client, draft, make_permit(admin_client, applicant_client), "enabled_by"))
+    ok(link(applicant_client, draft, make_permit(admin_client, applicant_client)))
+    kept, plain = sql("SELECT array_agg(id ORDER BY id) FROM permit_links")[0]
+    assert agree(applicant_client, "DELETE", f"/api/permits/{draft['id']}/links/{kept}").status_code == 403
+    ok(agree(applicant_client, "DELETE", f"/api/permits/{draft['id']}/links/{plain}"))
+    assert sql("SELECT array_agg(id) FROM permit_links")[0] == [kept]

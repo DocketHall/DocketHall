@@ -204,6 +204,8 @@ def test_tools_that_remove_or_reconfigure_also_check_demo_mode_themselves(admin_
     ("post", "/api/codification/sections/1/extract-pdf", None),
     ("put", "/api/ai/config", {}),
     ("delete", "/api/ai/config", None),
+    ("put", "/api/payments/admin/stripe", {}),
+    ("delete", "/api/users/999999", None),
 ])
 def test_demo_sites_refuse_the_matching_pages_too(admin_client, monkeypatch, method, path, body):
     from app.middleware import demo_mode

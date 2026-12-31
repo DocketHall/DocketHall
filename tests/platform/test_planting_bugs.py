@@ -95,6 +95,8 @@ def test_the_files_and_tests_of_each_area_exist(area):
     code, tests = plant_bugs.AREAS[area]
     assert [p for p in code if not (plant_bugs.ROOT / "api/app" / p).exists()] == []
     assert [p for p in tests if not (plant_bugs.ROOT / "tests" / p).exists()] == []
+    assert set(plant_bugs.tests_of(area)) == {f"tests/{p}" for p in (*tests, "platform/test_demo_restrictions.py")}
+    assert all((plant_bugs.ROOT / p).exists() for p in plant_bugs.tests_of(area))
 
 
 def test_the_report_counts_what_no_test_noticed_and_leaves_out_what_broke():
@@ -257,6 +259,31 @@ def test_tests_the_change_touches_are_tried_first_and_then_those_of_the_same_par
                              {"api/app/payments/late_fees.py": {1: {f"{n}|run" for n in names}}},
                              rank=plant_bugs.closeness({"tests/platform/test_new.py"}))
     assert tests.for_bug(a_bug()) == [names[2], names[1], names[0]]
+
+
+def test_tests_whose_fixtures_run_the_line_are_tried_after_those_that_run_it_themselves():
+    contexts = {"slow|run", "quick|setup", "quicker|setup", "quicker|run", "gone|setup", "|"}
+    tests = plant_bugs.Tests({"slow": 9.0, "quick": 1.0, "quicker": 0.5, "other": 0.1}, [], {"api/app/payments/late_fees.py": {1: contexts}})
+    assert tests.for_bug(a_bug()) == ["quicker", "slow", "quick"]
+
+
+def test_a_test_too_slow_to_try_does_not_keep_out_quicker_ones_after_it():
+    tests = plant_bugs.Tests({"a": 30.0, "slow": 80.0, "b": 50.0, "c": 20.0, "d": 10.0}, [], most_seconds=90)
+    assert tests.that_fit(["a", "slow", "b", "c", "d"]) == ["a", "b", "d"]
+    assert tests.that_fit(["slow", "a", "d"]) == ["slow", "d"]
+    assert plant_bugs.Tests({"slow": 200.0, "a": 1.0}, []).that_fit(["slow", "a"]) == ["slow"]
+
+
+def test_the_test_that_happened_to_start_the_app_is_not_one_that_runs_its_code():
+    source = "import x\nasync def lifespan(app):\n    start()\n    yield\n"
+    path = "api/app/payments/late_fees.py"
+    by_line = {"api/app/main.py": {1: {""}, 3: {"first|setup"}, 4: {"first|setup"}},
+               path: {1: {"first|setup"}, 2: {"first|setup", "second|setup", "first|run"}}}
+    plant_bugs.forget_who_started_the_app(by_line, source)
+    assert by_line[path] == {1: {""}, 2: {"", "second|setup", "first|run"}}
+    tests = plant_bugs.Tests({"first": 1.0, "second": 1.0, "third": 1.0}, [], by_line)
+    assert tests.for_bug(a_bug()) == ["first", "second", "third"]  # ran only as the app started: any test may notice
+    plant_bugs.forget_who_started_the_app({}, (plant_bugs.ROOT / plant_bugs.STARTS_THE_APP[0]).read_text(encoding="utf-8"))
 
 
 def test_the_tests_of_each_share_are_put_together(tmp_path):

@@ -119,3 +119,16 @@ def test_a_sign_in_on_its_way_to_microsoft_is_taken_only_by_its_own_state(api_cl
         assert session_queries.take_oidc_state(conn, "unknown", 600) is None
         assert session_queries.take_oidc_state(conn, "second", 600)["nonce"] == "nonce-second"
         assert session_queries.take_oidc_state(conn, "first", 600)["nonce"] == "nonce-first"
+
+
+def test_ending_one_persons_reset_links_leaves_those_of_others(api_client):
+    from app import user_queries
+    from app.auth import session_queries
+    from app.db import pool
+
+    user, someone = make_user(), make_user()
+    with pool.connection() as conn:
+        for account in (user, someone):
+            session_queries.new_reset_token(conn, account["id"], account["email"], timedelta(minutes=30))
+        user_queries.drop_reset_tokens(conn, user["id"])
+    assert sql("SELECT array_agg(user_id) FROM password_reset_tokens")[0] == [someone["id"]]

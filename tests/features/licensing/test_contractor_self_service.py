@@ -204,3 +204,12 @@ def test_the_license_counts_as_checked_once_staff_decide(admin_client, applicant
     assert sql("SELECT license_checked FROM contractor_licenses WHERE id = %s", contractor["id"])[0] is False
     ok(agree(admin_client, "PATCH", f"/api/permits/contractors/{contractor['id']}", json={"status": becomes}))
     assert sql("SELECT license_checked FROM contractor_licenses WHERE id = %s", contractor["id"])[0] is checked
+
+
+def test_an_account_takes_over_only_the_registration_with_its_own_address(admin_client, applicant_client):
+    sql("UPDATE users SET email_verified = TRUE")
+    address = ok(applicant_client.get("/api/me"))["email"]
+    make_contractor(admin_client, email="someone@example.com")
+    assert ok(applicant_client.get(MINE))["contractor"] is None
+    own = make_contractor(admin_client, email=address.upper())
+    assert ok(applicant_client.get(MINE))["contractor"]["id"] == own["id"]

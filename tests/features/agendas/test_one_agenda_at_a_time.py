@@ -313,3 +313,32 @@ def test_a_late_file_removed_while_it_is_being_approved_is_not_attached(admin_cl
     monkeypatch.setattr(submission_documents, "copy_submission_doc_object", remove_first)
     assert admin_client.post(f"{PROPOSALS}/{proposal}/documents/{number}/approve").status_code == 404
     assert sql("SELECT count(*) FROM agenda_documents")[0] == 0
+
+
+def test_staff_read_the_comments_of_the_agenda_they_opened(admin_client, applicant_client):
+    first, second = published(admin_client), published(admin_client)
+    ok(comment(applicant_client, first, "About the first"), 201)
+    ok(comment(applicant_client, second, "About the second"), 201)
+    assert [c["body"] for c in ok(admin_client.get(f"/api/agendas/{first}/comments"))] == ["About the first"]
+
+
+def test_a_file_is_opened_only_through_its_own_agenda(admin_client):
+    mine, other = make_agenda(admin_client, "Item"), make_agenda(admin_client, "Item")
+    ok(add_note(admin_client, mine, items_of(mine)[0]), 201)
+    number = sql("SELECT id FROM agenda_documents")[0]
+    assert admin_client.get(f"/api/agendas/{mine['id']}/documents/{number}/download").status_code == 200
+    assert admin_client.get(f"/api/agendas/{other['id']}/documents/{number}/download").status_code == 404
+
+
+def test_going_back_to_the_made_packet_leaves_the_uploads_of_other_agendas(admin_client):
+    first, second = make_agenda(admin_client)["id"], make_agenda(admin_client)["id"]
+    sql("UPDATE agendas SET uploaded_packet_name = 'packet.pdf', uploaded_packet_key = 'agendas/' || id || '/packet.pdf'")
+    ok(agree(admin_client, "DELETE", f"/api/agendas/{first}/packet-pdf"))
+    assert [sql("SELECT uploaded_packet_name FROM agendas WHERE id = %s", n)[0] for n in (first, second)] == ["", "packet.pdf"]
+
+
+def test_one_agendas_comments_do_not_use_up_the_room_on_another(admin_client, applicant_client):
+    full, other = published(admin_client), published(admin_client)
+    add_comments(full, 200)
+    assert comment(applicant_client, full).status_code == 429
+    ok(comment(applicant_client, other), 201)

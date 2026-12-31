@@ -243,3 +243,12 @@ def test_an_account_without_an_email_is_sent_nothing(api_client, sent_emails):
     ask(user["username"])
     assert sent_emails == []
     assert sql("SELECT count(*) FROM password_reset_tokens WHERE user_id = %s", user["id"])[0] == 0
+
+
+def test_each_link_opens_only_the_account_it_was_sent_for(link):
+    (first, to_first), (second, to_second) = link(), link()
+    ok(use(to_second))
+    sign_in(second["username"], NEW)
+    sign_in(first["username"])
+    ok(use(to_first, "Yet-Another-Secret-8"))
+    sign_in(first["username"], "Yet-Another-Secret-8")

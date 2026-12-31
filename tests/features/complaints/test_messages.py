@@ -123,3 +123,13 @@ def test_staff_learn_whether_anybody_was_emailed(admin_client, anon_client, addr
     assert ok(say(admin_client, complaint, "We will look"), 201)["complainant_emailed"] is emailed
     assert messages(complaint) == 1
     assert "complainant_emailed" not in ok(say(admin_client, complaint, "Call the owner", is_internal=True), 201)
+
+
+def test_the_resident_reads_replies_but_not_internal_notes(admin_client, applicant_client, complaint):
+    ok(say(admin_client, complaint, "We will visit"), 201)
+    ok(say(admin_client, complaint, "Between us", is_internal=True), 201)
+
+    (theirs,) = ok(applicant_client.get("/api/complaints/mine"))["items"]
+    assert [m["body"] for m in theirs["messages"]] == ["We will visit"]
+    for_staff = ok(admin_client.get(f"/api/complaints/{complaint['id']}"))
+    assert [m["body"] for m in for_staff["messages"]] == ["We will visit", "Between us"]

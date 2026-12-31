@@ -82,3 +82,25 @@ def test_applicants_can_remove_their_own_file_from_a_draft(admin_client, applica
     assert [d["id"] for d in ok(agree(applicant_client, "DELETE", f"{url}/{mine}"))["documents"]] == [citys]
     assert agree(applicant_client, "DELETE", f"{url}/{citys}").status_code == 403
     assert sent == []  # the city has not received the application
+
+
+def test_only_the_drafts_own_prerequisite_is_replaced(admin_client, applicant_client, draft):
+    first, second, neighbor = (make_permit(admin_client, applicant_client)["id"] for _ in range(3))
+    other = make_permit(admin_client, applicant_client, save_as_draft=True)
+    ok(choose(applicant_client, other, first))
+    ok(applicant_client.post(f"/api/permits/{neighbor}/links", json={"related_permit_id": draft["id"], "relationship": "related"}))
+    links = sql("SELECT array_agg(id ORDER BY id) FROM permit_links")[0]
+    assert prerequisites(ok(choose(applicant_client, draft, second))) == [second]
+    assert sql("SELECT array_agg(id ORDER BY id) FROM permit_links")[0][:2] == links
+
+
+def test_moving_one_draft_leaves_the_checked_parcels_of_others(admin_client, applicant_client, draft):
+    other = make_permit(admin_client, applicant_client)
+    sql("UPDATE permits SET parcel_verified_by = 'clerk'")
+    ok(applicant_client.patch(f"/api/permits/{draft['id']}/draft", json={"property_address": "77 New St"}))
+    assert [sql("SELECT parcel_verified_by FROM permits WHERE id = %s", p["id"])[0] for p in (draft, other)] == ["", "clerk"]
+
+
+def test_one_persons_drafts_do_not_count_for_another(admin_client, applicant_client, api_app, draft, monkeypatch):
+    monkeypatch.setattr("app.modules.permits.applications._MAX_DRAFTS_PER_USER", 1)
+    make_permit(admin_client, sign_up(api_app), save_as_draft=True)
