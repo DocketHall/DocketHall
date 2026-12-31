@@ -11,7 +11,8 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # A newer push replaces the run of a pull request. On main every run finishes: only those check the pages against WCAG.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   backend-static-checks:
@@ -33,7 +34,7 @@ jobs:
         run: |
           python scripts/security_guard.py
           ruff check api/app tests/ scripts/
-      - name: Type check (mypy; the files are listed in pyproject.toml)
+      - name: Type check
         run: mypy
       - name: ShellCheck the install, upgrade and backup scripts
         run: |

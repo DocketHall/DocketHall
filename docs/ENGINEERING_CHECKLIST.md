@@ -273,7 +273,7 @@ Site settings and the starting schema get much harder to change once there is li
   - [x] `.github/dependabot.yml` holds back jsdom because of "Node 20 CI"; CI uses Node 26.
 - [x] Clear out finished and archived reviews: `UI_REVIEW.md`, `docs/BUG_CHECKLIST.md`, `docs/CODE_REVIEW_CHECKLIST.md`, `docs/CIVIC_STOREFRONT_UI_AND_WCAG_CHECKLIST.md`, `docs/SECURITY_CHECKLIST.md` and `docs/SECURITY_ROUND57_CHECKLIST.md`. Done 2026-12-22: all six are deleted. The security list's two open items are fixed in the code, and what was still open elsewhere is under "Carried over from earlier reviews".
 - [ ] Decide what to do with the untracked 2026-12-21 and 2026-12-22 review files in the working folder. They may hold open bugs that are not repeated here.
-- [x] Say in `docs/ARCHITECTURE.md` that `dockethall` is the old name and still used in settings. Do not rename those settings without a compatibility plan, because installed cities use them.
+- [x] Rename what still had the product's first name in settings, paths, image names and the database. Done 2026-12-30.
 - [x] Remove the one-time browser cleanup of an old permit prefill entry once old sessions have expired. **[Check]**
 - [x] Split `scripts/security_guard.py` (783 lines) into one function per rule, and drop rules Ruff already covers. Done: only rule 7 (dangerous calls) was fully covered. The guard now fails when a file or function it checks is missing.
 - [x] Set review dates for temporary exceptions, such as the ignored Pillow advisory in `ci.yml`.
@@ -292,10 +292,6 @@ From `UI_REVIEW.md` and the archived storefront checklist, deleted on 2026-12-22
 - [ ] Recheck by hand: heading levels, fields labelled only by placeholder, border contrast, and the live voting board at 320px. **[Check]** Heading levels, placeholder-only labels and control borders were checked and fixed by reading the code. Still open: the live voting board, and a check on screen.
 - [ ] Decide on the unbuilt storefront ideas: fees, turnaround and requirements on every service card; a "help me choose" permit finder; facility comparison; sticky action bars on long pages; one top bar for the public site and workspace. **[Check]**
 - [ ] Review what the UI review never covered: Stripe checkout, email, live meetings, offline inspection, custom color themes, hero image layout, Safari and Firefox, real devices and screen readers.
-
-### Last: the old name
-
-- [ ] Replace `dockethall` in settings, paths, image names and the database name. First accept both names, so existing installs keep working. Move data only in a step that can be undone.
 
 ---
 

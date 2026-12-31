@@ -1,6 +1,6 @@
 # Contributing to DocketHall
 
-Start with [the architecture guide](docs/ARCHITECTURE.md): it shows how the parts fit and where new code goes. `dockethall`, which you will see in settings and paths, is the project's old name.
+Start with [the architecture guide](docs/ARCHITECTURE.md): it shows how the parts fit and where new code goes.
 
 ## Set up
 
@@ -18,13 +18,13 @@ Run `./scripts/deploy.sh` again to redeploy; it keeps your data.
 ## Sending a change
 
 1. Work on a branch.
-2. Commit. If you turned on the hook described below, it checks the change first.
+2. Commit. The hook described below runs the quick checks first.
 3. Push and open a pull request.
 4. Let CI run the lint, type checks, tests and build, then fix what fails. A branch with no pull request is not tested.
 
 One check, `planted-bugs-in-changes`, makes small mistakes in the lines of `api/app` that you changed and fails if no test notices one in the code for money, sign-in or who sees what. Elsewhere it only warns. Add a test that does, or, where the mistake would make no difference to anyone, mark the line `# harmless: <reason>`. [`tests/README.md`](tests/README.md#planted-bugs) says more.
 
-Run `./scripts/install-hooks.sh` once to turn on pre-commit verification. The hook runs the security guard, Ruff, `mypy`, `./scripts/test-docker.sh` (when Docker is available; otherwise `pytest -m "not db"`), and frontend lint/typecheck. Use `git commit --no-verify` only when you intentionally want to skip it and rely on CI.
+Run `./scripts/install-hooks.sh` once to turn on the pre-commit hook. It runs the security guard, Ruff, `mypy`, and the web app's lint and type check. It runs no tests: CI does, on every pull request.
 
 Keep a refactor in its own pull request, separate from fixes.
 

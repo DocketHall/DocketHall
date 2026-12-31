@@ -151,7 +151,7 @@ esac
         wf = read(WORKFLOWS / "release.yml")
         verify, rest = wf.split("\n  build:\n", 1)
         build, publish = rest.split("\n  publish:\n", 1)
-        self.assertLess(verify.index("release_tag_ok"), verify.index("pip install"))
+        self.assertLess(verify.index("release_tag_ok"), verify.index("supported_releases.py"))
         self.assertIn("if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')", publish)
         self.assertIn("Smoke-test", build)
         self.assertIn("docker/login-action", publish)
@@ -166,7 +166,7 @@ esac
 
     def test_postgres_images_match_the_deployed_digest(self) -> None:
         image = re.search(r"postgres:16-alpine@sha256:[0-9a-f]{64}", read(ROOT / "docker-stack.yml"))[0]
-        for name in ("ci.yml", "release.yml"):
+        for name in ("ci.yml", "release.yml"):  # the release workflow starts one to try the built images
             found = re.findall(r"postgres:16-alpine\S*", read(WORKFLOWS / name))
             self.assertEqual(set(found), {image}, name)
 
@@ -342,6 +342,22 @@ class ReleaseNeedsFullCiTests(unittest.TestCase):
         refused = self.gate("0")
         self.assertNotEqual(refused.returncode, 0)
         self.assertIn("gh workflow run ci.yml --ref v1.1.0", refused.stdout)
+
+    def wait(self, run: str, result: int = 0) -> subprocess.CompletedProcess:
+        with tempfile.TemporaryDirectory() as tmp:
+            write_exec(Path(tmp) / "gh", f'#!/bin/sh\n[ "$2" = watch ] && {{ [ "$3" = "{run}" ] || exit 9; exit {result}; }}\necho {run}\n')
+            write_exec(Path(tmp) / "sleep", "#!/bin/sh\n")
+            return bash(workflow_step("release.yml", "verify", "Wait for CI to pass on this commit")["run"], {
+                "PATH": f"{tmp}:{os.environ['PATH']}", "GITHUB_SHA": "a" * 40, "GITHUB_REF_NAME": "main",
+            })
+
+    def test_images_of_main_wait_for_its_ci_run(self) -> None:
+        self.assertEqual(self.wait("123").returncode, 0)
+        self.assertIn("CI did not pass", self.wait("123", result=1).stdout)
+        self.assertNotEqual(self.wait("123", result=1).returncode, 0)
+        none = self.wait("")
+        self.assertNotEqual(none.returncode, 0)
+        self.assertIn("CI has not run", none.stdout)
 
 
 class ReleaseLagIssueTests(unittest.TestCase):
@@ -524,7 +540,7 @@ class Release5Tests(unittest.TestCase):
                 self.assertIn(version, SpecifierSet(spec), f"{package}: run scripts/lock-requirements.sh")
 
     def test_everything_installs_from_the_locks(self) -> None:
-        for path in (ROOT / "api" / "Dockerfile", WORKFLOWS / "ci.yml", WORKFLOWS / "release.yml"):
+        for path in (ROOT / "api" / "Dockerfile", WORKFLOWS / "ci.yml"):
             installs = re.findall(r"^.*\bpip install\b.*$", read(path), re.M)
             self.assertTrue(installs, path.name)
             for line in installs:

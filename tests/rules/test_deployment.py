@@ -209,7 +209,6 @@ class DeploymentTests(unittest.TestCase):
 
         self.assertIn("concurrency:", rel)
         self.assertIn("persist-credentials: false", rel)
-        self.assertIn("pip install --require-hashes -r api/requirements-dev.txt", rel)
         self.assertIn("verify:\n", rel)
         self.assertIn("needs: verify", rel)
         self.assertNotIn("npm install -g npm@latest", rel)
@@ -365,9 +364,9 @@ class DeploymentTests(unittest.TestCase):
         self.assertNotIn("${{ github.repository_owner }}", release_yml)
         self.assertIn("$GITHUB_REPOSITORY_OWNER", release_yml)
         self.assertIn("$GITHUB_REF", release_yml)
-        self.assertIn("python scripts/security_guard.py", release_yml)
-        self.assertIn("pip-audit -r api/requirements.txt", release_yml)
-        self.assertIn("npm audit --audit-level=high", release_yml)
+        # The release workflow runs none of these itself: it waits for the CI run of the same commit.
+        for check in ("python scripts/security_guard.py", "pip-audit -r api/requirements.txt", "npm audit --audit-level=high"):
+            self.assertIn(check, ci_yml)
 
         pinned_trivy = "aquasec/trivy:0.58.2@sha256:"
         self.assertIn(pinned_trivy, release_yml)
