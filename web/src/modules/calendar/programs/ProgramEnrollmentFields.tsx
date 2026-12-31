@@ -49,7 +49,12 @@ export default function ProgramEnrollmentFields({ form }: { form: AppForm<Progra
       </div>
       <div>
         <label htmlFor="programsmanagetab-fee-amount" className="muted hint-label">Fee Amount</label>
-        <input id="programsmanagetab-fee-amount" placeholder="$25.00" {...form.register('fee_amount')} />
+        <input id="programsmanagetab-fee-amount" placeholder="$25.00" aria-describedby="programsmanagetab-fee-hint" {...form.register('fee_amount')} />
+        <p id="programsmanagetab-fee-hint" className="field-hint">An amount, or a formula with weeks or days, such as $12 per week.</p>
+      </div>
+      <div>
+        <label htmlFor="programsmanagetab-fee-note" className="muted hint-label">Fee Note (optional)</label>
+        <input id="programsmanagetab-fee-note" maxLength={500} placeholder="e.g. Includes a T-shirt" {...form.register('fee_note')} />
       </div>
       <div>
         <label htmlFor="programsmanagetab-status" className="muted hint-label">Status</label>

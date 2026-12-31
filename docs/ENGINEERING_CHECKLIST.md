@@ -102,7 +102,7 @@ Do this before the large refactors, so that finished work stays finished.
 
 ### Duplicates
 
-- [ ] Money: one parser and one formatter for each side. There are three backend parsers now.
+- [x] Money: one parser and one formatter for each side. They are `app/values/money.py` and `web/src/core/money.ts`.
 - [x] Dates: one `parse_optional_date` (five copies), one `parse_optional_timestamp` (two) and one `add_months` (two).
 - [x] Email checks: one shared validator that raises the standard error, in place of the wrappers in `accounts/users.py`, `utilities.py`, `directory.py`, `payments/bills.py` and `permits/models.py`.
 - [x] Coordinates: `_check_finite_coord` is written three times in `complaints/`.
@@ -158,7 +158,7 @@ Site settings and the starting schema get much harder to change once there is li
 - [x] Break up `ai_assistant/routes.py` (about 1,000 lines): settings, the conversation, confirmations and permit reviews, which belong to Permits. The permit reviews table is no longer made while answering a request.
 - [ ] Share the assistant's reads with the screens. In the modules this is done: every `list_*`, `search_*` and `get_*` tool uses a query its feature owns, so one place decides what is hidden or private. Two parts are left. Some tools that change data still look up a record with SQL of their own first, such as `create_code_section`, `push_permit_to_agenda` and `create_facility_reservation`. So do the assistant's shared tools in `ai_assistant/`: `list_users`, `list_audit_log` and the bill lookups.
 - [ ] Keep the assistant's answers its own: short results, few rows, and text from residents marked as untrusted. The tool handlers are this thin layer over the shared queries. Do not give the assistant a separate API.
-- [ ] Let modules describe their own bills. Payments maps bill types to modules, and the assistant holds the permission for each type. A module could supply both, as Utilities does for account balances.
+- [x] Let modules describe their own bills. Payments maps bill types to modules, and the assistant holds the permission for each type. Each module now supplies both, in `registry/payable.py`.
 - [x] Sort `web/src/core/` (about 19,000 lines, and 8,000 of tests). `core/` keeps what several modules use or the app needs to start, whole admin screens go to `web/src/admin/`, and feature code goes to its module. A lint rule keeps `core/` from importing `admin/`.
 - [x] Give `CivicModule` fewer, grouped fields. It had 61; it has 30, six of them groups: `public`, `account`, `alerts`, `billing`, `files` and `jobs`. Pairs that had to agree are one value, such as a list on My Account with its totals. Menus, switches and permissions have types, and the server does not start when modules contradict themselves or each other (`registry/module_checks.py`). A new field needs two users, or must be the only way to keep shared code from naming a module.
 - [ ] Finish that work:
@@ -170,9 +170,9 @@ Site settings and the starting schema get much harder to change once there is li
   - [x] In CI, upgrade a saved database from every supported release, and restore a backup from it, on every pull request. Both are saved, with sample data in every module, when a release is made. Until the first one, CI saves the present version and upgrades that.
   - [x] Refuse a database or backup that is too old, and name the release to install first.
   - [x] Let the server's updater install that release first.
-- [ ] Give the few tables shared by all cities on a server (`platform_tenants`, rate limits, revoked platform tokens) numbered migrations too. They are made with `CREATE TABLE IF NOT EXISTS`, so a later change would not reach an existing server.
+- [x] Give the few tables shared by all cities on a server (`platform_tenants`, rate limits, revoked platform tokens) numbered migrations too. They are in `app/schema_changes/server_tables.py`.
 - [x] Shrink the lists of known exceptions: import cycles, private imports and the complexity exemptions. All were empty, and the lists are gone.
-- [ ] Clean up old branches and worktrees (more than 60 on 2026-12-23), after checking each for work that is not merged.
+- [x] Clean up old branches and worktrees Done on 2026-12-30, with a copy of every branch kept.
 
 ### Functions to split
 
@@ -211,7 +211,7 @@ Site settings and the starting schema get much harder to change once there is li
 
 ### API
 
-- [ ] Add response models. At the start no endpoint had one, so the generated API description cannot say what comes back. Start with public and payment endpoints. Done for the payment endpoints that answer JSON (`app/payments/models.py`, on the base in `app/answers/`). Public endpoints that answer JSON have them too, checked by `tests/rules/test_answers.py`. Some staff endpoints may still have none.
+- [x] Add response models. At the start no endpoint had one, so the generated API description cannot say what comes back. Start with public and payment endpoints. Done for the payment endpoints that answer JSON (`app/payments/models.py`, on the base in `app/answers/`). Public endpoints that answer JSON have them too, checked by `tests/rules/test_answers.py`. Every endpoint that answers JSON has one.
 - [x] Check in CI that every address the web app calls exists in the API. Frontend tests replace the API with a stand-in, so a mismatch passes today.
 - [x] Page the lists that grow for ever. These returned every row: permits (which also loads details for each one), agendas, contractors, utility accounts, users, work orders, the inspection queue, the agenda backlog, an applicant's own permits, the reinspection queue, and the PDF remediation and public archive lists. All are now paged.
 - [x] Use one paging style, and say in the response when a list was cut short. The style is `app/answers/paging.py`: `limit` and `offset`, with `X-Has-More` and `X-Next-Offset` headers. The directory, city pages, outbox, My Account, a person's own complaints, council submissions, a contractor's permits, ordinance history, spot sale periods and help feedback take them too. Still capped on purpose: search boxes and pickers, "recent" lists, the blog feed and the public bill lookup.

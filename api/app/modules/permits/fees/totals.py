@@ -259,7 +259,7 @@ class ListedFee:
     yearly: bool = False
 
     @classmethod
-    def of(cls, row: Row) -> ListedFee:
+    def of(cls, row: Row | dict) -> ListedFee:
         return cls(row["fee_amount_cents"], row["fee_is_yearly"])
 
     @property

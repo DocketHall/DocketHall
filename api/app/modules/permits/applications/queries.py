@@ -38,7 +38,7 @@ def active_type(conn: Conn, type_id: int) -> Row | None:
 
 def active_use(conn: Conn, use_id: int, type_id: int) -> Row | None:
     return conn.execute(
-        "SELECT id, name, fee_amount_cents, fee_is_yearly, upfront_fee_cents, escrow_cents, requires_plans FROM permit_uses "
+        "SELECT id, name, fee_amount_cents, fee_is_yearly, fee_formula, upfront_fee_cents, escrow_cents, requires_plans FROM permit_uses "
         "WHERE id = %s AND permit_type_id = %s AND is_active = TRUE",
         (use_id, type_id),
     ).fetchone()
@@ -64,6 +64,11 @@ def type_to_resubmit(conn: Conn, type_id: int | None) -> Row | None:
         "SELECT id, name, kind, required_fields, custom_fields, pricing_mode FROM permit_types WHERE id = %s",
         (type_id,),
     ).fetchone()
+
+
+def price_columns(conn: Conn, use_id: int | None) -> Row | None:
+    """What an item costs, whether or not it is still offered."""
+    return conn.execute("SELECT fee_amount_cents, fee_is_yearly, fee_formula, upfront_fee_cents FROM permit_uses WHERE id = %s", (use_id,)).fetchone()
 
 
 # ------------------------------------------------------------------ permits

@@ -23,13 +23,14 @@ import { announce } from '../../../core/announce.js';
 import { api } from '../../../core/api.js';
 import { useAppForm } from '../../../core/form.js';
 import { refresh } from '../../../core/loaded.js';
-import type { Facility } from '../types.js';
+import { HourRoundingOptions } from './FacilityAddForm.jsx';
+import type { StaffFacility } from '../types.js';
 import type { ReservationFacilityOut } from '../../../core/apiTypes/index.js';
 
 /** What can be changed here; the fees are edited in the table itself. */
-export default function FacilityEditForm({ fac, onClose }: { fac: Facility; onClose: () => void }) {
+export default function FacilityEditForm({ fac, onClose }: { fac: StaffFacility; onClose: () => void }) {
   const form = useAppForm({
-    values: { name: fac.name, description: fac.description || '', capacity: fac.capacity || '', rules: fac.rules || '' },
+    values: { name: fac.name, description: fac.description || '', capacity: fac.capacity || '', rules: fac.rules || '', hour_rounding: fac.hour_rounding },
     send: async (_, { changes, opened }) => {
       if (!Object.keys(changes).length) return;
       await api<ReservationFacilityOut>(`/api/calendar/facilities/${fac.id}`, { method: 'PATCH', body: JSON.stringify(changes), opened });
@@ -51,6 +52,11 @@ export default function FacilityEditForm({ fac, onClose }: { fac: Facility; onCl
       <div className="row">
         {field('name', 'Facility Name', true)}
         {field('capacity', 'Capacity (optional)')}
+        <Field label="Part of an Hour">
+          <select {...form.register('hour_rounding')}>
+            <HourRoundingOptions />
+          </select>
+        </Field>
       </div>
       <div className="row">
         {field('description', 'Description')}

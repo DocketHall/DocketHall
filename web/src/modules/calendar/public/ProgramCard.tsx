@@ -18,7 +18,6 @@
 import React from 'react';
 import Tag from '../../../core/Tag.jsx';
 import { formatDateOnly } from '../../../core/api.js';
-import { feeText } from '../../../core/money.js';
 import type { Program } from '../types.js';
 
 export default function ProgramCard({ program: p, single, formOpen, onRegister }: {
@@ -49,7 +48,8 @@ export default function ProgramCard({ program: p, single, formOpen, onRegister }
       </div>
       <div className="between card-actions">
         <div className="small-text">
-          <strong>{feeText(p.fee_amount)}</strong> · <span className="muted">{spotsText}</span>
+          <strong>{p.fee_text}</strong>{p.fee_how && <span className="muted"> ({p.fee_how})</span>} · <span className="muted">{spotsText}</span>
+          {p.fee_note && <div className="muted">{p.fee_note}</div>}
         </div>
         {p.status === 'open' ? (!(single && formOpen) && (
           <button

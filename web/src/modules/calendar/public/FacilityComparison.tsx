@@ -17,7 +17,7 @@
 
 import React from 'react';
 import DataTable from '../../../core/DataTable.jsx';
-import { feeText } from '../../../core/money.js';
+import { dayPrice } from '../../../core/money.js';
 import type { Facility } from '../types.js';
 
 export default function FacilityComparison({ facilities, facId, onSelect: setFacId }: {
@@ -38,8 +38,8 @@ export default function FacilityComparison({ facilities, facId, onSelect: setFac
           {facilities.map((f) => (
             <tr key={`cmp-${f.id}`}>
               <td><strong>{f.name}</strong>{f.capacity ? <div className="muted small-text">Capacity: {f.capacity}</div> : null}</td>
-              <td>{feeText(f.daily_fee)}</td>
-              <td>{f.hourly_fee ? `${f.hourly_fee}/hr` : 'Full day only'}</td>
+              <td>{dayPrice(f.daily_fee, '')}</td>
+              <td>{f.hourly_fee || 'Full day only'}</td>
               <td>
                 <button
                   type="button"

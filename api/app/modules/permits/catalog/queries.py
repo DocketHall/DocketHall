@@ -92,9 +92,9 @@ def insert_use(conn: Conn, values: dict) -> Row:
     return returned_row(conn.execute(
         sql.SQL(
             "INSERT INTO permit_uses "
-            "(permit_type_id, name, description, fee_amount_cents, fee_is_yearly, fee_note, requires_plans, requires_coi, "
+            "(permit_type_id, name, description, fee_amount_cents, fee_is_yearly, fee_note, fee_formula, requires_plans, requires_coi, "
             " requires_survey, gives_occupancy, sort_order, is_active, gl_account_code, upfront_fee_cents, escrow_cents, extra_documents) "
-            "VALUES (%(permit_type_id)s, %(name)s, %(description)s, %(fee_amount_cents)s, %(fee_is_yearly)s, %(fee_note)s, "
+            "VALUES (%(permit_type_id)s, %(name)s, %(description)s, %(fee_amount_cents)s, %(fee_is_yearly)s, %(fee_note)s, %(fee_formula)s, "
             " %(requires_plans)s, %(requires_coi)s, %(requires_survey)s, %(gives_occupancy)s, %(sort_order)s, %(is_active)s, "
             " %(gl_account_code)s, %(upfront_fee_cents)s, %(escrow_cents)s, %(extra_documents)s::jsonb) "
             "RETURNING {}"
@@ -117,6 +117,7 @@ def update_use(conn: Conn, use_id: int, values: dict) -> Row | None:
             "fee_amount_cents = CASE WHEN %(fee_sent)s THEN %(fee_amount_cents)s ELSE fee_amount_cents END, "
             "fee_is_yearly = COALESCE(%(fee_is_yearly)s, fee_is_yearly), "
             "fee_note = COALESCE(%(fee_note)s, fee_note), "
+            "fee_formula = COALESCE(%(fee_formula)s, fee_formula), "
             "requires_plans = COALESCE(%(requires_plans)s, requires_plans), "
             "requires_coi = COALESCE(%(requires_coi)s, requires_coi), "
             "requires_survey = COALESCE(%(requires_survey)s, requires_survey), "

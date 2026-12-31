@@ -27,7 +27,7 @@ from .reconciliation import RESERVATION_FEE_LINES
 BACKUP_TABLES: list[BackupTable] = [
     (
         "reservable_facilities",
-        ["id", "name", "description", "daily_fee_cents", "hourly_fee_cents", "deposit_amount_cents", "capacity", "rules", "is_active", "sort_order", "created_at"],
+        ["id", "name", "description", "daily_fee", "hourly_fee", "hour_rounding", "deposit_amount", "capacity", "rules", "is_active", "sort_order", "created_at"],
         set(),
         True,
     ),
@@ -37,7 +37,7 @@ BACKUP_TABLES: list[BackupTable] = [
             "id", "reservation_number", "facility_id", "facility_name", "event_date",
             "rental_mode", "start_time", "end_time",
             "event_title", "requester_name", "requester_email", "requester_phone",
-            "notes", "fee_amount_cents", "deposit_amount_cents", "payment_status", "status", "approved_before_end", "staff_notes",
+            "notes", "fee_cents", "deposit_cents", "fee_note", "payment_status", "status", "approved_before_end", "staff_notes",
             "reviewed_by", "created_at", "updated_at",
             "contact_verified", "confirm_token_hash", "confirm_expires_at", "client_key",
         ],
@@ -49,7 +49,7 @@ BACKUP_TABLES: list[BackupTable] = [
         [
             "id", "title", "category", "description", "instructor", "location",
             "age_group", "schedule_summary", "start_date", "end_date",
-            "registration_deadline", "capacity", "fee_amount_cents", "deposit_amount_cents", "is_public",
+            "registration_deadline", "capacity", "fee_amount", "fee_note", "is_public",
             "status", "created_at", "updated_at",
         ],
         set(),
@@ -60,7 +60,7 @@ BACKUP_TABLES: list[BackupTable] = [
         [
             "id", "registration_number", "program_id", "participant_name",
             "participant_age", "guardian_name", "contact_email", "contact_phone",
-            "emergency_contact", "notes", "status", "fee_amount_cents", "deposit_amount_cents", "payment_status",
+            "emergency_contact", "notes", "status", "fee_cents", "fee_note", "payment_status",
             "staff_notes", "created_at", "updated_at",
             "hold_expires_at", "confirmed_at", "confirm_token_hash",
             "confirm_expires_at", "contact_verified", "client_key",

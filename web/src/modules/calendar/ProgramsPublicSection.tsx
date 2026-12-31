@@ -21,7 +21,6 @@ import { listOf, refresh } from '../../core/loaded.js';
 import { usePublicApi } from '../../core/usePublicApi.js';
 import LoadError from '../../core/LoadError.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
-import { hasPayableFee } from '../../core/money.js';
 import { startCheckout } from '../../public/startCheckout.js';
 import { useSetQuery } from '../../core/address.js';
 import ProgramSectionHeading from './public/ProgramSectionHeading.jsx';
@@ -126,7 +125,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
   }
 
   const canPay = (reg: PublicRegistration) => Boolean(stripeEnabled && reg.id && reg.status === 'confirmed'
-    && reg.payment_status === 'unpaid' && hasPayableFee(reg.fee_amount));
+    && reg.payment_status === 'unpaid' && reg.total_cents);
 
   return (
     <div className="card gap-above">

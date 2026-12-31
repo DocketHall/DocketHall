@@ -26,9 +26,9 @@ from ...text.stand_ins import SYSTEM
 from ...audit import record_audit
 from ...values.civic_time import city_today
 from ...db import pool
-from ...values.money import Fee
 from ...db.rows import Conn, Row
 from . import program_queries as queries
+from .booking_fees import place_fee
 from .program_mail import Promotion, email_new_status, email_promotions
 
 # How long an unpaid or unconfirmed spot is held, and how long for a free spot confirmed by email.
@@ -122,11 +122,11 @@ def _promote(conn: Conn, registration: Row) -> Promotion:
     held = registration["confirmed_at"] is None and registration["payment_status"] != "paid"
     unconfirmed = held and registration["confirm_expires_at"] is not None
     hold_days = (UNCONFIRMED_DAYS if unconfirmed else HOLD_DAYS) if held else None
-    token = new_token() if held and email and (unconfirmed or not Fee.of(registration).total_cents) else ""
+    token = new_token() if held and email and (unconfirmed or registration["fee_cents"] == 0) else ""
     queries.give_place(
         conn, registration["id"], token_hash=hash_token(token), hold_days=hold_days,
         confirm_days=UNCONFIRMED_DAYS if unconfirmed else None,
     )
     # What was typed is only repeated to an address whose owner has confirmed it.
     participant = registration["participant_name"] if registration["contact_verified"] else ""
-    return Promotion(registration["registration_number"], participant, email, Fee.of(registration), registration["payment_status"], hold_days, token)
+    return Promotion(registration["registration_number"], participant, email, place_fee(registration), registration["payment_status"], hold_days, token)

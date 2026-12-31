@@ -52,6 +52,8 @@ EXEMPT = {
     ("schema_changes/text_to_dates.py", "make_way"): "part of a migration: the columns are text until it has run",
     ("schema_changes/unique_names.py", "_keep_one_of_each"): "part of a migration, for names that a later version makes unique",
     ("schema_changes/unique_names.py", "make_way"): "part of a migration, for names that a later version makes unique",
+    ("modules/reservations/migrations.py", "_booked_fees"): "part of a migration: it takes away the columns it reads",
+    ("modules/reservations/migrations.py", "apply"): "part of a migration: it takes away the columns it reads",
 }
 
 
@@ -63,8 +65,8 @@ def _examples() -> dict[tuple[str, str], list[dict]]:
 
     stored = [{"self": kind.stored_in} for _, kind in registry.stored_pdf_kinds()]
     return {
+        ("backup/restore.py", "_restore_table"): [{"tname": table[0], "cols": table[1], "has_serial": table[3]} for table in get_export_tables()],
         ("backup/export.py", "_default_fetch_table"): [{"table": table[0], "cols": table[1]} for table in get_export_tables()],
-        ("backup/restore.py", "_restore_table"): [{"tname": table[0], "cols": table[1]} for table in get_export_tables() if table[3]],
         ("modules/agendas/services.py", "add_backlog_item"): [{"values": dict.fromkeys(BacklogItem._fields, "")}],
         **{("registry/module_parts.py", name): stored for name in ("files", "find", "stored_at", "filename", "replace")},
         ("registry/module_parts.py", "key"): [{**kind, "lock": lock} for kind in stored for lock in ("", "FOR SHARE", "FOR UPDATE")],
@@ -85,6 +87,7 @@ def _answers() -> dict[tuple[str, str], Callable[[dict], Any]]:
         ("tenancy/__init__.py", "validate_tenant_slug"): lambda _: "sample",
         ("db/tenant_state.py", "get_current_tenant_schema"): lambda _: "public",
         ("saving/two_editors.py", "ask_before_overwriting"): lambda given: given["changes"],
+        ("modules/reservations/booking_fees.py", "require_prices"): lambda given: dict.fromkeys(given["readers"], ""),
     }
 
 

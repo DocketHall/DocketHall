@@ -27,7 +27,7 @@ const mockApi = vi.fn();
 vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 
 describe('rosters and registration', () => {
-  const program = (id, over = {}) => ({ id, title: `Program ${id}`, category: 'Camp', start_date: '2099-01-01', capacity: 10, enrolled_count: 1, waitlist_count: 0, fee_amount: '$0.00', status: 'open', is_public: true, ...over });
+  const program = (id, over = {}) => ({ id, title: `Program ${id}`, category: 'Camp', start_date: '2099-01-01', capacity: 10, enrolled_count: 1, waitlist_count: 0, fee_text: 'Free', status: 'open', is_public: true, ...over });
   let failRoster;
   let patchResult;
   const patches = () => mockApi.mock.calls.filter(([, o]) => o?.method === 'PATCH').map(([, o]) => JSON.parse(o.body));
@@ -41,7 +41,7 @@ describe('rosters and registration', () => {
       if (path.startsWith('/api/calendar/programs?')) return [program(1), program(2, { capacity: 0 })];
       if (failRoster) throw new Error('Server unavailable');
       if (path.startsWith('/api/calendar/programs/1/')) {
-        return [{ id: 5, registration_number: 'REG-5', participant_name: 'First participant', notes: 'Carries an inhaler', status: 'confirmed', payment_status: 'unpaid', fee_amount: '$0.00' }];
+        return [{ id: 5, registration_number: 'REG-5', participant_name: 'First participant', notes: 'Carries an inhaler', status: 'confirmed', payment_status: 'unpaid', fee_text: 'Free', total_cents: 0 }];
       }
       return [];
     });

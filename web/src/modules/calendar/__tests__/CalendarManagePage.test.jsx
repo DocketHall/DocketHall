@@ -29,7 +29,7 @@ vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), ap
 
 describe('events and lists', () => {
   const event = (id, over = {}) => ({ id, title: `Event ${id}`, event_date: '2099-01-01', start_time: '', end_time: '', location: '', category: 'Community Event', description: '', is_public: true, ...over });
-  const reservation = (id, over = {}) => ({ id, reservation_number: `RES-${id}`, facility_name: 'Hall', event_date: '2020-01-01', fee_amount: '$5.00', payment_status: 'unpaid', status: 'pending', ...over });
+  const reservation = (id, over = {}) => ({ id, reservation_number: `RES-${id}`, facility_name: 'Hall', event_date: '2020-01-01', fee_text: '$5.00', total_cents: 500, payment_status: 'unpaid', status: 'pending', ...over });
   let events;
   let reservations;
   let failing;
@@ -155,6 +155,20 @@ describe('events and lists', () => {
     expect(JSON.parse(calls('PATCH')[0][1].body)).toEqual({ status: 'approved', message_to_renter: 'Bring the key back' });
   });
 
+  it('sends only the amount that was changed, as it was typed', async () => {
+    reservations = [reservation(7, { fee_cents: 7500, deposit_cents: 10000, event_date: '2099-05-05' })];
+    show('reservations');
+    fireEvent.click(await findRowAction('Edit or Write to Renter'));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByLabelText('Fee Amount')).toHaveValue('$75.00');
+    const deposit = within(dialog).getByLabelText('Refundable Deposit');
+    expect(deposit).toHaveValue('$100.00');
+    fireEvent.change(deposit, { target: { value: '50' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(calls('PATCH')).toHaveLength(1));
+    expect(JSON.parse(calls('PATCH')[0][1].body)).toEqual({ deposit_cents: '50' });
+  });
+
   it('drops the message when the decision is taken back', async () => {
     reservations = [reservation(7, { event_date: '2099-05-05' })];
     show('reservations');
@@ -184,10 +198,11 @@ describe('events and lists', () => {
     expect(JSON.parse(calls('PATCH')[0][1].body)).toEqual({ status: 'restored' });
   });
 
-  it('shows a fee typed without a dollar sign as an amount', async () => {
-    reservations = [reservation(7, { fee_amount: '$75.00 + $100.00 deposit' })];
+  it('shows the fee and the deposit, and how the fee was worked out', async () => {
+    reservations = [reservation(7, { fee_text: '$75.00 + $100.00 deposit', total_cents: 17500, fee_note: '$25.00 per hour for 3 hours' })];
     show('reservations');
     expect(await screen.findByText('$75.00 + $100.00 deposit')).toBeInTheDocument();
+    expect(screen.getByText('$25.00 per hour for 3 hours')).toBeInTheDocument();
   });
 
   it('gives no number of programs until they have loaded', async () => {
@@ -236,7 +251,7 @@ describe('approving a reservation', () => {
         event_title: 'Family Picnic',
         requester_name: 'Sam Park',
         requester_email: 'sam@example.com',
-        fee_amount: '$50.00',
+        fee_text: '$50.00', total_cents: 5000,
         payment_status: 'unpaid',
         status: 'pending',
       },
@@ -305,7 +320,7 @@ describe('the address of a reservation being edited', () => {
   const show = () => {
     mockApi.mockReset();
     mockApi.mockImplementation(async (path) => (path.includes('/reservations')
-      ? [{ id: 7, reservation_number: 'RES-7', facility_name: 'Hall', event_date: '2099-01-01', fee_amount: '$5.00', payment_status: 'unpaid', status: 'pending' }] : []));
+      ? [{ id: 7, reservation_number: 'RES-7', facility_name: 'Hall', event_date: '2099-01-01', fee_text: '$5.00', total_cents: 500, payment_status: 'unpaid', status: 'pending' }] : []));
     render(<ToastProvider><CalendarManagePage /></ToastProvider>);
   };
   itHasAnAddress({

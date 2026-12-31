@@ -182,12 +182,17 @@ def _share(cents: int, part: float) -> int:
     return percent_of(cents, exact(part) * 100)
 
 
+def surcharge_at_rate(value_cents: int, cfg: dict) -> int:
+    """The state surcharge for a project of this value, before any least amount."""
+    return _share(value_cents, cfg["surcharge_rate"])
+
+
 def _surcharge(cfg: dict, sums: _Sorted, value_cents: int, charged_cents: int) -> int:
     """The state surcharge in cents: the one charged, or else what the city's rate comes to."""
     if sums.has_surcharge_entry:
         return sums.surcharge_cents
     if cfg["surcharge_rate"] > 0 and value_cents > 0:
-        return max(to_cents(cfg["min_surcharge"]), _share(value_cents, cfg["surcharge_rate"]))
+        return max(to_cents(cfg["min_surcharge"]), surcharge_at_rate(value_cents, cfg))
     if cfg["surcharge_rate"] > 0 and charged_cents > 0:
         return to_cents(cfg["min_surcharge"])
     return 0

@@ -16,14 +16,13 @@
  */
 
 import Field from '../../../core/Field.jsx';
-import { upfrontFeeCents } from '../permitFees.js';
 import { documentChecklist } from './missingDocuments.js';
 import type { Catalog, PermitType, PermitUse } from '../detailTypes.js';
 import type { Application, ApplicationForm } from './application.js';
 import type { Labels } from './applicationLabels.js';
 
-export function TypeAndUseSelects({ catalog, form, answers, labels, availableUses, selectedType }: {
-  catalog: Catalog; form: ApplicationForm; answers: Application; labels: Labels; availableUses: PermitUse[]; selectedType?: PermitType | null;
+export function TypeAndUseSelects({ catalog, form, answers, labels, availableUses }: {
+  catalog: Catalog; form: ApplicationForm; answers: Application; labels: Labels; availableUses: PermitUse[];
 }) {
   // These follow their values, as their choices can arrive later.
   const { permit_type_id: typeId, permit_use_id: useId } = answers;
@@ -51,7 +50,7 @@ export function TypeAndUseSelects({ catalog, form, answers, labels, availableUse
         <select id="permit-use-sel" name="permit_use_id" value={useId} disabled={!typeId} onChange={(e) => form.set('permit_use_id', e.target.value)}>
           <option value="">{typeId ? 'Choose what the permit is for…' : 'Choose a permit type first'}</option>
           {availableUses.map(u => (
-            <option key={u.id} value={u.id}>{u.name}{upfrontFeeCents(selectedType, u) == null && u.fee_text ? ` (${u.fee_text})` : ''}</option>
+            <option key={u.id} value={u.id}>{u.name}{u.charged_cents == null && u.fee_text ? ` (${u.fee_text})` : ''}</option>
           ))}
         </select>
       </Field>

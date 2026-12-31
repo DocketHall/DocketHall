@@ -50,8 +50,8 @@ def test_a_season_that_is_off_or_has_no_open_diagram_is_left_out(admin_client):
 
 def test_a_facility_is_listed_with_its_deposit_and_rules(admin_client):
     sql(
-        "INSERT INTO reservable_facilities (name, daily_fee_cents, deposit_amount_cents, rules) "
-        "VALUES ('Hall', 8000, 10000, 'No glitter')"
+        "INSERT INTO reservable_facilities (name, daily_fee, deposit_amount, rules) "
+        "VALUES ('Hall', '$80.00', '$100.00', 'No glitter')"
     )
     [hall] = done("list_facilities", PUBLIC)["facilities"]
     assert (hall["daily_fee"], hall["deposit_amount"], hall["rules"]) == ("$80.00", "$100.00", "No glitter")

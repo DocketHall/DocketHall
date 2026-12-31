@@ -21,7 +21,6 @@ import RowActions from '../../../core/RowActions.jsx';
 import StatusBadge from '../../../core/StatusBadge.jsx';
 import { formatDateOnly } from '../../../core/api.js';
 import { programSlug, reservePath } from '../../../core/reservePaths.js';
-import { feeText } from '../../../core/money.js';
 import type { Program } from '../types.js';
 
 export default function ProgramRow({ program: p, openRoster, startEdit, deleteProgram }: {
@@ -46,7 +45,7 @@ export default function ProgramRow({ program: p, openRoster, startEdit, deletePr
         <strong>{p.enrolled_count}</strong> / {p.capacity > 0 ? p.capacity : '∞'}
         {p.waitlist_count > 0 && <div className="muted small-text">Waitlist: {p.waitlist_count}</div>}
       </td>
-      <td className="small-text nowrap">{feeText(p.fee_amount)}</td>
+      <td className="small-text nowrap">{p.fee_text}{p.fee_how && <div className="muted">{p.fee_how}</div>}</td>
       <td><StatusBadge kind="program_status" status={p.status} /></td>
       <td className="nowrap">
         <RowActions label={`More actions for program ${p.title || p.name}`} focusGroup="program-delete">

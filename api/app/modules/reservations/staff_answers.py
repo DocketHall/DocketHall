@@ -18,7 +18,7 @@
 from __future__ import annotations
 
 from ...answers import LEFT_OUT, Answer
-from ...answers.rental_modes import RentalMode
+from ...answers.rental_modes import HourRounding, RentalMode
 from .values import FeeStatus, ProgramStatus, RegistrationStatus, ReservationStatus
 
 
@@ -35,7 +35,11 @@ class ReservationProgramOut(Answer):
     end_date: str
     registration_deadline: str
     capacity: int
+    # As staff wrote it, which may be a formula; what a place costs now; and how that was worked out.
     fee_amount: str
+    fee_note: str
+    fee_text: str
+    fee_how: str
     is_public: bool
     status: ProgramStatus
     created_at: str
@@ -59,7 +63,9 @@ class StaffProgramRegistrationOut(Answer):
     emergency_contact: str
     notes: str
     status: RegistrationStatus
-    fee_amount: str
+    fee_text: str
+    fee_note: str
+    total_cents: int
     payment_status: FeeStatus
     staff_notes: str
     created_at: str
@@ -78,6 +84,9 @@ class ReservationFacilityOut(Answer):
     description: str
     daily_fee: str
     hourly_fee: str
+    hour_rounding: HourRounding
+    # What some lengths of time cost.
+    hourly_examples: str
     deposit_amount: str
     capacity: str
     rules: str
@@ -99,7 +108,12 @@ class ReservationOut(Answer):
     requester_email: str
     requester_phone: str
     notes: str
-    fee_amount: str
+    fee_cents: int
+    deposit_cents: int
+    total_cents: int
+    fee_text: str
+    # How the fee was worked out.
+    fee_note: str
     payment_status: FeeStatus
     status: ReservationStatus
     staff_notes: str

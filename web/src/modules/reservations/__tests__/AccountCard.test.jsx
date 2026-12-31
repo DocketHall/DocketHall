@@ -22,7 +22,7 @@ import AccountCard from '../AccountCard.jsx';
 
 it('asks for no payment for a reservation that has ended', () => {
   const one = (id, status, payment_status = 'unpaid') => ({
-    id, status, payment_status, reservation_number: `RES-${id}`, facility_name: 'Hall', event_date: '2031-05-01', fee_amount: '$50.00',
+    id, status, payment_status, reservation_number: `RES-${id}`, facility_name: 'Hall', event_date: '2031-05-01', fee_text: '$50.00', total_cents: 5000,
   });
   render(<AccountCard user={{}} items={[one(1, 'approved'), one(2, 'declined'), one(3, 'cancelled'), one(4, 'cancelled', 'paid')]} />);
   const line = (id) => screen.getByText(`RES-${id}`).closest('tr');

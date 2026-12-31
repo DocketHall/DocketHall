@@ -193,7 +193,7 @@ def test_a_new_program_is_tidied_and_given_defaults(admin_client):
     assert {k: made[k] for k in made if k not in ("id", "created_at", "updated_at")} == {
         "title": "Swim", "category": "Recreation", "description": "", "instructor": "", "location": "Pool", "age_group": "",
         "schedule_summary": "", "start_date": "2099-06-01", "end_date": "2099-07-01", "registration_deadline": "", "capacity": 20,
-        "fee_amount": "$0.00", "is_public": True, "status": "open", "enrolled_count": 0, "waitlist_count": 0,
+        "fee_amount": "$0.00", "fee_note": "", "fee_text": "Free", "fee_how": "", "is_public": True, "status": "open", "enrolled_count": 0, "waitlist_count": 0,
         "spots_remaining": 20, "is_full": False}
 
 
@@ -226,7 +226,7 @@ def test_changing_a_program_keeps_what_was_not_sent(admin_client):
 def test_a_change_to_a_program_is_checked(admin_client):
     program = _staff_program(admin_client)["id"]
     _refused(admin_client.patch(f"{URL}/{program}", json={"start_date": "June"}), 400, field("start_date"))
-    _refused(admin_client.patch(f"{URL}/999999", json={"title": "New", "fee_amount": "Call us"}), 404, "Program not found")
+    _refused(admin_client.patch(f"{URL}/999999", json={"title": "New"}), 404, "Program not found")
 
 
 def test_the_public_list_leaves_out_cancelled_and_private_programs(admin_client, anon_client):
@@ -269,7 +269,7 @@ def test_program_roster_export_audits_and_sets_nosniff(admin_client, anon_client
     heading, line = csv.reader(io.StringIO(resp.content.decode("utf-8-sig")))
     assert heading == ["Registration #", "Participant", "Age", "Guardian", "Email", "Phone",
                        "Emergency Contact", "Status", "Fee", "Payment Status", "Notes", "Registered At"]
-    assert line[:11] == [made["registration_number"], "Child", "8", "'=Parent", "", "555-0100", "", "Confirmed", "$0.00", "Waived", ""]
+    assert line[:11] == [made["registration_number"], "Child", "8", "'=Parent", "", "555-0100", "", "Confirmed", "Free", "Waived", ""]
     assert audits("calendar.program_roster") == [
         ("admin", "calendar.program_roster_export", "recreation_programs", str(program))]
     _refused(admin_client.get(f"{URL}/999999/registrations/export"), 404, "Program not found")

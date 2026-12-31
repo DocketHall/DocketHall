@@ -51,7 +51,7 @@ const building = {
   requires_as_built: false, as_built_requirements_text: '', as_built_approver_role: 'city_engineer',
 };
 const golfCart = { ...building, id: 2, name: 'Golf Cart', description: '', kind: 'annual_license', expiration_rule: 'calendar_year', pricing_mode: 'fixed_instant', base_fee_cents: 2500, requires_as_built: true };
-const deck = { id: 7, permit_type_id: 1, name: 'Deck', fee_amount: '$75', fee_note: '', fee_text: '$75.00', gl_account_code: '100-32100', requires_coi: true, requires_plans: true, requires_survey: false, sort_order: 1 };
+const deck = { id: 7, permit_type_id: 1, name: 'Deck', fee_amount: '$75', fee_note: '', fee_text: '$75.00', charged_cents: 15000, gl_account_code: '100-32100', requires_coi: true, requires_plans: true, requires_survey: false, sort_order: 1 };
 const garage = { ...deck, id: 8, name: 'Garage', fee_amount: '', fee_text: '', gl_account_code: '', requires_coi: false, requires_plans: false };
 const tier = { max_valuation: 5000, base_fee: 50, excess_over: 0, rate_per_unit: 0, unit_size: 1000, round_up_fraction: false };
 const portal = {
@@ -499,7 +499,7 @@ describe('permit items', () => {
     click('Save permit item Deck');
     expect(await screen.findByRole('button', { name: 'Edit permit type Deck or porch' })).toBeInTheDocument();
     expect(sentBodies(mockApi, 'PATCH', `${USES}/7`)).toEqual([{
-      name: 'Deck or porch', fee_amount: '$80', fee_note: 'Varies by size', upfront_fee_cents: null, escrow_cents: 0, gl_account_code: '', requires_coi: true, requires_plans: false, requires_survey: true, gives_occupancy: false, extra_documents: [],
+      name: 'Deck or porch', fee_amount: '$80', fee_note: 'Varies by size', fee_formula: '', upfront_fee_cents: null, escrow_cents: 0, gl_account_code: '', requires_coi: true, requires_plans: false, requires_survey: true, gives_occupancy: false, extra_documents: [],
     }]);
     expect(cells(rows()[0]).slice(0, 4)).toEqual(['Deck or porch', '$80.00 · Varies by sizeCharged on submission: $150.00', '—', 'COI, Survey']);
     await message('Permit item updated');
@@ -521,6 +521,28 @@ describe('permit items', () => {
     expect(within(rows()[0]).getByLabelText('Fee')).toHaveValue('$80');
     click('Cancel editing Deck');
     expect(cells(rows()[0])[1]).toBe('$75.00Charged on submission: $150.00');
+  });
+
+  it.each([
+    [{ fee_formula: '$50.00 + $8.00 per $1,000.00 of value', charged_cents: null, asks_value: true }, '$50.00 + $8.00 per $1,000.00 of value'],
+    [{ charged_cents: null, asks_value: true }, 'worked out from the project value'],
+    [{ charged_cents: null, asks_value: false }, 'nothing; staff set the fee'],
+  ])('says what an item with %j is charged', async (item, words) => {
+    serveCatalog({ uses: [{ ...deck, ...item }] });
+    await open();
+    expect(cells(rows()[0])[1]).toBe(`$75.00Charged on submission: ${words}`);
+  });
+
+  it('sends a formula, and shows a refusal at its box', async () => {
+    const refusal = Object.assign(new Error('“sheep” means nothing here'), { detail: [{ loc: ['body', 'fee_formula'], msg: '“sheep” means nothing here' }] });
+    serveCatalog({}, { [`PATCH ${USES}/7`]: refusal });
+    await open();
+    click('Edit permit type Deck');
+    type('Fee formula (used instead of that amount)', ' $5 per sheep ');
+    click('Save permit item Deck');
+    expect(await screen.findByRole('alert')).toHaveTextContent('means nothing here');
+    expect(sentBodies(mockApi, 'PATCH', `${USES}/7`)[0].fee_formula).toBe('$5 per sheep');
+    expect(screen.getByLabelText('Fee formula (used instead of that amount)')).toBeInvalid();
   });
 
   it('deletes an item', async () => {

@@ -42,7 +42,8 @@ def test_the_server_reads_a_typed_amount_only_in_money_py():
     pattern = r"""replace\((["'])[,$]\1, ?(["'])\2\)"""
     readings = "modules/utilities/imports.py"  # `_num_field`: meter readings, not money
     upgrade = "modules/permits/migrations.py"  # the first number in a project value that said more, as the reports counted it
-    copies = _places(API, (".py",), pattern, {"values/money.py"})
+    # fee_formulas.py reads numbers of hours too, and takes a comma only between thousands.
+    copies = _places(API, (".py",), pattern, {"values/money.py", "values/fee_formulas.py"})
     assert [c for c in copies if not c.startswith((readings, upgrade))] == [], "Use a reader in app/values/money.py"
     assert len(copies) <= 2
 
@@ -71,12 +72,18 @@ def test_a_payment_page_is_opened_only_with_an_amount_in_cents():
 
 
 def test_only_catalog_price_reads_what_an_application_costs():
-    """An application, a renewal and a renewal bill are all priced by value_fees.catalog_price."""
+    """An application, a renewal and a renewal bill are all priced by value_fees.catalog_price, from the rules of catalog_fees."""
     readers = [
         path.name for path in sorted((REPO / "api" / "app" / "modules" / "permits").rglob("*.py"))
-        if re.search(r"""_row\["(base_fee_cents|upfront_fee_cents|pricing_mode)"\]""", path.read_text(encoding="utf-8"))
+        if re.search(r"""(_row|kind|item)\["(base_fee_cents|upfront_fee_cents|pricing_mode)"\]""", path.read_text(encoding="utf-8"))
     ]
-    assert readers == ["applying.py", "value_fees.py"]  # applying.py asks for a value when the type is priced by it
+    assert readers == ["applying.py", "catalog_fees.py"]  # applying.py asks for a value when the type is priced by it
+
+
+def test_only_migrations_read_an_old_fee_text():
+    """`parse_fee_cents` adds up a description, so "$150 + $100/hr" was shown and charged as $250."""
+    readers = [path.relative_to(API).as_posix() for path in sorted(API.rglob("*.py")) if "parse_fee_cents(" in path.read_text(encoding="utf-8")]
+    assert readers == ["modules/reservations/booking_fees.py", "modules/reservations/migrations.py", "values/money.py"]
 
 
 def test_dollars_are_written_in_one_place():
@@ -91,3 +98,19 @@ def test_dollars_are_written_in_one_place():
 def test_whether_a_permit_is_paid_is_said_in_one_place():
     page = (WEB / "modules" / "permits" / "workspace" / "ApplicantStatus.tsx").read_text(encoding="utf-8")
     assert "permit.payment_text" in page and "payment_status" not in page
+
+
+@pytest.mark.parametrize(("rule", "pattern", "owner"), [
+    ("LateFeeRule.fee_on()", r"percent_of\(.*\.percent\)|late_penalty_pct.* / ", "registry/payable.py"),
+    ("surcharge_at_rate()", r"(\*|_share\(|percent_of\().*surcharge_rate", "modules/permits/reports/doli_ledger.py"),
+    ("IS_OPEN", r"payment_status IN \('unpaid', ?'partial'\)", "payments/bill_status.py"),
+])
+def test_a_fee_rule_has_no_second_copy(rule, pattern, owner):
+    """Each of these once had one, which could charge or count something else."""
+    assert {place.split(":")[0] for place in _places(API, (".py",), pattern, set())} == {owner}, f"Use {rule} from {owner}"
+
+
+def test_the_browser_works_out_no_price():
+    """The server is asked, so that what is shown is what is charged."""
+    pattern = r"(hourly_fee|daily_fee|deposit_amount|upfront_fee_cents|base_fee_cents)\)* [*+] |parseFormula|feeCents\("
+    assert _places(WEB, (".ts", ".tsx"), pattern, set()) == [], "Ask the server, as useRentalPrice and usePriceForValue do"

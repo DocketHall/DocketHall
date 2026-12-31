@@ -16,15 +16,14 @@
  */
 
 import React from 'react';
-import { hasPayableFee } from '../../../core/money.js';
 import { inWords } from '../../../core/words.js';
 
 /** The fee of a reservation or registration that was looked up, and whether it is paid. */
-export default function LookupFee({ of }: { of: { payment_status?: string; fee_amount?: string | null } }) {
+export default function LookupFee({ of }: { of: { payment_status?: string; fee_text?: string; total_cents?: number } }) {
   return (
     <p>
-      Fee: {of.payment_status === 'waived' && !hasPayableFee(of.fee_amount)
-        ? 'none' : `${of.fee_amount || '$0.00'}, ${inWords('payment_status', of.payment_status)}`}
+      Fee: {of.payment_status === 'waived' && !of.total_cents
+        ? 'none' : `${of.fee_text}, ${inWords('payment_status', of.payment_status)}`}
     </p>
   );
 }

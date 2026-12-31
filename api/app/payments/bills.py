@@ -177,8 +177,9 @@ def _status_after_edit(wanted: str | None, current: str, due_cents: int, paid_ce
 
 def _record_paid_change(conn: Conn, bill_id: int, change_cents: int, row: Row, body: BillPatchIn, username: str) -> None:
     """Keep a change to the amount paid as a payment or a refund."""
+    kind = "payment" if change_cents > 0 else "refund"  # harmless: this is called only when the amount changed
     add_transaction(
-        conn, bill_id, "payment" if change_cents > 0 else "refund", abs(change_cents),
+        conn, bill_id, kind, abs(change_cents),
         method=row["payment_method"], payment_ref=row["payment_ref"], username=username,
         reason="Marked paid" if body.payment_status == "paid" else "Amount paid corrected",
     )

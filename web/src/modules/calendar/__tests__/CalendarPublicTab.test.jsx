@@ -44,7 +44,7 @@ describe('reservations and programs', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   const reservationLookup = async (over) => {
-    routes['/api/calendar/reservations/public-lookup'] = reply({ id: 9, reservation_number: 'RES-9', facility_name: 'Hall', event_date: '2099-02-03', status: 'approved', payment_status: 'unpaid', fee_amount: '$50.00', ...over });
+    routes['/api/calendar/reservations/public-lookup'] = reply({ id: 9, reservation_number: 'RES-9', facility_name: 'Hall', event_date: '2099-02-03', status: 'approved', payment_status: 'unpaid', fee_text: '$50.00', total_cents: 5000, ...over });
     render(<><ConfirmDialogHost /><CalendarPublicTab /></>);
     fireEvent.change(await screen.findByLabelText('Reservation number (required)'), { target: { value: 'RES-9' } });
     fireEvent.click(screen.getByRole('button', { name: 'Check Status' }));
@@ -65,6 +65,23 @@ describe('reservations and programs', () => {
     expect(screen.queryByText(/^That day was not found/)).toBeNull();
   });
 
+  it('shows what the server says the request costs, and asks again when the hours change', async () => {
+    const hourly = { ...facility, hourly_fee: '$150.00 + $100.00 per hour', hour_rounding: 'up' };
+    routes['/api/calendar/facilities/public'] = reply({ facilities: [hourly], booked_slots: [] });
+    routes['/api/calendar/facilities/public/1/price'] = reply({ total_cents: 5000, total_text: '$50.00', detail: '' });
+    render(<CalendarPublicTab mode="facility" facilityId={1} />);
+    expect(await screen.findByText(/^Total for this request: \$50.00/)).toBeInTheDocument();
+    expect(screen.getByText('Part of an hour is charged as a whole hour.')).toBeInTheDocument();
+    routes['/api/calendar/facilities/public/1/price'] = reply({ total_cents: 45000, total_text: '$450.00', detail: 'for 3 hours' });
+    fireEvent.change(screen.getByLabelText(/^Rental Type/), { target: { value: 'hourly' } });
+    fireEvent.change(screen.getByLabelText(/^Start Time/), { target: { value: '12:00' } });
+    fireEvent.change(screen.getByLabelText(/^End Time/), { target: { value: '11:00' } });
+    expect(screen.queryByText(/^Total for this request: \$50.00/)).toBeNull();
+    fireEvent.change(screen.getByLabelText(/^End Time/), { target: { value: '15:00' } });
+    expect(await screen.findByText(/^Total for this request: \$450.00/)).toBeInTheDocument();
+    expect(requests('/api/calendar/facilities/public/1/price').at(-1)[0]).toContain('rental_mode=hourly&start_time=12%3A00&end_time=15%3A00');
+  });
+
   it('offers payment for an approved reservation', async () => {
     await reservationLookup({});
     routes['/api/payments/checkout'] = reply({ detail: 'Payments are paused' }, 503);
@@ -76,7 +93,7 @@ describe('reservations and programs', () => {
   it('does not offer payment before approval or without a fee', async () => {
     await reservationLookup({ status: 'pending' });
     expect(screen.queryByRole('button', { name: /Pay Rental Fee/ })).toBeNull();
-    routes['/api/calendar/reservations/public-lookup'] = reply({ id: 9, reservation_number: 'RES-9', facility_name: 'Hall', event_date: '2099-02-03', status: 'approved', payment_status: 'unpaid', fee_amount: '$0.00' });
+    routes['/api/calendar/reservations/public-lookup'] = reply({ id: 9, reservation_number: 'RES-9', facility_name: 'Hall', event_date: '2099-02-03', status: 'approved', payment_status: 'unpaid', fee_text: 'Free', total_cents: 0 });
     fireEvent.click(screen.getByRole('button', { name: 'Check Status' }));
     await screen.findByText('Approved');
     expect(screen.queryByRole('button', { name: /Pay Rental Fee/ })).toBeNull();
@@ -125,6 +142,7 @@ describe('reservations and programs', () => {
   it('sends the hours and the contact details, and keeps those details for the next request', async () => {
     sessionStorage.clear();
     routes['/api/calendar/public'] = reply({ facilities: [facility, { ...facility, id: 2, name: 'Barn', hourly_fee: '$10.00' }], items: [], booked_slots: [] });
+    routes['/api/calendar/facilities/public/2/price'] = reply({ total_cents: 3500, total_text: '$35.00', detail: '' });
     routes['/api/calendar/reservations/public'] = reply({ reservation_number: 'RES-2', facility_name: 'Barn', event_date: '2099-02-03' }, 201);
     render(<CalendarPublicTab />);
     fireEvent.click(await screen.findByRole('button', { name: 'Select Barn' }));
@@ -135,7 +153,7 @@ describe('reservations and programs', () => {
     type(/^Event Type/, ' Picnic ');
     type(/^Your Name/, 'Pat');
     type('Phone', '555-010-0100');
-    expect(screen.getByText(/^Total for this request/)).toHaveTextContent('$35.00');
+    expect(await screen.findByText(/^Total for this request/)).toHaveTextContent('$35.00');
     fireEvent.click(screen.getByRole('button', { name: 'Submit Reservation Request' }));
     await screen.findByRole('heading', { name: 'Your reservation number is RES-2' });
     expect(JSON.parse(requests('/api/calendar/reservations/public')[0][1].body)).toEqual({
@@ -222,8 +240,8 @@ describe('reservations and programs', () => {
   });
 
   it('offers payment for a confirmed program registration', async () => {
-    routes['/api/calendar/programs/public'] = reply([{ id: 4, title: 'Camp', category: 'Camp', start_date: '2099-01-01', capacity: 5, is_full: true, status: 'open', fee_amount: '$20.00' }]);
-    routes['/api/calendar/programs/registrations/public-lookup'] = reply({ id: 6, registration_number: 'REG-6', program_title: 'Camp', status: 'confirmed', payment_status: 'unpaid', fee_amount: '$20.00' });
+    routes['/api/calendar/programs/public'] = reply([{ id: 4, title: 'Camp', category: 'Camp', start_date: '2099-01-01', capacity: 5, is_full: true, status: 'open', fee_text: '$20.00' }]);
+    routes['/api/calendar/programs/registrations/public-lookup'] = reply({ id: 6, registration_number: 'REG-6', program_title: 'Camp', status: 'confirmed', payment_status: 'unpaid', fee_text: '$20.00', total_cents: 2000 });
     render(<CalendarPublicTab />);
     expect(await screen.findByText('Full (Waitlist open)')).toBeInTheDocument();
     const input = screen.getByLabelText('Registration number (required)');

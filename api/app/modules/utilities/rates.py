@@ -25,7 +25,8 @@ from ...refusals import Refusal
 from ...values.bounded_types import ListedPhone, RequiredText
 from ...audit import record_audit
 from ...db import pool
-from ...values.money import format_cents, percent_of, read_signed_cents, to_cents
+from ...registry.payable import LateFeeRule
+from ...values.money import format_cents, read_signed_cents, to_cents
 from . import queries
 from .common import OUTSIDE, to_decimal, require_utilities_staff, row_to_settings
 from .staff_answers import UtilityCalculationOut, UtilitySettingsOut
@@ -42,13 +43,20 @@ def _setting_cents(settings: dict, name: str) -> int:
     return to_cents(to_decimal(settings.get(name)))
 
 
+def late_fee_rule_of(settings: dict) -> LateFeeRule:
+    """The city's late fee for utility bills, as the daily job charges it and the statements print it."""
+    mode = settings.get("late_fee_mode") or "percent"
+    return LateFeeRule(
+        flat_cents=_setting_cents(settings, "late_fee_flat") if mode in ("flat", "both") else 0,
+        percent=float(settings.get("late_penalty_pct") or 0) if mode != "flat" else 0.0,
+        grace_days=int(settings.get("late_fee_grace_days") or 0),
+        combine=mode == "both",
+    )
+
+
 def late_fee_on(settings: dict, total_cents: int) -> int:
     """Late fee, in cents, that the city's rules add to an unpaid total."""
-    if total_cents <= 0:
-        return 0
-    mode = settings.get("late_fee_mode") or "percent"
-    flat = _setting_cents(settings, "late_fee_flat") if mode in ("flat", "both") else 0
-    return flat + (percent_of(total_cents, to_decimal(settings.get("late_penalty_pct"))) if mode != "flat" else 0)
+    return late_fee_rule_of(settings).fee_on(total_cents)
 
 
 def late_fee_label(settings: dict) -> str:

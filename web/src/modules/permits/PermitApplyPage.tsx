@@ -169,7 +169,7 @@ export default function PermitApplyPage({ fromQueue, onNavigate, me = null }: Pe
                   <span className="muted"> · To change the permit type, contact the city.</span>
                 </p>
               ) : (
-                <TypeAndUseSelects catalog={catalog} form={form} answers={answers} labels={labels} availableUses={availableUses} selectedType={selectedType} />
+                <TypeAndUseSelects catalog={catalog} form={form} answers={answers} labels={labels} availableUses={availableUses} />
               )}
               <PermitNotices selectedType={selectedType} selectedUse={selectedUse} />
             </ApplicationSection>

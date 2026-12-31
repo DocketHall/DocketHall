@@ -21,8 +21,9 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from ...values.bounded_types import Email, Phone, RequiredText
-from ...answers.rental_modes import RentalMode
+from ...values.bounded_types import Email, Phone, RequiredText, TypedCentsOrZero
+from ...values.fee_formulas import FORMULA_LENGTH
+from ...answers.rental_modes import HourRounding, RentalMode
 from .values import FeeStatus
 from .values import ReservationStatus
 
@@ -34,8 +35,11 @@ RESERVATION_STATUSES = get_args(ReservationStatus)
 class FacilityIn(BaseModel):
     name: RequiredText = Field(..., max_length=200)
     description: str = Field("", max_length=5000)
-    daily_fee: str = Field("$0.00", max_length=32)
-    hourly_fee: str = Field("", max_length=32)
+    # Both may be formulas, such as "$150 + $100 per hour".
+    daily_fee: str = Field("$0.00", max_length=FORMULA_LENGTH)
+    hourly_fee: str = Field("", max_length=FORMULA_LENGTH)
+    # What part of an hour costs: that part of the price, or as much as a whole hour.
+    hour_rounding: HourRounding = "exact"
     deposit_amount: str = Field("", max_length=32)
     capacity: str = Field("", max_length=64)
     rules: str = Field("", max_length=10000)
@@ -46,8 +50,9 @@ class FacilityIn(BaseModel):
 class FacilityPatch(BaseModel):
     name: RequiredText | None = Field(None, max_length=200)
     description: str | None = Field(None, max_length=5000)
-    daily_fee: str | None = Field(None, max_length=32)
-    hourly_fee: str | None = Field(None, max_length=32)
+    daily_fee: str | None = Field(None, max_length=FORMULA_LENGTH)
+    hourly_fee: str | None = Field(None, max_length=FORMULA_LENGTH)
+    hour_rounding: HourRounding | None = None
     deposit_amount: str | None = Field(None, max_length=32)
     capacity: str | None = Field(None, max_length=64)
     rules: str | None = Field(None, max_length=10000)
@@ -73,7 +78,9 @@ class ReservationPatch(BaseModel):
     # "restored" is not stored: it gives a declined or cancelled one the status it had before.
     status: Literal["approved", "declined", "cancelled", "restored"] | None = None
     payment_status: FeeStatus | None = None
-    fee_amount: str | None = Field(None, max_length=64)
+    # Typed dollars, or a whole number of cents.
+    fee_cents: TypedCentsOrZero | None = None
+    deposit_cents: TypedCentsOrZero | None = None
     # Only staff read this one.
     staff_notes: str | None = Field(None, max_length=5000)
     # Goes in the email about the new status, and nowhere else.

@@ -19,7 +19,7 @@ Each checks the request and the permission, and records staff changes. The rules
 ``bookings``, ``reservations``, ``reservation_requests`` and ``reservation_rules``, the mail in
 ``reservation_mail``, and the SQL in ``queries``. The recreation programs are in ``program_routes``.
 """
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import HTMLResponse
@@ -28,11 +28,10 @@ from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
 from ...messages.confirm_pages import email_link_page
 from ...refusals import Refusal
-from ...values.money import Fee
 from ...answers.paging import cut_page
 from ...registry import require_public_card_enabled
 from . import bookings, facilities, program_routes, reservation_requests, reservations
-from .answers import CreatedReservationOut, PublicFacilitiesOut, ReservationLookupOut
+from .answers import CreatedReservationOut, PublicFacilitiesOut, RentalPriceOut, ReservationLookupOut
 from .models import FacilityIn, FacilityPatch, PublicReservationIn, ReservationPatch
 from .reservation_mail import reservation_when
 from ...answers import DeletedOut
@@ -79,7 +78,7 @@ def confirm_reservation_page(token: str = Query("", max_length=128)):
         return _confirm_link_invalid()
     return email_link_page(
         "Confirm Reservation Request",
-        f"Send your request to reserve {res['facility_name']} on {reservation_when(res)} (Fee: {Fee.of(res).in_words}) to city staff?",
+        f"Send your request to reserve {res['facility_name']} on {reservation_when(res)} (Fee: {res['fee_text']}) to city staff?",
         action=reservation_requests.confirm_link(token.strip()),
         button="Confirm Request",
     )
@@ -110,6 +109,17 @@ def confirm_reservation(token: str = Query("", max_length=128)):
 def list_public_facilities():
     """What the reservation pages need. Works with the calendar module turned off."""
     return bookings.upcoming_bookings()
+
+
+@router.get(
+    "/facilities/public/{fac_id}/price", dependencies=[Depends(require_public_card_enabled("reservations"))], response_model=RentalPriceOut,
+)
+def get_rental_price(
+    fac_id: int, rental_mode: Literal["full_day", "hourly"] = "full_day",
+    start_time: str = Query("", max_length=16), end_time: str = Query("", max_length=16),
+):
+    """What a rental would cost, before the request is sent."""
+    return reservation_requests.quote(fac_id, rental_mode, start_time, end_time)
 
 
 # ------------------------------------------------------------------ staff

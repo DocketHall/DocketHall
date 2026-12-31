@@ -23,6 +23,7 @@ from datetime import date
 from psycopg import sql
 
 from ..db.rows import Conn, Row, returned_row
+from .bill_status import IS_OPEN
 from .bill_queries import BILL_COLS, NOT_SENT_YET
 
 
@@ -34,7 +35,7 @@ def _past_due(kinds: Iterable[str], cutoff: date, *, mail_on: bool, not_sent: bo
     """
     held = NOT_SENT_YET if mail_on else "FALSE"
     return sql.SQL(
-        "payment_status IN ('unpaid', 'partial') "
+        IS_OPEN + " "
         "AND due_date < %s AND bill_type = ANY(%s) "
         "AND NOT EXISTS (SELECT 1 FROM citation_bills c WHERE c.bill_id = municipal_bills.id "
         "AND c.dispute_status IN ('contested', 'dismissed', 'waived')) AND "
@@ -90,7 +91,7 @@ def charge_fee(conn: Conn, bill_id: int, *, due_cents: int, line_items: list[dic
     """Save a bill with its late fee. False if it has one already or is no longer open."""
     return conn.execute(
         "UPDATE municipal_bills SET amount_due_cents = %s, line_items = %s::jsonb, late_fee_applied = TRUE, updated_at = now() "
-        "WHERE id = %s AND late_fee_applied = FALSE AND payment_status IN ('unpaid', 'partial') RETURNING id",
+        "WHERE id = %s AND late_fee_applied = FALSE AND " + IS_OPEN + " RETURNING id",
         (due_cents, json.dumps(line_items), bill_id),
     ).fetchone() is not None
 

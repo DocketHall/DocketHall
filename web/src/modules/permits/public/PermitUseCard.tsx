@@ -17,7 +17,6 @@
 
 import Tag from '../../../core/Tag.jsx';
 import React from 'react';
-import { applicationFeeText } from '../permitFees.js';
 import type { PermitType, PermitUse } from '../detailTypes.js';
 
 const REQUIRED_DOCS: ['requires_plans' | 'requires_survey' | 'requires_coi', string][] = [
@@ -54,7 +53,7 @@ export default function PermitUseCard({ u, type: t, onApply: handleApply }: {
       </div>
       <div className="cluster-between divided">
         <span className="item-title">
-          {applicationFeeText(t, u)}
+          {u.apply_fee_text}
         </span>
         {t?.comes_with_purchase ? (
           <a className="btn sm pill primary" href="/reserve" aria-label={`Reserve to get ${u.name}`}>Reserve a Spot</a>

@@ -166,7 +166,7 @@ Screen: [**311 & Code Preferences**](/app/preferences-complaints).
 
 ## Calendar and reservations
 
-Screen: [**Calendar & Rental Settings**](/app/preferences-calendar). Each facility has a name, daily fee, optional hourly fee, deposit and capacity, description, rules, and whether it is shown.
+Screen: [**Calendar & Rental Settings**](/app/preferences-calendar). Each facility has a name, daily fee, optional hourly fee, what part of an hour costs, deposit and capacity, description, rules, and whether it is shown.
 
 ## Automatic late fees
 

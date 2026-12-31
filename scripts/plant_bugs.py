@@ -67,11 +67,11 @@ MOST_TEST_SECONDS_FOR_A_CHANGE = 180
 # What each area changes, and the tests that should notice. Paths are relative to api/app and tests.
 AREAS: dict[str, tuple[list[str], list[str]]] = {
     "money": (
-        ["values/money.py", "payments", "modules/permits/fees/totals.py", "modules/permits/fees/routes.py", "modules/permits/fees/ledger.py",
+        ["values/money.py", "values/fee_formulas.py", "payments", "modules/permits/fees/catalog_fees.py", "modules/reservations/booking_fees.py", "modules/permits/fees/totals.py", "modules/permits/fees/routes.py", "modules/permits/fees/ledger.py",
          "modules/permits/fees/changes.py", "modules/utilities/rates.py",
          "modules/utilities/billing.py", "modules/utilities/balances.py", "modules/utilities/tax_certification.py",
          "modules/utilities/tax_certification_queries.py"],
-        ["features/payments", "features/permits/test_fees.py", "features/permits/test_fee_override.py",
+        ["features/payments", "features/calendar/test_rental_prices.py", "features/permits/test_item_fee_formulas.py", "features/permits/test_fees.py", "features/permits/test_fee_override.py",
          "features/permits/test_item_fees.py", "features/permits/test_calculated_fees_to_the_cent.py",
          "features/permits/test_review_and_fees.py", "features/permits/test_payment_requests.py",
          "features/permits/test_contact_and_amounts.py", "features/permits/test_printed_papers.py"],

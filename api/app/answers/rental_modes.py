@@ -18,3 +18,6 @@
 from typing import Literal
 
 RentalMode = Literal["full_day", "hourly"]
+
+# What part of an hour costs: that part of the price, or a whole hour.
+HourRounding = Literal["exact", "up"]

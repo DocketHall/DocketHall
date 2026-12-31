@@ -256,3 +256,13 @@ def test_clearing_the_fine_of_a_case_tells_the_person_billed(admin_client, mail)
     ok(agree(admin_client, "PATCH", f"/api/complaints/{case['id']}", json={"citation_amount": "0"}))
     [(to, title, text)] = mail()[before:]
     assert to == "vi@example.com" and "Citation waived" in title and "$50.00" in text
+
+
+def test_money_given_back_does_not_move_the_day_a_bill_was_paid(admin_client):
+    bill = make_bill(admin_client)
+    pay(admin_client, bill, "50")
+    sql("UPDATE bill_transactions SET created_at = '2026-03-01 18:00+00' WHERE bill_id = %s", bill["id"])
+    ok(agree(admin_client, "POST", f"{BILLS}/{bill['id']}/refund", json={"refund_amount": "20"}))
+    assert reconciled(admin_client, bill)["Paid At"].startswith("2026-03-01")
+    ok(agree(admin_client, "POST", f"{BILLS}/{bill['id']}/refund", json={"refund_amount": "30"}))
+    assert reconciled(admin_client, bill)["Paid At"] == ""

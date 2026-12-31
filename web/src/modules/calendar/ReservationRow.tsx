@@ -24,7 +24,6 @@ import { holdFocus } from '../../core/holdFocus.js';
 import { refresh } from '../../core/loaded.js';
 import type { useReservationActions } from './useReservationActions.js';
 import type { Reservation } from './types.js';
-import { feeText } from '../../core/money.js';
 import WordOptions from '../../core/WordOptions.jsx';
 
 type Patch = ReturnType<typeof useReservationActions>['patchReservation'];
@@ -81,7 +80,8 @@ export default function ReservationRow({ r, busyResId, patchReservation, setEdit
         )}
       </td>
       <td>
-        <div>{feeText(r.fee_amount)}</div>
+        <div>{r.fee_text}</div>
+        {r.fee_note && r.fee_note !== r.fee_text && <div className="muted small-text">{r.fee_note}</div>}
         <select
           aria-label={`Payment status for ${r.reservation_number}`}
           title="Saves when changed"

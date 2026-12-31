@@ -65,8 +65,9 @@ TOOLS: list[AssistantTool] = [
             "properties": {
                 "name": {"type": "STRING", "description": "Facility name (e.g. 'Oak Park Pavilion')"},
                 "description": {"type": "STRING", "description": "Optional description"},
-                "daily_fee": {"type": "STRING", "description": "Optional daily fee (e.g. '$50.00')"},
-                "hourly_fee": {"type": "STRING", "description": "Optional hourly fee"},
+                "daily_fee": {"type": "STRING", "description": "Optional daily fee: an amount (e.g. '$50.00')"},
+                "hourly_fee": {"type": "STRING", "description": "Optional hourly fee: an amount for each hour ('$25') or a formula ('$150 + $100 per hour')"},
+                "hour_rounding": {"type": "STRING", "enum": ["exact", "up"], "description": "What part of an hour costs: 'exact' for that part of the price, 'up' for a whole hour. Defaults to 'exact'"},
                 "capacity": {"type": "STRING", "description": "Optional number of people who fit, digits only (e.g. '60')"},
             },
             "required": ["name"],

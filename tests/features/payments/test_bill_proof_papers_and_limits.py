@@ -128,6 +128,12 @@ def test_nothing_owed_means_no_late_fee(mode):
     assert [late_fee_on(settings, cents) for cents in (0, -2000)] == [0, 0]
 
 
+def test_half_a_cent_of_a_late_fee_goes_up():
+    from app.modules.utilities.rates import late_fee_on
+
+    assert late_fee_on({"late_fee_mode": "flat", "late_fee_flat": 10.005}, 5000) == 1001
+
+
 def test_each_water_tier_covers_the_usage_between_its_limit_and_the_one_before():
     from app.modules.utilities.rates import calculate_utility_charges
 

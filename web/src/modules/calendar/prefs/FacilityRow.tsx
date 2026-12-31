@@ -28,11 +28,11 @@ import { refresh } from '../../../core/loaded.js';
 import { facilitySlug, reservePath } from '../../../core/reservePaths.js';
 import FacilityEditForm from './FacilityEditForm.jsx';
 import type useFacilityFees from './useFacilityFees.jsx';
-import type { Facility } from '../types.js';
+import type { StaffFacility } from '../types.js';
 
 type FeeTools = ReturnType<typeof useFacilityFees>;
 
-export default function FacilityRow({ fac, feeErrorProps, feeError, saveFee }: FeeTools & { fac: Facility }) {
+export default function FacilityRow({ fac, feeErrorProps, feeError, saveFee }: FeeTools & { fac: StaffFacility }) {
   const [editing, setEditing] = useState(false);
   useEditAddress('facility', {
     rows: [fac], editingId: editing ? fac.id : null, open: () => setEditing(true), close: () => setEditing(false),
@@ -64,6 +64,7 @@ export default function FacilityRow({ fac, feeErrorProps, feeError, saveFee }: F
           onSave={(fee, was) => saveFee(fee, was, fac, 'hourly_fee', 'hourly fee')}
         />
         {feeError(fac, 'hourly_fee')}
+        {fac.hourly_examples && <div className="muted small-text">{fac.hourly_examples}</div>}
       </td>
       <td>
         <RowTextBox

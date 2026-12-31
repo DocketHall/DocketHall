@@ -16,17 +16,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import amounts from '../../../../tests/fixtures/amount_texts.json';
-import { dayPrice, feeCents, feeText, feeWithTotal, isOneAmount, moneyText, readCents } from '../money.js';
-
-describe('a fee as the server writes it', () => {
-  it.each([['$1,234.50', 123450], ['$50.00 + $100.00 deposit', 15000], ['$0.00 + $25.00 deposit', 2500], ['$0.00', 0], ['', 0], [undefined, 0]])(
-    'asks with %j for %j cents', (fee, cents) => { expect(feeCents(fee)).toBe(cents); },
-  );
-
-  it('is free when nothing is due', () => {
-    expect([feeText('$0.00'), feeText(''), feeText('$5.00 + $1.00 deposit')]).toEqual(['Free', 'Free', '$5.00 + $1.00 deposit']);
-  });
-});
+import { dayPrice, feeWithTotal, isOneAmount, moneyText, readCents } from '../money.js';
 
 describe('isOneAmount', () => {
   it.each(amounts)('reads "$text" as the server does', ({ text, one }) => {
@@ -52,8 +42,9 @@ describe('moneyText', () => {
 
 describe('what a resident is told a rental costs', () => {
   it('adds up a fee and its deposit', () => {
-    expect(feeWithTotal('$100.00 + $50.00 deposit')).toBe('$100.00 + $50.00 deposit, $150.00 in all');
-    expect(feeWithTotal('$100.00')).toBe('$100.00');
+    expect(feeWithTotal({ fee_text: '$100.00 + $50.00 deposit', total_cents: 15000 })).toBe('$100.00 + $50.00 deposit, $150.00 in all');
+    expect(feeWithTotal({ fee_text: '$100.00', total_cents: 10000 })).toBe('$100.00');
+    expect(feeWithTotal({ fee_text: 'ages 6+', total_cents: 0 })).toBe('ages 6+');
   });
 
   it.each(['', '$0.00', undefined])('calls a daily price of %j free', (fee) => {

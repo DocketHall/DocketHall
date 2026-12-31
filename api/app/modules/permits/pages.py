@@ -55,7 +55,7 @@ def search(conn: Conn, words: str) -> list[dict]:
     """Permit types and uses open for application."""
     results: list[dict] = []
     for r in conn.execute(
-        "SELECT u.id, t.name AS type_name, u.name AS use_name, u.fee_amount_cents, u.fee_is_yearly, u.fee_note, u.upfront_fee_cents, u.requires_plans, "
+        "SELECT u.id, t.name AS type_name, u.name AS use_name, u.fee_amount_cents, u.fee_is_yearly, u.fee_note, u.fee_formula, u.upfront_fee_cents, u.requires_plans, "
         "t.pricing_mode, t.base_fee_cents, t.state_surcharge_cents FROM permit_uses u "
         "JOIN permit_types t ON t.id = u.permit_type_id "
         "WHERE t.is_active = TRUE AND u.is_active = TRUE AND concat_ws(' ', t.name, u.name) ILIKE ALL(%s) "
@@ -64,7 +64,7 @@ def search(conn: Conn, words: str) -> list[dict]:
     ).fetchall():
         price = catalog_price(conn, r, r, None)
         # What applying costs, or else what the city says about the fee.
-        fee = format_cents(price.total_cents) if price.base_cents else ListedFee.of(r).in_words(r["fee_note"])
+        fee = format_cents(price.total_cents) if price.base_cents else r["fee_formula"] or ListedFee.of(r).in_words(r["fee_note"])
         results.append({
             "module_id": "permits",
             "module_label": "Permit",

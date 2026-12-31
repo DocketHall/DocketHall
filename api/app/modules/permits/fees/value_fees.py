@@ -15,10 +15,12 @@
 
 """Fees of permit types priced by project value, worked out as the staff calculator does."""
 from dataclasses import dataclass
+from fractions import Fraction
 
 
 from ....refusals import NotFound
-from ....values.money import exact, format_cents, percent_of, read_cents
+from ....values.fee_formulas import FormulaError
+from ....values.money import exact, format_cents, read_cents
 from ....db.rows import Conn, Row
 from .totals import (
     PLAN_REVIEW_PCT,
@@ -30,11 +32,11 @@ from .totals import (
     sync_permit_fee_totals,
 )
 from ..activity import log_activity
-from ..reports.doli_ledger import load_ledger_config
+from .catalog_fees import VALUATION_MODE, asks_value, charged_on_applying, item_formula
+from ..reports.doli_ledger import load_ledger_config, surcharge_at_rate
 from ..catalog.reading import load_settings
 from ..schema import UNDECIDED_PERMIT_STATUSES
 
-VALUATION_MODE = "valuation"
 SURCHARGE_DESCRIPTION = "State Building Permit Surcharge"
 
 
@@ -77,13 +79,23 @@ class CatalogPrice:
         return self.quoted_cents
 
 
-def _value_fee(conn: Conn, value_cents: int | None, requires_plans: bool) -> ValueFee | None:
-    """None when the application names no value. Plan review is charged only for work that needs plans."""
+def _value_fee(conn: Conn, value_cents: int | None, item: Row) -> ValueFee | None:
+    """The fee of an item priced by value: by its own formula, or else by the brackets. None without a value.
+
+    Plan review is charged only with the brackets, and only for work that needs plans.
+    """
     if not value_cents:
         return None
+    basis = f"valuation ${exact(value_cents) / 100:,.0f}"
+    formula = item_formula(item)
+    if formula:
+        try:
+            return ValueFee(formula.cents(value=Fraction(value_cents, 100)), 0, 0.0, f"{formula.text}, {basis}")
+        except FormulaError:  # more than can be charged at once: staff set the fee
+            return None
     base_cents = compute_valuation_fee(value_cents, load_settings(conn)["valuation_brackets"])
-    percent = PLAN_REVIEW_PCT if requires_plans else 0.0
-    return ValueFee(base_cents, plan_review_share(base_cents, percent), percent, f"Valuation ${exact(value_cents) / 100:,.0f}")
+    percent = PLAN_REVIEW_PCT if item["requires_plans"] else 0.0
+    return ValueFee(base_cents, plan_review_share(base_cents, percent), percent, f"V{basis[1:]}")
 
 
 def _surcharge_by_value(conn: Conn, value_cents: int | None, least: int) -> int:
@@ -93,24 +105,23 @@ def _surcharge_by_value(conn: Conn, value_cents: int | None, least: int) -> int:
     """
     if least <= 0:
         return 0
-    return max(least, percent_of(value_cents or 0, exact(load_ledger_config(conn)["surcharge_rate"]) * 100))
+    return max(least, surcharge_at_rate(value_cents or 0, load_ledger_config(conn)))
 
 
 def catalog_price(conn: Conn, t_row: Row, u_row: Row, value_cents: int | None) -> CatalogPrice:
     """The one place that prices an application, a renewal and a renewal bill from the catalog."""
-    pricing_mode = t_row["pricing_mode"] or "quote_required"
-    use_cents = u_row["upfront_fee_cents"]
-    base_cents = int((t_row["base_fee_cents"] if use_cents is None else use_cents) or 0)
     surcharge_cents = int(t_row["state_surcharge_cents"] or 0)
-    if base_cents > 0 and (use_cents is not None or pricing_mode in ("fixed_instant", "base_plus_review")):
-        return CatalogPrice(base_cents=base_cents, surcharge_cents=surcharge_cents)
-    quoted_cents = 0 if use_cents == 0 else ListedFee.of(u_row).cents
-    # A use with its own amount, charged now or listed, is not priced by value.
-    if pricing_mode == VALUATION_MODE and quoted_cents is None:
-        fee = _value_fee(conn, value_cents, bool(u_row["requires_plans"]))
+    charged = charged_on_applying(t_row, u_row)
+    if charged:
+        return CatalogPrice(base_cents=charged, surcharge_cents=surcharge_cents)
+    if asks_value(t_row, u_row):
+        fee = _value_fee(conn, value_cents, u_row)
         if fee:
             return CatalogPrice(by_value=fee, surcharge_cents=_surcharge_by_value(conn, value_cents, surcharge_cents))
-    return CatalogPrice(quoted_cents=quoted_cents)
+    if charged == 0:
+        return CatalogPrice(quoted_cents=0)
+    # Staff work out what a formula could not.
+    return CatalogPrice(quoted_cents=None if u_row["fee_formula"] else ListedFee.of(u_row).cents)
 
 
 def price_text(conn: Conn, use_id: int, estimated_value: str, *, for_staff: bool) -> str:
@@ -120,7 +131,7 @@ def price_text(conn: Conn, use_id: int, estimated_value: str, *, for_staff: bool
     """
     row = conn.execute(
         "SELECT t.pricing_mode, t.base_fee_cents, t.state_surcharge_cents, "
-        "u.upfront_fee_cents, u.fee_amount_cents, u.fee_is_yearly, u.requires_plans, u.escrow_cents "
+        "u.upfront_fee_cents, u.fee_formula, u.fee_amount_cents, u.fee_is_yearly, u.requires_plans, u.escrow_cents "
         "FROM permit_uses u JOIN permit_types t ON t.id = u.permit_type_id "
         "WHERE u.id = %s AND ((t.is_active AND u.is_active) OR %s)",
         (use_id, for_staff),
@@ -160,9 +171,10 @@ def recharge_after_value_change(conn: Conn, permit_id: int, username: str, *, by
     left as it is.
     """
     row = conn.execute(
-        "SELECT p.estimated_value_cents, t.state_surcharge_cents, u.requires_plans FROM permits p "
+        "SELECT p.estimated_value_cents, t.state_surcharge_cents, COALESCE(u.requires_plans, FALSE) AS requires_plans, "
+        "COALESCE(u.fee_formula, '') AS fee_formula FROM permits p "
         "JOIN permit_types t ON t.id = p.permit_type_id LEFT JOIN permit_uses u ON u.id = p.permit_use_id "
-        "WHERE p.id = %s AND t.pricing_mode = %s AND p.status = ANY(%s) "
+        "WHERE p.id = %s AND (t.pricing_mode = %s OR u.fee_formula <> '') AND p.status = ANY(%s) "
         "AND EXISTS (SELECT 1 FROM permit_fee_entries e WHERE e.permit_id = p.id "
         "            AND e.entry_type = 'fee' AND e.description LIKE 'Calculated Permit Fee (%%') "
         "AND NOT EXISTS (SELECT 1 FROM permit_fee_entries e WHERE e.permit_id = p.id "
@@ -177,7 +189,7 @@ def recharge_after_value_change(conn: Conn, permit_id: int, username: str, *, by
             "The estimated value was corrected. Staff worked out the fee, so it was not changed: check whether it should be.",
         )
         return
-    fee = _value_fee(conn, row["estimated_value_cents"], bool(row["requires_plans"]))
+    fee = _value_fee(conn, row["estimated_value_cents"], row)
     if fee:
         add_value_fee(conn, permit_id, fee, username)
         surcharge = _surcharge_by_value(conn, row["estimated_value_cents"], int(row["state_surcharge_cents"] or 0))

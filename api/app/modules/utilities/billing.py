@@ -45,7 +45,7 @@ from .balances import BACKWARDS_READING, dropped_balance_message, drops_balance
 from .common import to_decimal, row_to_account, row_to_settings
 from .models import GenerateBillIn, MeterReadingIn
 from .billed_periods import service_period, statement_description
-from .rates import LineItemOverrideIn, late_fee_label, late_fee_on, RatesMissing, calculate_utility_charges, credit_note, line_items_total, off_typed, rates_note, use_credit
+from .rates import LineItemOverrideIn, late_fee_label, late_fee_on, late_fee_rule_of, RatesMissing, calculate_utility_charges, credit_note, line_items_total, off_typed, rates_note, use_credit
 from ...text.words import counted
 
 
@@ -397,14 +397,7 @@ def batch_pdf(batch_id: str, limit: int, offset: int) -> bytes:
 
 def late_fee_rule(conn: Conn) -> LateFeeRule:
     """The city's late fee for utility bills, as the statements print it."""
-    settings = row_to_settings(queries.billing_settings(conn))
-    mode = settings.get("late_fee_mode", "percent")
-    return LateFeeRule(
-        flat_cents=to_cents(settings["late_fee_flat"]) if mode in ("flat", "both") else 0,
-        percent=float(settings.get("late_penalty_pct") or 0) if mode != "flat" else 0.0,
-        grace_days=int(settings.get("late_fee_grace_days") or 0),
-        combine=mode == "both",
-    )
+    return late_fee_rule_of(row_to_settings(queries.billing_settings(conn)))
 
 
 def apply_utility_late_fees(*, send_emails: bool, user: dict) -> dict:

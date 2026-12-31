@@ -21,7 +21,7 @@ import { refresh } from '../../../core/loaded.js';
 import { errorFields } from '../../../core/FormError.jsx';
 import { KEEP_DRAFT } from '../../../core/useRowDraft.js';
 import { useToast } from '../../../core/toast.jsx';
-import type { Facility } from '../types.js';
+import type { StaffFacility } from '../types.js';
 
 type FeeKey = 'daily_fee' | 'hourly_fee' | 'deposit_amount';
 
@@ -31,7 +31,7 @@ export default function useFacilityFees() {
   // Refused fees in the table, by input id.
   const [feeErrors, setFeeErrors] = useState<Record<string, string>>({});
 
-  const saveFee = async (next: string, was: string, fac: Facility, key: FeeKey, label: string) => {
+  const saveFee = async (next: string, was: string, fac: StaffFacility, key: FeeKey, label: string) => {
     const cell = `facility-${fac.id}-${key}`;
     setFeeErrors((errors) => ({ ...errors, [cell]: '' }));
     try {
@@ -50,11 +50,11 @@ export default function useFacilityFees() {
     return null;
   };
 
-  const feeErrorProps = (fac: Facility, key: FeeKey) => {
+  const feeErrorProps = (fac: StaffFacility, key: FeeKey) => {
     const cell = `facility-${fac.id}-${key}`;
     return feeErrors[cell] ? { 'aria-invalid': true, 'aria-describedby': `${cell}-error` } : {};
   };
-  const feeError = (fac: Facility, key: FeeKey) => {
+  const feeError = (fac: StaffFacility, key: FeeKey) => {
     const cell = `facility-${fac.id}-${key}`;
     return feeErrors[cell] ? <div id={`${cell}-error`} className="form-error" role="alert">{feeErrors[cell]}</div> : null;
   };

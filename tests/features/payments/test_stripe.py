@@ -302,7 +302,7 @@ def test_underpaid_reservation_payment_is_held(admin_client, anon_client, stripe
         ).fetchone()
         row = conn.execute(
             "INSERT INTO facility_reservations (facility_id, reservation_number, facility_name, event_date, requester_name, requester_email, "
-            "fee_amount_cents, payment_status, status) VALUES (%s, %s, 'Hall', CURRENT_DATE, 'Pat', 'pat@example.com', 8000, 'unpaid', 'approved') "
+            "fee_cents, payment_status, status) VALUES (%s, %s, 'Hall', CURRENT_DATE, 'Pat', 'pat@example.com', 8000, 'unpaid', 'approved') "
             "RETURNING id",
             (facility[0], f"RES-{_uid()}"),
         ).fetchone()
@@ -562,7 +562,7 @@ class StripeTests(unittest.TestCase):
 
         for item_type in ("reservation", "program_registration"):
             conn = MagicMock()
-            conn.execute.return_value.fetchone.return_value = row(fee_amount_cents=5000, deposit_amount_cents=0)
+            conn.execute.return_value.fetchone.return_value = {"cents": 5000, "fee_cents": 5000}
             with self.assertRaises(Refusal) as ctx:
                 stripe_routes._mark_item_paid(
                     conn,

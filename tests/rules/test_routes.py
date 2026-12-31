@@ -132,6 +132,7 @@ PUBLIC_ROUTES: set[tuple[str, str]] = {
     ("GET", "/api/calendar/public"),
     ("GET", "/api/calendar/public/ics"),
     ("GET", "/api/calendar/facilities/public"),
+    ("GET", "/api/calendar/facilities/public/{fac_id}/price"),
     ("GET", "/api/calendar/reservations/public/confirm"),
     ("POST", "/api/calendar/reservations/public/confirm"),
     ("POST", "/api/calendar/reservations/public"),

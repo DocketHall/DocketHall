@@ -31,6 +31,7 @@ from fastapi import Request
 from ..auth.sessions import in_person
 from ..env import constant_time_equal
 from ..db.rows import Conn
+from ..values.money import percent_of
 
 # Raised with a 400 when a captured payment does not cover the fee. Staff see it as the reason the money was held.
 UNDERPAID = "Amount paid is less than the current fee"
@@ -104,6 +105,15 @@ class LateFeeRule(NamedTuple):
     percent: float
     grace_days: int
     combine: bool = False
+
+    def fee_on(self, owed_cents: int) -> int:
+        """The late fee in cents when this much is still owed. Nothing owed, nothing charged."""
+        if owed_cents <= 0:
+            return 0
+        share = percent_of(owed_cents, self.percent)
+        if self.combine:
+            return self.flat_cents + share
+        return self.flat_cents if self.flat_cents > 0 else share
 
 
 @dataclass(frozen=True, kw_only=True)

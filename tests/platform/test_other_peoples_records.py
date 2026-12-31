@@ -207,7 +207,9 @@ def test_a_person_reaches_no_record_of_another(api_client, routes, outside_calls
     city = City("default", "public", 50_000)
     neighbor, colleague = city.person(), city.person("council_member")
     clerks = {permissions: city.person("read_only", *permissions) for permissions in {_clerk_permissions(op) for op in routes}}
-    sql("UPDATE permit_uses SET is_active = FALSE")  # an item that is offered is for everyone; publish() offers it
+    # An item or a facility that is offered is for everyone; publish() offers them.
+    sql("UPDATE permit_uses SET is_active = FALSE")
+    sql("UPDATE reservable_facilities SET is_active = FALSE")
     before, files = _contents(), stored()
     refusals = _refused_by_all(
         (request, person) for request in _requests(routes, city.made)

@@ -170,7 +170,8 @@ class MyAccountReservationOut(Answer):
     start_time: str
     end_time: str
     event_title: str
-    fee_amount: str
+    fee_text: str
+    total_cents: int
     payment_status: str
     status: str
     created_at: str | None

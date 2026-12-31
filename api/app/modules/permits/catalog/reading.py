@@ -18,6 +18,7 @@ from psycopg import sql
 
 from ....db.rows import Conn, Row
 from ....registry import permit_types_sold_by_modules
+from ..fees.catalog_fees import fee_to_apply
 from ..fees.totals import ListedFee, normalize_valuation_brackets
 from ..review.workflow import effective_workflow_template
 from ..schema import _DEFAULT_PORTAL_SETTINGS
@@ -70,7 +71,7 @@ def permit_type_dict(r: Row) -> dict:
 
 
 ITEM_COLUMNS = sql.SQL(
-    "id, permit_type_id, name, description, fee_amount_cents, fee_is_yearly, fee_note, requires_plans, requires_coi, requires_survey, "
+    "id, permit_type_id, name, description, fee_amount_cents, fee_is_yearly, fee_note, fee_formula, requires_plans, requires_coi, requires_survey, "
     "gives_occupancy, sort_order, is_active, gl_account_code, upfront_fee_cents, escrow_cents, extra_documents"
 )
 
@@ -79,13 +80,21 @@ def catalog_item(row: Row) -> dict:
     """A permit item as every screen gets it."""
     return {
         **{name: row[name] for name in (
-            "id", "permit_type_id", "name", "description", "fee_note", "sort_order", "gl_account_code",
+            "id", "permit_type_id", "name", "description", "fee_note", "fee_formula", "sort_order", "gl_account_code",
             "upfront_fee_cents", "extra_documents", "requires_plans", "requires_coi", "requires_survey", "gives_occupancy", "is_active",
         )},
         "fee_amount": ListedFee.of(row).text,
         "fee_text": ListedFee.of(row).in_words(row["fee_note"]),
         "escrow_cents": int(row["escrow_cents"] or 0),
     }
+
+
+def priced_item(conn: Conn, row: Row) -> dict:
+    """An item that was just saved, as the catalog shows it."""
+    kind = conn.execute(
+        "SELECT pricing_mode, base_fee_cents, state_surcharge_cents FROM permit_types WHERE id = %s", (row["permit_type_id"],)
+    ).fetchone()
+    return catalog_item(row) | fee_to_apply(kind, row)
 
 
 def load_catalog(conn: Conn, active_only: bool) -> dict:
@@ -106,7 +115,8 @@ def load_catalog(conn: Conn, active_only: bool) -> dict:
     ).fetchall()
     types = [permit_type_dict(r) for r in t_rows]
 
+    kinds = {t["id"]: t for t in types}
     comes_with_purchase = permit_types_sold_by_modules(conn)
     for t in types:
         t["comes_with_purchase"] = t["id"] in comes_with_purchase
-    return {"settings": load_settings(conn), "types": types, "uses": [catalog_item(r) for r in u_rows]}
+    return {"settings": load_settings(conn), "types": types, "uses": [catalog_item(r) | fee_to_apply(kinds.get(r["permit_type_id"]), r) for r in u_rows]}

@@ -23,6 +23,7 @@ import type {
   ProgramRegistrationOut,
   PublicCalendarOut,
   RegistrationLookupOut,
+  ReservationFacilityOut,
   ReservationLookupOut,
   StaffProgramRegistrationOut,
 } from '../../core/apiTypes/index.js';
@@ -30,6 +31,9 @@ import type {
 /** Shapes of the calendar, reservation and program data the API sends. See api/app/modules/calendar/ and reservations/. */
 
 export type Facility = FacilityOut;
+
+/** A facility as staff see it, with what some lengths of time cost. */
+export type StaffFacility = ReservationFacilityOut;
 
 /** A time a facility is taken. */
 export type BookedSlot = BookedSlotOut;
@@ -60,7 +64,13 @@ export interface Reservation {
   requester_email: string;
   requester_phone: string;
   notes: string;
-  fee_amount: string;
+  /** The fee and deposit as people read them, and what is paid in all. */
+  fee_text: string;
+  total_cents: number;
+  fee_cents: number;
+  deposit_cents: number;
+  /** How the fee was worked out. */
+  fee_note: string;
   payment_status: 'unpaid' | 'paid' | 'waived';
   status: 'unconfirmed' | 'pending' | 'approved' | 'declined' | 'cancelled';
   staff_notes: string;
@@ -79,7 +89,8 @@ export interface Reservation {
 export interface ReservationChange {
   status?: string;
   payment_status?: string;
-  fee_amount?: string;
+  fee_cents?: string;
+  deposit_cents?: string;
   staff_notes?: string;
   /** Sent in the email about the new status, so only with one. */
   message_to_renter?: string;
@@ -101,7 +112,12 @@ export interface Program {
   end_date: string;
   registration_deadline: string;
   capacity: number;
-  fee_amount: string;
+  /** As staff wrote it, which may be a formula. In the staff list only. */
+  fee_amount?: string;
+  /** What a place costs, how that was worked out, and what the city says about it. */
+  fee_text: string;
+  fee_how: string;
+  fee_note: string;
   is_public: boolean;
   status: 'open' | 'closed' | 'cancelled';
   created_at: string;

@@ -41,7 +41,7 @@ export default function PermitItemsTable({ permitType, uses, showToast, editingI
       <tr><td colSpan={5} className="muted">No permit items in this category yet. Add one below.</td></tr>
     ) : uses.map((u) => (editingId === u.id
       ? <EditItemRow key={u.id} use={u} showToast={showToast} onClose={onClose} />
-      : <ItemRow key={u.id} u={u} permitType={permitType} onEdit={onEdit} />))}
+      : <ItemRow key={u.id} u={u} onEdit={onEdit} />))}
   </tbody>
 </DataTable>
 </div>

@@ -18,12 +18,13 @@
 import React from 'react';
 import type { ReactNode } from 'react';
 import { useWatch } from 'react-hook-form';
-import { dayPrice, feeText } from '../../../core/money.js';
+import { dayPrice } from '../../../core/money.js';
 import SentConfirmation from '../../../core/SentConfirmation.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import Field from '../../../core/Field.jsx';
 import Form from '../../../core/Form.jsx';
-import { rentalPrice } from './rentalPrice.js';
+import { useRentalPrice } from './useRentalPrice.js';
+import type { RentalPriceOut } from '../../../core/apiTypes/index.js';
 import { isTaken, takenText } from './takenTimes.js';
 import { useReservationForm } from './useReservationForm.js';
 import type { Me, ReservationAppForm, ReservationDraft } from './useReservationForm.js';
@@ -38,10 +39,10 @@ const hoursOf = (facility: Facility, values: Pick<ReservationDraft, 'rental_mode
 );
 
 /** What this request would cost, before it is sent. */
-function RentalTotal({ price }: { price: ReturnType<typeof rentalPrice> }) {
+function RentalTotal({ price }: { price: RentalPriceOut | null }) {
   return (
     <p className="strong flush" role="status">
-      {price && <>Total for this request: {price.total}{price.detail && <span className="muted"> ({price.detail})</span>}</>}
+      {price && <>Total for this request: {price.total_text}{price.detail && <span className="muted"> ({price.detail})</span>}</>}
     </p>
   );
 }
@@ -53,11 +54,12 @@ function FacilityTerms({ facility: selectedFac, single }: { facility: Facility; 
         <div className="surface box-pad">
           <div>
             <strong>{selectedFac.name}</strong> — {dayPrice(selectedFac.daily_fee, '/24hrs')}
-            {selectedFac.hourly_fee ? ` or ${selectedFac.hourly_fee}/hr` : ''}
-            {selectedFac.deposit_amount ? ` + ${selectedFac.deposit_amount} deposit` : ''}
+            {selectedFac.hourly_fee ? ` or ${selectedFac.hourly_fee}` : ''}
+            {selectedFac.deposit_amount ? ` + ${selectedFac.deposit_amount} refundable deposit` : ''}
             {selectedFac.capacity ? ` · Capacity: ${selectedFac.capacity}` : ''}
           </div>
           {!single && selectedFac.description && <div className="muted">{selectedFac.description}</div>}
+          {selectedFac.hourly_fee && selectedFac.hour_rounding === 'up' && <div className="muted">Part of an hour is charged as a whole hour.</div>}
           {selectedFac.rules && <div className="muted">Rules: {selectedFac.rules}</div>}
         </div>
       )}
@@ -116,6 +118,7 @@ export default function ReservationForm({
   const hours = hoursOf(facility, { rental_mode, start_time, end_time });
   const hasHourly = rentsByTheHour(facility);
   const taken = isTaken(daySlots, hours);
+  const price = useRentalPrice(facility.id, hours);
 
   return (
     <Form of={form} className="form-stack">
@@ -125,7 +128,7 @@ export default function ReservationForm({
           <select name="facility_id" value={String(facility.id)} onChange={(e) => onFacility(e.target.value)}>
             {facilities.map((f) => (
               <option key={f.id} value={f.id}>
-                {f.name} ({dayPrice(f.daily_fee, '/day')}{f.hourly_fee ? `, ${f.hourly_fee}/hr` : ''})
+                {f.name} ({dayPrice(f.daily_fee, '/day')}{f.hourly_fee ? `, ${f.hourly_fee}` : ''})
               </option>
             ))}
           </select>
@@ -139,8 +142,8 @@ export default function ReservationForm({
           {hasHourly && (
             <Field label="Rental Type">
               <select {...form.register('rental_mode')}>
-                <option value="full_day">Full Day / 24hrs ({feeText(facility.daily_fee)})</option>
-                <option value="hourly">Hourly ({facility.hourly_fee}/hr)</option>
+                <option value="full_day">Full Day / 24hrs ({dayPrice(facility.daily_fee, '')})</option>
+                <option value="hourly">Hourly ({facility.hourly_fee})</option>
               </select>
             </Field>
           )}
@@ -160,7 +163,7 @@ export default function ReservationForm({
             {takenText(facility.name, date, daySlots, { hourly: hours.hourly, hasHourly })}
           </div>
         )}
-        <RentalTotal price={rentalPrice(facility, hours.hourly ? 'hourly' : 'full_day', hours.start, hours.end)} />
+        <RentalTotal price={price} />
         <Field label="Event Type / Title (optional)" hint="For example: family reunion, birthday party.">
           <input maxLength={200} {...form.register('event_title')} />
         </Field>

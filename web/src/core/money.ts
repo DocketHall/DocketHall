@@ -15,29 +15,15 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-/** The cents of a fee as the server writes it, such as "$50.00 + $100.00 deposit"; 0 when there is none. */
-export function feeCents(fee: string | null | undefined) {
-  return String(fee || '').split(' + ').reduce((total, part) => total + (readCents(part.replace(/ deposit$/, '')) || 0), 0);
-}
-
-/** A fee as people read it: "Free" when there is nothing to pay. */
-export function feeText(fee: string | null | undefined) {
-  return feeCents(fee) ? String(fee) : 'Free';
-}
-
-/** A fee as it is written, with the total when it adds more than one amount, such as a deposit. */
-export function feeWithTotal(text: string) {
-  return text.includes(' + ') ? `${text}, ${formatCents(feeCents(text))} in all` : text;
+/** A fee as the server wrote it, with the total when it adds a deposit. */
+export function feeWithTotal(fee: { fee_text?: string; total_cents?: number }) {
+  const text = fee.fee_text || '';
+  return text.includes(' + ') ? `${text}, ${formatCents(fee.total_cents)} in all` : text;
 }
 
 /** The price of a day of something rented, such as "$50.00 per day", or "Free". */
 export function dayPrice(fee: string | null | undefined, unit: string) {
-  return feeCents(fee) ? `${fee}${unit}` : 'Free';
-}
-
-/** True when a fee text asks for a payment. */
-export function hasPayableFee(text: string | null | undefined) {
-  return feeCents(text) > 0;
+  return /^(\$?0+(\.0+)?|free)?$/i.test(String(fee || '').trim()) ? 'Free' : `${fee}${unit}`;
 }
 
 const ONE_AMOUNT = /^\$?\s*((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2}0*)?|\.\d{1,2}0*)$/;

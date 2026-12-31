@@ -29,12 +29,12 @@ from ...values.civic_time import city_today
 from ...db import pool
 from ...values.field_errors import REQUIRED, field_error, require_contact
 from ...limits.lookup_guard import NumberGuard
-from ...values.money import Fee
 from ...registry.payable import is_verified_owner
 from ...limits.public_limits import visitor_key
 from ...db.rows import Conn, Row
 from ...text.words import in_sentence
 from . import program_queries as queries
+from .booking_fees import Price, place_fee, program_price
 from .program_mail import email_promotions, email_registrant, tell_staff
 from .program_models import PublicProgramRegisterIn
 from .program_places import (
@@ -56,7 +56,7 @@ class _Place:
     """What a newcomer gets: a place, held or not, or a turn on the waitlist."""
 
     status: str
-    fee: Fee
+    price: Price
     confirmed: bool  # a free place for a verified address needs nothing more
     hold_days: int | None  # None when nothing is held
     token: str  # confirms the place, or the turn, from the emailed link
@@ -90,7 +90,7 @@ def registration_dict(r: Row, program: Row | None = None) -> dict:
         "emergency_contact": r["emergency_contact"],
         "notes": r["notes"],
         "status": r["status"],
-        "fee_amount": Fee.of(r).text,
+        **place_fee(r),
         "payment_status": r["payment_status"],
         "staff_notes": r["staff_notes"],
         "created_at": r["created_at"].isoformat(),
@@ -172,17 +172,17 @@ def _identify(request: Request, email: str) -> _Sender:
 
 def _place_for_newcomer(conn: Conn, program: Row, email: str, sender: _Sender) -> _Place:
     status = _status_for_newcomer(conn, program)
-    fee = Fee.of(program)
-    is_free = not fee.total_cents
+    price = program_price(program)
+    is_free = price.fee_cents == 0
     confirmed = sender.verified and is_free
     if email and not sender.known:
         hold_days = UNCONFIRMED_DAYS if status == "confirmed" else None
-        return _Place(status, fee, confirmed, hold_days, token=new_token(), confirm_days=UNCONFIRMED_DAYS)
+        return _Place(status, price, confirmed, hold_days, token=new_token(), confirm_days=UNCONFIRMED_DAYS)
     if status != "confirmed" or confirmed:
-        return _Place(status, fee, confirmed, hold_days=None, token="", confirm_days=None)
+        return _Place(status, price, confirmed, hold_days=None, token="", confirm_days=None)
     token = new_token() if is_free and email else ""
     return _Place(
-        status, fee, confirmed, hold_days=EMAIL_CONFIRM_DAYS if token else HOLD_DAYS, token=token, confirm_days=None
+        status, price, confirmed, hold_days=EMAIL_CONFIRM_DAYS if token else HOLD_DAYS, token=token, confirm_days=None
     )
 
 
@@ -190,7 +190,8 @@ def _save(conn: Conn, program_id: int, typed: dict, place: _Place, sender: _Send
     year = city_today(conn).year
     registration_id = queries.insert_registration(conn, {
         **typed, "program_id": program_id, "registration_number": f"REG-{year}-{secrets.token_hex(6).upper()}",
-        "status": place.status, **place.fee.columns, "payment_status": "unpaid" if place.fee.total_cents else "waived",
+        "status": place.status, "fee_cents": place.price.fee_cents, "fee_note": place.price.how,
+        "payment_status": "unpaid" if place.price.fee_cents else "waived",
         "contact_verified": sender.verified, "client_key": sender.client_key,
     })
     return queries.number_registration(
@@ -250,7 +251,7 @@ def confirm(program_id: int, token: str) -> dict:
     return {
         "id": row["id"], "registration_number": row["registration_number"], "program_id": program_id,
         "status": row["status"], "program_title": row["title"], "hold_expires_at": hold_until(row),
-        "fee_amount": Fee.of(row).text, "payment_status": row["payment_status"],
+        **place_fee(row), "payment_status": row["payment_status"],
     }
 
 
@@ -273,7 +274,7 @@ def look_up(typed: str, request: Request) -> dict:
         # Nobody has a place in a cancelled program. The roster keeps who had one, for refunds or reopening.
         "status": "cancelled" if cancelled else row["status"],
         "program_cancelled": cancelled,
-        "fee_amount": Fee.of(row).text,
+        **place_fee(row),
         "payment_status": row["payment_status"] or "unpaid",
         "created_at": row["created_at"].isoformat(),
         "updated_at": row["updated_at"].isoformat(),

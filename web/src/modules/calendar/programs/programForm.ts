@@ -31,6 +31,7 @@ export const EMPTY_FORM = {
   capacity: '20',
   no_limit: false,
   fee_amount: '$0.00',
+  fee_note: '',
   description: '',
   status: 'open',
   is_public: true,

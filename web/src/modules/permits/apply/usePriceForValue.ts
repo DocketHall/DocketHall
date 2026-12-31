@@ -18,15 +18,15 @@
 import { useSettled } from '../../../core/loaded.js';
 import { useApi } from '../../../core/useApi.js';
 import { projectValueProblem } from '../permitFees.js';
-import type { PermitType, PermitUse } from '../detailTypes.js';
+import type { PermitUse } from '../detailTypes.js';
 import type { UsePriceOut } from '../../../core/apiTypes/index.js';
 
 const WAIT_MS = 400;
 
 /** The fee for the project value typed so far, worked out by the server as when the application is sent. "" when the value sets no fee. */
-export function usePriceForValue(type: PermitType | null | undefined, use: PermitUse | null | undefined, value: string) {
+export function usePriceForValue(use: PermitUse | null | undefined, value: string) {
   const typed = value.trim();
-  const url = type?.pricing_mode === 'valuation' && use && typed && !projectValueProblem(typed)
+  const url = use?.asks_value && typed && !projectValueProblem(typed)
     ? `/api/permits/uses/${use.id}/price?estimated_value=${encodeURIComponent(typed)}` : null;
   const settled = useSettled(url, WAIT_MS);
   // Without an answer the summary keeps the general wording, and the fee is worked out when the application is sent.

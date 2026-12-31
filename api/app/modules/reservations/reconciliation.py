@@ -27,12 +27,12 @@ from ...db.rows import Conn, Row
 _FEES = (
     "WITH s AS (SELECT * FROM jsonb_to_recordset(%s) "
     "AS c(item_type text, item_id bigint, session_id text, processed_at timestamptz)) "
-    "SELECT r.reservation_number AS number, r.requester_name AS payer, r.facility_name AS what, r.fee_amount_cents + r.deposit_amount_cents AS cents, "
+    "SELECT r.reservation_number AS number, r.requester_name AS payer, r.facility_name AS what, r.fee_cents::bigint + r.deposit_cents AS cents, "
     "r.payment_status, COALESCE(s.processed_at, r.created_at) AS counted_at, s.session_id "
     "FROM facility_reservations r LEFT JOIN s ON s.item_type = 'reservation' AND s.item_id = r.id "
     "WHERE r.payment_status = 'paid' OR r.status = 'approved' "
     "UNION ALL "
-    "SELECT r.registration_number, r.participant_name, p.title, r.fee_amount_cents + r.deposit_amount_cents, "
+    "SELECT r.registration_number, r.participant_name, p.title, r.fee_cents, "
     "r.payment_status, COALESCE(s.processed_at, r.created_at), s.session_id "
     "FROM program_registrations r JOIN recreation_programs p ON p.id = r.program_id "
     "LEFT JOIN s ON s.item_type = 'program_registration' AND s.item_id = r.id "
@@ -42,7 +42,7 @@ _FEES = (
 
 def _fee_lines(conn: Conn, date_from: str, date_to: str, payment_status: str) -> list[LedgerLine]:
     """Every rental and program fee. See ``FeeLines.lines``."""
-    clauses = [sql.SQL("cents > 0")]
+    clauses = [sql.SQL("TRUE")]
     params: list = []
     if payment_status:
         clauses.append(sql.SQL("payment_status = %s"))
@@ -59,11 +59,10 @@ def _fee_lines(conn: Conn, date_from: str, date_to: str, payment_status: str) ->
         ),
         (Jsonb(card_payments(conn, ("reservation", "program_registration"))), *params),
     ).fetchall()
-    return [_line(r) for r in rows]
+    return [_line(r, r["cents"]) for r in rows if r["cents"]]
 
 
-def _line(r: Row) -> LedgerLine:
-    cents = r["cents"]
+def _line(r: Row, cents: int) -> LedgerLine:
     status = r["payment_status"]
     paid = status == "paid"
     return LedgerLine(

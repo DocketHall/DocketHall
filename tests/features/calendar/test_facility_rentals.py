@@ -112,9 +112,12 @@ def test_a_facility_must_be_open_and_rent_by_the_hour(admin_client, anon_client,
 
 def test_what_it_costs(anon_client, hall):
     whole = ok(ask(anon_client, hall, start_time="10:00", end_time="11:00"), 201)
-    assert (whole["fee_amount"], whole["start_time"], whole["end_time"]) == ("$100.00 + $50.00 deposit", "", "")
+    assert (whole["fee_text"], whole["start_time"], whole["end_time"]) == ("$100.00 + $50.00 deposit", "", "")
     hourly = ok(ask(anon_client, hall, rental_mode="hourly", start_time="9:00", end_time="11:30"), 201)
-    assert (hourly["fee_amount"], hourly["start_time"], hourly["end_time"]) == ("$62.50 + $50.00 deposit", "09:00", "11:30")
+    assert (hourly["fee_text"], hourly["start_time"], hourly["end_time"]) == ("$62.50 + $50.00 deposit", "09:00", "11:30")
+    assert hourly["total_cents"] == 11250
+    assert sql("SELECT fee_cents, deposit_cents, fee_note FROM facility_reservations WHERE id = %s", hourly["id"]) == (
+        6250, 5000, "$25.00 per hour for 2 hours 30 minutes")
 
 
 def test_hours_may_touch_but_not_overlap(admin_client, anon_client, hall):
@@ -235,7 +238,7 @@ def test_the_office_is_told_when_nobody_checked_the_contact(anon_client, hall, m
     made = ok(ask(anon_client, hall, **hours), 201)
     ((to, _, body),) = mail()
     assert to == "office@example.com"
-    assert body.startswith(f"Pat requested to reserve Hall on {said()} (10:00 AM–12:00 PM) (Fee: {made['fee_amount']}).")
+    assert body.startswith(f"Pat requested to reserve Hall on {said()} (10:00 AM–12:00 PM) (Fee: {made['fee_text']}).")
     assert "contact details have not been verified, so this request does not hold the date" in body
 
 
@@ -384,7 +387,7 @@ def take_payments(enabled=True, status="", page=""):
 def test_an_approval_says_how_to_pay_by_card_and_where_city_hall_is(admin_client, mail):
     take_payments(page="https://pay.example/city")
     ok(admin_client.put("/api/branding", json={"office_address": "1 Town Sq\nOakridge", "office_phone": "651-555-0100"}))
-    body, number = approved_mail(admin_client, mail, fee="$80.00 + $50.00 deposit")
+    body, number = approved_mail(admin_client, mail, fee_cents=13000)
     assert (
         "How to pay $130.00:\n"
         f"- Online: open the page linked below. Under 'Check Existing Reservation Status', enter {number}, "
@@ -406,7 +409,7 @@ def test_without_card_payment_an_approval_gives_the_citys_payment_page(admin_cli
 
 def test_the_payment_page_is_given_the_fee_and_the_deposit(admin_client, mail):
     take_payments(enabled=False, page="https://secure.cpteller.com/terminal/portal/?op=X")
-    body, number = approved_mail(admin_client, mail, fee="$80.00 + $50.00 deposit")
+    body, number = approved_mail(admin_client, mail, fee_cents=13000)
     assert f"portal/?op=X&Account=~{number}&Comments={number}&Amount=130.00" in body.replace("%7E", "~")
     assert "and check that the amount is $130.00" in body
 
@@ -418,7 +421,7 @@ def test_an_approval_does_not_send_anyone_to_a_page_that_is_hidden(admin_client,
     assert "How to pay $80.00:\n- In person or by mail" in body
 
 
-@pytest.mark.parametrize("made", [{"fee": "Free"}, {"payment_status": "paid"}, {"payment_status": "waived"}])
+@pytest.mark.parametrize("made", [{"fee_cents": 0}, {"payment_status": "paid"}, {"payment_status": "waived"}])
 def test_an_approval_with_nothing_to_pay_says_nothing_about_paying(admin_client, mail, made):
     assert "How to pay" not in approved_mail(admin_client, mail, **made)[0]
 
@@ -442,10 +445,12 @@ def test_two_approved_bookings_cannot_share_a_day(admin_client, hall):
 
 def test_what_staff_save_on_a_reservation(admin_client):
     made = make_reservation()
-    kept = ok(change(admin_client, made, fee_amount="80", staff_notes=" Paid cash "))
+    sql("UPDATE facility_reservations SET fee_note = '$40.00 per hour for 2 hours'")
+    kept = ok(change(admin_client, made, fee_cents="80", staff_notes=" Paid cash "))
+    assert (kept["fee_text"], kept["fee_note"]) == ("$80.00", "$40.00 per hour for 2 hours")
     assert (kept["staff_notes"], kept["reviewed_by"], kept["status"]) == ("Paid cash", "admin", "approved")
-    assert change(admin_client, made, fee_amount="lots").status_code == 400
-    assert ok(change(admin_client, made, fee_amount=" $5.00 "))["fee_amount"] == "$5.00"
+    changed = ok(change(admin_client, made, fee_cents=" $5.00 "))
+    assert (changed["fee_text"], changed["fee_note"]) == ("$5.00", "")  # the note told of the other amount
     missing = {"id": 999999}
     assert refusal(change(admin_client, missing, status="approved")) == (404, "Reservation not found")
     assert refusal(change(admin_client, missing, status="declined")) == (404, "Reservation not found")
@@ -473,7 +478,7 @@ def test_looking_up_a_number(anon_client):
     found = ok(anon_client.get(f"{URL}/reservations/public-lookup", params={"reservation_number": f" {made['number'].lower()} "}))
     assert found == {
         "id": made["id"], "reservation_number": made["number"], "facility_name": "Hall", "event_date": day(0),
-        "rental_mode": "full_day", "start_time": "", "end_time": "", "event_title": "", "fee_amount": "$80.00",
+        "rental_mode": "full_day", "start_time": "", "end_time": "", "event_title": "", "fee_text": "$80.00", "total_cents": 8000,
         "payment_status": "unpaid", "status": "approved"}
     lookup = lambda number: refusal(anon_client.get(f"{URL}/reservations/public-lookup", params={"reservation_number": number}))  # noqa: E731
     assert lookup(" ") == (400, "Reservation number is required")
@@ -656,12 +661,13 @@ def test_approval_waits_for_another_booking_of_the_same_facility(admin_client, h
 def test_a_paid_fee_keeps_the_amount_that_was_received(admin_client, hall):
     made = ok(ask(admin_client, hall), 201)
     ok(change(admin_client, made, payment_status="paid"))
-    assert refusal(change(admin_client, made, fee_amount="$900.00")) == (
-        409, "This fee is marked paid. Mark it unpaid before you change the amount.")
-    kept = ok(change(admin_client, made, fee_amount=made["fee_amount"], staff_notes="ok"))
-    assert kept["fee_amount"] == made["fee_amount"]
+    for field in ("fee_cents", "deposit_cents"):
+        assert refusal(change(admin_client, made, **{field: "$900.00"})) == (
+            409, "This fee is marked paid. Mark it unpaid before you change the amount.")
+    kept = ok(change(admin_client, made, fee_cents="100", deposit_cents="$50.00", staff_notes="ok"))
+    assert kept["fee_text"] == made["fee_text"]
     ok(change(admin_client, made, payment_status="unpaid"))
-    assert ok(change(admin_client, made, fee_amount="$900.00"))["fee_amount"] == "$900.00"
+    assert ok(change(admin_client, made, fee_cents="$900.00"))["fee_text"] == "$900.00 + $50.00 deposit"
 
 
 def test_hours_already_begun_today_and_very_short_ones_are_refused(admin_client, anon_client, hall, monkeypatch):

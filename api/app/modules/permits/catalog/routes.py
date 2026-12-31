@@ -26,6 +26,7 @@ from psycopg.errors import ForeignKeyViolation, UniqueViolation
 from psycopg.types.json import Jsonb
 
 from ....refusals import Conflict, NotFound, Refusal
+from ....values.fee_formulas import require_formula
 from ....values.web_addresses import web_address
 from ....saving.ask_first import ask_to_delete, goes_too
 from ....audit import record_audit
@@ -35,8 +36,9 @@ from ....auth.sessions import require_permission
 from ....db import pool
 from ....registry import require_public_card_enabled
 from . import queries
-from ..catalog.reading import catalog_item, load_catalog, load_settings, permit_type_dict
+from ..catalog.reading import catalog_item, load_catalog, load_settings, permit_type_dict, priced_item
 from .decision_deadline import DecisionDays, ask_before_moving_deadlines, require_longer_extension, type_days
+from ..fees.catalog_fees import VALUE
 from ..fees.totals import check_bracket_order, normalize_valuation_brackets, require_listed_fee
 from ..review.reviewers import require_reviewers
 from ..fees.value_fees import price_text
@@ -241,10 +243,16 @@ def delete_permit_type(type_id: int, user: dict = Depends(require_permission("pe
     return {"deleted": True, "id": type_id}
 
 
+def _read_formula(typed: str) -> str:
+    """The formula of an item as it is stored, or "" for none."""
+    return require_formula(typed, "fee_formula", (VALUE,)).text if typed.strip() else ""
+
+
 @router.post("/admin/uses", status_code=201, response_model=StaffPermitUseOut, response_model_exclude_unset=True)
 def create_permit_use(body: PermitUseIn, user: dict = Depends(require_permission("permits.manage"))):
     name = body.name
     fee = require_listed_fee(body.fee_amount, "fee_amount")
+    formula = _read_formula(body.fee_formula)
     with _saving_catalog_entry("use"), pool.connection() as conn:
         row = queries.insert_use(conn, {
             "permit_type_id": body.permit_type_id,
@@ -253,6 +261,7 @@ def create_permit_use(body: PermitUseIn, user: dict = Depends(require_permission
             "fee_amount_cents": fee.cents,
             "fee_is_yearly": fee.yearly,
             "fee_note": body.fee_note.strip(),
+            "fee_formula": formula,
             "requires_plans": body.requires_plans,
             "requires_coi": body.requires_coi,
             "requires_survey": body.requires_survey,
@@ -265,14 +274,17 @@ def create_permit_use(body: PermitUseIn, user: dict = Depends(require_permission
             "extra_documents": json.dumps([d.model_dump() for d in body.extra_documents]),
         })
         record_audit(user["username"], "permits.use_created", "permit_uses", row["id"], f"Created permit use '{row['name']}'", conn=conn)
-    return catalog_item(row)
+        return priced_item(conn, row)
 
 
 @router.patch("/admin/uses/{use_id}", response_model=StaffPermitUseOut, response_model_exclude_unset=True)
 def update_permit_use(use_id: int, body: PermitUsePatch, user: dict = Depends(require_permission("permits.manage"))):
     fee = require_listed_fee(body.fee_amount, "fee_amount") if body.fee_amount is not None else None
+    formula = _read_formula(body.fee_formula) if body.fee_formula is not None else None
     with _saving_catalog_entry("use"), pool.connection() as conn:
         sent = {name: value for name, value in body.model_dump(exclude_unset=True).items() if value is not None or name == "upfront_fee_cents"}
+        if formula is not None:
+            sent["fee_formula"] = formula
         save = ask_before_overwriting(conn, "permit_uses", sent, {"id": use_id}, shown=catalog_item)
         row = queries.update_use(conn, use_id, {
             "permit_type_id": body.permit_type_id,
@@ -282,6 +294,7 @@ def update_permit_use(use_id: int, body: PermitUsePatch, user: dict = Depends(re
             "fee_amount_cents": fee.cents if fee else None,
             "fee_is_yearly": fee.yearly if fee else None,
             "fee_note": body.fee_note.strip() if body.fee_note is not None else None,
+            "fee_formula": formula,
             "requires_plans": body.requires_plans,
             "requires_coi": body.requires_coi,
             "requires_survey": body.requires_survey,
@@ -297,7 +310,7 @@ def update_permit_use(use_id: int, body: PermitUsePatch, user: dict = Depends(re
         if not row:
             raise NotFound("Permit use not found")
         record_audit(user["username"], "permits.use_updated", "permit_uses", row["id"], f"Updated permit use '{row['name']}'", conn=conn)
-    return catalog_item(row)
+        return priced_item(conn, row)
 
 
 @router.delete("/admin/uses/{use_id}", response_model=DeletedOut, response_model_exclude_unset=True)

@@ -19,34 +19,27 @@ Callers check permission and input, and write their own audit entry.
 """
 from __future__ import annotations
 
-from collections.abc import Callable
 from datetime import date
 import secrets
 
 from psycopg import sql
 
-from ...values.money import Fee
 from ...registry.notification_items import Bell
 from ...text.search_words import each_word
 from ...db.rows import Conn, Row, require_row, returned_row
 from ...saving.writes import NOW, insert_row, update_row
 
-FACILITY_COLS = "id, name, description, daily_fee_cents, hourly_fee_cents, deposit_amount_cents, capacity, rules, is_active, sort_order"
+FACILITY_COLS = "id, name, description, daily_fee, hourly_fee, hour_rounding, deposit_amount, capacity, rules, is_active, sort_order"
 RESERVATION_COLS = (
     "id, reservation_number, facility_id, facility_name, event_date, "
     "rental_mode, start_time, end_time, event_title, "
-    "requester_name, requester_email, requester_phone, notes, fee_amount_cents, deposit_amount_cents, "
+    "requester_name, requester_email, requester_phone, notes, fee_cents, deposit_cents, fee_note, "
     "payment_status, status, staff_notes, reviewed_by, created_at, updated_at, contact_verified, approved_before_end"
 )
 _FACILITIES = f"SELECT {FACILITY_COLS} FROM reservable_facilities "
 _RESERVATIONS = f"SELECT {RESERVATION_COLS} FROM facility_reservations "
 # The request an emailed link was sent for, while the link still works.
 _LINK_WORKS = "confirm_token_hash = %s AND status = 'unconfirmed' AND confirm_expires_at > now()"
-
-
-def fee_shown(row: Row) -> dict:
-    """The fee as the forms get it."""
-    return {"fee_amount": Fee.of(row).text}
 
 
 # ------------------------------------------------------------------ facilities
@@ -60,6 +53,10 @@ def all_facilities(conn: Conn) -> list[Row]:
     return conn.execute(_FACILITIES + "ORDER BY sort_order ASC, name ASC").fetchall()
 
 
+def active_facility(conn: Conn, facility_id: int) -> Row | None:
+    return conn.execute(_FACILITIES + "WHERE id = %s AND is_active", (facility_id,)).fetchone()
+
+
 def lock_facility(conn: Conn, facility_id: int) -> Row | None:
     return conn.execute(_FACILITIES + "WHERE id = %s FOR UPDATE", (facility_id,)).fetchone()
 
@@ -68,8 +65,8 @@ def insert_facility(conn: Conn, values: dict, returning: str = "id") -> Row:
     return insert_row(conn, "reservable_facilities", values, returning)
 
 
-def update_facility(conn: Conn, facility_id: int, changes: dict, *, shown: Callable[[Row], dict]) -> Row | None:
-    return update_row(conn, "reservable_facilities", changes, {"id": facility_id}, FACILITY_COLS, shown=shown)
+def update_facility(conn: Conn, facility_id: int, changes: dict) -> Row | None:
+    return update_row(conn, "reservable_facilities", changes, {"id": facility_id}, FACILITY_COLS)
 
 
 def delete_facility(conn: Conn, facility_id: int) -> None:
@@ -217,7 +214,7 @@ def number_reservation(conn: Conn, reservation_id: int, year: int, returning: st
 
 
 def update_reservation(conn: Conn, reservation_id: int, changes: dict) -> Row | None:
-    return update_row(conn, "facility_reservations", changes, {"id": reservation_id}, RESERVATION_COLS, shown=fee_shown)
+    return update_row(conn, "facility_reservations", changes, {"id": reservation_id}, RESERVATION_COLS)
 
 
 def delete_reservation(conn: Conn, reservation_id: int) -> None:
@@ -274,3 +271,31 @@ def approved_rentals_on(conn: Conn, day: date) -> list[Row]:
         "WHERE r.event_date = %s AND r.status = 'approved' ORDER BY r.id",
         (day,),
     ).fetchall()
+
+
+# ------------------------------------------------------------------ paying
+
+
+# Asked again when a payment is credited: staff may have decided since it was started.
+_UNPAID = "id = %s AND payment_status = 'unpaid' AND status NOT IN ('cancelled', 'declined')"
+
+
+def lock_unpaid(conn: Conn, reservation_id: int) -> int | None:
+    """The cents to pay for a reservation, now locked. None when it takes no payment."""
+    row = conn.execute(
+        "SELECT fee_cents::bigint + deposit_cents AS cents FROM facility_reservations WHERE " + _UNPAID + " FOR UPDATE", (reservation_id,)
+    ).fetchone()
+    return row["cents"] if row else None
+
+
+def mark_paid(conn: Conn, reservation_id: int) -> None:
+    update_row(conn, "facility_reservations", {"payment_status": "paid", "updated_at": NOW}, {"id": reservation_id})
+
+
+def reservation_to_pay(conn: Conn, reservation_id: int) -> Row | None:
+    return conn.execute(
+        "SELECT id, reservation_number AS reference_number, facility_name, event_date, payment_status, "
+        "fee_cents::bigint + deposit_cents AS cents, requester_email AS payer_email, status "
+        "FROM facility_reservations WHERE id = %s",
+        (reservation_id,),
+    ).fetchone()

@@ -28,9 +28,8 @@ from ...auth.config import require_not_demo_mode
 from ...values.civic_time import city_today
 from ...db import pool
 from ...values.field_errors import field_error
-from ...values.money import format_cents, require_plain_amount
 from ...db.rows import Row
-from . import queries
+from . import booking_fees, queries
 from .models import FacilityIn, FacilityPatch
 from .reservations import is_open, tell_cancelled
 
@@ -41,21 +40,16 @@ def require_capacity(typed: str, field: str) -> None:
         raise field_error("Enter how many people fit as a whole number, such as 60", field)
 
 
-def facility_fees(r: Row) -> dict[str, str]:
-    """What it costs, as text. No hourly fee means that it is only rented by the day."""
-    return {
-        "daily_fee": format_cents(r["daily_fee_cents"]),
-        "hourly_fee": format_cents(r["hourly_fee_cents"]),
-        "deposit_amount": format_cents(r["deposit_amount_cents"] or None),
-    }
-
-
 def facility_dict(r: Row) -> dict:
     return {
         "id": r["id"],
         "name": r["name"],
         "description": r["description"],
-        **facility_fees(r),
+        "daily_fee": r["daily_fee"],
+        "hourly_fee": r["hourly_fee"],
+        "hour_rounding": r["hour_rounding"],
+        "hourly_examples": booking_fees.hourly_examples(r),
+        "deposit_amount": r["deposit_amount"],
         "capacity": r["capacity"],
         "rules": r["rules"],
         "is_active": bool(r["is_active"]),
@@ -64,14 +58,10 @@ def facility_dict(r: Row) -> dict:
 
 
 def _cleaned(body: FacilityIn | FacilityPatch) -> dict:
-    """The columns that were sent, with no spaces around the texts and the fees in cents."""
+    """The columns that were sent: the prices as they are stored, and no spaces around the other texts."""
     sent = body.model_dump(exclude_none=True)
     values = {name: value.strip() if isinstance(value, str) else value for name, value in sent.items()}
-    for field, column in (("daily_fee", "daily_fee_cents"), ("hourly_fee", "hourly_fee_cents"), ("deposit_amount", "deposit_amount_cents")):
-        if field in values:
-            typed = values.pop(field)
-            values[column] = require_plain_amount(typed, field) if typed or field != "hourly_fee" else None
-    return values
+    return values | booking_fees.require_prices(values, booking_fees.FACILITY_PRICES)
 
 
 def list_facilities() -> list[dict]:
@@ -103,7 +93,7 @@ def update_facility(facility_id: int, body: FacilityPatch, actor: str) -> dict:
                 # A capacity saved before it was checked must not stop other changes.
                 if stored and "capacity" in changes and changes["capacity"] != stored["capacity"]:
                     require_capacity(changes["capacity"], "capacity")
-                row = queries.update_facility(conn, facility_id, changes, shown=facility_fees)
+                row = queries.update_facility(conn, facility_id, changes)
         except UniqueViolation:
             raise Conflict("A facility with that name already exists") from None
         if not row:

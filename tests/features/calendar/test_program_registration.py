@@ -336,7 +336,7 @@ def test_a_paid_place_entered_by_staff_is_held_for_a_week(admin_client, mail):
     pid = program(admin_client)
     made = ok(join(admin_client, pid, " Sam ", " kim@example.com ", participant_age=" 9 ", guardian_name=" Kim ", notes=" Shy "), 201)
     assert re.fullmatch(rf"REG-{date.today().year}-{made['id']:04d}-[0-9A-F]{{8}}", made["registration_number"])
-    shown = ("status", "payment_status", "fee_amount", "participant_name", "participant_age", "guardian_name", "notes",
+    shown = ("status", "payment_status", "fee_text", "participant_name", "participant_age", "guardian_name", "notes",
              "program_id", "program_title", "schedule_summary", "start_date", "confirmation_emailed")
     assert [made[key] for key in shown] == [
         "confirmed", "unpaid", "$25.00", "Sam", "9", "Kim", "Shy", pid, "Swim", "Mondays", "2099-06-01", False]
@@ -365,7 +365,7 @@ def test_a_free_place_is_held_one_day_for_the_emailed_link(admin_client, anon_cl
     kept = ok(anon_client.post(f"{URL}/{pid}/register", json={"confirm_token": token}), 201)
     assert kept == {"id": made["id"], "registration_number": made["registration_number"], "program_id": pid,
                     "status": "confirmed", "program_title": "Swim", "hold_expires_at": None,
-                    "fee_amount": "$0.00", "payment_status": "waived"}
+                    "fee_text": "Free", "total_cents": 0, "payment_status": "waived"}
 
 
 def test_a_link_only_confirms_a_place_in_its_own_program_that_is_still_held(admin_client, anon_client, mail):
@@ -719,7 +719,7 @@ def test_my_account_lists_the_registrations_of_its_address(admin_client, api_app
     assert (item["title"], item["status"]) == ("Swim", "confirmed")
     assert item["detail"] == f"Sam. Registration {mine['registration_number']}. Fee $25.00 not paid."
     assert item["href"] == f"/reserve/program-{pid}-swim"
-    sql("UPDATE program_registrations SET fee_amount_cents = 0 WHERE registration_number = %s", mine["registration_number"])
+    sql("UPDATE program_registrations SET fee_cents = 0 WHERE registration_number = %s", mine["registration_number"])
     [item] = listed()
     assert item["detail"] == f"Sam. Registration {mine['registration_number']}."  # nothing to pay, so nothing is asked for
     ok(agree(admin_client, "PATCH", f"{URL}/{pid}", json={"status": "cancelled"}))
@@ -732,7 +732,7 @@ def test_confirming_by_email_answers_what_is_left_to_pay(admin_client, anon_clie
     made = ok(join(anon_client, number, email="pat@example.com", phone=""), 201)
     link = next(m for m in mail() if "confirm_registration=" in m[2])
     kept = ok(open_link(anon_client, number, link), 201)
-    assert (kept["id"], kept["fee_amount"], kept["payment_status"]) == (made["id"], "$25.00", "unpaid")
+    assert (kept["id"], kept["fee_text"], kept["payment_status"]) == (made["id"], "$25.00", "unpaid")
 
 
 def test_an_account_with_no_verified_address_is_shown_no_registrations(admin_client, anon_client):

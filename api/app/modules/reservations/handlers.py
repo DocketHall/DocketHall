@@ -21,7 +21,6 @@ from ...refusals import NotFound
 from ...values.dates import in_words
 from ...values.civic_time import city_today, clock_in_words
 from ...db import pool
-from ...values.money import Fee
 from ...db.rows import Conn, Row
 from ...registry.tool_call import ToolCall, ToolResult
 from ...registry.tool_helpers import text_arg
@@ -30,7 +29,8 @@ from . import queries
 from .models import RESERVATION_STATUSES, FacilityIn, PublicReservationIn, ReservationPatch
 from .reservation_requests import enter_request
 from .reservations import edit_reservation, other_requests
-from .facilities import create_facility, facility_fees
+from .booking_fees import booked_fee
+from .facilities import create_facility
 from ...text.words import in_sentence
 
 
@@ -81,7 +81,7 @@ def list_facility_reservations_tool(call: ToolCall) -> ToolResult:
                     "requester_name": wrap_untrusted(r["requester_name"]),
                     "status": r["status"],
                     "payment_status": r["payment_status"],
-                    "fee_amount": Fee.of(r).text,
+                    "fee_amount": booked_fee(r)["fee_text"],
                 }
                 for r in rows
             ],
@@ -100,7 +100,11 @@ def list_facilities_tool(call: ToolCall) -> ToolResult:
                     "id": r["id"],
                     "name": r["name"],
                     "description": (r["description"] or "")[:200],
-                    **facility_fees(r),  # the deposit is paid on top of the fee, and returned as the rules say
+                    "daily_fee": r["daily_fee"],
+                    "hourly_fee": r["hourly_fee"],
+                    "hour_rounding": r["hour_rounding"],
+                    # Paid on top of the fee, and returned as the rules say.
+                    "deposit_amount": r["deposit_amount"],
                     "rules": (r["rules"] or "")[:500],
                     "capacity": r["capacity"],
                 }
@@ -113,6 +117,8 @@ def list_facilities_tool(call: ToolCall) -> ToolResult:
 
 def create_facility_tool(args: dict, user: dict) -> ToolResult:
     texts = {k: text_arg(args, k) for k in ("name", "description", "daily_fee", "hourly_fee", "capacity")}
+    if args.get("hour_rounding"):
+        texts["hour_rounding"] = text_arg(args, "hour_rounding")
     facility = create_facility(FacilityIn.model_validate(texts), user)
     return (
         {"ok": True, "facility_id": facility["id"], "name": facility["name"]},

@@ -31,7 +31,7 @@ from ..db.rows import Conn, Row, returned_row
 from .account_balances import account_name, carry_charge_forward, follow_bill
 from .bill_parts import save_parts
 from .bill_queries import BILL_COLS
-from .bill_status import open_status, unpaid_cents
+from .bill_status import IS_OPEN, open_status, unpaid_cents
 
 CERTIFIED_LINE = "Past-due balance certified to property taxes"
 # Beside it when the charges of the statement itself are certified, but not all that it carries.
@@ -82,7 +82,7 @@ def roll_over_earlier_statements(conn: Conn, statement: Row, *, balance_cents: i
     closed = conn.execute(
         "UPDATE municipal_bills SET payment_status = 'rolled_over', updated_at = now() "
         "WHERE bill_type = 'utility' AND utility_account_id = %s "
-        "AND id <> %s AND payment_status IN ('unpaid', 'partial') RETURNING id, reference_number, amount_due_cents, amount_paid_cents",
+        "AND id <> %s AND " + IS_OPEN + " RETURNING id, reference_number, amount_due_cents, amount_paid_cents",
         (statement["utility_account_id"], statement["id"]),
     ).fetchall()
     for bill in closed:
@@ -175,7 +175,7 @@ def not_yet_due_cents(conn: Conn, account_ids: Iterable[int], today: date) -> di
         f"SELECT {BILL_COLS} FROM municipal_bills "
         "WHERE bill_type = 'utility' "
         "AND utility_account_id = ANY(%s) "  # harmless: the totals are kept by account, and the caller asks for its own
-        "AND ((payment_status IN ('unpaid', 'partial') AND (due_date IS NULL OR due_date >= %s)) "
+        "AND ((" + IS_OPEN + " AND (due_date IS NULL OR due_date >= %s)) "
         "OR (payment_status = 'rolled_over' AND due_date >= %s))",
         (sorted(account_ids), today, today),
     ).fetchall()
@@ -195,7 +195,7 @@ def certify_open_statements(conn: Conn, account_id: int, today: date, after_due:
     bills = conn.execute(
         f"SELECT {BILL_COLS} FROM municipal_bills "
         "WHERE bill_type = 'utility' AND utility_account_id = %s "
-        "AND payment_status IN ('unpaid', 'partial') ORDER BY id DESC FOR UPDATE",
+        "AND " + IS_OPEN + " ORDER BY id DESC FOR UPDATE",
         (account_id,),
     ).fetchall()
     late = {bill["id"] for bill in bills if bill["due_date"] and bill["due_date"] < today}

@@ -450,6 +450,11 @@ class StaffPermitUseOut(Answer):
     is_active: bool
     fee_amount: str
     fee_text: str
+    fee_formula: str
+    # What an application is charged at once, or None; whether that depends on the project value; and what applicants read.
+    charged_cents: int | None
+    asks_value: bool
+    apply_fee_text: str
     escrow_cents: int
 
 

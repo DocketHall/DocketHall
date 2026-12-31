@@ -21,7 +21,7 @@ Only the fields listed here are sent; see ``app.answers``.
 from __future__ import annotations
 
 from . import PublicAnswer
-from .rental_modes import RentalMode
+from .rental_modes import HourRounding, RentalMode
 
 
 class FacilityOut(PublicAnswer):
@@ -30,6 +30,7 @@ class FacilityOut(PublicAnswer):
     description: str
     daily_fee: str
     hourly_fee: str
+    hour_rounding: HourRounding
     deposit_amount: str
     capacity: str
     rules: str

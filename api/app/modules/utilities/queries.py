@@ -22,6 +22,7 @@ from psycopg import sql
 
 from ...payments.bill_queries import BILL_COLS as _BILL_COLS
 from ...payments.bill_queries import TO_BE_EMAILED, find_bills
+from ...payments.bill_status import IS_OPEN
 from ...db.rows import Conn, Row, require_row, returned_row
 from ...saving.writes import NOW, insert_row, update_row
 from .balances import find_account
@@ -29,7 +30,7 @@ from .common import _ACCOUNT_COLS, _SETTINGS_COLS, row_to_account, row_to_settin
 
 
 # Statements whose customer is still to be emailed. One that was paid or replaced meanwhile needs no email.
-_TO_RELEASE = f"{TO_BE_EMAILED} AND payment_status IN ('unpaid', 'partial')"
+_TO_RELEASE = f"{TO_BE_EMAILED} AND {IS_OPEN}"
 
 
 def _add_missing_settings(conn: Conn) -> None:
@@ -104,7 +105,7 @@ def lock_account_to_delete(conn: Conn, account_id: int) -> Row | None:
 def has_open_bill(conn: Conn, account_id: int) -> bool:
     return conn.execute(
         "SELECT 1 FROM municipal_bills "
-        "WHERE utility_account_id = %s AND payment_status IN ('unpaid', 'partial') LIMIT 1",
+        "WHERE utility_account_id = %s AND " + IS_OPEN + " LIMIT 1",
         (account_id,),
     ).fetchone() is not None
 

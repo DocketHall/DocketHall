@@ -19,6 +19,7 @@ from __future__ import annotations
 from psycopg import sql
 
 from ...db.rows import Conn, Row
+from ...payments.bill_status import IS_OPEN
 from .common import _ACCOUNT_COLS
 
 _NOT_YET_CERTIFIED = "previous_balance_cents > %s AND (tax_certified_year IS NULL OR tax_certified_year < %s)"
@@ -56,7 +57,7 @@ def lock_accounts_owing(conn: Conn, more_than_cents: int, year: int) -> list[Row
 def lock_open_bills(conn: Conn, account_id: int) -> None:
     conn.execute(
         "SELECT id FROM municipal_bills "
-        "WHERE utility_account_id = %s AND payment_status IN ('unpaid', 'partial') FOR UPDATE",
+        "WHERE utility_account_id = %s AND " + IS_OPEN + " FOR UPDATE",
         (account_id,),
     ).fetchall()
 

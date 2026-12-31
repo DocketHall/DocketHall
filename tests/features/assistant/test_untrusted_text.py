@@ -219,7 +219,7 @@ class UntrustedTextTests(unittest.TestCase):
         self.assertTrue(res_foia["foia_requests"][0]["requester_name"].startswith("<untrusted_document_content>"))
 
         # list_facility_reservations
-        conn_res = _FakeConn([[row(reservation_number="RES-2026-0001", facility_name="Park Shelter", event_date=date(2026, 6, 1), start_time="10:00", end_time="12:00", event_title="Picnic", requester_name="Frank Host", status="approved", payment_status="paid", fee_amount_cents=2500, deposit_amount_cents=0, id=1, contact_verified=True)]])
+        conn_res = _FakeConn([[row(reservation_number="RES-2026-0001", facility_name="Park Shelter", event_date=date(2026, 6, 1), start_time="10:00", end_time="12:00", event_title="Picnic", requester_name="Frank Host", status="approved", payment_status="paid", fee_cents=2500, deposit_cents=0, fee_note="", id=1, contact_verified=True)]])
         res_fac, _ = run_table_tool(conn_res, "list_facility_reservations", {}, user, "staff1")
         self.assertTrue(res_fac["reservations"][0]["event_title"].startswith("<untrusted_document_content>"))
         self.assertTrue(res_fac["reservations"][0]["requester_name"].startswith("<untrusted_document_content>"))

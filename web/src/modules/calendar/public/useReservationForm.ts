@@ -20,7 +20,6 @@ import { publicFetch } from '../../../core/publicFetch.js';
 import { formatDateOnly } from '../../../core/api.js';
 import { loadKnownContact, useLateContact, saveKnownContact } from '../../../core/contactPrefill.js';
 import { NOT_SENT, useAppForm } from '../../../core/form.js';
-import { hasPayableFee } from '../../../core/money.js';
 import { receiptNote } from '../../../core/receiptNote.js';
 import type { AppForm } from '../../../core/form.js';
 import type { CreatedReservationOut } from '../../../core/apiTypes/index.js';
@@ -50,7 +49,7 @@ function sentText(res: CreatedReservationOut, email: string, paymentsEnabled: bo
     return `Request ${res.reservation_number} is not finished yet. We sent an email to ${email.trim()}. Open the link in it within 24 hours to send your request to staff. The date is not held for you until then.`;
   }
   return `Request ${res.reservation_number} submitted for ${res.facility_name} on ${formatDateOnly(res.event_date)}. Staff will confirm shortly.${
-    paymentsEnabled && hasPayableFee(res.fee_amount) ? ' Once it is approved, look it up below by its number to pay online.' : ''
+    paymentsEnabled && res.total_cents > 0 ? ' Once it is approved, look it up below by its number to pay online.' : ''
   } ${receiptNote(res.receipt_held_back, email)}`.trim();
 }
 

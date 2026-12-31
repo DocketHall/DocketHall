@@ -31,6 +31,7 @@ const formOf = (use: PermitUse) => ({
   name: use.name || '',
   fee_amount: use.fee_amount || '',
   fee_note: use.fee_note || '',
+  fee_formula: use.fee_formula || '',
   upfront_fee: use.upfront_fee_cents != null ? centsToAmount(use.upfront_fee_cents) : '',
   escrow: use.escrow_cents ? centsToAmount(use.escrow_cents) : '',
   gl_account_code: use.gl_account_code || '',
@@ -56,6 +57,7 @@ function payloadOf({ upfront_fee, escrow, ...values }: ReturnType<typeof formOf>
     name: values.name.trim(),
     fee_amount: values.fee_amount.trim(),
     fee_note: values.fee_note.trim(),
+    fee_formula: values.fee_formula.trim(),
     gl_account_code: values.gl_account_code.trim(),
     upfront_fee_cents: upfront,
     escrow_cents: held ?? 0,
@@ -68,9 +70,9 @@ export default function EditItemRow({ use, showToast, onClose }: { use: PermitUs
   const form = useAppForm({
     values: formOf(use),
     send: async (values, { opened }) => {
-      const { name, fee_amount, fee_note, gl_account_code, extra_documents } = opened;
+      const { name, fee_amount, fee_note, fee_formula, gl_account_code, extra_documents } = opened;
       await api(`/api/permits/admin/uses/${use.id}`, {
-        method: 'PATCH', opened: { name, fee_amount, fee_note, gl_account_code, extra_documents }, body: JSON.stringify(payloadOf(values)),
+        method: 'PATCH', opened: { name, fee_amount, fee_note, fee_formula, gl_account_code, extra_documents }, body: JSON.stringify(payloadOf(values)),
       });
     },
     done: async () => {
@@ -81,7 +83,7 @@ export default function EditItemRow({ use, showToast, onClose }: { use: PermitUs
   });
   const documents = useWatch({ control: form.control, name: 'extra_documents' });
   const fieldId = (field: string) => `permit-item-${use.id}-${field}`;
-  const fields = Object.fromEntries(['name', 'fee_amount', 'fee_note', 'gl_account_code', 'upfront_fee_cents', 'escrow_cents'].map((f) => [f, fieldId(f)]));
+  const fields = Object.fromEntries(['name', 'fee_amount', 'fee_note', 'fee_formula', 'gl_account_code', 'upfront_fee_cents', 'escrow_cents'].map((f) => [f, fieldId(f)]));
   return (
     <tr>
       <td>
@@ -116,6 +118,15 @@ export default function EditItemRow({ use, showToast, onClose }: { use: PermitUs
             placeholder="Category fee"
             {...form.register('upfront_fee')}
             className="input-xs"
+          />
+        </label>
+        <label className="stack-sm gap-above-sm">
+          Fee formula (used instead of that amount)
+          <input
+            id={fieldId('fee_formula')}
+            placeholder="$50 + $8 per $1,000 of value"
+            maxLength={200}
+            {...form.register('fee_formula')}
           />
         </label>
         <label className="stack-sm gap-above-sm">

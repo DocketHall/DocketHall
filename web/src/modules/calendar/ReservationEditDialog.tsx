@@ -24,6 +24,7 @@ import Form from '../../core/Form.jsx';
 import { api } from '../../core/api.js';
 import { useAppForm } from '../../core/form.js';
 import { refresh } from '../../core/loaded.js';
+import { formatCents, readCents } from '../../core/money.js';
 import { withTold } from '../../core/mailStatus.js';
 import { changedFields } from '../../core/formFields.js';
 import { useToast } from '../../core/toast.jsx';
@@ -44,7 +45,10 @@ export default function ReservationEditDialog({ reservation, onClose }: { reserv
   const paid = reservation.payment_status === 'paid';
   const form = useAppForm({
     // An empty status keeps the one it has.
-    values: { fee_amount: reservation.fee_amount || '', staff_notes: reservation.staff_notes || '', status: '', message_to_renter: '' },
+    values: {
+      fee_cents: formatCents(reservation.fee_cents), deposit_cents: formatCents(reservation.deposit_cents),
+      staff_notes: reservation.staff_notes || '', status: '', message_to_renter: '',
+    },
     send: (values, { opened }) => api<ReservationOut>(`/api/calendar/reservations/${reservation.id}`, {
       method: 'PATCH',
       body: JSON.stringify(changedFields(
@@ -52,7 +56,7 @@ export default function ReservationEditDialog({ reservation, onClose }: { reserv
         opened,
       )),
       // The status is not one that the reservation had: the form asks whether to change it.
-      opened: { fee_amount: opened.fee_amount, staff_notes: opened.staff_notes },
+      opened: { fee_cents: readCents(opened.fee_cents), deposit_cents: readCents(opened.deposit_cents), staff_notes: opened.staff_notes },
     }),
     done: async (saved) => {
       showToast(withTold(`Updated ${reservation.reservation_number}`, saved), 'ok');
@@ -71,11 +75,15 @@ export default function ReservationEditDialog({ reservation, onClose }: { reserv
       <div className="modal-card sm">
         <ModalHeader id="edit-res-title">Edit Reservation — {reservation.reservation_number}</ModalHeader>
         <Form of={form} className="stack">
-          <div className="field">
-            <label htmlFor="res-edit-fee">Fee Amount</label>
-            <input id="res-edit-fee" readOnly={paid} aria-describedby={paid ? 'res-edit-fee-paid' : undefined} placeholder="e.g. $50.00" {...form.register('fee_amount')} />
-            {paid && <p id="res-edit-fee-paid" className="field-hint">The fee is marked paid. Mark it unpaid before you change the amount.</p>}
+          <div className="field-row">
+            {([['fee_cents', 'res-edit-fee', 'Fee Amount'], ['deposit_cents', 'res-edit-deposit', 'Refundable Deposit']] as const).map(([name, id, label]) => (
+              <div className="field" key={name}>
+                <label htmlFor={id}>{label}</label>
+                <input id={id} inputMode="decimal" readOnly={paid} aria-describedby={paid ? 'res-edit-fee-paid' : undefined} placeholder="e.g. $50.00" {...form.register(name)} />
+              </div>
+            ))}
           </div>
+          {paid && <p id="res-edit-fee-paid" className="field-hint">The fee is marked paid. Mark it unpaid before you change the amount.</p>}
           <div className="field">
             <label htmlFor="res-edit-status">Decision</label>
             <select id="res-edit-status" aria-describedby="res-edit-status-hint" {...form.register('status')}>

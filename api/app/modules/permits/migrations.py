@@ -94,7 +94,12 @@ MIGRATIONS: tuple[Migration, ...] = (
             ("permit_inspections", "scheduled_date"),
         ),
     ),
-    TextToCents(version="0003", name="permit_amounts_in_cents", amounts=(
+    Migration(
+        version="0003",
+        name="item_fee_formulas",
+        up="ALTER TABLE permit_uses ADD COLUMN IF NOT EXISTS fee_formula TEXT NOT NULL DEFAULT '';",
+    ),
+    TextToCents(version="0004", name="permit_amounts_in_cents", amounts=(
         OldAmount(
             "permit_uses", "fee_amount",
             (
@@ -114,9 +119,9 @@ MIGRATIONS: tuple[Migration, ...] = (
         ),
     )),
     # A permit names its parcel, and a payment the fee it pays, only where they exist.
-    Migration(version="0004", name="parcel_and_paid_fee_references", up=_add_references, repeat_on_restore=True),
+    Migration(version="0005", name="parcel_and_paid_fee_references", up=_add_references, repeat_on_restore=True),
     Migration(
-        version="0005",
+        version="0006",
         name="status_before_revocation",
         up="""
         ALTER TABLE permits ADD CONSTRAINT permits_revoked_from_status_allowed CHECK (revoked_from_status IN (
@@ -127,7 +132,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     ),
     # Licensing was a module of its own. Where it was off, its pages stay off.
     Migration(
-        version="0006",
+        version="0007",
         name="licensing_is_part_of_permits",
         up=lambda conn: fold_module(conn, "licensing", into="permits", features=("contractors", "compliance_programs", "renewals")),
         repeat_on_restore=True,

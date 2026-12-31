@@ -20,7 +20,7 @@ from ..values.dates import day_text
 from ..registry.module_parts import AccountPage
 from ..values.money import format_cents
 from .bill_kinds import bill_kinds
-from .bill_status import owed_cents
+from .bill_status import IS_OPEN, owed_cents
 
 
 def bills_for_email(page: AccountPage, enabled: set[str]) -> list[dict]:
@@ -30,7 +30,7 @@ def bills_for_email(page: AccountPage, enabled: set[str]) -> list[dict]:
         "SELECT id, reference_number, bill_type, account_number, service_address, "
         "description, amount_due_cents, due_date, payment_status, created_at, amount_paid_cents "
         "FROM municipal_bills WHERE LOWER(payer_email) = LOWER(%s) AND bill_type = ANY(%s) "
-        "ORDER BY (payment_status IN ('unpaid', 'partial')) DESC, id DESC LIMIT %s OFFSET %s",
+        "ORDER BY (" + IS_OPEN + ") DESC, id DESC LIMIT %s OFFSET %s",
         (page.email, allowed, page.limit, page.offset),
     ).fetchall()
     return [

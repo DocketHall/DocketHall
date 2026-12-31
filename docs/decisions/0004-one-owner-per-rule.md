@@ -79,16 +79,20 @@ A rule is written once, on the server where that is possible, and everything els
 | When a certificate needs a reason, and asking for it | `api/app/modules/permits/inspections/certificate_rule.py` |
 | The question before a bill or fee is marked paid or waived | `ask_to_mark_paid` and `ask_to_waive` in `api/app/payments/payment_receipts.py`; for late fees `_ask_to_charge` in `api/app/payments/late_fees.py` |
 | What a permit charges, received and still asks for | `permit_fee_totals` in `api/app/modules/permits/fees/totals.py` |
-| What a bill still asks for, and which statuses are open | `api/app/payments/bill_status.py` |
+| What a bill still asks for, and which statuses are open | `api/app/payments/bill_status.py`; in a query, its `IS_OPEN` |
 | What only citations or only utility statements have | `api/app/payments/bill_parts.py`: tables of their own, read with the bill through `BILL_COLS` and written by `save_parts` |
 | Which utility account a bill belongs to | `_with_account` in `api/app/payments/bill_queries.py`, when the bill is written, and `give_bills_their_account`, when an account is made |
 | Which parcel a permit is for | `api/app/modules/permits/parcels/property_links.py` |
 | What a permit, a renewal or a renewal bill costs today | `catalog_price` in `api/app/modules/permits/fees/value_fees.py`; one bill or one application asks for it, `renewal_bills.py` |
 | What a permit item lists as its fee | `ListedFee` in `api/app/modules/permits/fees/totals.py`: cents, and whether it is for a year. Words have a field of their own, `fee_note` |
-| A fee with a deposit, of a rental or a program | `Fee` in `api/app/values/money.py` |
 | Rounding a rate or a percentage to whole cents | `to_cents` and `percent_of` in `api/app/values/money.py` |
 | Changing a stored text into whole cents | `TextToCents` in `api/app/schema_changes/text_to_cents.py` |
-| The price of a rental | `compute_reservation_fee` in `api/app/modules/reservations/reservation_rules.py`; the form's copy is tested with the same file, `tests/fixtures/rental_prices.json` |
+| What applying for a permit item costs, on every screen | `fee_to_apply` in `api/app/modules/permits/fees/catalog_fees.py`, sent with the catalog; `catalog_price` charges by the same rules |
+| The state surcharge on a project's value | `surcharge_at_rate` in `api/app/modules/permits/reports/doli_ledger.py`. The least amount differs: the category's when charging, the report's own setting for a permit with no surcharge on its ledger |
+| What an overdue bill is charged | `LateFeeRule.fee_on` in `api/app/registry/payable.py`; `late_fee_rule_of` in `utilities/rates.py` gives the city's rule for utility bills |
+| Reading a fee formula that a city wrote, and working it out | `api/app/values/fee_formulas.py` |
+| The price of a rental or a place in a program, and how its fee is written | `api/app/modules/reservations/booking_fees.py`; the browser asks the server for a price and computes none |
+| Whether a rental or a place can be paid for, and marking it paid | `_require_payable` in `api/app/modules/reservations/online_payments.py`, and `lock_unpaid` in the module's `queries.py` and `program_queries.py` |
 | That the lines of a bill add up to its total | `check_line_items` in `api/app/payments/bill_fields.py` |
 | Whether a permit is paid, in words | `payment_text` in `api/app/modules/permits/fees/totals.py`, sent to the browser with the permit |
 | Reading and writing a dollar amount | `api/app/values/money.py`; in the browser `web/src/core/money.ts` |

@@ -31,6 +31,12 @@ class PublicFacilitiesOut(PublicAnswer):
     booked_slots: list[BookedSlotOut]
 
 
+class RentalPriceOut(PublicAnswer):
+    total_cents: int
+    total_text: str
+    detail: str
+
+
 class ReservationLookupOut(PublicAnswer):
     id: int
     reservation_number: str
@@ -40,7 +46,8 @@ class ReservationLookupOut(PublicAnswer):
     start_time: str
     end_time: str
     event_title: str
-    fee_amount: str
+    fee_text: str
+    total_cents: int
     payment_status: FeeStatus
     status: ReservationStatus
 
@@ -57,7 +64,8 @@ class CreatedReservationOut(PublicAnswer):
     event_title: str
     requester_name: str
     notes: str
-    fee_amount: str
+    fee_text: str
+    total_cents: int
     payment_status: FeeStatus
     status: ReservationStatus
     created_at: str
@@ -80,7 +88,10 @@ class PublicProgramOut(PublicAnswer):
     end_date: str
     registration_deadline: str
     capacity: int
-    fee_amount: str
+    # What a place costs now, how that was worked out, and what the city says about it.
+    fee_text: str
+    fee_how: str
+    fee_note: str
     is_public: bool
     status: ProgramStatus
     created_at: str
@@ -104,7 +115,8 @@ class ProgramRegistrationOut(PublicAnswer):
     participant_age: str = LEFT_OUT
     guardian_name: str = LEFT_OUT
     notes: str = LEFT_OUT
-    fee_amount: str = LEFT_OUT
+    fee_text: str = LEFT_OUT
+    total_cents: int = LEFT_OUT
     payment_status: FeeStatus = LEFT_OUT
     created_at: str = LEFT_OUT
     updated_at: str = LEFT_OUT
@@ -120,7 +132,8 @@ class RegistrationLookupOut(PublicAnswer):
     program_id: int
     status: RegistrationStatus
     program_cancelled: bool
-    fee_amount: str
+    fee_text: str
+    total_cents: int
     payment_status: FeeStatus
     created_at: str
     updated_at: str

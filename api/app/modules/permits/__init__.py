@@ -59,7 +59,7 @@ BACKUP_TABLES: list[BackupTable] = [
     (
         "permit_uses",
         [
-            "id", "permit_type_id", "name", "description", "fee_amount_cents", "fee_is_yearly", "fee_note",
+            "id", "permit_type_id", "name", "description", "fee_amount_cents", "fee_is_yearly", "fee_note", "fee_formula",
             "requires_plans", "requires_coi", "requires_survey", "gives_occupancy", "extra_documents", "sort_order", "is_active", "gl_account_code",
             "upfront_fee_cents", "escrow_cents",
         ],

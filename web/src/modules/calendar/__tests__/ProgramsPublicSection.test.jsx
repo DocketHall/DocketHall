@@ -29,12 +29,12 @@ const LIST = 'GET /api/calendar/programs/public';
 const REGISTER = 'POST /api/calendar/programs/7/register';
 const CHECKOUT = 'POST /api/payments/checkout';
 const SOCCER = {
-  id: 7, title: 'Youth Soccer', category: 'Sports', status: 'open', fee_amount: '$25.00',
+  id: 7, title: 'Youth Soccer', category: 'Sports', status: 'open', fee_text: '$25.00',
   capacity: 10, spots_remaining: 4, is_full: false, start_date: '2030-06-01',
 };
 const DONE = {
   id: 31, registration_number: 'REG-2030-0001', participant_name: 'Sam', program_title: 'Youth Soccer',
-  status: 'confirmed', payment_status: 'unpaid', fee_amount: '$25.00',
+  status: 'confirmed', payment_status: 'unpaid', fee_text: '$25.00', total_cents: 2500,
 };
 /** What anyone with the number is told, which names nobody. */
 const { participant_name: _name, ...FOUND } = DONE;

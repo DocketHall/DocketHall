@@ -25,7 +25,17 @@ import { refresh } from '../../../core/loaded.js';
 import { useToast } from '../../../core/toast.jsx';
 import type { ReservationFacilityOut } from '../../../core/apiTypes/index.js';
 
-const EMPTY_FACILITY = { name: '', daily_fee: '$75.00', hourly_fee: '', deposit_amount: '', capacity: '', description: '', rules: '' };
+const EMPTY_FACILITY = { name: '', daily_fee: '$75.00', hourly_fee: '', hour_rounding: 'exact', deposit_amount: '', capacity: '', description: '', rules: '' };
+
+/** What part of an hour costs. */
+export function HourRoundingOptions() {
+  return (
+    <>
+      <option value="exact">Charge for that part</option>
+      <option value="up">Charge a whole hour</option>
+    </>
+  );
+}
 
 /** `count` is how many facilities there are: the new one goes after them. */
 export default function FacilityAddForm({ count }: { count: number }) {
@@ -54,7 +64,12 @@ export default function FacilityAddForm({ count }: { count: number }) {
         </div>
         <div className="field min-xs">
           <label htmlFor="calendarprefspage-hourly-fee-opt">Hourly Fee (opt.)</label>
-          <input id="calendarprefspage-hourly-fee-opt" placeholder="$25.00" {...form.register('hourly_fee')} />
+          <input id="calendarprefspage-hourly-fee-opt" placeholder="$150 + $100 per hour" aria-describedby="calendarprefspage-hourly-fee-hint" {...form.register('hourly_fee')} />
+          <p id="calendarprefspage-hourly-fee-hint" className="field-hint">An amount for each hour, or a formula such as $150 + $100 per hour.</p>
+        </div>
+        <div className="field min-xs">
+          <label htmlFor="calendarprefspage-hour-rounding">Part of an Hour</label>
+          <select id="calendarprefspage-hour-rounding" {...form.register('hour_rounding')}><HourRoundingOptions /></select>
         </div>
         <div className="field min-xs">
           <label htmlFor="calendarprefspage-deposit-opt">Deposit (opt.)</label>

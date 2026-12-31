@@ -185,7 +185,7 @@ def _calendar(user, row, number):
 
 def test_calendar_fees_are_paid_by_number_owner_or_calendar_staff(public_cards):
     reservation = row(
-        id=1, reference_number="RES-1", facility_name="Hall", event_date="", fee_amount_cents=500, deposit_amount_cents=0,
+        id=1, reference_number="RES-1", facility_name="Hall", event_date="", cents=500,
         payment_status="unpaid", payer_email="pat@example.com", status="approved",
     )
     _calendar(None, reservation, "res-1")
@@ -214,14 +214,14 @@ def test_each_rental_is_charged_and_named_as_itself(api_client):
     from app.db import pool
     from app.payments.bill_checkout import payable_kind
 
-    halls = [make_reservation("$80.00"), make_reservation("$25.00")]
+    halls = [make_reservation(8000), make_reservation(2500)]
     assert [_charge("reservation", h["id"], h["number"]).cents for h in halls] == [8000, 2500]
     with pool.connection() as conn:
         assert [payable_kind("reservation").describe(conn, h["id"]).reference for h in halls] == [h["number"] for h in halls]
 
 
 def test_a_free_rental_is_not_paid_for_online(api_client):
-    hall = make_reservation("$0.00")
+    hall = make_reservation(0)
     assert _status(lambda: _charge("reservation", hall["id"], hall["number"])) == 400
 
 

@@ -32,7 +32,7 @@ vi.mock('../../../core/toast.jsx', () => ({ useToast: () => mockToast }));
 
 const FACILITIES = '/api/calendar/facilities';
 const NOTIFY = '/api/integrations/notifications/calendar';
-const pavilion = { id: 4, name: 'Oakridge Pavilion', description: 'By the lake', daily_fee: '$75.00', hourly_fee: '$20.00', deposit_amount: '', capacity: '60 people', rules: '', is_active: true, sort_order: 1 };
+const pavilion = { id: 4, name: 'Oakridge Pavilion', description: 'By the lake', daily_fee: '$75.00', hourly_fee: '$20.00 per hour', hour_rounding: 'exact', hourly_examples: '1 hour: $20.00', deposit_amount: '', capacity: '60 people', rules: '', is_active: true, sort_order: 1 };
 const hall = { ...pavilion, id: 5, name: 'Elm Hall', description: '', daily_fee: '$150.00', hourly_fee: '', capacity: '', is_active: false, sort_order: 2 };
 
 const calls = (method, path) => apiCalls(mockApi, method, path);
@@ -80,7 +80,7 @@ describe('the facility list', () => {
 
   it('shows a failed load with a way to retry', async () => {
     const routes = await openPage(new Error('Lookup failed'));
-    expect(screen.getByRole('alert')).toHaveTextContent('Facilities could not be loaded: Lookup failed');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Facilities could not be loaded: Lookup failed');
     routes[FACILITIES] = [pavilion];
     press('Try Again');
     expect(await screen.findByText('Oakridge Pavilion')).toBeInTheDocument();
@@ -166,7 +166,7 @@ describe('adding a facility', () => {
     fill();
     expect(await screen.findByText('Fire Hall')).toBeInTheDocument();
     expect(sentBody('POST', FACILITIES)).toEqual({
-      name: 'Fire Hall', daily_fee: '$60.00', hourly_fee: '$15.00', deposit_amount: '$100.00', capacity: '80', description: 'Upstairs', rules: 'Key at City Hall', sort_order: 3,
+      name: 'Fire Hall', daily_fee: '$60.00', hourly_fee: '$15.00', hour_rounding: 'exact', deposit_amount: '$100.00', capacity: '80', description: 'Upstairs', rules: 'Key at City Hall', sort_order: 3,
     });
     expect(screen.getByLabelText('Facility Name (required)')).toHaveValue('');
     expect(screen.getByLabelText('Rental Rules / Notes')).toHaveValue('');
@@ -189,7 +189,7 @@ describe('adding a facility', () => {
     await openPage([pavilion], { [`PATCH ${FACILITIES}/4`]: new Error('Enter an amount like $25.00') });
     const box = editFee('Hourly fee for Oakridge Pavilion', 'lots');
     await waitFor(() => expect(mockToast).toHaveBeenCalledWith('Oakridge Pavilion hourly fee was not changed: Enter an amount like $25.00', 'error'));
-    expect(box).toHaveValue('$20.00');
+    expect(box).toHaveValue('$20.00 per hour');
   });
 
   it('marks the box of a fee the server cannot read and keeps what was typed', async () => {

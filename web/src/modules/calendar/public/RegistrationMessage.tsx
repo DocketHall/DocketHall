@@ -18,7 +18,6 @@
 import React from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
 import SentConfirmation from '../../../core/SentConfirmation.jsx';
-import { feeText } from '../../../core/money.js';
 import type { PublicRegistration } from '../types.js';
 
 /** What the person is told about a place they registered for or confirmed. */
@@ -41,7 +40,7 @@ export default function RegistrationMessage({ place: { registration, text, note 
       {note && <p>{note}</p>}
       {showPay && (
         <BusyButton className="btn sm primary" busy={paying} onClick={() => startPayment(registration)}>
-          {paying ? 'Redirecting…' : `Pay Registration Fee (${feeText(registration.fee_amount)})`}
+          {paying ? 'Redirecting…' : `Pay Registration Fee (${registration.fee_text})`}
         </BusyButton>
       )}
     </SentConfirmation>
