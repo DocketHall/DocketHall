@@ -41,7 +41,7 @@ function HomeBlog({ branding, enabledModules, publicFeatures, selectTab }: Pick<
 
 export default function HomeOverview({
   branding, canEditHomeText, onEditText, selectTab, visibleTabs, me, openAuth,
-  enabledModules, publicFeatures, hiddenCards, serviceCategory, setServiceCategory, t,
+  enabledModules, publicFeatures, hiddenCards, serviceCategory, setServiceCategory,
 }: HomeContentProps) {
   const blog = { branding, enabledModules, publicFeatures, selectTab };
   return (
@@ -71,7 +71,7 @@ export default function HomeOverview({
 
       {!hiddenCards.has('transparency') && <TransparencySnapshotBar onSelectTab={selectTab} />}
 
-      <NotifyMeCard t={t} me={me} />
+      <NotifyMeCard me={me} />
     </div>
   );
 }

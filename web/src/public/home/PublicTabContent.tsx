@@ -45,7 +45,6 @@ export interface HomeContentProps {
   onEditText: () => void;
   serviceCategory: string;
   setServiceCategory: (category: string) => void;
-  t: (key: string) => string;
 }
 
 const HelpPublicTab = lazy(() => import('../HelpPublicTab.jsx'));
@@ -80,7 +79,7 @@ function CurrentPage(props: HomeContentProps) {
 }
 
 export default function PublicTabContent(props: HomeContentProps) {
-  const { activeTab, activeItemSlug, activeTabHeading, selectTab, visibleTabs, t } = props;
+  const { activeTab, activeItemSlug, activeTabHeading, selectTab, visibleTabs } = props;
   const icon = visibleTabs.find((vt) => vt.id === activeTab)?.icon || activeTab;
   return (
     <Suspense fallback={<div className="card"><LoadingSkeleton variant="detail" label="Loading…" /></div>}>
@@ -94,7 +93,7 @@ export default function PublicTabContent(props: HomeContentProps) {
           }}
           className="page-back-link"
         >
-          <span aria-hidden="true">← </span>{t('← All Public Services').replace(/^←\s*/, '')}
+          <span aria-hidden="true">← </span>All Public Services
         </a>
       </div>
       {activeTabHeading && !(findTab(activeTab)?.headsOwnItems && activeItemSlug) && (

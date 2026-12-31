@@ -287,7 +287,7 @@ From `UI_REVIEW.md` and the archived storefront checklist, deleted on 2026-12-22
 - [ ] Show one button per list row and put the other actions in a menu. Only some lists do. **[Check]** Table rows now do (`core/RowActions.jsx`); card lists, such as agenda items and the code tree, still show several buttons.
 - [x] Open the create form from a button in Notices and Forms, which still use a "+ Create" tab.
 - [x] On phones, stop Permit Preferences and the public calendar scrolling sideways inside their cards. **[Check]** Fixed in the code; not checked on a phone.
-- [ ] Offer a public language choice or remove the partial translations: `lang` is fixed to `en` in `home.jsx` beside `PUBLIC_I18N`.
+- [x] Offer a public language choice or remove the partial translations. Removed: the public site is in English only.
 - [x] Give the remaining "Loading…" messages a status role, so screen readers hear them (for example `ContractorsManagePage`, `CodeLibraryViewer`, `AgendaDetailPage`). Button labels that change to "Loading…" were left as they are. Not checked with a screen reader.
 - [ ] Recheck by hand: heading levels, fields labelled only by placeholder, border contrast, and the live voting board at 320px. **[Check]** Heading levels, placeholder-only labels and control borders were checked and fixed by reading the code. Still open: the live voting board, and a check on screen.
 - [ ] Decide on the unbuilt storefront ideas: fees, turnaround and requirements on every service card; a "help me choose" permit finder; facility comparison; sticky action bars on long pages; one top bar for the public site and workspace. **[Check]**
