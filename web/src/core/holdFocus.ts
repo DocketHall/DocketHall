@@ -22,6 +22,19 @@ import { focusElement } from './useViewFocus.js';
 // Raised to call off the looks still waiting.
 let generation = 0;
 
+// Set while the controls of one removed row, such as a button and the menu around it, ask together.
+let askedNow = false;
+
+/** Call off the looks for a row removed before this one: they no longer know which rows are left. */
+function startLooking() {
+  if (!askedNow) {
+    generation += 1;
+    askedNow = true;
+    queueMicrotask(() => { askedNow = false; });
+  }
+  return generation;
+}
+
 /** Forget the looks still waiting, so that one test's cannot move the focus in the next. */
 export function dropHeldFocus() {
   generation += 1;
@@ -65,7 +78,7 @@ export function holdFocus(
 
   // Twice: in Safari the first look can come before the list is redrawn, and moving a row drops its focus.
   return () => {
-    asked = generation;
+    asked = startLooking();
     return setTimeout(() => {
       restore();
       requestAnimationFrame(() => setTimeout(restore, 0));

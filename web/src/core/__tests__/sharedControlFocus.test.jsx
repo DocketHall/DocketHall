@@ -159,6 +159,30 @@ describe('row actions', () => {
     remove('Oak');
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Trees' })).toHaveFocus());
   });
+
+  it.each([['menu', true, 'More actions for Oak'], ['button', false, 'Delete Oak']])(
+    'still finds the row left when two are deleted from a %s in quick succession', async (_, extra, left) => {
+      const frames = [];
+      const frame = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((draw) => frames.push(draw));
+      try {
+        render(<Rows extra={extra} />);
+        const remove = (name) => {
+          const control = rowAction(`Delete ${name}`);
+          act(() => control.focus());
+          fireEvent.click(control);
+        };
+        remove('Ash');
+        await waitFor(() => expect(document.activeElement).toHaveAccessibleName(/Elm/));
+        // The second look for the first row comes just as the next one goes.
+        frames.splice(0).forEach((draw) => draw(0));
+        remove('Elm');
+        await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 20); }); });
+        expect(screen.getByRole('button', { name: left })).toHaveFocus();
+      } finally {
+        frame.mockRestore();
+      }
+    },
+  );
 });
 
 describe('page changes', () => {
