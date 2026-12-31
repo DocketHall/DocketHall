@@ -84,8 +84,8 @@ class FrontendTests(unittest.TestCase):
             for m in _REL_IMPORT_RE.finditer(txt):
                 rel = m.group(1) or m.group(2)
                 target = os.path.normpath(os.path.join(os.path.dirname(path), rel))
-                # `npm run types` writes this folder, which git ignores. tsc checks what is imported from it.
-                if target == os.path.join(WEB_SRC, "core", "apiTypes", "index.js"):
+                # Not in git, so not there when only the backend is tested. tsc checks what is imported from them.
+                if "/node_modules/" in target or target == os.path.join(WEB_SRC, "core", "apiTypes", "index.js"):
                     continue
                 # A converted file keeps the name its importers use: ./x.js or ./x.jsx finds x.ts or x.tsx.
                 stem, extension = os.path.splitext(target)
