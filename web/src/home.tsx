@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../app.css';
@@ -50,61 +50,6 @@ import { guardNavigation, useUnsavedWarning } from './core/unsavedChanges.js';
 
 // Before anything reads the address.
 const emailed = takeEmailedCode();
-
-const PUBLIC_I18N: Record<string, Record<string, string>> = {
-  es: {
-    'Sign In': 'Iniciar sesión',
-    'Create Account': 'Crear cuenta',
-    'Go to Workspace': 'Ir al espacio de trabajo',
-    'Sign out': 'Cerrar sesión',
-    '← All Public Services': '← Todos los servicios públicos',
-    'Public Email Alerts': 'Alertas públicas por correo electrónico',
-    'Subscribe to receive automatic email alerts whenever new city agendas, code updates, notices, or public records are published.': 'Suscríbase para recibir alertas automáticas por correo cuando se publiquen nuevas agendas, códigos, avisos o registros públicos.',
-    'Alert topics': 'Temas de las alertas',
-    'Enter your email address…': 'Ingrese su correo electrónico…',
-    'Subscribing…': 'Suscribiendo…',
-    'Subscribe': 'Suscribirse',
-  },
-  fr: {
-    'Sign In': 'Se connecter',
-    'Create Account': 'Créer un compte',
-    'Go to Workspace': 'Aller à l’espace de travail',
-    'Sign out': 'Se déconnecter',
-    '← All Public Services': '← Tous les services publics',
-    'Public Email Alerts': 'Alertes publiques par courriel',
-    'Subscribe to receive automatic email alerts whenever new city agendas, code updates, notices, or public records are published.': 'Abonnez-vous pour recevoir des alertes automatiques par courriel lors de la publication d’ordres du jour, de codes, d’avis ou de dossiers publics.',
-    'Alert topics': 'Sujets des alertes',
-    'Enter your email address…': 'Entrez votre adresse courriel…',
-    'Subscribing…': 'Abonnement…',
-    'Subscribe': 'S’abonner',
-  },
-  so: {
-    'Sign In': 'Soo Gal',
-    'Create Account': 'Samee Koonto',
-    'Go to Workspace': 'Tag Goobta Shaqada',
-    'Sign out': 'Ka Bax',
-    '← All Public Services': '← Dhammaan Adeegyada Dadweynaha',
-    'Public Email Alerts': 'Ogeysiisyada Iimaylka Dadweynaha',
-    'Subscribe to receive automatic email alerts whenever new city agendas, code updates, notices, or public records are published.': 'Isdiiwaangeli si aad u hesho ogeysiisyo iimayl ah markii la daabaco ajandayaasha cusub, xeerarka, ogeysiisyada, ama diiwaanada.',
-    'Alert topics': 'Mowduucyada ogeysiisyada',
-    'Enter your email address…': 'Geli cinwaanka iimaylkaaga…',
-    'Subscribing…': 'Waa la diiwaangelinayaa…',
-    'Subscribe': 'Isdiiwaangeli',
-  },
-  hmn: {
-    'Sign In': 'Nkag Mus',
-    'Create Account': 'Tsim Ib Tug As-khauj',
-    'Go to Workspace': 'Mus Rau Chaw Ua Haujlwm',
-    'Sign out': 'Tawm Mus',
-    '← All Public Services': '← Tag Nrho Cov Kev Pab Pejxeem',
-    'Public Email Alerts': 'Ceeb Toom Email Rau Pejxeem',
-    'Subscribe to receive automatic email alerts whenever new city agendas, code updates, notices, or public records are published.': 'Sau npe kom tau txais email ceeb toom thaum muaj cov txheej txheem tshiab, txoj cai, lossis ntaub ntawv pejxeem.',
-    'Alert topics': 'Cov ncauj lus ceeb toom',
-    'Enter your email address…': 'Sau koj tus email…',
-    'Subscribing…': 'Tab tom sau npe…',
-    'Subscribe': 'Sau Npe',
-  },
-};
 
 /**
  * Whether and how the sign-in dialog opens from the address the visitor came in on.
@@ -237,8 +182,6 @@ function HomeHeader({ branding, activeTab, me, setMe, searchOpen, setSearchOpen,
 function PublicHomePage() {
   useUnsavedWarning();
   const params = useMemo(() => new URLSearchParams(location.search), []);
-  const lang = 'en';
-  const t = useCallback((key: string) => (PUBLIC_I18N[lang]?.[key]) || key, [lang]);
   const verification = useEmailVerification(emailed.verify);
   const data = useHomeData(params);
   const {
@@ -327,7 +270,6 @@ function PublicHomePage() {
           openAuth={openAuth}
           serviceCategory={serviceCategory}
           setServiceCategory={setServiceCategory}
-          t={t}
           activeTabHeading={activeTabHeading}
           tabAllowed={tabAllowed}
           setReserveTitle={setReserveTitle}

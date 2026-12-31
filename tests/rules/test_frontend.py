@@ -50,22 +50,6 @@ _DECL_RE = re.compile(r"(?:function|class|const|let|var)\s+([A-Z][A-Za-z0-9_]*)\
 
 
 class FrontendTests(unittest.TestCase):
-    def test_all_portal_languages_share_same_keys(self):
-        src = source_file("home").read_text(encoding="utf-8")
-        langs = ("es", "fr", "so", "hmn")
-        key_sets = {}
-        for lang in langs:
-            m = re.search(rf"\b{lang}:\s*\{{(.*?)\n  \}}", src, re.DOTALL)
-            self.assertIsNotNone(m, f"Missing translation block for '{lang}' in home")
-            keys = set(re.findall(r"^\s*'([^']+)':\s*'", m.group(1), re.MULTILINE))
-            self.assertGreater(len(keys), 10, f"Too few translation keys for '{lang}'")
-            key_sets[lang] = keys
-
-        base = key_sets["es"]
-        for lang in ("fr", "so", "hmn"):
-            missing = base - key_sets[lang]
-            self.assertEqual(missing, set(), f"Missing keys in '{lang}': {sorted(missing)}")
-
     def test_frontend_uses_safe_http_url(self):
         chrome = source_file("core/PublicChrome").read_text(encoding="utf-8")
         self.assertIn("safeHttpUrl", chrome)

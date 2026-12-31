@@ -38,8 +38,7 @@ interface Topic {
   description: string;
 }
 
-export default function NotifyMeCard({ t = (k) => k, me = null }: {
-  t?: (key: string) => string;
+export default function NotifyMeCard({ me = null }: {
   me?: { email?: string } | null;
 }) {
   const [topics, setTopics] = useState<Topic[]>([]);
@@ -104,15 +103,15 @@ export default function NotifyMeCard({ t = (k) => k, me = null }: {
     <div className="card">
       <div className="card-band icon-row">
         <ServiceIcon id="alerts" size={20} badge />
-        <h2 ref={headingRef} tabIndex={-1} className="card-title">{t('Public Email Alerts')}</h2>
+        <h2 ref={headingRef} tabIndex={-1} className="card-title">Public Email Alerts</h2>
       </div>
       <div>
           <p className="muted small-text gap-below flush-top">
-            {t('Subscribe to receive automatic email alerts whenever new city agendas, code updates, notices, or public records are published.')}
+            Subscribe to receive automatic email alerts whenever new city agendas, code updates, notices, or public records are published.
           </p>
           <form onSubmit={handleSubscribe}>
           <fieldset className="home-fieldset cluster-section">
-            <legend className="subheading">{t('Alert topics')}<RequiredMark spoken /></legend>
+            <legend className="subheading">Alert topics<RequiredMark spoken /></legend>
             {topics.map((tp, i) => (
               <label key={tp.id} className="check">
                 <input
@@ -126,18 +125,18 @@ export default function NotifyMeCard({ t = (k) => k, me = null }: {
             ))}
           </fieldset>
           <div className="row column-narrow">
-            <Field label={t('Email address')} className="field-md" required>
+            <Field label="Email address" className="field-md" required>
               <input
                 id="notify-me-email"
                 name="email"
                 type="email"
-                maxLength={EMAIL_LENGTH} autoComplete="email" placeholder={t('Enter your email address…')}
+                maxLength={EMAIL_LENGTH} autoComplete="email" placeholder="Enter your email address…"
                 value={email}
                 onChange={(e) => { typed.current = true; setEmail(e.target.value); }}
               />
             </Field>
             <BusyButton type="submit" className="btn primary" busy={busy}>
-              {busy ? t('Subscribing…') : t('Subscribe')}
+              {busy ? 'Subscribing…' : 'Subscribe'}
             </BusyButton>
           </div>
           <FormError error={error} fields={{ topics: 'notify-me-topics', email: 'notify-me-email' }} />
