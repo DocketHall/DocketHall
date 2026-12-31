@@ -26,6 +26,7 @@ from ...bounded_types import ListedPhone, RequiredText
 from ...audit import record_audit
 from ...db import pool
 from ...money import format_cents, format_dollars, read_signed_cents
+from ...payable import LateFeeRule
 from ...writes import NOW, update_row
 from .common import OUTSIDE, _SETTINGS_COLS, to_decimal, require_utilities_staff, row_to_settings
 
@@ -36,17 +37,21 @@ calculate_router = APIRouter()
 LATE_FEE_MODES = ("percent", "flat", "both")
 
 
-def late_fee_on(settings: dict, total: Decimal) -> Decimal:
-    """Late fee the city's rules add to an unpaid `total`."""
-    if total <= 0:
-        return Decimal("0")
+def late_fee_rule_of(settings: dict) -> LateFeeRule:
+    """The city's late fee for utility bills, as the daily job charges it and the statements print it."""
     mode = settings.get("late_fee_mode") or "percent"
-    fee = Decimal("0")
-    if mode in ("flat", "both"):
-        fee += to_decimal(settings.get("late_fee_flat") or 0)
-    if mode != "flat":
-        fee += total * to_decimal(settings.get("late_penalty_pct") or 0) / Decimal("100")
-    return fee.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    flat = to_decimal(settings.get("late_fee_flat") or 0) if mode in ("flat", "both") else Decimal("0")
+    return LateFeeRule(
+        flat_cents=int((flat * 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP)),
+        percent=float(settings.get("late_penalty_pct") or 0) if mode != "flat" else 0.0,
+        grace_days=int(settings.get("late_fee_grace_days") or 0),
+        combine=mode == "both",
+    )
+
+
+def late_fee_on(settings: dict, total: Decimal) -> Decimal:
+    """Late fee the city's rules add to an unpaid `total` in dollars."""
+    return Decimal(late_fee_rule_of(settings).fee_on(int(total * 100))) / 100
 
 
 def late_fee_label(settings: dict) -> str:

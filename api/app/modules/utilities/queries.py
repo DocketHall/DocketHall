@@ -20,13 +20,14 @@ from psycopg import sql
 
 from ...payments import _BILL_COLS
 from ...payments.bill_queries import TO_BE_EMAILED, find_bills
+from ...payments.bill_status import IS_OPEN
 from ...rows import Conn, Row, returned_row
 from ...writes import NOW, update_row
 from .common import _ACCOUNT_COLS, _SETTINGS_COLS
 
 
 # Statements whose customer is still to be emailed. One that was paid or replaced meanwhile needs no email.
-_TO_RELEASE = f"{TO_BE_EMAILED} AND payment_status IN ('unpaid', 'partial')"
+_TO_RELEASE = f"{TO_BE_EMAILED} AND {IS_OPEN}"
 
 
 def billing_settings(conn: Conn) -> Row:

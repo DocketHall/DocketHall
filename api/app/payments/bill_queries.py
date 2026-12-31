@@ -25,7 +25,7 @@ from psycopg import sql
 from ..search_words import each_word
 from ..writes import insert_row, insert_row_if_new, update_row
 from ..rows import Conn, Row, require_row, returned_row
-from .bill_status import OPEN_BILL_STATUSES
+from .bill_status import IS_OPEN, OPEN_BILL_STATUSES
 
 BILL_COLS = (
     "id, reference_number, bill_type, account_number, payer_name, payer_email, "
@@ -100,7 +100,7 @@ def upsert_open_bill(conn: Conn, values: dict) -> Row | None:
         "amount_due_cents = EXCLUDED.amount_due_cents, payment_status = EXCLUDED.payment_status, "
         "paid_at = CASE WHEN EXCLUDED.payment_status = 'paid' THEN now() ELSE municipal_bills.paid_at END, "
         "due_date = EXCLUDED.due_date, updated_at = now() "
-        "WHERE municipal_bills.payment_status IN ('unpaid', 'partial') "
+        f"WHERE {IS_OPEN} "
         f"RETURNING reference_number, payment_status, amount_paid_cents, {IMPORTED_COLS}",
         values,
     ).fetchone()
@@ -280,7 +280,7 @@ def waive_for_revocation(conn: Conn, reference_start: str) -> list[Row]:
     return conn.execute(
         "UPDATE municipal_bills SET payment_status = 'waived', "
         "statement_meta = statement_meta || '{\"waived_on_revocation\": true}'::jsonb, updated_at = now() "
-        "WHERE reference_number LIKE %s AND payment_status IN ('unpaid', 'partial') "
+        "WHERE reference_number LIKE %s AND " + IS_OPEN + " "
         "RETURNING id, reference_number, COALESCE(amount_paid_cents, 0) AS paid_cents",
         (reference_start + "%",),
     ).fetchall()
@@ -290,7 +290,7 @@ def open_bill_numbers(conn: Conn, reference_start: str) -> list[str]:
     """The numbers of the open bills whose reference starts this way."""
     rows = conn.execute(
         "SELECT reference_number FROM municipal_bills "
-        "WHERE starts_with(reference_number, %s) AND payment_status IN ('unpaid', 'partial') ORDER BY reference_number",
+        "WHERE starts_with(reference_number, %s) AND " + IS_OPEN + " ORDER BY reference_number",
         (reference_start,),
     ).fetchall()
     return [r["reference_number"] for r in rows]
@@ -350,7 +350,7 @@ def open_utility_cents(conn: Conn, account_numbers: Iterable[str]) -> dict[str, 
     """What is still owed on the open utility bills of these accounts, by account number in capitals."""
     rows = conn.execute(
         "SELECT UPPER(account_number) AS number, SUM(GREATEST(0, amount_due_cents - COALESCE(amount_paid_cents, 0)))::bigint AS cents "
-        "FROM municipal_bills WHERE bill_type = 'utility' AND payment_status IN ('unpaid', 'partial') "
+        "FROM municipal_bills WHERE bill_type = 'utility' AND " + IS_OPEN + " "
         "AND UPPER(account_number) = ANY(%s) GROUP BY UPPER(account_number)",
         (sorted(account_numbers),),
     ).fetchall()

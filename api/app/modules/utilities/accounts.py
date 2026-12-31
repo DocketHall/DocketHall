@@ -36,6 +36,7 @@ from ...field_errors import field_error
 from ...registry import is_public_card_enabled
 from .common import INSIDE, OUTSIDE, _ACCOUNT_COLS, require_utilities_staff, row_to_account
 from ...paging import PAGE_SIZE, Limit, Offset, cut_page
+from ...payments.bill_status import IS_OPEN
 from ...rows import Conn, returned_row
 from ...writes import NOW, update_row
 
@@ -222,7 +223,7 @@ def delete_utility_account(account_id: int, user: dict = Depends(require_utiliti
         open_bill = conn.execute(
             "SELECT 1 FROM municipal_bills "
             "WHERE bill_type = 'utility' AND UPPER(account_number) = UPPER(%s) "
-            "AND payment_status IN ('unpaid', 'partial') LIMIT 1",
+            "AND " + IS_OPEN + " LIMIT 1",
             (existing["account_number"],),
         ).fetchone()
         if open_bill:

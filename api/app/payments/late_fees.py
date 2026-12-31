@@ -16,7 +16,7 @@
 """Late fees, delinquency notices and their daily job."""
 
 from datetime import date, timedelta
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal
 from typing import NamedTuple
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -69,15 +69,6 @@ def _has_email(row) -> bool:
     return bool(row["payer_email"] and "@" in row["payer_email"])
 
 
-def _late_fee_cents(row, flat_cents: int, pct: float, combine: bool) -> int:
-    """The late fee for an overdue bill, or nothing when the bill has no balance left."""
-    remaining_cents = owed_cents(row)
-    if remaining_cents <= 0:
-        return 0
-    pct_cents = int((Decimal(remaining_cents) * Decimal(str(pct)) / 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
-    return flat_cents + pct_cents if combine else (flat_cents if flat_cents > 0 else pct_cents)
-
-
 def _charge_late_fee(conn: Conn, row, fee_cents: int) -> str | None:
     """Add the fee to a bill. Gives what is now owed, or None when the bill no longer takes a fee."""
     cur_cents = row["amount_due_cents"] or 0
@@ -113,13 +104,13 @@ def _late_fee_email(row, fee_cents: int, now_owed: str) -> LateFeeEmail:
 
 
 def _charge_overdue(
-    conn: Conn, rows: list, flat_cents: int, pct: float, combine: bool, send_emails: bool
+    conn: Conn, rows: list, rule: LateFeeRule, send_emails: bool
 ) -> tuple[int, list[LateFeeEmail]]:
     """Charge each overdue bill. Gives the number charged and the emails to send."""
     applied = 0
     pending_emails: list[LateFeeEmail] = []
     for r in rows:
-        fee_cents = _late_fee_cents(r, flat_cents, pct, combine)
+        fee_cents = rule.fee_on(owed_cents(r))
         if fee_cents <= 0:
             continue
         now_owed = _charge_late_fee(conn, r, fee_cents)
@@ -162,7 +153,7 @@ def _plan(conn: Conn, kinds: set[str], rule: LateFeeRule) -> _Planned:
     mail_on = mail.is_set_up(conn)
     planned = _Planned(not_sent=queries.count_not_sent(conn, kinds, cutoff, mail_on=mail_on))
     for row in queries.overdue_bills(conn, kinds, cutoff, mail_on=mail_on):
-        cents = _late_fee_cents(row, rule.flat_cents, rule.percent, rule.combine)
+        cents = rule.fee_on(owed_cents(row))
         if cents > 0:
             planned = planned.plus(_Planned(1, cents, int(mail_on and _has_email(row))))
     return planned
@@ -233,7 +224,7 @@ def apply_late_fees_impl(
         if "utility" in allowed_bill_types:
             lock_utility_accounts(conn, queries.overdue_accounts(conn, allowed_bill_types, cutoff, mail_on=mail_on))
         rows = queries.lock_overdue_bills(conn, allowed_bill_types, cutoff, mail_on=mail_on)
-        applied, pending_emails = _charge_overdue(conn, rows, flat_cents, pct, combine, send_emails)
+        applied, pending_emails = _charge_overdue(conn, rows, LateFeeRule(flat_cents, pct, grace_days=0, combine=combine), send_emails)
     if deferred_emails is not None:
         deferred_emails.extend(pending_emails)
     if applied > 0:

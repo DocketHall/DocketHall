@@ -31,7 +31,7 @@ from ..money import format_cents, read_signed_cents
 from ..rows import Conn, Row, returned_row
 from .account_balances import carry_charge_forward, follow_bill
 from .bill_queries import BILL_COLS
-from .bill_status import open_status, unpaid_cents
+from .bill_status import IS_OPEN, open_status, unpaid_cents
 
 CERTIFIED_LINE = "Past-due balance certified to property taxes"
 # Beside it when the charges of the statement itself are certified, but not all that it carries.
@@ -83,7 +83,7 @@ def roll_over_earlier_statements(conn: Conn, statement: Row, *, balance: Decimal
         "UPDATE municipal_bills SET payment_status = 'rolled_over', "
         "statement_meta = statement_meta || jsonb_build_object('rolled_into', %s::int), updated_at = now() "
         "WHERE bill_type = 'utility' AND UPPER(account_number) = UPPER(%s) "
-        "AND id <> %s AND payment_status IN ('unpaid', 'partial') RETURNING reference_number, amount_due_cents, amount_paid_cents",
+        "AND id <> %s AND " + IS_OPEN + " RETURNING reference_number, amount_due_cents, amount_paid_cents",
         (statement["id"], statement["account_number"], statement["id"]),
     ).fetchall()
     on_bills = sum(unpaid_cents(bill) for bill in closed)
@@ -171,7 +171,7 @@ def not_yet_due_cents(conn: Conn, account_numbers: Iterable[str], today: date) -
         f"SELECT {BILL_COLS} FROM municipal_bills "
         "WHERE bill_type = 'utility' "
         "AND UPPER(account_number) = ANY(%s) "  # harmless: the totals are kept by account, and the caller asks for its own
-        "AND ((payment_status IN ('unpaid', 'partial') AND (due_date IS NULL OR due_date >= %s)) "
+        "AND ((" + IS_OPEN + " AND (due_date IS NULL OR due_date >= %s)) "
         "OR (payment_status = 'rolled_over' AND due_date >= %s))",
         (sorted(n.upper() for n in account_numbers), today, today),
     ).fetchall()
@@ -191,7 +191,7 @@ def certify_open_statements(conn: Conn, account_number: str, today: date, after_
     bills = conn.execute(
         f"SELECT {BILL_COLS} FROM municipal_bills "
         "WHERE bill_type = 'utility' AND UPPER(account_number) = UPPER(%s) "
-        "AND payment_status IN ('unpaid', 'partial') ORDER BY id DESC FOR UPDATE",
+        "AND " + IS_OPEN + " ORDER BY id DESC FOR UPDATE",
         (account_number,),
     ).fetchall()
     late = {bill["id"] for bill in bills if bill["due_date"] and bill["due_date"] < today}
