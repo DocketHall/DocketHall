@@ -144,3 +144,12 @@ def test_a_deleted_bill_takes_its_parts_along(admin_client):
 def test_only_a_backup_of_bills_may_still_have_the_columns_that_moved():
     assert "dispute_status" in CHANGE.older_columns("municipal_bills")
     assert CHANGE.older_columns("permits") == []
+
+
+def test_a_city_that_is_done_is_left_alone_while_another_still_has_the_old_columns(api_client):
+    with pool.connection() as conn:
+        conn.execute("CREATE SCHEMA not_done_yet")
+        conn.execute("CREATE TABLE not_done_yet.municipal_bills (statement_meta JSONB)")
+        CHANGE.apply(conn)
+        assert conn.execute("SELECT count(*) FROM citation_bills").fetchone()[0] == 0
+        conn.rollback()

@@ -253,3 +253,24 @@ def test_the_newest_that_are_kept_are_counted_for_each_person(api_client):
         notification_queries.forget_old_resolutions(conn, user["id"], 2)
         assert notification_queries.resolved_keys(conn, user["id"], 50) == {"bill:2", "bill:3"}
         assert len(notification_queries.resolved_keys(conn, someone["id"], 50)) == 3
+
+
+def test_only_a_second_factor_in_use_is_checked_after_a_restore(api_client):
+    from app.auth import user_queries
+    from app.db import pool
+
+    used = make_user(totp_enabled=True, totp_secret="secret")
+    make_user(totp_enabled=False, totp_secret="begun")
+    make_user(totp_enabled=True, totp_secret="")
+    with pool.connection() as conn:
+        assert [row["username"] for row in user_queries.saved_second_factors(conn)] == [used["username"]]
+
+
+def test_a_sign_in_locks_the_account_it_is_for(api_client):
+    from app.auth import user_queries
+    from app.db import pool
+
+    make_user(password_hash="same")
+    user = make_user(password_hash="same")
+    with pool.connection() as conn:
+        assert user_queries.lock_account_to_sign_in(conn, user["id"], "same")["id"] == user["id"]

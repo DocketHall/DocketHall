@@ -81,7 +81,7 @@ def roll_over_earlier_statements(conn: Conn, statement: Row, *, balance_cents: i
     """
     closed = conn.execute(
         "UPDATE municipal_bills SET payment_status = 'rolled_over', updated_at = now() "
-        "WHERE bill_type = 'utility' AND utility_account_id = %s "
+        "WHERE utility_account_id = %s "
         "AND id <> %s AND " + IS_OPEN + " RETURNING id, reference_number, amount_due_cents, amount_paid_cents",
         (statement["utility_account_id"], statement["id"]),
     ).fetchall()

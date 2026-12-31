@@ -157,3 +157,14 @@ def test_a_link_without_a_number_has_no_preview(api_client, key):
 
     with pool.connection() as conn:
         assert [preview(conn, key) for preview in (preview_agenda, preview_form, preview_notice)] == [None, None, None]
+
+
+def test_a_file_is_decided_on_only_through_its_own_proposal(api_client):
+    from app.modules.agendas import submission_queries
+
+    mine, theirs = proposals_with_files()
+    file = sql("SELECT id FROM council_submission_documents WHERE filename = 'mine-pending.pdf'")[0]
+    with pool.connection() as conn:
+        for look in (submission_queries.document_to_approve, submission_queries.lock_document_to_decline):
+            assert look(conn, mine, file)["filename"] == "mine-pending.pdf"
+            assert look(conn, theirs, file) is None

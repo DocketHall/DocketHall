@@ -172,3 +172,55 @@ def test_mail_sent_in_the_background_belongs_to_the_city_that_asked(city, monkey
         assert outbox.dispatch_due() == 0
     assert outbox.dispatch_due() == 1
     assert seen == [(city[0], "[Oakridge] From the new city")]
+
+
+def test_a_server_with_several_cities_must_be_told_which_one(monkeypatch):
+    from app.db import tenant_state
+
+    monkeypatch.setenv("MULTI_TENANT", "false")
+    assert (tenant_state.has_city(), tenant_state.get_current_tenant_schema()) == (True, "public")
+    monkeypatch.setenv("MULTI_TENANT", "true")
+    assert not tenant_state.has_city()
+    with pytest.raises(tenant_state.NoCityError):
+        tenant_state.get_current_tenant_schema()
+    with tenant_state.tenant_context("oakridge", "tenant_oakridge"):
+        assert (tenant_state.has_city(), tenant_state.get_current_tenant_schema()) == (True, "tenant_oakridge")
+
+
+def test_a_name_that_cannot_be_a_citys_schema_is_never_used():
+    from app.db import tenant_state
+
+    token = tenant_state._current_schema.set("public; DROP SCHEMA public")
+    try:
+        with pytest.raises(RuntimeError):
+            tenant_state.get_current_tenant_schema()
+    finally:
+        tenant_state._current_schema.reset(token)
+
+
+def test_a_server_with_one_city_has_one_address(monkeypatch):
+    from app import tenancy
+
+    for name, value in (("MULTI_TENANT", "false"), ("APP_BASE_URL", "https://city.example.com"), ("TENANT_BASE_DOMAIN", "cities.example.com")):
+        monkeypatch.setenv(name, value)
+    with tenancy.tenant_context("oakridge", "tenant_oakridge"):
+        assert tenancy.resolve_tenant_base_url() == "https://city.example.com"
+
+
+def test_a_connection_that_already_finds_the_citys_tables_is_not_asked_again():
+    from app import db
+
+    class Connection:
+        autocommit = True
+
+        def __init__(self):
+            self.schema, self.asked = "tenant_oakridge", 0
+
+        def execute(self, _query):
+            self.asked += 1
+
+    conn = Connection()
+    db._use_schema(conn, "tenant_oakridge")
+    assert conn.asked == 0
+    db._use_schema(conn, "tenant_elmwood")
+    assert (conn.asked, conn.schema) == (1, "tenant_elmwood")

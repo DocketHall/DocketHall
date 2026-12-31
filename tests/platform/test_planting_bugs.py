@@ -414,3 +414,9 @@ def test_no_required_check_waits_for_the_report():
     report = CI["jobs"]["planted-bugs-report"]
     assert report["needs"] == "planted-bugs" and report["with"] == {"only-report": True}
     assert not [name for name, job in CI["jobs"].items() if "planted-bugs-report" in str(job.get("needs", ""))]
+
+
+def test_of_the_changed_tests_those_named_for_the_same_part_come_first():
+    rank = plant_bugs.closeness({"tests/features/payments/test_a.py", "tests/platform/test_b.py"})
+    files = ["features/payments/test_a.py", "platform/test_b.py", "features/payments/test_c.py", "platform/test_d.py"]
+    assert [rank(a_bug(), f"tests/{file}::test_x") for file in files] == [0, 1, 2, 3]

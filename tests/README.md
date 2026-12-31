@@ -109,7 +109,7 @@ job summary lists each mistake that a mark left out, with its reason.
 - A pull request that changes no lines under `api/app`, or none that give a mistake, is done in a minute. One that only removes
   lines gives none, and neither does one that only changes or deletes tests.
 - Otherwise three jobs run the whole backend suite on the unchanged app, to learn which tests run each line, and three plant the
-  mistakes, those that can stop the merge first. For each, they try the tests the pull request changes first, then those named for the same part of the app.
+  mistakes, those that can stop the merge first. For each, they try the tests the pull request changes first, and among those and the rest the ones named for the same part of the app.
 - They start no mistake after 25 minutes, and run at most 180 seconds of tests against each. What was **not tried** elsewhere,
   and what was **not settled** because slower tests were left out, is listed in the summary and **does not fail** the check.
 - A test that fails without any mistake is named in the summary. A mistake that only it could have noticed is not settled.

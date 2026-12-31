@@ -142,3 +142,39 @@ def test_a_new_certificate_replaces_only_the_insurance_of_that_contractor(admin_
         supersede_insurance(conn, own)
     replaced = sql("SELECT array_agg(filename) FROM contractor_documents WHERE is_superseded")[0]
     assert set(replaced) == {"own Certificate of Insurance", "own COI"}
+
+
+def test_a_permit_was_sent_in_when_its_own_log_says(api_client):
+    from app.modules.permits.access import permit_row
+
+    ids = []
+    for number, sent_in in (("P-1", "2026-02-02T18:00:00Z"), ("P-2", "2026-03-03T18:00:00Z")):
+        ids.append(sql("INSERT INTO permits (permit_number, status) VALUES (%s, 'submitted') RETURNING id", number)[0])
+        sql("INSERT INTO permit_activity_log (permit_id, action, created_at) VALUES (%s, 'Submitted', %s)", ids[-1], sent_in)
+    with pool.connection() as conn:
+        assert [permit_row(conn, permit)["submitted_at"].month for permit in ids] == [2, 3]
+
+
+def test_only_what_is_required_and_not_done_is_missing():
+    from app.modules.permits.loading import _missing
+
+    items = [{"name": f"{required} {done}", "required": required, "done": done} for required in (True, False) for done in (True, False)]
+    assert _missing(items) == ["True False"]
+
+
+def test_a_listed_fee_is_left_to_assess_only_while_none_is_charged():
+    from app.modules.permits.loading import _unassessed_fee
+
+    def left(entries=(), **over):
+        permit = {"status": "submitted", "payment_status": "unpaid", "fee_amount_cents": 0, "permit_use_id": 7, **over}
+        return _unassessed_fee(permit, list(entries), {7: "$50.00"}, None)
+
+    assert left() == left([{"entry_type": "escrow"}]) == "$50.00"
+    assert left([{"entry_type": "fee"}]) == left(fee_amount_cents=5000) == left(payment_status="waived") == left(status="draft") == ""
+
+
+def test_a_permit_without_a_quoted_fee_gets_no_entry_for_it():
+    from app.modules.permits.fees.totals import with_quoted_fee
+
+    assert with_quoted_fee([], 0, "unpaid") == with_quoted_fee([], None, "unpaid") == []
+    assert [entry["amount_cents"] for entry in with_quoted_fee([], 500, "unpaid")] == [500]

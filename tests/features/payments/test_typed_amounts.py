@@ -104,3 +104,12 @@ def test_an_amount_of_a_field_has_the_limit_of_every_entered_amount():
     assert money.require_one_amount("$20,000,000") == "$20,000,000" and money.require_one_amount("") == ""
     with pytest.raises(ValueError, match=r"Enter at most \$20,000,000.00"):
         money.require_one_amount("$20,000,000.01")
+
+
+def test_a_rate_or_deposit_may_be_as_large_as_any_amount_and_no_larger():
+    from app.refusals import Refusal
+    from app.values.money import MAX_ENTERED_CENTS, require_plain_amount
+
+    assert require_plain_amount("20000000.00", "deposit") == MAX_ENTERED_CENTS
+    with pytest.raises(Refusal):
+        require_plain_amount("20000000.01", "deposit")

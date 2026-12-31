@@ -581,15 +581,16 @@ def share_of(changes: Changes, share: str) -> Changes:
 
 
 def closeness(changed_tests: set[str]) -> Callable[[Bug, str], int]:
-    """Which tests to try first: those the change touches, then those named for the same part of the app."""
+    """Which tests to try first: those the change touches, then those named for the same part of the app.
+
+    Of those it touches too, the ones named for the same part come first: a big change touches more than there is time for.
+    """
     def rank(bug: Bug, test: str) -> int:
         file = test.partition("::")[0]
-        if file in changed_tests:
-            return 0
         parts = set(Path(bug.path).with_suffix("").parts[2:]) - {"modules", "__init__", "routes", "queries"}
         words = {word for part in parts for word in part.split("_") if len(word) > 3} | parts
         named = set(re.split(r"[/_.]", file))
-        return 1 if words & named else 2
+        return (0 if file in changed_tests else 2) + (0 if words & named else 1)
     return rank
 
 

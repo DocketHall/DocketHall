@@ -352,3 +352,45 @@ def test_the_list_of_accounts_says_when_there_are_more(admin_client):
     assert first.headers["X-Has-More"] == "true"
     last = admin_client.get("/api/utilities/accounts?limit=2&offset=2")
     assert (len(ok(last)), last.headers["X-Has-More"]) == (1, "false")
+
+
+def add_bill(number, account=None, **statement):
+    """Straight in the database, as a bill from before may be."""
+    bill = sql("INSERT INTO municipal_bills (reference_number, bill_type, account_number, utility_account_id) "
+               "VALUES (%s, 'utility', %s, %s) RETURNING id", f"B-{uid()}", number, account)[0]
+    if statement:
+        set_on_bill(bill, **statement)
+    return bill
+
+
+def test_a_new_account_leaves_a_bill_that_has_one(api_client):
+    from app.db import pool
+    from app.payments.bill_queries import give_bills_their_account
+
+    old, new = (sql("INSERT INTO utility_accounts (account_number, customer_name) VALUES (%s, 'Pat') RETURNING id", n)[0] for n in ("W-1", "W-2"))
+    taken, free = add_bill("W-2", old), add_bill("W-2")
+    with pool.connection() as conn:
+        give_bills_their_account(conn, {new: "W-2"})
+    assert [stored_bill(bill)["utility_account_id"] for bill in (taken, free)] == [old, new]
+
+
+def test_a_statement_learns_where_it_carried_from_only_if_it_carried_and_does_not_know(api_client):
+    from app.db import pool
+    from app.payments.bill_queries import remember_where_carried_from
+
+    old, new = (sql("INSERT INTO utility_accounts (account_number, customer_name) VALUES (%s, 'Pat') RETURNING id", n)[0] for n in ("W-1", "W-2"))
+    bills = [add_bill("W-2", new, carried_debt_cents=0), add_bill("W-2", new, batch_id="B-1"), add_bill("W-2", new, carried_debt_cents=5, carried_from=old)]
+    with pool.connection() as conn:
+        remember_where_carried_from(conn)
+    assert [stored_bill(bill)["carried_from"] for bill in bills] == [new, None, old]
+
+
+def test_only_a_bill_that_residents_can_look_up_says_where_to_pay_online(api_client, monkeypatch):
+    from app.db import pool
+    from app.payments import bill_pdfs
+
+    monkeypatch.setattr(bill_pdfs, "public_bill_types", lambda: {"utility"})
+    monkeypatch.setattr(bill_pdfs, "get_external_payment_url", lambda _conn: "https://pay.example.com")
+    monkeypatch.setattr(bill_pdfs.mail, "email_base_url", lambda: "https://city.example.com")
+    with pool.connection() as conn:
+        assert [bill_pdfs.online_pay_base(conn, kind) for kind in ("utility", "license")] == ["https://city.example.com", ""]
