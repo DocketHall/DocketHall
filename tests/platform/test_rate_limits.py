@@ -250,6 +250,7 @@ def test_only_a_proxy_listed_by_name_may_say_who_the_visitor_is(monkeypatch, pee
     ("GET", "/api/agendas/public/7/minutes.pdf", ("/api/agendas/public/*/packet.pdf|packet-print.pdf|minutes.pdf$", 20, 60)),
     ("GET", "/api/agendas/public/7/live-board", ("/api/agendas/public/*/live-board$", 60, 60)),
     ("POST", "/api/permits/7/links", ("/api/permits/*/links$", 20, 60)),
+    ("GET", "/api/calendar/facilities/public/7/price", ("/api/calendar/facilities/public/*/price$", 60, 60)),
 ])
 def test_files_and_links_have_limits_of_their_own(method, path, rule):
     assert match_rate_limit_rule(method, path) == rule

@@ -39,6 +39,7 @@ from ..auth import sessions as auth_sessions
 from .. import registry, tenancy
 from ..limits import rate_limit
 from ..limits.rate_limit import client_rate_key
+from ..refusals import Refusal
 from ..storage import AGENDA_FILE, BACKUP_ARCHIVE
 
 logger = logging.getLogger(__name__)
@@ -240,6 +241,9 @@ class _IncomingBody:
             self.user = await run_in_threadpool(auth_sessions.current_user, self.request)
         except PoolTimeout as exc:
             raise HTTPException(status_code=503, detail=BUSY, headers={"Retry-After": "10"}) from exc
+        except Refusal as exc:
+            # The app's handler of refusals does not reach a middleware, and FastAPI lets only this kind pass while it reads a body.
+            raise HTTPException(status_code=exc.status_code, detail=exc.detail, headers=exc.headers) from exc
         if not self.user:
             return
         self.staff = _is_staff(self.user)

@@ -104,3 +104,10 @@ def test_each_item_has_its_own_price(admin_client):
     ids = [choice(admin_client, use={"fee_formula": text})["permit_use_id"] for text in ("$20", FORMULA)]
     with pool.connection() as conn:
         assert [price_columns(conn, use)["fee_formula"] for use in ids] == ["$20.00", "$50.00 + $8.00 per $1,000.00 of value"]
+
+
+def test_staff_set_the_fee_when_the_formula_comes_to_less_than_nothing(admin_client, applicant_client):
+    chosen = choice(admin_client, use={"fee_formula": "$3,000,000 - $1 per $1 of value"}, pricing_mode="quote_required", state_surcharge_cents=0)
+    applied = apply(applicant_client, chosen, estimated_value="$4,000,000")
+    stored = sql("SELECT fee_amount_cents, payment_status, status FROM permits WHERE id = %s", applied["id"])
+    assert stored[0] is None and stored[2] != "issued", stored

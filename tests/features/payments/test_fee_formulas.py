@@ -133,9 +133,11 @@ def test_one_amount_becomes_a_rate():
     assert (rate.text, rate.uses(HOURS), rate.is_one_amount, rate.cents(hours=2)) == ("$25.00 per hour", True, False, 5000)
 
 
-def test_a_formula_changed_since_it_was_checked_never_pays_people():
+def test_a_formula_that_falls_below_zero_neither_pays_people_nor_is_free():
     formula = read_formula("$20 × (hours - 1)", (Measure("hours", "hour", samples=(1,)),))
-    assert formula.cents(hours=0) == 0
+    assert formula.cents(hours=1) == 0
+    with pytest.raises(FormulaError, match="less than nothing"):
+        formula.cents(hours=0)
 
 
 def test_a_route_names_the_field():

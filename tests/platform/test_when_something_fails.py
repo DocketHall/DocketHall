@@ -18,6 +18,8 @@ import logging
 
 import pytest
 
+from tests.support.accounts import PASSWORD, make_user
+from tests.support.payments import ok
 from tests.support.platform import another_city, browser, sql
 
 
@@ -54,6 +56,13 @@ def test_a_city_whose_upgrade_fails_is_closed_and_the_others_open(cities, monkey
     ready = browser(**{"X-Tenant-Slug": "default"}).get("/api/ready")
     assert ready.status_code == 503
     assert ready.json()["checks"]["cities"]["not_brought_up_to_date"] == [cities]
+    # From outside: staff of a city learn that something is wrong, and only who runs the server learns where.
+    asked = {}
+    for role, rights in (("admin_staff", '["settings.manage"]'), ("admin", "[]")):
+        asked[role] = browser(**{"X-Tenant-Slug": "default"})
+        ok(asked[role].post("/api/login", json={"username": make_user(role, permissions=rights)["username"], "password": PASSWORD}))
+        asked[role] = asked[role].get("/api/ready", headers={"X-Forwarded-For": "198.51.100.7"}).json()["checks"]["cities"]
+    assert asked == {"admin_staff": {"ok": False}, "admin": {"ok": False, "not_brought_up_to_date": [cities]}}
 
     monkeypatch.setattr(startup, "bootstrap_tenant_schema", whole)
     startup._bring_cities_up_to_date()

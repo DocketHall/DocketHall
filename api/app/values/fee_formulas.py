@@ -427,9 +427,11 @@ class Formula:
         return _checked(_Per(self._node, None, measure))
 
     def cents(self, **values: int | Fraction) -> int:
-        """What it comes to, with half a cent rounded up and never below zero. Raises FormulaError above the largest charge."""
+        """What it comes to, with half a cent rounded up. Raises FormulaError below zero and above the largest charge."""
         exact = _value(self._node, {name: Fraction(value) for name, value in values.items()}) * 100
-        cents = max(0, int((exact * 2 + 1) // 2))
+        if exact < 0:
+            raise FormulaError("This formula comes to less than nothing")
+        cents = int((exact * 2 + 1) // 2)
         if cents > MAX_ENTERED_CENTS:
             raise FormulaError(f"This formula comes to more than {format_cents(MAX_ENTERED_CENTS)}, the most that can be charged at once")
         return cents

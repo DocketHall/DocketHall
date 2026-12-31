@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Runs no tests of its own: it requires the CI run of the same commit to have passed.
+  # Runs no tests of its own: it requires the CI run of the same commit to have passed. Only the audits are repeated.
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -81,6 +81,25 @@ jobs:
       - name: Refuse a release that is not listed, or whose database and backup were not saved
         if: startsWith(github.ref, 'refs/tags/')
         run: python scripts/supported_releases.py check "$GITHUB_REF_NAME"
+
+      # Again, although CI did it: a tag can come weeks later, and a hole in a dependency may have become known since.
+      # The two commands are those of ci.yml (tests/rules/test_release.py).
+      - name: Install the Python audit tool
+        run: pip install --require-hashes -r api/requirements-dev.txt
+
+      - name: Audit Python dependencies
+        # Temporary: CVE-2026-137940 (GHSA-rr9w-vmjp-9cg9), a crash in Pillow's ImageMath divide/modulo.
+        # No fixed release yet and our code does not call ImageMath. Remove once Pillow ships a fix.
+        # Review by 2027-01-22.
+        run: pip-audit -r api/requirements.txt --require-hashes --disable-pip --ignore-vuln CVE-2026-137940
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+
+      - name: Audit web dependencies
+        working-directory: web
+        run: npm audit --audit-level=high
 
   # Each kind of processor builds, scans and starts its own images; no emulation.
   build:

@@ -23,6 +23,14 @@
 
 ALERT_ENV_FILE="${ALERT_ENV_FILE:-${HEALTH_ENV_FILE:-/etc/dockethall/health.env}}"
 
+# call_address <address> [curl options]: curl, with the address kept out of the list of processes, where every account
+# on the server could read it. Whoever has such an address can use it.
+call_address() {
+  local address="${1//\\/\\\\}"
+  shift
+  curl -fsS --retry 2 -o /dev/null --config <(printf 'url = "%s"\n' "${address//\"/\\\"}") "$@"
+}
+
 tell_somebody() {
   local subject="$1" text="$2" url cid told=""
   # Read by itself, so that nothing else in the file changes the script that asks.
@@ -30,7 +38,7 @@ tell_somebody() {
   url="${ALERT_WEBHOOK_URL:-$( . "$ALERT_ENV_FILE" >/dev/null 2>&1; printf '%s' "${ALERT_WEBHOOK_URL:-}")}"
   if [ -n "$url" ]; then
     if python3 -c 'import json, sys; print(json.dumps({"text": sys.argv[1]}))' "${subject} on $(hostname): ${text}" \
-      | curl -fsS --max-time 15 --retry 2 -o /dev/null -H 'Content-Type: application/json' --data-binary @- "$url"; then
+      | call_address "$url" --max-time 15 -H 'Content-Type: application/json' --data-binary @-; then
       told=yes
     else
       echo "WARNING: ALERT_WEBHOOK_URL could not be reached" >&2

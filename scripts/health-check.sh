@@ -116,5 +116,5 @@ fi
 echo "OK: ${STACK_NAME} healthy (${HEALTH_URL}), disk ${disk_pct}%"
 
 if [ -n "${HEALTH_PING_URL:-}" ]; then
-  curl -fsS --max-time 10 --retry 2 -o /dev/null "$HEALTH_PING_URL" || echo "WARNING: HEALTH_PING_URL could not be reached" >&2
+  call_address "$HEALTH_PING_URL" --max-time 10 || echo "WARNING: HEALTH_PING_URL could not be reached" >&2
 fi

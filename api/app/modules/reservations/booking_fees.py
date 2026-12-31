@@ -30,6 +30,7 @@ from ...values.field_errors import field_error
 from ...values.money import cents_or_zero, format_cents, parse_fee_cents, parse_plain_cents
 from ...db.rows import Row
 from ...text.words import counted
+from .reservation_rules import SHORTEST_RENTAL_MINUTES
 
 HOURS = Measure("hours", "hour", ("hr", "hrs"), samples=(Fraction(1, 2), 1, 2, 4, 8, 24))
 DAYS = Measure("days", "day", samples=(1, 5, 30, 365))
@@ -60,7 +61,17 @@ def _hourly_fee(typed: str) -> str:
         return formula.each(HOURS).text
     if not formula.uses(HOURS) and formula.cents():
         raise FormulaError(f"Say what is charged for each hour, such as {formula.text} per hour")
+    _try_every_length(formula)
     return formula.text
+
+
+def _try_every_length(formula: Formula) -> None:
+    """Refuse a price that cannot be charged for some length of time, so that no resident is the first to find it."""
+    for minutes in range(SHORTEST_RENTAL_MINUTES, 24 * 60):
+        try:
+            formula.cents(hours=Fraction(minutes, 60))
+        except FormulaError as exc:
+            raise FormulaError(f"{exc} for {_length(minutes)}") from None
 
 
 def _deposit(typed: str) -> str:

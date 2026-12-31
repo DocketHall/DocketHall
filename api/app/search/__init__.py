@@ -17,7 +17,6 @@
 from datetime import datetime, UTC
 from functools import partial
 from html import escape as _html_escape
-import io
 import logging
 import urllib.parse
 
@@ -98,7 +97,8 @@ def public_performance_dashboard(download: int = 0):
     data = _build_performance_metrics()
     if download:
         return Response(
-            content=io.StringIO(__import__("json").dumps(data, indent=2)).getvalue(),
+            # A Response is sent as it is, so the fields that are not for the public are left out here.
+            content=PerformanceOut.model_validate(data).model_dump_json(indent=2, exclude_unset=True),
             media_type="application/json",
             headers={
                 "Content-Disposition": 'attachment; filename="dockethall-performance-metrics.json"',

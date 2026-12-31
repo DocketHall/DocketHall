@@ -45,7 +45,7 @@ A formula can add, subtract, multiply and divide, and use brackets. It can also 
 - "min" and "max", the smaller or larger of two amounts: max($50, $20 per hour) charges at least $50
 - "round_up", for whole steps: $40 × round_up(hours / 4) charges $40 for each four hours begun
 
-A daily fee cannot use hours. DocketHall refuses a formula that it cannot read, and says why.
+A daily fee cannot use hours. DocketHall refuses a formula that it cannot read, or that comes to less than nothing for some length of time, and says why.
 
 ## How to undo it
 

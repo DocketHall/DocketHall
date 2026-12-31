@@ -48,10 +48,14 @@ def parse_hhmm_minutes(raw: str, label: str) -> int:
 SHORTEST_RENTAL_MINUTES = 30
 
 
-def require_bookable_hours(ev_date: date, start_min: int, end_min: int) -> None:
-    """Refuse hours too short to rent, or already begun today."""
+def require_long_enough(start_min: int, end_min: int) -> None:
     if end_min - start_min < SHORTEST_RENTAL_MINUTES:
         raise field_error(f"An hourly rental is at least {SHORTEST_RENTAL_MINUTES} minutes", "end_time")
+
+
+def require_bookable_hours(ev_date: date, start_min: int, end_min: int) -> None:
+    """Refuse hours too short to rent, or already begun today."""
+    require_long_enough(start_min, end_min)
     now = city_now()
     if ev_date == now.date() and start_min < now.hour * 60 + now.minute:
         raise field_error("That time has already passed today", "start_time")
