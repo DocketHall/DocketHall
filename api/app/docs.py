@@ -34,8 +34,8 @@ from .bounded_types import RequiredText
 from .paging import Limit, Offset, cut_page
 from . import registry
 from .audit import record_audit
-from .auth.sessions import current_user, is_full_admin, require_permission
-from .auth.roles import has_permission
+from .auth.sessions import current_user, in_person, is_full_admin, require_permission
+from .auth.roles import does_staff_work, has_permission
 from .auth.config import is_demo_mode, require_not_demo_mode
 from .db import pool
 from .docs_models import PublicGuideOut
@@ -242,6 +242,8 @@ def _allowed_audiences_for_user(user: dict) -> tuple[str, ...]:
     role = (user or {}).get("role") or ""
     if is_full_admin(user) or has_permission(user, "settings.manage"):
         return AUDIENCE_VALUES
+    if not in_person(user):  # A token reads the staff guides when one of its permissions is for a job at the city.
+        return ("all", "public", "staff") if does_staff_work({**user, "role": "non_admin_staff"}) else ("all", "public")
     if role in ("admin_staff", "non_admin_staff"):
         return ("all", "public", "council", "staff")
     if role == "council_member":

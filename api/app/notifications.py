@@ -226,9 +226,8 @@ def _prune_user_resolutions(cur: Cursor, uid: int) -> None:
 
 
 @router.post("/resolve")
-def resolve_notification(body: ResolveOneIn, request: Request):
+def resolve_notification(body: ResolveOneIn, user: dict = Depends(auth_sessions.require_session_authenticated)):
     """Mark a single notification item key as resolved for the current user."""
-    user = _require_user(request)
     key = (body.item_key or "").strip()
     if not _KEY_RE.fullmatch(key):
         raise HTTPException(status_code=400, detail="Valid item_key is required")
@@ -251,9 +250,8 @@ def resolve_notification(body: ResolveOneIn, request: Request):
 
 
 @router.post("/resolve-all")
-def resolve_all_notifications(body: ResolveManyIn, request: Request):
+def resolve_all_notifications(body: ResolveManyIn, user: dict = Depends(auth_sessions.require_session_authenticated)):
     """Mark multiple notification item keys as resolved for the current user."""
-    user = _require_user(request)
     # One that cannot be a key does not keep the others on the list.
     keys = list(dict.fromkeys(k.strip() for k in body.item_keys if _KEY_RE.fullmatch(k.strip())))
     if not keys:

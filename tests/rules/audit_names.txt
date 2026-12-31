@@ -6,6 +6,7 @@
 agenda.backlog_document_deleted
 agenda.document_deleted
 agenda.document_generated
+agenda.late_file_added
 
 [agenda_items]
 agenda.backlog_item_deleted

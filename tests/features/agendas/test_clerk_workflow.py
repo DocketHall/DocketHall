@@ -271,6 +271,41 @@ def test_a_late_pdf_meets_the_rule_for_public_files_at_once(clerk):
     assert next(i for i in get_agenda(clerk, agenda["id"])["items"] if i["id"] == item)["documents"] == []
 
 
+def test_a_clerk_takes_back_a_file_of_a_late_item(clerk):
+    agenda = make_agenda(clerk, "Paving")
+    before = agenda["items"][0]["id"]
+    early = ok(upload(clerk, agenda["id"], before), 201)["items"][0]["documents"][0]["id"]
+    finalize(clerk, agenda["id"])
+    item = ok(add_late(clerk, agenda), 201)["new_item_id"]
+    added = ok(upload(clerk, agenda["id"], item, title="Wrong memo"), 201)
+    assert audits("agenda.late_file_added")
+    late = next(i for i in added["items"] if i["id"] == item)["documents"][0]["id"]
+    url = f"/api/agendas/{agenda['id']}/items/{item}/documents/{late}"
+    asked = clerk.delete(url)
+    assert asked.status_code == 409 and "Residents can read it now" in asked.text
+    sql("DELETE FROM agenda_packet_queue")
+    left = ok(agree(clerk, "DELETE", url))
+    assert next(i for i in left["items"] if i["id"] == item)["documents"] == []
+    assert left["activity_log"][0]["action"] == "late_file_removed" and "Wrong memo" in left["activity_log"][0]["note"]
+    assert audits("agenda.document_deleted") and sql("SELECT count(*) FROM agenda_packet_queue") == (1,)
+    refused = clerk.delete(f"/api/agendas/{agenda['id']}/items/{before}/documents/{early}")
+    assert refused.status_code == 400 and "cannot be changed" in refused.json()["detail"]
+
+
+def test_a_late_item_is_an_ordinary_one_once_the_agenda_is_published_again(clerk, admin_client):
+    agenda = make_agenda(clerk)
+    finalize(clerk, agenda["id"])
+    item = ok(add_late(clerk, agenda), 201)["new_item_id"]
+    other = make_agenda(clerk)
+    finalize(clerk, other["id"])
+    elsewhere = ok(add_late(clerk, other), 201)["new_item_id"]
+    patch_agenda(admin_client, agenda["id"], status="In-Progress Agendas")
+    again = finalize(clerk, agenda["id"])
+    ok(upload(clerk, other["id"], elsewhere), 201)
+    assert [i["added_late"] for i in again["items"]] == [False]
+    assert upload(clerk, agenda["id"], item).status_code == 400
+
+
 def test_a_file_still_on_its_way_when_the_agenda_is_published_again_is_refused(clerk, monkeypatch):
     """A late item takes files also once its agenda is published, but this one has only had the checks of a draft."""
     from app.modules.agendas import item_documents

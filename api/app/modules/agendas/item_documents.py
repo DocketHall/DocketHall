@@ -80,9 +80,10 @@ async def upload_document(
 
     def _store_document() -> dict:
         with pool.connection() as conn:
-            public = late_items.require_item_takes_files(conn, agenda_id, item_id)
-            if public and AGENDA_IMAGE.search(safe_name) and is_placeholder_alt(alt_text):
-                raise field_error("Describe the picture. This agenda is published, so residents see it at once.", "alt_text")
+            goes_out = late_items.require_item_takes_files(conn, agenda_id, item_id)
+            if any(goes_out) and AGENDA_IMAGE.search(safe_name) and is_placeholder_alt(alt_text):
+                when = "is published, so residents see it at once" if goes_out.public else "publishes by itself, so nothing asks for it later"
+                raise field_error(f"Describe the picture. This agenda {when}.", "alt_text")
             # harmless: the locked check below refuses an item of another agenda before anything is saved
             if not conn.execute(
                 "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id = %s",
@@ -94,7 +95,7 @@ async def upload_document(
             doc_a11y_ok: bool | None
             if is_pdf:
                 check = (
-                    pdf_companions.enforce_pdf_upload_policy(conn, user, "agenda_document", 0, data, filename=safe_name) if public
+                    pdf_companions.enforce_pdf_upload_policy(conn, user, "agenda_document", 0, data, filename=safe_name) if any(goes_out)
                     else pdf_companions.check_draft_pdf_upload(conn, data, filename=safe_name)
                 )
                 doc_a11y_ok = bool(check["compliant"])
@@ -115,9 +116,9 @@ async def upload_document(
             pool.connection() as conn,
             conn.transaction(),
         ):
-            # Published in the meantime: the file has not had the checks of a public one.
-            if late_items.require_item_takes_files(conn, agenda_id, item_id) != public:
-                raise HTTPException(status_code=409, detail="This agenda was just published or reopened. Upload the file again.")
+            # Published or scheduled in the meantime: the file has not had the checks of a public one.
+            if late_items.require_item_takes_files(conn, agenda_id, item_id) != goes_out:
+                raise HTTPException(status_code=409, detail="This agenda was just published, scheduled or reopened. Upload the file again.")
             if not conn.execute(
                 "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id = %s FOR UPDATE",
                 (item_id, agenda_id),
@@ -148,8 +149,8 @@ async def upload_document(
             ))["id"]
             pdf_companions.record_override(conn, user, "agenda_document", doc_id, check)
             touch_agenda(conn, agenda_id)
-            if public:
-                late_items.note_late_file(conn, agenda_id, doc_title, user)
+            if goes_out.public:
+                late_items.note_late_file(conn, agenda_id, doc_id, doc_title, user)
             loaded = load_agenda(conn, agenda_id)
             if loaded is None:
                 raise HTTPException(status_code=404, detail="Agenda not found")
@@ -370,7 +371,7 @@ def delete_document(
 ):
     require_not_demo_mode("Deleting agenda documents")
     with pool.connection() as conn, conn.transaction():
-        require_agenda_not_finalized(conn, agenda_id)
+        public = late_items.require_item_takes_files(conn, agenda_id, item_id).public
         # harmless: only takes a lock; the delete below checks the item and its agenda itself
         conn.execute(
             "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id = %s FOR UPDATE",
@@ -384,7 +385,8 @@ def delete_document(
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Document not found")
-        ask_to_delete(f"the document “{row['title'] or row['filename']}”")
+        name = row["title"] or row["filename"]
+        ask_to_delete(f"the document “{name}”", because=["Residents can read it now."] if public else [])
         renumber_docs(conn, item_id)
         touch_agenda(conn, agenda_id)
         record_audit(
@@ -392,9 +394,11 @@ def delete_document(
             "agenda.document_deleted",
             "agenda_documents",
             doc_id,
-            f"Deleted document '{row['title'] or row['filename']}' from item #{item_id} (agenda #{agenda_id})",
+            f"Deleted document '{name}' from item #{item_id} (agenda #{agenda_id})",
             conn=conn,
         )
+        if public:
+            late_items.note_late_file_removed(conn, agenda_id, name, user)
         agenda = load_agenda(conn, agenda_id)
         keys = files_of(conn, [row])
     remove_unused_files(keys)

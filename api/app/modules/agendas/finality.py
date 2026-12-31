@@ -49,6 +49,11 @@ def named_finalized(status: str | None) -> bool:
     return (status or "").lower().startswith("finalized")
 
 
+def is_public(agenda: Row | dict) -> bool:
+    """`AGENDA_IS_FINALIZED` for an agenda that was read, with at least its status and finalized_at."""
+    return agenda["finalized_at"] is not None or named_finalized(agenda["status"])
+
+
 def final_category_names(conn: Conn) -> list[str]:
     """Return the configured category names that mean an agenda is final."""
     row = conn.execute("SELECT categories FROM agenda_preferences WHERE id = 1").fetchone()

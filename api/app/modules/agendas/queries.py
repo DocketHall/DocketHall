@@ -267,6 +267,11 @@ def is_late_item(conn: Conn, agenda_id: int, item_id: int) -> bool:
     ).fetchone() is not None
 
 
+def forget_late_items(conn: Conn, agenda_id: int) -> None:
+    """When an agenda is published, all its items are part of what is published, whatever they were before."""
+    conn.execute("UPDATE agenda_items SET added_late_at = NULL WHERE agenda_id = %s", (agenda_id,))
+
+
 def item_title(conn: Conn, item_id: int) -> str:
     return returned_row(conn.execute("SELECT title FROM agenda_items WHERE id = %s", (item_id,)))["title"]
 

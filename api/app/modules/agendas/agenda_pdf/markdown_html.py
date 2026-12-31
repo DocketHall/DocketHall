@@ -25,14 +25,17 @@ _MAX_TEXT_CHARS = 300_000
 _MAX_TEXT_LINES = 10_000
 _SHORTENED_NOTE = "(Shortened here. Open the original attachment to read all of it.)"
 
-_HEADING_RE = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$")
+# None of these may try a line again from each of its characters, because anybody can have a file drawn while they wait.
+_HEADING_RE = re.compile(r"^(#{1,6})\s+(\S.*)$")
 _HR_RE = re.compile(r"^\s*(?:[-*_]\s*){3,}$")
 _FENCE_RE = re.compile(r"^\s*```")
 _QUOTE_RE = re.compile(r"^\s*>\s?(.*)$")
 _LIST_RE = re.compile(r"^(\s*)(?:([-*+])|(\d{1,3}[.)]))\s+(\S.*)$")
 
 _CODE_SPAN_RE = re.compile(r"`([^`]+)`")
-_LINK_RE = re.compile(r"\[([^\]]+)\]\(([^)\s]+)\)")
+# An address may hold brackets in pairs. It holds no NUL, which stands for a piece that is already HTML.
+_LINK_RE = re.compile(r"\[([^\[\]]+)\]\(((?:[^()\s\x00]|\([^()\s\x00]*\))+)\)")
+_SET_ASIDE_RE = re.compile(r"\x00(\d+)\x00")
 _BOLD_RE = re.compile(r"\*\*(.+?)\*\*|__(.+?)__")
 _ITALIC_RE = re.compile(r"(?<!\*)\*([^*\n]+)\*(?!\*)|(?<!\w)_([^_\n]+)_(?!\w)")
 
@@ -45,7 +48,7 @@ def _safe_href(raw_url: str) -> str | None:
 
 
 def _inline_md(text: str) -> str:
-    """Escape text and apply inline Markdown (code spans, safe links, bold, italic)."""
+    """Escape text without NULs and apply inline Markdown (code spans, safe links, bold, italic)."""
     placeholders: list[str] = []
 
     def stash(fragment: str) -> str:
@@ -64,9 +67,18 @@ def _inline_md(text: str) -> str:
     escaped = _LINK_RE.sub(_replace_link, escaped)
     escaped = _BOLD_RE.sub(lambda m: f"<strong>{m.group(1) or m.group(2)}</strong>", escaped)
     escaped = _ITALIC_RE.sub(lambda m: f"<em>{m.group(1) or m.group(2)}</em>", escaped)
-    for idx, fragment in enumerate(placeholders):
-        escaped = escaped.replace(f"\x00{idx}\x00", fragment)
-    return escaped
+
+    def put_back(text: str) -> str:
+        # A link's words can hold a code span, which was set aside before the link was.
+        return _SET_ASIDE_RE.sub(lambda m: put_back(placeholders[int(m.group(1))]), text)
+
+    return put_back(escaped)
+
+
+def _heading_words(raw: str) -> str:
+    """A heading without the number signs that may close it."""
+    words = raw.rstrip()
+    return words.rstrip("#").rstrip() or words
 
 
 class _MarkdownRenderer:
@@ -126,7 +138,7 @@ class _MarkdownRenderer:
             self.code_lines.append(raw_line)
             return
         if heading := _HEADING_RE.match(raw_line):
-            self._add_heading(heading.group(1), heading.group(2))
+            self._add_heading(heading.group(1), _heading_words(heading.group(2)))
             return
         if _HR_RE.match(raw_line):
             self._close_blocks()
@@ -163,7 +175,7 @@ class _MarkdownRenderer:
 def render_markdown_body_html(data: bytes, *, heading_tag: str = "h2") -> str:
     """Render Markdown bytes to semantic HTML with clamped heading levels that never skip."""
     base_level = int(heading_tag[1]) if heading_tag in ("h2", "h3", "h4") else 2
-    text = data.decode("utf-8", errors="replace")
+    text = data.decode("utf-8", errors="replace").replace("\x00", "\ufffd")
     truncated = len(text) > _MAX_TEXT_CHARS
     if truncated:
         text = text[:_MAX_TEXT_CHARS]

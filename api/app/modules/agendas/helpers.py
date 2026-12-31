@@ -151,20 +151,21 @@ def validate_doc(filename: str, data: bytes) -> tuple[str, str]:
     return _SAFE_NAME_RE.sub("_", os.path.basename(filename)).strip("._") or f"doc{ext}", media_type
 
 
-def images_without_description(conn: Conn, agenda_id: int) -> list[Row]:
-    """The attached pictures that have no description to use as their alt text."""
+def images_without_description(conn: Conn, agenda_id: int, item_ids: list[int] | None = None) -> list[Row]:
+    """The attached pictures, of these items or of all, that have no description to use as their alt text."""
     rows = conn.execute(
         "SELECT i.id AS item_id, i.position, d.title, d.alt_text FROM agenda_documents d "
         "JOIN agenda_items i ON i.id = d.agenda_item_id "
-        "WHERE i.agenda_id = %s AND LOWER(d.filename) ~ '\\.(png|jpe?g)$' ORDER BY i.position, d.position",
-        (agenda_id,),
+        "WHERE i.agenda_id = %s AND (%s::bigint[] IS NULL OR i.id = ANY(%s)) AND LOWER(d.filename) ~ '\\.(png|jpe?g)$' "
+        "ORDER BY i.position, d.position",
+        (agenda_id, item_ids, item_ids),
     ).fetchall()
     return [r for r in rows if is_placeholder_alt(r["alt_text"])]
 
 
-def require_image_descriptions(conn: Conn, agenda_id: int) -> None:
+def require_image_descriptions(conn: Conn, agenda_id: int, item_ids: list[int] | None = None) -> None:
     """Block publishing while an attached picture has no description."""
-    missing = [f"item {r['position']} \"{r['title']}\"" for r in images_without_description(conn, agenda_id)]
+    missing = [f"item {r['position']} \"{r['title']}\"" for r in images_without_description(conn, agenda_id, item_ids)]
     if missing:
         raise HTTPException(
             status_code=400,
@@ -212,8 +213,10 @@ def _read_agenda_pdf_bytes(object_key: str) -> bytes:
         obj.release_conn()
 
 
-def require_document_accessibility(conn: Conn, agenda_id: int, user: dict) -> list[tuple[int, str]]:
-    """Enforce strict PDF accessibility checks on attached PDFs when publishing or scheduling an assembled agenda."""
+def require_document_accessibility(
+    conn: Conn, agenda_id: int, user: dict, item_ids: list[int] | None = None
+) -> list[tuple[int, str]]:
+    """Enforce strict PDF accessibility checks on attached PDFs, of these items or of all, when publishing or scheduling an assembled agenda."""
     uploaded = conn.execute("SELECT uploaded_packet_key FROM agendas WHERE id = %s", (agenda_id,)).fetchone()
     if uploaded and (uploaded["uploaded_packet_key"] or "").strip():
         return []
@@ -221,9 +224,10 @@ def require_document_accessibility(conn: Conn, agenda_id: int, user: dict) -> li
         "SELECT d.id, d.title, d.filename, d.sha256, d.object_key, d.accessibility_ok, i.position AS item_position "
         "FROM agenda_documents d "
         "JOIN agenda_items i ON i.id = d.agenda_item_id "
-        "WHERE i.agenda_id = %s AND (LOWER(d.filename) LIKE '%%.pdf' OR d.content_type = 'application/pdf') "
+        "WHERE i.agenda_id = %s AND (%s::bigint[] IS NULL OR i.id = ANY(%s)) "
+        "AND (LOWER(d.filename) LIKE '%%.pdf' OR d.content_type = 'application/pdf') "
         "ORDER BY i.position, d.position",
-        (agenda_id,),
+        (agenda_id, item_ids, item_ids),
     ).fetchall()
     if not rows:
         return []
@@ -368,7 +372,7 @@ def load_agenda(conn: Conn, agenda_id: int) -> dict | None:
         for d in doc_rows
         if (d["filename"] or "").lower().endswith(".pdf") or d["content_type"] == "application/pdf"
     ]
-    approved_versions = pdf_companions.approved_web_versions(conn, "agenda_document", pdf_ids) if pdf_ids else {}
+    approved_versions = pdf_companions.with_web_version(conn, "agenda_document", pdf_ids)
     archived_ids = pdf_companions.archived_document_ids(conn, "agenda_document", pdf_ids) if pdf_ids else set()
 
     docs_by_item: dict[int, list[dict]] = {}

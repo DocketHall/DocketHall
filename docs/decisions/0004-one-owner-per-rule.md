@@ -111,10 +111,12 @@ A rule is written once, on the server where that is possible, and everything els
 | Loading a screen again after the assistant changed something | `web/src/core/assistantChanges.ts` |
 | Asking the server from a page that anyone may open | `web/src/core/publicFetch.ts` |
 | A register that staff keep (contractors, rental and fire programs) | `web/src/modules/permits/useRegister.ts` |
+| What an item brings to an agenda that publishes by itself, when nobody is there to ask | `require_ready_if_scheduled` in `api/app/modules/agendas/scheduled.py` |
 | Which boards take proposals, and which of their meetings a proposal may ask for | `api/app/modules/agendas/preferences.py` and `submission_rules.py` |
 | The form for a new to-do of the clerk | `web/src/modules/agendas/backlog/TodoFields.tsx` and `useTodoForm.ts` |
 | Filling a public form when the server says who is signed in | `useLateContact` in `web/src/core/contactPrefill.ts` |
 | Whether a caller is acting directly as an administrator (not via a personal access token) | `is_full_admin` in `api/app/auth/sessions.py` |
+| What a caller may do because of who they are, which a personal access token may not | `in_person` in `api/app/auth/sessions.py`; for complaints and their files, `follows_own_cases` and `adds_files_as` in `api/app/modules/complaints/case_view.py` |
 | Ending all sign-ins and personal access tokens for a user | `end_sessions` in `api/app/user_queries.py` |
 | Reading a visitor's IP address behind the proxy | `get_client_ip` in `api/app/rate_limit.py` |
 | Making sure every publicly cacheable response varies by `Host` | `_add_cache_headers` in `api/app/middleware/request_log.py` |

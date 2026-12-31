@@ -149,6 +149,7 @@ WORDS: dict[str, dict[str, str]] = {
         "packet_uploaded": "Packet uploaded", "packet_reverted": "Uploaded packet removed",
         "meeting_cancelled": "Meeting cancelled", "meeting_uncancelled": "Cancellation taken back",
         "late_item_added": "Item added after publishing", "late_file_added": "File added after publishing",
+        "late_file_removed": "File removed after publishing",
         "minutes_uploaded": "Minutes uploaded", "minutes_reverted": "Uploaded minutes removed",
     },
     "agenda_comment_status": {"approved": "Approved", "hidden": "Hidden"},

@@ -34,6 +34,7 @@ from .finality import require_agenda_not_finalized
 from .helpers import get_staff_user, load_agenda, renumber_docs, touch_agenda
 from .models import DocPatch
 from .schema import _SAFE_NAME_RE
+from .scheduled import require_ready_if_scheduled
 
 
 router = APIRouter()
@@ -157,7 +158,7 @@ def update_document(
     item_id: int,
     doc_id: int,
     body: DocPatch,
-    _: dict = Depends(get_staff_user),
+    user: dict = Depends(get_staff_user),
 ):
     require_not_demo_mode("Updating agenda documents")
     new_text: _NewText | None = None
@@ -189,6 +190,8 @@ def update_document(
             elif dest_item_id != item_id:
                 renumber_docs(conn, dest_item_id)
 
+            if body.alt_text is not None:
+                require_ready_if_scheduled(conn, agenda_id, user, [dest_item_id])
             touch_agenda(conn, agenda_id)
             agenda = load_agenda(conn, agenda_id)
 

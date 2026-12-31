@@ -21,7 +21,7 @@ from psycopg import sql
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.roles import has_permission
-from ...auth.sessions import require_permission
+from ...auth.sessions import in_person, require_permission
 from ...civic_time import city_today
 from ...dates import parse_optional_date
 from ...db import pool
@@ -49,7 +49,7 @@ _REVIEWED_AGAIN = {
 
 
 def _find_user_contractor_row(conn: Conn, user: dict, *, for_update: bool = False) -> Row | None:
-    """Look up the contractor_licenses row linked to `user` (by user_id, or by verified email)."""
+    """Look up the contractor_licenses row linked to `user` by user_id, or by verified email when they are here themselves."""
     lock = " FOR UPDATE" if for_update else ""
     row = conn.execute(
         sql.SQL(f"SELECT {{}} FROM contractor_licenses WHERE user_id = %s LIMIT 1{lock}").format(sql.SQL(_CONTRACTOR_COLS)),
@@ -58,7 +58,7 @@ def _find_user_contractor_row(conn: Conn, user: dict, *, for_update: bool = Fals
     if row:
         return row
     u_email = (user.get("email") or "").strip()
-    if u_email and user.get("email_verified"):
+    if u_email and user.get("email_verified") and in_person(user):
         row = conn.execute(
             sql.SQL(
                 f"SELECT {{}} FROM contractor_licenses "

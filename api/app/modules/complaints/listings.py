@@ -24,12 +24,14 @@ from ...db import pool
 from ...rows import Conn, Row
 from . import queries, work_order_queries
 from .case_view import (
+    adds_files_as,
     batch_fetch_activity,
     batch_fetch_docs,
     batch_fetch_messages,
     batch_fetch_reinspections,
     fetch_activity,
     fetch_docs,
+    follows_own_cases,
     restricted_doc_counts,
     serialize_private,
     serialize_public,
@@ -90,7 +92,7 @@ def filed_by(user: dict, limit: int, offset: int) -> list[dict]:
     with pool.connection() as conn:
         rows = queries.find_cases(conn, limit, offset, filed_by=user["id"])
         ids = [r["id"] for r in rows]
-        docs = batch_fetch_docs(conn, ids, include_confidential=False, include_pending=True, own_uploader=user["username"])
+        docs = batch_fetch_docs(conn, ids, include_confidential=False, include_pending=True, own_uploader=adds_files_as(user))
         activity = batch_fetch_activity(conn, ids, include_internal=False)
         messages = batch_fetch_messages(
             conn, ids, include_internal=False, include_sender=False,
@@ -121,7 +123,7 @@ def staff_queue(user: dict, text: str, status: str, limit: int, offset: int) -> 
         )
         ids = [r["id"] for r in rows]
         names = {r["id"]: (r["complainant_username"] or "") for r in rows}
-        docs = batch_fetch_docs(conn, ids, include_confidential=private, include_pending=private, own_uploader=user["username"])
+        docs = batch_fetch_docs(conn, ids, include_confidential=private, include_pending=private, own_uploader=adds_files_as(user))
         activity = batch_fetch_activity(
             conn, ids, include_internal=True, include_complainant_private=private, complainant_usernames=names
         )
@@ -161,9 +163,12 @@ def staff_queue(user: dict, text: str, status: str, limit: int, offset: int) -> 
 
 def cases_open_to(conn: Conn, user: dict, text: str, status: str, limit: int) -> list[Row]:
     """Cases for the assistant: every one for complaint managers, and for anyone else those they filed."""
+    is_manager = has_permission(user, "complaints.manage")
+    if not (is_manager or follows_own_cases(user)):
+        return []
     return queries.find_cases(
         conn, limit, 0, text=text.strip(), text_columns=_ASSISTANT_SEARCH, status=status.strip().lower(),
-        filed_by=None if has_permission(user, "complaints.manage") else user["id"],
+        filed_by=None if is_manager else user["id"],
     )
 
 
@@ -174,13 +179,13 @@ def case_open_to(conn: Conn, user: dict, number: str) -> dict | None:
     """
     row = queries.case_by_number(conn, number.strip().upper())
     is_manager = has_permission(user, "complaints.manage")
-    if not row or not (is_manager or row["complainant_user_id"] == user["id"]):
+    is_owner = bool(row and follows_own_cases(user) and row["complainant_user_id"] == user["id"])
+    if not row or not (is_manager or is_owner):
         return None
     private = has_permission(user, "complaints.view_private")
-    is_owner = row["complainant_user_id"] == user["id"]
     return serialize_private(
         row,
-        docs=fetch_docs(conn, row["id"], include_confidential=private, include_pending=private or is_owner, own_uploader=user["username"]),
+        docs=fetch_docs(conn, row["id"], include_confidential=private, include_pending=private or is_owner, own_uploader=adds_files_as(user)),
         include_internal=is_manager,
         include_complainant_private=private,
     )
