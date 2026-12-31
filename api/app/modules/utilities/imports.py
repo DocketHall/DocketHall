@@ -33,9 +33,10 @@ from ...email_addresses import checked_email
 from ...csv_utils import csv_download, read_csv_upload
 from ...storage import SPREADSHEET, read_upload
 from ...db import pool
-from ...payments import _BILL_COLS, row_to_bill
 from ...payments.bill_emails import waits_for_release
-from ...payments.bill_queries import insert_bill
+from ...payments.bill_fields import row_to_bill
+from ...payments.bill_queries import BILL_COLS as _BILL_COLS
+from ...payments.bill_queries import give_bills_their_account, insert_bill
 from ...payments.carried_debt import roll_over_earlier_statements
 from ...payments.mailing_addresses import split_city_line
 from .balances import BACKWARDS_READING, dropped_balance_message, drops_balance, lock_utility_accounts
@@ -280,7 +281,7 @@ def _imported_meter_rows(row: dict, checked: _ImportRow) -> list[dict]:
     return meter_rows
 
 
-def _imported_statement_meta(row: dict, checked: _ImportRow, settings: dict, batch_id: str, service_period: str) -> dict:
+def _imported_statement_meta(row: dict, checked: _ImportRow, settings: dict, service_period: str) -> dict:
     """What the printed statement needs, frozen as it was at import."""
     calc, total_cons = checked.calc, checked.total_cons
     account_number, customer_name, due_date = checked.account_number, checked.customer_name, checked.due_date
@@ -289,7 +290,6 @@ def _imported_statement_meta(row: dict, checked: _ImportRow, settings: dict, bat
     service_addr = row.get("service_address") or row.get("mailing_address_line1", "")
     cycle = row.get("billing_cycle") or "1"
     return {
-        "batch_id": batch_id,
         "utility_name": settings["utility_name"],
         "utility_address_line1": settings["utility_address_line1"],
         "utility_address_line2": settings["utility_address_line2"],
@@ -329,7 +329,7 @@ def _save_imported_bill(conn: Conn, row: dict, checked: _ImportRow, settings: di
     customer_name, customer_email = checked.customer_name, checked.customer_email
     period = service_period(row.get("service_period_from"), row.get("service_period_to"))
     service_addr = row.get("service_address") or row.get("mailing_address_line1", "")
-    statement_meta = _imported_statement_meta(row, checked, settings, batch_id, period)
+    statement_meta = _imported_statement_meta(row, checked, settings, period)
 
     ref = f"UTIL-{uuid.uuid4().hex[:8].upper()}"
     br = insert_bill(
@@ -347,6 +347,7 @@ def _save_imported_bill(conn: Conn, row: dict, checked: _ImportRow, settings: di
             "line_items": Jsonb(calc["line_items"]),
             "gl_account_code": settings["gl_account_code"],
             "statement_meta": Jsonb(statement_meta),
+            "batch_id": batch_id,
             "notice_held": waits_for_release(customer_email, calc["total_due_cents"]),
             "created_by": username,
         },
@@ -383,7 +384,7 @@ def _save_imported_account(conn: Conn, row: dict, checked: _ImportRow, settings:
         "meter_id=COALESCE(NULLIF(EXCLUDED.meter_id, ''), utility_accounts.meter_id), "
         "last_read_date=EXCLUDED.last_read_date, last_read_value=EXCLUDED.last_read_value, "
         "previous_balance_cents=EXCLUDED.previous_balance_cents, outside_city=EXCLUDED.outside_city, updated_at=now() "
-        "RETURNING (xmax = 0) AS created",
+        "RETURNING id, (xmax = 0) AS created",
         (
             account_number,
             customer_name,
@@ -399,7 +400,8 @@ def _save_imported_account(conn: Conn, row: dict, checked: _ImportRow, settings:
             calc["outside_city"],
         ),
     ))
-    return bool(saved["created"])
+    give_bills_their_account(conn, {saved["id"]: account_number})
+    return saved["created"]
 
 
 def _ask_before_billing(bills: list[dict], new_accounts: int, rolled_over: int) -> None:
@@ -452,13 +454,14 @@ def _save_utility_import(raw_bytes: bytes, username: str) -> dict:
                     continue
                 except ZeroRate as exc:
                     raise HTTPException(status_code=400, detail=f"Nothing was billed. {exc} Then upload the file again.") from None
+                is_new = _save_imported_account(conn, row, checked, settings)  # first, so that the bill can name it
                 bill, replaced = _save_imported_bill(conn, row, checked, settings, batch_id, username)
                 rolled_over += replaced
                 created_bills.append(bill)
                 if checked.note:
                     notes.append({"row": row_num, "account_number": checked.account_number, "error": checked.note})
                 billed.add(checked.account_number, bill["reference_number"], checked.usage)
-                if _save_imported_account(conn, row, checked, settings):
+                if is_new:
                     new_accounts.append(checked.account_number)
                 if checked.moved:
                     side = (OUTSIDE if checked.calc["outside_city"] else INSIDE).lower()
@@ -467,6 +470,11 @@ def _save_utility_import(raw_bytes: bytes, username: str) -> dict:
                         f"Import {batch_id}: utility account {checked.account_number} is now {side}", conn=conn,
                     )
             _ask_before_billing(created_bills, len(new_accounts), rolled_over)
+            added = f"; created {counted(len(new_accounts), 'new account')}" if new_accounts else ""
+            record_audit(
+                username, "utilities.import_csv", "utility_batch", batch_id,
+                f"Imported {len(created_bills)} utility statements in {batch_id}{added}", conn=conn,
+            )
 
     return {
         "batch_id": batch_id,
@@ -487,16 +495,5 @@ async def import_utility_csv(
     require_not_demo_mode("Importing utility billing CSV")
     raw_bytes = await read_upload(file, SPREADSHEET)
 
-    def _import_and_audit() -> dict:
-        result = _save_utility_import(raw_bytes, user["username"])
-        record_audit(
-            user["username"],
-            "utilities.import_csv",
-            "utility_batch",
-            result["batch_id"],
-            f"Imported {result['created_count']} utility statements in {result['batch_id']}"
-            + (f"; created {counted(len(result['new_accounts']), 'new account')}" if result["new_accounts"] else ""),
-        )
-        return result
-
-    return await run_in_threadpool(_import_and_audit)
+    # audit-exempt: _save_utility_import calls record_audit()
+    return await run_in_threadpool(_save_utility_import, raw_bytes, user["username"])

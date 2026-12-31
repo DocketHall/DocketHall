@@ -82,7 +82,7 @@ def _send_webhook(client, item_type: str, item_id: int, cents: int, session_id: 
 
 def test_partial_payments_refunds_transactions_and_auto_late_fees(admin_client):
     """Test partial payment status, transaction ledger, refunds, and automated late-fee runner."""
-    from app import payments
+    from app.payments import late_fees
 
     past_due = (date.today() - timedelta(days=10)).isoformat()
     bill = admin_client.post(
@@ -122,7 +122,7 @@ def test_partial_payments_refunds_transactions_and_auto_late_fees(admin_client):
         },
     )
     assert cfg.status_code == 200
-    run_res = payments.run_daily_late_fees_and_delinquency()
+    run_res = late_fees.run_daily_late_fees_and_delinquency()
     assert run_res["enabled"] is True
     assert run_res["late_fees_applied"] >= 1
 

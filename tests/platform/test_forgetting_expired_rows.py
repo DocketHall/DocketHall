@@ -48,11 +48,11 @@ def test_a_start_ends_only_the_sessions_that_expired():
 
 
 def test_a_signed_out_support_session_is_remembered_until_it_expires():
-    from app.auth.platform_support import ensure_shared_schema
+    from app.auth.platform_support import forget_expired_tokens
 
     for name, ends in (("over", "-1 minute"), ("still valid", "1 minute")):
         sql("INSERT INTO public.revoked_platform_tokens VALUES (%s, now() + %s::interval)", name, ends)
-    ensure_shared_schema()
+    forget_expired_tokens()
     assert names("SELECT array_agg(token_hash) FROM public.revoked_platform_tokens") == {"still valid"}
 
 

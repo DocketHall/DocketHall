@@ -47,7 +47,7 @@ from tests.rules.test_table_owners import APP, CREATE, EXEMPT, _feature, _owners
 SHARED_FEATURES = {"branding", "branding_models", "docs", "docs_models", "payments", "pdf_accessibility", "sla"}
 
 # Who is signed in, what was done, which modules are on, and what is owed: every feature is about these.
-ANYONE_MAY_READ = {"users", "core_audit_log", "core_modules", "municipal_bills"}
+ANYONE_MAY_READ = {"users", "core_audit_log", "core_modules", "municipal_bills", "citation_bills", "utility_statements"}
 
 # Of the code in EXEMPT, whose tables _owners() leaves out.
 OF_EXEMPT = {

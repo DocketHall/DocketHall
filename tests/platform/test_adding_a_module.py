@@ -130,7 +130,8 @@ def test_only_the_named_city_gets_it(monkeypatch):
     with another_city(monkeypatch) as (slug, schema):
         city_modules.change("give", "garden_plots", slug)
         assert _given() == [f"garden_plots: {slug}"]
-        assert not registry.is_module_enabled("garden_plots")
+        with tenancy.tenant_context("default", "public"):
+            assert not registry.is_module_enabled("garden_plots")
         with tenancy.tenant_context(slug, schema):
             assert registry.is_module_enabled("garden_plots")
 

@@ -13,46 +13,4 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Configurable Native Online Payments via Stripe Checkout REST API."""
-
 """Online payments, municipal billing, receipts, and GL reconciliation package."""
-from fastapi import APIRouter
-
-from .bill_import_routes import router as bill_imports_router
-from .bills import (
-    _BILL_COLS,
-    row_to_bill,
-    payment_router,
-    router as bills_router,
-)
-from .late_fees import router as late_fees_router, run_daily_late_fees_and_delinquency
-from .bill_pdfs import (
-    render_bill_pdf,
-    online_pay_base,
-    render_utility_batch_pdf,
-    render_utility_statement_pdf,
-    router as pdf_router,
-)
-from .reconciliation import router as reconciliation_router
-from .refunds import router as refunds_router
-from .reversals import router as reversals_router
-from .stripe_routes import router as stripe_router
-
-router = APIRouter()
-router.include_router(stripe_router, prefix="/api/payments", tags=["payments"])
-# The order here is the order the bill routes are registered in.
-for _part in (bills_router, bill_imports_router, late_fees_router, payment_router, refunds_router, reversals_router):
-    router.include_router(_part, prefix="/api/payments", tags=["payments"])
-router.include_router(pdf_router, prefix="/api/payments", tags=["payments"])
-router.include_router(reconciliation_router, prefix="/api/payments", tags=["payments"])
-
-__all__ = [
-    "_BILL_COLS",
-    "render_utility_statement_pdf",
-    "render_bill_pdf",
-    "render_utility_batch_pdf",
-    "online_pay_base",
-    "row_to_bill",
-    "router",
-    "run_daily_late_fees_and_delinquency",
-]

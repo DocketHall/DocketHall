@@ -19,6 +19,7 @@ from typing import Any
 
 from fastapi import HTTPException, Response
 
+from ....audit import record_audit
 from ....dates import moment_in_words
 from . import queries
 from ....civic_time import city_timezone
@@ -28,6 +29,7 @@ from ....paging import cut_page
 from ....pdf.ua import esc, kv_table_html, render_pdf_ua
 from ....notification_items import ActionItem, Bell
 from ....rows import Row
+from ....words import in_sentence
 from .models import SubmissionPatch
 from .questions import answer_text, questions_on
 from ....words import words_for, counted
@@ -65,12 +67,13 @@ def page_of(form_id: int, response: Response, limit: int, offset: int) -> list[d
     ]
 
 
-def update(sub_id: int, body: SubmissionPatch) -> dict:
+def update(sub_id: int, body: SubmissionPatch, actor: str) -> dict:
     notes = body.staff_notes.strip() if body.staff_notes is not None else None
     with pool.connection() as conn:
         row = queries.update_submission(conn, sub_id, body.status, notes)
         if not row:
             raise HTTPException(status_code=404, detail="Submission not found")
+        record_audit(actor, "form.submission_update", "city_form_submissions", sub_id, f"Updated submission #{sub_id} ({in_sentence('form_response_status', row['status'])})", conn=conn)
     return {"id": row["id"], "status": row["status"], "staff_notes": row["staff_notes"]}
 
 

@@ -156,6 +156,8 @@ def add_legal_pages(username: str) -> tuple[list[str], list[str]]:
         for position, template in enumerate(LEGAL_TEMPLATES, start=90):
             values = {**template, "sort_order": position, "is_public": False, "updated_by": username}
             (created if queries.insert_page_if_new(conn, values) else skipped).append(template["slug"])
+        if created:
+            record_audit(username, "pages.seed_legal_templates", "city_pages", "legal_templates", f"Created {', '.join(created)}", conn=conn)
     return created, skipped
 
 

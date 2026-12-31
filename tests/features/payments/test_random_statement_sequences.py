@@ -39,7 +39,7 @@ class Ledger:
     def bills(self) -> list[dict]:
         return sql(
             "SELECT COALESCE(json_agg(json_build_object('id', id, 'status', payment_status, 'due', amount_due_cents, "
-            "'account', account_number, 'paid', COALESCE(amount_paid_cents, 0), 'given', COALESCE((statement_meta->>'credit_given_cents')::int, 0)) ORDER BY id), '[]') "
+            "'account', account_number, 'paid', COALESCE(amount_paid_cents, 0), 'given', COALESCE((SELECT credit_given_cents FROM utility_statements WHERE bill_id = id), 0)) ORDER BY id), '[]') "
             "FROM municipal_bills WHERE bill_type = 'utility'")[0]
 
     def balance(self) -> int:

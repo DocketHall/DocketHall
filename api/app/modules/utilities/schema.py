@@ -16,6 +16,7 @@
 """The tables of Utility Billing."""
 
 from ...migrations import Migration
+from ...payments.bill_queries import give_bills_their_account, remember_where_carried_from
 from ...text_to_cents import OldAmount, TextToCents, amount_or_credit, one_amount
 from ...text_to_dates import TextToDates
 from ...rows import Conn
@@ -118,6 +119,12 @@ CREATE UNIQUE INDEX utility_tax_certifications_year_acct_idx ON utility_tax_cert
 CREATE INDEX utility_tax_certifications_account_idx ON utility_tax_certifications (account_id);
 """
 
+def _find_accounts_of_bills(conn: Conn) -> None:
+    accounts = {row["id"]: row["account_number"] for row in conn.execute("SELECT id, account_number FROM utility_accounts").fetchall()}
+    give_bills_their_account(conn, accounts)
+    remember_where_carried_from(conn)
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     TextToDates(
         version="0001",
@@ -140,6 +147,8 @@ MIGRATIONS: tuple[Migration, ...] = (
             for name in ("late_fee_flat", "tax_cert_min_balance", "tax_cert_admin_fee", "water_min_charge", "sewer_min_charge")
         ),
     )),
+    # A bill used to belong to an account only by the text of its number.
+    Migration(version="0003", name="bills_know_their_account", up=_find_accounts_of_bills, repeat_on_restore=True),
 )
 
 

@@ -662,7 +662,7 @@ def test_admin_pat_cannot_override_finalized_agendas_or_residency_verification(a
 
 @pytest.mark.db
 def test_pat_forwarded_ip_and_audit_note(api_client, monkeypatch):
-    from app.audit import record_audit
+    from app.audit import record_event
     from app.auth.passwords import hash_password
     from app.db import pool
     from tests.support.agendas import make_agenda
@@ -701,7 +701,7 @@ def test_pat_forwarded_ip_and_audit_note(api_client, monkeypatch):
     api_client.post("/api/logout")
     monkeypatch.setitem(api_client.headers, "Authorization", f"Bearer {raw}")
     make_agenda(api_client)
-    record_audit("system", "agenda.created", "agendas", "1", "Outside a request")
+    record_event("system", "agenda.created", "agendas", "1", "Outside a request")
     with pool.connection() as conn:
         summaries = [row["summary"] for row in conn.execute(
             "SELECT summary FROM core_audit_log WHERE action = 'agenda.created' ORDER BY id"

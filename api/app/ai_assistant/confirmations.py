@@ -26,7 +26,7 @@ from typing import Any
 from fastapi import HTTPException
 
 from ..ask_first import AskFirst
-from ..audit import record_audit
+from ..audit import record_event
 from ..auth.platform_support import platform_signing_key
 from ..tenancy import get_current_tenant_slug
 from . import queries
@@ -43,7 +43,7 @@ _AI_CONFIRM_TTL_SEC = 900
 
 
 def _ai_confirm_payload(tool: str, args: dict[str, Any], user: dict, exp: int, jti: str) -> str:
-    slug = (get_current_tenant_slug() or "default").strip().lower()
+    slug = get_current_tenant_slug()
     uid = str(user.get("id", ""))
     uname = str(user.get("username", ""))
     canonical_args = json.dumps(args or {}, sort_keys=True, separators=(",", ":"))
@@ -166,5 +166,5 @@ def run_confirmed_actions(pending: list[AiPendingActionIn], user: dict) -> dict:
         parts.append("Done: " + "; ".join(a["summary"] for a in actions))
     if errors:
         parts.append("Errors: " + "; ".join(errors))
-    record_audit(user["username"], "ai.confirm", "ai_action", "", f"Confirmed {counted(len(actions), 'action')}, {counted(len(errors), 'error')}")
+    record_event(user["username"], "ai.confirm", "ai_action", "", f"Confirmed {counted(len(actions), 'action')}, {counted(len(errors), 'error')}")
     return {"reply": "\n".join(parts) or "No changes made.", "actions": actions}

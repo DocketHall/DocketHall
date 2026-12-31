@@ -19,6 +19,7 @@ from __future__ import annotations
 from fastapi import HTTPException, Response
 
 from ....ask_first import ask_to_delete
+from ....audit import record_audit
 from . import queries
 from .rules import COMMENT_STATUSES
 from ....db import pool
@@ -59,6 +60,7 @@ def moderate(comment_id: int, status: str, username: str) -> dict:
         row = queries.moderate_comment(conn, comment_id, status, username)
         if not row:
             raise HTTPException(status_code=404, detail="Comment not found")
+        record_audit(username, "blog.comment_moderate", "blog_comments", comment_id, f"Set comment #{comment_id} -> {status}", conn=conn)
     return {
         "id": row["id"],
         "post_id": row["post_id"],
@@ -68,11 +70,12 @@ def moderate(comment_id: int, status: str, username: str) -> dict:
     }
 
 
-def remove(comment_id: int) -> str:
+def remove(comment_id: int, actor: str) -> str:
     """Returns the name its author gave."""
     with pool.connection() as conn:
         row = queries.delete_comment(conn, comment_id)
         if not row:
             raise HTTPException(status_code=404, detail="Comment not found")
         ask_to_delete(f"the comment by {row['author_name'] or 'this resident'}")
+        record_audit(actor, "blog.comment_delete", "blog_comments", comment_id, f"Deleted comment #{comment_id} by {row['author_name']}", conn=conn)
     return row["author_name"]

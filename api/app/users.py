@@ -224,13 +224,13 @@ def create_user(body: CreateUserIn, admin: dict = Depends(require_admin_recent_r
             if base_url:
                 invitation = _invitation(conn, row, base_url)
                 invited = bool(mail.send_direct_email(*invitation, conn=conn, expires_in=INVITATION_TTL))
+            record_audit(admin["username"], "user.created", "users", row["id"], f"Created user '{username}' (role={body.role})", conn=conn)
     except UniqueViolation as exc:
         raise _name_conflict(exc) from exc
 
     user = _row_to_user(row)
     user["generated_password"] = password
     user["invited"] = invited
-    record_audit(admin["username"], "user.created", "users", user["id"], f"Created user '{username}' (role={body.role})")
     return user
 
 
@@ -325,10 +325,13 @@ def change_account(user_id: int, body: UpdateUserIn, admin: dict) -> dict:
                 user_queries.drop_reset_tokens(conn, user_id)
             if body.is_active is False:
                 user_queries.end_sessions(conn, user_id)
+            updated = _row_to_user(require_row(row))  # locked above
+            record_audit(
+                admin["username"], "user.updated", "users", user_id,
+                f"Updated user '{updated['username']}' (role={updated['role']}, active={updated['is_active']})", conn=conn,
+            )
     except UniqueViolation as exc:
         raise _name_conflict(exc) from exc
-    updated = _row_to_user(require_row(row))  # locked above
-    record_audit(admin["username"], "user.updated", "users", user_id, f"Updated user '{updated['username']}' (role={updated['role']}, active={updated['is_active']})")
     return updated
 
 
@@ -353,7 +356,7 @@ def reset_password(user_id: int, request: Request, admin: dict = Depends(require
         user_queries.end_sessions(conn, user_id)
         user_queries.drop_reset_tokens(conn, user_id)
         account_writes.tell_password_changed(conn, user_id, by_staff=True)
-    record_audit(admin["username"], "user.password_reset", "users", target["id"], f"Reset password for '{target['username']}'")
+        record_audit(admin["username"], "user.password_reset", "users", target["id"], f"Reset password for '{target['username']}'", conn=conn)
     return {"id": target["id"], "username": target["username"], "generated_password": password}
 
 
@@ -379,7 +382,7 @@ def admin_send_verification_email(
             raise HTTPException(status_code=400, detail="User has no email address configured")
         if bool(target["email_verified"]):
             return {"ok": True, "already_verified": True, "message": "Email address is already verified."}
-        tenant_slug = (tenancy.get_current_tenant_slug() or "default").lower().strip()
+        tenant_slug = tenancy.get_current_tenant_slug()
         allowed_acct, _, retry_after = rate_limit.rate_limiter.check("email_verify_account", f"{tenant_slug}:{target['id']}", 3, 3600)
         if not allowed_acct:
             raise HTTPException(
@@ -413,6 +416,6 @@ def delete_user(user_id: int, admin: dict = Depends(require_admin_recent_reauth)
             raise HTTPException(status_code=400, detail="Cannot delete an administrator account")
         proofs = residency.proof_files_of(conn, user_id)
         user_queries.delete_user(conn, user_id)
+        record_audit(admin["username"], "user.deleted", "users", user_id, f"Deleted user '{target['username']}'", conn=conn)
     remove_storage_objects(proofs)
-    record_audit(admin["username"], "user.deleted", "users", user_id, f"Deleted user '{target['username']}'")
     return {"deleted": True, "id": user_id}

@@ -3,7 +3,7 @@
 from datetime import timedelta
 
 from tests.support.days import day
-from tests.support.payments import account, make_account, make_bill, ok, sql
+from tests.support.payments import account, make_account, make_bill, ok, sql, stored_bill
 from tests.support.questions import agree
 
 CERTIFY = "/api/utilities/tax-certification/certify"
@@ -27,7 +27,7 @@ def _statement(admin, made, due_date, *amounts):
 
 
 def _bill(bill_id):
-    return sql("SELECT payment_status, amount_due_cents, line_items, statement_meta FROM municipal_bills WHERE id = %s", bill_id)
+    return stored_bill(bill_id)
 
 
 def _listed(admin):
@@ -42,7 +42,7 @@ def test_a_bill_that_is_not_past_due_cannot_be_certified(admin_client):
     assert _listed(admin_client) == {}
     assert ok(agree(admin_client, "POST", f"{CERTIFY}?year=2030"))["certified_count"] == 0
     assert account(made["id"])["previous_balance"] == 40
-    assert [_bill(b["id"])[0] for b in (today, undated)] == ["unpaid", "unpaid"]
+    assert [_bill(b["id"])["payment_status"] for b in (today, undated)] == ["unpaid", "unpaid"]
 
 
 def test_only_the_past_due_part_of_a_statement_is_certified(admin_client):
@@ -53,8 +53,9 @@ def test_only_the_past_due_part_of_a_statement_is_certified(admin_client):
     assert _listed(admin_client) == {made["account_number"]: 90}
     ok(agree(admin_client, "POST", f"{CERTIFY}?year=2030"))
     assert account(made["id"])["previous_balance"] == 50
-    assert _bill(old["id"])[0] == "rolled_over"
-    status, amount, lines, meta = _bill(new["id"])
+    assert _bill(old["id"])["payment_status"] == "rolled_over"
+    bill = _bill(new["id"])
+    status, amount, lines, meta = (bill[name] for name in ("payment_status", "amount_due_cents", "line_items", "statement_meta"))
     assert (status, amount) == ("partial", 6000)  # 50 of its own charges, after the 10 already paid
     assert lines[-1] == {"label": CERTIFIED_LINE, "amount": "-$90.00"}
     assert meta["after_due_date_amount"] == "$52.50"  # 50 still owed, plus the 5% late fee
@@ -63,7 +64,7 @@ def test_only_the_past_due_part_of_a_statement_is_certified(admin_client):
     sql("UPDATE municipal_bills SET due_date = %s WHERE id = %s", day(-2), new["id"])
     ok(agree(admin_client, "POST", f"{CERTIFY}?year=2031"))
     assert account(made["id"])["previous_balance"] == 0
-    assert _bill(new["id"])[0] == "certified_to_tax"
+    assert _bill(new["id"])["payment_status"] == "certified_to_tax"
 
 
 def test_a_statement_with_no_charges_of_its_own_is_closed_by_certification(admin_client):
@@ -71,7 +72,7 @@ def test_a_statement_with_no_charges_of_its_own_is_closed_by_certification(admin
     carried = _statement(admin_client, made, day(30))
     assert _listed(admin_client) == {made["account_number"]: 80}
     ok(agree(admin_client, "POST", f"{CERTIFY}?year=2030"))
-    assert _bill(carried["id"])[0] == "certified_to_tax"
+    assert _bill(carried["id"])["payment_status"] == "certified_to_tax"
     assert account(made["id"])["previous_balance"] == 0
 
 
@@ -110,10 +111,10 @@ def test_certifying_one_account_changes_only_its_bills_and_not_one_due_today(adm
     before = _bill(other["id"])
     with pool.connection() as conn, conn.transaction():
         for bill in (carried, due_today):
-            certify_open_statements(conn, bill["account_number"], city_today(), lambda cents: str(cents))
-    assert _bill(carried["id"])[1] == 2000  # what it brought forward went to the county
+            certify_open_statements(conn, stored_bill(bill["id"])["utility_account_id"], city_today(), lambda cents: str(cents))
+    assert _bill(carried["id"])["amount_due_cents"] == 2000  # what it brought forward went to the county
     assert _bill(other["id"]) == before
-    assert _bill(due_today["id"])[0] == "unpaid"
+    assert _bill(due_today["id"])["payment_status"] == "unpaid"
 
 
 def test_an_import_carries_over_what_that_account_owes(admin_client):
@@ -123,4 +124,4 @@ def test_an_import_carries_over_what_that_account_owes(admin_client):
     make_account(admin_client, "W-1", previous_balance=80)
     make_account(admin_client, "W-2", previous_balance=5)
     with pool.connection() as conn:
-        assert _imported_previous_balance(conn, {}, "w-2") == (5, 5, "")
+        assert _imported_previous_balance(conn, {}, "w-2") == (500, 500, "")

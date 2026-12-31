@@ -263,8 +263,8 @@ def edit_complaint(
     return {**result, "told": told}
 
 
-def delete_case(complaint_id: int, user: dict) -> str:
-    """Delete the case with its files, and return its number."""
+def delete_case(complaint_id: int, user: dict) -> None:
+    """Delete the case with its files."""
     with pool.connection() as conn, conn.transaction():
         number = queries.lock_case_number(conn, complaint_id)
         if number is None:
@@ -280,5 +280,5 @@ def delete_case(complaint_id: int, user: dict) -> str:
             f"Its history, messages and reinspections{f' and {count}' if files else ''} are deleted too. The person who complained is not told.",
         ])
         queries.delete_case(conn, complaint_id)
+        record_audit(user["username"], "complaints.deleted", "complaints", number, f"Deleted complaint {number}", conn=conn)
     remove_unused_files([f["object_key"] for f in files])
-    return number

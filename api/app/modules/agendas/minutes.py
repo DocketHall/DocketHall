@@ -107,7 +107,7 @@ def generate_minutes_draft(
             (_notes_outside_draft(ag.get("minutes_notes") or ""), attendance, agenda_id),
         )
         updated = load_agenda(conn, agenda_id)
-    record_audit(user["username"], "agenda.generate_minutes_draft", "agendas", agenda_id, "Prepared draft minutes")
+        record_audit(user["username"], "agenda.generate_minutes_draft", "agendas", agenda_id, "Prepared draft minutes", conn=conn)
     return updated
 
 
@@ -193,13 +193,14 @@ def send_minutes_for_approval(
         require_ready_if_scheduled(conn, body.target_agenda_id, user, [new_item_id])
         conn.execute("UPDATE agendas SET updated_at = now() WHERE id = %s", (body.target_agenda_id,))
 
-    record_audit(
-        user["username"],
-        "agenda.send_minutes_for_approval",
-        "agendas",
-        body.target_agenda_id,
-        f"Added minutes of agenda #{agenda_id} to agenda #{body.target_agenda_id} (item #{new_item_id})",
-    )
+        record_audit(
+            user["username"],
+            "agenda.send_minutes_for_approval",
+            "agendas",
+            body.target_agenda_id,
+            f"Added minutes of agenda #{agenda_id} to agenda #{body.target_agenda_id} (item #{new_item_id})",
+            conn=conn,
+        )
     return {
         "ok": True,
         "target_agenda_id": body.target_agenda_id,

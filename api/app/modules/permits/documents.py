@@ -50,8 +50,8 @@ from .file_downloads import send_private_file
 from .holds import what_is_left
 from .loading import check_permit_access, get_permit_or_404
 from .notices import notify_permit_staff
+from .property_links import find_or_create_parcel_for_permit
 from .schema import FINISHED_PERMIT_STATUSES, PERMIT_DOC_CATEGORIES
-from .surveys import find_or_create_parcel_for_permit
 from .reviewers import as_built_approvers, reviewers
 from .links import staff_permit_link
 from ...words import in_sentence

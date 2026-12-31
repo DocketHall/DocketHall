@@ -19,9 +19,11 @@ from collections.abc import Mapping
 
 from ...migrations import Migration
 from ...money import read_cents
+from ...rows import Conn
 from ...text_to_cents import OldAmount, TextToCents, one_amount
 from ...text_to_dates import TextToDates
 from .fees import read_listed_fee
+from .property_links import link_permits_to_parcels
 
 _FIRST_NUMBER_RE = re.compile(r"\d+(?:\.\d{1,2})?|\.\d{1,2}")
 
@@ -40,6 +42,28 @@ def _estimated_value(text: str) -> Mapping[str, object]:
     """The first number in it, as the reports have always counted a value such as "about $15,000"."""
     number = _FIRST_NUMBER_RE.search(text.replace(",", ""))
     return {"estimated_value_cents": read_cents(number[0] if number else text)}
+
+
+def _add_references(conn: Conn) -> None:
+    conn.execute(
+        "UPDATE permit_fee_entries p SET paid_fee_id = NULL WHERE paid_fee_id IS NOT NULL "
+        "AND NOT EXISTS (SELECT 1 FROM permit_fee_entries f WHERE f.id = p.paid_fee_id)"
+    )
+    if not conn.execute(
+        "SELECT 1 FROM information_schema.columns WHERE table_schema = current_schema() "
+        "AND table_name = 'permits' AND column_name = 'property_id'"
+    ).fetchone():
+        # Deferrable, because a restore fills the tables in an order of its own.
+        conn.execute("""
+            ALTER TABLE permits ADD COLUMN property_id BIGINT;
+            ALTER TABLE permits ADD CONSTRAINT permits_property_id_fkey FOREIGN KEY (property_id)
+                REFERENCES permit_parcels(id) ON DELETE SET NULL DEFERRABLE;
+            CREATE INDEX permits_property_idx ON permits (property_id);
+            ALTER TABLE permit_fee_entries ADD CONSTRAINT permit_fee_entries_paid_fee_id_fkey FOREIGN KEY (paid_fee_id)
+                REFERENCES permit_fee_entries(id) ON DELETE SET NULL DEFERRABLE;
+            CREATE INDEX permit_fee_entries_paid_fee_idx ON permit_fee_entries (paid_fee_id);
+        """)
+    link_permits_to_parcels(conn)
 
 
 MIGRATIONS: tuple[Migration, ...] = (
@@ -88,4 +112,6 @@ MIGRATIONS: tuple[Migration, ...] = (
             one_amount("bond_amount_cents"),
         ),
     )),
+    # A permit names its parcel, and a payment the fee it pays, only where they exist.
+    Migration(version="0004", name="parcel_and_paid_fee_references", up=_add_references, repeat_on_restore=True),
 )

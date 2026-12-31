@@ -291,7 +291,7 @@ def _ocr_document_slot(already_held: bool = False, wait: float | None = None):
         yield True
         return
 
-    tenant_slug = tenancy.get_current_tenant_slug() or "default"
+    tenant_slug = tenancy.get_current_tenant_slug()
     give_up_at = time.monotonic() + (OCR_SLOT_WAIT_SECONDS if wait is None else wait)
     while not _TENANT_OCR_LIMITER.acquire(tenant_slug):
         if time.monotonic() >= give_up_at:

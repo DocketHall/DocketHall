@@ -241,7 +241,7 @@ def make_parcel(admin, parcel_id, address):
 
 
 def test_a_permit_finds_its_parcel_by_number_or_address_alone(admin_client):
-    from app.modules.permits.surveys import find_or_create_parcel_for_permit as find
+    from app.modules.permits.property_links import find_or_create_parcel_for_permit as find
 
     make_parcel(admin_client, "A-1", "1 First Rd")
     second = make_parcel(admin_client, "B-2", "2 Second Rd")

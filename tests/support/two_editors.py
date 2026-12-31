@@ -65,7 +65,7 @@ def _website() -> dict[str, Editor]:
         "request for a readable file": Editor("pdf_remediation_requests", "/api/pdf/remediation-requests", "/api/pdf/remediation-requests/{id}", ("resolution_note",), also={"status": "in_progress"}),
         "accessibility settings": Editor("pdf_accessibility_settings", "/api/pdf/settings", "/api/pdf/settings", ("compliance_date", "contact_name"), "PUT", {"publish_policy": "strict"}),
         "deadline": Editor("core_sla_rules", "/api/sla/rules", "/api/sla/rules/{core_sla_rules.rule_key}", ("escalation_email", "target_days"), key="rule_key"),
-        "bill": Editor("municipal_bills", "/api/payments/bills", "/api/payments/bills/{id}", ("notes", "dispute_notes", "amount_due", "due_date")),
+        "bill": Editor("municipal_bills", "/api/payments/bills", "/api/payments/bills/{id}", ("notes", "amount_due", "due_date")),
         "late fees": Editor("billing_automation_settings", "/api/payments/automation-settings", "/api/payments/automation-settings", ("flat_fee", "grace_days"), "PUT", {
             "auto_late_fees_enabled": False, "grace_days": 10, "flat_fee": "$5.00", "percent_fee": 0, "delinquency_notice_days": 30, "send_emails": False}),
     }

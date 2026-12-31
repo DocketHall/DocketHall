@@ -216,6 +216,8 @@ def submit_public_comment(post_id: int, body: CommentIn, request: Request):
 
     author_email = body.author_email.lower()
     user = in_person(current_user(request)) or {}
+    # By itself, so that a refused comment counts too: nobody can try name after name to find the city's accounts.
+    enforce_visitor_limit(request, f"blog_comments:{post_id}", _MAX_COMMENTS_PER_VISITOR_AN_HOUR, 3600)
     with pool.connection() as conn, conn.transaction():
         row = conn.execute(
             f"SELECT p.id, p.title, p.slug, {PUBLIC_POSTS} AS is_public_now, p.comment_policy_override, c.comment_policy "
@@ -231,15 +233,13 @@ def submit_public_comment(post_id: int, body: CommentIn, request: Request):
         if policy == "disabled":
             raise HTTPException(status_code=403, detail="Comments are disabled for this post.")
 
-        # Before the name is checked, so that nobody can try name after name to find the city's accounts.
-        enforce_visitor_limit(request, f"blog_comments:{post_id}", _MAX_COMMENTS_PER_VISITOR_AN_HOUR, 3600)
         author_name = comment_display_name(conn, user, author_name, "author_name")
 
         comment_cnt = returned_row(conn.execute(
             "SELECT COUNT(*) FROM blog_comments WHERE post_id = %s AND status <> 'rejected'",
             (post_id,),
         ))[0]
-        if int(comment_cnt or 0) >= _MAX_COMMENTS_PER_POST and not may_add_when_full(request, f"blog_comments:{post_id}"):
+        if int(comment_cnt or 0) >= _MAX_COMMENTS_PER_POST and not may_add_when_full(conn, request, f"blog_comments:{post_id}"):
             raise HTTPException(status_code=429, detail="Comment limit reached for this post.")
 
         status = "pending" if policy == "moderated" else "approved"
@@ -250,7 +250,7 @@ def submit_public_comment(post_id: int, body: CommentIn, request: Request):
             (post_id, author_name, author_email, text, status),
         ))
         if status == "pending":
-            if may_email_staff(request, "blog_comment_pending"):
+            if may_email_staff(conn, request, "blog_comment_pending"):
                 send_notification_email(
                     "blog_comment_pending",
                     f"Blog Comment Awaiting Moderation: {row['title']}",

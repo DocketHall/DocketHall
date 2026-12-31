@@ -96,32 +96,22 @@ def get_agenda(agenda_id: int, _: dict = Depends(get_staff_user)):
 
 @router.patch("/{agenda_id}")
 def update_agenda(agenda_id: int, body: AgendaPatch, user: dict = Depends(get_staff_user)):
-    edited = editing.edit_agenda(agenda_id, body, user)
-    # Publishing and amendments are recorded in the transaction that makes them.
-    title = edited.agenda["title"]
-    if edited.reopened:
-        record_audit(user["username"], "agenda.unfinalized", "agendas", agenda_id, f"Un-finalized agenda '{title}'")
-    if edited.minutes_approved:
-        record_audit(user["username"], "agenda.minutes_approved", "agendas", agenda_id, f"Approved minutes for '{title}'")
-    elif edited.minutes_reverted:
-        record_audit(user["username"], "agenda.minutes_reverted", "agendas", agenda_id, f"Reverted approved minutes for '{title}' to '{body.minutes_status}'")
-    return edited.agenda
+    # audit-exempt: edit_agenda calls record_audit()
+    return editing.edit_agenda(agenda_id, body, user)
 
 
 @router.post("/{agenda_id}/clone", status_code=201)
 def clone_agenda(agenda_id: int, user: dict = Depends(get_staff_user)):
-    copy, title = starting.clone_agenda(agenda_id, user)
-    record_audit(user["username"], "agenda.cloned", "agendas", str(copy["id"]), f"Cloned agenda #{agenda_id} as '{title}'")
-    return copy
+    # audit-exempt: clone_agenda calls record_audit()
+    return starting.clone_agenda(agenda_id, user)
 
 
 @router.post("/{agenda_id}/save-template", status_code=201)
 def save_agenda_as_template(
     agenda_id: int, body: SaveTemplateIn, user: dict = Depends(get_staff_user)
 ):
-    template = starting.save_as_template(agenda_id, body.name)
-    record_audit(user["username"], "agenda.template_saved", "agendas", str(agenda_id), f"Saved agenda #{agenda_id} as template '{template['name']}'")
-    return template
+    # audit-exempt: save_as_template calls record_audit()
+    return starting.save_as_template(agenda_id, body.name, user["username"])
 
 
 @router.delete("/{agenda_id}")

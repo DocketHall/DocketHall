@@ -37,6 +37,7 @@ from ..ask_first import ask_first, ask_to_delete
 from ..payment_receipts import (
     ask_about_overpayment, ask_to_mark_paid, ask_to_waive, bill_name, email_payment_receipt,
 )
+from ..two_editors import ask_about
 from .bill_access import (
     ALL_BILL_TYPES as ALL_BILL_TYPES,
     bill_types_allowed_for,
@@ -75,7 +76,6 @@ from ..paging import Search, cut_page
 from .models import BillOut, DeletedOut, PublicBillOut
 from ..told import was_told, who_is_told
 from ..rows import Conn, Row
-from ..two_editors import ask_before_overwriting
 from ..words import in_sentence
 
 
@@ -272,17 +272,16 @@ def enter_bill(body: BillIn, user: dict) -> dict:
                     ref = row["reference_number"]
             else:
                 row = insert_bill(conn, values, _BILL_COLS)
-            if body.bill_type == "utility" and body.account_number.strip():
-                carry_charge_forward(conn, body.account_number.strip(), due_cents)
+            carry_charge_forward(conn, row["utility_account_id"], due_cents)
             if email_now:
                 told = was_told(values["payer_email"], email_new_bill(
                     conn, email=values["payer_email"], name=values["payer_name"], bill_type=body.bill_type,
                     reference_number=ref, amount_cents=due_cents,
                     description=values["description"], due_date=clean_due,
                 ))
+            record_audit(user["username"], "bill.created", "municipal_bills", row["id"], f"Created {body.bill_type} bill {ref}", conn=conn)
     except UniqueViolation:
         raise HTTPException(status_code=409, detail=f"Reference number '{ref}' already exists") from None
-    record_audit(user["username"], "bill.created", "municipal_bills", row["id"], f"Created {body.bill_type} bill {ref}")
     return {**row_to_bill(row, include_private=True), "told": told}
 
 
@@ -362,7 +361,7 @@ def edit_bill(bill_id: int, body: BillPatchIn, user: dict) -> dict:
     normalized_dispute = _read_dispute_status(body.dispute_status)
     with pool.connection() as conn, conn.transaction():
         existing = _lock_bill_for_edit(conn, bill_id, body, user)
-        ask_before_overwriting(conn, "municipal_bills", body.model_dump(exclude_none=True), {"id": bill_id}, shown=row_to_bill)
+        ask_about(conn, row_to_bill(existing), body.model_dump(exclude_none=True), ("municipal_bills", bill_id), row=f"municipal_bills {bill_id}")
         # An overdue bill keeps its date while something else about it is changed.
         if clean_due_date != existing["due_date"]:
             check_due_date(clean_due_date, city_today(conn))
@@ -400,7 +399,7 @@ def edit_bill(bill_id: int, body: BillPatchIn, user: dict) -> dict:
         elif given_up:
             told = email_waived(conn, row, given_back)
         told = " ".join(said for said in (told, credit, given_back) if said)
-    record_audit(user["username"], "bill.updated", "municipal_bills", bill_id, f"Updated bill {row['reference_number']}")
+        record_audit(user["username"], "bill.updated", "municipal_bills", bill_id, f"Updated bill {row['reference_number']}", conn=conn)
     return {**row_to_bill(row, include_private=True), "told": told}
 
 
@@ -435,7 +434,7 @@ def delete_bill(bill_id: int, user: dict = Depends(require_billing_staff)):
         )
         bill_queries.delete_bill(conn, bill_id)
         follow_bill(conn, existing, None)
-    record_audit(user["username"], "bill.deleted", "municipal_bills", bill_id, f"Deleted bill {existing['reference_number']}")
+        record_audit(user["username"], "bill.deleted", "municipal_bills", bill_id, f"Deleted bill {existing['reference_number']}", conn=conn)
     return {"deleted": True}
 
 

@@ -157,7 +157,7 @@ def apply_module_preset(body: PresetApplyIn, admin: dict = Depends(require_admin
                 ov = mod.presets.get(body.preset, {})
                 feats_map = {f["key"]: bool(ov.get(f["key"], f.get("default", True))) for f in mod.features}
             save_preset(conn, mid, is_on, feats_map)
-    record_audit(admin["username"], "module.preset_applied", "modules", body.preset, f"Applied module preset '{body.preset}'")
+        record_audit(admin["username"], "module.preset_applied", "modules", body.preset, f"Applied module preset '{body.preset}'", conn=conn)
     return list_modules_admin()
 
 

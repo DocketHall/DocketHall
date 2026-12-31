@@ -25,7 +25,7 @@ from app.db import pool
 from app.modules.citations.bills import bill_fine
 
 from tests.support.days import day
-from tests.support.payments import make_bill, ok, post_bill, sql, turn_off
+from tests.support.payments import make_bill, ok, post_bill, sql, stored_bill, turn_off
 from tests.support.questions import agree
 
 
@@ -243,7 +243,7 @@ def test_citation_receipt_is_not_a_utility_statement(monkeypatch):
 
     monkeypatch.setattr(pdf, "render_utility_statement_pdf", lambda _b: pytest.fail("rendered as a utility statement"))
     bill = {"reference_number": "CIT-1", "bill_type": "citation", "payment_status": "unpaid", "amount_due": "$5.00",
-            "statement_meta": {"citation_fine_cents": 500}}
+            "statement_meta": {}}
     assert pdf.render_bill_pdf(bill).startswith(b"%PDF")
 
 
@@ -340,7 +340,7 @@ def test_a_fine_is_billed_even_while_citations_are_turned_off(admin_client):
     assert (bill["bill_type"], bill["amount_due_cents"], bill["payment_status"], bill["due_date"]) == ("citation", 5000, "unpaid", None)
     assert (bill["service_address"], bill["description"], bill["created_by"]) == ("1 Elm St", "Code Enforcement Citation (4-2)", "system")
     assert bill["line_items"] == [{"label": "Code Enforcement Citation (4-2)", "amount": "$50.00"}]
-    assert bill["statement_meta"] == {"citation_fine_cents": 5000}
+    assert stored_bill(bill["id"])["citation_fine_cents"] == 5000
 
 
 def test_a_fine_on_a_code_case_is_billed_to_the_person_named_on_it(admin_client):

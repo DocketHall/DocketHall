@@ -50,19 +50,19 @@ def change_module(module_id: str, body: ModuleToggleIn, admin: dict) -> None:
                     applied[k] = bool(v)
 
         new_enabled = save_module(conn, module_id, body.enabled, applied)
-    if body.enabled is not None:
-        record_audit(
-            admin["username"],
-            "module.enabled" if new_enabled else "module.disabled",
-            "modules",
-            module_id,
-            f"{'Enabled' if new_enabled else 'Disabled'} module '{module_id}'",
-        )
-    if applied:
-        record_audit(
-            admin["username"],
-            "module.features_updated",
-            "modules",
-            module_id,
-            f"Updated features for '{module_id}': {applied}",
-        )
+        if body.enabled is not None:
+            record_audit(
+                admin["username"],
+                "module.enabled" if new_enabled else "module.disabled",
+                "modules",
+                module_id,
+                f"{'Enabled' if new_enabled else 'Disabled'} module '{module_id}'", conn=conn,
+            )
+        if applied:
+            record_audit(
+                admin["username"],
+                "module.features_updated",
+                "modules",
+                module_id,
+                f"Updated features for '{module_id}': {applied}", conn=conn,
+            )

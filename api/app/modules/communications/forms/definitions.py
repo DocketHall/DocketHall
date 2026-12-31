@@ -145,6 +145,7 @@ def create(body: FormIn, username: str) -> dict:
                     row = queries.insert_form(conn, {"slug": _free_slug(conn, base_slug), **values}, queries.FORM_COLS)
                     if body.is_public:  # asked last, about what can be saved
                         ask_to_make_public(f"the form “{title}”")
+                    record_audit(username, "form.create", "city_forms", row["id"], f"Created form '{row['title']}'", conn=conn)
                 return _form_dict(row, include_staff=True)
             except UniqueViolation:  # someone took it meanwhile
                 continue
@@ -185,11 +186,11 @@ def update(form_id: int, body: FormPatch, user: dict) -> dict:
             require_usable(questions_on(row))
             if stored and not stored["is_public"]:
                 ask_to_make_public(f"the form “{row['title']}”")
-    record_audit(user["username"], "form.update", "city_forms", form_id, f"Updated form #{form_id}")
+        record_audit(user["username"], "form.update", "city_forms", form_id, f"Updated form #{form_id}", conn=conn)
     return _form_dict(row, include_staff=True)
 
 
-def delete(form_id: int) -> str:
+def delete(form_id: int, actor: str) -> str:
     """Delete the form with its answers. Returns its title."""
     with pool.connection() as conn:
         sent = queries.count_submissions(conn, form_id)
@@ -197,4 +198,5 @@ def delete(form_id: int) -> str:
         if title is None:
             raise HTTPException(status_code=404, detail="Form not found")
         ask_to_delete(f"the form “{title}”", because=[goes_too((sent, "submission"))])
+        record_audit(actor, "form.delete", "city_forms", form_id, f"Deleted form #{form_id}: {title}", conn=conn)
     return title

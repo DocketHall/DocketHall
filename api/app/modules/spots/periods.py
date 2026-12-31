@@ -24,6 +24,7 @@ from psycopg.types.json import Jsonb
 from ...dates import box_text, parse_optional_timestamp
 from ... import residency
 from ...ask_first import ask_to_delete
+from ...audit import record_audit
 from ...file_use import remove_unused_files
 from ...civic_time import city_timezone
 from ...db import pool
@@ -158,14 +159,18 @@ def list_periods() -> list[dict]:
         return [period_dict(conn, r, tz) for r in queries.all_periods(conn)]
 
 
-def create_period(body: PeriodIn) -> dict:
+def create_period(body: PeriodIn, actor: str) -> dict:
     with pool.connection() as conn, conn.transaction():
-        return _load(conn, _write(conn, body, None))
+        result = _load(conn, _write(conn, body, None))
+        record_audit(actor, "spot_period.created", "spot_periods", result["id"], body.name, conn=conn)
+        return result
 
 
-def replace_period(period_id: int, body: PeriodIn) -> dict:
+def replace_period(period_id: int, body: PeriodIn, actor: str) -> dict:
     with pool.connection() as conn, conn.transaction():
-        return _load(conn, _write(conn, body, get_period(conn, period_id)))
+        result = _load(conn, _write(conn, body, get_period(conn, period_id)))
+        record_audit(actor, "spot_period.updated", "spot_periods", period_id, body.name, conn=conn)
+        return result
 
 
 def _next_year(value: str) -> str:
@@ -177,7 +182,7 @@ def _next_year(value: str) -> str:
     return dt.strftime("%Y-%m-%dT%H:%M")
 
 
-def copy_period(period_id: int) -> dict:
+def copy_period(period_id: int, actor: str) -> dict:
     """Next year's period: same maps, price and form, every date moved one year on."""
     with pool.connection() as conn, conn.transaction():
         src = _load(conn, period_id)
@@ -189,10 +194,12 @@ def copy_period(period_id: int) -> dict:
                 src[key] = _next_year(src[key])
         src["is_active"] = False
         body = PeriodIn.model_validate({k: src[k] for k in PeriodIn.model_fields})
-        return _load(conn, _write(conn, body, None))
+        result = _load(conn, _write(conn, body, None))
+        record_audit(actor, "spot_period.copied", "spot_periods", result["id"], result["name"], conn=conn)
+        return result
 
 
-def delete_period(period_id: int) -> str:
+def delete_period(period_id: int, actor: str) -> str:
     """Delete a period nobody has reserved in. Returns its name."""
     with pool.connection() as conn, conn.transaction():
         name = get_period(conn, period_id)["name"]
@@ -202,5 +209,6 @@ def delete_period(period_id: int) -> str:
             raise HTTPException(status_code=409, detail="This period has reservations. Turn it off instead.")
         ask_to_delete(f'"{name}"')
         queries.delete_period(conn, period_id)
+        record_audit(actor, "spot_period.deleted", "spot_periods", period_id, name, conn=conn)
     remove_unused_files(files)
     return name

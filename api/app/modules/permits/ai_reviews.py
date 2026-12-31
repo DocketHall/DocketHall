@@ -138,5 +138,5 @@ def evaluate(permit_id: int, check_type: str, user: dict, write_report: WriteRep
         raise HTTPException(status_code=502, detail="AI returned an empty evaluation. Please try again.")
     with pool.connection() as conn:
         review = queries.add_review(conn, permit_id, check_type, model, report, user["username"])
-    record_audit(user["username"], "ai.permit_evaluate", "permits", number, f"{number} ({check_type})")
+        record_audit(user["username"], "ai.permit_evaluate", "permits", number, f"{number} ({check_type})", conn=conn)
     return {"review": _shown(review)}

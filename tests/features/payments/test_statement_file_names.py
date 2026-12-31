@@ -18,7 +18,7 @@
 
 import pytest
 
-from tests.support.payments import sql
+from tests.support.payments import set_on_bill, sql
 
 
 @pytest.mark.parametrize(("batch", "name"), [
@@ -27,8 +27,9 @@ from tests.support.payments import sql
 def test_a_batch_name_cannot_add_anything_to_the_answer(admin_client, batch, name):
     from urllib.parse import quote
 
-    sql("INSERT INTO municipal_bills (bill_type, reference_number, payer_name, amount_due_cents, statement_meta) "
-        "VALUES ('utility', 'UTIL-1', 'Pat', 1000, jsonb_build_object('batch_id', %s::text))", batch)
+    bill = sql("INSERT INTO municipal_bills (bill_type, reference_number, payer_name, amount_due_cents) "
+               "VALUES ('utility', 'UTIL-1', 'Pat', 1000) RETURNING id")[0]
+    set_on_bill(bill, batch_id=batch)
     res = admin_client.get(f"/api/utilities/batches/{quote(batch, safe='')}/statements.pdf")
     assert res.status_code == 200, res.text
     assert res.headers["content-disposition"] == f'inline; filename="Municipal Utility Billing statement, {name}.pdf"'

@@ -387,6 +387,7 @@ def test_backup_covers_all_persistent_tables_and_columns(admin_client):
         "personal_access_tokens",
         "core_help_feedback",  # anonymous counts, not city records
         "password_reset_tokens",
+        "server_migrations",
         "platform_tenants",
         "revoked_platform_tokens",
         "email_verification_tokens",
@@ -859,7 +860,7 @@ class ExportAndRestoreTests(unittest.TestCase):
             patch.object(archive, "ask_first"),
             patch.object(restore, "get_export_tables", return_value=tables._CORE_TABLES),
             patch.object(restore, "pool", fake_pool),
-            patch.object(archive, "record_audit"),
+            patch.object(archive, "record_event"),
             patch.object(restore, "document_storage", return_value=MagicMock()),
             patch.object(restore, "document_bucket", return_value="bkt"),
         ):

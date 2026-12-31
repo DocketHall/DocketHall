@@ -303,7 +303,7 @@ def test_contest_and_receipt_need_a_second_detail(admin_client, anon_client):
     contest = {"reference_number": ref, "reason": "Not my car", "contact_email": "pat@example.com"}
     assert anon_client.get(receipt).status_code == 404
     assert anon_client.post("/api/payments/public/bills/contest", json=contest).status_code == 404
-    assert _sql("SELECT dispute_status FROM municipal_bills WHERE reference_number = %s", ref)[0] == ""
+    assert _sql("SELECT count(*) FROM citation_bills WHERE dispute_status <> ''")[0] == 0
     assert anon_client.get(receipt, params={"verify": "doe"}).content.startswith(b"%PDF")
     _ok(anon_client.post("/api/payments/public/bills/contest", json={**contest, "verify": "doe"}))
 

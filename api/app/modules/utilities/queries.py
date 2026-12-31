@@ -18,10 +18,11 @@ from __future__ import annotations
 
 from psycopg import sql
 
-from ...payments import _BILL_COLS
+from ...payments.bill_queries import BILL_COLS as _BILL_COLS
 from ...payments.bill_queries import TO_BE_EMAILED, find_bills
 from ...rows import Conn, Row, returned_row
 from ...writes import NOW, update_row
+from .balances import find_account
 from .common import _ACCOUNT_COLS, _SETTINGS_COLS
 
 
@@ -45,8 +46,7 @@ def locked_account(conn: Conn, account_id: int) -> Row | None:
 
 
 def account_numbered(conn: Conn, account_number: str) -> int | None:
-    row = conn.execute("SELECT id FROM utility_accounts WHERE UPPER(account_number) = UPPER(%s)", (account_number.strip(),)).fetchone()
-    return row["id"] if row else None
+    return find_account(conn, account_number)
 
 
 def is_outside_city(conn: Conn, account_number: str) -> bool:
@@ -61,15 +61,14 @@ def update_account(conn: Conn, account_id: int, changes: dict) -> None:
 
 def newest_batches(conn: Conn) -> list[Row]:
     return conn.execute(
-        "SELECT statement_meta->>'batch_id' AS batch_id, "
+        "SELECT batch_id, "
         "COUNT(*) AS bill_count, "
         "COUNT(*) FILTER (WHERE payment_status = 'paid') AS paid_count, "
         f"COUNT(*) FILTER (WHERE {_TO_RELEASE}) AS held_count, "
         "MIN(created_at) AS created_at, "
         "MAX(statement_meta->>'billing_date') AS billing_date "
-        "FROM municipal_bills "
-        "WHERE bill_type = 'utility' AND COALESCE(statement_meta->>'batch_id', '') <> '' "
-        "GROUP BY statement_meta->>'batch_id' "
+        "FROM municipal_bills JOIN utility_statements ON bill_id = id "
+        "WHERE bill_type = 'utility' AND batch_id <> '' GROUP BY batch_id "
         "ORDER BY MIN(created_at) DESC LIMIT 25"
     ).fetchall()
 
@@ -79,7 +78,7 @@ def lock_held_statements(conn: Conn, batch_id: str, bill_id: int | None) -> list
     return conn.execute(
         sql.SQL(
             "SELECT {} FROM municipal_bills WHERE bill_type = 'utility' AND {} "
-            "AND (id = %s OR (%s <> '' AND statement_meta->>'batch_id' = %s)) ORDER BY id FOR UPDATE"
+            "AND (id = %s OR (%s <> '' AND id IN (SELECT bill_id FROM utility_statements WHERE batch_id = %s))) ORDER BY id FOR UPDATE"
         ).format(sql.SQL(_BILL_COLS), sql.SQL(_TO_RELEASE)),
         (bill_id, batch_id, batch_id),
     ).fetchall()
@@ -95,7 +94,7 @@ def statements_in_batch(conn: Conn, batch_id: str, limit: int, offset: int) -> l
     return conn.execute(
         sql.SQL(
             "SELECT {} FROM municipal_bills "
-            "WHERE bill_type = 'utility' AND statement_meta->>'batch_id' = %s "
+            "WHERE bill_type = 'utility' AND id IN (SELECT bill_id FROM utility_statements WHERE batch_id = %s) "
             "ORDER BY id ASC LIMIT %s OFFSET %s"
         ).format(sql.SQL(_BILL_COLS)),
         (batch_id, limit, offset),

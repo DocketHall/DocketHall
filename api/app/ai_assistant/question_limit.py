@@ -23,7 +23,7 @@ from ..rate_limit import get_client_ip, is_rate_limiting_enabled, rate_limiter
 
 
 def _refuse_above(rule: str, who: str, limit: int, window_sec: int) -> None:
-    slug = tenancy.get_current_tenant_slug() or "default"
+    slug = tenancy.get_current_tenant_slug()
     allowed, _, retry_after = rate_limiter.check(f"{slug}:{rule}", who, limit, window_sec)
     if not allowed:
         raise HTTPException(

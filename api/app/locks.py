@@ -20,7 +20,6 @@ from enum import IntEnum
 class AdvisoryLock(IntEnum):
     """Unique 64-bit integer keys for cluster-wide pg_advisory_xact_lock()."""
 
-    TENANCY_SCHEMA = 424299
     CITY_TABLES = 424300
     AI_CONFIG_WRITE = 424390
     SCHEDULED_PUBLISH = 88001

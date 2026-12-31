@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 import logging
 import re
 from collections.abc import Callable, Iterable
+from typing import NamedTuple
 
 from fastapi import APIRouter, HTTPException
 from psycopg.types.json import Jsonb
@@ -26,8 +27,8 @@ from psycopg_pool import PoolClosed
 from .env import settings as env_settings
 from .auth.config import is_demo_mode
 from .db import pool
-from .migrations import Folded
-from . import migrations, rate_limit
+from .migration import Folded
+from . import migration, rate_limit
 from .module_parts import (
     Account,
     Alerts,
@@ -47,6 +48,7 @@ from .module_parts import (
 )
 from .offers import Offer
 from .payable import BilledAccounts, BillKind, PayableKind
+from .request_memory import once
 from .rows import Conn
 from .site_settings.queries import hidden_home_cards
 
@@ -83,7 +85,7 @@ class CivicModule:
     add_demo_data: Callable[[Conn], None] | None = None
     # Changes to the module's own tables, numbered from "0001". They run in every city, whether or not it has the
     # module, after those in migrations.py. Never change one that has been released: add another.
-    migrations: tuple[migrations.Migration, ...] = ()
+    migrations: tuple[migration.Migration, ...] = ()
     # Those that are now part of ``tables`` instead. See docs/RELEASE_PROCESS.md.
     folded: tuple[Folded, ...] = ()
     backup_tables: list[BackupTable] = field(default_factory=list)
@@ -176,20 +178,31 @@ def add_missing_modules(conn: Conn) -> None:
         )
 
 
-def get_enabled_module_ids() -> list[str]:
+class _Switch(NamedTuple):
+    on: bool
+    features: dict
+
+
+def _read_switches() -> dict[str, _Switch]:
+    with pool.reading() as conn:
+        rows = conn.execute("SELECT module_id, enabled, features FROM core_modules").fetchall()
+    return {r["module_id"]: _Switch(r["enabled"], r["features"] if isinstance(r["features"], dict) else {}) for r in rows}
+
+
+def _switches() -> dict[str, _Switch]:
+    """What the city switched on and off, read once for each request."""
     try:
-        with pool.reading() as conn:
-            rows = conn.execute(
-                "SELECT module_id FROM core_modules WHERE enabled = TRUE"
-            ).fetchall()
-        enabled = {r[0] for r in rows}
-        return [mid for mid in _REGISTERED if mid in enabled]
+        return once("modules", _read_switches)
     except PoolClosed:
-        defaults = _default_enabled_set()
-        return [mid for mid in _REGISTERED if mid in defaults]
+        return {module_id: _Switch(True, {}) for module_id in _default_enabled_set()}
     except Exception as exc:
-        logger.warning("Failed to query enabled modules; failing closed", exc_info=True)
+        logger.warning("Failed to query modules; failing closed", exc_info=True)
         raise HTTPException(status_code=503, detail="Service temporarily unavailable") from exc
+
+
+def get_enabled_module_ids() -> list[str]:
+    switches = _switches()
+    return [mid for mid in _REGISTERED if mid in switches and switches[mid].on]
 
 
 def get_all_registered_modules() -> list[CivicModule]:
@@ -281,16 +294,16 @@ def permits_sold_by_modules(conn: Conn) -> set[int]:
     return {p for mod in _REGISTERED.values() if (sold := mod.billing.sold_permits) for p in sold.permits(conn)}
 
 
-def module_migrations(modules: Iterable[CivicModule] | None = None) -> list[migrations.Migration]:
+def module_migrations(modules: Iterable[CivicModule] | None = None) -> list[migration.Migration]:
     """The migrations of these modules, or of all of them, as they are recorded."""
     listed = _REGISTERED.values() if modules is None else modules
-    return [migration for m in listed for migration in migrations.of_module(m.id, m.migrations)]
+    return [change for m in listed for change in migration.of_module(m.id, m.migrations)]
 
 
 def folded_migrations(modules: Iterable[CivicModule] | None = None) -> list[Folded]:
     """The folded migrations of these modules, or of all of them, as they are recorded."""
     listed = _REGISTERED.values() if modules is None else modules
-    return [folded for m in listed for folded in migrations.folded_of_module(m.id, m.folded)]
+    return [folded for m in listed for folded in migration.folded_of_module(m.id, m.folded)]
 
 
 def feature_routes() -> list[tuple[str, str, str]]:
@@ -340,11 +353,15 @@ def require_module_enabled(module_id: str):
     return _dep
 
 
+def _read_hidden_home_cards() -> list:
+    with pool.reading() as conn:
+        return hidden_home_cards(conn)
+
+
 def get_hidden_home_cards() -> set[str]:
     """Return the set of service card IDs hidden on the public home page."""
     try:
-        with pool.reading() as conn:
-            cards = hidden_home_cards(conn)
+        cards = once("hidden_home_cards", _read_hidden_home_cards)
         return {str(c).strip().lower() for c in cards if c and str(c).strip()}
     except PoolClosed:
         return set()
@@ -382,22 +399,10 @@ def is_feature_available(feature: Feature) -> bool:
 
 
 def get_all_module_features() -> dict[str, dict[str, bool]]:
-    stored: dict[str, dict] = {}
-    try:
-        with pool.reading() as conn:
-            rows = conn.execute("SELECT module_id, features FROM core_modules").fetchall()
-        for r in rows:
-            mid, feats = r["module_id"], r["features"]
-            if isinstance(feats, dict):
-                stored[mid] = feats
-    except PoolClosed:
-        pass
-    except Exception as exc:
-        logger.warning("Failed to query module features; failing closed", exc_info=True)
-        raise HTTPException(status_code=503, detail="Service temporarily unavailable") from exc
+    switches = _switches()
     out: dict[str, dict[str, bool]] = {}
     for mid, mod in _REGISTERED.items():
-        mod_stored = stored.get(mid, {})
+        mod_stored = switches[mid].features if mid in switches else {}
         out[mid] = {
             f["key"]: (
                 False

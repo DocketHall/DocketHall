@@ -128,13 +128,14 @@ def update_doli_report_config(
             "ON CONFLICT (id) DO UPDATE SET ledger_config = EXCLUDED.ledger_config, updated_at = now()",
             (json.dumps(cfg),),
         )
-    record_audit(
-        user["username"],
-        "permits.ledger_config_updated",
-        "permits",
-        "doli_config",
-        f"Updated Permit & Contractor report config (city_split={cfg['city_fee_split']}, plan_split={cfg['plan_check_split']}, surcharge={cfg['surcharge_rate']})",
-    )
+        record_audit(
+            user["username"],
+            "permits.ledger_config_updated",
+            "permits",
+            "doli_config",
+            f"Updated Permit & Contractor report config (city_split={cfg['city_fee_split']}, plan_split={cfg['plan_check_split']}, surcharge={cfg['surcharge_rate']})",
+            conn=conn,
+        )
     return cfg
 
 

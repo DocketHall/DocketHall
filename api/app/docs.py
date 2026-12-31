@@ -394,9 +394,9 @@ def create_doc(
                 f"VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING {_COLUMNS}",
                 (slug, title, category, body.audience, int(body.sort_order), body.body or "", bool(body.is_published), user["username"]),
             ))
+            record_audit(user["username"], "doc.create", "help_doc", slug, f"Created doc '{title}'", conn=conn)
     except UniqueViolation as exc:
         raise _taken(slug) from exc
-    record_audit(user["username"], "doc.create", "help_doc", slug, f"Created doc '{title}'")
     return _city_guide(row, None)
 
 
@@ -441,11 +441,11 @@ def update_doc(
                     f"WHERE slug = %s RETURNING {_COLUMNS}",
                     (new_slug, *values, slug),
                 ).fetchone()
+            if not row:
+                raise HTTPException(status_code=404, detail="Documentation page not found")
+            record_audit(user["username"], "doc.update", "help_doc", new_slug, f"Updated doc '{title}'", conn=conn)
     except UniqueViolation as exc:
         raise _taken(new_slug) from exc
-    if not row:
-        raise HTTPException(status_code=404, detail="Documentation page not found")
-    record_audit(user["username"], "doc.update", "help_doc", new_slug, f"Updated doc '{title}'")
     return _city_guide(row, builtin)
 
 
@@ -458,9 +458,9 @@ def delete_doc(
     require_not_demo_mode("Deleting help documentation")
     with pool.connection() as conn:
         row = conn.execute("DELETE FROM core_help_guides WHERE slug = %s RETURNING title", (slug,)).fetchone()
-    if not row:
-        if slug in builtin_guides():
-            raise HTTPException(status_code=400, detail="Built-in guides cannot be deleted. Unpublish it instead.")
-        raise HTTPException(status_code=404, detail="Documentation page not found")
-    action = ("doc.revert", "Reverted doc") if slug in builtin_guides() else ("doc.delete", "Deleted doc")
-    record_audit(user["username"], action[0], "help_doc", slug, f"{action[1]} '{row['title']}'")
+        if not row:
+            if slug in builtin_guides():
+                raise HTTPException(status_code=400, detail="Built-in guides cannot be deleted. Unpublish it instead.")
+            raise HTTPException(status_code=404, detail="Documentation page not found")
+        action = ("doc.revert", "Reverted doc") if slug in builtin_guides() else ("doc.delete", "Deleted doc")
+        record_audit(user["username"], action[0], "help_doc", slug, f"{action[1]} '{row['title']}'", conn=conn)

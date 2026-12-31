@@ -108,7 +108,7 @@ def add_compliance_program(body: ComplianceProgramIn, user: dict) -> dict:
                 body.notes.strip(),
             ),
         ))
-    record_audit(user["username"], "permits.compliance_create", "recurring_compliance_programs", str(row["id"]), f"{body.program_type}: {addr}")
+        record_audit(user["username"], "permits.compliance_create", "recurring_compliance_programs", str(row["id"]), f"{body.program_type}: {addr}", conn=conn)
     return row_to_comp_program(row, city_today())
 
 
@@ -183,7 +183,7 @@ def update_compliance_program(
                 prog_id,
             ),
         ).fetchone()
-    record_audit(user["username"], "permits.compliance_update", "recurring_compliance_programs", str(prog_id), f"Updated compliance program #{prog_id}")
+        record_audit(user["username"], "permits.compliance_update", "recurring_compliance_programs", str(prog_id), f"Updated compliance program #{prog_id}", conn=conn)
     return row_to_comp_program(row, city_today())
 
 
@@ -245,7 +245,7 @@ def save_compliance_inspection(prog_id: int, body: ComplianceRecordInspectionIn,
         saved = row_to_comp_program(row, city_today(conn))
         if res == "failed":
             saved["told"] = _tell_agent_of_failure(conn, saved)
-    record_audit(user["username"], "permits.compliance_inspect", "recurring_compliance_programs", str(prog_id), f"Program #{prog_id} -> {res}")
+        record_audit(user["username"], "permits.compliance_inspect", "recurring_compliance_programs", str(prog_id), f"Program #{prog_id} -> {res}", conn=conn)
     return saved
 
 
@@ -273,5 +273,5 @@ def delete_compliance_program(prog_id: int, user: dict = Depends(require_licensi
         if not row:
             raise HTTPException(status_code=404, detail="Compliance program not found")
         ask_to_delete(f"the {row['program_type']} program for {row['property_address']}", because=[bills_that_stay(conn, program_bill_start(prog_id))])  # a no, or no answer yet, takes the delete back
-    record_audit(user["username"], "permits.compliance_delete", "recurring_compliance_programs", str(prog_id), f"Deleted compliance program #{prog_id}: {row['property_address']}")
+        record_audit(user["username"], "permits.compliance_delete", "recurring_compliance_programs", str(prog_id), f"Deleted compliance program #{prog_id}: {row['property_address']}", conn=conn)
     return {"deleted": True, "id": prog_id}

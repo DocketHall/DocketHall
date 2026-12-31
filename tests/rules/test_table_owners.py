@@ -26,8 +26,12 @@ PART_OF = {
     "module_queries": "registry",
     "webhook_delivery": "webhooks",
 }
-# This changes every feature's tables, because that is its job.
-EXEMPT = {"migrations"}
+# These make or change the tables of every feature, because that is their job.
+EXEMPT = {"migrations", "server_tables"}
+# The tables of server_tables.py, and who writes to them.
+SERVER_TABLES = {
+    "platform_tenants": "tenancy", "rate_limit_hits": "rate_limit", "login_lockout_state": "rate_limit", "revoked_platform_tokens": "auth",
+}
 
 # Core code cannot import the site settings. Backups look for stored files in every table.
 READS_SITE_SETTINGS = {"site_settings", "civic_time", "backup"}
@@ -62,7 +66,7 @@ def _strings():
 
 @cache
 def _owners():
-    owners = {}
+    owners = {table: {feature} for table, feature in SERVER_TABLES.items()}
     for path, text in _strings():
         for table in CREATE.findall(text):
             if _feature(path) not in EXEMPT:
@@ -78,6 +82,12 @@ def _writes_to_others():
         for table in WRITE.findall(text)
         if table in owners and _feature(path) not in owners[table] | EXEMPT
     }
+
+
+def test_every_table_of_the_server_has_an_owner():
+    source = (APP / "server_tables.py").read_text(encoding="utf-8")
+    made = set(re.findall(r"CREATE (?:UNLOGGED )?TABLE IF NOT EXISTS public\.(\w+)", source))
+    assert made - {"server_migrations"} == set(SERVER_TABLES)
 
 
 def test_every_table_has_one_owner():

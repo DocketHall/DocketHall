@@ -41,6 +41,7 @@ from .models import (
 )
 from .fees import read_listed_fee
 from .licensing_staff import require_licensing_staff
+from .property_links import link_permits_to_parcels
 from .revocation import follow_contractor_status
 from .schema import PERMIT_KINDS, STORED_PAYMENT_STATUSES, STORED_PERMIT_STATUSES, REVOCATION_REASON_LIMIT, UNDECIDED_PERMIT_STATUSES
 from .workflow import seed_permit_workflow_steps
@@ -127,9 +128,10 @@ def import_parcels_csv(
                 ),
             )
             added, changed = (added, changed + 1) if known else (added + 1, changed)
+        link_permits_to_parcels(conn)
         _ask_before_importing("parcel", added, changed, skipped)
-    imported = added + changed
-    record_audit(user["username"], "permits.parcels_import_csv", "permit_parcels", "csv_import", f"Imported {counted(imported, 'parcel')}, skipped {skipped}")
+        imported = added + changed
+        record_audit(user["username"], "permits.parcels_import_csv", "permit_parcels", "csv_import", f"Imported {counted(imported, 'parcel')}, skipped {skipped}", conn=conn)
     return {"imported": imported, "skipped": skipped, "errors": errors[:25]}
 
 
@@ -257,8 +259,8 @@ def import_contractors_csv(
                 continue
             added, changed = (added + 1, changed) if new else (added, changed + 1)
         _ask_before_importing("contractor", added, changed, skipped)
-    imported = added + changed
-    record_audit(user["username"], "permits.contractors_import_csv", "contractor_licenses", "csv_import", f"Imported {counted(imported, 'contractor')}, skipped {skipped}")
+        imported = added + changed
+        record_audit(user["username"], "permits.contractors_import_csv", "contractor_licenses", "csv_import", f"Imported {counted(imported, 'contractor')}, skipped {skipped}", conn=conn)
     return {"imported": imported, "skipped": skipped, "errors": errors[:25]}
 
 
@@ -430,6 +432,7 @@ def import_historical_permits_csv(
                 _record_past_payment(conn, pnum, paid_cents, user["username"])
             _add_review_steps(conn, pnum, st)
             imported += 1
+        link_permits_to_parcels(conn)
         _ask_before_importing("permit", imported, 0, skipped)
-    record_audit(user["username"], "permits.import_csv", "permits", "csv_import", f"Imported {counted(imported, 'historical permit')}, skipped {skipped}")
+        record_audit(user["username"], "permits.import_csv", "permits", "csv_import", f"Imported {counted(imported, 'historical permit')}, skipped {skipped}", conn=conn)
     return {"imported": imported, "skipped": skipped, "errors": errors[:25]}

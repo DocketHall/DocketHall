@@ -83,14 +83,17 @@ class BilledAccounts:
     Payments calls these in its own transaction, whether or not the module is on: money may arrive after it is off.
     """
 
-    # (conn, account numbers, bill_id=ID or None). Locks these accounts and the bill's. Always called before any of
-    # their bills are locked, so that two requests cannot each hold what the other needs.
-    lock: Callable[..., None]
-    # (conn, account number, cents). Adds the amount to the account's balance, or answers False when there is no such
-    # account. A payment is an amount below zero.
-    carry_forward: Callable[[Conn, str, int], bool]
-    # (conn, account number). What the account owes in cents, below zero for a credit. None when there is no such account.
-    balance_cents: Callable[[Conn, str], int | None]
+    # (conn, account number). The ID of the account with this number, or None.
+    find: Callable[[Conn, str], int | None]
+    # (conn, account numbers, ids=IDs, bill_id=ID or None). Locks these accounts and the bill's, and gives their IDs. Always
+    # called before any of their bills are locked, so that two requests cannot each hold what the other needs.
+    lock: Callable[..., list[int]]
+    # (conn, account ID, cents). Adds the amount to the account's balance. A payment is an amount below zero.
+    carry_forward: Callable[[Conn, int, int], None]
+    # (conn, account ID). What the account owes in cents, below zero for a credit.
+    balance_cents: Callable[[Conn, int], int]
+    # (conn, account ID). The number that people know the account by.
+    number_of: Callable[[Conn, int], str]
 
 
 class LateFeeRule(NamedTuple):

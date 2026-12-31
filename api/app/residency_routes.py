@@ -114,7 +114,7 @@ def ask_to_verify(
     proof = None if in_person else _read_proof(file)
     if not proof and not in_person:
         raise field_error("Add a file, or choose to show your proof at city hall", "file")
-    account = f"{tenancy.get_current_tenant_slug() or 'default'}:{user_id}"
+    account = f"{tenancy.get_current_tenant_slug()}:{user_id}"
     allowed, _, retry_after = rate_limiter.check("address_verification", account, REQUESTS_PER_DAY, 86400)
     if not allowed:
         raise HTTPException(

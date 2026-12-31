@@ -18,14 +18,26 @@
 
 import pytest
 
-from tests.support.payments import account, clerk, make_account, make_bill, meanwhile, ok, sql, uid, upload_confirmed
+from tests.support.payments import (
+    account,
+    clerk,
+    make_account,
+    make_bill,
+    meanwhile,
+    ok,
+    set_on_bill,
+    sql,
+    stored_bill,
+    uid,
+    upload_confirmed,
+)
 from tests.support.questions import agree
 
 BILLS = "/api/payments/bills"
 
 
 def column(bill, name):
-    return sql(f"SELECT {name} FROM municipal_bills WHERE id = %s", bill["id"])[0]
+    return stored_bill(bill["id"])[name]
 
 
 def pay(admin, bill, amount="100.00"):
@@ -43,7 +55,7 @@ def test_changing_one_charge_leaves_the_other_bills_alone(admin_client):
     bill, other = make_bill(admin_client), make_bill(admin_client)
     with pool.connection() as conn:
         change_charge(conn, bill["id"], amount_cents=2500, line_items=[], description="Changed", service_address="",
-                      due_date=None, details={})
+                      due_date=None, fine_cents=2500)
     assert (column(bill, "amount_due_cents"), column(other, "amount_due_cents")) == (2500, 10000)
 
 
@@ -51,12 +63,14 @@ def test_only_utility_bills_name_utility_accounts(admin_client):
     from app.db import pool
     from app.payments.bill_queries import open_utility_cents, utility_accounts_billed
 
+    made, other = make_account(admin_client, "W-1")["id"], make_account(admin_client, "W-2")["id"]
     water = make_bill(admin_client, bill_type="utility", account_number="W-1")
-    fine = make_bill(admin_client, account_number="C-1")
+    fine = make_bill(admin_client, account_number="W-1")
     make_bill(admin_client, bill_type="utility", account_number="W-2")
     with pool.connection() as conn:
-        assert utility_accounts_billed(conn, [water["reference_number"], fine["reference_number"]]) == ["W-1"]
-        assert open_utility_cents(conn, ["W-1"]) == {"W-1": 10000}
+        assert utility_accounts_billed(conn, [water["reference_number"], fine["reference_number"]]) == [made]
+        assert open_utility_cents(conn, [made]) == {made: 10000}
+        assert open_utility_cents(conn, [made, other]) == {made: 10000, other: 10000}
 
 
 @pytest.mark.parametrize(("close", "status"), [("roll over", "rolled_over"), ("certify", "certified_to_tax")])
@@ -65,6 +79,8 @@ def test_closing_an_accounts_statements_closes_only_its_open_utility_bills(admin
     from app.db import pool
     from app.payments.carried_debt import certify_open_statements, roll_over_earlier_statements
 
+    account = make_account(admin_client, "W-1")["id"]
+    make_account(admin_client, "W-2")
     mine = make_bill(admin_client, bill_type="utility", account_number="W-1")
     newest = make_bill(admin_client, bill_type="utility", account_number="W-1")
     paid = make_bill(admin_client, bill_type="utility", account_number="W-1")
@@ -74,10 +90,10 @@ def test_closing_an_accounts_statements_closes_only_its_open_utility_bills(admin
     sql("UPDATE municipal_bills SET due_date = '2000-01-01'")
     with pool.connection() as conn:
         if close == "certify":
-            certify_open_statements(conn, "w-1", city_today(), lambda _owed: "")
+            certify_open_statements(conn, account, city_today(), lambda _owed: "")
         else:
             roll_over_earlier_statements(
-                conn, {**newest, "account_number": "w-1"}, balance_cents=0, credit_left_cents=0, off_cents=0)
+                conn, stored_bill(newest["id"]), balance_cents=0, credit_left_cents=0, off_cents=0)
     assert column(mine, "payment_status") == status
     assert column(paid, "payment_status") == "paid"
     assert column(neighbour, "payment_status") == column(fine, "payment_status") == "unpaid"
@@ -88,8 +104,8 @@ def test_mail_tracking_updates_only_the_bill_of_that_letter(admin_client):
     from app.payments.bill_queries import record_mail_progress
 
     mailed, other = make_bill(admin_client), make_bill(admin_client)
-    sql("UPDATE municipal_bills SET mail_job_id = 'job-1', mail_status = 'mailed' WHERE id = %s", mailed["id"])
-    sql("UPDATE municipal_bills SET mail_job_id = 'job-2', mail_status = 'mailed' WHERE id = %s", other["id"])
+    set_on_bill(mailed["id"], mail_job_id="job-1", mail_status="mailed")
+    set_on_bill(other["id"], mail_job_id="job-2", mail_status="mailed")
     with pool.connection() as conn:
         assert record_mail_progress(conn, "job-1", "delivered")
     assert (column(mailed, "mail_status"), column(other, "mail_status")) == ("delivered", "mailed")

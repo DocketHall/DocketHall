@@ -51,7 +51,7 @@ _PAYMENT_INTENT_RE = re.compile(r"pi_[A-Za-z0-9_]+")
 
 def is_for_this_city(metadata: dict) -> bool:
     """Whether a checkout session was made by this city. Several cities may share a Stripe account."""
-    current = get_current_tenant_slug() or "default"
+    current = get_current_tenant_slug()
     return (str(metadata.get("tenant_slug") or "").strip() or "default") == current
 
 

@@ -75,8 +75,8 @@ def _current_statement_for_rolled_over_bill(conn: Conn, bill_id: int) -> int | N
     """The statement that now carries the balance of a rolled-over utility bill: an open one, or else one for nothing."""
     later = conn.execute(
         "SELECT n.id, n.payment_status, n.amount_due_cents, n.amount_paid_cents FROM municipal_bills o JOIN municipal_bills n "
-        "ON n.bill_type = 'utility' AND UPPER(n.account_number) = UPPER(o.account_number) AND n.id > o.id "
-        "WHERE o.id = %s AND o.bill_type = 'utility' AND o.payment_status = 'rolled_over' AND o.account_number <> '' "
+        "ON n.bill_type = 'utility' AND n.utility_account_id = o.utility_account_id AND n.id > o.id "
+        "WHERE o.id = %s AND o.bill_type = 'utility' AND o.payment_status = 'rolled_over' "
         "ORDER BY n.id DESC",
         (bill_id,),
     ).fetchall()

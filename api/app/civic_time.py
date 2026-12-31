@@ -22,6 +22,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from .dates import require_order, time_of_day
 from .env import settings as env_settings
 from .db import pool
+from .request_memory import once
 from .rows import Conn, Cursor
 
 DEFAULT_TIMEZONE = "America/Chicago"
@@ -39,15 +40,19 @@ def is_valid_timezone(name: str) -> bool:
         return False
 
 
-def city_timezone(conn: Conn | Cursor | None = None) -> ZoneInfo:
-    """Time zone from General Preferences, then CITY_TIMEZONE, then DEFAULT_TIMEZONE."""
+def _stored_timezone(conn: Conn | Cursor | None) -> str:
     query = "SELECT city_timezone FROM site_settings WHERE id = 1"
     if conn is not None:
         row = conn.execute(query).fetchone()
     else:
         with pool.reading() as own:
             row = own.execute(query).fetchone()
-    for name in ((row[0] if row else ""), env_settings.city_timezone):
+    return row[0] if row else ""
+
+
+def city_timezone(conn: Conn | Cursor | None = None) -> ZoneInfo:
+    """Time zone from General Preferences, then CITY_TIMEZONE, then DEFAULT_TIMEZONE."""
+    for name in (once("timezone", lambda: _stored_timezone(conn)), env_settings.city_timezone):
         if is_valid_timezone(name):
             return ZoneInfo(name.strip())
     return ZoneInfo(DEFAULT_TIMEZONE)

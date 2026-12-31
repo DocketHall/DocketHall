@@ -37,11 +37,16 @@ An API request then passes, in this order (`api/app/main.py`):
 Each city has its own PostgreSQL schema. The default city uses `public`; others use `tenant_<slug>` and are listed in `public.platform_tenants`. With `MULTI_TENANT` off there is only the default city. With it on, the city comes from the host name (a custom domain, or a subdomain of `TENANT_BASE_DOMAIN`).
 
 - `tenancy.tenant_context(slug, schema)` sets the current city.
-- `db.pool.connection()` sets `search_path` to that schema, so queries do not name it.
+- `db.pool.connection()` gives a connection that finds that schema's tables, so queries do not name it. On a server with several cities it refuses work that has no current city.
 - A request holds one database connection at a time. Pass `conn` on, or use `db.pool.reading()` for a short read that may run inside someone else's `with`. Requests that hold one and wait for another stop each other when many come at once. The tests fail on it.
-- `db.raw_connection()` stays on `public`. Use it only for data shared by all cities.
+- `db.raw_connection()` finds the tables in `public`. Use it only for data shared by all cities. Those tables are in `server_tables.py`, with migrations of their own.
+- What many functions look up for one page, such as which modules are on, is read once in a request (`request_memory.py`). Whoever changes it calls `forget`.
 - `storage.get_storage_client()` prefixes file keys with `tenants/<slug>/` for every city but the default. Always use it for files.
 - Work that runs outside a request, including background threads, must enter a tenant context itself.
+
+## Audit log
+
+`record_audit(..., conn=conn)` writes the entry in the transaction of the change, so neither is saved without the other. Put it in the function that makes the change, not in the route that calls it. `record_event` is only for what changes nothing in the database, such as a download or an email that has gone out.
 
 ## Modules
 
@@ -223,7 +228,7 @@ To send a message, add it to the outbox on the same connection as the change tha
 | A public page of a module | `web/src/modules/<name>/`, listed in its `site.tsx` or named `PublicPage.tsx` |
 | A public page every city has, or that several modules share, such as paying a bill | `web/src/public/`, reached from `home.tsx` |
 | A shared component or helper | `web/src/core/`, which imports neither modules nor `admin/` |
-| A schema change | A migration, in the module's own `migrations` or in `api/app/migrations.py` |
+| A schema change | A migration, in the module's own `migrations` or in `api/app/migrations.py`; for a table that all cities share, in `api/app/server_tables.py` |
 | A change to a screen | Also its guide: in `api/app/modules/<name>/help_docs/` for a module, otherwise in `api/app/help_docs/` |
 | A test | See [`tests/README.md`](../tests/README.md) and [`web/src/test/README.md`](../web/src/test/README.md) |
 

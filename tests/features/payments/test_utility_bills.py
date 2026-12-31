@@ -19,8 +19,8 @@ from __future__ import annotations
 
 import unittest
 
-from app.payments import render_bill_pdf, render_utility_batch_pdf
 from app.modules.utilities.rates import calculate_utility_charges
+from app.payments.bill_pdfs import render_bill_pdf, render_utility_batch_pdf
 
 
 class UtilityBillsTests(unittest.TestCase):

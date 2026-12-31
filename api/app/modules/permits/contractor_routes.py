@@ -200,8 +200,8 @@ def delete_contractor(contractor_id: int, user: dict = Depends(require_licensing
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Contractor license not found")
+        record_audit(user["username"], "permits.contractor_delete", "contractor_licenses", str(contractor_id), f"Deleted {row['license_number']} ({row['business_name']})", conn=conn)
     remove_unused_files(keys)
-    record_audit(user["username"], "permits.contractor_delete", "contractor_licenses", str(contractor_id), f"Deleted {row['license_number']} ({row['business_name']})")
     return {"deleted": True, "id": contractor_id}
 
 

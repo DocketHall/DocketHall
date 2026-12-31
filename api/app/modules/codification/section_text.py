@@ -392,7 +392,7 @@ def _limit_text_parsing(user: dict) -> None:
     """Hold each account to 30 reformat or split runs a minute; every run parses the whole section."""
     if not is_rate_limiting_enabled():
         return
-    key = f"{get_current_tenant_slug() or 'default'}:{user['username']}"
+    key = f"{get_current_tenant_slug()}:{user['username']}"
     allowed, _, retry_after = rate_limiter.check("codification_text_parsing", key, 30, 60)
     if not allowed:
         raise HTTPException(

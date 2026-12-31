@@ -71,7 +71,7 @@ BACKUP_TABLES: list[BackupTable] = [
             "id", "permit_number", "applicant_user_id", "applicant_username",
             "permit_type_id", "permit_use_id", "permit_type_name", "permit_use_name",
             "applicant_name", "applicant_email", "applicant_phone",
-            "property_address", "building_name", "suite_name", "parcel_id", "owner_name",
+            "property_address", "building_name", "suite_name", "parcel_id", "property_id", "owner_name",
             "contractor_id", "contractor_name", "contractor_license",
             "project_description", "estimated_value_cents", "accepted_terms",
             "status", "fee_amount_cents", "payment_status", "review_notes", "reviewed_by",

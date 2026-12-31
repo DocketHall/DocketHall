@@ -116,7 +116,7 @@ def send_staff_file(file_id: int) -> Response:
 def check_file(file_id: int) -> dict:
     """What a screen reader would have trouble with in this file. Only a few checks run at once."""
     row = _file_or_404(file_id)
-    tenant_slug = tenancy.get_current_tenant_slug() or "default"
+    tenant_slug = tenancy.get_current_tenant_slug()
     if not _TENANT_CHECK_LIMITER.acquire(tenant_slug):
         raise HTTPException(status_code=429, detail="Too many concurrent PDF compliance checks for this organization. Please retry shortly.")
     try:
@@ -213,7 +213,7 @@ def _ask_to_send(old: str, new: str, problems: list[str]) -> None:
         ask_first("send_unreadable", f"Send {new} although some people may not be able to read it?", button="Send Anyway", because=problems)
 
 
-def _replace_request_file(req_id: int, object_key: str, filename: str, problems: list[str]) -> tuple[Row, str, str]:
+def _replace_request_file(req_id: int, object_key: str, filename: str, problems: list[str], user: dict) -> tuple[Row, str, str]:
     """The changed request, where its earlier file is stored, and whether the requester was emailed."""
     with pool.connection() as conn, conn.transaction():
         locked = lock_request(conn, req_id)
@@ -224,6 +224,7 @@ def _replace_request_file(req_id: int, object_key: str, filename: str, problems:
         # A first file for a request already answered is news too. A replacement is not.
         first_file = row["status"] in ("ready", "fulfilled") and not locked["fulfillment_object_key"]
         told = email_requester(row, conn=conn) if row["status"] != locked["status"] or first_file else ""
+        record_audit(user["username"], "records.foia_upload", "public_records_requests", row["id"], f"{row['request_number']}: {filename}", conn=conn)
         return row, locked["fulfillment_object_key"], told
 
 
@@ -237,10 +238,9 @@ def store_request_file(req_id: int, filename: str | None, raw: bytes, user: dict
     problems = _hard_to_read(orig_name, raw)
     obj_key = tenancy.tenant_object_key(f"foia/{req_id}/{uuid.uuid4().hex[:12]}_{_safe_name(orig_name, 'fulfillment')}")
     with staged_object(document_storage(), document_bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype):
-        row, old_key, told = _replace_request_file(req_id, obj_key, orig_name, problems)
+        row, old_key, told = _replace_request_file(req_id, obj_key, orig_name, problems, user)
     if old_key and old_key != obj_key:
         remove_unused_files([old_key])
-    record_audit(user["username"], "records.foia_upload", "public_records_requests", row["id"], f"{row['request_number']}: {orig_name}")
     return {**request_answer(row), "told": told}
 
 

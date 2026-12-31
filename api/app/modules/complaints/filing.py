@@ -116,7 +116,7 @@ def create_complaint_row(
         queries.add_activity(conn, cid, "submitted", actor, f"Complaint {number} filed ({shown_channel}). No filing fee.")
         docs = fetch_docs(conn, cid, include_confidential=True)
         activity = fetch_activity(conn, cid, include_internal=False)
-        if allow_staff_channel or may_email_staff(request, "complaints_submitted"):
+        if allow_staff_channel or may_email_staff(conn, request, "complaints_submitted"):
             send_notification_email(
                 "complaints_submitted",
                 f"New Complaint {number}",

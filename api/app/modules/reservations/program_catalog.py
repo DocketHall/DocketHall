@@ -23,6 +23,7 @@ from fastapi import HTTPException
 from ...dates import parse_optional_date, require_order
 from ...told import who_is_told
 from ...ask_first import ask_first, ask_to_delete
+from ...audit import record_audit
 from ...civic_time import city_today
 from ...db import pool
 from ...money import Fee, require_fee
@@ -94,7 +95,7 @@ def _check_dates(start: date, end: date | None, deadline: date | None) -> None:
     require_order(deadline, start, "The registration deadline is after the program starts", "registration_deadline")
 
 
-def create_program(body: ProgramIn) -> dict:
+def create_program(body: ProgramIn, actor: str) -> dict:
     start = parse_optional_date(body.start_date, field="start_date")
     if not start:
         raise HTTPException(status_code=400, detail="Start date is required")
@@ -110,7 +111,9 @@ def create_program(body: ProgramIn) -> dict:
     }
     _check_dates(start, values["end_date"], values["registration_deadline"])
     with pool.connection() as conn:
-        return _program_dict(queries.program_with_counts(conn, queries.insert_program(conn, values)))
+        result = _program_dict(queries.program_with_counts(conn, queries.insert_program(conn, values)))
+        record_audit(actor, "calendar.program_create", "recreation_programs", result["id"], f"Created program {result['title']}", conn=conn)
+        return result
 
 
 def _read_changes(body: ProgramPatch) -> dict:
@@ -152,7 +155,7 @@ def _reopen(conn: Conn, program: Row) -> list[Promotion]:
     return promoted
 
 
-def update_program(program_id: int, body: ProgramPatch) -> dict:
+def update_program(program_id: int, body: ProgramPatch, actor: str) -> dict:
     """Save the changes. New places go to the waitlist, whose registration numbers are added to the answer."""
     changes = _read_changes(body)
     promoted: list[Promotion] = []
@@ -179,12 +182,14 @@ def update_program(program_id: int, body: ProgramPatch) -> dict:
         result = _program_dict(queries.program_with_counts(conn, program_id))
         email_promotions(conn, promoted, program)
         email_cancellations(conn, registrants, program, page=program_path(program_id, ""))
+        confirmed = f"; confirmed {len(promoted)} from the waitlist" if promoted else ""
+        record_audit(actor, "calendar.program_update", "recreation_programs", program_id, f"Updated program #{program_id}{confirmed}", conn=conn)
     if promoted:
         result["promoted_registration_numbers"] = [p.number for p in promoted]
     return result
 
 
-def delete_program(program_id: int) -> str:
+def delete_program(program_id: int, actor: str) -> str:
     """Delete a program that nobody has paid for, and tell those who counted on it. Returns its title."""
     with pool.connection() as conn, conn.transaction():
         program = queries.lock_program(conn, program_id)
@@ -202,4 +207,5 @@ def delete_program(program_id: int) -> str:
         ])
         email_cancellations(conn, registrants, program, page="/reserve")
         queries.delete_program(conn, program_id)
+        record_audit(actor, "calendar.program_delete", "recreation_programs", program_id, f"Deleted program {program['title']}", conn=conn)
     return program["title"]

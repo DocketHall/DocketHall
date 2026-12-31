@@ -20,7 +20,7 @@ from contextlib import contextmanager
 import logging
 import time
 
-from . import body_guard, crypto, integrations, new_city, rate_limit, registry, sla, tenancy, upgrade_check
+from . import body_guard, crypto, integrations, new_city, registry, server_tables, sla, tenancy, upgrade_check
 from .ai_assistant import catalog
 from .auth import platform_support
 from .auth.config import is_demo_mode
@@ -85,8 +85,7 @@ def prepare() -> None:
     upgrade_check.refuse_earlier_version()
     open_pool()
     with _one_process_at_a_time():
-        tenancy.bootstrap()
-        rate_limit.ensure_shared_schema()
-        platform_support.ensure_shared_schema()
+        server_tables.bring_up_to_date()
+        platform_support.forget_expired_tokens()
         for slug, schema in tenancy.all_cities():
             bootstrap_tenant_schema(slug, schema)

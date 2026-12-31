@@ -9,11 +9,13 @@ import re
 import heapq
 import logging
 from collections import defaultdict, deque
+from contextlib import nullcontext
 import ipaddress
 import threading
 import time
 from .env import settings as env_settings
 from .db import raw_connection
+from .rows import Conn
 from . import tenancy
 import json as _json
 from psycopg.types.json import Jsonb
@@ -176,38 +178,8 @@ def is_shared_rate_limiting_enabled() -> bool:
     return replicas > 1
 
 
-SHARED_SCHEMA = """
-CREATE UNLOGGED TABLE IF NOT EXISTS public.rate_limit_hits (
-    rule_key   TEXT NOT NULL,
-    client_ip  TEXT NOT NULL,
-    hit_at     DOUBLE PRECISION NOT NULL,
-    expires_at DOUBLE PRECISION
-);
-ALTER TABLE public.rate_limit_hits ADD COLUMN IF NOT EXISTS expires_at DOUBLE PRECISION;
-CREATE INDEX IF NOT EXISTS rate_limit_hits_lookup_idx
-    ON public.rate_limit_hits (rule_key, client_ip, hit_at);
-
-CREATE UNLOGGED TABLE IF NOT EXISTS public.login_lockout_state (
-    scope_key    TEXT PRIMARY KEY,
-    fail_times   JSONB NOT NULL DEFAULT '[]'::jsonb,
-    locked_until DOUBLE PRECISION NOT NULL DEFAULT 0,
-    updated_at   DOUBLE PRECISION NOT NULL DEFAULT 0,
-    expires_at   DOUBLE PRECISION
-);
-ALTER TABLE public.login_lockout_state ADD COLUMN IF NOT EXISTS expires_at DOUBLE PRECISION;
-"""
-
-
 # How long a row that does not say when it expires is kept: at least as long as the longest limit.
 _UNDATED_HIT_SECONDS = 86400
-
-
-def ensure_shared_schema() -> None:
-    """Create UNLOGGED tables in public schema for cluster-wide rate limits and lockouts."""
-    with raw_connection() as conn:
-        conn.execute(SHARED_SCHEMA)
-        if not conn.autocommit:
-            conn.commit()
 
 
 def is_rate_limiting_enabled() -> bool:
@@ -289,7 +261,7 @@ def check_public_confirm_email_rate_limit(email: str, purpose: str, limit: int =
     if not is_rate_limiting_enabled():
         return True
 
-    tenant = (tenancy.get_current_tenant_slug() or "default").lower().strip()
+    tenant = tenancy.tenant_slug_or_server()
     # pat+1@example.com and pat@example.com are one mailbox.
     mailbox = re.sub(r"\+[^@]*@", "@", (email or "").strip().lower())
     key = f"{tenant}:{mailbox}"
@@ -306,7 +278,7 @@ def check_form_forward_email_rate_limit(form_id: int, limit: int = 10, window_se
     if not is_rate_limiting_enabled():
         return True
 
-    tenant = (tenancy.get_current_tenant_slug() or "default").lower().strip()
+    tenant = tenancy.tenant_slug_or_server()
     allowed, _, _ = rate_limiter.check(f"{tenant}:forms_forward", str(form_id), limit, window_sec)
     return allowed
 
@@ -352,11 +324,13 @@ class SlidingWindowLimiter:
             del self._hits[key]
             self._windows.pop(key, None)
 
-    def _check_shared(self, rule_key: str, client_ip: str, limit: int, window_sec: int) -> tuple[bool, int, int] | None:
+    def _check_shared(
+        self, rule_key: str, client_ip: str, limit: int, window_sec: int, held: Conn | None
+    ) -> tuple[bool, int, int] | None:
         try:
             now = time.time()
             cutoff = now - window_sec
-            with raw_connection() as conn, conn.transaction():
+            with nullcontext(held) if held else raw_connection() as conn, conn.transaction():
                 conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (f"{rule_key}:{client_ip}",))
                 if int(now * 10) % 50 == 0:
                     conn.execute(
@@ -386,10 +360,13 @@ class SlidingWindowLimiter:
             logger.warning("Shared rate limit unavailable; limiting in this process", exc_info=True)
             return None
 
-    def check(self, rule_key: str, client_ip: str, limit: int, window_sec: int) -> tuple[bool, int, int]:
+    def check(
+        self, rule_key: str, client_ip: str, limit: int, window_sec: int, held: Conn | None = None
+    ) -> tuple[bool, int, int]:
+        """Whether one more is allowed, how many are left, and the seconds to wait. Pass a connection that you hold."""
         client_ip = client_rate_key(client_ip)
         if is_shared_rate_limiting_enabled():
-            shared = self._check_shared(rule_key, client_ip, limit, window_sec)
+            shared = self._check_shared(rule_key, client_ip, limit, window_sec, held)
             if shared is not None:
                 return shared
         now = time.monotonic()
@@ -429,7 +406,7 @@ class LoginAttemptTracker:
         if is_reserved_platform_username(username):
             # One account serves every tenant, so its failures are counted together.
             return f"platform:{username.lower().strip()}"
-        tenant = (tenancy.get_current_tenant_slug() or "default").lower().strip()
+        tenant = tenancy.tenant_slug_or_server()
         return f"{tenant}:{username.lower().strip()}"
 
     def reset(self) -> None:

@@ -14,6 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Utility Billing module definition."""
+from ...module_parts import TableLink
 from ...payable import BilledAccounts, BillKind
 from ...payments.sample import add_sample
 from ...module_parts import BackupTable, Billing, PublicCard, PublicSite
@@ -126,13 +127,17 @@ MODULE = CivicModule(
                 late_fee_rule=billing.late_fee_rule,
                 import_feature="csv_import",
                 accounts=BilledAccounts(
-                    lock=balances.lock_utility_accounts, carry_forward=balances.carry_charge_forward,
-                    balance_cents=balances.balance_cents,
+                    find=balances.find_account, lock=balances.lock_utility_accounts, carry_forward=balances.carry_charge_forward,
+                    balance_cents=balances.balance_cents, number_of=balances.number_of,
                 ),
             ),
         ),
     ),
     offers=(ADDRESS_RECORDS,),
+    table_links=(
+        TableLink("municipal_bills", "utility_account_id", "utility_accounts"),
+        TableLink("utility_statements", "carried_from", "utility_accounts"),
+    ),
     add_samples=add_sample,
     assistant_tools=tools.TOOLS,
 )

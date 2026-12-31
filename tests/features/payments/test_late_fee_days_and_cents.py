@@ -35,11 +35,11 @@ def fee_on(bill):
 
 
 def daily(admin, **rule):
-    from app import payments
+    from app.payments import late_fees
 
     ok(agree(admin, "PUT", "/api/payments/automation-settings", json={
         "auto_late_fees_enabled": True, "grace_days": 0, "flat_fee": "0", "send_emails": False, **rule}))
-    return payments.run_daily_late_fees_and_delinquency()["late_fees_applied"]
+    return late_fees.run_daily_late_fees_and_delinquency()["late_fees_applied"]
 
 
 # The last second on which a bill is on time, and the city it is in. One second later it is late.

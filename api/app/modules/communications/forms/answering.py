@@ -59,7 +59,7 @@ def _check_sender(conn: Conn, form: Row, name: str, email: str, phone: str, user
 
 
 def _tell_staff(conn: Conn, form: Row, answer: _Answer, request: Request) -> None:
-    if not may_email_staff(request, "forms_submitted"):
+    if not may_email_staff(conn, request, "forms_submitted"):
         return
     send_notification_email(
         "forms_submitted",
@@ -100,9 +100,9 @@ def submit(form_id: int, body: FormSubmitIn, user: dict | None, *, request: Requ
         responses = known_answers(questions, body.responses)
         require_answers(questions, responses)
         require_date_order(questions, responses)
-        enforce_visitor_limit(request, f"form_answers:{form_id}", _MAX_ANSWERS_PER_VISITOR_AN_HOUR, 3600)
+        enforce_visitor_limit(request, f"form_answers:{form_id}", _MAX_ANSWERS_PER_VISITOR_AN_HOUR, 3600, conn)
         is_full = queries.count_unarchived_submissions(conn, form_id) >= _MAX_SUBMISSIONS_PER_FORM
-        if is_full and not may_add_when_full(request, f"form_answers:{form_id}"):
+        if is_full and not may_add_when_full(conn, request, f"form_answers:{form_id}"):
             raise HTTPException(status_code=429, detail="Submission limit reached for this form")
         saved = queries.insert_submission(conn, {
             "form_id": form_id,

@@ -68,7 +68,7 @@ SENT_IN_BY_THE_PUBLIC = {
 def test_one_limit_decides_whether_staff_are_emailed_about_a_submission():
     limited, timers, unlimited = set(), [], []
     for name, tree in _trees().items():
-        limited |= {ast.literal_eval(call.args[1]) for call in _calls(tree, "may_email_staff")}
+        limited |= {ast.literal_eval(call.args[2]) for call in _calls(tree, "may_email_staff")}
         # The city code import has a time limit for one job, which is no wait between two emails.
         if name.startswith("modules/") and not name.startswith("modules/codification/"):
             timers += [f"\n  {name}:{call.lineno}" for call in _calls(tree, "monotonic")]
@@ -124,7 +124,7 @@ def test_the_audit_log_has_one_name_for_each_thing_and_action():
 
     used, unlisted = set(), []
     for name, tree in _trees().items():
-        for call in [*_calls(tree, "record_audit"), *_calls(tree, "Downloaded")]:
+        for call in [*_calls(tree, "record_audit"), *_calls(tree, "record_event"), *_calls(tree, "Downloaded")]:
             given = {word.arg: word.value for word in call.keywords}
             action, target = (given.get(word) or (call.args[at] if len(call.args) > at else None)
                               for word, at in (("action", 1), ("target_type", 2)))

@@ -22,7 +22,7 @@ from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
 from ...file_use import remove_unused_files
-from ...audit import record_audit
+from ...audit import record_audit, record_event
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
 from ...db import pool
@@ -247,7 +247,7 @@ def _rewrite_sections(
         else:
             skipped += 1
 
-    record_audit(
+    record_event(
         user["username"],
         f"codification.bulk_{action}",
         "code_sections",

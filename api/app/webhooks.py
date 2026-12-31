@@ -27,8 +27,7 @@ from pydantic import BaseModel, Field
 
 from .bounded_types import RequiredText
 from .crypto import decrypt_secret, encrypt_secret
-
-from .audit import record_audit
+from .audit import record_audit, record_event
 from .auth.config import is_demo_mode, require_not_demo_mode
 from .env import is_managed_hosting, settings as env_settings
 from .auth.sessions import require_admin, require_infra_admin, require_recent_reauth
@@ -148,7 +147,7 @@ def _queue_event(conn: Conn, event_type: str, data: dict) -> None:
     envelope = {
         "event": event_type,
         "timestamp": datetime.now(UTC).isoformat(),
-        "tenant": get_current_tenant_slug() or "default",
+        "tenant": get_current_tenant_slug(),
         "data": data,
     }
     for r in rows:
@@ -237,7 +236,7 @@ def create_webhook(
             "RETURNING id, name, target_url, secret, events, enabled, created_by, created_at, updated_at",
             (body.name, url, encrypt_secret(secret), Jsonb(events), body.enabled, admin["username"]),
         ))
-    record_audit(admin["username"], "integrations.webhook_create", "outbound_webhook", str(row["id"]), f"Created webhook {body.name}")
+        record_audit(admin["username"], "integrations.webhook_create", "outbound_webhook", str(row["id"]), f"Created webhook {body.name}", conn=conn)
     out = _row_to_webhook(row)
     out["signing_secret"] = secret
     return out
@@ -278,7 +277,7 @@ def update_webhook(
             "RETURNING id, name, target_url, secret, events, enabled, created_by, created_at, updated_at",
             tuple(params),
         ))
-    record_audit(admin["username"], "integrations.webhook_update", "outbound_webhook", str(webhook_id), f"Updated webhook #{webhook_id}")
+        record_audit(admin["username"], "integrations.webhook_update", "outbound_webhook", str(webhook_id), f"Updated webhook #{webhook_id}", conn=conn)
     return _row_to_webhook(row)
 
 
@@ -296,7 +295,7 @@ def delete_webhook(
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Webhook not found")
-    record_audit(admin["username"], "integrations.webhook_delete", "outbound_webhook", str(webhook_id), f"Deleted webhook {row['name']}")
+        record_audit(admin["username"], "integrations.webhook_delete", "outbound_webhook", str(webhook_id), f"Deleted webhook {row['name']}", conn=conn)
     return {"deleted": True, "id": webhook_id}
 
 
@@ -317,9 +316,9 @@ def test_webhook(
     envelope = {
         "event": "webhook.test",
         "timestamp": datetime.now(UTC).isoformat(),
-        "tenant": get_current_tenant_slug() or "default",
+        "tenant": get_current_tenant_slug(),
         "data": {"webhook_id": row["id"], "webhook_name": row["name"], "message": "Test delivery from DocketHall"},
     }
     delivery = send_delivery(row["id"], row["target_url"], decrypt_secret(row["secret"]), "webhook.test", envelope)
-    record_audit(admin["username"], "integrations.webhook_test", "outbound_webhook", str(webhook_id), f"Tested webhook #{webhook_id} (success={delivery['success']})")
+    record_event(admin["username"], "integrations.webhook_test", "outbound_webhook", str(webhook_id), f"Tested webhook #{webhook_id} (success={delivery['success']})")
     return delivery

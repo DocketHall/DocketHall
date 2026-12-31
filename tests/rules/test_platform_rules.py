@@ -99,9 +99,21 @@ def test_names_imported_inside_functions_exist():
 
 
 def test_every_audit_entry_says_what_happened():
-    silent = [where for where, name, call in _calls() if name == "record_audit"
+    silent = [where for where, name, call in _calls() if name in ("record_audit", "record_event")
               and len(call.args) < 5 and not any(k.arg in ("summary", None) for k in call.keywords)]
     assert silent == []
+
+
+def test_a_change_is_recorded_where_it_is_made():
+    """``record_event`` saves its entry apart from any change. It is only for what these files do: files that are downloaded,
+    messages and letters that are sent, sign-ins and requests that keep nothing here, and work saved in many steps.
+    """
+    assert {where.split(":")[0] for where, name, _ in _calls() if name == "record_event"} == {
+        "ai_assistant/confirmations.py", "ai_assistant/conversation.py", "backup/archive.py", "backup/offsite.py", "csv_utils.py",
+        "modules/codification/bulk_actions.py", "modules/codification/bulk_workers.py", "modules/communications/forms/routes.py",
+        "modules/permits/operational_report.py", "modules/permits/reminder_routes.py", "modules/utilities/mailing.py",
+        "sign_in/session_routes.py", "sla.py", "tool_helpers.py", "updates.py", "webhooks.py",
+    }
 
 
 @pytest.mark.parametrize("name", WEB)

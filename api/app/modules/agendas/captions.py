@@ -70,7 +70,7 @@ def upload_media_captions(agenda_id: int, file: UploadFile = File(...), user: di
         if not row:
             raise HTTPException(status_code=400, detail="Save the meeting media URL before uploading captions")
         loaded = load_agenda(conn, agenda_id)
-    record_audit(user["username"], "agenda.captions_uploaded", "agendas", str(agenda_id), f"Uploaded captions {name}")
+        record_audit(user["username"], "agenda.captions_uploaded", "agendas", str(agenda_id), f"Uploaded captions {name}", conn=conn)
     return loaded
 
 
@@ -88,7 +88,7 @@ def delete_media_captions(agenda_id: int, user: dict = Depends(get_staff_user)):
         if not row:
             raise HTTPException(status_code=404, detail="Agenda not found")
         loaded = load_agenda(conn, agenda_id)
-    record_audit(user["username"], "agenda.captions_removed", "agendas", str(agenda_id), "Removed caption file")
+        record_audit(user["username"], "agenda.captions_removed", "agendas", str(agenda_id), "Removed caption file", conn=conn)
     return loaded
 
 

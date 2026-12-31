@@ -131,9 +131,9 @@ def update_my_profile(body: ProfileUpdateIn, request: Request, user: dict = Depe
                 drop_verification_tokens(conn, user_id)
                 drop_reset_tokens(conn, user_id)
                 account_writes.tell_email_changed(conn, saved, updated["email"])
+            record_audit(user["username"], "user.profile_updated", "users", user_id, "Updated account profile", conn=conn)
     except UniqueViolation as exc:
         raise HTTPException(status_code=409, detail="Email address is already in use") from exc
-    record_audit(user["username"], "user.profile_updated", "users", user["id"], "Updated account profile")
     return {
         "id": user["id"],
         "username": user["username"],
@@ -219,7 +219,7 @@ def request_my_email_verification(user: dict = Depends(require_session_authentic
     if not base_url:
         raise HTTPException(status_code=400, detail="APP_BASE_URL must be configured before sending verification emails")
 
-    tenant_slug = (tenancy.get_current_tenant_slug() or "default").lower().strip()
+    tenant_slug = tenancy.get_current_tenant_slug()
     allowed_acct, _, retry_after = rate_limit.rate_limiter.check("email_verify_account", f"{tenant_slug}:{user['id']}", 3, 3600)
     if not allowed_acct:
         raise HTTPException(

@@ -20,6 +20,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
 from .. import tenancy
+from ..request_memory import one_request
 
 
 async def tenant_middleware(request: Request, call_next):
@@ -34,5 +35,5 @@ async def tenant_middleware(request: Request, call_next):
     if resolved is None:
         return JSONResponse(status_code=404, content={"detail": "Unknown tenant"})
     slug, schema = resolved
-    with tenancy.tenant_context(slug, schema):
+    with tenancy.tenant_context(slug, schema), one_request():
         return await call_next(request)

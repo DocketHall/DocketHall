@@ -17,7 +17,7 @@
 """What a generated utility statement charges, what it says, and what it changes on the account."""
 
 import pytest
-from psycopg.errors import NumericValueOutOfRange
+from app.modules.utilities import queries
 
 from tests.support.payments import account, clerk, make_account, ok, sql
 from tests.support.questions import agree
@@ -35,7 +35,8 @@ def rates(admin, **settings):
 
 
 def stored(bill):
-    return sql("SELECT row_to_json(b) FROM municipal_bills b WHERE id = %s", bill["id"])[0]
+    return sql("SELECT to_jsonb(b) || COALESCE(to_jsonb(s), '{}') FROM municipal_bills b LEFT JOIN utility_statements s ON s.bill_id = b.id "
+               "WHERE b.id = %s", bill["id"])[0]
 
 
 def bills():
@@ -117,8 +118,9 @@ def test_the_account_fills_in_what_is_not_typed(admin_client):
         "paperless_only": True, "billing_date": "2026-12-01", "due_date": "2027-01-05", "account_number": "A-77",
         "billing_cycle": "Q3", "service_address": "1 Main St", "service_period": period, "previous_balance_display": "$0.00",
         "payments_display": "$0.00", "adjustments_display": "\u2014", "meter_readings": [], "total_consumption_display": "0",
-        "after_due_date_amount": "$21.00", "brought_forward": {"account": "A-77", "debt": 0, "credit": 0, "off": 0},
+        "after_due_date_amount": "$21.00",
     }
+    assert [saved[name] for name in ("carried_from", "carried_debt_cents", "carried_credit_cents", "carried_off_cents")] == [made["id"], 0, 0, 0]
     assert audits() == [["admin", "municipal_bills", bill["reference_number"],
                          f"Generated utility bill {bill['reference_number']} for A-77 ($20.00)"]]
 
@@ -209,12 +211,16 @@ def test_a_new_statement_replaces_the_accounts_open_ones(admin_client):
     assert [stored(b)["payment_status"] for b in (paid, first, elsewhere, last)] == ["paid", "rolled_over", "unpaid", "unpaid"]
 
 
-def test_nothing_is_saved_when_the_account_cannot_be(admin_client):
+def test_nothing_is_saved_when_the_account_cannot_be(admin_client, monkeypatch):
     made = make_account(admin_client)
     first = generate(admin_client, made, line_items_override=WATER)
-    rates(admin_client, water_rate_per_unit=100, water_unit_divisor=1, sewer_zero_ok=True)
-    with pytest.raises(NumericValueOutOfRange):  # more than an account's balance can hold
-        generate(admin_client, made, total_consumption=1_000_000_000)
+
+    def fail(*_args):
+        raise ConnectionError
+
+    monkeypatch.setattr(queries, "update_account", fail)
+    with pytest.raises(ConnectionError):
+        generate(admin_client, made, line_items_override=WATER)
     assert bills() == 1 and stored(first)["payment_status"] == "unpaid"
     assert account(made["id"])["previous_balance"] == 20
     assert len(audits()) == 1

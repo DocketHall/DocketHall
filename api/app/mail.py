@@ -99,7 +99,7 @@ def email_base_url() -> str:
     """
     if tenancy.is_multi_tenant():
         tenant_url = tenancy.resolve_tenant_base_url()
-        if tenant_url or (tenancy.get_current_tenant_slug() or "default").lower() != "default":
+        if tenant_url or tenancy.get_current_tenant_slug() != "default":
             return tenant_url
     return env_settings.app_base_url.strip().rstrip("/")
 

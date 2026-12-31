@@ -39,7 +39,7 @@ def applicant_notice_allowed(email: str) -> bool:
 
     if not rate_limit.is_rate_limiting_enabled():
         return True
-    tenant = (tenancy.get_current_tenant_slug() or "default").lower().strip()
+    tenant = tenancy.get_current_tenant_slug()
     allowed, _, _ = rate_limit.rate_limiter.check("permit_applicant_email", f"{tenant}:{email.strip().lower()}", 10, 3600)
     return allowed
 
@@ -48,7 +48,7 @@ def refuse_repeat(key: str, what: str) -> None:
     """Refuse a second batch of the same messages within five minutes. Ask your question first, or the answer is refused."""
     if not rate_limit.is_rate_limiting_enabled():
         return
-    tenant = (tenancy.get_current_tenant_slug() or "default").lower().strip()
+    tenant = tenancy.get_current_tenant_slug()
     allowed, _, _ = rate_limit.rate_limiter.check(key, tenant, 1, 300)
     if not allowed:
         raise HTTPException(status_code=429, detail=f"{what} recently sent. Please wait a few minutes before retrying.")

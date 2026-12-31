@@ -24,7 +24,7 @@ from fastapi import APIRouter, Depends
 from psycopg import sql
 
 from ...ask_first import ask_first
-from ...audit import record_audit
+from ...audit import record_event
 from ...auth.config import is_demo_mode, require_not_demo_mode
 from ...auth.roles import has_permission
 from ...auth.sessions import require_permission
@@ -227,5 +227,5 @@ def trigger_daily_digest(
 
     can_ce = has_permission(user, "complaints.manage")
     res = run_daily_compliance_digest(include_code_enforcement=can_ce, ask=True)
-    record_audit(user["username"], "permits.daily_digest", "permits", "digest", f"Sent={res['sent']}, items={res['items']}")
+    record_event(user["username"], "permits.daily_digest", "permits", "digest", f"Sent={res['sent']}, items={res['items']}")
     return res

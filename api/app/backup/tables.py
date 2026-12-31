@@ -211,12 +211,26 @@ _CORE_TABLES: list[BackupTable] = [
             "id", "reference_number", "bill_type", "account_number", "payer_name", "payer_email",
             "service_address", "description", "amount_due_cents", "due_date", "payment_status", "paid_at",
             "payment_method", "payment_ref", "notes", "created_by", "created_at", "updated_at",
-            "line_items", "amount_paid_cents", "late_fee_applied", "dispute_status", "dispute_notes",
-            "dispute_contact_email", "dispute_contact_phone", "gl_account_code",
-            "statement_meta", "mail_provider", "mail_job_id", "mail_status", "mailed_at", "notice_held",
+            "line_items", "amount_paid_cents", "late_fee_applied", "gl_account_code",
+            "notice_held", "utility_account_id", "last_notice_on", "waived_on_revocation",
         ],
-        {"line_items", "statement_meta"},
+        {"line_items", "statement_meta"},  # the second is in a backup from before the statements had a table
         True,
+    ),
+    (
+        "citation_bills",
+        ["bill_id", "citation_fine_cents", "dispute_status", "dispute_notes", "dispute_contact_email", "dispute_contact_phone"],
+        set(),
+        False,
+    ),
+    (
+        "utility_statements",
+        [
+            "bill_id", "statement_meta", "batch_id", "rolled_into", "carried_from", "carried_debt_cents", "carried_credit_cents",
+            "carried_off_cents", "credit_given_cents", "mail_provider", "mail_job_id", "mail_status", "mailed_at",
+        ],
+        {"statement_meta"},
+        False,
     ),
     (
         "bill_transactions",

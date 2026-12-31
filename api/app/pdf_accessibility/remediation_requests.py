@@ -170,7 +170,7 @@ def create_public_remediation_request(body: RemediationRequestCreateIn, request:
         days_text = counted(sla_days, 'business day')
         answer_by = f"{due_text} ({days_text}, not counting federal holidays)"
         emailed = bool(email) and recent < _MAX_CONFIRMATIONS_PER_ADDRESS_PER_DAY and send_receipt(conn, email, contact, row["id"], answer_by)
-        if contact["contact_email"] and may_email_staff(request, "pdf_remediation_request"):
+        if contact["contact_email"] and may_email_staff(conn, request, "pdf_remediation_request"):
             tell_staff(
                 conn, contact, row["id"], answer_by, source_type=st, source_id=body.source_id, document_url=doc_url,
             )
@@ -268,13 +268,14 @@ def update_remediation_request(
             )
         if newly_done and result["requester_email"]:
             result["result_emailed"] = send_result(conn, contact, result, web_version)
-    record_audit(
-        user["username"],
-        "pdf.remediation_request_update",
-        "pdf_remediation_request",
-        str(request_id),
-        f"Updated PDF accessibility request #{request_id} to {in_sentence('document_request_status', new_status)}",
-    )
+        record_audit(
+            user["username"],
+            "pdf.remediation_request_update",
+            "pdf_remediation_request",
+            str(request_id),
+            f"Updated PDF accessibility request #{request_id} to {in_sentence('document_request_status', new_status)}",
+            conn=conn,
+        )
     return result
 
 

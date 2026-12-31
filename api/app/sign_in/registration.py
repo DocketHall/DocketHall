@@ -73,7 +73,7 @@ def _reject_taken(request: Request | None, detail: str) -> None:
     """Answer "already registered" only a few times per client, so it cannot be used to test a list."""
 
     if request is not None and rate_limit.is_rate_limiting_enabled():
-        rule = f"{(tenancy.get_current_tenant_slug() or 'default').lower()}:register_conflict"
+        rule = f"{tenancy.get_current_tenant_slug()}:register_conflict"
         allowed, _, retry_after = rate_limit.rate_limiter.check(rule, rate_limit.get_client_ip(request), 5, 3600)
         if not allowed:
             raise HTTPException(

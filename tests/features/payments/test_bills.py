@@ -24,13 +24,22 @@ from datetime import date, timedelta
 import pytest
 from app.db import pool
 from app.payments import bill_access
-from app.payments import bills as bills_mod
 from app.payments.bill_fields import BillLineItemIn
 from pydantic import ValidationError
 
 from app.words import in_sentence
 from tests.support.days import day
-from tests.support.payments import account, make_account, make_bill, ok, post_bill, sql
+from tests.support.payments import (
+    account,
+    bill_row,
+    make_account,
+    make_bill,
+    ok,
+    post_bill,
+    set_on_bill,
+    sql,
+    stored_bill,
+)
 from tests.support.questions import agree
 from tests.support.rows import row
 
@@ -101,13 +110,8 @@ def test_public_bill_lookup_redacts_statement_meta_pii_and_citation_contest_no_o
         },
     )
     assert created.status_code == 201, created.text
-    with pool.connection() as conn:
-        conn.execute(
-            """UPDATE municipal_bills
-               SET statement_meta = '{"customer_name": "Jane Confidential", "mailing_address": "99 Private Way", "cycle": "2026-Q4"}'::jsonb
-               WHERE reference_number = %s""",
-            (ref,),
-        )
+    set_on_bill(created.json()["id"], statement_meta={
+        "customer_name": "Jane Confidential", "mailing_address": "99 Private Way", "cycle": "2026-Q4"})
 
     lk = anon_client.get(f"/api/payments/bills/public-lookup?q={ref}&verify=100")
     assert lk.status_code == 200, lk.text
@@ -158,7 +162,7 @@ def test_money_on_a_bill_moved_elsewhere_cannot_be_refunded(admin_client, status
 def test_a_bill_cannot_be_changed_to_nonsense(admin_client, change):
     bill = make_bill(admin_client)
     assert admin_client.patch(f"/api/payments/bills/{bill['id']}", json=change).status_code == 400
-    assert sql("SELECT amount_due_cents, amount_paid_cents, due_date, dispute_status FROM municipal_bills WHERE id = %s", bill["id"]) == (10000, None, None, "")
+    assert [stored_bill(bill["id"])[name] for name in ("amount_due_cents", "amount_paid_cents", "due_date", "dispute_status")] == [10000, None, None, ""]
 
 
 def test_deleting_a_bill_leaves_the_others(admin_client):
@@ -179,9 +183,7 @@ class BillsTests(unittest.TestCase):
     def test_row_to_bill_public_uses_strict_meta_allowlist(self):
         from app.payments.bills import row_to_bill
 
-        columns = dict.fromkeys(bills_mod._BILL_COLS.split(", "))
-        fake_row = row(**{
-            **columns,
+        fake_row = bill_row(**{
             "id": 1,
             "reference_number": "UTL-2026-0001",
             "bill_type": "utility",

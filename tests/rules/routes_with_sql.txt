@@ -56,7 +56,7 @@ modules/permits/renewals.py 11
 modules/permits/revocation_routes.py 6
 modules/permits/routes.py 10
 modules/permits/spreadsheet_imports.py 6
-modules/permits/surveys.py 13
+modules/permits/surveys.py 9
 modules/permits/workflow_routes.py 11
 modules/utilities/accounts.py 17
 modules/utilities/imports.py 5
@@ -80,5 +80,5 @@ sign_in/two_factor_routes.py 3
 sla.py 5
 sso.py 10
 subscriptions.py 22
-tenancy.py 18
+tenancy.py 15
 webhooks.py 10

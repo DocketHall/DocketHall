@@ -26,7 +26,7 @@ from pydantic import BaseModel, ValidationError
 
 from .dates import date_text
 from .ask_first import AskFirst
-from .audit import record_audit
+from .audit import record_event
 from .auth.roles import has_permission
 from .db import pool
 from .field_errors import REQUIRED_IN_WORDS, error_text, first_problem
@@ -233,7 +233,7 @@ def rest_action(name: str, work: ToolAction) -> ToolAction:
             return {"ok": False, "error": first_problem(exc)}, None
         if card:
             card = {"tool": name, **card}
-            record_audit(user["username"], f"ai.{name}", "ai_tool", "", card["summary"])
+            record_event(user["username"], f"ai.{name}", "ai_tool", "", card["summary"])
         return result, card
 
     return run

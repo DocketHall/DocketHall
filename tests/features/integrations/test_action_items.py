@@ -214,8 +214,11 @@ def test_all_public_submissions_gavel_and_channel_routing(admin_client, anon_cli
             )
             cur.execute(
                 """
-                INSERT INTO municipal_bills (reference_number, bill_type, description, amount_due_cents, payment_status, dispute_status, dispute_notes)
-                VALUES ('CIT-NOTIF-1', 'citation', 'Overtime parking', 2500, 'unpaid', 'contested', 'Meter was broken')
+                WITH bill AS (
+                    INSERT INTO municipal_bills (reference_number, bill_type, description, amount_due_cents, payment_status)
+                    VALUES ('CIT-NOTIF-1', 'citation', 'Overtime parking', 2500, 'unpaid') RETURNING id
+                )
+                INSERT INTO citation_bills (bill_id, dispute_status, dispute_notes) SELECT id, 'contested', 'Meter was broken' FROM bill
                 """
             )
         conn.commit()

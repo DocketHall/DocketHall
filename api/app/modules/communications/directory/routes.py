@@ -25,7 +25,6 @@ from .models import (
     BoardMemberIn, BoardMemberPatch, ContactIn, ContactPatch, FaqIn, FaqPatch, LocationIn, LocationPatch,
     ResourceIn, ResourcePatch,
 )
-from ....audit import record_audit
 from ....auth.config import require_not_demo_mode
 from ....auth.sessions import require_permission
 from .answers import PublicDirectoryOut
@@ -64,8 +63,8 @@ def update_contact(contact_id: int, body: ContactPatch, user: dict = Depends(req
 @router.delete("/contacts/{contact_id}")
 def delete_contact(contact_id: int, user: dict = Depends(require_permission("directory.manage"))):
     require_not_demo_mode("Deleting directory contacts")
-    name = entries.remove_contact(contact_id)
-    record_audit(user["username"], "directory.contact_delete", "city_directory_entries", contact_id, f"Deleted contact #{contact_id}: {name}")
+    # audit-exempt: remove_contact calls record_audit()
+    entries.remove_contact(contact_id, user["username"])
     return {"deleted": True, "id": contact_id}
 
 
@@ -89,8 +88,8 @@ def update_faq(faq_id: int, body: FaqPatch, user: dict = Depends(require_permiss
 @router.delete("/faqs/{faq_id}")
 def delete_faq(faq_id: int, user: dict = Depends(require_permission("directory.manage"))):
     require_not_demo_mode("Deleting FAQs")
-    entries.remove_faq(faq_id)
-    record_audit(user["username"], "directory.faq_delete", "city_faqs", faq_id, f"Deleted FAQ #{faq_id}")
+    # audit-exempt: remove_faq calls record_audit()
+    entries.remove_faq(faq_id, user["username"])
     return {"deleted": True, "id": faq_id}
 
 
@@ -102,24 +101,22 @@ def list_resources(_: dict = Depends(require_permission("directory.manage"))):
 @router.post("/resources", status_code=201)
 def create_resource(body: ResourceIn, user: dict = Depends(require_permission("directory.manage"))):
     require_not_demo_mode("Creating community resources")
-    resource = entries.add_resource(body)
-    record_audit(user["username"], "directory.resource_create", "city_community_resources", resource["id"], resource["name"])
-    return resource
+    # audit-exempt: add_resource calls record_audit()
+    return entries.add_resource(body, user["username"])
 
 
 @router.patch("/resources/{resource_id}")
 def update_resource(resource_id: int, body: ResourcePatch, user: dict = Depends(require_permission("directory.manage"))):
     require_not_demo_mode("Updating community resources")
-    resource = entries.change_resource(resource_id, body)
-    record_audit(user["username"], "directory.resource_update", "city_community_resources", resource_id, f"Updated resource #{resource_id}")
-    return resource
+    # audit-exempt: change_resource calls record_audit()
+    return entries.change_resource(resource_id, body, user["username"])
 
 
 @router.delete("/resources/{resource_id}")
 def delete_resource(resource_id: int, user: dict = Depends(require_permission("directory.manage"))):
     require_not_demo_mode("Deleting community resources")
-    name = entries.remove_resource(resource_id)
-    record_audit(user["username"], "directory.resource_delete", "city_community_resources", resource_id, f"Deleted resource #{resource_id}: {name}")
+    # audit-exempt: remove_resource calls record_audit()
+    entries.remove_resource(resource_id, user["username"])
     return {"deleted": True, "id": resource_id}
 
 
@@ -131,24 +128,22 @@ def list_boards(_: dict = Depends(require_permission("directory.manage"))):
 @router.post("/boards", status_code=201)
 def create_board_member(body: BoardMemberIn, user: dict = Depends(require_permission("directory.manage"))):
     require_not_demo_mode("Creating board members")
-    seat = entries.add_seat(body)
-    record_audit(user["username"], "directory.board_create", "city_board_members", seat["id"], f"{seat['board_name']}: {seat['seat_name'] or seat['member_name']}")
-    return seat
+    # audit-exempt: add_seat calls record_audit()
+    return entries.add_seat(body, user["username"])
 
 
 @router.patch("/boards/{board_id}")
 def update_board_member(board_id: int, body: BoardMemberPatch, user: dict = Depends(require_permission("directory.manage"))):
     require_not_demo_mode("Updating board members")
-    seat = entries.change_seat(board_id, body)
-    record_audit(user["username"], "directory.board_update", "city_board_members", board_id, f"Updated board seat #{board_id}")
-    return seat
+    # audit-exempt: change_seat calls record_audit()
+    return entries.change_seat(board_id, body, user["username"])
 
 
 @router.delete("/boards/{board_id}")
 def delete_board_member(board_id: int, user: dict = Depends(require_permission("directory.manage"))):
     require_not_demo_mode("Deleting board members")
-    entries.remove_seat(board_id)
-    record_audit(user["username"], "directory.board_delete", "city_board_members", board_id, f"Deleted board seat #{board_id}")
+    # audit-exempt: remove_seat calls record_audit()
+    entries.remove_seat(board_id, user["username"])
     return {"deleted": True, "id": board_id}
 
 
@@ -160,22 +155,20 @@ def list_locations(_: dict = Depends(require_permission("directory.manage"))):
 @router.post("/locations", status_code=201)
 def create_location(body: LocationIn, user: dict = Depends(require_permission("directory.manage"))):
     require_not_demo_mode("Creating city locations")
-    location = entries.add_location(body)
-    record_audit(user["username"], "directory.location_create", "city_locations", location["id"], f"Added location: {location['name']}")
-    return location
+    # audit-exempt: add_location calls record_audit()
+    return entries.add_location(body, user["username"])
 
 
 @router.patch("/locations/{loc_id}")
 def update_location(loc_id: int, body: LocationPatch, user: dict = Depends(require_permission("directory.manage"))):
     require_not_demo_mode("Updating city locations")
-    location = entries.change_location(loc_id, body)
-    record_audit(user["username"], "directory.location_update", "city_locations", loc_id, f"Updated location #{loc_id}")
-    return location
+    # audit-exempt: change_location calls record_audit()
+    return entries.change_location(loc_id, body, user["username"])
 
 
 @router.delete("/locations/{loc_id}")
 def delete_location(loc_id: int, user: dict = Depends(require_permission("directory.manage"))):
     require_not_demo_mode("Deleting city locations")
-    name = entries.remove_location(loc_id)
-    record_audit(user["username"], "directory.location_delete", "city_locations", loc_id, f"Deleted location #{loc_id}: {name}")
+    # audit-exempt: remove_location calls record_audit()
+    entries.remove_location(loc_id, user["username"])
     return {"deleted": True, "id": loc_id}

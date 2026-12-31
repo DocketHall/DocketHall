@@ -67,9 +67,12 @@ def _find_parcel(conn: Conn, pid: str, addr: str) -> Row | None:
     return parcel_row
 
 
-def _permits_at(conn: Conn, pid: str, address_re: str) -> list[Row]:
+def _permits_at(conn: Conn, parcel: Row | None, pid: str, address_re: str) -> list[Row]:
     clauses = []
     params: list = []
+    if parcel:
+        clauses.append("property_id = %s")
+        params.append(parcel["id"])
     if pid:
         clauses.append("LOWER(parcel_id) = LOWER(%s)")
         params.append(pid)
@@ -256,7 +259,7 @@ def get_property_profile(
         eff_pid = pid or (parcel_row["parcel_id"] if parcel_row else "")
         eff_addr = addr or (parcel_row["address"] if parcel_row else "")
         eff_addr_re = _address_match_pattern(eff_addr) if eff_addr.strip() else ""
-        permits_rows = _permits_at(conn, eff_pid, eff_addr_re)
+        permits_rows = _permits_at(conn, parcel_row, eff_pid, eff_addr_re)
         insp_rows = _inspections_of(conn, [r["id"] for r in permits_rows])
         comp_rows = _programs_at(conn, eff_pid, eff_addr_re)
         code_cases = _code_cases_at(conn, user, eff_addr_re)
@@ -281,14 +284,10 @@ def get_parcels_map(user: dict = Depends(require_permission("permits.manage"))):
             "SELECT id, parcel_id, address, owner_name, zoning_district, latitude, longitude "
             "FROM permit_parcels ORDER BY id ASC"
         ).fetchall()
-        p_counts: dict[str, int] = {}
-        for pr in conn.execute(
-            "SELECT parcel_id, property_address FROM permits WHERE status <> ALL(%s)", (list(FINISHED_PERMIT_STATUSES),)
-        ).fetchall():
-            if pr["parcel_id"]:
-                p_counts[pr["parcel_id"].lower()] = p_counts.get(pr["parcel_id"].lower(), 0) + 1
-            if pr["property_address"]:
-                p_counts[pr["property_address"].lower()] = p_counts.get(pr["property_address"].lower(), 0) + 1
+        p_counts = {row["property_id"]: row["n"] for row in conn.execute(
+            "SELECT property_id, COUNT(*) AS n FROM permits WHERE property_id IS NOT NULL AND status <> ALL(%s) GROUP BY property_id",
+            (list(FINISHED_PERMIT_STATUSES),),
+        ).fetchall()}
         ce_counts: dict[str, int] | None = {}  # None when they could not be counted
         cases = find_offer(CodeCases) if has_permission(user, "complaints.manage") else None
         if cases:
@@ -310,7 +309,7 @@ def get_parcels_map(user: dict = Depends(require_permission("permits.manage"))):
             "zoning_district": r["zoning_district"] or "",
             "latitude": r["latitude"],
             "longitude": r["longitude"],
-            "active_permits": p_counts.get(pid.lower(), 0) or p_counts.get(addr.lower(), 0),
+            "active_permits": p_counts.get(r["id"], 0),
             "open_code_cases": None if ce_counts is None else ce_counts.get(addr.lower(), 0),
         })
     return out

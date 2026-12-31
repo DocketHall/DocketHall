@@ -94,7 +94,7 @@ def add_post(body: PostIn, user: dict) -> dict:
         post = row_to_post(queries.post(conn, queries.insert_post(conn, values)))
         ask_to_publish(conn, post, emails=body.notify_subscribers)
         announce(conn, post, send_subscribers=body.notify_subscribers, actor=user["username"])
-    record_audit(user["username"], "blog.post_create", "blog_posts", str(post["id"]), f"Created blog post '{title}' ({post['computed_status']})")
+        record_audit(user["username"], "blog.post_create", "blog_posts", str(post["id"]), f"Created blog post '{title}' ({post['computed_status']})", conn=conn)
     return post
 
 
@@ -160,11 +160,11 @@ def edit_post(post_id: int, body: PostPatch, user: dict) -> dict:
             ask_to_publish(conn, post, emails=bool(send_subscribers))
         if goes_out_now:
             announce(conn, post, send_subscribers=send_subscribers, actor=user["username"])
-    record_audit(user["username"], "blog.post_update", "blog_posts", str(post_id), f"Updated blog post #{post_id}")
+        record_audit(user["username"], "blog.post_update", "blog_posts", str(post_id), f"Updated blog post #{post_id}", conn=conn)
     return post
 
 
-def remove_post(post_id: int) -> str:
+def remove_post(post_id: int, actor: str) -> str:
     """Remove a post and its picture. Returns its title."""
     with pool.connection() as conn:
         comments = queries.count_comments(conn, post_id)
@@ -174,6 +174,7 @@ def remove_post(post_id: int) -> str:
         ask_to_delete(f"the post “{row['title']}”", because=[
             STILL_PUBLIC if row["is_public_now"] else "", goes_too((comments, "comment")),
         ])
+        record_audit(actor, "blog.post_delete", "blog_posts", post_id, f"Deleted blog post #{post_id}: {row['title']}", conn=conn)
     if row["image_key"]:
         remove_unused_files([row["image_key"]])
     return row["title"]

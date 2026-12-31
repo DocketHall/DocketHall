@@ -300,19 +300,20 @@ def edit_reservation(res_id: int, body: ReservationPatch, user: dict) -> dict:
             today = city_today(conn)
             # Read from before the approval: these are the requests that now lose the time.
             updated |= {**_warnings(conn, saved, today), "other_requests": other_requests(conn, before, today)}
-    record_audit(
-        user["username"],
-        "calendar.reservation_update",
-        "facility_reservations",
-        str(res_id),
-        f"Updated reservation {updated['reservation_number']} ({in_sentence('reservation_status', updated['status'])}, {in_sentence('payment_status', updated['payment_status'])})"
-        + (f"; told the renter: {message}" if message else "")
-        + (f"; approved over a clash: {why}" if why else ""),
-    )
+        record_audit(
+            user["username"],
+            "calendar.reservation_update",
+            "facility_reservations",
+            str(res_id),
+            f"Updated reservation {updated['reservation_number']} ({in_sentence('reservation_status', updated['status'])}, {in_sentence('payment_status', updated['payment_status'])})"
+            + (f"; told the renter: {message}" if message else "")
+            + (f"; approved over a clash: {why}" if why else ""),
+            conn=conn,
+        )
     return updated
 
 
-def delete_reservation(reservation_id: int) -> str:
+def delete_reservation(reservation_id: int, actor: str) -> str:
     """Delete a reservation that is not paid, and tell whoever still counted on it. Returns its number."""
     with pool.connection() as conn, conn.transaction():
         row = _lock(conn, reservation_id, with_facility=False)
@@ -327,6 +328,7 @@ def delete_reservation(reservation_id: int) -> str:
         if open_still:
             tell_cancelled(conn, [row])
         queries.delete_reservation(conn, reservation_id)
+        record_audit(actor, "calendar.reservation_delete", "facility_reservations", reservation_id, f"Deleted reservation {number}", conn=conn)
     return number
 
 

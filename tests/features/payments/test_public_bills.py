@@ -18,7 +18,7 @@ import re
 
 import pytest
 
-from tests.support.payments import import_batch, make_bill, ok, sql, turn_off
+from tests.support.payments import import_batch, make_bill, ok, set_on_bill, sql, turn_off
 
 LOOKUP = "/api/payments/bills/public-lookup"
 
@@ -79,7 +79,7 @@ def test_bills_of_a_hidden_service_are_not_public(admin_client, anon_client, hid
 
 def test_the_public_sees_only_listed_statement_details(admin_client, anon_client):
     bill = make_bill(admin_client, payer_email="pat@example.com", notes="Staff note")
-    sql("""UPDATE municipal_bills SET statement_meta = '{"cycle": "Q4", "customer_name": "Pat", "added_later": "x"}' WHERE id = %s""", bill["id"])
+    set_on_bill(bill["id"], statement_meta={"cycle": "Q4", "customer_name": "Pat", "added_later": "x"})
     seen = lookup(anon_client, bill)[0]
     assert seen["statement_meta"] == {"cycle": "Q4"}
     assert not {"payer_name", "payer_email", "notes", "created_by", "payment_ref", "dispute_notes"} & set(seen)

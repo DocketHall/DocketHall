@@ -104,24 +104,59 @@ def _search_path(conn):
     return conn.execute("SHOW search_path").fetchone()[0]
 
 
-def test_a_connection_is_handed_back_without_the_citys_schema(city):
-    from app.db import FailedTransactionError, pool
+def test_a_connection_finds_the_tables_of_the_city_it_is_used_for(city, one_connection):
+    from app import tenancy
+    from app.db import FailedTransactionError, pool, raw_connection
 
-    with pool.connection() as conn:
-        assert _search_path(conn) == city[1]
-        conn.execute("INSERT INTO blog_categories (slug, name) VALUES ('parks', 'Parks')")
-    assert _search_path(conn) == "public"
-    conn.commit()
+    add = "INSERT INTO blog_categories (slug, name) VALUES (%s, 'Parks')"
+    with pool.connection() as first:
+        assert _search_path(first) == city[1]
+        first.execute(add, ("parks",))
+    with raw_connection() as same:
+        assert same is first and _search_path(same) == "public"
+    with tenancy.tenant_context("default", "public"), pool.connection() as same:
+        assert same is first and _search_path(same) == "public"
+        assert same.execute("SELECT count(*) FROM blog_categories WHERE slug = 'parks'").fetchone()[0] == 0
     assert sql("SELECT count(*) FROM blog_categories WHERE slug = 'parks'")[0] == 1
 
-    with pytest.raises(FailedTransactionError), pool.connection() as conn:
-        conn.execute("INSERT INTO blog_categories (slug, name) VALUES ('lost', 'Lost')")
+    with pytest.raises(FailedTransactionError), pool.connection() as same:
+        same.execute(add, ("lost",))
         with pytest.raises(psycopg.Error):
-            conn.execute("SELECT 1/0")
-    assert not conn.closed
-    assert _search_path(conn) == "public"
-    conn.commit()
-    assert sql("SELECT count(*) FROM blog_categories WHERE slug = 'lost'")[0] == 0
+            same.execute("SELECT 1/0")
+    with pool.connection() as same:
+        assert same is first and _search_path(same) == city[1]
+        assert same.execute("SELECT count(*) FROM blog_categories WHERE slug = 'lost'").fetchone()[0] == 0
+
+
+def test_the_same_city_again_needs_no_change_of_the_connection(city, monkeypatch):
+    from app import db
+
+    asked, run = [], db._Connection.execute
+    monkeypatch.setattr(db._Connection, "execute", lambda self, *args: (asked.append(args[0]), run(self, *args))[1])
+    with db._raw_pool.connection() as conn:
+        db._use_schema(conn, city[1])
+        asked.clear()
+        db._use_schema(conn, city[1])
+        assert not asked
+        db._use_schema(conn, "public")
+        assert len(asked) == 1
+
+
+def test_work_without_a_city_is_refused_only_where_there_are_several(api_client, monkeypatch):
+    from app import tenancy
+    from app.db import pool
+    from app.tenant_state import NoCityError
+
+    monkeypatch.setenv("MULTI_TENANT", "true")
+    with pytest.raises(NoCityError), pool.connection():
+        pass
+    with pytest.raises(NoCityError):
+        tenancy.tenant_object_key("plans/a.pdf")
+    with tenancy.tenant_context("default", "public"), pool.connection():
+        assert tenancy.tenant_object_key("plans/a.pdf") == "plans/a.pdf"
+    monkeypatch.setenv("MULTI_TENANT", "false")
+    with pool.connection() as conn:
+        assert _search_path(conn) == "public"
 
 
 def test_mail_sent_in_the_background_belongs_to_the_city_that_asked(city, monkeypatch):

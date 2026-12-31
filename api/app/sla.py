@@ -25,7 +25,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
 
 from .dates import in_words
-from .audit import record_audit
+from .audit import record_audit, record_event
 from .auth.sessions import current_user, require_permission
 from .auth.roles import has_permission
 from .auth.config import is_demo_mode, require_not_demo_mode
@@ -35,6 +35,7 @@ from .email_addresses import normalize_forward_emails, parse_and_validate_forwar
 from .mail import is_set_up, resolve_event_recipients, send_direct_email, send_notification_email
 from .module_parts import DeadlineRule
 from .registry import get_all_registered_modules, is_feature_enabled, is_module_enabled, modules_shown
+from .request_memory import forget
 from . import rate_limit, tenancy
 from .rows import Conn, returned_row
 from .ask_first import ask_first, counted
@@ -286,7 +287,7 @@ def update_sla_rule(
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="SLA rule not found")
-    record_audit(user["username"], "sla.update_rule", "sla_rule", rule_key, f"Updated SLA rule {rule_key}")
+        record_audit(user["username"], "sla.update_rule", "sla_rule", rule_key, f"Updated SLA rule {rule_key}", conn=conn)
     return {**_row_to_rule(row), "days_set_in": _supplied_rules()[rule_key][1].days_set_in}
 
 
@@ -320,6 +321,7 @@ def run_sla_escalation_digest() -> dict:
     if not alerts:
         return {"sent": False, "recipient_count": 0, "overdue_count": 0, "warning_count": 0, "emailed_rules": [], "summary": []}
 
+    forget("modules")  # one may have been turned off while the late cases were counted
     emailed_rules: list[str] = []
     recipient_count = 0
     summary_lines: list[str] = []
@@ -384,7 +386,7 @@ def trigger_sla_digest(
 
     # A press that emails nobody may be repeated once somebody is chosen.
     if people and rate_limit.is_rate_limiting_enabled():
-        tenant = (tenancy.get_current_tenant_slug() or "default").lower().strip()
+        tenant = tenancy.get_current_tenant_slug()
         allowed, _, _ = rate_limit.rate_limiter.check("sla_escalation_digest", tenant, 1, 300)
         if not allowed:
             raise HTTPException(
@@ -392,7 +394,7 @@ def trigger_sla_digest(
                 detail="SLA escalation digest was recently sent. Please wait a few minutes before retrying.",
             )
     res = run_sla_escalation_digest()
-    record_audit(
+    record_event(
         user["username"],
         "sla.run_digest",
         "sla_digest",

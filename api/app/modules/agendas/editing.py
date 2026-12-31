@@ -49,14 +49,6 @@ from .services import ask_about_meeting_day, loaded_agenda, rental_warning, requ
 
 
 @dataclass(frozen=True)
-class EditedAgenda:
-    agenda: dict
-    reopened: bool
-    minutes_approved: bool
-    minutes_reverted: bool
-
-
-@dataclass(frozen=True)
 class _CategoryChange:
     """`status` is None when the category was not sent, and "" for no category."""
     status: str | None
@@ -267,7 +259,7 @@ def _move(conn: Conn, agenda_id: int, prev_status: str, change: _CategoryChange,
     return loaded_agenda(conn, agenda_id)
 
 
-def edit_agenda(agenda_id: int, body: AgendaPatch, user: dict) -> EditedAgenda:
+def edit_agenda(agenda_id: int, body: AgendaPatch, user: dict) -> dict:
     """Save what was sent and leave the rest. Publishing and its messages are saved in the same transaction."""
     with pool.connection() as conn, conn.transaction():
         prev = queries.lock_agenda(conn, agenda_id)
@@ -310,11 +302,18 @@ def edit_agenda(agenda_id: int, body: AgendaPatch, user: dict) -> EditedAgenda:
             )
         rescheduled = (details.meeting_date, details.meeting_time) != (before.meeting_date, before.meeting_time)
         warning = rental_warning(conn, details.meeting_date, details.meeting_time) if rescheduled else ""
-        agenda = {**agenda, "rental_warning": warning}
-    minutes_changed = body.minutes_status is not None and body.minutes_status != prev["minutes_status"]
-    return EditedAgenda(
-        agenda,
-        reopened=category.reopens,
-        minutes_approved=minutes_changed and body.minutes_status == "approved",
-        minutes_reverted=minutes_changed and prev["minutes_status"] == "approved",
-    )
+        _record_status(conn, agenda_id, agenda["title"], prev["minutes_status"], body.minutes_status, user, reopened=category.reopens)
+        return {**agenda, "rental_warning": warning}
+
+
+def _record_status(
+    conn: Conn, agenda_id: int, title: str, before: str, minutes: str | None, user: dict, *, reopened: bool
+) -> None:
+    """Record what became of the agenda and its minutes. Publishing and amendments are recorded where they are made."""
+    if reopened:
+        record_audit(user["username"], "agenda.unfinalized", "agendas", agenda_id, f"Un-finalized agenda '{title}'", conn=conn)
+    if minutes == "approved" != before:
+        record_audit(user["username"], "agenda.minutes_approved", "agendas", agenda_id, f"Approved minutes for '{title}'", conn=conn)
+    elif before == "approved" and minutes not in (None, before):
+        summary = f"Reverted approved minutes for '{title}' to '{minutes}'"
+        record_audit(user["username"], "agenda.minutes_reverted", "agendas", agenda_id, summary, conn=conn)

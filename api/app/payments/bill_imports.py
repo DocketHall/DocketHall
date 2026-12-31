@@ -239,25 +239,20 @@ def _save_row(conn: Conn, bill: _ImportRow, user: dict) -> _Saved:
     return _saved(kept, existing)
 
 
-def _lock_accounts(conn: Conn, rows: list[dict]) -> set[str]:
-    """Lock every utility account the file names, or that a bill it names belongs to now. Returns their numbers."""
+def _lock_accounts(conn: Conn, rows: list[dict]) -> list[int]:
+    """Lock every utility account the file names, or that a bill it names belongs to now. Returns their IDs."""
     references = [_text(r, "reference_number").upper() for r in rows]
     # A lower amount can settle a partly paid bill, and what waits for that is locked before the accounts.
     for bill_id in partly_paid_bills(conn, references):
         lock_before_payment(conn, bill_id)
-    billed = utility_accounts_billed(conn, references)
-    numbers = {number.strip().upper() for number in [_text(r, "account_number") for r in rows] + billed}
-    lock_utility_accounts(conn, numbers)
-    return numbers - {""}
+    return lock_utility_accounts(conn, [_text(r, "account_number") for r in rows], ids=utility_accounts_billed(conn, references))
 
 
-def _update_balances(conn: Conn, accounts: set[str], owed_before: dict[str, int]) -> None:
+def _update_balances(conn: Conn, accounts: list[int], owed_before: dict[int, int]) -> None:
     """Add what the import changed, so that an opening balance or credit with no bill behind it is kept."""
     owed = open_utility_cents(conn, accounts)
-    for number in sorted(accounts):
-        change = owed.get(number, 0) - owed_before.get(number, 0)
-        if change:
-            carry_charge_forward(conn, number, change)
+    for account in accounts:
+        carry_charge_forward(conn, account, owed.get(account, 0) - owed_before.get(account, 0))
 
 
 def import_bills(raw: bytes, user: dict, *, send_emails: bool) -> dict:
@@ -306,8 +301,8 @@ def import_bills(raw: bytes, user: dict, *, send_emails: bool) -> dict:
                 reference_number=done.reference_number, amount_cents=done.owed_cents,
                 description=bill.description, due_date=bill.due_date, changed=done.reference_number not in added,
             )
-    created = sum(done.is_new for _, done in saved)
-    return {
-        "created": created, "updated": len(saved) - created, "skipped": len(errors),
-        "emailed": emailed, "errors": errors,
-    }
+        created = sum(done.is_new for _, done in saved)
+        counts = {"created": created, "updated": len(saved) - created, "skipped": len(errors), "emailed": emailed}
+        summary = ", ".join(f"{what}={count}" for what, count in counts.items())
+        record_audit(user["username"], "bill.import_csv", "municipal_bills", "csv_import", summary, conn=conn)
+    return {**counts, "errors": errors}

@@ -72,7 +72,7 @@ class PublicAssistantTests(unittest.TestCase):
         ), patch.object(
             conversation, "call_gemini", return_value=fake_resp
         ), patch.object(
-            conversation, "record_audit", audit_mock
+            conversation, "record_event", audit_mock
         ):
             conversation.run_command("What are hours?", [], {"username": "public"}, public_mode=True)
             audit_mock.assert_not_called()

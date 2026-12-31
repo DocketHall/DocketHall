@@ -26,7 +26,6 @@ from . import attachments, listings, responses
 from .editing import add_notice, edit_notice, remove_notice
 from .models import NoticeIn, NoticePatch, NoticeResponseIn
 from ....paging import Search
-from ....audit import record_audit
 from ....auth.config import require_not_demo_mode
 from ....auth.sessions import require_permission
 from .answers import NoticeResponseReceiptOut, PublicNoticeOut
@@ -88,8 +87,8 @@ def delete_notice(
     user: dict = Depends(require_permission("notices.manage")),
 ):
     require_not_demo_mode("Deleting notices")
-    title = remove_notice(notice_id)
-    record_audit(user["username"], "notice.delete", "city_notices", str(notice_id), f"Deleted notice #{notice_id}: {title}")
+    # audit-exempt: remove_notice calls record_audit()
+    remove_notice(notice_id, user["username"])
     return {"deleted": True, "id": notice_id}
 
 
@@ -103,14 +102,8 @@ async def upload_notice_attachment(
     require_not_demo_mode("Uploading notice attachments")
     raw = await read_upload(file, NOTICE_FILE)
 
-    def store() -> dict:
-        notice = attachments.store_attachment(
-            notice_id, file.filename, raw, alt_text=alt_text, user=user,
-        )
-        record_audit(user["username"], "notice.attachment", "city_notices", str(notice_id), f"Uploaded {notice['attachment_filename']} to notice #{notice_id}")
-        return notice
-
-    return await run_in_threadpool(store)
+    # audit-exempt: store_attachment calls record_audit()
+    return await run_in_threadpool(attachments.store_attachment, notice_id, file.filename, raw, alt_text=alt_text, user=user)
 
 
 @router.get("/{notice_id}/attachment/accessibility")

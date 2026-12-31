@@ -17,6 +17,7 @@
 from __future__ import annotations
 
 from psycopg.types.json import Jsonb
+from .request_memory import forget
 from .rows import Conn, returned_row
 
 
@@ -25,6 +26,7 @@ def save_module(conn: Conn, module_id: str, enabled: bool | None, features: dict
 
     Merged in the database: two toggles saved at the same moment must both survive.
     """
+    forget("modules")
     return returned_row(conn.execute(
         "INSERT INTO core_modules (module_id, enabled, features, updated_at) "
         "VALUES (%s, COALESCE(%s, TRUE), %s, now()) "
@@ -37,6 +39,7 @@ def save_module(conn: Conn, module_id: str, enabled: bool | None, features: dict
 
 def save_preset(conn: Conn, module_id: str, enabled: bool, features: dict) -> None:
     """Set a module's switch and all its feature switches to what a preset says."""
+    forget("modules")
     conn.execute(
         "INSERT INTO core_modules (module_id, enabled, features, updated_at) "
         "VALUES (%s, %s, %s, now()) "

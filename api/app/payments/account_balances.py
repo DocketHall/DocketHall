@@ -22,37 +22,48 @@ from collections.abc import Iterable
 from ..money import format_cents
 from ..registry import find_billed_accounts
 from ..rows import Conn, Row
+from .bill_parts import save_parts
 from .bill_queries import open_utility_cents
 from .bill_status import overpaid_cents, owed_cents
 
 
-def lock_utility_accounts(conn: Conn, account_numbers: Iterable[str | None] = (), *, bill_id: int | None = None) -> None:
-    """Lock these accounts, and the account of ``bill_id``. Call it before locking any of their bills."""
-    if accounts := find_billed_accounts("utility"):
-        accounts.lock(conn, account_numbers, bill_id=bill_id)
-
-
-def carry_charge_forward(conn: Conn, account_number: str, cents: int) -> bool:
-    """Add these cents to the account's balance, so the next statement carries it. False if there is no such account."""
+def lock_utility_accounts(
+    conn: Conn, account_numbers: Iterable[str | None] = (), *, ids: Iterable[int] = (), bill_id: int | None = None
+) -> list[int]:
+    """Lock these accounts, and the account of ``bill_id``, and give their IDs. Call it before locking any of their bills."""
     accounts = find_billed_accounts("utility")
-    return bool(accounts and accounts.carry_forward(conn, account_number, cents))
+    return accounts.lock(conn, account_numbers, ids=ids, bill_id=bill_id) if accounts else []
 
 
-_CREDIT_GIVEN = "credit_given_cents"
+def carry_charge_forward(conn: Conn, account_id: int | None, cents: int) -> None:
+    """Add these cents to the account's balance, so the next statement carries it. Nothing for a bill without an account."""
+    accounts = find_billed_accounts("utility")
+    if accounts and account_id and cents:
+        accounts.carry_forward(conn, account_id, cents)
+
+
+def account_name(conn: Conn, account_id: int) -> str:
+    """The number that people know this account by."""
+    accounts = find_billed_accounts("utility")
+    return accounts.number_of(conn, account_id) if accounts else ""
+
+
+def _account_of(bill: Row) -> int | None:
+    """The account whose balance this bill is part of."""
+    return bill["utility_account_id"] if bill["bill_type"] == "utility" else None
 
 
 def _credit_given(bill: Row) -> int:
     """What of an overpayment really went to the account. Nothing for one from before that was done, or without an account."""
-    return min(overpaid_cents(bill), (bill["statement_meta"] or {}).get(_CREDIT_GIVEN, 0))
+    return min(overpaid_cents(bill), bill["credit_given_cents"])
 
 
 def where_the_rest_goes(conn: Conn, bill: Row, cents: int) -> str:
     """What a question about paying `cents` beyond a bill adds to its sentence, as `follow_bill` does it. Without an account there is no credit."""
-    accounts = find_billed_accounts("utility")
-    number = (bill["account_number"] or "").strip().upper()
-    if cents <= 0 or bill["bill_type"] != "utility" or not accounts or accounts.balance_cents(conn, number) is None:
+    account = _account_of(bill)
+    if cents <= 0 or not account:
         return ""
-    return f", and {format_cents(cents)} of it becomes credit on utility account {number}"
+    return f", and {format_cents(cents)} of it becomes credit on utility account {account_name(conn, account)}"
 
 
 def follow_bill(conn: Conn, before: Row, after: Row | None) -> str:
@@ -65,36 +76,32 @@ def follow_bill(conn: Conn, before: Row, after: Row | None) -> str:
     """
     given = _credit_given(before)
     credit = 0
-    if after and after["bill_type"] == "utility":
+    if after and _account_of(after):
         # A refund takes back only credit that was given. What is paid beyond the bill now is given now.
         credit = min(overpaid_cents(after), given + max(0, overpaid_cents(after) - overpaid_cents(before)))
-    changes: dict[str, int] = {}
+    changes: dict[int, int] = {}
     for bill, cents in ((before, given - owed_cents(before)), (after, owed_cents(after) - credit if after else 0)):
-        if bill and bill["bill_type"] == "utility" and cents:
-            number = (bill["account_number"] or "").strip().upper()
-            changes[number] = changes.get(number, 0) + cents
-    found = {number: carry_charge_forward(conn, number, cents) for number, cents in sorted(changes.items()) if number and cents}
+        if bill and (account := _account_of(bill)):
+            changes[account] = changes.get(account, 0) + cents
+    for account, cents in sorted(changes.items()):
+        carry_charge_forward(conn, account, cents)
     if not after:
         return ""
-    number = (after["account_number"] or "").strip().upper()
-    if not found.get(number, bool(credit)):
-        credit = 0
     if credit != given:
-        conn.execute(
-            "UPDATE municipal_bills SET statement_meta = statement_meta || jsonb_build_object(%s::text, %s::bigint) WHERE id = %s",
-            (_CREDIT_GIVEN, credit, after["id"]),
-        )
-    if credit > given:
-        return f"{format_cents(credit - given)} is now credit on account {number}."
-    return _credit_taken_back(conn, number, given - credit) if credit < given else ""
+        save_parts(conn, after["id"], {"credit_given_cents": credit})
+    account = _account_of(after)
+    if account and credit > given:
+        return f"{format_cents(credit - given)} is now credit on account {account_name(conn, account)}."
+    return _credit_taken_back(conn, account, given - credit) if account and credit < given else ""
 
 
-def _credit_taken_back(conn: Conn, number: str, cents: int) -> str:
+def _credit_taken_back(conn: Conn, account_id: int, cents: int) -> str:
     """What to say when an overpayment that was credit on the account is refunded. A later statement may have used it."""
     accounts = find_billed_accounts("utility")
-    owed = (accounts.balance_cents(conn, number) if accounts else None) or 0
-    on_no_bill = owed - open_utility_cents(conn, [number]).get(number, 0)
+    owed = accounts.balance_cents(conn, account_id) if accounts else 0
+    on_no_bill = owed - open_utility_cents(conn, [account_id]).get(account_id, 0)
     used = max(0, min(cents, on_no_bill))
+    number = account_name(conn, account_id)
     return " ".join(line for line in (
         f"The {format_cents(cents)} that was paid beyond it is no longer credit on account {number}.",
         f"{format_cents(used)} of that credit was used already, so the account owes {format_cents(used)} more, which the next statement asks for."

@@ -38,7 +38,6 @@ from . import (
     notifications,
     observability,
     outbox,
-    payments,
     rate_limit,
     registry,
     registry_routes,
@@ -75,6 +74,7 @@ from .middleware.csrf import origin_csrf_middleware
 from .middleware.demo_mode import demo_mode_infra_guard_middleware
 from .middleware.request_log import observability_and_rate_limit_middleware
 from .middleware.tenant import tenant_middleware
+from .payments.routes import router as payments_router
 
 observability.configure_structured_logging()
 observability.keep_queries_out_of_access_log()
@@ -170,7 +170,7 @@ app.include_router(integrations.router)
 app.include_router(outbox.router)
 app.include_router(sso.router)
 app.include_router(sla.router)
-app.include_router(payments.router)
+app.include_router(payments_router)
 app.include_router(pdf_check.router)
 app.include_router(pdf_remediate.router, prefix="/api/pdf", tags=["pdf"])
 app.include_router(pdf_web_versions.router)

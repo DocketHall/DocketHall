@@ -737,7 +737,7 @@ def check_audited_mutations(source: Source) -> list[str]:
             or (is_post_patch and bool(_STAFF_AUTH_RE.search(fsrc)))
         )
         audited = fsrc + _returned_function(source, node)
-        if must_audit and "record_audit(" not in audited and "# audit-exempt:" not in audited:
+        if must_audit and not re.search(r"record_(audit|event)\(|# audit-exempt:", audited):
             findings.append(
                 f"{source.rel}:{node.lineno}: mutating route {node.name}() must call record_audit() or declare # audit-exempt: <reason>"
             )

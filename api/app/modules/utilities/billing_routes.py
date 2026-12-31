@@ -24,7 +24,6 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import Response
 
-from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...pdf.file_names import named_for_title
 from . import billing
@@ -39,10 +38,8 @@ late_fees_router = APIRouter()
 
 @generate_router.post("/generate-bill", status_code=201)
 def generate_utility_bill(body: GenerateBillIn, user: dict = Depends(require_utilities_staff)):
-    bill = billing.generate_statement(body, user["username"])
-    ref = bill["reference_number"]
-    record_audit(user["username"], "utilities.generate_bill", "municipal_bills", ref, f"Generated utility bill {ref} for {bill['account_number']} ({bill['amount_due']})")
-    return bill
+    # audit-exempt: generate_statement calls record_audit()
+    return billing.generate_statement(body, user["username"])
 
 
 @batches_router.get("/batches")

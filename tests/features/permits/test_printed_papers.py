@@ -381,7 +381,7 @@ def test_what_an_applicant_wrote_is_not_printed_as_an_inspectors_words(admin_cli
 
 def test_an_owner_name_typed_by_an_applicant_does_not_become_a_property_record(admin_client, applicant_client):
     from app.db import pool
-    from app.modules.permits.surveys import find_or_create_parcel_for_permit
+    from app.modules.permits.property_links import find_or_create_parcel_for_permit
 
     permit = make_permit(admin_client, applicant_client, owner_name="Pat Pretender")
     with pool.connection() as conn:

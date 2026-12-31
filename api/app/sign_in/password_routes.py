@@ -142,7 +142,7 @@ def request_password_reset(body: PasswordResetRequestIn):
             # The visitor gets the same answer as for an unknown account. Staff see an action item.
             logger.error("A password reset link could not be sent, because APP_BASE_URL is not set")
             return generic
-        tenant_slug = (tenancy.get_current_tenant_slug() or "default").lower().strip()
+        tenant_slug = tenancy.get_current_tenant_slug()
         for account_row in rows:
             uid = account_row["id"]
             allowed_acct, _, _ = rate_limit.rate_limiter.check("password_reset_account", f"{tenant_slug}:{uid}", 3, 3600)
@@ -223,6 +223,5 @@ def confirm_password_reset(body: PasswordResetConfirmIn):
         if verified_via_reset:
             session_queries.drop_verification_tokens(conn, uid)
         user_queries.end_sessions(conn, uid)
-
-    audit.record_audit(uname, "user.password_reset", "users", str(uid), "Completed self-service password reset")
+        audit.record_audit(uname, "user.password_reset", "users", uid, "Completed self-service password reset", conn=conn)
     return {"ok": True, "username": uname}

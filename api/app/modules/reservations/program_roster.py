@@ -20,6 +20,7 @@ from __future__ import annotations
 import re
 
 from fastapi import HTTPException, Response
+from ...audit import record_audit
 from ...civic_time import city_timezone
 from ...csv_utils import Downloaded, csv_download, csv_moment
 from ...told import was_told, who_is_told
@@ -114,7 +115,7 @@ def _ask_to_take_away(conn: Conn, registration: Row, program: Row, status: str) 
     )
 
 
-def update_registration(registration_id: int, body: RegistrationPatch) -> dict:
+def update_registration(registration_id: int, body: RegistrationPatch, actor: str) -> dict:
     """Save the changes. When a place opens, the first on the waitlist gets it and their number is added to the answer."""
     changes = body.model_dump(exclude_none=True)
     if body.staff_notes is not None:
@@ -147,6 +148,7 @@ def update_registration(registration_id: int, body: RegistrationPatch) -> dict:
         email_promotions(conn, promoted, program)
         if moves:
             told = was_told(row["contact_email"], email_new_status(conn, row, program))
+        record_audit(actor, "calendar.registration_update", "program_registrations", registration_id, f"Updated registration #{registration_id}", conn=conn)
     result = {**registration_dict(row), "told": told}
     if promoted:
         result["promoted_registration_number"] = promoted[0].number

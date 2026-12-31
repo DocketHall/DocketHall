@@ -233,13 +233,14 @@ def update_google_cloud_config(
                 (new_enabled, encrypt_secret(new_key), new_project, validated_param, new_status, admin["username"]),
             )
         state = _load_google_cloud_state(conn)
-    record_audit(
-        admin["username"],
-        "integrations.google_cloud_updated",
-        "core_integrations",
-        "google_cloud",
-        f"Updated Google Cloud integration (enabled={new_enabled})",
-    )
+        record_audit(
+            admin["username"],
+            "integrations.google_cloud_updated",
+            "core_integrations",
+            "google_cloud",
+            f"Updated Google Cloud integration (enabled={new_enabled})",
+            conn=conn,
+        )
     return state
 
 
@@ -260,8 +261,8 @@ def validate_google_cloud_key(body: GoogleCloudValidateIn, admin: dict = Depends
             key_to_test = typed_key
 
     ok, msg = _validate_google_api_key(key_to_test)
-    if testing_saved:
-        with pool.connection() as conn:
+    with pool.connection() as conn:
+        if testing_saved:
             conn.execute(
                 "UPDATE core_integrations SET "
                 "validated_at = CASE WHEN %s THEN now() ELSE validated_at END, "
@@ -269,18 +270,11 @@ def validate_google_cloud_key(body: GoogleCloudValidateIn, admin: dict = Depends
                 "WHERE provider = 'google_cloud'",
                 (ok, msg, admin["username"]),
             )
-            state = _load_google_cloud_state(conn)
-    else:
-        with pool.connection() as conn:
-            state = _load_google_cloud_state(conn)
-
-    record_audit(
-        admin["username"],
-        "integrations.google_cloud_validated",
-        "core_integrations",
-        "google_cloud",
-        f"Validated Google Cloud API key (valid={ok}, saved={testing_saved})",
-    )
+        state = _load_google_cloud_state(conn)
+        record_audit(
+            admin["username"], "integrations.google_cloud_validated", "core_integrations", "google_cloud",
+            f"Validated Google Cloud API key (valid={ok}, saved={testing_saved})", conn=conn,
+        )
     return {"valid": ok, "message": msg, "config": state}
 
 
@@ -297,11 +291,12 @@ def delete_google_cloud_config(
         )
         conn.execute("DELETE FROM core_integrations WHERE provider = 'google_cloud'")
         state = _load_google_cloud_state(conn)
-    record_audit(
-        admin["username"],
-        "integrations.google_cloud_deleted",
-        "core_integrations",
-        "google_cloud",
-        "Deleted Google Cloud integration",
-    )
+        record_audit(
+            admin["username"],
+            "integrations.google_cloud_deleted",
+            "core_integrations",
+            "google_cloud",
+            "Deleted Google Cloud integration",
+            conn=conn,
+        )
     return state

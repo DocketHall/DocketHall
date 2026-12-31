@@ -166,14 +166,13 @@ def _fee_summary(r: Row, f_entries: list[dict]) -> dict:
     return fee_summary
 
 
-def _unassessed_fee(r: Row, f_entries: list[dict], listed_fees: dict[int, ListedFee], fee_on_bill: dict | None) -> str:
+def _unassessed_fee(r: Row, f_entries: list[dict], listed_fees: dict[int, str], fee_on_bill: dict | None) -> str:
     """The fee the item lists, when it has been charged nowhere: staff may still have to assess it."""
     if fee_on_bill or r["status"] in ("draft", *FINISHED_PERMIT_STATUSES) or r["payment_status"] == "waived":
         return ""
     if any(e["entry_type"] == "fee" for e in f_entries) or r["fee_amount_cents"]:
         return ""
-    listed = listed_fees.get(r["permit_use_id"])
-    return listed.text if listed and listed.cents else ""
+    return listed_fees.get(r["permit_use_id"], "")
 
 
 def _permit_fields(r: Row, include_internal: bool, type_info: dict, today: date, zone: ZoneInfo) -> dict:

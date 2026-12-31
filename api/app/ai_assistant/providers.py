@@ -306,7 +306,7 @@ def _estimate_reserve_usd(model: str) -> float:
 
 
 def _inflight_tenant_key() -> str:
-    return (tenancy.get_current_tenant_slug() or "default").strip().lower() or "default"
+    return tenancy.get_current_tenant_slug()
 
 
 def enforce_daily_budget() -> None:

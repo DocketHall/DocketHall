@@ -30,7 +30,7 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from . import http_client
 from .env import settings as env_settings
-from .audit import record_audit
+from .audit import record_event
 from .auth.sessions import require_infra_admin, require_recent_reauth
 from .auth.config import require_not_demo_mode
 
@@ -208,8 +208,5 @@ def trigger_system_upgrade(
             if os.path.lexists(tmp):
                 with contextlib.suppress(OSError):
                     os.unlink(tmp)
-    try:
-        record_audit(user.get("username", "admin"), "system.upgrade_requested", "system", "upgrade", "Requested in-app DocketHall upgrade")
-    except Exception:
-        logger.warning("Could not record the upgrade request in the audit log", exc_info=True)
+    record_event(user.get("username", "admin"), "system.upgrade_requested", "system", "upgrade", "Requested in-app DocketHall upgrade")
     return {"queued": True, "upgrade_status": status_payload}

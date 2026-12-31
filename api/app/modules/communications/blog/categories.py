@@ -24,6 +24,7 @@ from psycopg.errors import UniqueViolation
 
 from ....announcements import ask_to_show, note_public
 from ....ask_first import ask_to_delete, goes_too
+from ....audit import record_audit
 from . import queries
 from .helpers import CategoryIn, CategoryPatch, row_to_category
 from ....file_use import remove_unused_files
@@ -52,15 +53,17 @@ def all_categories() -> list[dict]:
     return [row_to_category(r, post_count=int(r["post_count"] or 0), published_count=int(r["published_count"] or 0)) for r in rows]
 
 
-def add_category(body: CategoryIn) -> dict:
+def add_category(body: CategoryIn, actor: str) -> dict:
     values = _typed(body)
     with pool.connection() as conn:
         values["slug"] = queries.unique_slug(conn, "blog_categories", body.slug or values["name"], "category")
         with _one_of_each_name():
-            return row_to_category(queries.insert_category(conn, values))
+            category = row_to_category(queries.insert_category(conn, values))
+        record_audit(actor, "blog.category_create", "blog_categories", category["id"], f"Created blog category '{category['name']}'", conn=conn)
+        return category
 
 
-def change_category(category_id: int, body: CategoryPatch) -> dict:
+def change_category(category_id: int, body: CategoryPatch, actor: str) -> dict:
     changes = _typed(body)
     with pool.connection() as conn, conn.transaction():
         before = queries.lock_category(conn, category_id)
@@ -70,6 +73,7 @@ def change_category(category_id: int, body: CategoryPatch) -> dict:
             raise HTTPException(status_code=404, detail="Blog category not found")
         if row["is_public"] and not before["is_public"]:
             _show_posts(conn, row)
+        record_audit(actor, "blog.category_update", "blog_categories", category_id, f"Updated blog category #{category_id}", conn=conn)
     return row_to_category(row)
 
 
@@ -84,7 +88,7 @@ def _show_posts(conn: Conn, category: Row) -> None:
     note_public(conn, TOPIC, published)
 
 
-def remove_category(category_id: int) -> str:
+def remove_category(category_id: int, actor: str) -> str:
     """Remove a category with its posts, their comments and all their pictures. Returns its name."""
     with pool.connection() as conn, conn.transaction():
         category = queries.lock_category(conn, category_id)
@@ -94,5 +98,6 @@ def remove_category(category_id: int) -> str:
         ask_to_delete(f"the category “{category['name']}”", because=[goes_too((posts, "post"), (comments, "comment"))])
         pictures = [category["image_key"], *queries.post_image_keys(conn, category_id)]
         queries.delete_category(conn, category_id)
+        record_audit(actor, "blog.category_delete", "blog_categories", category_id, f"Deleted blog category #{category_id}: {category['name']}", conn=conn)
     remove_unused_files([key for key in pictures if key])
     return category["name"]

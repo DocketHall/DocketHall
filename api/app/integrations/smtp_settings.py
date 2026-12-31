@@ -205,13 +205,14 @@ def update_email_config(
             (new_enabled, encrypt_secret(new_pw), new_sender, Jsonb(cur_cfg), admin["username"]),
         )
         state = load_email_state(conn)
-    record_audit(
-        admin["username"],
-        "integrations.email_updated",
-        "core_integrations",
-        "gmail_smtp",
-        f"Updated SMTP email integration (enabled={new_enabled})",
-    )
+        record_audit(
+            admin["username"],
+            "integrations.email_updated",
+            "core_integrations",
+            "gmail_smtp",
+            f"Updated SMTP email integration (enabled={new_enabled})",
+            conn=conn,
+        )
     return state
 
 
@@ -265,13 +266,14 @@ def test_email_config(body: EmailTestIn, admin: dict = Depends(require_infra_adm
                 (msg, admin["username"]),
             )
             state = load_email_state(conn)
-        record_audit(
-            admin["username"],
-            "integrations.email_tested",
-            "core_integrations",
-            "gmail_smtp",
-            f"SMTP test succeeded (recipients={len(recipients)})",
-        )
+            record_audit(
+                admin["username"],
+                "integrations.email_tested",
+                "core_integrations",
+                "gmail_smtp",
+                f"SMTP test succeeded (recipients={len(recipients)})",
+                conn=conn,
+            )
         return {"ok": True, "message": msg, "config": state}
     except Exception as exc:
         logger.warning("SMTP test email failed", exc_info=True)
@@ -282,13 +284,14 @@ def test_email_config(body: EmailTestIn, admin: dict = Depends(require_infra_adm
                 "WHERE provider = 'gmail_smtp'",
                 (err_msg, admin["username"]),
             )
-        record_audit(
-            admin["username"],
-            "integrations.email_test_failed",
-            "core_integrations",
-            "gmail_smtp",
-            f"SMTP test failed (recipients={len(recipients)})",
-        )
+            record_audit(
+                admin["username"],
+                "integrations.email_test_failed",
+                "core_integrations",
+                "gmail_smtp",
+                f"SMTP test failed (recipients={len(recipients)})",
+                conn=conn,
+            )
         raise HTTPException(status_code=400, detail="SMTP test failed. Check server logs or SMTP settings.") from exc
 
 
@@ -305,11 +308,12 @@ def delete_email_config(
         )
         conn.execute("DELETE FROM core_integrations WHERE provider = 'gmail_smtp'")
         state = load_email_state(conn)
-    record_audit(
-        admin["username"],
-        "integrations.email_deleted",
-        "core_integrations",
-        "gmail_smtp",
-        "Deleted SMTP email integration",
-    )
+        record_audit(
+            admin["username"],
+            "integrations.email_deleted",
+            "core_integrations",
+            "gmail_smtp",
+            "Deleted SMTP email integration",
+            conn=conn,
+        )
     return state

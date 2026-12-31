@@ -62,14 +62,14 @@ def test_a_late_fee_notice_asks_only_for_what_is_still_owed(admin_client, mail, 
 
 
 def test_a_reminder_asks_only_for_what_is_still_owed(admin_client, mail):
-    from app import payments
+    from app.payments import late_fees
 
     bill = overdue(admin_client)
     pay(admin_client, bill)
     sql("UPDATE municipal_bills SET late_fee_applied = TRUE WHERE id = %s", bill["id"])
     ok(agree(admin_client, "PUT", "/api/payments/automation-settings", json={
         "auto_late_fees_enabled": True, "grace_days": 0, "flat_fee": "$15.00", "delinquency_notice_days": 5}))
-    assert payments.run_daily_late_fees_and_delinquency()["delinquency_notices"] == 1
+    assert late_fees.run_daily_late_fees_and_delinquency()["delinquency_notices"] == 1
     assert "Current amount due: $70.00." in mail()[-1][2]
 
 

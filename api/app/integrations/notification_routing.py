@@ -165,11 +165,12 @@ def update_module_notifications(
             """,
             (Jsonb(all_rules), user["username"]),
         )
-    record_audit(
-        user["username"],
-        "integrations.notifications_updated",
-        "core_integrations",
-        module_id,
-        f"Updated notification routing for {module_id}",
-    )
+        record_audit(
+            user["username"],
+            "integrations.notifications_updated",
+            "core_integrations",
+            module_id,
+            f"Updated notification routing for {module_id}",
+            conn=conn,
+        )
     return get_module_notifications(module_id, user)

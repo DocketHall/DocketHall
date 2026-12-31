@@ -130,7 +130,7 @@ def submit_public_comment(
                 client,
             ),
         ))
-        if may_email_staff(request, "agendas_public_comment"):
+        if may_email_staff(conn, request, "agendas_public_comment"):
             send_notification_email(
                 "agendas_public_comment",
                 f"New Public Comment on Agenda #{agenda_id}",
@@ -139,7 +139,7 @@ def submit_public_comment(
                 conn=conn,
                 actor=user["username"],
             )
-    record_audit(user["username"], "agenda.public_comment_submitted", "agendas", agenda_id, f"Submitted public comment #{row['id']}")
+        record_audit(user["username"], "agenda.public_comment_submitted", "agendas", agenda_id, f"Submitted public comment #{row['id']}", conn=conn)
     return {
         "id": row["id"],
         "agenda_item_id": body.agenda_item_id,
@@ -195,7 +195,7 @@ def update_agenda_comment_status(
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Comment not found")
-    record_audit(user["username"], "agenda.comment_moderated", "agendas", agenda_id, f"Comment #{comment_id} -> {body.status}")
+        record_audit(user["username"], "agenda.comment_moderated", "agendas", agenda_id, f"Comment #{comment_id} -> {body.status}", conn=conn)
     return {"id": comment_id, "status": body.status}
 
 
@@ -214,5 +214,5 @@ def delete_agenda_comment(
         if not row:
             raise HTTPException(status_code=404, detail="Comment not found")
         ask_to_delete(f"the comment by {row['author_name']}")
-    record_audit(user["username"], "agenda.comment_deleted", "agendas", agenda_id, f"Deleted comment #{comment_id}")
+        record_audit(user["username"], "agenda.comment_deleted", "agendas", agenda_id, f"Deleted comment #{comment_id}", conn=conn)
     return {"deleted": True}

@@ -125,11 +125,11 @@ def add_chapter(body: ChapterIn, user: dict) -> dict:
             })
         except UniqueViolation:
             raise HTTPException(status_code=409, detail=f"Chapter prefix '{prefix}' already exists") from None
-    record_audit(user["username"], "codification.chapter_created", "code_chapters", row["id"], f"Created chapter {row['code_prefix']}: {row['title']}")
+        record_audit(user["username"], "codification.chapter_created", "code_chapters", row["id"], f"Created chapter {row['code_prefix']}: {row['title']}", conn=conn)
     return _chapter_answer(row)
 
 
-def change_chapter(chapter_id: int, body: ChapterPatch) -> dict:
+def change_chapter(chapter_id: int, body: ChapterPatch, actor: str) -> dict:
     """Change the fields that were given."""
     changes = {
         key: value.strip() if isinstance(value, str) else value
@@ -147,6 +147,7 @@ def change_chapter(chapter_id: int, body: ChapterPatch) -> dict:
             raise HTTPException(status_code=404, detail="Chapter not found")
         if hidden and row["is_published"]:
             ask_to_show_chapter(conn, row)
+        record_audit(actor, "codification.chapter_updated", "code_chapters", chapter_id, f"Updated chapter {row['code_prefix']}: {row['title']}", conn=conn)
     return _chapter_answer(row)
 
 
@@ -158,13 +159,14 @@ def _remove_files(sections: list[Row]) -> None:
         remove_unused_files(keys)
 
 
-def remove_chapter(chapter_id: int) -> Row:
+def remove_chapter(chapter_id: int, actor: str) -> Row:
     """Delete a chapter with its sections and their files. Returns what it was called."""
     with pool.connection() as conn, conn.transaction():
         if not queries.lock_chapter(conn, chapter_id):
             raise HTTPException(status_code=404, detail="Chapter not found")
         sections = queries.lock_sections_in_chapter(conn, chapter_id)
         removed = queries.delete_chapter(conn, chapter_id)
+        record_audit(actor, "codification.chapter_deleted", "code_chapters", chapter_id, f"Deleted chapter {removed['code_prefix']}: {removed['title']}", conn=conn)
     _remove_files(sections)
     return removed
 
@@ -206,7 +208,7 @@ def add_section(body: SectionIn, user: dict) -> dict:
             added = {"id": row["id"], "section_number": sec_num, "title": title, "announce": "added"}
             ask_to_show_section(conn, added, emails=True)
             announce_section_update(added, conn=conn)
-    record_audit(user["username"], "codification.section_created", "code_sections", row["id"], f"Created section {sec_num}: {title}")
+        record_audit(user["username"], "codification.section_created", "code_sections", row["id"], f"Created section {sec_num}: {title}", conn=conn)
     return {"id": row["id"], "section_number": sec_num, "title": title, "parent_id": body.parent_id, "node_type": values["node_type"],
             "is_published": body.is_published, "updated_at": row["updated_at"].isoformat(),
             "warnings": image_alt_warnings(body.body)}
@@ -362,20 +364,20 @@ def edit_section(section_id: int, body: SectionPatch, user: dict) -> dict:
             section = apply_section_update(conn, section_id, changes, user)
             ask_to_show_section(conn, section, emails=body.notify_subscribers)
             emailed = body.notify_subscribers and announce_section_update(section, conn=conn)
+            if section["changed_fields"]:
+                record_audit(
+                    user["username"], "codification.section_updated", "code_sections", section_id,
+                    f"Updated section {section['section_number']}: {section['title']}", conn=conn,
+                )
     except UniqueViolation:
         raise HTTPException(status_code=409, detail="Section number already exists in this chapter") from None
-    if section["changed_fields"]:
-        record_audit(
-            user["username"], "codification.section_updated", "code_sections", section_id,
-            f"Updated section {section['section_number']}: {section['title']}",
-        )
     result = {k: v for k, v in section.items() if k != "announce"}
     result["warnings"] = image_alt_warnings(result.get("body"))
     result["subscribers_emailed"] = emailed
     return result
 
 
-def remove_section(section_id: int) -> Row:
+def remove_section(section_id: int, actor: str) -> Row:
     """Delete a section with everything under it and their files. Returns what it was called."""
     with pool.connection() as conn, conn.transaction():
         chapter_id = queries.lock_section(conn, section_id)
@@ -384,5 +386,6 @@ def remove_section(section_id: int) -> Row:
         queries.lock_chapter(conn, chapter_id)
         sections = queries.section_and_descendants(conn, section_id)
         removed = queries.delete_section(conn, section_id)
+        record_audit(actor, "codification.section_deleted", "code_sections", section_id, f"Deleted section {removed['section_number']}: {removed['title']}", conn=conn)
     _remove_files(sections)
     return removed

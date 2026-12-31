@@ -23,7 +23,6 @@ Each checks the request and the permission, and records staff changes. The rules
 
 from fastapi import APIRouter, Depends, Query, Request, Response
 
-from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
 from ...paging import cut_page
@@ -89,9 +88,8 @@ def list_programs(
 @router.post("/programs", status_code=201)
 def create_program(body: ProgramIn, user: dict = Depends(require_permission("calendar.manage"))):
     require_not_demo_mode("Creating recreation programs")
-    result = program_catalog.create_program(body)
-    record_audit(user["username"], "calendar.program_create", "recreation_programs", str(result["id"]), f"Created program {result['title']}")
-    return result
+    # audit-exempt: create_program calls record_audit()
+    return program_catalog.create_program(body, user["username"])
 
 
 @router.patch("/programs/{program_id}")
@@ -101,17 +99,15 @@ def update_program(
     user: dict = Depends(require_permission("calendar.manage")),
 ):
     require_not_demo_mode("Updating recreation programs")
-    result = program_catalog.update_program(program_id, body)
-    promoted = result.get("promoted_registration_numbers")
-    record_audit(user["username"], "calendar.program_update", "recreation_programs", str(program_id), f"Updated program #{program_id}" + (f"; confirmed {len(promoted)} from the waitlist" if promoted else ""))
-    return result
+    # audit-exempt: update_program calls record_audit()
+    return program_catalog.update_program(program_id, body, user["username"])
 
 
 @router.delete("/programs/{program_id}")
 def delete_program(program_id: int, user: dict = Depends(require_permission("calendar.manage"))):
     require_not_demo_mode("Deleting recreation programs")
-    title = program_catalog.delete_program(program_id)
-    record_audit(user["username"], "calendar.program_delete", "recreation_programs", str(program_id), f"Deleted program {title}")
+    # audit-exempt: delete_program calls record_audit()
+    program_catalog.delete_program(program_id, user["username"])
     return {"deleted": True, "id": program_id}
 
 
@@ -141,6 +137,5 @@ def update_program_registration(
     user: dict = Depends(require_permission("calendar.manage")),
 ):
     require_not_demo_mode("Updating program registrations")
-    result = program_roster.update_registration(reg_id, body)
-    record_audit(user["username"], "calendar.registration_update", "program_registrations", str(reg_id), f"Updated registration #{reg_id}")
-    return result
+    # audit-exempt: update_registration calls record_audit()
+    return program_roster.update_registration(reg_id, body, user["username"])

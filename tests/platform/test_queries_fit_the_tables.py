@@ -40,9 +40,9 @@ APP = REPO / "api" / "app"
 EXEMPT = {
     ("db.py", "_prepare_app_role_once"): "makes the login; the commands come from PostgreSQL itself, and every start runs them",
     ("migration.py", "apply"): "a migration is for the tables as they were then; every new city runs all of them",
+    ("modules/permits/migrations.py", "_add_references"): "part of a migration, which every new city runs",
     ("new_city.py", "bring_up_to_date"): "makes the tables, which every new city does",
-    ("rate_limit.py", "ensure_shared_schema"): "makes tables, at every start",
-    ("tenancy.py", "bootstrap"): "makes tables, at every start",
+    ("db.py", "inside_schema"): "names the tables of one city; an update of a city runs it",
     ("text_to_cents.py", "filled_in"): "part of a migration: the columns are text until it has run",
     ("text_to_cents.py", "_change"): "part of a migration: the columns are text until it has run",
     ("text_to_cents.py", "make_way"): "part of a migration: the columns are text until it has run",

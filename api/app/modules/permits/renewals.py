@@ -42,6 +42,7 @@ from .notices import (
     emailed_instructions,
     received_text,
 )
+from .property_links import link_permits_to_parcels
 from .whose_permit import resolve_applicant_email
 from .licensing_staff import require_licensing_staff
 from .loading import check_permit_access, get_permit_or_404, load_settings
@@ -159,6 +160,7 @@ def renew_permit(
         ))
         new_id = row["id"]
         final_num = give_number(conn, new_id)
+        link_permits_to_parcels(conn, new_id)
         conn.execute(
             "UPDATE permits n SET parcel_verified_by = s.parcel_verified_by, "
             "applicant_email_set_by = s.applicant_email_set_by FROM permits s WHERE n.id = %s AND s.id = %s",
@@ -467,6 +469,11 @@ def run_recurring_renewals(
             if send_direct_email([recipient], subject, body_txt, link_path="/app/my-account", conn=conn):
                 emailed += 1
         agree(new_bills, emailed)
+        if new_bills or emailed:
+            record_audit(
+                actor_username, "permits.generate_renewals", "permits", "recurring",
+                f"days={days_ahead}, created_bills={len(new_bills)}, emailed={emailed}", conn=conn,
+            )
 
     return {
         "days_ahead": days_ahead,
@@ -503,6 +510,7 @@ def generate_recurring_renewals(
     user: dict = Depends(require_licensing_staff),
 ):
     require_not_demo_mode("Generating recurring renewals")
+    # audit-exempt: run_recurring_renewals calls record_audit()
     res = run_recurring_renewals(
         days_ahead=body.days_ahead,
         default_license_fee=body.default_license_fee,
@@ -511,12 +519,5 @@ def generate_recurring_renewals(
         send_emails=body.send_emails,
         actor_username=user["username"],
         agree=_ask_before_billing,
-    )
-    record_audit(
-        user["username"],
-        "permits.generate_renewals",
-        "permits",
-        "recurring",
-        f"days={body.days_ahead}, created_bills={res['created_bills']}, emailed={res['emailed']}",
     )
     return {**res, "items": _visible_renewals(res["items"])}

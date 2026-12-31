@@ -155,7 +155,7 @@ class UtilityMailTests(unittest.TestCase):
             s = str(q)
             if "FROM municipal_bills" in s and "SELECT" in s:
                 res.fetchall.return_value = [(1, "UTIL-0001")]
-            elif "UPDATE municipal_bills SET mail_provider" in s and "RETURNING id" in s:
+            elif "INSERT INTO utility_statements" in s and "RETURNING bill_id" in s:
                 res.fetchone.return_value = (1,)
             return res
 
@@ -182,7 +182,7 @@ class UtilityMailTests(unittest.TestCase):
             patch.object(utility_mailing, "render_utility_statement_pdf", return_value=b"%PDF-1.4"),
             patch.object(utility_mailing, "other_format_html", return_value=""),
             patch.object(utility_mailing, "_send_letter_to_print_mail_api", side_effect=_fake_http),
-            patch.object(utility_mailing, "record_audit"),
+            patch.object(utility_mailing, "record_event"),
             patch.object(utility_mailing, "ask_first"),
         ):
             res = utility_mailing.mail_utility_batch("batch-1", user={"username": "staff"})

@@ -42,7 +42,7 @@ from .usernames import sign_in_name
 from ..rows import Conn
 
 def _device_signature(account: str, nonce: str) -> str:
-    slug = (tenancy.get_current_tenant_slug() or "default").strip().lower()
+    slug = tenancy.get_current_tenant_slug()
     msg = f"device:{slug}:{account.strip().lower()}:{nonce}"
     return hmac.new(platform_signing_key(), msg.encode("utf-8", "surrogatepass"), hashlib.sha256).hexdigest()
 
@@ -197,7 +197,7 @@ def can_manage_infra(user: dict | None) -> bool:
     if user.get("is_platform_support"):
         return True
     return not is_managed_hosting() and not (
-        tenancy.is_multi_tenant() and (tenancy.get_current_tenant_slug() or "default") != "default"
+        tenancy.is_multi_tenant() and tenancy.get_current_tenant_slug() != "default"
     )
 
 
@@ -211,7 +211,7 @@ def require_infra_admin(request: Request) -> dict:
         )
     if is_managed_hosting() and not user.get("is_platform_support"):
         raise HTTPException(status_code=403, detail="This setting is managed by your hosting provider.")
-    if tenancy.is_multi_tenant() and (tenancy.get_current_tenant_slug() or "default") != "default" and not user.get("is_platform_support"):
+    if tenancy.is_multi_tenant() and tenancy.get_current_tenant_slug() != "default" and not user.get("is_platform_support"):
         raise HTTPException(status_code=403, detail="This setting is managed by the platform administrator.")
     return user
 

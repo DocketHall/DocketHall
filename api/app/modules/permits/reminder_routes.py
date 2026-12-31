@@ -18,7 +18,7 @@ from fastapi import APIRouter, Depends
 from psycopg import sql
 
 from ...ask_first import ask_first
-from ...audit import record_audit
+from ...audit import record_event
 from ...auth.config import require_not_demo_mode
 from ...civic_time import city_today
 from ...db import pool
@@ -116,7 +116,7 @@ def send_contractor_renewal_reminders(
         [_contractor_reminder(c) for c in _contractors_to_remind()],
         whom="contractor", limit="permits_contractor_reminders", link_path="/app/my-account/contractor",
     )
-    record_audit(user["username"], "permits.contractor_reminders", "contractor_licenses", "bulk", f"Sent {counted(done['sent_count'], 'contractor reminder')}")
+    record_event(user["username"], "permits.contractor_reminders", "contractor_licenses", "bulk", f"Sent {counted(done['sent_count'], 'contractor reminder')}")
     return done
 
 
@@ -130,5 +130,5 @@ def send_compliance_program_reminders(
         [_program_reminder(p) for p in _programs_to_remind()],
         whom="local agent", limit="permits_compliance_reminders", link_path="/directory",
     )
-    record_audit(user["username"], "permits.compliance_reminders", "recurring_compliance_programs", "bulk", f"Sent {counted(done['sent_count'], 'compliance reminder')}")
+    record_event(user["username"], "permits.compliance_reminders", "recurring_compliance_programs", "bulk", f"Sent {counted(done['sent_count'], 'compliance reminder')}")
     return done

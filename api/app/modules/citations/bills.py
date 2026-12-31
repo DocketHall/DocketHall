@@ -57,8 +57,7 @@ def bill_fine(
     existing = locked_citation_of_complaint(conn, complaint_number)
     if existing:
         items = existing["line_items"] if isinstance(existing["line_items"], list) else []
-        meta = existing["statement_meta"] if isinstance(existing["statement_meta"], dict) else {}
-        billed_fine = meta.get("citation_fine_cents")
+        billed_fine = existing["citation_fine_cents"]
         if billed_fine is None:
             billed_fine = read_cents(items[0].get("amount")) if items else existing["amount_due_cents"]
         billed_fine, status = int(billed_fine or 0), existing["payment_status"]
@@ -98,7 +97,7 @@ def bill_fine(
             description=desc,
             service_address=property_address or "",
             due_date=due_date,
-            details={"citation_fine_cents": fine_cents},
+            fine_cents=fine_cents,
         )
         return []
     if not fine_cents:
@@ -114,7 +113,7 @@ def bill_fine(
         "due_date": due_date,
         "created_by": actor_username,
         "line_items": json.dumps(line_items),
-        "statement_meta": json.dumps({"citation_fine_cents": fine_cents}),
+        "citation_fine_cents": fine_cents,
     })
     return []
 

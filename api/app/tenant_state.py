@@ -18,18 +18,45 @@ import re
 from contextlib import contextmanager
 from contextvars import ContextVar
 
+from .env import settings as env_settings
+
 SCHEMA_RE = re.compile(r"^(public|tenant_[a-z][a-z0-9_]{1,39})$")
 
-_current_slug: ContextVar[str] = ContextVar("dockethall_tenant_slug", default="default")
-_current_schema: ContextVar[str] = ContextVar("dockethall_tenant_schema", default="public")
+_current_slug: ContextVar[str | None] = ContextVar("dockethall_tenant_slug", default=None)
+_current_schema: ContextVar[str | None] = ContextVar("dockethall_tenant_schema", default=None)
+
+
+class NoCityError(RuntimeError):
+    """Work that belongs to a city was started without one, on a server with several."""
+
+    def __init__(self) -> None:
+        super().__init__("This work names no city. Run it inside tenant_context(), so that it cannot reach another city's records")
+
+
+def _or_the_only_city(value: str | None, only: str) -> str:
+    if value is not None:
+        return value
+    if env_settings.multi_tenant:
+        raise NoCityError
+    return only
 
 
 def get_current_tenant_slug() -> str:
-    return _current_slug.get()
+    return _or_the_only_city(_current_slug.get(), "default")
+
+
+def tenant_slug_or_server() -> str:
+    """For limits and logs, which also cover requests to the server itself: those count under ``default``."""
+    return _current_slug.get() or "default"
+
+
+def has_city() -> bool:
+    """False in a request to the server itself, such as one that adds a city."""
+    return _current_slug.get() is not None or not env_settings.multi_tenant
 
 
 def get_current_tenant_schema() -> str:
-    schema = _current_schema.get()
+    schema = _or_the_only_city(_current_schema.get(), "public")
     if not SCHEMA_RE.match(schema):
         raise RuntimeError(f"Invalid tenant schema name: {schema!r}")
     return schema

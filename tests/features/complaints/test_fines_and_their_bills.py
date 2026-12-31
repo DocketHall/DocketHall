@@ -21,7 +21,7 @@ from app.modules.citations.bills import bill_fine
 
 from tests.support.assistant import done
 from tests.support.complaints import staff
-from tests.support.payments import make_bill, ok, sql, uid
+from tests.support.payments import make_bill, ok, set_on_bill, sql, uid
 
 CONTEST = "/api/payments/public/bills/contest"
 
@@ -42,7 +42,7 @@ def billed(complaint):
 def test_a_bill_that_does_not_record_its_fine_is_read_from_its_first_line(admin_client):
     complaint = f"CMP-{uid()}"
     save_fine(complaint, 5000)
-    sql("UPDATE municipal_bills SET statement_meta = '{}'::jsonb WHERE account_number = %s", complaint)
+    sql("DELETE FROM citation_bills WHERE bill_id = (SELECT id FROM municipal_bills WHERE account_number = %s)", complaint)
     save_fine(complaint, 5000)
     assert billed(complaint) == [("citation", 5000)]
     save_fine(complaint, 7500)
@@ -84,16 +84,18 @@ def test_another_bills_contest_does_not_make_this_one_contested(admin_client, an
     paid = make_bill(admin_client)
     ok(admin_client.post(f"/api/payments/bills/{paid['id']}/record-payment", json={"payment_amount": "100.00"}))
     utility = make_bill(admin_client, bill_type="utility")
-    sql("UPDATE municipal_bills SET dispute_status = 'contested' WHERE id = %s", utility["id"])
+    set_on_bill(utility["id"], dispute_status="contested")
     for bill in (paid, utility):
         res = contest(anon_client, bill["reference_number"])
         assert (res.status_code, res.json()["detail"]) == (404, "Unpaid citation not found")
 
 
 def add_contested(kind="citation", dispute="contested", payment="unpaid"):
-    return sql(
-        "INSERT INTO municipal_bills (reference_number, bill_type, amount_due_cents, payment_status, dispute_status) "
-        "VALUES (%s, %s, 2500, %s, %s) RETURNING id", f"B-{uid()}", kind, payment, dispute)[0]
+    bill = sql(
+        "INSERT INTO municipal_bills (reference_number, bill_type, amount_due_cents, payment_status) "
+        "VALUES (%s, %s, 2500, %s) RETURNING id", f"B-{uid()}", kind, payment)[0]
+    set_on_bill(bill, dispute_status=dispute)
+    return bill
 
 
 def in_the_bell(client):

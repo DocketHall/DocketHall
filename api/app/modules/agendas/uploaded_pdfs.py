@@ -154,11 +154,11 @@ def _upload_standalone_agenda_pdf(
             originals = pdf_companions.forget_originals(conn, f"agenda_{kind}", [agenda_id])
             log_agenda_event(conn, agenda_id, cfg["upload_event"], user["username"], note)
             pdf_companions.record_override(conn, user, f"agenda_{kind}", agenda_id, check)
+            record_audit(user["username"], f"agenda.{cfg['upload_event']}", "agendas", agenda_id, note, conn=conn)
 
     remove_unused_files(originals)
     if old_key and old_key != new_key:
         remove_unused_files([old_key])
-    record_audit(user["username"], f"agenda.{cfg['upload_event']}", "agendas", agenda_id, note)
     return {cfg["has_field"]: True, cfg["name_field"]: orig_name, "upload_check": check}
 
 
@@ -197,11 +197,11 @@ def _clear_standalone_agenda_pdf(
         originals = pdf_companions.forget_originals(conn, f"agenda_{kind}", [agenda_id])
         if old_key:
             log_agenda_event(conn, agenda_id, cfg["revert_event"], user["username"], cfg["revert_note"])
+        record_audit(user["username"], f"agenda.{cfg['revert_event']}", "agendas", agenda_id, cfg["revert_note"], conn=conn)
 
     remove_unused_files(originals)
     if old_key:
         remove_unused_files([old_key])
-    record_audit(user["username"], f"agenda.{cfg['revert_event']}", "agendas", agenda_id, cfg["revert_note"])
     return {cfg["has_field"]: False, cfg["name_field"]: ""}
 
 

@@ -381,8 +381,8 @@ def retry_message(message_id: int, admin: dict = Depends(require_admin)):
             "WHERE id = %s AND status = 'failed' AND payload <> '' AND expires_at > now() RETURNING kind",
             (message_id,),
         ).fetchone()
-    if not row:
-        raise HTTPException(status_code=404, detail="That message can no longer be sent again")
-    record_audit(admin["username"], "integrations.message_retry", "core_outbox", str(message_id), f"Retried {row[0]} message")
+        if not row:
+            raise HTTPException(status_code=404, detail="That message can no longer be sent again")
+        record_audit(admin["username"], "integrations.message_retry", "core_outbox", str(message_id), f"Retried {row[0]} message", conn=conn)
     _wake.set()
     return {"queued": True, "id": message_id}

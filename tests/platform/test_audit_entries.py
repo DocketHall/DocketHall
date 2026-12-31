@@ -75,9 +75,9 @@ def test_forms(admin_client):
 
 @pytest.mark.parametrize("word", ["clerk-9", "lamp.replaced", "street_lamp", "LAMP-42", "bright"])
 def test_the_log_can_be_searched_by_any_of_its_columns(admin_client, word):
-    from app.audit import record_audit
+    from app.audit import record_event
 
-    record_audit("clerk-9", "lamp.replaced", "street_lamp", "LAMP-42", "Now a bright one")
+    record_event("clerk-9", "lamp.replaced", "street_lamp", "LAMP-42", "Now a bright one")
     found = ok(admin_client.get("/api/audit", params={"q": word.upper()}))["items"]
     assert [e["action"] for e in found] == ["lamp.replaced"]
 
@@ -118,8 +118,8 @@ def test_a_contact_the_assistant_adds_is_filed_with_those_added_on_the_screen(ad
 
 
 def test_a_payment_is_filed_with_what_was_paid(admin_client):
-    from app.audit import record_audit
+    from app.audit import record_event
 
-    record_audit("stripe", "payment.bill_paid", "bill", "7", "Paid")
-    record_audit("stripe", "payment.spot_order_paid", "spot_order", "8", "Paid")
+    record_event("stripe", "payment.bill_paid", "bill", "7", "Paid")
+    record_event("stripe", "payment.spot_order_paid", "spot_order", "8", "Paid")
     assert [e[2:] for e in entries("payment.")] == [("municipal_bills", "7"), ("spot_orders", "8")]

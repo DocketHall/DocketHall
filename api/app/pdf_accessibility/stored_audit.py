@@ -43,7 +43,7 @@ def _collect_audit_targets(
     conn: Conn, module_filter: str = "all", limit: int | None = 100, source_types: list[str] | None = None
 ) -> list[dict[str, Any]]:
     """Stored documents to check. `source_types` limits them to the kinds a person may open."""
-    slug = get_current_tenant_slug() or "default"
+    slug = get_current_tenant_slug()
     targets: list[dict[str, Any]] = []
     for mod_id, kind in stored_pdf_kinds():
         source_type = kind.source_type
@@ -357,7 +357,7 @@ def _audit_report(
 @contextmanager
 def _check_slot() -> Iterator[None]:
     """One turn with the checker, or a 503 when it is busy."""
-    tenant_slug = get_current_tenant_slug() or "default"
+    tenant_slug = get_current_tenant_slug()
     if not _TENANT_CHECK_LIMITER.acquire(tenant_slug):
         raise HTTPException(status_code=503, detail="PDF compliance checker is busy for this organization. Please retry shortly.")
     try:

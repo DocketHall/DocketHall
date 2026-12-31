@@ -126,15 +126,16 @@ def change_page(page_id: int, body: PagePatch, user: dict) -> dict:
             raise _empty_page()  # rolls the change back
         if row["is_public"] and stored and not stored["is_public"]:
             ask_to_make_public(f"the page “{row['title']}”")
-    record_audit(user["username"], "pages.update", "city_pages", str(page_id), f"Updated page #{page_id}")
+        record_audit(user["username"], "pages.update", "city_pages", str(page_id), f"Updated page #{page_id}", conn=conn)
     return shown_page(row)
 
 
-def remove_page(page_id: int) -> str:
+def remove_page(page_id: int, actor: str) -> str:
     """Returns the title."""
     with pool.connection() as conn:
         row = queries.delete_page(conn, page_id)
         if not row:
             raise HTTPException(status_code=404, detail="Page not found")
         ask_to_delete(f"the page “{row['title']}”", because=[STILL_PUBLIC if row["is_public"] else ""])
+        record_audit(actor, "pages.delete", "city_pages", page_id, f"Deleted page #{page_id}: {row['title']}", conn=conn)
     return row["title"]

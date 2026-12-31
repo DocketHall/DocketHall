@@ -109,7 +109,7 @@ def list_assets(category: str, status: str, due_only: bool) -> dict:
     return {"summary": summary, "items": items}
 
 
-def add_asset(body: AssetIn) -> dict:
+def add_asset(body: AssetIn, actor: str) -> dict:
     name = body.name
     dates = {field: _read_date(body, field) for field in _DATES}
     today = city_today()
@@ -138,6 +138,7 @@ def add_asset(body: AssetIn) -> dict:
         if not tag:
             queries.set_asset_tag(conn, asset_id, first_free(conn, "municipal_assets", "asset_tag", f"AST-{asset_id:04d}"))
         row = queries.asset(conn, asset_id)
+        record_audit(actor, "complaints.asset_create", "municipal_assets", asset_id, f"Created asset {row['asset_tag']} ({row['name']})", conn=conn)
     return _row_to_asset(row, today)
 
 

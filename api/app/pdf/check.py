@@ -168,7 +168,7 @@ async def check_uploaded_pdf(
     """Check a file. ``expected_title`` is the name of the record it is meant for, to notice a file that belongs to another."""
     # audit-exempt: stateless uploaded-PDF compliance check
     data = await read_upload(file, PDF_TO_CHECK)
-    tenant_slug = get_current_tenant_slug() or "default"
+    tenant_slug = get_current_tenant_slug()
     if not _TENANT_CHECK_LIMITER.acquire(tenant_slug):
         raise HTTPException(status_code=429, detail="Too many concurrent PDF compliance checks for this organization. Please retry shortly.")
     try:
@@ -196,7 +196,7 @@ async def validate_uploaded_pdf_verapdf(
     """Run deep PDF/UA-1 structural validation via veraPDF when installed."""
     # audit-exempt: stateless uploaded-PDF veraPDF validation
     data = await read_upload(file, PDF_TO_CHECK)
-    tenant_slug = get_current_tenant_slug() or "default"
+    tenant_slug = get_current_tenant_slug()
     if not _TENANT_CHECK_LIMITER.acquire(tenant_slug):
         raise HTTPException(status_code=429, detail="Too many concurrent PDF checks for this organization. Please retry shortly.")
     try:

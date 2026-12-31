@@ -29,7 +29,7 @@ from tests.support.paths import REPO
 _STORED_IN = {
     "municipal_bills_bill_type": "bill_type",
     "municipal_bills_payment_status": "bill_status",
-    "municipal_bills_dispute_status": "dispute_status",
+    "citation_bills_dispute_status": "dispute_status",
     "permits_payment_status": "payment_status",
     "permit_fee_entries_status": "payment_status",
     "facility_reservations_payment_status": "payment_status",
@@ -85,7 +85,7 @@ def test_the_screens_have_the_servers_words():
 
 def test_every_code_the_database_allows_has_words():
     allowed: dict[str, set[str]] = {}
-    for path in (REPO / "api/app").rglob("schema.py"):
+    for path in (path for name in ("schema.py", "migrations.py") for path in (REPO / "api/app").rglob(name)):
         for name, codes in _CHECK.findall(path.read_text(encoding="utf-8")):
             allowed.setdefault(name, set()).update(filter(None, re.findall(r"'([^']*)'", codes)))
     missing = {name: allowed[name] - set(WORDS[kind]) for name, kind in _STORED_IN.items()}

@@ -25,7 +25,6 @@ from datetime import date, timedelta
 from decimal import Decimal
 from unittest.mock import MagicMock, patch
 
-from app import payments
 from app.modules.utilities import rates as utility_rates
 from app.db import pool
 from app.payments import late_fees
@@ -35,8 +34,8 @@ import pytest
 
 from tests.support.days import day
 from tests.support.paths import REPO
-from app.payments.bills import _BILL_COLS
 from app.modules.utilities.common import _SETTINGS_COLS
+from tests.support.payments import bill_row
 from tests.support.questions import agree, question as asked
 from tests.support.rows import row
 from tests.support.payments import post_bill
@@ -137,7 +136,7 @@ def test_contested_citations_get_no_late_fee_or_overdue_notice(admin_client, mon
     cfg = {"auto_late_fees_enabled": True, "grace_days": 0, "flat_fee": "$15.00", "delinquency_notice_days": 7, "send_emails": True}
     assert agree(admin_client, "PUT", "/api/payments/automation-settings", json=cfg).status_code == 200
     try:
-        payments.run_daily_late_fees_and_delinquency()
+        late_fees.run_daily_late_fees_and_delinquency()
         assert not any(contested["reference_number"] in s for s in sent)
         assert _get_bill(admin_client, contested["id"])["amount_due"] == "$100.00"
         assert _get_bill(admin_client, plain["id"])["amount_due"] == "$115.00"
@@ -149,11 +148,11 @@ def test_contested_citations_get_no_late_fee_or_overdue_notice(admin_client, mon
         with pool.connection() as conn:
             for days, expected in ((1, 0), (late_fees.DELINQUENCY_NOTICE_REPEAT_DAYS, 1)):
                 conn.execute(
-                    "UPDATE municipal_bills SET statement_meta = statement_meta || jsonb_build_object('last_delinquency_notice_date', %s::text) WHERE id = %s",
+                    "UPDATE municipal_bills SET last_notice_on = %s WHERE id = %s",
                     (day(-days - (days > 1)), plain["id"]),
                 )
                 conn.commit()
-                payments.run_daily_late_fees_and_delinquency()
+                late_fees.run_daily_late_fees_and_delinquency()
                 assert reminders() == expected
     finally:
         agree(admin_client, "PUT", "/api/payments/automation-settings", json={**cfg, "auto_late_fees_enabled": False})
@@ -220,7 +219,7 @@ class LateFeesTests(unittest.TestCase):
                 res = MagicMock()
                 if "FROM utility_billing_settings" in s:
                     columns = dict.fromkeys(_SETTINGS_COLS.split(", "))
-                    res.fetchone.return_value = row(**{**columns, "late_fee_mode": "flat", "late_fee_flat": 10.0})
+                    res.fetchone.return_value = row(**{**columns, **dict.fromkeys((c for c in columns if c.endswith("_cents")), 0), "late_fee_mode": "flat", "late_fee_flat_cents": 1000})
                 else:
                     res.fetchall.return_value = []
                     res.fetchone.return_value = row(n=0)
@@ -235,7 +234,7 @@ class LateFeesTests(unittest.TestCase):
                 user={"username": "util_clerk"},
             )
         self.assertEqual(out["applied"], 0)
-        bill_queries = [(s, p) for s, p in executed if "FROM municipal_bills" in s]
+        bill_queries = [(s, p) for s, p in executed if "FROM municipal_bills" in s and "FROM utility_accounts" not in s]
         self.assertTrue(bill_queries)
         for query, params in bill_queries:
             self.assertIn("bill_type = ANY(%s)", query)
@@ -251,9 +250,8 @@ class LateFeesTests(unittest.TestCase):
                 qs = str(q)
                 res = MagicMock()
                 if "FOR UPDATE SKIP LOCKED" in qs:
-                    columns = dict.fromkeys(_BILL_COLS.split(", "))
-                    res.fetchall.return_value = [row(**{
-                        **columns, "id": 1, "reference_number": "UTIL-1", "bill_type": "utility",
+                    res.fetchall.return_value = [bill_row(**{
+                        "id": 1, "reference_number": "UTIL-1", "bill_type": "utility",
                         "account_number": "1001", "payer_name": "Jane", "payer_email": "j@example.com",
                         "amount_due_cents": 10000, "due_date": "2020-01-01", "line_items": [], "amount_paid_cents": None,
                     })]

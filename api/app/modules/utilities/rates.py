@@ -360,7 +360,7 @@ def update_utility_settings(body: UtilitySettingsIn, user: dict = Depends(requir
     with pool.connection() as conn:
         conn.execute("INSERT INTO utility_billing_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
         r = update_row(conn, "utility_billing_settings", {**updates, "updated_at": NOW}, {"id": 1}, _SETTINGS_COLS, logged=("utility_settings", 1), shown=row_to_settings)
-    record_audit(user["username"], "utilities.update_settings", "utility_settings", "1", "Updated utility rates & billing settings")
+        record_audit(user["username"], "utilities.update_settings", "utility_settings", "1", "Updated utility rates & billing settings", conn=conn)
     return row_to_settings(r)
 
 

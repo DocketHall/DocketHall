@@ -31,6 +31,7 @@ from ...rows import Conn, Row, returned_row
 from .activity import log_activity
 from .application_queries import give_number, number_until_saved
 from .loading import get_permit_or_404
+from .property_links import link_permits_to_parcels
 from .status_changes import move_permit, tell_webhooks_of_status
 
 
@@ -61,6 +62,7 @@ def issue_sold_permit(conn: Conn, sold: SoldPermit, *, actor: str) -> int | None
         ),
     ))[0]
     number = give_number(conn, permit_id)
+    link_permits_to_parcels(conn, permit_id)
     conn.execute(
         "INSERT INTO permit_fee_entries "
         "(permit_id, entry_type, description, amount_cents, recorded_by, status, paid_at) "

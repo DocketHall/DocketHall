@@ -87,9 +87,9 @@ def test_automatic_fees_skip_modules_that_are_off(admin_client, sent):
     water, citation = overdue(admin_client, "utility"), overdue(admin_client)
     automatic(admin_client)
     turn_off("utilities")
-    from app import payments
+    from app.payments import late_fees
 
-    payments.run_daily_late_fees_and_delinquency()
+    late_fees.run_daily_late_fees_and_delinquency()
     assert (due(water), due(citation)) == ("$100.00", "$115.00")
 
 
@@ -111,80 +111,80 @@ def test_emails_are_saved_with_the_fee(admin_client, sent, url):
 
 
 def test_daily_notices_are_saved_with_the_changes(admin_client, sent):
-    from app import payments
+    from app.payments import late_fees
 
     overdue(admin_client)
     charged = overdue(admin_client)
     sql("UPDATE municipal_bills SET late_fee_applied = TRUE WHERE id = %s", charged["id"])
     automatic(admin_client)
-    payments.run_daily_late_fees_and_delinquency()
+    late_fees.run_daily_late_fees_and_delinquency()
     # One each: the bill charged now gets only its late fee notice, the other only the reminder.
     assert sorted(kind for kind, _ in sent) == ["Delinquency Notice", "Past-Due Notice & Late Fee"]
     assert all(saved for _, saved in sent)
 
 
 def test_a_notice_is_not_repeated_the_next_time(admin_client, sent):
-    from app import payments
+    from app.payments import late_fees
 
     bill = overdue(admin_client)
     sql("UPDATE municipal_bills SET late_fee_applied = TRUE WHERE id = %s", bill["id"])
     automatic(admin_client)
-    assert [payments.run_daily_late_fees_and_delinquency()["delinquency_notices"] for _ in range(2)] == [1, 0]
+    assert [late_fees.run_daily_late_fees_and_delinquency()["delinquency_notices"] for _ in range(2)] == [1, 0]
 
 
 def test_an_unpaid_bill_is_reminded_about_again_after_thirty_days(admin_client, sent):
-    from app import payments
+    from app.payments import late_fees
 
     bill = overdue(admin_client)
     automatic(admin_client)
     reminded = []
     for days in (29, 30):
-        sql("UPDATE municipal_bills SET statement_meta = jsonb_build_object('last_delinquency_notice_date', %s::text) WHERE id = %s",
+        sql("UPDATE municipal_bills SET last_notice_on = %s WHERE id = %s",
             day(-days), bill["id"])
-        reminded.append(payments.run_daily_late_fees_and_delinquency()["delinquency_notices"])
+        reminded.append(late_fees.run_daily_late_fees_and_delinquency()["delinquency_notices"])
     assert reminded == [0, 1]
 
 
 @pytest.mark.parametrize(("days", "status", "reminders"), [(10, "unpaid", 0), (11, "unpaid", 1), (11, "partial", 1), (60, "paid", 0), (60, "waived", 0)])
 def test_reminders_go_out_for_unpaid_bills_once_the_citys_days_have_passed(admin_client, sent, days, status, reminders):
-    from app import payments
+    from app.payments import late_fees
 
     bill = overdue(admin_client)
     # Already charged, so the run can only remind: a late fee notice would count as the reminder.
     sql("UPDATE municipal_bills SET due_date = %s, payment_status = %s, late_fee_applied = TRUE WHERE id = %s",
         day(-days), status, bill["id"])
     automatic(admin_client, delinquency_notice_days=10)
-    assert payments.run_daily_late_fees_and_delinquency()["delinquency_notices"] == reminders
+    assert late_fees.run_daily_late_fees_and_delinquency()["delinquency_notices"] == reminders
 
 
 def test_no_reminders_for_the_bills_of_a_module_that_is_off(admin_client, sent):
-    from app import payments
+    from app.payments import late_fees
 
     overdue(admin_client, "utility")
     automatic(admin_client)
     turn_off("utilities")
-    assert payments.run_daily_late_fees_and_delinquency()["delinquency_notices"] == 0
+    assert late_fees.run_daily_late_fees_and_delinquency()["delinquency_notices"] == 0
 
 
 def test_nothing_is_charged_or_sent_while_automatic_fees_are_off(admin_client, sent):
-    from app import payments
+    from app.payments import late_fees
 
     bill = overdue(admin_client)
     automatic(admin_client, auto_late_fees_enabled=False)
-    assert payments.run_daily_late_fees_and_delinquency()["enabled"] is False
+    assert late_fees.run_daily_late_fees_and_delinquency()["enabled"] is False
     assert (due(bill), sent) == ("$100.00", [])
 
 
 def test_a_bill_being_paid_does_not_hold_up_the_others(admin_client, sent):
-    from app import payments
     from app.db import pool
+    from app.payments import late_fees
 
     busy, other, charged = overdue(admin_client), overdue(admin_client), overdue(admin_client)
     sql("UPDATE municipal_bills SET late_fee_applied = TRUE WHERE id = %s", charged["id"])
     automatic(admin_client)
     with ThreadPoolExecutor(1) as thread, pool.connection() as conn, conn.transaction():
         conn.execute("SELECT 1 FROM municipal_bills WHERE id = %s FOR UPDATE", (busy["id"],))
-        done = thread.submit(payments.run_daily_late_fees_and_delinquency).result(timeout=10)
+        done = thread.submit(late_fees.run_daily_late_fees_and_delinquency).result(timeout=10)
     assert (done["late_fees_applied"], done["delinquency_notices"]) == (1, 1)
     assert (due(busy), due(other)) == ("$100.00", "$115.00")
 
@@ -195,9 +195,9 @@ def test_demo_sites_send_no_late_fee_emails(admin_client, sent, monkeypatch):
     monkeypatch.setenv("DEMO_MODE", "true")
     assert admin_client.post(BILLS, json={"bill_type": "utility", "send_emails": True}).status_code == 403
     assert admin_client.post(UTILITIES).status_code == 403
-    from app import payments
+    from app.payments import late_fees
 
-    assert payments.run_daily_late_fees_and_delinquency()["enabled"] is False
+    assert late_fees.run_daily_late_fees_and_delinquency()["enabled"] is False
     assert (due(bill), sent) == ("$100.00", [])
     ok(agree(admin_client, "POST", f"{UTILITIES}?send_emails=false"))
 
@@ -211,14 +211,14 @@ def test_a_demo_site_can_try_late_fees_that_email_nobody(admin_client, sent, mon
 
 
 def test_utility_late_fees_cannot_be_charged_by_hand_or_daily_while_the_city_has_them_off(admin_client, sent):
-    from app import payments
+    from app.payments import late_fees
 
     water, citation = overdue(admin_client, "utility"), overdue(admin_client)
     ok(admin_client.patch("/api/modules/admin/utilities", json={"features": {"late_fees": False}}))
     assert admin_client.post(BILLS, json={"bill_type": "utility"}).status_code == 404
     assert admin_client.post(UTILITIES).status_code == 404
     automatic(admin_client)
-    payments.run_daily_late_fees_and_delinquency()
+    late_fees.run_daily_late_fees_and_delinquency()
     assert (due(water), due(citation)) == ("$100.00", "$115.00")
 
 
@@ -241,14 +241,14 @@ def test_a_percentage_must_be_a_real_number(percent):
 
 
 def test_bills_without_a_due_date_are_skipped(admin_client, sent):
-    from app import payments
+    from app.payments import late_fees
 
     bill = overdue(admin_client)
     sql("UPDATE municipal_bills SET due_date = NULL WHERE id = %s", bill["id"])
     automatic(admin_client)
-    payments.run_daily_late_fees_and_delinquency()
+    late_fees.run_daily_late_fees_and_delinquency()
     assert due(bill) == "$100.00"
-    assert sql("SELECT statement_meta FROM municipal_bills WHERE id = %s", bill["id"])[0] == {}
+    assert sql("SELECT last_notice_on FROM municipal_bills WHERE id = %s", bill["id"])[0] is None
 
 
 @pytest.mark.parametrize(("rule", "total"), [
@@ -257,17 +257,17 @@ def test_bills_without_a_due_date_are_skipped(admin_client, sent):
     ({"late_fee_mode": "flat", "late_fee_flat": 2.5, "late_fee_grace_days": 90}, "$100.00"),
 ])
 def test_the_daily_run_charges_utility_bills_the_fee_printed_on_them(admin_client, sent, rule, total):
-    from app import payments
+    from app.payments import late_fees
 
     ok(admin_client.put("/api/utilities/settings", json={"late_fee_grace_days": 0, **rule}))
     water, citation = overdue(admin_client, "utility"), overdue(admin_client)
     automatic(admin_client)
-    payments.run_daily_late_fees_and_delinquency()
+    late_fees.run_daily_late_fees_and_delinquency()
     assert (due(water), due(citation)) == (total, "$115.00")
 
 
 def test_automatic_fees_say_what_the_next_daily_run_charges(admin_client, sent):
-    from app import payments
+    from app.payments import late_fees
 
     ok(admin_client.put("/api/utilities/settings", json={"late_fee_mode": "percent", "late_penalty_pct": 5, "late_fee_grace_days": 0}))
     bills = [overdue(admin_client, kind) for kind in ("utility", "citation", "misc")]
@@ -281,7 +281,7 @@ def test_automatic_fees_say_what_the_next_daily_run_charges(admin_client, sent):
     assert ([due(b) for b in bills], sent) == (["$100.00"] * 3, [])
     assert ok(admin_client.get(AUTOMATIC))["auto_late_fees_enabled"] is False
     automatic(admin_client)
-    assert payments.run_daily_late_fees_and_delinquency()["late_fees_applied"] == 3
+    assert late_fees.run_daily_late_fees_and_delinquency()["late_fees_applied"] == 3
     assert [due(b) for b in bills] == ["$105.00", "$115.00", "$115.00"]
     ok(admin_client.put(AUTOMATIC, json=rule))  # everybody is charged already
 
@@ -351,11 +351,11 @@ def test_the_settings_can_be_read_before_any_are_saved(admin_client):
 
 
 def test_the_daily_run_is_off_when_no_billing_module_is_on(admin_client):
-    from app import payments
+    from app.payments import late_fees
 
     automatic(admin_client)
     sql("UPDATE core_modules SET enabled = FALSE RETURNING module_id")
-    assert payments.run_daily_late_fees_and_delinquency()["enabled"] is False
+    assert late_fees.run_daily_late_fees_and_delinquency()["enabled"] is False
 
 
 def test_the_flat_fee_can_be_left_blank(admin_client):
@@ -365,7 +365,7 @@ def test_the_flat_fee_can_be_left_blank(admin_client):
 
 @pytest.mark.parametrize(("bill_type", "noun"), [("citation", "Citation"), ("utility", "Bill")])
 def test_the_notices_name_what_is_owed(admin_client, monkeypatch, bill_type, noun):
-    from app import payments
+    from app.payments import late_fees
 
     bodies = []
     monkeypatch.setattr("app.mail.send_direct_email", lambda _to, _subject, body, **_k: bodies.append(body) or True)
@@ -374,7 +374,7 @@ def test_the_notices_name_what_is_owed(admin_client, monkeypatch, bill_type, nou
     bodies.clear()  # the notices of the new bills
     sql("UPDATE municipal_bills SET late_fee_applied = TRUE WHERE id = %s", charged["id"])
     automatic(admin_client)
-    payments.run_daily_late_fees_and_delinquency()
+    late_fees.run_daily_late_fees_and_delinquency()
     assert len(bodies) == 2
     assert all("Look up and pay online with Reference #" in b and b.endswith("Or contact City Hall to pay.") for b in bodies)
     assert any(f"{noun} {bill['reference_number']} (originally due" in b for b in bodies)

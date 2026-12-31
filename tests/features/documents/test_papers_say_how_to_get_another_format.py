@@ -52,7 +52,7 @@ def test_without_an_accessibility_contact_the_line_gives_city_halls_phone(admin_
 def test_statements_sent_to_the_mail_service_say_it_too(admin_client, monkeypatch):
     office(admin_client)
     import_batch(admin_client, rows=1)
-    batch = sql("SELECT statement_meta->>'batch_id' FROM municipal_bills LIMIT 1")[0]
+    batch = sql("SELECT batch_id FROM utility_statements LIMIT 1")[0]
     sent = []
     monkeypatch.setattr(
         "app.modules.utilities.mailing._load_print_mail_runtime", lambda conn: (True, "custom", "key", {}))

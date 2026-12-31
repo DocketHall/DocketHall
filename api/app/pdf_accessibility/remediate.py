@@ -286,7 +286,7 @@ def _remaining(report: dict[str, Any]) -> list[str]:
 @contextmanager
 def _ocr_slot(work: str) -> Iterator[None]:
     """One turn with OCR for this organization and this server, or a 429 when they are busy."""
-    tenant_slug = get_current_tenant_slug() or "default"
+    tenant_slug = get_current_tenant_slug()
     if not _TENANT_OCR_LIMITER.acquire(tenant_slug):
         raise HTTPException(status_code=429, detail=f"Too many concurrent PDF {work} jobs for this organization. Please retry shortly.")
     try:

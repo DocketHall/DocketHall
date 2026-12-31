@@ -29,11 +29,12 @@ import logging
 
 from fastapi.concurrency import run_in_threadpool
 
-from . import backup, job_runs, metrics, outbox, payments, registry, sla, tenancy
+from . import backup, job_runs, metrics, outbox, registry, sla, tenancy
 from .auth.config import is_demo_mode
 from .db import advisory_lock
 from .env import settings as env_settings
 from .locks import AdvisoryLock
+from .payments.late_fees import run_daily_late_fees_and_delinquency
 
 logger = logging.getLogger(__name__)
 
@@ -141,7 +142,7 @@ def _run_daily_jobs(slug: str, should_stop: Callable[[], bool]) -> None:
     daily: list[tuple[str, Callable[[], object]]] = [
         ("sla_escalation_digest", sla.run_sla_escalation_digest),
         # Before the modules' jobs, so that a bill one of them adds today is not charged a late fee today.
-        ("late_fees_and_delinquency", payments.run_daily_late_fees_and_delinquency),
+        ("late_fees_and_delinquency", run_daily_late_fees_and_delinquency),
         *_daily_module_jobs(),
         # Last, so that the backup has today's work in it and is made before old records are deleted.
         ("scheduled_offsite_backup", backup.run_scheduled_offsite_backup),

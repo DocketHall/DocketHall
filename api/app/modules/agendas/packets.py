@@ -193,7 +193,7 @@ def _cached_or_rendered_pdf(
         return pdf_bytes
 
     gate = packet_gate if kind.startswith("packet") else render_gate
-    return gate.run(f"{get_current_tenant_slug() or 'default'}:{key}", render_and_store, public=public)
+    return gate.run(f"{get_current_tenant_slug()}:{key}", render_and_store, public=public)
 
 
 def _stored_pdf(agenda: dict, prefs: dict, kind: str) -> StoredFile | None:
@@ -515,7 +515,7 @@ def generate_minutes_pdf(
 
 
 def _run_guarded_pdf_compliance(render_and_check):
-    tenant_slug = get_current_tenant_slug() or "default"
+    tenant_slug = get_current_tenant_slug()
     if not _TENANT_CHECK_LIMITER.acquire(tenant_slug):
         raise HTTPException(
             status_code=429,

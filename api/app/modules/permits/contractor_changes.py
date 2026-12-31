@@ -148,7 +148,7 @@ def add_contractor(body: ContractorIn, user: dict) -> dict:
                     body.notes.strip(),
                 ),
             ))
-    record_audit(user["username"], "permits.contractor_create", "contractor_licenses", str(row["id"]), f"{lic} ({biz})")
+        record_audit(user["username"], "permits.contractor_create", "contractor_licenses", str(row["id"]), f"{lic} ({biz})", conn=conn)
     return row_to_contractor(row, city_today())
 
 

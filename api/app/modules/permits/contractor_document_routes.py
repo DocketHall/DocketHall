@@ -129,8 +129,8 @@ def delete_contractor_document(
         ).fetchone()
         c = row_to_contractor(crow, city_today(conn))
         attach_contractor_documents(conn, [c])
+        record_audit(user["username"], "permits.contractor_coi_delete", "contractor_licenses", str(contractor_id), f"Deleted {row['filename']} from contractor #{contractor_id}", conn=conn)
     remove_unused_files([row["object_key"]])
-    record_audit(user["username"], "permits.contractor_coi_delete", "contractor_licenses", str(contractor_id), f"Deleted {row['filename']} from contractor #{contractor_id}")
     return c
 
 

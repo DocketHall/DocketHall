@@ -143,7 +143,7 @@ def add_public_request(body: PublicWorkOrderIn, request: Request) -> dict:
     """Add a 311 request from the public, and tell staff."""
     with pool.connection() as conn, conn.transaction():
         wo = create_work_order_row(conn, WorkOrderIn(**body.model_dump(), priority="normal"))
-        if may_email_staff(request, "complaints_work_order"):
+        if may_email_staff(conn, request, "complaints_work_order"):
             pin = ""
             if wo["latitude"] is not None and wo["longitude"] is not None:
                 pin = f"\nMap pin: https://www.openstreetmap.org/?mlat={wo['latitude']}&mlon={wo['longitude']}&zoom=18"

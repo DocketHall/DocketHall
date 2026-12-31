@@ -261,7 +261,7 @@ class BulkImport2Tests(unittest.TestCase):
 
         with (
             patch.object(bulk_workers, "pool", type("_P", (), {"connection": staticmethod(_ctx)})()),
-            patch.object(bulk_workers, "record_audit"),
+            patch.object(bulk_workers, "record_event"),
         ):
             bulk_workers._run_bulk_linked_worker(bulk_workers.BulkImportLinkedIn(limit=25, offset=10), {"username": "admin"})
         q, p = conn.executed[0]

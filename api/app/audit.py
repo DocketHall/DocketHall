@@ -20,7 +20,6 @@ import re
 from datetime import datetime
 
 from psycopg import sql
-from psycopg.pq import TransactionStatus
 
 from .audit_names import ENTRIES, OLD_TARGETS, SHOWN_WORDS
 from .civic_time import city_timezone
@@ -75,58 +74,42 @@ def record_audit(
     target_id: str | int = "",
     summary: str = "",
     *,
-    conn: Conn | None = None,
+    conn: Conn,
 ) -> None:
-    """Best-effort audit log insert; never breaks the caller mutation."""
+    """Record a change in the transaction that makes it, so that neither is saved without the other.
+
+    A failure stops the change. For what changes nothing in this database, see ``record_event``.
+    """
+    conn.execute(
+        "INSERT INTO core_audit_log (actor_username, action, target_type, target_id, summary) VALUES (%s, %s, %s, %s, %s)",
+        _entry(actor_username, action, target_type, target_id, summary),
+    )
+
+
+def record_event(actor_username: str, action: str, target_type: str = "", target_id: str | int = "", summary: str = "") -> None:
+    """Record something that has happened and cannot be undone here: a download, a message sent, or the count at the end
+    of work saved in many steps. By then a failure must not tell the person that it did not happen, so it is logged.
+    """
     try:
-        clean_actor = (actor_username or "").strip()
-        clean_action = (action or "").strip()
-        clean_target_type = (target_type or "").strip()
-        clean_target_id = str(target_id).strip() if target_id is not None else ""
-        clean_summary = (summary or "").strip()
-
-        # Normalize legacy 3-argument callers that pass a free-form summary as target_type.
-        if (
-            not clean_summary
-            and not clean_target_id
-            and clean_target_type
-            and not _TARGET_TYPE_RE.match(clean_target_type)
-        ):
-            clean_summary = clean_target_type
-            derived = clean_action.split(".", 1)[0].strip().lower()
-            clean_target_type = derived if _TARGET_TYPE_RE.match(derived) else ""
-
-        note = (_auth_note.get() or [""])[0]
-        if note and f"[{note}]" not in clean_summary:
-            clean_summary = f"{clean_summary} [{note}]" if clean_summary else f"[{note}]"
-
-        params = (
-            clean_actor,
-            clean_action,
-            OLD_TARGETS.get(clean_target_type, clean_target_type),
-            clean_target_id,
-            clean_summary,
-        )
-        sql_stmt = (
-            "INSERT INTO core_audit_log (actor_username, action, target_type, target_id, summary) "
-            "VALUES (%s, %s, %s, %s, %s)"
-        )
-        if conn is not None:
-            _insert_apart(conn, sql_stmt, params)
-        else:
-            with pool.connection() as c:
-                c.execute(sql_stmt, params)
+        with pool.connection() as conn:
+            record_audit(actor_username, action, target_type, target_id, summary, conn=conn)
     except Exception:
-        logger.warning("audit insert failed", exc_info=True)
+        logger.exception("Could not record %s in the audit log", action)
 
 
-def _insert_apart(conn: Conn, sql_stmt: str, params: tuple[str, ...]) -> None:
-    """Insert under a savepoint: a failed statement otherwise spoils the caller's whole transaction."""
-    if not conn.autocommit and conn.info.transaction_status == TransactionStatus.IDLE:
-        # ``transaction()`` would commit the entry here and now, apart from what the caller does next.
-        conn.execute("SELECT 1")
-    with conn.transaction():
-        conn.execute(sql_stmt, params)
+def _entry(actor_username: str, action: str, target_type: str, target_id: str | int, summary: str) -> tuple[str, ...]:
+    """The columns of an entry, cleaned."""
+    action, target_type, summary = action.strip(), target_type.strip(), summary.strip()
+    number = str(target_id).strip()
+    # Some callers give the summary in place of the target.
+    if not summary and not number and target_type and not _TARGET_TYPE_RE.match(target_type):
+        summary = target_type
+        derived = action.split(".", 1)[0].strip().lower()
+        target_type = derived if _TARGET_TYPE_RE.match(derived) else ""
+    note = (_auth_note.get() or [""])[0]
+    if note and f"[{note}]" not in summary:
+        summary = f"{summary} [{note}]".strip()
+    return ((actor_username or "").strip(), action, OLD_TARGETS.get(target_type, target_type), number, summary)
 
 
 def last_saved(conn: Conn, target_type: str, target_id: str | int, changed_at: datetime | None) -> str:

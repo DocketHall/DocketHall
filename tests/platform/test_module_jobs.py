@@ -71,7 +71,7 @@ def jobs(monkeypatch):
             for name in kind:
                 monkeypatch.setitem(kind, name, jobs.named(name))
     monkeypatch.setattr(background.sla, "run_sla_escalation_digest", jobs.named("sla_escalation_digest"))
-    monkeypatch.setattr(background.payments, "run_daily_late_fees_and_delinquency", jobs.named("late_fees_and_delinquency"))
+    monkeypatch.setattr(background, "run_daily_late_fees_and_delinquency", jobs.named("late_fees_and_delinquency"))
     monkeypatch.setattr(background.backup, "run_scheduled_offsite_backup", jobs.named("scheduled_offsite_backup"))
     monkeypatch.setattr(background.backup, "run_retention_policies", jobs.named("retention_policies"))
     monkeypatch.setattr(background.backup, "retry_failed_removals", lambda: None)

@@ -118,7 +118,7 @@ def _collect_referenced_keys(conn: Conn) -> tuple[dict[str, list[str]], str]:
     _add_column_refs(conn, refs)
     _add_embedded_refs(conn, refs)
     backup_prefix = _offsite_backup_prefix(conn)
-    tenant = get_current_tenant_slug() or "default"
+    tenant = get_current_tenant_slug()
     return refs, f"{backup_prefix}{tenant}/"
 
 
@@ -141,7 +141,7 @@ def _infer_module(key: str) -> str:
 
 
 def _list_tenant_objects() -> list:
-    slug = get_current_tenant_slug() or "default"
+    slug = get_current_tenant_slug()
     prefix = "" if slug == "default" else f"tenants/{slug}/"
     objs = document_storage().list_objects(document_bucket(), prefix=prefix, recursive=True)
     if slug == "default":
@@ -159,7 +159,7 @@ def _validate_tenant_key(key: str) -> str:
         or ".." in clean.split("/")
     ):
         raise HTTPException(status_code=400, detail="Invalid storage object key")
-    slug = get_current_tenant_slug() or "default"
+    slug = get_current_tenant_slug()
     if slug == "default":
         if clean.startswith("tenants/"):
             raise HTTPException(status_code=403, detail="Cannot access cross-tenant storage key")
@@ -342,13 +342,14 @@ def delete_storage_object(
     document_storage().remove_object(document_bucket(), clean_key)
     with pool.connection() as conn:
         removals.forget(conn, [clean_key])
-    record_audit(
-        user["username"],
-        "backup.storage_delete",
-        "storage_object",
-        clean_key,
-        f"Deleted storage object {clean_key}" + (f", which was still used: {reason}" if ref_labels else ""),
-    )
+        record_audit(
+            user["username"],
+            "backup.storage_delete",
+            "storage_object",
+            clean_key,
+            f"Deleted storage object {clean_key}" + (f", which was still used: {reason}" if ref_labels else ""),
+            conn=conn,
+        )
     return {"deleted": True, "key": clean_key, "was_referenced": bool(ref_labels)}
 
 
@@ -392,13 +393,14 @@ def purge_orphaned_storage(
     with pool.connection() as conn:
         removals.forget(conn, removed)
 
-    record_audit(
-        user["username"],
-        "backup.storage_purge",
-        "storage_object",
-        "orphans",
-        f"Purged {counted(deleted_count, 'orphaned storage object')} ({freed_bytes} bytes, grace={body.grace_hours}h)",
-    )
+        record_audit(
+            user["username"],
+            "backup.storage_purge",
+            "storage_object",
+            "orphans",
+            f"Purged {counted(deleted_count, 'orphaned storage object')} ({freed_bytes} bytes, grace={body.grace_hours}h)",
+            conn=conn,
+        )
     return {
         "deleted_count": deleted_count,
         "freed_bytes": freed_bytes,

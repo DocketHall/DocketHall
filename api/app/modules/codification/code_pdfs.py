@@ -252,7 +252,7 @@ def _store_full_code(key: str, made: bytes) -> None:
 
 def full_code_pdf() -> tuple[str, StoredFile | bytes]:
     """All published chapters and sections as one PDF, with its title. It is stored until something in it changes."""
-    city = (get_current_tenant_slug() or "default").lower().strip()
+    city = get_current_tenant_slug()
     base_url = resolve_tenant_base_url()
     with pool.connection() as conn:
         city_title = load_city_title(conn)
@@ -374,7 +374,7 @@ def section_pdf(section: SectionText) -> bytes:
     """The section and what is under it, made into a PDF."""
     made_from = [section.row, section.below, sorted(section.files.items()), section.base_url]
     content_hash = hashlib.sha256(json.dumps(made_from, default=str).encode("utf-8")).hexdigest()
-    tenant_slug = get_current_tenant_slug() or "default"
+    tenant_slug = get_current_tenant_slug()
     return render_gate.run(
         f"{tenant_slug}:section:{section.section_id}:{content_hash}",
         lambda: _build_section_pdf(section),

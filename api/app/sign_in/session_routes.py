@@ -108,7 +108,7 @@ def _sign_in_support(body: LoginIn, request: Request, response: Response, client
         raise
     forget_failures(support_user, client_ip)
     token = issue_platform_token()
-    audit.record_audit(support_user, "auth.login", "users", "platform_support", "Platform support logged in")
+    audit.record_event(support_user, "auth.login", "users", "platform_support", "Platform support logged in")
     set_session_cookie(response, token)
     remember_device(response, support_user)
     return {"username": support_user, "is_platform_support": True}
@@ -249,7 +249,7 @@ def _reauthenticate_support(body: ReauthIn, response: Response, user: dict, toke
     revoke_platform_token(token)
     new_ps = issue_platform_token()
     set_session_cookie(response, new_ps)
-    audit.record_audit(user["username"], "auth.reauth", "sessions", "platform_support", "Confirmed password for sensitive operation")
+    audit.record_event(user["username"], "auth.reauth", "sessions", "platform_support", "Confirmed password for sensitive operation")
     return {"reauthenticated": True, "expires_in_seconds": REAUTH_TTL_SECONDS}
 
 
@@ -277,11 +277,11 @@ def reauthenticate_session(body: ReauthIn, request: Request, response: Response,
             if step is not None:
                 account_writes.remember_totp_step(conn, user["id"], step)
             session_queries.mark_reauthenticated(conn, token)
+            audit.record_audit(user["username"], "auth.reauth", "sessions", user["id"], "Confirmed password for sensitive operation", conn=conn)
     except WrongCode:
         count_wrong_confirmation(user, request)
         raise
     forget_wrong_confirmations(user, request)
-    audit.record_audit(user["username"], "auth.reauth", "sessions", str(user["id"]), "Confirmed password for sensitive operation")
     return {"reauthenticated": True, "expires_in_seconds": REAUTH_TTL_SECONDS}
 
 

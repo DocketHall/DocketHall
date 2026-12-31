@@ -227,3 +227,17 @@ def applicant_client(api_client, api_app):
     )
     assert res.status_code == 201, f"Applicant register failed: {res.status_code} {res.text}"
     return client
+
+
+@pytest.fixture
+def one_connection(api_client, monkeypatch):
+    """The busiest moment there can be: every other connection is taken."""
+    from psycopg_pool import ConnectionPool
+
+    from app import db
+
+    with ConnectionPool(
+        db._pool_conninfo, connection_class=db._Connection, min_size=1, max_size=1, timeout=3, kwargs={"row_factory": db.named_rows}, open=True
+    ) as only:
+        monkeypatch.setattr(db, "_raw_pool", only)
+        yield

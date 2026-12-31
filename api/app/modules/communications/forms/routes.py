@@ -21,7 +21,7 @@ Each checks the request and the permission, and records staff changes. The rules
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import Response
 
-from ....audit import record_audit
+from ....audit import record_event
 from ....auth.config import require_not_demo_mode
 from ....auth.sessions import current_user, in_person, require_permission
 from .answers import ClosedFormOut, FormReceiptOut, PublicFormOut
@@ -29,7 +29,6 @@ from ....registry import require_public_card_enabled
 from . import answering, definitions, submissions
 from .models import FormIn, FormPatch, FormSubmitIn, SubmissionPatch
 from ....pdf.file_names import named_for_title
-from ....words import in_sentence
 
 router = APIRouter(prefix="/api/forms", tags=["forms"])
 
@@ -69,9 +68,8 @@ def list_all_forms(_: dict = Depends(require_permission("forms.manage"))):
 @router.post("", status_code=201)
 def create_form(body: FormIn, user: dict = Depends(require_permission("forms.manage"))):
     require_not_demo_mode("Creating forms")
-    form = definitions.create(body, user["username"])
-    record_audit(user["username"], "form.create", "city_forms", form["id"], f"Created form '{form['title']}'")
-    return form
+    # audit-exempt: definitions.create calls record_audit()
+    return definitions.create(body, user["username"])
 
 
 @router.patch("/{form_id}")
@@ -83,8 +81,8 @@ def update_form(form_id: int, body: FormPatch, user: dict = Depends(require_perm
 @router.delete("/{form_id}")
 def delete_form(form_id: int, user: dict = Depends(require_permission("forms.manage"))):
     require_not_demo_mode("Deleting forms")
-    title = definitions.delete(form_id)
-    record_audit(user["username"], "form.delete", "city_forms", form_id, f"Deleted form #{form_id}: {title}")
+    # audit-exempt: delete calls record_audit()
+    definitions.delete(form_id, user["username"])
     return {"deleted": True, "id": form_id}
 
 
@@ -102,9 +100,8 @@ def list_form_submissions(
 @router.patch("/submissions/{sub_id}")
 def update_submission(sub_id: int, body: SubmissionPatch, user: dict = Depends(require_permission("forms.manage"))):
     require_not_demo_mode("Updating form submissions")
-    changed = submissions.update(sub_id, body)
-    record_audit(user["username"], "form.submission_update", "city_form_submissions", str(sub_id), f"Updated submission #{sub_id} ({in_sentence('form_response_status', changed['status'])})")
-    return changed
+    # audit-exempt: update calls record_audit()
+    return submissions.update(sub_id, body, user["username"])
 
 
 @router.get("/{form_id}/submissions.csv")
@@ -115,7 +112,7 @@ def export_submissions_csv(form_id: int, user: dict = Depends(require_permission
 @router.get("/submissions/{sub_id}/pdf")
 def get_submission_pdf(sub_id: int, user: dict = Depends(require_permission("forms.manage"))):
     content, title = submissions.as_pdf(sub_id)
-    record_audit(
+    record_event(
         user["username"],
         "form.submission_pdf",
         "city_form_submissions",

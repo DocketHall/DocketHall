@@ -531,15 +531,16 @@ def _full_bulletin_link(link: str, base: str) -> str:
     return link if link.lower().startswith(("http://", "https://")) else (f"{base}{link}" if base else "")
 
 
-def _queue_bulletin(rows: list[Row], subject: str, message: str, link: str, base: str, topic: str, module_id: str) -> None:
+def _queue_bulletin(rows: list[Row], subject: str, message: str, link: str, base: str, topic: str, module_id: str, actor: str) -> None:
     text = f"{message}\n\nMore details: {link}" if link else message
     with pool.connection() as conn, conn.transaction():
         if topic == "users":
             body = f"{text}\n\n---\nYou received this message because you have an active account with {city_hall(conn)}."
             for reader in rows:
                 outbox.enqueue(conn, "email", {"to": [reader["email"]], "subject": subject, "body": body}, label="subscription:users", recipient=reader["email"], subject=subject, module_id=module_id)
-            return
-        _queue_subscriber_emails(conn, rows, base, subject, text, topic=topic, module_id=module_id)
+        else:
+            _queue_subscriber_emails(conn, rows, base, subject, text, topic=topic, module_id=module_id)
+        record_audit(actor, "subscription.bulletin_sent", "public_subscriptions", topic, f"Topic={topic}, recipients={len(rows)}, subject={subject}", conn=conn)
 
 
 @router.post("/bulletin")
@@ -551,8 +552,8 @@ def send_email_bulletin(body: BulletinIn, user: dict = Depends(_require_bulletin
     audience_desc = "everyone with an active DocketHall account" if topic == "users" else ("everyone signed up for any topic" if topic == "all" else f"everyone signed up for {topic_label(topic)}")
     ask_first("bulletin", f'Send the bulletin "{subj}" to {len(rows)} {"person" if len(rows) == 1 else "people"}?', because=f"It goes to {audience_desc}. A sent email cannot be recalled.", button="Send Bulletin")
     base = email_base_url()
-    _queue_bulletin(rows, subj, msg_body, _full_bulletin_link(clean_link, base), base, topic, mod_id)
-    record_audit(user["username"], "subscription.bulletin_sent", "public_subscriptions", topic, f"Topic={topic}, recipients={len(rows)}, subject={subj}")
+    # audit-exempt: _queue_bulletin calls record_audit()
+    _queue_bulletin(rows, subj, msg_body, _full_bulletin_link(clean_link, base), base, topic, mod_id, user["username"])
     return {"queued": True, "recipient_count": len(rows)}
 
 
@@ -565,13 +566,14 @@ def delete_subscriber(sub_id: int, user: dict = Depends(require_admin)):
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Subscriber not found")
-    record_audit(
-        user["username"],
-        "subscription.deleted",
-        "public_subscriptions",
-        str(sub_id),
-        f"Deleted subscriber #{sub_id} ({row['email']}, topic={row['topic']})",
-    )
+        record_audit(
+            user["username"],
+            "subscription.deleted",
+            "public_subscriptions",
+            str(sub_id),
+            f"Deleted subscriber #{sub_id} ({row['email']}, topic={row['topic']})",
+            conn=conn,
+        )
     return {"ok": True}
 
 

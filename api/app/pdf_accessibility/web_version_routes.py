@@ -259,7 +259,7 @@ def upsert_companion_draft(
             ),
         ))
         view = _companion_view(conn, row)
-    record_audit(user["username"], "pdf.companion_save", st, str(source_id), f"Saved a draft web version of {st} #{source_id}")
+        record_audit(user["username"], "pdf.companion_save", st, str(source_id), f"Saved a draft web version of {st} #{source_id}", conn=conn)
     return view
 
 
@@ -401,7 +401,7 @@ def approve_companion(
             (Jsonb(merged_notes), user["username"], publication, keep_reason, st, source_id),
         ))
         view = _companion_view(conn, row)
-    record_audit(user["username"], "pdf.companion_approve", st, str(source_id), f"Approved the web version of {st} #{source_id}")
+        record_audit(user["username"], "pdf.companion_approve", st, str(source_id), f"Approved the web version of {st} #{source_id}", conn=conn)
     return view
 
 
@@ -422,7 +422,7 @@ def unpublish_companion(source_type: str, source_id: int, user: dict = Depends(r
         if not row:
             raise HTTPException(status_code=409, detail="This document has no published web version")
         view = _companion_view(conn, row)
-    record_audit(user["username"], "pdf.companion_unpublish", st, str(source_id), f"Unpublished the web version of {st} #{source_id}")
+        record_audit(user["username"], "pdf.companion_unpublish", st, str(source_id), f"Unpublished the web version of {st} #{source_id}", conn=conn)
     return view
 
 
@@ -447,5 +447,5 @@ def delete_companion(
             "delete_web_version", "Delete this web version?", button="Delete Web Version", danger=True,
             because="Residents can no longer open it, and its text is lost. This cannot be undone.",
         )
-    record_audit(user["username"], "pdf.companion_delete", st, str(source_id), f"Deleted the web version of {st} #{source_id}")
+        record_audit(user["username"], "pdf.companion_delete", st, str(source_id), f"Deleted the web version of {st} #{source_id}", conn=conn)
     return {"deleted": True, "source_type": st, "source_id": source_id}

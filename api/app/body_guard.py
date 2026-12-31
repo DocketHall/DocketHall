@@ -234,13 +234,15 @@ class _IncomingBody:
     async def _raise_limit_for_user(self) -> None:
         """Someone signed in may send more. Asked once, and only when it matters."""
         self.checked_user = True
+        if not tenancy.has_city():
+            return
         self.user = await run_in_threadpool(auth_sessions.current_user, self.request)
         if not self.user:
             return
         self.staff = _is_staff(self.user)
         self.limit = max(self.limit, self.guard._signed_in_limit(self.scope, self.user, self.multipart))
         if self.user.get("id"):
-            self.client = f"user:{tenancy.get_current_tenant_slug() or 'default'}:{self.user['id']}"
+            self.client = f"user:{tenancy.get_current_tenant_slug()}:{self.user['id']}"
 
     async def admit(self, size: int) -> None:
         """Raise unless a body of `size` bytes is allowed; called again as an unsized body grows."""

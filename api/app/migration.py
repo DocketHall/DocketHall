@@ -16,10 +16,13 @@
 """One change to the tables of cities that already exist. `migrations.py` lists and applies them."""
 from __future__ import annotations
 
-from collections.abc import Callable
-from dataclasses import dataclass
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass, replace
 
 from .rows import Conn
+
+# Recorded when the tables themselves are made: ``0000`` for the shared ones, ``garden_plots:0000`` for a module's.
+TABLES_VERSION = "0000"
 
 
 @dataclass(frozen=True)
@@ -49,3 +52,27 @@ class Migration:
     def older_columns(self, table: str) -> list[str]:  # noqa: ARG002 - for a migration that takes columns away
         """The columns of this table that ``make_way`` brings back, for a restore to fill from an older backup."""
         return []
+
+
+@dataclass(frozen=True)
+class Folded:
+    """Migrations that are now part of ``TABLES``."""
+
+    versions: tuple[str, ...]
+    # The last release that still had them as migrations: what an older city installs first, such as "v2.9.0".
+    last_release: str
+
+
+def version_of(module_id: str, version: str) -> str:
+    """How a module's version is recorded: ``garden_plots:0001``, so that each module counts from 0001."""
+    return f"{module_id}:{version}"
+
+
+def of_module(module_id: str, migrations: Iterable[Migration]) -> list[Migration]:
+    """A module's migrations as they are recorded."""
+    return [replace(m, version=version_of(module_id, m.version)) for m in migrations]
+
+
+def folded_of_module(module_id: str, folded: Iterable[Folded]) -> list[Folded]:
+    """A module's folded migrations as they are recorded."""
+    return [replace(f, versions=tuple(version_of(module_id, v) for v in f.versions)) for f in folded]

@@ -26,7 +26,7 @@ from contextlib import contextmanager
 from datetime import date, timedelta
 from types import SimpleNamespace
 from unittest import mock
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import psycopg
 from app import db as db_mod
@@ -185,10 +185,6 @@ def test_multi_tenant_city_a_cannot_read_city_b_data_or_files_and_writes_are_aud
     _pdf_w.add_blank_page(width=612, height=792)
     _pdf_w.write(_pdf_buf)
     sample_pdf = _pdf_buf.getvalue()
-
-    # Ensure public.platform_tenants exists before provisioning
-    with raw_connection() as conn:
-        conn.execute(tenancy.SCHEMA)
 
     try:
         plat = TestClient(main.app, headers={"X-Requested-With": "test"})
@@ -401,28 +397,6 @@ class TenancyTests(unittest.TestCase):
         self.assertEqual(_validate_safe_object_path("", allow_empty=True), "")
         self.assertIsInstance(TenantStorage._scope_prefix(""), str)
 
-    def test_tenant_pool_closes_conn_when_search_path_reset_fails(self):
-        fake_conn = MagicMock()
-        fake_conn.autocommit = True
-
-        def _exec(stmt, *args, **kwargs):
-            if "SET search_path TO public" in str(stmt):
-                raise RuntimeError("connection broken")
-
-        fake_conn.execute.side_effect = _exec
-
-        fake_cm = MagicMock()
-        fake_cm.__enter__.return_value = fake_conn
-        fake_cm.__exit__.return_value = False
-
-        with patch.object(db_mod, "_raw_pool", MagicMock(connection=MagicMock(return_value=fake_cm))):
-            with patch("app.db.get_current_tenant_schema", return_value="tenant_a"):
-                with patch.object(db_mod.logger, "warning") as mock_warn:
-                    with db_mod.pool.connection() as conn:
-                        self.assertIs(conn, fake_conn)
-                    fake_conn.close.assert_called_once()
-                    mock_warn.assert_called_once()
-
     def test_get_app_base_url_delegates_in_multitenant_mode(self) -> None:
         with (
             patch.dict(os.environ, {"MULTI_TENANT": "true", "APP_BASE_URL": "https://platform.example.com"}, clear=False),
@@ -431,7 +405,7 @@ class TenancyTests(unittest.TestCase):
             self.assertEqual(mail.email_base_url(), "https://oakridge.example.com")
 
     def test_only_the_default_city_falls_back_to_the_platforms_address(self) -> None:
-        for slug, address in (("oakridge", ""), ("default", "https://platform.example.com"), (None, "https://platform.example.com")):
+        for slug, address in (("oakridge", ""), ("default", "https://platform.example.com")):
             with (
                 self.subTest(slug=slug),
                 patch.dict(os.environ, {"MULTI_TENANT": "true", "APP_BASE_URL": "https://platform.example.com"}, clear=False),

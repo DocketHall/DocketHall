@@ -32,6 +32,7 @@ from ...writes import insert_row, update_row
 from . import queries
 from .models import ParcelIn, ParcelPatch
 from ...words import counted
+from .property_links import link_permits_to_parcels
 
 router = APIRouter()
 
@@ -72,12 +73,13 @@ def add_parcel(body: ParcelIn, user: dict) -> dict:
     try:
         with pool.connection() as conn, conn.transaction():
             row = insert_row(conn, "permit_parcels", _stripped(body.model_dump()), _COLUMNS)
+            link_permits_to_parcels(conn)
+            record_audit(user["username"], "permits.parcel_added", "permit_parcels", row["id"], f"Added parcel {row['parcel_id']}", conn=conn)
     except UniqueViolation:
         raise field_error(
             f"Parcel {body.parcel_id} already exists. To change it, open its property profile and select Edit Property.",
             "parcel_id", status_code=409,
         ) from None
-    record_audit(user["username"], "permits.parcel_added", "permit_parcels", str(row["id"]), f"Added parcel {row['parcel_id']}")
     return _parcel_answer(row)
 
 
@@ -95,6 +97,7 @@ def update_parcel(parcel_pk: int, body: ParcelPatch, user: dict = Depends(requir
         row = update_row(conn, "permit_parcels", changes, {"id": parcel_pk}, _COLUMNS)
         if not row:
             raise HTTPException(status_code=404, detail="Parcel not found")
+        link_permits_to_parcels(conn)
         record_audit(
             user["username"], "permits.parcel_updated", "permit_parcels", str(parcel_pk),
             f"Updated parcel {row['parcel_id']}: {', '.join(changes).replace('_', ' ')}", conn=conn,

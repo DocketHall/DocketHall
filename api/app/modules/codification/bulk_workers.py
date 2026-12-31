@@ -28,7 +28,7 @@ from pydantic import BaseModel, Field
 
 from ...dates import day_from
 from ...storage import CODE_PDF, document_bucket, document_storage
-from ...audit import record_audit
+from ...audit import record_event
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
 from .queries import insert_revision
@@ -263,7 +263,7 @@ def _run_bulk_linked_worker(body: BulkImportLinkedIn, user: dict) -> dict:
             else:
                 skipped += 1
 
-    record_audit(
+    record_event(
         user["username"],
         "codification.bulk_import_linked_pdfs",
         "code_chapters",

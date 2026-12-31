@@ -25,15 +25,17 @@ from pydantic import BaseModel, Field
 from .stand_ins import PLATFORM_ADMIN
 from .rows import Conn
 from .audit import record_audit
-from .db import pool, raw_connection
+from .db import inside_schema, pool, raw_connection
 from .env import constant_time_equal, is_managed_hosting, read_env_or_file, settings as env_settings
-# The three from tenant_state are used here and by other modules through this one.
+from .request_memory import once
+# Those from tenant_state are used here and by other modules through this one.
 from .tenant_state import (
     get_current_tenant_schema as get_current_tenant_schema,
     get_current_tenant_slug,
+    has_city as has_city,
     tenant_context,
+    tenant_slug_or_server as tenant_slug_or_server,
 )
-from .locks import AdvisoryLock
 from psycopg.errors import UniqueViolation
 
 logger = logging.getLogger(__name__)
@@ -48,23 +50,16 @@ _bootstrap_schema_cb: Callable[[str, str], None] | None = None
 _name_city_cb: Callable[[Conn, str], None] | None = None
 _first_password_cb: Callable[[Conn], str] | None = None
 
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS public.platform_tenants (
-    slug          TEXT PRIMARY KEY,
-    schema_name   TEXT NOT NULL UNIQUE,
-    display_name  TEXT NOT NULL DEFAULT '',
-    custom_domain TEXT NOT NULL DEFAULT '',
-    status        TEXT NOT NULL DEFAULT 'active',
-    created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE UNIQUE INDEX IF NOT EXISTS platform_tenants_domain_idx
-    ON public.platform_tenants(lower(custom_domain))
-    WHERE custom_domain <> '';
-"""
-
 
 def is_multi_tenant() -> bool:
     return env_settings.multi_tenant
+
+
+def _custom_domain(slug: str) -> str:
+    # `reading`, because links are also made in the middle of a change, which holds a connection.
+    with pool.reading() as conn:
+        row = conn.execute("SELECT custom_domain FROM public.platform_tenants WHERE slug = %s AND status = 'active'", (slug,)).fetchone()
+    return ((row["custom_domain"] if row else "") or "").strip().lower()
 
 
 def resolve_tenant_base_url() -> str:
@@ -72,18 +67,13 @@ def resolve_tenant_base_url() -> str:
     app_base = env_settings.app_base_url.strip().rstrip("/")
     if not is_multi_tenant():
         return app_base
-    slug = (get_current_tenant_slug() or "default").strip().lower()
+    slug = get_current_tenant_slug()
     if slug == "default":
         return app_base
     scheme = "http" if app_base.lower().startswith("http://") else "https"
     try:
-        with raw_connection() as conn:
-            row = conn.execute(
-                "SELECT custom_domain FROM public.platform_tenants WHERE slug = %s AND status = 'active'",
-                (slug,),
-            ).fetchone()
-        if row and (row[0] or "").strip():
-            return f"{scheme}://{row[0].strip().lower()}"
+        if domain := once("custom_domain", lambda: _custom_domain(slug)):
+            return f"{scheme}://{domain}"
     except Exception:
         logger.warning("Could not read the city's custom domain", exc_info=True)
     base_domain = env_settings.tenant_base_domain.strip().lower().lstrip(".")
@@ -158,17 +148,6 @@ def register_first_password_issuer(fn: Callable[[Conn], str]) -> None:
     """What gives a new city's administrator a password and returns it."""
     global _first_password_cb
     _first_password_cb = fn
-
-
-def bootstrap() -> None:
-    with raw_connection() as conn:
-        conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.TENANCY_SCHEMA,))
-        conn.execute(SCHEMA)
-        conn.execute(
-            "INSERT INTO public.platform_tenants (slug, schema_name, display_name, status) "
-            "VALUES ('default', 'public', 'Default City', 'active') "
-            "ON CONFLICT (slug) DO NOTHING"
-        )
 
 
 def active_tenants(conn: Conn) -> list[tuple[str, str]]:
@@ -304,10 +283,10 @@ class TenantUpdateIn(BaseModel):
     status: str | None = Field(default=None, max_length=32)
 
 
-def _record_in_city(slug: str, action: str, summary: str) -> None:
+def _record_in_city(conn: Conn, slug: str, action: str, summary: str) -> None:
     """Record a change to a city in its own audit log. These routes run as the first city, whose staff would read it."""
-    with tenant_context(slug, schema_for_slug(slug)):
-        record_audit(PLATFORM_ADMIN, action, "tenant", slug, summary)
+    with inside_schema(conn, schema_for_slug(slug)):
+        record_audit(PLATFORM_ADMIN, action, "tenant", slug, summary, conn=conn)
 
 
 @router.get("")
@@ -387,8 +366,7 @@ def create_tenant(body: TenantCreateIn):
             "UPDATE public.platform_tenants SET status = 'active' WHERE slug = %s",
             (slug,),
         )
-
-    _record_in_city(slug, "tenant.create", f"Created tenant {slug} (domain={domain or 'none'})")
+        _record_in_city(conn, slug, "tenant.create", f"Created tenant {slug} (domain={domain or 'none'})")
     return {
         "slug": slug,
         "schema_name": schema,
@@ -425,7 +403,7 @@ def update_tenant(slug: str, body: TenantUpdateIn):
             )
         except UniqueViolation:
             raise HTTPException(status_code=409, detail=f"Custom domain '{new_dom}' is already assigned to another tenant") from None
-    _record_in_city(clean_slug, "tenant.update", f"Updated tenant {clean_slug} (status={new_status}, domain={new_dom or 'none'})")
+        _record_in_city(conn, clean_slug, "tenant.update", f"Updated tenant {clean_slug} (status={new_status}, domain={new_dom or 'none'})")
     return {
         "slug": clean_slug,
         "display_name": new_name,

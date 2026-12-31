@@ -136,7 +136,7 @@ def create_album(body: AlbumIn, user: dict = Depends(require_permission("gallery
         if row is None:
             raise HTTPException(status_code=409, detail="Album slug already exists")
         album = album_dict(conn, row, photo_count=0, first_photo_id=None)
-    record_audit(user["username"], "gallery.album_created", "photo_albums", row["id"], f"Created album '{title}'")
+        record_audit(user["username"], "gallery.album_created", "photo_albums", row["id"], f"Created album '{title}'", conn=conn)
     return album
 
 
@@ -184,7 +184,7 @@ def update_album(album_id: int, body: AlbumPatch, user: dict = Depends(require_p
                 f"SELECT COUNT(*) AS n FROM photo_items p WHERE p.album_id = %s AND {PHOTO_ON_SHOW}", (album_id,)
             ))["n"]
             ask_to_show(f"the album “{album['title']}”", photos, "photo")
-    record_audit(user["username"], "gallery.album_updated", "photo_albums", album_id, f"Updated album '{album['title']}'")
+        record_audit(user["username"], "gallery.album_updated", "photo_albums", album_id, f"Updated album '{album['title']}'", conn=conn)
     return album
 
 
@@ -199,8 +199,8 @@ def delete_album(album_id: int, user: dict = Depends(require_permission("gallery
         row = conn.execute("DELETE FROM photo_albums WHERE id = %s RETURNING title", (album_id,)).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Album not found")
+        record_audit(user["username"], "gallery.album_deleted", "photo_albums", album_id, f"Deleted album '{row[0]}'", conn=conn)
     remove_unused_files(keys)
-    record_audit(user["username"], "gallery.album_deleted", "photo_albums", album_id, f"Deleted album '{row[0]}'")
     return {"deleted": True, "id": album_id}
 
 
@@ -309,7 +309,7 @@ async def upload_photo(
             if set_as_cover or locked_alb["cover_photo_id"] is None:
                 conn.execute("UPDATE photo_albums SET cover_photo_id = %s, updated_at = now() WHERE id = %s", (row["id"], album_id))
 
-        record_audit(user["username"], "gallery.photo_uploaded", "photo_items", row["id"], f"Uploaded '{clean_title}' to album #{album_id}")
+            record_audit(user["username"], "gallery.photo_uploaded", "photo_items", row["id"], f"Uploaded '{clean_title}' to album #{album_id}", conn=conn)
         return photo_dict(row, alb["title"])
 
     return await run_in_threadpool(_store_photo, raw)
@@ -359,7 +359,7 @@ def update_photo(photo_id: int, body: PhotoPatch, user: dict = Depends(require_p
         if pub_ts or exp_dt:
             require_day_on_show(conn, row["publish_at"], row["expires_at"])
         alb = conn.execute("SELECT title FROM photo_albums WHERE id = %s", (row["album_id"],)).fetchone()
-    record_audit(user["username"], "gallery.photo_updated", "photo_items", photo_id, f"Updated photo '{row['title']}'")
+        record_audit(user["username"], "gallery.photo_updated", "photo_items", photo_id, f"Updated photo '{row['title']}'", conn=conn)
     return photo_dict(row, alb[0] if alb else "")
 
 
@@ -374,6 +374,6 @@ def delete_photo(photo_id: int, user: dict = Depends(require_permission("gallery
             "UPDATE photo_albums SET cover_photo_id = NULL WHERE id = %s AND cover_photo_id = %s",
             (row["album_id"], photo_id),
         )
+        record_audit(user["username"], "gallery.photo_deleted", "photo_items", photo_id, f"Deleted photo '{row['title']}'", conn=conn)
     remove_unused_files([row["object_key"]])
-    record_audit(user["username"], "gallery.photo_deleted", "photo_items", photo_id, f"Deleted photo '{row['title']}'")
     return {"deleted": True, "id": photo_id}

@@ -253,8 +253,8 @@ def delete_permit(permit_id: int, user: dict = Depends(require_permission("permi
             ).fetchone()
         if not row:
             raise HTTPException(status_code=409, detail="Permit could not be deleted in its current state")
+        record_audit(user["username"], "permit.deleted", "permits", row["permit_number"], f"Deleted permit {row['permit_number']}", conn=conn)
     remove_unused_files(keys)
-    record_audit(user["username"], "permit.deleted", "permits", row["permit_number"], f"Deleted permit {row['permit_number']}")
     return {"deleted": True, "id": permit_id}
 
 

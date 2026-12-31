@@ -19,7 +19,6 @@
 from fastapi import APIRouter, Depends, File, Form, UploadFile
 from fastapi.concurrency import run_in_threadpool
 
-from ..audit import record_audit
 from ..auth.config import require_not_demo_mode
 from ..csv_utils import csv_download
 from ..storage import SPREADSHEET, read_upload
@@ -57,10 +56,5 @@ async def import_bills_csv(
 
     raw = await read_upload(file, SPREADSHEET)
 
-    def _import_and_audit() -> dict:
-        done = bill_imports.import_bills(raw, user, send_emails=send_emails)
-        counts = ", ".join(f"{key}={done[key]}" for key in ("created", "updated", "skipped", "emailed"))
-        record_audit(user["username"], "bill.import_csv", "municipal_bills", "csv_import", counts)
-        return done
-
-    return await run_in_threadpool(_import_and_audit)
+    # audit-exempt: import_bills calls record_audit()
+    return await run_in_threadpool(bill_imports.import_bills, raw, user, send_emails=send_emails)

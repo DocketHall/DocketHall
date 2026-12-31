@@ -41,6 +41,6 @@ def seed_demo_city_data(user: dict = Depends(require_admin)):
                 except Exception:
                     logger.warning("Could not add the samples of %s", module.id, exc_info=True)
 
-    added = ", ".join(f"{count} {kind.replace('_', ' ')}" for kind, count in created.items() if count)
-    record_audit(user["username"], "backup.seed_demo", "system", "", "Loaded the sample city data. Added: " + (added or "nothing new"))
+        added = ", ".join(f"{count} {kind.replace('_', ' ')}" for kind, count in created.items() if count)
+        record_audit(user["username"], "backup.seed_demo", "system", "", "Loaded the sample city data. Added: " + (added or "nothing new"), conn=conn)
     return {"seeded": created}

@@ -60,7 +60,7 @@ def model(monkeypatch):
     monkeypatch.setattr(conversation, "allowed_tools_for_user", lambda _user: [{"name": n} for n in (LOOKUP, CHANGE, "get_permit_details")])
     monkeypatch.setattr(conversation, "check_tool_access", lambda *_: None)
     monkeypatch.setattr(conversation, "execute_tool", run_tool)
-    monkeypatch.setattr(conversation, "record_audit", lambda *args: seen.audited.append(args))
+    monkeypatch.setattr(conversation, "record_event", lambda *args: seen.audited.append(args))
     monkeypatch.setattr(conversation, "call_gemini", lambda _key, _model, payload, **_options: {"candidates": [{"content": {"parts": reply(payload)}}]})
     monkeypatch.setattr(conversation, "stream_gemini_or_meta", stream)
     monkeypatch.setattr(prompts, "pool", SimpleNamespace(connection=fake_connection))

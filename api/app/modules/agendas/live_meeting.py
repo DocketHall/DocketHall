@@ -236,7 +236,7 @@ def public_speaker_signup(agenda_id: int, body: PublicSpeakerIn, request: Reques
         conn.execute("UPDATE agenda_speakers SET cancel_token_hash = %s WHERE id = %s", (_hash_token(cancel_token), row["id"]))
         held = _confirm_to_speaker(conn, agenda_id, body.email, cancel_token)
         full = conn.execute(_SPEAKER_SELECT + "WHERE s.id = %s", (row["id"],)).fetchone()
-        if may_email_staff(request, "agendas_speaker_signup"):
+        if may_email_staff(conn, request, "agendas_speaker_signup"):
             send_notification_email(
                 "agendas_speaker_signup",
                 f"New Speaker Sign-up: {name}",
@@ -455,7 +455,7 @@ def add_staff_speaker(agenda_id: int, body: StaffSpeakerIn, user: dict = Depends
             ),
         ))
         full = conn.execute(_SPEAKER_SELECT + "WHERE s.id = %s", (row["id"],)).fetchone()
-    record_audit(user["username"], "agenda.speaker_add", "agendas", str(agenda_id), f"Added speaker {name} to agenda #{agenda_id}")
+        record_audit(user["username"], "agenda.speaker_add", "agendas", str(agenda_id), f"Added speaker {name} to agenda #{agenda_id}", conn=conn)
     return _row_to_speaker(full, include_contact=True)
 
 
@@ -486,7 +486,7 @@ def update_staff_speaker(
         if not row:
             raise HTTPException(status_code=404, detail="Speaker not found")
         full = conn.execute(_SPEAKER_SELECT + "WHERE s.id = %s", (speaker_id,)).fetchone()
-    record_audit(user["username"], "agenda.speaker_update", "agendas", str(agenda_id), f"Updated speaker #{speaker_id} ({in_sentence('speaker_status', body.status) if body.status else 'edit'})")
+        record_audit(user["username"], "agenda.speaker_update", "agendas", str(agenda_id), f"Updated speaker #{speaker_id} ({in_sentence('speaker_status', body.status) if body.status else 'edit'})", conn=conn)
     return _row_to_speaker(full, include_contact=True)
 
 
@@ -501,7 +501,7 @@ def delete_staff_speaker(agenda_id: int, speaker_id: int, user: dict = Depends(g
         if not row:
             raise HTTPException(status_code=404, detail="Speaker not found")
         ask_to_delete(f"the speaker {row['speaker_name']}")
-    record_audit(user["username"], "agenda.speaker_delete", "agendas", str(agenda_id), f"Removed speaker #{speaker_id}")
+        record_audit(user["username"], "agenda.speaker_delete", "agendas", str(agenda_id), f"Removed speaker #{speaker_id}", conn=conn)
     return {"deleted": True, "id": speaker_id}
 
 
@@ -528,5 +528,5 @@ def update_live_board(
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Agenda not found")
-    record_audit(user["username"], "agenda.live_board", "agendas", str(agenda_id), f"Updated live board for agenda #{agenda_id}")
+        record_audit(user["username"], "agenda.live_board", "agendas", str(agenda_id), f"Updated live board for agenda #{agenda_id}", conn=conn)
     return {"agenda_id": row["id"], "live_item_id": row["live_item_id"], "live_board_active": bool(row["live_board_active"])}

@@ -29,9 +29,9 @@ from app.crypto import encrypt_secret
 from app.db import pool
 from app.payments import bills as bills_mod
 
+from tests.support.payments import bill_row
 from tests.support.questions import agree
 from tests.support.paths import REPO
-from app.payments.bills import _BILL_COLS
 from tests.support.rows import row
 from tests.support.payments import post_bill
 
@@ -384,17 +384,16 @@ class UtilityAccountsTests(unittest.TestCase):
                 res = MagicMock()
                 if "FROM core_integrations" in qs:
                     res.fetchall.return_value = [row(provider="print_mail", enabled=True, api_key=saved_key, config={"vendor": "lob"})]
-                elif "FROM municipal_bills" in qs:
-                    columns = dict.fromkeys(_BILL_COLS.split(", "))
-                    res.fetchall.return_value = [row(**{
-                        **columns, "id": 10, "reference_number": "UTIL-1", "bill_type": "utility",
+                elif "FROM municipal_bills" in qs and "FROM utility_accounts" not in qs:
+                    res.fetchall.return_value = [bill_row(**{
+                        "id": 10, "reference_number": "UTIL-1", "bill_type": "utility",
                         "account_number": "1001", "payer_name": "Jane", "amount_due": "$50.00", "payment_status": "unpaid",
                         "statement_meta": {
                             "mailing_address_line1": "1 Main", "mailing_city": "Oak",
                             "mailing_state": "MN", "mailing_zip": "55000",
                         },
                     })]
-                elif "mail_status = 'sending'" in qs:
+                elif "INSERT INTO utility_statements" in qs:
                     res.fetchone.return_value = None  # already claimed by another worker
                 else:
                     res.fetchone.return_value = None
@@ -407,7 +406,7 @@ class UtilityAccountsTests(unittest.TestCase):
             dev_key,
             patch.object(utility_mailing, "pool", fake_pool2),
             patch.object(utility_mailing, "_send_letter_to_print_mail_api", send_mock),
-            patch.object(utility_mailing, "record_audit"),
+            patch.object(utility_mailing, "record_event"),
             patch.object(utility_mailing, "ask_first"),
         ):
             out = utility_mailing.mail_utility_batch("BATCH-1", user=staff)

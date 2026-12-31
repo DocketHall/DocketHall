@@ -81,11 +81,12 @@ def update_pdf_accessibility_settings(
             "id": 1, "publish_policy": policy, "remediation_sla_days": sla_days, **changes, "updated_by": user["username"], "updated_at": NOW,
         }, logged=("settings", "pdf_accessibility"), shown=lambda _: _settings_view(conn))
         out = _settings_view(conn)
-    record_audit(
-        user["username"],
-        "pdf.settings_update",
-        "settings",
-        "pdf_accessibility",
-        f"Set PDF publish policy to {policy}, SLA {counted(sla_days, 'day')}",
-    )
+        record_audit(
+            user["username"],
+            "pdf.settings_update",
+            "settings",
+            "pdf_accessibility",
+            f"Set PDF publish policy to {policy}, SLA {counted(sla_days, 'day')}",
+            conn=conn,
+        )
     return out

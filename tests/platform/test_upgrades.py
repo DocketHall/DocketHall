@@ -51,7 +51,7 @@ class UpgradesTests(unittest.TestCase):
                 patch.object(updates, "UPGRADE_DIR", tmpdir),
                 patch.object(updates, "require_not_demo_mode"),
                 patch.object(updates, "_read_upgrade_state", return_value=(True, {})),
-                patch.object(updates, "record_audit"),
+                patch.object(updates, "record_event"),
             ):
                 res = updates.trigger_system_upgrade(user={"username": "admin1"}, _reauth={})
             self.assertTrue(res["queued"])

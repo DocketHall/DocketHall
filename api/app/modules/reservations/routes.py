@@ -24,7 +24,6 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import HTMLResponse
 
-from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
 from ...confirm_pages import email_link_page
@@ -127,16 +126,15 @@ def create_facility(body: FacilityIn, user: dict = Depends(require_permission("c
 @router.patch("/facilities/{fac_id}")
 def update_facility(fac_id: int, body: FacilityPatch, user: dict = Depends(require_permission("calendar.manage"))):
     require_not_demo_mode("Updating facilities")
-    changed = facilities.update_facility(fac_id, body)
-    record_audit(user["username"], "calendar.facility_update", "reservable_facilities", str(fac_id), f"Updated facility {changed['name']}")
-    return changed
+    # audit-exempt: update_facility calls record_audit()
+    return facilities.update_facility(fac_id, body, user["username"])
 
 
 @router.delete("/facilities/{fac_id}")
 def delete_facility(fac_id: int, user: dict = Depends(require_permission("calendar.manage"))):
     require_not_demo_mode("Deleting facilities")
-    name = facilities.delete_facility(fac_id)
-    record_audit(user["username"], "calendar.facility_delete", "reservable_facilities", str(fac_id), f"Deleted facility {name}")
+    # audit-exempt: delete_facility calls record_audit()
+    facilities.delete_facility(fac_id, user["username"])
     return {"deleted": True, "id": fac_id}
 
 
@@ -164,8 +162,8 @@ def update_reservation(
 @router.delete("/reservations/{res_id}")
 def delete_reservation(res_id: int, user: dict = Depends(require_permission("calendar.manage"))):
     require_not_demo_mode("Deleting reservations")
-    number = reservations.delete_reservation(res_id)
-    record_audit(user["username"], "calendar.reservation_delete", "facility_reservations", str(res_id), f"Deleted reservation {number}")
+    # audit-exempt: delete_reservation calls record_audit()
+    reservations.delete_reservation(res_id, user["username"])
     return {"deleted": True, "id": res_id}
 
 

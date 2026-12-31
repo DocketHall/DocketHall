@@ -112,9 +112,9 @@ def _load_tax_certification_rows(
     items: list[dict] = []
     no_parcel: list[dict] = []
     accounts = [row_to_account(r) for r in rows]
-    not_due = not_yet_due_cents(conn, [a["account_number"] for a in accounts], city_today(conn))
+    not_due = not_yet_due_cents(conn, [a["id"] for a in accounts], city_today(conn))
     for a in accounts:
-        cents = a["previous_balance_cents"] - not_due.get(a["account_number"].upper(), 0)
+        cents = a["previous_balance_cents"] - not_due.get(a["id"], 0)
         if cents <= least:
             continue
         (items if (a["parcel_id"] or "").strip() else no_parcel).append({
@@ -282,9 +282,8 @@ def mark_tax_certification_applied(
         for it in items:
             conn.execute(
                 "SELECT id FROM municipal_bills "
-                "WHERE bill_type = 'utility' AND UPPER(account_number) = UPPER(%s) "
-                "AND payment_status IN ('unpaid', 'partial') FOR UPDATE",
-                (it["account_number"],),
+                "WHERE utility_account_id = %s AND payment_status IN ('unpaid', 'partial') FOR UPDATE",
+                (it["account_id"],),
             ).fetchall()
             updated_acct = conn.execute(
                 "UPDATE utility_accounts SET tax_certified_year = %s, tax_certified_at = now(), "
@@ -304,12 +303,13 @@ def mark_tax_certification_applied(
                     it["status"], it["balance_cents"], it["admin_fee_cents"], user["username"],
                 ),
             )
-            certify_open_statements(conn, it["account_number"], city_today(conn), after_due)
+            certify_open_statements(conn, it["account_id"], city_today(conn), after_due)
             certified_count += 1
-    left_out = [it["account_number"] for it in no_parcel]
-    record_audit(
-        user["username"], "utilities.certify_tax_roll", "tax_year", str(yr),
-        f"Certified {counted(certified_count, 'delinquent utility account')} to {yr} property taxes"
-        + (f"; left out {len(left_out)} without a parcel ID" if left_out else ""),
-    )
+        left_out = [it["account_number"] for it in no_parcel]
+        record_audit(
+            user["username"], "utilities.certify_tax_roll", "tax_year", yr,
+            f"Certified {counted(certified_count, 'delinquent utility account')} to {yr} property taxes"
+            + (f"; left out {len(left_out)} without a parcel ID" if left_out else ""),
+            conn=conn,
+        )
     return {"year": yr, "certified_count": certified_count, "no_parcel": left_out}

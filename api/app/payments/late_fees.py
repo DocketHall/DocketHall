@@ -86,7 +86,7 @@ def _charge_late_fee(conn: Conn, row, fee_cents: int) -> str | None:
     if not queries.charge_fee(conn, row["id"], due_cents=new_total_cents, line_items=items):
         return None
     if row["bill_type"] == "utility" and row["account_number"]:
-        carry_charge_forward(conn, row["account_number"].strip(), fee_cents)
+        carry_charge_forward(conn, row["utility_account_id"], fee_cents)
     return format_cents(new_total_cents - (row["amount_paid_cents"] or 0))
 
 
@@ -230,7 +230,7 @@ def apply_late_fees_impl(
     cutoff, mail_on = _late_after(conn, grace_days), mail.is_set_up(conn)
     with conn.transaction():
         if "utility" in allowed_bill_types:
-            lock_utility_accounts(conn, queries.overdue_accounts(conn, allowed_bill_types, cutoff, mail_on=mail_on))
+            lock_utility_accounts(conn, ids=queries.overdue_accounts(conn, allowed_bill_types, cutoff, mail_on=mail_on))
         rows = queries.lock_overdue_bills(conn, allowed_bill_types, cutoff, mail_on=mail_on)
         applied, pending_emails = _charge_overdue(conn, rows, flat_cents, pct, combine, send_emails)
     if deferred_emails is not None:
@@ -330,12 +330,12 @@ def update_billing_automation_settings(body: BillingAutomationIn, user: dict = D
             conn, auto_late_fees_enabled=body.auto_late_fees_enabled, grace_days=body.grace_days, flat_fee_cents=flat_cents,
             percent_fee=body.percent_fee, delinquency_notice_days=body.delinquency_notice_days, send_emails=body.send_emails,
         )
-    flat_fee = format_cents(flat_cents)
-    record_audit(
-        user["username"], "billing.automation_updated", "billing_automation", "1",
-        f"Automatic late fees {'on' if body.auto_late_fees_enabled else 'off'}: {flat_fee} or {body.percent_fee:g}% after {counted(body.grace_days, 'day')}, "
-        f"emails {'on' if body.send_emails else 'off'}, reminders after {counted(body.delinquency_notice_days, 'day')}",
-    )
+        flat_fee = format_cents(flat_cents)
+        record_audit(
+            user["username"], "billing.automation_updated", "billing_automation", "1",
+            f"Automatic late fees {'on' if body.auto_late_fees_enabled else 'off'}: {flat_fee} or {body.percent_fee:g}% after {counted(body.grace_days, 'day')}, "
+            f"emails {'on' if body.send_emails else 'off'}, reminders after {counted(body.delinquency_notice_days, 'day')}", conn=conn,
+        )
     return {**body.model_dump(), "flat_fee": flat_fee, "own_rules": _kinds_with_own_rule()}
 
 

@@ -44,6 +44,7 @@ from .fee_questions import ask_before_waiving_all
 from .fee_ledger import save_fee_entry
 from .fees import override_assessed_fee, set_status_without_ledger
 from .credit_notices import tell_applicant_of_credit
+from .property_links import link_moved_permit
 from .value_fees import recharge_after_value_change
 from .contractors import next_contractor_link
 from .reviewers import require_reviewers
@@ -258,11 +259,13 @@ def confirm_parcel(conn: Conn, permit_id: int, body: PermitPatchIn, cur: dict, u
     changes: list[str] = []
     now = get_permit_or_404(conn, permit_id)
     confirmed = cur["parcel_verified"]
-    if confirmed and moved_property(cur, now):
-        # It was confirmed for another property.
-        forget_parcel_check(conn, permit_id)
-        confirmed = False
-        changes.append("Parcel Not Confirmed")
+    if moved_property(cur, now):
+        link_moved_permit(conn, permit_id)
+        if confirmed:
+            # It was confirmed for another property.
+            forget_parcel_check(conn, permit_id)
+            confirmed = False
+            changes.append("Parcel Not Confirmed")
     if body.parcel_verified is not None and body.parcel_verified != confirmed:
         if body.parcel_verified:
             _ask_before_confirming(conn, now)

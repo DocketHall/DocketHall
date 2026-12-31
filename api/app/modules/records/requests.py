@@ -92,7 +92,7 @@ def submit_request(body: FoiaRequestIn, request: Request) -> dict:
         })
         # The random part keeps others from guessing the number, which is all it takes to look a request up.
         full = number_request(conn, req_id, f"PRR-{today.year}-{req_id:04d}-{secrets.token_hex(6).upper()}")
-        if may_email_staff(request, "records_foia"):
+        if may_email_staff(conn, request, "records_foia"):
             mail.send_notification_email(
                 "records_foia",
                 f"New FOIA Request {full['request_number']}: {subj}",
@@ -221,7 +221,7 @@ def edit_foia_request(req_id: int, body: FoiaRequestPatch, user: dict) -> dict:
             if norm_status == "denied":
                 _ask_to_deny(conn, row)
             told = email_requester(row, conn=conn)
-    record_audit(user["username"], "records.foia_update", "public_records_requests", req_id, f"Updated {row['request_number']} -> {in_sentence('records_request_status', row['status'])}")
+        record_audit(user["username"], "records.foia_update", "public_records_requests", req_id, f"Updated {row['request_number']} -> {in_sentence('records_request_status', row['status'])}", conn=conn)
     return {**request_answer(row), "told": told}
 
 
@@ -251,5 +251,5 @@ def remove_request(req_id: int, user: dict) -> None:
             "" if row["status"] in ("fulfilled", "denied") else
             f"It is not answered yet, and an answer is due by {in_words(row['due_date'])}. The requester is not told.",
         ])
+        record_audit(user["username"], "records.foia_delete", "public_records_requests", req_id, f"Deleted {row['request_number']}", conn=conn)
     remove_unused_files([row["fulfillment_object_key"]])
-    record_audit(user["username"], "records.foia_delete", "public_records_requests", req_id, f"Deleted {row['request_number']}")

@@ -81,7 +81,7 @@ def submit(notice_id: int, body: NoticeResponseIn, *, request: Request) -> dict:
                 detail="Too many responses to this posting have come from this connection. Please contact the city to respond.",
             )
         row = queries.insert_response(conn, {**answer, "client_key": client})
-        if may_email_staff(request, "notices_responses"):
+        if may_email_staff(conn, request, "notices_responses"):
             send_notification_email(
                 "notices_responses",
                 f"New {'Job Application' if is_job else 'Bid Plan-Holder'}: {posting['title']}",

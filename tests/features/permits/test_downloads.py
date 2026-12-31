@@ -21,7 +21,7 @@ import re
 
 import pytest
 
-from tests.support.payments import make_permit, ok, sql, uid
+from tests.support.payments import make_permit, ok, set_on_bill, sql, uid
 from tests.support.permits import PDF, attach, pdf_text, permit_with_status
 from tests.support.questions import agree
 
@@ -96,8 +96,8 @@ def test_violation_notices_download_privately(admin_client):
 
 
 def test_utility_files_download_privately(admin_client):
-    sql("INSERT INTO municipal_bills (reference_number, bill_type, amount_due_cents, statement_meta) "
-        "VALUES (%s, 'utility', 1000, '{\"batch_id\": \"B1\"}')", f"U-{uid()}")
+    set_on_bill(sql("INSERT INTO municipal_bills (reference_number, bill_type, amount_due_cents) "
+                    "VALUES (%s, 'utility', 1000) RETURNING id", f"U-{uid()}")[0], batch_id="B1")
     for path in ("csv-template", "batches/B1/statements.pdf", "tax-certification.csv", "tax-certification.pdf"):
         assert_private(admin_client.get(f"/api/utilities/{path}"))
 

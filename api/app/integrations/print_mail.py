@@ -225,6 +225,10 @@ def _save_print_mail(enabled: bool, key: str, cfg: dict, username: str) -> dict:
             """,
             (enabled, encrypt_secret(key), Jsonb(encrypt_config_secrets(cfg, ("webhook_secret",))), username),
         )
+        record_audit(
+            username, "integrations.print_mail_updated", "core_integrations", "print_mail",
+            f"Updated Print & Mail integration (vendor={cfg.get('vendor') or 'lob'}, enabled={enabled})", conn=conn,
+        )
         return _load_print_mail_state(conn)
 
 
@@ -260,15 +264,8 @@ def update_print_mail_config(
         (_KEY, cur_key, new_key),
         (_WEBHOOK_SECRET, cur_webhook_secret, cur_cfg.get("webhook_secret") or ""),
     )
-    state = _save_print_mail(new_enabled, new_key, cur_cfg, admin["username"])
-    record_audit(
-        admin["username"],
-        "integrations.print_mail_updated",
-        "core_integrations",
-        "print_mail",
-        f"Updated Print & Mail integration (vendor={active_vendor}, enabled={new_enabled})",
-    )
-    return state
+    # audit-exempt: _save_print_mail calls record_audit()
+    return _save_print_mail(new_enabled, new_key, cur_cfg, admin["username"])
 
 
 @router.delete("/print-mail")
@@ -285,11 +282,12 @@ def delete_print_mail_config(
     with pool.connection() as conn:
         conn.execute("DELETE FROM core_integrations WHERE provider = 'print_mail'")
         state = _load_print_mail_state(conn)
-    record_audit(
-        admin["username"],
-        "integrations.print_mail_deleted",
-        "core_integrations",
-        "print_mail",
-        "Deleted Print & Mail integration",
-    )
+        record_audit(
+            admin["username"],
+            "integrations.print_mail_deleted",
+            "core_integrations",
+            "print_mail",
+            "Deleted Print & Mail integration",
+            conn=conn,
+        )
     return state

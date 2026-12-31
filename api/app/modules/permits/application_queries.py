@@ -21,6 +21,7 @@ import uuid
 from ...civic_time import city_today
 from ...rows import Conn, Row, returned_row
 from ...writes import insert_row
+from .property_links import link_permits_to_parcels
 from .schema import FINISHED_PERMIT_STATUSES
 
 # ------------------------------------------------------------------ what can be applied for
@@ -66,7 +67,9 @@ def owner_and_project(conn: Conn, permit_id: int) -> Row | None:
 
 
 def insert_permit(conn: Conn, values: dict) -> int:
-    return insert_row(conn, "permits", values)["id"]
+    permit_id = insert_row(conn, "permits", values)["id"]
+    link_permits_to_parcels(conn, permit_id)
+    return permit_id
 
 
 def number_until_saved() -> str:

@@ -17,18 +17,18 @@ A box is ticked only when the change is in the code and its checks have passed. 
 - [x] Store dates as dates. *Done in PR 908.*
 - [x] Store every amount the app charges as whole cents: permit fees, reservations, programs, facilities and utilities.
 - [x] No `float` in the calculation of an amount of money.
-- [ ] Give each type of bill its own table for what only it has: disputes for citations, mailing and statement details for utilities.
-- [ ] Join bills to utility accounts by a foreign key instead of by the text of the account number.
-- [ ] Add the missing foreign keys: a permit's parcel, and the fee that a payment pays.
+- [x] Give each type of bill its own table for what only it has: disputes for citations, mailing and statement details for utilities.
+- [x] Join bills to utility accounts by a foreign key instead of by the text of the account number.
+- [x] Add the missing foreign keys: a permit's parcel, and the fee that a payment pays.
 
 ## 3. Connections, tenants and the audit log
 
-- [ ] Stop setting and resetting the search path around every piece of work.
-- [ ] Look up the city, the module switches and the feature switches once for each request.
-- [ ] Fail when code runs without a city on a server with several, instead of using the first city.
-- [ ] Write an audit entry in the transaction of the change it describes, and let a failure stop the change.
-- [ ] Never take a second connection to build a link in an email, and make the test guard see `raw_connection`.
-- [ ] Give the tables shared by all cities numbered migrations.
+- [x] Stop setting and resetting the search path around every piece of work.
+- [x] Look up the city, the module switches and the feature switches once for each request.
+- [x] Fail when code runs without a city on a server with several, instead of using the first city.
+- [x] Write an audit entry in the transaction of the change it describes, and let a failure stop the change.
+- [x] Never take a second connection to build a link in an email, and make the test guard see `raw_connection`.
+- [x] Give the tables shared by all cities numbered migrations.
 
 ## 4. API contract
 

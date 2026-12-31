@@ -31,7 +31,7 @@ from psycopg import sql
 
 from .stand_ins import SYSTEM
 from .audit import record_audit
-from .migrations import Migration
+from .migration import Migration
 from .rows import Conn
 
 

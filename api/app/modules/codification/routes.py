@@ -29,7 +29,6 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import RedirectResponse, Response
 
 from ...paging import Search
-from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.roles import has_permission
 from ...auth.sessions import current_user, require_permission
@@ -122,16 +121,15 @@ def create_chapter(body: ChapterIn, user: dict = Depends(require_permission("cod
 @router.patch("/chapters/{chapter_id}")
 def update_chapter(chapter_id: int, body: ChapterPatch, user: dict = Depends(require_permission("codification.manage"))):
     require_not_demo_mode("Updating code chapters")
-    chapter = services.change_chapter(chapter_id, body)
-    record_audit(user["username"], "codification.chapter_updated", "code_chapters", chapter["id"], f"Updated chapter {chapter['code_prefix']}: {chapter['title']}")
-    return chapter
+    # audit-exempt: change_chapter calls record_audit()
+    return services.change_chapter(chapter_id, body, user["username"])
 
 
 @router.delete("/chapters/{chapter_id}")
 def delete_chapter(chapter_id: int, user: dict = Depends(require_permission("codification.manage"))):
     require_not_demo_mode("Deleting code chapters")
-    removed = services.remove_chapter(chapter_id)
-    record_audit(user["username"], "codification.chapter_deleted", "code_chapters", chapter_id, f"Deleted chapter {removed['code_prefix']}: {removed['title']}")
+    # audit-exempt: remove_chapter calls record_audit()
+    services.remove_chapter(chapter_id, user["username"])
     return {"deleted": True, "id": chapter_id}
 
 
@@ -150,8 +148,8 @@ def update_section(section_id: int, body: SectionPatch, user: dict = Depends(req
 @router.delete("/sections/{section_id}")
 def delete_section(section_id: int, user: dict = Depends(require_permission("codification.manage"))):
     require_not_demo_mode("Deleting code sections")
-    removed = services.remove_section(section_id)
-    record_audit(user["username"], "codification.section_deleted", "code_sections", section_id, f"Deleted section {removed['section_number']}: {removed['title']}")
+    # audit-exempt: remove_section calls record_audit()
+    services.remove_section(section_id, user["username"])
     return {"deleted": True, "id": section_id}
 
 

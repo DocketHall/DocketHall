@@ -20,7 +20,6 @@ The rules are in ``violation_notices``, ``documents``, ``messages`` and ``casewo
 from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 
-from ...audit import record_audit
 from ...pdf_accessibility.file_problems import stored_file_problems
 from ...public_limits import enforce_visitor_limit
 from ...storage import COMPLAINT_FILE, read_upload, StoredFileResponse
@@ -129,6 +128,6 @@ def post_complaint_message(
 @router.delete("/{complaint_id}", dependencies=[Depends(require_permission("complaints.delete"))])
 def delete_complaint(complaint_id: int, user: dict = Depends(require_permission("complaints.manage"))):
     require_not_demo_mode("Deleting complaints")
-    number = casework.delete_case(complaint_id, user)
-    record_audit(user["username"], "complaints.deleted", "complaints", number, f"Deleted complaint {number}")
+    # audit-exempt: delete_case calls record_audit()
+    casework.delete_case(complaint_id, user)
     return {"deleted": True, "id": complaint_id}

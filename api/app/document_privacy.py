@@ -65,7 +65,7 @@ _UNREADABLE = (
 @contextmanager
 def _slot() -> Iterator[None]:
     """A turn to run the worker, waited for a while."""
-    city = _CITY_SLOTS.setdefault(get_current_tenant_slug() or "default", threading.BoundedSemaphore(_SLOTS_OF_A_CITY))
+    city = _CITY_SLOTS.setdefault(get_current_tenant_slug(), threading.BoundedSemaphore(_SLOTS_OF_A_CITY))
     with ExitStack() as held:
         for slots in (city, _WORKER_SLOTS):
             if not slots.acquire(timeout=_TIMEOUT_SECONDS):

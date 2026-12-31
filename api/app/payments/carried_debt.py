@@ -28,7 +28,8 @@ from psycopg.types.json import Jsonb
 
 from ..money import format_cents, read_signed_cents
 from ..rows import Conn, Row, returned_row
-from .account_balances import carry_charge_forward, follow_bill
+from .account_balances import account_name, carry_charge_forward, follow_bill
+from .bill_parts import save_parts
 from .bill_queries import BILL_COLS
 from .bill_status import open_status, unpaid_cents
 
@@ -38,13 +39,12 @@ CERTIFIED_CHARGES_LINE = "Past-due charges certified to property taxes"
 GIVEN_BACK_LINE = "Earlier balance, asked for apart from this statement again"
 CREDIT_BACK_LINE = "Credit that was used, given back to the account"
 TAKEN_OFF_LINE = "Taken off on a later statement"
-_KEPT_AS = "brought_forward"
 
 
 class Carried(NamedTuple):
     """What a statement took over from the account, in cents. What is left of ``debt`` after its rolled-over statements was on none."""
 
-    account: str
+    account: int | None  # none for one that was deleted since
     debt: int = 0
     credit: int = 0  # used up by this statement
     off: int = 0  # a payment or a credit typed on the statement, which counts for the oldest debt first
@@ -56,21 +56,22 @@ def _cents(shown: str | None) -> int:
 
 
 def _carried(bill: Row) -> Carried:
+    if bill["carried_debt_cents"] is not None:
+        return Carried(bill["carried_from"], bill["carried_debt_cents"], bill["carried_credit_cents"], bill["carried_off_cents"])
     meta = bill["statement_meta"] or {}
-    if _KEPT_AS in meta:
-        return Carried(**meta[_KEPT_AS])
     # A statement from before this was kept says it only in what it shows. Any other bill carries nothing.
     before = _cents(meta.get("previous_balance_display")) + _cents(meta.get("credit_left_display"))
     before += sum(_cents(line.get("amount")) for line in bill["line_items"] or [] if line.get("label") in (CERTIFIED_LINE, GIVEN_BACK_LINE))
     off = _cents(meta.get("payments_display")) - min(0, _cents(meta.get("adjustments_display")))
-    return Carried((bill["account_number"] or "").strip(), max(0, before), max(0, -before), off)
+    return Carried(bill["utility_account_id"], max(0, before), max(0, -before), off)
 
 
-def _keep(conn: Conn, bill: Row, carried: Carried) -> Row:
-    return returned_row(conn.execute(
-        f"UPDATE municipal_bills SET statement_meta = statement_meta || %s WHERE id = %s RETURNING {BILL_COLS}",
-        (Jsonb({_KEPT_AS: carried._asdict()}), bill["id"]),
-    ))
+def _kept(carried: Carried) -> dict:
+    """The columns that keep it (``bill_parts.py``)."""
+    return {
+        "carried_from": carried.account, "carried_debt_cents": carried.debt, "carried_credit_cents": carried.credit,
+        "carried_off_cents": carried.off,
+    }
 
 
 def roll_over_earlier_statements(conn: Conn, statement: Row, *, balance_cents: int, credit_left_cents: int, off_cents: int) -> list[str]:
@@ -79,15 +80,18 @@ def roll_over_earlier_statements(conn: Conn, statement: Row, *, balance_cents: i
     `balance_cents` is what the account owed before it, and `credit_left_cents` the credit it did not use up.
     """
     closed = conn.execute(
-        "UPDATE municipal_bills SET payment_status = 'rolled_over', "
-        "statement_meta = statement_meta || jsonb_build_object('rolled_into', %s::int), updated_at = now() "
-        "WHERE bill_type = 'utility' AND UPPER(account_number) = UPPER(%s) "
-        "AND id <> %s AND payment_status IN ('unpaid', 'partial') RETURNING reference_number, amount_due_cents, amount_paid_cents",
-        (statement["id"], statement["account_number"], statement["id"]),
+        "UPDATE municipal_bills SET payment_status = 'rolled_over', updated_at = now() "
+        "WHERE bill_type = 'utility' AND utility_account_id = %s "
+        "AND id <> %s AND payment_status IN ('unpaid', 'partial') RETURNING id, reference_number, amount_due_cents, amount_paid_cents",
+        (statement["utility_account_id"], statement["id"]),
     ).fetchall()
+    for bill in closed:
+        save_parts(conn, bill["id"], {"rolled_into": statement["id"]})
     on_bills = sum(unpaid_cents(bill) for bill in closed)
     on_none = balance_cents + credit_left_cents - on_bills
-    _keep(conn, statement, Carried(statement["account_number"], on_bills + max(0, on_none), max(0, -on_none), off_cents))
+    save_parts(conn, statement["id"], _kept(Carried(
+        statement["utility_account_id"], on_bills + max(0, on_none), max(0, -on_none), off_cents
+    )))
     return [bill["reference_number"] for bill in closed]
 
 
@@ -96,7 +100,7 @@ def _rolled_into(conn: Conn, statement: Row) -> list[Row]:
     return conn.execute(
         sql.SQL(
             "SELECT {} FROM municipal_bills WHERE payment_status = 'rolled_over' "  # harmless: the mark is taken off with the status
-            "AND statement_meta->'rolled_into' = to_jsonb(%s::int) ORDER BY id FOR UPDATE"
+            "AND id IN (SELECT bill_id FROM utility_statements WHERE rolled_into = %s) ORDER BY id FOR UPDATE"
         ).format(sql.SQL(BILL_COLS)),
         (statement["id"],),
     ).fetchall()
@@ -122,9 +126,10 @@ def _lower(conn: Conn, bill: Row, lines: dict[str, int], carried: Carried, after
     meta = {key: value for key, value in (bill["statement_meta"] or {}).items() if key != "after_due_date_amount"}
     if after_due:
         meta["after_due_date_amount"] = after_due
+    save_parts(conn, bill["id"], {"statement_meta": Jsonb(meta), **_kept(carried)})
     return returned_row(conn.execute(
-        f"UPDATE municipal_bills SET amount_due_cents = %s, line_items = %s, statement_meta = %s, updated_at = now() WHERE id = %s RETURNING {BILL_COLS}",
-        ((bill["amount_due_cents"] or 0) - sum(lines.values()), Jsonb(items), Jsonb({**meta, _KEPT_AS: carried._asdict()}), bill["id"]),
+        f"UPDATE municipal_bills SET amount_due_cents = %s, line_items = %s, updated_at = now() WHERE id = %s RETURNING {BILL_COLS}",
+        ((bill["amount_due_cents"] or 0) - sum(lines.values()), Jsonb(items), bill["id"]),
     ))
 
 
@@ -161,27 +166,27 @@ def has_later_payment(bill: Row) -> bool:
     return any(line.get("label") == TAKEN_OFF_LINE for line in bill["line_items"] or [])
 
 
-def not_yet_due_cents(conn: Conn, account_numbers: Iterable[str], today: date) -> dict[str, int]:
-    """The charges not yet past due in each account's balance, by account number in capitals.
+def not_yet_due_cents(conn: Conn, account_ids: Iterable[int], today: date) -> dict[int, int]:
+    """The charges not yet past due in the balance of each of these accounts.
 
     A statement rolled into a newer one still has its own due date. A bill with no due date is never past due.
     """
     rows = conn.execute(
         f"SELECT {BILL_COLS} FROM municipal_bills "
         "WHERE bill_type = 'utility' "
-        "AND UPPER(account_number) = ANY(%s) "  # harmless: the totals are kept by account, and the caller asks for its own
+        "AND utility_account_id = ANY(%s) "  # harmless: the totals are kept by account, and the caller asks for its own
         "AND ((payment_status IN ('unpaid', 'partial') AND (due_date IS NULL OR due_date >= %s)) "
         "OR (payment_status = 'rolled_over' AND due_date >= %s))",
-        (sorted(n.upper() for n in account_numbers), today, today),
+        (sorted(account_ids), today, today),
     ).fetchall()
-    totals: dict[str, int] = {}
+    totals: dict[int, int] = {}
     for bill in rows:
-        number = bill["account_number"].upper()
-        totals[number] = totals.get(number, 0) + own_unpaid_cents(bill)
+        account = bill["utility_account_id"]
+        totals[account] = totals.get(account, 0) + own_unpaid_cents(bill)
     return totals
 
 
-def certify_open_statements(conn: Conn, account_number: str, today: date, after_due: Callable[[int], str]) -> None:
+def certify_open_statements(conn: Conn, account_id: int, today: date, after_due: Callable[[int], str]) -> None:
     """Move what is past due on the account's open utility bills to county property taxes.
 
     What is not past due stays payable: the bill's own charges, and those of an earlier statement that it carries. A bill
@@ -189,12 +194,12 @@ def certify_open_statements(conn: Conn, account_number: str, today: date, after_
     """
     bills = conn.execute(
         f"SELECT {BILL_COLS} FROM municipal_bills "
-        "WHERE bill_type = 'utility' AND UPPER(account_number) = UPPER(%s) "
+        "WHERE bill_type = 'utility' AND utility_account_id = %s "
         "AND payment_status IN ('unpaid', 'partial') ORDER BY id DESC FOR UPDATE",
-        (account_number,),
+        (account_id,),
     ).fetchall()
     late = {bill["id"] for bill in bills if bill["due_date"] and bill["due_date"] < today}
-    not_due = not_yet_due_cents(conn, [account_number], today).get(account_number.upper(), 0)
+    not_due = not_yet_due_cents(conn, [account_id], today).get(account_id, 0)
     # Of statements rolled into these, whose own due date has not come.
     carried_not_due = not_due - sum(own_unpaid_cents(bill) for bill in bills if bill["id"] not in late)
     for bill in bills:
@@ -243,8 +248,9 @@ def _open_again(conn: Conn, old: Row, moved: int) -> str:
     """Take the older statement out of the one that carried it, and say what it asks for."""
     unpaid = unpaid_cents(old)
     status = open_status(old["amount_due_cents"] or 0, old["amount_paid_cents"] or 0) if unpaid else "paid"
+    save_parts(conn, old["id"], {"rolled_into": None})
     opened = returned_row(conn.execute(
-        "UPDATE municipal_bills SET payment_status = %s, statement_meta = statement_meta - 'rolled_into', "
+        "UPDATE municipal_bills SET payment_status = %s, "
         f"paid_at = CASE WHEN %s = 'paid' THEN COALESCE(paid_at, now()) END, updated_at = now() WHERE id = %s RETURNING {BILL_COLS}",
         (status, status, old["id"]),
     ))
@@ -257,11 +263,11 @@ def _open_again(conn: Conn, old: Row, moved: int) -> str:
     return f"{number} is open again with {format_cents(unpaid)} to pay." if unpaid else f"{number} is now paid."
 
 
-def _on_account(cents: int, account_number: str) -> str:
+def _on_account(conn: Conn, cents: int, account_id: int | None) -> str:
     """What no older statement asks for: an opening balance, or a credit."""
-    if not cents:
+    if not cents or not account_id:
         return ""
-    return f"{format_cents(abs(cents))}{' of credit' if cents < 0 else ''} goes back on account {account_number}."
+    return f"{format_cents(abs(cents))}{' of credit' if cents < 0 else ''} goes back on account {account_name(conn, account_id)}."
 
 
 def give_back(conn: Conn, statement: Row, *, deleted: bool = False) -> tuple[Row, str]:
@@ -306,4 +312,4 @@ def give_back(conn: Conn, statement: Row, *, deleted: bool = False) -> tuple[Row
             Carried(carried.account, debt=stays_paid),
         )
     first = f"It carried {format_cents(asked)} from before." if asked else ""
-    return statement, " ".join(line for line in (first, *said, _on_account(to_account, carried.account)) if line)
+    return statement, " ".join(line for line in (first, *said, _on_account(conn, to_account, carried.account)) if line)

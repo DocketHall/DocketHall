@@ -104,7 +104,7 @@ def record_bill_refund(
         add_transaction(
             conn, bill_id, "refund", refund_cents, method=method, payment_ref=ref, username=user["username"], reason=reason
         )
-    record_audit(user["username"], "bill.refund_recorded", "municipal_bills", str(bill_id), f"{row['reference_number']}: -{format_cents(refund_cents)} via {method} ({reason or 'refund'}); bill is now {next_status}")
+        record_audit(user["username"], "bill.refund_recorded", "municipal_bills", str(bill_id), f"{row['reference_number']}: -{format_cents(refund_cents)} via {method} ({reason or 'refund'}); bill is now {next_status}", conn=conn)
     return row_to_bill(row, include_private=True)
 
 

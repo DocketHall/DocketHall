@@ -17,7 +17,6 @@
 
 from fastapi import APIRouter, Depends, Query
 
-from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
 from . import asset_inventory
@@ -38,9 +37,8 @@ def list_assets(
 
 @router.post("/assets", status_code=201)
 def create_asset(body: AssetIn, user: dict = Depends(require_permission("complaints.work_orders"))):
-    asset = asset_inventory.add_asset(body)
-    record_audit(user["username"], "complaints.asset_create", "municipal_assets", str(asset["id"]), f"Created asset {asset['asset_tag']} ({asset['name']})")
-    return asset
+    # audit-exempt: add_asset calls record_audit()
+    return asset_inventory.add_asset(body, user["username"])
 
 
 @router.patch("/assets/{asset_id}")

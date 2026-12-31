@@ -131,7 +131,7 @@ class LinksAndRenewalsTests(unittest.TestCase):
             "project_name": "Backyard",
             "custom_data": {},
             "accepted_terms": True,
-            "fee_amount": "$50.00",
+            "fee_amount_cents": 5000,
             "permit_kind": "construction",
             "status": "issued",
             "expires_at": None,
@@ -141,7 +141,7 @@ class LinksAndRenewalsTests(unittest.TestCase):
             workflow_template=[], pricing_mode="fixed_instant", base_fee_cents=5000, state_surcharge_cents=100,
             auto_issue_on_payment=False,
         )
-        u_row = row(id=2, name="Deck", fee_amount="$50.00", upfront_fee_cents=None, escrow_cents=0)
+        u_row = row(id=2, name="Deck", fee_amount_cents=5000, fee_is_yearly=False, upfront_fee_cents=None, escrow_cents=0)
         user = {"id": 7, "username": "alice", "role": "applicant", "permissions": ["permits.submit"]}
 
         class _RenewConn(_FakeConnBase):

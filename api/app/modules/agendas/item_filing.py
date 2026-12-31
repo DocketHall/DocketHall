@@ -147,13 +147,14 @@ def adopt_ordinance_to_code(
             f"Adopted {ord_num} to City Code § {sec_num}",
         )
         touch_agenda(conn, agenda_id)
-    record_audit(
-        user["username"],
-        "agenda.adopted_to_code",
-        "agendas",
-        str(agenda_id),
-        f"Adopted item #{item_id} ({ord_num}) to City Code § {sec_num}",
-    )
+        record_audit(
+            user["username"],
+            "agenda.adopted_to_code",
+            "agendas",
+            str(agenda_id),
+            f"Adopted item #{item_id} ({ord_num}) to City Code § {sec_num}",
+            conn=conn,
+        )
     return {
         "status": "codified",
         "action": action,
@@ -275,12 +276,12 @@ def archive_agenda_item_to_records(
                 f"Archived '{rec_title}' to Public Records ({rec_cat}, {counted(copied, 'file')})",
             )
             touch_agenda(conn, agenda_id)
+            record_audit(user["username"], "agenda.archived_to_records", "agendas", agenda_id, f"Archived item #{item_id} to record #{rec_id} ({copied} files)", conn=conn)
     except BaseException:
         if copied_keys:
             remove_storage_objects(copied_keys)
         raise
 
-    record_audit(user["username"], "agenda.archived_to_records", "agendas", agenda_id, f"Archived item #{item_id} to record #{rec_id} ({copied} files)")
     return {
         "record_id": rec_id,
         "doc_number": rec_doc_num,

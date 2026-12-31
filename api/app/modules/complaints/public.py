@@ -22,7 +22,6 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
 
-from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.roles import has_permission
 from ...auth.sessions import current_user, in_person, require_permission
@@ -68,9 +67,8 @@ def update_complaint_settings(
     body: ComplaintSettingsIn,
     user: dict = Depends(require_permission("complaints.settings")),
 ):
-    saved = settings.save_settings(body)
-    record_audit(user["username"], "complaints.settings.update", "complaint_settings", "1", "Updated complaint settings")
-    return saved
+    # audit-exempt: save_settings calls record_audit()
+    return settings.save_settings(body, user["username"])
 
 
 @router.post("/public", dependencies=[Depends(require_public_card_enabled("complaints"))], response_model=FiledComplaintOut, response_model_exclude_unset=True)

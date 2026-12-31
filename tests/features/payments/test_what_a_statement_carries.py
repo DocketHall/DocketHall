@@ -18,7 +18,7 @@
 import pytest
 
 from tests.support.days import day
-from tests.support.payments import account, make_account, make_bill, ok, sql, upload, upload_confirmed
+from tests.support.payments import account, make_account, make_bill, ok, sql, stored_bill, upload, upload_confirmed
 from tests.support.questions import agree, question as asked
 
 BILLS = "/api/payments/bills"
@@ -235,7 +235,16 @@ def test_a_statement_due_today_keeps_its_own_charges(admin_client):
 
 
 def meta(bill) -> dict:
-    return sql("SELECT statement_meta FROM municipal_bills WHERE id = %s", bill["id"])[0]
+    return stored_bill(bill["id"])["statement_meta"]
+
+
+def credit_given(bill) -> int:
+    return stored_bill(bill["id"])["credit_given_cents"]
+
+
+def from_before():
+    """Make every statement one from before what it carries was kept."""
+    sql("UPDATE utility_statements SET carried_debt_cents = NULL, carried_credit_cents = NULL, carried_off_cents = NULL, carried_from = NULL")
 
 
 def test_two_open_statements_are_opened_again_newest_first(admin_client, made, two):
@@ -244,7 +253,7 @@ def test_two_open_statements_are_opened_again_newest_first(admin_client, made, t
     url = f"{BILLS}/{new['id']}"
     ok(agree(admin_client, "PATCH", url, json={"payment_status": "waived"}))
     ok(agree(admin_client, "POST", f"{url}/reopen", reason="Waived in error"))
-    sql("UPDATE municipal_bills SET statement_meta = statement_meta || '{\"after_due_date_amount\": \"$88.00\"}' WHERE id = %s", new["id"])
+    sql("UPDATE utility_statements SET statement_meta = statement_meta || '{\"after_due_date_amount\": \"$88.00\"}' WHERE bill_id = %s", new["id"])
     before = meta(new)
     third = statement(admin_client, made, "10")
     assert (third["amount_due"], stored(old)[0], stored(new)[0]) == ("$190.00", "rolled_over", "rolled_over")
@@ -416,7 +425,7 @@ def test_an_overpayment_that_gave_no_credit_takes_none_back(admin_client, made, 
     """Before overpayments became credit, $150 on a bill of $100 left the balance at nothing."""
     first = statement(admin_client, made, "100")
     paid_on(admin_client, first, 170)
-    sql("UPDATE municipal_bills SET statement_meta = statement_meta - 'credit_given_cents'")
+    sql("UPDATE utility_statements SET credit_given_cents = 0")
     sql("UPDATE utility_accounts SET previous_balance_cents = 0 WHERE id = %s", made["id"])
     if undo == "refund":
         ok(agree(admin_client, "POST", f"{BILLS}/{first['id']}/refund", json={"refund_amount": "20"}))
@@ -433,7 +442,7 @@ def test_refunding_a_credit_that_was_used_says_what_the_account_owes(admin_clien
     made = make_account(admin_client)
     other, first = make_bill(admin_client), statement(admin_client, made, "100")
     paid_on(admin_client, first, 150)
-    assert "credit_given_cents" not in meta(other) and meta(first)["credit_given_cents"] == 5000
+    assert (credit_given(other), credit_given(first)) == (0, 5000)
     url, body, number = f"{BILLS}/{first['id']}/refund", {"refund_amount": "20"}, made["account_number"]
     gone = f"The $20.00 that was paid beyond it is no longer credit on account {number}."
     assert asked(admin_client.post(url, json=body))["because"][1] == gone
@@ -465,7 +474,7 @@ def test_an_overpayment_without_an_account_gives_no_credit(admin_client, made):
     asking = asked(admin_client.post(f"{BILLS}/{bill['id']}/record-payment", json={"payment_amount": "150"}))
     assert asking["because"] == ["A payment of $150.00 is more than the $100.00 still owed."]
     assert "credit" not in paid_on(admin_client, bill, 150)["told"]
-    assert meta(bill).get("credit_given_cents", 0) == 0
+    assert credit_given(bill) == 0
 
 
 def test_what_a_moved_statement_carried_goes_back_where_it_was(admin_client, made, two):
@@ -534,7 +543,7 @@ def test_a_statement_from_before_gives_back_what_it_shows(admin_client):
     new = ok(agree(admin_client, "POST", "/api/utilities/generate-bill", json={
         "account_id": made["id"], "due_date": day(30), "payments": 30, "adjustments": -10,
         "line_items_override": [{"label": "Water", "amount": "80"}]}), 201)
-    sql("UPDATE municipal_bills SET statement_meta = statement_meta - 'brought_forward'")
+    from_before()
     waived(admin_client, new)
     assert (stored(old), stored(new), balance(made)) == (("unpaid", 10000), ("waived", 8000), 100)
     waived(admin_client, old)
@@ -545,7 +554,7 @@ def test_a_statement_from_before_shows_older_debt_less_a_credit(admin_client, ma
     old, _new = two
     sql("UPDATE utility_accounts SET previous_balance_cents = previous_balance_cents - 3000 WHERE id = %s", made["id"])
     third = statement(admin_client, made, "50")
-    sql("UPDATE municipal_bills SET statement_meta = statement_meta - 'brought_forward' WHERE id = %s", third["id"])
+    from_before()
     waived(admin_client, third)
     assert (stored(_new), stored(third), balance(made)) == (("unpaid", 18000), ("waived", 5000), 150)
 
@@ -553,7 +562,7 @@ def test_a_statement_from_before_shows_older_debt_less_a_credit(admin_client, ma
 def test_a_statement_from_before_gives_back_all_the_credit_it_shows(admin_client):
     made = make_account(admin_client, previous_balance=-100)
     bill = statement(admin_client, made, "80")
-    sql("UPDATE municipal_bills SET statement_meta = statement_meta - 'brought_forward'")
+    from_before()
     ok(agree(admin_client, "POST", f"{BILLS}/{bill['id']}/reopen", reason="Wrong reading"))
     ok(agree(admin_client, "DELETE", f"{BILLS}/{bill['id']}"))
     assert balance(made) == -100

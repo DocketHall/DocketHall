@@ -24,7 +24,7 @@ from dataclasses import dataclass, field
 
 from fastapi import HTTPException
 
-from ..audit import record_audit
+from ..audit import record_event
 from . import prompts
 from .catalog import allowed_tools_for_user, check_tool_access, is_read_only_tool
 from .confirmations import propose_action
@@ -272,7 +272,7 @@ def run_command(
     )
     reply = talk.reply()
     if not public_mode:
-        record_audit(user["username"], "ai.command", "ai_command", "", f"Prompt: {prompt[:120]} | Proposed: {len(talk.pending)}")
+        record_event(user["username"], "ai.command", "ai_command", "", f"Prompt: {prompt[:120]} | Proposed: {len(talk.pending)}")
     return {
         "reply": reply,
         "actions": [] if public_mode else talk.actions,

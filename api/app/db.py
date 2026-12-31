@@ -162,6 +162,9 @@ class FailedTransactionError(RuntimeError):
 class _Connection(psycopg.Connection[Row]):
     """The pool's connection. A ``transaction()`` block that could not save raises, rather than ending quietly."""
 
+    # The city whose tables this connection finds, as set by ``_use_schema``. None before its first use.
+    schema: str | None = None
+
     @contextmanager
     def transaction(self, savepoint_name: str | None = None, force_rollback: bool = False) -> Iterator[psycopg.Transaction]:
         with super().transaction(savepoint_name, force_rollback) as tx:
@@ -170,7 +173,7 @@ class _Connection(psycopg.Connection[Row]):
                 raise FailedTransactionError
 
 
-_raw_pool: ConnectionPool[Conn] = ConnectionPool(
+_raw_pool: ConnectionPool[_Connection] = ConnectionPool(
     _pool_conninfo,
     connection_class=_Connection,
     min_size=env_settings.db_pool_min_size,
@@ -185,12 +188,29 @@ _raw_pool: ConnectionPool[Conn] = ConnectionPool(
 
 @contextmanager
 def raw_connection() -> Iterator[Conn]:
-    """Checkout a connection pinned to the public schema (used for tenant lookup)."""
+    """A connection for the tables that all cities on the server share. For a city's own, see ``pool``."""
     with _raw_pool.connection() as conn:
-        conn.execute("SET search_path TO public")
-        if not conn.autocommit:
-            conn.commit()
+        _use_schema(conn, "public")
         yield conn
+
+
+@contextmanager
+def inside_schema(conn: Conn, schema: str) -> Iterator[None]:
+    """For a transaction of ``raw_connection`` that also writes to one city's tables."""
+    conn.execute(sql.SQL("SET LOCAL search_path TO {}").format(sql.Identifier(schema)))
+    yield
+    conn.execute("SET LOCAL search_path TO public")
+
+
+def _use_schema(conn: _Connection, schema: str) -> None:
+    """Make the connection find the tables of this city. It stays so until the connection is used for another one."""
+    if conn.schema == schema:
+        return
+    conn.schema = None  # until it is certain
+    conn.execute(sql.SQL("SET search_path TO {}").format(sql.Identifier(schema)))
+    if not conn.autocommit:
+        conn.commit()
+    conn.schema = schema
 
 
 @contextmanager
@@ -287,9 +307,7 @@ class _TenantAwarePool:
     def _checked_out(self) -> Iterator[Conn]:
         schema = get_current_tenant_schema()
         with _raw_pool.connection() as conn:
-            conn.execute(sql.SQL("SET search_path TO {}").format(sql.Identifier(schema)))
-            if not conn.autocommit:
-                conn.commit()
+            _use_schema(conn, schema)
             exc_occurred = False
             try:
                 yield conn
@@ -297,18 +315,7 @@ class _TenantAwarePool:
                 exc_occurred = True
                 raise
             finally:
-                try:
-                    _end_transaction(conn, failed=exc_occurred)
-                finally:  # also when the work is refused, as the connection goes back to the pool
-                    if schema != "public":
-                        try:
-                            conn.execute("SET search_path TO public")
-                            if not conn.autocommit:
-                                conn.commit()
-                        except Exception:
-                            logger.warning("Failed resetting tenant search_path; closing connection", exc_info=True)
-                            with suppress(Exception):
-                                conn.close()
+                _end_transaction(conn, failed=exc_occurred)
 
     def get_stats(self) -> dict[str, int]:
         return _raw_pool.get_stats()

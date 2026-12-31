@@ -36,8 +36,8 @@ LAYERS = {
     "core": """
         answers ask_first audit audit_names bounded_types child_process civic_time contact_answers crypto csv_utils dates db document_privacy document_privacy_worker
         email_addresses env
-        external_search facility_answers field_errors http_client images key_masks locks metrics migration migrations money observability page_reader paging performance_groups phone_numbers picture_process picture_worker read_deadline render_limits
-        rows saved_secrets search_words separate_process slugs stand_ins storage tenancy tenant_state text_to_cents text_to_dates tool_call two_editors unique_names untrusted_text web_addresses words writes
+        external_search facility_answers field_errors http_client images key_masks locks metrics migration money observability page_reader paging performance_groups phone_numbers picture_process picture_worker read_deadline render_limits request_memory
+        rows saved_secrets search_words separate_process server_tables slugs stand_ins storage tenancy tenant_state text_to_cents text_to_dates tool_call two_editors unique_names untrusted_text web_addresses words writes
     """,
     "services": """
         announcements auth body_guard confirm_pages email_layout feature_gate file_use integration_queries integrations job_runs lookup_guard mail mail_server module_answers module_checks module_parts module_queries module_switches newsletter_digest_layout newsletter_digests notification_items offers outbox
@@ -48,7 +48,7 @@ LAYERS = {
         branding branding_models docs docs_models payments sla
     """,
     "app": """
-        ai_assistant audit_routes background backup city_modules main main_models mcp middleware modules
+        ai_assistant audit_routes background backup city_modules main main_models mcp middleware migrations modules
         my_account new_city notifications residency_routes search search_models sign_in sso sso_models sso_oidc startup updates upgrade_check users worker
     """,
 }

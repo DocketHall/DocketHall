@@ -26,6 +26,7 @@ from fastapi import HTTPException
 from ....ask_first import ask_to_replace
 from . import queries
 from .listings import shown_notice
+from ....audit import record_audit
 from ....file_use import remove_unused_files
 from ....db import pool
 from ....images import strip_image_metadata
@@ -115,6 +116,7 @@ def store_attachment(notice_id: int, filename: str | None, raw: bytes, *, alt_te
         pdf_companions.mark_companion_stale_if_changed(conn, "notice", notice_id, hashlib.sha256(data).hexdigest())
         originals = pdf_companions.forget_originals(conn, "notice", [notice_id])
         pdf_companions.record_override(conn, user, "notice", notice_id, check)
+        record_audit(user["username"], "notice.attachment", "city_notices", notice_id, f"Uploaded {name} to notice #{notice_id}", conn=conn)
     remove_unused_files(originals)
     if old_key and old_key != key:
         remove_unused_files([old_key])

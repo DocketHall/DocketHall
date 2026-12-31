@@ -29,7 +29,6 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Reques
 from fastapi.responses import HTMLResponse, Response
 
 from ...money import format_cents
-from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.roles import has_permission
 from ...auth.sessions import require_permission
@@ -230,54 +229,48 @@ def list_permit_type_choices(_: dict = Depends(require_permission("calendar.mana
 
 @router.post("/maps", status_code=201)
 def create_map(body: MapIn, user: dict = Depends(require_permission("calendar.manage"))):
-    result = layout.create_map(body, may_choose_permit=has_permission(user, "permits.manage"))
-    record_audit(user["username"], "spot_map.created", "spot_maps", result["id"], body.name)
-    return result
+    # audit-exempt: create_map calls record_audit()
+    return layout.create_map(body, user["username"], may_choose_permit=has_permission(user, "permits.manage"))
 
 
 @router.patch("/maps/{map_id}")
 def update_map(map_id: int, body: MapPatch, user: dict = Depends(require_permission("calendar.manage"))):
-    result = layout.update_map(map_id, body, may_choose_permit=has_permission(user, "permits.manage"))
-    record_audit(user["username"], "spot_map.updated", "spot_maps", map_id, result["name"])
-    return result
+    # audit-exempt: update_map calls record_audit()
+    return layout.update_map(map_id, body, user["username"], may_choose_permit=has_permission(user, "permits.manage"))
 
 
 @router.delete("/maps/{map_id}")
 def delete_map(map_id: int, user: dict = Depends(require_permission("calendar.manage"))):
     require_not_demo_mode("Deleting spot maps")
-    name = layout.delete_map(map_id)
-    record_audit(user["username"], "spot_map.deleted", "spot_maps", map_id, name)
+    # audit-exempt: delete_map calls record_audit()
+    layout.delete_map(map_id, user["username"])
     return {"deleted": True}
 
 
 @router.post("/maps/{map_id}/groups", status_code=201)
 def add_group(map_id: int, body: GroupIn, user: dict = Depends(require_permission("calendar.manage"))):
     """Add a block of rows x cols spots, numbered left to right, then top to bottom."""
-    result = layout.add_group(map_id, body)
-    record_audit(user["username"], "spot_group.created", "spot_maps", map_id, body.label)
-    return result
+    # audit-exempt: add_group calls record_audit()
+    return layout.add_group(map_id, body, user["username"])
 
 
 @router.patch("/groups/{group_id}")
 def update_group(group_id: int, body: GroupPatch, user: dict = Depends(require_permission("calendar.manage"))):
-    result = layout.update_group(group_id, body)
-    record_audit(user["username"], "spot_group.updated", "spot_groups", group_id, "")
-    return result
+    # audit-exempt: update_group calls record_audit()
+    return layout.update_group(group_id, body, user["username"])
 
 
 @router.delete("/groups/{group_id}")
 def delete_group(group_id: int, user: dict = Depends(require_permission("calendar.manage"))):
     require_not_demo_mode("Deleting spot groups")
-    result = layout.delete_group(group_id)
-    record_audit(user["username"], "spot_group.deleted", "spot_groups", group_id, "")
-    return result
+    # audit-exempt: delete_group calls record_audit()
+    return layout.delete_group(group_id, user["username"])
 
 
 @router.patch("/spots/{spot_id}")
 def update_spot(spot_id: int, body: SpotPatch, user: dict = Depends(require_permission("calendar.manage"))):
-    result = layout.update_spot(spot_id, body)
-    record_audit(user["username"], "spot.updated", "spots", spot_id, "")
-    return result
+    # audit-exempt: update_spot calls record_audit()
+    return layout.update_spot(spot_id, body, user["username"])
 
 
 # ------------------------------------------------------------------ staff: periods
@@ -290,31 +283,28 @@ def list_periods(_: dict = Depends(require_permission("calendar.manage"))):
 
 @router.post("/periods", status_code=201)
 def create_period(body: PeriodIn, user: dict = Depends(require_permission("calendar.manage"))):
-    result = periods.create_period(body)
-    record_audit(user["username"], "spot_period.created", "spot_periods", result["id"], body.name)
-    return result
+    # audit-exempt: create_period calls record_audit()
+    return periods.create_period(body, user["username"])
 
 
 @router.put("/periods/{period_id}")
 def replace_period(period_id: int, body: PeriodIn, user: dict = Depends(require_permission("calendar.manage"))):
-    result = periods.replace_period(period_id, body)
-    record_audit(user["username"], "spot_period.updated", "spot_periods", period_id, body.name)
-    return result
+    # audit-exempt: replace_period calls record_audit()
+    return periods.replace_period(period_id, body, user["username"])
 
 
 @router.post("/periods/{period_id}/copy", status_code=201)
 def copy_period(period_id: int, user: dict = Depends(require_permission("calendar.manage"))):
     """Next year's period: same maps, price and form, every date moved one year on."""
-    result = periods.copy_period(period_id)
-    record_audit(user["username"], "spot_period.copied", "spot_periods", result["id"], result["name"])
-    return result
+    # audit-exempt: copy_period calls record_audit()
+    return periods.copy_period(period_id, user["username"])
 
 
 @router.delete("/periods/{period_id}")
 def delete_period(period_id: int, user: dict = Depends(require_permission("calendar.manage"))):
     require_not_demo_mode("Deleting reservation periods")
-    name = periods.delete_period(period_id)
-    record_audit(user["username"], "spot_period.deleted", "spot_periods", period_id, name)
+    # audit-exempt: delete_period calls record_audit()
+    periods.delete_period(period_id, user["username"])
     return {"deleted": True}
 
 
@@ -322,10 +312,8 @@ def delete_period(period_id: int, user: dict = Depends(require_permission("calen
 def release_unpaid_orders(period_id: int, user: dict = Depends(require_permission("calendar.manage"))):
     """Put the spots of every reservation of a period that awaits payment back on sale."""
     require_not_demo_mode("Releasing reservations")
-    released = staff_orders.release_all_unpaid(period_id)
-    for order_id, number in released:
-        record_audit(user["username"], "spot_order.released", "spot_orders", order_id, number)
-    return {"released": len(released)}
+    # audit-exempt: release_all_unpaid calls record_audit()
+    return {"released": staff_orders.release_all_unpaid(period_id, user["username"])}
 
 
 # ------------------------------------------------------------------ staff: orders
@@ -347,25 +335,23 @@ def list_orders(
 @router.post("/orders", status_code=201)
 def create_staff_order(body: StaffOrderIn, user: dict = Depends(require_permission("calendar.manage"))):
     """Record a paper application. The spots are taken only with both application and payment."""
-    result = staff_orders.create_order(body, user["username"])
-    record_audit(user["username"], "spot_order.counter_sale", "spot_orders", result["id"], result["order_number"])
-    return result
+    # audit-exempt: create_order calls record_audit()
+    return staff_orders.create_order(body, user["username"])
 
 
 @router.post("/orders/{order_id}/payment")
 def record_payment(order_id: int, body: PaymentIn, user: dict = Depends(require_permission("calendar.manage"))):
     """The check or cash promised online has arrived: the spots are now taken and permits issue."""
-    result = staff_orders.record_payment(order_id, body, user["username"])
-    record_audit(user["username"], "spot_order.payment_recorded", "spot_orders", order_id, result["order_number"])
-    return result
+    # audit-exempt: record_payment calls record_audit()
+    return staff_orders.record_payment(order_id, body, user["username"])
 
 
 @router.post("/orders/{order_id}/release")
 def release_unpaid_order(order_id: int, user: dict = Depends(require_permission("calendar.manage"))):
     """Put the spots of an unpaid reservation back on sale."""
     require_not_demo_mode("Releasing reservations")
-    number = staff_orders.release(order_id)
-    record_audit(user["username"], "spot_order.released", "spot_orders", order_id, number)
+    # audit-exempt: release calls record_audit()
+    staff_orders.release(order_id, user["username"])
     return {"released": True}
 
 
@@ -385,8 +371,8 @@ def download_attachment(order_id: int, _: dict = Depends(require_permission("cal
 @router.patch("/bookings/{booking_id}")
 def update_booking(booking_id: int, body: BookingPatch, user: dict = Depends(require_permission("calendar.manage"))):
     tag_number = body.tag_number.strip()
-    staff_orders.tag_booking(booking_id, tag_number)
-    record_audit(user["username"], "spot_booking.tagged", "spot_bookings", booking_id, body.tag_number)
+    # audit-exempt: tag_booking calls record_audit()
+    staff_orders.tag_booking(booking_id, tag_number, user["username"])
     return {"id": booking_id, "tag_number": tag_number}
 
 
@@ -394,9 +380,5 @@ def update_booking(booking_id: int, body: BookingPatch, user: dict = Depends(req
 def cancel_booking(booking_id: int, body: CancelIn, user: dict = Depends(require_permission("calendar.manage"))):
     """Free the spot, revoke its permit and, if asked, refund that spot's price."""
     require_not_demo_mode("Cancelling reservations")
-    result, refunded = staff_orders.cancel_booking(booking_id, body, user["username"])
-    record_audit(
-        user["username"], "spot_booking.cancelled", "spot_bookings", booking_id,
-        f"{result['order_number']}: refunded {format_cents(refunded)}" if refunded else result["order_number"],
-    )
-    return result
+    # audit-exempt: cancel_booking calls record_audit()
+    return staff_orders.cancel_booking(booking_id, body, user["username"])

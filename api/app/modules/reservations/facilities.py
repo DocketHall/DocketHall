@@ -90,11 +90,11 @@ def create_facility(body: FacilityIn, user: dict) -> dict:
                 row = queries.insert_facility(conn, values, queries.FACILITY_COLS)
         except UniqueViolation:
             raise HTTPException(status_code=409, detail=f"Facility '{name}' already exists") from None
-    record_audit(user["username"], "calendar.facility_create", "reservable_facilities", str(row["id"]), f"Created facility {row['name']}")
+        record_audit(user["username"], "calendar.facility_create", "reservable_facilities", str(row["id"]), f"Created facility {row['name']}", conn=conn)
     return facility_dict(row)
 
 
-def update_facility(facility_id: int, body: FacilityPatch) -> dict:
+def update_facility(facility_id: int, body: FacilityPatch, actor: str) -> dict:
     changes = _cleaned(body)
     with pool.connection() as conn:
         try:
@@ -106,12 +106,13 @@ def update_facility(facility_id: int, body: FacilityPatch) -> dict:
                 row = queries.update_facility(conn, facility_id, changes, shown=facility_fees)
         except UniqueViolation:
             raise HTTPException(status_code=409, detail="A facility with that name already exists") from None
-    if not row:
-        raise HTTPException(status_code=404, detail="Facility not found")
+        if not row:
+            raise HTTPException(status_code=404, detail="Facility not found")
+        record_audit(actor, "calendar.facility_update", "reservable_facilities", facility_id, f"Updated facility {row['name']}", conn=conn)
     return facility_dict(row)
 
 
-def delete_facility(facility_id: int) -> str:
+def delete_facility(facility_id: int, actor: str) -> str:
     """Delete a facility that nobody has paid for, and tell those with a reservation still to come. Returns its name."""
     with pool.connection() as conn, conn.transaction():
         facility = queries.lock_facility(conn, facility_id)
@@ -129,4 +130,5 @@ def delete_facility(facility_id: int) -> str:
         ])
         tell_cancelled(conn, coming)
         queries.delete_facility(conn, facility_id)
+        record_audit(actor, "calendar.facility_delete", "reservable_facilities", facility_id, f"Deleted facility {facility['name']}", conn=conn)
     return facility["name"]

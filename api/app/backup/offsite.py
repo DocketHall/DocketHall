@@ -25,7 +25,7 @@ from psycopg.types.json import Jsonb
 
 from ..stand_ins import SYSTEM
 from ..env import settings as env_settings
-from ..audit import record_audit
+from ..audit import record_audit, record_event
 from ..integration_queries import save_provider
 from ..site_settings.queries import record_backup_time
 from ..auth.config import is_demo_mode, require_not_demo_mode
@@ -127,7 +127,7 @@ def _get_offsite_s3_client(cfg: dict, secret: str) -> tuple[BotoS3StorageClient 
     prefix = _validate_s3_prefix(cfg.get("s3_prefix") or "backups/")
     if prefix and not prefix.endswith("/"):
         prefix += "/"
-    tenant = get_current_tenant_slug() or "default"
+    tenant = get_current_tenant_slug()
     full_prefix = f"{prefix}{tenant}/"
     target_type = (cfg.get("target_type") or "local_s3").strip()
     if target_type == "s3_compatible":
@@ -221,7 +221,7 @@ def download_offsite_snapshot(
     except Exception as exc:
         raise HTTPException(status_code=404, detail="Snapshot not found") from exc
     filename = _SLUG_RE.sub("_", os.path.basename(clean_key)) or "dockethall_backup.zip"
-    record_audit(user["username"], "backup.download_snapshot", "backup", clean_key, f"Downloaded {clean_key}")
+    record_event(user["username"], "backup.download_snapshot", "backup", clean_key, f"Downloaded {clean_key}")
 
     def _iter_chunks():
         try:
@@ -321,7 +321,7 @@ def update_backup_policy(
             "updated_by": user["username"],
         })
         saved_cfg, _ = load_backup_policy(conn)
-    record_audit(user["username"], "backup.update_policy", "backup_policy", "offsite_backup_policy", f"Scheduled={saved_cfg['enabled']}, encrypted={saved_cfg['encrypt_archives']}, retention={saved_cfg['retention_enabled']}")
+        record_audit(user["username"], "backup.update_policy", "backup_policy", "offsite_backup_policy", f"Scheduled={saved_cfg['enabled']}, encrypted={saved_cfg['encrypt_archives']}, retention={saved_cfg['retention_enabled']}", conn=conn)
     return {"policy": _shown(saved_cfg)}
 
 
@@ -579,7 +579,7 @@ def trigger_offsite_backup(
             status_code=502,
             detail=f"Offsite backup failed{_refusal(exc)}; check bucket name, credentials, and API logs.",
         ) from exc
-    record_audit(user["username"], "backup.run_offsite", "backup", str(res.get("object_key") or ""), f"Uploaded {res.get('object_key')}")
+    record_event(user["username"], "backup.run_offsite", "backup", str(res.get("object_key") or ""), f"Uploaded {res.get('object_key')}")
     return res
 
 

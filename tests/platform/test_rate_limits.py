@@ -160,7 +160,6 @@ def test_shared_postgres_rate_limiter_and_lockout(monkeypatch):
     from app import rate_limit
 
     monkeypatch.setenv("SHARED_RATE_LIMIT", "true")
-    rate_limit.ensure_shared_schema()
 
     lim1 = rate_limit.SlidingWindowLimiter()
     lim2 = rate_limit.SlidingWindowLimiter()
@@ -190,7 +189,6 @@ def shared_clock(api_client, monkeypatch):
     clock = SimpleNamespace(now=10_000.0, time=lambda: clock.now, monotonic=lambda: clock.now)
     monkeypatch.setattr(rate_limit, "time", clock)
     monkeypatch.setenv("SHARED_RATE_LIMIT", "true")
-    rate_limit.ensure_shared_schema()
     rate_limit.rate_limiter.reset()
     rate_limit.login_tracker.reset()
     yield clock
@@ -204,6 +202,16 @@ def test_with_shared_limits_one_visitor_does_not_use_up_anothers(shared_clock):
 
     assert [ask("198.51.100.1") for _ in range(3)] == [True, True, False]
     assert ask("198.51.100.2") is True
+
+
+def test_with_shared_limits_a_use_that_is_undone_is_not_counted(shared_clock, one_connection):
+    from app.db import pool
+
+    def use(fail: bool) -> bool:
+        with pool.connection() as conn, conn.transaction(force_rollback=fail):
+            return rate_limit.rate_limiter.check("filings", "198.51.100.1", 1, 60, conn)[0]
+
+    assert [use(fail=True), use(fail=True), use(fail=False), use(fail=False)] == [True, True, True, False]
 
 
 def test_with_shared_limits_waiting_as_long_as_told_is_enough(shared_clock):

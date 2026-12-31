@@ -29,9 +29,12 @@ from ...audit import record_audit
 from ...db import pool
 from ...money import format_cents, to_cents
 from ...payable import LateFeeRule
-from ...payments import _BILL_COLS, online_pay_base, render_utility_batch_pdf, row_to_bill, late_fees
+from ...payments import late_fees
 from ...pdf_accessibility.status import other_format_html
 from ...payments.bill_emails import email_new_bill, is_past_due, waits_for_release
+from ...payments.bill_fields import row_to_bill
+from ...payments.bill_pdfs import online_pay_base, render_utility_batch_pdf
+from ...payments.bill_queries import BILL_COLS as _BILL_COLS
 from ...payments.bill_status import owed_cents
 from ...payments.bill_queries import insert_bill, mark_released
 from ...payments.carried_debt import roll_over_earlier_statements
@@ -313,7 +316,10 @@ def generate_statement(body: GenerateBillIn, username: str) -> dict:
         if account:
             off = off_typed(to_cents(body.payments), to_cents(body.adjustments))
             _carry_forward_on_account(conn, account, bill, charges.credit_left_cents, off, usage.meter_rows)
-    return row_to_bill(bill, include_private=True)
+        shown = row_to_bill(bill, include_private=True)
+        ref = shown["reference_number"]
+        record_audit(username, "utilities.generate_bill", "municipal_bills", ref, f"Generated utility bill {ref} for {shown['account_number']} ({shown['amount_due']})", conn=conn)
+    return shown
 
 
 # ------------------------------------------------------------------ batches

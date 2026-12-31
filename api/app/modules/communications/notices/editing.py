@@ -95,7 +95,7 @@ def add_notice(body: NoticeIn, user: dict) -> dict:
             ask_to_publish(conn, row)
         if is_published:
             announce(conn, row, "A new", actor=user["username"])
-    record_audit(user["username"], "notice.create", "city_notices", str(row["id"]), f"[{body.category}] {title}")
+        record_audit(user["username"], "notice.create", "city_notices", str(row["id"]), f"[{body.category}] {title}", conn=conn)
     return shown_notice(row)
 
 
@@ -187,13 +187,13 @@ def edit_notice(notice_id: int, body: NoticePatch, user: dict) -> dict:
             originals = forget_originals(conn, "notice", [notice_id])
         if row["is_published"] and not prev["is_published"]:
             announce(conn, row, "A", actor=user["username"])
+        record_audit(user["username"], "notice.update", "city_notices", notice_id, f"Updated notice #{notice_id}", conn=conn)
     if drop_file:
         remove_unused_files([prev["attachment_key"], *originals])
-    record_audit(user["username"], "notice.update", "city_notices", str(notice_id), f"Updated notice #{notice_id}")
     return shown_notice(row)
 
 
-def remove_notice(notice_id: int) -> str:
+def remove_notice(notice_id: int, actor: str) -> str:
     """Remove a notice with its attachment. Returns its title."""
     with pool.connection() as conn:
         answers = queries.count_responses(conn, notice_id)
@@ -202,5 +202,6 @@ def remove_notice(notice_id: int) -> str:
             raise HTTPException(status_code=404, detail="Notice not found")
         ask_to_delete(f"“{row['title']}”", because=[STILL_PUBLIC if row["is_public_now"] else "", goes_too((answers, "response"))])
         originals = forget_originals(conn, "notice", [notice_id])
+        record_audit(actor, "notice.delete", "city_notices", notice_id, f"Deleted notice #{notice_id}: {row['title']}", conn=conn)
     remove_unused_files([row["attachment_key"], *originals])
     return row["title"]

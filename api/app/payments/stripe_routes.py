@@ -298,6 +298,10 @@ def _settle_captured_payment(
                     {"id": applied_id, "bill_type": item_type, "reference_number": session_id, "status": "paid"},
                     conn=conn,
                 )
+                detail = f"{item_type} #{applied_id} {source}" + (
+                    f" (paid on rolled-over bill #{item_id})" if applied_id != item_id else ""
+                )
+                record_audit(STRIPE, f"payment.{item_type}_paid", item_type, applied_id, detail, conn=conn)
     except HTTPException as exc:
         if exc.status_code == 409:
             return "duplicate"
@@ -307,10 +311,6 @@ def _settle_captured_payment(
         logger.error("Stripe payment %s for %s #%s could not be credited: %s", session_id, item_type, item_id, reason)
         return "unapplied"
     _email_receipt(item_type, cast(int, applied_id), amount_cents, currency or expected_currency, payer_email)
-    detail = f"{item_type} #{applied_id} {source}"
-    if applied_id != item_id:
-        detail += f" (paid on rolled-over bill #{item_id})"
-    record_audit(STRIPE, f"payment.{item_type}_paid", item_type, str(applied_id), detail)
     return "applied"
 
 
@@ -369,7 +369,7 @@ def create_checkout_session(
             status_code=400,
             detail="APP_BASE_URL must be configured before creating online payment sessions",
         )
-    t_slug = get_current_tenant_slug() or "default"
+    t_slug = get_current_tenant_slug()
 
     with pool.connection() as conn:
         if kind.check_payer:
@@ -477,7 +477,7 @@ MAX_STRIPE_WEBHOOK_BYTES = 1024 * 1024
 
 def _webhook_city(meta: dict) -> tuple[str, str]:
     """The city the event's checkout was started in, as its slug and schema."""
-    raw_slug = str(meta.get("tenant_slug") or get_current_tenant_slug() or "default").strip()
+    raw_slug = str(meta.get("tenant_slug") or get_current_tenant_slug()).strip()
     if not is_multi_tenant() or raw_slug.lower() == "default":
         return "default", "public"
     resolved = resolve_active_tenant_by_slug(raw_slug)

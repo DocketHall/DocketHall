@@ -26,7 +26,7 @@ from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException, Response
 
-from .audit import record_audit
+from .audit import record_event
 from .dates import time_of_day
 
 _NEG_NUM_RE = re.compile(r"-\d+(?:\.\d+)?")
@@ -96,7 +96,7 @@ class Downloaded:
 
 
 def log_download(log: Downloaded) -> None:
-    record_audit(log.username, log.action, log.target_type, log.target_id, log.summary)
+    record_event(log.username, log.action, log.target_type, log.target_id, log.summary)
 
 
 def csv_download(filename: str, lines: Iterable[Iterable[Any]], *, log: Downloaded | None, cut_short: bool = False) -> Response:

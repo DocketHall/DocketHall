@@ -23,6 +23,7 @@ import time
 import urllib.error
 import uuid
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import nullcontext
 
 from tests.support.questions import agree
 from tests.support.waiting import blocked_sessions, wait_until
@@ -40,11 +41,40 @@ def ok(res, status=200):
 
 
 def sql(query, *params):
+    """Run it for the city of the test, which is the first one unless the test chose another."""
+    from app import tenancy
     from app.db import pool
 
-    with pool.connection() as conn:
+    with nullcontext() if tenancy.has_city() else tenancy.tenant_context("default", "public"), pool.connection() as conn:
         cur = conn.execute(query, params)
         return cur.fetchone() if cur.description else None
+
+
+def stored_bill(bill_id) -> dict:
+    """A bill with what only its type has, as the app reads it."""
+    from app.payments.bill_queries import BILL_COLS
+
+    return sql(f"SELECT {BILL_COLS} FROM municipal_bills WHERE id = %s", bill_id)
+
+
+def bill_row(**values):
+    """A row of ``BILL_COLS`` for a test without a database. What is not given is None."""
+    from app.payments.bill_parts import PART_NAMES
+    from app.payments.bill_queries import OWN_COLS
+
+    from tests.support.rows import row
+
+    return row(**dict.fromkeys([*OWN_COLS.split(", "), *PART_NAMES]) | values)
+
+
+def set_on_bill(bill_id, **values) -> None:
+    """Store what only one type of bill has, such as a contest or a letter."""
+    from app.db import pool
+    from app.payments.bill_parts import save_parts
+    from psycopg.types.json import Jsonb
+
+    with pool.connection() as conn:
+        save_parts(conn, bill_id, {name: Jsonb(value) if isinstance(value, dict) else value for name, value in values.items()})
 
 
 def post_bill(client, body) -> dict:

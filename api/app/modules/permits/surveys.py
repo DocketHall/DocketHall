@@ -44,19 +44,20 @@ from ...storage import (
 )
 from ...tenancy import tenant_object_key
 from .file_downloads import send_private_file
+from .property_links import find_or_create_parcel_for_permit
 
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 router = APIRouter()
 
-# Whether a parcel (pp) is the property of a permit (up).
+# Whether a parcel (pp) is the property of a permit (up). An address can have several parcels: without a parcel number, the
+# permit is linked to none of them, and all of them count.
 _SAME_PROPERTY = (
-    "CASE WHEN BTRIM(up.parcel_id) <> '' THEN LOWER(BTRIM(up.parcel_id)) = LOWER(BTRIM(pp.parcel_id)) "
-    "ELSE BTRIM(pp.address) <> '' AND LOWER(BTRIM(up.property_address)) = LOWER(BTRIM(pp.address)) END"
+    "(up.property_id = pp.id OR (up.property_id IS NULL AND BTRIM(up.parcel_id) = '' "
+    "AND BTRIM(pp.address) <> '' AND LOWER(BTRIM(up.property_address)) = LOWER(BTRIM(pp.address))))"
 )
 
 # Whether an applicant (the parameter) may see a survey (ps) of a parcel (pp): it came with their own permit, or the
-# city confirmed that a permit of theirs is for this parcel. The address counts only for a permit without a parcel
-# number: one address can have several parcels, and staff confirm the one they are asked about.
+# city confirmed that a permit of theirs is for this parcel.
 _THEIR_SURVEY = (
     "EXISTS (SELECT 1 FROM permits up WHERE up.applicant_user_id = %s "
     "AND (up.id = ps.permit_id "
@@ -70,42 +71,6 @@ def surveys_of_property(conn: Conn, permit_id: int) -> int:
         "SELECT COUNT(*) FROM property_surveys ps JOIN permit_parcels pp ON pp.id = ps.property_id "
         f"JOIN permits up ON up.id = %s WHERE {_SAME_PROPERTY}", (permit_id,),
     ))[0]
-
-
-def find_or_create_parcel_for_permit(conn: Conn, permit: dict, *, allow_create: bool = False) -> int | None:
-    pid_str = (permit.get("parcel_id") or "").strip()
-    addr_str = (permit.get("property_address") or "").strip()
-    if not pid_str and not addr_str:
-        return None
-    if pid_str:
-        row = conn.execute(
-            "SELECT id FROM permit_parcels WHERE LOWER(parcel_id) = LOWER(%s)",
-            (pid_str,),
-        ).fetchone()
-        if row:
-            return row["id"]
-    if addr_str:
-        row = conn.execute(
-            "SELECT id FROM permit_parcels WHERE LOWER(address) = LOWER(%s) ORDER BY id ASC LIMIT 1",
-            (addr_str,),
-        ).fetchone()
-        if row:
-            return row["id"]
-    if not allow_create:
-        return None
-    gen_pid = pid_str or f"ADDR-{permit['id']}"
-    row = conn.execute(
-        # The owner stays empty: the applicant typed that name, and a property record must not repeat it as a fact.
-        "INSERT INTO permit_parcels (parcel_id, address) VALUES (%s, %s) ON CONFLICT DO NOTHING RETURNING id",
-        (gen_pid, addr_str),
-    ).fetchone()
-    if row:
-        return row["id"]
-    existing = conn.execute(
-        "SELECT id FROM permit_parcels WHERE LOWER(parcel_id) = LOWER(%s)",
-        (gen_pid,),
-    ).fetchone()
-    return existing["id"] if existing else None
 
 
 def file_permit_surveys(conn: Conn, permit: dict, username: str) -> int:

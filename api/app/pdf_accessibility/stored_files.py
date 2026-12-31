@@ -74,7 +74,7 @@ def is_key_in_current_tenant(object_key: str) -> bool:
     clean_key = (object_key or "").lstrip("/")
     if not clean_key:
         return False
-    slug = get_current_tenant_slug() or "default"
+    slug = get_current_tenant_slug()
     if slug == "default" and clean_key.startswith("tenants/"):
         return False
     return not (slug != "default" and not clean_key.startswith(f"tenants/{slug}/"))

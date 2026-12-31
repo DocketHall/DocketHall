@@ -184,13 +184,13 @@ def test_a_renewal_already_sent_in_is_not_billed(admin_client, applicant_client)
     assert (generate(admin_client)["created_bills"], bills()) == (0, {})
 
 
-@pytest.mark.parametrize(("status", "meta", "charged"), [
-    ("paid", "{}", 0), ("waived", "{}", 0), ("refunded", "{}", 8000), ("waived", '{"waived_on_revocation": true}', 8000)])
-def test_a_bill_that_was_undone_does_not_stand_for_the_fee(admin_client, applicant_client, status, meta, charged):
+@pytest.mark.parametrize(("status", "revoked", "charged"), [
+    ("paid", False, 0), ("waived", False, 0), ("refunded", False, 8000), ("waived", True, 8000)])
+def test_a_bill_that_was_undone_does_not_stand_for_the_fee(admin_client, applicant_client, status, revoked, charged):
     license_id, _ = make_expiring_license(admin_client, applicant_client)
     now_costs(license_id, upfront_fee_cents=8000)
     make_expiring_license(admin_client, applicant_client)  # its bill says nothing about the other license
     generate(admin_client)
-    sql("UPDATE municipal_bills SET payment_status = %s, statement_meta = %s::jsonb WHERE reference_number LIKE %s",
-        status, meta, f"REN-LIC-{license_id}-%")
+    sql("UPDATE municipal_bills SET payment_status = %s, waived_on_revocation = %s WHERE reference_number LIKE %s",
+        status, revoked, f"REN-LIC-{license_id}-%")
     assert balance(ok(agree(applicant_client, "POST", f"/api/permits/{license_id}/renew"), 201)) == charged

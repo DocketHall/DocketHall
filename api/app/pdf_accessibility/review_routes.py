@@ -91,13 +91,14 @@ def upsert_pdf_triage(
             (st, source_id, triage_status, reason, source_hash, user["username"],
              exemption_type, document_date, Jsonb(confirmed)),
         ))
-    record_audit(
-        user["username"],
-        "pdf.triage_update",
-        st,
-        str(source_id),
-        f"Set PDF triage status for {st} #{source_id} to {triage_status}" + (f" ({reason[:120]})" if reason else ""),
-    )
+        record_audit(
+            user["username"],
+            "pdf.triage_update",
+            st,
+            str(source_id),
+            f"Set PDF triage status for {st} #{source_id} to {triage_status}" + (f" ({reason[:120]})" if reason else ""),
+            conn=conn,
+        )
     return {
         "source_type": row["source_type"],
         "source_id": row["source_id"],
@@ -145,7 +146,7 @@ def record_human_review(
             "note = EXCLUDED.note, reviewed_at = now()",
             (st, source_id, digest, user["username"], note),
         )
-    record_audit(user["username"], "pdf.human_review", st, str(source_id), f"Reviewed {st} #{source_id} for accessibility: {note[:200]}")
+        record_audit(user["username"], "pdf.human_review", st, str(source_id), f"Reviewed {st} #{source_id} for accessibility: {note[:200]}", conn=conn)
     return {"source_type": st, "source_id": source_id, "reviewed_by": user["username"]}
 
 
@@ -159,10 +160,11 @@ def remove_human_review(source_type: str, source_id: int, user: dict = Depends(r
         row = conn.execute(
             "DELETE FROM pdf_human_reviews WHERE source_type = %s AND source_id = %s RETURNING reviewed_by, note", (st, source_id)
         ).fetchone()
-    if not row:
-        raise HTTPException(status_code=404, detail="No review is recorded for this document")
-    record_audit(
-        user["username"], "pdf.human_review_removed", st, str(source_id),
-        f"Removed the review of {st} #{source_id} by {row['reviewed_by']} ({row['note'][:120]})",
-    )
+        if not row:
+            raise HTTPException(status_code=404, detail="No review is recorded for this document")
+        record_audit(
+            user["username"], "pdf.human_review_removed", st, str(source_id),
+            f"Removed the review of {st} #{source_id} by {row['reviewed_by']} ({row['note'][:120]})",
+            conn=conn,
+        )
     return {"deleted": True, "source_type": st, "source_id": source_id}

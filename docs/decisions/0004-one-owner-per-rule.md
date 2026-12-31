@@ -16,6 +16,8 @@ A rule is written once, on the server where that is possible, and everything els
 | How often staff are emailed about what the public sends in | `may_email_staff` in `api/app/public_limits.py` |
 | Whether a photo, notice or blog post is on show today | `on_show` in `api/app/civic_time.py` |
 | Whether residents may see a record now | `PUBLIC_RECORDS` in `api/app/modules/records/queries.py` |
+| An entry in the audit log: with the change it describes, or by itself for what changes nothing | `record_audit` and `record_event` in `api/app/audit.py` |
+| What a request has looked up already | `once` and `forget` in `api/app/request_memory.py` |
 | What a thing and an action are called in the audit log | `tests/rules/audit_names.txt`; names of older entries in `api/app/audit_names.py` |
 | How many wrong numbers a visitor may try | `api/app/lookup_guard.py` |
 | Who may open a permit | `check_permit_access` in `api/app/modules/permits/loading.py` |
@@ -71,6 +73,9 @@ A rule is written once, on the server where that is possible, and everything els
 | The question before a bill or fee is marked paid or waived | `ask_to_mark_paid` and `ask_to_waive` in `api/app/payment_receipts.py`; for late fees `_ask_to_charge` in `api/app/payments/late_fees.py` |
 | What a permit charges, received and still asks for | `permit_fee_totals` in `api/app/modules/permits/fees.py` |
 | What a bill still asks for, and which statuses are open | `api/app/payments/bill_status.py` |
+| What only citations or only utility statements have | `api/app/payments/bill_parts.py`: tables of their own, read with the bill through `BILL_COLS` and written by `save_parts` |
+| Which utility account a bill belongs to | `_with_account` in `api/app/payments/bill_queries.py`, when the bill is written, and `give_bills_their_account`, when an account is made |
+| Which parcel a permit is for | `api/app/modules/permits/property_links.py` |
 | What a permit, a renewal or a renewal bill costs today | `catalog_price` in `api/app/modules/permits/value_fees.py`; one bill or one application asks for it, `renewal_bills.py` |
 | What a permit item lists as its fee | `ListedFee` in `api/app/modules/permits/fees.py`: cents, and whether it is for a year. Words have a field of their own, `fee_note` |
 | A fee with a deposit, of a rental or a program | `Fee` in `api/app/money.py` |

@@ -150,7 +150,7 @@ def update_o365_config(body: O365ConfigIn, request: Request, admin: dict = Depen
             }),
             "updated_by": admin["username"],
         })
-    record_audit(admin["username"], "integrations.o365_update", "core_integrations", _PROVIDER_KEY, f"Updated M365 SSO (enabled={body.enabled})")
+        record_audit(admin["username"], "integrations.o365_update", "core_integrations", _PROVIDER_KEY, f"Updated M365 SSO (enabled={body.enabled})", conn=conn)
     return get_o365_config(request, admin)
 
 
@@ -163,7 +163,7 @@ def delete_o365_config(admin: dict = Depends(require_admin_recent_reauth)):
             also="Nobody can sign in with Microsoft any more. Anyone without a DocketHall password needs a password reset to get in.",
         )
         delete_provider(conn, _PROVIDER_KEY)
-    record_audit(admin["username"], "integrations.o365_delete", "core_integrations", _PROVIDER_KEY, "Removed Microsoft 365 SSO configuration")
+        record_audit(admin["username"], "integrations.o365_delete", "core_integrations", _PROVIDER_KEY, "Removed Microsoft 365 SSO configuration", conn=conn)
     return {"deleted": True}
 
 

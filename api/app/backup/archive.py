@@ -25,7 +25,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from starlette.background import BackgroundTask
 
-from ..audit import record_audit
+from ..audit import record_audit, record_event
 from ..auth.config import require_not_demo_mode
 from ..auth.sessions import require_admin, require_infra_admin, require_recent_reauth
 from ..db import pool
@@ -81,13 +81,14 @@ def update_backup_settings(body: BackupSettingsIn, admin: dict = Depends(require
     with pool.connection() as conn:
         save_preference_columns(conn, {"backup_reminder_days": body.reminder_days})
         status = load_backup_status(conn)
-    record_audit(
-        admin["username"],
-        "backup.settings_updated",
-        "backup",
-        "settings",
-        f"Updated backup reminder interval to {counted(body.reminder_days, 'day')}",
-    )
+        record_audit(
+            admin["username"],
+            "backup.settings_updated",
+            "backup",
+            "settings",
+            f"Updated backup reminder interval to {counted(body.reminder_days, 'day')}",
+            conn=conn,
+        )
     return status
 
 
@@ -105,7 +106,7 @@ def export_archive(
     with pool.connection() as conn:
         record_backup_time(conn)
         record_backup_warning(conn, restore_problems(tmp_path))
-    record_audit(user["username"], "backup.exported", "backup", "archive", "Exported full backup archive")
+        record_audit(user["username"], "backup.exported", "backup", "archive", "Exported full backup archive", conn=conn)
 
     stamp = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
     return FileResponse(
@@ -146,7 +147,7 @@ async def import_archive(
         nonlocal tmp_path
         tmp_path = open_encrypted(tmp_path, archive_password.strip())
         result = restore_archive(tmp_path, user, _ask_to_replace_everything)
-        record_audit(
+        record_event(
             user["username"],
             "backup.imported",
             "backup",

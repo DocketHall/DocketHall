@@ -22,35 +22,36 @@ import json
 
 from psycopg import sql
 
+from ..registry import find_billed_accounts
 from ..search_words import each_word
-from ..writes import insert_row, insert_row_if_new, update_row
+from ..writes import insert_row, insert_row_if_new, NOW, update_row
 from ..rows import Conn, Row, require_row, returned_row
+from .bill_parts import PART_COLS, save_parts, split
 from .bill_status import OPEN_BILL_STATUSES
 
-BILL_COLS = (
+OWN_COLS = (
     "id, reference_number, bill_type, account_number, payer_name, payer_email, "
     "service_address, description, amount_due_cents, due_date, payment_status, paid_at, "
     "payment_method, payment_ref, notes, created_by, created_at, updated_at, "
-    "line_items, amount_paid_cents, late_fee_applied, dispute_status, dispute_notes, dispute_contact_email, dispute_contact_phone, "
-    "gl_account_code, statement_meta, "
-    "mail_provider, mail_job_id, mail_status, mailed_at, notice_held"
+    "line_items, amount_paid_cents, late_fee_applied, gl_account_code, notice_held, utility_account_id, last_notice_on"
 )
+BILL_COLS = f"{OWN_COLS}, {PART_COLS}"
 # A utility statement that staff are still to email, after checking it.
 TO_BE_EMAILED = "notice_held AND payer_email <> ''"
 # Nobody has told this customer what they owe: not by email, and no letter went out. One without an address for email
 # gets paper, and nobody records here when that went out.
-NOT_SENT_YET = f"{TO_BE_EMAILED} AND (mailed_at IS NULL OR mail_status = 'canceled')"
+NOT_SENT_YET = (
+    f"{TO_BE_EMAILED} AND NOT EXISTS (SELECT 1 FROM utility_statements letter "
+    "WHERE letter.bill_id = municipal_bills.id AND letter.mailed_at IS NOT NULL AND letter.mail_status <> 'canceled')"
+)
 # What a row of an imported file sets on a bill.
 IMPORTED_COLS = (
     "bill_type, account_number, payer_name, payer_email, service_address, description, amount_due_cents, due_date"
 )
 # Where the ledger looks for what staff type.
 SEARCHED_COLUMNS = ("reference_number", "account_number", "payer_name", "payer_email", "service_address", "description")
-_DISPUTES = {
-    "contested": "dispute_status = 'contested'",
-    "resolved": "dispute_status IN ('upheld', 'dismissed', 'waived')",
-    "any": "dispute_status <> ''",
-}
+_DISPUTES = {"contested": ["contested"], "resolved": ["upheld", "dismissed", "waived"], "any": ["contested", "upheld", "dismissed", "waived"]}
+CONTESTED = "id IN (SELECT bill_id FROM citation_bills WHERE dispute_status = ANY(%s))"
 
 
 def card_payments(conn: Conn, item_types: Iterable[str]) -> list[dict]:
@@ -63,7 +64,30 @@ def card_payments(conn: Conn, item_types: Iterable[str]) -> list[dict]:
 
 
 def insert_bill(conn: Conn, values: dict, returning: str = "id") -> Row:
-    return insert_row(conn, "municipal_bills", _paid_if_nothing_is_due(values), returning)
+    """Add a bill. The values may be columns of its parts too (``bill_parts.py``)."""
+    own, parts = split(_with_account(conn, _paid_if_nothing_is_due(values)))
+    bill_id = insert_row(conn, "municipal_bills", own)["id"]
+    save_parts(conn, bill_id, parts)
+    return returned_row(conn.execute(
+        sql.SQL("SELECT {} FROM municipal_bills WHERE id = %s").format(sql.SQL(returning)), (bill_id,)
+    ))
+
+
+def _with_account(conn: Conn, values: dict) -> dict:
+    """The values with the utility account that the number on the bill names now. None for any other type of bill."""
+    accounts = find_billed_accounts("utility")
+    number = (values.get("account_number") or "").strip()
+    found = accounts.find(conn, number) if accounts and number and values["bill_type"] == "utility" else None
+    return {**values, "utility_account_id": found}
+
+
+def give_bills_their_account(conn: Conn, numbers: dict[int, str]) -> None:
+    """New accounts take over the bills that already had their number. Give the number of each account by its ID."""
+    conn.execute(
+        "UPDATE municipal_bills b SET utility_account_id = a.id FROM unnest(%s::bigint[], %s::text[]) AS a(id, number) "
+        "WHERE b.bill_type = 'utility' AND b.utility_account_id IS NULL AND UPPER(BTRIM(b.account_number)) = UPPER(BTRIM(a.number))",
+        (list(numbers), list(numbers.values())),
+    )
 
 
 def _paid_if_nothing_is_due(values: dict) -> dict:
@@ -77,9 +101,17 @@ def insert_numbered_bill(conn: Conn, values: dict, number_for: Callable[[int], s
     return require_row(update_row(conn, "municipal_bills", {"reference_number": number_for(bill_id)}, {"id": bill_id}, returning))
 
 
+def remember_where_carried_from(conn: Conn) -> None:
+    """Statements from before kept what they carried by the number of the account."""
+    conn.execute(
+        "UPDATE utility_statements s SET carried_from = b.utility_account_id FROM municipal_bills b "
+        "WHERE b.id = s.bill_id AND s.carried_debt_cents IS NOT NULL AND s.carried_from IS NULL"
+    )
+
+
 def insert_bill_if_new(conn: Conn, values: dict) -> Row | None:
     """Insert unless a bill already has this reference number; then None."""
-    return insert_row_if_new(conn, "municipal_bills", "reference_number", _paid_if_nothing_is_due(values))
+    return insert_row_if_new(conn, "municipal_bills", "reference_number", _with_account(conn, _paid_if_nothing_is_due(values)))
 
 
 def upsert_open_bill(conn: Conn, values: dict) -> Row | None:
@@ -90,11 +122,11 @@ def upsert_open_bill(conn: Conn, values: dict) -> Row | None:
     return conn.execute(
         "INSERT INTO municipal_bills "
         "(reference_number, bill_type, account_number, payer_name, payer_email, "
-        " service_address, description, amount_due_cents, due_date, created_by, payment_status) "
+        " service_address, description, amount_due_cents, due_date, created_by, payment_status, utility_account_id) "
         "VALUES (%(reference_number)s, %(bill_type)s, %(account_number)s, %(payer_name)s, %(payer_email)s, "
-        " %(service_address)s, %(description)s, %(amount_due_cents)s, %(due_date)s, %(created_by)s, %(payment_status)s) "
+        " %(service_address)s, %(description)s, %(amount_due_cents)s, %(due_date)s, %(created_by)s, %(payment_status)s, %(utility_account_id)s) "
         "ON CONFLICT (reference_number) DO UPDATE SET "
-        "bill_type = EXCLUDED.bill_type, account_number = EXCLUDED.account_number, "
+        "bill_type = EXCLUDED.bill_type, account_number = EXCLUDED.account_number, utility_account_id = EXCLUDED.utility_account_id, "
         "payer_name = EXCLUDED.payer_name, payer_email = EXCLUDED.payer_email, "
         "service_address = EXCLUDED.service_address, description = EXCLUDED.description, "
         "amount_due_cents = EXCLUDED.amount_due_cents, payment_status = EXCLUDED.payment_status, "
@@ -102,7 +134,7 @@ def upsert_open_bill(conn: Conn, values: dict) -> Row | None:
         "due_date = EXCLUDED.due_date, updated_at = now() "
         "WHERE municipal_bills.payment_status IN ('unpaid', 'partial') "
         f"RETURNING reference_number, payment_status, amount_paid_cents, {IMPORTED_COLS}",
-        values,
+        _with_account(conn, values),
     ).fetchone()
 
 
@@ -124,7 +156,8 @@ def find_bills(
         clauses.append(sql.SQL("payment_status = %s"))
         params.append(payment_status)
     if dispute:
-        clauses.append(sql.SQL(_DISPUTES[dispute]))
+        clauses.append(sql.SQL(CONTESTED))
+        params.append(_DISPUTES[dispute])
     if text:
         clauses.append(sql.SQL("concat_ws(' ', {}) ILIKE ALL(%s)").format(sql.SQL(", ").join(map(sql.Identifier, searched))))
         params.append(each_word(text))
@@ -161,16 +194,16 @@ def change_charge(
     description: str,
     service_address: str,
     due_date: date | None,
-    details: dict,
+    fine_cents: int,
 ) -> None:
-    """Change what a bill is for. A blank due date keeps the one it has, and ``details`` join its other details."""
+    """Change what the citation of a case is for. A blank due date keeps the one it has."""
+    save_parts(conn, bill_id, {"citation_fine_cents": fine_cents})
     conn.execute(
         "UPDATE municipal_bills SET amount_due_cents = %s, "
         "due_date = COALESCE(%s, due_date), "
-        "service_address = %s, description = %s, line_items = %s::jsonb, "
-        "statement_meta = statement_meta || %s::jsonb, updated_at = now() "
+        "service_address = %s, description = %s, line_items = %s::jsonb, updated_at = now() "
         "WHERE id = %s",
-        (amount_cents, due_date, service_address, description, json.dumps(line_items), json.dumps(details), bill_id),
+        (amount_cents, due_date, service_address, description, json.dumps(line_items), bill_id),
     )
 
 
@@ -208,6 +241,11 @@ def bill_with_reference(conn: Conn, reference_number: str) -> Row | None:
 
 def change_bill(conn: Conn, bill_id: int, changes: dict) -> Row | None:
     """Save what staff corrected. `payment_status` is always in it, and decides when the bill was paid."""
+    changes, parts = split(changes)
+    save_parts(conn, bill_id, parts)
+    if {"bill_type", "account_number"} & changes.keys():
+        kept = returned_row(conn.execute("SELECT bill_type, account_number FROM municipal_bills WHERE id = %s", (bill_id,)))
+        changes["utility_account_id"] = _with_account(conn, {**kept, **changes})["utility_account_id"]
     sets: list[sql.Composable] = [sql.SQL("updated_at = now()")]
     sets += [sql.SQL("{} = %s").format(sql.Identifier(column)) for column in changes]
     if changes["payment_status"] == "paid":
@@ -246,13 +284,13 @@ def save_refund(conn: Conn, bill_id: int, *, paid_cents: int, status: str) -> Ro
 
 def reopen_bill(conn: Conn, bill_id: int, *, paid_cents: int | None, status: str) -> Row:
     """Ask for a locked bill again."""
+    # Asked for again, it is no longer dismissed: it can be contested, and be late, like any other.
+    conn.execute("UPDATE citation_bills SET dispute_status = '' WHERE bill_id = %s AND dispute_status IN ('dismissed', 'waived')", (bill_id,))
     return returned_row(conn.execute(
         "UPDATE municipal_bills SET payment_status = %s, amount_paid_cents = %s, "
         "paid_at = CASE WHEN %s = 'paid' THEN paid_at ELSE NULL END, updated_at = now(), "
         # Waived again later, it is staff's own waiver, which reinstating a contractor must not undo.
-        "statement_meta = statement_meta - 'waived_on_revocation', "
-        # Asked for again, it is no longer dismissed: it can be contested, and be late, like any other.
-        "dispute_status = CASE WHEN dispute_status IN ('dismissed', 'waived') THEN '' ELSE dispute_status END "
+        "waived_on_revocation = FALSE "
         f"WHERE id = %s RETURNING {BILL_COLS}",
         (status, paid_cents, status, bill_id),
     ))
@@ -264,9 +302,9 @@ def delete_bill(conn: Conn, bill_id: int) -> None:
 
 def waive_fine(conn: Conn, bill_id: int) -> Row:
     """Cancel the bill of a fine that was cleared, keeping it on record with a fine of 0."""
+    save_parts(conn, bill_id, {"citation_fine_cents": 0})
     return returned_row(conn.execute(
-        "UPDATE municipal_bills SET payment_status = 'waived', "
-        "statement_meta = statement_meta || '{\"citation_fine_cents\": 0}'::jsonb, updated_at = now() WHERE id = %s "
+        "UPDATE municipal_bills SET payment_status = 'waived', updated_at = now() WHERE id = %s "
         "RETURNING bill_type, reference_number, payer_name, payer_email, description, amount_due_cents, amount_paid_cents, notice_held",
         (bill_id,),
     ))
@@ -278,8 +316,7 @@ def waive_for_revocation(conn: Conn, reference_start: str) -> list[Row]:
     Each is marked, so that ``restore_revocation_waivers`` can tell it from one that staff waived.
     """
     return conn.execute(
-        "UPDATE municipal_bills SET payment_status = 'waived', "
-        "statement_meta = statement_meta || '{\"waived_on_revocation\": true}'::jsonb, updated_at = now() "
+        "UPDATE municipal_bills SET payment_status = 'waived', waived_on_revocation = TRUE, updated_at = now() "
         "WHERE reference_number LIKE %s AND payment_status IN ('unpaid', 'partial') "
         "RETURNING id, reference_number, COALESCE(amount_paid_cents, 0) AS paid_cents",
         (reference_start + "%",),
@@ -301,7 +338,7 @@ def standing_bills(conn: Conn, references: list[str]) -> list[Row]:
     return conn.execute(
         "SELECT id, reference_number, payment_status, amount_due_cents, amount_paid_cents FROM municipal_bills "
         "WHERE reference_number = ANY(%s) "
-        "AND payment_status <> 'refunded' AND NOT (payment_status = 'waived' AND statement_meta ? 'waived_on_revocation')",
+        "AND payment_status <> 'refunded' AND NOT (payment_status = 'waived' AND waived_on_revocation)",
         (references,),
     ).fetchall()
 
@@ -311,8 +348,8 @@ def restore_revocation_waivers(conn: Conn, reference_start: str) -> list[Row]:
     return conn.execute(
         "UPDATE municipal_bills SET "
         "payment_status = CASE WHEN amount_paid_cents > 0 THEN 'partial' ELSE 'unpaid' END, "
-        "statement_meta = statement_meta - 'waived_on_revocation', updated_at = now() "
-        "WHERE reference_number LIKE %s AND payment_status = 'waived' AND statement_meta ? 'waived_on_revocation' "
+        "waived_on_revocation = FALSE, updated_at = now() "
+        "WHERE reference_number LIKE %s AND payment_status = 'waived' AND waived_on_revocation "
         "RETURNING id, reference_number",
         (reference_start + "%",),
     ).fetchall()
@@ -325,36 +362,40 @@ def contest_bill(
 
     How to reach the person who contests is kept apart from ``payer_email``, which opens the bill to its owner's account.
     """
-    return conn.execute(
-        sql.SQL(
-            "UPDATE municipal_bills SET dispute_status = 'contested', dispute_notes = %s, "
-            "dispute_contact_email = %s, dispute_contact_phone = %s, updated_at = now() "
-            "WHERE UPPER(reference_number) = %s AND bill_type = %s AND payment_status = ANY(%s) "
-            "  AND COALESCE(dispute_status, '') = '' "
-            "RETURNING {}"
-        ).format(sql.SQL(BILL_COLS)),
-        (reason, contact_email, contact_phone, reference_number, bill_type, list(OPEN_BILL_STATUSES)),
+    bill = conn.execute(
+        "SELECT id FROM municipal_bills WHERE UPPER(reference_number) = %s AND bill_type = %s AND payment_status = ANY(%s) FOR UPDATE",
+        (reference_number, bill_type, list(OPEN_BILL_STATUSES)),
     ).fetchone()
+    if not bill or not conn.execute(
+        "INSERT INTO citation_bills (bill_id, dispute_status, dispute_notes, dispute_contact_email, dispute_contact_phone) "
+        "VALUES (%s, 'contested', %s, %s, %s) ON CONFLICT (bill_id) DO UPDATE SET dispute_status = EXCLUDED.dispute_status, "
+        "dispute_notes = EXCLUDED.dispute_notes, dispute_contact_email = EXCLUDED.dispute_contact_email, "
+        "dispute_contact_phone = EXCLUDED.dispute_contact_phone WHERE citation_bills.dispute_status = '' RETURNING bill_id",
+        (bill["id"], reason, contact_email, contact_phone),
+    ).fetchone():
+        return None
+    return conn.execute(f"UPDATE municipal_bills SET updated_at = now() WHERE id = %s RETURNING {BILL_COLS}", (bill["id"],)).fetchone()
 
 
-def utility_accounts_billed(conn: Conn, reference_numbers: list[str]) -> list[str]:
-    """The account number on each utility bill among these."""
+def utility_accounts_billed(conn: Conn, reference_numbers: list[str]) -> list[int]:
+    """The accounts of the utility bills among these."""
     rows = conn.execute(
-        "SELECT account_number FROM municipal_bills WHERE bill_type = 'utility' AND reference_number = ANY(%s)",
+        "SELECT DISTINCT utility_account_id AS id FROM municipal_bills "
+        "WHERE bill_type = 'utility' AND utility_account_id IS NOT NULL AND reference_number = ANY(%s)",
         (reference_numbers,),
     ).fetchall()
-    return [r["account_number"] for r in rows]
+    return [r["id"] for r in rows]
 
 
-def open_utility_cents(conn: Conn, account_numbers: Iterable[str]) -> dict[str, int]:
-    """What is still owed on the open utility bills of these accounts, by account number in capitals."""
+def open_utility_cents(conn: Conn, account_ids: Iterable[int]) -> dict[int, int]:
+    """What is still owed on the open utility bills of each of these accounts."""
     rows = conn.execute(
-        "SELECT UPPER(account_number) AS number, SUM(GREATEST(0, amount_due_cents - COALESCE(amount_paid_cents, 0)))::bigint AS cents "
+        "SELECT utility_account_id AS account, SUM(GREATEST(0, amount_due_cents - COALESCE(amount_paid_cents, 0)))::bigint AS cents "
         "FROM municipal_bills WHERE bill_type = 'utility' AND payment_status IN ('unpaid', 'partial') "
-        "AND UPPER(account_number) = ANY(%s) GROUP BY UPPER(account_number)",
-        (sorted(account_numbers),),
+        "AND utility_account_id = ANY(%s) GROUP BY utility_account_id",
+        (sorted(account_ids),),
     ).fetchall()
-    return {r["number"]: r["cents"] for r in rows}
+    return {r["account"]: r["cents"] for r in rows}
 
 
 def mark_released(conn: Conn, bill_ids: list[int]) -> None:
@@ -365,34 +406,27 @@ def mark_released(conn: Conn, bill_ids: list[int]) -> None:
 def claim_for_mailing(conn: Conn, bill_id: int, vendor: str) -> bool:
     """Mark a bill as being mailed. False if it was mailed, or someone else is mailing it."""
     return conn.execute(
-        "UPDATE municipal_bills SET mail_provider = %s, mail_status = 'sending', updated_at = now() "
-        "WHERE id = %s AND COALESCE(mail_job_id, '') = '' "
-        "AND COALESCE(mail_status, '') NOT IN ('sending', 'mailed', 'in_transit', 'delivered') "
-        "RETURNING id",
-        (vendor, bill_id),
+        "INSERT INTO utility_statements (bill_id, mail_provider, mail_status) VALUES (%s, %s, 'sending') "
+        "ON CONFLICT (bill_id) DO UPDATE SET mail_provider = EXCLUDED.mail_provider, mail_status = 'sending' "
+        "WHERE utility_statements.mail_job_id = '' "
+        "AND utility_statements.mail_status NOT IN ('sending', 'mailed', 'in_transit', 'delivered') "
+        "RETURNING bill_id",
+        (bill_id, vendor),
     ).fetchone() is not None
 
 
 def mark_mailed(conn: Conn, bill_id: int, vendor: str, job_id: str) -> None:
-    conn.execute(
-        "UPDATE municipal_bills SET mail_provider = %s, mail_job_id = %s, "
-        "mail_status = 'mailed', mailed_at = now(), updated_at = now() WHERE id = %s",
-        (vendor, job_id, bill_id),
-    )
+    save_parts(conn, bill_id, {"mail_provider": vendor, "mail_job_id": job_id, "mail_status": "mailed", "mailed_at": NOW})
 
 
 def mark_mailing_failed(conn: Conn, bill_id: int, vendor: str) -> None:
-    conn.execute(
-        "UPDATE municipal_bills SET mail_provider = %s, mail_status = 'failed', updated_at = now() WHERE id = %s",
-        (vendor, bill_id),
-    )
+    save_parts(conn, bill_id, {"mail_provider": vendor, "mail_status": "failed"})
 
 
 def record_mail_progress(conn: Conn, job_id: str, status: str) -> bool:
     """Save what the mail service reported. False if no bill has this job, or its letter already arrived or came back."""
     return conn.execute(
-        "UPDATE municipal_bills SET mail_status = %s, updated_at = now() "
-        "WHERE mail_job_id = %s AND COALESCE(mail_status, '') NOT IN ('delivered', 'returned') "
-        "RETURNING id",
+        "UPDATE utility_statements SET mail_status = %s "
+        "WHERE mail_job_id = %s AND mail_status NOT IN ('delivered', 'returned') RETURNING bill_id",
         (status, job_id),
     ).fetchone() is not None

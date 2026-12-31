@@ -49,6 +49,7 @@ from .applications import (
     require_reply_contact,
     validate_submission_fields,
 )
+from .property_links import link_moved_permit
 
 router = APIRouter()
 
@@ -215,6 +216,7 @@ def update_draft_permit(
         prerequisite = _prerequisite_id(conn, permit_id)
         _write_draft(conn, permit_id, body, cur, user, t_row, u_row, next_fee)
         if moved_property(cur, get_permit_or_404(conn, permit_id)):
+            link_moved_permit(conn, permit_id)
             queries.forget_parcel_check(conn, permit_id)
         if "prerequisite_permit_id" in body.model_fields_set:
             if correcting:

@@ -16,13 +16,14 @@
 """Saving the settings of the complaints screens. ``load_complaint_settings`` in ``schema`` reads them."""
 from __future__ import annotations
 
+from ...audit import record_audit
 from ...db import pool
 from . import queries
 from .models import ComplaintSettingsIn
 from .schema import DEFAULT_HEARING_BODY, DEFAULT_ORDINANCE_PRESETS, load_complaint_settings
 
 
-def save_settings(body: ComplaintSettingsIn) -> dict:
+def save_settings(body: ComplaintSettingsIn, actor: str) -> dict:
     with pool.connection() as conn, conn.transaction():
         # Settings left out of the request keep their saved value.
         merged = {**load_complaint_settings(conn), **body.model_dump(include=body.model_fields_set)}
@@ -38,4 +39,6 @@ def save_settings(body: ComplaintSettingsIn) -> dict:
             presets=presets or list(DEFAULT_ORDINANCE_PRESETS),
             shown=lambda _: load_complaint_settings(conn),
         )
-        return load_complaint_settings(conn)
+        result = load_complaint_settings(conn)
+        record_audit(actor, "complaints.settings.update", "complaint_settings", "1", "Updated complaint settings", conn=conn)
+        return result
