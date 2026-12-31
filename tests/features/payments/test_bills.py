@@ -158,7 +158,7 @@ def test_money_on_a_bill_moved_elsewhere_cannot_be_refunded(admin_client, status
 def test_a_bill_cannot_be_changed_to_nonsense(admin_client, change):
     bill = make_bill(admin_client)
     assert admin_client.patch(f"/api/payments/bills/{bill['id']}", json=change).status_code == 400
-    assert sql("SELECT amount_due_cents, amount_paid_cents, due_date, dispute_status FROM municipal_bills WHERE id = %s", bill["id"]) == (10000, None, "", "")
+    assert sql("SELECT amount_due_cents, amount_paid_cents, due_date, dispute_status FROM municipal_bills WHERE id = %s", bill["id"]) == (10000, None, None, "")
 
 
 def test_deleting_a_bill_leaves_the_others(admin_client):

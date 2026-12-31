@@ -25,7 +25,7 @@ from psycopg import sql
 from ...auth.sessions import require_permission
 from ...civic_time import city_timezone
 from ...csv_utils import MOST_ROWS, Downloaded, csv_download, log_download, rows_that_fit
-from ...dates import parse_optional_date
+from ...dates import long_date, parse_optional_date
 from ...db import pool
 from ...pdf.file_names import named_for_title
 from ...rows import Conn, Row
@@ -33,7 +33,6 @@ from .report_common import BAD_DATE
 from .report_pdf import render_landscape_table_pdf
 from .schema import CITY_ACTION_PERMIT_STATUSES
 from ...words import words_for, counted
-from ...dates import shown_date
 
 router = APIRouter()
 
@@ -74,7 +73,7 @@ def _scheduled_inspections(conn: Conn, permit_ids: list[int], insp_filter: str) 
         insp_name = row["inspector"]
         if insp_filter and insp_name and insp_filter.lower() not in insp_name.lower():
             continue
-        lbl = row["inspection_type"] + (f" ({shown_date(sdate)})" if sdate else "") + (f" [{insp_name}]" if insp_name else "")
+        lbl = row["inspection_type"] + (f" ({long_date(sdate)})" if sdate else "") + (f" [{insp_name}]" if insp_name else "")
         pending.setdefault(row["permit_id"], []).append(lbl)
     return pending
 

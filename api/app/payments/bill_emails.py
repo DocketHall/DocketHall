@@ -15,9 +15,10 @@
 
 """Telling a customer that a bill has been issued to them."""
 
+from datetime import date
 from .. import mail
 from ..civic_time import city_today
-from ..dates import shown_date
+from ..dates import in_words
 from ..money import format_cents
 from ..rows import Conn, Row
 from ..registry import is_feature_enabled, is_public_card_enabled
@@ -35,8 +36,8 @@ def waits_for_release(email: str, amount_cents: int | None) -> bool:
 
 
 
-def is_past_due(conn: Conn, due_date: str) -> bool:
-    return bool(due_date) and due_date < city_today(conn).isoformat()
+def is_past_due(conn: Conn, due_date: date | None) -> bool:
+    return due_date is not None and due_date < city_today(conn)
 
 
 def paid_before_decision(bill: Row, *, to_staff: bool) -> str:
@@ -74,7 +75,7 @@ def email_new_bill(
     reference_number: str,
     amount_cents: int,
     description: str,
-    due_date: str,
+    due_date: date | None,
     changed: bool = False,
 ) -> bool:
     """Queue the notice of a new or `changed` bill. Nothing is sent without an address or with nothing to pay."""
@@ -87,7 +88,7 @@ def email_new_bill(
     paragraphs = [
         f"Hello {name or 'Resident'},",
         f"The city has {'changed' if changed else 'issued'} {'citation' if citation else 'bill'} {reference_number}{about}. "
-        f"Amount due: {format_cents(amount_cents)}. Due date: {shown_date(due_date) or 'Upon receipt'}.{overdue}",
+        f"Amount due: {format_cents(amount_cents)}. Due date: {in_words(due_date) or 'Upon receipt'}.{overdue}",
         f"{lookup_hint(bill_type, reference_number)} Or contact City Hall to pay.",
     ]
     if citation:

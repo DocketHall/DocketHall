@@ -13,20 +13,34 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Saving a change to a contractor's registration, whoever makes it."""
+"""Adding a contractor's registration and saving a change to one, whoever does it."""
 from collections.abc import Iterator
 from contextlib import contextmanager
 
 from fastapi import HTTPException
+from psycopg import sql
 from psycopg.errors import UniqueViolation
 
+from ...audit import record_audit
+from ...civic_time import city_today
 from ...dates import parse_optional_date
+from ...db import pool
+from ...mail import send_direct_email
 from ...public_limits import within_limit
-from ...rows import Conn, Row, require_row
+from ...rows import Conn, Row, require_row, returned_row
+from ...told import was_told
 from ...two_editors import NOT_NAMED
 from ...writes import NOW, update_row
-from .contractors import _CONTRACTOR_COLS
-from .models import ContractorPatch, ContractorSelfPatchIn
+from .contractors import (
+    _CONTRACTOR_COLS,
+    approval_email,
+    ask_before_stopping,
+    contractor_update_summary,
+    refuse_approving_expired_license,
+    row_to_contractor,
+)
+from .models import CONTRACTOR_STATUSES, ContractorIn, ContractorPatch, ContractorSelfPatchIn
+from .revocation import follow_contractor_status
 
 NO_COI = {"coi_filename": "", "coi_content_type": "", "coi_size_bytes": 0, "coi_object_key": ""}
 _DATES = {"license_expires_at": "License", "insurance_expires_at": "Insurance", "bond_expires_at": "Bond"}
@@ -90,3 +104,80 @@ def sync_contractor_active_coi(conn: Conn, contractor_id: int) -> None:
         (contractor_id,),
     ).fetchone()
     save_contractor(conn, contractor_id, {column: active[column] for column in NO_COI} if active else NO_COI)
+
+
+def add_contractor(body: ContractorIn, user: dict) -> dict:
+    """Add a contractor license to the registry."""
+    lic = body.license_number
+    biz = body.business_name
+    status = body.status.strip().lower()
+    if status not in CONTRACTOR_STATUSES:
+        raise HTTPException(status_code=400, detail="Invalid contractor status")
+    lic_exp = parse_optional_date(body.license_expires_at, "License expiration date must be YYYY-MM-DD")
+    ins_exp = parse_optional_date(body.insurance_expires_at, "Insurance expiration date must be YYYY-MM-DD")
+    bond_exp = parse_optional_date(body.bond_expires_at, "Bond expiration date must be YYYY-MM-DD")
+
+    with pool.connection() as conn:
+        refuse_approving_expired_license(conn, lic_exp, becomes=status)
+        with unused_license_number():
+            row = returned_row(conn.execute(
+                "INSERT INTO contractor_licenses "
+                "(license_number, business_name, license_type, contact_name, email, phone, address, "
+                " license_expires_at, insurance_carrier, insurance_policy_no, insurance_expires_at, "
+                " bond_amount, bond_expires_at, status, notes) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
+                f"RETURNING {_CONTRACTOR_COLS}",
+                (
+                    lic,
+                    biz,
+                    body.license_type.strip() or "General Contractor",
+                    body.contact_name.strip(),
+                    body.email,
+                    body.phone,
+                    body.address.strip(),
+                    lic_exp,
+                    body.insurance_carrier.strip(),
+                    body.insurance_policy_no.strip(),
+                    ins_exp,
+                    body.bond_amount.strip(),
+                    bond_exp,
+                    status,
+                    body.notes.strip(),
+                ),
+            ))
+    record_audit(user["username"], "permits.contractor_create", "contractor_licenses", str(row["id"]), f"{lic} ({biz})")
+    return row_to_contractor(row, city_today())
+
+
+def edit_contractor(contractor_id: int, body: ContractorPatch, user: dict) -> dict:
+    """Change a contractor license. Fields left as None stay."""
+    new_status = body.status.strip().lower() if body.status is not None else None
+    if new_status is not None and new_status not in CONTRACTOR_STATUSES:
+        raise HTTPException(status_code=400, detail="Invalid contractor status")
+    with pool.connection() as conn, conn.transaction():
+        cur = conn.execute(
+            sql.SQL("SELECT {} FROM contractor_licenses WHERE id = %s FOR UPDATE").format(sql.SQL(_CONTRACTOR_COLS)),
+            (contractor_id,),
+        ).fetchone()
+        if not cur:
+            raise HTTPException(status_code=404, detail="Contractor license not found")
+        changes = typed_changes(body)
+        if new_status is not None:
+            changes["status"] = new_status
+            if new_status != "pending":
+                changes["license_checked"] = True
+        refuse_approving_expired_license(
+            conn, changes.get("license_expires_at", cur["license_expires_at"]), was=cur["status"], becomes=new_status or cur["status"],
+        )
+        row = save_contractor(conn, contractor_id, changes)
+        ask_before_stopping(conn, cur, new_status)  # after everything that could refuse the change
+        follow_contractor_status(conn, contractor_id, new_status or cur["status"], actor=user["username"])
+        contractor = row_to_contractor(row, city_today(conn))
+        if cur["status"] == "pending" and row["status"] == "active":
+            subject, text = approval_email(contractor)
+            sent = bool(row["email"]) and send_direct_email(
+                [row["email"]], subject, text, link_path="/app/my-account/contractor", conn=conn,
+            )
+            contractor["told"] = was_told(row["email"], sent)
+        record_audit(user["username"], "permits.contractor_update", "contractor_licenses", str(contractor_id), contractor_update_summary(contractor_id, cur["status"], row["status"]), conn=conn)
+    return contractor

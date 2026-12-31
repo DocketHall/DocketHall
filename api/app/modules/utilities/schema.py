@@ -16,6 +16,7 @@
 """The tables of Utility Billing."""
 
 from ...migrations import Migration
+from ...text_to_dates import TextToDates
 from ...rows import Conn
 
 TABLES = """
@@ -116,7 +117,15 @@ CREATE UNIQUE INDEX utility_tax_certifications_year_acct_idx ON utility_tax_cert
 CREATE INDEX utility_tax_certifications_account_idx ON utility_tax_certifications (account_id);
 """
 
-MIGRATIONS: tuple[Migration, ...] = ()
+MIGRATIONS: tuple[Migration, ...] = (
+    TextToDates(
+        version="0001",
+        name="last_read_date",
+        columns=(
+            ("utility_accounts", "last_read_date"),
+        ),
+    ),
+)
 
 
 def add_defaults(conn: Conn) -> None:

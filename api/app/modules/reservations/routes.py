@@ -120,10 +120,8 @@ def list_facilities(_: dict = Depends(require_permission("calendar.manage"))):
 
 @router.post("/facilities", status_code=201)
 def create_facility(body: FacilityIn, user: dict = Depends(require_permission("calendar.manage"))):
-    require_not_demo_mode("Creating facilities")
-    made = facilities.create_facility(body)
-    record_audit(user["username"], "calendar.facility_create", "reservable_facilities", str(made["id"]), f"Created facility {made['name']}")
-    return made
+    # audit-exempt: facilities.create_facility calls record_audit()
+    return facilities.create_facility(body, user)
 
 
 @router.patch("/facilities/{fac_id}")

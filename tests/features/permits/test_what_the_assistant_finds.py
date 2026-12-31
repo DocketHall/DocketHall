@@ -124,7 +124,7 @@ def test_only_the_first_documents_of_a_permit_are_read():
 def test_inspections_are_found_by_permit_and_result(admin_client):
     first, second = add_permit("PRM-1"), add_permit("PRM-2")
     for permit, kind, when, result in (
-        (first, "Footing", "2027-05-02", "scheduled"), (first, "Final", "", "scheduled"),
+        (first, "Footing", "2027-05-02", "scheduled"), (first, "Final", None, "scheduled"),
         (second, "Framing", "2027-05-01", "scheduled"), (second, "Site", "2027-04-01", "failed"),
     ):
         sql("INSERT INTO permit_inspections (permit_id, inspection_type, scheduled_date, inspector, result) VALUES (%s, %s, %s, 'Lee', %s)",

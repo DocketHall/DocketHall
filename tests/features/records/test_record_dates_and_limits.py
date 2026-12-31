@@ -30,7 +30,7 @@ def test_a_date_that_cannot_be_read_is_refused(admin_client, field, value):
     assert ok(admin_client.get(f"/api/records/{record['id']}"))[field] == "2025-12-01"
 
 
-def test_a_record_with_an_unreadable_expiry_date_is_hidden(admin_client, anon_client):
+def test_an_expired_record_is_hidden_everywhere(admin_client, anon_client):
     record = ok(agree(admin_client, "POST", "/api/records", json={
         "title": "Zebrafish", "is_public": True, "auto_unpublish_on_expire": True, "expiration_date": "2099-01-01"}), 201)["id"]
     file_id = ok(admin_client.post(f"/api/records/{record}/files", files={"file": ("p.txt", b"text", "text/plain")}), 201)["files"][0]["id"]
@@ -41,7 +41,7 @@ def test_a_record_with_an_unreadable_expiry_date_is_hidden(admin_client, anon_cl
                 anon_client.get(f"/api/records/public/files/{file_id}/download").status_code)
 
     assert seen() == (1, 1, 200)
-    sql("UPDATE repository_documents SET expiration_date = 'when it ends' WHERE id = %s", record)  # from an old import
+    sql("UPDATE repository_documents SET expiration_date = '2020-01-01' WHERE id = %s", record)
     assert seen() == (0, 0, 404)
 
 

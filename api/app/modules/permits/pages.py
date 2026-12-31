@@ -18,6 +18,7 @@
 from collections.abc import Callable
 from datetime import date, datetime
 
+from ...dates import day_text
 from ...auth.roles import has_permission
 from ...auth.sessions import in_person
 from ...civic_time import CITY_TIMEZONE_SQL, CITY_TODAY_SQL, city_timezone, city_today
@@ -279,7 +280,7 @@ def account_inspections(page: AccountPage) -> list[dict]:
         "SELECT i.id, i.permit_id, p.permit_number, p.property_address, i.inspection_type, "
         "i.scheduled_date, i.requested_window, i.result, i.inspector, i.awaiting_confirmation "
         + _OWN_PERMITS.format("JOIN permit_inspections i ON i.permit_id = p.id") +
-        "ORDER BY (i.scheduled_date = ''), i.scheduled_date DESC, i.id DESC LIMIT %s OFFSET %s",
+        "ORDER BY i.scheduled_date DESC NULLS LAST, i.id DESC LIMIT %s OFFSET %s",
         (page.user["id"], has_permission(page.user, "permits.manage"), page.limit, page.offset),
     ).fetchall()
     return [
@@ -289,7 +290,7 @@ def account_inspections(page: AccountPage) -> list[dict]:
             "permit_number": r["permit_number"],
             "property_address": r["property_address"] or "",
             "inspection_type": r["inspection_type"],
-            "scheduled_date": r["scheduled_date"] or "",
+            "scheduled_date": day_text(r["scheduled_date"]),
             "scheduled_time": r["requested_window"] or "",
             "status": visit_state(r),
             "inspector_name": r["inspector"] or "",

@@ -39,7 +39,7 @@ from .item_updates import change_item
 from .items import delete_item
 from .models import AgendaIn, BacklogItemIn, BacklogItemPatch, GenerateDocIn, ItemIn, ItemPatch, TextDocIn
 from .publishing import finalize_agenda
-from .routes import create_agenda
+from .starting import start_agenda
 from .services import add_item_to_agenda, merge_items
 from .submission_review import AcceptSubmissionIn, accept_submission, decline_submission
 from .submission_rules import DeclineSubmissionIn
@@ -83,7 +83,7 @@ def at_the_usual_time(args: dict, _planned: list[dict]) -> dict:
 
 
 def create_agenda_tool(args: dict, user: dict) -> ToolResult:
-    agenda = create_agenda(AgendaIn(
+    agenda = start_agenda(AgendaIn(
         title=text_arg(args, "title", "Meeting Agenda"), body=text_arg(args, "body", "City Council"),
         meeting_date=parse_date(text_arg(args, "meeting_date"), "meeting_date must be a valid YYYY-MM-DD date"),
         meeting_time=text_arg(args, "meeting_time") or None,

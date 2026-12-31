@@ -13,17 +13,18 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""City Permitting module: public catalog, applications, documents, review, and Permit PDFs."""
-"""Core permit catalog, application, review, workflow, inspection, and message routes."""
 """What staff change on a permit: saving it, describing it, and telling people."""
 
 from datetime import date
 import json
-from fastapi import Request
+from fastapi import HTTPException, Request
 from psycopg import sql
 
 from ...ask_first import ask_first
+from ...audit import record_audit
+from ...auth.roles import has_permission
 from ...dates import in_words, parse_optional_date
+from ...db import pool
 from ...field_errors import field_error
 from ...money import format_cents, money_text, require_plain_amount
 from ...phone_numbers import validate_optional_phone
@@ -40,16 +41,19 @@ from .notices import (
     payment_request_text,
 )
 from .fee_questions import ask_before_waiving_all
-from .fee_routes import save_fee_entry
+from .fee_ledger import save_fee_entry
 from .fees import override_assessed_fee, set_status_without_ledger
 from .credit_notices import tell_applicant_of_credit
 from .value_fees import recharge_after_value_change
 from .contractors import next_contractor_link
 from .reviewers import require_reviewers
-from .status_changes import notify_permit_status_change
+from .review_steps import change_step, sync_assigned_to_from_workflow
+from .schema import PAYMENT_STATUSES, PERMIT_STATUSES
+from .status_changes import apply_permit_status_change, notify_permit_status_change
 from .custom_fields import clean_custom_data
-from .models import FeeEntryIn, PermitDraftPatchIn, PermitPatchIn, validate_estimate
-from .whose_permit import link_counter_applications
+from .models import FeeEntryIn, PermitDraftPatchIn, PermitPatchIn, WorkflowStepPatch, validate_estimate
+from .whose_permit import link_counter_applications, resolve_applicant_email
+from .workflow import clear_answered_request, maybe_trigger_as_built_pending
 from .surveys import file_permit_surveys, surveys_of_property
 from ...rows import Conn
 from ...two_editors import ask_about
@@ -416,3 +420,59 @@ def send_permit_update_notices(
             request=request,
             conn=conn,
         )
+
+
+def edit_permit(permit_id: int, body: PermitPatchIn, user: dict, *, request: Request | None = None) -> dict:
+    """Save what staff changed, and tell the applicant and the staff who follow permits."""
+    if body.status is not None and body.status not in PERMIT_STATUSES:
+        raise HTTPException(status_code=400, detail="Invalid permit status")
+    if body.payment_status is not None and body.payment_status not in PAYMENT_STATUSES:
+        raise HTTPException(status_code=400, detail="Invalid payment status")
+
+    with pool.connection() as conn, conn.transaction():
+        locked = conn.execute("SELECT id FROM permits WHERE id = %s FOR UPDATE", (permit_id,)).fetchone()
+        if not locked:
+            raise HTTPException(status_code=404, detail="Permit not found")
+        cur = get_permit_or_404(conn, permit_id)
+        applicant_email = resolve_applicant_email(conn, cur)
+        next_status = body.status if body.status is not None else cur["status"]
+        body = without_paid_status(body, cur)
+        save_permit_fields(conn, permit_id, body, cur, user)
+        saved = get_permit_or_404(conn, permit_id)  # before the status change, which has its own audit entry
+        notes_changed = body.review_notes is not None and body.review_notes.strip() != cur["review_notes"]
+        if body.approves_step is not None:
+            change_step(conn, permit_id, body.approves_step, WorkflowStepPatch(status="approved"), user["username"])
+            sync_assigned_to_from_workflow(conn, permit_id)
+        status_change = None
+        if next_status != cur["status"]:
+            status_change = apply_permit_status_change(
+                conn,
+                permit_id,
+                next_status,
+                user,
+                review_notes=body.review_notes if notes_changed else None,
+                set_expiration=body.expires_at is None,
+                in_history=False,
+            )
+        changes = confirm_parcel(conn, permit_id, body, cur, user)
+        email_changes: list[str] = []
+        describe_decision_changes(body, cur, saved, changes, email_changes)
+        describe_detail_changes(body, cur, saved, changes, email_changes)
+        if notes_changed:
+            email_changes.append("Review Notes updated")
+        if cur["status"] == "needs_info" and next_status not in ("needs_info", "denied") and not notes_changed:
+            clear_answered_request(conn, permit_id, user["username"])
+        if next_status == "issued":
+            maybe_trigger_as_built_pending(conn, permit_id)
+        log_permit_activity(conn, permit_id, body, user, changes, notes_changed)
+        edited = audited_changes(changes, status_changed=bool(status_change), notes_changed=notes_changed)
+        if edited:
+            record_audit(
+                user["username"], "permit.updated", "permits", cur["permit_number"],
+                f"{cur['permit_number']}: {', '.join(edited)}", conn=conn,
+            )
+        result = get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
+        send_permit_update_notices(
+            conn, request, body, cur, user, result, status_change, next_status, applicant_email, email_changes
+        )
+    return result

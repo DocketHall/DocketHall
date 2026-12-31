@@ -27,18 +27,18 @@ from .directory import queries as directory_queries
 from ...auth.roles import has_permission
 from .blog import queries as blog_queries
 from .blog.helpers import PostIn, PostPatch
-from .blog.routes import add_post, edit_post
+from .blog.posts import add_post, edit_post
 from ...civic_time import city_today
 from ...db import pool
 from .directory import ContactIn, ContactPatch, FaqIn, FaqPatch
-from .directory.routes import create_contact, create_faq, update_contact, update_faq
+from .directory.entries import add_contact, add_faq, change_contact, change_faq
 from .forms import FormPatch
-from .forms.routes import update_form
+from .forms import definitions as form_definitions
 from ...module_parts import PublicSection
 from .notices import NoticeIn, NoticePatch, add_notice, edit_notice
 from .notices import queries as notice_queries
 from .pages import PageIn, PagePatch
-from .pages.routes import create_page, update_page
+from .pages.content import add_page, change_page
 from ...registry import get_enabled_modules, is_feature_enabled, is_public_card_enabled
 from ...site_settings.general import update_general_preferences
 from ...site_settings.models import GeneralPreferencesIn
@@ -171,7 +171,7 @@ def search_portal_info_tool(call: ToolCall) -> ToolResult:
 
 def create_directory_entry_tool(args: dict, user: dict) -> ToolResult:
     texts = {k: text_arg(args, k) for k in ("name", "title_role", "department", "email", "phone")}
-    contact = create_contact(
+    contact = add_contact(
         ContactIn.model_validate({**texts, "is_elected": bool(args.get("is_elected")), "is_public": bool(args.get("is_public"))}), user
     )
     return (
@@ -182,7 +182,7 @@ def create_directory_entry_tool(args: dict, user: dict) -> ToolResult:
 
 def create_faq_tool(args: dict, user: dict) -> ToolResult:
     texts = {k: text_arg(args, k) for k in ("question", "answer", "category")}
-    faq = create_faq(FaqIn.model_validate({**texts, "is_public": bool(args.get("is_public"))}), user)
+    faq = add_faq(FaqIn.model_validate({**texts, "is_public": bool(args.get("is_public"))}), user)
     return (
         {"ok": True, "faq_id": faq["id"], "question": faq["question"]},
         {"summary": f"Added FAQ: {faq['question'][:60]}", "route": "/app/directory-manage"},
@@ -192,7 +192,7 @@ def create_faq_tool(args: dict, user: dict) -> ToolResult:
 def create_page_tool(args: dict, user: dict) -> ToolResult:
     title = text_arg(args, "title")
     require_new_title("city_pages", title, "page", "update_page", has_slug=True)
-    page = create_page(
+    page = add_page(
         PageIn.model_validate({
             "title": title, "summary": text_arg(args, "summary"), "body": text_arg(args, "body"),
             "is_public": bool(args.get("is_public")),
@@ -235,7 +235,7 @@ def update_page_tool(args: dict, user: dict) -> ToolResult:
         "Page", "list_pages", has_slug=True,
     )
     fields = {**_content_texts(args, summary_field="summary"), **sent_flags(args, "is_public")}
-    page = update_page(page_id, PagePatch(**fields), user)
+    page = change_page(page_id, PagePatch(**fields), user)
     return (
         {"ok": True, "page_id": page["id"], "slug": page["slug"], "title": page["title"], "is_public": page["is_public"]},
         {"summary": f"Updated page '{page['title']}' ({_state(page['is_public'])})", "route": "/app/pages-manage"},
@@ -300,7 +300,7 @@ def update_directory_entry_tool(args: dict, user: dict) -> ToolResult:
     if not changes:
         return {"ok": False, "error": "No fields provided"}, None
     contact_id = int(args["entry_id"]) if args.get("entry_id") is not None else _contact_named(text_arg(args, "name_match"))
-    contact = update_contact(contact_id, ContactPatch.model_validate(changes), user)
+    contact = change_contact(contact_id, ContactPatch.model_validate(changes), user)
     return (
         {"ok": True, "entry_id": contact["id"], "name": contact["name"]},
         {"summary": f"Updated directory contact '{contact['name']}'", "route": "/app/directory-manage"},
@@ -320,7 +320,7 @@ def list_faqs_tool(call: ToolCall) -> ToolResult:
 
 def update_faq_tool(args: dict, user: dict) -> ToolResult:
     changes = {**sent_args(args, "question", "answer", "category"), **sent_flags(args, "is_public")}
-    faq = update_faq(int(args["faq_id"]), FaqPatch.model_validate(changes), user)
+    faq = change_faq(int(args["faq_id"]), FaqPatch.model_validate(changes), user)
     return (
         {"ok": True, "faq_id": faq["id"], "question": faq["question"]},
         {"summary": f"Updated FAQ #{faq['id']}", "route": "/app/directory-manage"},
@@ -348,7 +348,7 @@ def update_form_tool(args: dict, user: dict) -> ToolResult:
         **sent_flags(args, "allow_anonymous", "is_public"),
         **({"fields": args["fields"]} if args.get("fields") is not None else {}),
     }
-    form = update_form(form_id, FormPatch.model_validate(changes), user)
+    form = form_definitions.update(form_id, FormPatch.model_validate(changes), user)
     return (
         {"ok": True, "form_id": form["id"], "slug": form["slug"], "title": form["title"]},
         {"summary": f"Updated form '{form['title']}' (#{form['id']})", "route": "/app/forms-manage"},

@@ -21,6 +21,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query
 from psycopg import sql
 
+from ...dates import day_text
 from ...auth.roles import has_permission
 from ...auth.sessions import require_permission
 from ...civic_time import CITY_TIMEZONE_SQL, city_today
@@ -127,8 +128,8 @@ def _code_cases_at(conn: Conn, user: dict, address_re: str) -> list[dict]:
                         "ordinance_section": case.ordinance_section,
                         "status": case.status,
                         "enforcement_stage": case.enforcement_stage or "intake",
-                        "nov_compliance_deadline": case.nov_compliance_deadline,
-                        "reinspection_date": case.reinspection_date,
+                        "nov_compliance_deadline": day_text(case.nov_compliance_deadline),
+                        "reinspection_date": day_text(case.reinspection_date),
                         "citation_amount": format_cents(case.citation_amount_cents),
                         "conduct_description": case.conduct_description,
                         "created_at": case.created_at.isoformat(),
@@ -229,7 +230,7 @@ def _inspection_payload(r: Row) -> dict:
         "permit_id": r["permit_id"],
         "permit_number": r["permit_number"],
         "inspection_type": r["inspection_type"],
-        "scheduled_date": r["scheduled_date"],
+        "scheduled_date": day_text(r["scheduled_date"]),
         "inspector": r["inspector"],
         "result": r["result"],
         "notes": r["notes"],

@@ -46,7 +46,7 @@ class AdoptedText(NamedTuple):
     new_title: str
     body: str
     ordinance_number: str
-    effective_date: str
+    effective_date: date | None
     change_summary: str
     # For a section that exists; None leaves it as it is.
     is_published: bool | None
@@ -93,8 +93,8 @@ class CodeCase(NamedTuple):
     ordinance_section: str
     status: str
     enforcement_stage: str
-    nov_compliance_deadline: str
-    reinspection_date: str
+    nov_compliance_deadline: date | None
+    reinspection_date: date | None
     citation_amount_cents: int | None
     conduct_description: str
     created_at: datetime
@@ -135,8 +135,8 @@ class ArchivedRecord(NamedTuple):
     category: str
     title: str
     counterparty: str
-    effective_date: str
-    expiration_date: str
+    effective_date: date | None
+    expiration_date: date | None
     notes: str
     is_public: bool
     files: list[ArchivedFile]
@@ -215,7 +215,7 @@ class MeetingDefaults(Offer):
 class BillFine(Protocol):
     def __call__(
         self, conn: Conn, *, complaint_number: str, property_address: str, ordinance_section: str, fine_cents: int,
-        violator_name: str = "", due_date: str = "", actor_username: str = SYSTEM,
+        violator_name: str = "", due_date: date | None = None, actor_username: str = SYSTEM,
     ) -> list[str]: ...
 
 

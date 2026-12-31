@@ -21,6 +21,7 @@ from datetime import date
 from fastapi import HTTPException
 from psycopg.errors import UniqueViolation
 
+from ...audit import record_audit
 from ...civic_time import city_today
 from ...db import pool
 from ...rows import Conn
@@ -69,7 +70,9 @@ def start_agenda(body: AgendaIn, user: dict) -> dict:
             for position, item in enumerate(template["items"] or [], start=1):
                 queries.insert_item(conn, {"agenda_id": agenda_id, **_template_item(item, position)})
         log_agenda_event(conn, agenda_id, "created", user["username"], note)
-        return with_rental_warning(conn, agenda_id, body.meeting_date, meeting_time)
+        agenda = with_rental_warning(conn, agenda_id, body.meeting_date, meeting_time)
+    record_audit(user["username"], "agenda.created", "agendas", str(agenda_id), f"Created agenda '{agenda['title']}'")
+    return agenda
 
 
 def clone_agenda(agenda_id: int, user: dict) -> tuple[dict, str]:

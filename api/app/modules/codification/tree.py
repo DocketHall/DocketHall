@@ -16,6 +16,7 @@
 """The City Code as a tree: chapters, the sections in them, and the sections under those."""
 from __future__ import annotations
 
+from ...dates import day_text
 from ...rows import Conn, Row
 from ...search_words import has_every_word
 from . import queries
@@ -36,7 +37,7 @@ def _section_node(row: Row, published_only: bool) -> dict:
         "summary": row["summary"],
         "body": neutralise_placeholder_alts(row["body"]) if published_only else row["body"],
         "ordinance_ref": row["ordinance_ref"],
-        "effective_date": row["effective_date"],
+        "effective_date": day_text(row["effective_date"]),
         "source_pdf_url": row["source_pdf_url"],
         "has_uploaded_pdf": bool(row["object_key"]),
         "sort_order": row["sort_order"],

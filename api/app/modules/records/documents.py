@@ -16,7 +16,7 @@
 """Contracts, resolutions and other documents: who may see them, and adding, changing and deleting them."""
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import date, timedelta
+from datetime import date
 import logging
 from urllib.parse import quote
 
@@ -24,7 +24,7 @@ from fastapi import HTTPException
 from psycopg.errors import UniqueViolation
 
 from ...file_use import remove_unused_files
-from ...dates import date_text, require_order
+from ...dates import day_from, day_text, parse_optional_date, require_order
 from ... import announcements
 from ...ask_first import ask_to_delete
 from ...audit import record_audit
@@ -78,26 +78,22 @@ def record_answers(conn: Conn, rows: list[Row], *, include_internal: bool = True
     today = city_today(conn)
     out = []
     for r in rows:
-        exp_str = (r["expiration_date"] or "").strip()
+        expires = r["expiration_date"]
         notice_days = int(r["renewal_notice_days"]) if r["renewal_notice_days"] is not None else 30
         expiry_flag = ""
-        if exp_str and r["status"] in ("active", "pending"):
-            try:
-                exp_d = date.fromisoformat(exp_str)
-                if exp_d < today:
-                    expiry_flag = "expired"
-                elif exp_d <= today + timedelta(days=notice_days):
-                    expiry_flag = "expiring_soon"
-            except (ValueError, OverflowError):
-                logger.warning("Records notification or storage cleanup failed", exc_info=True)
+        if expires and r["status"] in ("active", "pending"):
+            if expires < today:
+                expiry_flag = "expired"
+            elif (expires - today).days <= notice_days:
+                expiry_flag = "expiring_soon"
         out.append({
             "id": r["id"],
             "doc_number": r["doc_number"],
             "category": r["category"],
             "title": r["title"],
             "counterparty": r["counterparty"],
-            "effective_date": r["effective_date"],
-            "expiration_date": exp_str,
+            "effective_date": day_text(r["effective_date"]),
+            "expiration_date": day_text(expires),
             "renewal_notice_days": notice_days,
             "status": r["status"],
             "tags": r["tags"],
@@ -131,7 +127,7 @@ def refuse_taken_number(number: str) -> Iterator[None]:
         raise HTTPException(status_code=409, detail=f"Another record already has the number {number}.") from None
 
 
-def require_dates_in_order(effective: str, expiration: str) -> None:
+def require_dates_in_order(effective: date | None, expiration: date | None) -> None:
     require_order(effective, expiration, "The expiration date cannot be before the effective date.", "expiration_date")
 
 
@@ -217,8 +213,8 @@ def add_record(body: RecordCreateIn, user: dict) -> dict:
     require_not_demo_mode("Creating repository records")
     if body.status not in RECORD_STATUSES:
         raise HTTPException(status_code=400, detail="Invalid status")
-    eff_date = date_text(body.effective_date, field="effective_date")
-    exp_date = date_text(body.expiration_date, field="expiration_date")
+    eff_date = parse_optional_date(body.effective_date, field="effective_date")
+    exp_date = parse_optional_date(body.expiration_date, field="expiration_date")
     require_dates_in_order(eff_date, exp_date)
 
     with refuse_taken_number(body.doc_number.strip()), pool.connection() as conn, conn.transaction():
@@ -250,16 +246,17 @@ def edit_record(doc_id: int, body: RecordPatchIn, user: dict) -> dict:
     require_not_demo_mode("Updating repository records")
     if body.status is not None and body.status not in RECORD_STATUSES:
         raise HTTPException(status_code=400, detail="Invalid status")
-    eff_date = date_text(body.effective_date, field="effective_date") if body.effective_date is not None else None
-    exp_date = date_text(body.expiration_date, field="expiration_date") if body.expiration_date is not None else None
+    # An empty date takes the date away.
+    days = {
+        name: parse_optional_date(getattr(body, name), field=name)
+        for name in ("effective_date", "expiration_date") if getattr(body, name) is not None
+    }
     # A number or category cannot be emptied. None leaves a value as it is.
     changes = {
         "doc_number": (body.doc_number or "").strip() or None,
         "category": (body.category or "").strip() or None,
         "title": body.title,
         "counterparty": body.counterparty.strip() if body.counterparty is not None else None,
-        "effective_date": eff_date,
-        "expiration_date": exp_date,
         "renewal_notice_days": min(3650, max(0, int(body.renewal_notice_days))) if body.renewal_notice_days is not None else None,
         "status": body.status,
         "tags": body.tags.strip() if body.tags is not None else None,
@@ -272,10 +269,10 @@ def edit_record(doc_id: int, body: RecordPatchIn, user: dict) -> dict:
         if not prev:
             raise HTTPException(status_code=404, detail="Repository record not found")
         with refuse_taken_number(str(changes["doc_number"])):
-            change_record(conn, doc_id, {name: value for name, value in changes.items() if value is not None})
+            change_record(conn, doc_id, {**{name: value for name, value in changes.items() if value is not None}, **days})
         rec = get_record_or_404(conn, doc_id)
-        if eff_date is not None or exp_date is not None:
-            require_dates_in_order(rec["effective_date"], rec["expiration_date"])
+        if days:
+            require_dates_in_order(day_from(rec["effective_date"]), day_from(rec["expiration_date"]))
         record_audit(user["username"], "records.updated", "repository_documents", doc_id, f"Updated record {rec['doc_number']}: {rec['title']}", conn=conn)
         if not prev["is_public_now"]:
             publish_if_shown(conn, rec)

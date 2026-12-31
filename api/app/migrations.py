@@ -24,13 +24,15 @@ docs/RELEASE_PROCESS.md.
 """
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+from collections.abc import Iterable
 from dataclasses import dataclass, replace
 import logging
 
 from psycopg.errors import UndefinedColumn, UndefinedTable
 
+from .migration import Migration
 from .rows import Conn, returned_row
+from .text_to_dates import TextToDates
 
 logger = logging.getLogger(__name__)
 
@@ -64,31 +66,6 @@ TOO_OLD = (
 )
 
 
-@dataclass(frozen=True)
-class Migration:
-    """A single ordered database migration."""
-
-    version: str
-    name: str
-    up: str | Callable
-    # Also run after restoring a backup made before this migration, because it changes the data and not only the tables.
-    repeat_on_restore: bool = False
-    # What in the stored data would stop it, described. Asked before an upgrade is deployed, so it must only read.
-    check: Callable[[Conn], list[str]] | None = None
-
-    def apply(self, conn: Conn) -> None:
-        if callable(self.up):
-            self.up(conn)
-        else:
-            conn.execute(self.up)
-
-    def make_way(self, conn: Conn) -> None:
-        """Take away what would refuse rows from before this migration, just before a restore puts them in.
-
-        Only for one with ``repeat_on_restore``: ``apply`` then puts it back.
-        """
-
-
 # Changes to the shared tables, numbered from "0001". Never change one that has been released: add another.
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(
@@ -112,6 +89,11 @@ MIGRATIONS: tuple[Migration, ...] = (
         );
         CREATE INDEX IF NOT EXISTS personal_access_tokens_user_id_idx ON personal_access_tokens (user_id);
         """,
+    ),
+    TextToDates(
+        version="0002",
+        name="bill_due_dates",
+        columns=(("municipal_bills", "due_date"),),
     ),
 )
 

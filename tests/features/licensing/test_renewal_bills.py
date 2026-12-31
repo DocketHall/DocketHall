@@ -39,7 +39,7 @@ def bills():
     from app.db import pool
 
     with pool.connection() as conn:
-        return {r["reference_number"]: (r["amount_due_cents"], r["due_date"], r["bill_type"]) for r in
+        return {r["reference_number"]: (r["amount_due_cents"], str(r["due_date"]), r["bill_type"]) for r in
                 conn.execute("SELECT reference_number, amount_due_cents, due_date, bill_type FROM municipal_bills").fetchall()}
 
 

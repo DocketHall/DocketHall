@@ -15,7 +15,7 @@
 
 """Directory endpoints: the public directory, and the staff screens for what is in it.
 
-Each checks the request and the permission, and records the change. The rules are in ``entries``, and the SQL in
+Each checks the request and the permission. The rules and the audit entries are in ``entries``, and the SQL in
 ``queries``.
 """
 from fastapi import APIRouter, Depends, Query, Response
@@ -51,18 +51,14 @@ def list_contacts(_: dict = Depends(require_permission("directory.manage"))):
 
 @router.post("/contacts", status_code=201)
 def create_contact(body: ContactIn, user: dict = Depends(require_permission("directory.manage"))):
-    require_not_demo_mode("Creating directory contacts")
-    contact = entries.add_contact(body)
-    record_audit(user["username"], "directory.contact_create", "city_directory_entries", contact["id"], contact["name"])
-    return contact
+    # audit-exempt: add_contact calls record_audit()
+    return entries.add_contact(body, user)
 
 
 @router.patch("/contacts/{contact_id}")
 def update_contact(contact_id: int, body: ContactPatch, user: dict = Depends(require_permission("directory.manage"))):
-    require_not_demo_mode("Updating directory contacts")
-    contact = entries.change_contact(contact_id, body)
-    record_audit(user["username"], "directory.contact_update", "city_directory_entries", contact_id, f"Updated contact #{contact_id}")
-    return contact
+    # audit-exempt: change_contact calls record_audit()
+    return entries.change_contact(contact_id, body, user)
 
 
 @router.delete("/contacts/{contact_id}")
@@ -80,18 +76,14 @@ def list_faqs(_: dict = Depends(require_permission("directory.manage"))):
 
 @router.post("/faqs", status_code=201)
 def create_faq(body: FaqIn, user: dict = Depends(require_permission("directory.manage"))):
-    require_not_demo_mode("Creating FAQs")
-    faq = entries.add_faq(body)
-    record_audit(user["username"], "directory.faq_create", "city_faqs", faq["id"], faq["question"][:80])
-    return faq
+    # audit-exempt: add_faq calls record_audit()
+    return entries.add_faq(body, user)
 
 
 @router.patch("/faqs/{faq_id}")
 def update_faq(faq_id: int, body: FaqPatch, user: dict = Depends(require_permission("directory.manage"))):
-    require_not_demo_mode("Updating FAQs")
-    faq = entries.change_faq(faq_id, body)
-    record_audit(user["username"], "directory.faq_update", "city_faqs", faq_id, f"Updated FAQ #{faq_id}")
-    return faq
+    # audit-exempt: change_faq calls record_audit()
+    return entries.change_faq(faq_id, body, user)
 
 
 @router.delete("/faqs/{faq_id}")

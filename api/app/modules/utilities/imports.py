@@ -26,7 +26,7 @@ from fastapi.concurrency import run_in_threadpool
 from psycopg import sql
 from psycopg.types.json import Jsonb
 
-from ...dates import iso_date
+from ...dates import day_from, iso_date
 from ...ask_first import ask_first
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
@@ -187,6 +187,7 @@ class _ImportRow(NamedTuple):
     customer_name: str
     customer_email: str
     due_date: str
+    read_on: str  # the day of the reading, or of the end of the period
     prev_read: float
     cur_read: float
     meter_cons: float
@@ -214,6 +215,10 @@ def _check_utility_row(conn: Conn, row: dict, settings: dict, billed: BilledUsag
         due_date = iso_date(row.get("due_date", ""))
     except ValueError:
         raise _RowProblem("Invalid due_date; expected YYYY-MM-DD or MM/DD/YYYY") from None
+    try:
+        read_on = iso_date(row.get("cur_date") or row.get("service_period_to", ""))
+    except ValueError:
+        raise _RowProblem("Invalid cur_date or service_period_to; expected YYYY-MM-DD or MM/DD/YYYY") from None
 
     address = _imported_address(row)
     try:
@@ -248,7 +253,7 @@ def _check_utility_row(conn: Conn, row: dict, settings: dict, billed: BilledUsag
     if not math.isfinite(calc["total_due"]) or calc["total_due"] < 0:
         raise _RowProblem("Calculated total due cannot be negative")
     return _ImportRow(
-        account_number, customer_name, customer_email, due_date, prev_read, cur_read, meter_cons, total_cons, calc,
+        account_number, customer_name, customer_email, due_date, read_on, prev_read, cur_read, meter_cons, total_cons, calc,
         usage, address, moved=outside_city != stored, note=note,
         owed_before=to_decimal(owed_before), off=off_typed(pmt, adj),
     )
@@ -258,7 +263,7 @@ def _imported_meter_rows(row: dict, checked: _ImportRow) -> list[dict]:
     """The meter reading shown on the statement, when the file names a meter."""
     meter_id = row.get("meter_id", "")
     prev_date = row.get("prev_date") or row.get("service_period_from", "")
-    cur_date = row.get("cur_date") or row.get("service_period_to", "")
+    cur_date = checked.read_on
     prev_read, cur_read, meter_cons = checked.prev_read, checked.cur_read, checked.meter_cons
     meter_rows = []
     if meter_id:
@@ -339,7 +344,7 @@ def _save_imported_bill(conn: Conn, row: dict, checked: _ImportRow, settings: di
             "service_address": service_addr,
             "description": statement_description(period),
             "amount_due_cents": read_cents(calc["total_due_display"]),
-            "due_date": due_date,
+            "due_date": day_from(due_date),
             "line_items": Jsonb(calc["line_items"]),
             "gl_account_code": settings["gl_account_code"],
             "statement_meta": Jsonb(statement_meta),
@@ -361,7 +366,6 @@ def _save_imported_account(conn: Conn, row: dict, checked: _ImportRow, settings:
     service_addr = row.get("service_address") or row.get("mailing_address_line1", "")
     cycle = row.get("billing_cycle") or "1"
     meter_id = row.get("meter_id", "")
-    cur_date = row.get("cur_date") or row.get("service_period_to", "")
     saved = returned_row(conn.execute(
         "INSERT INTO utility_accounts "
         "(account_number, customer_name, customer_email, mailing_address_line1, mailing_address_line2, "
@@ -389,7 +393,7 @@ def _save_imported_account(conn: Conn, row: dict, checked: _ImportRow, settings:
             service_addr,
             cycle,
             meter_id,
-            cur_date,
+            day_from(checked.read_on),
             cur_read,
             to_decimal(calc["total_due"]) - to_decimal(calc["credit_left"]),
             settings["gl_account_code"],

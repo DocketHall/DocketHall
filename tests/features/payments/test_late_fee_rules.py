@@ -240,11 +240,11 @@ def test_a_percentage_must_be_a_real_number(percent):
             form(bill_type="citation", percent_fee=percent)
 
 
-def test_bills_with_an_unreadable_due_date_are_skipped(admin_client, sent):
+def test_bills_without_a_due_date_are_skipped(admin_client, sent):
     from app import payments
 
     bill = overdue(admin_client)
-    sql("UPDATE municipal_bills SET due_date = '01/05/2020' WHERE id = %s", bill["id"])
+    sql("UPDATE municipal_bills SET due_date = NULL WHERE id = %s", bill["id"])
     automatic(admin_client)
     payments.run_daily_late_fees_and_delinquency()
     assert due(bill) == "$100.00"

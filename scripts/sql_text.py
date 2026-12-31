@@ -37,7 +37,7 @@ SQL_TEXT_ALLOWLIST = {
     ("backup/storage_admin.py", "_saved_copies"): "tables that modules declare in SavedCopies",
     ("civic_time.py", "_default_timezone"): "a setting of the server, used only when it is a known time zone name",
     ("db.py", "_prepare_app_role_once"): "statements that Postgres made with format() and %I from its own list of tables",
-    ("migrations.py", "apply"): "the text of a migration, which is a constant in a schema module",
+    ("migration.py", "apply"): "the text of a migration, which is a constant in a schema module",
     ("module_parts.py", "filename"): "the table and columns that a module declares in StoredPdfTable",
     ("module_parts.py", "files"): "the table and columns that a module declares in StoredFiles",
     ("module_parts.py", "find"): "the table and columns that a module declares in StoredFiles",

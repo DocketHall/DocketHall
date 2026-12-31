@@ -23,6 +23,7 @@ from psycopg import sql
 from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field
 
+from ...dates import parse_optional_date
 from ...bounded_types import Email, RequiredText
 from ...money import format_dollars
 from ...ask_first import ask_first, ask_to_delete
@@ -133,6 +134,7 @@ def list_utility_accounts(response: Response, _: dict = Depends(require_utilitie
 def create_utility_account(body: UtilityAccountIn, user: dict = Depends(require_utilities_staff)):
     acct = body.account_number.strip().upper()
     clean_email = body.customer_email
+    read_on = parse_optional_date(body.last_read_date, field="last_read_date")
     with pool.connection() as conn:
         try:
             with conn.transaction():
@@ -157,7 +159,7 @@ def create_utility_account(body: UtilityAccountIn, user: dict = Depends(require_
                         body.service_address.strip(),
                         body.billing_cycle.strip() or "1",
                         body.meter_id.strip(),
-                        body.last_read_date.strip(),
+                        read_on,
                         body.last_read_value,
                         body.previous_balance,
                         body.gl_account_code.strip(),
@@ -186,6 +188,8 @@ def update_utility_account(account_id: int, body: UtilityAccountPatchIn, user: d
     if "customer_email" in updates:
         updates["customer_email"] = updates["customer_email"] or ""
     changes = {k: v.strip() if isinstance(v, str) else v for k, v in updates.items()}
+    if "last_read_date" in changes:
+        changes["last_read_date"] = parse_optional_date(changes["last_read_date"], field="last_read_date")
     with pool.connection() as conn, conn.transaction():
         before = conn.execute("SELECT outside_city FROM utility_accounts WHERE id = %s FOR UPDATE", (account_id,)).fetchone()
         r = update_row(conn, "utility_accounts", {**changes, "updated_at": NOW}, {"id": account_id}, _ACCOUNT_COLS)
@@ -258,7 +262,7 @@ def transfer_utility_account(
                 "Check it. If the meter was replaced or started again from zero, say so.",
                 "final_read_value",
             )
-        final_date = body.final_read_date.strip() or old_acct["last_read_date"]
+        final_date = parse_optional_date(body.final_read_date, field="final_read_date") or old_r["last_read_date"]
         conn.execute(
             "UPDATE utility_accounts SET status = 'closed', closed_at = now(), "
             "last_read_value = %s, last_read_date = %s, updated_at = now() WHERE id = %s",
@@ -464,13 +468,13 @@ def approve_utility_account(
                 "UPDATE utility_accounts SET status = 'active', opened_at = COALESCE(opened_at, now()), "
                 "transferred_from_account_id = COALESCE(transferred_from_account_id, %s), "
                 "last_read_value = COALESCE(%s, last_read_value), "
-                "last_read_date = COALESCE(NULLIF(%s, ''), last_read_date), "
+                "last_read_date = COALESCE(%s, last_read_date), "
                 "meter_id = CASE WHEN meter_id = '' AND %s <> '' THEN %s ELSE meter_id END, "
                 "outside_city = outside_city OR %s, "
                 "updated_at = now() "
                 "WHERE id = %s RETURNING {}"
             ).format(sql.SQL(_ACCOUNT_COLS)),
-            (prev_id, carry_read, carry_date or "", carry_meter, carry_meter, carry_outside, account_id),
+            (prev_id, carry_read, carry_date, carry_meter, carry_meter, carry_outside, account_id),
         ).fetchone()
     record_audit(user["username"], "utilities.approve_account", "utility_accounts", acct["account_number"], f"Approved utility account {acct['account_number']}" + (f"; closed prior account {prior_label}" if prev_id is not None else "") + (f"; now {OUTSIDE.lower()}" if carry_outside and not acct["outside_city"] else ""))
     out = row_to_account(updated)

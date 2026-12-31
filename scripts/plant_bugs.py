@@ -66,7 +66,8 @@ MOST_TEST_SECONDS_FOR_A_CHANGE = 180
 # What each area changes, and the tests that should notice. Paths are relative to api/app and tests.
 AREAS: dict[str, tuple[list[str], list[str]]] = {
     "money": (
-        ["money.py", "payments", "modules/permits/fees.py", "modules/permits/fee_routes.py", "modules/utilities/rates.py",
+        ["money.py", "payments", "modules/permits/fees.py", "modules/permits/fee_routes.py", "modules/permits/fee_ledger.py",
+         "modules/permits/fee_changes.py", "modules/utilities/rates.py",
          "modules/utilities/billing.py", "modules/utilities/balances.py", "modules/utilities/tax_certification.py"],
         ["features/payments", "features/permits/test_fees.py", "features/permits/test_fee_override.py",
          "features/permits/test_item_fees.py", "features/permits/test_calculated_fees_to_the_cent.py",
@@ -167,7 +168,7 @@ AREAS: dict[str, tuple[list[str], list[str]]] = {
     ),
     # Licensing, citations, and what the assistant may do for a person.
     "licensing": (
-        ["modules/licensing", "modules/permits/contractors.py", "modules/permits/contractor_routes.py",
+        ["modules/licensing", "modules/permits/contractors.py", "modules/permits/contractor_routes.py", "modules/permits/contractor_changes.py",
          "modules/permits/compliance.py", "modules/permits/compliance_rows.py", "modules/permits/compliance_certificate.py",
          "modules/permits/renewals.py", "modules/permits/licensing_records.py", "modules/permits/spreadsheet_imports.py"],
         ["features/licensing", "features/permits/test_contractor_insurance.py", "features/permits/test_contractor_privacy.py",

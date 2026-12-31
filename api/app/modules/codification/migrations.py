@@ -15,5 +15,15 @@
 
 """Changes to the tables of the city code since they were first made."""
 from ...migrations import Migration
+from ...text_to_dates import TextToDates
 
-MIGRATIONS: tuple[Migration, ...] = ()
+MIGRATIONS: tuple[Migration, ...] = (
+    TextToDates(
+        version="0001",
+        name="effective_dates",
+        columns=(
+            ("code_sections", "effective_date"),
+            ("code_revisions", "effective_date"),
+        ),
+    ),
+)

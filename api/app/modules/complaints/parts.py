@@ -24,7 +24,6 @@ from . import queries, work_order_queries
 from .city_code import published_sections
 from .notifications import complaint_items, work_order_items
 from .schema import REQUEST_CATEGORIES, load_complaint_settings
-from ...dates import saved_date
 from ...module_parts import AccountItem, AccountPage, DeadlineRule, OpenCase, PerformanceReport
 from ...notification_items import ActionItem, Bell, table_exists
 from ...registry import is_feature_enabled
@@ -135,7 +134,7 @@ def _open_cases(conn: Conn, last_day: Callable[[datetime], date]) -> list[OpenCa
     ).fetchall()
     cases = []
     for r in rows:
-        own = (saved_date(r["nov_compliance_deadline"]), saved_date(r["reinspection_date"]))
+        own = (r["nov_compliance_deadline"], r["reinspection_date"])
         cases.append(OpenCase(
             id=r["id"],
             reference=r["complaint_number"],

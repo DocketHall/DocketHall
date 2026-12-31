@@ -19,7 +19,7 @@ from typing import Any
 from ...offers import LicensingRecords
 from ...tool_helpers import id_by_number
 from .compliance import add_compliance_program, save_compliance_inspection
-from .contractor_routes import add_contractor, edit_contractor
+from .contractor_changes import add_contractor, edit_contractor
 from .models import ComplianceProgramIn, ComplianceRecordInspectionIn, ContractorIn, ContractorPatch
 from .queries import search_compliance_programs, search_contractors
 

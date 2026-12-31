@@ -17,12 +17,13 @@
 from __future__ import annotations
 
 
+from datetime import date
 from fastapi import HTTPException
 
 from ...ask_first import ask_to_delete
 from ...audit import record_audit
 from ...civic_time import city_today
-from ...dates import in_words, date_text, parse_date
+from ...dates import day_text, in_words, parse_date, parse_optional_date
 from ...db import pool
 from ...field_errors import field_error
 from ...rows import Conn, require_row
@@ -39,7 +40,7 @@ def waiting_cases(limit: int, offset: int) -> list[dict]:
     """Open enforcement cases with a scheduled reinspection date or NOV compliance deadline."""
     with pool.connection() as conn:
         rows = queries.cases_with_a_date(conn, limit, offset)
-        today = city_today(conn).isoformat()
+        today = city_today(conn)
     return [
         {
             "id": r["id"],
@@ -47,8 +48,8 @@ def waiting_cases(limit: int, offset: int) -> list[dict]:
             "subject_property_address": r["subject_property_address"],
             "ordinance_section": r["ordinance_section"],
             "enforcement_stage": r["enforcement_stage"] or "intake",
-            "reinspection_date": r["reinspection_date"] or "",
-            "nov_compliance_deadline": r["nov_compliance_deadline"] or "",
+            "reinspection_date": day_text(r["reinspection_date"]),
+            "nov_compliance_deadline": day_text(r["nov_compliance_deadline"]),
             "assigned_to": r["assigned_to"] or "",
             "status": r["status"],
             "is_overdue": any(due and due < today for due in (r["reinspection_date"], r["nov_compliance_deadline"])),
@@ -57,9 +58,9 @@ def waiting_cases(limit: int, offset: int) -> list[dict]:
     ]
 
 
-def _check_extension(new_deadline: str, today: str, nov_deadline: str, reinspection_date: str) -> str:
-    """Validate and normalize the new date for a "Deadline Extended" entry."""
-    parsed = parse_date(new_deadline, "Enter the new deadline (YYYY-MM-DD) to extend it").isoformat()
+def _check_extension(new_deadline: str, today: date, nov_deadline: date | None, reinspection_date: date | None) -> date:
+    """Read and check the new date for a "Deadline Extended" entry."""
+    parsed = parse_date(new_deadline, "Enter the new deadline (YYYY-MM-DD) to extend it")
     current = nov_deadline or reinspection_date
     if not current:
         raise HTTPException(status_code=400, detail="This case has no deadline or reinspection date to extend")
@@ -68,15 +69,15 @@ def _check_extension(new_deadline: str, today: str, nov_deadline: str, reinspect
     return parsed
 
 
-def _check_visited(typed: str, today: str) -> str:
+def _check_visited(typed: str, today: date) -> date:
     """The day of a visit that was made. Without one, it was today."""
-    visited = date_text(typed, "Enter the date of the visit", field="inspect_date") or today
+    visited = parse_optional_date(typed, "Enter the date of the visit", field="inspect_date") or today
     if visited > today:
         raise field_error("The result of a visit cannot be dated in the future", "inspect_date")
     return visited
 
 
-def _move_case_on(conn: Conn, complaint_id: int, outcome: str, visit_date: str, *, resolve: bool) -> None:
+def _move_case_on(conn: Conn, complaint_id: int, outcome: str, visit_date: date, *, resolve: bool) -> None:
     if outcome == "scheduled":
         queries.schedule_visit(conn, complaint_id, visit_date)
     elif outcome == "extended":
@@ -95,9 +96,8 @@ def add_visit(complaint_id: int, body: ReinspectionIn, user: dict) -> dict:
     outcome = body.outcome.strip().lower()
     if outcome not in VALID_REINSPECTION_OUTCOMES:
         raise HTTPException(status_code=400, detail="Invalid reinspection outcome")
-    visit_date = body.inspect_date.strip()
     with pool.connection() as conn, conn.transaction():
-        today = city_today(conn).isoformat()
+        today = city_today(conn)
         dates = queries.lock_dates(conn, complaint_id)
         if not dates:
             raise HTTPException(status_code=404, detail="Complaint not found")
@@ -105,10 +105,11 @@ def add_visit(complaint_id: int, body: ReinspectionIn, user: dict) -> dict:
         if closed and outcome in ("scheduled", "extended"):
             raise HTTPException(status_code=409, detail="This case is closed. Reopen it to plan a visit or move its deadline.")
         if outcome == "extended":
-            visit_date = _check_extension(visit_date, today, dates["nov_compliance_deadline"], dates["reinspection_date"])
-        elif outcome != "scheduled":
-            visit_date = _check_visited(visit_date, today)
-        visit_date = visit_date or today
+            visit_date = _check_extension(body.inspect_date, today, dates["nov_compliance_deadline"], dates["reinspection_date"])
+        elif outcome == "scheduled":
+            visit_date = parse_optional_date(body.inspect_date, field="inspect_date") or today
+        else:
+            visit_date = _check_visited(body.inspect_date, today)
         queries.insert_reinspection(
             conn, complaint_id, inspect_date=visit_date, inspector=body.inspector.strip() or user["username"],
             outcome=outcome, notes=body.notes.strip(),
@@ -135,9 +136,9 @@ def add_visit(complaint_id: int, body: ReinspectionIn, user: dict) -> dict:
 
 def delete_visit(complaint_id: int, reinspection_id: int, user: dict) -> dict:
     with pool.connection() as conn:
-        inspect_date = queries.delete_reinspection(conn, complaint_id, reinspection_id)
-        if inspect_date is not None:
-            ask_to_delete(f"the reinspection on {in_words(inspect_date)}")
+        deleted = queries.delete_reinspection(conn, complaint_id, reinspection_id)
+        if deleted:
+            ask_to_delete(f"the reinspection on {in_words(deleted["inspect_date"])}")
             record_audit(
                 user["username"],
                 "complaints.reinspection_deleted",

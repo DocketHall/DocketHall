@@ -16,6 +16,7 @@
 
 """What records add to the shared pages: search, transparency figures, the bell and My Account."""
 
+from ...dates import day_text
 from ...module_parts import AccountPage
 from ...notification_items import ActionItem, Bell, snippet, table_exists
 from ...registry import is_feature_enabled
@@ -109,7 +110,7 @@ def account_requests(page: AccountPage) -> list[dict]:
             "subject": r["subject"],
             "department": r["department"],
             "status": r["status"],
-            "due_date": r["due_date"] or "",
+            "due_date": day_text(r["due_date"]),
             "fee_estimate": r["fee_estimate"] or "",
             "fulfillment_filename": r["fulfillment_filename"] or "",
             "created_at": r["created_at"].isoformat() if r["created_at"] else None,

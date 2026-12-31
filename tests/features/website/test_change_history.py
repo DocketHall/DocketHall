@@ -44,7 +44,7 @@ def test_page_and_quick_link_changes_are_recorded(admin_client):
 
 
 def test_blog_changes_are_recorded(admin_client, anon_client):
-    from app.modules.communications.blog import routes
+    from app.modules.communications import blog
 
     def do(method, path, status=200, **kw):
         return ok(agree(admin_client, method, f"/api/blog/{path}", **kw), status)
@@ -57,7 +57,7 @@ def test_blog_changes_are_recorded(admin_client, anon_client):
         "category_id": int(category), "title": "Parks", "body": "Text", "is_published": True,
         "publish_at": "2099-01-01T00:00:00Z"})["id"])
     sql("UPDATE blog_posts SET publish_at = now() - interval '1 minute'")
-    assert routes.run_scheduled_publishing() == 1
+    assert blog.run_scheduled_publishing() == 1
     do("PATCH", f"posts/{post}", json={"title": "Parks and trails"})
     do("POST", f"posts/{post}/image", files=IMAGE)
     do("DELETE", f"posts/{post}/image")

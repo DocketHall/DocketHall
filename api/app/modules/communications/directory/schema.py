@@ -162,7 +162,7 @@ def add_demo_data(conn: Conn) -> None:
         for b_row in (
             ("Planning Commission", "Chair — Seat 1", "Elena Rostova", "planning1@city.example", "2024-01-01", "2027-12-31", False, 1, "3-year term"),
             ("Planning Commission", "Commissioner — Seat 2", "David Kim", "planning2@city.example", "2025-01-01", "2028-12-31", False, 2, "3-year term"),
-            ("Park & Recreation Board", "Member — Seat 3 (Open)", "", "", "", "", True, 3, "Accepting resident applications"),
+            ("Park & Recreation Board", "Member — Seat 3 (Open)", "", "", None, None, True, 3, "Accepting resident applications"),
         ):
             conn.execute(
                 "INSERT INTO city_board_members "

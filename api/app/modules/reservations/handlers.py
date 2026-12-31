@@ -30,7 +30,7 @@ from . import queries
 from .models import RESERVATION_STATUSES, FacilityIn, PublicReservationIn, ReservationPatch
 from .reservation_requests import enter_request
 from .reservations import edit_reservation, other_requests
-from .routes import create_facility
+from .facilities import create_facility
 from ...words import in_sentence
 
 

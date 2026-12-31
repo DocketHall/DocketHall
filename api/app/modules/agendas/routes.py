@@ -46,9 +46,8 @@ def list_agendas(response: Response, status: Annotated[str | None, Query(max_len
 
 @router.post("", status_code=201)
 def create_agenda(body: AgendaIn, user: dict = Depends(get_staff_user)):
-    agenda = starting.start_agenda(body, user)
-    record_audit(user["username"], "agenda.created", "agendas", str(agenda["id"]), f"Created agenda '{agenda['title']}'")
-    return agenda
+    # audit-exempt: start_agenda calls record_audit()
+    return starting.start_agenda(body, user)
 
 
 @router.get(

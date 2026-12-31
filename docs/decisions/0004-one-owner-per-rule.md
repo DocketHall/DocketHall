@@ -31,6 +31,7 @@ A rule is written once, on the server where that is possible, and everything els
 | Sending several files: a refused one is named with the reason, and the others still go | `web/src/core/sendEach.ts` |
 | How to pay at city hall, for whoever has no other way | `pay_at_city_hall` in `api/app/site_settings/contact.py` |
 | That a form needs an email address or a phone number, and the length of each | `require_contact` in `api/app/field_errors.py`, `Email` and `Phone` in `api/app/bounded_types.py`; the browser has the sentence and lengths in `web/src/core/contactLimits.ts` |
+| Changing a column of text into a date | a `TextToDates` migration (`api/app/text_to_dates.py`), which names what it cannot read and a restore of an older backup repeats |
 | Names and numbers of which a city has only one, whatever the capitals | an index made by a `OneOfEach` migration (`api/app/unique_names.py`), which a restore of an older backup repeats |
 | Whether a meeting may have this day or time: a day that has passed or is far ahead is asked about, and a time must be one | `ask_about_meeting_day` and `require_clock_time` in `api/app/modules/agendas/services.py`; a year such as 0026 is refused by `TypedDay` in `api/app/bounded_types.py` |
 | Reading a typed date or time, and an end that is before its start | `api/app/dates.py`; `require_day_on_show` in `api/app/civic_time.py` for what is shown until a day |

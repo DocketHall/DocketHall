@@ -23,6 +23,8 @@ from psycopg.errors import UniqueViolation
 from ....announcements import ask_to_make_public
 from ....ask_first import ask_to_delete, goes_too
 from . import queries
+from ....audit import record_audit
+from ....auth.config import require_not_demo_mode
 from ....civic_time import city_today
 from ....dates import parse_optional_date
 from ....db import pool
@@ -170,7 +172,8 @@ def _changes(body: FormPatch) -> dict[str, object]:
     return changes
 
 
-def update(form_id: int, body: FormPatch) -> dict:
+def update(form_id: int, body: FormPatch, user: dict) -> dict:
+    require_not_demo_mode("Updating forms")
     changes = _changes(body)
     with pool.connection() as conn:
         stored = queries.lock_form(conn, form_id)
@@ -182,6 +185,7 @@ def update(form_id: int, body: FormPatch) -> dict:
             require_usable(questions_on(row))
             if stored and not stored["is_public"]:
                 ask_to_make_public(f"the form “{row['title']}”")
+    record_audit(user["username"], "form.update", "city_forms", form_id, f"Updated form #{form_id}")
     return _form_dict(row, include_staff=True)
 
 

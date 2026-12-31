@@ -15,7 +15,7 @@
 
 """City page and quick link endpoints: the public pages, and the staff screens for them.
 
-Each checks the request and the permission, and records the change. The rules are in ``content``, ``links`` and
+Each checks the request and the permission. The rules and the audit entries are in ``content``, ``links`` and
 ``statement``, and the SQL in ``queries``.
 """
 from fastapi import APIRouter, Depends, Response
@@ -54,18 +54,14 @@ def list_pages(_: dict = Depends(require_permission("pages.manage"))):
 
 @router.post("", status_code=201)
 def create_page(body: PageIn, user: dict = Depends(require_permission("pages.manage"))):
-    require_not_demo_mode("Creating city pages")
-    page = content.add_page(body, user["username"])
-    record_audit(user["username"], "pages.create", "city_pages", str(page["id"]), f"Created page '{page['title']}'")
-    return page
+    # audit-exempt: add_page calls record_audit()
+    return content.add_page(body, user)
 
 
 @router.patch("/{page_id}")
 def update_page(page_id: int, body: PagePatch, user: dict = Depends(require_permission("pages.manage"))):
-    require_not_demo_mode("Updating city pages")
-    page = content.change_page(page_id, body, user["username"])
-    record_audit(user["username"], "pages.update", "city_pages", str(page_id), f"Updated page #{page_id}")
-    return page
+    # audit-exempt: change_page calls record_audit()
+    return content.change_page(page_id, body, user)
 
 
 @router.delete("/{page_id}")

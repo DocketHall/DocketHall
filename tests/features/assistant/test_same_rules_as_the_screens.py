@@ -16,6 +16,7 @@
 
 """Rules that the screens applied and the assistant once did not. Each tool now calls what the screen's route calls."""
 
+from datetime import date
 import re
 
 import pytest
@@ -172,7 +173,7 @@ def test_an_archived_item_keeps_its_files_and_the_day_of_its_meeting(admin_clien
     done("add_agenda_item_attachment", agenda_id=agenda["id"], item_id=second, title="Route", content="Main St")
     kept = done("archive_item_to_records", agenda_id=agenda["id"], item_id=first)
     assert (kept["copied_files"], kept["is_public"]) == (1, False)
-    assert sql("SELECT effective_date FROM repository_documents WHERE id = %s", kept["doc_id"]) == [("2027-01-12",)]
+    assert sql("SELECT effective_date FROM repository_documents WHERE id = %s", kept["doc_id"]) == [(date(2027, 1, 12),)]
     assert logged("agenda.archived_to_records") == [str(agenda["id"])]
 
 

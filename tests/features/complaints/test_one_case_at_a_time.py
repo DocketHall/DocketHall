@@ -34,7 +34,7 @@ def visit(admin, complaint, **fields):
 
 
 def revisit_date(complaint):
-    return sql("SELECT reinspection_date FROM complaints WHERE id = %s", complaint["id"])[0]
+    return str(sql("SELECT reinspection_date FROM complaints WHERE id = %s", complaint["id"])[0] or "")
 
 
 @pytest.mark.parametrize(("asked", "kept"), [("carrier pigeon", "written"), ("oral", "written"), (" Written ", "written")])

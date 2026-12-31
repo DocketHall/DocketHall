@@ -23,6 +23,7 @@ from datetime import datetime
 
 from fastapi import HTTPException
 
+from ...dates import day_text
 from ... import db, registry, storage
 from ...civic_time import city_timezone
 from ...db import pool
@@ -44,7 +45,7 @@ from ...untrusted_text import wrap_untrusted
 from . import queries
 from .visit_rules import state_words
 from .applications import apply_for_permit
-from .fee_routes import record_fee_entry
+from .fee_ledger import record_fee_entry
 from .inspections import edit_inspection, schedule_inspection
 from .related_records import documents_by_permit
 from .messages import add_permit_message
@@ -59,7 +60,7 @@ from .models import (
 )
 from .parcels import add_parcel
 from .public_hearing import agenda_text, permit_for_agenda, record_agenda_push
-from .routes import edit_permit
+from .edits import edit_permit
 from .schema import INSPECTION_RESULTS
 from .sold_permits import refuse_if_sold_by_module
 from ...words import in_sentence
@@ -195,7 +196,7 @@ def list_inspections_tool(call: ToolCall) -> ToolResult:
         {
             "ok": True,
             "inspections": [
-                {"id": r["id"], "permit_number": r["permit_number"], "property_address": wrap_untrusted(r["property_address"]), "inspection_type": wrap_untrusted(r["inspection_type"]), "scheduled_date": wrap_untrusted(r["scheduled_date"]), "inspector": r["inspector"], "result": r["result"], "state": state_words(r), "notes": wrap_untrusted((r["notes"] or "")[:200])}
+                {"id": r["id"], "permit_number": r["permit_number"], "property_address": wrap_untrusted(r["property_address"]), "inspection_type": wrap_untrusted(r["inspection_type"]), "scheduled_date": day_text(r["scheduled_date"]), "inspector": r["inspector"], "result": r["result"], "state": state_words(r), "notes": wrap_untrusted((r["notes"] or "")[:200])}
                 for r in rows
             ],
         },

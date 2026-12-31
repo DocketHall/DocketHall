@@ -208,7 +208,7 @@ def _split_or_reformat(row: Row, action: str, user: dict, tree_stats: dict) -> t
             row["section_number"],
             row["body"] or "",
             row["ordinance_ref"] or "",
-            row["effective_date"] or "",
+            row["effective_date"],
             (row["source_pdf_url"] or "").strip(),
             int(row["child_count"] or 0) > 0,
             allow_split=(action == "split"),

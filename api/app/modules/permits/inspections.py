@@ -25,7 +25,7 @@ from ...env import settings as env_settings
 from ...ask_first import ask_first, ask_to_delete
 from ...audit import record_audit
 from ...civic_time import city_today, is_business_day
-from ...dates import add_months, in_words, long_date, parse_optional_date
+from ...dates import add_months, day_text, in_words, long_date, parse_optional_date
 from ...auth.roles import has_permission
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
@@ -85,7 +85,7 @@ def list_inspection_queue(
             "property_address": r["property_address"],
             "permit_type_name": r["permit_type_name"],
             "inspection_type": r["inspection_type"],
-            "scheduled_date": r["scheduled_date"],
+            "scheduled_date": day_text(r["scheduled_date"]),
             "requested_window": r["requested_window"] or "",
             "inspector": r["inspector"],
             "result": r["result"],
@@ -110,9 +110,9 @@ def _withdraw_certificate_override(conn: Conn, permit_id: int) -> None:
     conn.execute("UPDATE permits SET certificate_override_at = NULL WHERE id = %s", (permit_id,))
 
 
-def _require_visit_day(conn: Conn, asked: str) -> None:
+def _require_visit_day(conn: Conn, day: date | None) -> None:
     """An applicant may leave the day to staff, or ask for a working day that has not passed."""
-    day = _require_day_to_come(conn, asked)
+    _require_day_to_come(conn, day)
     if day and not is_business_day(day):
         raise HTTPException(
             status_code=400, detail="Inspections are not made on weekends or federal holidays. Choose another date.",
@@ -133,25 +133,26 @@ def _refuse_second_final(conn: Conn, permit_id: int, inspection_type: str, by_st
         raise HTTPException(status_code=409, detail=f"The {inspection_type} for this permit {state}.")
 
 
-def _require_day_to_come(conn: Conn, asked: str) -> date | None:
+def _read_day(typed: str) -> date | None:
+    return parse_optional_date(typed, "Choose the date as YYYY-MM-DD.")
+
+
+def _require_day_to_come(conn: Conn, day: date | None) -> None:
     """A visit still to be made is on a day to come, within a year: a later one is a slip. One already made is recorded with its result."""
-    day = parse_optional_date(asked, "Choose the date as YYYY-MM-DD.")
     today = city_today(conn)
     if day and not today <= day <= add_months(today, 12):
         raise HTTPException(status_code=400, detail=f"Choose a date for the inspection from today to {long_date(add_months(today, 12))}.")
-    return day
 
 
 _VISIT_MADE = ("passed", "failed", "partial")
 
 
-def _require_visit_made(conn: Conn, result: str, day: str) -> None:
+def _require_visit_made(conn: Conn, result: str, day: date | None) -> None:
     """A visit cannot have a result before the day it is set for."""
-    visit = parse_optional_date(day, "Choose the date as YYYY-MM-DD.") if result in _VISIT_MADE else None
-    if visit and visit > city_today(conn):
+    if day and result in _VISIT_MADE and day > city_today(conn):
         raise HTTPException(
             status_code=400,
-            detail=f"This inspection is set for {in_words(day)}, so it cannot have a result yet. "
+            detail=f"This inspection is set for {long_date(day)}, so it cannot have a result yet. "
             "If the visit was made sooner, change its date to that day first.",
         )
 
@@ -169,7 +170,7 @@ def _check_change(conn: Conn, body: InspectionPatch, before: Row, permit: dict) 
     if result != before["result"]:
         require_issued_for_pass(permit, before["inspection_type"], result)
         require_reason(result, checklist, before["notes"] if body.notes is None else body.notes)
-    day = before["scheduled_date"] if body.scheduled_date is None else body.scheduled_date.strip()
+    day = before["scheduled_date"] if body.scheduled_date is None else _read_day(body.scheduled_date)
     moved = day != before["scheduled_date"]
     if body.accept_request:
         if not day:
@@ -234,7 +235,7 @@ def _corrections(result: str, checklist: list[dict], notes: str) -> str:
     return f"\n\n{reason}\n\nWhat to do next: make the corrections, then ask for a new inspection of this permit under My Permits."
 
 
-def _check_asked_day(conn: Conn, by_staff: bool, result: str, day: str) -> None:
+def _check_asked_day(conn: Conn, by_staff: bool, result: str, day: date | None) -> None:
     """The day of a new inspection: an applicant asks for a working day, and staff do not set a visit in the past."""
     if not by_staff:
         _require_visit_day(conn, day)
@@ -257,6 +258,7 @@ def schedule_inspection(permit_id: int, body: InspectionIn, user: dict, *, reque
     if not is_mgr:  # results are for the inspector to enter
         checklist = [{"item": c["item"], "status": "pending", "note": ""} for c in checklist]
     given = checklist
+    day = _read_day(body.scheduled_date)
     if not checklist:
         checklist = default_checklist_for(body.inspection_type)
     with pool.connection() as conn, conn.transaction():
@@ -281,8 +283,8 @@ def schedule_inspection(permit_id: int, body: InspectionIn, user: dict, *, reque
                     detail=f"Maximum number of inspections per permit reached ({_MAX_INSPECTIONS_PER_PERMIT})",
                 )
         _refuse_second_final(conn, permit_id, body.inspection_type, is_mgr)
-        _check_asked_day(conn, is_mgr, result, body.scheduled_date)
-        _require_visit_made(conn, result, body.scheduled_date.strip())
+        _check_asked_day(conn, is_mgr, result, day)
+        _require_visit_made(conn, result, day)
         require_issued_for_pass(permit, body.inspection_type, result)
         require_reason(result, checklist, body.notes)
         ask_about_open_items(body.inspection_type.strip(), result, given)  # nobody has seen the usual items yet
@@ -299,7 +301,7 @@ def schedule_inspection(permit_id: int, body: InspectionIn, user: dict, *, reque
             (
                 permit_id,
                 body.inspection_type,
-                body.scheduled_date.strip(),
+                day,
                 body.requested_window.strip(),
                 body.inspector.strip() if is_mgr else "",
                 result,
@@ -310,7 +312,7 @@ def schedule_inspection(permit_id: int, body: InspectionIn, user: dict, *, reque
         )
         if result in ("failed", "partial"):
             _withdraw_certificate_override(conn, permit_id)
-        state = visit_state({"result": result, "awaiting_confirmation": not is_mgr, "scheduled_date": body.scheduled_date.strip()})
+        state = visit_state({"result": result, "awaiting_confirmation": not is_mgr, "scheduled_date": day})
         happened = f"Inspection {words_for('inspection_result', state)}"
         log_activity(conn, permit_id, happened, user["username"], body.inspection_type + _open_items(result, checklist))
         record_audit(user["username"], "permits.inspection_added", "permits", str(permit_id), f"{body.inspection_type} ({in_sentence('inspection_result', result)})", conn=conn)
@@ -319,7 +321,7 @@ def schedule_inspection(permit_id: int, body: InspectionIn, user: dict, *, reque
             "permits_activity",
             updated,
             happened,
-            f"Type: {body.inspection_type}" + (f" ({in_words(body.scheduled_date.strip())})" if body.scheduled_date.strip() else ""),
+            f"Type: {body.inspection_type}" + (f" ({long_date(day)})" if day else ""),
             user["username"],
             request=request,
             conn=conn,
@@ -331,7 +333,7 @@ def schedule_inspection(permit_id: int, body: InspectionIn, user: dict, *, reque
                 _result_text(
                     f"An inspection ({body.inspection_type}) for permit {permit['permit_number']} ({permit['property_address']})",
                     result,
-                    f"{' for' if result == 'scheduled' else ' on'} {in_words(body.scheduled_date.strip())}" if body.scheduled_date.strip() else "",
+                    f"{' for' if result == 'scheduled' else ' on'} {long_date(day)}" if day else "",
                     checklist, notes,
                 ),
                 link_path=f"/app{own_permit_link(permit_id)}",
@@ -391,7 +393,7 @@ def edit_inspection(
         row = conn.execute(
             sql.SQL(
                 "UPDATE permit_inspections SET "
-                "scheduled_date = COALESCE(%s, scheduled_date), "
+                "scheduled_date = CASE WHEN %s THEN %s::date ELSE scheduled_date END, "
                 "requested_window = COALESCE(%s, requested_window), "
                 "inspector = COALESCE(%s, inspector), "
                 "result = COALESCE(%s, result), "
@@ -404,7 +406,8 @@ def edit_inspection(
                 "awaiting_confirmation"
             ).format(comp_clause),
             (
-                body.scheduled_date.strip() if body.scheduled_date is not None else None,
+                body.scheduled_date is not None,
+                _read_day(body.scheduled_date or ""),
                 body.requested_window.strip() if body.requested_window is not None else None,
                 body.inspector.strip() if body.inspector is not None else None,
                 body.result,

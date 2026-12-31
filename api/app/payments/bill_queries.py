@@ -16,6 +16,7 @@
 """The SQL that adds and changes bills, shared by the billing screens, imports, utilities and the assistant."""
 from __future__ import annotations
 
+from datetime import date
 from collections.abc import Callable, Iterable
 import json
 
@@ -159,13 +160,13 @@ def change_charge(
     line_items: list[dict],
     description: str,
     service_address: str,
-    due_date: str,
+    due_date: date | None,
     details: dict,
 ) -> None:
     """Change what a bill is for. A blank due date keeps the one it has, and ``details`` join its other details."""
     conn.execute(
         "UPDATE municipal_bills SET amount_due_cents = %s, "
-        "due_date = COALESCE(NULLIF(%s, ''), due_date), "
+        "due_date = COALESCE(%s, due_date), "
         "service_address = %s, description = %s, line_items = %s::jsonb, "
         "statement_meta = statement_meta || %s::jsonb, updated_at = now() "
         "WHERE id = %s",

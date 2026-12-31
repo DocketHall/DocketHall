@@ -15,6 +15,7 @@
 
 """What hangs off a set of permits, each read in one query and grouped by permit."""
 
+from ...dates import day_text
 from ...public_names import STAFF_BYLINE, names_for_public
 from ...rows import Conn
 from ...stand_ins import same_person
@@ -218,7 +219,7 @@ def inspections_by_permit(conn: Conn, ids: list[int]) -> dict[int, list[dict]]:
             "id": ins["id"],
             "permit_id": ins["permit_id"],
             "inspection_type": ins["inspection_type"],
-            "scheduled_date": ins["scheduled_date"],
+            "scheduled_date": day_text(ins["scheduled_date"]),
             "requested_window": ins["requested_window"] or "",
             "inspector": ins["inspector"],
             "result": ins["result"],

@@ -99,7 +99,7 @@ def inspection_queue(conn: Conn, result: str, inspector: str, *, limit: int, off
         "JOIN permits p ON p.id = i.permit_id "
         "WHERE (%s = '' OR i.result = %s) "
         "AND i.inspector ILIKE ALL(%s) "
-        "ORDER BY CASE WHEN i.scheduled_date = '' THEN 1 ELSE 0 END, i.scheduled_date ASC, i.id ASC LIMIT %s OFFSET %s",
+        "ORDER BY i.scheduled_date ASC, i.id ASC LIMIT %s OFFSET %s",
         (result, result, each_word(inspector), limit, offset),
     ).fetchall()
 

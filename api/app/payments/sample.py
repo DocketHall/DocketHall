@@ -28,7 +28,7 @@ def add_sample(conn: Conn, username: str) -> dict[str, int]:
         "INSERT INTO municipal_bills "
         "(reference_number, bill_type, account_number, payer_name, service_address, description, amount_due_cents, due_date, gl_account_code, created_by) "
         "VALUES ('UTIL-DEMO-01', 'utility', 'ACCT-DEMO-100', 'Sample Resident', '100 Main St', "
-        "'Quarterly Water & Sewer Statement (Sample)', 6850, to_char(" + CITY_TODAY_SQL + " + 15, 'YYYY-MM-DD'), '601-43200', %s) "
+        "'Quarterly Water & Sewer Statement (Sample)', 6850, " + CITY_TODAY_SQL + " + 15, '601-43200', %s) "
         "ON CONFLICT (reference_number) DO NOTHING",
         (username,),
     )

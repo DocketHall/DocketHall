@@ -15,6 +15,7 @@
 
 """Changes to the permit tables since they were first released."""
 from ...migrations import Migration
+from ...text_to_dates import TextToDates
 
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(
@@ -35,5 +36,12 @@ MIGRATIONS: tuple[Migration, ...] = (
         WHERE COALESCE(planning_data->>'complete_date', '') <> '' AND planning_data->'decision_days' IS NULL;
         """,
         repeat_on_restore=True,
+    ),
+    TextToDates(
+        version="0002",
+        name="inspection_days",
+        columns=(
+            ("permit_inspections", "scheduled_date"),
+        ),
     ),
 )

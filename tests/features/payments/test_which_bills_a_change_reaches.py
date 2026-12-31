@@ -44,7 +44,7 @@ def test_changing_one_charge_leaves_the_other_bills_alone(admin_client):
     bill, other = make_bill(admin_client), make_bill(admin_client)
     with pool.connection() as conn:
         change_charge(conn, bill["id"], amount_cents=2500, line_items=[], description="Changed", service_address="",
-                      due_date="", details={})
+                      due_date=None, details={})
     assert (column(bill, "amount_due_cents"), column(other, "amount_due_cents")) == (2500, 10000)
 
 

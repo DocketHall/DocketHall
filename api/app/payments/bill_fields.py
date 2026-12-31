@@ -20,7 +20,7 @@ from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationInfo, field_validator
 
-from ..dates import date_text
+from ..dates import day_text, parse_optional_date
 from ..bounded_types import Email, RequiredText
 from ..field_errors import field_error
 from ..money import format_cents, read_cents, read_signed_cents
@@ -171,7 +171,7 @@ def row_to_bill(r, include_private: bool = True) -> dict:
         "service_address": r["service_address"],
         "description": r["description"],
         "amount_due": format_cents(r["amount_due_cents"]),
-        "due_date": r["due_date"],
+        "due_date": day_text(r["due_date"]),
         "payment_status": r["payment_status"],
         "paid_at": r["paid_at"].isoformat() if r["paid_at"] else None,
         "created_at": r["created_at"].isoformat() if r["created_at"] else None,
@@ -204,8 +204,8 @@ def row_to_bill(r, include_private: bool = True) -> dict:
     return out
 
 
-def due_date_text(raw: str | None) -> str:
-    return date_text(raw, _BAD_DATE, field="due_date")
+def read_due_date(raw: str | None) -> date | None:
+    return parse_optional_date(raw, _BAD_DATE, field="due_date")
 
 
 def check_citation_amount(cents: int) -> None:
@@ -213,9 +213,9 @@ def check_citation_amount(cents: int) -> None:
         raise field_error(_TOO_MUCH, "amount_due")
 
 
-def check_due_date(due_date: str, today: date) -> None:
+def check_due_date(due_date: date | None, today: date) -> None:
     """Refuse a due date that would make the bill overdue at once. No due date is fine."""
-    if due_date and date.fromisoformat(due_date) < today:
+    if due_date and due_date < today:
         raise field_error("The due date cannot be in the past", "due_date")
 
 

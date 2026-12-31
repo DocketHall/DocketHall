@@ -22,7 +22,7 @@ import io
 import unittest
 import uuid
 from contextlib import contextmanager
-from datetime import datetime, timedelta, UTC
+from datetime import UTC, date, datetime, timedelta
 from unittest.mock import MagicMock, patch
 from zoneinfo import ZoneInfo
 
@@ -526,10 +526,10 @@ class RecordsAndNoticesTests(unittest.TestCase):
 
         now = datetime.now(UTC)
         conn = _FakeConn([[]])  # repository_files query
-        rows = [row(id=1, doc_number="REC-1", category="Resolution", title="Overflow Row", counterparty="", effective_date="", expiration_date="2026-12-31", renewal_notice_days=999999999, status="active", tags="", notes="", is_public=False, created_by="admin", created_at=now, updated_at=now, auto_unpublish_on_expire=False)]
+        rows = [row(id=1, doc_number="REC-1", category="Resolution", title="Overflow Row", counterparty="", effective_date=None, expiration_date=date(2026, 12, 31), renewal_notice_days=999999999, status="active", tags="", notes="", is_public=False, created_by="admin", created_at=now, updated_at=now, auto_unpublish_on_expire=False)]
         out = documents.record_answers(conn, rows)
         self.assertEqual(len(out), 1)
-        self.assertEqual(out[0]["expiry_flag"], "")
+        self.assertEqual(out[0]["expiry_flag"], "expiring_soon")
 
     def test_records_write_endpoints_enforce_demo_mode(self):
         user = {"username": "demo"}

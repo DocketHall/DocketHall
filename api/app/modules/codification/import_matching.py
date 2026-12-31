@@ -16,13 +16,15 @@
 """Bulk import, step 2: which chapter and section of the code each one that was read belongs to."""
 from __future__ import annotations
 
+from datetime import date
 from collections.abc import Iterator
 from dataclasses import dataclass, replace
-from typing import Literal
+from typing import Any, Literal
 
 from fastapi import HTTPException
 from pydantic import ValidationError
 
+from ...dates import day_text, parse_optional_date
 from ...web_addresses import web_address
 from ...db import pool
 from ...rows import Conn, Row
@@ -62,7 +64,7 @@ class IncomingSection:
     article: str
     body: str
     ordinance_ref: str
-    effective_date: str
+    effective_date: date | None
     summary: str
     source_pdf_url: str
     children: list[dict]
@@ -108,7 +110,7 @@ def _require_section_limits(section: IncomingSection, number: str) -> None:
         SectionIn(
             chapter_id=0, section_number=number, title=section.title, node_type=section.node_type, article=section.article,
             summary=section.summary, body=section.body, ordinance_ref=section.ordinance_ref,
-            effective_date=section.effective_date, source_pdf_url=section.source_pdf_url,
+            effective_date=day_text(section.effective_date), source_pdf_url=section.source_pdf_url,
         )
         require_printable(section.body)
     except ValidationError as exc:
@@ -135,7 +137,7 @@ def incoming_section(sec: dict, number: str, warnings: list[str]) -> IncomingSec
         article=_shortened(text("article"), _MAX_ARTICLE_CHARS),
         body=text("body"),
         ordinance_ref=text("ordinance_ref"),
-        effective_date=text("effective_date"),
+        effective_date=parse_optional_date(text("effective_date"), f"Section {_shortened(number, 64)}: “{{value}}” is not a date"),
         summary=text("summary"),
         source_pdf_url=web_address(str(sec.get("source_pdf_url") or ""), "source_pdf_url"),
         children=children if isinstance(children, list) else [],
@@ -219,7 +221,7 @@ def without_text(section: IncomingSection, existing: Row) -> IncomingSection:
     return replace(section, body="", children=[], node_type=existing["node_type"])
 
 
-def merged_values(section: IncomingSection, existing: Row) -> dict[str, str]:
+def merged_values(section: IncomingSection, existing: Row) -> dict[str, Any]:
     """What a section holds after the import: what was read, or what it has now where nothing was."""
     keeps_title = existing["title"] and section.title.startswith("Section ")
     return {
@@ -227,6 +229,6 @@ def merged_values(section: IncomingSection, existing: Row) -> dict[str, str]:
         "article": section.article or existing["article"] or "",
         "body": section.body if (section.children or section.body) else (existing["body"] or ""),
         "ordinance_ref": section.ordinance_ref or existing["ordinance_ref"] or "",
-        "effective_date": section.effective_date or existing["effective_date"] or "",
+        "effective_date": section.effective_date or existing["effective_date"],
         "source_pdf_url": section.source_pdf_url or existing["source_pdf_url"] or "",
     }

@@ -32,10 +32,10 @@ _REQUEST_COLS = (
     "fee_estimate, response_notes, fulfillment_filename, fulfilled_at, created_at, updated_at"
 )
 _HAS_WORDS = "concat_ws(' ', doc_number, title, counterparty, tags) ILIKE ALL(%s)"
-# The records anyone can read now. A record set to come off the site on a day that cannot be read stays off it.
+# The records anyone can read now.
 PUBLIC_RECORDS = (
-    "(is_public AND (NOT auto_unpublish_on_expire OR expiration_date = '' OR ("
-    f"expiration_date ~ '^[0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}}$' AND expiration_date >= {CITY_TODAY_SQL}::text)))"
+    "(is_public AND (NOT auto_unpublish_on_expire OR expiration_date IS NULL OR "
+    f"expiration_date >= {CITY_TODAY_SQL}))"
 )
 _RECORD_COLS = (
     "id, doc_number, category, title, counterparty, effective_date, expiration_date, "
@@ -44,8 +44,7 @@ _RECORD_COLS = (
 )
 _EXPIRING = (
     "status IN ('active', 'pending') "
-    "AND expiration_date ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' "
-    "AND expiration_date::date <= (%s::date + renewal_notice_days)"
+    "AND expiration_date <= (%s::date + renewal_notice_days)"
 )
 
 
@@ -68,19 +67,19 @@ def public_records(
     if category:
         clauses.append(("category = %s", [category]))
     if year.lower() == "undated":
-        clauses.append(("effective_date = ''", []))
+        clauses.append(("effective_date IS NULL", []))
     elif year:
-        clauses.append(("LEFT(effective_date, 4) = %s", [year]))
+        clauses.append(("to_char(effective_date, 'YYYY') = %s", [year]))
     if words:
         clauses.append((_HAS_WORDS, [each_word(words)]))
-    return _records_where(conn, clauses, "effective_date DESC, id DESC", limit, offset)
+    return _records_where(conn, clauses, "effective_date DESC NULLS LAST, id DESC", limit, offset)
 
 
 def public_record_facets(conn: Conn) -> list[Row]:
     """Each category and year among the records residents may see. A record with no date is ``Undated``."""
     return conn.execute(
         sql.SQL(
-            "SELECT DISTINCT category, CASE WHEN effective_date = '' THEN 'Undated' ELSE LEFT(effective_date, 4) END AS year "
+            "SELECT DISTINCT category, COALESCE(to_char(effective_date, 'YYYY'), 'Undated') AS year "
             "FROM repository_documents WHERE {}"
         ).format(sql.SQL(PUBLIC_RECORDS)),
     ).fetchall()

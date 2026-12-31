@@ -250,7 +250,7 @@ def unassigned_inspection_items(bell: Bell) -> list[ActionItem]:
         FROM permit_inspections i
         JOIN permits p ON p.id = i.permit_id
         WHERE i.result = 'scheduled' AND (i.awaiting_confirmation OR i.inspector = '')
-        ORDER BY (i.scheduled_date = ''), i.scheduled_date, i.id
+        ORDER BY i.scheduled_date, i.id
         """
     )
     items: list[ActionItem] = []

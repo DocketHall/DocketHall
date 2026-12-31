@@ -29,7 +29,7 @@ def request_number(anon_client):
 
 
 def saved():
-    return sql("SELECT due_date FROM public_records_requests")[0]
+    return str(sql("SELECT due_date FROM public_records_requests")[0] or "")
 
 
 @pytest.mark.parametrize("date", ["soon", "2099-02-30", "02/30/2099"])

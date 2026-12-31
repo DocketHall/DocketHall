@@ -101,11 +101,11 @@ def test_what_is_not_filled_in_has_a_general_name(admin_client):
 
 
 @pytest.mark.parametrize(("started", "own", "left"), [
-    (-6, "", []), (-7, "", [3]), (-10, "", [0]), (-11, "", [-1]),
-    (-30, 9, []), (-1, 1, [1]), (-11, "soon", [-1]),
+    (-6, None, []), (-7, None, [3]), (-10, None, [0]), (-11, None, [-1]),
+    (-30, 9, []), (-1, 1, [1]),
 ])
 def test_a_request_is_due_on_its_own_date_or_after_the_rules_days(admin_client, started, own, left):
-    add_request(started, due_date=day(own) if isinstance(own, int) else own)
+    add_request(started, due_date=None if own is None else day(own))
     assert due(admin_client) == left
 
 

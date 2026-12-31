@@ -14,11 +14,11 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """The bill for a fine set on a complaint."""
+from datetime import date
 import json
 import secrets
 
 from ...stand_ins import SYSTEM
-from ...dates import iso_date
 from ...audit import record_audit
 from ...field_errors import field_error
 from ...money import format_cents, parse_fee_cents
@@ -41,7 +41,7 @@ def bill_fine(
     ordinance_section: str,
     fine_cents: int,
     violator_name: str = "",
-    due_date: str = "",
+    due_date: date | None = None,
     actor_username: str = SYSTEM,
 ) -> list[str]:
     """Make the bill match a new fine: create it, change it, or waive it when the fine is cleared (0).
@@ -52,10 +52,6 @@ def bill_fine(
     fees and hearing adjustments made on the bill would be lost. A bill that has money on it, or was
     closed by staff, is not changed: the save is refused, so that the case and the bill cannot disagree.
     """
-    try:
-        due_date = iso_date(due_date)
-    except ValueError:
-        due_date = ""
     desc = f"Code Enforcement Citation ({ordinance_section})" if ordinance_section else f"Code Enforcement Citation ({complaint_number})"
     line_items = [{"label": desc, "amount": format_cents(fine_cents)}]
     existing = locked_citation_of_complaint(conn, complaint_number)

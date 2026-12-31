@@ -23,7 +23,7 @@ from pydantic import BaseModel, Field
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.roles import has_permission
-from ...dates import date_text
+from ...dates import day_text, parse_optional_date
 from ...db import pool
 from ...offers import AdoptedText, ArchivedFile, ArchivedRecord, CodeAdoption, RecordsArchive
 from ...rows import Conn, Row
@@ -113,7 +113,7 @@ def adopt_ordinance_to_code(
         if not ord_num:
             raise HTTPException(status_code=400, detail="ordinance_number is required to tag City Code")
 
-        eff_date = date_text(body.effective_date, field="effective_date") or (str(row["meeting_date"]) if row["meeting_date"] else "")
+        eff_date = parse_optional_date(body.effective_date, field="effective_date") or row["meeting_date"]
         sec_id, action = city_code.adopt(
             conn,
             AdoptedText(
@@ -161,7 +161,7 @@ def adopt_ordinance_to_code(
         "chapter_id": body.chapter_id,
         "section_number": sec_num,
         "ordinance_ref": ord_num,
-        "effective_date": eff_date,
+        "effective_date": day_text(eff_date),
     }
 
 
@@ -225,7 +225,7 @@ def archive_agenda_item_to_records(
     rec_title = body.title.strip() or item_title
     rec_cat = body.category.strip() or "Resolution"
     rec_doc_num = body.doc_number.strip() or (item_ord_num or "").strip()
-    eff_date = date_text(body.effective_date, field="effective_date") or (meeting_date.isoformat() if meeting_date else "")
+    eff_date = parse_optional_date(body.effective_date, field="effective_date") or meeting_date
     notes = body.notes.strip() or (item_desc or "").strip()
 
     bucket = document_bucket()
@@ -261,7 +261,7 @@ def archive_agenda_item_to_records(
                 title=rec_title,
                 counterparty=body.counterparty.strip(),
                 effective_date=eff_date,
-                expiration_date=date_text(body.expiration_date, field="expiration_date"),
+                expiration_date=parse_optional_date(body.expiration_date, field="expiration_date"),
                 notes=notes,
                 is_public=is_public,
                 files=copied_files,

@@ -27,14 +27,10 @@ from fastapi.concurrency import run_in_threadpool
 
 from . import categories, comments, pictures, posts
 from .helpers import CategoryIn, CategoryPatch, CommentModerateIn, PostIn, PostPatch
-from .posts import add_post, edit_post
-from .publishing import run_scheduled_publishing
 from ....paging import Search
 from ....audit import record_audit
 from ....auth.config import require_not_demo_mode
 from ....auth.sessions import require_permission
-
-__all__ = ["add_post", "edit_post", "router", "run_scheduled_publishing"]
 
 router = APIRouter()
 
@@ -127,7 +123,7 @@ def create_post(
 ):
     """Create a blog post in a category with tags, rich text, scheduling, RSS, and alerts."""
     # audit-exempt: add_post calls record_audit()
-    return add_post(body, user)
+    return posts.add_post(body, user)
 
 
 @router.patch("/posts/{post_id}")
@@ -138,7 +134,7 @@ def update_post(
 ):
     """Update a blog post's content, category, schedule, RSS flag, or publish state."""
     # audit-exempt: edit_post calls record_audit()
-    return edit_post(post_id, body, user)
+    return posts.edit_post(post_id, body, user)
 
 
 @router.delete("/posts/{post_id}")
