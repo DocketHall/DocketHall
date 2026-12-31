@@ -35,10 +35,13 @@ from ..audit import record_audit
 from ..db import pool
 from ..rows import Conn
 from ..tenancy import get_current_tenant_slug
+from . import stripe_queries
 from .bill_checkout import payable_kind
+from .bill_queries import bill_type_of
 from .bills import require_billing_staff
 from .models import OkOut, PaymentReversalOut
 from .refunds import can_see_payment
+from .transaction_queries import bill_paid_with
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -77,53 +80,33 @@ def _credited_item(conn: Conn, session: dict) -> tuple[str, int]:
     """What the payment was credited to, which may be a later bill than the one the payer chose."""
     meta = session["metadata"]
     if meta["item_type"] == "bill":
-        bill = conn.execute(
-            "SELECT bill_id FROM bill_transactions WHERE kind = 'payment' AND payment_ref = %s ORDER BY id LIMIT 1",
-            (session["id"],),
-        ).fetchone()
-        if bill:
-            return "bill", bill["bill_id"]
-    row = conn.execute(
-        "SELECT item_type, item_id FROM stripe_processed_sessions WHERE session_id = %s", (session["id"],)
-    ).fetchone()
+        bill_id = bill_paid_with(conn, session["id"])
+        if bill_id is not None:
+            return "bill", bill_id
+    row = stripe_queries.credited_item(conn, session["id"])
     return (row["item_type"], row["item_id"]) if row else (meta["item_type"], int(meta["item_id"]))
 
 
 def _refund_settles_held_payment(conn: Conn, session_id: str, refund: dict) -> bool:
     """Note a refund on a payment that was never credited. Staff were asked to refund it, so it is no news to them."""
-    held = conn.execute(
-        "SELECT id, status, resolution FROM unapplied_payments WHERE session_id = %s FOR UPDATE", (session_id,)
-    ).fetchone()
+    held = stripe_queries.lock_held_session(conn, session_id)
     if not held or held["resolution"] == "apply_to_bill":
         return False
     note = f"; {format_cents(int(refund['amount']))} refunded in Stripe ({refund['id']})"
-    conn.execute(
-        "UPDATE unapplied_payments SET reason = reason || %s WHERE id = %s AND status = 'open' AND position(%s IN reason) = 0",
-        (note, held["id"], note),
-    )
+    stripe_queries.add_to_reason(conn, held["id"], note)
     return True
 
 
 def _flag(conn: Conn, kind: str, session: dict, stripe_id: str, amount_cents: int, currency: str, reason: str) -> None:
-    """List a reversal for staff, once however often Stripe reports it.
-
-    A refund listed earlier that has since failed is listed again as failed.
-    """
+    """List a reversal for staff, and record it the first time."""
     item_type, item_id = _credited_item(conn, session)
     payable = payable_kind(item_type)
     item = payable.describe(conn, item_id) if payable else None
-    bill = conn.execute("SELECT bill_type FROM municipal_bills WHERE id = %s", (item_id,)).fetchone() if item_type == "bill" else None
-    added = conn.execute(
-        "INSERT INTO payment_reversals "
-        "(stripe_id, kind, session_id, item_type, item_id, bill_type, reference_number, amount_cents, currency, reason) "
-        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) ON CONFLICT (stripe_id) DO UPDATE "
-        "SET kind = EXCLUDED.kind, reason = EXCLUDED.reason, status = 'open', created_at = now() "
-        "WHERE EXCLUDED.kind = 'refund_failed' AND payment_reversals.kind <> 'refund_failed' RETURNING id",
-        (
-            stripe_id, kind, session["id"], item_type, item_id, bill["bill_type"] if bill else "",
-            item.reference if item else "", amount_cents, currency, reason,
-        ),
-    ).fetchone()
+    bill_type = bill_type_of(conn, item_id) if item_type == "bill" else None
+    added = stripe_queries.add_reversal(
+        conn, stripe_id=stripe_id, kind=kind, session_id=session["id"], item_type=item_type, item_id=item_id, bill_type=bill_type or "",
+        reference=item.reference if item else "", cents=amount_cents, currency=currency, reason=reason,
+    )
     if added:
         what = {"dispute": "disputed with the card company", "refund": "refunded in Stripe", "refund_failed": "refund failed"}[kind]
         record_audit(
@@ -180,10 +163,7 @@ def record_reversals(event_type: str, obj: dict, secret_key: str) -> None:
 def list_payment_reversals(user: dict = Depends(require_billing_staff)):
     """Disputes, refunds made in Stripe and failed refunds that staff have not dealt with yet."""
     with pool.connection() as conn:
-        rows = conn.execute(
-            "SELECT id, stripe_id, kind, item_type, item_id, bill_type, reference_number, amount_cents, currency, reason, created_at "
-            "FROM payment_reversals WHERE status = 'open' ORDER BY id"
-        ).fetchall()
+        rows = stripe_queries.open_reversals(conn)
     return [
         {
             "id": r["id"],
@@ -212,9 +192,7 @@ def resolve_payment_reversal(reversal_id: int, body: ResolveReversalIn, user: di
     """Take a reversal off the list, with a note of what was done. The bill or permit itself is not changed."""
     note = body.note
     with pool.connection() as conn, conn.transaction():
-        row = conn.execute(
-            "SELECT status, item_type, bill_type, stripe_id, amount_cents FROM payment_reversals WHERE id = %s FOR UPDATE", (reversal_id,)
-        ).fetchone()
+        row = stripe_queries.lock_reversal(conn, reversal_id)
         if not row or not can_see_payment(user, row["item_type"], row["bill_type"]):
             raise HTTPException(status_code=404, detail="Payment not found")
         if row["status"] != "open":
@@ -226,11 +204,7 @@ def resolve_payment_reversal(reversal_id: int, body: ResolveReversalIn, user: di
             button="Take it off the list",
             danger=True,
         )
-        conn.execute(
-            "UPDATE payment_reversals SET status = 'resolved', resolution_note = %s, resolved_by = %s, resolved_at = now() "
-            "WHERE id = %s",
-            (note, user["username"], reversal_id),
-        )
+        stripe_queries.settle_reversal(conn, reversal_id, note, user["username"])
         record_audit(
             user["username"], "payment.reversal_resolved", "payment_reversals", str(reversal_id),
             f"{row['stripe_id']}: {note}", conn=conn,

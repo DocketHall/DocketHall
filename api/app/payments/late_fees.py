@@ -15,13 +15,11 @@
 
 """Late fees, delinquency notices and their daily job."""
 
-import json
 from datetime import date, timedelta
 from decimal import Decimal, ROUND_HALF_UP
 from typing import NamedTuple
 
 from fastapi import APIRouter, Depends, HTTPException
-from psycopg import sql
 from pydantic import BaseModel, Field
 
 from ..stand_ins import SYSTEM
@@ -36,14 +34,14 @@ from ..field_errors import field_error
 from ..money import format_cents, optional_amount
 from ..payable import BillKind, LateFeeRule
 from ..registry import is_feature_enabled, is_module_enabled, module_bill_kinds
+from . import late_fee_queries as queries
 from .account_balances import carry_charge_forward, lock_utility_accounts
 from .bill_kinds import GENERAL_KINDS, find_bill_kind
 from .bill_access import lookup_hint
-from .bill_queries import NOT_SENT_YET
 from .bill_status import LATE_FEE_LABEL, owed_cents
-from .bills import BillType, _BILL_COLS, pay_link, require_bill_type_permission, require_billing_staff
+from .bills import BillType, pay_link, require_bill_type_permission, require_billing_staff
 from .models import BillingAutomationOut, LateFeesOut
-from ..rows import Conn, returned_row
+from ..rows import Conn
 from ..two_editors import ask_before_overwriting
 from ..dates import in_words
 from ..words import counted
@@ -86,12 +84,7 @@ def _charge_late_fee(conn: Conn, row, fee_cents: int) -> str | None:
     new_total_cents = cur_cents + fee_cents
     items = list(row["line_items"] or []) or [{"label": row["description"] or "Principal Balance", "amount": format_cents(cur_cents)}]
     items.append({"label": LATE_FEE_LABEL, "amount": format_cents(fee_cents)})
-    updated = conn.execute(
-        "UPDATE municipal_bills SET amount_due_cents = %s, line_items = %s::jsonb, late_fee_applied = TRUE, updated_at = now() "
-        "WHERE id = %s AND late_fee_applied = FALSE AND payment_status IN ('unpaid', 'partial') RETURNING id",
-        (new_total_cents, json.dumps(items), row["id"]),
-    ).fetchone()
-    if not updated:
+    if not queries.charge_fee(conn, row["id"], due_cents=new_total_cents, line_items=items):
         return None
     if row["bill_type"] == "utility" and row["account_number"]:
         carry_charge_forward(conn, row["account_number"].strip(), Decimal(fee_cents) / 100)
@@ -145,27 +138,6 @@ def _require_explicit_targets(allowed_bill_types, send_emails: bool, deferred_em
         raise ValueError("deferred_emails must be provided when send_emails=True")
 
 
-def _past_due(conn: Conn, kinds: set[str] | frozenset[str], cutoff: date, *, not_sent: bool = False) -> tuple[sql.Composable, tuple]:
-    """The bills that a late fee or a reminder can be about: the condition of a query, and its values.
-
-    `not_sent` gives those that are left alone instead, because their customers have not been told what they owe.
-    While outgoing email is not set up nobody can email them, so they count as sent, as for a customer without an address.
-    """
-    held = NOT_SENT_YET if mail.is_set_up(conn) else "FALSE"
-    return sql.SQL(
-        "payment_status IN ('unpaid', 'partial') "
-        "AND due_date < %s AND bill_type = ANY(%s) "
-        "AND dispute_status NOT IN ('contested', 'dismissed', 'waived') AND "
-        + ("" if not_sent else "NOT ") + f"({held}) "
-    ), (cutoff, sorted(kinds))
-
-
-def _overdue(conn: Conn, kinds: set[str] | frozenset[str], cutoff: date, *, not_sent: bool = False) -> tuple[sql.Composable, tuple]:
-    """The bills that a late fee is due on: the end of a query, and its values."""
-    past_due, params = _past_due(conn, kinds, cutoff, not_sent=not_sent)
-    return sql.SQL("FROM municipal_bills WHERE late_fee_applied = FALSE AND {}").format(past_due), params
-
-
 class _Planned(NamedTuple):
     """What a run would do now."""
 
@@ -186,15 +158,14 @@ class _Planned(NamedTuple):
 
 def _plan(conn: Conn, kinds: set[str], rule: LateFeeRule) -> _Planned:
     """Count what `apply_late_fees_impl` would charge with this rule. Locks and changes nothing."""
-    overdue, params = _overdue(conn, kinds, _late_after(conn, rule.grace_days))
+    cutoff = _late_after(conn, rule.grace_days)
     mail_on = mail.is_set_up(conn)
-    planned = _Planned()
-    for row in conn.execute(sql.SQL("SELECT {} {}").format(sql.SQL(_BILL_COLS), overdue), params).fetchall():
+    planned = _Planned(not_sent=queries.count_not_sent(conn, kinds, cutoff, mail_on=mail_on))
+    for row in queries.overdue_bills(conn, kinds, cutoff, mail_on=mail_on):
         cents = _late_fee_cents(row, rule.flat_cents, rule.percent, rule.combine)
         if cents > 0:
             planned = planned.plus(_Planned(1, cents, int(mail_on and _has_email(row))))
-    overdue, params = _overdue(conn, kinds, _late_after(conn, rule.grace_days), not_sent=True)
-    return planned.plus(_Planned(not_sent=returned_row(conn.execute(sql.SQL("SELECT count(*) AS n {}").format(overdue), params))["n"]))
+    return planned
 
 
 def _late_after(conn: Conn, grace_days: int) -> date:
@@ -238,13 +209,6 @@ def charge_now(conn: Conn, bill_type: str, rule: LateFeeRule, *, label: str, sen
     return {"applied": applied, "emailed": send_late_fee_emails(conn, emails), "left_out": planned.left_out()}
 
 
-def _lock_overdue_accounts(conn: Conn, overdue: sql.Composable, params: tuple) -> None:
-    accounts = conn.execute(
-        sql.SQL("SELECT DISTINCT account_number {} AND bill_type = 'utility'").format(overdue), params
-    ).fetchall()
-    lock_utility_accounts(conn, [a[0] for a in accounts])
-
-
 def apply_late_fees_impl(
     conn: Conn,
     flat_cents: int,
@@ -264,13 +228,11 @@ def apply_late_fees_impl(
     _require_explicit_targets(allowed_bill_types, send_emails, deferred_emails)
     if not allowed_bill_types:
         return 0
-    overdue, overdue_params = _overdue(conn, allowed_bill_types, _late_after(conn, grace_days))
+    cutoff, mail_on = _late_after(conn, grace_days), mail.is_set_up(conn)
     with conn.transaction():
         if "utility" in allowed_bill_types:
-            _lock_overdue_accounts(conn, overdue, overdue_params)
-        rows = conn.execute(
-            sql.SQL("SELECT {} {} FOR UPDATE SKIP LOCKED").format(sql.SQL(_BILL_COLS), overdue), overdue_params
-        ).fetchall()
+            lock_utility_accounts(conn, queries.overdue_accounts(conn, allowed_bill_types, cutoff, mail_on=mail_on))
+        rows = queries.lock_overdue_bills(conn, allowed_bill_types, cutoff, mail_on=mail_on)
         applied, pending_emails = _charge_overdue(conn, rows, flat_cents, pct, combine, send_emails)
     if deferred_emails is not None:
         deferred_emails.extend(pending_emails)
@@ -279,17 +241,9 @@ def apply_late_fees_impl(
     return applied
 
 
-_NOTICE_DATE = "last_delinquency_notice_date"
-
-
 def _mark_reminded(conn: Conn, bill_id: int) -> None:
     """Note that the payer was told today, so that no reminder follows for DELINQUENCY_NOTICE_REPEAT_DAYS."""
-    conn.execute(
-        "UPDATE municipal_bills SET statement_meta = "
-        "CASE WHEN jsonb_typeof(statement_meta) = 'object' THEN statement_meta ELSE '{}'::jsonb END || %s::jsonb, "
-        "updated_at = now() WHERE id = %s",
-        (json.dumps({_NOTICE_DATE: city_today(conn).isoformat()}), bill_id),
-    )
+    queries.mark_reminded(conn, bill_id, city_today(conn))
 
 
 def send_late_fee_emails(conn: Conn, emails: list[LateFeeEmail]) -> int:
@@ -337,10 +291,7 @@ class BillingAutomationIn(BaseModel):
 @router.get("/automation-settings", response_model=BillingAutomationOut, response_model_exclude_unset=True)
 def get_billing_automation_settings(_: dict = Depends(require_billing_staff)):
     with pool.connection() as conn:
-        row = conn.execute(
-            "SELECT auto_late_fees_enabled, grace_days, flat_fee_cents, percent_fee, delinquency_notice_days, send_emails "
-            "FROM billing_automation_settings WHERE id = 1"
-        ).fetchone()
+        row = queries.automation_settings(conn)
     if not row:
         return {**BillingAutomationIn().model_dump(), "own_rules": _kinds_with_own_rule()}
     return {
@@ -376,26 +327,9 @@ def update_billing_automation_settings(body: BillingAutomationIn, user: dict = D
         )
         if body.auto_late_fees_enabled:
             _ask_before_the_next_run(conn, LateFeeRule(flat_cents, body.percent_fee, body.grace_days), body.send_emails)
-        conn.execute(
-            "INSERT INTO billing_automation_settings "
-            "(id, auto_late_fees_enabled, grace_days, flat_fee_cents, percent_fee, delinquency_notice_days, send_emails, updated_at) "
-            "VALUES (1, %s, %s, %s, %s, %s, %s, now()) "
-            "ON CONFLICT (id) DO UPDATE SET "
-            "auto_late_fees_enabled = EXCLUDED.auto_late_fees_enabled, "
-            "grace_days = EXCLUDED.grace_days, "
-            "flat_fee_cents = EXCLUDED.flat_fee_cents, "
-            "percent_fee = EXCLUDED.percent_fee, "
-            "delinquency_notice_days = EXCLUDED.delinquency_notice_days, "
-            "send_emails = EXCLUDED.send_emails, "
-            "updated_at = now()",
-            (
-                body.auto_late_fees_enabled,
-                body.grace_days,
-                flat_cents,
-                body.percent_fee,
-                body.delinquency_notice_days,
-                body.send_emails,
-            ),
+        queries.save_automation_settings(
+            conn, auto_late_fees_enabled=body.auto_late_fees_enabled, grace_days=body.grace_days, flat_fee_cents=flat_cents,
+            percent_fee=body.percent_fee, delinquency_notice_days=body.delinquency_notice_days, send_emails=body.send_emails,
         )
     flat_fee = format_cents(flat_cents)
     record_audit(
@@ -440,16 +374,10 @@ def _rules_by_kind(conn: Conn, kinds: list[BillKind], rule: LateFeeRule) -> list
 def _send_delinquency_notices(conn: Conn, bill_types: set[str], delinq_days: int) -> int:
     """Remind the payers who are due for it. A bill is marked as reminded only once its reminder is queued."""
     today = city_today(conn)
-    past_due, params = _past_due(conn, bill_types, today - timedelta(days=max(1, delinq_days)))
-    repeat_cutoff = (today - timedelta(days=DELINQUENCY_NOTICE_REPEAT_DAYS)).isoformat()
-    overdue = conn.execute(
-        sql.SQL(
-            "SELECT {} FROM municipal_bills WHERE {} "
-            "AND COALESCE(statement_meta->>'last_delinquency_notice_date', '') <= %s "
-            "FOR UPDATE SKIP LOCKED"
-        ).format(sql.SQL(_BILL_COLS), past_due),
-        (*params, repeat_cutoff),
-    ).fetchall()
+    overdue = queries.bills_to_remind(
+        conn, bill_types, today - timedelta(days=max(1, delinq_days)),
+        today - timedelta(days=DELINQUENCY_NOTICE_REPEAT_DAYS), mail_on=mail.is_set_up(conn),
+    )
     sent = 0
     for r in overdue:
         if not _has_email(r):
@@ -501,10 +429,7 @@ def run_daily_late_fees_and_delinquency() -> dict:
 
     deferred_late_fee_emails: list[LateFeeEmail] = []
     with pool.connection() as conn, conn.transaction():
-        cfg = conn.execute(
-            "SELECT auto_late_fees_enabled, grace_days, flat_fee_cents, percent_fee, delinquency_notice_days, send_emails "
-            "FROM billing_automation_settings WHERE id = 1"
-        ).fetchone()
+        cfg = queries.automation_settings(conn)
         if not cfg or not cfg["auto_late_fees_enabled"]:
             return {"enabled": False, "late_fees_applied": 0, "delinquency_notices": 0}
         rule = LateFeeRule(cfg["flat_fee_cents"] or 0, float(cfg["percent_fee"] or 0.0), int(cfg["grace_days"] or 0))

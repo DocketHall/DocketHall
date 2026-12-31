@@ -16,8 +16,58 @@
 """Account changes shared by the Users screen and the assistant."""
 from __future__ import annotations
 
+from psycopg.types.json import Jsonb
+
 from .writes import update_row
-from .rows import Conn, Row
+from .rows import Conn, Row, returned_row
+
+# What the Users screen shows of an account.
+LISTED_COLS = (
+    "id, username, role, is_active, created_at, last_login_at, permissions, email, title, "
+    "COALESCE(email_verified, FALSE) AS email_verified, COALESCE(first_name, '') AS first_name, "
+    "COALESCE(last_name, '') AS last_name"
+)
+
+
+def list_users(conn: Conn, limit: int, offset: int) -> list[Row]:
+    return conn.execute(
+        f"SELECT {LISTED_COLS}, COALESCE(totp_enabled, FALSE) AS totp_enabled FROM users ORDER BY id LIMIT %s OFFSET %s",
+        (limit, offset),
+    ).fetchall()
+
+
+def insert_user(
+    conn: Conn, *, username: str, email: str, first_name: str, last_name: str, title: str, password_hash: str, role: str,
+    permissions: list[str],
+) -> Row:
+    """Add an account whose password somebody else chose, and whose email address nobody has confirmed."""
+    return returned_row(conn.execute(
+        "INSERT INTO users (username, email, first_name, last_name, title, password_hash, role, permissions, email_verified, "
+        f"is_default_password) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, FALSE, TRUE) RETURNING {LISTED_COLS}",
+        (username, email, first_name, last_name, title, password_hash, role, Jsonb(permissions)),
+    ))
+
+
+def lock_user(conn: Conn, user_id: int) -> Row | None:
+    return conn.execute(
+        "SELECT id, username, role, email, is_active, COALESCE(email_verified, FALSE) AS email_verified FROM users WHERE id = %s FOR UPDATE",
+        (user_id,),
+    ).fetchone()
+
+
+def lock_active_admins(conn: Conn) -> list[int]:
+    """The ids of the administrators who can sign in, each locked."""
+    rows = conn.execute("SELECT id FROM users WHERE role = 'admin' AND is_active = TRUE ORDER BY id FOR UPDATE").fetchall()
+    return [row["id"] for row in rows]
+
+
+def set_temporary_password(conn: Conn, user_id: int, password_hash: str) -> None:
+    """Save a password that an administrator chose for somebody."""
+    conn.execute("UPDATE users SET password_hash = %s, is_default_password = TRUE WHERE id = %s", (password_hash, user_id))
+
+
+def delete_user(conn: Conn, user_id: int) -> None:
+    conn.execute("DELETE FROM users WHERE id = %s", (user_id,))
 
 
 def update_user(conn: Conn, user_id: int, changes: dict, returning: str) -> Row | None:

@@ -243,7 +243,7 @@ class UsersTests(unittest.TestCase):
             def execute(self, q, params=()):
                 s = q if isinstance(q, str) else q.as_string(None)
                 executed.append((s, params))
-                if s.startswith("SELECT id, role, username, email, email_verified FROM users"):
+                if "FROM users WHERE id = %s FOR UPDATE" in s:
                     return _FakeResult(row=db_row(id=2, role="admin_staff", username="staff1", email="staff@example.com", email_verified=False))
                 if s.startswith('UPDATE "users" SET'):
                     return _FakeResult(row=db_row(
@@ -335,7 +335,7 @@ class UsersTests(unittest.TestCase):
                 self._calls += 1
                 s = q if isinstance(q, str) else q.as_string(None)
                 res = MagicMock()
-                if "SELECT id, role, username, email, email_verified FROM users WHERE id = %s FOR UPDATE" in s:
+                if "FROM users WHERE id = %s FOR UPDATE" in s and "role" in s:
                     res.fetchone.return_value = row(id=2, role="applicant", username="pat", email="old@example.com", email_verified=False)
                     return res
                 if "SELECT username, email, email_verified FROM users" in s:

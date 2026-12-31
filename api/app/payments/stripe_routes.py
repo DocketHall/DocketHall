@@ -55,7 +55,9 @@ from ..payable import Charge, PayableItem
 from .. import mail, webhooks
 from .bills import bill_ledger_route
 from .models import CheckoutOut, PaymentConfigOut, StripeSettingsOut, VerifySessionOut, WebhookOut
+from . import stripe_queries
 from .bill_checkout import payable_kind
+from .bill_queries import bill_type_of
 from .reversals import is_for_this_city, record_reversals
 from .stripe_key import account_status, confirm_saved_key
 from ..dates import in_words
@@ -103,10 +105,7 @@ class _StripeSettings(NamedTuple):
 
 
 def _saved_stripe_settings(conn: Conn) -> _StripeSettings:
-    existing = conn.execute(
-        "SELECT enabled, api_key, project_id, config, validated_at, last_status "
-        "FROM core_integrations WHERE provider = 'stripe'"
-    ).fetchone()
+    existing = stripe_queries.stripe_settings(conn)
     return _StripeSettings(
         enabled=bool(existing["enabled"]) if existing else False,
         secret_key=decrypt_secret((existing["api_key"] or "") if existing else ""),
@@ -207,12 +206,7 @@ def get_public_payment_config():
 
 def _claim_stripe_session(conn: Conn, session_id: str, item_type: str, item_id: int) -> None:
     """Atomically claim a Stripe checkout session_id to prevent replay against re-opened fees."""
-    claimed = conn.execute(
-        "INSERT INTO stripe_processed_sessions (session_id, item_type, item_id) "
-        "VALUES (%s, %s, %s) ON CONFLICT (session_id) DO NOTHING RETURNING session_id",
-        (session_id, item_type, item_id),
-    ).fetchone()
-    if not claimed:
+    if not stripe_queries.claim_session(conn, session_id, item_type, item_id):
         raise HTTPException(status_code=409, detail="Checkout session has already been redeemed")
 
 
@@ -238,16 +232,11 @@ def _hold_unapplied_payment(
     item = (kind.describe(conn, item_id) if kind else None) or PayableItem("", "no longer on file")
     reference = item.reference
     reason = reason or item.problem or f"{in_sentence('paid_item', item_type)} is {item.status}"
-    bill_type = ""
-    if item_type == "bill":
-        row = conn.execute("SELECT bill_type FROM municipal_bills WHERE id = %s", (item_id,)).fetchone()
-        bill_type = row[0] if row else ""
+    bill_type = (bill_type_of(conn, item_id) if item_type == "bill" else None) or ""
     _claim_stripe_session(conn, session_id, item_type, item_id)
-    conn.execute(
-        "INSERT INTO unapplied_payments "
-        "(session_id, item_type, item_id, bill_type, reference_number, amount_cents, currency, reason) "
-        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
-        (session_id, item_type, item_id, bill_type, reference, amount_cents, currency, reason),
+    stripe_queries.hold_payment(
+        conn, session_id=session_id, item_type=item_type, item_id=item_id, bill_type=bill_type, reference=reference,
+        cents=amount_cents, currency=currency, reason=reason,
     )
     record_audit(
         STRIPE, "payment.unapplied", item_type, str(item_id),
@@ -356,11 +345,8 @@ def _payer_email(session: dict) -> str:
 
 
 def _is_held_for_staff(session_id: str) -> bool:
-    """Whether this payment was kept aside and has not been put on a bill since."""
     with pool.connection() as conn:
-        return conn.execute(
-            "SELECT 1 FROM unapplied_payments WHERE session_id = %s AND resolution <> 'apply_to_bill'", (session_id,)
-        ).fetchone() is not None
+        return stripe_queries.is_held(conn, session_id)
 
 
 @router.post("/checkout", response_model=CheckoutOut, response_model_exclude_unset=True)

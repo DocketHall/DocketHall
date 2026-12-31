@@ -22,8 +22,8 @@ from decimal import Decimal
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
-from psycopg import sql
 from psycopg.errors import UniqueViolation
+from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
 from .. import mail
@@ -66,14 +66,16 @@ from .bill_fields import (
 )
 from .bill_kinds import find_bill_kind, public_bill_types
 from .bill_status import GIVEN_UP_BILL_STATUSES, OPEN_BILL_STATUSES, SETTLED_BILL_STATUSES, drops_paid_citation, open_status, overpaid_cents, owed_cents, takes_payment, unpaid_cents
+from . import bill_queries
 from .bill_queries import BILL_COLS, find_bills, insert_bill, insert_numbered_bill
+from .transaction_queries import add_transaction, transactions_of
 from .carried_debt import give_back, has_later_payment, is_partly_certified
 from .paid_bills import go_on_if_paid, lock_before_payment
 from .account_balances import carry_charge_forward, follow_bill, lock_utility_accounts, where_the_rest_goes
 from ..paging import Search, cut_page
 from .models import BillOut, DeletedOut, PublicBillOut
 from ..told import was_told, who_is_told
-from ..rows import Conn, Row, returned_row
+from ..rows import Conn, Row
 from ..two_editors import ask_before_overwriting
 from ..words import in_sentence
 
@@ -131,7 +133,7 @@ def _lock_bill_for_edit(conn: Conn, bill_id: int, body: BillPatchIn, user: dict)
     """Lock the bill and its utility accounts, and refuse a change this person or this bill does not allow."""
     lock_before_payment(conn, bill_id)
     lock_utility_accounts(conn, [body.account_number], bill_id=bill_id)
-    existing = conn.execute(f"SELECT {BILL_COLS} FROM municipal_bills WHERE id = %s FOR UPDATE", (bill_id,)).fetchone()
+    existing = bill_queries.lock_bill(conn, bill_id)
     if not existing:
         raise HTTPException(status_code=404, detail="Bill not found")
     require_bill_type_permission(user, existing["bill_type"])
@@ -154,32 +156,17 @@ def _lock_bill_for_edit(conn: Conn, bill_id: int, body: BillPatchIn, user: dict)
 
 def _bill_changes(
     body: BillPatchIn, due_cents: int | None, paid_cents: int | None, status: str, dispute_status: str | None
-) -> tuple[list[sql.Composable], list]:
-    """The assignments of the UPDATE and their values."""
-    sets: list[sql.Composable] = [sql.SQL("updated_at = now()")]
-    params: list = []
-    for field in _TEXT_FIELDS:
-        val = getattr(body, field)
-        if val is not None:
-            sets.append(sql.SQL("{} = %s").format(sql.Identifier(field)))
-            params.append(val.strip())
+) -> dict:
+    """The columns to change, with their values."""
+    changes: dict = {field: getattr(body, field).strip() for field in _TEXT_FIELDS if getattr(body, field) is not None}
     if body.due_date is not None:
-        sets.append(sql.SQL("due_date = %s"))
-        params.append(read_due_date(body.due_date))
+        changes["due_date"] = read_due_date(body.due_date)
     for field, value in (("amount_due_cents", due_cents), ("amount_paid_cents", paid_cents), ("dispute_status", dispute_status)):
         if value is not None:
-            sets.append(sql.SQL("{} = %s").format(sql.Identifier(field)))
-            params.append(value)
+            changes[field] = value
     if body.line_items is not None:
-        sets.append(sql.SQL("line_items = %s::jsonb"))
-        params.append(json.dumps([li.model_dump() for li in body.line_items]))
-    sets.append(sql.SQL("payment_status = %s"))
-    params.append(status)
-    if status == "paid":
-        sets.append(sql.SQL("paid_at = COALESCE(paid_at, now())"))
-    elif status in OPEN_BILL_STATUSES:
-        sets.append(sql.SQL("paid_at = NULL"))
-    return sets, params
+        changes["line_items"] = Jsonb([li.model_dump() for li in body.line_items])
+    return {**changes, "payment_status": status}
 
 
 def _status_after_edit(wanted: str | None, current: str, due_cents: int, paid_cents: int) -> str:
@@ -191,18 +178,10 @@ def _status_after_edit(wanted: str | None, current: str, due_cents: int, paid_ce
 
 def _record_paid_change(conn: Conn, bill_id: int, change_cents: int, row: Row, body: BillPatchIn, username: str) -> None:
     """Keep a change to the amount paid as a payment or a refund."""
-    conn.execute(
-        "INSERT INTO bill_transactions (bill_id, kind, amount_cents, payment_method, payment_ref, reason, recorded_by) "
-        "VALUES (%s, %s, %s, %s, %s, %s, %s)",
-        (
-            bill_id,
-            "payment" if change_cents > 0 else "refund",
-            abs(change_cents),
-            row["payment_method"],
-            row["payment_ref"],
-            "Marked paid" if body.payment_status == "paid" else "Amount paid corrected",
-            username,
-        ),
+    add_transaction(
+        conn, bill_id, "payment" if change_cents > 0 else "refund", abs(change_cents),
+        method=row["payment_method"], payment_ref=row["payment_ref"], username=username,
+        reason="Marked paid" if body.payment_status == "paid" else "Amount paid corrected",
     )
 
 
@@ -401,14 +380,8 @@ def edit_bill(bill_id: int, body: BillPatchIn, user: dict) -> dict:
         if (body.bill_type or existing["bill_type"]) != "utility":
             check_line_items(body.line_items, new_due)
         status = _status_after_edit(body.payment_status, existing["payment_status"], new_due, new_paid)
-        sets, params = _bill_changes(body, due_cents, new_paid if new_paid != prev_paid else None, status, normalized_dispute)
-        params.append(bill_id)
-        row = conn.execute(
-            sql.SQL("UPDATE municipal_bills SET {} WHERE id = %s RETURNING {}").format(
-                sql.SQL(", ").join(sets), sql.SQL(BILL_COLS)
-            ),
-            tuple(params),
-        ).fetchone()
+        changes = _bill_changes(body, due_cents, new_paid if new_paid != prev_paid else None, status, normalized_dispute)
+        row = bill_queries.change_bill(conn, bill_id, changes)
         if not row:
             raise HTTPException(status_code=404, detail="Bill not found")
         decided = existing["dispute_status"] == "contested" and normalized_dispute in _DECISIONS
@@ -446,11 +419,7 @@ def delete_bill(bill_id: int, user: dict = Depends(require_billing_staff)):
     require_not_demo_mode("Deleting bills")
     with pool.connection() as conn, conn.transaction():
         lock_utility_accounts(conn, bill_id=bill_id)
-        existing = conn.execute(
-            f"SELECT {BILL_COLS}, EXISTS (SELECT 1 FROM bill_transactions t WHERE t.bill_id = municipal_bills.id) AS has_transactions "
-            "FROM municipal_bills WHERE id = %s FOR UPDATE",
-            (bill_id,),
-        ).fetchone()
+        existing = bill_queries.lock_bill_to_delete(conn, bill_id)
         if not existing:
             raise HTTPException(status_code=404, detail="Bill not found")
         require_bill_type_permission(user, existing["bill_type"])
@@ -465,7 +434,7 @@ def delete_bill(bill_id: int, user: dict = Depends(require_billing_staff)):
             bill_name(existing["bill_type"], existing["reference_number"]),
             because=[f"It is for {format_cents(existing['amount_due_cents'] or 0)}.", give_back(conn, existing, deleted=True)[1]],
         )
-        conn.execute("DELETE FROM municipal_bills WHERE id = %s", (bill_id,))
+        bill_queries.delete_bill(conn, bill_id)
         follow_bill(conn, existing, None)
     record_audit(user["username"], "bill.deleted", "municipal_bills", bill_id, f"Deleted bill {existing['reference_number']}")
     return {"deleted": True}
@@ -480,15 +449,11 @@ class RecordPaymentIn(BaseModel):
 @payment_router.get("/bills/{bill_id}/transactions")
 def list_bill_transactions(bill_id: int, user: dict = Depends(require_billing_staff)):
     with pool.connection() as conn:
-        brow = conn.execute("SELECT bill_type FROM municipal_bills WHERE id = %s", (bill_id,)).fetchone()
-        if not brow:
+        bill_type = bill_queries.bill_type_of(conn, bill_id)
+        if bill_type is None:
             raise HTTPException(status_code=404, detail="Bill not found")
-        require_bill_type_permission(user, brow[0])
-        rows = conn.execute(
-            "SELECT id, kind, amount_cents, payment_method, payment_ref, reason, recorded_by, created_at "
-            "FROM bill_transactions WHERE bill_id = %s ORDER BY id DESC",
-            (bill_id,),
-        ).fetchall()
+        require_bill_type_permission(user, bill_type)
+        rows = transactions_of(conn, bill_id)
     return [
         {
             "id": r["id"],
@@ -528,10 +493,7 @@ def apply_bill_payment(
     """
     lock_before_payment(conn, bill_id)
     lock_utility_accounts(conn, bill_id=bill_id)
-    r = conn.execute(
-        sql.SQL("SELECT {} FROM municipal_bills WHERE id = %s FOR UPDATE").format(sql.SQL(_BILL_COLS)),
-        (bill_id,),
-    ).fetchone()
+    r = bill_queries.lock_bill(conn, bill_id)
     if not r:
         return None
     cur_status = (r["payment_status"] or "").strip().lower()
@@ -543,30 +505,10 @@ def apply_bill_payment(
         ask_about_overpayment(r["reference_number"], pay_cents, owed_cents(r), where_the_rest_goes(conn, r, pay_cents - owed_cents(r)))
     new_paid = prev_paid + pay_cents
     next_status = open_status(due_cents, new_paid)
-    row = returned_row(conn.execute(
-        sql.SQL(
-            "UPDATE municipal_bills SET "
-            "amount_paid_cents = %s, payment_method = %s, payment_ref = %s, "
-            "payment_status = %s, "
-            "paid_at = CASE WHEN %s = 'paid' THEN COALESCE(paid_at, now()) ELSE paid_at END, "
-            "notes = COALESCE(NULLIF(%s, ''), notes), "
-            "updated_at = now() WHERE id = %s RETURNING {}"
-        ).format(sql.SQL(_BILL_COLS)),
-        (
-            new_paid,
-            method,
-            payment_ref,
-            next_status,
-            next_status,
-            notes,
-            bill_id,
-        ),
-    ))
-    conn.execute(
-        "INSERT INTO bill_transactions (bill_id, kind, amount_cents, payment_method, payment_ref, recorded_by) "
-        "VALUES (%s, 'payment', %s, %s, %s, %s)",
-        (bill_id, pay_cents, method, payment_ref, actor_username),
+    row = bill_queries.save_payment(
+        conn, bill_id, paid_cents=new_paid, status=next_status, method=method, payment_ref=payment_ref, notes=notes
     )
+    add_transaction(conn, bill_id, "payment", pay_cents, method=method, payment_ref=payment_ref, username=actor_username)
     credit = follow_bill(conn, r, row)
     go_on_if_paid(conn, row, actor=actor_username)
     told = f"{_send_receipt(conn, row, pay_cents, method)} {credit}".strip()
@@ -585,10 +527,10 @@ def record_partial_or_full_payment(
     method = body.payment_method
     ref = body.payment_ref.strip()
     with pool.connection() as conn, conn.transaction():
-        brow = conn.execute("SELECT bill_type FROM municipal_bills WHERE id = %s", (bill_id,)).fetchone()
-        if not brow:
+        bill_type = bill_queries.bill_type_of(conn, bill_id)
+        if bill_type is None:
             raise HTTPException(status_code=404, detail="Bill not found")
-        require_bill_type_permission(user, brow[0])
+        require_bill_type_permission(user, bill_type)
         done = apply_bill_payment(
             conn, bill_id, pay_cents, method, ref, user["username"]
         )

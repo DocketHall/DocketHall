@@ -6,4 +6,3 @@ app.residency -> residency_settings
 app.saved_contact -> user_addresses
 app.sign_in.account_writes -> users
 app.sso -> users
-app.users -> users

@@ -18,7 +18,6 @@
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
-from psycopg import sql
 from pydantic import BaseModel, Field
 
 from ..ask_first import ask_first
@@ -32,10 +31,11 @@ from .account_balances import follow_bill, lock_utility_accounts
 from .bill_fields import PaymentMethod
 from .carried_debt import give_back
 from .bill_status import GIVEN_UP_BILL_STATUSES, OPEN_BILL_STATUSES, open_status, unpaid_cents
-from .bills import _BILL_COLS, bill_types_allowed_for, require_bill_type_permission, require_billing_staff, row_to_bill, apply_bill_payment
+from . import bill_queries, stripe_queries
+from .transaction_queries import add_transaction, last_payment
+from .bills import bill_types_allowed_for, require_bill_type_permission, require_billing_staff, row_to_bill, apply_bill_payment
 from ..stripe_api import load_stripe_row
 from .models import BillOut, OkOut, UnappliedPaymentOut
-from ..rows import returned_row
 from ..words import in_sentence
 
 
@@ -61,10 +61,7 @@ def record_bill_refund(
     reason = body.reason.strip()
     with pool.connection() as conn, conn.transaction():
         lock_utility_accounts(conn, bill_id=bill_id)
-        r = conn.execute(
-            sql.SQL("SELECT {} FROM municipal_bills WHERE id = %s FOR UPDATE").format(sql.SQL(_BILL_COLS)),
-            (bill_id,),
-        ).fetchone()
+        r = bill_queries.lock_bill(conn, bill_id)
         if not r:
             raise HTTPException(status_code=404, detail="Bill not found")
         require_bill_type_permission(user, r["bill_type"])
@@ -88,20 +85,7 @@ def record_bill_refund(
             next_status = "refunded"
         else:
             next_status = open_status(due_cents, new_paid)
-        row = returned_row(conn.execute(
-            sql.SQL(
-                "UPDATE municipal_bills SET "
-                "amount_paid_cents = %s, payment_status = %s, "
-                "paid_at = CASE WHEN %s = 'paid' THEN paid_at ELSE NULL END, "
-                "updated_at = now() WHERE id = %s RETURNING {}"
-            ).format(sql.SQL(_BILL_COLS)),
-            (
-                new_paid,
-                next_status,
-                next_status,
-                bill_id,
-            ),
-        ))
+        row = bill_queries.save_refund(conn, bill_id, paid_cents=new_paid, status=next_status)
         row, given_back = give_back(conn, row) if next_status in GIVEN_UP_BILL_STATUSES else (row, "")
         credit = follow_bill(conn, r, row)
         ask_first(
@@ -117,10 +101,8 @@ def record_bill_refund(
             button="Record refund",
             danger=True,
         )
-        conn.execute(
-            "INSERT INTO bill_transactions (bill_id, kind, amount_cents, payment_method, payment_ref, reason, recorded_by) "
-            "VALUES (%s, 'refund', %s, %s, %s, %s, %s)",
-            (bill_id, refund_cents, method, ref, reason, user["username"]),
+        add_transaction(
+            conn, bill_id, "refund", refund_cents, method=method, payment_ref=ref, username=user["username"], reason=reason
         )
     record_audit(user["username"], "bill.refund_recorded", "municipal_bills", str(bill_id), f"{row['reference_number']}: -{format_cents(refund_cents)} via {method} ({reason or 'refund'}); bill is now {next_status}")
     return row_to_bill(row, include_private=True)
@@ -131,10 +113,7 @@ def reopen_bill(bill_id: int, user: dict = Depends(require_billing_staff)):
     """Undo a mistaken paid, waived or refunded status. The last manual payment on a paid bill is voided."""
     with pool.connection() as conn, conn.transaction():
         lock_utility_accounts(conn, bill_id=bill_id)
-        r = conn.execute(
-            sql.SQL("SELECT {} FROM municipal_bills WHERE id = %s FOR UPDATE").format(sql.SQL(_BILL_COLS)),
-            (bill_id,),
-        ).fetchone()
+        r = bill_queries.lock_bill(conn, bill_id)
         if not r:
             raise HTTPException(status_code=404, detail="Bill not found")
         require_bill_type_permission(user, r["bill_type"])
@@ -145,11 +124,7 @@ def reopen_bill(bill_id: int, user: dict = Depends(require_billing_staff)):
         paid_cents = r["amount_paid_cents"] or 0
         void_cents, last = 0, None
         if cur_status == "paid" and paid_cents > 0:
-            last = conn.execute(
-                "SELECT kind, amount_cents, payment_method, payment_ref FROM bill_transactions "
-                "WHERE bill_id = %s AND kind IN ('payment', 'moved_in') ORDER BY id DESC LIMIT 1",
-                (bill_id,),
-            ).fetchone()
+            last = last_payment(conn, bill_id)
             if last and last["payment_method"] == "stripe":
                 raise HTTPException(status_code=409, detail="This bill was paid online. Record a refund instead of reopening it.")
             if last and last["kind"] == "moved_in":
@@ -161,18 +136,9 @@ def reopen_bill(bill_id: int, user: dict = Depends(require_billing_staff)):
                 raise HTTPException(status_code=409, detail="Earlier payments still cover this bill. Record a refund instead.")
         next_status = open_status(due_cents, paid_cents)
         undecided = r["dispute_status"] in ("dismissed", "waived")
-        row = returned_row(conn.execute(
-            sql.SQL(
-                "UPDATE municipal_bills SET payment_status = %s, amount_paid_cents = %s, "
-                "paid_at = CASE WHEN %s = 'paid' THEN paid_at ELSE NULL END, updated_at = now(), "
-                # Waived again later, it is staff's own waiver, which reinstating a contractor must not undo.
-                "statement_meta = statement_meta - 'waived_on_revocation', "
-                # Asked for again, it is no longer dismissed: it can be contested, and be late, like any other.
-                "dispute_status = CASE WHEN dispute_status IN ('dismissed', 'waived') THEN '' ELSE dispute_status END "
-                "WHERE id = %s RETURNING {}"
-            ).format(sql.SQL(_BILL_COLS)),
-            (next_status, paid_cents if paid_cents or r["amount_paid_cents"] is not None else None, next_status, bill_id),
-        ))
+        # A bill from before payments were kept has no amount paid, and stays without one.
+        kept_cents = paid_cents if paid_cents or r["amount_paid_cents"] is not None else None
+        row = bill_queries.reopen_bill(conn, bill_id, paid_cents=kept_cents, status=next_status)
         credit = follow_bill(conn, r, row)
         reason = ask_first(
             "reopen_bill",
@@ -187,10 +153,9 @@ def reopen_bill(bill_id: int, user: dict = Depends(require_billing_staff)):
             reason="Why is it reopened?",
         )
         if void_cents:
-            conn.execute(
-                "INSERT INTO bill_transactions (bill_id, kind, amount_cents, payment_method, payment_ref, reason, recorded_by) "
-                "VALUES (%s, 'void', %s, %s, %s, %s, %s)",
-                (bill_id, void_cents, last["payment_method"] if last else "", last["payment_ref"] if last else "", reason, user["username"]),
+            add_transaction(
+                conn, bill_id, "void", void_cents, method=last["payment_method"] if last else "",
+                payment_ref=last["payment_ref"] if last else "", username=user["username"], reason=reason,
             )
         record_audit(
             user["username"], "bill.reopened", "municipal_bills", str(bill_id),
@@ -210,10 +175,7 @@ def can_see_payment(user: dict, item_type: str, bill_type: str) -> bool:
 def list_unapplied_payments(user: dict = Depends(require_billing_staff)):
     """Online payments that were captured but could not be credited, waiting for staff."""
     with pool.connection() as conn:
-        rows = conn.execute(
-            "SELECT id, session_id, item_type, item_id, bill_type, reference_number, amount_cents, currency, reason, created_at "
-            "FROM unapplied_payments WHERE status = 'open' ORDER BY id ASC"
-        ).fetchall()
+        rows = stripe_queries.open_held_payments(conn)
     return [
         {
             "id": r["id"],
@@ -253,10 +215,7 @@ def resolve_unapplied_payment(
     if body.action == "other" and not note:
         raise HTTPException(status_code=400, detail="Enter a note explaining how this payment was handled")
     with pool.connection() as conn, conn.transaction():
-        held = conn.execute(
-            "SELECT status, item_type, bill_type, amount_cents, session_id, currency FROM unapplied_payments WHERE id = %s FOR UPDATE",
-            (payment_id,),
-        ).fetchone()
+        held = stripe_queries.lock_held_payment(conn, payment_id)
         if not held or not can_see_payment(user, held["item_type"], held["bill_type"]):
             raise HTTPException(status_code=404, detail="Payment not found")
         if held["status"] != "open":
@@ -264,10 +223,7 @@ def resolve_unapplied_payment(
         if body.action == "apply_to_bill":
             if held["currency"] and held["currency"] != load_stripe_row(conn)["currency"]:
                 raise HTTPException(status_code=409, detail=f"This payment was made in {held['currency'].upper()}. Refund it in Stripe.")
-            bill = conn.execute(
-                "SELECT id, bill_type, reference_number, payer_email FROM municipal_bills WHERE UPPER(reference_number) = UPPER(%s)",
-                (body.reference_number.strip(),),
-            ).fetchone()
+            bill = bill_queries.bill_with_reference(conn, body.reference_number.strip())
             if not bill:
                 raise HTTPException(status_code=404, detail="No bill has that reference number")
             require_bill_type_permission(user, bill["bill_type"])
@@ -288,11 +244,7 @@ def resolve_unapplied_payment(
                 "No bill is credited and no money is returned.",
                 button="Take it off the list",
             )
-        conn.execute(
-            "UPDATE unapplied_payments SET status = 'resolved', resolution = %s, resolution_note = %s, "
-            "resolved_by = %s, resolved_at = now() WHERE id = %s",
-            (body.action, note, user["username"], payment_id),
-        )
+        stripe_queries.settle_held_payment(conn, payment_id, body.action, note, user["username"])
         record_audit(
             user["username"], "payment.unapplied_resolved", "unapplied_payments", str(payment_id),
             f"{format_cents(held['amount_cents'])}: {body.action} {note}".strip(), conn=conn,

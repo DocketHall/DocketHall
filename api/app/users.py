@@ -48,7 +48,7 @@ from .mail import email_base_url
 from .storage import remove_storage_objects
 from . import mail, rate_limit, residency, tenancy
 from .paging import PAGE_SIZE, Limit, Offset, cut_page
-from .rows import Conn, Row, require_row, returned_row
+from .rows import Conn, Row, require_row
 
 
 def _validate_permissions(perms: list[str]) -> list[str]:
@@ -138,13 +138,7 @@ class UpdateUserIn(BaseModel):
 @router.get("")
 def list_users(response: Response, _: dict = Depends(require_admin), limit: Limit = PAGE_SIZE, offset: Offset = 0):
     with pool.connection() as conn:
-        rows = conn.execute(
-            "SELECT id, username, role, is_active, created_at, last_login_at, permissions, email, title, "
-            "COALESCE(email_verified, FALSE) AS email_verified, COALESCE(first_name, '') AS first_name, "
-            "COALESCE(last_name, '') AS last_name, COALESCE(totp_enabled, FALSE) AS totp_enabled "
-            "FROM users ORDER BY id LIMIT %s OFFSET %s",
-            (limit + 1, offset),
-        ).fetchall()
+        rows = user_queries.list_users(conn, limit + 1, offset)
         rows = cut_page(response, rows, limit, offset)
     return [_row_to_user(r) for r in rows]
 
@@ -184,22 +178,10 @@ def _new_account_names(body: CreateUserIn) -> tuple[str, str]:
 
 
 def _insert_user(conn: Conn, body: CreateUserIn, username: str, email: str, permissions: list[str], password: str) -> Row:
-    return returned_row(conn.execute(
-        "INSERT INTO users (username, email, first_name, last_name, title, password_hash, role, permissions, email_verified, "
-        "is_default_password) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, FALSE, TRUE) "
-        "RETURNING id, username, role, is_active, created_at, last_login_at, permissions, email, title, "
-        "COALESCE(email_verified, FALSE) AS email_verified, COALESCE(first_name, '') AS first_name, COALESCE(last_name, '') AS last_name",
-        (
-            username,
-            email,
-            body.first_name.strip(),
-            body.last_name.strip(),
-            body.title.strip(),
-            hash_password(password),
-            body.role,
-            Jsonb(permissions),
-        ),
-    ))
+    return user_queries.insert_user(
+        conn, username=username, email=email, first_name=body.first_name.strip(), last_name=body.last_name.strip(),
+        title=body.title.strip(), password_hash=hash_password(password), role=body.role, permissions=permissions,
+    )
 
 
 INVITATION_TTL = timedelta(days=3)
@@ -267,17 +249,13 @@ def _require_possible_change(user_id: int, body: UpdateUserIn, admin: dict) -> N
 def _lock_account_to_change(conn: Conn, user_id: int, body: UpdateUserIn) -> Row:
     """The account, locked. Refuses a change that an administrator's account may not have."""
     # Lock every administrator before the target, so two of them disabling each other wait in line.
-    active_admins = conn.execute(
-        "SELECT id FROM users WHERE role = 'admin' AND is_active = TRUE ORDER BY id FOR UPDATE"
-    ).fetchall() if body.is_active is False else []
-    existing = conn.execute(
-        "SELECT id, role, username, email, email_verified FROM users WHERE id = %s FOR UPDATE", (user_id,)
-    ).fetchone()
+    active_admins = user_queries.lock_active_admins(conn) if body.is_active is False else []
+    existing = user_queries.lock_user(conn, user_id)
     if not existing:
         raise HTTPException(status_code=404, detail="User not found")
     if existing["role"] == "admin" and body.role is not None:
         raise HTTPException(status_code=400, detail="Cannot change admin role")
-    if existing["role"] == "admin" and body.is_active is False and not any(r[0] != user_id for r in active_admins):
+    if existing["role"] == "admin" and body.is_active is False and not any(admin_id != user_id for admin_id in active_admins):
         raise HTTPException(status_code=400, detail="Cannot disable the last active administrator")
     return existing
 
@@ -339,12 +317,7 @@ def change_account(user_id: int, body: UpdateUserIn, admin: dict) -> dict:
             changes = _account_changes(body, existing["role"], new_email)
             if email_changed:
                 changes["email_verified"] = False
-            row = user_queries.update_user(
-                conn, user_id, changes,
-                "id, username, role, is_active, created_at, last_login_at, permissions, email, title, "
-                "COALESCE(email_verified, FALSE) AS email_verified, COALESCE(first_name, '') AS first_name, "
-                "COALESCE(last_name, '') AS last_name",
-            )
+            row = user_queries.update_user(conn, user_id, changes, user_queries.LISTED_COLS)
             if email_changed:
                 account_writes.tell_email_changed(conn, existing, new_email or "")
             if email_changed or body.is_active is False:
@@ -371,18 +344,12 @@ def reset_password(user_id: int, request: Request, admin: dict = Depends(require
     _require_admin_reauth(request)
     password = generate_password()
     with pool.connection() as conn, conn.transaction():
-        target = conn.execute(
-            "SELECT id, username, role FROM users WHERE id = %s FOR UPDATE",
-            (user_id,),
-        ).fetchone()
+        target = user_queries.lock_user(conn, user_id)
         if not target:
             raise HTTPException(status_code=404, detail="User not found")
         if target["role"] == "admin":
             raise HTTPException(status_code=403, detail="Cannot reset an administrator account's password")
-        conn.execute(
-            "UPDATE users SET password_hash = %s, is_default_password = TRUE WHERE id = %s",
-            (hash_password(password), user_id),
-        )
+        user_queries.set_temporary_password(conn, user_id, hash_password(password))
         user_queries.end_sessions(conn, user_id)
         user_queries.drop_reset_tokens(conn, user_id)
         account_writes.tell_password_changed(conn, user_id, by_staff=True)
@@ -402,10 +369,7 @@ def admin_send_verification_email(
         raise HTTPException(status_code=400, detail="APP_BASE_URL must be configured before sending verification emails")
 
     with pool.connection() as conn, conn.transaction():
-        target = conn.execute(
-            "SELECT id, username, email, is_active, COALESCE(email_verified, FALSE) AS email_verified FROM users WHERE id = %s FOR UPDATE",
-            (user_id,),
-        ).fetchone()
+        target = user_queries.lock_user(conn, user_id)
         if not target:
             raise HTTPException(status_code=404, detail="User not found")
         if not target["is_active"]:
@@ -442,15 +406,13 @@ def delete_user(user_id: int, admin: dict = Depends(require_admin_recent_reauth)
     if user_id == admin["id"]:
         raise HTTPException(status_code=400, detail="Cannot remove your own account")
     with pool.connection() as conn, conn.transaction():
-        target = conn.execute(
-            "SELECT id, username, role FROM users WHERE id = %s FOR UPDATE", (user_id,)
-        ).fetchone()
+        target = user_queries.lock_user(conn, user_id)
         if not target:
             raise HTTPException(status_code=404, detail="User not found")
         if target["role"] == "admin":
             raise HTTPException(status_code=400, detail="Cannot delete an administrator account")
         proofs = residency.proof_files_of(conn, user_id)
-        conn.execute("DELETE FROM users WHERE id = %s", (user_id,))
+        user_queries.delete_user(conn, user_id)
     remove_storage_objects(proofs)
     record_audit(admin["username"], "user.deleted", "users", user_id, f"Deleted user '{target['username']}'")
     return {"deleted": True, "id": user_id}
