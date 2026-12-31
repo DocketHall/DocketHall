@@ -88,7 +88,7 @@ function FloatingTools({ activeTab, enabledModules, publicFeatures }: {
   return FLOATING_TOOLS
     .filter((tool) => activeTab !== tool.tab && isTabOn(tool.tab, enabledModules, publicFeatures))
     .map((tool) => (
-      <ErrorBoundary key={tool.tab} fallback={null}><Suspense fallback={null}><tool.Tool activeTab={activeTab} /></Suspense></ErrorBoundary>
+      <ErrorBoundary key={tool.tab} optional><Suspense fallback={null}><tool.Tool activeTab={activeTab} /></Suspense></ErrorBoundary>
     ));
 }
 
@@ -243,6 +243,7 @@ function PublicHomePage() {
             <a className="btn sm danger" href="/app">Change Password in Workspace</a>
           </div>
         )}
+        <ErrorBoundary address={location.pathname}>
         <HomeContent
           {...data}
           visibleTabs={visibleTabs}
@@ -257,6 +258,7 @@ function PublicHomePage() {
           tabAllowed={tabAllowed}
           setReserveTitle={setReserveTitle}
         />
+        </ErrorBoundary>
         </div>
       </main>
 

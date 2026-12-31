@@ -179,7 +179,7 @@ export default function CoreShell({ adminRoutes }: { adminRoutes?: AdminRoutes }
       <ShellFooter />
 
       {shell.residentTools.map((tool) => (
-        <ErrorBoundary key={tool.id} fallback={null}><React.Suspense fallback={null}><tool.Tool activeTab={activeSection} /></React.Suspense></ErrorBoundary>
+        <ErrorBoundary key={tool.id} optional><React.Suspense fallback={null}><tool.Tool activeTab={activeSection} /></React.Suspense></ErrorBoundary>
       ))}
 
       {pwOpen && <PasswordDialog {...password} me={me} />}

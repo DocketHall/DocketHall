@@ -30,13 +30,11 @@ export function startSite(rootId: string, site: ReactNode) {
   watchForUpdates();
   watchRequiredFields();
   // One route: which page an address shows depends on the city's features and on who is signed in, so the site decides.
-  const router = createBrowserRouter([{ path: '*', element: <><LeaveGuard />{site}</> }]);
+  const router = createBrowserRouter([{ path: '*', element: <ErrorBoundary><LeaveGuard />{site}</ErrorBoundary> }]);
   createRoot(document.getElementById(rootId)!).render(
     <React.StrictMode>
-      <ErrorBoundary>
-        {/* A page that is still loading shows that it is, instead of the page before it. */}
-        <RouterProvider router={router} useTransitions={false} />
-      </ErrorBoundary>
+      {/* A page that is still loading shows that it is, instead of the page before it. */}
+      <RouterProvider router={router} useTransitions={false} />
     </React.StrictMode>,
   );
 }

@@ -81,7 +81,7 @@ export default function ShellHeader({
           </button>
         )}
         {headerTools.map((tool) => (
-          <ErrorBoundary key={tool.id} fallback={null}><Suspense fallback={null}><tool.Tool onNavigate={navigate} currentRoute={path} /></Suspense></ErrorBoundary>
+          <ErrorBoundary key={tool.id} optional><Suspense fallback={null}><tool.Tool onNavigate={navigate} currentRoute={path} /></Suspense></ErrorBoundary>
         ))}
         <ActionGavel me={me} onNavigate={navigate} />
         <CivicAppLauncher me={me} />

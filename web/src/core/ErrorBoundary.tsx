@@ -26,6 +26,10 @@ interface ErrorBoundaryProps {
    * was typed there, stays. Any other error goes on to the boundary around the page.
    */
   fallback?: ReactNode;
+  /** Around an extra that the page can do without, such as a floating button: after any error it is left out. */
+  optional?: boolean;
+  /** The address of what is inside. When it changes, a failure is over: the next page gets its own try. */
+  address?: string;
 }
 
 const reload = () => window.location.reload();
@@ -50,6 +54,10 @@ export default class ErrorBoundary extends React.Component<ErrorBoundaryProps, {
     return { failed: true, error };
   }
 
+  componentDidUpdate(before: ErrorBoundaryProps) {
+    if (this.state.failed && before.address !== this.props.address) this.setState({ failed: false, error: null });
+  }
+
   componentDidCatch(error: unknown) {
     console.error('Unhandled UI error:', error);
   }
@@ -57,6 +65,7 @@ export default class ErrorBoundary extends React.Component<ErrorBoundaryProps, {
   render() {
     const { failed, error } = this.state;
     if (!failed) return this.props.children;
+    if (this.props.optional) return null;
     const updated = isMissingPart(error);
     if (this.props.fallback !== undefined) {
       if (updated) return this.props.fallback;
