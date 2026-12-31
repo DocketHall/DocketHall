@@ -21,7 +21,6 @@ gives back exactly what it took: only its own charges are deleted, waived or can
 """
 from collections.abc import Callable, Iterable
 from datetime import date
-from decimal import Decimal
 from typing import NamedTuple
 
 from psycopg import sql
@@ -74,10 +73,10 @@ def _keep(conn: Conn, bill: Row, carried: Carried) -> Row:
     ))
 
 
-def roll_over_earlier_statements(conn: Conn, statement: Row, *, balance: Decimal, credit_left: Decimal, off: Decimal) -> list[str]:
+def roll_over_earlier_statements(conn: Conn, statement: Row, *, balance_cents: int, credit_left_cents: int, off_cents: int) -> list[str]:
     """Close the account's other open utility bills, whose balance the new statement carries. Gives their numbers.
 
-    `balance` is what the account owed before it, and `credit_left` the credit it did not use up.
+    `balance_cents` is what the account owed before it, and `credit_left_cents` the credit it did not use up.
     """
     closed = conn.execute(
         "UPDATE municipal_bills SET payment_status = 'rolled_over', "
@@ -87,8 +86,8 @@ def roll_over_earlier_statements(conn: Conn, statement: Row, *, balance: Decimal
         (statement["id"], statement["account_number"], statement["id"]),
     ).fetchall()
     on_bills = sum(unpaid_cents(bill) for bill in closed)
-    on_none = int((balance + credit_left) * 100) - on_bills
-    _keep(conn, statement, Carried(statement["account_number"], on_bills + max(0, on_none), max(0, -on_none), int(off * 100)))
+    on_none = balance_cents + credit_left_cents - on_bills
+    _keep(conn, statement, Carried(statement["account_number"], on_bills + max(0, on_none), max(0, -on_none), off_cents))
     return [bill["reference_number"] for bill in closed]
 
 
@@ -300,7 +299,7 @@ def give_back(conn: Conn, statement: Row, *, deleted: bool = False) -> tuple[Row
         asked += unpaid_cents(old)
         said.append(_open_again(conn, old, moved))
     to_account = on_none - stays_paid - carried.credit
-    carry_charge_forward(conn, carried.account, Decimal(to_account) / 100)
+    carry_charge_forward(conn, carried.account, to_account)
     if not deleted:
         statement = _lower(
             conn, statement, {GIVEN_BACK_LINE: carried.debt - typed_off - stays_paid, CREDIT_BACK_LINE: -carried.credit},

@@ -417,7 +417,7 @@ def test_an_overpayment_that_gave_no_credit_takes_none_back(admin_client, made, 
     first = statement(admin_client, made, "100")
     paid_on(admin_client, first, 170)
     sql("UPDATE municipal_bills SET statement_meta = statement_meta - 'credit_given_cents'")
-    sql("UPDATE utility_accounts SET previous_balance = 0 WHERE id = %s", made["id"])
+    sql("UPDATE utility_accounts SET previous_balance_cents = 0 WHERE id = %s", made["id"])
     if undo == "refund":
         ok(agree(admin_client, "POST", f"{BILLS}/{first['id']}/refund", json={"refund_amount": "20"}))
         assert balance(made) == 0  # nor does what is still paid beyond it become credit now
@@ -543,7 +543,7 @@ def test_a_statement_from_before_gives_back_what_it_shows(admin_client):
 
 def test_a_statement_from_before_shows_older_debt_less_a_credit(admin_client, made, two):
     old, _new = two
-    sql("UPDATE utility_accounts SET previous_balance = previous_balance - 30 WHERE id = %s", made["id"])
+    sql("UPDATE utility_accounts SET previous_balance_cents = previous_balance_cents - 3000 WHERE id = %s", made["id"])
     third = statement(admin_client, made, "50")
     sql("UPDATE municipal_bills SET statement_meta = statement_meta - 'brought_forward' WHERE id = %s", third["id"])
     waived(admin_client, third)
@@ -575,7 +575,7 @@ def beside(admin_client):
     """$100 on a statement that is not due, and $50 that came onto the account after it and is on none."""
     made = make_account(admin_client, parcel_id="PAR-1")
     old = statement(admin_client, made, "100")
-    sql("UPDATE utility_accounts SET previous_balance = previous_balance + 50 WHERE id = %s", made["id"])
+    sql("UPDATE utility_accounts SET previous_balance_cents = previous_balance_cents + 5000 WHERE id = %s", made["id"])
     return made, old
 
 

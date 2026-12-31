@@ -55,7 +55,7 @@ from .ask_first import ask_first, sent_header
 from .audit import last_saved
 from .civic_time import city_timezone, clock_in_words
 from .dates import box_text, in_words, moment_in_words, saved_moment
-from .money import format_cents, money_text
+from .money import format_cents, money_text, read_signed_cents
 from .rows import Conn, Row
 from .words import counted
 
@@ -125,6 +125,8 @@ def _as_stored(new: Any, stored: Any, zone: ZoneInfo) -> Any:
     """What is on its way to the database, as the form will get it: a list, an amount, or a moment by the clocks in the city."""
     if isinstance(new, str) and isinstance(stored, str) and stored.startswith("$"):
         return money_text(new)
+    if isinstance(new, str) and "$" in new and isinstance(stored, float):  # a form that shows amounts as numbers of dollars
+        return (read_signed_cents(new) or 0) / 100
     if isinstance(new, datetime) and new.tzinfo and isinstance(stored, str) and not saved_moment(stored):
         return box_text(new, zone)
     if isinstance(new, (Json, Jsonb)):

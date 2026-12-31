@@ -201,7 +201,7 @@ def test_assistant_utility_bill_is_carried_into_the_account_balance(admin_client
     res, _ = run("create_utility_bill", account_number=number, payer_name="Pat Resident", service_address="1 Test St", amount_due="42.10")
     assert res["ok"], res
     with pool.connection() as conn:
-        assert float(conn.execute("SELECT previous_balance FROM utility_accounts WHERE account_number = %s", (number,)).fetchone()[0]) == 42.10
+        assert conn.execute("SELECT previous_balance_cents FROM utility_accounts WHERE account_number = %s", (number,)).fetchone()[0] == 4210
 
 
 def test_uncredited_payments_are_action_items(admin_client):

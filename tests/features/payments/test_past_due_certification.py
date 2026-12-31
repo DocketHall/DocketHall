@@ -78,7 +78,7 @@ def test_a_statement_with_no_charges_of_its_own_is_closed_by_certification(admin
 def test_a_credit_brought_forward_lowers_what_is_not_yet_due(admin_client):
     made = make_account(admin_client, parcel_id="PAR-1", previous_balance=-30)
     _statement(admin_client, made, day(30), "50")
-    sql("UPDATE utility_accounts SET previous_balance = previous_balance + 25 WHERE id = %s", made["id"])
+    sql("UPDATE utility_accounts SET previous_balance_cents = previous_balance_cents + 2500 WHERE id = %s", made["id"])
     assert _listed(admin_client) == {made["account_number"]: 25}
 
 

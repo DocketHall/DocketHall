@@ -15,7 +15,6 @@
 
 """What opens a bill to a stranger, what its papers say, how late fees are worked out, and import limits."""
 
-from decimal import Decimal
 
 import pytest
 
@@ -126,7 +125,7 @@ def test_nothing_owed_means_no_late_fee(mode):
     from app.modules.utilities.rates import late_fee_on
 
     settings = {"late_fee_mode": mode, "late_fee_flat": 15, "late_penalty_pct": 5}
-    assert [late_fee_on(settings, Decimal(total)) for total in ("0", "-20")] == [0, 0]
+    assert [late_fee_on(settings, cents) for cents in (0, -2000)] == [0, 0]
 
 
 def test_each_water_tier_covers_the_usage_between_its_limit_and_the_one_before():

@@ -22,6 +22,7 @@ from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
 from ...db import pool
 from ...lookup_guard import NumberGuard
+from ...money import format_cents
 from ...paging import Search, cut_page
 from ...public_limits import enforce_visitor_limit
 from ...registry import require_public_card_enabled
@@ -73,7 +74,7 @@ def lookup_public_foia_request(request: Request, request_number: str = Query("",
         "department": row["department"],
         "status": row["status"],
         "due_date": day_text(row["due_date"]),
-        "fee_estimate": row["fee_estimate"],
+        "fee_estimate": format_cents(row["fee_estimate_cents"]),
         "response_notes": row["response_notes"],
         "fulfillment_filename": row["fulfillment_filename"] or "",
         "fulfilled_at": row["fulfilled_at"].isoformat() if row["fulfilled_at"] else None,

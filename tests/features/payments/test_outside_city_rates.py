@@ -61,9 +61,9 @@ def test_every_way_of_billing_uses_the_accounts_own_rates(both_sets, outside, ch
     made = make_account(both_sets, "W-1", outside_city=outside)
     preview = ok(both_sets.post(CALCULATE, json={"water_consumption": 3000, "outside_city": outside}))
     by_id = ok(agree(both_sets, "POST", GENERATE, json={"account_id": made["id"], "total_consumption": 3000}), 201)
-    sql("UPDATE utility_accounts SET previous_balance = 0")
+    sql("UPDATE utility_accounts SET previous_balance_cents = 0")
     by_number = ok(agree(both_sets, "POST", GENERATE, json={"account_number": "w-1", "customer_name": "Pat", "total_consumption": 3000}), 201)
-    sql("UPDATE utility_accounts SET previous_balance = 0")
+    sql("UPDATE utility_accounts SET previous_balance_cents = 0")
     imported, = importing(both_sets, "w-1,Pat,3000")["bills"]
     assert [lines(bill) for bill in (preview, by_id, by_number, imported)] == [charged] * 4
     assert [preview["total_due_display"], by_id["amount_due"], by_number["amount_due"], imported["amount_due"]] == [total] * 4

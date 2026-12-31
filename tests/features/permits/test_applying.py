@@ -197,7 +197,7 @@ def test_an_application_is_saved_as_typed_without_spaces_around_it(admin_client,
     }
     chosen = choice(admin_client, kind="annual_license")
     made = ok(applicant_client.post(URL, json=application(chosen, **{k: f"  {v} " for k, v in typed.items()}, custom_data={" ": 1, "a": [2]})), 201)
-    assert {k: made[k] for k in typed} == typed
+    assert {k: made[k] for k in typed} == typed | {"estimated_value": "$5,000.00"}
     year, number = made["permit_number"].removeprefix("PRM-").split("-")
     assert len(year) == 4 and int(number) == made["id"]
     assert (made["status"], made["permit_kind"], made["custom_data"]) == ("submitted", "annual_license", {"a": [2]})

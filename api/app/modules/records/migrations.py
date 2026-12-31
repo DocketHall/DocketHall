@@ -16,6 +16,7 @@
 """Changes to the tables of public records since they were first made."""
 from ...migrations import Migration
 from ...rows import Conn
+from ...text_to_cents import OldAmount, TextToCents, amount_or_free
 from ...text_to_dates import TextToDates, unreadable
 
 
@@ -38,4 +39,10 @@ MIGRATIONS: tuple[Migration, ...] = (
         ),
         first=_keep_hidden,
     ),
+    TextToCents(version="0002", name="records_fees_in_cents", amounts=(
+        OldAmount(
+            "public_records_requests", "fee_estimate", (("fee_estimate_cents", "BIGINT CHECK (fee_estimate_cents >= 0)"),),
+            amount_or_free("fee_estimate_cents"),
+        ),
+    )),
 )

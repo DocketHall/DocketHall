@@ -38,7 +38,7 @@ def test_what_a_permit_owes_is_worked_out_in_one_place():
 def test_the_reconciliation_report_only_adds_up():
     """What counts as billed or outstanding is decided by whoever keeps the record, bill by bill and permit by permit."""
     text = dict(_app_files("payments"))["payments/reconciliation.py"]
-    assert "rolled_over" not in text and "parse_fee_cents" not in text and "max(0" not in text
+    assert "rolled_over" not in text and "max(0" not in text
 
 
 def test_what_a_bill_owes_is_worked_out_in_one_place():

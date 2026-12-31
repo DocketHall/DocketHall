@@ -20,12 +20,10 @@
 - `Fee` is a fee and its deposit in cents, as rentals and programs store them. `read_fee` and `require_fee` read one from
   a text such as "$50.00 + $100.00 deposit", and `Fee.text` writes it.
 - `parse_plain_cents` reads a rate or deposit, which may also say "Free", and `require_plain_amount` one that somebody typed.
-- `parse_fee_cents` reads what a fee text of a permit or bill asks for.
 - `to_cents` and `percent_of` round what is worked out from a rate or a percentage.
 - `format_cents` and `format_dollars` write every amount.
 
-web/src/core/money.ts repeats `read_cents`, `parse_fee_cents` and `shown_fee` for the browser. Both sides are tested
-against the files in tests/fixtures.
+web/src/core/money.ts repeats `read_cents` for the browser. Both are tested against tests/fixtures/amount_texts.json.
 """
 
 from __future__ import annotations
@@ -181,19 +179,6 @@ def _part_cents(segment: str, *, first: bool) -> int:
     return _cents(match.group(1)) if match else 0
 
 
-def parse_fee_cents(text: str | None) -> int:
-    """The cents a fee text asks for; 0 when it names no amount or a negative one.
-
-    `+` adds amounts (`"$50.00 + $100.00 deposit"`). Other numbers in prose are not added
-    (`"$50.00 for 4 hours"`, `"ages 6-12"`). Without a "$", the first part counts only a number it
-    starts with, and a later part only a number standing alone or before "deposit".
-    """
-    segments = _segments(text)
-    if any(_NEGATIVE_RE.search(segment) for segment in segments):
-        return 0
-    return sum(_part_cents(segment, first=index == 0) for index, segment in enumerate(segments))
-
-
 def parse_plain_cents(text: str | None) -> int | None:
     """The cents of one amount with no words ("$25", ".50"), 0 for empty or "Free", else None.
 
@@ -208,25 +193,6 @@ def parse_plain_cents(text: str | None) -> int | None:
         return None
 
 
-_SHOWN_RE = re.compile(
-    r"\$?\s*((?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]{1,2})?|\.[0-9]{1,2})(\s*(?:deposit|each|/\s*[a-z]+|per [a-z]+))?",
-    re.IGNORECASE,
-)
-
-
-def shown_fee(text: str | None) -> str:
-    """A fee typed as "50 + 100 deposit" as people read it: "$50.00 + $100.00 deposit". Words such as "Free" stay as typed.
-
-    web/src/core/money.ts repeats it for the browser. Both are tested against tests/fixtures/shown_fees.json.
-    """
-    parts = []
-    for part in str(text or "").split("+"):
-        match = _SHOWN_RE.fullmatch(part.strip())
-        parts.append(f"{format_cents(_cents(match[1].replace(',', '')))}{match[2] or ''}" if match else part.strip())
-    # An empty part means a plus sign in prose, such as "ages 6+".
-    return " + ".join(parts) if len(parts) == 1 or all(parts) else str(text)
-
-
 def _is_clear_part(part: str, *, first: bool) -> bool:
     """Whether this part of a fee, between plus signs, is one amount or "Free"."""
     if _FREE_RE.fullmatch(part):
@@ -239,7 +205,7 @@ def _is_clear_part(part: str, *, first: bool) -> bool:
 
 
 def _is_clear_fee(text: str) -> bool:
-    """Whether `parse_fee_cents` reads all of what this text says about money."""
+    """Whether `read_fee` can read all of what this text says about money."""
     if not text.strip():
         return True
     if _HOURLY_RE.search(text) or not all(_THOUSANDS_RE.fullmatch(number) for number in _WITH_COMMAS_RE.findall(text)):

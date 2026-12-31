@@ -18,7 +18,6 @@
 from datetime import date
 import secrets
 import uuid
-from decimal import Decimal
 from typing import NamedTuple, get_args
 
 from fastapi import HTTPException
@@ -258,7 +257,7 @@ def _update_balances(conn: Conn, accounts: set[str], owed_before: dict[str, int]
     for number in sorted(accounts):
         change = owed.get(number, 0) - owed_before.get(number, 0)
         if change:
-            carry_charge_forward(conn, number, Decimal(change) / 100)
+            carry_charge_forward(conn, number, change)
 
 
 def import_bills(raw: bytes, user: dict, *, send_emails: bool) -> dict:

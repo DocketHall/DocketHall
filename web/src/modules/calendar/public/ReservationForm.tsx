@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import { dayPrice, shownFee } from '../../../core/money.js';
+import { dayPrice, feeText } from '../../../core/money.js';
 import SentConfirmation from '../../../core/SentConfirmation.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import Field from '../../../core/Field.jsx';
@@ -42,7 +42,7 @@ function WhenFields({ calendar, request, single }: { calendar: Calendar; request
         <select name="facility_id" value={facId} onChange={(e) => setFacId(e.target.value)}>
           {data.facilities.map((f) => (
             <option key={f.id} value={f.id}>
-              {f.name} ({dayPrice(f.daily_fee, '/day')}{f.hourly_fee ? `, ${shownFee(f.hourly_fee)}/hr` : ''})
+              {f.name} ({dayPrice(f.daily_fee, '/day')}{f.hourly_fee ? `, ${f.hourly_fee}/hr` : ''})
             </option>
           ))}
         </select>
@@ -56,8 +56,8 @@ function WhenFields({ calendar, request, single }: { calendar: Calendar; request
         {hasHourly && (
           <Field label="Rental Type">
             <select name="rental_mode" value={effectiveMode} onChange={(e) => setRentalMode(e.target.value)}>
-              <option value="full_day">Full Day / 24hrs ({shownFee(selectedFac!.daily_fee)})</option>
-              <option value="hourly">Hourly ({shownFee(selectedFac!.hourly_fee)}/hr)</option>
+              <option value="full_day">Full Day / 24hrs ({feeText(selectedFac!.daily_fee)})</option>
+              <option value="hourly">Hourly ({selectedFac!.hourly_fee}/hr)</option>
             </select>
           </Field>
         )}
@@ -105,8 +105,8 @@ function FacilityTerms({ facility: selectedFac, single }: { facility: Facility |
         <div className="surface box-pad">
           <div>
             <strong>{selectedFac.name}</strong> — {dayPrice(selectedFac.daily_fee, '/24hrs')}
-            {selectedFac.hourly_fee ? ` or ${shownFee(selectedFac.hourly_fee)}/hr` : ''}
-            {selectedFac.deposit_amount ? ` + ${shownFee(selectedFac.deposit_amount)} deposit` : ''}
+            {selectedFac.hourly_fee ? ` or ${selectedFac.hourly_fee}/hr` : ''}
+            {selectedFac.deposit_amount ? ` + ${selectedFac.deposit_amount} deposit` : ''}
             {selectedFac.capacity ? ` · Capacity: ${selectedFac.capacity}` : ''}
           </div>
           {!single && selectedFac.description && <div className="muted">{selectedFac.description}</div>}

@@ -138,7 +138,7 @@ def test_a_utility_payment_lowers_the_account_balance(admin_client, anon_client)
     bill = ok(agree(admin_client, "POST", "/api/utilities/generate-bill", json={
         "account_id": account["id"], "line_items_override": [{"label": "Water", "amount": "50.00"}]}), 201)
     pay(anon_client, "bill", bill["id"], 2000)
-    assert float(sql("SELECT previous_balance FROM utility_accounts WHERE id = %s", account["id"])[0]) == 30.0
+    assert sql("SELECT previous_balance_cents FROM utility_accounts WHERE id = %s", account["id"])[0] == 3000
 
 
 @pytest.mark.parametrize("status", ["draft", "cancelled", "revoked"])

@@ -103,7 +103,7 @@ def bills(admin) -> dict[str, bytes]:
     ok(admin.post("/api/utilities/accounts", json={
         "account_number": "A-1", "customer_name": "Water Customer", "service_address": "1 Elm St", "parcel_id": "PAR-1"}), 201)
     empty_roll = _pdf(admin, "/api/utilities/tax-certification.pdf")
-    sql("UPDATE utility_accounts SET previous_balance = 900")
+    sql("UPDATE utility_accounts SET previous_balance_cents = 90000")
     return {
         "utility_statement_batch.pdf": _pdf(admin, f"/api/utilities/batches/{batch}/statements.pdf"),
         "utility_bill_receipt.pdf": _pdf(admin, f"/api/payments/bills/{utility}/receipt.pdf"),

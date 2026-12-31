@@ -91,7 +91,7 @@ def test_the_tax_roll_has_the_right_accounts_and_sums(admin_client):
     assert done["certified_count"] == 2
     # The county keeps the amounts it was sent, whatever changes here later.
     ok(admin_client.put("/api/utilities/settings", json={"tax_cert_admin_fee": 99}))
-    sql("UPDATE utility_accounts SET previous_balance = 700, customer_name = 'New Owner'")
+    sql("UPDATE utility_accounts SET previous_balance_cents = 70000, customer_name = 'New Owner'")
     text, rows = roll()
     assert rows == sums
     assert "CertifiedtoPropertyTaxes(2030)" in text and "TotalAssessment:$1,355.57" in text and "NewOwner" not in text

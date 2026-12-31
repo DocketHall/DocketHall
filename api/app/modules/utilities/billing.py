@@ -16,7 +16,7 @@
 """Utility bills, statement batches and late fees."""
 
 import uuid
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal
 from typing import NamedTuple
 
 from fastapi import HTTPException
@@ -27,7 +27,7 @@ from ... import mail
 from ...ask_first import ask_first
 from ...audit import record_audit
 from ...db import pool
-from ...money import format_cents, format_dollars, read_cents
+from ...money import format_cents, to_cents
 from ...payable import LateFeeRule
 from ...payments import _BILL_COLS, online_pay_base, render_utility_batch_pdf, row_to_bill, late_fees
 from ...pdf_accessibility.status import other_format_html
@@ -68,9 +68,9 @@ class _Usage(NamedTuple):
 
 class _Charges(NamedTuple):
     line_items: list[dict]
-    total_due: str
-    after_due_date: str
-    credit_left: Decimal  # that the charges did not use up
+    total_due_cents: int
+    after_due_cents: int
+    credit_left_cents: int  # that the charges did not use up
     calculated: dict  # by the rate schedule
 
 
@@ -145,23 +145,25 @@ def _usage(body: GenerateBillIn) -> _Usage:
     return _Usage(meter_rows, float(total if body.total_consumption is None else body.total_consumption))
 
 
-def _balance_brought_forward(body: GenerateBillIn, account: dict | None) -> float:
-    """The balance typed, or else what the account owes. Below zero is a credit."""
-    if account and body.previous_balance == 0.0:
-        return account["previous_balance"]
-    if account and drops_balance(body.previous_balance, account["previous_balance"]):
-        raise HTTPException(status_code=400, detail=dropped_balance_message(body.previous_balance, account["previous_balance"]))
-    return body.previous_balance
+def _balance_brought_forward(body: GenerateBillIn, account: dict | None) -> int:
+    """The cents of the balance typed, or else of what the account owes. Below zero is a credit."""
+    typed = to_cents(body.previous_balance)
+    if account and typed == 0:
+        return account["previous_balance_cents"]
+    if account and drops_balance(typed, account["previous_balance_cents"]):
+        raise HTTPException(status_code=400, detail=dropped_balance_message(typed, account["previous_balance_cents"]))
+    return typed
 
 
-def _refuse_less_than_nothing(total_due: Decimal) -> None:
-    if total_due < Decimal("0"):
+def _refuse_less_than_nothing(total_due_cents: int) -> None:
+    if total_due_cents < 0:
         raise HTTPException(status_code=400, detail="Calculated total due cannot be negative")
 
 
 def _charges(body: GenerateBillIn, account: dict | None, settings: dict, consumption: float, *, outside_city: bool) -> _Charges:
     """What is owed, from the rate schedule or from the line items typed in its place."""
     previous_balance = _balance_brought_forward(body, account)
+    payments, adjustments = to_cents(body.payments), to_cents(body.adjustments)
     try:
         calculated = calculate_utility_charges(
             settings,
@@ -169,33 +171,30 @@ def _charges(body: GenerateBillIn, account: dict | None, settings: dict, consump
             outside_city=outside_city and body.line_items_override is None,
             water_consumption=consumption,
             sewer_consumption=body.sewer_consumption,
-            previous_balance=previous_balance,
-            payments=body.payments,
-            adjustments=body.adjustments,
+            previous_balance_cents=previous_balance,
+            payments_cents=payments,
+            adjustments_cents=adjustments,
             rates_used=body.line_items_override is None,
         )
     except RatesMissing as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from None
     if body.line_items_override is not None:
-        carried = to_decimal(previous_balance) - to_decimal(body.payments) + to_decimal(body.adjustments)
-        return _typed_charges(body.line_items_override, carried, to_decimal(previous_balance), settings, calculated)
-    _refuse_less_than_nothing(to_decimal(calculated["total_due"]))
+        carried = previous_balance - payments + adjustments
+        return _typed_charges(body.line_items_override, carried, previous_balance, settings, calculated)
+    total_due = calculated["total_due_cents"]
+    _refuse_less_than_nothing(total_due)
     return _Charges(
-        calculated["line_items"], calculated["total_due_display"], calculated["after_due_date_amount"],
-        to_decimal(calculated["credit_left"]), calculated,
+        calculated["line_items"], total_due, total_due + late_fee_on(settings, total_due), calculated["credit_left_cents"], calculated,
     )
 
 
 def _typed_charges(
-    typed: list[LineItemOverrideIn], carried: Decimal, previous_balance: Decimal, settings: dict, calculated: dict
+    typed: list[LineItemOverrideIn], carried: int, previous_balance: int, settings: dict, calculated: dict
 ) -> _Charges:
     line_items = [item.model_dump() for item in typed]
-    current = line_items_total(line_items)
-    total = (carried + current).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)  # harmless: whole cents already
-    total_due, credit_left = use_credit(total, previous_balance)
+    total_due, credit_left = use_credit(carried + line_items_total(line_items), previous_balance)
     _refuse_less_than_nothing(total_due)
-    after_due_date = total_due + late_fee_on(settings, total_due)
-    return _Charges(line_items, format_dollars(total_due), format_dollars(after_due_date), credit_left, calculated)
+    return _Charges(line_items, total_due, total_due + late_fee_on(settings, total_due), credit_left, calculated)
 
 
 def _city_details(settings: dict) -> dict:
@@ -246,22 +245,22 @@ def _insert_statement(conn: Conn, customer: _Customer, charges: _Charges, statem
             "payer_email": customer.email,
             "service_address": customer.service_address,
             "description": statement_description(statement_meta["service_period"]),
-            "amount_due_cents": read_cents(charges.total_due),
+            "amount_due_cents": charges.total_due_cents,
             "due_date": day_from(statement_meta["due_date"]),
             "line_items": Jsonb(charges.line_items),
             "gl_account_code": customer.gl_account_code,
             "statement_meta": Jsonb(statement_meta),
-            "notice_held": waits_for_release(customer.email, read_cents(charges.total_due)),
+            "notice_held": waits_for_release(customer.email, charges.total_due_cents),
             "created_by": username,
         },
         _BILL_COLS,
     )
 
 
-def _carry_forward_on_account(conn: Conn, account: dict, bill: Row, credit_left: Decimal, off: Decimal, meter_rows: list[dict]) -> None:
+def _carry_forward_on_account(conn: Conn, account: dict, bill: Row, credit_left: int, off: int, meter_rows: list[dict]) -> None:
     """Close the account's earlier statements, and keep the new balance and reading for the next one."""
     replaced = roll_over_earlier_statements(
-        conn, bill, balance=to_decimal(account["previous_balance"]), credit_left=credit_left, off=off
+        conn, bill, balance_cents=account["previous_balance_cents"], credit_left_cents=credit_left, off_cents=off
     )
     if replaced:
         ask_first(
@@ -278,7 +277,7 @@ def _carry_forward_on_account(conn: Conn, account: dict, bill: Row, credit_left:
     queries.update_account(conn, account["id"], {
         "last_read_date": day_from(last.get("cur_date") or account["last_read_date"]),
         "last_read_value": last.get("cur_read", account["last_read_value"]),
-        "previous_balance": Decimal(bill["amount_due_cents"]) / 100 - credit_left,
+        "previous_balance_cents": bill["amount_due_cents"] - credit_left,
     })
 
 
@@ -306,13 +305,14 @@ def generate_statement(body: GenerateBillIn, username: str) -> dict:
             **{key: charges.calculated[key] for key in ("previous_balance_display", "payments_display", "adjustments_display")},
             "meter_readings": usage.meter_rows,
             "total_consumption_display": _shown(usage.total),
-            "after_due_date_amount": charges.after_due_date,
-            **credit_note(charges.credit_left),
+            "after_due_date_amount": format_cents(charges.after_due_cents),
+            **credit_note(charges.credit_left_cents),
             **rates_note(charges.calculated),
         }
         bill = _insert_statement(conn, customer, charges, statement_meta, username)
         if account:
-            _carry_forward_on_account(conn, account, bill, charges.credit_left, off_typed(body.payments, body.adjustments), usage.meter_rows)
+            off = off_typed(to_cents(body.payments), to_cents(body.adjustments))
+            _carry_forward_on_account(conn, account, bill, charges.credit_left_cents, off, usage.meter_rows)
     return row_to_bill(bill, include_private=True)
 
 
@@ -392,7 +392,7 @@ def late_fee_rule(conn: Conn) -> LateFeeRule:
     settings = row_to_settings(queries.billing_settings(conn))
     mode = settings.get("late_fee_mode", "percent")
     return LateFeeRule(
-        flat_cents=int(round(float(settings.get("late_fee_flat") or 0) * 100)) if mode in ("flat", "both") else 0,
+        flat_cents=to_cents(settings["late_fee_flat"]) if mode in ("flat", "both") else 0,
         percent=float(settings.get("late_penalty_pct") or 0) if mode != "flat" else 0.0,
         grace_days=int(settings.get("late_fee_grace_days") or 0),
         combine=mode == "both",

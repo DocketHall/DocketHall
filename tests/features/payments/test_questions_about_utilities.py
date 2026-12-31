@@ -64,7 +64,7 @@ def test_emailing_two_customers_asks_and_one_does_not(admin_client):
 ])
 def test_a_transfer_names_both_customers_and_the_debt(admin_client, balance, because):
     made = make_account(admin_client, customer_name="Old Owner")
-    sql("UPDATE utility_accounts SET previous_balance = %s WHERE id = %s", balance, made["id"])
+    sql("UPDATE utility_accounts SET previous_balance_cents = %s WHERE id = %s", balance * 100, made["id"])
     question = asked(admin_client.post(f"/api/utilities/accounts/{made['id']}/transfer", json={"new_customer_name": "New Owner"}))
     assert question["title"] == f"Close account {made['account_number']} and open a new one for New Owner?"
     assert question["because"] == because
@@ -83,7 +83,7 @@ def test_certifying_names_the_number_the_total_and_who_is_left_out(admin_client)
     assert ok(admin_client.post(CERTIFY))["certified_count"] == 0  # nothing to certify, nothing to ask
     for parcel in ("P-1", "P-2", ""):
         made = make_account(admin_client)
-        sql("UPDATE utility_accounts SET previous_balance = 500, parcel_id = %s WHERE id = %s", parcel, made["id"])
+        sql("UPDATE utility_accounts SET previous_balance_cents = 50000, parcel_id = %s WHERE id = %s", parcel, made["id"])
     question = asked(admin_client.post(CERTIFY))
     assert question["title"] == "Certify 2 accounts to 2030 property taxes?"
     assert "1 more account with no parcel ID will be left out." in question["because"]

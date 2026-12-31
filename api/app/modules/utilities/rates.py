@@ -15,7 +15,7 @@
 
 """The rate schedule, late fee rules and charge calculation."""
 
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException
 from psycopg import sql
@@ -25,7 +25,7 @@ from pydantic import BaseModel, Field, field_validator
 from ...bounded_types import ListedPhone, RequiredText
 from ...audit import record_audit
 from ...db import pool
-from ...money import format_cents, format_dollars, read_signed_cents
+from ...money import format_cents, percent_of, read_signed_cents, to_cents
 from ...writes import NOW, update_row
 from .common import OUTSIDE, _SETTINGS_COLS, to_decimal, require_utilities_staff, row_to_settings
 
@@ -36,23 +36,24 @@ calculate_router = APIRouter()
 LATE_FEE_MODES = ("percent", "flat", "both")
 
 
-def late_fee_on(settings: dict, total: Decimal) -> Decimal:
-    """Late fee the city's rules add to an unpaid `total`."""
-    if total <= 0:
-        return Decimal("0")
+def _setting_cents(settings: dict, name: str) -> int:
+    """The cents of an amount that the settings give in dollars."""
+    return to_cents(to_decimal(settings.get(name)))
+
+
+def late_fee_on(settings: dict, total_cents: int) -> int:
+    """Late fee, in cents, that the city's rules add to an unpaid total."""
+    if total_cents <= 0:
+        return 0
     mode = settings.get("late_fee_mode") or "percent"
-    fee = Decimal("0")
-    if mode in ("flat", "both"):
-        fee += to_decimal(settings.get("late_fee_flat") or 0)
-    if mode != "flat":
-        fee += total * to_decimal(settings.get("late_penalty_pct") or 0) / Decimal("100")
-    return fee.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    flat = _setting_cents(settings, "late_fee_flat") if mode in ("flat", "both") else 0
+    return flat + (percent_of(total_cents, to_decimal(settings.get("late_penalty_pct"))) if mode != "flat" else 0)
 
 
 def late_fee_label(settings: dict) -> str:
     """Wording for the statement, e.g. "$15.00 + 5% late payment penalty"."""
     mode = settings.get("late_fee_mode") or "percent"
-    flat = format_dollars(to_decimal(settings.get("late_fee_flat") or 0))
+    flat = format_cents(_setting_cents(settings, "late_fee_flat"))
     pct = f"{to_decimal(settings.get('late_penalty_pct') or 0).normalize():f}%"
     amount = {"flat": flat, "both": f"{flat} + {pct}"}.get(mode, pct)
     return f"{amount} late payment penalty"
@@ -89,10 +90,6 @@ def rates_for(settings: dict, *, outside_city: bool) -> dict:
     return {**settings, **settings["outside_rates"]}
 
 
-def _to_cents(value: Decimal) -> Decimal:
-    return value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-
-
 def _divisor(settings: dict, key: str) -> Decimal:
     divisor = to_decimal(settings.get(key) or 1000)
     return divisor if divisor > 0 else Decimal("1")
@@ -118,18 +115,15 @@ def _tiered_water_charge(tiers: list, consumption: Decimal, divisor: Decimal) ->
     return charge
 
 
-def _water_charge(settings: dict, consumption: Decimal) -> Decimal:
-    """By tier when the city has tiers, never below the minimum."""
+def _water_charge(settings: dict, consumption: Decimal) -> int:
+    """In cents: by tier when the city has tiers, never below the minimum."""
     divisor = _divisor(settings, "water_unit_divisor")
     tiers = settings.get("water_tiers") or []
     if tiers:
         charge = _tiered_water_charge(tiers, consumption, divisor)
     else:
         charge = (consumption / divisor) * to_decimal(settings.get("water_rate_per_unit") or 0)
-    water_min = to_decimal(settings.get("water_min_charge") or 0)
-    if water_min > 0 and charge < water_min:
-        charge = water_min
-    return _to_cents(charge)
+    return max(to_cents(charge), _setting_cents(settings, "water_min_charge"))
 
 
 def _charges_nothing(settings: dict, service: str) -> bool:
@@ -149,48 +143,48 @@ def _charge_lines(settings: dict, water_consumption: Decimal, sewer_consumption:
     """The statement's lines: water, sewer usage, the sewer minimum, then the fixed charges."""
     water_charge = _water_charge(settings, water_consumption)
     s_div = _divisor(settings, "sewer_unit_divisor")
-    sewer_usage = _to_cents((sewer_consumption / s_div) * to_decimal(settings.get("sewer_rate_per_unit") or 0))
-    sewer_min = _to_cents(to_decimal(settings.get("sewer_min_charge") or 0))
+    sewer_usage = to_cents((sewer_consumption / s_div) * to_decimal(settings.get("sewer_rate_per_unit") or 0))
+    sewer_min = _setting_cents(settings, "sewer_min_charge")
 
     line_items: list[dict] = []
     if water_charge > 0 or to_decimal(settings.get("water_rate_per_unit") or 0) > 0 or settings.get("water_tiers"):
-        line_items.append({"label": "WATER CONSUMPTION", "amount": format_dollars(water_charge)})
+        line_items.append({"label": "WATER CONSUMPTION", "amount": format_cents(water_charge)})
     if sewer_usage > 0 or to_decimal(settings.get("sewer_rate_per_unit") or 0) > 0:
-        line_items.append({"label": "SEWER CONSUMPTION", "amount": format_dollars(sewer_usage)})
+        line_items.append({"label": "SEWER CONSUMPTION", "amount": format_cents(sewer_usage)})
     if sewer_min > 0:
-        line_items.append({"label": "SEWER MIN CHARGE", "amount": format_dollars(sewer_min)})
+        line_items.append({"label": "SEWER MIN CHARGE", "amount": format_cents(sewer_min)})
 
     for fc in settings.get("fixed_charges") or []:
         lbl = str(fc.get("label") or "").strip()
-        amt = _to_cents(to_decimal(fc.get("amount") or 0))
+        amt = to_cents(to_decimal(fc.get("amount")))
         if lbl and amt != 0:
-            line_items.append({"label": lbl, "amount": format_dollars(amt)})
+            line_items.append({"label": lbl, "amount": format_cents(amt)})
     return line_items
 
 
-def line_items_total(line_items: list[dict]) -> Decimal:
-    """What charge lines add up to, in dollars. A credit takes off."""
-    return Decimal(sum(read_signed_cents(item["amount"]) or 0 for item in line_items)) / 100
+def line_items_total(line_items: list[dict]) -> int:
+    """What charge lines add up to, in cents. A credit takes off."""
+    return sum(read_signed_cents(item["amount"]) or 0 for item in line_items)
 
 
-def use_credit(total: Decimal, previous_balance: Decimal) -> tuple[Decimal, Decimal]:
-    """What is due, and the credit that is left when the account had more of it than the charges come to.
+def use_credit(total: int, previous_balance: int) -> tuple[int, int]:
+    """The cents that are due, and the credit that is left when the account had more of it than the charges come to.
 
     A total below zero for any other reason, such as a payment typed too large, is given back as it is.
     """
     if total >= 0:  # harmless: at exactly nothing, both answers are nothing due and no credit
-        return total, Decimal("0")
-    return (Decimal("0"), -total) if previous_balance <= total else (total, Decimal("0"))
+        return total, 0
+    return (0, -total) if previous_balance <= total else (total, 0)
 
 
-def off_typed(payments: float, adjustments: float) -> Decimal:
+def off_typed(payments_cents: int, adjustments_cents: int) -> int:
     """What was typed on a statement to take off it. An adjustment above zero is a charge."""
-    return _to_cents(to_decimal(payments)) - min(Decimal("0"), _to_cents(to_decimal(adjustments)))
+    return payments_cents - min(0, adjustments_cents)
 
 
-def credit_note(credit_left: Decimal) -> dict:
+def credit_note(credit_left_cents: int) -> dict:
     """What the statement says about credit that it did not use up."""
-    return {"credit_left_display": format_dollars(credit_left)} if credit_left else {}
+    return {"credit_left_display": format_cents(credit_left_cents)} if credit_left_cents else {}
 
 
 def calculate_utility_charges(
@@ -199,9 +193,9 @@ def calculate_utility_charges(
     outside_city: bool,
     water_consumption: float,
     sewer_consumption: float | None = None,
-    previous_balance: float = 0.0,
-    payments: float = 0.0,
-    adjustments: float = 0.0,
+    previous_balance_cents: int = 0,
+    payments_cents: int = 0,
+    adjustments_cents: int = 0,
     rates_used: bool = True,
 ) -> dict:
     """Compute itemized water, sewer, and fixed charges from the rates for the account's side of the city limits.
@@ -217,25 +211,22 @@ def calculate_utility_charges(
     line_items = _charge_lines(settings, w_cons, s_cons)
 
     current_charges = line_items_total(line_items)
-    prev_bal = _to_cents(to_decimal(previous_balance))
-    pmt = _to_cents(to_decimal(payments))
-    adj = _to_cents(to_decimal(adjustments))
-    total_due, credit_left = use_credit(_to_cents(prev_bal - pmt + adj + current_charges), prev_bal)
-
-    after_due = total_due + late_fee_on(settings, total_due)
+    total_due, credit_left = use_credit(
+        previous_balance_cents - payments_cents + adjustments_cents + current_charges, previous_balance_cents
+    )
 
     return {
         "outside_city": outside_city,
         "line_items": line_items,
-        "current_charges": float(current_charges),
-        "current_charges_display": format_dollars(current_charges),
-        "total_due": float(total_due),
-        "total_due_display": format_dollars(total_due),
-        "credit_left": float(credit_left),
-        "after_due_date_amount": format_dollars(after_due),
-        "previous_balance_display": format_dollars(prev_bal),
-        "payments_display": f"{format_dollars(pmt)}CR" if pmt > 0 else format_dollars(Decimal("0")),
-        "adjustments_display": "—" if adj == 0 else format_dollars(adj),
+        "current_charges_cents": current_charges,
+        "current_charges_display": format_cents(current_charges),
+        "total_due_cents": total_due,
+        "total_due_display": format_cents(total_due),
+        "credit_left_cents": credit_left,
+        "after_due_date_amount": format_cents(total_due + late_fee_on(settings, total_due)),
+        "previous_balance_display": format_cents(previous_balance_cents),
+        "payments_display": f"{format_cents(payments_cents)}CR" if payments_cents > 0 else format_cents(0),
+        "adjustments_display": format_cents(adjustments_cents) if adjustments_cents else "—",
     }
 
 
@@ -335,6 +326,10 @@ class UtilitySettingsIn(RateSetIn):
         return mode
 
 
+# Entered in dollars, and stored in cents.
+_AMOUNTS = {"late_fee_flat", "tax_cert_min_balance", "tax_cert_admin_fee", "water_min_charge", "sewer_min_charge"}
+
+
 @settings_router.get("/settings")
 def get_utility_settings(_: dict = Depends(require_utilities_staff)):
     with pool.connection() as conn:
@@ -356,6 +351,9 @@ def update_utility_settings(body: UtilitySettingsIn, user: dict = Depends(requir
             value = Jsonb(value.model_dump(exclude_none=True)) if value else None
         elif field == "gl_account_code":
             value = value.strip() or "4000-UTIL"
+        elif field in _AMOUNTS:
+            updates[f"{field}_cents"] = to_cents(value)
+            continue
         elif isinstance(value, str):
             value = value.strip()
         updates[field] = value
@@ -383,14 +381,15 @@ def preview_utility_calculation(body: CalculatePreviewIn, _: dict = Depends(requ
         r = conn.execute(sql.SQL("SELECT {} FROM utility_billing_settings WHERE id = 1").format(sql.SQL(_SETTINGS_COLS))).fetchone()
     settings = row_to_settings(r)
     try:
-        return calculate_utility_charges(
+        calculated = calculate_utility_charges(
             settings,
             outside_city=body.outside_city,
             water_consumption=body.water_consumption,
             sewer_consumption=body.sewer_consumption,
-            previous_balance=body.previous_balance,
-            payments=body.payments,
-            adjustments=body.adjustments,
+            previous_balance_cents=to_cents(body.previous_balance),
+            payments_cents=to_cents(body.payments),
+            adjustments_cents=to_cents(body.adjustments),
         )
     except RatesMissing as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from None
+    return calculated | {name: calculated[f"{name}_cents"] / 100 for name in ("current_charges", "total_due", "credit_left")}

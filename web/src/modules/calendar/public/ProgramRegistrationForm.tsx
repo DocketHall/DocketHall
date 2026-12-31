@@ -19,7 +19,7 @@ import React from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 import ProgramRegistrationFields from './ProgramRegistrationFields.jsx';
-import { shownFee } from '../../../core/money.js';
+import { feeText } from '../../../core/money.js';
 import type { ChangeEvent, FormEvent } from 'react';
 import type { RegistrationDraft } from './ProgramRegistrationFields.jsx';
 import type { Program } from '../types.js';
@@ -40,7 +40,7 @@ export default function ProgramRegistrationForm({
     <form onSubmit={submitRegistration} className="form-stack gap-above">
       <div className="between">
         <h3 id="prog-reg-form-heading" tabIndex={-1}>
-          {selectedProg.is_full ? 'Join Waitlist' : 'Register'}: {selectedProg.title} ({shownFee(selectedProg.fee_amount)})
+          {selectedProg.is_full ? 'Join Waitlist' : 'Register'}: {selectedProg.title} ({feeText(selectedProg.fee_amount)})
         </h3>
         {!single && <button type="button" className="btn sm" onClick={onCancel}>Cancel</button>}
       </div>

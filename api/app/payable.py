@@ -23,7 +23,6 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
-from decimal import Decimal
 from typing import NamedTuple
 
 from fastapi import Request
@@ -87,9 +86,9 @@ class BilledAccounts:
     # (conn, account numbers, bill_id=ID or None). Locks these accounts and the bill's. Always called before any of
     # their bills are locked, so that two requests cannot each hold what the other needs.
     lock: Callable[..., None]
-    # (conn, account number, amount). Adds the amount to the account's balance, or answers False when there is no such
+    # (conn, account number, cents). Adds the amount to the account's balance, or answers False when there is no such
     # account. A payment is an amount below zero.
-    carry_forward: Callable[[Conn, str, Decimal], bool]
+    carry_forward: Callable[[Conn, str, int], bool]
     # (conn, account number). What the account owes in cents, below zero for a credit. None when there is no such account.
     balance_cents: Callable[[Conn, str], int | None]
 

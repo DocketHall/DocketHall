@@ -21,7 +21,7 @@ import secrets
 from ...stand_ins import SYSTEM
 from ...audit import record_audit
 from ...field_errors import field_error
-from ...money import format_cents, parse_fee_cents
+from ...money import format_cents, read_cents
 from ...offers import FineBilling
 from ...payments.bill_emails import email_waived, told_when_waived
 from ...payments.bill_queries import change_charge, insert_bill, waive_fine
@@ -60,8 +60,8 @@ def bill_fine(
         meta = existing["statement_meta"] if isinstance(existing["statement_meta"], dict) else {}
         billed_fine = meta.get("citation_fine_cents")
         if billed_fine is None:
-            billed_fine = parse_fee_cents(items[0].get("amount")) if items else existing["amount_due_cents"] or 0
-        billed_fine, status = int(billed_fine), existing["payment_status"]
+            billed_fine = read_cents(items[0].get("amount")) if items else existing["amount_due_cents"]
+        billed_fine, status = int(billed_fine or 0), existing["payment_status"]
         # Nothing is owed on a waived or refunded bill, so the case may drop its fine.
         if billed_fine == fine_cents or (not fine_cents and status in ("waived", "refunded")):
             return []
@@ -93,7 +93,7 @@ def bill_fine(
         change_charge(
             conn,
             existing["id"],
-            amount_cents=sum(parse_fee_cents(it.get("amount")) for it in line_items),
+            amount_cents=sum(read_cents(it.get("amount")) or 0 for it in line_items),
             line_items=line_items,
             description=desc,
             service_address=property_address or "",

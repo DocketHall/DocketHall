@@ -32,7 +32,7 @@ from psycopg import sql
 
 from .audit import record_audit
 from .migration import Migration
-from .money import read_cents
+from .money import parse_plain_cents, read_cents, read_signed_cents
 from .rows import Conn, Row
 from .stand_ins import SYSTEM
 
@@ -42,9 +42,24 @@ def one_amount(column: str) -> Callable[[str], Mapping[str, object]]:
     return lambda text: {column: read_cents(text)}
 
 
+def amount_or_credit(column: str) -> Callable[[str], Mapping[str, object]]:
+    """The same for one that may be below zero, such as "-5.00"."""
+    return lambda text: {column: read_signed_cents(text)}
+
+
+def amount_or_free(column: str) -> Callable[[str], Mapping[str, object]]:
+    """The same for one that may say "Free"."""
+    def read(text: str) -> dict[str, object]:
+        cents = parse_plain_cents(text)
+        if cents is None:
+            raise ValueError(f"not one amount: {text!r}")
+        return {column: cents}
+    return read
+
+
 @dataclass(frozen=True)
 class OldAmount:
-    """A text column and what takes its place."""
+    """A column of texts, or of numbers of dollars, and what takes its place."""
 
     table: str
     column: str
@@ -66,7 +81,7 @@ class OldAmount:
 
     def filled_in(self, conn: Conn) -> list[Row]:
         return conn.execute(
-            sql.SQL("SELECT id, BTRIM({0}) AS typed FROM {1} WHERE BTRIM({0}) <> '' ORDER BY id").format(
+            sql.SQL("SELECT id, BTRIM({0}::text) AS typed FROM {1} WHERE BTRIM({0}::text) <> '' ORDER BY id").format(
                 sql.Identifier(self.column), sql.Identifier(self.table)
             )
         ).fetchall()
@@ -89,7 +104,7 @@ def _change(conn: Conn, old: OldAmount) -> None:
         values = old.values(row["typed"])
         if values is None and old.words_to:
             conn.execute(
-                sql.SQL("UPDATE {0} SET {1} = concat_ws(' · ', %s, NULLIF(BTRIM({1}), '')) WHERE id = %s").format(
+                sql.SQL("UPDATE {0} SET {1} = concat_ws(' · ', %s::text, NULLIF(BTRIM({1}), '')) WHERE id = %s").format(
                     table, sql.Identifier(old.words_to)
                 ),
                 (row["typed"], row["id"]),

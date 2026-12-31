@@ -42,7 +42,7 @@ def test_a_contractor_is_insured_only_with_a_current_date_or_a_certificate(expir
     registration = dict.fromkeys(
         (
             "id", "license_number", "business_name", "license_type", "contact_name", "email", "phone", "address",
-            "license_expires_at", "insurance_carrier", "insurance_policy_no", "bond_amount", "bond_expires_at",
+            "license_expires_at", "insurance_carrier", "insurance_policy_no", "bond_amount_cents", "bond_expires_at",
             "notes", "coi_filename", "coi_content_type", "coi_size_bytes", "created_at", "updated_at",
         )
     ) | {"status": "active", "insurance_expires_at": expires, "coi_object_key": certificate}

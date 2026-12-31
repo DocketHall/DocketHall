@@ -37,7 +37,7 @@ def test_a_statement_cannot_be_for_less_than_nothing(admin_client, over):
 
 def test_a_charge_made_at_the_same_moment_is_carried_over(admin_client):
     made = make_account(admin_client)
-    res = meanwhile("UPDATE utility_accounts SET previous_balance = 75 WHERE id = %s", (made["id"],),
+    res = meanwhile("UPDATE utility_accounts SET previous_balance_cents = 7500 WHERE id = %s", (made["id"],),
                     lambda: generate(admin_client, made, line_items_override=WATER))
     assert ok(res, 201)["amount_due"] == "$95.00"
     assert account(made["id"])["previous_balance"] == 95

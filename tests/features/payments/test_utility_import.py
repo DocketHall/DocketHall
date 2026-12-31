@@ -100,13 +100,13 @@ def read_meters(admin, *rows):
 
 def test_the_same_file_twice_bills_once(admin_client, rates):
     first = read_meters(admin_client, SPRING)
-    owed = sql("SELECT previous_balance FROM utility_accounts WHERE account_number = 'W-1'")[0]
+    owed = sql("SELECT previous_balance_cents FROM utility_accounts WHERE account_number = 'W-1'")[0]
     again = read_meters(admin_client, SPRING)
     assert (first["created_count"], again["created_count"]) == (1, 0)
     assert again["errors"] == [{"row": 2, "account_number": "W-1", "error": (
         f"Not billed again: bill {first['bills'][0]['reference_number']} already covers this usage for 2099-01-01 to 2099-03-31. "
         "To replace that bill, delete or waive it first.")}]
-    assert sql("SELECT previous_balance FROM utility_accounts WHERE account_number = 'W-1'")[0] == owed == 9
+    assert sql("SELECT previous_balance_cents FROM utility_accounts WHERE account_number = 'W-1'")[0] == owed == 900
     assert sql("SELECT count(*) FROM municipal_bills WHERE payment_status = 'unpaid'")[0] == 1
 
 

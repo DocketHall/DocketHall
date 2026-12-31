@@ -15,7 +15,6 @@
 
 """Utility accounts: records, transfers and applications."""
 
-from decimal import Decimal
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Response
@@ -25,7 +24,7 @@ from pydantic import BaseModel, Field
 
 from ...dates import parse_optional_date
 from ...bounded_types import Email, RequiredText
-from ...money import format_dollars
+from ...money import format_cents, to_cents
 from ...ask_first import ask_first, ask_to_delete
 from ...audit import record_audit
 from ...auth.roles import has_permission
@@ -143,7 +142,7 @@ def create_utility_account(body: UtilityAccountIn, user: dict = Depends(require_
                         "INSERT INTO utility_accounts "
                         "(account_number, customer_name, customer_email, mailing_address_line1, mailing_address_line2, "
                         "mailing_city, mailing_state, mailing_zip, paperless_only, "
-                        "service_address, billing_cycle, meter_id, last_read_date, last_read_value, previous_balance, gl_account_code, notes, status, parcel_id, outside_city, opened_at) "
+                        "service_address, billing_cycle, meter_id, last_read_date, last_read_value, previous_balance_cents, gl_account_code, notes, status, parcel_id, outside_city, opened_at) "
                         "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, now()) RETURNING {}"
                     ).format(sql.SQL(_ACCOUNT_COLS)),
                     (
@@ -161,7 +160,7 @@ def create_utility_account(body: UtilityAccountIn, user: dict = Depends(require_
                         body.meter_id.strip(),
                         read_on,
                         body.last_read_value,
-                        body.previous_balance,
+                        to_cents(body.previous_balance),
                         body.gl_account_code.strip(),
                         body.notes.strip(),
                         body.status if body.status in ("active", "pending", "closed") else "active",
@@ -190,9 +189,12 @@ def update_utility_account(account_id: int, body: UtilityAccountPatchIn, user: d
     changes = {k: v.strip() if isinstance(v, str) else v for k, v in updates.items()}
     if "last_read_date" in changes:
         changes["last_read_date"] = parse_optional_date(changes["last_read_date"], field="last_read_date")
+    if body.previous_balance is not None:
+        del changes["previous_balance"]
+        changes["previous_balance_cents"] = to_cents(body.previous_balance)
     with pool.connection() as conn, conn.transaction():
         before = conn.execute("SELECT outside_city FROM utility_accounts WHERE id = %s FOR UPDATE", (account_id,)).fetchone()
-        r = update_row(conn, "utility_accounts", {**changes, "updated_at": NOW}, {"id": account_id}, _ACCOUNT_COLS)
+        r = update_row(conn, "utility_accounts", {**changes, "updated_at": NOW}, {"id": account_id}, _ACCOUNT_COLS, shown=row_to_account)
         if not before or not r:
             raise HTTPException(status_code=404, detail="Account not found")
     moved = f"; now {(OUTSIDE if r['outside_city'] else INSIDE).lower()}" if r["outside_city"] != before["outside_city"] else ""
@@ -200,11 +202,11 @@ def update_utility_account(account_id: int, body: UtilityAccountPatchIn, user: d
     return row_to_account(r)
 
 
-def _balance_lost(balance: Decimal) -> str:
+def _balance_lost(cents: int) -> str:
     """What deleting an account with no open bill does to its balance."""
-    if balance > 0:
-        return f"It still owes {format_dollars(balance)}, which is on no open bill. Nobody will be asked for it any more."
-    return f"It has a credit of {format_dollars(-balance)}, which the customer loses." if balance < 0 else ""
+    if cents > 0:
+        return f"It still owes {format_cents(cents)}, which is on no open bill. Nobody will be asked for it any more."
+    return f"It has a credit of {format_cents(-cents)}, which the customer loses." if cents < 0 else ""
 
 
 @router.delete("/accounts/{account_id}")
@@ -212,7 +214,7 @@ def delete_utility_account(account_id: int, user: dict = Depends(require_utiliti
     require_not_demo_mode("Deleting utility accounts")
     with pool.connection() as conn, conn.transaction():
         existing = conn.execute(
-            "SELECT account_number, tax_certified_year, previous_balance FROM utility_accounts WHERE id = %s FOR UPDATE",
+            "SELECT account_number, tax_certified_year, previous_balance_cents FROM utility_accounts WHERE id = %s FOR UPDATE",
             (account_id,),
         ).fetchone()
         if not existing:
@@ -229,7 +231,7 @@ def delete_utility_account(account_id: int, user: dict = Depends(require_utiliti
             raise HTTPException(status_code=409, detail="Cannot delete a utility account with unpaid or partial bills")
         ask_to_delete(
             f"utility account {existing['account_number']}",
-            because=["Its meter readings and details are deleted.", _balance_lost(existing["previous_balance"])],
+            because=["Its meter readings and details are deleted.", _balance_lost(existing["previous_balance_cents"])],
         )
         conn.execute("DELETE FROM utility_accounts WHERE id = %s", (account_id,))
     record_audit(user["username"], "utilities.delete_account", "utility_accounts", str(account_id), f"Deleted utility account {existing['account_number']}")
@@ -274,14 +276,14 @@ def transfer_utility_account(
             new_acct_num = f"{old_acct['account_number']}-{uuid.uuid4().hex[:4].upper()}"
         if conn.execute("SELECT 1 FROM utility_accounts WHERE UPPER(account_number) = UPPER(%s)", (new_acct_num,)).fetchone():
             raise HTTPException(status_code=409, detail=f"Account {new_acct_num} already exists")
-        balance = old_acct["previous_balance"]
+        balance = old_acct["previous_balance_cents"]
         ask_first(
             "transfer_account",
             f"Close account {old_acct['account_number']} and open a new one for {body.new_customer_name.strip()}?",
             because=[
-                f"{old_acct['customer_name'] or 'The old account'} still owes {format_dollars(balance)}, which stays on the closed account."
+                f"{old_acct['customer_name'] or 'The old account'} still owes {format_cents(balance)}, which stays on the closed account."
                 if balance > 0 else "",
-                f"{old_acct['customer_name'] or 'The old account'} has a credit of {format_dollars(-balance)}, which stays on the closed account."
+                f"{old_acct['customer_name'] or 'The old account'} has a credit of {format_cents(-balance)}, which stays on the closed account."
                 if balance < 0 else "",
                 "This cannot be undone.",
             ],
@@ -296,7 +298,7 @@ def transfer_utility_account(
                     "(account_number, customer_name, customer_email, mailing_address_line1, mailing_address_line2, "
                     "mailing_city, mailing_state, mailing_zip, paperless_only, "
                     "service_address, billing_cycle, meter_id, last_read_date, last_read_value, "
-                    "previous_balance, gl_account_code, notes, status, parcel_id, outside_city, opened_at, transferred_from_account_id) "
+                    "previous_balance_cents, gl_account_code, notes, status, parcel_id, outside_city, opened_at, transferred_from_account_id) "
                     "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 0, %s, %s, 'active', %s, %s, now(), %s) "
                     "RETURNING {}"
                 ).format(sql.SQL(_ACCOUNT_COLS)),
@@ -426,10 +428,10 @@ def approve_utility_account(
         carry_date = None
         carry_meter = ""
         carry_outside = False
-        closed_prior_balance = 0.0
+        closed_prior_balance = 0
         if close_existing_at_address and (acct["meter_id"] or acct["service_address"]):
             prior = conn.execute(
-                "SELECT id, last_read_value, last_read_date, meter_id, previous_balance, account_number, customer_name, service_address, outside_city "
+                "SELECT id, last_read_value, last_read_date, meter_id, previous_balance_cents, account_number, customer_name, service_address, outside_city "
                 "FROM utility_accounts "
                 "WHERE id <> %s AND status = 'active' "
                 "AND ((%s <> '' AND meter_id = %s) OR (%s <> '' AND LOWER(service_address) = LOWER(%s))) "
@@ -438,8 +440,8 @@ def approve_utility_account(
             ).fetchone()
             if prior:
                 prior_label = f"{prior['account_number']} ({', '.join(x for x in (prior['customer_name'], prior['service_address'], prior['meter_id'] and f'meter {prior['meter_id']}') if x) or 'no customer name'})"
-                closed_prior_balance = float(prior["previous_balance"] or 0)
-                owes = [f"It has an unpaid balance of {format_dollars(closed_prior_balance)}, which stays owed."] if closed_prior_balance > 0 else []
+                closed_prior_balance = prior["previous_balance_cents"]
+                owes = [f"It has an unpaid balance of {format_cents(closed_prior_balance)}, which stays owed."] if closed_prior_balance > 0 else []
                 ask_first(
                     "close_prior_account",
                     f"Close active account {prior_label}?",

@@ -28,13 +28,11 @@ from tests.support.payments import ok, sql, uid
 
 @pytest.mark.parametrize("case", json.loads((REPO / "tests/fixtures/fee_texts.json").read_text()), ids=lambda c: c["text"] or "empty")
 def test_what_a_fee_text_charges_and_whether_it_can_be_saved(case):
-    assert money.parse_fee_cents(case["text"]) == case["cents"]
-    assert money._is_clear_fee(case["text"]) == case["saves"]
-
-
-@pytest.mark.parametrize("case", json.loads((REPO / "tests/fixtures/shown_fees.json").read_text()), ids=lambda c: c["text"] or "empty")
-def test_how_a_fee_text_is_shown(case):
-    assert money.shown_fee(case["text"]) == case["shown"]
+    if case["saves"]:
+        assert money.read_fee(case["text"]).total_cents == case["cents"]
+    else:
+        with pytest.raises(ValueError, match="Enter a fee"):
+            money.read_fee(case["text"])
 
 
 @pytest.fixture()

@@ -34,14 +34,14 @@ def test_certifying_moves_the_debt_to_the_tax_roll_once(admin_client):
     assert certified(made) == (10000,)
     assert account(made["id"])["previous_balance"] == 0
     assert sql("SELECT payment_status FROM municipal_bills WHERE id = %s", bill["id"])[0] == "certified_to_tax"
-    sql("UPDATE utility_accounts SET previous_balance = 5 WHERE id = %s", made["id"])
+    sql("UPDATE utility_accounts SET previous_balance_cents = 500 WHERE id = %s", made["id"])
     assert ok(agree(admin_client, "POST", f"{CERTIFY}?year=2030"))["certified_count"] == 0
     assert account(made["id"])["previous_balance"] == 5
 
 
 def test_a_balance_paid_at_the_same_moment_is_not_certified(admin_client):
     made = make_account(admin_client, parcel_id="PAR-1", previous_balance=80)
-    ok(meanwhile("UPDATE utility_accounts SET previous_balance = 0 WHERE id = %s", (made["id"],),
+    ok(meanwhile("UPDATE utility_accounts SET previous_balance_cents = 0 WHERE id = %s", (made["id"],),
                  lambda: agree(admin_client, "POST", f"{CERTIFY}?year=2030")))
     assert certified(made) is None
     assert account(made["id"])["tax_certified_year"] is None
@@ -79,7 +79,7 @@ def test_an_account_without_a_parcel_id_is_left_out_and_keeps_its_balance(admin_
 def test_each_year_has_its_own_roll(admin_client):
     before, now = (make_account(admin_client, parcel_id=f"PAR-{n}") for n in (1, 2))
     for made, year in ((before, 2030), (now, 2031)):
-        sql("UPDATE utility_accounts SET previous_balance = 80 WHERE id = %s", made["id"])
+        sql("UPDATE utility_accounts SET previous_balance_cents = 8000 WHERE id = %s", made["id"])
         assert ok(agree(admin_client, "POST", f"{CERTIFY}?year={year}"))["certified_count"] == 1
     for made, other, year in ((before, now, 2030), (now, before, 2031)):
         exported = admin_client.get(f"/api/utilities/tax-certification.csv?year={year}").text
@@ -89,5 +89,5 @@ def test_each_year_has_its_own_roll(admin_client):
 def test_an_account_certified_for_a_year_is_not_listed_for_it_again(admin_client):
     made = make_account(admin_client, parcel_id="PAR-1", previous_balance=80)
     ok(agree(admin_client, "POST", f"{CERTIFY}?year=2030"))
-    sql("UPDATE utility_accounts SET previous_balance = 5 WHERE id = %s", made["id"])
+    sql("UPDATE utility_accounts SET previous_balance_cents = 500 WHERE id = %s", made["id"])
     assert ok(admin_client.get("/api/utilities/tax-certification?year=2030"))["items"] == []

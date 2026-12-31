@@ -308,16 +308,16 @@ def test_changing_a_fee_looks_only_at_that_permits_ledger(admin_client, applican
     _ledger_permit(admin_client, applicant_client, ("fee", 5000))
     mine = _ledger_permit(admin_client, applicant_client, ("fee", 10000))
     unlisted = _ledger_permit(admin_client, applicant_client)
-    assert not _on_ledger(override_assessed_fee, unlisted["id"], "submitted", "$120.00", "clerk")
-    assert _on_ledger(override_assessed_fee, mine["id"], "submitted", "$120.00", "clerk")
+    assert not _on_ledger(override_assessed_fee, unlisted["id"], "submitted", 12000, "clerk")
+    assert _on_ledger(override_assessed_fee, mine["id"], "submitted", 12000, "clerk")
     assert [cents for _, _, cents, _ in _entries(mine)] == [10000, 2000]
 
 
-def test_the_same_fee_written_another_way_changes_nothing_even_when_closed(admin_client, applicant_client):
+def test_the_same_fee_again_changes_nothing_even_when_closed(admin_client, applicant_client):
     from app.modules.permits.fees import override_assessed_fee
 
     permit = _ledger_permit(admin_client, applicant_client, ("fee", 10000))
-    assert _on_ledger(override_assessed_fee, permit["id"], "closed", "100", "clerk")
+    assert _on_ledger(override_assessed_fee, permit["id"], "closed", 10000, "clerk")
     assert len(_entries(permit)) == 1
 
 
@@ -325,7 +325,7 @@ def test_a_fee_may_be_lowered_to_exactly_the_surcharge(admin_client, applicant_c
     from app.modules.permits.fees import override_assessed_fee
 
     permit = _ledger_permit(admin_client, applicant_client, ("fee", 10000), ("fee", 500, "unpaid", "Surcharge", "state_surcharge"))
-    assert _on_ledger(override_assessed_fee, permit["id"], "submitted", "$5.00", "clerk")
+    assert _on_ledger(override_assessed_fee, permit["id"], "submitted", 500, "clerk")
     assert _totals(permit)[0] == 500
 
 
@@ -514,4 +514,4 @@ def test_how_a_permit_with_nothing_owed_says_so(status, payment_status, totals, 
 
     nothing = dict.fromkeys(("payments_cents", "escrow_deposited_cents", "balance_due_cents", "escrow_due_cents", "not_collected_cents",
                              "waivers_cents", "fees_assessed_cents"), 0)
-    assert payment_text({"status": status, "payment_status": payment_status, "fee_amount": "$5.00"}, {**nothing, **totals}) == words
+    assert payment_text({"status": status, "payment_status": payment_status, "fee_amount_cents": 500}, {**nothing, **totals}) == words

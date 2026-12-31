@@ -16,23 +16,13 @@
 """Changes to the tables of facilities and programs since they were first released."""
 """Changes to the tables of rentals and programs since the first release."""
 from ...migrations import Migration
-from ...money import parse_plain_cents, read_fee
-from ...text_to_cents import OldAmount, TextToCents
+from ...money import read_fee
+from ...text_to_cents import OldAmount, TextToCents, amount_or_free
 
 _FEE_COLUMNS = (
     ("fee_amount_cents", "BIGINT NOT NULL DEFAULT 0 CHECK (fee_amount_cents >= 0)"),
     ("deposit_amount_cents", "BIGINT NOT NULL DEFAULT 0 CHECK (deposit_amount_cents >= 0)"),
 )
-
-
-def _rate(column: str):
-    """Reads one amount or "Free"."""
-    def read(text: str) -> dict[str, object]:
-        cents = parse_plain_cents(text)
-        if cents is None:
-            raise ValueError(text)
-        return {column: cents}
-    return read
 
 
 def _fee(table: str) -> OldAmount:
@@ -47,11 +37,11 @@ MIGRATIONS: tuple[Migration, ...] = (
         ),
         # Empty for a facility that is only rented by the day.
         OldAmount(
-            "reservable_facilities", "hourly_fee", (("hourly_fee_cents", "BIGINT CHECK (hourly_fee_cents >= 0)"),), _rate("hourly_fee_cents")
+            "reservable_facilities", "hourly_fee", (("hourly_fee_cents", "BIGINT CHECK (hourly_fee_cents >= 0)"),), amount_or_free("hourly_fee_cents")
         ),
         OldAmount(
             "reservable_facilities", "deposit_amount", (("deposit_amount_cents", "BIGINT NOT NULL DEFAULT 0 CHECK (deposit_amount_cents >= 0)"),),
-            _rate("deposit_amount_cents"),
+            amount_or_free("deposit_amount_cents"),
         ),
         _fee("facility_reservations"),
         _fee("recreation_programs"),

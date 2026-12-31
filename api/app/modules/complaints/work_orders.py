@@ -36,6 +36,7 @@ from ...db import pool
 from ...document_privacy import without_private_details
 from ...field_errors import field_error
 from ...mail import send_notification_email
+from ...money import format_cents, read_cents
 from ...public_limits import enforce_visitor_limit, may_email_staff
 from ...rows import Conn, Row, require_row
 from ...storage import (
@@ -71,7 +72,7 @@ def _row_to_wo(r: Row) -> dict:
         "priority": r["priority"],
         "status": r["status"],
         "assigned_crew": r["assigned_crew"],
-        "estimated_cost": r["estimated_cost"],
+        "estimated_cost": format_cents(r["estimated_cost_cents"]),
         "reporter_name": r["reporter_name"],
         "reporter_email": r["reporter_email"],
         "completion_notes": r["completion_notes"],
@@ -122,7 +123,7 @@ def create_work_order_row(conn: Conn, body: WorkOrderIn) -> dict:
         "description": desc,
         "priority": prio if prio in WO_PRIORITIES else "normal",
         "assigned_crew": body.assigned_crew.strip(),
-        "estimated_cost": body.estimated_cost.strip(),
+        "estimated_cost_cents": read_cents(body.estimated_cost),
         "reporter_name": body.reporter_name.strip(),
         "reporter_email": body.reporter_email,
         "latitude": body.latitude,
@@ -235,6 +236,8 @@ def _order_changes(body: WorkOrderPatch) -> dict:
             changes[field] = changes[field].lower()
             if changes[field] not in allowed:
                 raise HTTPException(status_code=400, detail=f"Invalid work order {field}")
+    if "estimated_cost" in changes:  # An empty one takes the cost away.
+        changes["estimated_cost_cents"] = read_cents(changes.pop("estimated_cost"))
     if changes.get("status") == "completed":
         changes["completed_at"] = now_unless_set("completed_at")
     return {**changes, "updated_at": NOW}

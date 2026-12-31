@@ -15,7 +15,6 @@
 
 """Which bills and accounts a change to the ledger reaches, and which it leaves alone."""
 
-from decimal import Decimal
 
 import pytest
 
@@ -78,7 +77,7 @@ def test_closing_an_accounts_statements_closes_only_its_open_utility_bills(admin
             certify_open_statements(conn, "w-1", city_today(), lambda _owed: "")
         else:
             roll_over_earlier_statements(
-                conn, {**newest, "account_number": "w-1"}, balance=Decimal(0), credit_left=Decimal(0), off=Decimal(0))
+                conn, {**newest, "account_number": "w-1"}, balance_cents=0, credit_left_cents=0, off_cents=0)
     assert column(mine, "payment_status") == status
     assert column(paid, "payment_status") == "paid"
     assert column(neighbour, "payment_status") == column(fine, "payment_status") == "unpaid"

@@ -164,7 +164,7 @@ def test_an_online_payment_for_a_closed_statement_reaches_the_one_for_nothing(ad
 
     first = statement("50")
     second = statement("10")
-    sql("UPDATE utility_accounts SET previous_balance = -100 WHERE id = %s", made["id"])
+    sql("UPDATE utility_accounts SET previous_balance_cents = -10000 WHERE id = %s", made["id"])
     if open_again:
         sql("UPDATE municipal_bills SET account_number = 'AWAY' WHERE id = %s", second["id"])
     last = statement("40")

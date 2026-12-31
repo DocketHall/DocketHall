@@ -102,9 +102,8 @@ class UtilityBillsTests(unittest.TestCase):
             settings,
             outside_city=False,
             water_consumption=7298,
-            previous_balance=190.80,
-            payments=190.80,
-            adjustments=0.0,
+            previous_balance_cents=19080,
+            payments_cents=19080,
         )
         self.assertEqual(res["previous_balance_display"], "$190.80")
         self.assertEqual(res["payments_display"], "$190.80CR")

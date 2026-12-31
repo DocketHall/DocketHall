@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import { hasPayableFee, shownFee } from '../../../core/money.js';
+import { hasPayableFee } from '../../../core/money.js';
 import { inWords } from '../../../core/words.js';
 
 /** The fee of a reservation or registration that was looked up, and whether it is paid. */
@@ -24,7 +24,7 @@ export default function LookupFee({ of }: { of: { payment_status?: string; fee_a
   return (
     <p>
       Fee: {of.payment_status === 'waived' && !hasPayableFee(of.fee_amount)
-        ? 'none' : `${shownFee(of.fee_amount) || '$0.00'}, ${inWords('payment_status', of.payment_status)}`}
+        ? 'none' : `${of.fee_amount || '$0.00'}, ${inWords('payment_status', of.payment_status)}`}
     </p>
   );
 }

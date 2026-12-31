@@ -181,7 +181,7 @@ def test_a_quoted_fee_does_not_replace_what_the_ledger_already_charges(admin_cli
     permit = make_permit(admin_client, applicant_client)
     call(queries.insert_unpaid_fee, permit["id"], "base_permit", "Fee", 10000, "admin")
     before = sql("SELECT fee_amount_cents FROM permits WHERE id = %s", permit["id"])[0]
-    call(queries.set_quoted_fee, permit["id"], "$5.00")
+    call(queries.set_quoted_fee, permit["id"], 500)
     assert sql("SELECT fee_amount_cents FROM permits WHERE id = %s", permit["id"])[0] == before
 
 

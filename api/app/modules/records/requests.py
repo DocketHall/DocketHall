@@ -31,7 +31,7 @@ from ...civic_time import city_timezone, city_today
 from ...csv_utils import MOST_ROWS, Downloaded, csv_download, rows_that_fit
 from ...db import pool
 from ...field_errors import field_error
-from ...money import require_plain_amount
+from ...money import format_cents, require_plain_amount
 from ...public_limits import may_email_staff
 from ...receipts import send_receipt
 from ...rows import Conn, Row
@@ -59,7 +59,7 @@ def request_answer(r: Row) -> dict:
         "status": r["status"],
         "due_date": day_text(r["due_date"]),
         "assigned_to": r["assigned_to"],
-        "fee_estimate": r["fee_estimate"],
+        "fee_estimate": format_cents(r["fee_estimate_cents"]),
         "response_notes": r["response_notes"],
         "fulfillment_filename": r["fulfillment_filename"] or "",
         "fulfilled_at": r["fulfilled_at"].isoformat() if r["fulfilled_at"] else None,
@@ -197,12 +197,13 @@ def edit_foia_request(req_id: int, body: FoiaRequestPatch, user: dict) -> dict:
         raise HTTPException(status_code=400, detail="Invalid FOIA request status")
     # An empty date takes the date away.
     due = {} if body.due_date is None else {"due_date": parse_optional_date(body.due_date, field="due_date")}
-    if body.fee_estimate is not None:
-        require_plain_amount(body.fee_estimate, "fee_estimate")
+    # An empty one takes the estimate away.
+    fee = {} if body.fee_estimate is None else {
+        "fee_estimate_cents": require_plain_amount(body.fee_estimate, "fee_estimate") if body.fee_estimate.strip() else None
+    }
     changes = {
         "status": norm_status,
         "assigned_to": body.assigned_to.strip() if body.assigned_to is not None else None,
-        "fee_estimate": body.fee_estimate.strip() if body.fee_estimate is not None else None,
         "response_notes": body.response_notes.strip() if body.response_notes is not None else None,
     }
     with pool.connection() as conn, conn.transaction():
@@ -212,7 +213,7 @@ def edit_foia_request(req_id: int, body: FoiaRequestPatch, user: dict) -> dict:
         if due:
             _require_due_after_received(conn, due["due_date"], locked)
         prev_status = (locked["status"] or "").strip().lower()
-        row = change_request(conn, req_id, {**{name: value for name, value in changes.items() if value is not None}, **due})
+        row = change_request(conn, req_id, {**{name: value for name, value in changes.items() if value is not None}, **due, **fee})
         if norm_status is not None or body.response_notes is not None:
             _require_answer(row)
         told = ""

@@ -205,7 +205,7 @@ Site settings and the starting schema get much harder to change once there is li
 - [x] Use real migrations for every new schema change.
 - [x] Freeze the starting tables, and test a later migration on an existing city as well as a new install. Tested by `tests/platform/test_schema_upgrades.py`.
 - [x] Read rows by name. The backend tests fail when app code reads a row of several columns by position (`tests/support/row_reads.py`). A row of one value, such as a count, may still be read with `[0]`.
-- [ ] Store money as whole cents. Many amounts are text (`amount_due TEXT`), some are `NUMERIC`, and some are integer cents. New columns use cents; convert bills first, then permits and rentals. Bills and late-fee settings are done. Still text: fee texts on permits, reservations, programs and facilities (these can hold words and more than one amount), and, because staff type words in them and nothing is charged from them, estimated costs, bond amounts and records fee estimates. Citation fines on complaints are done. Utility balances, minimum charges and fees are still `NUMERIC`.
+- [x] Store money as whole cents. Done for every amount: bills, late fees, permits, rentals, programs, bonds, estimated costs, records fees, and utility balances and charges. A city's stored texts are changed by `TextToCents` migrations. Rates for each unit stay decimals.
 - [x] Store `percent_fee` as an exact number instead of `DOUBLE PRECISION` (`payments/schema.py:106`).
 - [ ] Compare the foreign keys and indexes with the slowest real queries, and add what is missing. The starting tables have the indexes that the queries in the code call for, and one for each foreign key. Still to do: measure on a city with real data.
 

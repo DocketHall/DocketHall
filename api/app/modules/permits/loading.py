@@ -26,7 +26,7 @@ from ...field_errors import field_error
 from ...auth.roles import has_permission
 from ...rows import Conn, Row
 from ...civic_time import city_date_text, city_timezone, city_today
-from ...money import format_cents, parse_fee_cents
+from ...money import format_cents
 from . import related_records as related
 from .certificate_rule import certificate_state
 from .decision_deadline import compute_statutory_clock, read_days, type_days
@@ -166,14 +166,14 @@ def _fee_summary(r: Row, f_entries: list[dict]) -> dict:
     return fee_summary
 
 
-def _unassessed_fee(r: Row, f_entries: list[dict], listed_fees: dict[int, str], fee_on_bill: dict | None) -> str:
+def _unassessed_fee(r: Row, f_entries: list[dict], listed_fees: dict[int, ListedFee], fee_on_bill: dict | None) -> str:
     """The fee the item lists, when it has been charged nowhere: staff may still have to assess it."""
     if fee_on_bill or r["status"] in ("draft", *FINISHED_PERMIT_STATUSES) or r["payment_status"] == "waived":
         return ""
     if any(e["entry_type"] == "fee" for e in f_entries) or r["fee_amount_cents"]:
         return ""
-    listed = listed_fees.get(r["permit_use_id"]) or ""
-    return listed if parse_fee_cents(listed) else ""
+    listed = listed_fees.get(r["permit_use_id"])
+    return listed.text if listed and listed.cents else ""
 
 
 def _permit_fields(r: Row, include_internal: bool, type_info: dict, today: date, zone: ZoneInfo) -> dict:

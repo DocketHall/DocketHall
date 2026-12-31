@@ -15,26 +15,16 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 import { describe, expect, it } from 'vitest';
-import cases from '../../../../tests/fixtures/fee_texts.json';
 import amounts from '../../../../tests/fixtures/amount_texts.json';
-import shownFees from '../../../../tests/fixtures/shown_fees.json';
-import { dayPrice, feeCents, feeWithTotal, isOneAmount, moneyText, readCents, shownFee } from '../money.js';
+import { dayPrice, feeCents, feeText, feeWithTotal, isOneAmount, moneyText, readCents } from '../money.js';
 
-describe('feeCents', () => {
-  it.each(cases)('reads "$text" as the server does', ({ text, cents }) => {
-    expect(feeCents(text)).toBe(cents);
-  });
-});
+describe('a fee as the server writes it', () => {
+  it.each([['$1,234.50', 123450], ['$50.00 + $100.00 deposit', 15000], ['$0.00 + $25.00 deposit', 2500], ['$0.00', 0], ['', 0], [undefined, 0]])(
+    'asks with %j for %j cents', (fee, cents) => { expect(feeCents(fee)).toBe(cents); },
+  );
 
-describe('shownFee', () => {
-  it.each(shownFees)('shows "$text" as the server does', ({ text, shown }) => {
-    expect(shownFee(text)).toBe(shown);
-  });
-
-  it('is used in totals and daily prices', () => {
-    expect(feeWithTotal('100 + 50 deposit')).toBe('$100.00 + $50.00 deposit, $150.00 in all');
-    expect(feeWithTotal('100')).toBe('$100.00');
-    expect(dayPrice('75', '/day')).toBe('$75.00/day');
+  it('is free when nothing is due', () => {
+    expect([feeText('$0.00'), feeText(''), feeText('$5.00 + $1.00 deposit')]).toEqual(['Free', 'Free', '$5.00 + $1.00 deposit']);
   });
 });
 
@@ -64,10 +54,9 @@ describe('what a resident is told a rental costs', () => {
   it('adds up a fee and its deposit', () => {
     expect(feeWithTotal('$100.00 + $50.00 deposit')).toBe('$100.00 + $50.00 deposit, $150.00 in all');
     expect(feeWithTotal('$100.00')).toBe('$100.00');
-    expect(feeWithTotal('ages 6+')).toBe('ages 6+');
   });
 
-  it.each(['', 'Free', 'free', '$0', '$0.00', '0', undefined])('calls a daily price of %j free', (fee) => {
+  it.each(['', '$0.00', undefined])('calls a daily price of %j free', (fee) => {
     expect(dayPrice(fee, ' per day')).toBe('Free');
   });
 

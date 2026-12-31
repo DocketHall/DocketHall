@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import { shownFee } from '../../../core/money.js';
+import { feeText } from '../../../core/money.js';
 import BusyButton from '../../../core/BusyButton.jsx';
 import StatusLookup from '../../../core/StatusLookup.jsx';
 import LookupFee from './LookupFee.jsx';
@@ -47,7 +47,7 @@ export default function ProgramStatusLookup({ lookup, canPay, paying, startPayme
             {found.hold_expires_at && <p className="help-text">{holdText(found)}</p>}
             {canPay(found) && (
               <BusyButton className="btn sm primary" busy={paying} onClick={() => startPayment(found)}>
-                {paying ? 'Redirecting…' : `Pay Registration Fee Online (${shownFee(found.fee_amount)})`}
+                {paying ? 'Redirecting…' : `Pay Registration Fee Online (${feeText(found.fee_amount)})`}
               </BusyButton>
             )}
           </>

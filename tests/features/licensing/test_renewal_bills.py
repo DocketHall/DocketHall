@@ -47,7 +47,7 @@ def test_each_kind_is_billed_its_own_fee_once(admin_client, applicant_client, mo
     license_id, year = make_expiring_license(admin_client, applicant_client)
     set_clock(monkeypatch, f"{year}-06-10T18:00:00+00:00")
     sql("UPDATE permits SET expires_at = %s, fee_amount_cents = 15000 WHERE id = %s", f"{year}-06-20", license_id)
-    now_costs(license_id, fee_amount="$80.25")
+    now_costs(license_id, fee_amount_cents=8025)
     contractor = make_contractor(admin_client, license_expires_at=f"{year}-06-21")["id"]
     program = ok(admin_client.post("/api/permits/compliance-programs", json={
         "property_address": "12 Elm St", "next_inspection_date": f"{year}-06-22"}), 201)["id"]

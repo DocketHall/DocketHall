@@ -25,7 +25,7 @@ from ...writes import insert_row, update_row
 
 _ORDER_COLS = (
     "id, work_order_number, source_complaint_id, category, asset_id, location, "
-    "description, priority, status, assigned_crew, estimated_cost, reporter_name, "
+    "description, priority, status, assigned_crew, estimated_cost_cents, reporter_name, "
     "reporter_email, completion_notes, completed_at, created_at, updated_at, latitude, longitude, asset_record_id, "
     "photo_object_key, photo_filename"
 )

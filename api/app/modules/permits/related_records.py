@@ -103,11 +103,11 @@ def links_by_permit(conn: Conn, ids: list[int], include_internal: bool, owners: 
     return links_by_permit
 
 
-def listed_fees_by_use(conn: Conn, use_ids: list[int]) -> dict[int, str]:
-    """The fee each catalog item shows the public."""
+def listed_fees_by_use(conn: Conn, use_ids: list[int]) -> dict[int, ListedFee]:
+    """The fee each catalog item lists."""
     # harmless: the fee is looked up by item id, so reading more items changes nothing
-    rows = conn.execute("SELECT id, fee_amount_cents, fee_is_yearly, fee_note FROM permit_uses WHERE id = ANY(%s)", (use_ids,)).fetchall()
-    return {r["id"]: ListedFee.of(r).in_words(r["fee_note"]) for r in rows}
+    rows = conn.execute("SELECT id, fee_amount_cents, fee_is_yearly FROM permit_uses WHERE id = ANY(%s)", (use_ids,)).fetchall()
+    return {r["id"]: ListedFee.of(r) for r in rows}
 
 
 def checklists_by_use(conn: Conn, use_ids: list[int]) -> dict[int, list[dict]]:

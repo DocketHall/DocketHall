@@ -16,6 +16,7 @@
 """The tables of Utility Billing."""
 
 from ...migrations import Migration
+from ...text_to_cents import OldAmount, TextToCents, amount_or_credit, one_amount
 from ...text_to_dates import TextToDates
 from ...rows import Conn
 
@@ -125,6 +126,20 @@ MIGRATIONS: tuple[Migration, ...] = (
             ("utility_accounts", "last_read_date"),
         ),
     ),
+    TextToCents(version="0002", name="utility_amounts_in_cents", amounts=(
+        # Below zero for a credit.
+        OldAmount(
+            "utility_accounts", "previous_balance", (("previous_balance_cents", "BIGINT NOT NULL DEFAULT 0"),),
+            amount_or_credit("previous_balance_cents"),
+        ),
+        *(
+            OldAmount(
+                "utility_billing_settings", name, ((f"{name}_cents", f"BIGINT NOT NULL DEFAULT 0 CHECK ({name}_cents >= 0)"),),
+                one_amount(f"{name}_cents"),
+            )
+            for name in ("late_fee_flat", "tax_cert_min_balance", "tax_cert_admin_fee", "water_min_charge", "sewer_min_charge")
+        ),
+    )),
 )
 
 

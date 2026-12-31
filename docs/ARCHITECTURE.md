@@ -190,7 +190,7 @@ The rows a city starts with, such as settings, templates and the first administr
 
 A database from before version `0000` was recorded is refused when the app starts, before anything in it changes, and so is a backup archive from then. So is one that lacks a folded migration, with the name of the release to install or restore into first.
 
-Money on bills and late-fee settings is stored as whole cents (`amount_due_cents`); requests and responses use text such as `$1,234.50`, read and written by `money.py`. Fee texts on permits, reservations, programs and facilities are stored as typed, and utility rates and balances are `NUMERIC`.
+Every amount of money is stored as whole cents, in a column named after its form field (`fee_amount_cents` for `fee_amount`). Requests and responses use text such as `$1,234.50`, read and written by `money.py`; the utility settings and balances use numbers of dollars. Only a rate for each unit, such as the price of 1,000 gallons, is a decimal, and what it comes to is rounded to whole cents once (`to_cents`). An amount that a table once kept as text is changed by a `TextToCents` migration (`text_to_cents.py`).
 
 ## Background work
 

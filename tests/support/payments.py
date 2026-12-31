@@ -150,9 +150,9 @@ def make_account(admin, number="", **over) -> dict:
 
 
 def account(account_id) -> dict:
-    """What is stored for a utility account."""
+    """What is stored for a utility account, with its balance in dollars."""
     row = sql("SELECT row_to_json(a) FROM utility_accounts a WHERE id = %s", account_id)
-    return row and row[0]
+    return row and {**row[0], "previous_balance": row[0]["previous_balance_cents"] / 100}
 
 
 def upload(client, url, text, **form):

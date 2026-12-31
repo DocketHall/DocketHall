@@ -53,9 +53,7 @@ def _create_account(client, number: str, **over) -> dict:
 
 def _balance(number: str) -> float:
     with pool.connection() as conn:
-        return float(
-            conn.execute("SELECT previous_balance FROM utility_accounts WHERE account_number = %s", (number,)).fetchone()[0]
-        )
+        return conn.execute("SELECT previous_balance_cents FROM utility_accounts WHERE account_number = %s", (number,)).fetchone()[0] / 100
 
 REPO_ROOT = REPO
 

@@ -63,7 +63,7 @@ def _examples() -> dict[tuple[str, str], list[dict]]:
     stored = [{"self": kind.stored_in} for _, kind in registry.stored_pdf_kinds()]
     return {
         ("backup/export.py", "_default_fetch_table"): [{"table": table[0], "cols": table[1]} for table in get_export_tables()],
-        ("backup/restore.py", "_restore_table"): [{"tname": table[0], "cols": table[1]} for table in get_export_tables()],
+        ("backup/restore.py", "_restore_table"): [{"tname": table[0], "cols": table[1]} for table in get_export_tables() if table[3]],
         ("modules/agendas/services.py", "add_backlog_item"): [{"values": dict.fromkeys(BacklogItem._fields, "")}],
         **{("module_parts.py", name): stored for name in ("files", "find", "stored_at", "filename", "replace")},
         ("module_parts.py", "key"): [{**kind, "lock": lock} for kind in stored for lock in ("", "FOR SHARE", "FOR UPDATE")],

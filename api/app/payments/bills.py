@@ -18,7 +18,6 @@
 import json
 import secrets
 import uuid
-from decimal import Decimal
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
@@ -274,7 +273,7 @@ def enter_bill(body: BillIn, user: dict) -> dict:
             else:
                 row = insert_bill(conn, values, _BILL_COLS)
             if body.bill_type == "utility" and body.account_number.strip():
-                carry_charge_forward(conn, body.account_number.strip(), Decimal(due_cents) / 100)
+                carry_charge_forward(conn, body.account_number.strip(), due_cents)
             if email_now:
                 told = was_told(values["payer_email"], email_new_bill(
                     conn, email=values["payer_email"], name=values["payer_name"], bill_type=body.bill_type,

@@ -48,7 +48,7 @@ def test_a_work_order_cost_that_is_not_an_amount_is_refused(admin_client):
     body = {"description": "Fix sign"}
     refused(admin_client.post(WORK_ORDERS, json={**body, "estimated_cost": "abc"}), "estimated_cost")
     order = ok(admin_client.post(WORK_ORDERS, json={**body, "estimated_cost": " $1,500 "}), 201)
-    assert order["estimated_cost"] == "$1,500"
+    assert order["estimated_cost"] == "$1,500.00"
     url = f"{WORK_ORDERS}/{order['id']}"
     refused(admin_client.patch(url, json={"estimated_cost": "abc"}), "estimated_cost")
     assert ok(admin_client.patch(url, json={"estimated_cost": ""}))["estimated_cost"] == ""

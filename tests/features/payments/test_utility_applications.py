@@ -167,7 +167,7 @@ def test_approval_sees_a_charge_made_to_the_old_account_at_the_same_moment(admin
     new = pending(admin_client, meter_id="M-1")
     asked = approve(admin_client, new).json()["question"]
     agreed = {"X-Confirmed": json.dumps({asked["key"]: {"seen": asked["seen"]}})}
-    res = meanwhile("UPDATE utility_accounts SET previous_balance = 50 WHERE id = %s", (old["id"],),
+    res = meanwhile("UPDATE utility_accounts SET previous_balance_cents = 5000 WHERE id = %s", (old["id"],),
                     lambda: admin_client.post(f"{ACCOUNTS}/{new['id']}/approve", headers=agreed))
     assert res.status_code == 409 and "$50.00" in res.json()["detail"]
     assert (account(old["id"])["status"], account(new["id"])["status"]) == ("active", "pending")

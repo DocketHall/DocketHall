@@ -16,7 +16,6 @@
 """Late fees, delinquency notices and their daily job."""
 
 from datetime import date, timedelta
-from decimal import Decimal
 from typing import NamedTuple
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -87,7 +86,7 @@ def _charge_late_fee(conn: Conn, row, fee_cents: int) -> str | None:
     if not queries.charge_fee(conn, row["id"], due_cents=new_total_cents, line_items=items):
         return None
     if row["bill_type"] == "utility" and row["account_number"]:
-        carry_charge_forward(conn, row["account_number"].strip(), Decimal(fee_cents) / 100)
+        carry_charge_forward(conn, row["account_number"].strip(), fee_cents)
     return format_cents(new_total_cents - (row["amount_paid_cents"] or 0))
 
 

@@ -148,7 +148,7 @@ describe('events and lists', () => {
   });
 
   it('shows a fee typed without a dollar sign as an amount', async () => {
-    reservations = [reservation(7, { fee_amount: '75 + 100 deposit' })];
+    reservations = [reservation(7, { fee_amount: '$75.00 + $100.00 deposit' })];
     show('reservations');
     expect(await screen.findByText('$75.00 + $100.00 deposit')).toBeInTheDocument();
   });

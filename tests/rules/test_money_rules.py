@@ -41,9 +41,10 @@ def test_the_server_reads_a_typed_amount_only_in_money_py():
     """Taking the commas out by hand reads "1,23" as 123 dollars."""
     pattern = r"""replace\((["'])[,$]\1, ?(["'])\2\)"""
     readings = "modules/utilities/imports.py"  # `_num_field`: meter readings, not money
+    upgrade = "modules/permits/migrations.py"  # the first number in a project value that said more, as the reports counted it
     copies = _places(API, (".py",), pattern, {"money.py"})
-    assert [c for c in copies if not c.startswith(readings)] == [], "Use a reader in app/money.py"
-    assert len(copies) <= 1
+    assert [c for c in copies if not c.startswith((readings, upgrade))] == [], "Use a reader in app/money.py"
+    assert len(copies) <= 2
 
 
 def test_the_browser_reads_a_typed_amount_only_in_money_ts():
@@ -76,13 +77,6 @@ def test_only_catalog_price_reads_what_an_application_costs():
         if re.search(r"""_row\["(base_fee_cents|upfront_fee_cents|pricing_mode)"\]""", path.read_text(encoding="utf-8"))
     ]
     assert readers == ["applications.py", "value_fees.py"]  # applications.py asks for a value when the type is priced by it
-
-
-def test_a_permit_reads_its_quoted_fee_in_one_way():
-    """`parse_fee_cents` adds up a description, so "$150 + $100/hr" was shown and charged as $250."""
-    permits = REPO / "api" / "app" / "modules" / "permits"
-    readers = [path.name for path in sorted(permits.glob("*.py")) if "parse_fee_cents(" in path.read_text(encoding="utf-8")]
-    assert readers == ["loading.py"], "Use quoted_fee_cents() from permits/fees.py"  # it only asks whether a listing names money
 
 
 def test_dollars_are_written_in_one_place():

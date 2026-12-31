@@ -15,7 +15,6 @@
 
 """Certifying unpaid balances to the county tax roll."""
 
-from decimal import Decimal
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -29,7 +28,7 @@ from ...auth.config import require_not_demo_mode
 from ...civic_time import city_today
 from ...csv_utils import Downloaded, csv_download
 from ...db import pool
-from ...money import format_dollars
+from ...money import format_cents, to_cents
 from ...pdf.ua import blank, data_table_html, esc, render_pdf_ua
 from .common import _ACCOUNT_COLS, _SETTINGS_COLS, require_utilities_staff, row_to_account, row_to_settings
 from .rates import late_fee_on
@@ -59,14 +58,21 @@ def _load_certified_roll(conn: Conn, year: int) -> list[dict]:
             "service_address": r["service_address"],
             "customer_name": r["customer_name"],
             "status": r["account_status"],
-            "utility_balance": r["balance_cents"] / 100,
-            "admin_fee": r["admin_fee_cents"] / 100,
-            "total_certified": (r["balance_cents"] + r["admin_fee_cents"]) / 100,
+            **_amounts(r["balance_cents"], r["admin_fee_cents"]),
             "tax_certified_year": year,
             "certified_at": r["certified_at"].isoformat(),
         }
         for r in rows
     ]
+
+
+def _amounts(balance_cents: int, admin_fee_cents: int) -> dict:
+    """What an account on the roll owes, in cents, and in dollars for the screen."""
+    total_cents = balance_cents + admin_fee_cents
+    return {
+        "balance_cents": balance_cents, "admin_fee_cents": admin_fee_cents, "total_cents": total_cents,
+        "utility_balance": balance_cents / 100, "admin_fee": admin_fee_cents / 100, "total_certified": total_cents / 100,
+    }
 
 
 def _load_tax_roll_for_export(conn: Conn, year: int, roll: str) -> tuple[dict, list[dict], bool]:
@@ -88,8 +94,7 @@ def _load_tax_certification_rows(
     conn.execute("INSERT INTO utility_billing_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
     sr = conn.execute(sql.SQL("SELECT {} FROM utility_billing_settings WHERE id = 1").format(sql.SQL(_SETTINGS_COLS))).fetchone()
     settings = row_to_settings(sr)
-    min_bal = float(settings.get("tax_cert_min_balance") or 0)
-    admin_fee = round(float(settings.get("tax_cert_admin_fee") or 0), 2)
+    least, admin_fee = to_cents(settings["tax_cert_min_balance"]), to_cents(settings["tax_cert_admin_fee"])
 
     order_clause = (
         "ORDER BY id ASC FOR UPDATE"
@@ -99,21 +104,19 @@ def _load_tax_certification_rows(
     rows = conn.execute(
         sql.SQL(
             f"SELECT {{}} FROM utility_accounts "
-            f"WHERE previous_balance > %s AND (tax_certified_year IS NULL OR tax_certified_year < %s) "
+            f"WHERE previous_balance_cents > %s AND (tax_certified_year IS NULL OR tax_certified_year < %s) "
             f"{order_clause}"
         ).format(sql.SQL(_ACCOUNT_COLS)),
-        (min_bal, year),
+        (least, year),
     ).fetchall()
     items: list[dict] = []
     no_parcel: list[dict] = []
     accounts = [row_to_account(r) for r in rows]
     not_due = not_yet_due_cents(conn, [a["account_number"] for a in accounts], city_today(conn))
     for a in accounts:
-        cents = round(a["previous_balance"] * 100) - not_due.get(a["account_number"].upper(), 0)
-        if cents <= round(min_bal * 100):
+        cents = a["previous_balance_cents"] - not_due.get(a["account_number"].upper(), 0)
+        if cents <= least:
             continue
-        bal = cents / 100
-        total = round(bal + admin_fee, 2)
         (items if (a["parcel_id"] or "").strip() else no_parcel).append({
             "account_id": a["id"],
             "account_number": a["account_number"],
@@ -121,9 +124,7 @@ def _load_tax_certification_rows(
             "service_address": a["service_address"],
             "customer_name": a["customer_name"],
             "status": a["status"],
-            "utility_balance": bal,
-            "admin_fee": admin_fee,
-            "total_certified": total,
+            **_amounts(cents, admin_fee),
             "tax_certified_year": a["tax_certified_year"],
         })
     return settings, items, no_parcel
@@ -141,16 +142,15 @@ def get_tax_certification_list(
         certified = _load_certified_roll(conn, yr)
     if include_certified:
         items = certified + items
-    total_sum = round(sum(it["total_certified"] for it in items), 2)
     return {
         "year": yr,
         "county_name": settings.get("tax_cert_county_name") or "",
         "min_balance": settings.get("tax_cert_min_balance") or 0,
         "admin_fee": settings.get("tax_cert_admin_fee") or 0,
         "count": len(items),
-        "total_certified": total_sum,
+        "total_certified": sum(it["total_cents"] for it in items) / 100,
         "certified_count": len(certified),
-        "certified_total": round(sum(it["total_certified"] for it in certified), 2),
+        "certified_total": sum(it["total_cents"] for it in certified) / 100,
         "items": items,
         "no_parcel": no_parcel,
     }
@@ -196,7 +196,7 @@ def export_tax_certification_pdf(
 
     util_name = str(settings.get("utility_name") or "City Municipal Utility")
     county = str(settings.get("tax_cert_county_name") or "County Auditor / Treasurer")
-    total_sum = sum(it["total_certified"] for it in items)
+    total_sum = sum(it["total_cents"] for it in items)
     parts = max(1, -(-len(items) // _ACCOUNTS_PER_PDF))
     if part > parts:
         raise HTTPException(status_code=404, detail="The roll has no such part")
@@ -208,7 +208,7 @@ def export_tax_certification_pdf(
         title += f", part {part} of {parts}"
         part_note = (
             f"<p><strong>Part {part} of {parts}: accounts {start + 1:,} to {start + len(listed):,} of {len(items):,}, "
-            f"totaling {format_dollars(sum(it['total_certified'] for it in listed))}. The other parts are separate files.</strong></p>"
+            f"totaling {format_cents(sum(it['total_cents'] for it in listed))}. The other parts are separate files.</strong></p>"
         )
     rows = [
         [
@@ -216,9 +216,9 @@ def export_tax_certification_pdf(
             it["service_address"] or "Not recorded",
             it["account_number"],
             it["customer_name"] or "Not recorded",
-            format_dollars(it['utility_balance']),
-            format_dollars(it['admin_fee']),
-            format_dollars(it['total_certified']),
+            format_cents(it['balance_cents']),
+            format_cents(it['admin_fee_cents']),
+            format_cents(it['total_cents']),
         ]
         for it in listed
     ]
@@ -226,7 +226,7 @@ def export_tax_certification_pdf(
     body = (
         f'<p style="font-size:13pt;font-weight:bold;margin:0 0 2pt;">{esc(util_name)}</p>'
         f"<h1>Year-End Delinquent Utility Assessment Roll — {'Certified to Property Taxes' if is_certified else 'Pending Certification'} ({yr})</h1>"
-        f'<p class="meta">Submitted to: {esc(county)} &middot; Accounts: {len(items)} &middot; Total Assessment: {format_dollars(total_sum)}</p>'
+        f'<p class="meta">Submitted to: {esc(county)} &middot; Accounts: {len(items)} &middot; Total Assessment: {format_cents(total_sum)}</p>'
         f"{part_note}"
     )
     if rows:
@@ -267,7 +267,7 @@ def mark_tax_certification_applied(
                 "certify_tax_roll",
                 f"Certify {counted(len(items), 'account')} to {yr} property taxes?",
                 because=[
-                    f"{format_dollars(sum(it['total_certified'] for it in items))} goes to the county to collect, with the fees, "
+                    f"{format_cents(sum(it['total_cents'] for it in items))} goes to the county to collect, with the fees, "
                     "and the accounts no longer owe it here.",
                     f"{counted(len(no_parcel), 'more account')} with no parcel ID will be left out." if no_parcel else "",
                     "This cannot be undone here.",
@@ -277,8 +277,7 @@ def mark_tax_certification_applied(
             )
 
         def after_due(cents: int) -> str:
-            total = Decimal(cents) / 100
-            return format_dollars(total + late_fee_on(settings, total))
+            return format_cents(cents + late_fee_on(settings, cents))
 
         for it in items:
             conn.execute(
@@ -289,9 +288,9 @@ def mark_tax_certification_applied(
             ).fetchall()
             updated_acct = conn.execute(
                 "UPDATE utility_accounts SET tax_certified_year = %s, tax_certified_at = now(), "
-                "previous_balance = previous_balance - %s, updated_at = now() "
+                "previous_balance_cents = previous_balance_cents - %s, updated_at = now() "
                 "WHERE id = %s AND (tax_certified_year IS NULL OR tax_certified_year < %s) RETURNING id",
-                (yr, Decimal(str(it["utility_balance"])), it["account_id"], yr),
+                (yr, it["balance_cents"], it["account_id"], yr),
             ).fetchone()
             if not updated_acct:
                 continue
@@ -302,7 +301,7 @@ def mark_tax_certification_applied(
                 "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
                 (
                     yr, it["account_id"], it["account_number"], it["parcel_id"], it["service_address"], it["customer_name"],
-                    it["status"], round(it["utility_balance"] * 100), round(it["admin_fee"] * 100), user["username"],
+                    it["status"], it["balance_cents"], it["admin_fee_cents"], user["username"],
                 ),
             )
             certify_open_statements(conn, it["account_number"], city_today(conn), after_due)

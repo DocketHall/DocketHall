@@ -111,8 +111,8 @@ def _add_accounts(count: int) -> list[tuple[str, ...]]:
         customer = f"{LONG_NAME} {n:04d}" if n % 7 == 0 else f"Customer {n:04d}"
         address = f"{100 + n} {STREETS[n % len(STREETS)]}"
         balance = 100 + n
-        sql("INSERT INTO utility_accounts (account_number, customer_name, service_address, parcel_id, previous_balance) "
-            "VALUES (%s, %s, %s, %s, %s) RETURNING id", f"A-{n:05d}", customer, address, f"P-{n:05d}", balance)
+        sql("INSERT INTO utility_accounts (account_number, customer_name, service_address, parcel_id, previous_balance_cents) "
+            "VALUES (%s, %s, %s, %s, %s) RETURNING id", f"A-{n:05d}", customer, address, f"P-{n:05d}", balance * 100)
         rows.append((f"P-{n:05d}", address, f"A-{n:05d}", customer, f"${balance:,}.00"))
     return rows
 

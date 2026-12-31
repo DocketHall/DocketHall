@@ -317,7 +317,7 @@ def test_bills_can_be_imported_without_the_module_that_keeps_the_accounts(admin_
     assert ok(upload_confirmed(admin_client, URL, f"{COLUMNS}IMP-1,misc,A-1,,,75,\nIMP-2,misc,,Pat,,5,\n"))["skipped"] == 0
     assert [bill(f"IMP-{n}")["bill_type"] for n in (1, 2)] == ["misc", "misc"]
     # The import leaves the module's table alone.
-    assert sql("SELECT previous_balance FROM utility_accounts WHERE id = %s", made["id"])[0] == 75
+    assert sql("SELECT previous_balance_cents FROM utility_accounts WHERE id = %s", made["id"])[0] == 7500
 
 
 def test_a_file_of_exactly_the_largest_size_is_read(admin_client, monkeypatch):

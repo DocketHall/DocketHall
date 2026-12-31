@@ -18,7 +18,6 @@
 The module that has the accounts keeps them (``BillKind.accounts``). Without it there is nothing to update.
 """
 from collections.abc import Iterable
-from decimal import Decimal
 
 from ..money import format_cents
 from ..registry import find_billed_accounts
@@ -33,10 +32,10 @@ def lock_utility_accounts(conn: Conn, account_numbers: Iterable[str | None] = ()
         accounts.lock(conn, account_numbers, bill_id=bill_id)
 
 
-def carry_charge_forward(conn: Conn, account_number: str, amount: Decimal) -> bool:
-    """Add an amount to the account's balance, so the next statement carries it. False if there is no such account."""
+def carry_charge_forward(conn: Conn, account_number: str, cents: int) -> bool:
+    """Add these cents to the account's balance, so the next statement carries it. False if there is no such account."""
     accounts = find_billed_accounts("utility")
-    return bool(accounts and accounts.carry_forward(conn, account_number, amount))
+    return bool(accounts and accounts.carry_forward(conn, account_number, cents))
 
 
 _CREDIT_GIVEN = "credit_given_cents"
@@ -74,7 +73,7 @@ def follow_bill(conn: Conn, before: Row, after: Row | None) -> str:
         if bill and bill["bill_type"] == "utility" and cents:
             number = (bill["account_number"] or "").strip().upper()
             changes[number] = changes.get(number, 0) + cents
-    found = {number: carry_charge_forward(conn, number, Decimal(cents) / 100) for number, cents in sorted(changes.items()) if number and cents}
+    found = {number: carry_charge_forward(conn, number, cents) for number, cents in sorted(changes.items()) if number and cents}
     if not after:
         return ""
     number = (after["account_number"] or "").strip().upper()

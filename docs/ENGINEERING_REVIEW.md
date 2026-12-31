@@ -15,8 +15,8 @@ A box is ticked only when the change is in the code and its checks have passed. 
 ## 2. Money, dates and bills
 
 - [x] Store dates as dates. *Done in PR 908.*
-- [ ] Store every amount the app charges as whole cents: permit fees, reservations, programs, facilities and utilities.
-- [ ] No `float` in the calculation of an amount of money.
+- [x] Store every amount the app charges as whole cents: permit fees, reservations, programs, facilities and utilities.
+- [x] No `float` in the calculation of an amount of money.
 - [ ] Give each type of bill its own table for what only it has: disputes for citations, mailing and statement details for utilities.
 - [ ] Join bills to utility accounts by a foreign key instead of by the text of the account number.
 - [ ] Add the missing foreign keys: a permit's parcel, and the fee that a payment pays.

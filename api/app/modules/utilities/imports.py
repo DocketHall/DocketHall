@@ -18,7 +18,6 @@
 import math
 import re
 import uuid
-from decimal import Decimal
 from typing import NamedTuple
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
@@ -41,10 +40,10 @@ from ...payments.carried_debt import roll_over_earlier_statements
 from ...payments.mailing_addresses import split_city_line
 from .balances import BACKWARDS_READING, dropped_balance_message, drops_balance, lock_utility_accounts
 from .billed_periods import BilledUsage, Usage, service_period, statement_description, usage_of_row
-from .common import INSIDE, OUTSIDE, _SETTINGS_COLS, require_utilities_staff, row_to_settings, to_decimal
+from .common import INSIDE, OUTSIDE, _SETTINGS_COLS, require_utilities_staff, row_to_settings
 from .queries import is_outside_city
 from .rates import OutsideRatesMissing, ZeroRate, late_fee_label, calculate_utility_charges, credit_note, off_typed, rates_note
-from ...money import format_cents, format_dollars, read_cents, read_signed_cents
+from ...money import format_cents, read_cents, read_signed_cents
 from ...rows import Conn, returned_row
 from ...words import counted
 
@@ -95,8 +94,8 @@ def download_utility_csv_template(_: dict = Depends(require_utilities_staff)):
     return csv_download("utility_billing_template.csv", lines, log=None)
 
 
-def _amount_field(row: dict, key: str) -> float:
-    """A dollar amount, or a credit such as -5.00. Blank is nothing."""
+def _amount_field(row: dict, key: str) -> int:
+    """The cents of an amount, or a credit such as -5.00. Blank is nothing."""
     raw = str(row.get(key) or "").strip()
     try:
         cents = read_signed_cents(raw) or 0
@@ -104,7 +103,7 @@ def _amount_field(row: dict, key: str) -> float:
         raise ValueError(f'Invalid {key} "{raw[:40]}"; expected an amount, such as 1,234.50') from None
     if abs(cents) > 100_000_000_000:
         raise ValueError(f"{key} is too large")
-    return cents / 100
+    return cents
 
 
 def _num_field(row: dict, key: str, default: float = 0.0) -> float:
@@ -134,21 +133,21 @@ def _imported_side(row: dict, stored: bool) -> bool:
     return typed in _YES
 
 
-def _imported_previous_balance(conn: Conn, row: dict, account_number: str) -> tuple[float, float, str]:
-    """The balance in the file, or else the one on the account; what the account owed, for a new one what the file says; what to say.
+def _imported_previous_balance(conn: Conn, row: dict, account_number: str) -> tuple[int, int, str]:
+    """In cents: the balance in the file, or else the one on the account; what the account owed, for a new one what the file says; what to say.
 
     A figure that would drop debt or credit is refused. A zero is what many programs write for "not known", so it keeps a credit.
     """
     ex_acct = conn.execute(
-        "SELECT previous_balance FROM utility_accounts WHERE UPPER(account_number) = UPPER(%s)",
+        "SELECT previous_balance_cents FROM utility_accounts WHERE UPPER(account_number) = UPPER(%s)",
         (account_number,),
     ).fetchone()
-    owed = float(ex_acct[0] or 0) if ex_acct else 0.0
+    owed = ex_acct["previous_balance_cents"] if ex_acct else 0
     if not str(row.get("previous_balance", "") or "").strip():
         return owed, owed, ""
     typed = _amount_field(row, "previous_balance")
     if typed == 0 and owed < 0:
-        credit = format_dollars(Decimal(str(-owed)))
+        credit = format_cents(-owed)
         return owed, owed, f"The file says 0.00 as the previous balance, but the account has a credit of {credit}. The credit was used."
     if drops_balance(typed, owed):
         raise _RowProblem(dropped_balance_message(typed, owed))
@@ -197,8 +196,8 @@ class _ImportRow(NamedTuple):
     address: dict
     moved: bool  # to the other side of the city limits, or added outside them
     note: str  # what staff should know, though the row was billed
-    owed_before: Decimal
-    off: Decimal  # typed in the file to take off the statement
+    owed_before: int  # in cents
+    off: int  # in cents: typed in the file to take off the statement
 
 
 def _check_utility_row(conn: Conn, row: dict, settings: dict, billed: BilledUsage) -> _ImportRow:
@@ -244,18 +243,18 @@ def _check_utility_row(conn: Conn, row: dict, settings: dict, billed: BilledUsag
             settings,
             outside_city=outside_city,
             water_consumption=total_cons,
-            previous_balance=prev_bal,
-            payments=pmt,
-            adjustments=adj,
+            previous_balance_cents=prev_bal,
+            payments_cents=pmt,
+            adjustments_cents=adj,
         )
     except OutsideRatesMissing as exc:
         raise _RowProblem(str(exc)) from None
-    if not math.isfinite(calc["total_due"]) or calc["total_due"] < 0:
+    if calc["total_due_cents"] < 0:
         raise _RowProblem("Calculated total due cannot be negative")
     return _ImportRow(
         account_number, customer_name, customer_email, due_date, read_on, prev_read, cur_read, meter_cons, total_cons, calc,
         usage, address, moved=outside_city != stored, note=note,
-        owed_before=to_decimal(owed_before), off=off_typed(pmt, adj),
+        owed_before=owed_before, off=off_typed(pmt, adj),
     )
 
 
@@ -318,7 +317,7 @@ def _imported_statement_meta(row: dict, checked: _ImportRow, settings: dict, bat
         "meter_readings": _imported_meter_rows(row, checked),
         "total_consumption_display": total_cons_display,
         "after_due_date_amount": calc["after_due_date_amount"],
-        **credit_note(to_decimal(calc["credit_left"])),
+        **credit_note(calc["credit_left_cents"]),
         **({"undated_usage": checked.usage.undated} if checked.usage.undated else {}),
         **rates_note(calc),
     }
@@ -343,18 +342,18 @@ def _save_imported_bill(conn: Conn, row: dict, checked: _ImportRow, settings: di
             "payer_email": customer_email,
             "service_address": service_addr,
             "description": statement_description(period),
-            "amount_due_cents": read_cents(calc["total_due_display"]),
+            "amount_due_cents": calc["total_due_cents"],
             "due_date": day_from(due_date),
             "line_items": Jsonb(calc["line_items"]),
             "gl_account_code": settings["gl_account_code"],
             "statement_meta": Jsonb(statement_meta),
-            "notice_held": waits_for_release(customer_email, read_cents(calc["total_due_display"])),
+            "notice_held": waits_for_release(customer_email, calc["total_due_cents"]),
             "created_by": username,
         },
         _BILL_COLS,
     )
     replaced = roll_over_earlier_statements(
-        conn, br, balance=checked.owed_before, credit_left=to_decimal(calc["credit_left"]), off=checked.off
+        conn, br, balance_cents=checked.owed_before, credit_left_cents=calc["credit_left_cents"], off_cents=checked.off
     )
     return row_to_bill(br, include_private=True), len(replaced)
 
@@ -370,7 +369,7 @@ def _save_imported_account(conn: Conn, row: dict, checked: _ImportRow, settings:
         "INSERT INTO utility_accounts "
         "(account_number, customer_name, customer_email, mailing_address_line1, mailing_address_line2, "
         "mailing_city, mailing_state, mailing_zip, "
-        "service_address, billing_cycle, meter_id, last_read_date, last_read_value, previous_balance, gl_account_code, outside_city) "
+        "service_address, billing_cycle, meter_id, last_read_date, last_read_value, previous_balance_cents, gl_account_code, outside_city) "
         "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
         "ON CONFLICT (UPPER(account_number)) DO UPDATE SET "
         "customer_name=EXCLUDED.customer_name, "
@@ -383,7 +382,7 @@ def _save_imported_account(conn: Conn, row: dict, checked: _ImportRow, settings:
         "service_address=COALESCE(NULLIF(EXCLUDED.service_address, ''), utility_accounts.service_address), "
         "meter_id=COALESCE(NULLIF(EXCLUDED.meter_id, ''), utility_accounts.meter_id), "
         "last_read_date=EXCLUDED.last_read_date, last_read_value=EXCLUDED.last_read_value, "
-        "previous_balance=EXCLUDED.previous_balance, outside_city=EXCLUDED.outside_city, updated_at=now() "
+        "previous_balance_cents=EXCLUDED.previous_balance_cents, outside_city=EXCLUDED.outside_city, updated_at=now() "
         "RETURNING (xmax = 0) AS created",
         (
             account_number,
@@ -395,7 +394,7 @@ def _save_imported_account(conn: Conn, row: dict, checked: _ImportRow, settings:
             meter_id,
             day_from(checked.read_on),
             cur_read,
-            to_decimal(calc["total_due"]) - to_decimal(calc["credit_left"]),
+            calc["total_due_cents"] - calc["credit_left_cents"],
             settings["gl_account_code"],
             calc["outside_city"],
         ),

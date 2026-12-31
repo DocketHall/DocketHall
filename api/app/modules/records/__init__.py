@@ -50,7 +50,7 @@ BACKUP_TABLES: list[BackupTable] = [
         [
             "id", "request_number", "requester_name", "requester_email", "requester_phone",
             "subject", "description", "department", "status", "due_date", "assigned_to",
-            "fee_estimate", "response_notes", "fulfillment_object_key", "fulfillment_filename",
+            "fee_estimate_cents", "response_notes", "fulfillment_object_key", "fulfillment_filename",
             "fulfilled_at", "created_at", "updated_at",
         ],
         set(),

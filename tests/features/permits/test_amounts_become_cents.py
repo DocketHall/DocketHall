@@ -2,8 +2,8 @@
 
 import pytest
 
-from app.db import pool
 from app.modules.permits.migrations import MIGRATIONS
+from tests.support.old_amounts import before, removed
 from tests.support.payments import make_permit
 from tests.support.permits import make_contractor
 
@@ -12,18 +12,14 @@ CHANGE = next(change for change in MIGRATIONS if change.name == "permit_amounts_
 
 def _changed(table, column, text, *columns, note=None):
     """What the only row of the table holds once this text is changed, and what the check said about it."""
-    with pool.connection() as conn:
-        CHANGE.make_way(conn)
+    with before(CHANGE) as conn:
         if note is not None:
             conn.execute("UPDATE permit_uses SET fee_note = %s", (note,))
         conn.execute(f"UPDATE {table} SET {column} = %s", (text,))
         warned = CHANGE.check(conn)
         CHANGE.apply(conn)
         found = tuple(conn.execute(f"SELECT {', '.join(columns)} FROM {table} ORDER BY id DESC LIMIT 1").fetchone())
-        logged = [row[0] for row in conn.execute(
-            "SELECT summary FROM core_audit_log WHERE action = 'system.removed_unreadable_amount' AND target_type = %s", (table,)
-        ).fetchall()]
-        conn.rollback()
+        logged = removed(conn, table)
     return found, warned, logged
 
 

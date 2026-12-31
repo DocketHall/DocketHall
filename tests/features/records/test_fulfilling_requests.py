@@ -56,12 +56,15 @@ def test_a_fee_estimate_that_is_not_an_amount_is_refused(admin_client, fee):
     url = new_request(admin_client)
     res = admin_client.patch(url, json={"fee_estimate": fee})
     assert res.status_code == 400 and res.json()["detail"][0]["loc"] == ["body", "fee_estimate"], res.text
-    assert not stored(url, "fee_estimate")
+    assert stored(url, "fee_estimate_cents") is None
 
 
-@pytest.mark.parametrize("fee", ["$25.00", "1,250", "Free", ""])
-def test_a_fee_estimate_is_one_amount_or_free(admin_client, fee):
-    assert ok(admin_client.patch(new_request(admin_client), json={"fee_estimate": fee}))["fee_estimate"] == fee
+@pytest.mark.parametrize(("fee", "shown"), [("$25.00", "$25.00"), ("1,250", "$1,250.00"), ("Free", "$0.00"), ("", "")])
+def test_a_fee_estimate_is_one_amount_or_free(admin_client, fee, shown):
+    url = new_request(admin_client)
+    ok(admin_client.patch(url, json={"fee_estimate": "$9"}))
+    assert ok(admin_client.patch(url, json={"fee_estimate": fee}))["fee_estimate"] == shown
+    assert ok(admin_client.patch(url, json={"assigned_to": "clerk"}))["fee_estimate"] == shown
 
 
 @pytest.mark.parametrize(("status", "told"), [("ready", 1), ("fulfilled", 1), ("denied", 0)])
