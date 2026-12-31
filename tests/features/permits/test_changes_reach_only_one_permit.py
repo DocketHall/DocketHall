@@ -1,0 +1,144 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""A change or a look-up reaches the permit, parcel or contractor it names, and no other."""
+
+import pytest
+
+from app.db import pool
+from app.refusals import Conflict
+from tests.support.payments import make_permit, sql, uid
+from tests.support.permits import make_contractor, set_status
+
+
+@pytest.fixture()
+def two(admin_client, applicant_client):
+    """Two permits, the one to change last."""
+    return [make_permit(admin_client, applicant_client) for _ in range(2)]
+
+
+def stored(permit, column):
+    return sql(f"SELECT {column} FROM permits WHERE id = %s", permit["id"])[0]
+
+
+def test_every_change_of_status_follows_the_rules_wherever_it_comes_from(two):
+    from app.modules.permits.access import basic_permit
+    from app.modules.permits.status.changes import move_permit
+
+    set_status(two[1], "denied")
+    with pytest.raises(Conflict), pool.connection() as conn:
+        move_permit(conn, basic_permit(conn, two[1]["id"]), "withdrawn", "clerk")
+    assert stored(two[1], "status") == "denied"
+
+
+def test_an_applicant_deletes_only_a_draft(two):
+    from app.modules.permits.queries import delete_draft
+
+    sent_in, draft = two
+    set_status(draft, "draft")
+    with pool.connection() as conn:
+        assert delete_draft(conn, sent_in["id"]) is None
+        assert delete_draft(conn, draft["id"]) == draft["permit_number"]
+    assert stored(sent_in, "permit_number") == sent_in["permit_number"]
+
+
+def test_a_hearing_marks_only_its_own_permit_as_changed(two):
+    from app.modules.permits.review.queries import mark_updated
+
+    sql("UPDATE permits SET updated_at = '2020-01-02'")
+    with pool.connection() as conn:
+        mark_updated(conn, two[1]["id"])
+    assert (stored(two[0], "updated_at").year, stored(two[1], "updated_at").year > 2020) == (2020, True)
+
+
+def inspection(permit, result="scheduled"):
+    return sql("INSERT INTO permit_inspections (permit_id, inspection_type, result) VALUES (%s, 'Final', %s) RETURNING id", permit["id"], result)[0]
+
+
+def test_inspections_are_counted_and_listed_by_permit(two):
+    from app.modules.permits.inspections.queries import count_inspections, waiting_or_passed
+    from app.modules.permits.parcels.queries import inspections_of
+
+    other, permit = two
+    theirs = inspection(other)
+    with pool.connection() as conn:
+        assert count_inspections(conn, permit["id"]) == 0
+        assert waiting_or_passed(conn, permit["id"], "Final") is None
+        assert inspections_of(conn, [permit["id"]]) == []
+        assert [row["id"] for row in inspections_of(conn, [other["id"]])] == [theirs]
+
+
+def parcel(address=""):
+    return sql("INSERT INTO permit_parcels (parcel_id, address) VALUES (%s, %s) RETURNING id", f"PAR-{uid()}", address)[0]
+
+
+def test_a_permit_keeps_the_parcel_it_has_when_another_gets_its_number_or_address(two):
+    from app.modules.permits.parcels.property_links import link_permits_to_parcels
+
+    by_number, by_address = two
+    linked = parcel()
+    number, address = f"PAR-{uid()}", "1 Corrected St"
+    sql("UPDATE permits SET property_id = %s, parcel_id = %s WHERE id = %s", linked, number, by_number["id"])
+    sql("UPDATE permits SET property_id = %s, parcel_id = '', property_address = %s WHERE id = %s", linked, address, by_address["id"])
+    sql("INSERT INTO permit_parcels (parcel_id, address) VALUES (%s, %s)", number, address)
+    with pool.connection() as conn:
+        link_permits_to_parcels(conn)
+    assert (stored(by_number, "property_id"), stored(by_address, "property_id")) == (linked, linked)
+
+
+def test_a_survey_goes_to_the_parcel_of_its_own_permit(two):
+    from app.modules.permits.parcels.property_links import find_or_create_parcel_for_permit
+
+    other, permit = two
+    sql("UPDATE permits SET property_id = %s WHERE id = %s", parcel(), other["id"])
+    with pool.connection() as conn:
+        assert find_or_create_parcel_for_permit(conn, {"id": permit["id"]}) is None
+        own = parcel()
+        conn.execute("UPDATE permits SET property_id = %s WHERE id = %s", (own, permit["id"]))
+        assert find_or_create_parcel_for_permit(conn, {"id": permit["id"]}) == own
+
+
+def test_a_parcel_counts_only_its_unfinished_permits(two):
+    from app.modules.permits.parcels.queries import count_open_permits
+
+    place = parcel()
+    sql("UPDATE permits SET property_id = %s", place)
+    set_status(two[0], "closed")
+    with pool.connection() as conn:
+        assert count_open_permits(conn)[place] == 1
+
+
+def test_a_contractor_finds_only_the_registration_with_their_own_address(admin_client):
+    from app.modules.permits.contractors.queries import lock_unclaimed_contractor, unclaimed_contractor
+
+    make_contractor(admin_client, email="other@example.com")
+    own = make_contractor(admin_client, email="Pat@example.com")
+    with pool.connection() as conn:
+        for find in (unclaimed_contractor, lock_unclaimed_contractor):
+            assert find(conn, "pat@example.com")["id"] == own["id"]
+            assert find(conn, "nobody@example.com") is None
+
+
+def test_a_new_certificate_replaces_only_the_insurance_of_that_contractor(admin_client):
+    from app.modules.permits.contractors.queries import supersede_insurance
+
+    own, other = make_contractor(admin_client)["id"], make_contractor(admin_client)["id"]
+    for contractor, category in ((own, "COI"), (own, "Certificate of Insurance"), (own, "License"), (other, "COI")):
+        sql("INSERT INTO contractor_documents (contractor_id, doc_category, filename, object_key) VALUES (%s, %s, %s, 'k')",
+            contractor, category, f"{'own' if contractor == own else 'other'} {category}")
+    with pool.connection() as conn:
+        supersede_insurance(conn, own)
+    replaced = sql("SELECT array_agg(filename) FROM contractor_documents WHERE is_superseded")[0]
+    assert set(replaced) == {"own Certificate of Insurance", "own COI"}

@@ -663,3 +663,13 @@ def test_the_result_email_does_not_repeat_what_a_stranger_typed(admin_client, an
     sent.clear()
     assert admin_client.patch(f"/api/pdf/remediation-requests/{made['id']}", json={"status": "declined"}).status_code == 200
     assert len(sent) == 1 and "evil.example" not in sent[0]
+
+
+def test_the_list_of_requests_says_when_there_are_more(admin_client, anon_client):
+    for title in ("Budget", "Minutes"):
+        asked = anon_client.post("/api/pdf/public/remediation-requests", json={"document_title": title, "requester_phone": "555-0100"})
+        assert asked.status_code < 300, asked.text
+    for query, more in (("limit=1", "true"), ("limit=1&offset=1", "false"), ("limit=1&status=declined", "false"),
+                        ("limit=1&status=open", "true")):
+        page = admin_client.get(f"/api/pdf/remediation-requests?{query}")
+        assert (len(page.json()["items"]), page.headers["X-Has-More"]) == (0 if "declined" in query else 1, more), query

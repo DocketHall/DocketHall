@@ -122,3 +122,14 @@ def test_the_summary_of_a_text_full_of_brackets_is_made_quickly():
     for piece in ("![", "[a](", "{color:"):
         _strip_markdown_summary(piece * 30_000)
     assert time.process_time() - start < 1
+
+
+def test_a_link_to_a_blog_category_names_that_category(api_client):
+    from app.db import pool
+    from tests.support.payments import sql
+    from app.modules.communications.blog.public_queries import public_category_name
+
+    for name, public in (("Parks", True), ("Roads", True), ("Drafts", False)):
+        sql("INSERT INTO blog_categories (slug, name, is_public) VALUES (%s, %s, %s)", name.lower(), name, public)
+    with pool.connection() as conn:
+        assert [public_category_name(conn, slug) for slug in ("roads", "parks", "drafts", "none")] == ["Roads", "Parks", None, None]

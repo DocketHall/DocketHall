@@ -110,3 +110,12 @@ def test_a_sign_in_that_never_came_back_is_forgotten():
     with pool.connection() as conn:
         save_oidc_state(conn, "new", "n", "v", "", 600)
     assert {s.split()[0] for s in names("SELECT array_agg(state) FROM oidc_states")} == {"590", "new"}
+
+
+def test_the_daily_work_forgets_expired_support_sessions_once_for_all_cities(monkeypatch):
+    from app import background
+
+    monkeypatch.setattr(background, "_in_each_city", lambda *_: None)
+    sql("INSERT INTO public.revoked_platform_tokens VALUES ('over', now() - interval '1 minute')")
+    background.run_daily_jobs_for_all_tenants()
+    assert sql("SELECT count(*) FROM public.revoked_platform_tokens WHERE token_hash = 'over'") == (0,)

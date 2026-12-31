@@ -28,6 +28,8 @@ TENANT = "11111111-1111-1111-1111-111111111111"
 
 @pytest.mark.parametrize(("start", "end", "accepted"), [
     (-60, 300, True), (None, 300, True), (10, 300, True), (3600, 7200, False), (-7200, -3600, False),
+    # The clocks may differ by half a minute.
+    (-300, -15, True), (-300, -45, False), (45, 300, False),
 ])
 def test_a_token_is_accepted_only_while_it_is_valid(api_client, monkeypatch, start, end, accepted):
     from app.sign_in import sso_oidc

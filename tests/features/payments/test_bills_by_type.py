@@ -57,13 +57,15 @@ def test_a_citation_keeps_its_fine_and_its_contest(before):
     contested = add(before, "citation", statement_meta={"citation_fine_cents": 2500}, dispute_status="contested",
                     dispute_notes="Not mine", dispute_contact_email="pat@example.com", dispute_contact_phone="555-0100")
     plain = add(before, "citation")
+    upheld = add(before, "citation", dispute_status="upheld")  # with nothing else to keep
     CHANGE.apply(before)
+    assert read(before, upheld)["dispute_status"] == "upheld"
     bill = read(before, contested)
     assert [bill[name] for name in ("citation_fine_cents", "dispute_status", "dispute_notes", "dispute_contact_email", "dispute_contact_phone")] == [
         2500, "contested", "Not mine", "pat@example.com", "555-0100"]
     assert bill["statement_meta"] == {}
     assert (read(before, plain)["dispute_status"], read(before, plain)["citation_fine_cents"]) == ("", None)
-    assert before.execute("SELECT count(*) FROM citation_bills").fetchone()[0] == 1
+    assert before.execute("SELECT count(*) FROM citation_bills").fetchone()[0] == 2
     assert before.execute("SELECT count(*) FROM utility_statements").fetchone()[0] == 0
 
 
@@ -87,7 +89,9 @@ def test_a_statement_keeps_what_it_shows_and_what_it_carried(before):
 def test_any_bill_keeps_its_last_notice_and_that_a_revocation_waived_it(before):
     told = add(before, "license", statement_meta={"last_delinquency_notice_date": "2026-11-05"})
     revoked = add(before, "license", payment_status="waived", statement_meta={"waived_on_revocation": True})
+    never = add(before, "license", statement_meta={"last_delinquency_notice_date": ""})
     CHANGE.apply(before)
+    assert read(before, never)["last_notice_on"] is None
     assert (read(before, told)["last_notice_on"], read(before, told)["waived_on_revocation"]) == (date(2026, 11, 5), False)
     assert (read(before, revoked)["last_notice_on"], read(before, revoked)["waived_on_revocation"]) == (None, True)
     assert before.execute("SELECT count(*) FROM utility_statements").fetchone()[0] == 0
@@ -135,3 +139,8 @@ def test_a_deleted_bill_takes_its_parts_along(admin_client):
     sql("INSERT INTO utility_statements (bill_id) VALUES (%s)", bill["id"])
     sql("DELETE FROM municipal_bills WHERE id = %s", bill["id"])
     assert sql("SELECT count(*) FROM utility_statements")[0] == 0
+
+
+def test_only_a_backup_of_bills_may_still_have_the_columns_that_moved():
+    assert "dispute_status" in CHANGE.older_columns("municipal_bills")
+    assert CHANGE.older_columns("permits") == []

@@ -214,3 +214,141 @@ def test_a_bill_for_nothing_is_paid_only_by_a_payment(admin_client):
     bill = make_bill(admin_client, reference_number=f"ZERO-{uid()}")
     sql("UPDATE municipal_bills SET amount_due_cents = 0 WHERE id = %s", bill["id"])
     assert ok(pay(admin_client, bill, "5.00"))["payment_status"] == "paid"
+
+
+def test_correcting_the_number_on_a_bill_keeps_its_own_type(admin_client):
+    make_bill(admin_client)  # a citation, which has no utility account
+    first, second = make_account(admin_client, "W-1"), make_account(admin_client, "W-2")
+    water = make_bill(admin_client, bill_type="utility", account_number="W-1")
+    assert column(water, "utility_account_id") == first["id"]
+    ok(admin_client.patch(f"{BILLS}/{water['id']}", json={"account_number": "W-2"}))
+    assert column(water, "utility_account_id") == second["id"]
+
+
+def test_asking_for_one_citation_again_leaves_the_others_dismissed(admin_client):
+    from app.db import pool
+    from app.payments.bill_queries import reopen_bill
+
+    again, other = make_bill(admin_client), make_bill(admin_client)
+    for bill in (again, other):
+        set_on_bill(bill["id"], dispute_status="dismissed")
+    with pool.connection() as conn:
+        reopen_bill(conn, again["id"], paid_cents=0, status="unpaid")
+    assert (column(again, "dispute_status"), column(other, "dispute_status")) == ("", "dismissed")
+
+
+def test_clearing_one_fine_cancels_no_other(admin_client):
+    from app.db import pool
+    from app.payments.bill_queries import waive_fine
+
+    cleared, other = make_bill(admin_client), make_bill(admin_client)
+    with pool.connection() as conn:
+        assert waive_fine(conn, cleared["id"])["reference_number"] == cleared["reference_number"]
+    assert (column(cleared, "payment_status"), column(other, "payment_status")) == ("waived", "unpaid")
+
+
+def test_contesting_a_citation_touches_and_answers_with_that_one(admin_client):
+    from app.db import pool
+    from app.payments.bill_queries import contest_bill
+
+    other, contested = make_bill(admin_client), make_bill(admin_client)
+    sql("UPDATE municipal_bills SET updated_at = '2020-01-02'")
+    with pool.connection() as conn:
+        row = contest_bill(conn, reference_number=contested["reference_number"], bill_type="citation", reason="Not mine",
+                           contact_email="pat@example.com", contact_phone="")
+    assert row["id"] == contested["id"]
+    assert column(other, "updated_at").year == 2020 < column(contested, "updated_at").year
+
+
+def test_a_late_payment_goes_to_the_statement_that_carries_that_bill(admin_client):
+    from app.db import pool
+    from app.payments.bill_checkout import _current_statement_for_rolled_over_bill
+
+    def statement(number):
+        return make_bill(admin_client, bill_type="utility", account_number=number)["id"]
+
+    for number in ("W-1", "W-2"):
+        make_account(admin_client, number)
+    earlier, mine, neighbours, waived = (statement(number) for number in ("W-1", "W-1", "W-2", "W-1"))
+    sql("UPDATE municipal_bills SET payment_status = 'rolled_over' WHERE id = ANY(%s)", [mine, neighbours])
+    sql("UPDATE municipal_bills SET payment_status = 'waived' WHERE id = %s", waived)
+    with pool.connection() as conn:
+        assert _current_statement_for_rolled_over_bill(conn, mine) is None  # only an earlier one is open
+    sql("UPDATE municipal_bills SET payment_status = 'waived' WHERE id = %s", earlier)
+    newest, theirs = statement("W-1"), statement("W-2")
+    with pool.connection() as conn:
+        assert _current_statement_for_rolled_over_bill(conn, mine) == newest
+        assert _current_statement_for_rolled_over_bill(conn, neighbours) == theirs
+        assert _current_statement_for_rolled_over_bill(conn, waived) is None  # the city gave it up: nothing carries it
+        assert _current_statement_for_rolled_over_bill(conn, newest) is None
+
+
+def test_a_bill_counts_as_sent_only_when_its_own_letter_went_out(admin_client):
+    from app.db import pool
+    from app.payments.late_fee_queries import count_not_sent
+    from app.values.civic_time import city_today
+
+    def held():
+        bill = make_bill(admin_client, bill_type="utility", payer_email="pat@example.com")
+        sql("UPDATE municipal_bills SET notice_held = TRUE, due_date = '2000-01-01' WHERE id = %s", bill["id"])
+        return bill["id"]
+
+    def waiting():
+        with pool.connection() as conn:
+            return count_not_sent(conn, ["utility"], city_today(), mail_on=True)
+
+    letter, printing, _nothing = held(), held(), held()
+    set_on_bill(printing, mail_status="processing")  # given to the printer, not mailed yet
+    assert waiting() == 3
+    set_on_bill(letter, mail_status="mailed", mailed_at="2026-11-02T12:00:00Z")
+    assert waiting() == 2
+
+
+def test_certifying_locks_the_bills_of_that_account_only(admin_client):
+    from app.db import pool
+    from app.modules.utilities.tax_certification_queries import lock_open_bills
+
+    own = make_account(admin_client, "W-1")
+    make_account(admin_client, "W-2")
+    mine, neighbours = (make_bill(admin_client, bill_type="utility", account_number=number) for number in ("W-1", "W-2"))
+
+    def free(bill):
+        return sql("SELECT 1 FROM municipal_bills WHERE id = %s FOR UPDATE SKIP LOCKED", bill["id"]) is not None
+
+    with pool.connection() as conn, conn.transaction():
+        lock_open_bills(conn, own["id"])
+        assert (free(mine), free(neighbours)) == (False, True)
+
+
+def test_a_balance_is_taken_off_only_once_for_a_tax_year(admin_client):
+    from app.db import pool
+    from app.modules.utilities.tax_certification_queries import take_off_ledger
+
+    made = make_account(admin_client, previous_balance=80)
+    with pool.connection() as conn:
+        assert take_off_ledger(conn, made["id"], 3000, 2030)
+        assert not take_off_ledger(conn, made["id"], 3000, 2030)
+        assert account(made["id"])["previous_balance"] == 80  # not saved yet
+    assert account(made["id"])["previous_balance"] == 50
+    with pool.connection() as conn:
+        assert take_off_ledger(conn, made["id"], 1000, 2031)
+
+
+def test_an_account_takes_over_from_another_at_its_address_and_never_from_itself(admin_client):
+    from app.db import pool
+    from app.modules.utilities.queries import lock_active_account_at
+
+    before = make_account(admin_client, "W-1", service_address="1 Main St")
+    now = make_account(admin_client, "W-2", service_address="1 Main St")
+    with pool.connection() as conn:
+        assert lock_active_account_at(conn, now["id"], "", "1 main st")["id"] == before["id"]
+
+
+def test_the_list_of_accounts_says_when_there_are_more(admin_client):
+    for number in ("W-1", "W-2", "W-3"):
+        make_account(admin_client, number)
+    first = admin_client.get("/api/utilities/accounts?limit=2")
+    assert [a["account_number"] for a in ok(first)] == ["W-1", "W-2"]
+    assert first.headers["X-Has-More"] == "true"
+    last = admin_client.get("/api/utilities/accounts?limit=2&offset=2")
+    assert (len(ok(last)), last.headers["X-Has-More"]) == (1, "false")

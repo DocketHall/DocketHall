@@ -321,3 +321,15 @@ def test_federal_holidays_are_not_business_days(day):
 @pytest.mark.parametrize("day", ["2026-05-18", "2026-11-19", "2026-12-24", "2026-07-06", "2026-01-12"])
 def test_ordinary_weekdays_are_business_days(day):
     assert is_business_day(date.fromisoformat(day))
+
+
+def test_a_file_shows_its_own_web_version(api_client):
+    from app.db import pool
+    from app.pdf_accessibility.web_version_queries import published_version
+
+    with pool.connection() as conn:
+        for source_id in (1, 2):
+            conn.execute("INSERT INTO accessible_html_companions (source_type, source_id, title, html_content, status) "
+                         "VALUES ('notice', %s, %s, '<p>', 'approved')", (source_id, f"Notice {source_id}"))
+        assert published_version(conn, "notice", 2)["title"] == "Notice 2"
+        assert published_version(conn, "notice", 3) is None

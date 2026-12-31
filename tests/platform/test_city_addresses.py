@@ -153,3 +153,23 @@ def test_only_the_default_city_cannot_be_suspended(api_client, monkeypatch):
         assert platform("PATCH", "/default", status="suspended").status_code == 400
         ok(platform("PATCH", "/default", display_name="Town Hall"))
         ok(platform("PATCH", "/oakridge", status="suspended"))
+
+
+def test_the_first_city_can_be_asked_for_by_name_whatever_the_list_of_cities_says(api_client, monkeypatch):
+    from app.tenancy import resolve_tenant_for_request
+
+    with another_city(monkeypatch):
+        sql("UPDATE public.platform_tenants SET status = 'suspended' WHERE slug = 'default'")
+        assert resolve_tenant_for_request("other.example.com", "default") == ("default", "public")
+
+
+def test_clearing_away_an_unfinished_city_leaves_a_working_one(api_client, monkeypatch):
+    from app.db import raw_connection
+    from app.tenancy import queries
+
+    with another_city(monkeypatch) as (slug, schema), raw_connection() as conn:
+        queries.add_unfinished_city(conn, slug="elmwood", schema="tenant_elmwood", display_name="Elmwood", domain="")
+        for name in (slug, "elmwood"):
+            queries.delete_unfinished_city(conn, name)
+        assert queries.active_city(conn, slug)["schema_name"] == schema
+        assert not queries.is_slug_taken(conn, "elmwood")

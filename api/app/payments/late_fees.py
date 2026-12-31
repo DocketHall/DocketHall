@@ -78,8 +78,7 @@ def _charge_late_fee(conn: Conn, row, fee_cents: int) -> str | None:
     items.append({"label": LATE_FEE_LABEL, "amount": format_cents(fee_cents)})
     if not queries.charge_fee(conn, row["id"], due_cents=new_total_cents, line_items=items):
         return None
-    if kind_of(row["bill_type"]).accounts and row["account_number"]:
-        carry_charge_forward(conn, row["utility_account_id"], fee_cents)
+    carry_charge_forward(conn, row["utility_account_id"], fee_cents)
     return format_cents(new_total_cents - (row["amount_paid_cents"] or 0))
 
 

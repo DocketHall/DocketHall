@@ -182,7 +182,7 @@ def toggle_superseded(conn: Conn, contractor_id: int, document_id: int) -> Row |
 def supersede_insurance(conn: Conn, contractor_id: int) -> None:
     conn.execute(
         "UPDATE contractor_documents SET is_superseded = TRUE "
-        "WHERE contractor_id = %s AND doc_category IN ('COI', 'Certificate of Insurance') AND is_superseded = FALSE",
+        "WHERE contractor_id = %s AND doc_category IN ('COI', 'Certificate of Insurance')",
         (contractor_id,),
     )
 

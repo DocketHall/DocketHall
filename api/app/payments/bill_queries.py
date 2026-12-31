@@ -379,10 +379,10 @@ def contest_bill(
 
 
 def utility_accounts_billed(conn: Conn, reference_numbers: list[str]) -> list[int]:
-    """The accounts of the utility bills among these."""
+    """The accounts of the utility bills among these. No other bill has one."""
     rows = conn.execute(
         "SELECT DISTINCT utility_account_id AS id FROM municipal_bills "
-        "WHERE bill_type = 'utility' AND utility_account_id IS NOT NULL AND reference_number = ANY(%s)",
+        "WHERE utility_account_id IS NOT NULL AND reference_number = ANY(%s)",
         (reference_numbers,),
     ).fetchall()
     return [r["id"] for r in rows]

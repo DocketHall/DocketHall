@@ -312,3 +312,17 @@ def test_a_digest_that_fails_halfway_has_sent_nothing_and_can_be_tried_again(adm
     assert waiting() == 0
     assert sla.run_sla_escalation_digest()["emailed_rules"] == [rule_key]
     assert waiting() == 1
+
+
+def test_the_mail_settings_are_told_apart_from_those_of_other_services(db):
+    from app.db import pool
+    from app.integrations import settings_queries
+
+    db("DELETE FROM core_integrations")
+    db("INSERT INTO core_integrations (provider, enabled, project_id, last_status) VALUES ('stripe', TRUE, 'other', 'fine')")
+    with pool.connection() as conn:
+        assert settings_queries.mail_settings_to_test(conn) is None
+        settings_queries.save_mail_settings(conn, enabled=True, password="", sender="city@example.com", config={}, username="admin")
+        assert settings_queries.mail_settings_to_test(conn)["project_id"] == "city@example.com"
+        settings_queries.note_test_email_failed(conn, "refused", "admin")
+    assert dict(tuple(row) for row in db("SELECT provider, last_status FROM core_integrations")) == {"stripe": "fine", "gmail_smtp": "refused"}

@@ -39,3 +39,23 @@ def test_subscribers_hear_the_number_of_the_section_that_was_adopted(admin_clien
         "chapter_id": chapter, "section_number": number, "ordinance_number": "7", "body": "Leash dogs."}))
     [subject] = sent
     assert f"City Code Added: § {number} —" in subject
+
+
+def test_the_text_to_tidy_up_is_that_of_the_section_named(admin_client):
+    from app.db import pool
+    from app.modules.codification.text_queries import lock_section_to_reformat, section_to_reformat
+
+    make_section(admin_client, number="1-1", body="First")
+    second = make_section(admin_client, number="1-2", body="Second")
+    with pool.connection() as conn:
+        for read in (section_to_reformat, lock_section_to_reformat):
+            assert read(conn, second)["body"] == "Second"
+            assert read(conn, second + 1) is None
+
+
+def test_the_clerk_is_told_why_the_text_of_a_pdf_was_not_used():
+    from app.modules.codification.section_text import _attached_without_text
+    from app.refusals import Refusal
+
+    assert _attached_without_text(Refusal("It has too many pages.")).endswith("its text was not used. It has too many pages.")
+    assert _attached_without_text(ValueError("internal detail")) == "The PDF was attached, but its text could not be extracted."

@@ -81,3 +81,79 @@ def test_a_document_template_does_not_clash_with_its_own_name(admin_client):
     assert admin_client.patch(f"{URL}/doc-templates/{other}", json={"name": "Street Closing"}).status_code == 409
     listed = {t["id"]: t["name"] for t in ok(admin_client.get(f"{URL}/doc-templates"))}
     assert (listed[made], listed[other]) == ("STREET CLOSING", "Parade")
+
+
+def proposals_with_files():
+    """Two proposals, each with a file to keep and one that was declined. Gives the ID of each."""
+    ids = []
+    for name in ("mine", "theirs"):
+        proposal = sql("INSERT INTO council_submissions (title) VALUES (%s) RETURNING id", name)[0]
+        for status in ("pending", "declined"):
+            sql("INSERT INTO council_submission_documents (submission_id, title, filename, content_type, size_bytes, sha256, object_key, "
+                "approval_status) VALUES (%s, %s, %s, 'application/pdf', 1, '', '', %s)", proposal, status, f"{name}-{status}.pdf", status)
+        ids.append(proposal)
+    return ids
+
+
+@pytest.mark.parametrize("which", ["files_to_copy", "files_to_attach"])
+def test_an_accepted_proposal_brings_its_own_files_without_the_declined_ones(api_client, which):
+    from app.modules.agendas import submission_queries
+
+    mine, theirs = proposals_with_files()
+    with pool.connection() as conn:
+        found = [[row["filename"] for row in getattr(submission_queries, which)(conn, proposal)] for proposal in (mine, theirs)]
+    assert found == [["mine-pending.pdf"], ["theirs-pending.pdf"]]
+
+
+def test_a_comment_names_an_item_only_of_its_own_meeting(admin_client):
+    from app.modules.agendas.comment_queries import item_commented_on
+
+    meeting, other = make_agenda(admin_client, "Paving"), make_agenda(admin_client, "Salt")
+    with pool.connection() as conn:
+        assert item_commented_on(conn, meeting["id"], meeting["items"][0]["id"])["title"] == "Paving"
+        assert item_commented_on(conn, meeting["id"], other["items"][0]["id"]) is None
+
+
+def test_a_file_is_deleted_only_through_the_item_it_is_on(admin_client):
+    from app.modules.agendas.item_document_queries import delete_document
+
+    agenda = make_agenda(admin_client, "Paving", "Parks")
+    paving, parks = (item["id"] for item in agenda["items"])
+    file = sql("INSERT INTO agenda_documents (agenda_item_id, position, title, filename, content_type, size_bytes, sha256, object_key) "
+               "VALUES (%s, 1, 'Map', 'map.pdf', 'application/pdf', 1, '', 'k') RETURNING id", paving)[0]
+    with pool.connection() as conn:
+        assert delete_document(conn, agenda["id"], parks, file) is None
+        assert delete_document(conn, agenda["id"], paving, file)["filename"] == "map.pdf"
+
+
+def test_an_ordinance_number_and_a_section_go_to_one_item_of_one_meeting(admin_client):
+    from app.modules.agendas.item_queries import set_ordinance_number, set_section
+
+    agenda = make_agenda(admin_client, "Paving", "Parks")
+    paving, parks = (item["id"] for item in agenda["items"])
+    with pool.connection() as conn:
+        set_section(conn, paving, "Old Business")
+        set_ordinance_number(conn, agenda["id"], paving, "2027-1")
+        set_ordinance_number(conn, agenda["id"] + 1, parks, "2027-2")  # not an item of that meeting
+    stored = [tuple(sql("SELECT section = 'Old Business', ordinance_number FROM agenda_items WHERE id = %s", item)) for item in (paving, parks)]
+    assert stored == [(True, "2027-1"), (False, "")]
+
+
+def test_only_an_item_in_the_backlog_can_be_locked_as_one(admin_client):
+    from app.modules.agendas.backlog_queries import item_recurrence, lock_item_recurrence
+
+    on_agenda = make_agenda(admin_client, "Paving")["items"][0]["id"]
+    waiting = sql("INSERT INTO agenda_items (position, title) VALUES (1, 'Salt') RETURNING id")[0]
+    with pool.connection() as conn:
+        for look in (item_recurrence, lock_item_recurrence):
+            assert look(conn, on_agenda) is None
+            assert look(conn, waiting)["recurrence"] == "none"
+
+
+@pytest.mark.parametrize("key", ["budget", "1a", "\u00b2", ""])
+def test_a_link_without_a_number_has_no_preview(api_client, key):
+    from app.modules.agendas.pages import preview_agenda
+    from app.modules.communications.parts import preview_form, preview_notice
+
+    with pool.connection() as conn:
+        assert [preview(conn, key) for preview in (preview_agenda, preview_form, preview_notice)] == [None, None, None]

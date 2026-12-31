@@ -81,3 +81,13 @@ def test_a_webhook_counts_only_with_a_fresh_signature_of_this_city():
     assert not stripe_api.is_from_stripe(payload, f"t={now},v1={good}", "whsec_of_another_city")
     assert not stripe_api.is_from_stripe(payload, f"t={now},v1=é", "whsec_1")
     assert not stripe_api.is_from_stripe(b"\xff", f"t={now},v1={good}", "whsec_1")
+
+
+def test_stripe_gets_twelve_seconds_to_answer(monkeypatch):
+    import stripe
+
+    given = []
+    network = stripe_answers(monkeypatch)
+    monkeypatch.setattr(stripe, "RequestsClient", lambda **how: given.append(how) or network)
+    stripe_api.stripe_request("GET", "/v1/account", "sk_test_1")
+    assert given == [{"timeout": 12}]  # a person waits for this

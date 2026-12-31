@@ -147,3 +147,13 @@ def test_a_stranger_cannot_take_back_that_somebody_unsubscribed(anon_client, sen
     link = next(word for word in sent[-1]["body"].split() if "/confirm?token=" in word)
     assert anon_client.post(link[link.index("/api/"):]).status_code == 200
     assert sql("SELECT is_active, unsubscribed_at IS NULL FROM public_subscriptions") == (True, True)
+
+
+def test_the_addresses_of_one_list_are_not_those_of_another(api_client):
+    from app.db import pool
+    from app.subscriptions.queries import addresses_on_topic
+
+    with pool.connection() as conn:
+        for email, topic, active in (("a@example.com", "news", True), ("b@example.com", "news", False), ("c@example.com", "alerts", True)):
+            conn.execute("INSERT INTO public_subscriptions (email, topic, token, is_active) VALUES (%s, %s, %s, %s)", (email, topic, email, active))
+        assert sorted(addresses_on_topic(conn, "news")) == ["a@example.com", "b@example.com"]

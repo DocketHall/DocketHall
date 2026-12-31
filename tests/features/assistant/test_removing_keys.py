@@ -19,6 +19,7 @@
 import pytest
 
 from app.ai_assistant import provider_settings
+from tests.support.payments import sql
 from tests.support.questions import agree
 
 LIMIT, SITES = 7.5, ["https://1.1.1.1/"]
@@ -59,3 +60,10 @@ def test_a_key_set_on_the_server_is_still_reported(admin_client, configured, mon
 def test_a_mistyped_provider_removes_no_key(admin_client, configured):
     assert admin_client.delete("/api/ai/config?provider=gemni").status_code == 422
     assert admin_client.get("/api/ai/status").json()["gemini_configured"] is True
+
+
+@pytest.mark.parametrize(("which", "logged"), [("", "all"), ("?provider=gemini", "gemini"), ("?provider=meta", "meta")])
+def test_the_audit_log_says_whose_key_was_removed(admin_client, configured, which, logged):
+    agree(admin_client, "DELETE", f"/api/ai/config{which}")
+    found = sql("SELECT summary FROM core_audit_log WHERE action = 'ai.clear_config' ORDER BY id DESC LIMIT 1")
+    assert found == (f"Removed AI Assistant key ({logged})",)

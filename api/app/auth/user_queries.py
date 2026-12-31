@@ -84,7 +84,7 @@ def update_user(conn: Conn, user_id: int, changes: dict, returning: str) -> Row 
 def end_sessions(conn: Conn, user_id: int) -> None:
     conn.execute("DELETE FROM sessions WHERE user_id = %s", (user_id,))
     conn.execute(
-        "UPDATE personal_access_tokens SET revoked_at = COALESCE(revoked_at, now()) "
+        "UPDATE personal_access_tokens SET revoked_at = now() "
         "WHERE user_id = %s AND revoked_at IS NULL",
         (user_id,),
     )

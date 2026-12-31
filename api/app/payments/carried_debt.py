@@ -194,8 +194,7 @@ def certify_open_statements(conn: Conn, account_id: int, today: date, after_due:
     """
     bills = conn.execute(
         f"SELECT {BILL_COLS} FROM municipal_bills "
-        "WHERE bill_type = 'utility' AND utility_account_id = %s "
-        "AND " + IS_OPEN + " ORDER BY id DESC FOR UPDATE",
+        "WHERE utility_account_id = %s AND " + IS_OPEN + " ORDER BY id DESC FOR UPDATE",
         (account_id,),
     ).fetchall()
     late = {bill["id"] for bill in bills if bill["due_date"] and bill["due_date"] < today}

@@ -62,8 +62,6 @@ class HostedCityOut(Answer):
 
 
 def _validate_custom_domain(raw: str) -> str:
-    if raw is None:
-        return ""
     if any(ord(c) < 32 or ord(c) == 127 for c in raw):
         raise Refusal("Custom domain contains invalid control characters")
     domain = raw.strip().lower()
@@ -148,7 +146,7 @@ def create_tenant(body: TenantCreateIn):
         if tenancy._bootstrap_schema_cb is not None:
             tenancy._bootstrap_schema_cb(slug, schema)
         with tenant_context(slug, schema), pool.connection() as conn:
-            if display_name and tenancy._name_city_cb is not None:
+            if tenancy._name_city_cb is not None:
                 tenancy._name_city_cb(conn, display_name)
             if tenancy._first_password_cb is not None:
                 first_password = tenancy._first_password_cb(conn)
