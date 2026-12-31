@@ -288,7 +288,7 @@ describe('running an agenda from its page', () => {
   };
   const inMenu = (menu, region) => (name) => {
     fireEvent.click(button(menu));
-    return within(screen.getByRole('region', { name: region })).getByRole('button', { name });
+    return within(screen.getByRole('dialog', { name: region })).getByRole('button', { name });
   };
   const more = inMenu('More Actions', 'More agenda actions');
   const pdfs = inMenu('PDFs', 'Agenda PDFs');
@@ -589,7 +589,7 @@ describe('running an agenda from its page', () => {
       await waitFor(() => expect(onNavigate).toHaveBeenCalledWith('#agendas/11'));
       expect(await screen.findByText('Saved, but Hall is rented then (RES-7). Contact the renter or move the meeting.')).toBeInTheDocument();
       expect(apiCalls(mockApi, 'POST', `${PAGE}/clone`)).toHaveLength(1);
-      expect(screen.queryByRole('region', { name: 'More agenda actions' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('dialog', { name: 'More agenda actions' })).not.toBeInTheDocument();
     });
 
     it('says that files stay with the original', async () => {
@@ -676,16 +676,17 @@ describe('running an agenda from its page', () => {
       fireEvent.mouseDown(within(dialog).getByText('Document Title'));
       expect(screen.getByRole('dialog', { name: 'PDF Accessibility Check' })).toBeInTheDocument();
       fireEvent.click(close);
-      expect(screen.queryByRole('dialog')).toBeNull();
-      expect(screen.getByRole('region', { name: 'Agenda PDFs' })).toBeInTheDocument();
+      expect(screen.queryByRole('dialog', { name: 'PDF Accessibility Check' })).toBeNull();
+      expect(screen.getByRole('dialog', { name: 'Agenda PDFs' })).toBeInTheDocument();
     });
 
     it('closes with Escape and returns to its button', async () => {
       await open();
+      button('More Actions').focus();
       const item = more('Clone Agenda');
       item.focus();
       fireEvent.keyDown(item, { key: 'Escape' });
-      expect(screen.queryByRole('region', { name: 'More agenda actions' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('dialog', { name: 'More agenda actions' })).not.toBeInTheDocument();
       await waitFor(() => expect(button('More Actions')).toHaveFocus());
     });
   });

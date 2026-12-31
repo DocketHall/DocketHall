@@ -19,6 +19,8 @@
   "dependencies": {
     "@tanstack/react-query": "^5.109.0",
     "react": "^19.2.0",
+    "react-aria": "3.54.0",
+    "react-aria-components": "1.23.0",
     "react-dom": "^19.2.0",
     "react-hook-form": "^7.94.0",
     "react-markdown": "^10.1.0",

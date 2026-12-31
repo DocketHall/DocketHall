@@ -28,6 +28,7 @@ import AccountMenu from '../AccountMenu.jsx';
 import CivicAppLauncher from '../CivicAppLauncher.jsx';
 import CoreShell from '../CoreShell.jsx';
 import PasswordDialog from '../shell/PasswordDialog.jsx';
+import { pressEscape } from '../../test/rowMenu.js';
 
 const LOG = [{ section_title: 'Staff', items: [{ section: 'action-items', label: 'Items' }] }];
 
@@ -61,7 +62,7 @@ it.each([[['permits.submit'], true], [['*'], true], [['permits.manage'], false],
     fireEvent.click(screen.getByRole('button', { name }));
     expect(screen.getByText('My Account')).toBeInTheDocument();
     expect(Boolean(screen.queryByText('My Permits'))).toBe(there);
-    fireEvent.keyDown(document, { key: 'Escape' });
+    pressEscape();
   }
 });
 

@@ -25,7 +25,7 @@ from app.values.field_errors import field_error
 from security_guard import read_nginx_config
 
 from tests.support.paths import REPO, stylesheet
-from tests.support.web_source import MARKUP, source_file, source_files
+from tests.support.web_source import MARKUP, source_files
 
 REPO_ROOT = REPO
 
@@ -112,13 +112,6 @@ class AccessibilityTests(unittest.TestCase):
         self.assertIn("scroll-padding-bottom:", css)
         self.assertIn("@media (prefers-reduced-motion: reduce)", css)
 
-    def test_public_ai_assistant_accessibility_attributes(self):
-        src = source_file("modules/ai_assistant/PublicAiAssistant").read_text(encoding="utf-8")
-        self.assertIn("attachDialogA11y", src)
-        self.assertIn('aria-label="Ask a question about city services"', src)
-        self.assertIn('role="alert"', src)
-        self.assertIn('aria-haspopup="dialog"', src)
-
     def test_public_form_controls_have_accessible_labels(self):
         """Every <input>, <select>, and <textarea> in web/src/public/ must be labeled."""
         unlabeled = self._find_unlabeled_form_controls(SRC_DIR / "public")
@@ -133,21 +126,6 @@ class AccessibilityTests(unittest.TestCase):
             + self._find_unlabeled_form_controls(SRC_DIR / "modules", allow_prop_wrappers=wrappers)
         )
         self.assertEqual(unlabeled, [], "Unlabeled core/module form controls found:\n" + "\n".join(unlabeled))
-
-    def test_custom_dialogs_have_label_and_escape_handling(self):
-        """Every custom role='dialog' in web/src/ must have an accessible name and Escape handling."""
-        missing = []
-        for path in source_files(SRC_DIR, MARKUP):
-            if ".test." in path.name or "__tests__" in path.parts:
-                continue
-            src = path.read_text(encoding="utf-8")
-            if 'role="dialog"' not in src and "role='dialog'" not in src:
-                continue
-            has_label = bool(re.search(r"aria-labelledby|aria-label", src))
-            has_escape = bool(re.search(r"Escape|attachDialogA11y|ModalDialog", src))
-            if not has_label or not has_escape:
-                missing.append(f"{path.relative_to(REPO_ROOT)} (label={has_label}, escape={has_escape})")
-        self.assertEqual(missing, [], "Dialogs missing accessible name or Escape handling:\n" + "\n".join(missing))
 
     def test_e2e_a11y_suite_enforces_wcag22aa_and_public_routes(self):
         assertions_js = (REPO_ROOT / "e2e" / "fixtures" / "assertions.js").read_text(encoding="utf-8")

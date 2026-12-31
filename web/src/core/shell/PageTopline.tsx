@@ -20,8 +20,10 @@ import type { Navigate } from '../componentTypes.js';
 import type { UserPayload } from '../types.js';
 import type { ActiveNavMeta } from '../componentTypes.js';
 import Breadcrumb from '../Breadcrumb.jsx';
-import GettingStartedCard from '../GettingStartedCard.jsx';
+import OnDemand from '../OnDemand.jsx';
 import { isAdministrator } from '../roles.js';
+
+const GettingStartedCard = React.lazy(() => import('../GettingStartedCard.jsx'));
 
 interface PageToplineProps {
   activeNavMeta?: ActiveNavMeta | null;
@@ -47,7 +49,7 @@ export default function PageTopline({ activeNavMeta, activeSection, navigate, me
         ].filter((it) => it.label)}
       />
       {!activeNavMeta?.recordId && (
-        <GettingStartedCard section={activeSection} onNavigate={navigate} me={me} isAdmin={isAdministrator(me)} setupDone={Boolean(cityTitle)} />
+        <OnDemand><GettingStartedCard section={activeSection} onNavigate={navigate} me={me} isAdmin={isAdministrator(me)} setupDone={Boolean(cityTitle)} /></OnDemand>
       )}
       {activeSection !== 'help' && (
         // A new tab, so that a half-filled form stays as it is.

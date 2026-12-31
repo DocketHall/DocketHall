@@ -56,7 +56,7 @@ export default function BillingManagePage({ fixedBillType = 'utility', pageTitle
   const bills = useBills(filters);
   const pg = usePagination(bills.items, 25);
   const [totalsFilters, setTotalsFilters] = useState({ from: '', to: '', type: allTypes, status: '' });
-  const { form, payerFrom, billAgain, takeFocus } = useCreateBill({ ledger, setTab });
+  const { form, payerFrom, billAgain, takeFocus } = useCreateBill({ ledger, within: `/app/${sectionKey}`, setTab });
   const [paying, setPaying] = useState<{ bill: BillRecord; mode: 'payment' | 'refund' } | null>(null);
   const { handleReopen, handleSetStatus, handleDelete } = useBillActions();
 
@@ -84,7 +84,7 @@ export default function BillingManagePage({ fixedBillType = 'utility', pageTitle
 
       {tab === 'reconciliation' && <ReconciliationTab ledger={ledger} filters={totalsFilters} setFilters={setTotalsFilters} />}
 
-      <Kept shown={tab === 'tools'}><ToolsTab fixedBillType={fixedBillType} ledger={ledger} /></Kept>
+      <Kept shown={tab === 'tools'}><ToolsTab fixedBillType={fixedBillType} ledger={ledger} within={`/app/${sectionKey}`} /></Kept>
 
       {tab === 'create' && <CreateBillTab fixedBillType={fixedBillType} ledger={ledger} draft={{ form, payerFrom, takeFocus }} />}
 

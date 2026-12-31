@@ -15,63 +15,15 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React from 'react';
 import type { ReactNode } from 'react';
+import Popover from '../../../core/Popover.jsx';
 
-/** Whether something is in a dialog that a menu entry opened. Closing the menu would close that dialog too. */
-const inDialog = (node: EventTarget | null) => Boolean(node instanceof Element && node.closest('[role="dialog"]'));
-
-interface HeaderMenuProps {
-  label: string;
-  /** What a screen reader calls the open menu. */
-  name: string;
-  children: (close: () => void) => ReactNode;
-}
-
-/** A button that opens a panel of links, buttons and file boxes, which a menu of plain choices cannot hold. */
-export default function HeaderMenu({ label, name, children }: HeaderMenuProps) {
-  const id = useId();
-  const btnRef = useRef<HTMLButtonElement>(null);
-  const [open, setOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return undefined;
-    const onDocClick = (e: MouseEvent) => {
-      // A mouse event lands on a node.
-      if (menuRef.current && !menuRef.current.contains(e.target as Node) && !inDialog(e.target)) {
-        setOpen(false);
-      }
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !inDialog(e.target)) {
-        if (menuRef.current?.contains(document.activeElement)) btnRef.current?.focus();
-        setOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', onDocClick);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDocClick);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
-
-  const close = () => {
-    document.getElementById(`${id}-button`)?.focus();
-    setOpen(false);
-  };
-
+/** A button of the agenda's header that opens links, buttons and file boxes, which a menu of plain choices cannot hold. */
+export default function HeaderMenu({ label, name, children }: { label: string; name: string; children: (close: () => void) => ReactNode }) {
   return (
-    <div
-      ref={menuRef}
-      className="anchor"
-      onBlur={(e) => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget) && !inDialog(e.relatedTarget)) setOpen(false); }}
-    >
-      <button id={`${id}-button`} ref={btnRef} type="button" className="btn" aria-expanded={open} aria-controls={id} onClick={() => setOpen((v) => !v)}>
-        {label} <span aria-hidden="true">▾</span>
-      </button>
-      {open && <div id={id} role="region" aria-label={name} className="agd-menu panel stack-sm">{children(close)}</div>}
-    </div>
+    <Popover name={name} button={{ className: 'btn' }} label={<>{label} <span aria-hidden="true">▾</span></>} className="agd-menu panel stack-sm">
+      {children}
+    </Popover>
   );
 }

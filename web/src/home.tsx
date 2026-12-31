@@ -15,25 +15,24 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { Suspense, useEffect, useMemo, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import '../app.css';
 import { useLocation, useNavigate } from 'react-router';
+import OnDemand from './core/OnDemand.jsx';
 import ErrorBoundary from './core/ErrorBoundary.jsx';
 import { startSite } from './core/site.jsx';
 import { ConfirmDialogHost } from './core/ConfirmDialog.jsx';
 import { signOutWithFieldWork } from './core/fieldWork.js';
 import { safeAppRedirectPath, safeHttpUrl } from './core/safeUrl.js';
 import { FLOATING_TOOLS } from './core/siteParts.js';
-import { DemoBanner, HeaderSearchOverlay, PublicFooter, PublicHeader, UrgentAlertBanner } from './core/PublicChrome.jsx';
+import { DemoBanner, PublicFooter, PublicHeader, UrgentAlertBanner } from './core/PublicChrome.jsx';
 import ActionGavel from './core/ActionGavel.jsx';
-import AuthModal from './public/AuthModal.jsx';
 import EmailVerificationBanners from './public/home/EmailVerificationBanners.jsx';
 import { emailedCodeIn, takeEmailedCode } from './public/home/emailedCode.js';
 import HeroBanner from './public/home/HeroBanner.jsx';
 import HomeOverview from './public/home/HomeOverview.jsx';
 import { CatalogEmpty, CatalogLoading, PageNotFound } from './public/home/HomeStates.jsx';
-import HomeTextDialog from './public/home/HomeTextDialog.jsx';
 import PublicTabContent from './public/home/PublicTabContent.jsx';
 import { buildVisibleTabs, cardOf, isPublicTabAllowed, isTabOn } from './public/home/tabs.js';
 import useEmailVerification from './public/home/useEmailVerification.js';
@@ -42,6 +41,10 @@ import useRouteHeading from './public/home/useRouteHeading.js';
 import type { HomeContentProps } from './public/home/PublicTabContent.jsx';
 import type { AuthModalState, OpenAuth, PublicBranding, PublicFeatures, PublicUser, SelectTab } from './public/types.js';
 import { hasPermission } from './core/roles.js';
+
+const AuthModal = lazy(() => import('./public/AuthModal.jsx'));
+const HeaderSearch = lazy(() => import('./core/HeaderSearch.jsx'));
+const HomeTextDialog = lazy(() => import('./public/home/HomeTextDialog.jsx'));
 
 // Before the router, or anything else, reads the address.
 const emailed = takeEmailedCode();
@@ -144,14 +147,13 @@ function HomeHeader({ branding, activeTab, me, setMe, searchOpen, setSearchOpen,
         {me && <ActionGavel me={me} />}
       </PublicHeader>
       {signOutError && <div className="error-msg boxed-pad" role="alert">{signOutError}</div>}
-      <HeaderSearchOverlay
-        open={searchOpen}
+      {searchOpen && <OnDemand><HeaderSearch
         onClose={() => setSearchOpen(false)}
         onSelectResult={(item) => {
           if (safeHttpUrl(item.href)) window.location.href = safeHttpUrl(item.href);
           else if (item.tab) selectTab(item.tab, item.slug || '');
         }}
-      />
+      /></OnDemand>}
     </>
   );
 }
@@ -262,7 +264,7 @@ function PublicHomePage() {
       </main>
 
       {authModal.open && (
-        <AuthModal
+        <OnDemand><AuthModal
           key={authModal.resetToken || String(authModal.register)}
           initialRegister={authModal.register}
           initialResetToken={authModal.resetToken}
@@ -270,9 +272,9 @@ function PublicHomePage() {
           reason={authModal.reason}
           demoMode={Boolean(branding.demo_mode)}
           onClose={() => setAuthModal((prev) => ({ ...prev, open: false, resetToken: '' }))}
-        />
+        /></OnDemand>
       )}
-      {editingText && <HomeTextDialog branding={branding} setBranding={setBranding} onClose={() => setEditingText(false)} />}
+      {editingText && <OnDemand><HomeTextDialog branding={branding} setBranding={setBranding} onClose={() => setEditingText(false)} /></OnDemand>}
       <FloatingTools activeTab={activeTab} enabledModules={enabledModules} publicFeatures={publicFeatures} />
       <PublicFooter branding={branding} onSelectTab={selectTab} isTabAllowed={tabAllowed} features={switches} signedIn={Boolean(me)} />
     </div>

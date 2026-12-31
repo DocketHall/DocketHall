@@ -22,7 +22,7 @@ import { useToast } from './toast.jsx';
 import { FeaturesContext, isFeatureOn } from './features.js';
 import PageBody from './shell/PageBody.jsx';
 import PageTopline from './shell/PageTopline.jsx';
-import PasswordDialog from './shell/PasswordDialog.jsx';
+import OnDemand from './OnDemand.jsx';
 import { CORE_ROUTES } from './shell/coreRoutes.js';
 import { movedAddress, resolveRoute } from './shell/resolveRoute.js';
 import type { WorkspaceRoute } from './shell/resolveRoute.js';
@@ -57,6 +57,8 @@ function homeSectionFor(me: { has_workspace?: boolean } | null | undefined, staf
 }
 
 /** The page for the current address, and whether it exists and is switched on. */
+const PasswordDialog = React.lazy(() => import('./shell/PasswordDialog.jsx'));
+
 type WorkspaceData = Omit<ReturnType<typeof useWorkspaceData>, 'me'> & {
   me: SessionUser | null;
 };
@@ -221,7 +223,7 @@ export default function CoreShell({ adminRoutes }: { adminRoutes?: AdminRoutes }
         <ErrorBoundary key={tool.id} optional><React.Suspense fallback={null}><tool.Tool activeTab={activeSection} /></React.Suspense></ErrorBoundary>
       ))}
 
-      {changingPassword && <PasswordDialog me={me} onClose={() => setChangingPassword(false)} />}
+      {changingPassword && <OnDemand><PasswordDialog me={me} onClose={() => setChangingPassword(false)} /></OnDemand>}
     </FeaturesContext.Provider>
   );
 }

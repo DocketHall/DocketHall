@@ -15,67 +15,24 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useEffect, useRef } from 'react';
-import type { Setter, ToolProps } from '../componentTypes.js';
+import React from 'react';
+import Popover from '../Popover.jsx';
+import type { ToolProps } from '../componentTypes.js';
 import { LANGUAGES } from '../richTextA11y.js';
 
-interface LanguageMenuProps {
-  fieldId: string;
-  toolProps: ToolProps;
-  open: boolean;
-  setOpen: Setter<boolean>;
-  onPick: (code: string) => void;
-}
-
-export default function LanguageMenu({ fieldId, toolProps, open: langMenuOpen, setOpen: setLangMenuOpen, onPick }: LanguageMenuProps) {
-  const langBtnRef = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    if (!langMenuOpen) return undefined;
-    document.getElementById(`${fieldId}-lang-es`)?.focus();
-    const onKeyDown = (ev: KeyboardEvent) => {
-      if (ev.key === 'Escape') {
-        setLangMenuOpen(false);
-        langBtnRef.current?.focus?.();
-      }
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [langMenuOpen, fieldId, setLangMenuOpen]);
-
+export default function LanguageMenu({ toolProps, onPick }: { toolProps: ToolProps; onPick: (code: string) => void }) {
   return (
-    <div>
-      <button
-        ref={langBtnRef}
-        type="button"
-        className="btn sm"
-        {...toolProps}
-        title="Mark text in another language"
-        aria-label="Language of selected text"
-        aria-haspopup="dialog"
-        aria-expanded={langMenuOpen}
-        onClick={() => setLangMenuOpen((o) => !o)}
-      >
-        Lang<span aria-hidden="true">{' ▾'}</span>
-      </button>
-      {langMenuOpen && (
-        <div className="popover from-left" data-escape-layer role="dialog" aria-label="Choose the language of the selected text">
-          {LANGUAGES.map(([code, name]) => (
-            <button
-              key={code}
-              id={`${fieldId}-lang-${code}`}
-              type="button"
-              className="menu-item"
-              onClick={() => {
-                setLangMenuOpen(false);
-                onPick(code);
-              }}
-            >
-              {name}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
+    <Popover
+      name="Choose the language of the selected text"
+      // Against the whole toolbar, so that it stays on the screen of a phone.
+      around=""
+      className="popover from-left"
+      button={{ className: 'btn sm', ...toolProps, title: 'Mark text in another language', 'aria-label': 'Language of selected text' }}
+      label={<>Lang<span aria-hidden="true">{' ▾'}</span></>}
+    >
+      {(close) => LANGUAGES.map(([code, name]) => (
+        <button key={code} type="button" className="menu-item" onClick={() => { close(); onPick(code); }}>{name}</button>
+      ))}
+    </Popover>
   );
 }

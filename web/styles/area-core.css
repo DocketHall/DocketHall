@@ -46,7 +46,7 @@ header.global-header:has(.popover) { z-index: 960; }
   border: 0; border-radius: 6px; background: transparent; color: var(--ui-text);
   font: inherit; font-size: .9rem; font-weight: 500; text-align: left; text-decoration: none; cursor: pointer;
 }
-.menu-item:hover { background: var(--ui-bg-strong); }
+.menu-item:hover, .menu-item[data-focused] { background: var(--ui-bg-strong); }
 .menu-item[aria-current="page"] { background: var(--cd-tint); color: var(--cd-primary); }
 .menu-item.danger { color: var(--ui-error-text); }
 .menu-item:disabled, .menu-item[aria-disabled="true"] { cursor: default; opacity: .6; }

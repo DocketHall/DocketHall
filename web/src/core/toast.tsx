@@ -20,7 +20,7 @@ import { useNavigationType } from 'react-router';
 import type { ReactNode } from 'react';
 import { announce } from './announce.js';
 import { ConfirmDialogHost } from './ConfirmDialog.jsx';
-import ReauthDialogHost from './ReauthDialog.jsx';
+import ReauthDialogHost from './ReauthDialogHost.jsx';
 import { NOT_CONFIRMED } from './http.js';
 import { useOnMove } from './address.js';
 

@@ -8,6 +8,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ModalDialog from '../ModalDialog.jsx';
 import RichTextEditor from '../RichTextEditor.jsx';
+import { pressEscape } from '../../test/rowMenu.js';
 
 const mockApi = vi.fn();
 vi.mock('../api.js', async (importOriginal) => ({
@@ -78,7 +79,7 @@ describe('editing', () => {
     const onClose = vi.fn();
     render(<Editor initial="x" onOuterClose={onClose} />);
     fireEvent.click(screen.getByRole('button', { name: 'A — Text Color' }));
-    fireEvent.keyDown(document.activeElement, { key: 'Escape' });
+    pressEscape();
     expect(screen.queryByRole('dialog', { name: 'Choose text color' })).toBeNull();
     expect(onClose).not.toHaveBeenCalled();
   });

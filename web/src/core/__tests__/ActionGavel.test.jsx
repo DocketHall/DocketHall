@@ -178,7 +178,7 @@ describe('ActionGavel', () => {
     const yes = within(question).getByRole('button', { name: 'Resolve' });
     fireEvent.mouseDown(yes);
     fireEvent.blur(resolve, { relatedTarget: yes });
-    expect(screen.getByRole('dialog', { name: 'Pending action items' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Pending action items', hidden: true })).toBeInTheDocument();
     fireEvent.click(yes);
     await waitFor(() => expect(screen.queryByText('Card refund to finish')).not.toBeInTheDocument());
     expect(screen.getByText('Park Trail Grant Resolution')).toBeInTheDocument();

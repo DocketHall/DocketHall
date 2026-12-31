@@ -25,6 +25,7 @@ import ModalHeader from '../ModalHeader.jsx';
 import Form from '../Form.jsx';
 import { useAppForm } from '../form.js';
 import { discardUnsavedChanges, hasUnsavedChanges } from '../unsavedChanges.js';
+import { pressEscape } from '../../test/rowMenu.js';
 
 describe('ModalDialog', () => {
   function ModalHarness() {
@@ -53,11 +54,11 @@ describe('ModalDialog', () => {
     expect(dialog).toBeInTheDocument();
     expect(dialog).toHaveAttribute('aria-modal', 'true');
 
-    fireEvent.keyDown(document, { key: 'Escape' });
+    pressEscape();
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
-    expect(document.activeElement).toBe(trigger);
+    await waitFor(() => expect(trigger).toHaveFocus());
   });
 });
 
@@ -215,7 +216,7 @@ describe('changes that are not saved', () => {
   };
 
   it.each([
-    ['Escape', () => fireEvent.keyDown(document, { key: 'Escape' })],
+    ['Escape', () => pressEscape()],
     ['the close button', () => click('Close dialog')],
     ['Cancel', () => click('Cancel')],
     ['a click outside', () => {
@@ -263,9 +264,10 @@ describe('changes that are not saved', () => {
     const backdrop = screen.getByRole('dialog', { name: 'Edit case' });
     expect(fireEvent.mouseDown(backdrop)).toBe(false); // a press that is let through puts the focus nowhere
     screen.getByLabelText('Notes').blur();
-    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(backdrop).toContainElement(document.activeElement));
+    pressEscape();
     await answer('Keep editing');
-    expect(backdrop).toContainElement(document.activeElement);
+    await waitFor(() => expect(backdrop).toContainElement(document.activeElement));
   });
 
   it('close the dialog when they are discarded by going back', () => {
@@ -296,7 +298,7 @@ describe('changes that are not saved', () => {
 
   it('cannot be lost while they are being saved', () => {
     const { onClose, go } = show({ busy: true });
-    fireEvent.keyDown(document, { key: 'Escape' });
+    pressEscape();
     click('Close dialog');
     click('Cancel');
     click('Another record');
@@ -310,7 +312,7 @@ describe('changes that are not saved', () => {
     const said = confirmAction({ title: 'Delete?', confirmLabel: 'Delete', promptLabel: 'Reason' });
     await screen.findByLabelText('Reason');
     type('Reason', 'because');
-    fireEvent.keyDown(document, { key: 'Escape' });
+    pressEscape();
     await expect(said).resolves.toBeNull();
   });
 

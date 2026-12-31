@@ -19,7 +19,8 @@ import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { reply } from '../../test/fetch.js';
-import { GlobalSearchBar, LatestBlogPreviewCard, NotifyMeCard, TransparencySnapshotBar } from '../PublicHomeWidgets.jsx';
+import { GlobalSearchBar, LatestBlogPreviewCard, TransparencySnapshotBar } from '../PublicHomeWidgets.jsx';
+import NotifyMeCard from '../homeWidgets/NotifyMeCard.jsx';
 
 describe('NotifyMeCard and search failures', () => {
   let routes;

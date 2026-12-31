@@ -30,9 +30,9 @@ function ParcelLookup({ form }: { form: ApplicationForm }) {
   const [search, setSearch] = useState('');
   return (
     <div className="field">
-      <label htmlFor="perm-parcel-lookup">Parcel Lookup (optional — search saved parcels)</label>
       <ParcelAutocompleteInput
         id="perm-parcel-lookup"
+        label="Parcel Lookup (optional — search saved parcels)"
         type="search"
         placeholder="Search by Parcel ID, Address, or Owner..."
         value={search}

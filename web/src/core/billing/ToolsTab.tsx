@@ -20,11 +20,11 @@ import type { Ledger } from '../componentTypes.js';
 import ImportBillsForm from './ImportBillsForm.jsx';
 import LateFeeForm from './LateFeeForm.jsx';
 
-export default function ToolsTab({ fixedBillType, ledger }: { fixedBillType: string; ledger: Ledger }) {
+export default function ToolsTab({ fixedBillType, ledger, within }: { fixedBillType: string; ledger: Ledger; within: string }) {
   return (
     <div className="card stack-lg">
-      {fixedBillType !== 'utility' && <ImportBillsForm ledger={ledger} />}
-      <LateFeeForm fixedBillType={fixedBillType} ledger={ledger} />
+      {fixedBillType !== 'utility' && <ImportBillsForm ledger={ledger} within={within} />}
+      <LateFeeForm fixedBillType={fixedBillType} ledger={ledger} within={within} />
     </div>
   );
 }

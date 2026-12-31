@@ -18,7 +18,10 @@
 /* Permits: only what the standard layouts in patterns.css cannot say. */
 
 /* The address lookup's list floats over the form. */
-.prm-suggestions { position: absolute; top: 100%; right: 0; left: 0; z-index: 30; box-shadow: 0 8px 24px color-mix(in srgb, var(--ui-text) 15%, transparent); }
+.prm-suggestions { width: var(--trigger-width); box-shadow: 0 8px 24px color-mix(in srgb, var(--ui-text) 15%, transparent); }
+.prm-suggestion { padding: .5rem .75rem; cursor: pointer; }
+.prm-suggestion + .prm-suggestion { border-top: 1px solid var(--ui-line); }
+.prm-suggestion[data-focused] { background: var(--ui-bg-strong); }
 
 /* Maps and signature */
 .prm-map-svg { width: 100%; max-height: 320px; }

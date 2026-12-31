@@ -16,12 +16,15 @@
  */
 
 import React from 'react';
-import { LatestBlogPreviewCard, NotifyMeCard, TransparencySnapshotBar } from '../PublicHomeWidgets.jsx';
+import { LatestBlogPreviewCard, TransparencySnapshotBar } from '../PublicHomeWidgets.jsx';
 import DemoGuide from './DemoGuide.jsx';
 import ServiceDirectory from './ServiceDirectory.jsx';
 import StoreHero from './StoreHero.jsx';
 import { isTabOn } from './tabs.js';
 import type { HomeContentProps } from './PublicTabContent.jsx';
+import OnDemand from '../../core/OnDemand.jsx';
+
+const NotifyMeCard = React.lazy(() => import('../homeWidgets/NotifyMeCard.jsx'));
 
 function HomeBlog({ branding, enabledModules, publicFeatures, selectTab }: Pick<HomeContentProps, 'branding' | 'enabledModules' | 'publicFeatures' | 'selectTab'>) {
   return (
@@ -71,7 +74,7 @@ export default function HomeOverview({
 
       {!hiddenCards.has('transparency') && <TransparencySnapshotBar onSelectTab={selectTab} />}
 
-      <NotifyMeCard me={me} />
+      <OnDemand><NotifyMeCard me={me} /></OnDemand>
     </div>
   );
 }

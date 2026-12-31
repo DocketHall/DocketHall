@@ -42,8 +42,6 @@ function Harness() {
 
 beforeEach(() => { mockApi.mockReset(); });
 
-afterEach(() => { document.body.replaceChildren(); });
-
 describe('item names, order and errors', () => {
   it('names item actions after their item', () => {
     render(<Harness />);
@@ -110,7 +108,7 @@ describe('an agenda that is final', () => {
   const MOVING = ['Remove Item: Minutes', 'Move to Backlog: Minutes', 'Move item "Minutes" up', 'Move section "Consent" down'];
   const names = () => {
     if (!screen.queryByRole('menu')) fireEvent.click(screen.getByRole('button', { name: 'More actions for item Minutes' }));
-    return [...screen.getAllByRole('button'), ...screen.getAllByRole('menuitem')].map((b) => b.getAttribute('aria-label') || b.textContent);
+    return [...screen.getAllByRole('button', { hidden: true }), ...screen.getAllByRole('menuitem')].map((b) => b.getAttribute('aria-label') || b.textContent);
   };
   const transfers = () => {
     fireEvent.click(screen.getByRole('menuitem', { name: /to Another Agenda: Minutes/ }));

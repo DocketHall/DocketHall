@@ -41,9 +41,9 @@ export default function PropertySearchCard({
         }}
       >
         <div className="field field-sm">
-          <label htmlFor="prop-pid">Parcel ID</label>
           <ParcelAutocompleteInput
             id="prop-pid"
+            label="Parcel ID"
             placeholder="e.g. 12-030-21-01"
             value={parcelId}
             onChange={setParcelId}
@@ -53,9 +53,9 @@ export default function PropertySearchCard({
           />
         </div>
         <div className="field field-main">
-          <label htmlFor="prop-addr">Street Address</label>
           <ParcelAutocompleteInput
             id="prop-addr"
+            label="Street Address"
             placeholder="e.g. 312 Cedar Lane"
             value={address}
             onChange={setAddress}

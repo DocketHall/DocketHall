@@ -131,6 +131,11 @@ const TABS = {
   message: 'Use TabList from core/. It has the keys, the names and the selected state that screen readers need.',
 };
 
+const WIDGET = {
+  selector: "JSXAttribute[name.name='role'][value.value=/^(dialog|alertdialog|menu|menuitem|listbox|option|combobox)$/]",
+  message: 'Use ModalDialog, Popover or ActionMenu from core/, or a component of React Aria. They have the keys, the focus and the names that screen readers need.',
+};
+
 const TRY_AGAIN = {
   selector: "JSXElement[openingElement.name.name=/^(button|BusyButton)$/] > JSXText[value=/^\\s*(try again|retry loading)\\s*$/i]",
   message: 'Use LoadError from core/. It has the wording, and keeps the focus when the button goes away.',
@@ -163,13 +168,13 @@ const LATE_CONTACT = {
 };
 
 /** The files that own what the others may not write for themselves. */
-const OWNERS = ['src/core/contactPrefill.ts', 'src/core/{http,publicFetch}.ts', 'src/core/safeUrl.{js,ts}', 'src/core/{FilterChips,SearchForm,Tag,RequiredMark,TabList,LoadError,Form}.tsx', 'src/core/shell/ViewTabs.tsx', 'src/core/{ModalHeader,ModalDialog,ConfirmDialog,ReauthDialog}.tsx'];
+const OWNERS = ['src/core/contactPrefill.ts', 'src/core/{http,publicFetch}.ts', 'src/core/safeUrl.{js,ts}', 'src/core/{FilterChips,SearchForm,Tag,RequiredMark,TabList,LoadError,Form,Popover}.tsx', 'src/core/shell/ViewTabs.tsx', 'src/core/{ModalHeader,ModalDialog,ConfirmDialog,ReauthDialog}.tsx'];
 // Outside React Router's own history, no screen hears of the change.
 const ADDRESS_BY_HAND = [
   { selector: 'CallExpression[callee.property.name=/^(pushState|replaceState)$/]', message: 'Change the address with `useNavigate` or a hook of core/address.ts, so that every screen follows it.' },
   { selector: "CallExpression[callee.property.name='addEventListener'][arguments.0.value='popstate']", message: 'Read the address with `useLocation`, or a hook of core/address.ts.' },
 ];
-const ONE_OWNER = [...NEVER, ...ADDRESS_BY_HAND, HTTP_REGEX, ...COUNTED_FILTERS, ...CODE_WORDS, ...OWN_CLOCK, ...QUESTIONS, ...BY_ROLE, ROW_COPIES, ...DIALOG_CLOSE, ...DIALOG_STATE, SPOKEN_CODE, ...SUBMIT_BUTTON, BADGE, ...REQUIRED_MARK, FORM, TABS, TRY_AGAIN, ...LOST_LOADS, HAND_LOADED, FETCH, LATE_CONTACT];
+const ONE_OWNER = [...NEVER, ...ADDRESS_BY_HAND, HTTP_REGEX, ...COUNTED_FILTERS, ...CODE_WORDS, ...OWN_CLOCK, ...QUESTIONS, ...BY_ROLE, ROW_COPIES, ...DIALOG_CLOSE, ...DIALOG_STATE, SPOKEN_CODE, ...SUBMIT_BUTTON, BADGE, ...REQUIRED_MARK, FORM, TABS, WIDGET, TRY_AGAIN, ...LOST_LOADS, HAND_LOADED, FETCH, LATE_CONTACT];
 
 export default [
   { ignores: ['dist/**', 'node_modules/**', 'scripts/**', 'src/core/apiTypes/**'] },

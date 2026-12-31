@@ -111,9 +111,10 @@ describe('address autocomplete', () => {
     });
 
     const addrInput = screen.getByLabelText('Street Address');
+    act(() => addrInput.focus());
     fireEvent.change(addrInput, { target: { value: 'Cedar' } });
 
-    const listbox = await screen.findByRole('listbox', { name: 'Matching properties' });
+    const listbox = await screen.findByRole('listbox', { name: /Matching properties/ });
     expect(listbox).toHaveTextContent('312 Cedar Lane');
     expect(listbox).toHaveTextContent('315 Cedar Lane');
     expect(listbox).not.toHaveTextContent('900 Oak Avenue');

@@ -3,23 +3,18 @@
  * Licensed under the GNU Affero General Public License v3.0+
  */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { publicFetch } from './publicFetch.js';
 import { usePublicApi } from './usePublicApi.js';
 import Field from './Field.jsx';
 import Form from './Form.jsx';
 import { useAppForm } from './form.js';
-import { setReauthHandler } from './api.js';
 import type { ApiError } from './http.js';
 import DialogShell from './DialogShell.jsx';
 import BusyButton from './BusyButton.jsx';
 import MicrosoftLogo from './MicrosoftLogo.jsx';
 import type { MeOut, SsoProvidersOut } from './apiTypes/index.js';
 
-/**
- * Mounted once at app root. Sensitive endpoints refuse sessions whose password was not
- * confirmed recently; `api()` opens this dialog on that refusal and retries on success.
- */
 const CONFIRM_IN_NEW_TAB = `/api/auth/o365/reauth?next=${encodeURIComponent('/api/auth/o365/confirmed')}`;
 
 async function signedInAs(): Promise<string> {
@@ -109,44 +104,21 @@ function PasswordForm({ onConfirmed, onCancel }: { onConfirmed: () => void; onCa
   );
 }
 
-export default function ReauthDialogHost() {
-  const [open, setOpen] = useState(false);
-  const ssoEnabled = Boolean(usePublicApi<SsoProvidersOut>(open ? '/api/auth/sso-providers' : null).data?.o365_enabled);
-  const resolverRef = useRef<((ok: boolean) => void) | null>(null);
-
-  const finish = useCallback((ok: boolean) => {
-    const resolve = resolverRef.current;
-    resolverRef.current = null;
-    setOpen(false);
-    resolve?.(ok);
-  }, []);
-
-  useEffect(() => {
-    const unregister = setReauthHandler(() => new Promise<boolean>((resolve) => {
-      resolverRef.current = resolve;
-      setOpen(true);
-    }));
-    return () => {
-      unregister();
-      resolverRef.current?.(false);
-      resolverRef.current = null;
-    };
-  }, []);
-
-  if (!open) return null;
-
+/** Asks for the password again. `onDone` is told whether it was given. */
+export default function ReauthDialog({ onDone }: { onDone: (ok: boolean) => void }) {
+  const ssoEnabled = Boolean(usePublicApi<SsoProvidersOut>('/api/auth/sso-providers').data?.o365_enabled);
   return (
     <DialogShell
       className="modal-backdrop cor-reauth-backdrop"
       ariaLabelledBy="reauth-title"
-      onClose={() => finish(false)}
+      onClose={() => onDone(false)}
     >
       <div className="modal-card sm">
         <h2 id="reauth-title" className="flush-top">Confirm your password</h2>
         <p className="muted">For security, please confirm your password to continue with this change.</p>
-        <PasswordForm onConfirmed={() => finish(true)} onCancel={() => finish(false)} />
+        <PasswordForm onConfirmed={() => onDone(true)} onCancel={() => onDone(false)} />
         {ssoEnabled && (
-          <MicrosoftConfirm onConfirmed={() => finish(true)} />
+          <MicrosoftConfirm onConfirmed={() => onDone(true)} />
         )}
       </div>
     </DialogShell>

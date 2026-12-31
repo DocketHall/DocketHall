@@ -15,10 +15,11 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { isUrgent, pendingWords, useActionItems } from './actionItems.js';
 import { categoryChoices } from './ActionItemsFilters.jsx';
 import { rowsFor } from './filterChoices.js';
+import Popover from './Popover.jsx';
 import ActionGavelPanel from './ActionGavelPanel.jsx';
 
 function GavelIcon({ active }: { active: boolean }) {
@@ -43,40 +44,10 @@ function GavelIcon({ active }: { active: boolean }) {
   );
 }
 
-/** Whether this is in a question the list itself asked, which leaves the list open behind it. */
-const inDialogOnTop = (el: Element) => Boolean(el.closest?.('[aria-modal="true"]'));
-
 export default function ActionGavel({ me, onNavigate }: { me?: object | null; onNavigate?: (route: string) => void }) {
-  const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState('all');
-  const wrapRef = useRef<HTMLDivElement>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
-  const popoverId = useId();
-  const { items, more, loading, reload, busyKey, resolveOne, resolveAll } = useActionItems(me, () => popoverRef.current ?? triggerRef.current);
-
-  useEffect(() => {
-    if (!open) return undefined;
-    popoverRef.current?.focus?.();
-    const onPointerDown = (e: MouseEvent) => {
-      const at = e.target as Element; // what the mouse pressed
-      if (wrapRef.current && !wrapRef.current.contains(at) && !inDialogOnTop(at)) {
-        setOpen(false);
-      }
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !inDialogOnTop(e.target as Element)) {
-        setOpen(false);
-        triggerRef.current?.focus?.();
-      }
-    };
-    document.addEventListener('mousedown', onPointerDown);
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('mousedown', onPointerDown);
-      document.removeEventListener('keydown', onKeyDown);
-    };
-  }, [open]);
+  const { items, more, loading, reload, busyKey, resolveOne, resolveAll } = useActionItems(me, () => popoverRef.current);
 
   const categories = categoryChoices(items, 'All');
   const visibleItems = rowsFor(items, categories, filter);
@@ -88,67 +59,46 @@ export default function ActionGavel({ me, onNavigate }: { me?: object | null; on
   const pending = pendingWords(count, more);
   const badge = count > 99 ? '99+' : `${count}${more ? '+' : ''}`;
 
-  const handleOpenRoute = (route: string) => {
-    setOpen(false);
+  const openRoute = (route: string) => {
     if (onNavigate) {
       onNavigate(route);
     } else {
-      window.location.href = `/app${route.startsWith('#') ? route : `#${route}`}`;
+      window.location.assign(`/app${route.startsWith('#') ? route : `#${route}`}`);
     }
   };
 
   return (
-    <div
-      ref={wrapRef}
-      className="anchor"
-      onBlur={(e) => {
-        // Close when focus moves elsewhere. A null target (a click on plain text) keeps it open.
-        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget) && !inDialogOnTop(e.relatedTarget)) setOpen(false);
+    <Popover
+      name="Pending action items"
+      panelRef={popoverRef}
+      onOpen={() => void reload()}
+      button={{
+        className: `btn sm icon-label${count > 0 ? ' danger' : ''}${hasUrgent ? ' is-urgent' : ''}`,
+        'aria-label': `Action items, ${pending}`,
+        title: count > 0 ? `Action items: ${pending}` : 'Action items (all caught up)',
       }}
-    >
-      <button
-        ref={triggerRef}
-        type="button"
-        className={`btn sm icon-label${count > 0 ? ' danger' : ''}${hasUrgent ? ' is-urgent' : ''}`}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        aria-controls={open ? popoverId : undefined}
-        aria-label={`Action items, ${pending}`}
-        title={count > 0 ? `Action items: ${pending}` : 'Action items (all caught up)'}
-        onClick={() => {
-          const next = !open;
-          setOpen(next);
-          if (next) void reload();
-        }}
-      >
-        <GavelIcon active={count > 0} />
-        {count > 0 && <span className="strong">{badge}</span>}
-      </button>
-
-      {open && (
-        <div
-          ref={popoverRef}
-          id={popoverId}
-          tabIndex={-1}
-          className="popover"
-          role="dialog"
-          aria-label="Pending action items"
-        >
-          <ActionGavelPanel
-            items={items}
-            visibleItems={visibleItems}
-            categories={categories}
-            filter={filter}
-            onFilter={setFilter}
-            loading={loading}
-            busyKey={busyKey}
-            onRefresh={reload}
-            onOpenRoute={handleOpenRoute}
-            onResolveOne={resolveOne}
-            onResolveAll={() => resolveAll(visibleItems, () => setFilter('all'))}
-          />
-        </div>
+      label={(
+        <>
+          <GavelIcon active={count > 0} />
+          {count > 0 && <span className="strong">{badge}</span>}
+        </>
       )}
-    </div>
+    >
+      {(close) => (
+        <ActionGavelPanel
+          items={items}
+          visibleItems={visibleItems}
+          categories={categories}
+          filter={filter}
+          onFilter={setFilter}
+          loading={loading}
+          busyKey={busyKey}
+          onRefresh={reload}
+          onOpenRoute={(route) => { close(); openRoute(route); }}
+          onResolveOne={resolveOne}
+          onResolveAll={() => resolveAll(visibleItems, () => setFilter('all'))}
+        />
+      )}
+    </Popover>
   );
 }

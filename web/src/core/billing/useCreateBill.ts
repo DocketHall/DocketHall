@@ -43,8 +43,8 @@ function readLineItems(text: string) {
 }
 
 /** The new-bill form. Held by the page so that a half-filled bill survives a change of tab. */
-export function useCreateBill({ ledger, setTab }: {
-  ledger: Ledger; setTab: (tab: string) => void;
+export function useCreateBill({ ledger, within, setTab }: {
+  ledger: Ledger; within: string; setTab: (tab: string) => void;
 }) {
   const showToast = useToast();
   /** What the form starts with, and the bill whose payer that is. */
@@ -57,6 +57,7 @@ export function useCreateBill({ ledger, setTab }: {
   const form = useAppForm({
     values: start.values,
     record: start.number,
+    within,
     send: (values) => api<BillOut>('/api/payments/bills', {
       method: 'POST', body: JSON.stringify({ ...values, line_items: readLineItems(values.line_items) }),
     }),

@@ -45,7 +45,7 @@ A box is ticked only when the change is in the code and its checks have passed. 
 - [x] Split the hooks that hand back dozens of unrelated values.
 - [x] Contain an error in one page, so that the rest of the workspace stays.
 - [x] Track unsaved changes from form state (React Hook Form), not by reading the page.
-- [ ] Dialogs, menus, tabs and autocomplete from an accessible library (React Aria).
+- [x] Dialogs, pop-ups, menus and autocomplete from an accessible library (React Aria). Tabs stay on `TabList`: it is one small, tested component, and the library's would add 23 kB to every page with tabs.
 - [x] Remove the unused translations. *Done in PR 908.*
 - [x] Limit the size of what the browser downloads, checked in CI.
 

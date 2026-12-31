@@ -18,6 +18,7 @@ import ProfileCard from '../myAccount/ProfileCard.jsx';
 import TwoFactorCard from '../myAccount/TwoFactorCard.jsx';
 import PasswordDialog from '../shell/PasswordDialog.jsx';
 import { ToastProvider } from '../toast.jsx';
+import { pressEscape } from '../../test/rowMenu.js';
 
 const mockApi = vi.fn();
 vi.mock('../api.js', async (original) => ({ ...(await original()), api: (await import('../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
@@ -210,9 +211,11 @@ it('the setup wizard asks about the city’s name that was typed, also from a la
   show(<SetupWizardModal onClose={onClose} onNavigate={vi.fn()} />);
   fireEvent.change(await screen.findByDisplayValue('Millbrook'), { target: { value: 'Millbrook City' } });
   press(/2\. Modules/);
-  fireEvent.keyDown(document.activeElement, { key: 'Escape' });
+  pressEscape();
   expect(await screen.findByRole('button', { name: /Stay|Keep/ })).toBeInTheDocument();
   expect(onClose).not.toHaveBeenCalled();
+  press(/Stay|Keep/);
+  await waitFor(() => expect(screen.getAllByRole('dialog')).toHaveLength(1));
   press(/1\. City Identity/);
   expect(screen.getByDisplayValue('Millbrook City')).toBeInTheDocument();
 });

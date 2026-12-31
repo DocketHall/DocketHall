@@ -36,14 +36,13 @@ export default function NotifyMeCard({ me = null }: {
   me?: { email?: string } | null;
 }) {
   const [contact, setContact] = useState(() => loadKnownContact(me).email);
-  const [topics, setTopics] = useState<string[]>([]);
   const [done, setDone] = useState('');
   // The card is on screen before the server has said who is signed in. Only typing outranks that.
   useLateContact(me, (known) => setContact(known.email));
   const form = useAppForm({
-    // After a sign-up the topics stay chosen, for another address.
-    values: { email: contact, topics },
-    blankAfter: true,
+    values: { email: contact, topics: [] as string[] },
+    // The topics stay chosen, for another address.
+    blankAfter: ({ topics }) => ({ email: '', topics }),
     send: async (values) => {
       setDone('');
       if (!values.topics.length) throw validationError([{ loc: ['body', 'topics'], msg: 'Please select at least one alert topic.' }]);
@@ -54,11 +53,7 @@ export default function NotifyMeCard({ me = null }: {
       if (answer.email_sent === false) throw new Error(answer.message || 'The confirmation email could not be sent.');
       return answer;
     },
-    done: (answer, values) => {
-      setDone(answer.message || 'Subscribed to alerts.');
-      setContact('');
-      setTopics(values.topics);
-    },
+    done: (answer) => setDone(answer.message || 'Subscribed to alerts.'),
   });
 
   const { data, error: loadError, reload } = usePublicApi<TopicsOut>('/api/subscriptions/topics', { ifRefused: { topics: [] } });

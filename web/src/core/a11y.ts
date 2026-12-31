@@ -15,7 +15,6 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { addAnnouncer } from './announce.js';
 import { publicFetch } from './publicFetch.js';
 import type { PdfUploadCheckOut } from './apiTypes/index.js';
 
@@ -114,7 +113,7 @@ const focusableIn = (container: HTMLElement) => Array.from(container.querySelect
 );
 
 /** Move the focus into a dialog, unless it is there. */
-function focusWithin(container: HTMLElement) {
+export function focusWithin(container: HTMLElement) {
   if (container.contains(document.activeElement)) return;
   const focusables = focusableIn(container);
   if (focusables.length > 0) {
@@ -123,65 +122,6 @@ function focusWithin(container: HTMLElement) {
     if (!container.hasAttribute('tabindex')) container.setAttribute('tabindex', '-1');
     container.focus();
   }
-}
-
-/**
- * Attach WCAG 2.1/2.2 modal dialog keyboard behavior (focus entry, Tab trapping,
- * Escape-to-close, and focus restoration on unmount/close) to a dialog container.
- * Returns a cleanup function suitable for React useEffect.
- */
-const _dialogStack: { container: HTMLElement; onClose?: () => void }[] = [];
-
-export function attachDialogA11y(container: HTMLElement | null | undefined, onClose?: () => void) {
-  if (!container) return () => {};
-  const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-  const entry = { container, onClose };
-  _dialogStack.push(entry);
-  addAnnouncer(container);
-
-  focusWithin(container);
-
-  const handleKeyDown = (e: KeyboardEvent) => {
-    if (_dialogStack[_dialogStack.length - 1] !== entry) return;
-    if (e.key === 'Escape') {
-      // An open popover inside the dialog handles Escape itself.
-      if (container.querySelector('[data-escape-layer]')) return;
-      if (typeof onClose === 'function') {
-        e.preventDefault();
-        e.stopPropagation();
-        e.stopImmediatePropagation?.();
-        onClose();
-      }
-      return;
-    }
-    if (e.key !== 'Tab') return;
-    const focusables = focusableIn(container);
-    if (focusables.length === 0) {
-      e.preventDefault();
-      return;
-    }
-    const first = focusables[0];
-    const last = focusables[focusables.length - 1];
-    if (e.shiftKey) {
-      if (document.activeElement === first || !container.contains(document.activeElement)) {
-        e.preventDefault();
-        last.focus();
-      }
-    } else if (document.activeElement === last || !container.contains(document.activeElement)) {
-      e.preventDefault();
-      first.focus();
-    }
-  };
-
-  document.addEventListener('keydown', handleKeyDown, true);
-  return () => {
-    const idx = _dialogStack.lastIndexOf(entry);
-    if (idx !== -1) _dialogStack.splice(idx, 1);
-    document.removeEventListener('keydown', handleKeyDown, true);
-    if (previouslyFocused?.isConnected && previouslyFocused !== document.body) previouslyFocused.focus();
-    // Pressing on plain text puts the focus nowhere. The dialog under this one still needs it.
-    else if (_dialogStack.length) focusWithin(_dialogStack[_dialogStack.length - 1].container);
-  };
 }
 
 /**
@@ -205,7 +145,6 @@ export function handleTabListKeyDown(e: { key: string; currentTarget: Element | 
   tabs[nextIdx].focus();
   tabs[nextIdx].click();
 }
-
 
 /** Attributes for one tab button; `tab` is the selected id (WAI-ARIA tabs pattern). */
 export const tabAttrs = (prefix: string, id: string | number, tab: string | number) => ({

@@ -29,7 +29,7 @@ import { refresh } from '../loaded.js';
 import { useToast } from '../toast.jsx';
 import type { BillImportOut } from '../apiTypes/index.js';
 
-export default function ImportBillsForm({ ledger }: { ledger: Ledger }) {
+export default function ImportBillsForm({ ledger, within }: { ledger: Ledger; within: string }) {
   const showToast = useToast();
   const fileRef = useRef<HTMLInputElement>(null);
   const [notImported, setNotImported] = useState<ImportError[]>([]);
@@ -37,6 +37,7 @@ export default function ImportBillsForm({ ledger }: { ledger: Ledger }) {
   const form = useAppForm({
     values: { file: null as File | null, send_emails: sendEmails },
     blankAfter: true,
+    within,
     send: async ({ file, send_emails }) => {
       if (!file) return NOT_SENT;
       setNotImported([]);

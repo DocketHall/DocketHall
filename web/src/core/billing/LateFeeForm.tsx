@@ -28,11 +28,12 @@ import { useToast } from '../toast.jsx';
 import { counted, inWords } from '../words.js';
 import type { LateFeesOut } from '../apiTypes/index.js';
 
-export default function LateFeeForm({ fixedBillType, ledger }: { fixedBillType: string; ledger: Ledger }) {
+export default function LateFeeForm({ fixedBillType, ledger, within }: { fixedBillType: string; ledger: Ledger; within: string }) {
   const showToast = useToast();
   const hasTypeChoice = ledger.types.length > 1;
   const form = useAppForm({
     values: { bill_type: hasTypeChoice ? '' : ledger.types.join(','), flat_fee: '10.00', send_emails: false },
+    within,
     send: (body) => api<LateFeesOut>('/api/payments/bills/apply-late-fees', { method: 'POST', body }),
     done: async (res, { bill_type }) => {
       showToast(

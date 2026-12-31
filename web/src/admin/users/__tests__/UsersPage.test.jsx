@@ -22,6 +22,7 @@ import { apiCalls, sentBodies, serveApi } from '../../../test/api.js';
 import UsersPage from '../UsersPage.jsx';
 import { itHasAnAddress } from '../../../test/editAddress.js';
 import { refresh } from '../../../core/loaded.js';
+import { pressEscape } from '../../../test/rowMenu.js';
 
 const LIST = '/api/users?limit=500&offset=0';
 const mockApi = vi.fn();
@@ -169,12 +170,12 @@ async function openUsers(users, routes = {}, { at = '/app/users', ...props } = {
   await waitFor(() => expect(screen.getByRole('tab', { name: `Users Directory (${users.length})` })).toBeInTheDocument());
   return table;
 }
-const row = (name) => screen.getByRole('button', { name: `Actions for ${name}` }).closest('tr');
+const row = (name) => screen.getByRole('button', { name: `Actions for ${name}`, hidden: true }).closest('tr');
 const menuItems = (name) => {
   const button = screen.getByRole('button', { name: `Actions for ${name}` });
   fireEvent.click(button);
   const names = screen.getAllByRole('menuitem').map((item) => item.textContent);
-  fireEvent.click(button);
+  pressEscape();
   return names;
 };
 const choose = (name, item) => {

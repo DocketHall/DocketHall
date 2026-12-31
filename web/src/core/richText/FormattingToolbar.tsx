@@ -17,7 +17,7 @@
 
 import React from 'react';
 import type { KeyboardEvent } from 'react';
-import type { Setter, TextEditing, ToolProps } from '../componentTypes.js';
+import type { TextEditing, ToolProps } from '../componentTypes.js';
 import ColorMenu from './ColorMenu.jsx';
 import LanguageMenu from './LanguageMenu.jsx';
 
@@ -25,15 +25,14 @@ import LanguageMenu from './LanguageMenu.jsx';
 interface FormattingToolbarProps {
   fieldId: string;
   editing: TextEditing;
-  color: { open: boolean; setOpen: Setter<boolean>; selected: string; setSelected: (color: string) => void };
-  language: { open: boolean; setOpen: Setter<boolean> };
+  color: { selected: string; setSelected: (color: string) => void };
   toolIndex: number;
   setToolIndex: (index: number) => void;
   onLink: () => void;
   onPhoto: () => void;
 }
 
-export default function FormattingToolbar({ fieldId, editing, color, language, toolIndex, setToolIndex, onLink, onPhoto }: FormattingToolbarProps) {
+export default function FormattingToolbar({ fieldId, editing, color, toolIndex, setToolIndex, onLink, onPhoto }: FormattingToolbarProps) {
   const { wrapSelection, prefixLine, insertDivider } = editing;
   // Toolbar pattern: one tab stop, arrow keys move between the buttons.
   const tool = (index: number): ToolProps => ({ 'data-tool': index, tabIndex: toolIndex === index ? 0 : -1, onFocus: () => setToolIndex(index) });
@@ -57,7 +56,6 @@ export default function FormattingToolbar({ fieldId, editing, color, language, t
     const clean = String(picked || '').trim();
     if (!/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(clean) && !/^[a-z]{3,20}$/i.test(clean)) return;
     color.setSelected(clean);
-    color.setOpen(false);
     wrapSelection(`{color:${clean}}`, '{/color}', 'colored text');
   };
 
@@ -70,17 +68,12 @@ export default function FormattingToolbar({ fieldId, editing, color, language, t
       <ColorMenu
         fieldId={fieldId}
         toolProps={tool(4)}
-        open={color.open}
-        setOpen={color.setOpen}
         selectedColor={color.selected}
         setSelectedColor={color.setSelected}
         onPick={applyTextColor}
       />
       <LanguageMenu
-        fieldId={fieldId}
         toolProps={tool(5)}
-        open={language.open}
-        setOpen={language.setOpen}
         onPick={(code) => wrapSelection(`{lang:${code}}`, '{/lang}', 'text')}
       />
       <button type="button" className="btn sm" {...tool(6)} title="Bullet List" aria-label="Bullet list" onClick={() => prefixLine('- ', 'List item')}>• List</button>

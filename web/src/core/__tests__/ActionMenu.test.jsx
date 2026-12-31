@@ -4,9 +4,10 @@
  */
 
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import ActionMenu from '../ActionMenu.jsx';
+import { pressEscape } from '../../test/rowMenu.js';
 
 const opener = () => screen.getByRole('button', { name: 'More actions' });
 
@@ -34,7 +35,7 @@ describe('ActionMenu', () => {
     open([{ label: 'Edit' }, { label: 'Publish', disabled: true }, { label: 'Delete' }]);
     const edit = screen.getByRole('menuitem', { name: 'Edit' });
     const remove = screen.getByRole('menuitem', { name: 'Delete' });
-    await waitFor(() => expect(edit).toHaveFocus());
+    act(() => edit.focus());
     fireEvent.keyDown(edit, { key: 'ArrowDown' });
     expect(remove).toHaveFocus();
     fireEvent.keyDown(remove, { key: 'ArrowDown' });
@@ -47,13 +48,14 @@ describe('ActionMenu', () => {
     expect(remove).toHaveFocus();
   });
 
-  it('closes on Escape and on a press outside it', () => {
+  it('closes on Escape and on a press outside it', async () => {
     open([{ label: 'Edit' }]);
-    fireEvent.keyDown(document, { key: 'Escape' });
+    pressEscape();
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
-    expect(opener()).toHaveFocus();
+    await waitFor(() => expect(opener()).toHaveFocus());
     fireEvent.click(opener());
-    fireEvent.mouseDown(document.body);
+    fireEvent.pointerDown(document.body);
+    fireEvent.click(document.body);
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
 });

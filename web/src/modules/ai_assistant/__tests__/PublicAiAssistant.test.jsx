@@ -20,6 +20,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { stubFetch } from '../../../test/fetch.js';
 import PublicAiAssistant from '../PublicAiAssistant.jsx';
+import { pressEscape } from '../../../test/rowMenu.js';
 
 describe('PublicAiAssistant drawer', () => {
   it('PublicAiAssistant drawer exposes dialog role, labeled input, and Escape dismissal', async () => {
@@ -38,13 +39,14 @@ describe('PublicAiAssistant drawer', () => {
 
     const panel = await screen.findByTestId('public-ai-panel');
     expect(panel).toHaveAttribute('role', 'dialog');
-    expect(panel).toHaveAttribute('aria-modal', 'true');
+    expect(panel).not.toHaveAttribute('aria-modal'); // the page beside it can still be used
     expect(screen.getByLabelText('Ask a question about city services')).toBeInTheDocument();
 
-    fireEvent.keyDown(document, { key: 'Escape' });
+    pressEscape();
     await waitFor(() => {
       expect(screen.queryByTestId('public-ai-panel')).not.toBeInTheDocument();
     });
+    expect(screen.getByTestId('public-ai-launcher')).toHaveFocus();
 
     vi.unstubAllGlobals();
   });

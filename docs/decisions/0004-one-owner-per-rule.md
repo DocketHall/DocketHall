@@ -119,6 +119,9 @@ A rule is written once, on the server where that is possible, and everything els
 | The kinds of short message at the edge of the screen | `ToastKind` in `web/src/core/toast.tsx` |
 | How a form says that a field must be filled in | `web/src/core/RequiredMark.tsx`, which `core/Field.tsx` puts there with `required` |
 | The tabs above a page's sections | `web/src/core/TabList.tsx` |
+| A menu of what else can be done | `web/src/core/ActionMenu.tsx`, or `RowActions` in a list, on React Aria |
+| A button that opens a small panel | `web/src/core/Popover.tsx`, on React Aria |
+| Keeping the focus in a dialog and giving it back, and hiding the page behind | React Aria, in `web/src/core/DialogShell.tsx` |
 | A list or page that could not be loaded, and trying again | `web/src/core/LoadError.tsx`, and `core/OpenProblem.tsx` for the record in the address |
 | Loading what a page shows, keeping it, and asking again after a change | `web/src/core/loaded.ts`, through `core/useApi.ts` (signed in) or `core/usePublicApi.ts` |
 | Asking the server from a page that anyone may open | `web/src/core/publicFetch.ts` |

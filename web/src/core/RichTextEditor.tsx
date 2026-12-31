@@ -52,14 +52,12 @@ export default function RichTextEditor({
   const autoId = useId();
   const fieldId = id || autoId;
   const [mode, setMode] = useState('write');
-  const [colorMenuOpen, setColorMenuOpen] = useState(false);
   const [selectedColor, setSelectedColor] = useState('#1d4ed8');
   // The text selected when the link dialog was opened; null while it is closed.
   const [linkSelection, setLinkSelection] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [photoQuery, setPhotoQuery] = useState('');
   const [imageUrlModalOpen, setImageUrlModalOpen] = useState(false);
-  const [langMenuOpen, setLangMenuOpen] = useState(false);
   const [toolIndex, setToolIndex] = useState(0);
   const current = String(value || '');
   // The hook starts from null, which strict checking reads as never holding anything.
@@ -95,10 +93,7 @@ export default function RichTextEditor({
             type="button"
             className={`btn sm${mode === 'preview' ? ' primary' : ''}`}
             aria-pressed={mode === 'preview'}
-            onClick={() => {
-              setColorMenuOpen(false);
-              setMode('preview');
-            }}
+            onClick={() => setMode('preview')}
           >
             Preview
           </button>
@@ -110,8 +105,7 @@ export default function RichTextEditor({
           <FormattingToolbar
             fieldId={fieldId}
             editing={editing}
-            color={{ open: colorMenuOpen, setOpen: setColorMenuOpen, selected: selectedColor, setSelected: setSelectedColor }}
-            language={{ open: langMenuOpen, setOpen: setLangMenuOpen }}
+            color={{ selected: selectedColor, setSelected: setSelectedColor }}
             toolIndex={toolIndex}
             setToolIndex={setToolIndex}
             onLink={openLinkModal}

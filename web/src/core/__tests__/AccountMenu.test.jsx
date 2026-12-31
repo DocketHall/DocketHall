@@ -19,6 +19,7 @@ import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import AccountMenu from '../AccountMenu.jsx';
+import { pressEscape } from '../../test/rowMenu.js';
 
 describe('AccountMenu', () => {
   it('AccountMenu opens popover, shows user info, closes on Escape, and restores focus', () => {
@@ -31,7 +32,7 @@ describe('AccountMenu', () => {
     expect(screen.getByRole('dialog', { name: 'Account menu' })).toBeInTheDocument();
     expect(screen.getByText('Jane Clerk')).toBeInTheDocument();
 
-    fireEvent.keyDown(document, { key: 'Escape' });
+    pressEscape();
     expect(screen.queryByRole('dialog', { name: 'Account menu' })).not.toBeInTheDocument();
     expect(document.activeElement).toBe(trigger);
   });

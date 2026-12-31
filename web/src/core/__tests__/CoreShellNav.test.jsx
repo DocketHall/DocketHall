@@ -104,7 +104,7 @@ describe('CoreShell navigation, Admin split, Simple/Full & Staff/Resident switch
     const header = within(container.querySelector('header'));
     fireEvent.click(header.getByRole('button', { name: /account/i }));
     expect(screen.getByRole('link', { name: 'My Account' })).toBeInTheDocument();
-    fireEvent.keyDown(document, { key: 'Escape' });
+    fireEvent.keyDown(document.activeElement, { key: 'Escape' });
 
     const sidebar = within(container.querySelector('nav'));
 

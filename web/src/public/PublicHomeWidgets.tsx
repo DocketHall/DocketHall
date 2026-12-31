@@ -17,5 +17,4 @@
 
 export { default as GlobalSearchBar } from './homeWidgets/GlobalSearchBar.jsx';
 export { default as TransparencySnapshotBar } from './homeWidgets/TransparencySnapshotBar.jsx';
-export { default as NotifyMeCard } from './homeWidgets/NotifyMeCard.jsx';
 export { default as LatestBlogPreviewCard } from './homeWidgets/LatestBlogPreviewCard.jsx';
