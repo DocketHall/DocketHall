@@ -20,13 +20,14 @@ import re
 from collections.abc import Callable, Iterable
 from typing import NamedTuple
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from psycopg.types.json import Jsonb
 from psycopg_pool import PoolClosed
 
 from ..env import settings as env_settings
 from ..auth.config import is_demo_mode
 from ..db import pool
+from ..refusals import Busy, NotFound
 from ..schema_changes.migration import Folded
 from ..limits import rate_limit
 from ..schema_changes import migration
@@ -201,7 +202,7 @@ def _switches() -> dict[str, _Switch]:
         return {module_id: _Switch(True, {}) for module_id in _default_enabled_set()}
     except Exception as exc:
         logger.warning("Failed to query modules; failing closed", exc_info=True)
-        raise HTTPException(status_code=503, detail="Service temporarily unavailable") from exc
+        raise Busy("Service temporarily unavailable") from exc
 
 
 def get_enabled_module_ids() -> list[str]:
@@ -358,7 +359,7 @@ def find_offers[T: Offer](kind: type[T]) -> list[T]:
 def require_module_enabled(module_id: str):
     def _dep():
         if not is_module_enabled(module_id):
-            raise HTTPException(status_code=404, detail=f'Module "{module_id}" is disabled')
+            raise NotFound(f'Module "{module_id}" is disabled')
     return _dep
 
 
@@ -376,7 +377,7 @@ def get_hidden_home_cards() -> set[str]:
         return set()
     except Exception as exc:
         logger.warning("Failed to query hidden home cards; failing closed", exc_info=True)
-        raise HTTPException(status_code=503, detail="Service temporarily unavailable") from exc
+        raise Busy("Service temporarily unavailable") from exc
 
 
 def public_card_modules() -> dict[str, str]:
@@ -398,7 +399,7 @@ def is_public_card_enabled(card_id: str) -> bool:
 def require_public_card_enabled(card_id: str):
     def _dep():
         if not is_public_card_enabled(card_id):
-            raise HTTPException(status_code=404, detail=f'Public feature "{card_id}" is disabled')
+            raise NotFound(f'Public feature "{card_id}" is disabled')
     return _dep
 
 
@@ -436,7 +437,7 @@ def is_feature_enabled(module_id: str, feature_key: str) -> bool:
 def require_feature_enabled(module_id: str, feature_key: str):
     def _dep():
         if not is_feature_enabled(module_id, feature_key):
-            raise HTTPException(status_code=404, detail=f'Feature "{feature_key}" in "{module_id}" is disabled')
+            raise NotFound(f'Feature "{feature_key}" in "{module_id}" is disabled')
     return _dep
 
 

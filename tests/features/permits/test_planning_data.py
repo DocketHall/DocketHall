@@ -50,7 +50,7 @@ class PlanningDataTests(unittest.TestCase):
 
     def test_clean_planning_data_caps_strings_and_abutting_owners(self) -> None:
         from app.modules.permits.review.planning_data import clean_planning_data
-        from fastapi import HTTPException
+        from app.refusals import Refusal
 
         raw = {
             "zoning_district": "Z" * 500,
@@ -69,7 +69,7 @@ class PlanningDataTests(unittest.TestCase):
 
         most = clean_planning_data({"abutting_owners": [{"name": "N"} for _ in range(500)]})
         self.assertEqual(len(most["abutting_owners"]), 500)
-        with self.assertRaises(HTTPException) as ctx:
+        with self.assertRaises(Refusal) as ctx:
             clean_planning_data({"abutting_owners": [{"name": "N"} for _ in range(501)]})
         self.assertEqual(ctx.exception.status_code, 400)
 

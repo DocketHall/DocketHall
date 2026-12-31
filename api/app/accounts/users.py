@@ -18,12 +18,13 @@ import secrets
 from datetime import timedelta
 from typing import Annotated, Literal, get_args
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, Request, Response
 from psycopg.errors import UniqueViolation
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
 from ..auth.usernames import address_taken, refuse_reserved_username, require_plain_username
+from ..refusals import Conflict, NotAllowed, NotFound, Refusal, TooMany
 from ..values.bounded_types import Email
 from ..audit import record_audit
 from ..auth.roles import ROLE_PRESET_PERMISSIONS, effective_permissions
@@ -121,7 +122,7 @@ def _validate_permissions(perms: list[str]) -> list[str]:
     cleaned = sorted({str(p).strip() for p in perms if str(p).strip()})
     invalid = [p for p in cleaned if p not in allowed]
     if invalid:
-        raise HTTPException(status_code=400, detail=f"Not a permission: {', '.join(invalid)}")
+        raise Refusal(f"Not a permission: {', '.join(invalid)}")
     return cleaned
 
 UserRole = Literal["council_member", "admin_staff", "non_admin_staff", "applicant", "read_only"]
@@ -213,12 +214,12 @@ def list_positions(_: dict = Depends(require_admin)):
     }
 
 
-def _name_conflict(exc: UniqueViolation) -> HTTPException:
+def _name_conflict(exc: UniqueViolation) -> Refusal:
     """The answer when the database finds the username or email address taken."""
     constraint = getattr(getattr(exc, "diag", None), "constraint_name", "") or ""
     if "email" in constraint.lower() or "email" in str(exc).lower():
-        return HTTPException(status_code=409, detail="Email address is already registered")
-    return HTTPException(status_code=409, detail="Username already exists")
+        return Conflict("Email address is already registered")
+    return Conflict("Username already exists")
 
 
 def _new_account_names(body: CreateUserIn) -> tuple[str, str]:
@@ -226,7 +227,7 @@ def _new_account_names(body: CreateUserIn) -> tuple[str, str]:
     clean_email = body.email
     username = body.username.strip() or clean_email
     if not username:
-        raise HTTPException(status_code=400, detail="Username or email address is required")
+        raise Refusal("Username or email address is required")
     if "@" in username:
         username = checked_email(username)
         if clean_email and clean_email.lower() != username.lower():
@@ -280,7 +281,7 @@ def create_user(body: CreateUserIn, admin: dict = Depends(require_admin_recent_r
     try:
         with pool.connection() as conn, conn.transaction():
             if address_taken(conn, clean_email):
-                raise HTTPException(status_code=409, detail="Email address is already registered")
+                raise Conflict("Email address is already registered")
             row = _insert_user(conn, body, username, clean_email, clean_perms, password)
             if base_url:
                 invitation = _invitation(conn, row, base_url)
@@ -298,13 +299,13 @@ def create_user(body: CreateUserIn, admin: dict = Depends(require_admin_recent_r
 def _require_possible_change(user_id: int, body: UpdateUserIn, admin: dict) -> None:
     sent = (body.is_active, body.role, body.email, body.first_name, body.last_name, body.title, body.permissions)
     if all(value is None for value in sent):
-        raise HTTPException(status_code=400, detail="No fields to update")
+        raise Refusal("No fields to update")
     if user_id != admin["id"]:
         return
     if body.is_active is False:
-        raise HTTPException(status_code=400, detail="Cannot disable your own account")
+        raise Refusal("Cannot disable your own account")
     if body.role is not None:
-        raise HTTPException(status_code=400, detail="Cannot change your own role")
+        raise Refusal("Cannot change your own role")
 
 
 def _lock_account_to_change(conn: Conn, user_id: int, body: UpdateUserIn) -> Row:
@@ -313,25 +314,23 @@ def _lock_account_to_change(conn: Conn, user_id: int, body: UpdateUserIn) -> Row
     active_admins = user_queries.lock_active_admins(conn) if body.is_active is False else []
     existing = user_queries.lock_user(conn, user_id)
     if not existing:
-        raise HTTPException(status_code=404, detail="User not found")
+        raise NotFound("User not found")
     if existing["role"] == "admin" and body.role is not None:
-        raise HTTPException(status_code=400, detail="Cannot change admin role")
+        raise Refusal("Cannot change admin role")
     if existing["role"] == "admin" and body.is_active is False and not any(admin_id != user_id for admin_id in active_admins):
-        raise HTTPException(status_code=400, detail="Cannot disable the last active administrator")
+        raise Refusal("Cannot disable the last active administrator")
     return existing
 
 
 def _takes_new_address(conn: Conn, existing: Row, user_id: int, admin_id: int, new_email: str) -> bool:
     """Whether the address changes. Refuses one that is taken or that this administrator may not set."""
     if address_taken(conn, new_email, by_other_than=user_id):
-        raise HTTPException(status_code=409, detail="Email address is already registered")
+        raise Conflict("Email address is already registered")
     if new_email.lower() == (existing["email"] or "").strip().lower():
         return False
     if existing["role"] == "admin" and user_id != admin_id:
         # A new address could be used to reset the password, which reset_password() refuses.
-        raise HTTPException(
-            status_code=403, detail="Only the administrator can change their own email address"
-        )
+        raise NotAllowed("Only the administrator can change their own email address")
     return True
 
 
@@ -404,15 +403,15 @@ def _require_admin_reauth(request: Request) -> None:
 def reset_password(user_id: int, request: Request, admin: dict = Depends(require_admin)):
     require_not_demo_mode("Resetting user passwords")
     if user_id == admin["id"]:
-        raise HTTPException(status_code=400, detail="Cannot reset your own password; use change-password instead")
+        raise Refusal("Cannot reset your own password; use change-password instead")
     _require_admin_reauth(request)
     password = generate_password()
     with pool.connection() as conn, conn.transaction():
         target = user_queries.lock_user(conn, user_id)
         if not target:
-            raise HTTPException(status_code=404, detail="User not found")
+            raise NotFound("User not found")
         if target["role"] == "admin":
-            raise HTTPException(status_code=403, detail="Cannot reset an administrator account's password")
+            raise NotAllowed("Cannot reset an administrator account's password")
         user_queries.set_temporary_password(conn, user_id, hash_password(password))
         user_queries.end_sessions(conn, user_id)
         user_queries.drop_reset_tokens(conn, user_id)
@@ -432,25 +431,24 @@ def admin_send_verification_email(
 
     base_url = email_base_url()
     if not base_url:
-        raise HTTPException(status_code=400, detail="APP_BASE_URL must be configured before sending verification emails")
+        raise Refusal("APP_BASE_URL must be configured before sending verification emails")
 
     with pool.connection() as conn, conn.transaction():
         target = user_queries.lock_user(conn, user_id)
         if not target:
-            raise HTTPException(status_code=404, detail="User not found")
+            raise NotFound("User not found")
         if not target["is_active"]:
-            raise HTTPException(status_code=400, detail="Cannot verify email for a disabled user")
+            raise Refusal("Cannot verify email for a disabled user")
         target_email = (target["email"] or "").strip()
         if not target_email:
-            raise HTTPException(status_code=400, detail="User has no email address configured")
+            raise Refusal("User has no email address configured")
         if bool(target["email_verified"]):
             return {"ok": True, "already_verified": True, "message": "Email address is already verified."}
         tenant_slug = tenancy.get_current_tenant_slug()
         allowed_acct, _, retry_after = rate_limit.rate_limiter.check("email_verify_account", f"{tenant_slug}:{target['id']}", 3, 3600)
         if not allowed_acct:
-            raise HTTPException(
-                status_code=429,
-                detail="Too many verification emails sent for this user. Please try again later.",
+            raise TooMany(
+                "Too many verification emails sent for this user. Please try again later.",
                 headers={"Retry-After": str(retry_after)},
             )
         email_msg = issue_email_verification_token(conn, target["id"], target["username"], target_email, base_url)
@@ -470,13 +468,13 @@ def admin_send_verification_email(
 def delete_user(user_id: int, admin: dict = Depends(require_admin_recent_reauth)):
     require_not_demo_mode("Deleting user accounts")
     if user_id == admin["id"]:
-        raise HTTPException(status_code=400, detail="Cannot remove your own account")
+        raise Refusal("Cannot remove your own account")
     with pool.connection() as conn, conn.transaction():
         target = user_queries.lock_user(conn, user_id)
         if not target:
-            raise HTTPException(status_code=404, detail="User not found")
+            raise NotFound("User not found")
         if target["role"] == "admin":
-            raise HTTPException(status_code=400, detail="Cannot delete an administrator account")
+            raise Refusal("Cannot delete an administrator account")
         proofs = residency.proof_files_of(conn, user_id)
         user_queries.delete_user(conn, user_id)
         record_audit(admin["username"], "user.deleted", "users", user_id, f"Deleted user '{target['username']}'", conn=conn)

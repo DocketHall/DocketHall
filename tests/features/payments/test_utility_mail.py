@@ -75,7 +75,7 @@ def test_mail_webhook_rate_limit_body_cap_and_uniform_error(anon_client, monkeyp
 class UtilityMailTests(unittest.TestCase):
     def test_custom_webhook_requires_hmac_by_default_and_supports_opt_in_static(self):
         from app.modules.utilities import mailing as utility_mailing
-        from fastapi import HTTPException
+        from app.refusals import Refusal
 
         secret = "test-mail-secret-123"
         body = json.dumps({"job_id": "", "status": "delivered"}).encode("utf-8")
@@ -100,7 +100,7 @@ class UtilityMailTests(unittest.TestCase):
             mock.patch.object(utility_mailing, "_load_print_mail_runtime", return_value=(True, "custom_webhook", "k", {"webhook_secret": secret})),
         ):
             req_static = _FakeRequest({"X-Webhook-Secret": secret}, body)
-            with self.assertRaises(HTTPException) as ctx:
+            with self.assertRaises(Refusal) as ctx:
                 asyncio.run(utility_mailing.print_mail_webhook(req_static))
             self.assertEqual(ctx.exception.status_code, 401)
 
@@ -113,7 +113,7 @@ class UtilityMailTests(unittest.TestCase):
             old_ts = str(int(time.time()) - 600)
             old_sig = hmac.new(secret.encode("utf-8"), f"{old_ts}.".encode() + body, hashlib.sha256).hexdigest()
             req_old = _FakeRequest({"X-Webhook-Signature": old_sig, "X-Webhook-Timestamp": old_ts}, body)
-            with self.assertRaises(HTTPException) as ctx_old:
+            with self.assertRaises(Refusal) as ctx_old:
                 asyncio.run(utility_mailing.print_mail_webhook(req_old))
             self.assertEqual(ctx_old.exception.status_code, 401)
 

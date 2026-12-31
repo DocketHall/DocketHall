@@ -114,7 +114,7 @@ class FeesTests(unittest.TestCase):
             pass
         from app.modules.permits.fees import changes as fee_changes, ledger as fee_ledger
         from app.modules.permits.renewals import renewing as fr
-        from fastapi import HTTPException
+        from app.refusals import Refusal
 
         # Terminal permit blocked
         class _TerminalPermitConn(_FakeConnBase):
@@ -123,22 +123,22 @@ class FeesTests(unittest.TestCase):
                 res.fetchone.return_value = row(status="denied")
                 return res
 
-        with self.assertRaises(HTTPException) as ctx:
+        with self.assertRaises(Refusal) as ctx:
             fee_ledger.lock_mutable_permit(_TerminalPermitConn(), 12)
         self.assertEqual(ctx.exception.status_code, 409)
 
         # Stripe and paid payment entries immutable
-        with self.assertRaises(HTTPException) as ctx:
+        with self.assertRaises(Refusal) as ctx:
             fee_changes._require_mutable_fee_entry("payment", "stripe", action="delete")
         self.assertEqual(ctx.exception.status_code, 409)
 
-        with self.assertRaises(HTTPException) as ctx:
+        with self.assertRaises(Refusal) as ctx:
             fee_changes._require_mutable_fee_entry("payment", "check", action="modify")
         self.assertEqual(ctx.exception.status_code, 409)
 
         # A recorded payment or refund is protected whatever its stored status
         for entry_type in ("payment", "refund"):
-            with self.assertRaises(HTTPException) as ctx:
+            with self.assertRaises(Refusal) as ctx:
                 fee_changes._require_mutable_fee_entry(entry_type, "check", action="delete")
             self.assertEqual(ctx.exception.status_code, 409)
 
@@ -376,7 +376,7 @@ def test_reopening_paid_fees_only_affects_unpaid_fee_lines_on_that_permit(admin_
 
 
 def test_fee_entry_guards_cover_overpay_escrow_reopen_and_finished_permits(admin_client, applicant_client):
-    from fastapi import HTTPException
+    from app.refusals import Refusal
     from app.modules.permits.fees.changes import _status_after_edit
     from app.modules.permits.fees.ledger import pay_fee_line
     from tests.support.questions import agree
@@ -393,7 +393,7 @@ def test_fee_entry_guards_cover_overpay_escrow_reopen_and_finished_permits(admin
     # 2. pay_fee_line: refuses paying more than owed on the line
     permit = _ledger_permit(admin_client, applicant_client, ("fee", 5000, "unpaid"))
     fee_id = _entry_ids(permit)[0]
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(Refusal) as exc:
         _on_ledger(pay_fee_line, permit["id"], fee_id, 6000, method="check", reference="", username="admin")
     assert exc.value.status_code == 400
 

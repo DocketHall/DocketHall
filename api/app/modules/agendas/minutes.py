@@ -19,12 +19,13 @@ import hashlib
 import io
 import re
 import uuid
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
 from ...audit import record_audit
 from ...auth.sessions import db_user_id
 from ...auth.config import require_not_demo_mode
+from ...refusals import Conflict, NotFound, Refusal
 from ...values.dates import long_date, saved_date
 from ...db import pool
 from ...storage import document_bucket, document_storage, staged_object
@@ -96,9 +97,9 @@ def generate_minutes_draft(
         conn.execute("SELECT 1 FROM agendas WHERE id = %s FOR UPDATE", (agenda_id,))
         ag = load_agenda(conn, agenda_id)
         if not ag:
-            raise HTTPException(status_code=404, detail="Agenda not found")
+            raise NotFound("Agenda not found")
         if ag.get("minutes_status") == "approved":
-            raise HTTPException(status_code=409, detail="Approved minutes cannot be overwritten with an auto-generated draft")
+            raise Conflict("Approved minutes cannot be overwritten with an auto-generated draft")
         attendance = ag.get("minutes_attendance") or _attendance_from_roll_calls(
             with_public_names(conn, ag.get("items") or [])
         )
@@ -131,15 +132,15 @@ def send_minutes_for_approval(
     """Create an agenda item on a subsequent agenda with this meeting's minutes PDF attached for approval."""
     require_not_demo_mode("Sending minutes for approval")
     if body.target_agenda_id == agenda_id:
-        raise HTTPException(status_code=400, detail="Select a different agenda to receive the minutes item.")
+        raise Refusal("Select a different agenda to receive the minutes item.")
 
     with pool.connection() as conn:
         agenda = load_agenda(conn, agenda_id)
         if not agenda:
-            raise HTTPException(status_code=404, detail="Source agenda not found")
+            raise NotFound("Source agenda not found")
         target = load_agenda(conn, body.target_agenda_id)
         if not target:
-            raise HTTPException(status_code=404, detail="Target agenda not found")
+            raise NotFound("Target agenda not found")
         require_agenda_not_finalized(conn, body.target_agenda_id, not_found_detail="Target agenda not found")
         require_minutes_editable(conn, body.target_agenda_id, user)
         prefs = load_preferences(conn)

@@ -18,9 +18,10 @@
 from datetime import date, timedelta
 from typing import NamedTuple
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
+from ..refusals import NotFound
 from ..text.stand_ins import SYSTEM
 from ..messages import mail
 from ..saving.ask_first import ask_first
@@ -264,7 +265,7 @@ def apply_late_fees(
     require_bill_type_permission(user, body.bill_type)
     kind = find_bill_kind(body.bill_type)
     if kind and kind.late_fee_feature and not is_feature_enabled(kind.module, kind.late_fee_feature):
-        raise HTTPException(status_code=404, detail=f"{kind.label} late fees are turned off")
+        raise NotFound(f"{kind.label} late fees are turned off")
     if body.send_emails:
         require_not_demo_mode("Sending late fee emails")
     rule = LateFeeRule(_flat_fee_cents(body.flat_fee), body.percent_fee, grace_days=0)

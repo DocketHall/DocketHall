@@ -19,11 +19,11 @@ import io
 import subprocess
 import threading
 
-from fastapi import HTTPException
 from PIL import Image
 import pytest
 
 from app.processes import picture_process
+from app.refusals import Refusal
 from app.storage import images
 from app.processes.child_process import TooMuchOutput
 
@@ -59,7 +59,7 @@ def test_one_picture_is_opened_at_a_time_and_the_turn_is_given_back(monkeypatch)
     seen = []
 
     def run(*_args, **_kwargs):
-        with pytest.raises(HTTPException) as busy:
+        with pytest.raises(Refusal) as busy:
             picture_process.picture_opens(b"another")
         seen.append(busy.value.status_code)
         return next(answers)

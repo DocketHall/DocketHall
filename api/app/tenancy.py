@@ -18,10 +18,11 @@ import logging
 import re
 from collections.abc import Callable
 
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, Header
 from psycopg import sql
 from pydantic import BaseModel, Field
 
+from .refusals import Busy, Conflict, NotAllowed, NotFound, Refusal
 from .text.stand_ins import PLATFORM_ADMIN
 from .db.rows import Conn
 from .audit import record_audit
@@ -112,10 +113,7 @@ def resolve_tenant_base_url() -> str:
 def validate_tenant_slug(slug: str) -> str:
     clean = (slug or "").strip().lower().replace("-", "_")
     if clean in _RESERVED_SLUGS or not _SLUG_RE.match(clean):
-        raise HTTPException(
-            status_code=400,
-            detail="Tenant slug must be 2-40 lowercase letters, digits, or underscores, starting with a letter.",
-        )
+        raise Refusal("Tenant slug must be 2-40 lowercase letters, digits, or underscores, starting with a letter.")
     return clean
 
 
@@ -222,15 +220,12 @@ def _validate_custom_domain(raw: str) -> str:
     if raw is None:
         return ""
     if any(ord(c) < 32 or ord(c) == 127 for c in raw):
-        raise HTTPException(status_code=400, detail="Custom domain contains invalid control characters")
+        raise Refusal("Custom domain contains invalid control characters")
     domain = raw.strip().lower()
     if not domain:
         return ""
     if len(domain) > 253 or not _CUSTOM_DOMAIN_RE.fullmatch(domain):
-        raise HTTPException(
-            status_code=400,
-            detail="Custom domain must be a valid hostname (e.g. city.example.gov) without scheme, port, or path",
-        )
+        raise Refusal("Custom domain must be a valid hostname (e.g. city.example.gov) without scheme, port, or path")
     return domain
 
 
@@ -286,9 +281,9 @@ def resolve_tenant_for_request(raw_host: str, header_slug: str = "") -> tuple[st
 def _require_platform_token(x_platform_token: str = Header(default="")) -> None:
     expected = read_env_or_file("PLATFORM_ADMIN_TOKEN")
     if not expected:
-        raise HTTPException(status_code=503, detail="PLATFORM_ADMIN_TOKEN is not configured")
+        raise Busy("PLATFORM_ADMIN_TOKEN is not configured")
     if not x_platform_token or not constant_time_equal(x_platform_token, expected):
-        raise HTTPException(status_code=403, detail="Invalid platform admin token")
+        raise NotAllowed("Invalid platform admin token")
 
 
 router = APIRouter(
@@ -350,14 +345,14 @@ def create_tenant(body: TenantCreateIn):
                     "SELECT 1 FROM public.platform_tenants WHERE slug = %s", (slug,)
                 ).fetchone()
                 if existing:
-                    raise HTTPException(status_code=409, detail=f"Tenant '{slug}' already exists")
+                    raise Conflict(f"Tenant '{slug}' already exists")
                 if domain:
                     dom_exists = conn.execute(
                         "SELECT 1 FROM public.platform_tenants WHERE lower(custom_domain) = %s",
                         (domain,),
                     ).fetchone()
                     if dom_exists:
-                        raise HTTPException(status_code=409, detail=f"Domain '{domain}' is already assigned")
+                        raise Conflict(f"Domain '{domain}' is already assigned")
                 conn.execute(
                     "INSERT INTO public.platform_tenants (slug, schema_name, display_name, custom_domain, status) "
                     "VALUES (%s, %s, %s, %s, 'provisioning')",
@@ -365,10 +360,7 @@ def create_tenant(body: TenantCreateIn):
                 )
                 conn.execute(sql.SQL("CREATE SCHEMA IF NOT EXISTS {}").format(sql.Identifier(schema)))
         except UniqueViolation:
-            raise HTTPException(
-                status_code=409,
-                detail=f"Tenant '{slug}' or domain '{domain}' already exists",
-            ) from None
+            raise Conflict(f"Tenant '{slug}' or domain '{domain}' already exists") from None
 
     first_password = ""
     try:
@@ -410,26 +402,26 @@ def create_tenant(body: TenantCreateIn):
 def update_tenant(slug: str, body: TenantUpdateIn):
     clean_slug = (slug or "").strip().lower().replace("-", "_")
     if body.status is not None and body.status not in ("active", "suspended"):
-        raise HTTPException(status_code=400, detail="status must be 'active' or 'suspended'")
+        raise Refusal("status must be 'active' or 'suspended'")
     with raw_connection() as conn:
         row = conn.execute(
             "SELECT display_name, custom_domain, status FROM public.platform_tenants WHERE slug = %s",
             (clean_slug,),
         ).fetchone()
         if not row:
-            raise HTTPException(status_code=404, detail="Tenant not found")
+            raise NotFound("Tenant not found")
         new_name = row["display_name"] if body.display_name is None else body.display_name.strip()
         new_dom = row["custom_domain"] if body.custom_domain is None else _validate_custom_domain(body.custom_domain)
         new_status = row["status"] if body.status is None else body.status
         if clean_slug == "default" and new_status != "active":
-            raise HTTPException(status_code=400, detail="Default tenant cannot be suspended")
+            raise Refusal("Default tenant cannot be suspended")
         try:
             conn.execute(
                 "UPDATE public.platform_tenants SET display_name = %s, custom_domain = %s, status = %s WHERE slug = %s",
                 (new_name, new_dom, new_status, clean_slug),
             )
         except UniqueViolation:
-            raise HTTPException(status_code=409, detail=f"Custom domain '{new_dom}' is already assigned to another tenant") from None
+            raise Conflict(f"Custom domain '{new_dom}' is already assigned to another tenant") from None
         _record_in_city(conn, clean_slug, "tenant.update", f"Updated tenant {clean_slug} (status={new_status}, domain={new_dom or 'none'})")
     return {
         "slug": clean_slug,

@@ -18,11 +18,12 @@ import logging
 import os
 import re
 from datetime import datetime, timedelta, UTC
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, Query, Response
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from psycopg.types.json import Jsonb
 
+from ..refusals import NotFound, OutsideFailure, Refusal
 from ..text.stand_ins import SYSTEM
 from ..env import settings as env_settings
 from ..audit import record_audit, record_event
@@ -206,7 +207,7 @@ def download_offsite_snapshot(
     """Download an offsite backup snapshot .zip by object key."""
     require_not_demo_mode("Downloading offsite backup snapshots")
     if any(ord(c) < 32 or c == "\x7f" for c in key) or "\\" in key or ".." in key.strip().split("/"):
-        raise HTTPException(status_code=400, detail="Invalid snapshot key")
+        raise Refusal("Invalid snapshot key")
     with pool.connection() as conn:
         cfg, secret = load_backup_policy(conn)
     client, bucket, full_prefix = _get_offsite_s3_client(cfg, secret)
@@ -216,11 +217,11 @@ def download_offsite_snapshot(
         (not clean_key.startswith(full_prefix) and not stripped_key.startswith(full_prefix))
         or not clean_key.lower().endswith((".zip", f".zip{encrypted.SUFFIX}"))
     ):
-        raise HTTPException(status_code=400, detail="Invalid snapshot key")
+        raise Refusal("Invalid snapshot key")
     try:
         obj = client.get_object(bucket, clean_key)
     except Exception as exc:
-        raise HTTPException(status_code=404, detail="Snapshot not found") from exc
+        raise NotFound("Snapshot not found") from exc
     filename = _SLUG_RE.sub("_", os.path.basename(clean_key)) or "dockethall_backup.zip"
     record_event(user["username"], "backup.download_snapshot", "backup", clean_key, f"Downloaded {clean_key}")
 
@@ -262,28 +263,26 @@ def update_backup_policy(
     s3_ep = body.s3_endpoint.strip()
     allow_private = env_settings.allow_private_s3_endpoint
     if ttype == "s3_compatible" and not body.s3_secure and not allow_private:
-        raise HTTPException(status_code=400, detail="Public S3-compatible backups require TLS (s3_secure=true)")
+        raise Refusal("Public S3-compatible backups require TLS (s3_secure=true)")
     if s3_ep and sent & {"target_type", "s3_endpoint", "s3_secure"}:
         try:
             _validate_s3_endpoint(s3_ep, require_https=not allow_private)
         except ValueError as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
+            raise Refusal(str(exc)) from exc
     try:
         clean_bucket = _validate_s3_bucket(body.s3_bucket)
         clean_prefix = _validate_s3_prefix(body.s3_prefix)
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise Refusal(str(exc)) from exc
     new_password = (body.archive_password or "").strip()
     if new_password and len(new_password) < _SHORTEST_ARCHIVE_PASSWORD:
-        raise HTTPException(
-            status_code=400, detail=f"Archive password must be at least {_SHORTEST_ARCHIVE_PASSWORD} characters"
-        )
+        raise Refusal(f"Archive password must be at least {_SHORTEST_ARCHIVE_PASSWORD} characters")
     with pool.connection() as conn:
         cur_cfg, cur_secret = load_backup_policy(conn)
         archive_password = encrypt_secret(new_password) or cur_cfg.get("archive_password") or ""
         # Other settings, such as how long records are kept, can be saved before anyone has chosen a password.
         if body.encrypt_archives and not archive_password and (body.enabled or "encrypt_archives" in sent):
-            raise HTTPException(status_code=400, detail="Enter an archive password to encrypt offsite backups, or turn encryption off")
+            raise Refusal("Enter an archive password to encrypt offsite backups, or turn encryption off")
         next_secret = body.s3_secret_key.strip() if body.s3_secret_key is not None and body.s3_secret_key.strip() else cur_secret
         next_cfg = {
             **cur_cfg,
@@ -366,7 +365,7 @@ def _lacks_s3_settings(cfg: dict, secret: str) -> bool:
 
 def _refuse_offsite_backup(actor_username: str, err_msg: str) -> None:
     _record_offsite_error(actor_username=actor_username, error_msg=err_msg)
-    raise HTTPException(status_code=400, detail=err_msg)
+    raise Refusal(err_msg)
 
 
 def _required_archive_password(cfg: dict, actor_username: str) -> str:
@@ -572,13 +571,12 @@ def trigger_offsite_backup(
     require_not_demo_mode("Running offsite backups")
     try:
         res = run_scheduled_offsite_backup(actor_username=user["username"], force=True)
-    except HTTPException:
+    except Refusal:
         raise
     except Exception as exc:
         logging.getLogger(__name__).exception("Offsite backup failed")
-        raise HTTPException(
-            status_code=502,
-            detail=f"Offsite backup failed{_refusal(exc)}; check bucket name, credentials, and API logs.",
+        raise OutsideFailure(
+            f"Offsite backup failed{_refusal(exc)}; check bucket name, credentials, and API logs.",
         ) from exc
     record_event(user["username"], "backup.run_offsite", "backup", str(res.get("object_key") or ""), f"Uploaded {res.get('object_key')}")
     return res

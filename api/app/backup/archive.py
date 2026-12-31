@@ -19,7 +19,7 @@ import tempfile
 from datetime import datetime, timedelta, UTC
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Request, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
@@ -30,6 +30,7 @@ from ..auth.config import require_not_demo_mode
 from ..auth.sessions import require_admin, require_infra_admin, require_recent_reauth
 from ..db import pool
 from ..db.rows import Conn
+from ..refusals import TooLarge
 from ..site_settings.queries import load_backup_reminder, record_backup_time, save_preference_columns
 from .export import build_backup_zip, record_backup_warning, restore_problems
 from .restore import open_encrypted, restore_archive
@@ -165,7 +166,7 @@ async def import_archive(
             while chunk := await file.read(1024 * 1024):
                 total_written += len(chunk)
                 if total_written > BACKUP_ARCHIVE.max_bytes:
-                    raise HTTPException(status_code=413, detail=BACKUP_ARCHIVE.too_large)
+                    raise TooLarge(BACKUP_ARCHIVE.too_large)
                 tmp.write(chunk)
 
         return await run_in_threadpool(_restore_and_audit)

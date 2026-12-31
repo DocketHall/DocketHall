@@ -16,9 +16,9 @@
 """Cookie and session settings, demo mode and token hashing."""
 import hashlib
 from datetime import timedelta
-from fastapi import HTTPException
 
 from ..env import settings as env_settings
+from ..refusals import NotAllowed
 
 SESSION_TTL = timedelta(hours=env_settings.session_ttl_hours)
 # However often it is extended, a session ends this long after sign-in.
@@ -51,7 +51,7 @@ def is_demo_mode() -> bool:
 def require_not_demo_mode(action: str = "This action") -> None:
     """Raise 403 when DEMO_MODE is active for destructive or external actions."""
     if is_demo_mode():
-        raise HTTPException(status_code=403, detail=f"{action} is disabled in the public demo.")
+        raise NotAllowed(f"{action} is disabled in the public demo.")
 
 
 def session_token_hash(token: str) -> str:

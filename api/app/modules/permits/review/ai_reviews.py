@@ -23,11 +23,11 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 
-from fastapi import HTTPException
 
 from ....audit import record_audit
 from ....db import pool
 from ....db.rows import Row
+from ....refusals import NotFound, OutsideFailure
 from . import ai_review_queries as queries
 
 # Given what to ask, who asks and the tools it may use: the report, or "" for none, and the model that wrote it.
@@ -117,7 +117,7 @@ def evaluate(permit_id: int, check_type: str, user: dict, write_report: WriteRep
     with pool.connection() as conn:
         number = queries.permit_number(conn, permit_id)
         if number is None:
-            raise HTTPException(status_code=404, detail="Permit not found")
+            raise NotFound("Permit not found")
         latest = queries.latest_review(conn, permit_id, check_type)
         if latest and _is_current(latest, queries.last_modified(conn, permit_id)):
             return {
@@ -135,7 +135,7 @@ def evaluate(permit_id: int, check_type: str, user: dict, write_report: WriteRep
     report, model = write_report(question, user, tools)
     report = without_tool_names(report)
     if not report:
-        raise HTTPException(status_code=502, detail="AI returned an empty evaluation. Please try again.")
+        raise OutsideFailure("AI returned an empty evaluation. Please try again.")
     with pool.connection() as conn:
         review = queries.add_review(conn, permit_id, check_type, model, report, user["username"])
         record_audit(user["username"], "ai.permit_evaluate", "permits", number, f"{number} ({check_type})", conn=conn)

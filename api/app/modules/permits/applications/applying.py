@@ -21,8 +21,8 @@ import json
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from fastapi import HTTPException
 
+from ....refusals import Conflict, Refusal, TooMany
 from ....values.money import read_cents
 from ....env import settings as env_settings
 from ....auth.roles import has_permission
@@ -234,16 +234,16 @@ class _Checked:
 
 def _refuse_over_limit(conn: Conn, user_id: int, *, is_draft: bool) -> None:
     if is_draft and queries.count_drafts(conn, user_id) >= _MAX_DRAFTS_PER_USER:
-        raise HTTPException(status_code=429, detail=f"Maximum number of draft permits reached ({_MAX_DRAFTS_PER_USER})")
+        raise TooMany(f"Maximum number of draft permits reached ({_MAX_DRAFTS_PER_USER})")
     if queries.count_active(conn, user_id) >= _MAX_ACTIVE_PERMITS_PER_USER:
-        raise HTTPException(status_code=429, detail=f"Maximum number of active permits reached ({_MAX_ACTIVE_PERMITS_PER_USER})")
+        raise TooMany(f"Maximum number of active permits reached ({_MAX_ACTIVE_PERMITS_PER_USER})")
 
 
 def _linkable_permit(conn: Conn, permit_id: int, user: dict) -> Row:
     """The permit an application names. Applicants can only name their own."""
     row = queries.owner_and_project(conn, permit_id)
     if not row:
-        raise HTTPException(status_code=400, detail="Linked permit not found")
+        raise Refusal("Linked permit not found")
     check_permit_access(row, user, "Cannot link to another applicant's permit")
     return row
 
@@ -261,7 +261,7 @@ def _project_name(conn: Conn, body: PermitCreateIn, user: dict) -> str:
 def _check_application(conn: Conn, body: PermitCreateIn, user: dict, is_mgr: bool) -> _Checked:
     ptype = queries.active_type(conn, body.permit_type_id)
     if not ptype:
-        raise HTTPException(status_code=400, detail="Selected permit type not found")
+        raise Refusal("Selected permit type not found")
     if body.save_as_draft:
         custom_data = clean_custom_data(body.custom_data)
     else:
@@ -270,7 +270,7 @@ def _check_application(conn: Conn, body: PermitCreateIn, user: dict, is_mgr: boo
     refuse_if_sold_by_module(conn, ptype["id"])
     use = queries.active_use(conn, body.permit_use_id, body.permit_type_id)
     if not use:
-        raise HTTPException(status_code=400, detail="Selected permit use not found")
+        raise Refusal("Selected permit use not found")
     contractor = resolve_contractor_link(
         conn, body.contractor_id, body.contractor_name, body.contractor_license, chosen_by=user
     )
@@ -374,13 +374,10 @@ def refuse_unchanged_resubmission(conn: Conn, permit: dict, user: dict) -> None:
     if queries.answered_since_sent_back(conn, permit["id"], user["username"]):
         return
     needed = [n for n in (permit["review_notes"].strip(), ", ".join(permit["missing_documents"])) if n]
-    raise HTTPException(
-        status_code=409,
-        detail=(
-            "Nothing has changed since the city asked for changes."
+    raise Conflict(
+        "Nothing has changed since the city asked for changes."
             + (f" Still needed: {'; '.join(needed)}" if needed else "")
-            + "\nEdit the application, add a document, or send the city a message. Then send it back."
-        ),
+            + "\nEdit the application, add a document, or send the city a message. Then send it back.",
     )
 
 
@@ -402,7 +399,7 @@ def record_application_corrections(conn: Conn, before: dict, after: dict, userna
 def change_draft_prerequisite(conn: Conn, permit_id: int, new_id: int | None, user: dict) -> None:
     """Replace the draft's first prerequisite, the one its form shows. Applicants cannot replace a link to someone else's permit."""
     if new_id == permit_id:
-        raise HTTPException(status_code=400, detail="A permit cannot be its own prerequisite")
+        raise Refusal("A permit cannot be its own prerequisite")
     if new_id is not None:
         _linkable_permit(conn, new_id, user)
     first = queries.first_prerequisite(conn, permit_id)

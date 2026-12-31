@@ -20,11 +20,12 @@ import secrets
 from datetime import datetime, UTC
 from urllib.parse import urlparse
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from psycopg.types.json import Jsonb
 from typing import Annotated
 from pydantic import BaseModel, Field, JsonValue
 
+from ..refusals import NotFound, Refusal, TooMany
 from ..values.bounded_types import RequiredText
 from ..credentials.crypto import decrypt_secret, encrypt_secret
 from ..audit import record_audit, record_event
@@ -127,13 +128,13 @@ def _validate_webhook_events(raw_events: list[str] | None, *, default_wildcard: 
     if not cleaned:
         if default_wildcard:
             return ["*"]
-        raise HTTPException(status_code=400, detail="At least one valid webhook event is required")
+        raise Refusal("At least one valid webhook event is required")
     if len(cleaned) > 20:
-        raise HTTPException(status_code=400, detail="Too many webhook events (max 20)")
+        raise Refusal("Too many webhook events (max 20)")
     known = {"*", *(e["key"] for e in _webhook_events())}
     invalid = [e for e in cleaned if e not in known]
     if invalid:
-        raise HTTPException(status_code=400, detail=f"Not a webhook event: {', '.join(invalid[:5])}")
+        raise Refusal(f"Not a webhook event: {', '.join(invalid[:5])}")
     return cleaned
 
 
@@ -144,11 +145,11 @@ def validate_target_url(raw: str) -> str:
     allowed_schemes = ("http", "https") if allow_http else ("https",)
     if parsed.scheme not in allowed_schemes or not parsed.netloc:
         detail = "Webhook URL must start with http:// or https://" if allow_http else "Webhook URL must use https://"
-        raise HTTPException(status_code=400, detail=detail)
+        raise Refusal(detail)
     try:
         return external_search.validate_public_url(url, resolve_dns=True)
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise Refusal(str(exc)) from exc
 
 
 def _row_to_webhook(r) -> dict:
@@ -269,10 +270,7 @@ def create_webhook(
     with pool.connection() as conn, conn.transaction():
         cnt = returned_row(conn.execute("SELECT COUNT(*) FROM outbound_webhooks"))[0]
         if cnt >= _MAX_WEBHOOKS_PER_TENANT:
-            raise HTTPException(
-                status_code=429,
-                detail=f"Maximum of {_MAX_WEBHOOKS_PER_TENANT} outbound webhooks per organization reached",
-            )
+            raise TooMany(f"Maximum of {_MAX_WEBHOOKS_PER_TENANT} outbound webhooks per organization reached")
         row = returned_row(conn.execute(
             "INSERT INTO outbound_webhooks (name, target_url, secret, events, enabled, created_by) "
             "VALUES (%s, %s, %s, %s, %s, %s) "
@@ -298,7 +296,7 @@ def update_webhook(
     with pool.connection() as conn:
         saved = conn.execute("SELECT name, secret FROM outbound_webhooks WHERE id = %s FOR UPDATE", (webhook_id,)).fetchone()
         if not saved:
-            raise HTTPException(status_code=404, detail="Webhook not found")
+            raise NotFound("Webhook not found")
         typed = (body.secret or "").strip()
         cur_secret = decrypt_secret(saved["secret"])
         ask_to_replace_secrets((f"signing secret of “{saved['name']}”", cur_secret, "" if body.clear_secret else typed or cur_secret))
@@ -337,7 +335,7 @@ def delete_webhook(
             (webhook_id,),
         ).fetchone()
         if not row:
-            raise HTTPException(status_code=404, detail="Webhook not found")
+            raise NotFound("Webhook not found")
         record_audit(admin["username"], "integrations.webhook_delete", "outbound_webhook", str(webhook_id), f"Deleted webhook {row['name']}", conn=conn)
     return {"deleted": True, "id": webhook_id}
 
@@ -355,7 +353,7 @@ def test_webhook(
             (webhook_id,),
         ).fetchone()
         if not row:
-            raise HTTPException(status_code=404, detail="Webhook not found")
+            raise NotFound("Webhook not found")
     envelope = {
         "event": "webhook.test",
         "timestamp": datetime.now(UTC).isoformat(),

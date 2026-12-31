@@ -15,8 +15,8 @@
 
 """What must be true of an inspection before its result is saved, and before its permit is closed."""
 
-from fastapi import HTTPException
 
+from ....refusals import Conflict
 from ....saving.ask_first import ask_first
 from ....values.field_errors import field_error
 from ....db.rows import Row
@@ -90,9 +90,8 @@ def require_issued_for_pass(permit: dict, inspection_type: str, result: str) -> 
     """Work cannot pass before a permit allows it. A visit to the site itself, such as a setback check, may come first."""
     if result != "passed" or permit["status"] in _ONCE_ISSUED or not inspects_permitted_work(inspection_type):
         return
-    raise HTTPException(
-        status_code=409,
-        detail=f"This permit is not issued, so {inspection_type} cannot pass yet. Issue the permit first, "
+    raise Conflict(
+        f"This permit is not issued, so {inspection_type} cannot pass yet. Issue the permit first, "
         "then record the result.",
     )
 

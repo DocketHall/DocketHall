@@ -17,7 +17,7 @@
 import base64
 import secrets
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 
 from .. import audit
@@ -28,6 +28,7 @@ from ..auth.tokens import revoke_all_tokens
 from ..auth.two_factor import build_otpauth_uri, qr_svg, verify_totp_step
 from ..credentials.crypto import decrypt_secret, encrypt_secret
 from ..db import pool
+from ..refusals import Conflict, NotSignedIn, Refusal
 from . import account_writes
 from .attempts import (
     WrongCode,
@@ -53,7 +54,7 @@ def setup_totp(user: dict = Depends(require_staff_session)):
     """Generate a new TOTP secret for a staff account (pending verification)."""
     require_not_demo_mode("Configuring TOTP 2FA")
     if user.get("is_platform_support"):
-        raise HTTPException(status_code=400, detail="Ephemeral platform support accounts do not store TOTP secrets")
+        raise Refusal("Ephemeral platform support accounts do not store TOTP secrets")
     secret = base64.b32encode(secrets.token_bytes(20)).decode("ascii").rstrip("=")
     with pool.connection() as conn, conn.transaction():
         row = conn.execute(
@@ -61,10 +62,7 @@ def setup_totp(user: dict = Depends(require_staff_session)):
             (user["id"],),
         ).fetchone()
         if row and row[0]:
-            raise HTTPException(
-                status_code=409,
-                detail="TOTP 2FA is already enabled. Disable it first before reconfiguring.",
-            )
+            raise Conflict("TOTP 2FA is already enabled. Disable it first before reconfiguring.")
         account_writes.save_totp_secret(conn, user["id"], encrypt_secret(secret))
         audit.record_audit(user["username"], "auth.totp_setup", "users", str(user["id"]), "Initiated TOTP 2FA setup", conn=conn)
     uri = build_otpauth_uri(secret, user["username"])
@@ -76,7 +74,7 @@ def enable_totp(body: TotpVerifyIn, request: Request, user: dict = Depends(requi
     """Verify password + initial TOTP code and enable 2FA on the signed-in staff account."""
     require_not_demo_mode("Enabling TOTP 2FA")
     if user.get("is_platform_support"):
-        raise HTTPException(status_code=400, detail="Ephemeral platform support accounts do not store TOTP secrets")
+        raise Refusal("Ephemeral platform support accounts do not store TOTP secrets")
 
     refuse_confirming_if_locked(user, request)
     confirmed = confirm_password(user, body.password, request)
@@ -87,12 +85,12 @@ def enable_totp(body: TotpVerifyIn, request: Request, user: dict = Depends(requi
                 (user["id"], confirmed),
             ).fetchone()
             if not row:
-                raise HTTPException(status_code=401, detail="Invalid password")
+                raise NotSignedIn("Invalid password")
             if not row["totp_secret"]:
-                raise HTTPException(status_code=400, detail="Run TOTP setup before enabling 2FA")
+                raise Refusal("Run TOTP setup before enabling 2FA")
             matched_step = verify_totp_step(decrypt_secret(row["totp_secret"]), body.code)
             if matched_step is None:
-                raise WrongCode(status_code=400, detail="Invalid TOTP verification code")
+                raise WrongCode("Invalid TOTP verification code", status_code=400)
             account_writes.turn_on_totp(conn, user["id"], matched_step)
             cur_tok = request.cookies.get(SESSION_COOKIE) or ""
             if cur_tok:
@@ -111,7 +109,7 @@ def disable_totp(body: TotpVerifyIn, request: Request, user: dict = Depends(requ
     """Verify password + TOTP code and disable 2FA on the signed-in account, also one that is no longer staff."""
     require_not_demo_mode("Disabling TOTP 2FA")
     if user.get("is_platform_support"):
-        raise HTTPException(status_code=400, detail="Ephemeral platform support accounts do not store TOTP secrets")
+        raise Refusal("Ephemeral platform support accounts do not store TOTP secrets")
 
     refuse_confirming_if_locked(user, request)
     confirmed = confirm_password(user, body.password, request)
@@ -123,7 +121,7 @@ def disable_totp(body: TotpVerifyIn, request: Request, user: dict = Depends(requ
                 (user["id"], confirmed),
             ).fetchone()
             if not row:
-                raise HTTPException(status_code=401, detail="Invalid password")
+                raise NotSignedIn("Invalid password")
             used_code(row, body.code, wrong=400)
             account_writes.turn_off_totp(conn, user["id"])
             audit.record_audit(user["username"], "auth.totp_disabled", "users", str(user["id"]), "Disabled TOTP 2FA", conn=conn)

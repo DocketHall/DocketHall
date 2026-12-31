@@ -17,13 +17,13 @@
 import hashlib
 from typing import Any
 
-from fastapi import HTTPException
 
 from . import queries
 from .... import subscriptions
 from ....auth.config import is_demo_mode
 from ....auth.sessions import db_user_id
 from ....db.rows import Conn
+from ....refusals import Conflict, NotAllowed, NotSignedIn
 
 
 def poll_results(conn: Conn, form_id: int, fields: list[dict[str, Any]]) -> dict:
@@ -60,13 +60,13 @@ def check_voter(conn: Conn, form_id: int, allow_anonymous: bool, user: dict | No
     email = (user.get("email") or "").strip().lower() if (user and user.get("email_verified")) else ""
     if not allow_anonymous:
         if not user or not uid:
-            raise HTTPException(status_code=401, detail="Sign in to vote in this poll")
+            raise NotSignedIn("Sign in to vote in this poll")
         if user.get("role") == "applicant" and not email and _mail_is_configured(conn):
-            raise HTTPException(status_code=403, detail="Verify your email address under My Account before voting in this poll")
+            raise NotAllowed("Verify your email address under My Account before voting in this poll")
     if not user or not uid or is_demo_mode():
         return "", ""
     user_key = voter_key(form_id, "user", str(uid))
     email_key = voter_key(form_id, "email", email)
     if queries.has_voted(conn, form_id, user_key, email_key):
-        raise HTTPException(status_code=409, detail="You have already voted in this poll")
+        raise Conflict("You have already voted in this poll")
     return user_key, email_key

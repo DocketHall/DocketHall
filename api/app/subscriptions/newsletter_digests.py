@@ -21,13 +21,14 @@ import json
 import re
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from .. import subscriptions
 from ..messages import email_layout
 from . import newsletter_digest_layout
+from ..refusals import NotFound, Refusal, TooMany
 from ..values import dates
 from ..audit import record_audit
 from ..auth.config import require_not_demo_mode
@@ -83,19 +84,13 @@ _ARCHIVE_HEADERS = {
 def count_digest_send(user: dict) -> None:
     """Limit each person to five newsletter/digest sends in ten minutes (counted after confirming)."""
     if not within_limit("newsletter_send", f"user:{user['username']}", _SENDS_PER_PERSON, _SEND_WINDOW_SECONDS):
-        raise HTTPException(
-            status_code=429,
-            detail="You have sent several emails in the last few minutes. Please wait a while and try again.",
-        )
+        raise TooMany("You have sent several emails in the last few minutes. Please wait a while and try again.")
 
 
 def count_digest_test(user: dict) -> None:
     """Limit each person to ten test preview emails in ten minutes."""
     if not within_limit("newsletter_test", f"user:{user['username']}", _TESTS_PER_PERSON, _SEND_WINDOW_SECONDS):
-        raise HTTPException(
-            status_code=429,
-            detail="You have sent several test emails in the last few minutes. Please wait a while and try again.",
-        )
+        raise TooMany("You have sent several test emails in the last few minutes. Please wait a while and try again.")
 
 # Audiences that are DocketHall accounts or staff, not people who signed up for a mailing list.
 GROUP_PREFIXES = ("role:", "board:", "dept:")
@@ -274,9 +269,9 @@ def update_digest_draft(
 ) -> dict:
     row = conn.execute("SELECT * FROM newsletter_issues WHERE id = %s FOR UPDATE", (issue_id,)).fetchone()
     if not row:
-        raise HTTPException(status_code=404, detail="Digest not found")
+        raise NotFound("Digest not found")
     if row["status"] == "sent":
-        raise HTTPException(status_code=400, detail="Sent digests are frozen for the public archive")
+        raise Refusal("Sent digests are frozen for the public archive")
     new_subject = subject.strip() if subject is not None else row["subject"]
     new_subtitle = subtitle.strip() if subtitle is not None else row["subtitle"]
     new_topic = topic.strip() if topic is not None else row["topic"]
@@ -318,7 +313,7 @@ def mark_digest_sent(
 def view_digest_archive(slug: str, request: Request):
     enforce_visitor_limit(request, "digest_archive", 60, 60)
     if not _SLUG_RE.match(slug):
-        raise HTTPException(status_code=404, detail="Bulletin not found")
+        raise NotFound("Bulletin not found")
     with pool.connection() as conn:
         row = conn.execute(
             "SELECT * FROM newsletter_issues WHERE slug = %s AND status = 'sent'",
@@ -326,7 +321,7 @@ def view_digest_archive(slug: str, request: Request):
         ).fetchone()
         branding = load_site_settings(conn) if row else {}
     if not row or not row["rendered_html"] or not archive_is_public(row["topic"]):
-        raise HTTPException(status_code=404, detail="Bulletin not found")
+        raise NotFound("Bulletin not found")
     # Re-render from structured sections so restored/tampered rendered_html can never execute scripts.
     issue = _issue_dict(row)
     safe_html = newsletter_digest_layout.render_digest_html(

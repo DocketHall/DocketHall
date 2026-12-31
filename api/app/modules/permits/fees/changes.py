@@ -15,12 +15,13 @@
 
 
 """Changing what is on a permit's fee ledger: editing and removing an entry, and calculating the fees."""
-from fastapi import HTTPException, Request
+from fastapi import Request
 from pydantic import BaseModel, Field
 
 from ....audit import record_audit
 from ....auth.config import require_not_demo_mode
 from ....db import pool
+from ....refusals import Conflict, NotFound, Refusal
 from ....values.field_errors import field_error
 from ....values.money import exact, format_cents, format_dollars, to_cents
 from ..activity import log_activity
@@ -54,9 +55,9 @@ from .ledger import ask_for_payment, lock_mutable_permit, paid_amount, pay_fee_l
 
 def _require_mutable_fee_entry(entry_type: str, payment_method: str, *, action: str) -> None:
     if (payment_method or "").strip().lower() == "stripe":
-        raise HTTPException(status_code=409, detail=f"Cannot {action} an online Stripe payment ledger entry")
+        raise Conflict(f"Cannot {action} an online Stripe payment ledger entry")
     if (entry_type or "").strip().lower() in ("payment", "refund"):
-        raise HTTPException(status_code=409, detail=f"Cannot {action} a paid payment ledger entry. Record a refund to correct it.")
+        raise Conflict(f"Cannot {action} a paid payment ledger entry. Record a refund to correct it.")
 
 
 def _amount_marking_paid(body: FeeEntryPatch, marks_paid: bool) -> int:
@@ -90,10 +91,10 @@ def change_fee_entry(permit_id: int, entry_id: int, body: FeeEntryPatch, user: d
     """Change one entry, or mark a fee paid or waived."""
     new_cat = body.category.strip().lower() if body.category is not None else None
     if new_cat is not None and new_cat not in FEE_CATEGORIES:
-        raise HTTPException(status_code=400, detail="Invalid fee category")
+        raise Refusal("Invalid fee category")
     new_status = body.status.strip().lower() if body.status is not None else None
     if new_status is not None and new_status not in FEE_ITEM_STATUSES:
-        raise HTTPException(status_code=400, detail="Invalid fee item status")
+        raise Refusal("Invalid fee item status")
     new_cents = body.amount_cents
     # Marking a fee paid or waived settles it. A new amount, description or category, or "unpaid", charges anew.
     settles = body.amount_cents is None and body.description is None and new_cat is None and new_status != "unpaid"
@@ -105,7 +106,7 @@ def change_fee_entry(permit_id: int, entry_id: int, body: FeeEntryPatch, user: d
             (entry_id, permit_id),
         ).fetchone()
         if not existing:
-            raise HTTPException(status_code=404, detail="Fee ledger entry not found")
+            raise NotFound("Fee ledger entry not found")
         _require_mutable_fee_entry(existing["entry_type"], existing["payment_method"], action="modify")
         ask_before_overwriting(conn, "permit_fee_entries", body.model_dump(exclude_none=True), {"id": entry_id})
         marks_paid = existing["entry_type"] == "fee" and existing["status"] != "paid" and new_status == "paid"
@@ -136,7 +137,7 @@ def change_fee_entry(permit_id: int, entry_id: int, body: FeeEntryPatch, user: d
             ),
         ).fetchone()
         if not row:
-            raise HTTPException(status_code=404, detail="Fee ledger entry not found")
+            raise NotFound("Fee ledger entry not found")
         if marks_paid:
             pay_fee_line(
                 conn, permit_id, entry_id, paid_cents,
@@ -182,7 +183,7 @@ def remove_fee_entry(permit_id: int, entry_id: int, user: dict, *, request: Requ
             (entry_id, permit_id),
         ).fetchone()
         if not existing:
-            raise HTTPException(status_code=404, detail="Fee ledger entry not found")
+            raise NotFound("Fee ledger entry not found")
         _require_mutable_fee_entry(existing["entry_type"], existing["payment_method"], action="delete")
         ask_before_removing(existing)
         takes_back_credit = existing["entry_type"] in ("waiver", "adjustment")
@@ -225,7 +226,7 @@ def calculate_fees(permit_id: int, body: FeeCalculateIn, user: dict, *, request:
     val = max(0.0, body.valuation_dollars)
     sqft = max(0.0, body.square_feet)
     if val <= 0 and sqft <= 0:
-        raise HTTPException(status_code=400, detail="Enter construction valuation or square footage")
+        raise Refusal("Enter construction valuation or square footage")
 
     if val > 0:
         with pool.connection() as conn:

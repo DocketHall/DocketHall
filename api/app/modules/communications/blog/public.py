@@ -18,11 +18,12 @@ from __future__ import annotations
 
 import re
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import Response
 from psycopg import sql
 
 from ....answers.paging import Search
+from ....refusals import NotAllowed, NotFound, Refusal, TooMany
 from ....text.search_words import each_word
 from ....storage import WEB_PICTURE, open_stored_file, StoredFileResponse
 from ....auth.sessions import current_user, in_person
@@ -171,9 +172,9 @@ def get_public_blog_post(slug_or_id: str, request: Request, preview: int = 0):
             (int(key) if is_num else key,),
         ).fetchone()
         if not post_row:
-            raise HTTPException(status_code=404, detail="Blog post not found")
+            raise NotFound("Blog post not found")
         if not can_preview and not post_row["is_public_now"]:
-            raise HTTPException(status_code=404, detail="Blog post not found")
+            raise NotFound("Blog post not found")
 
         cat_row = conn.execute(
             sql.SQL("SELECT {} FROM blog_categories WHERE id = %s").format(sql.SQL(CATEGORY_COLS)),
@@ -212,7 +213,7 @@ def submit_public_comment(post_id: int, body: CommentIn, request: Request):
     try:
         author_name, text = validate_comment_input(body.author_name, body.body)
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise Refusal(str(exc)) from exc
 
     author_email = body.author_email.lower()
     user = in_person(current_user(request)) or {}
@@ -227,11 +228,11 @@ def submit_public_comment(post_id: int, body: CommentIn, request: Request):
             (post_id,),
         ).fetchone()
         if not row or not row["is_public_now"]:
-            raise HTTPException(status_code=404, detail="Blog post not found")
+            raise NotFound("Blog post not found")
 
         policy = effective_comment_policy(row["comment_policy"], row["comment_policy_override"])
         if policy == "disabled":
-            raise HTTPException(status_code=403, detail="Comments are disabled for this post.")
+            raise NotAllowed("Comments are disabled for this post.")
 
         author_name = comment_display_name(conn, user, author_name, "author_name")
 
@@ -240,7 +241,7 @@ def submit_public_comment(post_id: int, body: CommentIn, request: Request):
             (post_id,),
         ))[0]
         if int(comment_cnt or 0) >= _MAX_COMMENTS_PER_POST and not may_add_when_full(conn, request, f"blog_comments:{post_id}"):
-            raise HTTPException(status_code=429, detail="Comment limit reached for this post.")
+            raise TooMany("Comment limit reached for this post.")
 
         status = "pending" if policy == "moderated" else "approved"
         inserted = returned_row(conn.execute(
@@ -276,11 +277,11 @@ def submit_public_comment(post_id: int, body: CommentIn, request: Request):
 
 def _serve_blog_image(key: str, filename: str, is_visible: bool, request: Request) -> Response:
     if not key:
-        raise HTTPException(status_code=404, detail="Image not found")
+        raise NotFound("Image not found")
     if not is_visible:
         user = current_user(request)
         if not user or not has_permission(user, "blog.manage"):
-            raise HTTPException(status_code=404, detail="Image not found")
+            raise NotFound("Image not found")
     stored = open_stored_file(
         key, WEB_PICTURE.max_bytes, missing="Image not found in storage", too_large="Image exceeds size limit"
     )
@@ -308,7 +309,7 @@ def get_category_image(category_id: int, request: Request):
             (category_id,),
         ).fetchone()
     if not row:
-        raise HTTPException(status_code=404, detail="Category not found")
+        raise NotFound("Category not found")
     return _serve_blog_image(row["image_key"], row["image_filename"], bool(row["is_public"]), request)
 
 
@@ -322,7 +323,7 @@ def get_post_image(post_id: int, request: Request):
             (post_id,),
         ).fetchone()
     if not row:
-        raise HTTPException(status_code=404, detail="Post not found")
+        raise NotFound("Post not found")
     return _serve_blog_image(row["image_key"], row["image_filename"], row["is_public_now"], request)
 
 

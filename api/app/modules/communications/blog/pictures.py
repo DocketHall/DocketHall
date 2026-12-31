@@ -24,9 +24,10 @@ import re
 from typing import NamedTuple
 import uuid
 
-from fastapi import HTTPException, UploadFile
+from fastapi import UploadFile
 from fastapi.concurrency import run_in_threadpool
 
+from ....refusals import NotFound
 from ....saving.ask_first import ask_to_delete, ask_to_replace
 from . import queries
 from .helpers import row_to_category, row_to_post
@@ -73,14 +74,14 @@ def _stored(picture: Picture) -> Iterator[Conn]:
 def require_category(category_id: int) -> None:
     with pool.connection() as conn:
         if not queries.category_exists(conn, category_id):
-            raise HTTPException(status_code=404, detail="Blog category not found")
+            raise NotFound("Blog category not found")
 
 
 def set_category_picture(category_id: int, picture: Picture, actor: str) -> dict:
     with _stored(picture) as conn:
         locked = queries.lock_category(conn, category_id)
         if not locked:
-            raise HTTPException(status_code=404, detail="Blog category not found")
+            raise NotFound("Blog category not found")
         ask_to_replace(locked["image_filename"] if locked["image_key"] else "", picture.filename)
         changes = {"image_key": picture.key, "image_filename": picture.filename}
         row = require_row(queries.update_category(conn, category_id, changes))
@@ -94,7 +95,7 @@ def remove_category_picture(category_id: int, actor: str) -> dict:
     with pool.connection() as conn, conn.transaction():
         locked = queries.lock_category(conn, category_id)
         if not locked:
-            raise HTTPException(status_code=404, detail="Blog category not found")
+            raise NotFound("Blog category not found")
         if locked["image_key"]:
             ask_to_delete(f"the picture {locked['image_filename']}")
         row = require_row(queries.update_category(conn, category_id, {"image_key": "", "image_filename": ""}))
@@ -107,7 +108,7 @@ def remove_category_picture(category_id: int, actor: str) -> dict:
 def require_post(post_id: int) -> None:
     with pool.connection() as conn:
         if not queries.post_exists(conn, post_id):
-            raise HTTPException(status_code=404, detail="Blog post not found")
+            raise NotFound("Blog post not found")
 
 
 def set_post_picture(post_id: int, picture: Picture, alt: str | None, decorative: bool | None, actor: str) -> dict:
@@ -115,7 +116,7 @@ def set_post_picture(post_id: int, picture: Picture, alt: str | None, decorative
     with _stored(picture) as conn:
         locked = queries.lock_post(conn, post_id)
         if not locked:
-            raise HTTPException(status_code=404, detail="Blog post not found")
+            raise NotFound("Blog post not found")
         old_key = locked["image_key"]
         ask_to_replace(locked["image_filename"] if old_key else "", picture.filename)
         if alt is not None or decorative is not None:
@@ -135,7 +136,7 @@ def remove_post_picture(post_id: int, actor: str) -> dict:
     with pool.connection() as conn, conn.transaction():
         locked = queries.lock_post(conn, post_id)
         if not locked:
-            raise HTTPException(status_code=404, detail="Blog post not found")
+            raise NotFound("Blog post not found")
         if locked["image_key"]:
             ask_to_delete(f"the picture {locked['image_filename']}")
         queries.update_post(conn, post_id, {"image_key": "", "image_filename": "", "image_alt": "", "image_decorative": False})

@@ -22,9 +22,9 @@ from __future__ import annotations
 
 import json
 
-from fastapi import HTTPException
 
 from ....audit import record_audit
+from ....refusals import Conflict
 from ....registry.offers import PermitSales, SoldPermit
 from ....registry import permit_types_sold_by_modules
 from ....db.rows import Conn, Row, returned_row
@@ -37,10 +37,7 @@ from .changes import move_permit, tell_webhooks_of_status
 
 def refuse_if_sold_by_module(conn: Conn, permit_type_id: int | None) -> None:
     if permit_type_id in permit_types_sold_by_modules(conn):
-        raise HTTPException(
-            status_code=409,
-            detail="This permit comes with a reservation. Reserve under Reservations & Rentals to get it.",
-        )
+        raise Conflict("This permit comes with a reservation. Reserve under Reservations & Rentals to get it.")
 
 
 def issue_sold_permit(conn: Conn, sold: SoldPermit, *, actor: str) -> int | None:

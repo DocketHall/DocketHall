@@ -16,10 +16,10 @@
 """The diagrams: maps, their groups of spots, and what may be changed or deleted."""
 from __future__ import annotations
 
-from fastapi import HTTPException
 from psycopg.errors import UniqueViolation
 
 from ... import registry
+from ...refusals import Conflict, NotAllowed, NotFound, Refusal
 from ...saving.ask_first import ask_to_delete
 from ...audit import record_audit
 from ...db import pool
@@ -37,7 +37,7 @@ MAX_SPOTS_IN_GROUP = 2000
 def load_map(conn: Conn, map_id: int) -> dict:
     m = queries.map_row(conn, map_id)
     if not m:
-        raise HTTPException(status_code=404, detail="Map not found")
+        raise NotFound("Map not found")
     spots: dict[int, list[dict]] = {}
     for s in queries.spots_on_map(conn, map_id):
         spots.setdefault(s["group_id"], []).append(
@@ -67,16 +67,13 @@ def _check_permit_type(conn: Conn, permit_type_id: int | None) -> None:
         return
     permits = registry.find_offer(PermitSales, even_if_off=True)
     if not permits or not permits.type_exists(conn, permit_type_id):
-        raise HTTPException(status_code=400, detail="Permit type not found")
+        raise Refusal("Permit type not found")
 
 
 def _require_right_to_choose(may_choose: bool) -> None:
     """Every sale on the map issues this permit without a review, so choosing it is a decision about permits."""
     if not may_choose:
-        raise HTTPException(
-            status_code=403,
-            detail="Only staff who manage permits can choose or change the permit that comes with a spot",
-        )
+        raise NotAllowed("Only staff who manage permits can choose or change the permit that comes with a spot")
 
 
 def create_map(body: MapIn, actor: str, *, may_choose_permit: bool) -> dict:
@@ -118,7 +115,7 @@ def delete_map(map_id: int, actor: str) -> str:
         # Abandoned checkouts are not reservations, so they do not stop a deletion.
         queries.delete_abandoned_bookings(conn, map_id=map_id)
         if queries.has_bookings(conn, map_id=map_id):
-            raise HTTPException(status_code=409, detail="This map has reservations. Block or hide it instead.")
+            raise Conflict("This map has reservations. Block or hide it instead.")
         ask_to_delete(f'the map "{name}" and all its spots')
         queries.delete_map(conn, map_id)
         record_audit(actor, "spot_map.deleted", "spot_maps", map_id, name, conn=conn)
@@ -162,7 +159,7 @@ def add_group(map_id: int, body: GroupIn, actor: str) -> dict:
 def _map_of_group(conn: Conn, group_id: int) -> int:
     map_id = queries.map_of_group(conn, group_id)
     if map_id is None:
-        raise HTTPException(status_code=404, detail="Group not found")
+        raise NotFound("Group not found")
     return map_id
 
 
@@ -182,7 +179,7 @@ def delete_group(group_id: int, actor: str) -> dict:
         expire_holds(conn)
         queries.delete_abandoned_bookings(conn, group_id=group_id)
         if queries.has_bookings(conn, group_id=group_id):
-            raise HTTPException(status_code=409, detail="This group has reservations. Block or hide it instead.")
+            raise Conflict("This group has reservations. Block or hide it instead.")
         group = next(g for g in load_map(conn, map_id)["groups"] if g["id"] == group_id)
         named = f'the group "{group["label"]}"' if group["label"] else "this group"
         ask_to_delete(f"{named} and its {counted(len(group['spots']), 'spot')}")
@@ -200,10 +197,10 @@ def update_spot(spot_id: int, body: SpotPatch, actor: str) -> dict:
         with pool.connection() as conn, conn.transaction():
             map_id = queries.map_of_spot(conn, spot_id)
             if map_id is None:
-                raise HTTPException(status_code=404, detail="Spot not found")
+                raise NotFound("Spot not found")
             queries.update_spot(conn, spot_id, changes)
             result = load_map(conn, map_id)
             record_audit(actor, "spot.updated", "spots", spot_id, "", conn=conn)
             return result
     except UniqueViolation:
-        raise HTTPException(status_code=409, detail="That spot number is already used on this map") from None
+        raise Conflict("That spot number is already used on this map") from None

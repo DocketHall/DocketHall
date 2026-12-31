@@ -21,9 +21,10 @@ import uuid
 from dataclasses import dataclass
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Request, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
 
+from ....refusals import NotAllowed, NotFound, Refusal, TooMany
 from ....text.stand_ins import same_person
 from ....registry.file_use import remove_unused_files
 from ....saving.ask_first import ask_to_delete
@@ -114,7 +115,7 @@ def _checklist_name(conn: Conn, use_id: int | None, given: str) -> str:
         (use_id, wanted),
     ).fetchone()
     if not listed:
-        raise HTTPException(status_code=400, detail="That document is no longer on this permit's checklist")
+        raise Refusal("That document is no longer on this permit's checklist")
     return listed["name"]
 
 
@@ -122,27 +123,21 @@ def _check_upload_allowed(conn: Conn, permit: dict, user: dict, inspection_id: i
     """Refuse an upload to a finished permit, to a full one, or for an inspection of another one."""
     permit_id = permit["id"]
     if not has_permission(user, "permits.manage") and permit["status"] in FINISHED_PERMIT_STATUSES:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Documents cannot be uploaded to a {in_sentence('permit_status', permit['status'])} permit",
-        )
+        raise Refusal(f"Documents cannot be uploaded to a {in_sentence('permit_status', permit['status'])} permit")
     doc_count_row = conn.execute(
         "SELECT COUNT(*) FROM permit_documents WHERE permit_id = %s",
         (permit_id,),
     ).fetchone()
     doc_count = doc_count_row[0] if doc_count_row else 0
     if isinstance(doc_count, int) and doc_count >= MAX_DOCS_PER_PERMIT:
-        raise HTTPException(
-            status_code=429,
-            detail=f"Maximum number of documents per permit reached ({MAX_DOCS_PER_PERMIT})",
-        )
+        raise TooMany(f"Maximum number of documents per permit reached ({MAX_DOCS_PER_PERMIT})")
     if inspection_id is not None:
         insp_ok = conn.execute(
             "SELECT 1 FROM permit_inspections WHERE id = %s AND permit_id = %s",
             (inspection_id, permit_id),
         ).fetchone()
         if not insp_ok:
-            raise HTTPException(status_code=400, detail="Selected inspection does not belong to this permit")
+            raise Refusal("Selected inspection does not belong to this permit")
 
 
 @dataclass(frozen=True)
@@ -328,7 +323,7 @@ def download_permit_document(
         basic_permit_for(conn, permit_id, user)
         row = queries.permit_document(conn, permit_id, doc_id)
         if not row:
-            raise HTTPException(status_code=404, detail="Document not found")
+            raise NotFound("Document not found")
 
     return send_private_file(
         row["object_key"], row["filename"], row["content_type"], unnamed="document", missing="Document file not found in storage",
@@ -352,7 +347,7 @@ def toggle_supersede_document(
             (doc_id, permit_id),
         ).fetchone()
         if not row:
-            raise HTTPException(status_code=404, detail="Document not found")
+            raise NotFound("Document not found")
         updated = get_permit_or_404(conn, permit_id, include_internal=True)
         record_audit(
             user["username"],
@@ -390,27 +385,27 @@ def delete_permit_document(
             (permit_id,),
         ).fetchone()
         if not locked_row:
-            raise HTTPException(status_code=404, detail="Permit not found")
+            raise NotFound("Permit not found")
         permit = basic_permit_for(conn, permit_id, user)
         is_mgr = has_permission(user, "permits.manage")
         if not is_mgr and locked_row["status"] not in ("draft", "submitted", "needs_info"):
-            raise HTTPException(status_code=400, detail="Documents cannot be removed after review approval")
+            raise Refusal("Documents cannot be removed after review approval")
         if not is_mgr:
             doc_owner = conn.execute(
                 "SELECT uploaded_by FROM permit_documents WHERE id = %s AND permit_id = %s",
                 (doc_id, permit_id),
             ).fetchone()
             if not doc_owner:
-                raise HTTPException(status_code=404, detail="Document not found")
+                raise NotFound("Document not found")
             if not same_person(doc_owner["uploaded_by"], user["username"]):
-                raise HTTPException(status_code=403, detail="You can only remove documents that you uploaded")
+                raise NotAllowed("You can only remove documents that you uploaded")
         row = conn.execute(
             "DELETE FROM permit_documents WHERE id = %s AND permit_id = %s "
             "RETURNING object_key, doc_category, title, filename",
             (doc_id, permit_id),
         ).fetchone()
         if not row:
-            raise HTTPException(status_code=404, detail="Document not found")
+            raise NotFound("Document not found")
         ask_to_delete(f"the document {row['title']} from permit {permit['permit_number']}")  # a no, or no answer yet, takes the delete back
         object_key_to_remove = row["object_key"] or ""
         conn.execute(

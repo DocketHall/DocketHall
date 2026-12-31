@@ -15,9 +15,10 @@
 
 """Contesting a citation online. Staff decide a contest on its bill, through ``payments/bills.py``."""
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 
+from ...refusals import Conflict, NotFound
 from ...values.bounded_types import Email, Phone, RequiredText
 from ...messages import mail
 from ...payments.bill_access import pay_link
@@ -56,8 +57,8 @@ def contest_public_citation(body: ContestCitationIn, request: Request):
         )
         if not row:
             if was_contested(conn, ref):
-                raise HTTPException(status_code=409, detail="Citation has already been contested")
-            raise HTTPException(status_code=404, detail="Unpaid citation not found")
+                raise Conflict("Citation has already been contested")
+            raise NotFound("Unpaid citation not found")
         mail.send_notification_email(
             "citations_contested",
             f"Citation Contested: {ref}",

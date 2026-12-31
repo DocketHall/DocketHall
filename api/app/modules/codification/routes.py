@@ -24,7 +24,7 @@ from __future__ import annotations
 import logging
 
 
-from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import RedirectResponse, Response
 
@@ -34,6 +34,7 @@ from ...auth.roles import has_permission
 from ...auth.sessions import current_user, require_permission
 from ...db import pool
 from ...pdf_accessibility.exemptions import moved_to_archive
+from ...refusals import NotFound
 from ...registry import is_public_card_enabled, require_public_card_enabled
 from ...storage import WEB_PICTURE, read_upload, safe_inline_media_type, StoredFile, StoredFileResponse
 from . import bulk_actions, bulk_import, bulk_workers, code_pdfs, pictures, queries, section_text, services, url_discovery
@@ -173,20 +174,20 @@ def serve_section_image(section_id: int, filename: str, request: Request):
     """Serve an uploaded City Code section image (public if section is published, or for managers)."""
     ext = pictures.file_extension(filename)
     if not ext:
-        raise HTTPException(status_code=404, detail="Image not found")
+        raise NotFound("Image not found")
     with pool.connection() as conn:
         row = queries.published_flags(conn, section_id)
         if not row:
-            raise HTTPException(status_code=404, detail="Image not found")
+            raise NotFound("Image not found")
         published = bool(row["is_published"] and row["chapter_published"]) and ancestors_published(conn, section_id)
     is_public = published and is_public_card_enabled("codification")
     if not is_public and not _manages_code(request):
-        raise HTTPException(status_code=404, detail="Image not found")
+        raise NotFound("Image not found")
     try:
         stored = pictures.open_picture(section_id, filename)
     except Exception as exc:
         logger.warning("Could not read a stored picture", exc_info=True)
-        raise HTTPException(status_code=404, detail="Image not found") from exc
+        raise NotFound("Image not found") from exc
     return StoredFileResponse(
         stored,
         media_type=pictures.MEDIA_TYPES[ext],

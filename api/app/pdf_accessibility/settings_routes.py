@@ -18,9 +18,10 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
+from ..refusals import Refusal
 from ..values.dates import parse_date
 from ..values.bounded_types import Email, ListedPhone
 from ..db.rows import Conn
@@ -70,7 +71,7 @@ def update_pdf_accessibility_settings(
     require_not_demo_mode("Updating PDF accessibility settings")
     policy = (body.publish_policy or "strict").strip().lower()
     if policy not in VALID_POLICIES:
-        raise HTTPException(status_code=400, detail="publish_policy must be 'advisory' or 'strict'")
+        raise Refusal("publish_policy must be 'advisory' or 'strict'")
     sla_days = max(1, min(30, int(body.remediation_sla_days)))
     changes: dict[str, Any] = {
         key: value.strip() for key in _CONTACT_KEYS if (value := getattr(body, key)) is not None

@@ -16,8 +16,9 @@
 """Reading uploads and stored files within a size limit."""
 from __future__ import annotations
 
-from fastapi import HTTPException, UploadFile
+from fastapi import UploadFile
 
+from ..refusals import TooLarge
 from ..values.field_errors import field_error
 from .file_types import UploadKind
 
@@ -65,5 +66,5 @@ def read_object_limited(
 
     data = obj.read(max_bytes + 1)
     if len(data) > max_bytes:
-        raise HTTPException(status_code=413, detail=detail)
+        raise TooLarge(detail)
     return data

@@ -17,7 +17,7 @@
 
 import pytest
 from app.auth import roles as auth_roles, sessions as auth_sessions
-from fastapi import HTTPException
+from app.refusals import Refusal
 
 
 def test_only_administrators_hold_every_permission():
@@ -55,7 +55,7 @@ def test_a_permission_is_matched_exactly():
 @pytest.mark.parametrize(("user", "status"), [(None, 401), ({"permissions": ["records.view"]}, 403)])
 def test_a_guarded_route_refuses(monkeypatch, user, status):
     monkeypatch.setattr(auth_sessions, "current_user", lambda _request: user)
-    with pytest.raises(HTTPException) as refused:
+    with pytest.raises(Refusal) as refused:
         auth_sessions.require_permission("records.manage", "settings.manage")(object())
     assert refused.value.status_code == status
 
@@ -73,7 +73,7 @@ def test_any_one_of_the_permissions_opens_a_guarded_route(monkeypatch):
 ])
 def test_a_route_requiring_every_permission_refuses_anyone_missing_one(monkeypatch, user, status):
     monkeypatch.setattr(auth_sessions, "current_user", lambda _request: user)
-    with pytest.raises(HTTPException) as refused:
+    with pytest.raises(Refusal) as refused:
         auth_sessions.require_all_permissions("records.manage", "settings.manage")(object())
     assert refused.value.status_code == status
 

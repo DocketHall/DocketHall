@@ -87,7 +87,7 @@ class LinksAndRenewalsTests(unittest.TestCase):
     def test_renew_permit_validates_and_finalizes_valid_issued_permit(self):
         from app.modules.permits.applications import applying as applications
         from app.modules.permits.renewals import renewing as wf
-        from fastapi import HTTPException
+        from app.refusals import Refusal
 
         issued_src = {
             "id": 10,
@@ -152,7 +152,7 @@ class LinksAndRenewalsTests(unittest.TestCase):
             patch.object(wf, "get_permit_or_404", return_value=no_terms),
             patch.object(wf, "check_permit_access"),
         ):
-            with self.assertRaises(HTTPException) as ctx:
+            with self.assertRaises(Refusal) as ctx:
                 wf.renew_permit(10, user)
             self.assertEqual(ctx.exception.status_code, 400)
             self.assertIn("terms", ctx.exception.detail[0]["msg"])

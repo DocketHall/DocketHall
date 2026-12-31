@@ -16,9 +16,9 @@
 """What staff do to calendar events. Each change is recorded in the same transaction."""
 from __future__ import annotations
 
-from fastapi import HTTPException
 
 from ...auth.config import require_not_demo_mode
+from ...refusals import NotFound, Refusal
 from ...saving.ask_first import ask_to_delete
 from ...audit import record_audit
 from ...values.civic_time import parse_clock
@@ -103,7 +103,7 @@ def _read_changes(body: CalendarEventPatch) -> dict:
     if body.is_public is not None:
         changes["is_public"] = body.is_public
     if not changes:
-        raise HTTPException(status_code=400, detail="No fields to update")
+        raise Refusal("No fields to update")
     return changes
 
 
@@ -113,7 +113,7 @@ def update_event(event_id: int, body: CalendarEventPatch, username: str) -> dict
     with pool.connection() as conn:
         row = queries.update_event(conn, event_id, changes)
         if not row:
-            raise HTTPException(status_code=404, detail="Event not found")
+            raise NotFound("Event not found")
         if {"start_time", "end_time"} & changes.keys():
             _check_times(row["start_time"], row["end_time"])  # raising rolls the change back
         record_audit(username, "calendar.event_updated", "calendar_events", event_id, f"Updated event '{row['title']}'", conn=conn)
@@ -126,7 +126,7 @@ def delete_event(conn: Conn, event_id: int, username: str) -> str:
     require_not_demo_mode("Deleting calendar events")
     title = queries.delete_event(conn, event_id)
     if title is None:
-        raise HTTPException(status_code=404, detail="Event not found")
+        raise NotFound("Event not found")
     ask_to_delete(f"“{title}” from the calendar")
     record_audit(username, "calendar.event_deleted", "calendar_events", event_id, f"Deleted event '{title}'", conn=conn)
     return title

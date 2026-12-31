@@ -21,12 +21,13 @@ import unittest
 from unittest.mock import patch
 
 import pytest
-from fastapi import HTTPException
 
 from tests.support.outbox import mail_settings
 from tests.support.payments import ok, sql
 from tests.support.permits import catch_mail, limit_rates, make_expiring_license
 from tests.support.questions import agree
+
+from app.refusals import NotAllowed, Refusal
 
 
 def test_a_renewal_notice_shows_the_fee_with_one_dollar_sign(admin_client, applicant_client, monkeypatch):
@@ -76,7 +77,9 @@ class RenewalsTests(unittest.TestCase):
         from app.modules.permits.renewals.reminder_routes import send_compliance_program_reminders, send_contractor_renewal_reminders
 
         for fn in (send_contractor_renewal_reminders, send_compliance_program_reminders):
-            with patch("app.modules.permits.renewals.reminder_routes.require_not_demo_mode", side_effect=HTTPException(status_code=403, detail="demo")):
-                with self.assertRaises(HTTPException) as ctx:
+            with patch("app.modules.permits.renewals.reminder_routes.require_not_demo_mode", side_effect=NotAllowed(
+                "demo",
+            )):
+                with self.assertRaises(Refusal) as ctx:
                     fn({"username": "admin", "role": "admin"})
                 self.assertEqual(ctx.exception.status_code, 403)

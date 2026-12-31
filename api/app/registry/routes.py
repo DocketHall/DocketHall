@@ -16,7 +16,7 @@
 """The addresses for modules: which are on, the menus they add, and the Modules screen."""
 from dataclasses import asdict
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 
 from .. import registry
@@ -29,6 +29,7 @@ from .module_queries import save_preset
 from .module_switches import ModuleToggleIn, change_module
 from .models import ModulesOut, PublicModulesOut
 from ..answers import Answer
+from ..refusals import NotSignedIn, Refusal
 
 router = APIRouter(prefix="/api", tags=["modules"])
 
@@ -85,7 +86,7 @@ def list_public_modules():
 def list_modules(request: Request):
     user = current_user(request)
     if not user:
-        raise HTTPException(status_code=401, detail="Not authenticated")
+        raise NotSignedIn("Not authenticated")
 
     all_feats = registry.get_all_module_features()
     modules_out = []
@@ -173,7 +174,7 @@ def list_module_presets(_: dict = Depends(require_admin)):
 def apply_module_preset(body: PresetApplyIn, admin: dict = Depends(require_admin)):
     require_not_demo_mode("Applying module presets")
     if body.preset not in registry.MODULE_PRESETS:
-        raise HTTPException(status_code=400, detail="Unknown preset")
+        raise Refusal("Unknown preset")
     with pool.connection() as conn:
         for mod in registry.modules_of_city(conn):
             mid = mod.id

@@ -20,11 +20,12 @@ import logging
 import re
 from datetime import datetime, timedelta, UTC
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, Query, Request
 from psycopg.errors import UndefinedTable
 from pydantic import BaseModel, Field
 
 from ..answers.paging import Search
+from ..refusals import NotAllowed, Refusal
 from ..storage import document_bucket, document_storage, removals
 from ..audit import record_audit
 from ..auth.sessions import require_infra_admin, require_recent_reauth
@@ -159,14 +160,14 @@ def _validate_tenant_key(key: str) -> str:
         or any(ord(c) < 32 or ord(c) == 127 for c in clean)
         or ".." in clean.split("/")
     ):
-        raise HTTPException(status_code=400, detail="Invalid storage object key")
+        raise Refusal("Invalid storage object key")
     slug = get_current_tenant_slug()
     if slug == "default":
         if clean.startswith("tenants/"):
-            raise HTTPException(status_code=403, detail="Cannot access cross-tenant storage key")
+            raise NotAllowed("Cannot access cross-tenant storage key")
     else:
         if not clean.startswith(f"tenants/{slug}/"):
-            raise HTTPException(status_code=403, detail="Cannot access cross-tenant storage key")
+            raise NotAllowed("Cannot access cross-tenant storage key")
     return clean
 
 

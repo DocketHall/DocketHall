@@ -22,12 +22,12 @@ import hashlib
 import logging
 from typing import Any
 
-from fastapi import HTTPException
 
 from ..db.rows import Conn
 from ..audit import record_audit
 from ..auth.roles import has_permission
 from ..auth.sessions import is_full_admin
+from ..refusals import Unprocessable
 from ..registry.notification_items import ActionItem, Bell, snippet
 from ..pdf import check as pdf_check
 from ..pdf.check import OFFICE_EXTENSIONS, check_office_compliance, problem_in_words
@@ -130,7 +130,7 @@ def _upload_refusal(report: dict[str, Any], user: dict) -> str:
 def _go_past_the_checks(user: dict, filename: str, report: dict[str, Any], given: str | None) -> str:
     """Refuse a file that failed the checks. An administrator may accept it with a reason. Returns what to log, or "" if refused."""
     if not is_full_admin(user):
-        raise HTTPException(status_code=422, detail=_upload_refusal(report, user))
+        raise Unprocessable(_upload_refusal(report, user))
     if given is None:
         given = ask_first(
             "publish_unreadable", f"Accept “{filename}” although some residents may not be able to read it?",
@@ -217,7 +217,7 @@ def enforce_pdf_upload_policy(
     if not res["allowed"]:
         override = _go_past_the_checks(user, filename, report, reason)
         if not override:
-            raise HTTPException(status_code=422, detail=_upload_refusal(report, user))
+            raise Unprocessable(_upload_refusal(report, user))
         res["reason"] = "admin_override"
     return {
         "policy": res["policy"], "reason": res["reason"], "override": override,
@@ -282,14 +282,11 @@ def require_pdfs_ready_to_publish(
     names = [f'item {doc["item_position"]} "{doc["title"] or doc["filename"]}"' for doc, _ in failing]
     problems = list(dict.fromkeys(p for _, report in failing for p in _problems(report)))
     if not is_full_admin(user):
-        raise HTTPException(
-            status_code=422,
-            detail=" ".join([
+        raise Unprocessable(" ".join([
                 f"Cannot publish while attached PDFs fail the accessibility checks: {', '.join(names[:10])}.",
                 *problems,
                 "Fix the file, run Fix metadata and OCR or publish a Web version in PDF Accessibility, or ask an administrator to publish with a reason.",
-            ]),
-        )
+            ]))
     summary = failing[0][0]["filename"] if len(failing) == 1 else f"{len(failing)} attached PDFs"
     given = ask_first(
         "publish_unreadable",
@@ -327,9 +324,8 @@ def enforce_document_upload_policy(
 
     ext = filename[filename.rfind("."):].lower() if "." in filename else ""
     if ext in (".doc", ".xls", ".ppt"):
-        raise HTTPException(
-            status_code=422,
-            detail=f"This is an old type of file ({ext}), which cannot be checked. Save it as {ext}x and upload it again, {_other_way_out(user)}.",
+        raise Unprocessable(
+            f"This is an old type of file ({ext}), which cannot be checked. Save it as {ext}x and upload it again, {_other_way_out(user)}.",
         )
     if ext not in OFFICE_EXTENSIONS:
         return None

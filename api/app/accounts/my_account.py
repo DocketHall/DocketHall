@@ -22,10 +22,11 @@ from dataclasses import asdict
 from functools import partial
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, Request, Response
 from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field, field_validator
 
+from ..refusals import Conflict, NotFound, Refusal, TooMany
 from ..values.bounded_types import Email, Phone, RequiredText
 from ..answers.paging import Limit, Offset, cut_pages
 from ..audit import record_audit
@@ -281,7 +282,7 @@ class AddressIn(BaseModel):
 
 def _own_account(user: dict) -> int:
     if user.get("is_platform_support"):
-        raise HTTPException(status_code=400, detail="Platform support sessions do not have a local profile")
+        raise Refusal("Platform support sessions do not have a local profile")
     return user["id"]
 
 
@@ -289,7 +290,7 @@ def _own_account(user: dict) -> int:
 def update_my_profile(body: ProfileUpdateIn, request: Request, user: dict = Depends(require_session_authenticated)):
     require_not_demo_mode("Updating account profile")
     if not body.model_dump(exclude_none=True):
-        raise HTTPException(status_code=400, detail="No profile fields to update")
+        raise Refusal("No profile fields to update")
     user_id = _own_account(user)
     new_email = body.email
     new_first = body.first_name
@@ -306,7 +307,7 @@ def update_my_profile(body: ProfileUpdateIn, request: Request, user: dict = Depe
             if email_changed:
                 verify_recent_reauth_for_user(request, user, conn=conn)
             if new_email and address_taken(conn, new_email, by_other_than=user_id):
-                raise HTTPException(status_code=409, detail="Email address is already in use")
+                raise Conflict("Email address is already in use")
             updated = returned_row(conn.execute(
                 "UPDATE users SET "
                 "email = COALESCE(%s, email), "
@@ -323,7 +324,7 @@ def update_my_profile(body: ProfileUpdateIn, request: Request, user: dict = Depe
                 account_writes.tell_email_changed(conn, saved, updated["email"])
             record_audit(user["username"], "user.profile_updated", "users", user_id, "Updated account profile", conn=conn)
     except UniqueViolation as exc:
-        raise HTTPException(status_code=409, detail="Email address is already in use") from exc
+        raise Conflict("Email address is already in use") from exc
     return {
         "id": user["id"],
         "username": user["username"],
@@ -351,10 +352,7 @@ def add_my_address(body: AddressIn, user: dict = Depends(require_session_authent
     with pool.connection() as conn, conn.transaction():
         saved_contact.lock_account(conn, user_id)
         if saved_contact.count_addresses(conn, user_id) >= saved_contact.MAX_ADDRESSES:
-            raise HTTPException(
-                status_code=409,
-                detail=f"You can save up to {saved_contact.MAX_ADDRESSES} addresses. Delete one to add another.",
-            )
+            raise Conflict(f"You can save up to {saved_contact.MAX_ADDRESSES} addresses. Delete one to add another.")
         saved_contact.add_address(conn, user_id, body.model_dump())
         # Staff read the audit log, so it does not say which address.
         record_audit(user["username"], "user.address_added", "users", user_id, "Added a saved address", conn=conn)
@@ -371,7 +369,7 @@ def change_my_address(address_id: int, body: AddressIn, user: dict = Depends(req
         saved_contact.lock_account(conn, user_id)
         files = saved_contact.change_address(conn, user_id, address_id, body.model_dump())
         if files is None:
-            raise HTTPException(status_code=404, detail="Address not found")
+            raise NotFound("Address not found")
         record_audit(user["username"], "user.address_changed", "users", user_id, "Changed a saved address", conn=conn)
         addresses = saved_contact.addresses_of(conn, user_id)
     remove_storage_objects(files)
@@ -388,7 +386,7 @@ def delete_my_address(address_id: int, user: dict = Depends(require_session_auth
         saved_contact.lock_account(conn, user_id)
         files = saved_contact.delete_address(conn, user_id, address_id)
         if files is None:
-            raise HTTPException(status_code=404, detail="Address not found")
+            raise NotFound("Address not found")
         record_audit(user["username"], "user.address_deleted", "users", user_id, "Deleted a saved address", conn=conn)
         addresses = saved_contact.addresses_of(conn, user_id)
     remove_storage_objects(files)
@@ -399,7 +397,7 @@ def delete_my_address(address_id: int, user: dict = Depends(require_session_auth
 def request_my_email_verification(user: dict = Depends(require_session_authenticated)):
     require_not_demo_mode("Email verification")
     if user.get("is_platform_support"):
-        raise HTTPException(status_code=400, detail="Platform support sessions do not have a local profile email")
+        raise Refusal("Platform support sessions do not have a local profile email")
 
     with pool.connection() as conn:
         urow = conn.execute(
@@ -407,23 +405,22 @@ def request_my_email_verification(user: dict = Depends(require_session_authentic
             (user["id"],),
         ).fetchone()
     if not urow:
-        raise HTTPException(status_code=404, detail="User account not found")
+        raise NotFound("User account not found")
     cur_email = (urow["email"] or "").strip()
     if not cur_email:
-        raise HTTPException(status_code=400, detail="Save an email address on your profile before requesting verification")
+        raise Refusal("Save an email address on your profile before requesting verification")
     if bool(urow["email_verified"]):
         return {"ok": True, "already_verified": True, "message": "Your email address is already verified."}
 
     base_url = email_base_url()
     if not base_url:
-        raise HTTPException(status_code=400, detail="APP_BASE_URL must be configured before sending verification emails")
+        raise Refusal("APP_BASE_URL must be configured before sending verification emails")
 
     tenant_slug = tenancy.get_current_tenant_slug()
     allowed_acct, _, retry_after = rate_limit.rate_limiter.check("email_verify_account", f"{tenant_slug}:{user['id']}", 3, 3600)
     if not allowed_acct:
-        raise HTTPException(
-            status_code=429,
-            detail="Too many verification emails requested. Please try again later.",
+        raise TooMany(
+            "Too many verification emails requested. Please try again later.",
             headers={"Retry-After": str(retry_after)},
         )
 

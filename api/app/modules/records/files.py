@@ -19,10 +19,10 @@ import io
 import re
 import uuid
 
-from fastapi import HTTPException
 from fastapi.responses import RedirectResponse, Response
 
 from ... import tenancy
+from ...refusals import Busy, NotFound, Refusal, TooMany
 from ...registry.file_use import remove_unused_files
 from ...saving.ask_first import ask_first, ask_to_delete, ask_to_replace
 from ...audit import record_audit
@@ -77,7 +77,7 @@ def _file_or_404(file_id: int) -> Row:
     with pool.connection() as conn:
         row = find_file(conn, file_id)
     if not row:
-        raise HTTPException(status_code=404, detail="File not found")
+        raise NotFound("File not found")
     return row
 
 
@@ -101,7 +101,7 @@ def send_public_file(file_id: int) -> Response:
     with pool.connection() as conn:
         row = readable_file(conn, file_id, include_internal=False)
         if not row:
-            raise HTTPException(status_code=404, detail="File not found")
+            raise NotFound("File not found")
         page = exemptions.archive_entry(conn, "record", file_id) or pdf_companions.web_only_url(conn, "record", file_id)
     if page:
         # Archived, or retired in favour of a web page; staff still have the PDF, and it is given on request
@@ -118,10 +118,10 @@ def check_file(file_id: int) -> dict:
     row = _file_or_404(file_id)
     tenant_slug = tenancy.get_current_tenant_slug()
     if not _TENANT_CHECK_LIMITER.acquire(tenant_slug):
-        raise HTTPException(status_code=429, detail="Too many concurrent PDF compliance checks for this organization. Please retry shortly.")
+        raise TooMany("Too many concurrent PDF compliance checks for this organization. Please retry shortly.")
     try:
         if not pdf_check._PDF_CHECK_SEMAPHORE.acquire(blocking=False):
-            raise HTTPException(status_code=503, detail="PDF compliance checker is busy. Please retry shortly.")
+            raise Busy("PDF compliance checker is busy. Please retry shortly.")
         try:
             data = _read(row["object_key"])
             name = row["filename"] or f"file_{file_id}.pdf"
@@ -148,7 +148,7 @@ def check_record_exists(doc_id: int) -> None:
 def _save_file(doc_id: int, values: dict, check: dict | None, user: dict) -> dict:
     with pool.connection() as conn, conn.transaction():
         if not share_lock_record(conn, doc_id):
-            raise HTTPException(status_code=404, detail="Repository record not found")
+            raise NotFound("Repository record not found")
         file_id = insert_record_file(conn, {"document_id": doc_id, **values, "uploaded_by": user["username"]})
         pdf_companions.record_override(conn, user, "record", file_id, check)
         record_changed(conn, doc_id)
@@ -185,7 +185,7 @@ def remove_file(doc_id: int, file_id: int, user: dict) -> dict:
     with pool.connection() as conn, conn.transaction():
         row = delete_file_row(conn, doc_id, file_id)
         if not row:
-            raise HTTPException(status_code=404, detail="File not found")
+            raise NotFound("File not found")
         ask_to_delete(f"the file {row['filename']}")
         originals = pdf_companions.forget_originals(conn, "record", [file_id])
         record_audit(user["username"], "records.file_deleted", "repository_documents", doc_id, f"Deleted file '{row['filename']}' from record #{doc_id}", conn=conn)
@@ -201,7 +201,7 @@ def _hard_to_read(filename: str, raw: bytes) -> list[str]:
         return ["DocketHall cannot check the files inside a ZIP file."]
     try:
         return problems_in(filename, lambda: raw)
-    except HTTPException as exc:  # the checker is busy, which is no reason to keep the answer back
+    except Refusal as exc:  # the checker is busy, which is no reason to keep the answer back
         return [f"The file could not be checked. {exc.detail}"]
 
 
@@ -218,7 +218,7 @@ def _replace_request_file(req_id: int, object_key: str, filename: str, problems:
     with pool.connection() as conn, conn.transaction():
         locked = lock_request(conn, req_id)
         if not locked:
-            raise HTTPException(status_code=404, detail="Records request not found")
+            raise NotFound("Records request not found")
         _ask_to_send(locked["fulfillment_filename"] if locked["fulfillment_object_key"] else "", filename, problems)
         row = save_request_file(conn, req_id, object_key, filename)
         # A first file for a request already answered is news too. A replacement is not.
@@ -232,7 +232,7 @@ def store_request_file(req_id: int, filename: str | None, raw: bytes, user: dict
     """Keep the answer to a request in place of any earlier one. A request still open becomes ready, and the requester is told."""
     with pool.connection() as conn:
         if not find_request(conn, req_id):
-            raise HTTPException(status_code=404, detail="Records request not found")
+            raise NotFound("Records request not found")
     orig_name = (filename or "fulfillment.pdf").strip() or "fulfillment.pdf"
     ctype = validate_document_upload(orig_name, raw, kind=RECORD_FILE)
     problems = _hard_to_read(orig_name, raw)
@@ -246,7 +246,7 @@ def store_request_file(req_id: int, filename: str | None, raw: bytes, user: dict
 
 def send_request_file(row: Row | None) -> Response:
     if not row or not row["fulfillment_object_key"]:
-        raise HTTPException(status_code=404, detail="Fulfillment file not available")
+        raise NotFound("Fulfillment file not available")
     return StoredFileResponse(
         open_stored_file(
             row["fulfillment_object_key"], RECORD_FILE.max_bytes,

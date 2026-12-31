@@ -17,9 +17,9 @@
 import io
 
 import pytest
-from fastapi import HTTPException
 
 from app.credentials.crypto import encrypt_secret
+from app.refusals import Refusal
 from tests.support.payments import Endless, http_error, import_batch, ok, sql
 from tests.support.questions import agree
 
@@ -48,7 +48,7 @@ def test_the_assistants_provider(api_client, monkeypatch, answer, model, streame
     from app.ai_assistant import providers
 
     monkeypatch.setattr(providers.urllib.request, "urlopen", answer.urlopen)
-    with pytest.raises(HTTPException) as refused:
+    with pytest.raises(Refusal) as refused:
         if streamed:
             list(providers.stream_gemini_or_meta("key", model, {"contents": []}, enforce_budget=False))
         else:
@@ -63,7 +63,7 @@ def test_a_stream_that_ends_but_is_too_long(api_client, monkeypatch, size, lines
 
     stream = io.BytesIO((b"data: {}".ljust(size) + b"\n") * lines)
     monkeypatch.setattr(providers.urllib.request, "urlopen", lambda *_a, **_k: stream)
-    with pytest.raises(HTTPException) as refused:
+    with pytest.raises(Refusal) as refused:
         list(providers.stream_gemini_or_meta("key", GEMINI, {"contents": []}, enforce_budget=False))
     assert refused.value.status_code == 502
 

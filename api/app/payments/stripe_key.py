@@ -1,10 +1,10 @@
 """Asking Stripe whether a secret key works."""
 
-from fastapi import HTTPException
 
 from . import stripe_api
 from ..db import pool
 from ..integrations.queries import save_provider
+from ..refusals import Refusal
 from ..saving.writes import NOW
 
 
@@ -32,7 +32,7 @@ def confirm_saved_key(secret_key: str) -> bool:
     except stripe_api.StripeKeyRejected:
         stripe_api.mark_key_rejected()
         return False
-    except HTTPException:
+    except Refusal:
         return True
     with pool.connection() as conn:
         save_provider(conn, "stripe", {"validated_at": NOW, "last_status": status})

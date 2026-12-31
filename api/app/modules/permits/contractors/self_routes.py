@@ -14,10 +14,11 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """A contractor's own registration: signing up, changes and a new Certificate of Insurance."""
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from psycopg import sql
 
+from ....refusals import Conflict, NotFound, Refusal
 from ....values.money import read_cents
 from ....audit import record_audit
 from ....auth.config import require_not_demo_mode
@@ -84,9 +85,8 @@ def _own_contact_email(user: dict, asked: str | None, current: str) -> str:
     if not asked or asked.lower() == current.lower():
         return current or verified
     if asked.lower() != verified.lower():
-        raise HTTPException(
-            status_code=400,
-            detail="Use the verified email address of your account. To use another one, change and verify it in your account settings first.",
+        raise Refusal(
+            "Use the verified email address of your account. To use another one, change and verify it in your account settings first.",
         )
     return verified
 
@@ -121,7 +121,7 @@ def self_register_contractor(
     with pool.connection() as conn, conn.transaction():
         existing = _find_user_contractor_row(conn, user)
         if existing:
-            raise HTTPException(status_code=409, detail="Your account already has a contractor registration")
+            raise Conflict("Your account already has a contractor registration")
         with unused_license_number():
             row = conn.execute(
                 sql.SQL(
@@ -174,7 +174,7 @@ def update_my_contractor_profile(
     with pool.connection() as conn, conn.transaction():
         cur = _find_user_contractor_row(conn, user, for_update=True)
         if not cur:
-            raise HTTPException(status_code=404, detail="No contractor registration linked to your account")
+            raise NotFound("No contractor registration linked to your account")
         refuse_barred_contractor(cur["status"])
         changes = typed_changes(body)
         compliance_changed = any(changes[field] != cur[field] for field in changes.keys() & _REVIEWED_AGAIN)
@@ -220,7 +220,7 @@ async def upload_my_contractor_coi(
         with pool.connection() as conn, conn.transaction():
             cur = _find_user_contractor_row(conn, user)
             if not cur:
-                raise HTTPException(status_code=404, detail="No contractor registration linked to your account")
+                raise NotFound("No contractor registration linked to your account")
             refuse_barred_contractor(cur["status"])
             cid_val = cur["id"]
             doc_cnt = returned_row(conn.execute(
@@ -228,10 +228,7 @@ async def upload_my_contractor_coi(
                 (cid_val,),
             ))[0]
             if doc_cnt >= MAX_SELF_CONTRACTOR_DOCS:
-                raise HTTPException(
-                    status_code=400,
-                    detail=f"Maximum of {MAX_SELF_CONTRACTOR_DOCS} uploaded documents per contractor reached",
-                )
+                raise Refusal(f"Maximum of {MAX_SELF_CONTRACTOR_DOCS} uploaded documents per contractor reached")
             ask_before_back_to_review(cur, "this insurance certificate")
             return cid_val
 

@@ -19,10 +19,10 @@ from __future__ import annotations
 from contextlib import contextmanager
 import logging
 
-from fastapi import HTTPException
 
 from ..db import read_secret
 from ..env import settings as env_settings
+from ..refusals import NotFound
 from . import removals
 from .file_types import (
     ADDRESS_PROOF,
@@ -121,7 +121,7 @@ def get_object_or_404(bucket_name: str, object_name: str, *, detail: str = "File
     try:
         return get_storage_client().get_object(bucket_name, object_name)
     except (PermissionError, ValueError) as exc:
-        raise HTTPException(status_code=404, detail=detail) from exc
+        raise NotFound(detail) from exc
     except Exception as exc:
         resp = getattr(exc, "response", None)
         err_code = ((resp or {}).get("Error") or {}).get("Code") if isinstance(resp, dict) else ""
@@ -131,7 +131,7 @@ def get_object_or_404(bucket_name: str, object_name: str, *, detail: str = "File
             or "NoSuchKey" in type(exc).__name__
             or "NoSuchKey" in str(exc)
         ):
-            raise HTTPException(status_code=404, detail=detail) from exc
+            raise NotFound(detail) from exc
         raise
 
 

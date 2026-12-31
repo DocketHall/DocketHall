@@ -18,8 +18,9 @@ from __future__ import annotations
 
 from urllib.parse import quote
 
-from fastapi import HTTPException, Request
+from fastapi import Request
 
+from ..refusals import NotFound, Refusal
 from ..text.stand_ins import STRIPE
 from ..env import constant_time_equal
 from ..registry.payable import UNDERPAID, Charge, PayableItem, PayableKind, is_verified_owner
@@ -49,7 +50,7 @@ def _mark_bill_paid(conn: Conn, item_id: int, session_id: str, paid_amount_cents
     due_cents = prev["amount_due_cents"] or 0
     prev_paid_cents = prev["amount_paid_cents"] or 0
     if paid_amount_cents is not None and paid_amount_cents <= 0:
-        raise HTTPException(status_code=400, detail=UNDERPAID)
+        raise Refusal(UNDERPAID)
     recorded_cents = paid_amount_cents if paid_amount_cents is not None else owed_cents(prev)
     new_paid_cents = prev_paid_cents + recorded_cents
     next_status = open_status(due_cents, new_paid_cents)
@@ -105,24 +106,24 @@ def _require_bill_payer(user: dict | None, row: Row, reference_number: str) -> N
     if _is_staff_or_owner(user, row):
         return
     if row["bill_type"] not in public_bill_types():
-        raise HTTPException(status_code=404, detail="Public payment for this bill type is disabled")
+        raise NotFound("Public payment for this bill type is disabled")
     provided_ref = reference_number.strip().upper()
     expected_ref = str(row["reference_number"] or "").strip().upper()
     if not provided_ref or not expected_ref or not constant_time_equal(provided_ref, expected_ref):
-        raise HTTPException(status_code=404, detail="Bill or citation not found")
+        raise NotFound("Bill or citation not found")
 
 
 def _refuse_unpayable_bill(payment_status: str) -> None:
     if payment_status == "paid":
-        raise HTTPException(status_code=400, detail="This bill is already paid")
+        raise Refusal("This bill is already paid")
     if payment_status == "waived":
-        raise HTTPException(status_code=400, detail="This bill has been waived")
+        raise Refusal("This bill has been waived")
     if payment_status == "rolled_over":
-        raise HTTPException(status_code=400, detail="This bill has been rolled over to a newer billing cycle")
+        raise Refusal("This bill has been rolled over to a newer billing cycle")
     if payment_status == "certified_to_tax":
-        raise HTTPException(status_code=400, detail="This bill has been certified to county property taxes")
+        raise Refusal("This bill has been certified to county property taxes")
     if payment_status == "refunded":
-        raise HTTPException(status_code=400, detail="This bill was refunded and cancelled")
+        raise Refusal("This bill was refunded and cancelled")
 
 
 def _bill_charge(conn: Conn, item_id: int, reference_number: str, user: dict | None, base: str) -> Charge:
@@ -133,17 +134,17 @@ def _bill_charge(conn: Conn, item_id: int, reference_number: str, user: dict | N
         (item_id,),
     ).fetchone()
     if not row:
-        raise HTTPException(status_code=404, detail="Bill or citation not found")
+        raise NotFound("Bill or citation not found")
     kind = find_bill_kind(row["bill_type"])
     if not kind:
-        raise HTTPException(status_code=404, detail="Online payment for this bill type is disabled")
+        raise NotFound("Online payment for this bill type is disabled")
     if kind.module and not is_module_enabled(kind.module):
-        raise HTTPException(status_code=404, detail=f'Module "{kind.module}" is disabled')
+        raise NotFound(f'Module "{kind.module}" is disabled')
     _require_bill_payer(user, row, reference_number)
     _refuse_unpayable_bill(row["payment_status"])
     cents = owed_cents(row)
     if cents <= 0:
-        raise HTTPException(status_code=400, detail="No payable dollar amount is set on this bill")
+        raise Refusal("No payable dollar amount is set on this bill")
     desc = f"{words_for('bill_type', row['bill_type'])} {row['reference_number']}" + (f" — {row['description']}" if row["description"] else "")
     # The pay page shows this bill again on return, to whoever could open it before. The number alone opens nothing.
     ref = quote(row["reference_number"], safe="")

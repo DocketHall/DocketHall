@@ -19,12 +19,13 @@ import os
 import re
 import uuid
 
-from fastapi import HTTPException, UploadFile
+from fastapi import UploadFile
 from fastapi.concurrency import run_in_threadpool
 from psycopg import sql
 
 from ....audit import record_audit
 from ....auth.config import require_not_demo_mode
+from ....refusals import NotFound, Refusal
 from ....values.civic_time import city_today
 from ....db import pool
 from ....db.rows import Conn, Row, returned_row
@@ -42,7 +43,7 @@ def _lock_contractor_for_upload(conn: Conn, contractor_id: int, *, max_docs: int
         (contractor_id,),
     ).fetchone()
     if not locked:
-        raise HTTPException(status_code=404, detail="Contractor license not found")
+        raise NotFound("Contractor license not found")
     if reject_suspended:
         refuse_barred_contractor(locked["status"])
     if max_docs is not None:
@@ -51,10 +52,7 @@ def _lock_contractor_for_upload(conn: Conn, contractor_id: int, *, max_docs: int
             (contractor_id,),
         ))[0]
         if doc_cnt >= max_docs:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Maximum of {max_docs} uploaded documents per contractor reached",
-            )
+            raise Refusal(f"Maximum of {max_docs} uploaded documents per contractor reached")
 
 
 def _next_round(conn: Conn, contractor_id: int, doc_category: str) -> int:
@@ -97,7 +95,7 @@ async def store_contractor_document(
             # harmless: the locked check below refuses an unknown registration with the same answer
             exists = conn.execute("SELECT id FROM contractor_licenses WHERE id = %s", (contractor_id,)).fetchone()
             if not exists:
-                raise HTTPException(status_code=404, detail="Contractor license not found")
+                raise NotFound("Contractor license not found")
 
         client = document_storage()
         with (

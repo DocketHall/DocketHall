@@ -19,10 +19,10 @@ import json
 import re
 from unittest.mock import MagicMock
 
-from fastapi import HTTPException
 from pypdf import PdfReader, PdfWriter
 import pytest
 
+from app.refusals import Refusal
 from app.saving.ask_first import AskFirst
 from app.modules.communications.pages.accessibility_results import saved_results, summary
 from app.modules.communications.pages.statement import statement_template
@@ -76,7 +76,7 @@ def accepted(monkeypatch):
                 enforce(conn, user, "record", 0, raw, filename=filename)
             except AskFirst as asked:
                 return bool(asked.question["reason"])
-            except HTTPException:
+            except Refusal:
                 return False
             return True
 

@@ -16,19 +16,19 @@
 
 """How many questions one person may ask the assistant."""
 
-from fastapi import HTTPException, Request
+from fastapi import Request
 
 from .. import tenancy
 from ..limits.rate_limit import get_client_ip, is_rate_limiting_enabled, rate_limiter
+from ..refusals import TooMany
 
 
 def _refuse_above(rule: str, who: str, limit: int, window_sec: int) -> None:
     slug = tenancy.get_current_tenant_slug()
     allowed, _, retry_after = rate_limiter.check(f"{slug}:{rule}", who, limit, window_sec)
     if not allowed:
-        raise HTTPException(
-            status_code=429,
-            detail="Too many requests. Please wait a few minutes and try again.",
+        raise TooMany(
+            "Too many requests. Please wait a few minutes and try again.",
             headers={"Retry-After": str(retry_after)},
         )
 

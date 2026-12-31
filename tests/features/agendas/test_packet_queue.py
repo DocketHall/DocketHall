@@ -15,11 +15,11 @@
 
 """The PDFs of a published agenda are made in the background, and tried again until they are stored."""
 
-from fastapi import HTTPException
 import pytest
 
 from app import background
 from app.modules.agendas import packet_queue, packets
+from app.refusals import Busy
 from tests.support.agendas import finalize, make_agenda, patch_agenda
 from tests.support.payments import sql
 
@@ -87,7 +87,7 @@ def test_a_packet_that_cannot_be_stored_stays_in_the_queue(published, monkeypatc
 
 
 def test_waiting_for_a_busy_server_does_not_use_up_the_tries(published, monkeypatch):
-    _fail(monkeypatch, HTTPException(status_code=503, detail="busy"))
+    _fail(monkeypatch, Busy("busy"))
     packets.make_waiting_packets()
     assert _waiting(published) == (0, True)
 
@@ -137,7 +137,7 @@ def test_an_agenda_published_again_meanwhile_is_made_again(published):
 
 def test_a_person_who_opens_a_packet_too_early_gets_a_page_to_read(published, api_client, monkeypatch):
     def busy(*_args, **_kwargs):
-        raise HTTPException(status_code=503, detail="busy", headers={"Retry-After": "10"})
+        raise Busy("busy", headers={"Retry-After": "10"})
 
     monkeypatch.setattr(packets, "_get_or_render_packet_bytes", busy)
     path = f"/api/agendas/public/{published}/packet.pdf"

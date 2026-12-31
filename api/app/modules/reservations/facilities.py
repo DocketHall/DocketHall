@@ -18,10 +18,10 @@ from __future__ import annotations
 
 import re
 
-from fastapi import HTTPException
 from psycopg.errors import UniqueViolation
 
 from ...messages.told import who_is_told
+from ...refusals import Conflict, NotFound
 from ...saving.ask_first import ask_to_delete
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
@@ -89,7 +89,7 @@ def create_facility(body: FacilityIn, user: dict) -> dict:
             with conn.transaction():
                 row = queries.insert_facility(conn, values, queries.FACILITY_COLS)
         except UniqueViolation:
-            raise HTTPException(status_code=409, detail=f"Facility '{name}' already exists") from None
+            raise Conflict(f"Facility '{name}' already exists") from None
         record_audit(user["username"], "calendar.facility_create", "reservable_facilities", str(row["id"]), f"Created facility {row['name']}", conn=conn)
     return facility_dict(row)
 
@@ -105,9 +105,9 @@ def update_facility(facility_id: int, body: FacilityPatch, actor: str) -> dict:
                     require_capacity(changes["capacity"], "capacity")
                 row = queries.update_facility(conn, facility_id, changes, shown=facility_fees)
         except UniqueViolation:
-            raise HTTPException(status_code=409, detail="A facility with that name already exists") from None
+            raise Conflict("A facility with that name already exists") from None
         if not row:
-            raise HTTPException(status_code=404, detail="Facility not found")
+            raise NotFound("Facility not found")
         record_audit(actor, "calendar.facility_update", "reservable_facilities", facility_id, f"Updated facility {row['name']}", conn=conn)
     return facility_dict(row)
 
@@ -117,11 +117,9 @@ def delete_facility(facility_id: int, actor: str) -> str:
     with pool.connection() as conn, conn.transaction():
         facility = queries.lock_facility(conn, facility_id)
         if not facility:
-            raise HTTPException(status_code=404, detail="Facility not found")
+            raise NotFound("Facility not found")
         if queries.has_paid_reservation(conn, facility_id):
-            raise HTTPException(
-                status_code=409, detail="Cannot delete a facility with paid reservations; deactivate it instead"
-            )
+            raise Conflict("Cannot delete a facility with paid reservations; deactivate it instead")
         booked = queries.reservations_of(conn, facility_id)
         coming = [r for r in booked if is_open(r, city_today(conn))]
         ask_to_delete(f"the facility “{facility['name']}”", because=[

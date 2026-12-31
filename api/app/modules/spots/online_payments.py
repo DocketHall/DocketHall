@@ -18,8 +18,8 @@ from __future__ import annotations
 
 import time
 
-from fastapi import HTTPException
 
+from ...refusals import NotFound, Refusal
 from ...text.stand_ins import STRIPE
 from ...env import constant_time_equal
 from ...registry.payable import Charge, PayableItem, PayableKind
@@ -44,21 +44,21 @@ def _mark_spot_order_paid(conn: Conn, item_id: int, session_id: str, paid_amount
     if not prev:
         return None
     if paid_amount_cents is not None and paid_amount_cents < prev["total_cents"]:
-        raise HTTPException(status_code=400, detail="Paid amount does not match item balance")
+        raise Refusal("Paid amount does not match item balance")
     # A bank payment can arrive after the hold ran out, when the household may have reserved others.
     if prev["status"] == "expired" and queries.is_over_household_limit(conn, item_id):
-        raise HTTPException(status_code=400, detail="The household reserved other spots before payment arrived")
+        raise Refusal("The household reserved other spots before payment arrived")
     if confirm_order(conn, item_id, method="stripe", reference=session_id, actor=STRIPE):
         send_confirmation(item_id, conn=conn)
         return item_id
     # Raised so nothing is kept and the money is held for staff.
-    raise HTTPException(status_code=400, detail="The held spots were taken before payment arrived")
+    raise Refusal("The held spots were taken before payment arrived")
 
 
 def _spot_order_charge(conn: Conn, item_id: int, reference_number: str, _user: dict | None, base: str) -> Charge:
     """A held spot order. Extends the hold past the life of the Stripe session."""
     if not is_module_enabled("spots"):
-        raise HTTPException(status_code=404, detail="Spot reservations are disabled")
+        raise NotFound("Spot reservations are disabled")
     # The order number is the credential, so it must match along with the id.
     row = conn.execute(
         "SELECT order_number, total_cents, details_completed_at FROM spot_orders "
@@ -69,9 +69,9 @@ def _spot_order_charge(conn: Conn, item_id: int, reference_number: str, _user: d
     ).fetchone()
     provided_ref = reference_number.strip().upper()
     if not row or not provided_ref or not constant_time_equal(provided_ref, row["order_number"]):
-        raise HTTPException(status_code=404, detail="This hold has ended. Please choose your spots again.")
+        raise NotFound("This hold has ended. Please choose your spots again.")
     if row["details_completed_at"] is None:
-        raise HTTPException(status_code=400, detail="Complete the application details before paying")
+        raise Refusal("Complete the application details before paying")
     cents = row["total_cents"]
     # Stripe sessions live at least 30 minutes. Hold the spots longer than the session,
     # so nobody pays for a spot that has gone back on sale.

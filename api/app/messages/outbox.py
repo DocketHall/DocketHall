@@ -32,7 +32,7 @@ import logging
 import threading
 import urllib.request
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, Response
 
 from ..answers.paging import Limit, Offset, cut_page
 from ..env import settings as env_settings
@@ -41,6 +41,7 @@ from ..auth.config import is_demo_mode, require_not_demo_mode
 from ..auth.sessions import require_admin
 from ..credentials.crypto import decrypt_secret, encrypt_secret
 from ..db import pool
+from ..refusals import NotFound
 from ..registry import is_module_enabled
 from ..site_settings.queries import load_city_title_or_name, load_site_settings
 from .. import tenancy
@@ -414,7 +415,7 @@ def retry_message(message_id: int, admin: dict = Depends(require_admin)):
             (message_id,),
         ).fetchone()
         if not row:
-            raise HTTPException(status_code=404, detail="That message can no longer be sent again")
+            raise NotFound("That message can no longer be sent again")
         record_audit(admin["username"], "integrations.message_retry", "core_outbox", str(message_id), f"Retried {row[0]} message", conn=conn)
     _wake.set()
     return {"queued": True, "id": message_id}

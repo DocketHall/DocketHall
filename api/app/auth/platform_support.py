@@ -19,11 +19,11 @@ import hmac
 import logging
 import secrets
 import time as _time
-from fastapi import HTTPException
 
 from .. import tenancy
 from ..db import raw_connection
 from ..env import constant_time_equal, is_managed_hosting, read_env_or_file, settings as env_settings
+from ..refusals import NotSignedIn
 from .config import SESSION_MAX_LIFETIME, SESSION_TTL, session_token_hash
 from .passwords import _DUMMY_HASH, verify_password
 from .two_factor import verify_totp_step
@@ -80,7 +80,7 @@ def check_platform_password(password: str) -> bool:
 
 def raise_platform_totp(problem: str) -> None:
     required = problem.endswith("required")
-    raise HTTPException(status_code=401, detail=problem, headers={"X-TOTP-Required": "true"} if required else None)
+    raise NotSignedIn(problem, headers={"X-TOTP-Required": "true"} if required else None)
 
 
 _PROCESS_FALLBACK_SIGNING_SECRET = secrets.token_hex(32)

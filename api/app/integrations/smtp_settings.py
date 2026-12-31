@@ -16,10 +16,11 @@
 """Outgoing email: the server it goes through, the city's saved settings and the test message."""
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
+from ..refusals import Refusal
 from ..values.bounded_types import Email
 from ..messages import email_layout, mail_server
 from ..site_settings.queries import load_site_settings
@@ -174,7 +175,7 @@ def update_email_config(
         try:
             cur_cfg["smtp_host"] = mail_server.validate_smtp_host(raw_host, resolve_dns=True)
         except ValueError as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
+            raise Refusal(str(exc)) from exc
     if body.smtp_port is not None:
         cur_cfg["smtp_port"] = max(1, min(65535, int(body.smtp_port)))
     if body.smtp_username is not None:
@@ -185,7 +186,7 @@ def update_email_config(
     )
 
     if new_enabled and (not new_sender or not new_pw):
-        raise HTTPException(status_code=400, detail="Sender email and SMTP password/app password are required to enable email notifications")
+        raise Refusal("Sender email and SMTP password/app password are required to enable email notifications")
 
     ask_to_replace_secrets(("SMTP password", cur_pw, new_pw))
     with pool.connection() as conn:
@@ -226,7 +227,7 @@ def test_email_config(body: EmailTestIn, admin: dict = Depends(require_infra_adm
         ).fetchone()
         branding = load_site_settings(conn)
     if not row or not (row["api_key"] or "").strip() or not (row["project_id"] or "").strip():
-        raise HTTPException(status_code=400, detail="Save your Sender Email and SMTP Password first")
+        raise Refusal("Save your Sender Email and SMTP Password first")
 
     app_pw = decrypt_secret(row["api_key"].strip())
     sender = row["project_id"].strip()
@@ -236,7 +237,7 @@ def test_email_config(body: EmailTestIn, admin: dict = Depends(require_infra_adm
     smtp_user = (cfg.get("smtp_username") or "").strip()
     recipients = parse_and_validate_email_list(body.to_email, field_label="Test recipient email")
     if not recipients:
-        raise HTTPException(status_code=400, detail="Enter a test recipient email address")
+        raise Refusal("Enter a test recipient email address")
 
     test_body = "This test email confirms that your outgoing email settings work."
     test_html = email_layout.render_email_html(
@@ -293,7 +294,7 @@ def test_email_config(body: EmailTestIn, admin: dict = Depends(require_infra_adm
                 f"SMTP test failed (recipients={len(recipients)})",
                 conn=conn,
             )
-        raise HTTPException(status_code=400, detail="SMTP test failed. Check server logs or SMTP settings.") from exc
+        raise Refusal("SMTP test failed. Check server logs or SMTP settings.") from exc
 
 
 @router.delete("/email", response_model=EmailConfigOut, response_model_exclude_unset=True)

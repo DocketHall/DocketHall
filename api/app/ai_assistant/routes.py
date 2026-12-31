@@ -16,13 +16,14 @@
 """AI Assistant routes: asking it, for staff and for residents, and confirming what it proposes."""
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
 from fastapi.concurrency import run_in_threadpool
 
 from ..auth.config import is_demo_mode
 from ..auth.sessions import require_recent_reauth
 from ..limits.rate_limit import client_rate_key, get_client_ip
+from ..refusals import NotAllowed
 from ..registry import is_feature_enabled, is_module_enabled
 from .access import require_ai_module_enabled, require_ai_user
 from .catalog import PUBLIC_USER
@@ -52,7 +53,7 @@ def get_public_ai_status():
 @router.post("/public/command/stream", response_class=StreamingResponse)
 async def stream_public_ai_command(body: AiCommandIn, request: Request):
     if not is_module_enabled("ai_assistant") or not is_feature_enabled("ai_assistant", "public_front_page"):
-        raise HTTPException(status_code=403, detail="Public AI Assistant is not enabled")
+        raise NotAllowed("Public AI Assistant is not enabled")
     check_public_ai_rate_limit(request)
     history = [{"role": h.role, "text": h.text} for h in body.history]
     ctx = body.page_context.model_dump() if body.page_context else None

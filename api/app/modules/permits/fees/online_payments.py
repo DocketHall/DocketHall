@@ -16,10 +16,10 @@
 """Paying for a permit online: who may pay, what is owed, and crediting the payment."""
 from __future__ import annotations
 
-from fastapi import HTTPException
 
 from ....auth.roles import has_permission
 from ....auth.sessions import in_person
+from ....refusals import NotFound, NotSignedIn, Refusal
 from ....text.stand_ins import STRIPE, SYSTEM
 from ....values.money import format_cents
 from ....registry.payable import UNDERPAID, Charge, PayableItem, PayableKind
@@ -58,7 +58,7 @@ def _mark_permit_paid(conn: Conn, item_id: int, session_id: str, paid_amount_cen
     balance = permit_balance_cents(conn, item_id, prev["fee_amount_cents"])
     received = paid_amount_cents if paid_amount_cents is not None else balance
     if received <= 0:  # never mark a permit paid with no money to record
-        raise HTTPException(status_code=400, detail=UNDERPAID)
+        raise Refusal(UNDERPAID)
     ensure_quoted_fee_entry(conn, item_id, SYSTEM)
     conn.execute(
         "INSERT INTO permit_fee_entries "
@@ -80,35 +80,35 @@ def _mark_permit_paid(conn: Conn, item_id: int, session_id: str, paid_amount_cen
 
 def _refuse_unpayable_permit(payment_status: str, status: str | None) -> None:
     if payment_status == "paid":
-        raise HTTPException(status_code=400, detail="This permit fee is already paid")
+        raise Refusal("This permit fee is already paid")
     if payment_status == "waived":
-        raise HTTPException(status_code=400, detail="This permit fee has been waived")
+        raise Refusal("This permit fee has been waived")
     if payment_status != "unpaid":
-        raise HTTPException(status_code=400, detail=f"Cannot pay a permit with payment status '{in_sentence('payment_status', payment_status)}'")
+        raise Refusal(f"Cannot pay a permit with payment status '{in_sentence('payment_status', payment_status)}'")
     if (status or "").strip().lower() == "draft":
-        raise HTTPException(status_code=400, detail="Submit this permit application before paying its fee")
+        raise Refusal("Submit this permit application before paying its fee")
     if (status or "").strip().lower() in UNPAYABLE_PERMIT_STATUSES:
-        raise HTTPException(status_code=400, detail=f"Cannot pay a {in_sentence('permit_status', status)} permit")
+        raise Refusal(f"Cannot pay a {in_sentence('permit_status', status)} permit")
 
 
 def _permit_charge(conn: Conn, item_id: int, _reference_number: str, user: dict | None, base: str) -> Charge:
     """A permit's balance, for its applicant or permit staff."""
     if not is_module_enabled("permits"):
-        raise HTTPException(status_code=404, detail="Permits module is disabled")
+        raise NotFound("Permits module is disabled")
     if not user or not (in_person(user) or has_permission(user, "permits.manage")):
-        raise HTTPException(status_code=401, detail="Sign in required to pay permit fee")
+        raise NotSignedIn("Sign in required to pay permit fee")
     row = conn.execute(
         "SELECT id, permit_number, permit_type_name, permit_use_name, fee_amount_cents, payment_status, applicant_user_id, status "
         "FROM permits WHERE id = %s",
         (item_id,),
     ).fetchone()
     if not row:
-        raise HTTPException(status_code=404, detail="Permit not found")
+        raise NotFound("Permit not found")
     check_permit_access(row, user)
     _refuse_unpayable_permit(row["payment_status"], row["status"])
     cents = permit_balance_cents(conn, item_id, row["fee_amount_cents"])
     if cents <= 0:
-        raise HTTPException(status_code=400, detail="No payable dollar fee amount is set on this permit")
+        raise Refusal("No payable dollar fee amount is set on this permit")
     desc = f"Permit {row['permit_number']} — {row['permit_type_name']}: {row['permit_use_name']}"
     success_url = f"{base}/app?payment=success&session_id={{CHECKOUT_SESSION_ID}}#my-permits"
     cancel_url = f"{base}/app?payment=cancelled#my-permits"

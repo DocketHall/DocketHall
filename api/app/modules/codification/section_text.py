@@ -22,10 +22,11 @@ import logging
 from typing import Any
 import uuid
 
-from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Body, Depends, File, Form, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
+from ...refusals import NotFound, Refusal, TooMany
 from ...values.dates import day_from, day_text
 from ...registry.file_use import remove_unused_files
 from ...audit import record_audit
@@ -65,7 +66,7 @@ logger = logging.getLogger(__name__)
 
 
 def _attached_without_text(exc: Exception) -> str:
-    if isinstance(exc, HTTPException):
+    if isinstance(exc, Refusal):
         return f"The PDF was attached, but its text was not used. {exc.detail}"
     return "The PDF was attached, but its text could not be extracted."
 
@@ -132,7 +133,7 @@ def _check_upload(section_id: int, raw: bytes, orig_name: str, replace_text: boo
     with pool.connection() as pre_conn:
         current = pre_conn.execute("SELECT body FROM code_sections WHERE id = %s", (section_id,)).fetchone()
         if not current:
-            raise HTTPException(status_code=404, detail="Section not found")
+            raise NotFound("Section not found")
         if replace_text:
             _ask_before_new_text(pre_conn, section_id)
         check = pdf_companions.enforce_pdf_upload_policy(
@@ -210,7 +211,7 @@ def _save_section_pdf(
             (section_id,),
         ).fetchone()
         if not old:
-            raise HTTPException(status_code=404, detail="Section not found")
+            raise NotFound("Section not found")
         final_body = old["body"] or ""
         text_kept = _keep_existing_text(old, found, replace_text)
         children_created = 0
@@ -352,7 +353,7 @@ async def extract_section_pdf_text(
                 "SELECT object_key, source_pdf_url FROM code_sections WHERE id = %s", (section_id,)
             ).fetchone()
             if not row:
-                raise HTTPException(status_code=404, detail="Section not found")
+                raise NotFound("Section not found")
         obj_key, src_url = row["object_key"], (row["source_pdf_url"] or "").strip()
         pdf_bytes: bytes | None = None
         if obj_key:
@@ -388,12 +389,12 @@ async def extract_section_pdf_text(
     try:
         return await run_in_threadpool(_run_extract)
     except PdfJobError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+        raise Refusal(str(exc), status_code=exc.status_code) from exc
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise Refusal(str(exc)) from exc
     except Exception as exc:
         logger.warning("Could not extract PDF text for section %s", section_id, exc_info=True)
-        raise HTTPException(status_code=400, detail="Could not extract PDF text") from exc
+        raise Refusal("Could not extract PDF text") from exc
 
 
 def _limit_text_parsing(user: dict) -> None:
@@ -403,9 +404,8 @@ def _limit_text_parsing(user: dict) -> None:
     key = f"{get_current_tenant_slug()}:{user['username']}"
     allowed, _, retry_after = rate_limiter.check("codification_text_parsing", key, 30, 60)
     if not allowed:
-        raise HTTPException(
-            status_code=429,
-            detail="Too many reformat or split requests. Please wait a moment and try again.",
+        raise TooMany(
+            "Too many reformat or split requests. Please wait a moment and try again.",
             headers={"Retry-After": str(retry_after)},
         )
 
@@ -433,7 +433,7 @@ def reformat_section_body(
         )
         row = conn.execute(q, (section_id,)).fetchone()
         if not row:
-            raise HTTPException(status_code=404, detail="Section not found")
+            raise NotFound("Section not found")
         cur_body, cur_ord, cur_eff = row["body"] or "", row["ordinance_ref"] or "", row["effective_date"]
         updated_at = row["updated_at"]
         source_body = payload.body if (payload is not None and payload.body is not None) else cur_body
@@ -493,7 +493,7 @@ def split_section_into_children_endpoint(
         )
         row = conn.execute(q, (section_id,)).fetchone()
         if not row:
-            raise HTTPException(status_code=404, detail="Section not found")
+            raise NotFound("Section not found")
         chap_id, sec_num, cur_body, cur_ord, cur_eff = row["chapter_id"], row["section_number"], row["body"] or "", row["ordinance_ref"] or "", row["effective_date"]
         updated_at = row["updated_at"]
         source_body = payload.body if (payload is not None and payload.body is not None) else cur_body

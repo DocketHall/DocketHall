@@ -17,10 +17,10 @@
 from collections.abc import Iterator
 from contextlib import contextmanager
 
-from fastapi import HTTPException
 from psycopg import sql
 from psycopg.errors import UniqueViolation
 
+from ....refusals import Conflict, NotAllowed, NotFound, Refusal
 from ....values.money import read_cents
 from ....audit import record_audit
 from ....values.civic_time import city_today
@@ -69,7 +69,7 @@ def unused_license_number() -> Iterator[None]:
     try:
         yield
     except UniqueViolation:
-        raise HTTPException(status_code=409, detail="Another contractor has this license number") from None
+        raise Conflict("Another contractor has this license number") from None
 
 
 def save_contractor(
@@ -86,9 +86,8 @@ def save_contractor(
 def refuse_barred_contractor(status: str) -> None:
     """A contractor cannot get past a suspension or a revocation by sending something new."""
     if status in ("revoked", "suspended"):
-        raise HTTPException(
-            status_code=403,
-            detail=f"Your contractor registration is {status} and cannot be updated online; please contact City Hall for reinstatement.",
+        raise NotAllowed(
+            f"Your contractor registration is {status} and cannot be updated online; please contact City Hall for reinstatement.",
         )
 
 
@@ -115,7 +114,7 @@ def add_contractor(body: ContractorIn, user: dict) -> dict:
     biz = body.business_name
     status = body.status.strip().lower()
     if status not in CONTRACTOR_STATUSES:
-        raise HTTPException(status_code=400, detail="Invalid contractor status")
+        raise Refusal("Invalid contractor status")
     lic_exp = parse_optional_date(body.license_expires_at, "License expiration date must be YYYY-MM-DD")
     ins_exp = parse_optional_date(body.insurance_expires_at, "Insurance expiration date must be YYYY-MM-DD")
     bond_exp = parse_optional_date(body.bond_expires_at, "Bond expiration date must be YYYY-MM-DD")
@@ -156,14 +155,14 @@ def edit_contractor(contractor_id: int, body: ContractorPatch, user: dict) -> di
     """Change a contractor license. Fields left as None stay."""
     new_status = body.status.strip().lower() if body.status is not None else None
     if new_status is not None and new_status not in CONTRACTOR_STATUSES:
-        raise HTTPException(status_code=400, detail="Invalid contractor status")
+        raise Refusal("Invalid contractor status")
     with pool.connection() as conn, conn.transaction():
         cur = conn.execute(
             sql.SQL("SELECT {} FROM contractor_licenses WHERE id = %s FOR UPDATE").format(sql.SQL(_CONTRACTOR_COLS)),
             (contractor_id,),
         ).fetchone()
         if not cur:
-            raise HTTPException(status_code=404, detail="Contractor license not found")
+            raise NotFound("Contractor license not found")
         changes = typed_changes(body)
         if new_status is not None:
             changes["status"] = new_status

@@ -23,8 +23,8 @@ import secrets
 import time
 from typing import Any
 
-from fastapi import HTTPException
 
+from ..refusals import Conflict, NotAllowed, Refusal
 from ..saving.ask_first import AskFirst
 from ..audit import record_event
 from ..auth.platform_support import platform_signing_key
@@ -99,7 +99,7 @@ def propose_action(name: str, args: dict, user: dict, pending_actions: list[dict
     """Queue a write action for the user to confirm, and return what the model is told about it."""
     try:
         final_args, record, visibility = resolve_action(name, args, pending_actions)
-    except HTTPException as exc:
+    except Refusal as exc:
         return {"ok": False, "error": str(exc.detail)}
     except (TypeError, ValueError):
         return {"ok": False, "error": f"Invalid arguments for {name}"}
@@ -125,16 +125,12 @@ def _verified(pending: list[AiPendingActionIn], user: dict) -> list[tuple[int, s
     for item in pending:
         parsed = verify_action(item.tool, item.args, item.confirm_token, user)
         if parsed is None:
-            raise HTTPException(
-                status_code=403,
-                detail="Invalid or expired confirmation token. Please re-run the AI command to review and confirm the action.",
+            raise NotAllowed(
+                "Invalid or expired confirmation token. Please re-run the AI command to review and confirm the action.",
             )
         _, jti = parsed
         if jti in seen_jtis:
-            raise HTTPException(
-                status_code=409,
-                detail="Duplicate confirmation token in request. Please re-run the AI command to confirm again.",
-            )
+            raise Conflict("Duplicate confirmation token in request. Please re-run the AI command to confirm again.")
         seen_jtis.add(jti)
         verified.append(parsed)
     return verified

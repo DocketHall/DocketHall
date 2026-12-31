@@ -20,10 +20,11 @@ from typing import get_args
 from collections import Counter
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
+from ..refusals import Conflict, NotFound, Refusal, TooLarge
 from ..saving.two_editors import ask_before_overwriting, changed_since_opened
 from .language_tag import LanguageTag
 from ..db.rows import Conn, Row, returned_row
@@ -177,7 +178,7 @@ def get_companion(
             (st, source_id),
         ).fetchone()
         if not row:
-            raise HTTPException(status_code=404, detail=NO_WEB_VERSION)
+            raise NotFound(NO_WEB_VERSION)
         view = _companion_view(conn, row)
     if row["status"] == "stale":
         view["repaired_source_sha256"] = _repaired_source(st, source_id, row["source_sha256"])
@@ -188,7 +189,7 @@ def _repaired_source(source_type: str, source_id: int, made_from: str) -> str:
     """The hash of the stored PDF when it is a repair of the file with this hash, so the text is still the same; or ""."""
     try:
         _, current = current_source(source_type, source_id)
-    except HTTPException:
+    except Refusal:
         return ""  # no file is stored any more
     with pool.connection() as conn:
         same = _same_document(conn, source_type, source_id, current)
@@ -210,18 +211,18 @@ def upsert_companion_draft(
     method = body.generation_method if body.generation_method in _VALID_METHODS else "manual"
     safe_html = sanitize_accessible_html(body.html_content)
     if not safe_html or not (html_to_plain_text(safe_html) or "<img " in safe_html):
-        raise HTTPException(status_code=400, detail="The web version is empty once unsafe HTML is removed")
+        raise Refusal("The web version is empty once unsafe HTML is removed")
     if len(safe_html.encode("utf-8")) > _MAX_HTML_BYTES:
-        raise HTTPException(status_code=413, detail="The web version is larger than 1 MB")
+        raise TooLarge("The web version is larger than 1 MB")
     plain = html_to_plain_text(safe_html)
     source_key, source_hash = current_source(st, source_id)
     if body.source_sha256.strip() not in ("", source_hash):
-        raise HTTPException(status_code=409, detail=_SOURCE_CHANGED)
+        raise Conflict(_SOURCE_CHANGED)
     gaps = _stored_gaps(st, source_id, source_key, source_hash)
 
     with pool.connection() as conn:
         if stored_source_key(conn, st, source_id, lock=True) != source_key:
-            raise HTTPException(status_code=409, detail=_SOURCE_CHANGED)
+            raise Conflict(_SOURCE_CHANGED)
         ask_before_overwriting(
             conn, "accessible_html_companions", {"html_content": safe_html, "title": body.title},
             {"source_type": st, "source_id": source_id}, logged=(st, source_id),
@@ -291,10 +292,7 @@ def _checklist_notes(body: CompanionApproveIn) -> list[str]:
         if not bool(getattr(body, k, False))
     ]
     if missing:
-        raise HTTPException(
-            status_code=400,
-            detail="Please complete the required human QA checklist before approving: " + ", ".join(missing),
-        )
+        raise Refusal("Please complete the required human QA checklist before approving: " + ", ".join(missing))
     notes = ["Checklist verified: numbers/dates, headings/tables order, alt text"]
     if body.visual_keyboard_checked:
         notes.append("Spot-checked visually / with keyboard navigation")
@@ -307,22 +305,18 @@ def _publication_choice(body: CompanionApproveIn, source_type: str) -> tuple[str
     """Whether the PDF stays public beside the web page, and the recorded reason when it does."""
     publication = body.publication.strip().lower()
     if publication not in _VALID_PUBLICATIONS:
-        raise HTTPException(status_code=400, detail="publication must be 'web_only' or 'alongside'")
+        raise Refusal("publication must be 'web_only' or 'alongside'")
     keep_reason = body.keep_pdf_reason.strip()
     if publication == "web_only":
         if not can_be_web_only(source_type):
-            raise HTTPException(
-                status_code=400,
-                detail="The PDF cannot be retired for this kind of document yet. Publish both and record why the PDF stays.",
+            raise Refusal(
+                "The PDF cannot be retired for this kind of document yet. Publish both and record why the PDF stays.",
             )
         keep_reason = ""
     elif len(keep_reason) < 8:
-        raise HTTPException(
-            status_code=400,
-            detail=(
-                "Record why the PDF stays public (a technical or legal limitation, at least 8 characters), "
-                "or publish the web page and retire the PDF."
-            ),
+        raise Refusal(
+            "Record why the PDF stays public (a technical or legal limitation, at least 8 characters), "
+                "or publish the web page and retire the PDF.",
         )
     return publication, keep_reason
 
@@ -336,30 +330,25 @@ def _require_same_version(conn: Conn, existing: Row, source_type: str, source_id
             (source_type, source_id),
         )
         conn.commit()
-        raise HTTPException(status_code=409, detail=_SOURCE_CHANGED)
+        raise Conflict(_SOURCE_CHANGED)
     if changed_since_opened(existing):
-        raise HTTPException(
-            status_code=409,
-            detail="Someone saved a newer version while you were reviewing. Open it again and review the new text.",
-        )
+        raise Conflict("Someone saved a newer version while you were reviewing. Open it again and review the new text.")
 
 
 def _require_content_handled(existing: Row, resolved_gaps: list[str]) -> None:
     """Refuse while something that did not convert is open, or a table has no header cells."""
     open_gaps = [g for g in (existing["gaps"] or []) if g.get("id") not in set(resolved_gaps)]
     if open_gaps:
-        raise HTTPException(
-            status_code=400,
-            detail="Some content did not convert. Handle each item before approving: "
+        raise Refusal(
+            "Some content did not convert. Handle each item before approving: "
             + " ".join(g.get("message", "") for g in open_gaps[:5])
             + (f" (and {len(open_gaps) - 5} more)" if len(open_gaps) > 5 else ""),
         )
     tables = TableHeaderCheck()
     tables.feed(existing["html_content"] or "")
     if tables.missing:
-        raise HTTPException(
-            status_code=400,
-            detail=f"{counted(tables.missing, 'table in the web version has', 'tables in the web version have')} no header cells. Change the header cells to <th> and save.",
+        raise Refusal(
+            f"{counted(tables.missing, 'table in the web version has', 'tables in the web version have')} no header cells. Change the header cells to <th> and save.",
         )
 
 
@@ -387,7 +376,7 @@ def approve_companion(
             (st, source_id),
         ).fetchone()
         if not existing:
-            raise HTTPException(status_code=404, detail=NO_WEB_VERSION)
+            raise NotFound(NO_WEB_VERSION)
         current = unchanged and existing["source_sha256"] == source_hash
         _require_same_version(conn, existing, st, source_id, current)
         require_edited(conn, existing, st, source_id)
@@ -427,7 +416,7 @@ def unpublish_companion(source_type: str, source_id: int, user: dict = Depends(r
             (st, source_id),
         ).fetchone()
         if not row:
-            raise HTTPException(status_code=409, detail="This document has no published web version")
+            raise Conflict("This document has no published web version")
         view = _companion_view(conn, row)
         record_audit(user["username"], "pdf.companion_unpublish", st, str(source_id), f"Unpublished the web version of {st} #{source_id}", conn=conn)
     return view
@@ -451,7 +440,7 @@ def delete_companion(
             (st, source_id),
         ).fetchone()
         if not row:
-            raise HTTPException(status_code=404, detail=NO_WEB_VERSION)
+            raise NotFound(NO_WEB_VERSION)
         # Asked once it is known that there is one. The question takes back the deletion.
         ask_first(
             "delete_web_version", "Delete this web version?", button="Delete Web Version", danger=True,

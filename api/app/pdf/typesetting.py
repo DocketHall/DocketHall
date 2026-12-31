@@ -31,10 +31,10 @@ import threading
 from typing import Any
 import unicodedata
 
-from fastapi import HTTPException
 
 from ..processes.child_process import minimal_env
 from ..processes.render_limits import RenderFailed
+from ..refusals import Busy
 
 logger = logging.getLogger(__name__)
 
@@ -325,9 +325,7 @@ def typeset(full_html: str) -> bytes:
     if len(html) > _MAX_HTML_BYTES:
         raise RenderFailed("The document is too large to typeset")
     if not _one_at_a_time.acquire(timeout=_WAIT_SECONDS):
-        raise HTTPException(
-            status_code=503, detail="Another long PDF is being created. Please try again shortly.", headers={"Retry-After": "15"}
-        )
+        raise Busy("Another long PDF is being created. Please try again shortly.", headers={"Retry-After": "15"})
     try:
         proc = subprocess.run(  # noqa: S603 - our own module; the page goes in on stdin
             [sys.executable, "-B", "-m", "app.pdf.typesetting"],

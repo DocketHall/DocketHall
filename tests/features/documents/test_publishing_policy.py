@@ -26,6 +26,7 @@ from unittest.mock import MagicMock
 
 import pymupdf
 import pytest
+from app.refusals import Refusal
 from app.saving.ask_first import AskFirst
 from app.db import pool
 from app.pdf_accessibility.web_page import _clean_companion_body_html, _render_companion_html_page
@@ -37,7 +38,6 @@ from app.pdf_accessibility.companions import (
     mark_companion_stale_if_changed,
 )
 from app.pdf.ua import render_pdf_ua
-from fastapi import HTTPException
 
 from tests.support.questions import agree
 from tests.support.rows import row
@@ -146,7 +146,7 @@ def test_a_refused_pdf_says_what_is_wrong_and_what_to_do(admin_client, role, per
     picture.clear_with(200)
     page = raw.new_page()
     page.insert_image(page.rect, pixmap=picture)
-    with pool.connection() as conn, pytest.raises(HTTPException) as refused:
+    with pool.connection() as conn, pytest.raises(Refusal) as refused:
         conn.execute("UPDATE pdf_accessibility_settings SET publish_policy = 'strict' WHERE id = 1")
         user = {"role": role, "username": role, "permissions": [permission]}
         enforce_pdf_upload_policy(conn, user, "notice", 0, raw.tobytes(), filename="rates.pdf")
@@ -195,7 +195,7 @@ def test_a_reason_given_beforehand_must_be_as_long_as_any_other(admin_client, re
     with pool.connection() as conn:
         conn.execute("UPDATE pdf_accessibility_settings SET publish_policy = 'strict' WHERE id = 1")
         admin = {"role": "admin", "username": "admin"}
-        with contextlib.nullcontext() if accepted else pytest.raises(HTTPException):
+        with contextlib.nullcontext() if accepted else pytest.raises(Refusal):
             assert enforce_pdf_upload_policy(conn, admin, "codification", 0, raw.tobytes(), filename="rates.pdf", reason=reason)["reason"] == "admin_override"
 
 
@@ -211,7 +211,7 @@ def _enforce(raw, **more):
 def test_strict_refuses_a_tagged_file_that_hides_content_and_advisory_accepts_it(policy, alt, title, words):
     raw = render_pdf_ua("Snow removal", f'<h1>Snow</h1><p>Enough words to count as text on this page.</p><p><img alt="{alt}" src="{PIXEL}" style="width:200px;height:200px"/></p>')
     policy("strict")
-    with pytest.raises(HTTPException) as refused:
+    with pytest.raises(Refusal) as refused:
         _enforce(raw, expected_title=title)
     assert refused.value.status_code == 422 and words in refused.value.detail
     policy("advisory")
@@ -221,7 +221,7 @@ def test_strict_refuses_a_tagged_file_that_hides_content_and_advisory_accepts_it
 def test_a_report_without_the_strict_result_never_passes(policy, monkeypatch):
     policy("strict")
     monkeypatch.setattr("app.pdf.check.check_pdf_compliance", lambda *_, **__: {"compliant": True, "checks": [], "score": 100})
-    with pytest.raises(HTTPException):
+    with pytest.raises(Refusal):
         _enforce(b"%PDF")
 
 
@@ -234,7 +234,7 @@ def test_a_file_for_a_saved_notice_is_compared_with_its_title(admin_client, poli
 
 
 def test_an_old_file_type_is_refused_without_offering_an_override(admin_client):
-    with pool.connection() as conn, pytest.raises(HTTPException) as refused:
+    with pool.connection() as conn, pytest.raises(Refusal) as refused:
         enforce_document_upload_policy(conn, {"role": "admin"}, "record", 0, b"x", filename="fees.xls")
     assert refused.value.status_code != 409 and ".xlsx" in refused.value.detail
 

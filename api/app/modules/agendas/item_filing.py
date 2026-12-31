@@ -17,12 +17,13 @@
 import re
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.roles import has_permission
+from ...refusals import Conflict, NotAllowed, NotFound, Refusal
 from ...values.dates import day_text, parse_optional_date
 from ...db import pool
 from ...registry.offers import AdoptedText, ArchivedFile, ArchivedRecord, CodeAdoption, RecordsArchive
@@ -73,10 +74,10 @@ def _why_not_adopted(minutes_action: str | None, roll_call: list | None, minutes
 
 def _code_adoption_for(user: dict) -> CodeAdoption:
     if not has_permission(user, "codification.manage"):
-        raise HTTPException(status_code=403, detail=registry.needs_permission("codification.manage"))
+        raise NotAllowed(registry.needs_permission("codification.manage"))
     city_code = registry.find_offer(CodeAdoption)
     if not city_code:
-        raise HTTPException(status_code=404, detail='Module "codification" is disabled')
+        raise NotFound('Module "codification" is disabled')
     return city_code
 
 
@@ -90,9 +91,9 @@ def _lock_passed_item(conn: Conn, agenda_id: int, item_id: int) -> Row:
         (item_id, agenda_id),
     ).fetchone()
     if not row:
-        raise HTTPException(status_code=404, detail="Agenda item not found")
+        raise NotFound("Agenda item not found")
     if why := _why_not_adopted(row["minutes_action"], row["minutes_roll_call"], row["minutes_vote"]):
-        raise HTTPException(status_code=409, detail=why)
+        raise Conflict(why)
     return row
 
 
@@ -115,7 +116,7 @@ def adopt_ordinance_to_code(
         row = _lock_passed_item(conn, agenda_id, item_id)
         ord_num = body.ordinance_number.strip() or (row["ordinance_number"] or "").strip()
         if not ord_num:
-            raise HTTPException(status_code=400, detail="ordinance_number is required to tag City Code")
+            raise Refusal("ordinance_number is required to tag City Code")
 
         eff_date = parse_optional_date(body.effective_date, field="effective_date") or row["meeting_date"]
         sec_id, action = city_code.adopt(
@@ -201,10 +202,10 @@ def archive_agenda_item_to_records(
     """Archive an agenda item (contract, resolution, etc.) and its attached files into Public Records."""
     require_not_demo_mode("Archiving agenda item to records")
     if not has_permission(user, "records.manage"):
-        raise HTTPException(status_code=403, detail=registry.needs_permission("records.manage"))
+        raise NotAllowed(registry.needs_permission("records.manage"))
     records = registry.find_offer(RecordsArchive)
     if not records:
-        raise HTTPException(status_code=404, detail='Module "records" is disabled')
+        raise NotFound('Module "records" is disabled')
 
     with pool.connection() as conn:
         row = conn.execute(
@@ -214,13 +215,12 @@ def archive_agenda_item_to_records(
             (item_id, agenda_id),
         ).fetchone()
         if not row:
-            raise HTTPException(status_code=404, detail="Agenda item not found")
+            raise NotFound("Agenda item not found")
         finalized = is_council_finalized(conn, agenda_id)
         is_public = finalized if body.is_public is None else body.is_public
         if is_public and not finalized:
-            raise HTTPException(
-                status_code=409,
-                detail="Items on a draft agenda cannot be published. Publish the agenda first, or archive the item without publishing it.",
+            raise Conflict(
+                "Items on a draft agenda cannot be published. Publish the agenda first, or archive the item without publishing it.",
             )
         doc_rows = conn.execute(
             "SELECT id, title, filename, content_type, size_bytes, sha256, object_key "
@@ -250,7 +250,7 @@ def archive_agenda_item_to_records(
             try:
                 storage.copy_object(bucket, dest_key, CopySource(bucket, src_key))
             except Exception as exc:
-                raise HTTPException(status_code=404, detail="Document file not found in storage") from exc
+                raise NotFound("Document file not found in storage") from exc
             copied_keys.append(dest_key)
             copied_files.append(ArchivedFile(
                 title=d_title or fname,

@@ -22,9 +22,10 @@ import urllib.parse
 import uuid
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Response, UploadFile
 from pydantic import BaseModel, Field
 
+from ..refusals import Conflict, NotFound, Refusal, TooMany
 from ..values.bounded_types import RequiredText
 from ..values.dates import long_date
 from .. import tenancy
@@ -108,7 +109,7 @@ class ResidencyRulesOut(Answer):
 
 def _own_account(user: dict) -> int:
     if user.get("is_platform_support"):
-        raise HTTPException(status_code=400, detail="Platform support sessions do not have a local profile")
+        raise Refusal("Platform support sessions do not have a local profile")
     return user["id"]
 
 
@@ -120,7 +121,7 @@ def _read_proof(file: UploadFile | None) -> tuple[str, bytes, str] | None:
     name = os.path.basename(file.filename)[:200]
     try:
         return name, raw, validate_document_upload(name, raw, kind=ADDRESS_PROOF)
-    except HTTPException as exc:
+    except Refusal as exc:
         raise field_error(str(exc.detail), "file", status_code=exc.status_code) from None
 
 
@@ -129,18 +130,18 @@ def _ask(user_id: int, username: str, address_id: int, values: dict) -> dict:
         saved_contact.lock_account(conn, user_id)
         address = saved_contact.address_row(conn, user_id, address_id)
         if not address:
-            raise HTTPException(status_code=404, detail="Address not found")
+            raise NotFound("Address not found")
         rules = residency.load_settings(conn)
         if not rules["enabled"]:
-            raise HTTPException(status_code=409, detail="The city does not verify addresses online. Please contact city hall.")
+            raise Conflict("The city does not verify addresses online. Please contact city hall.")
         if address["connection"] not in rules["connections"]:
-            raise HTTPException(
-                status_code=409, detail="The city does not verify addresses for this connection. Contact city hall if you have questions."
+            raise Conflict(
+                "The city does not verify addresses for this connection. Contact city hall if you have questions.",
             )
         if rules["must_live_there"] and not values["lives_there"]:
             raise field_error("The city verifies only people who live at the address", "lives_there")
         if residency.is_waiting(conn, address_id):
-            raise HTTPException(status_code=409, detail="The city already has your request for this address")
+            raise Conflict("The city already has your request for this address")
         residency.ask(conn, user_id, address, values)
         # Staff read the audit log, so it does not say which address.
         record_audit(username, "residency.requested", "users", user_id, "Asked to have an address verified", conn=conn)
@@ -168,8 +169,8 @@ def ask_to_verify(
     account = f"{tenancy.get_current_tenant_slug()}:{user_id}"
     allowed, _, retry_after = rate_limiter.check("address_verification", account, REQUESTS_PER_DAY, 86400)
     if not allowed:
-        raise HTTPException(
-            status_code=429, detail="You have sent many requests today. Please try again tomorrow, or contact city hall.",
+        raise TooMany(
+            "You have sent many requests today. Please try again tomorrow, or contact city hall.",
             headers={"Retry-After": str(retry_after)},
         )
     values = {"proof_kind": proof_kind, "lives_there": lives_there}
@@ -189,7 +190,7 @@ def withdraw_request(address_id: int, user: dict = Depends(require_session_authe
         saved_contact.lock_account(conn, user_id)
         found, files = residency.withdraw(conn, user_id, address_id)
         if not found:
-            raise HTTPException(status_code=409, detail="There is no request to withdraw. The city may have just answered it.")
+            raise Conflict("There is no request to withdraw. The city may have just answered it.")
         record_audit(user["username"], "residency.withdrawn", "users", user_id, "Withdrew a request to verify an address", conn=conn)
         addresses = saved_contact.addresses_of(conn, user_id)
     remove_storage_objects(files)
@@ -295,7 +296,7 @@ def read_proof(request_id: int, _: dict = Depends(require_permission("residents.
     with pool.connection() as conn:
         row = residency.request_row(conn, request_id)
     if not row or not row["proof_file_key"]:
-        raise HTTPException(status_code=404, detail="There is no file. It is deleted once a request is decided.")
+        raise NotFound("There is no file. It is deleted once a request is decided.")
     return StoredFileResponse(
         open_stored_file(row["proof_file_key"], ADDRESS_PROOF.max_bytes),
         media_type="application/octet-stream",
@@ -315,9 +316,9 @@ def _tell(conn: Conn, row: Row, subject: str, text: str) -> None:
 def _locked(conn: Conn, request_id: int, status: str, gone: str) -> Row:
     row = residency.request_row(conn, request_id, lock=True)
     if not row:
-        raise HTTPException(status_code=404, detail="Request not found")
+        raise NotFound("Request not found")
     if row["status"] != status:
-        raise HTTPException(status_code=409, detail=gone)
+        raise Conflict(gone)
     return row
 
 

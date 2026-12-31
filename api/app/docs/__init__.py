@@ -26,10 +26,11 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, Response
 from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field
 
+from ..refusals import Conflict, NotFound, NotSignedIn, Refusal
 from ..values.bounded_types import RequiredText
 from ..answers.paging import Limit, Offset, cut_page
 from .. import registry
@@ -332,7 +333,7 @@ def send_feedback(body: FeedbackIn):
         return
     subject = " ".join(body.subject.lower().split())
     if body.kind != "no_results" and subject not in {g["slug"] for g in _all_guides() if g["is_published"]}:
-        raise HTTPException(status_code=404, detail="Documentation page not found")
+        raise NotFound("Documentation page not found")
     # Search boxes get pasted addresses and account numbers, which are not worth keeping.
     if not subject or (body.kind == "no_results" and ("@" in subject or re.search(r"\d{3}", subject))):
         return
@@ -369,7 +370,7 @@ def read_feedback(
 @router.get("", response_model=list[HelpGuideOut], response_model_exclude_unset=True)
 def list_docs(user: dict | None = Depends(current_user)):
     if not user:
-        raise HTTPException(status_code=401, detail="Not authenticated")
+        raise NotSignedIn("Not authenticated")
     if has_permission(user, "settings.manage"):
         return _all_guides()
     audiences = _allowed_audiences_for_user(user)
@@ -382,11 +383,11 @@ def _checked(body: DocIn) -> tuple[str, str]:
 
 def _check_slug(slug: str) -> None:
     if not _SLUG_RE.match(slug):
-        raise HTTPException(status_code=400, detail="Slug must be 2-64 lowercase letters, digits, or hyphens")
+        raise Refusal("Slug must be 2-64 lowercase letters, digits, or hyphens")
 
 
-def _taken(slug: str) -> HTTPException:
-    return HTTPException(status_code=409, detail=f"A documentation page with slug '{slug}' already exists")
+def _taken(slug: str) -> Refusal:
+    return Conflict(f"A documentation page with slug '{slug}' already exists")
 
 
 def _refuse_too_much(conn: Conn, slug: str, body: str) -> None:
@@ -394,7 +395,7 @@ def _refuse_too_much(conn: Conn, slug: str, body: str) -> None:
         "SELECT count(*) AS guides, COALESCE(sum(length(body)), 0) AS text FROM core_help_guides WHERE slug <> %s", (slug,)
     ))
     if others["guides"] >= _MAX_CITY_GUIDES or others["text"] + len(body) > _MAX_CITY_GUIDE_TEXT:
-        raise HTTPException(status_code=409, detail="The help guides are full. Delete or shorten one first.")
+        raise Conflict("The help guides are full. Delete or shorten one first.")
 
 
 @router.post("", status_code=201, response_model=HelpGuideOut, response_model_exclude_unset=True)
@@ -465,7 +466,7 @@ def update_doc(
                     (new_slug, *values, slug),
                 ).fetchone()
             if not row:
-                raise HTTPException(status_code=404, detail="Documentation page not found")
+                raise NotFound("Documentation page not found")
             record_audit(user["username"], "doc.update", "help_doc", new_slug, f"Updated doc '{title}'", conn=conn)
     except UniqueViolation as exc:
         raise _taken(new_slug) from exc
@@ -483,7 +484,7 @@ def delete_doc(
         row = conn.execute("DELETE FROM core_help_guides WHERE slug = %s RETURNING title", (slug,)).fetchone()
         if not row:
             if slug in builtin_guides():
-                raise HTTPException(status_code=400, detail="Built-in guides cannot be deleted. Unpublish it instead.")
-            raise HTTPException(status_code=404, detail="Documentation page not found")
+                raise Refusal("Built-in guides cannot be deleted. Unpublish it instead.")
+            raise NotFound("Documentation page not found")
         action = ("doc.revert", "Reverted doc") if slug in builtin_guides() else ("doc.delete", "Deleted doc")
         record_audit(user["username"], action[0], "help_doc", slug, f"{action[1]} '{row['title']}'", conn=conn)

@@ -21,9 +21,9 @@ from collections.abc import Iterator
 from dataclasses import dataclass, replace
 from typing import Any, Literal
 
-from fastapi import HTTPException
 from pydantic import ValidationError
 
+from ...refusals import Conflict, NotFound, Refusal
 from ...values.dates import day_text, parse_optional_date
 from ...values.web_addresses import web_address
 from ...db import pool
@@ -43,7 +43,7 @@ def resolve_target_chapter(target_chapter_id: int | None) -> dict | None:
             (target_chapter_id,),
         ).fetchone()
     if not crow:
-        raise HTTPException(status_code=404, detail="Target chapter not found")
+        raise NotFound("Target chapter not found")
     return {"id": crow["id"], "code_prefix": crow["code_prefix"], "title": crow["title"]}
 
 
@@ -99,7 +99,7 @@ def incoming_chapter(ch: dict) -> tuple[str, str]:
     try:
         ChapterIn(code_prefix=prefix, title=title, description="")
     except ValidationError as exc:
-        raise HTTPException(status_code=400, detail=f"Chapter {_shortened(prefix, 64)}: {_limit_problem(exc)}.") from exc
+        raise Refusal(f"Chapter {_shortened(prefix, 64)}: {_limit_problem(exc)}.") from exc
     return prefix, title
 
 
@@ -115,9 +115,9 @@ def _require_section_limits(section: IncomingSection, number: str) -> None:
         require_printable(section.body)
     except ValidationError as exc:
         detail = f"{name}: {_limit_problem(exc)}. Shorten it or split the section, then import again."
-        raise HTTPException(status_code=400, detail=detail) from exc
-    except HTTPException as exc:
-        raise HTTPException(status_code=exc.status_code, detail=f"{name}: {exc.detail}") from exc
+        raise Refusal(detail) from exc
+    except Refusal as exc:
+        raise Refusal(f"{name}: {exc.detail}", status_code=exc.status_code) from exc
 
 
 def incoming_section(sec: dict, number: str, warnings: list[str]) -> IncomingSection:
@@ -179,9 +179,8 @@ def require_distinct_numbers(chapters: list[dict], *, one_chapter: bool) -> None
         for found in clashes[:10]
     ]
     more = f"; and {len(clashes) - 10} more" if len(clashes) > 10 else ""
-    raise HTTPException(
-        status_code=409,
-        detail=f"Nothing was saved, because sections have the same number: {'; '.join(names)}{more}. "
+    raise Conflict(
+        f"Nothing was saved, because sections have the same number: {'; '.join(names)}{more}. "
         "In the preview, renumber or remove all but one of each.",
     )
 

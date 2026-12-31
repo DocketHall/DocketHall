@@ -26,11 +26,12 @@ import urllib.request
 from datetime import datetime
 from typing import NamedTuple, cast
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Request
 from fastapi.concurrency import run_in_threadpool
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
+from ..refusals import Conflict, NotAllowed, Refusal, TooLarge, Unprocessable
 from ..text.stand_ins import STRIPE
 from ..values.web_addresses import web_address
 from ..values.money import format_cents
@@ -118,16 +119,13 @@ def _saved_stripe_settings(conn: Conn) -> _StripeSettings:
 
 def _require_secrets_to_enable(body: StripeConfigIn, cur: _StripeSettings, secret_key: str, webhook_secret: str) -> None:
     if not secret_key:
-        raise HTTPException(status_code=400, detail="Stripe Secret Key is required to enable online payments")
+        raise Refusal("Stripe Secret Key is required to enable online payments")
     # An unrelated edit may still be saved on a site that was enabled before this rule.
     if not webhook_secret and (body.enabled or body.webhook_secret is not None or not cur.enabled):
-        raise HTTPException(
-            status_code=400,
-            detail=(
-                "Webhook Signing Secret is required to enable online payments. Without it, a payment is not recorded "
+        raise Refusal(
+            "Webhook Signing Secret is required to enable online payments. Without it, a payment is not recorded "
                 "when the payer closes the page. Create a webhook for this site in the Stripe Dashboard and paste its "
-                "signing secret (whsec_...)."
-            ),
+                "signing secret (whsec_...).",
         )
 
 
@@ -155,7 +153,7 @@ def update_stripe_config(body: StripeConfigIn, admin: dict = Depends(require_adm
             validated_now = True
         except stripe_api.StripeKeyRejected:
             validated_at, new_status = None, stripe_api.KEY_REJECTED
-        except HTTPException:  # Stripe could not be asked, so what was known before still holds.
+        except Refusal:  # Stripe could not be asked, so what was known before still holds.
             pass
     elif body.secret_key is not None:
         if not new_sk:
@@ -207,7 +205,7 @@ def get_public_payment_config():
 def _claim_stripe_session(conn: Conn, session_id: str, item_type: str, item_id: int) -> None:
     """Atomically claim a Stripe checkout session_id to prevent replay against re-opened fees."""
     if not stripe_queries.claim_session(conn, session_id, item_type, item_id):
-        raise HTTPException(status_code=409, detail="Checkout session has already been redeemed")
+        raise Conflict("Checkout session has already been redeemed")
 
 
 def _mark_item_paid(
@@ -276,7 +274,7 @@ def _settle_captured_payment(
                         applied_id = _mark_item_paid(
                             conn, item_type, item_id, session_id, paid_amount_cents=amount_cents
                         )
-                except HTTPException as exc:
+                except Refusal as exc:
                     if exc.status_code == 409:
                         raise
                     reason = str(exc.detail).lower()
@@ -302,7 +300,7 @@ def _settle_captured_payment(
                     f" (paid on rolled-over bill #{item_id})" if applied_id != item_id else ""
                 )
                 record_audit(STRIPE, f"payment.{item_type}_paid", item_type, applied_id, detail, conn=conn)
-    except HTTPException as exc:
+    except Refusal as exc:
         if exc.status_code == 409:
             return "duplicate"
         raise
@@ -357,18 +355,15 @@ def create_checkout_session(
     require_not_demo_mode("Online payments")
     kind = payable_kind(body.item_type)
     if not kind:
-        raise HTTPException(status_code=422, detail="Unknown kind of payment")
+        raise Unprocessable("Unknown kind of payment")
     user = current_user(request)
     secrets = stripe_api.get_active_stripe_secrets()
     if not secrets:
-        raise HTTPException(status_code=400, detail="Online payments are not currently enabled")
+        raise Refusal("Online payments are not currently enabled")
     secret_key, _, currency = secrets
     base = get_app_base_url(request)
     if not base:
-        raise HTTPException(
-            status_code=400,
-            detail="APP_BASE_URL must be configured before creating online payment sessions",
-        )
+        raise Refusal("APP_BASE_URL must be configured before creating online payment sessions")
     t_slug = get_current_tenant_slug()
 
     with pool.connection() as conn:
@@ -380,7 +375,7 @@ def create_checkout_session(
         session = _new_checkout_session(secret_key, currency, body, charge, t_slug)
     except stripe_api.StripeKeyRejected as exc:
         stripe_api.mark_key_rejected()
-        raise HTTPException(status_code=400, detail=CARD_UNAVAILABLE) from exc
+        raise Refusal(CARD_UNAVAILABLE) from exc
     return {"checkout_url": session.get("url"), "session_id": session.get("id")}
 
 
@@ -410,16 +405,16 @@ def verify_checkout_session(body: VerifySessionIn):
     require_not_demo_mode("Verifying online payments")
     secrets = stripe_api.get_active_stripe_secrets()
     if not secrets:
-        raise HTTPException(status_code=400, detail="Online payments are not enabled")
+        raise Refusal("Online payments are not enabled")
     secret_key, _, expected_currency = secrets
     sid = body.session_id.strip()
     if not sid or not re.fullmatch(r"cs_(test|live)_[A-Za-z0-9_]+", sid):
-        raise HTTPException(status_code=400, detail="Invalid Stripe session_id")
+        raise Refusal("Invalid Stripe session_id")
     session = stripe_api.stripe_request("GET", f"/v1/checkout/sessions/{urllib.parse.quote(sid, safe='')}", secret_key)
     paid = session.get("payment_status") == "paid"
     meta = session.get("metadata") or {}
     if not is_for_this_city(meta):
-        raise HTTPException(status_code=403, detail="Checkout session does not belong to this tenant")
+        raise NotAllowed("Checkout session does not belong to this tenant")
     item_type = str(meta.get("item_type") or "")
     item_id = int(meta["item_id"]) if str(meta.get("item_id") or "").isdigit() else 0
     is_ours = payable_kind(item_type) is not None and item_id > 0
@@ -427,7 +422,7 @@ def verify_checkout_session(body: VerifySessionIn):
     if paid and is_ours:
         raw_total = session.get("amount_total")
         if raw_total is None or int(raw_total) <= 0:
-            raise HTTPException(status_code=400, detail="Paid amount does not match item balance")
+            raise Refusal("Paid amount does not match item balance")
         outcome = _settle_captured_payment(
             item_type, item_id, sid, int(raw_total), session.get("currency"), expected_currency, source=f"via {sid}",
             payer_email=_payer_email(session),
@@ -482,7 +477,7 @@ def _webhook_city(meta: dict) -> tuple[str, str]:
         return "default", "public"
     resolved = resolve_active_tenant_by_slug(raw_slug)
     if not resolved:
-        raise HTTPException(status_code=400, detail="Invalid Stripe webhook request")
+        raise Refusal("Invalid Stripe webhook request")
     return resolved
 
 
@@ -490,10 +485,10 @@ def _verified_webhook_secrets(raw: bytes, signature: str) -> tuple[str, str]:
     """This city's secret key and currency, once the event is proved to come from its Stripe account."""
     secrets = stripe_api.get_active_stripe_secrets()
     if not secrets:
-        raise HTTPException(status_code=400, detail="Invalid Stripe webhook request")
+        raise Refusal("Invalid Stripe webhook request")
     secret_key, wh_secret, expected_currency = secrets
     if not wh_secret or not _verify_stripe_sig(raw, signature, wh_secret):
-        raise HTTPException(status_code=400, detail="Invalid Stripe webhook request")
+        raise Refusal("Invalid Stripe webhook request")
     return secret_key, expected_currency
 
 
@@ -511,7 +506,7 @@ def _settle_checkout_event(obj: dict, meta: dict, expected_currency: str) -> Non
         return
     raw_total = obj.get("amount_total")
     if raw_total is None or int(raw_total) <= 0:
-        raise HTTPException(status_code=400, detail="Paid amount does not match item balance")
+        raise Refusal("Paid amount does not match item balance")
     _settle_captured_payment(
         item_type,
         item_id,
@@ -528,7 +523,7 @@ def _process_stripe_webhook(raw: bytes, signature: str) -> dict:
     try:
         event = json.loads(raw.decode("utf-8"))
     except Exception as exc:
-        raise HTTPException(status_code=400, detail="Invalid JSON payload") from exc
+        raise Refusal("Invalid JSON payload") from exc
 
     def inside(parent: dict, key: str) -> dict:
         value = parent.get(key)
@@ -555,6 +550,6 @@ async def stripe_webhook(request: Request):
     async for chunk in request.stream():
         buf.extend(chunk)
         if len(buf) > MAX_STRIPE_WEBHOOK_BYTES:
-            raise HTTPException(status_code=413, detail="Webhook payload too large")
+            raise TooLarge("Webhook payload too large")
     signature = request.headers.get("stripe-signature", "")
     return await run_in_threadpool(_process_stripe_webhook, bytes(buf), signature)

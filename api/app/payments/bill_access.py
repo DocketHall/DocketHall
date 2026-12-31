@@ -20,7 +20,7 @@ import re
 from typing import get_args
 from urllib.parse import quote
 
-from fastapi import HTTPException, Request
+from fastapi import Request
 from psycopg import sql
 
 from ..auth.roles import has_permission
@@ -28,6 +28,7 @@ from ..auth.sessions import current_user, require_permission
 from ..db import pool
 from ..env import constant_time_equal
 from ..limits.lookup_guard import BillGuard
+from ..refusals import NotAllowed, NotFound
 from ..values.money import read_cents
 from ..registry.payable import is_verified_owner
 from ..registry import is_module_enabled
@@ -55,15 +56,15 @@ def bill_types_allowed_for(user: dict) -> set[str]:
 def require_bill_type_permission(user: dict, bill_type: str) -> None:
     btype = (bill_type or "").strip().lower()
     if btype not in bill_types_allowed_for(user):
-        raise HTTPException(status_code=403, detail=f"Insufficient permissions for {btype or 'this'} billing")
+        raise NotAllowed(f"Insufficient permissions for {btype or 'this'} billing")
 
 
 def refuse_new_bills_while_off(bill_type: str) -> None:
     """Bills are added only while the module that issues them is on. Those already there can still be paid and corrected."""
     kind = find_bill_kind(bill_type)
     if not kind or (kind.module and not is_module_enabled(kind.module)):
-        raise HTTPException(
-            status_code=404, detail=f"{kind.label if kind else bill_type.title()} bills cannot be added while their module is turned off"
+        raise NotFound(
+            f"{kind.label if kind else bill_type.title()} bills cannot be added while their module is turned off",
         )
 
 
@@ -217,7 +218,7 @@ def require_bill_number(row: Row | None, typed: str, request: Request) -> Row:
         return row
     if term:
         _guard.record_wrong_detail(term, request)
-    raise HTTPException(status_code=404, detail=BILL_VERIFY_REQUIRED)
+    raise NotFound(BILL_VERIFY_REQUIRED)
 
 
 def load_verified_public_bill(conn: Conn, reference_number: str, verify: str, request: Request) -> Row:
@@ -234,7 +235,7 @@ def load_verified_public_bill(conn: Conn, reference_number: str, verify: str, re
         return row
     if verify.strip():
         _guard.record_wrong_detail(term, request)
-    raise HTTPException(status_code=404, detail=BILL_VERIFY_REQUIRED)
+    raise NotFound(BILL_VERIFY_REQUIRED)
 
 
 def find_public_bills(term: str, verify: str, user: dict | None, request: Request) -> list[Row]:

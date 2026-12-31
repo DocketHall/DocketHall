@@ -15,9 +15,9 @@
 
 """Contractor licences, insurance and their link to a permit."""
 from datetime import date, timedelta
-from fastapi import HTTPException
 from psycopg import sql
 
+from ....refusals import Refusal
 from ....values.money import format_cents
 from ....saving.ask_first import ask_first
 from ....auth.roles import has_permission
@@ -293,7 +293,7 @@ def resolve_contractor_link(
         ):
             row = None
         if not row:
-            raise HTTPException(status_code=400, detail="Selected contractor registration not found")
+            raise Refusal("Selected contractor registration not found")
         return row["id"], (row["business_name"] or "").strip() or name, (row["license_number"] or "").strip() or lic
     if lic:
         row = conn.execute(

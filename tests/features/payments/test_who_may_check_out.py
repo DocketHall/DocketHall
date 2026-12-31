@@ -19,7 +19,7 @@ import pytest
 from app.modules.reservations import online_payments as calendar_payments
 from app.payments import bill_checkout, bill_kinds
 from app.modules.permits.fees import online_payments as permit_payments
-from fastapi import HTTPException
+from app.refusals import Refusal
 from tests.support.payments import clerk, make_bill, make_registration, make_reservation
 from tests.support.rows import row
 
@@ -27,7 +27,7 @@ VERIFIED = {"id": 5, "email": "Pat@Example.com", "email_verified": True, "permis
 
 
 def _status(call) -> int:
-    with pytest.raises(HTTPException) as refused:
+    with pytest.raises(Refusal) as refused:
         call()
     return refused.value.status_code
 

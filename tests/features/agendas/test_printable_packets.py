@@ -210,14 +210,14 @@ def test_public_print_packet_hides_attachments_on_uploaded_packet_and_archived_d
 
 def test_merge_packet_with_attachments_enforces_page_limit(monkeypatch):
     import pytest
-    from fastapi import HTTPException
+    from app.refusals import Refusal
     from app.modules.agendas import packet_merge
 
     monkeypatch.setattr(packet_merge, "MAX_PRINT_PACKET_PAGES", 1)
     base = _one_page_pdf("Base")
     extra = _one_page_pdf("Extra")
     agenda = {"items": [{"position": 1, "documents": [{"id": 1, "position": 1, "doc_type": "PDF", "object_key": "k1"}]}]}
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(Refusal) as exc:
         packet_merge.merge_packet_with_attachments(base, agenda, lambda _k: extra)
     assert exc.value.status_code == 413
 
@@ -655,14 +655,14 @@ def test_attachments_are_joined_outside_the_web_server(monkeypatch):
 
 def test_a_print_packet_past_a_limit_is_refused_with_advice(monkeypatch):
     import pytest
-    from fastapi import HTTPException
+    from app.refusals import Refusal
     from app.processes import separate_process
     from app.modules.agendas import packet_merge
 
     base, extra = _one_page_pdf("Base"), _one_page_pdf("Extra")
 
     def refused():
-        with pytest.raises(HTTPException) as exc:
+        with pytest.raises(Refusal) as exc:
             packet_merge.merge_packet_with_attachments(base, _packet_of("a"), lambda _key: extra)
         return exc.value.status_code, exc.value.detail
 

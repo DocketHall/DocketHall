@@ -24,8 +24,8 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from typing import NamedTuple
 
-from fastapi import HTTPException
 
+from ...refusals import NotAllowed, NotFound, Refusal
 from ...saving.ask_first import ask_first
 from ...audit import record_audit
 from ...auth.sessions import is_full_admin
@@ -111,7 +111,7 @@ def _check_category(conn: Conn, prev: Row, body: AgendaPatch) -> _CategoryChange
     if governing_body is not None and governing_body != prev["body"]:
         require_configured_body(prefs, governing_body)
     if status and status not in [c["name"] for c in prefs["categories"]]:
-        raise HTTPException(status_code=400, detail="Category must be one of the configured agenda categories")
+        raise Refusal("Category must be one of the configured agenda categories")
     return _CategoryChange(
         status, was_final=is_final(conn, prev), is_final=means_final(status, final_category_names(conn)),
         was_public=is_public(prev),
@@ -219,7 +219,7 @@ def _require_public_recording_ready(conn: Conn, agenda_id: int, before: _Recordi
     now = _Recording(*media_row(conn, agenda_id))
     changed = (now.url, now.kind) != (before.url, before.kind)
     if now.problem and (changed or scheduling or not before.problem):
-        raise HTTPException(status_code=400, detail=now.problem)
+        raise Refusal(now.problem)
 
 
 def _ask_what_cannot_be_undone(prev: Row, changes: dict) -> None:
@@ -264,10 +264,10 @@ def edit_agenda(agenda_id: int, body: AgendaPatch, user: dict) -> dict:
     with pool.connection() as conn, conn.transaction():
         prev = queries.lock_agenda(conn, agenda_id)
         if not prev:
-            raise HTTPException(status_code=404, detail="Agenda not found")
+            raise NotFound("Agenda not found")
         category = _check_category(conn, prev, body)
         if category.reopens and not is_full_admin(user):
-            raise HTTPException(status_code=403, detail="Only an administrator can take a published agenda off the website")
+            raise NotAllowed("Only an administrator can take a published agenda off the website")
         _require_approved_minutes_unchanged(prev, body, user)
         url, kind = validate_media(body.media_url, body.media_type)
         recording = _Recording(*media_row(conn, agenda_id))

@@ -15,8 +15,9 @@
 
 """Messages to applicants and staff, and payment requests."""
 import logging
-from fastapi import HTTPException, Request
+from fastapi import Request
 
+from ...refusals import TooMany
 from ...values.money import format_cents
 from ... import tenancy
 from ...payments.payment_links import build_external_payment_url
@@ -51,7 +52,7 @@ def refuse_repeat(key: str, what: str) -> None:
     tenant = tenancy.get_current_tenant_slug()
     allowed, _, _ = rate_limit.rate_limiter.check(key, tenant, 1, 300)
     if not allowed:
-        raise HTTPException(status_code=429, detail=f"{what} recently sent. Please wait a few minutes before retrying.")
+        raise TooMany(f"{what} recently sent. Please wait a few minutes before retrying.")
 
 
 def notify_permit_staff(

@@ -18,10 +18,11 @@ import json
 from dataclasses import dataclass
 from typing import Any
 
-from fastapi import HTTPException, Request
+from fastapi import Request
 
 from . import forwarding, queries
 from ....db import pool
+from ....refusals import TooMany
 from ....values.field_errors import REQUIRED, field_error, require_contact
 from ....messages.mail import send_notification_email
 from ....limits.public_limits import enforce_visitor_limit, may_add_when_full, may_email_staff
@@ -103,7 +104,7 @@ def submit(form_id: int, body: FormSubmitIn, user: dict | None, *, request: Requ
         enforce_visitor_limit(request, f"form_answers:{form_id}", _MAX_ANSWERS_PER_VISITOR_AN_HOUR, 3600, conn)
         is_full = queries.count_unarchived_submissions(conn, form_id) >= _MAX_SUBMISSIONS_PER_FORM
         if is_full and not may_add_when_full(conn, request, f"form_answers:{form_id}"):
-            raise HTTPException(status_code=429, detail="Submission limit reached for this form")
+            raise TooMany("Submission limit reached for this form")
         saved = queries.insert_submission(conn, {
             "form_id": form_id,
             "submitter_name": name,

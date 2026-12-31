@@ -18,8 +18,8 @@ import base64
 import hashlib
 import hmac
 import secrets
-from fastapi import HTTPException
 
+from ..refusals import Refusal
 from .roles import CITY_ROLES
 
 PBKDF2_ITERATIONS = 600_000
@@ -50,18 +50,18 @@ def validate_password_strength(password: str, username: str = "", *, role: str =
     """The one rule for a password somebody chooses. It is kept as typed: a space in it is part of it."""
     min_len = min_password_length(role)
     if len(password) < min_len:
-        raise HTTPException(status_code=400, detail=f"Password must be at least {min_len} characters")
+        raise Refusal(f"Password must be at least {min_len} characters")
     if len(set(password.strip())) <= 1:
-        raise HTTPException(status_code=400, detail="Password cannot be only spaces or one character repeated")
+        raise Refusal("Password cannot be only spaces or one character repeated")
     if username and password.strip().lower() == username.strip().lower():
-        raise HTTPException(status_code=400, detail="Password must not match username")
+        raise Refusal("Password must not match username")
     if password.strip().lower() in _COMMON_BREACHED_PASSWORDS:
-        raise HTTPException(status_code=400, detail="Password is too common; choose a stronger password")
+        raise Refusal("Password is too common; choose a stronger password")
 
 
 def hash_password(password: str) -> str:
     if len(password) > 1024:
-        raise HTTPException(status_code=400, detail="Password exceeds maximum length of 1024 characters")
+        raise Refusal("Password exceeds maximum length of 1024 characters")
     salt = secrets.token_bytes(16)
     dk = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, PBKDF2_ITERATIONS)
     def b64(b):

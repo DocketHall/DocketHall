@@ -21,9 +21,10 @@ import logging
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field, field_validator
 
+from .refusals import NotAllowed, NotFound, NotSignedIn, Refusal, TooMany
 from .values.dates import in_words
 from .audit import record_audit, record_event
 from .auth.sessions import current_user, require_permission
@@ -268,10 +269,10 @@ def _permitted_rules(user: dict) -> set[str] | None:
 def _require_sla_viewer(request: Request) -> dict:
     user = current_user(request)
     if not user:
-        raise HTTPException(status_code=401, detail="Not authenticated")
+        raise NotSignedIn("Not authenticated")
     allowed = _permitted_rules(user)
     if allowed is not None and not allowed:
-        raise HTTPException(status_code=403, detail="Insufficient permissions")
+        raise NotAllowed("Insufficient permissions")
     return user
 
 
@@ -322,11 +323,11 @@ def update_sla_rule(
 ):
     require_not_demo_mode("Updating SLA rules")
     if body.target_days is not None and (body.target_days < 1 or body.target_days > 365):
-        raise HTTPException(status_code=400, detail="Target days must be between 1 and 365")
+        raise Refusal("Target days must be between 1 and 365")
     if body.warning_days is not None and (body.warning_days < 0 or body.warning_days > 90):
-        raise HTTPException(status_code=400, detail="Warning days must be between 0 and 90")
+        raise Refusal("Warning days must be between 0 and 90")
     if rule_key not in _supplied_rules():
-        raise HTTPException(status_code=404, detail="SLA rule not found")
+        raise NotFound("SLA rule not found")
     with pool.connection() as conn:
         ask_before_overwriting(conn, "core_sla_rules", body.model_dump(exclude_none=True), {"rule_key": rule_key}, logged=("sla_rule", rule_key))
         _require_warning_inside_target(conn, rule_key, body)
@@ -352,7 +353,7 @@ def update_sla_rule(
             ),
         ).fetchone()
         if not row:
-            raise HTTPException(status_code=404, detail="SLA rule not found")
+            raise NotFound("SLA rule not found")
         record_audit(user["username"], "sla.update_rule", "sla_rule", rule_key, f"Updated SLA rule {rule_key}", conn=conn)
     return {**_row_to_rule(row), "days_set_in": _supplied_rules()[rule_key][1].days_set_in}
 
@@ -455,10 +456,7 @@ def trigger_sla_digest(
         tenant = tenancy.get_current_tenant_slug()
         allowed, _, _ = rate_limit.rate_limiter.check("sla_escalation_digest", tenant, 1, 300)
         if not allowed:
-            raise HTTPException(
-                status_code=429,
-                detail="SLA escalation digest was recently sent. Please wait a few minutes before retrying.",
-            )
+            raise TooMany("SLA escalation digest was recently sent. Please wait a few minutes before retrying.")
     res = run_sla_escalation_digest()
     record_event(
         user["username"],

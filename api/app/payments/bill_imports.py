@@ -20,9 +20,9 @@ import secrets
 import uuid
 from typing import NamedTuple, get_args
 
-from fastapi import HTTPException
 
 from ..messages import mail
+from ..refusals import NotFound
 from ..saving.ask_first import ask_first
 from ..values.dates import day_text, read_date
 from ..audit import record_audit
@@ -87,7 +87,7 @@ def _permitted_bill_type(row: dict, user: dict) -> str:
     require_bill_type_permission(user, bill_type)
     kind = find_bill_kind(bill_type)
     if kind and kind.import_feature and not is_feature_enabled(kind.module, kind.import_feature):
-        raise HTTPException(status_code=404, detail=f"{kind.label} CSV import is turned off")
+        raise NotFound(f"{kind.label} CSV import is turned off")
     refuse_new_bills_while_off(bill_type)
     return bill_type
 

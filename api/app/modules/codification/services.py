@@ -22,9 +22,9 @@ from __future__ import annotations
 
 from urllib.parse import quote
 
-from fastapi import HTTPException
 from psycopg.errors import ForeignKeyViolation, UniqueViolation
 
+from ...refusals import Conflict, NotFound, Refusal
 from ...values.dates import day_text, parse_optional_date
 from ...subscriptions.announcements import new_to_public, note_public
 from ...registry.file_use import remove_unused_files
@@ -58,7 +58,7 @@ _SECTION_TEXT_FIELDS = (
 def require_printable(body: str) -> str:
     """The text itself, refused when a table in it is too big to print, so that the city code's PDFs can be made."""
     if problem := table_problem(body):
-        raise HTTPException(status_code=400, detail=problem)
+        raise Refusal(problem)
     return body
 
 
@@ -77,18 +77,18 @@ def validate_parent_ref(conn: Conn, chapter_id: int, section_id: int | None, par
     if parent_id is None:
         return
     if section_id is not None and parent_id == section_id:
-        raise HTTPException(status_code=400, detail="Section cannot be its own parent")
+        raise Refusal("Section cannot be its own parent")
     seen: set[int] = set()
     cur_pid: int | None = parent_id
     while cur_pid is not None:
         if cur_pid in seen or (section_id is not None and cur_pid == section_id):
-            raise HTTPException(status_code=400, detail="Parent assignment would create a hierarchy cycle")
+            raise Refusal("Parent assignment would create a hierarchy cycle")
         seen.add(cur_pid)
         prow = queries.place_of_section(conn, cur_pid)
         if not prow:
-            raise HTTPException(status_code=404, detail="Parent section not found")
+            raise NotFound("Parent section not found")
         if prow["chapter_id"] != chapter_id:
-            raise HTTPException(status_code=400, detail="Parent section must belong to the same chapter")
+            raise Refusal("Parent section must belong to the same chapter")
         cur_pid = prow["parent_id"]
 
 
@@ -96,9 +96,8 @@ def require_number_free(conn: Conn, section_number: str, chapter_id: int) -> Non
     """Refuse a section number that another chapter uses. The database refuses one the same chapter has."""
     prefix = queries.other_chapter_using_number(conn, section_number, chapter_id)
     if prefix is not None:
-        raise HTTPException(
-            status_code=409,
-            detail=f"Section number '{section_number}' already exists in chapter {prefix}. Give this section its own number.",
+        raise Conflict(
+            f"Section number '{section_number}' already exists in chapter {prefix}. Give this section its own number.",
         )
 
 
@@ -124,7 +123,7 @@ def add_chapter(body: ChapterIn, user: dict) -> dict:
                 "sort_order": body.sort_order, "is_published": body.is_published,
             })
         except UniqueViolation:
-            raise HTTPException(status_code=409, detail=f"Chapter prefix '{prefix}' already exists") from None
+            raise Conflict(f"Chapter prefix '{prefix}' already exists") from None
         record_audit(user["username"], "codification.chapter_created", "code_chapters", row["id"], f"Created chapter {row['code_prefix']}: {row['title']}", conn=conn)
     return _chapter_answer(row)
 
@@ -142,9 +141,9 @@ def change_chapter(chapter_id: int, body: ChapterPatch, actor: str) -> dict:
         try:
             row = queries.update_chapter(conn, chapter_id, changes)
         except UniqueViolation:
-            raise HTTPException(status_code=409, detail="Chapter prefix already exists") from None
+            raise Conflict("Chapter prefix already exists") from None
         if not row:
-            raise HTTPException(status_code=404, detail="Chapter not found")
+            raise NotFound("Chapter not found")
         if hidden and row["is_published"]:
             ask_to_show_chapter(conn, row)
         record_audit(actor, "codification.chapter_updated", "code_chapters", chapter_id, f"Updated chapter {row['code_prefix']}: {row['title']}", conn=conn)
@@ -163,7 +162,7 @@ def remove_chapter(chapter_id: int, actor: str) -> Row:
     """Delete a chapter with its sections and their files. Returns what it was called."""
     with pool.connection() as conn, conn.transaction():
         if not queries.lock_chapter(conn, chapter_id):
-            raise HTTPException(status_code=404, detail="Chapter not found")
+            raise NotFound("Chapter not found")
         sections = queries.lock_sections_in_chapter(conn, chapter_id)
         removed = queries.delete_chapter(conn, chapter_id)
         record_audit(actor, "codification.chapter_deleted", "code_chapters", chapter_id, f"Deleted chapter {removed['code_prefix']}: {removed['title']}", conn=conn)
@@ -195,9 +194,9 @@ def add_section(body: SectionIn, user: dict) -> dict:
         try:
             row = queries.insert_section(conn, values)
         except UniqueViolation:
-            raise HTTPException(status_code=409, detail=f"Section number '{sec_num}' already exists in this chapter") from None
+            raise Conflict(f"Section number '{sec_num}' already exists in this chapter") from None
         except ForeignKeyViolation:
-            raise HTTPException(status_code=404, detail="Chapter not found") from None
+            raise NotFound("Chapter not found") from None
         queries.insert_revision(conn, {
             "section_id": row["id"], "ordinance_number": values["ordinance_ref"], "effective_date": values["effective_date"],
             "change_summary": "Section created", "new_body": values["body"], "edited_by": user["username"],
@@ -252,14 +251,14 @@ def apply_section_update(conn: Conn, section_id: int, changes: dict, user: dict)
     Returns the section as the API presents it, with ``changed_fields`` and ``announce`` added; pass it to
     ``announce_section_update`` in the same transaction, and record the audit entry after it.
 
-    Raises HTTPException (400 or 404) and lets psycopg's
+    Raises a Refusal and lets psycopg's
     UniqueViolation through when the section number is taken.
     """
     if "parent_id" in changes:
         queries.lock_chapter_of(conn, section_id)
     cur = queries.section(conn, section_id, for_update=True)
     if not cur:
-        raise HTTPException(status_code=404, detail="Section not found")
+        raise NotFound("Section not found")
     updates = _changed_values(cur, changes)
     # Sections that already share a number can still be edited, so that one of them can be renumbered.
     renumbered = "section_number" in updates and updates["section_number"].lower() != cur["section_number"].strip().lower()
@@ -370,7 +369,7 @@ def edit_section(section_id: int, body: SectionPatch, user: dict) -> dict:
                     f"Updated section {section['section_number']}: {section['title']}", conn=conn,
                 )
     except UniqueViolation:
-        raise HTTPException(status_code=409, detail="Section number already exists in this chapter") from None
+        raise Conflict("Section number already exists in this chapter") from None
     result = {k: v for k, v in section.items() if k != "announce"}
     result["warnings"] = image_alt_warnings(result.get("body"))
     result["subscribers_emailed"] = emailed
@@ -382,7 +381,7 @@ def remove_section(section_id: int, actor: str) -> Row:
     with pool.connection() as conn, conn.transaction():
         chapter_id = queries.lock_section(conn, section_id)
         if chapter_id is None:
-            raise HTTPException(status_code=404, detail="Section not found")
+            raise NotFound("Section not found")
         queries.lock_chapter(conn, chapter_id)
         sections = queries.section_and_descendants(conn, section_id)
         removed = queries.delete_section(conn, section_id)

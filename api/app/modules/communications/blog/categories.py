@@ -19,9 +19,9 @@ from __future__ import annotations
 from collections.abc import Iterator
 from contextlib import contextmanager
 
-from fastapi import HTTPException
 from psycopg.errors import UniqueViolation
 
+from ....refusals import Conflict, NotFound
 from ....subscriptions.announcements import ask_to_show, note_public
 from ....saving.ask_first import ask_to_delete, goes_too
 from ....audit import record_audit
@@ -44,7 +44,7 @@ def _one_of_each_name() -> Iterator[None]:
     try:
         yield
     except UniqueViolation:
-        raise HTTPException(status_code=409, detail="A category with that name already exists.") from None
+        raise Conflict("A category with that name already exists.") from None
 
 
 def all_categories() -> list[dict]:
@@ -70,7 +70,7 @@ def change_category(category_id: int, body: CategoryPatch, actor: str) -> dict:
         with _one_of_each_name():
             row = queries.update_category(conn, category_id, changes)
         if not before or not row:
-            raise HTTPException(status_code=404, detail="Blog category not found")
+            raise NotFound("Blog category not found")
         if row["is_public"] and not before["is_public"]:
             _show_posts(conn, row)
         record_audit(actor, "blog.category_update", "blog_categories", category_id, f"Updated blog category #{category_id}", conn=conn)
@@ -93,7 +93,7 @@ def remove_category(category_id: int, actor: str) -> str:
     with pool.connection() as conn, conn.transaction():
         category = queries.lock_category(conn, category_id)
         if not category:
-            raise HTTPException(status_code=404, detail="Blog category not found")
+            raise NotFound("Blog category not found")
         posts, comments = queries.contents(conn, category_id)
         ask_to_delete(f"the category “{category['name']}”", because=[goes_too((posts, "post"), (comments, "comment"))])
         pictures = [category["image_key"], *queries.post_image_keys(conn, category_id)]

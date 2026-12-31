@@ -24,10 +24,11 @@ import os
 from typing import Any
 import uuid
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response, StreamingResponse
 
+from ...refusals import Conflict, NotFound
 from ...registry.file_use import remove_unused_files
 from ...saving.ask_first import ask_to_delete
 from ...audit import record_audit
@@ -93,7 +94,7 @@ async def upload_document(
                 "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id = %s",
                 (item_id, agenda_id),
             ).fetchone():
-                raise HTTPException(status_code=404, detail="Agenda item not found")
+                raise NotFound("Agenda item not found")
             is_pdf = content_type == "application/pdf"
             check: dict[str, Any] | None
             doc_a11y_ok: bool | None
@@ -122,12 +123,12 @@ async def upload_document(
         ):
             # Published or scheduled in the meantime: the file has not had the checks of a public one.
             if late_items.require_item_takes_files(conn, agenda_id, item_id) != goes_out:
-                raise HTTPException(status_code=409, detail="This agenda was just published, scheduled or reopened. Upload the file again.")
+                raise Conflict("This agenda was just published, scheduled or reopened. Upload the file again.")
             if not conn.execute(
                 "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id = %s FOR UPDATE",
                 (item_id, agenda_id),
             ).fetchone():
-                raise HTTPException(status_code=404, detail="Agenda item not found")
+                raise NotFound("Agenda item not found")
             next_pos = returned_row(conn.execute(
                 "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_documents WHERE agenda_item_id = %s",
                 (item_id,),
@@ -157,7 +158,7 @@ async def upload_document(
                 late_items.note_late_file(conn, agenda_id, doc_id, doc_title, user)
             loaded = load_agenda(conn, agenda_id)
             if loaded is None:
-                raise HTTPException(status_code=404, detail="Agenda not found")
+                raise NotFound("Agenda not found")
             return {**loaded, "upload_check": check}
 
     return await run_in_threadpool(_store_document)
@@ -189,7 +190,7 @@ def create_text_document(
             "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id = %s",
             (item_id, agenda_id),
         ).fetchone():
-            raise HTTPException(status_code=404, detail="Agenda item not found")
+            raise NotFound("Agenda item not found")
 
     object_key = tenant_object_key(f"agendas/{agenda_id}/{item_id}/{uuid.uuid4().hex[:12]}_{safe_name}")
     with (
@@ -209,7 +210,7 @@ def create_text_document(
             "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id = %s FOR UPDATE",
             (item_id, agenda_id),
         ).fetchone():
-            raise HTTPException(status_code=404, detail="Agenda item not found")
+            raise NotFound("Agenda item not found")
         next_pos = returned_row(conn.execute(
             "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_documents WHERE agenda_item_id = %s",
             (item_id,),
@@ -259,13 +260,13 @@ def generate_document_from_template(
         ).fetchone()
         # harmless: require_agenda_not_finalized has already refused an agenda that does not exist
         if not ag_row:
-            raise HTTPException(status_code=404, detail="Agenda not found")
+            raise NotFound("Agenda not found")
         # harmless: the locked check below refuses an item of another agenda with the same answer
         if not conn.execute(
             "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id = %s",
             (item_id, agenda_id),
         ).fetchone():
-            raise HTTPException(status_code=404, detail="Agenda item not found")
+            raise NotFound("Agenda item not found")
 
         prefs = load_preferences(conn)
 
@@ -336,7 +337,7 @@ def generate_document_from_template(
             "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id = %s FOR UPDATE",
             (item_id, agenda_id),
         ).fetchone():
-            raise HTTPException(status_code=404, detail="Agenda item not found")
+            raise NotFound("Agenda item not found")
         next_pos = returned_row(conn.execute(
             "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_documents WHERE agenda_item_id = %s",
             (item_id,),
@@ -397,7 +398,7 @@ def delete_document(
             (doc_id, item_id, agenda_id),
         ).fetchone()
         if not row:
-            raise HTTPException(status_code=404, detail="Document not found")
+            raise NotFound("Document not found")
         name = row["title"] or row["filename"]
         ask_to_delete(f"the document “{name}”", because=["Residents can read it now."] if public else [])
         renumber_docs(conn, item_id)
@@ -429,13 +430,13 @@ def download_document(agenda_id: int, doc_id: int, _: dict = Depends(get_staff_u
             (doc_id, agenda_id),
         ).fetchone()
     if not row:
-        raise HTTPException(status_code=404, detail="Document not found")
+        raise NotFound("Document not found")
 
     filename, content_type, object_key = row["filename"], row["content_type"], row["object_key"]
     try:
         obj = document_storage().get_object(document_bucket(), object_key)
     except Exception as exc:
-        raise HTTPException(status_code=404, detail="Document file not found") from exc
+        raise NotFound("Document file not found") from exc
 
     head = obj.read(4096)
     effective_ctype = (
@@ -470,13 +471,13 @@ def _item_and_document(agenda_id: int, doc_id: int) -> tuple[dict, dict]:
     with pool.connection() as conn:
         agenda = load_agenda(conn, agenda_id)
     if not agenda:
-        raise HTTPException(status_code=404, detail="Agenda not found")
+        raise NotFound("Agenda not found")
 
     for item in agenda["items"]:
         for doc in item["documents"]:
             if doc["id"] == doc_id:
                 return item, doc
-    raise HTTPException(status_code=404, detail="Document not found")
+    raise NotFound("Document not found")
 
 
 def _open_document(doc: dict) -> StoredFile:

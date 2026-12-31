@@ -21,11 +21,12 @@ import os
 import uuid
 from datetime import date
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, Response
+from fastapi import APIRouter, Depends, File, Form, UploadFile, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 from psycopg import sql
 
+from ...refusals import Conflict, NotFound, Refusal
 from ...registry.file_use import remove_unused_files
 from ...saving.ask_first import ask_to_delete, goes_too
 from ...answers.paging import PAGE_SIZE, Limit, Offset, cut_page
@@ -160,7 +161,7 @@ def backlog_for_agenda(
             (agenda_id,),
         ).fetchone()
         if not ag:
-            raise HTTPException(status_code=404, detail="Agenda not found")
+            raise NotFound("Agenda not found")
         ag_date: date = ag["meeting_date"] or city_today(conn)
         linked_ids = {
             r["backlog_item_id"]
@@ -191,10 +192,7 @@ def add_to_backlog(conn: Conn, body: BacklogItemIn) -> int:
     rec_month = body.recurrence_month
     if body.recurrence == "first_agenda_month":
         if not rec_month or not (1 <= rec_month <= 12):
-            raise HTTPException(
-                status_code=400,
-                detail="Month (1-12) is required for first-agenda-of-month recurrence",
-            )
+            raise Refusal("Month (1-12) is required for first-agenda-of-month recurrence")
     else:
         rec_month = None
     # Locked, so that neither can be deleted before the new item is saved.
@@ -203,7 +201,7 @@ def add_to_backlog(conn: Conn, body: BacklogItemIn) -> int:
     ):
         query = sql.SQL("SELECT 1 FROM {} WHERE id = %s FOR KEY SHARE").format(sql.Identifier(table))
         if source_id is not None and not conn.execute(query, (source_id,)).fetchone():
-            raise HTTPException(status_code=404, detail=f"The {name} this item comes from was not found")
+            raise NotFound(f"The {name} this item comes from was not found")
     return add_backlog_item(conn, {
         "title": body.title,
         "description": body.description.strip(),
@@ -252,7 +250,7 @@ def _when_it_recurs(body: BacklogItemPatch, saved: Row) -> dict:
     if recurrence != "first_agenda_month":
         month = None
     elif not month or not (1 <= month <= 12):
-        raise HTTPException(status_code=400, detail="Month (1-12) is required for first-agenda-of-month recurrence")
+        raise Refusal("Month (1-12) is required for first-agenda-of-month recurrence")
     return {"recurrence": recurrence, "recurrence_month": month}
 
 
@@ -276,7 +274,7 @@ def change_backlog_item(conn: Conn, item_id: int, body: BacklogItemPatch) -> Row
         (item_id,),
     ).fetchone()
     if not saved:
-        raise HTTPException(status_code=404, detail="Backlog item not found")
+        raise NotFound("Backlog item not found")
     recurs = _when_it_recurs(body, saved)
     changes = {**_sent_backlog_text(body), **recurs, **_where_it_stands(body, saved, recurs, city_today(conn))}
     return require_row(update_item(conn, item_id, changes, agenda_id=None, returning="id, title, todo_status, target_date"))
@@ -292,7 +290,7 @@ def delete_backlog_item(item_id: int, user: dict = Depends(get_staff_user)):
             (item_id,),
         ).fetchone()
         if not row:
-            raise HTTPException(status_code=404, detail="Backlog item not found")
+            raise NotFound("Backlog item not found")
         ask_to_delete(f"“{row['title']}” from the backlog", because=[goes_too((len(documents), "document"))])
         record_audit(
             user["username"],
@@ -330,7 +328,7 @@ async def upload_backlog_document(
                 "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id IS NULL",
                 (item_id,),
             ).fetchone():
-                raise HTTPException(status_code=404, detail="Backlog item not found")
+                raise NotFound("Backlog item not found")
             is_pdf = content_type == "application/pdf"
             enforce = pdf_companions.enforce_pdf_upload_policy if is_pdf else pdf_companions.enforce_document_upload_policy
             check = enforce(conn, user, "agenda_document", 0, data, filename=safe_name)
@@ -352,7 +350,7 @@ async def upload_backlog_document(
                 "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id IS NULL FOR UPDATE",
                 (item_id,),
             ).fetchone():
-                raise HTTPException(status_code=404, detail="Backlog item not found")
+                raise NotFound("Backlog item not found")
             next_pos = returned_row(conn.execute(
                 "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_documents WHERE agenda_item_id = %s",
                 (item_id,),
@@ -386,7 +384,7 @@ def delete_backlog_document(item_id: int, doc_id: int, user: dict = Depends(get_
             (doc_id, item_id),
         ).fetchone()
         if not row:
-            raise HTTPException(status_code=404, detail="Document not found")
+            raise NotFound("Document not found")
         ask_to_delete(f"the document “{row['title'] or row['filename']}”")
         renumber_docs(conn, item_id)
         record_audit(
@@ -414,12 +412,12 @@ def download_backlog_document(doc_id: int, _: dict = Depends(get_staff_user)):
             (doc_id,),
         ).fetchone()
     if not row:
-        raise HTTPException(status_code=404, detail="Document not found")
+        raise NotFound("Document not found")
     filename, content_type, object_key = row["filename"], row["content_type"], row["object_key"]
     try:
         obj = document_storage().get_object(document_bucket(), object_key)
     except Exception as exc:
-        raise HTTPException(status_code=404, detail="Document file not found") from exc
+        raise NotFound("Document file not found") from exc
 
     head = obj.read(4096)
     effective_ctype = (
@@ -467,7 +465,7 @@ def _place_backlog_item(
         (item_id,),
     ).fetchone()
     if not item:
-        raise HTTPException(status_code=404, detail="Backlog item not found")
+        raise NotFound("Backlog item not found")
     title, recurrence = item["title"], item["recurrence"]
     due, recurrence_month = item["target_date"], item["recurrence_month"]
     require_agenda_not_finalized(conn, target_agenda_id, "Target agenda not found")
@@ -477,9 +475,9 @@ def _place_backlog_item(
         (item_id,),
     ).fetchone()
     if not locked:
-        raise HTTPException(status_code=404, detail="Backlog item not found")
+        raise NotFound("Backlog item not found")
     if (copy or locked["recurrence"] != "none") and prepared is None:
-        raise HTTPException(status_code=409, detail="Backlog item changed concurrently; please retry")
+        raise Conflict("Backlog item changed concurrently; please retry")
     own = returned_row(conn.execute("SELECT section, title FROM agenda_items WHERE id = %s", (item_id,)))
     next_pos = next_item_position(conn, target_agenda_id, section or own["section"], own["title"])
     if prepared is not None:
@@ -522,7 +520,7 @@ def _backlog_copy_sources(conn: Conn, item_id: int, copy: bool) -> list[tuple[Ro
         (item_id,),
     ).fetchone()
     if not item:
-        raise HTTPException(status_code=404, detail="Backlog item not found")
+        raise NotFound("Backlog item not found")
     # A recurring todo stays in the backlog; the agenda receives an instance of it.
     return fetch_copy_sources(conn, [item_id]) if copy or item["recurrence"] != "none" else None
 

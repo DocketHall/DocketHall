@@ -14,9 +14,9 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Review steps, resubmission and as-built approval."""
-from fastapi import HTTPException
 from typing import Any
 
+from ....refusals import NotAllowed
 from ....text.stand_ins import SYSTEM
 from ..activity import log_activity
 from ..schema import DEFAULT_WORKFLOW_TEMPLATE
@@ -114,9 +114,8 @@ def clear_answered_request(conn: Conn, permit_id: int, actor_username: str) -> N
 def require_as_built_approver(permit: dict, user: dict) -> None:
     """Only the permit type's as-built approver, or an administrator, may decide on the drawing."""
     if user["username"] not in permit["as_built_deciders"]:
-        raise HTTPException(
-            status_code=403,
-            detail=f"As-built drawings for this permit type are reviewed by the {permit['as_built_approver_job']} or an administrator",
+        raise NotAllowed(
+            f"As-built drawings for this permit type are reviewed by the {permit['as_built_approver_job']} or an administrator",
         )
 
 

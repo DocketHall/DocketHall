@@ -22,7 +22,6 @@ import zipfile
 from collections.abc import Callable
 from datetime import datetime
 
-from fastapi import HTTPException
 from psycopg import IntegrityError, sql
 from psycopg.types.json import Jsonb
 
@@ -31,6 +30,7 @@ from ..other_sites import external_search
 from ..auth.sessions import is_full_admin
 from ..db import pool
 from ..migrations import TABLES_VERSION, version_of
+from ..refusals import Refusal
 from ..registry import get_all_registered_modules, module_migrations
 from ..db.rows import Conn, Row
 from ..site_settings.queries import keep_latest_backup_time
@@ -119,7 +119,7 @@ def _map_archived_user_ids(manifest: dict, current_users: list[Row]) -> dict[int
     """
     names = manifest.get("user_names")
     if not isinstance(names, dict):
-        raise HTTPException(status_code=400, detail="Archive manifest is missing user_names")
+        raise Refusal("Archive manifest is missing user_names")
     by_name = {str(u["username"]).strip().lower(): u["id"] for u in current_users}
     mapped: dict[int, int] = {}
     for old_id, name in names.items():
@@ -146,7 +146,7 @@ def _restored_object_key(v: str) -> str:
     try:
         return tenant_object_key(strip_tenant_prefix(v))
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise Refusal(str(exc)) from exc
 
 
 def _must_stay_off(tname: str, row: dict) -> bool:
@@ -301,7 +301,7 @@ def _restore_stored_files(zf: zipfile.ZipFile, file_keys_to_restore: list[tuple[
 def restore_archive(tmp_path: str, user: dict, ask: Callable[[], None]) -> dict:
     """Validate backup ZIP, `ask`, then restore database tables and upload restored files to object storage."""
     if not zipfile.is_zipfile(tmp_path):
-        raise HTTPException(status_code=400, detail="Uploaded file is not a valid .zip archive")
+        raise Refusal("Uploaded file is not a valid .zip archive")
 
     with zipfile.ZipFile(tmp_path, "r") as zf:
         manifest, names, unpacked = restore_checks.read_manifest(zf)
@@ -320,9 +320,8 @@ def restore_archive(tmp_path: str, user: dict, ask: Callable[[], None]) -> dict:
         try:
             must_reenter = _restore_database(manifest, tables, export_tables, has_users)
         except IntegrityError as exc:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Nothing was restored: the archive holds data the database does not allow ({exc.diag.message_primary})",
+            raise Refusal(
+                f"Nothing was restored: the archive holds data the database does not allow ({exc.diag.message_primary})",
             ) from None
         restored_files = _restore_stored_files(zf, file_keys_to_restore)
 
@@ -346,10 +345,10 @@ def open_encrypted(path: str, password: str) -> str:
         with pool.connection() as conn:
             password = encrypted.saved_password(conn)
     if not password:
-        raise HTTPException(status_code=400, detail="This archive is encrypted. Enter its archive password.")
+        raise Refusal("This archive is encrypted. Enter its archive password.")
     try:
         readable = encrypted.decrypt_file(path, password)
     except encrypted.CannotDecrypt as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from None
+        raise Refusal(str(exc)) from None
     os.unlink(path)
     return readable

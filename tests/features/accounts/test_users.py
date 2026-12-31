@@ -26,8 +26,8 @@ from unittest.mock import MagicMock, patch
 
 from app import db
 from app.accounts import my_account
+from app.refusals import NotAllowed, Refusal
 from app.sign_in import registration
-from fastapi import HTTPException
 
 from tests.support.paths import REPO
 from tests.support.rows import row
@@ -209,8 +209,8 @@ class UsersTests(unittest.TestCase):
         with (
             patch.object(my_account, "require_not_demo_mode"),
             patch.object(my_account, "pool", type("_P", (), {"connection": staticmethod(_ctx)})()),
-            patch.object(my_account, "verify_recent_reauth_for_user", side_effect=HTTPException(status_code=403, detail="reauth")) as reauth_mock,
-            self.assertRaises(HTTPException) as ctx,
+            patch.object(my_account, "verify_recent_reauth_for_user", side_effect=NotAllowed("reauth")) as reauth_mock,
+            self.assertRaises(Refusal) as ctx,
         ):
             my_account.update_my_profile(my_account.ProfileUpdateIn(email="new@example.com"), req, user)
         self.assertEqual(ctx.exception.status_code, 403)
@@ -276,7 +276,7 @@ class UsersTests(unittest.TestCase):
 
     def test_delete_user_rejects_admin_and_update_user_rejects_last_admin_disable(self):
         from app.accounts import users
-        from fastapi import HTTPException
+        from app.refusals import Refusal
 
         class _FakeConn:
             def __init__(self, fetchone_vals=None, fetchall_vals=None):
@@ -305,7 +305,7 @@ class UsersTests(unittest.TestCase):
         with patch.object(users, "require_not_demo_mode"), patch.object(
             users.pool, "connection", side_effect=lambda: _fake_pool_conn(del_conn)
         ):
-            with self.assertRaises(HTTPException) as ctx:
+            with self.assertRaises(Refusal) as ctx:
                 users.delete_user(2, {"id": 1, "username": "admin"})
             self.assertEqual(ctx.exception.status_code, 400)
             self.assertFalse(any("DELETE FROM users" in q for q in del_conn.queries))
@@ -314,13 +314,14 @@ class UsersTests(unittest.TestCase):
         with patch.object(users, "require_not_demo_mode"), patch.object(
             users.pool, "connection", side_effect=lambda: _fake_pool_conn(upd_conn)
         ):
-            with self.assertRaises(HTTPException) as ctx:
+            with self.assertRaises(Refusal) as ctx:
                 users.update_user(2, users.UpdateUserIn(is_active=False), {"id": 1, "username": "admin"})
             self.assertEqual(ctx.exception.status_code, 400)
 
     def test_unique_violation_maps_to_409_in_auth_users_and_profile(self):
         from app.accounts import my_account, users
-        from fastapi import HTTPException, Response
+        from fastapi import Response
+        from app.refusals import Refusal
         from psycopg.errors import UniqueViolation
 
         class _EmailDupConn:
@@ -358,7 +359,7 @@ class UsersTests(unittest.TestCase):
         uname_exc = UniqueViolation('duplicate key value violates unique constraint "users_username_key"')
 
         with patch.object(db.pool, "connection", side_effect=lambda: _fake_pool(_EmailDupConn(email_exc))):
-            with self.assertRaises(HTTPException) as ctx:
+            with self.assertRaises(Refusal) as ctx:
                 registration.register(
                     registration.RegisterIn(first_name="Pat", username="alice", password="StrongPass!2026", email="dup@example.com"),
                     Response(),
@@ -367,7 +368,7 @@ class UsersTests(unittest.TestCase):
             self.assertEqual(ctx.exception.detail, "Email address is already registered")
 
         with patch.object(db.pool, "connection", side_effect=lambda: _fake_pool(_EmailDupConn(uname_exc))):
-            with self.assertRaises(HTTPException) as ctx:
+            with self.assertRaises(Refusal) as ctx:
                 registration.register(
                     registration.RegisterIn(first_name="Pat", username="alice", password="StrongPass!2026", email="ok@example.com"),
                     Response(),
@@ -378,7 +379,7 @@ class UsersTests(unittest.TestCase):
         with patch.object(users, "require_not_demo_mode"), patch.object(
             users.pool, "connection", side_effect=lambda: _fake_pool(_EmailDupConn(email_exc))
         ):
-            with self.assertRaises(HTTPException) as ctx:
+            with self.assertRaises(Refusal) as ctx:
                 users.create_user(
                     users.CreateUserIn(username="bob", role="applicant", email="dup@example.com"),
                     {"id": 1, "username": "admin"},
@@ -389,7 +390,7 @@ class UsersTests(unittest.TestCase):
         with patch.object(users, "require_not_demo_mode"), patch.object(
             users.pool, "connection", side_effect=lambda: _fake_pool(_EmailDupConn(email_exc))
         ):
-            with self.assertRaises(HTTPException) as ctx:
+            with self.assertRaises(Refusal) as ctx:
                 users.update_user(
                     2,
                     users.UpdateUserIn(email="dup@example.com"),
@@ -403,7 +404,7 @@ class UsersTests(unittest.TestCase):
         ), patch.object(
             my_account.pool, "connection", side_effect=lambda: _fake_pool(_EmailDupConn(email_exc))
         ):
-            with self.assertRaises(HTTPException) as ctx:
+            with self.assertRaises(Refusal) as ctx:
                 my_account.update_my_profile(
                     my_account.ProfileUpdateIn(email="dup@example.com"),
                     MagicMock(),
@@ -418,7 +419,7 @@ class UsersTests(unittest.TestCase):
         with (
             patch.object(registration, "require_not_demo_mode"),
             patch("app.auth.platform_support.platform_support_creds", return_value=("PlatformOps", "pw")),
-            self.assertRaises(HTTPException) as ctx_ps,
+            self.assertRaises(Refusal) as ctx_ps,
         ):
             registration.register(registration.RegisterIn(first_name="Pat", username="platformops", password="Password123!"), resp)
         self.assertEqual(ctx_ps.exception.status_code, 400)
@@ -433,7 +434,7 @@ class UsersTests(unittest.TestCase):
         with (
             patch.object(registration, "require_not_demo_mode"),
             patch.object(registration, "pool", fake_pool),
-            self.assertRaises(HTTPException) as ctx_dup,
+            self.assertRaises(Refusal) as ctx_dup,
         ):
             registration.register(registration.RegisterIn(first_name="Pat", username="Admin", password="Password123!"), resp)
         self.assertEqual(ctx_dup.exception.status_code, 409)

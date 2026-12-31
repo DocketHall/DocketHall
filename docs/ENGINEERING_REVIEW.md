@@ -52,7 +52,7 @@ A box is ticked only when the change is in the code and its checks have passed. 
 ## 6. Structure of the features
 
 - [ ] No SQL in route functions.
-- [ ] Rules raise errors of their own, and one place turns them into HTTP answers.
+- [x] Rules raise errors of their own, and one place turns them into HTTP answers.
 - [x] Permits: a summary for lists, a check for access and the full record, instead of the full record for everything.
 - [x] Permits: one function changes a status, with a table of which changes are allowed.
 - [x] Permits: packages for its parts instead of 91 files in one folder.

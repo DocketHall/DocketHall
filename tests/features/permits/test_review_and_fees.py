@@ -189,13 +189,13 @@ def test_issued_permit_can_be_edited_after_the_contractor_lapses(admin_client):
 def test_shared_status_change_applies_gates_dates_and_log(admin_client, db):
     from app.db import pool
     from app.modules.permits.status.changes import apply_permit_status_change
-    from fastapi import HTTPException
+    from app.refusals import Refusal
 
     user = {"username": "admin"}
     prereq = _permit(admin_client)
     cat = _catalog(admin_client, expiration_rule="one_year")
     p = _permit(admin_client, catalog=cat, prerequisite_permit_id=prereq["id"])
-    with pool.connection() as conn, pytest.raises(HTTPException) as exc, conn.transaction():
+    with pool.connection() as conn, pytest.raises(Refusal) as exc, conn.transaction():
         apply_permit_status_change(conn, p["id"], "issued", user)
     assert exc.value.status_code == 409 and prereq["permit_number"] in exc.value.detail
 
@@ -207,7 +207,7 @@ def test_shared_status_change_applies_gates_dates_and_log(admin_client, db):
     assert out["status"] == "issued" and out["issued_at"] and out["expires_at"] and out["review_notes"] == "Approved by phone"
     assert any(e["action"] == "Status -> issued" for e in out["activity_log"])
 
-    with pool.connection() as conn, pytest.raises(HTTPException):
+    with pool.connection() as conn, pytest.raises(Refusal):
         apply_permit_status_change(conn, p["id"], "bogus", user)
 
 

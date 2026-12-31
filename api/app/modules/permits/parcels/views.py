@@ -18,9 +18,10 @@ import logging
 import re
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 from psycopg import sql
 
+from ....refusals import Refusal
 from ....values.dates import day_text
 from ....auth.roles import has_permission
 from ....auth.sessions import require_permission
@@ -252,7 +253,7 @@ def get_property_profile(
     pid = parcel_id.strip()
     addr = address.strip()
     if not pid and not addr:
-        raise HTTPException(status_code=400, detail="Provide parcel_id or address")
+        raise Refusal("Provide parcel_id or address")
 
     with pool.connection() as conn:
         today = city_today(conn)

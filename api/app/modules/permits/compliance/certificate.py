@@ -16,13 +16,14 @@
 """The Certificate of Compliance of a recurring program, and leave to print one without a pass."""
 from datetime import date
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from fastapi.responses import Response
 from psycopg import sql
 
 from .... import tenancy
 from ....audit import record_audit
 from ....auth.sessions import require_admin
+from ....refusals import Conflict, NotFound, Refusal
 from ....values.civic_time import city_today
 from ....db import pool
 from ....pdf.file_names import named_for_title
@@ -100,9 +101,9 @@ def issue_compliance_certificate_without_passing(
             (prog_id,),
         ).fetchone()
         if not cur:
-            raise HTTPException(status_code=404, detail="Compliance program not found")
+            raise NotFound("Compliance program not found")
         if has_passed(cur):
-            raise HTTPException(status_code=409, detail="This property has passed. Open the certificate; no reason is needed.")
+            raise Conflict("This property has passed. Open the certificate; no reason is needed.")
         reason = ask_to_issue_certificate(cur["property_address"], ["The property has not passed its latest inspection."])
         number = cur["certificate_number"] or new_number(city_today(conn).year, prog_id)
         row = conn.execute(
@@ -131,11 +132,10 @@ def get_compliance_certificate_pdf(
             (prog_id,),
         ).fetchone()
         if not row:
-            raise HTTPException(status_code=404, detail="Compliance program not found")
+            raise NotFound("Compliance program not found")
         if not has_passed(row) and not row["certificate_override_at"]:
-            raise HTTPException(
-                status_code=400,
-                detail="The property must pass its inspection before it gets a Certificate of Compliance. An administrator can issue one with a reason.",
+            raise Refusal(
+                "The property must pass its inspection before it gets a Certificate of Compliance. An administrator can issue one with a reason.",
             )
         letterhead, other_format = letterhead_html(conn), other_format_html(conn)
         check_url = verify_url(conn, "recurring_compliance_programs", prog_id, tenancy.resolve_tenant_base_url())

@@ -75,11 +75,11 @@ class AssetsTests(unittest.TestCase):
     def test_work_order_foreign_key_violation_handled(self):
         from app.modules.complaints.models import WorkOrderIn
         from app.modules.complaints.work_orders import create_work_order_row
-        from fastapi import HTTPException
+        from app.refusals import Refusal
 
         mock_conn = MagicMock()
         mock_conn.execute.return_value.fetchone.return_value = None
-        with self.assertRaises(HTTPException) as ctx:
+        with self.assertRaises(Refusal) as ctx:
             create_work_order_row(
                 mock_conn,
                 WorkOrderIn(description="Fix sign", asset_record_id=999999),

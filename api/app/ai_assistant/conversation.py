@@ -22,9 +22,9 @@ import threading
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from fastapi import HTTPException
 
 from ..audit import record_event
+from ..refusals import NotAllowed, Refusal
 from . import prompts
 from .catalog import allowed_tools_for_user, check_tool_access, is_read_only_tool
 from .confirmations import propose_action
@@ -252,13 +252,13 @@ def run_command(
 ) -> dict:
     api_key, model, _ = load_gemini_config()
     if not api_key:
-        raise HTTPException(status_code=400, detail="AI API key is not configured. Ask an administrator to add it in the AI Assistant settings.")
+        raise Refusal("AI API key is not configured. Ask an administrator to add it in the AI Assistant settings.")
 
     declarations = allowed_tools_for_user(user)
     if allowed_tools is not None:
         declarations = [d for d in declarations if d.get("name") in allowed_tools]
     if not declarations:
-        raise HTTPException(status_code=403, detail="Your account does not have permission to use any AI Assistant tools.")
+        raise NotAllowed("Your account does not have permission to use any AI Assistant tools.")
 
     talk = _Conversation(
         api_key, model, user,

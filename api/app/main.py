@@ -22,6 +22,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from psycopg import DataError
 
+from .answers.refused import answer_refusals
 from . import ai_assistant, background, backup, branding, docs, env, integrations, mcp, registry, search, sla, storage, subscriptions, tenancy
 from .accounts import audit_routes, my_account, notifications, residency_routes, users
 from .limits import rate_limit
@@ -44,7 +45,7 @@ from .auth import (
     tokens as auth_tokens,
 )
 from .registry import all_permissions_catalog
-from .saving.ask_first import AskFirst, HeadersMiddleware
+from .saving.ask_first import HeadersMiddleware
 from .db import pool
 from .env import settings as env_settings
 from .values.field_errors import is_unstorable_text
@@ -106,6 +107,8 @@ app.add_middleware(body_guard.BodyGuardMiddleware)
 app.add_middleware(HeadersMiddleware)
 
 
+answer_refusals(app)
+
 _MAX_ERRORS_SHOWN = 100
 
 
@@ -114,11 +117,6 @@ async def refuse_invalid_request(_request: Request, exc: RequestValidationError)
     # Without what was sent: repeating a large body holds up every other request, and JSON cannot hold NaN or Infinity.
     detail = [{key: error[key] for key in ("type", "loc", "msg")} for error in exc.errors()[:_MAX_ERRORS_SHOWN]]
     return JSONResponse(status_code=422, content={"detail": detail})
-
-
-@app.exception_handler(AskFirst)
-async def ask_before_going_on(_request: Request, exc: AskFirst):
-    return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail, "question": exc.question})
 
 
 @app.exception_handler(DataError)

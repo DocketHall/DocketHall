@@ -21,8 +21,8 @@ import re
 from typing import Any, NamedTuple
 import uuid
 
-from fastapi import HTTPException
 
+from ....refusals import NotFound, Refusal
 from ....saving.ask_first import ask_to_replace
 from . import queries
 from .listings import shown_notice
@@ -67,7 +67,7 @@ def _description(notice_id: int, alt_text, filename: str) -> str:
         with pool.connection() as conn:
             row = queries.published_state(conn, notice_id)
         if row and row["is_published"]:
-            raise HTTPException(status_code=400, detail=ALT_REQUIRED)
+            raise Refusal(ALT_REQUIRED)
     return description
 
 
@@ -77,7 +77,7 @@ def _without_metadata(raw: bytes, filename: str) -> bytes:
     try:
         return strip_image_metadata(raw, os.path.splitext(filename)[1], strict=True)
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise Refusal(str(exc)) from exc
 
 
 def _enforce_accessibility_policy(notice_id: int, raw: bytes, filename: str, user: dict) -> dict[str, Any] | None:
@@ -91,7 +91,7 @@ def store_attachment(notice_id: int, filename: str | None, raw: bytes, *, alt_te
     """Put a file on a notice in place of any it had."""
     with pool.connection() as conn:
         if not queries.published_state(conn, notice_id):
-            raise HTTPException(status_code=404, detail="Notice not found")
+            raise NotFound("Notice not found")
     name = _SAFE_FILE_RE.sub("_", os.path.basename(filename or "attachment.pdf")) or "attachment.pdf"
     media_type = validate_document_upload(name, raw, kind=NOTICE_FILE)
     description = _description(notice_id, alt_text, name)
@@ -109,7 +109,7 @@ def store_attachment(notice_id: int, filename: str | None, raw: bytes, *, alt_te
     ):
         locked = queries.lock_notice(conn, notice_id)
         if not locked:
-            raise HTTPException(status_code=404, detail="Notice not found")
+            raise NotFound("Notice not found")
         old_key = locked["attachment_key"]
         ask_to_replace(locked["attachment_filename"] if old_key else "", name)
         row = require_row(queries.update_notice(conn, notice_id, changes))
@@ -128,7 +128,7 @@ def attachment_problems(notice_id: int) -> dict[str, list[str]]:
     with pool.connection() as conn:
         row = queries.stored_attachment(conn, notice_id)
     if not row or not row["attachment_key"]:
-        raise HTTPException(status_code=404, detail="Attachment not found")
+        raise NotFound("Attachment not found")
     return stored_file_problems(row["attachment_key"], row["attachment_filename"] or "")
 
 
@@ -137,7 +137,7 @@ def public_file(notice_id: int) -> PublicFile | str:
     with pool.connection() as conn:
         row = queries.public_attachment(conn, notice_id)
     if not row or not row["attachment_key"]:
-        raise HTTPException(status_code=404, detail="Attachment not found")
+        raise NotFound("Attachment not found")
     with pool.connection() as conn:
         page = exemptions.archive_entry(conn, "notice", notice_id) or pdf_companions.web_only_url(conn, "notice", notice_id)
     if page:

@@ -16,10 +16,11 @@
 """Renewing one permit, and generating recurring renewals."""
 from collections.abc import Callable
 import json
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 from datetime import timedelta
 
+from ....refusals import Conflict, NotAllowed, Refusal
 from ....text.stand_ins import SYSTEM
 from ....values.civic_time import city_today
 from ....saving.ask_first import ask_first
@@ -85,14 +86,11 @@ def renew_permit(
         src = get_permit_or_404(conn, permit_id)
         check_permit_access(src, user)
         if (src.get("status") or "").strip().lower() not in RENEWABLE_PERMIT_STATUSES:
-            raise HTTPException(
-                status_code=400,
-                detail="Only approved, issued, closed, or expired permits can be renewed",
-            )
+            raise Refusal("Only approved, issued, closed, or expired permits can be renewed")
         refuse_if_sold_by_module(conn, src.get("permit_type_id"))
         conn.execute("SELECT id FROM permits WHERE id = %s FOR UPDATE", (permit_id,))
         if not has_permission(user, "permits.manage") and revoked_renewals(conn, [permit_id]):
-            raise HTTPException(status_code=403, detail="The renewal of this permit was revoked. Contact City Hall to renew it.")
+            raise NotAllowed("The renewal of this permit was revoked. Contact City Hall to renew it.")
         existing_renewal = conn.execute(
             "SELECT id, permit_number FROM permits "
             "WHERE renewed_from_id = %s AND status <> ALL(%s) "
@@ -100,16 +98,13 @@ def renew_permit(
             (permit_id, list(FINISHED_PERMIT_STATUSES)),
         ).fetchone()
         if existing_renewal:
-            raise HTTPException(
-                status_code=409,
-                detail=f"An active renewal ({existing_renewal['permit_number']}) already exists for this permit",
-            )
+            raise Conflict(f"An active renewal ({existing_renewal['permit_number']}) already exists for this permit")
         t_row = active_type(conn, src["permit_type_id"])
         if not t_row:
-            raise HTTPException(status_code=400, detail="Selected permit type is no longer active")
+            raise Refusal("Selected permit type is no longer active")
         u_row = active_use(conn, src["permit_use_id"], src["permit_type_id"])
         if not u_row:
-            raise HTTPException(status_code=400, detail="Selected permit use is no longer active")
+            raise Refusal("Selected permit use is no longer active")
 
         custom_data = validate_submission_fields(t_row, src)
         billed_on = bill_for_renewal(conn, permit_id, src["expires_at"])

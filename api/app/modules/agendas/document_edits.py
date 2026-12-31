@@ -20,8 +20,9 @@ import hashlib
 import io
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 
+from ...refusals import NotFound, Refusal
 from ...registry.file_use import remove_unused_files
 from ...auth.config import require_not_demo_mode
 from ...db import pool
@@ -52,7 +53,7 @@ class _NewText:
 
 def _require_text_file(filename: str | None) -> None:
     if not (filename or "").lower().endswith((".txt", ".md", ".csv")):
-        raise HTTPException(status_code=400, detail="Only text attachments can be edited inline")
+        raise Refusal("Only text attachments can be edited inline")
 
 
 def _stage_new_text(stack: ExitStack, agenda_id: int, item_id: int, doc_id: int, content: str) -> _NewText:
@@ -66,7 +67,7 @@ def _stage_new_text(stack: ExitStack, agenda_id: int, item_id: int, doc_id: int,
             (doc_id, item_id, agenda_id),
         ).fetchone()
         if not cur:
-            raise HTTPException(status_code=404, detail="Document not found")
+            raise NotFound("Document not found")
         fname = cur["filename"] or ""
         _require_text_file(fname)
         ctype = cur["content_type"] or "text/plain; charset=utf-8"
@@ -99,7 +100,7 @@ def _lock_document(conn: Conn, agenda_id: int, item_id: int, doc_id: int) -> Row
         (doc_id, item_id, agenda_id),
     ).fetchone()
     if not cur:
-        raise HTTPException(status_code=404, detail="Document not found")
+        raise NotFound("Document not found")
     return cur
 
 
@@ -110,7 +111,7 @@ def _destination_item(conn: Conn, agenda_id: int, item_id: int, target_item_id: 
         "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id = %s FOR UPDATE",
         (target_item_id, agenda_id),
     ).fetchone():
-        raise HTTPException(status_code=404, detail="Target agenda item not found")
+        raise NotFound("Target agenda item not found")
     return target_item_id
 
 

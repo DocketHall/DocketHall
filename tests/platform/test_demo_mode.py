@@ -129,26 +129,26 @@ class DemoModeTests(unittest.TestCase):
         from app.pdf import check as pdf_check
         from app.pdf_accessibility import remediate as pdf_remediate
         from app.modules.communications.blog import routes as blog_routes
-        from fastapi import HTTPException
+        from app.refusals import Refusal
 
         fake_file = MagicMock()
         fake_file.filename = "sample.pdf"
         fake_file.read = AsyncMock(return_value=b"%PDF-1.4\n%%EOF")
 
         with patch("app.auth.config.is_demo_mode", return_value=True):
-            with self.assertRaises(HTTPException) as c1:
+            with self.assertRaises(Refusal) as c1:
                 asyncio.run(blog_routes.upload_category_image(1, fake_file, {"username": "demo"}))
             self.assertEqual(c1.exception.status_code, 403)
 
-            with self.assertRaises(HTTPException) as c2:
+            with self.assertRaises(Refusal) as c2:
                 asyncio.run(blog_routes.upload_post_image(1, fake_file, {"username": "demo"}))
             self.assertEqual(c2.exception.status_code, 403)
 
-            with self.assertRaises(HTTPException) as c3:
+            with self.assertRaises(Refusal) as c3:
                 asyncio.run(pdf_remediate.remediate_uploaded_pdf(fake_file, "", "en-US", True, {"username": "demo"}))
             self.assertEqual(c3.exception.status_code, 403)
 
-            with self.assertRaises(HTTPException) as c4:
+            with self.assertRaises(Refusal) as c4:
                 asyncio.run(pdf_remediate.convert_uploaded_pdf_to_html(fake_file, "", {"username": "demo"}))
             self.assertEqual(c4.exception.status_code, 403)
 
@@ -164,7 +164,7 @@ class DemoModeTests(unittest.TestCase):
         exhausted = MagicMock()
         exhausted.acquire.return_value = False
         with patch.object(pdf_check, "_PDF_CHECK_SEMAPHORE", exhausted):
-            with self.assertRaises(HTTPException) as c5:
+            with self.assertRaises(Refusal) as c5:
                 asyncio.run(pdf_check.check_uploaded_pdf(fake_file, {"username": "staff"}))
             self.assertEqual(c5.exception.status_code, 429)
 
@@ -174,33 +174,33 @@ class DemoModeTests(unittest.TestCase):
         from app.modules.agendas import preferences
         from tests.support.assistant import act
         from app.site_settings import general, images
-        from fastapi import HTTPException
+        from app.refusals import Refusal
 
         fake_file = MagicMock()
         fake_file.read = AsyncMock(side_effect=AssertionError("Upload bytes must not be read in demo mode"))
 
         with patch("app.auth.config.is_demo_mode", return_value=True):
-            with self.assertRaises(HTTPException) as c1:
+            with self.assertRaises(Refusal) as c1:
                 general.update_general_preferences(general.GeneralPreferencesIn(), {"username": "demo"})
             self.assertEqual(c1.exception.status_code, 403)
 
-            with self.assertRaises(HTTPException) as c2:
+            with self.assertRaises(Refusal) as c2:
                 general.update_home_text(home_heading="Defaced")
             self.assertEqual(c2.exception.status_code, 403)
 
-            with self.assertRaises(HTTPException) as c3:
+            with self.assertRaises(Refusal) as c3:
                 asyncio.run(images.upload_preferences_logo(fake_file, {"username": "demo"}))
             self.assertEqual(c3.exception.status_code, 403)
 
-            with self.assertRaises(HTTPException) as c4:
+            with self.assertRaises(Refusal) as c4:
                 asyncio.run(images.upload_preferences_hero(fake_file, {"username": "demo"}))
             self.assertEqual(c4.exception.status_code, 403)
 
-            with self.assertRaises(HTTPException) as c5:
+            with self.assertRaises(Refusal) as c5:
                 images.delete_preferences_hero({"username": "demo"})
             self.assertEqual(c5.exception.status_code, 403)
 
-            with self.assertRaises(HTTPException) as c6:
+            with self.assertRaises(Refusal) as c6:
                 preferences.update_preferences(
                     preferences.AgendaPreferencesIn(bodies=["City Council"], sections=["New Business"], categories=[]),
                     {"username": "demo"},
@@ -241,7 +241,7 @@ class DemoModeTests(unittest.TestCase):
         from app.modules.permits.documents import documents as permit_documents
         from app.modules.permits.contractors import document_routes as contractor_document_routes
         from app.modules.permits.parcels import surveys as permit_surveys
-        from fastapi import HTTPException
+        from app.refusals import Refusal
 
         fake_file = MagicMock()
         fake_file.filename = "sample.pdf"
@@ -265,7 +265,7 @@ class DemoModeTests(unittest.TestCase):
                 codification_routes.upload_section_image(1, fake_file, demo_user),
             ]
             for coro in async_calls:
-                with self.assertRaises(HTTPException) as ctx:
+                with self.assertRaises(Refusal) as ctx:
                     asyncio.run(coro)
                 self.assertEqual(ctx.exception.status_code, 403)
 
@@ -275,7 +275,7 @@ class DemoModeTests(unittest.TestCase):
                 lambda: uploaded_pdfs.upload_existing_minutes_pdf(1, fake_file, demo_user),
             ]
             for fn in sync_calls:
-                with self.assertRaises(HTTPException) as ctx:
+                with self.assertRaises(Refusal) as ctx:
                     fn()
                 self.assertEqual(ctx.exception.status_code, 403)
 
@@ -288,37 +288,37 @@ class DemoModeTests(unittest.TestCase):
         from app.modules.permits.parcels import surveys
         from app.modules.permits.contractors import document_routes as contractor_docs, self_routes as ic
         from app.modules.agendas import publishing
-        from fastapi import HTTPException
+        from app.refusals import Refusal
 
         user = {"id": 1, "username": "demo", "role": "admin", "permissions": ["*"]}
         fake_file = MagicMock()
 
         with patch("app.auth.config.is_demo_mode", return_value=True):
             # Upload & self-registration endpoints raise 403
-            with self.assertRaises(HTTPException) as c1:
+            with self.assertRaises(Refusal) as c1:
                 asyncio.run(notice_routes.upload_notice_attachment(1, fake_file, user))
             self.assertEqual(c1.exception.status_code, 403)
 
-            with self.assertRaises(HTTPException) as c2:
+            with self.assertRaises(Refusal) as c2:
                 asyncio.run(pdocs.upload_permit_document(1, MagicMock(), fake_file, "Other", "", None, 1, user))
             self.assertEqual(c2.exception.status_code, 403)
 
-            with self.assertRaises(HTTPException) as c3:
+            with self.assertRaises(Refusal) as c3:
                 asyncio.run(surveys.upload_historical_survey(1, fake_file, "boundary", "", "", "", user))
             self.assertEqual(c3.exception.status_code, 403)
 
-            with self.assertRaises(HTTPException) as c4:
+            with self.assertRaises(Refusal) as c4:
                 ic.self_register_contractor(
                     ic.ContractorSelfRegisterIn(license_number="LIC-1", business_name="Acme"),
                     user,
                 )
             self.assertEqual(c4.exception.status_code, 403)
 
-            with self.assertRaises(HTTPException) as c5:
+            with self.assertRaises(Refusal) as c5:
                 asyncio.run(contractor_docs.upload_contractor_coi(1, fake_file, True, user))
             self.assertEqual(c5.exception.status_code, 403)
 
-            with self.assertRaises(HTTPException) as c6:
+            with self.assertRaises(Refusal) as c6:
                 asyncio.run(contractor_docs.upload_contractor_document(1, fake_file, "Bond", True, user))
             self.assertEqual(c6.exception.status_code, 403)
 

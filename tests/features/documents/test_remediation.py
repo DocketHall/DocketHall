@@ -33,7 +33,7 @@ import pytest
 from app.pdf_accessibility import companions as pdf_companions, remediate as pdf_remediate, stored_audit, stored_files
 from app.pdf import ocr
 from app.db import pool
-from fastapi import HTTPException
+from app.refusals import Refusal
 from PIL import Image, ImageDraw, ImageFont
 from pypdf import PdfWriter
 from reportlab.pdfgen import canvas
@@ -344,7 +344,7 @@ def test_changing_a_request_status_keeps_its_note(admin_client, anon_client):
 class RemediationTests(unittest.TestCase):
     def test_pdf_ocr_endpoints_enforce_concurrency_cap(self):
         from app.pdf_accessibility import remediate as pdf_remediate
-        from fastapi import HTTPException
+        from app.refusals import Refusal
 
         class _FakeUpload:
             filename = "scan.pdf"
@@ -354,11 +354,11 @@ class RemediationTests(unittest.TestCase):
 
         zero_sem = threading.Semaphore(0)
         with mock.patch.object(pdf_remediate, "_PDF_OCR_SEMAPHORE", zero_sem):
-            with self.assertRaises(HTTPException) as ctx1:
+            with self.assertRaises(Refusal) as ctx1:
                 asyncio.run(pdf_remediate.remediate_uploaded_pdf(file=_FakeUpload(), _={"username": "staff"}))
             self.assertEqual(ctx1.exception.status_code, 429)
 
-            with self.assertRaises(HTTPException) as ctx2:
+            with self.assertRaises(Refusal) as ctx2:
                 asyncio.run(pdf_remediate.convert_uploaded_pdf_to_html(file=_FakeUpload(), _={"username": "staff"}))
             self.assertEqual(ctx2.exception.status_code, 429)
 
@@ -380,7 +380,7 @@ class RemediationTests(unittest.TestCase):
         if str(API_ROOT) not in sys.path:
             pass
         from app.modules import register_builtin_modules
-        from fastapi import HTTPException
+        from app.refusals import Refusal
 
         register_builtin_modules()
         executed_sql: list[str] = []
@@ -416,7 +416,7 @@ class RemediationTests(unittest.TestCase):
                 raise AssertionError("DB must not be queried for disabled module")
 
         with patch.object(stored_files, "is_module_enabled", return_value=False):
-            with self.assertRaises(HTTPException) as ctx:
+            with self.assertRaises(Refusal) as ctx:
                 stored_files.resolve_single_target(_BoomConn(), "agenda_document", 1)
             self.assertEqual(ctx.exception.status_code, 404)
             self.assertIn("disabled", ctx.exception.detail.lower())
@@ -480,7 +480,7 @@ class RemediationTests(unittest.TestCase):
         writer.write(buf)
 
         with patch.object(pdf_remediate, "_apply_ocr_text_layer") as mock_ocr:
-            with self.assertRaises(HTTPException) as ctx:
+            with self.assertRaises(Refusal) as ctx:
                 pdf_remediate.remediate_pdf_bytes(buf.getvalue())
             self.assertEqual(ctx.exception.status_code, 413)
             mock_ocr.assert_not_called()
@@ -492,7 +492,7 @@ class RemediationTests(unittest.TestCase):
         for role in ("council_member", "non_admin_staff", "applicant", "read_only", "future_role"):
             user = {"username": "u1", "role": role, "permissions": auth_roles.effective_permissions(role)}
             with patch("app.auth.sessions.current_user", return_value=user):
-                with self.assertRaises(HTTPException) as ctx:
+                with self.assertRaises(Refusal) as ctx:
                     dep(MagicMock())
                 self.assertEqual(ctx.exception.status_code, 403, f"Role {role} should be rejected")
 
@@ -519,12 +519,12 @@ class RemediationTests(unittest.TestCase):
         from app.pdf_accessibility import remediate as pdf_remediate
 
         corrupt_pdf = b"%PDF-1.7\n%corrupt-body-not-valid"
-        with self.assertRaises(HTTPException) as ctx1:
+        with self.assertRaises(Refusal) as ctx1:
             pdf_remediate.remediate_pdf_bytes(corrupt_pdf)
         self.assertEqual(ctx1.exception.status_code, 400)
         self.assertIn("Unable to parse PDF", ctx1.exception.detail)
 
-        with self.assertRaises(HTTPException) as ctx2:
+        with self.assertRaises(Refusal) as ctx2:
             pdf_remediate.pdf_to_accessible_html(corrupt_pdf)
         self.assertEqual(ctx2.exception.status_code, 400)
         self.assertIn("Unable to parse PDF", ctx2.exception.detail)
@@ -534,7 +534,7 @@ class RemediationTests(unittest.TestCase):
         writer.encrypt("secret")
         enc_buf = io.BytesIO()
         writer.write(enc_buf)
-        with self.assertRaises(HTTPException) as ctx3:
+        with self.assertRaises(Refusal) as ctx3:
             pdf_remediate.pdf_to_accessible_html(enc_buf.getvalue())
         self.assertEqual(ctx3.exception.status_code, 400)
         self.assertIn("Encrypted", ctx3.exception.detail)

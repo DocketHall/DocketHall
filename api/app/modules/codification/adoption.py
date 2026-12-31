@@ -16,8 +16,8 @@
 """Putting adopted ordinance text into the City Code."""
 from __future__ import annotations
 
-from fastapi import HTTPException
 
+from ...refusals import NotFound, Refusal
 from ...subscriptions.announcements import who_hears, who_is_emailed
 from ...saving.ask_first import ask_first
 from ...registry.offers import AdoptedText, CodeAdoption
@@ -43,7 +43,7 @@ def _ask(number: str, *, replaces: bool, visible: bool, new: bool, told: str) ->
 def adopt_into_code(conn: Conn, text: AdoptedText, *, edited_by: str) -> tuple[int, str]:
     """Update the section, or create it, and keep the change in its history. Returns its ID and what was done."""
     if not conn.execute("SELECT id FROM code_chapters WHERE id = %s", (text.chapter_id,)).fetchone():
-        raise HTTPException(status_code=404, detail="Code chapter not found")
+        raise NotFound("Code chapter not found")
     existing = conn.execute(
         "SELECT id, body, is_published FROM code_sections WHERE chapter_id = %s AND section_number = %s",
         (text.chapter_id, text.section_number),
@@ -65,7 +65,7 @@ def adopt_into_code(conn: Conn, text: AdoptedText, *, edited_by: str) -> tuple[i
         action = "updated"
     else:
         if not text.body:
-            raise HTTPException(status_code=400, detail="Enter the adopted code text for a new section")
+            raise Refusal("Enter the adopted code text for a new section")
         require_number_free(conn, text.section_number, text.chapter_id)
         previous_body, new_body = "", text.body
         section_id = returned_row(conn.execute(

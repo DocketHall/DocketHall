@@ -21,8 +21,8 @@ payment waits for it, and no screen makes its own.
 
 from dataclasses import dataclass
 
-from fastapi import HTTPException
 
+from ....refusals import Refusal
 from ....saving.ask_first import ask_first
 from ....audit import record_audit
 from ....values.money import format_cents
@@ -135,7 +135,7 @@ _VERBS = {"approved": "Approve", "issued": "Issue", "closed": "Close"}
 def ask_to_go_past(conn: Conn, permit: dict, new_status: str, username: str) -> None:
     """Refuse the change until staff give a reason for going past what holds it, and keep that reason in both logs."""
     if new_status == "closed" and _as_built(permit):
-        raise HTTPException(status_code=400, detail=AS_BUILT_NEEDED)
+        raise Refusal(AS_BUILT_NEEDED)
     held = holding_back(conn, permit, new_status)
     if not held:
         return

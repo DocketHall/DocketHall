@@ -19,12 +19,13 @@ from __future__ import annotations
 from datetime import date
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
 from .... import subscriptions
 from ....messages import email_layout, mail_server, outbox
+from ....refusals import NotFound, Refusal
 from ....subscriptions import newsletter_digest_layout, newsletter_digests
 from ....saving.ask_first import ask_first
 from ....audit import record_audit
@@ -75,7 +76,7 @@ def _split_audiences(topic_str: str) -> list[str]:
 def _may_access_audiences(user: dict, topic_str: str) -> bool:
     try:
         aud.check_may_send(user, _split_audiences(topic_str))
-    except HTTPException:
+    except Refusal:
         return False
     return True
 
@@ -95,16 +96,16 @@ def send_to_audiences(
     clean_link = web_address(body.link_path, "link_path", or_page=True)
     selected = list(dict.fromkeys(a.strip() for a in body.audiences if a.strip()))
     if not selected:
-        raise HTTPException(status_code=400, detail="Choose at least one list or group.")
+        raise Refusal("Choose at least one list or group.")
     aud.check_may_send(user, selected)
 
     with pool.connection() as conn:
         if not mail_server.get_smtp_config(conn):
-            raise HTTPException(status_code=400, detail="Outgoing SMTP email is not configured/enabled")
+            raise Refusal("Outgoing SMTP email is not configured/enabled")
         recipients = aud.resolve_recipients(conn, selected)
 
     if not recipients:
-        raise HTTPException(status_code=400, detail="No email addresses found for the selected lists or groups.")
+        raise Refusal("No email addresses found for the selected lists or groups.")
 
     labels = ", ".join(aud.audience_label(a) for a in selected)
     ask_first(
@@ -174,7 +175,7 @@ def build_digest(
 ):
     require_not_demo_mode("Creating weekly digest draft")
     if body.window_end < body.window_start:
-        raise HTTPException(status_code=400, detail="window_end must be on or after window_start")
+        raise Refusal("window_end must be on or after window_start")
     topic_str = body.topic.strip() or "all"
     aud.check_may_send(user, _split_audiences(topic_str))
     label = newsletter_digests._date_label(body.window_start, body.window_end)
@@ -211,7 +212,7 @@ def update_digest(
     with pool.connection() as conn, conn.transaction():
         existing = newsletter_digests.get_digest_row(conn, issue_id, for_update=True)
         if not existing:
-            raise HTTPException(status_code=404, detail="Digest not found")
+            raise NotFound("Digest not found")
         aud.check_may_send(user, _split_audiences(existing["topic"]))
         return newsletter_digests.update_digest_draft(
             conn,
@@ -233,15 +234,15 @@ def test_digest(
     require_not_demo_mode("Sending test digest")
     recipient = (user.get("email") or "").strip()
     if not recipient:
-        raise HTTPException(status_code=400, detail="Your account has no email address configured")
+        raise Refusal("Your account has no email address configured")
     with pool.connection() as conn:
         issue = newsletter_digests.get_digest_row(conn, issue_id)
         if not issue:
-            raise HTTPException(status_code=404, detail="Digest not found")
+            raise NotFound("Digest not found")
         aud.check_may_send(user, _split_audiences(issue["topic"]))
         smtp = mail_server.get_smtp_config(conn)
         if not smtp:
-            raise HTTPException(status_code=400, detail="Outgoing email is not set up")
+            raise Refusal("Outgoing email is not set up")
         branding = load_site_settings(conn)
     newsletter_digests.count_digest_test(user)
     base_url = email_layout.resolve_email_base_url()
@@ -273,16 +274,16 @@ def send_digest(
         # Locked before anything is checked, so that what is sent is what was checked and agreed to.
         issue = newsletter_digests.get_digest_row(conn, issue_id, for_update=True)
         if not issue:
-            raise HTTPException(status_code=404, detail="Digest not found")
+            raise NotFound("Digest not found")
         if issue["status"] == "sent":
-            raise HTTPException(status_code=400, detail="Digest has already been sent")
+            raise Refusal("Digest has already been sent")
         selected = _split_audiences(issue["topic"])
         aud.check_may_send(user, selected)
         if not mail_server.get_smtp_config(conn):
-            raise HTTPException(status_code=400, detail="Outgoing email is not set up")
+            raise Refusal("Outgoing email is not set up")
         subs = aud.resolve_recipients(conn, selected)
         if not subs:
-            raise HTTPException(status_code=400, detail="No email addresses found for the selected lists or groups.")
+            raise Refusal("No email addresses found for the selected lists or groups.")
         labels = ", ".join(aud.audience_label(a) for a in selected)
         ask_first(
             "digest",
@@ -358,7 +359,7 @@ async def import_mailchimp_csv(
     if not dry_run:
         # Imported addresses skip the confirmation email that people who sign up themselves must answer.
         if not consent_confirmed:
-            raise HTTPException(status_code=400, detail=newsletter_digests.IMPORT_CONSENT_NEEDED)
+            raise Refusal(newsletter_digests.IMPORT_CONSENT_NEEDED)
         ask_first(
             "import_subscribers",
             f'Import subscribers into "{topic.strip() or "announcements"}"?',
@@ -372,7 +373,7 @@ async def import_mailchimp_csv(
     try:
         parsed = newsletter_digest_layout.parse_mailchimp_csv(raw)
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise Refusal(str(exc)) from exc
 
     clean_topic = topic.strip() or "announcements"
     # audit-exempt: delegates to subscriptions.import_subscribers which calls record_audit() on non-dry-run imports

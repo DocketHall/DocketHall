@@ -282,10 +282,10 @@ def test_sso_auto_provisioning_needs_a_domain_list(admin_client):
 
 def test_platform_token_with_non_ascii_characters_is_refused(monkeypatch):
     from app import tenancy
-    from fastapi import HTTPException
+    from app.refusals import Refusal
 
     monkeypatch.setenv("PLATFORM_ADMIN_TOKEN", "expected")
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(Refusal) as exc:
         tenancy._require_platform_token("caf\u00e9")
     assert exc.value.status_code == 403
 

@@ -18,7 +18,6 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from fastapi import HTTPException
 
 from app import registry
 from app.modules.citations.queries import search_citations
@@ -27,6 +26,7 @@ from app.payments import bill_checkout
 from app.payments.bill_kinds import bill_kinds, bill_name, find_bill_kind, public_bill_types
 from app.payments.bill_pdfs import render_bill_pdf
 from app.payments.bills import ALL_BILL_TYPES, bill_ledger_route, bill_types_allowed_for, lookup_hint
+from app.refusals import Refusal
 from tests.support.assistant import act
 from tests.support.payments import make_bill, ok, turn_off, upload
 from tests.support.rows import row
@@ -67,7 +67,7 @@ def test_bills_of_a_module_that_is_not_installed_are_left_to_administrators(with
     assert bill_types_allowed_for({"permissions": ["citations.manage"]}) == set()
     assert public_bill_types() == {"utility", "license", "misc"}
     bill = row(id=1, reference_number="CIT-1", bill_type="citation", payer_email="pat@example.com")
-    with pytest.raises(HTTPException) as refused:
+    with pytest.raises(Refusal) as refused:
         bill_checkout._require_bill_payer(None, bill, "CIT-1")
     assert refused.value.status_code == 404
 
@@ -125,7 +125,7 @@ def test_no_bills_are_added_for_a_module_that_is_off(admin_client, module, bill_
 def test_no_bills_are_added_for_a_module_that_is_not_installed(without_citations):
     from app.payments.bill_access import refuse_new_bills_while_off
 
-    with pytest.raises(HTTPException, match="Citation bills cannot be added") as refused:
+    with pytest.raises(Refusal, match="Citation bills cannot be added") as refused:
         refuse_new_bills_while_off("citation")
     assert refused.value.status_code == 404
 

@@ -25,7 +25,7 @@ from contextlib import contextmanager
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from app.modules.codification import bulk_actions, bulk_import, bulk_workers, url_discovery
-from fastapi import HTTPException
+from app.refusals import Refusal
 from pydantic import ValidationError
 from tests.support.rows import row
 
@@ -217,7 +217,7 @@ class BulkImport2Tests(unittest.TestCase):
 
         with (
             patch.object(bulk_import, "require_not_demo_mode"),
-            self.assertRaises(HTTPException) as ctx,
+            self.assertRaises(Refusal) as ctx,
         ):
             asyncio.run(bulk_import.import_code_pdfs(files=[up1, up2], commit=False, failing_pdfs_reason="", user={"username": "admin"}))
         self.assertEqual(ctx.exception.status_code, 413)

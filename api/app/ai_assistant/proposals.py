@@ -21,10 +21,10 @@ looked up by ID or exact title, and the user is told who will be able to see the
 
 from __future__ import annotations
 
-from fastapi import HTTPException
 from psycopg import sql
 
 from ..db import pool
+from ..refusals import Conflict, NotFound
 from ..registry.module_parts import AssistantTool, RecordToChange
 from ..db.rows import Conn
 from ..registry.tool_helpers import find_cms_record, require_new_title
@@ -80,7 +80,7 @@ def _load_record(conn: Conn, target: RecordToChange, args: dict) -> tuple[int, s
         (value,),
     ).fetchall()
     if len(rows) > 1:
-        raise HTTPException(status_code=409, detail=f"More than one record matches '{value}'; use {target.id_arg}")
+        raise Conflict(f"More than one record matches '{value}'; use {target.id_arg}")
     return (rows[0]["id"], str(rows[0]["title"]), bool(rows[0]["visible"])) if rows else None
 
 
@@ -101,7 +101,7 @@ def _audience_of_change(wanted: bool | None, is_visible: bool) -> str:
 def resolve_action(name: str, args: dict | None, planned: list[dict]) -> tuple[dict, str, str]:
     """Return the final arguments, the title of the record being changed, and who will see the result.
 
-    ``planned`` has the actions already proposed with it. Raises HTTPException when the action cannot run, so the
+    ``planned`` has the actions already proposed with it. Raises Refusal when the action cannot run, so the
     user is not asked to confirm it.
     """
     out = with_defaults(name, args)
@@ -118,7 +118,7 @@ def resolve_action(name: str, args: dict | None, planned: list[dict]) -> tuple[d
         with pool.connection() as conn:
             target = _load_record(conn, tool.changes, out)
         if not target:
-            raise HTTPException(status_code=404, detail="Record not found. Use the matching list or search tool to find its ID or exact title.")
+            raise NotFound("Record not found. Use the matching list or search tool to find its ID or exact title.")
         out[tool.changes.id_arg], record, is_visible = target
         out.pop("title_match", None)
         visibility = _audience_of_change(out.get(tool.changes.visible_arg), is_visible)

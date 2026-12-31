@@ -21,9 +21,9 @@ from datetime import date
 import logging
 from urllib.parse import quote
 
-from fastapi import HTTPException
 from psycopg.errors import UniqueViolation
 
+from ...refusals import Conflict, NotFound, Refusal
 from ...registry.file_use import remove_unused_files
 from ...values.dates import day_from, day_text, parse_optional_date, require_order
 from ...subscriptions import announcements
@@ -116,7 +116,7 @@ def record_answers(conn: Conn, rows: list[Row], *, include_internal: bool = True
 def get_record_or_404(conn: Conn, doc_id: int, *, include_internal: bool = True) -> dict:
     row = find_record(conn, doc_id)
     if not row:
-        raise HTTPException(status_code=404, detail="Repository record not found")
+        raise NotFound("Repository record not found")
     return record_answers(conn, [row], include_internal=include_internal)[0]
 
 
@@ -126,7 +126,7 @@ def refuse_taken_number(number: str) -> Iterator[None]:
     try:
         yield
     except UniqueViolation:
-        raise HTTPException(status_code=409, detail=f"Another record already has the number {number}.") from None
+        raise Conflict(f"Another record already has the number {number}.") from None
 
 
 def require_dates_in_order(effective: date | None, expiration: date | None) -> None:
@@ -214,7 +214,7 @@ def add_record(body: RecordCreateIn, user: dict) -> dict:
     """Add a repository record, and tell subscribers if it is public."""
     require_not_demo_mode("Creating repository records")
     if body.status not in RECORD_STATUSES:
-        raise HTTPException(status_code=400, detail="Invalid status")
+        raise Refusal("Invalid status")
     eff_date = parse_optional_date(body.effective_date, field="effective_date")
     exp_date = parse_optional_date(body.expiration_date, field="expiration_date")
     require_dates_in_order(eff_date, exp_date)
@@ -247,7 +247,7 @@ def edit_record(doc_id: int, body: RecordPatchIn, user: dict) -> dict:
     """Change a repository record, and tell subscribers if it becomes public."""
     require_not_demo_mode("Updating repository records")
     if body.status is not None and body.status not in RECORD_STATUSES:
-        raise HTTPException(status_code=400, detail="Invalid status")
+        raise Refusal("Invalid status")
     # An empty date takes the date away.
     days = {
         name: parse_optional_date(getattr(body, name), field=name)
@@ -269,7 +269,7 @@ def edit_record(doc_id: int, body: RecordPatchIn, user: dict) -> dict:
     with pool.connection() as conn, conn.transaction():
         prev = lock_record(conn, doc_id)
         if not prev:
-            raise HTTPException(status_code=404, detail="Repository record not found")
+            raise NotFound("Repository record not found")
         with refuse_taken_number(str(changes["doc_number"])):
             change_record(conn, doc_id, {**{name: value for name, value in changes.items() if value is not None}, **days})
         rec = get_record_or_404(conn, doc_id)
@@ -286,7 +286,7 @@ def remove_record(doc_id: int, user: dict) -> None:
     with pool.connection() as conn, conn.transaction():
         parent = lock_record(conn, doc_id)
         if not parent:
-            raise HTTPException(status_code=404, detail="Repository record not found")
+            raise NotFound("Repository record not found")
         files = stored_files_of(conn, doc_id)
         ask_to_delete(f"the record “{parent['title']}”", because=[
             "" if not files else "Its file is deleted too." if len(files) == 1 else f"Its {len(files)} files are deleted too.",

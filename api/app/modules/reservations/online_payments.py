@@ -17,8 +17,8 @@
 from __future__ import annotations
 
 
-from fastapi import HTTPException
 
+from ...refusals import NotFound, Refusal
 from ...values.dates import in_words
 from ...env import constant_time_equal
 from ...auth.roles import has_permission
@@ -42,7 +42,7 @@ def _mark_reservation_paid(conn: Conn, item_id: int, _session_id: str, paid_amou
         return None
     bal_cents = Fee.of(prev).total_cents
     if paid_amount_cents is not None and paid_amount_cents < bal_cents:
-        raise HTTPException(status_code=400, detail=UNDERPAID)
+        raise Refusal(UNDERPAID)
     row = conn.execute(
         "UPDATE facility_reservations SET payment_status = 'paid', updated_at = now() "
         "WHERE id = %s AND payment_status = 'unpaid' AND status NOT IN ('cancelled', 'declined') "
@@ -68,7 +68,7 @@ def _mark_program_registration_paid(conn: Conn, item_id: int, _session_id: str, 
         return None
     bal_cents = Fee.of(prev).total_cents
     if paid_amount_cents is not None and paid_amount_cents < bal_cents:
-        raise HTTPException(status_code=400, detail=UNDERPAID)
+        raise Refusal(UNDERPAID)
     row = conn.execute(
         "UPDATE program_registrations SET payment_status = 'paid', updated_at = now() "
         "WHERE id = %s AND payment_status = 'unpaid' AND status NOT IN ('cancelled', 'declined') "
@@ -87,27 +87,27 @@ def _require_calendar_payer(
     )
     if not is_cal_staff and not (row and is_verified_owner(user, row["payer_email"])):
         if not is_public_card_enabled("reservations"):
-            raise HTTPException(status_code=404, detail=disabled)
+            raise NotFound(disabled)
         if not row:
-            raise HTTPException(status_code=404, detail=missing)
+            raise NotFound(missing)
         provided_ref = reference_number.strip().upper()
         expected_ref = str(row["reference_number"] or "").strip().upper()
         if not provided_ref or not expected_ref or not constant_time_equal(provided_ref, expected_ref):
-            raise HTTPException(status_code=404, detail=missing)
+            raise NotFound(missing)
     if not row:
-        raise HTTPException(status_code=404, detail=missing)
+        raise NotFound(missing)
     # Staff and the owner skip the checks above, so a missing record is still to be refused.
     if row is None:
-        raise HTTPException(status_code=404, detail=missing)
+        raise NotFound(missing)
     return row
 
 
 def _program_registration_charge(conn: Conn, item_id: int, reference_number: str, user: dict | None, base: str) -> Charge:
     """A confirmed program registration's fee."""
     if not is_module_enabled("reservations"):
-        raise HTTPException(status_code=404, detail="Reservations module is disabled")
+        raise NotFound("Reservations module is disabled")
     if not is_feature_enabled("reservations", "programs"):
-        raise HTTPException(status_code=404, detail="Recreation programs are turned off")
+        raise NotFound("Recreation programs are turned off")
     row = conn.execute(
         "SELECT r.id, r.registration_number AS reference_number, p.title, p.start_date, r.fee_amount_cents, r.deposit_amount_cents, r.payment_status, "
         "r.contact_email AS payer_email, r.status, p.status AS program_status "
@@ -121,18 +121,18 @@ def _program_registration_charge(conn: Conn, item_id: int, reference_number: str
         missing="Program registration not found",
     )
     if row["program_status"] == "cancelled":
-        raise HTTPException(status_code=400, detail="This program was cancelled, so no payment is needed")
+        raise Refusal("This program was cancelled, so no payment is needed")
     if row["payment_status"] == "paid":
-        raise HTTPException(status_code=400, detail="This program registration fee is already paid")
+        raise Refusal("This program registration fee is already paid")
     if row["payment_status"] == "waived":
-        raise HTTPException(status_code=400, detail="This program registration fee has been waived")
+        raise Refusal("This program registration fee has been waived")
     if row["status"] in ("cancelled", "declined"):
-        raise HTTPException(status_code=400, detail=f"Cannot pay a {in_sentence('registration_status', row['status'])} program registration")
+        raise Refusal(f"Cannot pay a {in_sentence('registration_status', row['status'])} program registration")
     if row["status"] != "confirmed":
-        raise HTTPException(status_code=400, detail="Waitlisted registrations cannot be paid until confirmed")
+        raise Refusal("Waitlisted registrations cannot be paid until confirmed")
     cents = Fee.of(row).total_cents
     if cents <= 0:
-        raise HTTPException(status_code=400, detail="No payable dollar fee amount is set on this registration")
+        raise Refusal("No payable dollar fee amount is set on this registration")
     desc = f"Program Registration {row['reference_number']} — {row['title']}"
     page = f"{base}{registration_page(conn, item_id)}"
     success_url = f"{page}?payment=success&session_id={{CHECKOUT_SESSION_ID}}"
@@ -143,9 +143,9 @@ def _program_registration_charge(conn: Conn, item_id: int, reference_number: str
 def _reservation_charge(conn: Conn, item_id: int, reference_number: str, user: dict | None, base: str) -> Charge:
     """An approved facility reservation's fee."""
     if not is_module_enabled("reservations"):
-        raise HTTPException(status_code=404, detail="Reservations module is disabled")
+        raise NotFound("Reservations module is disabled")
     if not is_feature_enabled("reservations", "reservations"):
-        raise HTTPException(status_code=404, detail="Facility reservations are turned off")
+        raise NotFound("Facility reservations are turned off")
     row = conn.execute(
         "SELECT id, reservation_number AS reference_number, facility_name, event_date, fee_amount_cents, deposit_amount_cents, payment_status, "
         "requester_email AS payer_email, status "
@@ -158,16 +158,16 @@ def _reservation_charge(conn: Conn, item_id: int, reference_number: str, user: d
         missing="Reservation not found",
     )
     if row["payment_status"] == "paid":
-        raise HTTPException(status_code=400, detail="This reservation fee is already paid")
+        raise Refusal("This reservation fee is already paid")
     if row["payment_status"] == "waived":
-        raise HTTPException(status_code=400, detail="This reservation fee has been waived")
+        raise Refusal("This reservation fee has been waived")
     if row["status"] in ("cancelled", "declined"):
-        raise HTTPException(status_code=400, detail=f"Cannot pay a {in_sentence('reservation_status', row['status'])} reservation")
+        raise Refusal(f"Cannot pay a {in_sentence('reservation_status', row['status'])} reservation")
     if row["status"] not in ("approved", "confirmed"):
-        raise HTTPException(status_code=400, detail="Reservation must be approved by staff before payment")
+        raise Refusal("Reservation must be approved by staff before payment")
     cents = Fee.of(row).total_cents
     if cents <= 0:
-        raise HTTPException(status_code=400, detail="No payable dollar fee amount is set on this reservation")
+        raise Refusal("No payable dollar fee amount is set on this reservation")
     desc = f"Facility Reservation {row['reference_number']} — {row['facility_name']} ({in_words(row['event_date'])})"
     page = f"{base}{reservation_page(conn, item_id)}"
     success_url = f"{page}?payment=success&session_id={{CHECKOUT_SESSION_ID}}"

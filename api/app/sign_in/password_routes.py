@@ -17,7 +17,7 @@
 from datetime import timedelta
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, Field
 
 from .. import audit, tenancy
@@ -36,6 +36,7 @@ from .attempts import confirm_password, forget_wrong_confirmations, refuse_confi
 from .models import PasswordResetCheckOut, PasswordResetConfirmOut, PasswordResetRequestOut
 from .session_cookie import set_session_cookie
 from ..answers import OkOut
+from ..refusals import Refusal
 
 
 router = APIRouter(prefix="/api")
@@ -76,9 +77,7 @@ def change_password(
     refuse_confirming_if_locked(user, request)
     validate_password_strength(body.new_password, user["username"], role=user.get("role", "applicant"))
     if body.new_password == body.current_password:
-        raise HTTPException(
-            status_code=400, detail="New password must differ from current password"
-        )
+        raise Refusal("New password must differ from current password")
 
     confirmed = confirm_password(
         user, body.current_password, request, wrong=400, detail="Current password is incorrect"
@@ -86,7 +85,7 @@ def change_password(
     password_hash = hash_password(body.new_password)
     with pool.connection() as conn, conn.transaction():
         if not account_writes.change_password_hash(conn, user["id"], confirmed, password_hash, body.new_password):
-            raise HTTPException(status_code=400, detail="Current password is incorrect")
+            raise Refusal("Current password is incorrect")
         # Rotate session token: revoke all existing sessions and PATs, then issue a fresh cookie.
         user_queries.end_sessions(conn, user["id"])
         user_queries.drop_reset_tokens(conn, user["id"])
@@ -175,13 +174,10 @@ def _lock_reset_link(conn: Conn, token_hash: str, new_password: str) -> Row:
         (token_hash,),
     ).fetchone()
     if not trow:
-        raise HTTPException(status_code=400, detail="Invalid or expired password reset link")
+        raise Refusal("Invalid or expired password reset link")
     tok_email, cur_email = trow["token_email"].strip(), trow["email"].strip()
     if tok_email and tok_email.lower() != cur_email.lower():
-        raise HTTPException(
-            status_code=400,
-            detail="The email address on this account has changed since this link was sent. Request a new one.",
-        )
+        raise Refusal("The email address on this account has changed since this link was sent. Request a new one.")
     validate_password_strength(new_password, trow["username"], role=trow["role"] or "applicant")
     return trow
 
@@ -210,7 +206,7 @@ def confirm_password_reset(body: PasswordResetConfirmIn):
     require_not_demo_mode("Password reset")
     raw_token = (body.token or "").strip()
     if not raw_token:
-        raise HTTPException(status_code=400, detail="Reset token is required")
+        raise Refusal("Reset token is required")
 
     thash = session_token_hash(raw_token)
     with pool.connection() as conn, conn.transaction():
@@ -221,7 +217,7 @@ def confirm_password_reset(body: PasswordResetConfirmIn):
         trow = _lock_reset_link(conn, thash, body.new_password)
         uid, uname = trow["user_id"], trow["username"]
         if not session_queries.claim_reset_token(conn, thash):
-            raise HTTPException(status_code=400, detail="Invalid or expired password reset link")
+            raise Refusal("Invalid or expired password reset link")
         verified_via_reset = bool(trow["email"].strip())
         account_writes.reset_password_hash(conn, uid, password_hash, body.new_password, verified_via_reset)
         if verified_via_reset:

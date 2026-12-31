@@ -20,11 +20,12 @@ import re
 import uuid
 from typing import NamedTuple
 
-from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from psycopg import sql
 from psycopg.types.json import Jsonb
 
+from ...refusals import Refusal
 from ...values.dates import day_from, iso_date
 from ...saving.ask_first import ask_first
 from ...audit import record_audit
@@ -210,7 +211,7 @@ def _check_utility_row(conn: Conn, row: dict, settings: dict, billed: BilledUsag
         raise _RowProblem("Missing account_number or customer_name")
     try:
         customer_email = checked_email(row.get("customer_email", ""))
-    except HTTPException:
+    except Refusal:
         raise _RowProblem("Invalid customer_email") from None
     try:
         due_date = iso_date(row.get("due_date", ""))
@@ -454,7 +455,7 @@ def _save_utility_import(raw_bytes: bytes, username: str) -> dict:
                     errors.append({"row": row_num, "account_number": account_number, "error": str(problem)})
                     continue
                 except ZeroRate as exc:
-                    raise HTTPException(status_code=400, detail=f"Nothing was billed. {exc} Then upload the file again.") from None
+                    raise Refusal(f"Nothing was billed. {exc} Then upload the file again.") from None
                 is_new = _save_imported_account(conn, row, checked, settings)  # first, so that the bill can name it
                 bill, replaced = _save_imported_bill(conn, row, checked, settings, batch_id, username)
                 rolled_over += replaced

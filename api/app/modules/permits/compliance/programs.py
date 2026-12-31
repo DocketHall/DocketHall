@@ -17,10 +17,11 @@
 from datetime import date, timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 from psycopg import sql
 
 from ....answers.paging import Search
+from ....refusals import NotFound, Refusal
 from ....saving.ask_first import ask_to_delete
 from ....audit import record_audit
 from ....auth.config import require_not_demo_mode
@@ -76,10 +77,10 @@ def add_compliance_program(body: ComplianceProgramIn, user: dict) -> dict:
     addr = body.property_address.strip()
     st = body.status.strip().lower()
     if st not in COMPLIANCE_PROGRAM_STATUSES:
-        raise HTTPException(status_code=400, detail="Invalid status")
+        raise Refusal("Invalid status")
     res = body.last_result.strip().lower()
     if res not in COMPLIANCE_RESULTS:
-        raise HTTPException(status_code=400, detail="Invalid inspection result")
+        raise Refusal("Invalid inspection result")
     last_d = parse_optional_date(body.last_inspected_date, "Last inspected date must be YYYY-MM-DD")
     next_d = parse_optional_date(body.next_inspection_date, "Next inspection date must be YYYY-MM-DD")
     with pool.connection() as conn:
@@ -129,16 +130,16 @@ def update_compliance_program(
     user: dict = Depends(require_licensing_staff),
 ):
     if body.status is not None and body.status.strip().lower() not in COMPLIANCE_PROGRAM_STATUSES:
-        raise HTTPException(status_code=400, detail="Invalid status")
+        raise Refusal("Invalid status")
     if body.last_result is not None and body.last_result.strip().lower() not in COMPLIANCE_RESULTS:
-        raise HTTPException(status_code=400, detail="Invalid inspection result")
+        raise Refusal("Invalid inspection result")
     with pool.connection() as conn:
         cur = conn.execute(
             sql.SQL("SELECT {} FROM recurring_compliance_programs WHERE id = %s").format(sql.SQL(_COMP_COLS)),
             (prog_id,),
         ).fetchone()
         if not cur:
-            raise HTTPException(status_code=404, detail="Compliance program not found")
+            raise NotFound("Compliance program not found")
         ask_before_overwriting(conn, "recurring_compliance_programs", body.model_dump(exclude_none=True), {"id": prog_id})
         last_d = parse_optional_date(body.last_inspected_date, "Last inspected date must be YYYY-MM-DD") if body.last_inspected_date is not None else cur["last_inspected_date"]
         next_d = parse_optional_date(body.next_inspection_date, "Next inspection date must be YYYY-MM-DD") if body.next_inspection_date is not None else cur["next_inspection_date"]
@@ -213,7 +214,7 @@ def save_compliance_inspection(prog_id: int, body: ComplianceRecordInspectionIn,
     """Record an inspection result and set the next date."""
     res = body.result.strip().lower()
     if res not in ("passed", "failed", "conditional"):
-        raise HTTPException(status_code=400, detail="Result must be passed, failed, or conditional")
+        raise Refusal("Result must be passed, failed, or conditional")
     if res == "failed" and not body.notes.strip():
         raise field_error("Write in the notes what must be corrected.", "notes")
     given_d = parse_optional_date(body.inspected_date, "Inspection date must be YYYY-MM-DD")
@@ -226,7 +227,7 @@ def save_compliance_inspection(prog_id: int, body: ComplianceRecordInspectionIn,
             (prog_id,),
         ).fetchone()
         if not cur:
-            raise HTTPException(status_code=404, detail="Compliance program not found")
+            raise NotFound("Compliance program not found")
         # The latest visit is what the property's status says, so an older one does not replace it.
         latest = cur["last_inspected_date"]
         if latest and insp_d < latest:
@@ -279,7 +280,7 @@ def delete_compliance_program(prog_id: int, user: dict = Depends(require_licensi
             (prog_id,),
         ).fetchone()
         if not row:
-            raise HTTPException(status_code=404, detail="Compliance program not found")
+            raise NotFound("Compliance program not found")
         ask_to_delete(f"the {row['program_type']} program for {row['property_address']}", because=[bills_that_stay(conn, program_bill_start(prog_id))])  # a no, or no answer yet, takes the delete back
         record_audit(user["username"], "permits.compliance_delete", "recurring_compliance_programs", str(prog_id), f"Deleted compliance program #{prog_id}: {row['property_address']}", conn=conn)
     return {"deleted": True, "id": prog_id}

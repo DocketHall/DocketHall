@@ -19,8 +19,8 @@ from __future__ import annotations
 import re
 from datetime import date, datetime, timedelta
 
-from fastapi import HTTPException
 
+from ...refusals import Conflict, NotFound, Refusal
 from ...values.dates import in_words, long_date, parse_date
 from ...messages.told import who_is_told
 from ...saving.ask_first import ask_first
@@ -50,25 +50,22 @@ VIOLATION_TIME_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}(T[0-9]{2}:[0-9]{2})?
 def _read_dates(deadline: str, happened: str) -> tuple[date, datetime]:
     due = parse_date(deadline, "Deadline must be YYYY-MM-DD")
     if not VIOLATION_TIME_RE.fullmatch(happened):
-        raise HTTPException(status_code=400, detail="Enter the date of the violation, and the time if it is known")
+        raise Refusal("Enter the date of the violation, and the time if it is known")
     try:
         return due, datetime.fromisoformat(happened)
     except ValueError:
-        raise HTTPException(status_code=400, detail="The violation date or time is not a real one") from None
+        raise Refusal("The violation date or time is not a real one") from None
 
 
 def _check_dates(conn: Conn, due: date, happened_at: datetime) -> None:
     today = city_today(conn)
     if happened_at > city_now(conn).replace(tzinfo=None):
-        raise HTTPException(status_code=400, detail="The violation cannot be in the future")
+        raise Refusal("The violation cannot be in the future")
     if due < today:
-        raise HTTPException(status_code=400, detail="Compliance deadline cannot be in the past")
+        raise Refusal("Compliance deadline cannot be in the past")
     max_days = load_complaint_settings(conn)["max_compliance_days"]
     if max_days > 0 and due > today + timedelta(days=max_days):
-        raise HTTPException(
-            status_code=400,
-            detail=f"Compliance deadline cannot exceed {max_days} days from the Notice date",
-        )
+        raise Refusal(f"Compliance deadline cannot exceed {max_days} days from the Notice date")
 
 
 def _official(conn: Conn, typed: str, user: dict) -> str:
@@ -90,13 +87,10 @@ def _official(conn: Conn, typed: str, user: dict) -> str:
 def _check_case(row: Row) -> None:
     """A notice must say which ordinance was broken, and where or by whom."""
     if not (row["ordinance_section"] or "").strip() and not row["code_section_id"]:
-        raise HTTPException(
-            status_code=409, detail="Record the ordinance cited on the case and save it before issuing a notice"
-        )
+        raise Conflict("Record the ordinance cited on the case and save it before issuing a notice")
     if not (row["subject_property_address"] or "").strip() and not (row["subject_person_name"] or "").strip():
-        raise HTTPException(
-            status_code=409,
-            detail="Record the property address or the person named on the case and save it before issuing a notice",
+        raise Conflict(
+            "Record the property address or the person named on the case and save it before issuing a notice",
         )
 
 
@@ -135,7 +129,7 @@ def issue_notice(complaint_id: int, body: NoticeOfViolationIn, user: dict) -> di
             official = _official(conn, official, user)
             prev = queries.lock_before_change(conn, complaint_id)
             if not prev:
-                raise HTTPException(status_code=404, detail="Complaint not found")
+                raise NotFound("Complaint not found")
             row = queries.update_case(conn, complaint_id, {
                 **status_changes(prev, "notice_of_violation"),
                 "enforcement_stage": "formal_nov",  # A new notice starts the enforcement again, however far it was.
@@ -190,13 +184,13 @@ def notice_pdf(complaint_id: int) -> tuple[bytes, str]:
     with pool.connection() as conn:
         row = queries.case_row(conn, complaint_id)
         if not row:
-            raise HTTPException(status_code=404, detail="Complaint not found")
+            raise NotFound("Complaint not found")
         if not row["nov_issued_at"]:
-            raise HTTPException(status_code=409, detail="Issue the Notice of Violation before printing it")
+            raise Conflict("Issue the Notice of Violation before printing it")
         # The complaint itself is never printed in its place: its words can tell the owner who complained.
         if not row["nov_observed_violation"]:
-            raise HTTPException(
-                status_code=409, detail="This notice does not say what the city observed. Add the observed violation to the case, then print it"
+            raise Conflict(
+                "This notice does not say what the city observed. Add the observed violation to the case, then print it",
             )
         section = linked_section(conn, row["code_section_id"])
         # The day the notice was issued, however often it is printed: the time to ask for a hearing runs from it.

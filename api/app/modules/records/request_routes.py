@@ -14,9 +14,10 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Addresses for requests for public records, from residents and staff."""
-from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Query, Request, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
 
+from ...refusals import NotFound, Refusal
 from ...values.dates import day_text
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
@@ -66,10 +67,10 @@ def submit_public_foia_request(body: FoiaRequestIn, request: Request):
 @router.get("/requests/public-lookup", dependencies=[Depends(require_public_card_enabled("records"))], response_model=RecordsRequestStatusOut, response_model_exclude_unset=True)
 def lookup_public_foia_request(request: Request, request_number: str = Query("", max_length=64)):
     if not request_number.strip():
-        raise HTTPException(status_code=400, detail="Request number is required")
+        raise Refusal("Request number is required")
     row = _REQUEST_NUMBERS.find(request_number, request, _read_request)
     if not row:
-        raise HTTPException(status_code=404, detail="Records request not found")
+        raise NotFound("Records request not found")
     return {
         "request_number": row["request_number"],
         "subject": row["subject"],
@@ -100,7 +101,7 @@ async def upload_foia_fulfillment_file(
 def download_foia_fulfillment_file(request_number: str, request: Request):
     row = _REQUEST_NUMBERS.find(request_number, request, _read_request)
     if not row or row["status"] not in ("ready", "fulfilled"):
-        raise HTTPException(status_code=404, detail="Fulfillment file not available")
+        raise NotFound("Fulfillment file not available")
     return send_request_file(row)
 
 

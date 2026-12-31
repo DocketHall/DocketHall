@@ -20,12 +20,13 @@ import logging
 import re
 import secrets
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import HTMLResponse
 from typing import Annotated
 from urllib.parse import urlencode
 from pydantic import BaseModel, Field
 
+from ..refusals import NotAllowed, NotFound, Refusal
 from ..values.web_addresses import web_address
 from ..values.bounded_types import Email, Phone, RequiredText
 from ..env import settings as env_settings
@@ -526,13 +527,13 @@ def bulletin_module(topic: str, user: dict) -> str:
     req_perms = ["*"]  # everyone who signed up for anything, or all user accounts, can be written to only by an administrator
     if topic not in ("all", "users"):
         if topic not in (topics := _topics()):
-            raise HTTPException(status_code=400, detail="Invalid subscriber topic")
+            raise Refusal("Invalid subscriber topic")
         mod_id, about = topics[topic]
         req_perms.append(about.permission)
     if mod_id and not is_module_enabled(mod_id):
-        raise HTTPException(status_code=404, detail=f'Module "{mod_id}" is disabled')
+        raise NotFound(f'Module "{mod_id}" is disabled')
     if not any(has_permission(user, p) for p in req_perms):
-        raise HTTPException(status_code=403, detail=f"Insufficient permissions to send bulletins for topic '{topic}'")
+        raise NotAllowed(f"Insufficient permissions to send bulletins for topic '{topic}'")
     return mod_id
 
 
@@ -545,7 +546,7 @@ def active_user_emails(conn: Conn) -> list[str]:
 def _bulletin_recipients(topic: str) -> list[Row]:
     with pool.connection() as conn:
         if not get_smtp_config(conn):
-            raise HTTPException(status_code=400, detail="Outgoing SMTP email is not configured/enabled")
+            raise Refusal("Outgoing SMTP email is not configured/enabled")
         if topic == "users":
             rows = conn.execute("SELECT DISTINCT ON (LOWER(BTRIM(email))) BTRIM(email) AS email, '' AS token FROM users WHERE is_active = TRUE AND BTRIM(email) <> '' ORDER BY LOWER(BTRIM(email)), id DESC").fetchall()
         elif topic == "all":
@@ -553,7 +554,9 @@ def _bulletin_recipients(topic: str) -> list[Row]:
         else:
             rows = conn.execute("SELECT email, token FROM public_subscriptions WHERE topic = %s AND is_active = TRUE", (topic,)).fetchall()
     if not rows:
-        raise HTTPException(status_code=400, detail="No active DocketHall users with an email address found" if topic == "users" else "No active subscribers found for the selected topic")
+        raise Refusal(
+            "No active DocketHall users with an email address found" if topic == "users" else "No active subscribers found for the selected topic",
+        )
     return rows
 
 
@@ -597,7 +600,7 @@ def delete_subscriber(sub_id: int, user: dict = Depends(require_admin)):
             "DELETE FROM public_subscriptions WHERE id = %s RETURNING id, email, topic", (sub_id,)
         ).fetchone()
         if not row:
-            raise HTTPException(status_code=404, detail="Subscriber not found")
+            raise NotFound("Subscriber not found")
         record_audit(
             user["username"],
             "subscription.deleted",

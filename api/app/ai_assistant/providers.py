@@ -28,8 +28,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from fastapi import HTTPException
 
+from ..refusals import OutsideFailure, Refusal, TooMany
 from ..values.money import format_dollars
 from ..auth.config import is_demo_mode
 from ..db import pool
@@ -319,9 +319,8 @@ def enforce_daily_budget() -> None:
     with _BUDGET_LOCK:
         effective = spent + _INFLIGHT_RESERVED_USD.get(tkey, 0.0)
     if effective >= limit:
-        raise HTTPException(
-            status_code=429,
-            detail=f"Daily AI spend limit ({format_dollars(limit)}/day) reached (today's estimated spend: ${spent:.4f}). An administrator can adjust the limit in Integrations.",
+        raise TooMany(
+            f"Daily AI spend limit ({format_dollars(limit)}/day) reached (today's estimated spend: ${spent:.4f}). An administrator can adjust the limit in Integrations.",
         )
 
 
@@ -345,21 +344,20 @@ def _reserve_daily_budget(enforce: bool, public: bool = False):
     spent, _ = get_today_usage()
     public_spent = get_today_public_spend() if public else 0.0
     if public and ADDRESS_SPENDING.add(0.0) >= limit * PUBLIC_BUDGET_SHARE * ADDRESS_BUDGET_SHARE:
-        raise HTTPException(status_code=429, detail="This address has used its part of the public assistant's daily AI spend limit.")
+        raise TooMany("This address has used its part of the public assistant's daily AI spend limit.")
     tkey = _inflight_tenant_key()
     reserved = 0.0
     reserve_amt = _estimate_reserve_usd(model)
     with _BUDGET_LOCK:
         cur_inflight = _INFLIGHT_RESERVED_USD.get(tkey, 0.0)
         if spent + cur_inflight >= limit:
-            raise HTTPException(
-                status_code=429,
-                detail=f"Daily AI spend limit ({format_dollars(limit)}/day) reached (today's estimated spend: ${spent:.4f}). An administrator can adjust the limit in Integrations.",
+            raise TooMany(
+                f"Daily AI spend limit ({format_dollars(limit)}/day) reached (today's estimated spend: ${spent:.4f}). An administrator can adjust the limit in Integrations.",
             )
         if public:
             public_inflight = _INFLIGHT_PUBLIC_USD.get(tkey, 0.0)
             if public_spent + public_inflight >= limit * PUBLIC_BUDGET_SHARE:
-                raise HTTPException(status_code=429, detail="The public assistant's share of the daily AI spend limit is used up.")
+                raise TooMany("The public assistant's share of the daily AI spend limit is used up.")
             _INFLIGHT_PUBLIC_USD[tkey] = public_inflight + reserve_amt
         reserved = reserve_amt
         _INFLIGHT_RESERVED_USD[tkey] = cur_inflight + reserved
@@ -381,7 +379,7 @@ def _open_provider(req: urllib.request.Request, meter: _UsageMeter):
         raise
 
 
-def _upstream_error(api: str, exc: urllib.error.HTTPError) -> HTTPException:
+def _upstream_error(api: str, exc: urllib.error.HTTPError) -> Refusal:
     """Log what the provider said, and make the error to answer with, which does not repeat it."""
     raw = exc.read(_MAX_UPSTREAM_ERR_BYTES).decode("utf-8", errors="replace")
     try:
@@ -389,7 +387,7 @@ def _upstream_error(api: str, exc: urllib.error.HTTPError) -> HTTPException:
     except (ValueError, AttributeError):
         detail = raw
     logger.warning("%s HTTP %s: %s", api, exc.code, detail[:240])
-    return HTTPException(status_code=502, detail=f"AI provider error (HTTP {exc.code})")
+    return OutsideFailure(f"AI provider error (HTTP {exc.code})")
 
 
 def call_meta(api_key: str, model: str, payload: dict, public: bool = False) -> dict:
@@ -413,7 +411,7 @@ def call_meta(api_key: str, model: str, payload: dict, public: bool = False) -> 
         raise _upstream_error("Meta AI API", exc) from exc
     except Exception as exc:
         logger.warning("Meta AI API request failed", exc_info=True)
-        raise HTTPException(status_code=502, detail="AI provider request failed") from exc
+        raise OutsideFailure("AI provider request failed") from exc
 
 
 def call_gemini(api_key: str, model: str, payload: dict, *, enforce_budget: bool = True, public: bool = False) -> dict:
@@ -445,7 +443,7 @@ def _call_gemini_inner(api_key: str, model: str, payload: dict, public: bool) ->
         raise _upstream_error("Gemini API", exc) from exc
     except Exception as exc:
         logger.warning("Gemini API request failed", exc_info=True)
-        raise HTTPException(status_code=502, detail="AI provider request failed") from exc
+        raise OutsideFailure("AI provider request failed") from exc
 
 
 def _sse_raw_lines(resp):
@@ -517,7 +515,7 @@ def _stream_meta(api_key: str, model: str, payload: dict, public: bool = False):
         raise _upstream_error("Meta AI API stream", exc) from exc
     except Exception as exc:
         logger.warning("Meta AI API stream request failed", exc_info=True)
-        raise HTTPException(status_code=502, detail="AI provider request failed") from exc
+        raise OutsideFailure("AI provider request failed") from exc
     yield reply.response()
 
 
@@ -551,7 +549,7 @@ def _stream_gemini_or_meta_inner(api_key: str, model: str, payload: dict, public
         raise _upstream_error("Gemini API stream", exc) from exc
     except Exception as exc:
         logger.warning("Gemini API stream request failed", exc_info=True)
-        raise HTTPException(status_code=502, detail="AI provider request failed") from exc
+        raise OutsideFailure("AI provider request failed") from exc
     yield reply.response()
 
 

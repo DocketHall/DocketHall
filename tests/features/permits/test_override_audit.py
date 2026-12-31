@@ -1,10 +1,11 @@
 """The audit log says who overrode what was holding a permit back, and what else they changed."""
 import pytest
-from fastapi import HTTPException
 
 from tests.support.complaints import audits
 from tests.support.payments import clerk, make_permit, ok, sql
 from tests.support.questions import agree
+
+from app.refusals import Refusal
 
 
 def patch(client, permit, status, **body):
@@ -74,7 +75,7 @@ def test_the_assistant_cannot_override_a_check(admin_client, applicant_client):
     from app.modules.permits.handlers import update_permit_status_tool
 
     permit, _ = held_permit(admin_client, applicant_client, escrow_cents=50000)
-    with pytest.raises(HTTPException) as refused:
+    with pytest.raises(Refusal) as refused:
         update_permit_status_tool(
             {"permit_number": permit["permit_number"], "status": "issued"},
             {"id": 1, "username": "admin", "role": "admin", "permissions": ["permits.manage"]},

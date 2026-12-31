@@ -19,8 +19,9 @@ from __future__ import annotations
 
 import re
 
-from fastapi import HTTPException, Response
+from fastapi import Response
 from ...audit import record_audit
+from ...refusals import Conflict, NotFound
 from ...values.civic_time import city_timezone
 from ...answers.csv_utils import Downloaded, csv_download, csv_moment
 from ...messages.told import was_told, who_is_told
@@ -50,7 +51,7 @@ def list_registrations(program_id: int, limit: int, offset: int) -> list[dict]:
     sweep_expired_holds()
     with pool.connection() as conn:
         if queries.program_title(conn, program_id) is None:
-            raise HTTPException(status_code=404, detail="Program not found")
+            raise NotFound("Program not found")
         return [registration_dict(r, program=r) for r in queries.registrations_of_program(conn, program_id, limit, offset)]
 
 
@@ -66,7 +67,7 @@ def roster_csv(program_id: int, username: str) -> Response:
     with pool.connection() as conn:
         title = queries.program_title(conn, program_id)
         if title is None:
-            raise HTTPException(status_code=404, detail="Program not found")
+            raise NotFound("Program not found")
         rows = queries.roster(conn, program_id)
     zone = city_timezone()
     lines: list[list] = [[*_CSV_COLUMNS.values(), "Registered At"]]
@@ -84,13 +85,13 @@ def _lock_registration(conn: Conn, registration_id: int) -> tuple[Row, Row]:
     program = queries.lock_program(conn, program_id) if program_id is not None else None
     registration = queries.lock_registration(conn, registration_id) if program else None
     if program is None or registration is None:
-        raise HTTPException(status_code=404, detail="Registration not found")
+        raise NotFound("Registration not found")
     return program, registration
 
 
 def _require_open_place(conn: Conn, program: Row) -> None:
     if program["capacity"] and queries.count_registrations(conn, program["id"], "confirmed") >= program["capacity"]:
-        raise HTTPException(status_code=409, detail="Program is already at capacity")
+        raise Conflict("Program is already at capacity")
 
 
 _LOSES = {

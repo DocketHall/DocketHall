@@ -40,7 +40,7 @@ class _FakeConnBase:
 class ApplicantUploadTests(unittest.TestCase):
     def test_applicant_blocked_on_terminal_permits_and_approved_as_built_not_reset(self):
         from app.modules.permits.documents import documents as pdocs
-        from fastapi import HTTPException
+        from app.refusals import Refusal
 
         applicant = {"id": 7, "username": "alice", "role": "applicant", "permissions": ["permits.submit"]}
         base_permit = {
@@ -80,7 +80,7 @@ class ApplicantUploadTests(unittest.TestCase):
                 patch.object(pdocs, "pool", fake_pool),
                 patch.object(pdocs, "get_permit_or_404", return_value=p),
             ):
-                with self.assertRaises(HTTPException) as ctx:
+                with self.assertRaises(Refusal) as ctx:
                     asyncio.run(
                         pdocs.upload_permit_document(
                             permit_id=10,

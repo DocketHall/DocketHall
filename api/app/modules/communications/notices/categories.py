@@ -16,8 +16,8 @@
 
 """Kinds of notice that a feature switch turns off."""
 
-from fastapi import HTTPException
 
+from ....refusals import NotFound
 from ....registry import is_feature_enabled
 
 _NOTICE_CATEGORY_FEATURES = {"bid": "bids", "job": "jobs"}
@@ -29,4 +29,4 @@ def off_notice_categories() -> list[str]:
 
 def require_notice_category(category: str) -> None:
     if category in off_notice_categories():
-        raise HTTPException(status_code=404, detail=f'"{category}" notices are turned off')
+        raise NotFound(f'"{category}" notices are turned off')

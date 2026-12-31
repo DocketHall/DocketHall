@@ -419,13 +419,13 @@ def test_stripe_request_redacts_internal_exception(monkeypatch):
 
     import pytest
     from app.payments import stripe_api
-    from fastapi import HTTPException
+    from app.refusals import Refusal
 
     def boom(*_args, **_kwargs):
         raise RuntimeError("internal-socket-detail-secret")
 
     monkeypatch.setattr(urllib.request, "urlopen", boom)
-    with pytest.raises(HTTPException) as exc_info:
+    with pytest.raises(Refusal) as exc_info:
         stripe_api.stripe_request("GET", "/v1/balance", "sk_test_dummy")
     assert exc_info.value.status_code == 502
     assert "internal-socket-detail-secret" not in str(exc_info.value.detail)
@@ -588,14 +588,14 @@ class StripeTests(unittest.TestCase):
     def test_mark_item_paid_rejects_underpayment_for_reservation_and_program_registration(self):
         from app.modules import register_builtin_modules
         from app.payments import stripe_routes
-        from fastapi import HTTPException
+        from app.refusals import Refusal
 
         register_builtin_modules()
 
         for item_type in ("reservation", "program_registration"):
             conn = MagicMock()
             conn.execute.return_value.fetchone.return_value = row(fee_amount_cents=5000, deposit_amount_cents=0)
-            with self.assertRaises(HTTPException) as ctx:
+            with self.assertRaises(Refusal) as ctx:
                 stripe_routes._mark_item_paid(
                     conn,
                     item_type,

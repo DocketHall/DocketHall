@@ -13,7 +13,7 @@ line-length = 120
 [tool.ruff.lint]
 # DTZ005/DTZ011: a naive now() or today() is the server's date; use app/values/civic_time.py.
 # C901, PLR0912, PLR0915: existing offenders carry a noqa on their def line. Remove those; never add one.
-select = ["E", "F", "B", "W", "S", "DTZ005", "DTZ011", "C901", "PLR0912", "PLR0915", "UP", "SIM", "ARG"]
+select = ["E", "F", "B", "W", "S", "DTZ005", "DTZ011", "C901", "PLR0912", "PLR0915", "UP", "SIM", "ARG", "TID251"]
 ignore = [
     "B008",   # FastAPI Depends()/Query()/File() in function defaults
     "E402",   # module level import not at top of file
@@ -24,7 +24,13 @@ ignore = [
     "S608",   # psycopg.sql.SQL(f"...") composition using sql.Identifier/static fragments
 ]
 
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"fastapi.HTTPException".msg = "Raise a Refusal from app/refusals.py. answers/refused.py turns it into the answer."
+
 [tool.ruff.lint.per-file-ignores]
+# FastAPI reads the body through it, and lets only its own exception through.
+"api/app/middleware/body_guard.py" = ["TID251"]
+"tests/platform/test_request_bodies.py" = ["TID251"]
 "api/app/**/__init__.py" = ["F401"]
 "api/app/sign_in/account_writes.py" = ["S105"]
 "api/app/pdf/ocr.py" = ["S603", "S607"]

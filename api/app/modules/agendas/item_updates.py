@@ -16,12 +16,13 @@
 """Changing one agenda item: its wording, its recorded outcome and its place on the agenda."""
 import json
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from psycopg import sql
 
 from ...audit import record_audit
 from ...db import pool
 from ...db.rows import Conn, Row
+from ...refusals import NotFound, Refusal
 from . import queries
 from .finality import is_final, require_minutes_unlocked
 from .helpers import get_staff_user, load_agenda, log_agenda_event, touch_agenda
@@ -57,7 +58,7 @@ def _lock_item(conn: Conn, agenda_id: int, item_id: int) -> tuple[Row, Row]:
         (agenda_id,),
     ).fetchone()
     if not ag_row:
-        raise HTTPException(status_code=404, detail="Agenda not found")
+        raise NotFound("Agenda not found")
     cur = conn.execute(
         "SELECT id, position, section, minutes_action, minutes_motion_by, minutes_second_by, minutes_vote, minutes_roll_call, "
         "       minutes_notes, ordinance_number "
@@ -65,7 +66,7 @@ def _lock_item(conn: Conn, agenda_id: int, item_id: int) -> tuple[Row, Row]:
         (item_id, agenda_id),
     ).fetchone()
     if not cur:
-        raise HTTPException(status_code=404, detail="Agenda item not found")
+        raise NotFound("Agenda item not found")
     return ag_row, cur
 
 
@@ -145,9 +146,8 @@ def _require_place_kept(conn: Conn, ag_row: Row, cur: Row, body: ItemPatch) -> N
     """On a final agenda an item stays where it is: another section would list it under another heading."""
     moves = body.position is not None or body.direction is not None
     if (moves or (body.section is not None and body.section.strip() != cur["section"])) and is_final(conn, ag_row):
-        raise HTTPException(
-            status_code=400,
-            detail="This agenda is published, so its items keep their order and sections. An administrator can reopen it.",
+        raise Refusal(
+            "This agenda is published, so its items keep their order and sections. An administrator can reopen it.",
         )
 
 

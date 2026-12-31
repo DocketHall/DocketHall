@@ -16,10 +16,11 @@
 """Captions for meeting recordings."""
 import os
 import re
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, UploadFile
 from fastapi.responses import Response
 
 from ...db.rows import Conn
+from ...refusals import NotFound, Refusal
 from ...saving.ask_first import ask_to_delete, ask_to_replace
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
@@ -55,9 +56,9 @@ def upload_media_captions(agenda_id: int, file: UploadFile = File(...), user: di
     try:
         text = raw.decode("utf-8-sig")
     except UnicodeDecodeError:
-        raise HTTPException(status_code=400, detail="Caption files must be UTF-8 text") from None
+        raise Refusal("Caption files must be UTF-8 text") from None
     if not re.match(r"WEBVTT(\s|$)", text) or "-->" not in text or "\x00" in text:
-        raise HTTPException(status_code=400, detail="Upload a WebVTT (.vtt) caption file with timed captions")
+        raise Refusal("Upload a WebVTT (.vtt) caption file with timed captions")
     name = os.path.basename(file.filename or "captions.vtt")[:200]
     with pool.connection() as conn, conn.transaction():
         ask_to_replace(_captions_name(conn, agenda_id), name)
@@ -69,7 +70,7 @@ def upload_media_captions(agenda_id: int, file: UploadFile = File(...), user: di
             (text, name, agenda_id),
         ).fetchone()
         if not row:
-            raise HTTPException(status_code=400, detail="Save the meeting media URL before uploading captions")
+            raise Refusal("Save the meeting media URL before uploading captions")
         loaded = load_agenda(conn, agenda_id)
         record_audit(user["username"], "agenda.captions_uploaded", "agendas", str(agenda_id), f"Uploaded captions {name}", conn=conn)
     return loaded
@@ -87,7 +88,7 @@ def delete_media_captions(agenda_id: int, user: dict = Depends(get_staff_user)):
             (agenda_id,),
         ).fetchone()
         if not row:
-            raise HTTPException(status_code=404, detail="Agenda not found")
+            raise NotFound("Agenda not found")
         loaded = load_agenda(conn, agenda_id)
         record_audit(user["username"], "agenda.captions_removed", "agendas", str(agenda_id), "Removed caption file", conn=conn)
     return loaded
@@ -102,5 +103,5 @@ def get_public_media_captions(agenda_id: int):
                 "SELECT media_captions_vtt FROM agendas WHERE id = %s AND media_captions_confirmed", (agenda_id,)
             ).fetchone()
     if not row or not row["media_captions_vtt"]:
-        raise HTTPException(status_code=404, detail="Captions not found")
+        raise NotFound("Captions not found")
     return Response(content=row["media_captions_vtt"], media_type="text/vtt; charset=utf-8", headers={"Cache-Control": "public, max-age=60"})

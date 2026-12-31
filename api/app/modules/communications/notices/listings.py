@@ -17,9 +17,10 @@
 from typing import get_args
 from datetime import date
 
-from fastapi import HTTPException, Response
+from fastapi import Response
 
 from . import queries
+from ....refusals import NotFound
 from ....values.civic_time import city_today
 from ....db import pool
 from ....answers.paging import cut_page
@@ -78,7 +79,7 @@ def one_notice(notice_id: int) -> dict:
     with pool.connection() as conn:
         row = queries.notice(conn, notice_id)
     if not row:
-        raise HTTPException(status_code=404, detail="Notice not found")
+        raise NotFound("Notice not found")
     return shown_notice(row)
 
 

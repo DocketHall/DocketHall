@@ -17,7 +17,7 @@
 import secrets
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, Field
 
 from .. import audit
@@ -53,6 +53,7 @@ from ..auth.tokens import tokens_enabled
 from ..db import pool
 from ..env import is_managed_hosting
 from ..db.rows import Row
+from ..refusals import NotAllowed, NotFound, NotSignedIn, Refusal
 from . import account_writes
 from .attempts import (
     WrongCode,
@@ -95,15 +96,14 @@ def _sign_in_support(body: LoginIn, request: Request, response: Response, client
         raise_platform_totp("TOTP verification code required")
     try:
         if not check_platform_password(body.password):
-            raise HTTPException(status_code=401, detail="Invalid username or password")
+            raise NotSignedIn("Invalid username or password")
         if is_second_factor_missing():
-            raise HTTPException(
-                status_code=403,
-                detail="Platform support sign-in is off on this server until PLATFORM_SUPPORT_TOTP_SECRET is set. "
+            raise NotAllowed(
+                "Platform support sign-in is off on this server until PLATFORM_SUPPORT_TOTP_SECRET is set. "
                 "See docs/SELF_HOSTING.md.",
             )
         check_support_code(body.totp_code)
-    except HTTPException as exc:
+    except Refusal as exc:
         if exc.status_code == 401:
             count_failure(support_user, client_ip)
         if held:
@@ -136,7 +136,7 @@ def _start_session_for(found: Row, totp_code: str) -> tuple[str, str]:
             (found["id"], found["password_hash"]),
         ).fetchone()
         if not row:  # disabled, or given another password, since it was read above
-            raise HTTPException(status_code=401, detail="Invalid username or password")
+            raise NotSignedIn("Invalid username or password")
         step = used_code(row, totp_code)
         token = session_queries.start_session(conn, row["id"])
         account_writes.record_sign_in(conn, row["id"], step)
@@ -159,7 +159,7 @@ def login(body: LoginIn, request: Request, response: Response):
     ok = verify_password(body.password, found["password_hash"] if found else _DUMMY_HASH)
     if not (found and ok):
         count_failure(account, client_ip)
-        raise HTTPException(status_code=401, detail="Invalid username or password")
+        raise NotSignedIn("Invalid username or password")
     try:
         token, canonical_username = _start_session_for(found, body.totp_code)
     except WrongCode:
@@ -199,10 +199,10 @@ _DEMO_ACCOUNTS: dict[str, tuple[str, str, str, list[str]]] = {
 def demo_login(body: DemoLoginIn, response: Response):
     """One-click role login enabled only when DEMO_MODE=true."""
     if not is_demo_mode():
-        raise HTTPException(status_code=404, detail="Not found")
+        raise NotFound("Not found")
     key = (body.role or "clerk").strip().lower()
     if key not in _DEMO_ACCOUNTS:
-        raise HTTPException(status_code=400, detail="Invalid demo role")
+        raise Refusal("Invalid demo role")
     uname, db_role, email, explicit_perms = _DEMO_ACCOUNTS[key]
     with pool.connection() as conn:
         row = conn.execute("SELECT id FROM users WHERE username = %s", (uname,)).fetchone()
@@ -242,9 +242,9 @@ def _reauthenticate_support(body: ReauthIn, response: Response, user: dict, toke
     refuse_if_locked(user["username"], client_ip, "password", known_device=has_second_factor())
     try:
         if not check_platform_password(body.password):
-            raise HTTPException(status_code=401, detail="Invalid password")
+            raise NotSignedIn("Invalid password")
         check_support_code(body.totp_code)
-    except HTTPException as exc:
+    except Refusal as exc:
         if exc.status_code == 401:
             count_failure(user["username"], client_ip)
         raise
@@ -262,7 +262,7 @@ def reauthenticate_session(body: ReauthIn, request: Request, response: Response,
 
     token = request.cookies.get(SESSION_COOKIE)
     if not token:
-        raise HTTPException(status_code=401, detail="Not authenticated")
+        raise NotSignedIn("Not authenticated")
     if user.get("is_platform_support"):
         return _reauthenticate_support(body, response, user, token, rate_limit.get_client_ip(request))
     refuse_confirming_if_locked(user, request)
@@ -275,7 +275,7 @@ def reauthenticate_session(body: ReauthIn, request: Request, response: Response,
                 (user["id"], confirmed),
             ).fetchone()
             if not row:
-                raise HTTPException(status_code=401, detail="Invalid password")
+                raise NotSignedIn("Invalid password")
             step = used_code(row, body.totp_code)
             if step is not None:
                 account_writes.remember_totp_step(conn, user["id"], step)
@@ -293,7 +293,7 @@ def me(request: Request):
     """Also used by nginx auth_request to guard internal pages (2xx = allowed)."""
     user = current_user(request)
     if not user:
-        raise HTTPException(status_code=401, detail="Not authenticated")
+        raise NotSignedIn("Not authenticated")
     if user.get("auth_method") == "pat":
         contact: dict = {}
     else:
@@ -314,7 +314,7 @@ def extend_session(request: Request, response: Response, user: dict = Depends(re
     """Extend the authenticated user's session TTL (WCAG 2.2.1 Timing Adjustable)."""
     token = request.cookies.get(SESSION_COOKIE)
     if not token:
-        raise HTTPException(status_code=401, detail="Not authenticated")
+        raise NotSignedIn("Not authenticated")
     if user.get("is_platform_support"):
         # The confirmation time also bounds the session: confirming the password again starts a new one.
         new_ps = issue_platform_token(auth_time=platform_token_auth_time(token))
@@ -325,6 +325,6 @@ def extend_session(request: Request, response: Response, user: dict = Depends(re
     with pool.connection() as conn:
         row = session_queries.extend_session(conn, token)
     if not row:
-        raise HTTPException(status_code=401, detail="Session expired")
+        raise NotSignedIn("Session expired")
     set_session_cookie(response, token)
     return {"ok": True, "session_expires_at": row[0].isoformat()}

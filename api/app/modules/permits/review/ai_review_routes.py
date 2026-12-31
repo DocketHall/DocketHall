@@ -15,12 +15,13 @@
 
 """The assistant's checks of a permit, for staff. This is the one place where permits use the assistant."""
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
 from ....ai_assistant import staff_reports
 from ....auth.sessions import require_permission
+from ....refusals import NotAllowed
 from ....registry import is_feature_enabled, is_module_enabled
 from . import ai_reviews
 from ..staff_answers import AiStateOut, EvaluationOut
@@ -64,7 +65,7 @@ async def evaluate_permit_ai(
     staff_reports.require_ai_module_enabled()
     check = ai_reviews.CHECKS[body.check_type]
     if not is_feature_enabled(ASSISTANT, check.feature):
-        raise HTTPException(status_code=403, detail=f"{check.name} is disabled in Modules -> Ask City Hall (AI).")
+        raise NotAllowed(f"{check.name} is disabled in Modules -> Ask City Hall (AI).")
     staff_reports.check_staff_question_limit(user)
     with staff_reports.place_for_staff():
         return await run_in_threadpool(_evaluate, permit_id, body.check_type, user)

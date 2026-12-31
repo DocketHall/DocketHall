@@ -34,7 +34,7 @@ from app.messages import mail
 from app import main, tenancy
 from app.db import raw_connection
 from app.messages.mail import get_app_base_url
-from fastapi import HTTPException
+from app.refusals import Refusal
 from fastapi.testclient import TestClient
 from tests.support.payments import sql
 from tests.support.platform import another_city
@@ -360,7 +360,7 @@ class TenancyTests(unittest.TestCase):
 
     def test_validate_tenant_key_rejects_backslash_double_slash_and_control_chars(self):
         from app.backup.storage_admin import _validate_tenant_key
-        from fastapi import HTTPException
+        from app.refusals import Refusal
 
         with mock.patch("app.backup.storage_admin.get_current_tenant_slug", return_value="default"):
             self.assertEqual(_validate_tenant_key("agendas/2026/packet.pdf"), "agendas/2026/packet.pdf")
@@ -373,7 +373,7 @@ class TenancyTests(unittest.TestCase):
                 "agendas/foo\x7fbar.pdf",
                 "agendas/../secrets.pdf",
             ):
-                with self.assertRaises(HTTPException) as ctx:
+                with self.assertRaises(Refusal) as ctx:
                     _validate_tenant_key(bad)
                 self.assertEqual(ctx.exception.status_code, 400, f"Expected 400 for key {bad!r}")
 
@@ -517,7 +517,7 @@ class TenancyTests(unittest.TestCase):
         self.assertEqual(tenancy.schema_for_slug("default"), "public")
         self.assertEqual(tenancy.schema_for_slug("oakridge_village"), "tenant_oakridge_village")
         for bad in ("", "a", "default", "public", "1bad", "bad;drop"):
-            with self.assertRaises(HTTPException):
+            with self.assertRaises(Refusal):
                 tenancy.validate_tenant_slug(bad)
 
     def test_tenant_object_key_and_strip(self):
@@ -566,6 +566,6 @@ class Tenancy2Tests(unittest.TestCase):
         ]
         for bad in invalid_inputs:
             with self.subTest(bad=bad):
-                with self.assertRaises(HTTPException) as ctx:
+                with self.assertRaises(Refusal) as ctx:
                     validate(bad)
                 self.assertEqual(ctx.exception.status_code, 400)

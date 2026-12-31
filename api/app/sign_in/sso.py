@@ -12,10 +12,11 @@ import time
 from typing import Literal, NamedTuple
 from urllib.parse import quote, urlencode, urlsplit
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import HTMLResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
+from ..refusals import Conflict, NotAllowed, NotSignedIn, Refusal
 from ..text.stand_ins import SYSTEM
 from ..audit import record_audit
 from ..auth.usernames import is_reserved_username
@@ -136,20 +137,17 @@ def update_o365_config(body: O365ConfigIn, request: Request, admin: dict = Depen
     try:
         tid = validate_o365_tenant_id(body.tenant_id)
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise Refusal(str(exc)) from exc
     cid = body.client_id.strip()
     if body.enabled and (not tid or not cid):
-        raise HTTPException(status_code=400, detail="Tenant ID and Client ID are required when enabling Microsoft 365 SSO")
+        raise Refusal("Tenant ID and Client ID are required when enabling Microsoft 365 SSO")
     if body.enabled and body.auto_provision and not any(d.strip() for d in body.allowed_domains.split(",")):
-        raise HTTPException(
-            status_code=400,
-            detail="List your city's email domains before turning on automatic account creation",
-        )
+        raise Refusal("List your city's email domains before turning on automatic account creation")
     with pool.connection() as conn:
         existing = _load_o365_config(conn)
         secret = body.client_secret.strip() or existing["client_secret"]
         if body.enabled and not secret:
-            raise HTTPException(status_code=400, detail="Client Secret is required when enabling Microsoft 365 SSO")
+            raise Refusal("Client Secret is required when enabling Microsoft 365 SSO")
         ask_to_replace_secrets(("Microsoft 365 client secret", existing["client_secret"], secret))
         save_provider(conn, _PROVIDER_KEY, {
             "enabled": body.enabled,
@@ -218,15 +216,15 @@ def o365_login_start(request: Request, next: str = Query("/app", max_length=512)
     with pool.connection() as conn:
         cfg = _load_o365_config(conn)
     if not _is_o365_ready(cfg):
-        raise HTTPException(status_code=400, detail="Microsoft 365 SSO is not enabled")
+        raise Refusal("Microsoft 365 SSO is not enabled")
     try:
         safe_tid = validate_o365_tenant_id(cfg["tenant_id"])
     except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid Microsoft 365 Tenant ID configured") from None
+        raise Refusal("Invalid Microsoft 365 Tenant ID configured") from None
 
     base = get_app_base_url(request)
     if not base:
-        raise HTTPException(status_code=400, detail="APP_BASE_URL must be configured for Microsoft 365 SSO")
+        raise Refusal("APP_BASE_URL must be configured for Microsoft 365 SSO")
     redirect_uri = f"{base}/api/auth/o365/callback"
     state = secrets.token_urlsafe(24)
     nonce = secrets.token_urlsafe(24)
@@ -295,12 +293,12 @@ def _consume_o365_state(request: Request, code: str, state: str) -> dict:
     """Refuse a callback this browser did not ask for; each state works once."""
     cookie_state = request.cookies.get(_STATE_COOKIE, "")
     if not state or not code or not cookie_state or not secrets.compare_digest(state, cookie_state):
-        raise HTTPException(status_code=400, detail="Invalid or missing OIDC state")
+        raise Refusal("Invalid or missing OIDC state")
 
     with pool.connection() as conn:
         row = take_oidc_state(conn, state, _STATE_TTL_SEC)
     if not row:
-        raise HTTPException(status_code=400, detail="Expired OIDC state")
+        raise Refusal("Expired OIDC state")
     return {"nonce": row["nonce"], "verifier": row["verifier"], "next": row["next_url"]}
 
 
@@ -309,11 +307,11 @@ def _verify_o365_code(request: Request, code: str, entry: dict) -> tuple[dict, d
     with pool.connection() as conn:
         cfg = _load_o365_config(conn)
     if not _is_o365_ready(cfg):
-        raise HTTPException(status_code=400, detail="Microsoft 365 SSO is not enabled")
+        raise Refusal("Microsoft 365 SSO is not enabled")
 
     base = get_app_base_url(request)
     if not base:
-        raise HTTPException(status_code=400, detail="APP_BASE_URL must be configured for Microsoft 365 SSO")
+        raise Refusal("APP_BASE_URL must be configured for Microsoft 365 SSO")
     redirect_uri = f"{base}/api/auth/o365/callback"
     try:
         tok = exchange_o365_code(
@@ -322,7 +320,7 @@ def _verify_o365_code(request: Request, code: str, entry: dict) -> tuple[dict, d
         claims = verify_rs256_id_token(tok.get("id_token", ""), cfg, entry["nonce"])
     except Exception as exc:
         logger.warning("Microsoft 365 verification failed: %s", exc)
-        raise HTTPException(status_code=401, detail="Microsoft 365 verification failed") from exc
+        raise NotSignedIn("Microsoft 365 verification failed") from exc
     return cfg, claims
 
 
@@ -346,7 +344,7 @@ def _o365_identity(cfg: dict, claims: dict) -> _O365Identity:
     oid = str(claims.get("oid") or claims.get("sub") or "").strip()
     token_tid = str(claims.get("tid") or "").strip().lower()
     if not email or "@" not in email or not oid or not token_tid:
-        raise HTTPException(status_code=401, detail="Microsoft 365 token missing email, subject, or tenant")
+        raise NotSignedIn("Microsoft 365 token missing email, subject, or tenant")
     who = _O365Identity(
         email=email,
         verified_email_claim=verified_email_claim,
@@ -359,12 +357,12 @@ def _o365_identity(cfg: dict, claims: dict) -> _O365Identity:
         allowed_domains=[d.strip().lower() for d in cfg["allowed_domains"].split(",") if d.strip()],
     )
     if who.is_multi_tenant_cfg and not who.has_verified_email:
-        raise HTTPException(status_code=403, detail="Verified email claim is required for multi-tenant Microsoft 365 SSO")
+        raise NotAllowed("Verified email claim is required for multi-tenant Microsoft 365 SSO")
     if who.is_multi_tenant_cfg and cfg["auto_provision"] and not who.allowed_domains:
-        raise HTTPException(status_code=403, detail="Allowed email domains must be configured for multi-tenant auto-provisioning")
+        raise NotAllowed("Allowed email domains must be configured for multi-tenant auto-provisioning")
     domain = (verified_email_claim if who.is_multi_tenant_cfg else email).split("@", 1)[1]
     if who.allowed_domains and domain not in who.allowed_domains:
-        raise HTTPException(status_code=403, detail=f"Email domain '{domain}' is not permitted for SSO")
+        raise NotAllowed(f"Email domain '{domain}' is not permitted for SSO")
     return who
 
 
@@ -411,7 +409,7 @@ def _provision_o365_user(conn: Conn, cfg: dict, who: _O365Identity) -> Row | Red
     if not cfg["auto_provision"] or not who.allowed_domains:
         return _o365_redirect("/?sso_error=no_account")
     if who.is_multi_tenant_cfg and not who.has_verified_email:
-        raise HTTPException(status_code=403, detail="Verified email claim is required for multi-tenant SSO auto-provisioning")
+        raise NotAllowed("Verified email claim is required for multi-tenant SSO auto-provisioning")
     existing = conn.execute(
         "SELECT id, username, role, email_verified, COALESCE(sso_subject, '') AS sso_subject FROM users "
         "WHERE LOWER(email) = %s LIMIT 1 FOR UPDATE",
@@ -469,7 +467,7 @@ def _insert_o365_user(conn: Conn, cfg: dict, who: _O365Identity) -> Row | Redire
         except UniqueViolation as exc:
             if "email" in str(exc).lower():
                 return _o365_redirect("/?sso_error=email_conflict")
-    raise HTTPException(status_code=409, detail="Unable to provision unique username for SSO user")
+    raise Conflict("Unable to provision unique username for SSO user")
 
 
 def _has_totp(conn: Conn, user_id: int) -> bool:
@@ -519,7 +517,7 @@ def o365_login_callback(
     cfg, claims = _verify_o365_code(request, code, entry)
     who = _o365_identity(cfg, claims)
 
-    # An HTTPException raised in here rolls the account changes back; a returned redirect keeps them.
+    # A Refusal raised in here rolls the account changes back; a returned redirect keeps them.
     with pool.connection() as conn, conn.transaction():
         row = _find_o365_user(conn, who) or _link_o365_user_by_email(conn, who)
         if not row:
@@ -528,7 +526,7 @@ def o365_login_callback(
                 return created
             row = created
         if not row["is_active"]:
-            raise HTTPException(status_code=403, detail="Account is disabled")
+            raise NotAllowed("Account is disabled")
         if _has_totp(conn, row["id"]):
             return _o365_redirect("/?sso_error=totp_required")
         _retire_temporary_password(conn, row["id"])

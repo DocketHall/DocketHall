@@ -31,9 +31,9 @@ from contextvars import ContextVar
 from typing import Any
 from urllib.parse import unquote
 
-from fastapi import HTTPException
 from starlette.types import ASGIApp, Receive, Scope, Send
 from ..audit import reset_audit_auth_note, start_audit_auth_note
+from ..refusals import Conflict
 from ..text.words import counted
 
 HEADER = "x-confirmed"
@@ -47,12 +47,12 @@ _Answers = dict[str, dict[str, str]]
 _headers: ContextVar[dict[str, str] | None] = ContextVar("sent_headers", default=None)
 
 
-class AskFirst(HTTPException):
+class AskFirst(Conflict):
     """Not refused for good: the person has to answer `question` first."""
 
     def __init__(self, question: dict[str, Any], text: str):
         # `detail` stays plain text for the assistant, the logs and other programs that call the API.
-        super().__init__(status_code=409, detail=text)
+        super().__init__(text)
         self.question = question
 
 

@@ -24,9 +24,10 @@ from datetime import datetime
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from fastapi import HTTPException, Response
+from fastapi import Response
 
 from ..audit import record_event
+from ..refusals import Refusal
 from ..values.dates import time_of_day
 
 _NEG_NUM_RE = re.compile(r"-\d+(?:\.\d+)?")
@@ -141,17 +142,16 @@ def read_csv_upload(raw: bytes) -> list[dict[str, str]]:
     rows: list[dict[str, str]] = []
     try:
         if not reader.fieldnames:
-            raise HTTPException(status_code=400, detail="CSV header row is missing")
+            raise Refusal("CSV header row is missing")
         for row in reader:
             if len(rows) >= MAX_UPLOAD_ROWS:
-                raise HTTPException(status_code=400, detail=f"CSV import exceeds maximum of {MAX_UPLOAD_ROWS} rows")
+                raise Refusal(f"CSV import exceeds maximum of {MAX_UPLOAD_ROWS} rows")
             # DictReader puts the cells beyond the headings in a list under None. Values may have shifted, so do not guess.
             if any(cell.strip() for cell in row.pop(None, [])):
-                raise HTTPException(
-                    status_code=400,
-                    detail=f"Row {len(rows) + 2} has more columns than the header. Put quotes around values that contain a comma.",
+                raise Refusal(
+                    f"Row {len(rows) + 2} has more columns than the header. Put quotes around values that contain a comma.",
                 )
             rows.append({(k or "").strip().lower(): (v or "").strip() for k, v in row.items()})
     except csv.Error as exc:
-        raise HTTPException(status_code=400, detail=f"Row {len(rows) + 2} cannot be read as CSV: {exc}") from None
+        raise Refusal(f"Row {len(rows) + 2} cannot be read as CSV: {exc}") from None
     return rows

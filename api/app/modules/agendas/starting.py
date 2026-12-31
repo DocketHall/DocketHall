@@ -18,10 +18,10 @@ from __future__ import annotations
 
 from datetime import date
 
-from fastapi import HTTPException
 from psycopg.errors import UniqueViolation
 
 from ...audit import record_audit
+from ...refusals import Conflict, NotFound
 from ...values.civic_time import city_today
 from ...db import pool
 from ...db.rows import Conn
@@ -65,7 +65,7 @@ def start_agenda(body: AgendaIn, user: dict) -> dict:
         if body.template_id is not None:
             template = queries.template(conn, body.template_id)
             if not template:
-                raise HTTPException(status_code=404, detail="Template not found")
+                raise NotFound("Template not found")
             note = f"From template: {template['name']}"
             for position, item in enumerate(template["items"] or [], start=1):
                 queries.insert_item(conn, {"agenda_id": agenda_id, **_template_item(item, position)})
@@ -80,7 +80,7 @@ def clone_agenda(agenda_id: int, user: dict) -> dict:
     with pool.connection() as conn, conn.transaction():
         source = queries.agenda_details(conn, agenda_id)
         if not source:
-            raise HTTPException(status_code=404, detail="Agenda not found")
+            raise NotFound("Agenda not found")
         day = source["meeting_date"]
         if day and day < city_today(conn):
             day = None
@@ -102,13 +102,13 @@ def save_as_template(agenda_id: int, name: str, username: str) -> dict:
     with pool.connection() as conn:
         source = queries.agenda_details(conn, agenda_id)
         if not source:
-            raise HTTPException(status_code=404, detail="Agenda not found")
+            raise NotFound("Agenda not found")
         items = [{text: item[text] for text in ITEM_TEXTS} for item in queries.agenda_items(conn, agenda_id)]
         try:
             template_id = queries.insert_template(
                 conn, name=name, body=source["body"], meeting_time=source["meeting_time"], items=items
             )
         except UniqueViolation:
-            raise HTTPException(status_code=409, detail=f"A meeting template named '{name}' already exists. Use another name.") from None
+            raise Conflict(f"A meeting template named '{name}' already exists. Use another name.") from None
         record_audit(username, "agenda.template_saved", "agendas", agenda_id, f"Saved agenda #{agenda_id} as template '{name}'", conn=conn)
     return {"id": template_id, "name": name, "item_count": len(items)}

@@ -26,8 +26,9 @@ from pathlib import Path
 from typing import NamedTuple
 from urllib.parse import urlparse
 
-from fastapi import HTTPException, Request
+from fastapi import Request
 
+from ...refusals import NotFound, Refusal
 from ...registry.file_use import remove_unused_files
 from ...values.dates import in_words
 from ...db import pool
@@ -230,7 +231,7 @@ def _reader_of_stored_pdfs(remaining: int) -> Callable[[str], bytes | None]:
 def _open_full_code(key: str) -> StoredFile | None:
     try:
         return open_stored_file(key)
-    except HTTPException:
+    except Refusal:
         return None  # Not made yet.
     except Exception:
         logger.warning("Could not read the stored City Code PDF; making it again", exc_info=True)
@@ -307,10 +308,10 @@ def find_section(section_id: int, may_see_drafts: Callable[[], bool]) -> Section
     with pool.connection() as conn:
         row = queries.section_with_chapter(conn, section_id)
         if row is None:
-            raise HTTPException(status_code=404, detail="Code section not found")
+            raise NotFound("Code section not found")
         is_public = is_public_card_enabled("codification") and section_publicly_visible(conn, section_id)
         if not is_public and not may_see_drafts():
-            raise HTTPException(status_code=404, detail="Code section not found")
+            raise NotFound("Code section not found")
         below = descendants_in_reading_order(conn, section_id, include_drafts=not is_public)
         files = queries.stored_pdf_keys(conn) if below else {}
     files = {sec[-1]: files[sec[-1]] for sec in below if sec[-1] in files}

@@ -17,8 +17,8 @@
 """What the assistant's tools for this module do. ``tools.py`` says who may use each."""
 from __future__ import annotations
 
-from fastapi import HTTPException
 
+from ...refusals import NotFound, Refusal
 from ...values.civic_time import clock_in_words
 from ...values.dates import in_words, long_date, parse_date, parse_optional_date
 from ...auth.roles import has_permission
@@ -48,7 +48,7 @@ from .submission_rules import DeclineSubmissionIn
 def _agenda(conn: Conn, agenda_id: int) -> Row:
     agenda = queries.agenda_details(conn, agenda_id)
     if not agenda:
-        raise HTTPException(status_code=404, detail=f"Agenda #{agenda_id} not found")
+        raise NotFound(f"Agenda #{agenda_id} not found")
     return agenda
 
 
@@ -304,7 +304,7 @@ def _todo_changes(args: dict) -> BacklogItemPatch:
     if text_arg(args, "due_date"):
         changes["target_date"] = date_arg(args, "due_date")
     if not changes:
-        raise HTTPException(status_code=400, detail="No fields provided to update")
+        raise Refusal("No fields provided to update")
     return BacklogItemPatch.model_validate(changes)
 
 

@@ -15,8 +15,8 @@
 
 """Changing the assistant's keys, model, spending limit and outside websites."""
 
-from fastapi import HTTPException
 
+from ..refusals import Refusal
 from ..values.money import format_dollars
 from ..other_sites.external_search import normalize_external_urls
 from ..credentials.saved_secrets import ask_to_replace_secrets
@@ -35,7 +35,7 @@ from .providers import (
 
 def _require_key(key: str, message: str) -> None:
     if len(key) < 10:
-        raise HTTPException(status_code=400, detail=message)
+        raise Refusal(message)
 
 
 def _try_key(key: str, model: str) -> None:
@@ -60,7 +60,7 @@ def _websites(wanted: list[str] | None) -> list[str]:
     try:
         return normalize_external_urls(wanted)
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=f"Invalid external website URL: {exc}") from exc
+        raise Refusal(f"Invalid external website URL: {exc}") from exc
 
 
 def save_config(body: AiConfigIn, username: str) -> dict:

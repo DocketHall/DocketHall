@@ -19,9 +19,10 @@ from __future__ import annotations
 from collections.abc import Sequence
 from datetime import date
 
-from fastapi import HTTPException, Request
+from fastapi import Request
 
 from ...messages.told import was_told, who_is_told
+from ...refusals import Conflict, NotFound, Refusal
 from ...saving.ask_first import ask_first, ask_to_delete
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
@@ -80,10 +81,10 @@ def _read(number: str) -> Row | None:
 def look_up(typed: str, request: Request) -> dict:
     """A reservation by its number, without names, contacts or notes."""
     if not typed.strip():
-        raise HTTPException(status_code=400, detail="Reservation number is required")
+        raise Refusal("Reservation number is required")
     row = _NUMBERS.find(typed, request, _read)
     if not row:
-        raise HTTPException(status_code=404, detail="Reservation not found")
+        raise NotFound("Reservation not found")
     return {
         "id": row["id"],
         "reservation_number": row["reservation_number"],
@@ -169,11 +170,11 @@ def _lock(conn: Conn, reservation_id: int, *, with_facility: bool) -> Row:
     if with_facility:
         facility_id = queries.facility_of_reservation(conn, reservation_id)
         if facility_id is None:
-            raise HTTPException(status_code=404, detail="Reservation not found")
+            raise NotFound("Reservation not found")
         queries.lock_facility(conn, facility_id)
     row = queries.lock_reservation(conn, reservation_id)
     if not row:
-        raise HTTPException(status_code=404, detail="Reservation not found")
+        raise NotFound("Reservation not found")
     return row
 
 
@@ -192,8 +193,8 @@ def _next_status(row: Row, chosen: str) -> str:
     before = row["status"]
     if chosen != before and chosen not in _NEXT_STATUSES[before]:
         if before in ("declined", "cancelled"):
-            raise HTTPException(status_code=409, detail=f"This reservation was {before}. Restore it before you change its status.")
-        raise HTTPException(status_code=409, detail=f"This reservation is {before}, so it cannot be {chosen}.")
+            raise Conflict(f"This reservation was {before}. Restore it before you change its status.")
+        raise Conflict(f"This reservation is {before}, so it cannot be {chosen}.")
     if chosen == "restored":
         return "approved" if row["approved_before_end"] else "pending"
     return chosen
@@ -206,7 +207,7 @@ def _require_no_conflict(conn: Conn, row: Row, *, restoring: bool) -> None:
         exclude_id=row["id"], include_pending=restoring,
     )
     if conflict:
-        raise HTTPException(status_code=409, detail=f"Cannot {'restore' if restoring else 'approve'}: {row['facility_name']} {conflict[1]}")
+        raise Conflict(f"Cannot {'restore' if restoring else 'approve'}: {row['facility_name']} {conflict[1]}")
 
 
 def _status_changes(before: str, after: str) -> dict:
@@ -318,7 +319,7 @@ def delete_reservation(reservation_id: int, actor: str) -> str:
     with pool.connection() as conn, conn.transaction():
         row = _lock(conn, reservation_id, with_facility=False)
         if (row["payment_status"] or "").lower() == "paid":
-            raise HTTPException(status_code=409, detail="Cannot delete a paid reservation")
+            raise Conflict("Cannot delete a paid reservation")
         number = row["reservation_number"]
         open_still = is_open(row, city_today(conn))
         ask_to_delete(f"reservation {number}", because=[

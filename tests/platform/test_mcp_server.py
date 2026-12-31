@@ -23,11 +23,12 @@ from datetime import UTC, datetime, timedelta
 from unittest.mock import MagicMock
 
 import pytest
-from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from starlette.requests import Request
 
 from app.ai_assistant.streaming import Places
+from app.answers.refused import answer_refusals
+from app.refusals import Refusal
 from app.saving.ask_first import AskFirst
 from app.auth import tokens
 from app.mcp import protocol, routes
@@ -81,7 +82,7 @@ def test_mcp_use_permission_excluded_from_token_scopes():
     assert "tokens.use" not in scope_keys
     assert "mcp.use" not in scope_keys
 
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(Refusal) as exc:
         tokens.validate_token_scopes(user, ["mcp.use"])
     assert exc.value.status_code == 400
 
@@ -149,7 +150,7 @@ def test_authenticate_token_enforce_http_method_false_allows_read_only_on_post(m
     monkeypatch.setattr(tokens.pool, "reading", lambda: mock_ctx)
 
     req = _make_request("POST", "/api/mcp", {"Authorization": "Bearer dh_pat_secret"})
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(Refusal) as exc:
         tokens.authenticate_token(req, "dh_pat_secret")
     assert exc.value.status_code == 403
 
@@ -329,6 +330,7 @@ def test_mcp_routes_auth_gates(monkeypatch):
     from fastapi import FastAPI
 
     app = FastAPI()
+    answer_refusals(app)
     app.include_router(routes.router)
     client = TestClient(app)
 
@@ -405,6 +407,7 @@ def test_mcp_ignores_x_confirmed_header(monkeypatch):
     from app.saving.ask_first import HEADER, HeadersMiddleware, ask_first
 
     app = FastAPI()
+    answer_refusals(app)
     app.add_middleware(HeadersMiddleware)
     app.include_router(routes.router)
     client = TestClient(app)
@@ -464,6 +467,7 @@ def _app_with_signed_in_token():
     from fastapi import FastAPI
 
     app = FastAPI()
+    answer_refusals(app)
     app.include_router(routes.router)
     app.dependency_overrides[routes._require_mcp_user] = lambda: {"id": 1, "username": "alice", "permissions": []}
     return app
@@ -523,6 +527,6 @@ def test_mcp_is_off_while_the_city_has_the_assistant_off(monkeypatch):
     monkeypatch.setattr(access, "is_module_enabled", lambda _module: True)
     assert routes._require_mcp_user(request)["id"] == 1
     monkeypatch.setattr(access, "is_module_enabled", lambda _module: False)
-    with pytest.raises(HTTPException) as refused:
+    with pytest.raises(Refusal) as refused:
         routes._require_mcp_user(request)
     assert refused.value.status_code == 403

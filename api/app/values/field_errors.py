@@ -15,16 +15,17 @@
 
 """Validation errors that name the form field at fault (WCAG 3.3.1)."""
 
-from fastapi import HTTPException
 from psycopg import DataError
 from pydantic import ValidationError
+
+from ..refusals import Refusal
 
 # What the request models say when a field is missing. The web app shows it as "Title: this is required".
 REQUIRED = "Field required"
 REQUIRED_IN_WORDS = "This is required"
 
 
-def field_error(message: str, *fields: str | tuple[str, ...], status_code: int = 400) -> HTTPException:
+def field_error(message: str, *fields: str | tuple[str, ...], status_code: int = 400) -> Refusal:
     """Same shape as FastAPI's own 422 list, so the web forms can mark the right control.
 
     Each field is a body key, or a path such as ``("responses", "dates_away")``.
@@ -34,7 +35,7 @@ def field_error(message: str, *fields: str | tuple[str, ...], status_code: int =
     for i, field in enumerate(fields):
         path = (field,) if isinstance(field, str) else tuple(field)
         detail.append({"loc": ["body", *path], "msg": message if i == 0 else "", "type": "value_error"})
-    return HTTPException(status_code=status_code, detail=detail)
+    return Refusal(detail, status_code=status_code)
 
 
 CONTACT_NEEDED = "Enter an email address or a phone number, so that the city can reply to you"
@@ -49,7 +50,7 @@ def require_contact(email: str | None, phone: str | None, email_field: str, phon
         raise field_error(CONTACT_NEEDED, email_field, phone_field)
 
 
-def error_text(exc: HTTPException) -> str:
+def error_text(exc: Refusal) -> str:
     """A refusal in one line, for the assistant and logs. An error about a field starts with the field's key."""
     if not isinstance(exc.detail, list):
         return str(exc.detail)

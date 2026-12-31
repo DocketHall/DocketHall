@@ -14,9 +14,10 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """One agenda as residents see it."""
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from fastapi.responses import Response
 
+from ...refusals import NotFound
 from ...values.civic_time import city_today
 from ...db import pool
 from ...people.public_names import public_author_name
@@ -38,10 +39,10 @@ router = APIRouter()
 def get_public_agenda_detail(agenda_id: int, response: Response):
     with pool.connection() as conn:
         if not is_council_finalized(conn, agenda_id):
-            raise HTTPException(status_code=404, detail="Published agenda not found")
+            raise NotFound("Published agenda not found")
         agenda = load_agenda(conn, agenda_id)
         if not agenda:
-            raise HTTPException(status_code=404, detail="Agenda not found")
+            raise NotFound("Agenda not found")
         items = with_public_names(conn, agenda["items"])
         held_on, held_at, cancelled = meeting_of(conn, agenda_id)
         takes_comments, takes_speakers = comments_open(conn, held_on, held_at, cancelled), speakers_open(conn, held_on, cancelled)

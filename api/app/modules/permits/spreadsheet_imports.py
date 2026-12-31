@@ -17,9 +17,10 @@
 import re
 import uuid
 from datetime import date, timedelta
-from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Response, UploadFile
 from psycopg import sql
 
+from ...refusals import Refusal
 from ...values.civic_time import city_today
 from ...values.dates import parse_optional_date
 from ...saving.ask_first import ask_first
@@ -242,7 +243,7 @@ def import_contractors_csv(
                     parse_optional_date(r.get(name), f"invalid {name} '{{value}}', expected YYYY-MM-DD")
                     for name in ("license_expires_at", "insurance_expires_at")
                 )
-            except HTTPException as exc:
+            except Refusal as exc:
                 skipped += 1
                 errors.append(f"Row {idx}: {exc.detail}")
                 continue
@@ -254,7 +255,7 @@ def import_contractors_csv(
                 continue
             try:
                 new = _save_contractor_row(conn, r, lic, biz, st, clean_email, lic_exp, ins_exp, user["username"])
-            except HTTPException as exc:
+            except Refusal as exc:
                 skipped += 1
                 errors.append(f"Row {idx}: {error_text(exc)}")
                 continue

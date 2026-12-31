@@ -20,9 +20,9 @@ import hashlib
 import time
 
 import pytest
-from fastapi import HTTPException
 
 from app.auth import passwords, two_factor
+from app.refusals import Refusal
 from tests.support.accounts import PASSWORD, browser, make_user, sign_in, user_field
 from tests.support.payments import ok
 
@@ -35,7 +35,7 @@ def test_a_password_of_exactly_the_shortest_length_is_accepted(password, role):
 
 
 def test_a_password_may_not_be_the_username():
-    with pytest.raises(HTTPException) as refused:
+    with pytest.raises(Refusal) as refused:
         passwords.validate_password_strength(" Pat.Example ", "pat.example")
     assert "username" in refused.value.detail
 

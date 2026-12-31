@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Messages on a permit."""
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Request
 
 from ...env import settings as env_settings
 from ...auth.roles import has_permission
@@ -32,6 +32,7 @@ from .access import basic_permit_for
 from .loading import get_permit_or_404
 from .schema import FINISHED_PERMIT_STATUSES
 from .links import own_permit_link
+from ...refusals import Refusal, TooMany
 from ...text.words import in_sentence
 from .models import (
     PermitMessageIn,
@@ -57,10 +58,7 @@ def add_permit_message(permit_id: int, body: PermitMessageIn, user: dict, *, req
         conn.execute("SELECT id FROM permits WHERE id = %s FOR UPDATE", (permit_id,))
         permit = basic_permit_for(conn, permit_id, user)
         if not is_mgr and permit["status"] in FINISHED_PERMIT_STATUSES:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Cannot post messages on a {in_sentence('permit_status', permit['status'])} permit",
-            )
+            raise Refusal(f"Cannot post messages on a {in_sentence('permit_status', permit['status'])} permit")
         if not is_mgr:
             msg_row = conn.execute(
                 "SELECT COUNT(*) FROM permit_messages WHERE permit_id = %s",
@@ -68,10 +66,7 @@ def add_permit_message(permit_id: int, body: PermitMessageIn, user: dict, *, req
             ).fetchone()
             msg_count = msg_row[0] if msg_row else 0
             if isinstance(msg_count, int) and msg_count >= _MAX_MESSAGES_PER_PERMIT:
-                raise HTTPException(
-                    status_code=429,
-                    detail=f"Maximum number of messages per permit reached ({_MAX_MESSAGES_PER_PERMIT})",
-                )
+                raise TooMany(f"Maximum number of messages per permit reached ({_MAX_MESSAGES_PER_PERMIT})")
         applicant_email = resolve_applicant_email(conn, permit)
         conn.execute(
             "INSERT INTO permit_messages (permit_id, sender_username, sender_role, is_internal, body) "

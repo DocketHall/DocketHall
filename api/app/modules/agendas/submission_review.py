@@ -15,9 +15,10 @@
 
 """Staff's decision on a council member's proposed agenda item: put it on an agenda, or decline it."""
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
+from ...refusals import Conflict, NotFound, Refusal
 from ...registry.file_use import remove_unused_files
 from ...values.dates import long_date
 from ...audit import record_audit
@@ -58,9 +59,9 @@ def _files_to_copy(sub_id: int) -> list[Row]:
             (sub_id,),
         ).fetchone()
         if not sub_pre:
-            raise HTTPException(status_code=404, detail="Submission not found")
+            raise NotFound("Submission not found")
         if sub_pre["status"] != "pending":
-            raise HTTPException(status_code=400, detail="Submission has already been reviewed")
+            raise Refusal("Submission has already been reviewed")
         return conn.execute(
             "SELECT id, filename, object_key "
             "FROM council_submission_documents "
@@ -77,9 +78,9 @@ def _lock_pending_submission(conn: Conn, sub_id: int) -> Row:
         (sub_id,),
     ).fetchone()
     if not sub:
-        raise HTTPException(status_code=404, detail="Submission not found")
+        raise NotFound("Submission not found")
     if sub["status"] != "pending":
-        raise HTTPException(status_code=400, detail="Submission has already been reviewed")
+        raise Refusal("Submission has already been reviewed")
     return sub
 
 
@@ -92,10 +93,7 @@ def _agenda_for_submission(conn: Conn, body: AcceptSubmissionIn, sub: Row, user:
         return agenda_id
     new_title = (body.new_agenda_title or "").strip()
     if not new_title:
-        raise HTTPException(
-            status_code=400,
-            detail="Select an existing agenda or provide a title for a new agenda",
-        )
+        raise Refusal("Select an existing agenda or provide a title for a new agenda")
     prefs = load_preferences(conn)
     asked_for = conn.execute("SELECT body FROM agendas WHERE id = %s", (sub["target_agenda_id"],)).fetchone()
     meeting_body = asked_for["body"] if asked_for else (prefs["proposal_bodies"] or prefs["bodies"])[0]
@@ -142,7 +140,7 @@ def _attach_files(conn: Conn, sub_id: int, item_id: int, copied_keys: dict[int, 
     for sd in sub_docs:
         dst_key = copied_keys.get(sd["id"])
         if not dst_key:
-            raise HTTPException(status_code=409, detail="Submission attachments changed concurrently; please retry")
+            raise Conflict("Submission attachments changed concurrently; please retry")
         attach_submission_doc_to_item(
             conn, sd["id"], sd["title"], sd["filename"], sd["content_type"], sd["size_bytes"], sd["sha256"], dst_key,
             item_id, sd["uploaded_by"],
@@ -241,9 +239,9 @@ def decline_submission(sub_id: int, body: DeclineSubmissionIn, user: dict) -> di
             "SELECT status, title, submitted_by FROM council_submissions WHERE id = %s FOR UPDATE", (sub_id,)
         ).fetchone()
         if not sub:
-            raise HTTPException(status_code=404, detail="Submission not found")
+            raise NotFound("Submission not found")
         if sub["status"] != "pending":
-            raise HTTPException(status_code=400, detail="Submission has already been reviewed")
+            raise Refusal("Submission has already been reviewed")
         if not note:
             raise field_error("Give a short reason. It is sent to the person who proposed the item.", "review_note")
         conn.execute(

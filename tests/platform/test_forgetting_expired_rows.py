@@ -58,14 +58,14 @@ def test_a_signed_out_support_session_is_remembered_until_it_expires():
 
 def test_a_used_assistant_confirmation_is_remembered_until_it_expires():
     from app.ai_assistant.queries import use_confirmations
-    from fastapi import HTTPException
+    from app.refusals import Refusal
 
     soon = int(time.time()) + 60
     sql("INSERT INTO ai_consumed_confirm_tokens (jti, expires_at) VALUES ('over', now() - interval '1 minute')")
     use_confirmations([(soon, "first")])
     use_confirmations([(soon, "second")])
     assert names("SELECT array_agg(jti) FROM ai_consumed_confirm_tokens") == {"first", "second"}
-    with pytest.raises(HTTPException):
+    with pytest.raises(Refusal):
         use_confirmations([(soon, "first")])
 
 

@@ -18,7 +18,7 @@
 Each import takes three steps: ``import_reading`` reads the documents, ``import_matching`` finds the chapter and
 section each part belongs to, and ``import_saving`` saves them.
 """
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
@@ -26,6 +26,7 @@ from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
 from ...db import pool
+from ...refusals import Refusal, TooLarge
 from ...storage import CODE_IMPORT
 from ...text.words import counted
 from ...storage.reading import undo_codes_in_name
@@ -80,7 +81,7 @@ async def _read_uploads(files: list[UploadFile]) -> list[tuple[str, str, bytes]]
         raw = await up.read(CODE_IMPORT.limit_for(orig_label) + 1)
         cumulative_raw_bytes += len(raw)
         if cumulative_raw_bytes > MAX_ZIP_UNCOMPRESSED_BYTES:
-            raise HTTPException(status_code=413, detail="Uploaded files exceed maximum cumulative import size limit")
+            raise TooLarge("Uploaded files exceed maximum cumulative import size limit")
         uploaded_inputs.append((orig_label, safe_fname, raw))
     return uploaded_inputs
 
@@ -105,9 +106,9 @@ async def import_code_pdfs(
     require_not_demo_mode("Bulk PDF code import")
     _check_reason(failing_pdfs_reason)
     if not files:
-        raise HTTPException(status_code=400, detail="Please upload at least one PDF or .zip file")
+        raise Refusal("Please upload at least one PDF or .zip file")
     if len(files) > MAX_IMPORT_FILES:
-        raise HTTPException(status_code=400, detail=f"Cannot import more than {MAX_IMPORT_FILES} files per request")
+        raise Refusal(f"Cannot import more than {MAX_IMPORT_FILES} files per request")
     if commit:
         ask_to_import(overwrite=overwrite_existing, publish=publish_immediately)
 
@@ -116,7 +117,7 @@ async def import_code_pdfs(
     if override_tree is not None:
         tree_json = await override_tree.read(MAX_OVERRIDE_TREE_BYTES + 1)
     if tree_json and len(tree_json) > MAX_OVERRIDE_TREE_BYTES:
-        raise HTTPException(status_code=413, detail="The reviewed import tree exceeds the maximum size")
+        raise TooLarge("The reviewed import tree exceeds the maximum size")
 
     def _process_import() -> dict:
         read = ReadDocuments(target=resolve_target_chapter(target_chapter_id))
@@ -160,7 +161,7 @@ def import_code_tree(
 ):
     require_not_demo_mode("Importing code tree")
     if not body.chapters:
-        raise HTTPException(status_code=400, detail="No chapters supplied for import")
+        raise Refusal("No chapters supplied for import")
     target_chap_info = resolve_target_chapter(body.target_chapter_id)
     cleaned_chaps = chapters_with_sections(body.chapters)
     stats = new_stats([])
@@ -230,9 +231,9 @@ async def import_code_urls(
     # audit-exempt: _import_urls_worker calls record_audit()
     require_not_demo_mode("External URL import")
     if not body.items:
-        raise HTTPException(status_code=400, detail="Select at least one PDF URL")
+        raise Refusal("Select at least one PDF URL")
     if len(body.items) > MAX_IMPORT_URLS:
-        raise HTTPException(status_code=400, detail=f"Cannot import more than {MAX_IMPORT_URLS} URLs per request")
+        raise Refusal(f"Cannot import more than {MAX_IMPORT_URLS} URLs per request")
     if body.commit:
         ask_to_import(overwrite=body.overwrite_existing, publish=body.publish_immediately)
     return await run_in_threadpool(_import_urls_worker, body, user)

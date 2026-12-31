@@ -21,13 +21,14 @@ import os
 import time
 
 import pytest
-from fastapi import HTTPException
 
 from tests.support.questions import agree
 from tests.support.agendas import make_agenda
 from tests.support.payments import ok, sql
 from tests.support.platform import another_city, store, stored
 from tests.support.website import picture
+
+from app.refusals import Refusal
 
 
 def _age(folder, key, hours):
@@ -175,7 +176,7 @@ def test_another_city_sees_its_own_files_and_backups(api_client, monkeypatch):
         }
         own = f"tenants/{slug}/agendas/9999/old.txt"
         assert storage_admin._validate_tenant_key(own) == own
-        with pytest.raises(HTTPException) as refused:
+        with pytest.raises(Refusal) as refused:
             storage_admin._validate_tenant_key("agendas/9999/old.txt")
         assert refused.value.status_code == 403
 

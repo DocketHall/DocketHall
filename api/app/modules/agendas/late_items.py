@@ -20,8 +20,9 @@ meeting is over. Everything else on a published agenda stays as ``finality`` say
 """
 from typing import NamedTuple
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 
+from ...refusals import Conflict, NotFound, Refusal
 from ...subscriptions.announcements import who_is_emailed
 from ...saving.ask_first import ask_first
 from ...audit import record_audit
@@ -42,9 +43,9 @@ router = APIRouter()
 
 def _require_meeting_ahead(conn: Conn, agenda: Row) -> None:
     if agenda["cancelled_at"] is not None:
-        raise HTTPException(status_code=409, detail="This meeting is cancelled, so nothing can be added to its agenda.")
+        raise Conflict("This meeting is cancelled, so nothing can be added to its agenda.")
     if agenda["meeting_date"] and agenda["meeting_date"] < city_today(conn):
-        raise HTTPException(status_code=409, detail="This meeting is over, so nothing can be added to its agenda.")
+        raise Conflict("This meeting is over, so nothing can be added to its agenda.")
 
 
 class GoesOut(NamedTuple):
@@ -60,11 +61,11 @@ def require_item_takes_files(conn: Conn, agenda_id: int, item_id: int) -> GoesOu
     """
     agenda = queries.lock_agenda(conn, agenda_id)
     if not agenda:
-        raise HTTPException(status_code=404, detail="Agenda not found")
+        raise NotFound("Agenda not found")
     if not is_final(conn, agenda):
         return GoesOut(public=False, scheduled=agenda["scheduled_publish_at"] is not None)
     if not queries.is_late_item(conn, agenda_id, item_id):
-        raise HTTPException(status_code=400, detail="This agenda is published and cannot be changed. An administrator can reopen it.")
+        raise Refusal("This agenda is published and cannot be changed. An administrator can reopen it.")
     _require_meeting_ahead(conn, agenda)
     return GoesOut(public=True, scheduled=False)
 
@@ -92,9 +93,9 @@ def add_late_item(agenda_id: int, body: ItemIn, user: dict = Depends(get_staff_u
     with pool.connection() as conn, conn.transaction():
         agenda = queries.lock_agenda(conn, agenda_id)
         if not agenda:
-            raise HTTPException(status_code=404, detail="Agenda not found")
+            raise NotFound("Agenda not found")
         if not is_council_finalized(conn, agenda_id):
-            raise HTTPException(status_code=409, detail="This agenda is not published yet. Add the item in the usual way.")
+            raise Conflict("This agenda is not published yet. Add the item in the usual way.")
         _require_meeting_ahead(conn, agenda)
         require_minutes_unlocked(agenda, user)
         reason = ask_first(

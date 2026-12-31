@@ -17,7 +17,8 @@
 import hashlib
 import zipfile
 
-from fastapi import HTTPException
+
+from ..refusals import TooLarge
 
 
 MAX_IMPORT_DECOMPRESSED_BYTES = 1024 * 1024 * 1024  # 1 GiB zip-bomb guard
@@ -31,7 +32,7 @@ def read_zip_member_bounded(zf: zipfile.ZipFile, arc_path: str, max_bytes: int) 
         while chunk := mf.read(64 * 1024):
             buf.extend(chunk)
             if len(buf) > max_bytes:
-                raise HTTPException(status_code=413, detail="Backup archive exceeds maximum uncompressed size")
+                raise TooLarge("Backup archive exceeds maximum uncompressed size")
     return bytes(buf)
 
 
@@ -42,6 +43,6 @@ def sha256_zip_member(zf: zipfile.ZipFile, arc_path: str, max_bytes: int = MAX_I
         while chunk := mf.read(1024 * 1024):
             read_total += len(chunk)
             if read_total > max_bytes:
-                raise HTTPException(status_code=413, detail="Backup archive exceeds maximum uncompressed size")
+                raise TooLarge("Backup archive exceeds maximum uncompressed size")
             h.update(chunk)
     return h.hexdigest(), read_total

@@ -19,9 +19,10 @@
 import importlib.util
 
 import pytest
-from fastapi import HTTPException
 
 from tests.support.accounts import PASSWORD, browser, make_user, request_to, sign_in
+
+from app.refusals import Refusal
 
 
 def test_guessing_at_a_disabled_account_is_counted(api_client, lockouts):
@@ -42,7 +43,7 @@ def test_a_disabled_account_cannot_confirm_its_password(api_client):
     from app.sign_in.attempts import confirm_password
 
     user = make_user(is_active=False)
-    with pytest.raises(HTTPException) as refused:
+    with pytest.raises(Refusal) as refused:
         confirm_password(user, PASSWORD, request_to())
     assert refused.value.status_code == 401
 
@@ -58,7 +59,7 @@ def test_asking_for_the_support_code_uses_up_no_tries(api_client, monkeypatch):
 
     monkeypatch.setenv("PLATFORM_SUPPORT_TOTP_SECRET", "JBSWY3DPEHPK3PXP")
     for _ in range(25):
-        with pytest.raises(HTTPException) as asked:
+        with pytest.raises(Refusal) as asked:
             check_support_code("")
         assert asked.value.status_code == 401
 

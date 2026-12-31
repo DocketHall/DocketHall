@@ -29,7 +29,7 @@ from zoneinfo import ZoneInfo
 import pytest
 from app.modules.records import document_routes, files, request_routes
 from app.modules.records import documents, models, requests
-from fastapi import HTTPException
+from app.refusals import NotAllowed, Refusal
 from pydantic import ValidationError
 
 from tests.support.payments import sql
@@ -425,7 +425,7 @@ class RecordsAndNoticesTests(unittest.TestCase):
         )
 
         # ZIP is rejected for default document set (e.g. contractor COI uploads)
-        with self.assertRaises(HTTPException) as ctx_zip_default:
+        with self.assertRaises(Refusal) as ctx_zip_default:
             validate_document_upload(
                 "coi.zip", b"PK\x03\x04\x14\x00\x00\x00", kind=COMPLAINT_FILE
             )
@@ -439,7 +439,7 @@ class RecordsAndNoticesTests(unittest.TestCase):
             ("installer.exe", b"MZ\x90\x00\x03\x00"),
             ("script.js", b"alert(1)"),
         ):
-            with self.assertRaises(HTTPException) as ctx:
+            with self.assertRaises(Refusal) as ctx:
                 validate_document_upload(
                     bad_name, payload, kind=RECORD_FILE
                 )
@@ -478,7 +478,7 @@ class RecordsAndNoticesTests(unittest.TestCase):
             self.assertEqual(fake_storage.remove_object.call_count, 1)
 
     def test_upload_record_file_cleans_up_when_parent_deleted_before_for_share(self):
-        from fastapi import HTTPException
+        from app.refusals import Refusal
 
         class _VanishedParentConn:
             @contextmanager
@@ -505,7 +505,7 @@ class RecordsAndNoticesTests(unittest.TestCase):
         ), patch.object(files, "document_bucket", return_value="bkt"), patch(
             "app.pdf_accessibility.companions.enforce_pdf_upload_policy"
         ):
-            with self.assertRaises(HTTPException) as ctx:
+            with self.assertRaises(Refusal) as ctx:
                 asyncio.run(
                     document_routes.upload_record_file(
                         doc_id=11,
@@ -533,18 +533,18 @@ class RecordsAndNoticesTests(unittest.TestCase):
 
     def test_records_write_endpoints_enforce_demo_mode(self):
         user = {"username": "demo"}
-        refuse = HTTPException(status_code=403, detail="demo")
+        refuse = NotAllowed("demo")
         with (
             patch.object(documents, "require_not_demo_mode", side_effect=refuse),
             patch.object(requests, "require_not_demo_mode", side_effect=refuse),
         ):
-            with self.assertRaises(HTTPException) as c1:
+            with self.assertRaises(Refusal) as c1:
                 document_routes.create_record(models.RecordCreateIn(title="T"), user)
             self.assertEqual(c1.exception.status_code, 403)
-            with self.assertRaises(HTTPException) as c2:
+            with self.assertRaises(Refusal) as c2:
                 document_routes.update_record(1, models.RecordPatchIn(title="T"), user)
             self.assertEqual(c2.exception.status_code, 403)
-            with self.assertRaises(HTTPException) as c3:
+            with self.assertRaises(Refusal) as c3:
                 request_routes.update_foia_request(1, models.FoiaRequestPatch(status="in_review"), user)
             self.assertEqual(c3.exception.status_code, 403)
 

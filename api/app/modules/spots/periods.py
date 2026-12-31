@@ -18,9 +18,9 @@ from __future__ import annotations
 
 from datetime import datetime, UTC
 
-from fastapi import HTTPException
 from psycopg.types.json import Jsonb
 
+from ...refusals import Conflict, NotFound, Refusal
 from ...values.dates import box_text, parse_optional_timestamp
 from ...people import residency
 from ...saving.ask_first import ask_to_delete
@@ -86,7 +86,7 @@ def period_dict(conn: Conn, row: Row, tz) -> dict:
 def get_period(conn: Conn, period_id: int) -> Row:
     row = queries.period_row(conn, period_id)
     if not row:
-        raise HTTPException(status_code=404, detail="Period not found")
+        raise NotFound("Period not found")
     return row
 
 
@@ -125,10 +125,10 @@ def _write(conn: Conn, body: PeriodIn, current: Row | None) -> int:
         raise field_error("Turn on address verification first, under Resident Addresses. Otherwise nobody could buy.", "residents_only")
     keys = [f.key for f in body.fields]
     if len(keys) != len(set(keys)):
-        raise HTTPException(status_code=400, detail="Application field keys must be unique")
+        raise Refusal("Application field keys must be unique")
     map_ids = sorted(set(body.map_ids))
     if queries.count_maps(conn, map_ids) != len(map_ids):
-        raise HTTPException(status_code=400, detail="Map not found")
+        raise Refusal("Map not found")
     values = {
         **body.model_dump(exclude={"map_ids"}),
         "name": body.name,
@@ -147,7 +147,7 @@ def _write(conn: Conn, body: PeriodIn, current: Row | None) -> int:
         period_id = current["id"]
         moved = current["starts_at"] != starts or current["ends_at"] != ends
         if moved and queries.period_has_live_orders(conn, period_id):
-            raise HTTPException(status_code=409, detail="Dates cannot change once spots are reserved")
+            raise Conflict("Dates cannot change once spots are reserved")
         queries.update_period(conn, period_id, values, shown=lambda _: _load(conn, period_id))
     queries.set_period_maps(conn, period_id, map_ids)
     return period_id
@@ -206,7 +206,7 @@ def delete_period(period_id: int, actor: str) -> str:
         expire_holds(conn)
         files = queries.delete_abandoned_orders(conn, period_id)
         if queries.period_has_orders(conn, period_id):
-            raise HTTPException(status_code=409, detail="This period has reservations. Turn it off instead.")
+            raise Conflict("This period has reservations. Turn it off instead.")
         ask_to_delete(f'"{name}"')
         queries.delete_period(conn, period_id)
         record_audit(actor, "spot_period.deleted", "spot_periods", period_id, name, conn=conn)

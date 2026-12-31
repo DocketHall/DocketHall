@@ -20,7 +20,7 @@ import json
 import logging
 import os
 from collections.abc import Callable
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import Response
 
 from ...messages.confirm_pages import email_link_page
@@ -29,6 +29,7 @@ from ...auth.roles import has_permission
 from ...db import pool
 from ...pdf_accessibility import companions as pdf_companions
 from ...pdf_accessibility.exemptions import moved_to_archive
+from ...refusals import NotAllowed, NotFound, Refusal, TooMany
 from ...storage import (
     StoredFile, StoredFileResponse, document_bucket, document_storage, open_stored_file,
     safe_inline_media_type, staged_object,
@@ -203,7 +204,7 @@ def _stored_pdf(agenda: dict, prefs: dict, kind: str) -> StoredFile | None:
         return None
     try:
         return _open_file(_agenda_pdf_cache_key(agenda, prefs, kind))
-    except HTTPException:
+    except Refusal:
         return None  # Not made yet.
     except Exception:
         logger.warning("Could not read a stored agenda PDF; making it again", exc_info=True)
@@ -303,7 +304,7 @@ def _or_please_wait(request: Request, packet: Callable[[], Response]) -> Respons
     """The packet, or a page to read when a person opens one that is still being made."""
     try:
         return packet()
-    except HTTPException as exc:
+    except Refusal as exc:
         if exc.status_code != 503 or "text/html" not in request.headers.get("accept", ""):
             raise
         page = email_link_page(
@@ -389,9 +390,9 @@ def generate_public_agenda_pdf(
     with pool.connection() as conn:
         agenda = load_agenda(conn, agenda_id)
         if not agenda:
-            raise HTTPException(status_code=404, detail="Agenda not found")
+            raise NotFound("Agenda not found")
         if not is_council_finalized(conn, agenda_id):
-            raise HTTPException(status_code=403, detail="Access restricted to published agendas")
+            raise NotAllowed("Access restricted to published agendas")
         prefs = load_preferences(conn)
     if not summary and agenda.get("uploaded_packet_key") and (moved := moved_to_archive("agenda_packet", agenda_id)):
         return moved
@@ -408,11 +409,11 @@ def generate_public_minutes_pdf(
     with pool.connection() as conn:
         agenda = load_agenda(conn, agenda_id)
         if not agenda:
-            raise HTTPException(status_code=404, detail="Agenda not found")
+            raise NotFound("Agenda not found")
         if not is_council_finalized(conn, agenda_id):
-            raise HTTPException(status_code=403, detail="Access restricted to published agendas")
+            raise NotAllowed("Access restricted to published agendas")
         if (agenda.get("minutes_status") or "draft") != "approved":
-            raise HTTPException(status_code=403, detail="Minutes are not yet approved for public viewing")
+            raise NotAllowed("Minutes are not yet approved for public viewing")
         prefs = load_preferences(conn)
     if agenda.get("uploaded_minutes_key") and (moved := moved_to_archive("agenda_minutes", agenda_id)):
         return moved
@@ -448,9 +449,9 @@ def get_packet_attachment_file(agenda_id: int, doc_id: int, request: Request):
             or (finalized and has_permission(user, "agendas.view"))
         )
         if not allowed:
-            raise HTTPException(status_code=404, detail="Attachment not found")
+            raise NotFound("Attachment not found")
     if not row or not (row["filename"] or "").lower().endswith(".pdf"):
-        raise HTTPException(status_code=404, detail="Attachment not found")
+        raise NotFound("Attachment not found")
     if public and (moved := moved_to_archive("agenda_document", doc_id)):
         return moved
     stored = _open_file(row["object_key"])
@@ -477,11 +478,9 @@ def generate_agenda_pdf(
     with pool.connection() as conn:
         agenda = load_agenda(conn, agenda_id)
         if not agenda:
-            raise HTTPException(status_code=404, detail="Agenda not found")
+            raise NotFound("Agenda not found")
         if not has_permission(user, "agendas.manage") and not is_council_finalized(conn, agenda_id):
-            raise HTTPException(
-                status_code=403, detail="Access restricted to published agendas"
-            )
+            raise NotAllowed("Access restricted to published agendas")
         prefs = load_preferences(conn)
     return _or_please_wait(request, lambda: _build_packet_response(agenda, prefs, agenda_id, summary, download))
 
@@ -508,9 +507,9 @@ def generate_minutes_pdf(
     with pool.connection() as conn:
         agenda = load_agenda(conn, agenda_id)
         if not agenda:
-            raise HTTPException(status_code=404, detail="Agenda not found")
+            raise NotFound("Agenda not found")
         if not has_permission(user, "agendas.manage") and not is_council_finalized(conn, agenda_id):
-            raise HTTPException(status_code=403, detail="Access restricted to published agendas")
+            raise NotAllowed("Access restricted to published agendas")
         prefs = load_preferences(conn)
     return _build_minutes_response(agenda, prefs, agenda_id, download)
 
@@ -518,16 +517,10 @@ def generate_minutes_pdf(
 def _run_guarded_pdf_compliance(render_and_check):
     tenant_slug = get_current_tenant_slug()
     if not _TENANT_CHECK_LIMITER.acquire(tenant_slug):
-        raise HTTPException(
-            status_code=429,
-            detail="Too many concurrent PDF compliance checks for this organization. Please retry shortly.",
-        )
+        raise TooMany("Too many concurrent PDF compliance checks for this organization. Please retry shortly.")
     try:
         if not _PDF_CHECK_SEMAPHORE.acquire(blocking=False):
-            raise HTTPException(
-                status_code=429,
-                detail="Too many concurrent PDF compliance checks. Please retry shortly.",
-            )
+            raise TooMany("Too many concurrent PDF compliance checks. Please retry shortly.")
         try:
             return render_and_check()
         finally:
@@ -548,9 +541,9 @@ def check_agenda_packet_pdf_compliance(
     with pool.connection() as conn:
         agenda = load_agenda(conn, agenda_id)
         if not agenda:
-            raise HTTPException(status_code=404, detail="Agenda not found")
+            raise NotFound("Agenda not found")
         if not has_permission(user, "agendas.manage") and not is_council_finalized(conn, agenda_id):
-            raise HTTPException(status_code=403, detail="Access restricted to published agendas")
+            raise NotAllowed("Access restricted to published agendas")
         prefs = load_preferences(conn)
     suffix = "Summary" if summary else "Packet"
     note = (
@@ -577,9 +570,9 @@ def check_agenda_minutes_pdf_compliance(
     with pool.connection() as conn:
         agenda = load_agenda(conn, agenda_id)
         if not agenda:
-            raise HTTPException(status_code=404, detail="Agenda not found")
+            raise NotFound("Agenda not found")
         if not has_permission(user, "agendas.manage") and not is_council_finalized(conn, agenda_id):
-            raise HTTPException(status_code=403, detail="Access restricted to published agendas")
+            raise NotAllowed("Access restricted to published agendas")
         prefs = load_preferences(conn)
     def _run():
         minutes = get_or_render_minutes_bytes(agenda, prefs)

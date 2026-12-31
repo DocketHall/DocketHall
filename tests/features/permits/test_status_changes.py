@@ -174,13 +174,13 @@ def test_a_revoked_permit_only_goes_back_by_being_reinstated(admin_client, appli
 
 
 def test_a_status_the_table_does_not_allow_is_refused_whoever_asks():
-    from fastapi import HTTPException
+    from app.refusals import Refusal
 
     from app.modules.permits.status.allowed import refuse_change
 
     refuse_change("draft", "submitted")
     for before, after in (("draft", "issued"), ("denied", "withdrawn"), ("revoked", "closed"), ("issued", "expired")):
-        with pytest.raises(HTTPException) as refused:
+        with pytest.raises(Refusal) as refused:
             refuse_change(before, after)
         assert refused.value.status_code == 409
 

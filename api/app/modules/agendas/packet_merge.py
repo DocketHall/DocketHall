@@ -18,9 +18,9 @@ import json
 import logging
 from collections.abc import Callable
 
-from fastapi import HTTPException
 
 from ...processes.separate_process import WORKER, PdfJobError, run_job
+from ...refusals import Refusal, TooLarge
 from .agenda_pdf.legislative import render_model_body_html
 
 logger = logging.getLogger(__name__)
@@ -89,7 +89,7 @@ def merge_packet_with_attachments(
                 continue
             total_bytes += len(raw)
             if total_bytes > MAX_PRINT_PACKET_BYTES:
-                raise HTTPException(status_code=413, detail=_TOO_LARGE)
+                raise TooLarge(_TOO_LARGE)
             parts.append(raw)
             titles.append(f"{item['position']}.{doc['position']} {doc.get('title') or doc.get('filename') or 'Attachment'}")
     return _joined(parts, titles)
@@ -104,9 +104,9 @@ def _joined(parts: list[bytes], titles: list[str]) -> bytes:
         )
     except PdfJobError as exc:
         busy = exc.status_code == 503
-        raise HTTPException(status_code=503 if busy else 413, detail=str(exc) if busy else _TOO_LARGE) from exc
+        raise Refusal(str(exc) if busy else _TOO_LARGE, status_code=503 if busy else 413) from exc
     except ValueError as exc:  # more pages than allowed
-        raise HTTPException(status_code=413, detail=_TOO_LARGE) from exc
+        raise TooLarge(_TOO_LARGE) from exc
     if left_out:
         logger.warning("Left out of a printable packet: %s", ", ".join(titles[n] for n in left_out))
     return made

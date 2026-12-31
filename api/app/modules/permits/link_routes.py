@@ -18,9 +18,10 @@
 """Links between permits, such as one that must be issued before another."""
 
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 
 from ...answers.paging import Search
+from ...refusals import NotAllowed, NotFound, Refusal, TooMany
 from ...text.search_words import each_word
 from ...env import settings as env_settings
 from ...audit import record_audit
@@ -51,38 +52,29 @@ def add_permit_link(
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
 ):
     if body.related_permit_id == permit_id:
-        raise HTTPException(status_code=400, detail="Cannot link a permit to itself")
+        raise Refusal("Cannot link a permit to itself")
     is_mgr = has_permission(user, "permits.manage")
     with pool.connection() as conn, conn.transaction():
         conn.execute("SELECT id FROM permits WHERE id = %s FOR UPDATE", (permit_id,))
         cur = basic_permit_for(conn, permit_id, user)
         if not is_mgr:
             if cur["status"] in FINISHED_PERMIT_STATUSES:
-                raise HTTPException(
-                    status_code=400,
-                    detail=f"Cannot link permits on a {in_sentence('permit_status', cur['status'])} permit",
-                )
+                raise Refusal(f"Cannot link permits on a {in_sentence('permit_status', cur['status'])} permit")
             if body.relationship in ("enables", "enabled_by") and cur["status"] != "draft":
-                raise HTTPException(
-                    status_code=403,
-                    detail="Prerequisite permit links can only be added by staff after submission",
-                )
+                raise NotAllowed("Prerequisite permit links can only be added by staff after submission")
             link_row = conn.execute(
                 "SELECT COUNT(*) FROM permit_links WHERE source_permit_id = %s OR target_permit_id = %s",
                 (permit_id, permit_id),
             ).fetchone()
             link_count = link_row[0] if link_row else 0
             if isinstance(link_count, int) and link_count >= _MAX_LINKS_PER_PERMIT:
-                raise HTTPException(
-                    status_code=429,
-                    detail=f"Maximum number of linked permits reached ({_MAX_LINKS_PER_PERMIT})",
-                )
+                raise TooMany(f"Maximum number of linked permits reached ({_MAX_LINKS_PER_PERMIT})")
         other = conn.execute(
             "SELECT id, applicant_user_id, permit_number FROM permits WHERE id = %s",
             (body.related_permit_id,),
         ).fetchone()
         if not other:
-            raise HTTPException(status_code=404, detail="Related permit not found")
+            raise NotFound("Related permit not found")
         check_permit_access(other, user, "Cannot link to another applicant's permit")
         if body.relationship == "enabled_by":
             src_id, tgt_id, ltype = body.related_permit_id, permit_id, "enables"
@@ -123,12 +115,12 @@ def delete_permit_link(
             (link_id, permit_id, permit_id),
         ).fetchone()
         if not link:
-            raise HTTPException(status_code=404, detail="Permit link not found")
+            raise NotFound("Permit link not found")
         if not is_mgr:
             if cur["status"] != "draft":
-                raise HTTPException(status_code=403, detail="Only staff can remove permit links after submission")
+                raise NotAllowed("Only staff can remove permit links after submission")
             if (link["link_type"] or "").lower() == "enables":
-                raise HTTPException(status_code=403, detail="Prerequisite permit links can only be removed by staff")
+                raise NotAllowed("Prerequisite permit links can only be removed by staff")
             other_id = link["target_permit_id"] if link["source_permit_id"] == permit_id else link["source_permit_id"]
             other = conn.execute(
                 "SELECT applicant_user_id FROM permits WHERE id = %s",

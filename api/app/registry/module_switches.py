@@ -15,13 +15,13 @@
 
 
 """Switching a module or its features on and off, for the Modules screen and the assistant alike."""
-from fastapi import HTTPException
 from pydantic import BaseModel, Field
 
 from .. import registry
 from ..audit import record_audit
 from ..auth.config import require_not_demo_mode
 from ..db import pool
+from ..refusals import NotAllowed, NotFound
 from .module_queries import save_module
 
 
@@ -36,17 +36,14 @@ def change_module(module_id: str, body: ModuleToggleIn, admin: dict) -> None:
     with pool.connection() as conn:
         mod = next((m for m in registry.modules_of_city(conn) if m.id == module_id), None)
         if not mod:
-            raise HTTPException(status_code=404, detail="Module not found")
+            raise NotFound("Module not found")
         features_by_key = {f["key"]: f for f in mod.features}
         applied: dict[str, bool] = {}
         if body.features is not None:
             for k, v in body.features.items():
                 if k in features_by_key:
                     if v and not registry.is_feature_available(features_by_key[k]):
-                        raise HTTPException(
-                            status_code=403,
-                            detail="This experimental feature is disabled on this server",
-                        )
+                        raise NotAllowed("This experimental feature is disabled on this server")
                     applied[k] = bool(v)
 
         new_enabled = save_module(conn, module_id, body.enabled, applied)

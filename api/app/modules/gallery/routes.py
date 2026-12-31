@@ -21,13 +21,14 @@ import io
 import os
 import uuid
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 from psycopg import sql
 from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field
 
+from ...refusals import Conflict, NotFound, Refusal
 from ...subscriptions.announcements import ask_to_show
 from ...registry.file_use import remove_unused_files
 from ...text.search_words import each_word
@@ -136,7 +137,7 @@ def create_album(body: AlbumIn, user: dict = Depends(require_permission("gallery
             except UniqueViolation:
                 continue
         if row is None:
-            raise HTTPException(status_code=409, detail="Album slug already exists")
+            raise Conflict("Album slug already exists")
         album = album_dict(conn, row, photo_count=0, first_photo_id=None)
         record_audit(user["username"], "gallery.album_created", "photo_albums", row["id"], f"Created album '{title}'", conn=conn)
     return album
@@ -148,7 +149,7 @@ def update_album(album_id: int, body: AlbumPatch, user: dict = Depends(require_p
     with pool.connection() as conn:
         existing = conn.execute("SELECT is_public FROM photo_albums WHERE id = %s FOR UPDATE", (album_id,)).fetchone()
         if not existing:
-            raise HTTPException(status_code=404, detail="Album not found")
+            raise NotFound("Album not found")
         ask_before_overwriting(conn, "photo_albums", body.model_dump(exclude_none=True), {"id": album_id})
         if body.cover_photo_id is not None:
             p_ok = conn.execute(
@@ -156,7 +157,7 @@ def update_album(album_id: int, body: AlbumPatch, user: dict = Depends(require_p
                 (body.cover_photo_id, album_id),
             ).fetchone()
             if not p_ok:
-                raise HTTPException(status_code=400, detail="Cover photo must belong to this album")
+                raise Refusal("Cover photo must belong to this album")
         row = conn.execute(
             sql.SQL(
                 "UPDATE photo_albums SET "
@@ -196,11 +197,11 @@ def delete_album(album_id: int, user: dict = Depends(require_permission("gallery
     with pool.connection() as conn, conn.transaction():
         locked = conn.execute("SELECT title FROM photo_albums WHERE id = %s FOR UPDATE", (album_id,)).fetchone()
         if not locked:
-            raise HTTPException(status_code=404, detail="Album not found")
+            raise NotFound("Album not found")
         keys = [r[0] for r in conn.execute("SELECT object_key FROM photo_items WHERE album_id = %s", (album_id,)).fetchall()]
         row = conn.execute("DELETE FROM photo_albums WHERE id = %s RETURNING title", (album_id,)).fetchone()
         if not row:
-            raise HTTPException(status_code=404, detail="Album not found")
+            raise NotFound("Album not found")
         record_audit(user["username"], "gallery.album_deleted", "photo_albums", album_id, f"Deleted album '{row[0]}'", conn=conn)
     remove_unused_files(keys)
     return {"deleted": True, "id": album_id}
@@ -272,7 +273,7 @@ async def upload_photo(
             require_day_on_show(conn, pub_ts, exp_dt)
             alb = conn.execute("SELECT id, title, cover_photo_id FROM photo_albums WHERE id = %s", (album_id,)).fetchone()
             if not alb:
-                raise HTTPException(status_code=404, detail="Album not found")
+                raise NotFound("Album not found")
 
         orig = SAFE_FILE_RE.sub("_", os.path.basename(file.filename or f"photo.{ext}")) or f"photo.{ext}"
         clean_title = title.strip() or os.path.splitext(orig)[0]
@@ -287,7 +288,7 @@ async def upload_photo(
                 (album_id,),
             ).fetchone()
             if not locked_alb:
-                raise HTTPException(status_code=404, detail="Album not found")
+                raise NotFound("Album not found")
             row = returned_row(conn.execute(
                 sql.SQL(
                     "INSERT INTO photo_items "
@@ -359,7 +360,7 @@ def update_photo(photo_id: int, body: PhotoPatch, user: dict = Depends(require_p
             ),
         ).fetchone()
         if not row:
-            raise HTTPException(status_code=404, detail="Photo not found")
+            raise NotFound("Photo not found")
         if pub_ts or exp_dt:
             require_day_on_show(conn, row["publish_at"], row["expires_at"])
         alb = conn.execute("SELECT title FROM photo_albums WHERE id = %s", (row["album_id"],)).fetchone()
@@ -373,7 +374,7 @@ def delete_photo(photo_id: int, user: dict = Depends(require_permission("gallery
     with pool.connection() as conn, conn.transaction():
         row = conn.execute("DELETE FROM photo_items WHERE id = %s RETURNING object_key, title, album_id", (photo_id,)).fetchone()
         if not row:
-            raise HTTPException(status_code=404, detail="Photo not found")
+            raise NotFound("Photo not found")
         conn.execute(
             "UPDATE photo_albums SET cover_photo_id = NULL WHERE id = %s AND cover_photo_id = %s",
             (row["album_id"], photo_id),

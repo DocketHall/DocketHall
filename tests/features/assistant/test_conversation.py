@@ -20,9 +20,9 @@ import threading
 from types import SimpleNamespace
 
 import pytest
-from fastapi import HTTPException
 
 from app.ai_assistant import conversation, prompts, streaming
+from app.refusals import Refusal, TooMany
 from tests.support.assistant import ADMIN, PUBLIC, fake_connection
 
 LOOKUP, CHANGE = "search_records", "create_todo"
@@ -215,10 +215,10 @@ def test_an_answer_about_a_permit_says_it_is_only_advice(model):
 
 
 def test_nothing_is_asked_without_a_key_or_a_tool(model, monkeypatch):
-    with pytest.raises(HTTPException) as no_tool:
+    with pytest.raises(Refusal) as no_tool:
         ask(allowed_tools={"list_users"})
     monkeypatch.setattr(conversation, "load_gemini_config", lambda: ("", "gemini-3.8-flash", "none"))
-    with pytest.raises(HTTPException) as no_key:
+    with pytest.raises(Refusal) as no_key:
         ask()
     assert (no_tool.value.status_code, no_key.value.status_code) == (403, 400)
     assert model.sent == model.audited == []
@@ -242,10 +242,10 @@ def refuse(error):
 
 
 @pytest.mark.parametrize("error,staff_see,residents_see", [
-    (HTTPException(429, "Daily AI spend limit ($1.00/day) reached"),
+    (TooMany("Daily AI spend limit ($1.00/day) reached"),
      '{"detail": "Daily AI spend limit ($1.00/day) reached", "status_code": 429}',
      '{"detail": "The assistant is not available right now. Please try again later, or contact City Hall.", "status_code": 429}'),
-    (HTTPException(400, "No key"), '{"detail": "No key", "status_code": 400}', '{"detail": "No key", "status_code": 400}'),
+    (Refusal("No key"), '{"detail": "No key", "status_code": 400}', '{"detail": "No key", "status_code": 400}'),
     (RuntimeError("key sk-12345"),
      '{"detail": "AI request failed", "status_code": 500}', '{"detail": "AI request failed", "status_code": 500}'),
 ])

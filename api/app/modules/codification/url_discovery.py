@@ -24,11 +24,12 @@ from urllib.parse import unquote, urljoin, urlparse
 import zipfile
 import zlib
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
 from ...auth.sessions import require_permission
+from ...refusals import Refusal
 from ...storage import CODE_PDF
 from .parser import (
     infer_section_info_from_filename,
@@ -336,11 +337,11 @@ async def discover_code_pdf_urls(
     # audit-exempt: read-only URL discovery endpoint
     auth_config.require_not_demo_mode("External URL discovery")
     if not (body.page_url or "").strip() and not (body.urls_text or "").strip():
-        raise HTTPException(status_code=400, detail="Enter a webpage URL or paste PDF URLs")
+        raise Refusal("Enter a webpage URL or paste PDF URLs")
     try:
         return await run_in_threadpool(_discover_urls_worker, body)
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise Refusal(str(exc)) from exc
     except Exception as exc:
         logging.getLogger(__name__).warning("URL discovery scan failed", exc_info=True)
-        raise HTTPException(status_code=400, detail="Could not scan URL") from exc
+        raise Refusal("Could not scan URL") from exc

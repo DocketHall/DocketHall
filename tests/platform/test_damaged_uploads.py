@@ -3,11 +3,11 @@
 import io
 
 import pytest
-from fastapi import HTTPException
 from PIL import Image, ImageFile
 from pypdf import PdfWriter
 
 from app.processes import picture_process, picture_worker, separate_process
+from app.refusals import Refusal
 from app.storage import COMPLAINT_FILE, validate_document_upload
 from tests.support.payments import ok
 from tests.support.pdf_files import small_pdf
@@ -26,8 +26,8 @@ def written(writer: PdfWriter) -> bytes:
     return out.getvalue()
 
 
-def refused(name: str, raw: bytes) -> HTTPException:
-    with pytest.raises(HTTPException) as caught:
+def refused(name: str, raw: bytes) -> Refusal:
+    with pytest.raises(Refusal) as caught:
         validate_document_upload(name, raw, kind=COMPLAINT_FILE)
     return caught.value
 

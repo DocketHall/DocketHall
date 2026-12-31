@@ -19,10 +19,11 @@ import re
 from datetime import date, timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 
 from ...audit import record_audit
+from ...refusals import NotFound
 from ...values.bounded_types import RequiredText, TypedDay
 from ...values.civic_time import city_today
 from ...values.dates import add_months, long_date
@@ -125,7 +126,7 @@ def start_next_meeting(body: NextMeetingIn, user: dict = Depends(get_staff_user)
         log_agenda_event(conn, agenda_id, "created", user["username"])
         items = queries.items_of_body(conn, body.body, body.item_ids)
         if len(items) != len(set(body.item_ids)):
-            raise HTTPException(status_code=404, detail="An item to bring over is no longer there. Close this and start again.")
+            raise NotFound("An item to bring over is no longer there. Close this and start again.")
         for position, item in enumerate(items, start=1):
             queries.insert_item(conn, {"agenda_id": agenda_id, "position": position, **{name: item[name] for name in ITEM_TEXTS}})
         record_audit(

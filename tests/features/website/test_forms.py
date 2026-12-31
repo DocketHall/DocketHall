@@ -23,7 +23,7 @@ from datetime import datetime, UTC
 from unittest.mock import MagicMock, patch
 
 from app.modules.communications.forms import FormSubmitIn, answering, definitions, questions, routes, submissions
-from fastapi import HTTPException
+from app.refusals import Refusal
 from pydantic import ValidationError
 from tests.support.questions import agree
 from tests.support.rows import row
@@ -228,7 +228,7 @@ class FormsTests(unittest.TestCase):
 
         with (
             patch.object(answering, "pool", type("_P", (), {"connection": staticmethod(_ctx1)})()),
-            self.assertRaises(HTTPException) as ctx_bad_text,
+            self.assertRaises(Refusal) as ctx_bad_text,
         ):
             routes.submit_public_form(1, FormSubmitIn(responses={"name": {"nested": "bad"}}), req)
         self.assertEqual(ctx_bad_text.exception.status_code, 400)
@@ -242,7 +242,7 @@ class FormsTests(unittest.TestCase):
 
         with (
             patch.object(answering, "pool", type("_P", (), {"connection": staticmethod(_ctx2)})()),
-            self.assertRaises(HTTPException) as ctx_bad_yn,
+            self.assertRaises(Refusal) as ctx_bad_yn,
         ):
             routes.submit_public_form(1, FormSubmitIn(responses={"name": "Alice", "prior": ["not-dict"]}), req)
         self.assertEqual(ctx_bad_yn.exception.status_code, 400)

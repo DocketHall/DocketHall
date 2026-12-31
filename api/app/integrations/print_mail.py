@@ -16,7 +16,7 @@
 """The company that prints and mails letters, and its settings."""
 from urllib.parse import urlparse
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
@@ -30,6 +30,7 @@ from ..env import is_managed_hosting, settings as env_settings
 from ..db.rows import Conn
 from ..credentials.key_masks import mask_key
 from ..credentials.saved_secrets import ask_to_replace_secrets, require_new_secret
+from ..refusals import Refusal
 from .answers import PrintMailConfigOut
 
 
@@ -139,18 +140,17 @@ def _checked_api_url(raw_api_url: str, vendor: str) -> str:
     parsed_url = urlparse(raw_api_url)
     allow_http = env_settings.allow_insecure_http_webhooks
     if parsed_url.scheme != "https" and not (allow_http and parsed_url.scheme == "http"):
-        raise HTTPException(status_code=400, detail="Print & Mail API URL must use https://")
+        raise Refusal("Print & Mail API URL must use https://")
     if vendor in _VENDOR_ALLOWED_HOSTS:
         host = (parsed_url.hostname or "").strip().lower()
         if host not in _VENDOR_ALLOWED_HOSTS[vendor]:
-            raise HTTPException(
-                status_code=400,
-                detail=f"API URL host must match official {vendor} endpoint ({', '.join(sorted(_VENDOR_ALLOWED_HOSTS[vendor]))})",
+            raise Refusal(
+                f"API URL host must match official {vendor} endpoint ({', '.join(sorted(_VENDOR_ALLOWED_HOSTS[vendor]))})",
             )
     try:
         return external_search.validate_public_url(raw_api_url, resolve_dns=True)
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise Refusal(str(exc)) from exc
 
 
 def _apply_api_url(cfg: dict, api_url: str | None, vendor: str) -> None:
@@ -184,7 +184,7 @@ def _apply_letter_settings(cfg: dict, body: PrintMailConfigIn) -> None:
 def _require_own_webhook_url(cfg: dict) -> None:
     host = (urlparse(str(cfg.get("api_url") or "")).hostname or "").lower()
     if not host or any(host in hosts for hosts in _VENDOR_ALLOWED_HOSTS.values()):
-        raise HTTPException(status_code=400, detail="Enter the API endpoint URL of your print-mail webhook")
+        raise Refusal("Enter the API endpoint URL of your print-mail webhook")
 
 
 _KEY, _WEBHOOK_SECRET = "Print & Mail API key", "Print & Mail webhook secret"
@@ -192,9 +192,9 @@ _KEY, _WEBHOOK_SECRET = "Print & Mail API key", "Print & Mail webhook secret"
 
 def _require_ready_to_mail(key: str, cfg: dict) -> None:
     if not key:
-        raise HTTPException(status_code=400, detail="Print & Mail API key is required to enable automated mailing")
+        raise Refusal("Print & Mail API key is required to enable automated mailing")
     if not (cfg.get("from_address_line1") and cfg.get("from_city") and cfg.get("from_state") and cfg.get("from_zip")):
-        raise HTTPException(status_code=400, detail="Return street address, city, state, and ZIP are required")
+        raise Refusal("Return street address, city, state, and ZIP are required")
 
 
 def _saved_print_mail() -> tuple[bool, str, dict]:

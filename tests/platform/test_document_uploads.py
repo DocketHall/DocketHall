@@ -24,7 +24,7 @@ from contextlib import contextmanager
 from unittest.mock import MagicMock, patch
 
 from app.modules.agendas.helpers import validate_media
-from fastapi import HTTPException
+from app.refusals import Refusal
 from tests.support.pdf_files import small_pdf
 from tests.support.website import picture
 
@@ -107,7 +107,7 @@ class DocumentUploadsTests(unittest.TestCase):
             self.assertEqual(validate_document_upload(name, picture(kind), kind=COMPLAINT_FILE), media_type)
         # The shortest start that can name a HEIC image.
         self.assertEqual(validate_document_upload("photo.heic", b"\x00\x00\x00\x18ftypheic", kind=COMPLAINT_FILE), "image/heic")
-        with self.assertRaises(HTTPException):
+        with self.assertRaises(Refusal):
             validate_document_upload("photo.heic", b"\x00\x00\x00\x18ftyphei", kind=COMPLAINT_FILE)
         self.assertEqual(
             validate_document_upload("report.docx", b"PK\x03\x04\x14\x00\x00\x00", kind=COMPLAINT_FILE),
@@ -147,7 +147,7 @@ class DocumentUploadsTests(unittest.TestCase):
             ("run.sh", b"#!/bin/sh\nid\n"),
             ("survey.dwg", b"AC1032\x00\x00"),  # not allowed in default complaint set
         ):
-            with self.assertRaises(HTTPException) as ctx:
+            with self.assertRaises(Refusal) as ctx:
                 validate_document_upload(bad_name, payload, kind=COMPLAINT_FILE)
             self.assertEqual(ctx.exception.status_code, 400, f"Expected 400 for {bad_name}")
 
@@ -161,7 +161,7 @@ class DocumentUploadsTests(unittest.TestCase):
             ("fake.txt", b"<script>alert(1)</script>"),
             ("binary.txt", b"hello\x00world"),
         ):
-            with self.assertRaises(HTTPException) as ctx:
+            with self.assertRaises(Refusal) as ctx:
                 validate_document_upload(spoof_name, payload, kind=RECORD_FILE)
             self.assertEqual(ctx.exception.status_code, 400, f"Expected 400 for {spoof_name}")
 
@@ -171,7 +171,7 @@ class DocumentUploadsTests(unittest.TestCase):
         from app.site_settings import images
         from app.modules.communications.blog import pictures as blog_pictures, routes as blog_routes
         from app.modules.permits.documents import documents as permit_docs
-        from fastapi import HTTPException
+        from app.refusals import Refusal
 
         # 1. permit document upload DB failure -> cleans up obj_key
         class _FailPermitConn:
@@ -235,7 +235,7 @@ class DocumentUploadsTests(unittest.TestCase):
         ), patch.object(blog_pictures, "document_storage", return_value=blog_storage), patch.object(
             blog_pictures, "document_bucket", return_value="bkt"
         ):
-            with self.assertRaises(HTTPException) as ctx:
+            with self.assertRaises(Refusal) as ctx:
                 asyncio.run(
                     blog_routes.upload_category_image(
                         category_id=7,
@@ -299,7 +299,7 @@ class DocumentUploadsTests(unittest.TestCase):
         ), patch.object(notice_files, "document_storage", return_value=notice_storage), patch.object(
             notice_files, "document_bucket", return_value="bkt"
         ), patch("app.pdf_accessibility.companions.enforce_pdf_upload_policy"):
-            with self.assertRaises(HTTPException) as ctx:
+            with self.assertRaises(Refusal) as ctx:
                 asyncio.run(
                     notice_routes.upload_notice_attachment(
                         notice_id=9,
@@ -340,6 +340,6 @@ class DocumentUploadsTests(unittest.TestCase):
         self.assertEqual(validate_media("https://youtube.com/watch?v=1", ""), ("https://youtube.com/watch?v=1", "video"))
         self.assertEqual(validate_media("https://example.org/a.mp3", "audio"), ("https://example.org/a.mp3", "audio"))
         self.assertEqual(validate_media("", None), ("", ""))
-        with self.assertRaises(HTTPException) as ctx:
+        with self.assertRaises(Refusal) as ctx:
             validate_media("ftp://example.org/file.mp4", "video")
         self.assertEqual(ctx.exception.status_code, 400)

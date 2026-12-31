@@ -15,10 +15,11 @@
 
 """Parcel records."""
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from psycopg.errors import UniqueViolation
 
 from ....answers.paging import Search
+from ....refusals import NotFound, Refusal
 from ....registry.file_use import remove_unused_files
 from ....saving.ask_first import ask_to_delete, goes_too
 from ....audit import record_audit
@@ -94,11 +95,11 @@ def create_parcel(body: ParcelIn, user: dict = Depends(require_permission("permi
 def update_parcel(parcel_pk: int, body: ParcelPatch, user: dict = Depends(require_permission("permits.manage"))):
     changes = _stripped(body.model_dump(exclude_none=True))
     if not changes:
-        raise HTTPException(status_code=400, detail="No fields to update")
+        raise Refusal("No fields to update")
     with pool.connection() as conn, conn.transaction():
         row = update_row(conn, "permit_parcels", changes, {"id": parcel_pk}, _COLUMNS)
         if not row:
-            raise HTTPException(status_code=404, detail="Parcel not found")
+            raise NotFound("Parcel not found")
         link_permits_to_parcels(conn)
         record_audit(
             user["username"], "permits.parcel_updated", "permit_parcels", str(parcel_pk),
@@ -116,7 +117,7 @@ def delete_parcel(
     with pool.connection() as conn, conn.transaction():
         parcel = conn.execute("SELECT parcel_id, address FROM permit_parcels WHERE id = %s FOR UPDATE", (parcel_pk,)).fetchone()
         if not parcel:
-            raise HTTPException(status_code=404, detail="Parcel not found")
+            raise NotFound("Parcel not found")
         survey_keys = [
             r["object_key"]
             for r in conn.execute("SELECT object_key FROM property_surveys WHERE property_id = %s", (parcel_pk,)).fetchall()
@@ -127,7 +128,7 @@ def delete_parcel(
         )
         row = conn.execute("DELETE FROM permit_parcels WHERE id = %s RETURNING id, parcel_id, address", (parcel_pk,)).fetchone()
         if not row:
-            raise HTTPException(status_code=404, detail="Parcel not found")
+            raise NotFound("Parcel not found")
         record_audit(
             user["username"],
             "permits.parcel_deleted",

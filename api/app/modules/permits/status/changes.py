@@ -16,8 +16,8 @@
 """Changing a permit's status, its expiry and automatic issue on payment."""
 from datetime import date, timedelta
 import logging
-from fastapi import HTTPException
 
+from ....refusals import Conflict, NotFound, Refusal
 from ....saving.ask_first import ask_first
 from ....audit import record_audit
 from ....values.civic_time import city_today
@@ -141,13 +141,13 @@ def apply_permit_status_change(
     """Change a permit's status to another one, as staff chose it.
 
     Staff are asked first when something holds the permit back (`holds.py`).
-    Run inside a transaction. Raises HTTPException when the change is not allowed.
+    Run inside a transaction. Raises Refusal when the change is not allowed.
     Nothing is emailed here: pass the returned dict to `notify_permit_status_change`.
     """
     if new_status not in PERMIT_STATUSES:
-        raise HTTPException(status_code=400, detail="Invalid permit status")
+        raise Refusal("Invalid permit status")
     if not conn.execute("SELECT id FROM permits WHERE id = %s FOR UPDATE", (permit_id,)).fetchone():
-        raise HTTPException(status_code=404, detail="Permit not found")
+        raise NotFound("Permit not found")
     permit = get_permit_or_404(conn, permit_id)
     refuse_change_by_staff(permit["status"], new_status)
     notes = (review_notes or "").strip()
@@ -201,7 +201,7 @@ def _ask_before_withdrawing(conn: Conn, permit: dict) -> None:
 def withdraw_by_applicant(conn: Conn, permit: dict, username: str) -> str:
     """The applicant takes the application back. Answers in words whether they were emailed."""
     if refusal := why_not_withdraw(permit["status"], permit["purchased"]):
-        raise HTTPException(status_code=409, detail=refusal)
+        raise Conflict(refusal)
     _ask_before_withdrawing(conn, permit)
     change = move_permit(
         conn, permit, "withdrawn", username,

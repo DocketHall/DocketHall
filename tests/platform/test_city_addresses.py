@@ -35,9 +35,9 @@ def test_a_file_name_with_unsafe_characters_is_refused(key):
 @pytest.mark.parametrize("domain", ["city.example.gov\x7f", "\ncity.example.gov", "city.example.gov\x1f"])
 def test_a_web_address_with_hidden_characters_is_refused(domain):
     from app.tenancy import _validate_custom_domain
-    from fastapi import HTTPException
+    from app.refusals import Refusal
 
-    with pytest.raises(HTTPException) as refused:
+    with pytest.raises(Refusal) as refused:
         _validate_custom_domain(domain)
     assert refused.value.status_code == 400
 

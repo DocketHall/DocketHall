@@ -23,8 +23,8 @@ import subprocess
 import sys
 import threading
 
-from fastapi import HTTPException
 
+from ..refusals import Busy
 from .child_process import TooMuchOutput, minimal_env, run_limited
 from .picture_worker import REFUSED
 
@@ -46,7 +46,7 @@ _UNREADABLE = "Invalid or unsupported image file"
 def _run(job: str, raw: bytes, ext: str = "") -> bytes:
     """What the worker made of the picture. Raises ValueError, with what to tell its sender, when it could not."""
     if not _TURNS.acquire(timeout=_SECONDS):
-        raise HTTPException(status_code=503, detail="Too many pictures are being added. Please try again shortly.")
+        raise Busy("Too many pictures are being added. Please try again shortly.")
     try:
         proc = run_limited(
             [

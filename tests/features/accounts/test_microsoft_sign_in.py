@@ -26,10 +26,10 @@ from contextlib import contextmanager
 from unittest.mock import MagicMock, patch
 from urllib.parse import parse_qs, urlparse
 
+from app.refusals import Refusal
 from app.sign_in import sso, sso_oidc
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
-from fastapi import HTTPException
 from tests.support.rows import row
 from tests.support.questions import agree
 
@@ -321,7 +321,7 @@ class MicrosoftSignInTests(unittest.TestCase):
                 "verify_rs256_id_token",
                 return_value={"email": "attacker@city.gov", "xms_edov": 0, "oid": "oid1", "tid": "evil-tid"},
             ),
-            self.assertRaises(HTTPException) as ctx,
+            self.assertRaises(Refusal) as ctx,
         ):
             sso.o365_login_callback(req, code="c", state="s", error="")
         self.assertEqual(ctx.exception.status_code, 403)

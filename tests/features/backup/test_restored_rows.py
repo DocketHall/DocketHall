@@ -17,8 +17,8 @@
 
 import pytest
 from app.backup import restore, restore_checks
+from app.refusals import Refusal
 from app.tenancy import tenant_context
-from fastapi import HTTPException
 
 PUBLIC_HOOK = {"target_url": "https://8.8.8.8/hook", "secret": "s"}
 KEYED = {"provider": "gemini_ai", "api_key": "stored", "config": {}}
@@ -76,7 +76,7 @@ def test_file_references_move_into_the_restoring_citys_folder():
 
 
 def test_a_file_reference_that_leaves_storage_is_refused():
-    with tenant_context("default", "public"), pytest.raises(HTTPException) as refused:
+    with tenant_context("default", "public"), pytest.raises(Refusal) as refused:
         restore._restored_object_key("permits/../../a.pdf")
     assert refused.value.status_code == 400
 
@@ -84,5 +84,5 @@ def test_a_file_reference_that_leaves_storage_is_refused():
 def test_restoring_accounts_needs_an_active_administrator():
     restore_checks.require_active_admin([{"role": "Admin ", "is_active": True}])
     for users in ([], [{"role": "admin", "is_active": False}], [{"role": "admin_staff", "is_active": True}]):
-        with pytest.raises(HTTPException):
+        with pytest.raises(Refusal):
             restore_checks.require_active_admin(users)

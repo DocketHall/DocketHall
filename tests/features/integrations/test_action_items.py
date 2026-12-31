@@ -26,7 +26,7 @@ from unittest.mock import MagicMock, patch
 from app.accounts import notifications
 from app.limits import rate_limit
 from app.db import pool
-from fastapi import HTTPException
+from app.refusals import Refusal
 from pydantic import ValidationError
 
 from tests.support.paths import REPO
@@ -303,7 +303,7 @@ class ActionItemsTests(unittest.TestCase):
 
         user = {"id": 5, "username": "resident", "role": "applicant"}
 
-        with self.assertRaises(HTTPException) as ctx1:
+        with self.assertRaises(Refusal) as ctx1:
             notifications.resolve_notification(notifications.ResolveOneIn(item_key="not a key"), user)
         self.assertEqual(ctx1.exception.status_code, 400)
 
@@ -344,7 +344,7 @@ class ActionItemsTests(unittest.TestCase):
 
         bad_body = ModuleNotificationsIn(rules={"permits_BAD-KEY!": NotificationRuleIn()})
         with patch("app.integrations.notification_routing.require_not_demo_mode"):
-            with self.assertRaises(HTTPException) as ctx:
+            with self.assertRaises(Refusal) as ctx:
                 update_module_notifications(
                     "permits",
                     bad_body,

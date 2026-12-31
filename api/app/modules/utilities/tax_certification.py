@@ -17,10 +17,11 @@
 
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 from fastapi.responses import Response
 from psycopg import sql
 
+from ...refusals import NotFound
 from ...saving.ask_first import ask_first
 from ...audit import record_audit
 from ...payments.carried_debt import certify_open_statements, not_yet_due_cents
@@ -200,7 +201,7 @@ def export_tax_certification_pdf(
     total_sum = sum(it["total_cents"] for it in items)
     parts = max(1, -(-len(items) // _ACCOUNTS_PER_PDF))
     if part > parts:
-        raise HTTPException(status_code=404, detail="The roll has no such part")
+        raise NotFound("The roll has no such part")
     start = (part - 1) * _ACCOUNTS_PER_PDF
     listed = items[start:start + _ACCOUNTS_PER_PDF]
     title = f"Delinquent Utility Assessment Roll ({yr})"

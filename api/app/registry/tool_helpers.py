@@ -20,10 +20,10 @@ import io
 import zipfile
 
 from defusedxml import ElementTree as ET
-from fastapi import HTTPException
 from psycopg import sql
 from pydantic import BaseModel, ValidationError
 
+from ..refusals import Conflict, NotFound, Refusal
 from ..values.dates import date_text
 from ..saving.ask_first import AskFirst
 from ..audit import record_event
@@ -55,7 +55,7 @@ def require_screen_limits(model: type[BaseModel], **values) -> None:
     try:
         model(**values)
     except ValidationError as exc:
-        raise HTTPException(status_code=400, detail=first_problem(exc)) from None
+        raise Refusal(first_problem(exc)) from None
 
 
 def find_cms_record(conn: Conn, table: str, rec_id, title_match: str, *, has_slug: bool = True) -> Row | None:
@@ -80,7 +80,7 @@ def find_cms_record(conn: Conn, table: str, rec_id, title_match: str, *, has_slu
     ).fetchall()
     if len(rows) > 1:
         ids = ", ".join(str(r["id"]) for r in rows)
-        raise HTTPException(status_code=409, detail=f"Several records are titled '{match}' (IDs {ids}). Use the ID.")
+        raise Conflict(f"Several records are titled '{match}' (IDs {ids}). Use the ID.")
     if rows:
         return rows[0]
     if not has_slug:
@@ -132,7 +132,7 @@ def extract_document_text(filename: str, content_type: str, data: bytes, max_cha
         with zipfile.ZipFile(io.BytesIO(data)) as zf:
             info = zf.getinfo("word/document.xml")
             if info.file_size > max_xml_bytes:
-                raise HTTPException(status_code=400, detail="Document XML exceeds maximum allowed size")
+                raise Refusal("Document XML exceeds maximum allowed size")
             chunks_buf = bytearray()
             with zf.open(info, "r") as zstream:
                 while True:
@@ -141,7 +141,7 @@ def extract_document_text(filename: str, content_type: str, data: bytes, max_cha
                         break
                     chunks_buf.extend(chunk)
                     if len(chunks_buf) > max_xml_bytes:
-                        raise HTTPException(status_code=400, detail="Document XML exceeds maximum allowed size")
+                        raise Refusal("Document XML exceeds maximum allowed size")
             xml_bytes = bytes(chunks_buf)
         root = ET.fromstring(xml_bytes)
         text = " ".join(t.strip() for t in root.itertext() if t and t.strip())
@@ -175,9 +175,9 @@ def cents_arg(args: dict, key: str) -> int:
     try:
         cents = cents_above_zero(args.get(key))
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=f"{key}: {exc}") from None
+        raise Refusal(f"{key}: {exc}") from None
     if cents > MAX_ASSISTANT_CENTS:
-        raise HTTPException(status_code=400, detail=f"{key} must be at most {format_cents(MAX_ASSISTANT_CENTS)}")
+        raise Refusal(f"{key} must be at most {format_cents(MAX_ASSISTANT_CENTS)}")
     return cents
 
 
@@ -188,20 +188,19 @@ def id_by_number(table: str, column: str, number: str, label: str) -> int:
             (number,),
         ).fetchone()
     if not row:
-        raise HTTPException(status_code=404, detail=f"{label} {number} not found")
+        raise NotFound(f"{label} {number} not found")
     return row["id"]
 
 
 def require_new_title(table: str, title: str, kind: str, update_tool: str, *, has_slug: bool) -> None:
     """Creating never edits or publishes something that is already there."""
     if not title:
-        raise HTTPException(status_code=400, detail=f"title: {REQUIRED_IN_WORDS}")
+        raise Refusal(f"title: {REQUIRED_IN_WORDS}")
     with pool.connection() as conn:
         found = find_cms_record(conn, table, None, title, has_slug=has_slug)
     if found:
-        raise HTTPException(
-            status_code=409,
-            detail=f"A {kind} titled '{found['title']}' already exists (ID {found['id']}). Use {update_tool} to change or publish it.",
+        raise Conflict(
+            f"A {kind} titled '{found['title']}' already exists (ID {found['id']}). Use {update_tool} to change or publish it.",
         )
 
 
@@ -209,9 +208,7 @@ def require_cms_record(table: str, rec_id, title: str, kind: str, list_tool: str
     with pool.connection() as conn:
         found = find_cms_record(conn, table, rec_id, title, has_slug=has_slug)
     if not found:
-        raise HTTPException(
-            status_code=404, detail=f"{kind} not found. Use {list_tool} to find its ID or exact title."
-        )
+        raise NotFound(f"{kind} not found. Use {list_tool} to find its ID or exact title.")
     return found["id"]
 
 
@@ -227,7 +224,7 @@ def rest_action(name: str, work: ToolAction) -> ToolAction:
             result, card = work(args, user)
         except AskFirst:
             raise  # not refused: the person who confirms the action answers the question
-        except HTTPException as exc:
+        except Refusal as exc:
             return {"ok": False, "error": error_text(exc)}, None
         except ValidationError as exc:
             return {"ok": False, "error": first_problem(exc)}, None

@@ -17,7 +17,7 @@
 from __future__ import annotations
 
 from typing import get_args
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
@@ -25,6 +25,7 @@ from ..db.rows import returned_row
 from ..audit import record_audit
 from ..auth.config import require_not_demo_mode
 from ..db import pool
+from ..refusals import Conflict, NotFound, Refusal
 from ..values.field_errors import field_error
 from ..pdf.access import require_document_staff
 from . import exemptions
@@ -60,7 +61,7 @@ def upsert_pdf_triage(
     require_source_permission(user, st)
     triage_status = (body.triage_status or "").strip().lower()
     if triage_status not in _VALID_TRIAGE_STATUSES:
-        raise HTTPException(status_code=400, detail="Unsupported triage status")
+        raise Refusal("Unsupported triage status")
     reason = (body.exempt_reason or "").strip()
     if triage_status == "archived_exempt" and len(reason) < 8:
         raise field_error("Give a reason of at least 8 characters.", "exempt_reason")
@@ -76,7 +77,7 @@ def upsert_pdf_triage(
         _, source_hash = current_source(st, source_id)
     with pool.connection() as conn:
         if not stored_source_key(conn, st, source_id, lock=True):
-            raise HTTPException(status_code=404, detail="There is no stored PDF for this document")
+            raise NotFound("There is no stored PDF for this document")
         row = returned_row(conn.execute(
             "INSERT INTO pdf_triage_status (source_type, source_id, triage_status, exempt_reason, source_sha256, updated_by, "
             "exemption_type, document_date, conditions) "
@@ -139,9 +140,8 @@ def record_human_review(
     report, digest = check_stored_document(st, source_id)
     failed = [c["label"] for c in report["checks"] if c["status"] == "fail"]
     if failed or not digest:
-        raise HTTPException(
-            status_code=409,
-            detail=f"This file still fails automatic checks, so it cannot be marked reviewed. Fix these first: {', '.join(failed)}.",
+        raise Conflict(
+            f"This file still fails automatic checks, so it cannot be marked reviewed. Fix these first: {', '.join(failed)}.",
         )
     with pool.connection() as conn:
         conn.execute(
@@ -168,7 +168,7 @@ def remove_human_review(source_type: str, source_id: int, user: dict = Depends(r
             "DELETE FROM pdf_human_reviews WHERE source_type = %s AND source_id = %s RETURNING reviewed_by, note", (st, source_id)
         ).fetchone()
         if not row:
-            raise HTTPException(status_code=404, detail="No review is recorded for this document")
+            raise NotFound("No review is recorded for this document")
         record_audit(
             user["username"], "pdf.human_review_removed", st, str(source_id),
             f"Removed the review of {st} #{source_id} by {row['reviewed_by']} ({row['note'][:120]})",

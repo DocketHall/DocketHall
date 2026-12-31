@@ -18,8 +18,8 @@ from __future__ import annotations
 
 from datetime import date
 
-from fastapi import HTTPException
 
+from ...refusals import Refusal
 from ...values.civic_time import city_today, parse_clock
 from ...db import pool
 from ...registry.offers import Bookings, PublicBookings, PublicMeeting
@@ -42,7 +42,7 @@ def _read_month(typed: str) -> tuple[date, date]:
         parts = typed.strip().split("-")
         return _month_of(date(int(parts[0]), int(parts[1]), 1))
     except Exception as exc:
-        raise HTTPException(status_code=400, detail="month must be YYYY-MM") from exc
+        raise Refusal("month must be YYYY-MM") from exc
 
 
 def _meeting_item(meeting: PublicMeeting) -> dict:

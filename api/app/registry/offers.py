@@ -157,7 +157,7 @@ class RecordsArchive(Offer):
     # Returns the new record's ID.
     archive: ArchiveRecord
     # The same, but the record gets the next number of its own. Returns its ID and that number. Raises an
-    # HTTPException when a text is too long.
+    # Refusal when a text is too long.
     archive_with_number: ArchiveWithNumber
 
 
@@ -191,7 +191,7 @@ class AddToMeeting(Protocol):
 class MeetingItems(Offer):
     """Putting something on the agenda of a meeting."""
 
-    # Adds the item at the end and returns its ID. Raises an HTTPException when there is no such agenda, when this
+    # Adds the item at the end and returns its ID. Raises a Refusal when there is no such agenda, when this
     # person may not change it any more, and a ValidationError when a text is too long.
     add: AddToMeeting
 

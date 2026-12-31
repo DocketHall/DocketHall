@@ -18,10 +18,11 @@ import json
 from datetime import date
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 from psycopg import sql
 
 from ....env import settings as env_settings
+from ....refusals import Conflict, NotAllowed, NotFound, Refusal, TooMany
 from ....saving.ask_first import ask_first, ask_to_delete
 from ....audit import record_audit
 from ....values.civic_time import city_today, is_business_day
@@ -61,7 +62,7 @@ router = APIRouter()
 # ------------------------------------------------------------------ inspections
 def require_inspections_enabled() -> None:
     if not is_feature_enabled("permits", "inspections"):
-        raise HTTPException(status_code=403, detail="Permit inspections are disabled in Modules -> City Permitting.")
+        raise NotAllowed("Permit inspections are disabled in Modules -> City Permitting.")
 
 
 @router.get("/inspections/queue", response_model=list[PermitInspectionOut], response_model_exclude_unset=True)
@@ -74,7 +75,7 @@ def list_inspection_queue(
     offset: Offset = 0,
 ):
     if not (is_feature_enabled("permits", "inspections") or is_feature_enabled("permits", "field_inspector")):
-        raise HTTPException(status_code=403, detail="Permit inspections are disabled in Modules -> City Permitting.")
+        raise NotAllowed("Permit inspections are disabled in Modules -> City Permitting.")
     res_filter = result.strip().lower()
     with pool.connection() as conn:
         rows = queries.inspection_queue(conn, res_filter, inspector.strip(), limit=limit + 1, offset=offset)
@@ -116,9 +117,7 @@ def _require_visit_day(conn: Conn, day: date | None) -> None:
     """An applicant may leave the day to staff, or ask for a working day that has not passed."""
     _require_day_to_come(conn, day)
     if day and not is_business_day(day):
-        raise HTTPException(
-            status_code=400, detail="Inspections are not made on weekends or federal holidays. Choose another date.",
-        )
+        raise Refusal("Inspections are not made on weekends or federal holidays. Choose another date.")
 
 
 def _refuse_second_final(conn: Conn, permit_id: int, inspection_type: str, by_staff: bool) -> None:
@@ -132,7 +131,7 @@ def _refuse_second_final(conn: Conn, permit_id: int, inspection_type: str, by_st
     ).fetchone()
     if row:
         state = "has already passed" if row["result"] == "passed" else "is already waiting. To change its date, contact the city"
-        raise HTTPException(status_code=409, detail=f"The {inspection_type} for this permit {state}.")
+        raise Conflict(f"The {inspection_type} for this permit {state}.")
 
 
 def _read_day(typed: str) -> date | None:
@@ -143,7 +142,7 @@ def _require_day_to_come(conn: Conn, day: date | None) -> None:
     """A visit still to be made is on a day to come, within a year: a later one is a slip. One already made is recorded with its result."""
     today = city_today(conn)
     if day and not today <= day <= add_months(today, 12):
-        raise HTTPException(status_code=400, detail=f"Choose a date for the inspection from today to {long_date(add_months(today, 12))}.")
+        raise Refusal(f"Choose a date for the inspection from today to {long_date(add_months(today, 12))}.")
 
 
 _VISIT_MADE = ("passed", "failed", "partial")
@@ -152,9 +151,8 @@ _VISIT_MADE = ("passed", "failed", "partial")
 def _require_visit_made(conn: Conn, result: str, day: date | None) -> None:
     """A visit cannot have a result before the day it is set for."""
     if day and result in _VISIT_MADE and day > city_today(conn):
-        raise HTTPException(
-            status_code=400,
-            detail=f"This inspection is set for {long_date(day)}, so it cannot have a result yet. "
+        raise Refusal(
+            f"This inspection is set for {long_date(day)}, so it cannot have a result yet. "
             "If the visit was made sooner, change its date to that day first.",
         )
 
@@ -176,7 +174,7 @@ def _check_change(conn: Conn, body: InspectionPatch, before: Row, permit: dict) 
     moved = day != before["scheduled_date"]
     if body.accept_request:
         if not day:
-            raise HTTPException(status_code=400, detail="Choose the date of the visit before you confirm it.")
+            raise Refusal("Choose the date of the visit before you confirm it.")
         _require_day_to_come(conn, day)
     if moved and day and result == "scheduled":
         _require_day_to_come(conn, day)
@@ -248,7 +246,7 @@ def _check_asked_day(conn: Conn, by_staff: bool, result: str, day: date | None) 
 def _refuse_visit_to_revoked(permit: dict, result: str | None) -> None:
     """A past visit may still be recorded. No new one is scheduled, nor a cancelled one brought back."""
     if permit["status"] == "revoked" and result == "scheduled":
-        raise HTTPException(status_code=409, detail="This permit is revoked, so no inspection can be scheduled on it.")
+        raise Conflict("This permit is revoked, so no inspection can be scheduled on it.")
 
 
 def schedule_inspection(permit_id: int, body: InspectionIn, user: dict, *, request: Request | None = None) -> dict:
@@ -268,10 +266,7 @@ def schedule_inspection(permit_id: int, body: InspectionIn, user: dict, *, reque
         permit = basic_permit_for(conn, permit_id, user)
         _refuse_visit_to_revoked(permit, result)
         if not is_mgr and permit["status"] not in ("approved", "issued"):
-            raise HTTPException(
-                status_code=400,
-                detail="Self-service inspection scheduling is available once a permit is Approved or Issued.",
-            )
+            raise Refusal("Self-service inspection scheduling is available once a permit is Approved or Issued.")
         if not is_mgr:
             insp_row = conn.execute(
                 "SELECT COUNT(*) FROM permit_inspections WHERE permit_id = %s",
@@ -279,10 +274,7 @@ def schedule_inspection(permit_id: int, body: InspectionIn, user: dict, *, reque
             ).fetchone()
             insp_count = insp_row[0] if insp_row else 0
             if isinstance(insp_count, int) and insp_count >= _MAX_INSPECTIONS_PER_PERMIT:
-                raise HTTPException(
-                    status_code=429,
-                    detail=f"Maximum number of inspections per permit reached ({_MAX_INSPECTIONS_PER_PERMIT})",
-                )
+                raise TooMany(f"Maximum number of inspections per permit reached ({_MAX_INSPECTIONS_PER_PERMIT})")
         _refuse_second_final(conn, permit_id, body.inspection_type, is_mgr)
         _check_asked_day(conn, is_mgr, result, day)
         _require_visit_made(conn, result, day)
@@ -361,7 +353,7 @@ def _refuse_cancelling_late(conn: Conn, user: dict, visit: Row) -> None:
     if has_permission(user, "permits.manage"):
         return
     if refusal := why_not_cancel(visit_state(visit), visit["scheduled_date"], city_today(conn)):
-        raise HTTPException(status_code=409, detail=refusal)
+        raise Conflict(refusal)
 
 
 def edit_inspection(
@@ -370,7 +362,7 @@ def edit_inspection(
     """Change an inspection, and tell the applicant when its outcome or time changes. Applicants may only cancel."""
     require_inspections_enabled()
     if body.result is not None and body.result not in INSPECTION_RESULTS:
-        raise HTTPException(status_code=400, detail="Invalid inspection result")
+        raise Refusal("Invalid inspection result")
     with pool.connection() as conn, conn.transaction():
         permit = basic_permit_for(conn, permit_id, user, "You can only cancel inspections of your own permits")
         _refuse_visit_to_revoked(permit, body.result)
@@ -423,7 +415,7 @@ def edit_inspection(
             ),
         ).fetchone()
         if not row:
-            raise HTTPException(status_code=404, detail="Inspection not found")
+            raise NotFound("Inspection not found")
         confirmed = bool(before and before["awaiting_confirmation"] and body.accept_request)
         newly_passed = row["result"] == "passed" and before is not None and before["result"] != "passed"
         by = "" if has_permission(user, "permits.manage") else " (by the applicant)"

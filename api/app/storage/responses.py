@@ -18,8 +18,9 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 
-from fastapi import HTTPException
 from fastapi.responses import StreamingResponse
+
+from ..refusals import TooLarge
 
 
 class StoredFile:
@@ -31,7 +32,7 @@ class StoredFile:
         self.size: int | None = getattr(obj, "size", None)
         try:
             if max_bytes is not None and self.size is not None and self.size > max_bytes:
-                raise HTTPException(status_code=413, detail=too_large)
+                raise TooLarge(too_large)
             self.head: bytes = obj.read(4096)
         except BaseException:
             self.close()

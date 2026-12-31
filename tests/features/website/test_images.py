@@ -22,9 +22,9 @@ import io
 import unittest
 from unittest.mock import AsyncMock, MagicMock, patch
 
+from app.refusals import Refusal
 from app.storage import images
 from app.modules.communications.blog import pictures
-from fastapi import HTTPException
 
 
 class ImagesTests(unittest.TestCase):
@@ -55,7 +55,7 @@ class ImagesTests(unittest.TestCase):
         fake_file.read = AsyncMock(return_value=b"\x89PNG\r\n\x1a\ncorrupt-payload")
         with (
             patch.object(pictures, "run_in_threadpool", wraps=pictures.run_in_threadpool) as tp_mock,
-            self.assertRaises(HTTPException) as ctx,
+            self.assertRaises(Refusal) as ctx,
         ):
             asyncio.run(pictures.read_picture(fake_file, "blog/posts/1"))
         self.assertEqual(ctx.exception.status_code, 400)

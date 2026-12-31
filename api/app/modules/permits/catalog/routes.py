@@ -21,11 +21,12 @@ from contextlib import contextmanager
 import json
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 from psycopg import sql
 from psycopg.errors import ForeignKeyViolation, UniqueViolation
 from psycopg.types.json import Jsonb
 
+from ....refusals import Conflict, NotFound, Refusal
 from ....values.web_addresses import web_address
 from ....saving.ask_first import ask_to_delete, goes_too
 from ....audit import record_audit
@@ -105,7 +106,7 @@ def update_portal_settings(
     }
     if body.valuation_brackets is not None:
         if sum(1 for b in body.valuation_brackets if b.max_valuation is None) > 1:
-            raise HTTPException(status_code=400, detail="Only one valuation bracket may have an open-ended upper limit")
+            raise Refusal("Only one valuation bracket may have an open-ended upper limit")
         check_bracket_order([b.max_valuation for b in body.valuation_brackets])
         values["valuation_brackets"] = Jsonb(normalize_valuation_brackets([b.model_dump() for b in body.valuation_brackets]))
     with pool.connection() as conn:
@@ -119,9 +120,9 @@ def _saving_catalog_entry(kind: str):
     try:
         yield
     except UniqueViolation as exc:
-        raise HTTPException(status_code=409, detail=f"A permit {kind} with this name already exists") from exc
+        raise Conflict(f"A permit {kind} with this name already exists") from exc
     except ForeignKeyViolation as exc:
-        raise HTTPException(status_code=404, detail="Permit type not found") from exc
+        raise NotFound("Permit type not found") from exc
 
 
 def _check_new_reviewers(conn: Conn, type_id: int, steps: list[dict]) -> None:
@@ -182,7 +183,7 @@ def _new_days(conn: Conn, type_id: int, body: PermitTypePatch) -> DecisionDays:
     """The days to decide after this save. Asks first when the deadlines of open applications move with them."""
     row = conn.execute("SELECT name, decision_days, decision_days_extended FROM permit_types WHERE id = %s FOR UPDATE", (type_id,)).fetchone()
     if not row:
-        raise HTTPException(status_code=404, detail="Permit type not found")
+        raise NotFound("Permit type not found")
     before = type_days(row)
     sent = body.model_fields_set
     after = DecisionDays(
@@ -252,7 +253,7 @@ def update_permit_type(type_id: int, body: PermitTypePatch, user: dict = Depends
             ),
         ).fetchone()
         if not row:
-            raise HTTPException(status_code=404, detail="Permit type not found")
+            raise NotFound("Permit type not found")
         record_audit(user["username"], "permits.type_updated", "permit_types", row["id"], f"Updated permit type '{row['name']}'", conn=conn)
     return permit_type_dict(row)
 
@@ -271,7 +272,7 @@ def delete_permit_type(type_id: int, user: dict = Depends(require_permission("pe
             ])
         row = conn.execute("DELETE FROM permit_types WHERE id = %s RETURNING id, name", (type_id,)).fetchone()
         if not row:
-            raise HTTPException(status_code=404, detail="Permit type not found")
+            raise NotFound("Permit type not found")
         record_audit(user["username"], "permits.type_deleted", "permit_types", type_id, f"Deleted permit type '{row['name']}'", conn=conn)
     return {"deleted": True, "id": type_id}
 
@@ -358,7 +359,7 @@ def update_permit_use(use_id: int, body: PermitUsePatch, user: dict = Depends(re
             ),
         ).fetchone()
         if not row:
-            raise HTTPException(status_code=404, detail="Permit use not found")
+            raise NotFound("Permit use not found")
         record_audit(user["username"], "permits.use_updated", "permit_uses", row["id"], f"Updated permit use '{row['name']}'", conn=conn)
     return catalog_item(row)
 
@@ -369,7 +370,7 @@ def delete_permit_use(use_id: int, user: dict = Depends(require_permission("perm
     with pool.connection() as conn:
         row = conn.execute("DELETE FROM permit_uses WHERE id = %s RETURNING id, name", (use_id,)).fetchone()
         if not row:
-            raise HTTPException(status_code=404, detail="Permit use not found")
+            raise NotFound("Permit use not found")
         # A no, or no answer yet, takes the delete back.
         ask_to_delete(f"the item {row['name']}", because=["Permits already applied for stay, but cannot be renewed."])
         record_audit(user["username"], "permits.use_deleted", "permit_uses", use_id, f"Deleted permit use '{row['name']}'", conn=conn)

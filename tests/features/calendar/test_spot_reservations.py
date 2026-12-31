@@ -525,14 +525,14 @@ def test_buyer_without_an_account_can_attach_a_large_file(admin_client, anon_cli
 def test_assistant_does_not_offer_a_permit_comes_with_purchase(admin_client):
     from app.modules.permits.handlers import find_permit_choice
     from app.db import pool
-    from fastapi import HTTPException
+    from app.refusals import Refusal
 
     map_id, _, _ = _setup(admin_client)
     with pool.connection() as conn:
         name = conn.execute(
             "SELECT t.name FROM permit_types t JOIN spot_maps m ON m.permit_type_id = t.id WHERE m.id = %s", (map_id,)
         ).fetchone()[0]
-    with pytest.raises(HTTPException) as refused:
+    with pytest.raises(Refusal) as refused:
         find_permit_choice({"permit_type_name": name})
     assert refused.value.status_code == 409
 

@@ -18,10 +18,11 @@
 
 from collections.abc import Iterator
 from contextlib import contextmanager
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from psycopg.errors import UniqueViolation
 from psycopg.types.json import Jsonb
 
+from ...refusals import Conflict, NotFound, Refusal
 from ...saving.ask_first import ask_first, ask_to_delete
 from ...audit import record_audit
 from ...registry.offers import MeetingDefaults
@@ -62,7 +63,7 @@ def _first_of_each(names: list[str]) -> list[str]:
 def _clean_names(field: str, value: list[str]) -> list[str]:
     names = _first_of_each([v.strip() for v in value if v.strip()])
     if field == "bodies" and not names:
-        raise HTTPException(status_code=400, detail="At least one governing body is required")
+        raise Refusal("At least one governing body is required")
     return names
 
 
@@ -81,7 +82,7 @@ def _clean_categories(value: list) -> list[dict]:
         {"name": name, "warn_on_leave": warns[name]} for name in _first_of_each([c.name.strip() for c in value if c.name.strip()])
     ]
     if not clean_categories:
-        raise HTTPException(status_code=400, detail="At least one agenda category is required")
+        raise Refusal("At least one agenda category is required")
     return clean_categories
 
 
@@ -93,9 +94,8 @@ def _require_categories_in_use(conn: Conn, kept: set[str]) -> None:
     for r in in_use:
         cat_name, count = r["status"], r["agendas"]
         if cat_name not in kept:
-            raise HTTPException(
-                status_code=400,
-                detail=f'Cannot remove category "{cat_name}" while {counted(count, "agenda is", "agendas are")} assigned to it',
+            raise Refusal(
+                f'Cannot remove category "{cat_name}" while {counted(count, "agenda is", "agendas are")} assigned to it',
             )
 
 
@@ -176,7 +176,7 @@ def delete_template(template_id: int, user: dict = Depends(get_staff_user)):
             "DELETE FROM agenda_templates WHERE id = %s RETURNING id, name", (template_id,)
         ).fetchone()
         if not row:
-            raise HTTPException(status_code=404, detail="Template not found")
+            raise NotFound("Template not found")
         ask_to_delete(f"the meeting template “{row['name']}”", because=["Meetings made from it stay as they are."])
         record_audit(
             user["username"],
@@ -216,7 +216,7 @@ def _refuse_taken_name(name: str) -> Iterator[None]:
     try:
         yield
     except UniqueViolation:
-        raise HTTPException(status_code=409, detail=f"A document template named '{name}' already exists. Use another name.") from None
+        raise Conflict(f"A document template named '{name}' already exists. Use another name.") from None
 
 
 @router.post("/doc-templates", status_code=201, response_model=DocTemplateOut, response_model_exclude_unset=True)
@@ -250,7 +250,7 @@ def update_doc_template(tpl_id: int, body: DocTemplatePatch, _: dict = Depends(g
             (tpl_id,),
         ).fetchone()
         if not cur:
-            raise HTTPException(status_code=404, detail="Document template not found")
+            raise NotFound("Document template not found")
         ask_before_overwriting(conn, "document_templates", body.model_dump(exclude_none=True), {"id": tpl_id})
         new_name = body.name if body.name is not None else cur["name"]
         new_kind = body.doc_kind if body.doc_kind is not None else cur["doc_kind"]
@@ -269,7 +269,7 @@ def update_doc_template(tpl_id: int, body: DocTemplatePatch, _: dict = Depends(g
                 (new_name, new_kind, new_desc, new_body, tpl_id),
             ).fetchone()
         if not row:
-            raise HTTPException(status_code=404, detail="Document template not found")
+            raise NotFound("Document template not found")
     return {
         "id": row["id"],
         "name": row["name"],
@@ -291,7 +291,7 @@ def delete_doc_template(tpl_id: int, user: dict = Depends(get_staff_user)):
             (tpl_id,),
         ).fetchone()
         if not row:
-            raise HTTPException(status_code=404, detail="Custom document template not found")
+            raise NotFound("Custom document template not found")
         ask_to_delete(f"the document template “{row['name']}”", because=["Documents made from it stay as they are."])
         record_audit(
             user["username"],

@@ -18,12 +18,12 @@ import hashlib
 import hmac
 import secrets
 
-from fastapi import HTTPException
 
 from ..db import read_secret
 from .rate_limit import client_rate_key, get_client_ip, is_rate_limiting_enabled, rate_limiter
 from ..db.rows import Conn
 from .. import tenancy
+from ..refusals import TooMany
 
 _FALLBACK_CLIENT_KEY_SECRET = secrets.token_hex(32)
 
@@ -44,7 +44,7 @@ def within_limit(rule: str, who: str, limit: int, window_sec: int, held: Conn | 
 
 def enforce_visitor_limit(request, rule: str, limit: int, window_sec: int, held: Conn | None = None) -> None:
     if not within_limit(rule, get_client_ip(request), limit, window_sec, held):
-        raise HTTPException(status_code=429, detail="Too many requests. Please wait a while and try again.")
+        raise TooMany("Too many requests. Please wait a while and try again.")
 
 
 # How much more a visitor may send in a day to a form or a post that already holds as much as it takes.

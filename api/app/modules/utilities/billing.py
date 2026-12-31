@@ -19,9 +19,9 @@ import uuid
 from decimal import Decimal
 from typing import NamedTuple
 
-from fastapi import HTTPException
 from psycopg.types.json import Jsonb
 
+from ...refusals import Conflict, NotFound, Refusal
 from ...values.dates import date_text, day_from, iso_date, require_order
 from ...messages import mail
 from ...saving.ask_first import ask_first
@@ -85,7 +85,7 @@ def _load_account(conn: Conn, body: GenerateBillIn) -> dict | None:
         return None
     row = queries.locked_account(conn, account_id)
     if not row:
-        raise HTTPException(status_code=404, detail="Utility account not found")
+        raise NotFound("Utility account not found")
     return row_to_account(row)
 
 
@@ -104,10 +104,10 @@ def _customer(body: GenerateBillIn, account: dict | None, settings: dict) -> _Cu
         gl_account_code=typed_or_stored(body.gl_account_code, "gl_account_code") or settings["gl_account_code"],
     )
     if not customer.account_number or not customer.name:
-        raise HTTPException(status_code=400, detail="account_number and customer_name are required")
+        raise Refusal("account_number and customer_name are required")
     if account and customer.account_number != account["account_number"].strip().upper():
         # The statement closes the open bills of its account number, but carries the balance of the chosen account.
-        raise HTTPException(status_code=400, detail="account_number is not the number of the chosen account")
+        raise Refusal("account_number is not the number of the chosen account")
     return customer
 
 
@@ -128,9 +128,8 @@ def _usage(body: GenerateBillIn) -> _Usage:
     total = Decimal("0")
     for reading in body.meter_readings:
         if reading.cur_read < reading.prev_read and reading.consumption is None and body.total_consumption is None:
-            raise HTTPException(
-                status_code=400,
-                detail=f"{BACKWARDS_READING} For a replaced or rolled-over meter, enter the usage as the consumption.",
+            raise Refusal(
+                f"{BACKWARDS_READING} For a replaced or rolled-over meter, enter the usage as the consumption.",
             )
         used = _consumption(reading)
         read_on = date_text(reading.cur_date, "Enter the date of the reading as YYYY-MM-DD")
@@ -155,13 +154,13 @@ def _balance_brought_forward(body: GenerateBillIn, account: dict | None) -> int:
     if account and typed == 0:
         return account["previous_balance_cents"]
     if account and drops_balance(typed, account["previous_balance_cents"]):
-        raise HTTPException(status_code=400, detail=dropped_balance_message(typed, account["previous_balance_cents"]))
+        raise Refusal(dropped_balance_message(typed, account["previous_balance_cents"]))
     return typed
 
 
 def _refuse_less_than_nothing(total_due_cents: int) -> None:
     if total_due_cents < 0:
-        raise HTTPException(status_code=400, detail="Calculated total due cannot be negative")
+        raise Refusal("Calculated total due cannot be negative")
 
 
 def _charges(body: GenerateBillIn, account: dict | None, settings: dict, consumption: float, *, outside_city: bool) -> _Charges:
@@ -181,7 +180,7 @@ def _charges(body: GenerateBillIn, account: dict | None, settings: dict, consump
             rates_used=body.line_items_override is None,
         )
     except RatesMissing as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from None
+        raise Refusal(str(exc)) from None
     if body.line_items_override is not None:
         carried = previous_balance - payments + adjustments
         return _typed_charges(body.line_items_override, carried, previous_balance, settings, calculated)
@@ -293,7 +292,7 @@ def generate_statement(body: GenerateBillIn, username: str) -> dict:
     try:
         due_date = iso_date(body.due_date)
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail="Invalid due_date; expected YYYY-MM-DD or MM/DD/YYYY") from exc
+        raise Refusal("Invalid due_date; expected YYYY-MM-DD or MM/DD/YYYY") from exc
     with pool.connection() as conn, conn.transaction():
         settings = row_to_settings(queries.billing_settings(conn))
         account = _load_account(conn, body)
@@ -348,10 +347,12 @@ def release_statements(batch_id: str, bill_id: int | None, username: str) -> dic
     with pool.connection() as conn, conn.transaction():
         rows = queries.lock_held_statements(conn, batch_id, bill_id)
         if not rows:
-            raise HTTPException(status_code=404, detail="No statements are waiting to be emailed. They were sent already, paid, or replaced by a newer one.")
+            raise NotFound(
+                "No statements are waiting to be emailed. They were sent already, paid, or replaced by a newer one.",
+            )
         if not mail.is_set_up(conn):
-            raise HTTPException(
-                status_code=409, detail="Outgoing email is not set up, so nobody was emailed. An administrator can set it up under Email & Integrations."
+            raise Conflict(
+                "Outgoing email is not set up, so nobody was emailed. An administrator can set it up under Email & Integrations.",
             )
         past_due = sum(is_past_due(conn, r["due_date"]) for r in rows)
         if len(rows) > 1 or past_due:
@@ -387,7 +388,7 @@ def batch_pdf(batch_id: str, limit: int, offset: int) -> bytes:
         other_format = other_format_html(conn)
         pay_page = online_pay_base(conn, "utility")
     if not rows:
-        raise HTTPException(status_code=404, detail="No utility statements found for this batch")
+        raise NotFound("No utility statements found for this batch")
     return render_utility_batch_pdf([row_to_bill(r, include_private=True) for r in rows], other_format, pay_page)
 
 

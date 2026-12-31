@@ -18,8 +18,8 @@
 A question never shows any part of one.
 """
 
-from fastapi import HTTPException
 
+from ..refusals import Refusal
 from ..saving.ask_first import ask_first
 
 
@@ -48,4 +48,4 @@ def ask_to_replace_secrets(*secrets: tuple[str, str, str], also: str = "") -> No
 def require_new_secret(cur_secret: str, new_secret_given: bool, before: tuple, after: tuple, detail: str) -> None:
     """A stored secret stays with the server it was entered for: moving it elsewhere needs it typed again."""
     if cur_secret.strip() and not new_secret_given and before != after:
-        raise HTTPException(status_code=400, detail=detail)
+        raise Refusal(detail)

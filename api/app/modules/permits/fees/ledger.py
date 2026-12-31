@@ -16,10 +16,11 @@
 
 """Adding to a permit's fee ledger: charges, payments, refunds, waivers and escrow. Changing it is in ``fee_changes``."""
 from typing import NamedTuple
-from fastapi import HTTPException, Request
+from fastapi import Request
 
 from ....audit import record_audit
 from ....db import pool
+from ....refusals import Conflict, NotFound, Refusal
 from ....values.field_errors import field_error
 from ....values.money import format_cents
 from ....payments.payment_receipts import email_payment_receipt
@@ -59,11 +60,11 @@ def lock_mutable_permit(conn: Conn, permit_id: int, *, settles: bool = False) ->
     """Lock the permit, and refuse a new or changed charge when it is finished. `settles` marks what charges nothing."""
     row = conn.execute("SELECT status FROM permits WHERE id = %s FOR UPDATE", (permit_id,)).fetchone()
     if not row:
-        raise HTTPException(status_code=404, detail="Permit not found")
+        raise NotFound("Permit not found")
     status = (row["status"] or "").strip().lower()
     if status in FINISHED_PERMIT_STATUSES and not settles:
         detail = f"Cannot add or change charges on a {in_sentence('permit_status', status)} permit. Payments, refunds and waivers can still be recorded."
-        raise HTTPException(status_code=409, detail=detail)
+        raise Conflict(detail)
 
 
 class _NewEntry(NamedTuple):
@@ -79,15 +80,15 @@ class _NewEntry(NamedTuple):
 def _read_new_entry(body: FeeEntryIn) -> _NewEntry:
     etype = body.entry_type.strip().lower()
     if etype not in FEE_ENTRY_TYPES:
-        raise HTTPException(status_code=400, detail="Invalid fee entry type")
+        raise Refusal("Invalid fee entry type")
     cat = (body.category or "other").strip().lower()
     if cat not in FEE_CATEGORIES:
-        raise HTTPException(status_code=400, detail="Invalid fee category")
+        raise Refusal("Invalid fee category")
     # A payment, refund, or waiver has already happened, whatever status the client sent.
     forced_status = {"payment": "paid", "refund": "paid", "waiver": "waived"}.get(etype)
     item_status = forced_status or body.status.strip().lower() or "unpaid"
     if item_status not in FEE_ITEM_STATUSES:
-        raise HTTPException(status_code=400, detail="Invalid fee item status")
+        raise Refusal("Invalid fee item status")
     desc = body.description.strip()
     return _NewEntry(etype, cat, item_status, desc, body.amount_cents)
 
@@ -133,9 +134,7 @@ def require_escrow_covers_releases(conn: Conn, permit_id: int) -> None:
     totals = compute_permit_ledger_cents(rows)
     over = totals["escrow_refunded_cents"] - totals["escrow_deposited_cents"]
     if over > 0:
-        raise HTTPException(
-            status_code=400, detail=f"Escrow releases would be {format_cents(over)} more than was deposited.",
-        )
+        raise Refusal(f"Escrow releases would be {format_cents(over)} more than was deposited.")
 
 
 def pay_fee_line(
@@ -150,7 +149,7 @@ def pay_fee_line(
     line = next(r for r in rows if r["id"] == fee_id)
     owed = owed_on_fee_line(rows, line, compute_permit_ledger_cents(rows)["balance_due_cents"])
     if owed <= 0:
-        raise HTTPException(status_code=400, detail="Nothing is owed on this fee")
+        raise Refusal("Nothing is owed on this fee")
     if cents > owed:
         raise field_error(
             f"Only {format_cents(owed)} is owed on this fee. Record a larger payment as Payment Received.",
@@ -210,7 +209,7 @@ def _ask_before_adding(conn: Conn, permit_id: int, entry: _NewEntry) -> None:
         permit = get_permit_or_404(conn, permit_id)
         received = permit["fee_summary"]["payments_cents"]
         if etype == "refund" and cents > received:
-            raise HTTPException(status_code=400, detail=f"Refund is more than the {format_cents(received)} received")
+            raise Refusal(f"Refund is more than the {format_cents(received)} received")
         ask_before_refunding(conn, permit, "a refund" if etype == "refund" else "an escrow refund", cents)
 
 

@@ -19,9 +19,10 @@ from datetime import date, timedelta
 import secrets
 import uuid
 
-from fastapi import HTTPException, Request, Response
+from fastapi import Request, Response
 
 from ...messages import mail
+from ...refusals import NotFound, Refusal
 from ...registry.file_use import remove_unused_files
 from ...messages.told import was_told, who_is_told
 from ...saving.ask_first import ask_first, ask_to_delete
@@ -196,7 +197,7 @@ def edit_foia_request(req_id: int, body: FoiaRequestPatch, user: dict) -> dict:
     require_not_demo_mode("Updating FOIA requests")
     norm_status = body.status.strip().lower() if body.status is not None else None
     if norm_status is not None and norm_status not in FOIA_STATUSES:
-        raise HTTPException(status_code=400, detail="Invalid FOIA request status")
+        raise Refusal("Invalid FOIA request status")
     # An empty date takes the date away.
     due = {} if body.due_date is None else {"due_date": parse_optional_date(body.due_date, field="due_date")}
     # An empty one takes the estimate away.
@@ -211,7 +212,7 @@ def edit_foia_request(req_id: int, body: FoiaRequestPatch, user: dict) -> dict:
     with pool.connection() as conn, conn.transaction():
         locked = lock_request(conn, req_id)
         if not locked:
-            raise HTTPException(status_code=404, detail="Records request not found")
+            raise NotFound("Records request not found")
         if due:
             _require_due_after_received(conn, due["due_date"], locked)
         prev_status = (locked["status"] or "").strip().lower()
@@ -247,7 +248,7 @@ def remove_request(req_id: int, user: dict) -> None:
     with pool.connection() as conn:
         row = delete_request_row(conn, req_id)
         if not row:
-            raise HTTPException(status_code=404, detail="Records request not found")
+            raise NotFound("Records request not found")
         ask_to_delete(f"records request {row['request_number']}", because=[
             "Its answer file is deleted too." if row["fulfillment_object_key"] else "",
             "" if row["status"] in ("fulfilled", "denied") else

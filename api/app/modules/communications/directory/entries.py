@@ -19,11 +19,12 @@ An entry's request has the same field names as its table has columns.
 """
 
 from datetime import date
-from fastapi import HTTPException, Response
+from fastapi import Response
 from pydantic import BaseModel
 
 from ....audit import record_audit
 from ....auth.config import require_not_demo_mode
+from ....refusals import NotFound, Refusal
 from ....values.web_addresses import web_address
 from ....values.dates import parse_optional_date, require_order
 from ....subscriptions.announcements import ask_to_make_public
@@ -48,7 +49,7 @@ def _typed(body: BaseModel) -> dict:
 
 def _found(row: Row | None, missing: str) -> Row:
     if not row:
-        raise HTTPException(status_code=404, detail=missing)
+        raise NotFound(missing)
     return row
 
 
@@ -113,7 +114,7 @@ def remove_contact(contact_id: int, actor: str) -> str:
 def _require_answer(is_public: bool, answer: str) -> None:
     """Refuse to show residents a question with nothing under it."""
     if is_public and not answer.strip():
-        raise HTTPException(status_code=400, detail="Write an answer, or uncheck Visible on Public Portal")
+        raise Refusal("Write an answer, or uncheck Visible on Public Portal")
 
 
 def faqs() -> list[dict]:

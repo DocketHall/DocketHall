@@ -21,12 +21,13 @@ Each checks the request and the permission, and records staff changes. The rules
 """
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import HTMLResponse
 
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
 from ...messages.confirm_pages import email_link_page
+from ...refusals import Refusal
 from ...values.money import Fee
 from ...answers.paging import cut_page
 from ...registry import require_public_card_enabled
@@ -90,7 +91,7 @@ def confirm_reservation_page(token: str = Query("", max_length=128)):
 def confirm_reservation(token: str = Query("", max_length=128)):
     try:
         res = reservation_requests.confirm(token)
-    except HTTPException as exc:
+    except Refusal as exc:
         return email_link_page("Request Not Sent", f"{exc.detail}.", status_code=exc.status_code)
     if not res:
         return _confirm_link_invalid()

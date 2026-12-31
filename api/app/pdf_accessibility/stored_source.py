@@ -18,9 +18,9 @@ from __future__ import annotations
 
 import hashlib
 
-from fastapi import HTTPException
 
 from ..db import pool
+from ..refusals import NotFound, Refusal
 from ..registry import find_stored_pdf_kind
 from ..db.rows import Conn
 from ..storage import document_bucket
@@ -44,12 +44,12 @@ def current_source(source_type: str, source_id: int) -> tuple[str, str]:
     with pool.connection() as conn:
         key = stored_source_key(conn, source_type, source_id)
     if not key:
-        raise HTTPException(status_code=404, detail="There is no stored PDF for this document")
+        raise NotFound("There is no stored PDF for this document")
     return key, _hash_stored_pdf(key)
 
 
 def validate_source_type(source_type: str) -> str:
     st = (source_type or "").strip().lower()
     if not find_stored_pdf_kind(st):
-        raise HTTPException(status_code=400, detail="Unsupported PDF source type")
+        raise Refusal("Unsupported PDF source type")
     return st

@@ -71,14 +71,14 @@ def test_a_token_does_not_open_its_owners_bill(token, admin_client):
 
 
 def test_a_token_does_not_pay_as_the_applicant(token, admin_client, applicant_client):
-    from fastapi import HTTPException
+    from app.refusals import Refusal
 
     from app.db import pool
     from app.modules.permits.fees.online_payments import _permit_charge
 
     permit = make_permit(admin_client, applicant_client)
     owner = sql("SELECT applicant_user_id FROM permits WHERE id = %s", permit["id"])[0]
-    with pool.connection() as conn, pytest.raises(HTTPException) as refused:
+    with pool.connection() as conn, pytest.raises(Refusal) as refused:
         _permit_charge(conn, permit["id"], "", {"id": owner, "username": "x", "permissions": ["agendas.view"], "auth_method": "pat"}, "")
     assert refused.value.status_code == 401
 

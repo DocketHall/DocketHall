@@ -26,7 +26,7 @@ import time
 import urllib.error
 import urllib.request
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 
 from ..other_sites import http_client
 from ..env import settings as env_settings
@@ -34,6 +34,7 @@ from ..audit import record_event
 from ..auth.sessions import require_infra_admin, require_recent_reauth
 from ..auth.config import require_not_demo_mode
 from ..answers import Answer
+from ..refusals import Conflict, Refusal
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/system", tags=["system"])
@@ -202,12 +203,11 @@ def trigger_system_upgrade(
     require_not_demo_mode("System upgrade")
     supported, cur_status = _read_upgrade_state()
     if not supported:
-        raise HTTPException(
-            status_code=400,
-            detail="In-app upgrades require the host systemd updater (installed automatically by scripts/install-vps.sh).",
+        raise Refusal(
+            "In-app upgrades require the host systemd updater (installed automatically by scripts/install-vps.sh).",
         )
     if cur_status.get("state") in ("queued", "running"):
-        raise HTTPException(status_code=409, detail="An upgrade is already in progress.")
+        raise Conflict("An upgrade is already in progress.")
 
     now_iso = datetime.now(UTC).isoformat()
     req_payload = {
@@ -225,7 +225,7 @@ def trigger_system_upgrade(
     if cur_status.get("interrupted") and os.path.lexists(req_path):
         os.unlink(req_path)
     if os.path.lexists(req_path):
-        raise HTTPException(status_code=409, detail="An upgrade is already in progress.")
+        raise Conflict("An upgrade is already in progress.")
 
     s_fd, status_tmp = tempfile.mkstemp(prefix=".status-", suffix=".tmp", dir=UPGRADE_DIR)
     r_fd, req_tmp = tempfile.mkstemp(prefix=".request-", suffix=".tmp", dir=UPGRADE_DIR)
@@ -240,7 +240,7 @@ def trigger_system_upgrade(
         try:
             os.link(req_tmp, req_path)
         except FileExistsError:
-            raise HTTPException(status_code=409, detail="An upgrade is already in progress.") from None
+            raise Conflict("An upgrade is already in progress.") from None
     finally:
         for tmp in (status_tmp, req_tmp):
             if os.path.lexists(tmp):

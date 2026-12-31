@@ -17,8 +17,8 @@
 import re
 from typing import Any
 
-from fastapi import HTTPException
 
+from ....refusals import Refusal
 from ....values.dates import date_text
 from ....values.field_errors import field_error
 from ..catalog.decision_deadline import read_days
@@ -46,7 +46,7 @@ def _abutting_owners(owners: Any) -> list[dict[str, str]]:
     if not isinstance(owners, list):
         return []
     if len(owners) > 500:
-        raise HTTPException(status_code=400, detail="Abutting owners list exceeds maximum of 500 entries")
+        raise Refusal("Abutting owners list exceeds maximum of 500 entries")
     abut = []
     for entry in owners[:500]:
         if not isinstance(entry, dict):

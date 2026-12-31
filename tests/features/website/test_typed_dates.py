@@ -18,9 +18,9 @@
 from datetime import UTC, date, datetime
 from zoneinfo import ZoneInfo
 
-from fastapi import HTTPException
 import pytest
 
+from app.refusals import Refusal
 from app.values.dates import date_text, iso_date, parse_date, parse_optional_date, parse_optional_timestamp, read_date, require_order
 from tests.support.payments import ok
 from tests.support.website import picture
@@ -42,13 +42,13 @@ def test_a_date_is_read_as_a_form_or_a_spreadsheet_writes_it(typed, read):
 def test_anything_else_is_not_a_date(typed):
     with pytest.raises(ValueError, match=r"."):
         iso_date(typed)
-    with pytest.raises(HTTPException) as refused:
+    with pytest.raises(Refusal) as refused:
         parse_optional_date(f" {typed} ", "'{value}' is no date")
     assert (refused.value.status_code, refused.value.detail) == (400, f"'{typed}' is no date")
 
 
 def test_the_refusal_names_the_field_when_the_form_has_one():
-    with pytest.raises(HTTPException) as refused:
+    with pytest.raises(Refusal) as refused:
         parse_date(" ", "Enter the day", field="day")
     assert [(d["loc"][-1], d["msg"]) for d in refused.value.detail] == [("day", "Enter the day")]
     assert (date_text(" ", "x"), date_text(None, "x"), date_text("8/6/2026", "x"), iso_date(None)) == ("", "", "2026-08-06", "")
@@ -67,7 +67,7 @@ def test_an_end_may_be_on_the_day_of_the_start_or_left_out():
     for end in (first, None):
         require_order(first, end, "Too early", "end")
     require_order(None, first, "Too early", "end")
-    with pytest.raises(HTTPException) as refused:
+    with pytest.raises(Refusal) as refused:
         require_order(first, date(2026, 8, 15), "Too early", "end")
     assert refused.value.detail[0]["msg"] == "Too early"
 

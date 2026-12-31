@@ -20,11 +20,11 @@ from datetime import UTC, datetime, timedelta
 from unittest.mock import MagicMock
 
 import pytest
-from fastapi import HTTPException
 from starlette.requests import Request
 
 from app.auth import sessions, tokens
 from app.auth.config import session_token_hash
+from app.refusals import Refusal
 from tests.support.accounts import make_user, token_browser
 
 
@@ -96,21 +96,21 @@ def test_intersect_permissions_never_escalates_or_returns_wildcard():
 def test_validate_token_scopes_rejects_empty_wildcard_and_unheld():
     user = {"permissions": ["agendas.view", "complaints.log", "tokens.use"]}
     admin = {"permissions": ["*"]}
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(Refusal) as exc:
         tokens.validate_token_scopes(user, [])
     assert exc.value.status_code == 400
 
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(Refusal) as exc:
         tokens.validate_token_scopes(admin, ["*"])
     assert exc.value.status_code == 400
     assert "Wildcard" in exc.value.detail
 
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(Refusal) as exc:
         tokens.validate_token_scopes(user, ["tokens.use"])
     assert exc.value.status_code == 400
     assert "permission scope:" in exc.value.detail
 
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(Refusal) as exc:
         tokens.validate_token_scopes(user, ["permits.manage", "users.manage"])
     assert exc.value.status_code == 400
     assert "permission scopes:" in exc.value.detail
@@ -143,7 +143,7 @@ def test_current_user_does_not_fallback_to_cookie_on_invalid_pat(monkeypatch):
 def test_pat_refused_for_reauth_and_session_only_and_infra_admin():
     pat_user = {"id": 1, "username": "alice", "role": "admin", "permissions": ["*"], "auth_method": "pat"}
     req = _make_request()
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(Refusal) as exc:
         sessions.verify_recent_reauth_for_user(req, pat_user)
     assert exc.value.status_code == 403
 
@@ -151,10 +151,10 @@ def test_pat_refused_for_reauth_and_session_only_and_infra_admin():
     orig = sessions.current_user
     sessions.current_user = monkeypatch_current
     try:
-        with pytest.raises(HTTPException) as exc:
+        with pytest.raises(Refusal) as exc:
             sessions.require_session_authenticated(req)
         assert exc.value.status_code == 403
-        with pytest.raises(HTTPException) as exc:
+        with pytest.raises(Refusal) as exc:
             sessions.require_infra_admin(req)
         assert exc.value.status_code == 403
     finally:
@@ -172,7 +172,7 @@ def test_token_status():
 def test_platform_support_cannot_manage_personal_access_tokens():
     from app.auth.token_routes import _own_local_account
 
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(Refusal) as exc:
         _own_local_account({"id": 1, "is_platform_support": True})
     assert exc.value.status_code == 400
     assert _own_local_account({"id": 42, "is_platform_support": False}) == 42
@@ -398,7 +398,7 @@ def test_token_self_service_revoke_and_limits(api_client, monkeypatch):
         # Enforces MAX_ACTIVE_TOKENS_PER_USER exactly at the limit
         for i in range(tokens.MAX_ACTIVE_TOKENS_PER_USER):
             tokens.create_token(conn, alice, name=f"Cap{i}", scopes=["agendas.view"], access_mode="read", expires_in_days=30)
-        with pytest.raises(HTTPException) as exc:
+        with pytest.raises(Refusal) as exc:
             tokens.create_token(conn, alice, name="Over", scopes=["agendas.view"], access_mode="read", expires_in_days=30)
         assert exc.value.status_code == 409
 
@@ -455,7 +455,7 @@ def test_authenticate_token_checks_account_state_and_throttles_last_used(api_cli
     # Default password requires changing password before PAT works
     with pool.connection() as conn:
         conn.execute("UPDATE users SET is_default_password = TRUE WHERE id = %s", (uid,))
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(Refusal) as exc:
         tokens.authenticate_token(req, raw)
     assert exc.value.status_code == 403
 

@@ -24,9 +24,10 @@ import math
 import re
 from collections.abc import Callable
 
-from fastapi import HTTPException, Request
+from fastapi import Request
 
 from .rate_limit import LoginAttemptTracker, client_rate_key, get_client_ip
+from ..refusals import TooMany
 from ..text.words import counted
 
 _MINUTE = 60
@@ -48,9 +49,8 @@ def forget_wrong_guesses() -> None:
 def _refuse_for(seconds: int, what: str) -> None:
     if seconds:
         minutes = math.ceil(seconds / 60)
-        raise HTTPException(
-            status_code=429,
-            detail=f"Too many wrong {what} were entered. Try again in {counted(minutes, 'minute')}, or contact the city.",
+        raise TooMany(
+            f"Too many wrong {what} were entered. Try again in {counted(minutes, 'minute')}, or contact the city.",
             headers={"Retry-After": str(seconds)},
         )
 

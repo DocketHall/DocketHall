@@ -14,9 +14,10 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Public comments on agendas."""
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 
+from ...refusals import Conflict, NotFound, NotSignedIn, Refusal, TooMany
 from ...values.bounded_types import RequiredText
 from ...saving.ask_first import ask_to_delete
 from ...audit import record_audit
@@ -71,14 +72,11 @@ def _require_room(conn: Conn, agenda_id: int, user_id: int, client: str) -> None
         (user_id, client, agenda_id),
     ))
     if sent["in_all"] >= _MAX_PUBLIC_COMMENTS_PER_AGENDA:
-        raise HTTPException(status_code=429, detail="Public comment limit reached for this agenda")
+        raise TooMany("Public comment limit reached for this agenda")
     if sent["from_user"] >= _MAX_PUBLIC_COMMENTS_PER_USER_PER_AGENDA:
-        raise HTTPException(status_code=429, detail="You have reached the public comment limit for this agenda")
+        raise TooMany("You have reached the public comment limit for this agenda")
     if sent["from_client"] >= _MAX_PUBLIC_COMMENTS_PER_CLIENT_PER_AGENDA:
-        raise HTTPException(
-            status_code=429,
-            detail="Too many comments have come from this connection. Please send your comment to the clerk.",
-        )
+        raise TooMany("Too many comments have come from this connection. Please send your comment to the clerk.")
 
 
 @router.post(
@@ -93,15 +91,15 @@ def submit_public_comment(
 ):
     user = in_person(current_user(request))
     if not user:
-        raise HTTPException(status_code=401, detail="Please sign in to submit an online public comment")
+        raise NotSignedIn("Please sign in to submit an online public comment")
     comment_text = body.body.strip()
     if len(comment_text) < 3:
-        raise HTTPException(status_code=400, detail="Please enter a comment of at least 3 characters")
+        raise Refusal("Please enter a comment of at least 3 characters")
     with pool.connection() as conn, conn.transaction():
         if not is_council_finalized(conn, agenda_id):
-            raise HTTPException(status_code=404, detail="Published agenda not found")
+            raise NotFound("Published agenda not found")
         if not comments_open(conn, *meeting_of(conn, agenda_id)):
-            raise HTTPException(status_code=409, detail=COMMENTS_CLOSED)
+            raise Conflict(COMMENTS_CLOSED)
         # The comment is always tied to the signed-in account; the typed name only sets what the public sees.
         author_name = comment_display_name(conn, user, body.author_name, "author_name")
         conn.execute("SELECT id FROM agendas WHERE id = %s FOR UPDATE", (agenda_id,))
@@ -114,7 +112,7 @@ def submit_public_comment(
                 (body.agenda_item_id, agenda_id),
             ).fetchone()
             if not ok:
-                raise HTTPException(status_code=400, detail="Invalid agenda item selected")
+                raise Refusal("Invalid agenda item selected")
             item_title, item_position = ok["title"] or "", ok["position"]
         row = returned_row(conn.execute(
             "INSERT INTO agenda_public_comments "
@@ -199,7 +197,7 @@ def update_agenda_comment_status(
             (body.status, comment_id, agenda_id),
         ).fetchone()
         if not row:
-            raise HTTPException(status_code=404, detail="Comment not found")
+            raise NotFound("Comment not found")
         record_audit(user["username"], "agenda.comment_moderated", "agendas", agenda_id, f"Comment #{comment_id} -> {body.status}", conn=conn)
     return {"id": comment_id, "status": body.status}
 
@@ -217,7 +215,7 @@ def delete_agenda_comment(
             (comment_id, agenda_id),
         ).fetchone()
         if not row:
-            raise HTTPException(status_code=404, detail="Comment not found")
+            raise NotFound("Comment not found")
         ask_to_delete(f"the comment by {row['author_name']}")
         record_audit(user["username"], "agenda.comment_deleted", "agendas", agenda_id, f"Deleted comment #{comment_id}", conn=conn)
     return {"deleted": True}

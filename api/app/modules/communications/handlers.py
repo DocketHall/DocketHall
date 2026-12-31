@@ -19,7 +19,6 @@ from __future__ import annotations
 import json
 from typing import Literal
 
-from fastapi import HTTPException
 
 from .pages import queries as page_queries
 from .forms import queries as form_queries
@@ -28,6 +27,7 @@ from ...auth.roles import has_permission
 from .blog import queries as blog_queries
 from .blog.helpers import PostIn, PostPatch
 from .blog.posts import add_post, edit_post
+from ...refusals import Conflict, NotFound
 from ...values.civic_time import city_today
 from ...db import pool
 from .directory import ContactIn, ContactPatch, FaqIn, FaqPatch
@@ -289,9 +289,9 @@ def _contact_named(name: str) -> int:
     with pool.connection() as conn:
         found = directory_queries.contacts_named(conn, name)
     if len(found) > 1:
-        raise HTTPException(status_code=409, detail=f"Several directory contacts are named '{name}'; specify entry_id")
+        raise Conflict(f"Several directory contacts are named '{name}'; specify entry_id")
     if not found:
-        raise HTTPException(status_code=404, detail="Directory contact not found")
+        raise NotFound("Directory contact not found")
     return found[0]["id"]
 
 

@@ -21,9 +21,10 @@ from datetime import UTC, datetime, time, timedelta, tzinfo
 from typing import Annotated, Any
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 from pydantic import BaseModel, Field
 
+from ..refusals import NotFound, Refusal
 from ..values.web_addresses import is_web_address
 from ..values.bounded_types import Email, Phone, RequiredText
 from ..values.dates import long_date
@@ -239,7 +240,7 @@ def update_remediation_request(
     require_not_demo_mode("Updating accessibility remediation requests")
     new_status = (body.status or "").strip().lower()
     if new_status not in _VALID_REQUEST_STATUSES:
-        raise HTTPException(status_code=400, detail="Unsupported request status")
+        raise Refusal("Unsupported request status")
     is_done = new_status in ("fulfilled", "declined")
     note = body.resolution_note.strip() if "resolution_note" in body.model_fields_set else None
     with pool.connection() as conn, conn.transaction():
@@ -261,15 +262,14 @@ def update_remediation_request(
             (new_status, note, is_done, user["username"], is_done, request_id),
         ).fetchone()
         if not row:
-            raise HTTPException(status_code=404, detail="Remediation request not found")
+            raise NotFound("Remediation request not found")
         result = _row_to_req(row, city_timezone(conn))
         result["result_emailed"] = False
         newly_done = is_done and previous and previous["status"] != new_status
         web_version = _web_version_path(conn, result["source_type"], result["source_id"]) if newly_done else ""
         if newly_done and new_status == "fulfilled" and not web_version and not result["resolution_note"].strip():
-            raise HTTPException(  # undoes the change
-                status_code=400,
-                detail="There is no published web version to open. Say in the resolution note where to get the accessible copy.",
+            raise Refusal(  # undoes the change
+                "There is no published web version to open. Say in the resolution note where to get the accessible copy.",
             )
         if newly_done and result["requester_email"]:
             result["result_emailed"] = send_result(conn, contact, result, web_version)

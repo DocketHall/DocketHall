@@ -16,9 +16,10 @@
 """Bill receipts as PDFs. A module that issues statements prints those itself (``BillKind.print_statement``)."""
 import re
 from datetime import datetime
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import Response
 
+from ..refusals import NotFound
 from ..values.dates import in_words
 from ..messages import mail
 from ..auth.sessions import current_user
@@ -152,7 +153,7 @@ def download_staff_bill_pdf(bill_id: int, user: dict = Depends(require_billing_s
     with pool.connection() as conn:
         r = get_bill(conn, bill_id)
         if not r:
-            raise HTTPException(status_code=404, detail="Bill not found")
+            raise NotFound("Bill not found")
         require_bill_type_permission(user, r["bill_type"])
         bill = row_to_bill(r, include_private=True)
         letterhead = letterhead_html(conn)
@@ -180,7 +181,7 @@ def download_public_bill_pdf(reference_number: str, request: Request, verify: st
         other_format = other_format_html(conn)
         pay_page = online_pay_base(conn, row["bill_type"])
     if not may_open_online(current_user(request), row, public_bill_types()):
-        raise HTTPException(status_code=404, detail="Bill not found")
+        raise NotFound("Bill not found")
     bill = row_to_bill(row, include_private=False)
     with pool.connection() as conn:
         issued, instructions = _issued_on(conn, bill), _instructions_html(conn, bill)

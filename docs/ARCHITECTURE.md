@@ -227,6 +227,7 @@ Files at the top of `api/app/` are either started by themselves (`main.py`, `wor
 
 | Package | What is in it |
 | --- | --- |
+| `refusals.py` | Why something was not done, as errors that know nothing of HTTP |
 | `values/` | One kind of value each: dates, the city's time, money, addresses, phone numbers, and the errors that name a field |
 | `text/` | The words for stored codes, search words, text that outsiders wrote |
 | `db/` | The connection pool, rows, locks, and what a request has read already |
@@ -252,6 +253,8 @@ Files at the top of `api/app/` are either started by themselves (`main.py`, `wor
 ### Inside a feature
 
 Only some features have a separate service or query layer (files named `queries.py`, `*_queries.py` or `services.py`; `saving/writes.py` builds their one-row statements). Many route files check the request, apply the rules and run SQL in the same function. `tests/rules/routes_with_sql.txt` lists them, and `test_sql_in_routes.py` fails when one runs more SQL than before or a new one runs any. In new and refactored code, keep routes (request and permission), rules and SQL apart, as `modules/spots/` does. In `payments/` and `accounts/users.py` the SQL is apart, but the rules are still beside the routes. See Phase 4 of the [engineering checklist](ENGINEERING_CHECKLIST.md).
+
+A rule that refuses raises a kind of `Refusal` from `refusals.py`, such as `NotFound` or `Conflict`, with a sentence for the person who asked. `answers/refused.py` is the only place that turns one into an answer to a request; the assistant and the background jobs catch it and use the same sentence. Ruff refuses FastAPI's `HTTPException`.
 
 What the AI assistant can do is listed by each module in its `tools.py`, or in `ai_assistant/shared_tools.py` for what belongs to none. The work is beside it, in `handlers.py` if it is long. `registry/tool_helpers.py` has what they share. The tool also says what is filled in, which record it changes and who will see the result, so the assistant itself knows nothing about any one tool. A tool that only reads has a `handler`. One that changes data has an `action`, made with `rest_action`, which calls the function the screen's route calls and runs no `INSERT`, `UPDATE` or `DELETE` of its own (`tests/rules/test_assistant_writes.py` checks it). A route cannot be imported by another feature: put its work in a function beside it, as `create_notice` does with `add_notice` in `modules/communications/notices/editing.py` (`tests/rules/test_import_boundaries.py` checks it).
 

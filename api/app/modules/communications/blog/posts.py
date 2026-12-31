@@ -18,9 +18,10 @@ from __future__ import annotations
 
 from datetime import date, datetime, UTC
 
-from fastapi import HTTPException, Response
+from fastapi import Response
 from psycopg.types.json import Jsonb
 
+from ....refusals import NotFound
 from ....values.dates import parse_optional_date, parse_optional_timestamp
 from ....subscriptions.announcements import STILL_PUBLIC
 from ....saving.ask_first import ask_to_delete, goes_too
@@ -48,7 +49,7 @@ def page_of(response: Response, *, category_id: int | None, status: str, search:
 def _rss_policy(conn: Conn, category_id: int) -> str:
     policy = queries.category_rss_policy(conn, category_id)
     if policy is None:
-        raise HTTPException(status_code=404, detail="Selected blog category not found")
+        raise NotFound("Selected blog category not found")
     return policy
 
 
@@ -131,7 +132,7 @@ def edit_post(post_id: int, body: PostPatch, user: dict) -> dict:
     with pool.connection() as conn, conn.transaction():
         prev = queries.lock_post(conn, post_id)
         if not prev:
-            raise HTTPException(status_code=404, detail="Blog post not found")
+            raise NotFound("Blog post not found")
         policy = _rss_policy(conn, prev["category_id"] if body.category_id is None else body.category_id)
         queries.update_post(conn, post_id, {**changes, **_rss_changes(policy, body)})
         saved = queries.post(conn, post_id)
@@ -170,7 +171,7 @@ def remove_post(post_id: int, actor: str) -> str:
         comments = queries.count_comments(conn, post_id)
         row = queries.delete_post(conn, post_id)
         if not row:
-            raise HTTPException(status_code=404, detail="Blog post not found")
+            raise NotFound("Blog post not found")
         ask_to_delete(f"the post “{row['title']}”", because=[
             STILL_PUBLIC if row["is_public_now"] else "", goes_too((comments, "comment")),
         ])

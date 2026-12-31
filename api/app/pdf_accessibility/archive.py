@@ -19,9 +19,10 @@ import os
 import re
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Query, Request, Response
 from fastapi.responses import RedirectResponse
 
+from ..refusals import NotFound, Refusal
 from ..values.dates import in_words, long_date
 from ..db import pool
 from ..answers.paging import PAGE_SIZE, Limit, Offset, cut_page
@@ -68,7 +69,7 @@ def _entry(conn: Conn, source_type: str, source_id: int, kind: str, made: str) -
         return None
     try:
         title = resolve_single_target(conn, source_type, source_id)["default_title"]
-    except HTTPException:
+    except Refusal:
         return None
     page = web_only_url(conn, source_type, source_id)
     usual = page or stored_pdf_kind(source_type).public_url(conn, source_id)
@@ -129,7 +130,7 @@ def _sections(shown: list[dict[str, Any]], everything: list[dict[str, Any]], lim
 def _wanted(document: str) -> tuple[str, int] | None:
     match = re.fullmatch(r"([a-z_]+):(\d{1,18})", document)
     if document and not match:
-        raise HTTPException(status_code=404, detail="This document is not in the archive")
+        raise NotFound("This document is not in the archive")
     return (match[1], int(match[2])) if match else None
 
 
@@ -175,7 +176,7 @@ def archived_file(source_type: str, source_id: int):
     st = validate_source_type(source_type)
     with pool.connection() as conn:
         if not archive_entry(conn, st, source_id):
-            raise HTTPException(status_code=404, detail="This document is not in the archive")
+            raise NotFound("This document is not in the archive")
         page = web_only_url(conn, st, source_id)
         key = resolve_single_target(conn, st, source_id)["object_key"]
         filename = stored_pdf_kind(st).stored_in.filename(conn, source_id)

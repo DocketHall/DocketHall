@@ -97,7 +97,7 @@ def _draft(admin):
 
 
 def test_a_draft_cannot_be_decided_or_put_on_an_agenda(admin_client, run):
-    from fastapi import HTTPException
+    from app.refusals import Refusal
 
     from app.ai_assistant.proposals import resolve_action
 
@@ -106,7 +106,7 @@ def test_a_draft_cannot_be_decided_or_put_on_an_agenda(admin_client, run):
         args["permit_number"] = draft["permit_number"]
         res, card = run(tool, **args)
         assert res["ok"] is False and "draft" in res["error"] and card is None
-        with pytest.raises(HTTPException, match="draft"):
+        with pytest.raises(Refusal, match="draft"):
             resolve_action(tool, args, [])
     assert admin_client.post(f"/api/permits/{draft['id']}/push-to-agenda").status_code == 409
     assert _ok(admin_client.get(f"/api/permits/{draft['id']}"))["status"] == "draft"

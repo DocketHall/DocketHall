@@ -17,9 +17,10 @@
 import json
 from typing import Any
 
-from fastapi import HTTPException, Response
+from fastapi import Response
 
 from ....audit import record_audit
+from ....refusals import NotFound
 from ....values.dates import moment_in_words
 from . import queries
 from ....values.civic_time import city_timezone
@@ -72,7 +73,7 @@ def update(sub_id: int, body: SubmissionPatch, actor: str) -> dict:
     with pool.connection() as conn:
         row = queries.update_submission(conn, sub_id, body.status, notes)
         if not row:
-            raise HTTPException(status_code=404, detail="Submission not found")
+            raise NotFound("Submission not found")
         record_audit(actor, "form.submission_update", "city_form_submissions", sub_id, f"Updated submission #{sub_id} ({in_sentence('form_response_status', row['status'])})", conn=conn)
     return {"id": row["id"], "status": row["status"], "staff_notes": row["staff_notes"]}
 
@@ -82,7 +83,7 @@ def as_csv(form_id: int, username: str) -> Response:
     with pool.connection() as conn:
         form = queries.title_and_fields(conn, form_id)
         if not form:
-            raise HTTPException(status_code=404, detail="Form not found")
+            raise NotFound("Form not found")
         rows, cut = rows_that_fit(queries.submissions_to_export(conn, form_id, MOST_ROWS + 1))
     questions = [q for q in questions_on(form) if isinstance(q, dict) and q.get("key")]
     zone = city_timezone()
@@ -115,7 +116,7 @@ def as_pdf(sub_id: int) -> tuple[bytes, str]:
         row = queries.submission_with_form(conn, sub_id)
         zone = city_timezone(conn)
     if not row:
-        raise HTTPException(status_code=404, detail="Submission not found")
+        raise NotFound("Submission not found")
     answers = _answers_in(row)
     labels = {q["key"]: q.get("label") or q["key"] for q in questions_on(row) if isinstance(q, dict) and q.get("key")}
     meta_rows = [

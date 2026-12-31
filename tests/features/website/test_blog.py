@@ -24,7 +24,7 @@ from unittest.mock import patch
 import pytest
 from app.modules.communications.blog import helpers as blog_helpers
 from app.modules.communications.blog import posts as blog_posts, routes as blog_routes
-from fastapi import HTTPException
+from app.refusals import NotAllowed, Refusal
 from tests.support.payments import ok, uid
 from tests.support.questions import agree
 from tests.support.rows import row
@@ -207,23 +207,23 @@ class BlogTests(unittest.TestCase):
 
     def test_blog_write_endpoints_enforce_demo_mode(self):
         user = {"username": "demo"}
-        demo = HTTPException(status_code=403, detail="demo")
+        demo = NotAllowed("demo")
         with (
             patch.object(blog_routes, "require_not_demo_mode", side_effect=demo),
             patch.object(blog_posts, "require_not_demo_mode", side_effect=demo),
         ):
-            with self.assertRaises(HTTPException) as c1:
+            with self.assertRaises(Refusal) as c1:
                 blog_routes.create_category(blog_routes.CategoryIn(name="News"), user)
             self.assertEqual(c1.exception.status_code, 403)
-            with self.assertRaises(HTTPException) as c2:
+            with self.assertRaises(Refusal) as c2:
                 blog_routes.update_category(1, blog_routes.CategoryPatch(name="News"), user)
             self.assertEqual(c2.exception.status_code, 403)
-            with self.assertRaises(HTTPException) as c3:
+            with self.assertRaises(Refusal) as c3:
                 blog_routes.create_post(blog_routes.PostIn(category_id=1, title="Hello"), user)
             self.assertEqual(c3.exception.status_code, 403)
-            with self.assertRaises(HTTPException) as c4:
+            with self.assertRaises(Refusal) as c4:
                 blog_routes.update_post(1, blog_routes.PostPatch(title="Hello"), user)
             self.assertEqual(c4.exception.status_code, 403)
-            with self.assertRaises(HTTPException) as c5:
+            with self.assertRaises(Refusal) as c5:
                 blog_routes.moderate_comment(1, blog_routes.CommentModerateIn(status="approved"), user)
             self.assertEqual(c5.exception.status_code, 403)

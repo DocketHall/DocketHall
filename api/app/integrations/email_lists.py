@@ -14,8 +14,8 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Email addresses typed in one box, separated by commas."""
-from fastapi import HTTPException
 
+from ..refusals import Refusal
 from ..values.email_addresses import validate_optional_email
 
 
@@ -24,13 +24,13 @@ _MAX_NOTIFICATION_RECIPIENTS = 25
 
 def parse_and_validate_email_list(raw: str, *, field_label: str, max_count: int = _MAX_NOTIFICATION_RECIPIENTS) -> list[str]:
     if any(ord(c) < 32 or c == "\x7f" for c in (raw or "")):
-        raise HTTPException(status_code=400, detail=f"{field_label} contains invalid characters")
+        raise Refusal(f"{field_label} contains invalid characters")
     emails = [e.strip() for e in (raw or "").split(",") if e.strip()]
     if len(emails) > max_count:
-        raise HTTPException(status_code=400, detail=f"{field_label} may contain at most {max_count} email addresses")
+        raise Refusal(f"{field_label} may contain at most {max_count} email addresses")
     for em in emails:
         try:
             validate_optional_email(em)
         except ValueError as exc:
-            raise HTTPException(status_code=400, detail=f"Invalid email address in {field_label}") from exc
+            raise Refusal(f"Invalid email address in {field_label}") from exc
     return emails

@@ -20,9 +20,10 @@ import os
 import uuid
 from typing import Literal
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, UploadFile
 from psycopg import sql
 
+from ...refusals import Conflict, NotFound
 from ...registry.file_use import remove_unused_files
 from ...saving.ask_first import ask_to_delete, ask_to_replace
 from ...audit import record_audit
@@ -78,9 +79,9 @@ def _require_replaceable(
 ) -> None:
     """Only an administrator changes the packet of a finalized agenda, or approved minutes."""
     if kind == "packet" and not is_full_admin(user) and is_final(conn, agenda):
-        raise HTTPException(status_code=409, detail=f"Published agenda packet PDF can only be {change} by an administrator")
+        raise Conflict(f"Published agenda packet PDF can only be {change} by an administrator")
     if kind == "minutes" and minutes_locked(agenda, user):
-        raise HTTPException(status_code=409, detail=f"Approved minutes PDF can only be {change} by an administrator")
+        raise Conflict(f"Approved minutes PDF can only be {change} by an administrator")
 
 
 def _read_pdf(file: UploadFile) -> bytes:
@@ -115,7 +116,7 @@ def _upload_standalone_agenda_pdf(
             (agenda_id,),
         ).fetchone()
         if not pre:
-            raise HTTPException(status_code=404, detail="Agenda not found")
+            raise NotFound("Agenda not found")
         _require_replaceable(conn, pre, user, kind, "replaced")
         check = pdf_companions.enforce_pdf_upload_policy(
             conn,
@@ -140,7 +141,7 @@ def _upload_standalone_agenda_pdf(
                 (agenda_id,),
             ).fetchone()
             if not row:
-                raise HTTPException(status_code=404, detail="Agenda not found")
+                raise NotFound("Agenda not found")
             _require_replaceable(conn, row, user, kind, "replaced")
             old_key = row["object_key"] or ""
             ask_to_replace(row["name"] if old_key else "", orig_name)
@@ -181,7 +182,7 @@ def _clear_standalone_agenda_pdf(
             (agenda_id,),
         ).fetchone()
         if not row:
-            raise HTTPException(status_code=404, detail="Agenda not found")
+            raise NotFound("Agenda not found")
         _require_replaceable(conn, row, user, kind, "reverted")
         old_key = row["object_key"] or ""
         if old_key:

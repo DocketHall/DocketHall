@@ -34,6 +34,7 @@ A rule is written once, on the server where that is possible, and everything els
 | Which files an upload takes, how large they may be, and what is said about others | the kinds in `api/app/storage/file_types.py`, read by `read_upload`. They reach the browser with `/api/branding`, and `FileInput`, `FileButton` and `useFileCheck` use them |
 | Sending several files: a refused one is named with the reason, and the others still go | `web/src/core/sendEach.ts` |
 | How to pay at city hall, for whoever has no other way | `pay_at_city_hall` in `api/app/site_settings/contact.py` |
+| Why something was not done, and the HTTP status of each kind | `api/app/refusals.py`, with `field_error` in `api/app/values/field_errors.py` to mark the fields; `api/app/answers/refused.py` makes the answer |
 | That a form needs an email address or a phone number, and the length of each | `require_contact` in `api/app/values/field_errors.py`, `Email` and `Phone` in `api/app/values/bounded_types.py`; the browser has the sentence and lengths in `web/src/core/contactLimits.ts` |
 | Changing a column of text into a date | a `TextToDates` migration (`api/app/schema_changes/text_to_dates.py`), which names what it cannot read and a restore of an older backup repeats |
 | Names and numbers of which a city has only one, whatever the capitals | an index made by a `OneOfEach` migration (`api/app/schema_changes/unique_names.py`), which a restore of an older backup repeats |

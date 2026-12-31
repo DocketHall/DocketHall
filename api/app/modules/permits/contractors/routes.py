@@ -16,10 +16,11 @@
 """The contractor registry: licence checks, the lists and staff changes."""
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 from fastapi.responses import Response
 from psycopg import sql
 
+from ....refusals import NotFound
 from ....registry.file_use import remove_unused_files
 from ....text.search_words import each_word
 from ....saving.ask_first import ask_to_delete
@@ -139,7 +140,7 @@ def list_contractor_permits(
             (contractor_id,),
         ).fetchone()
         if not c_row:
-            raise HTTPException(status_code=404, detail="Contractor not found")
+            raise NotFound("Contractor not found")
         lic = (c_row["license_number"] or "").strip()
         rows = conn.execute(
             "SELECT id, permit_number, permit_type_name, property_address, status, created_at "
@@ -187,7 +188,7 @@ def delete_contractor(contractor_id: int, user: dict = Depends(require_licensing
             (contractor_id,),
         ).fetchone()
         if not lic_row:
-            raise HTTPException(status_code=404, detail="Contractor license not found")
+            raise NotFound("Contractor license not found")
         ask_to_delete(
             f"the registration of {lic_row['business_name']} (license {lic_row['license_number']})",
             because=["Its documents are deleted too. Permits that name this contractor stay.", bills_that_stay(conn, contractor_bill_start(contractor_id))],
@@ -205,7 +206,7 @@ def delete_contractor(contractor_id: int, user: dict = Depends(require_licensing
             (contractor_id,),
         ).fetchone()
         if not row:
-            raise HTTPException(status_code=404, detail="Contractor license not found")
+            raise NotFound("Contractor license not found")
         record_audit(user["username"], "permits.contractor_delete", "contractor_licenses", str(contractor_id), f"Deleted {row['license_number']} ({row['business_name']})", conn=conn)
     remove_unused_files(keys)
     return {"deleted": True, "id": contractor_id}

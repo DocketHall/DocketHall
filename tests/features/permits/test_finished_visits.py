@@ -19,10 +19,11 @@ import json
 
 import pytest
 
-from fastapi import HTTPException
 from tests.support.paths import REPO
 from tests.support.payments import make_permit, ok, sql
 from tests.support.questions import agree
+
+from app.refusals import Refusal
 
 REASONS = json.loads((REPO / "tests/fixtures/visit_reasons.json").read_text(encoding="utf-8"))
 
@@ -35,7 +36,7 @@ def test_a_visit_that_did_not_pass_says_why(case):
     refused = False
     try:
         require_reason(case["result"], [{"item": "x", "status": s} for s in case["checklist"]], case["notes"])
-    except HTTPException:
+    except Refusal:
         refused = True
     assert refused is case["asked"]
 

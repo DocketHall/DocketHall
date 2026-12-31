@@ -24,8 +24,8 @@ import logging
 import os
 from urllib.parse import unquote, urlparse
 
-from fastapi import HTTPException
 
+from ...refusals import Refusal
 from ...storage import CODE_PDF
 from .parser import parse_code_pdf
 from .schema import MAX_ZIP_UNCOMPRESSED_BYTES, _SAFE_FILENAME_RE
@@ -149,7 +149,7 @@ def use_reviewed_tree(read: ReadDocuments, pdfs: list[PdfFile], tree_json: str |
         read.chapters = chapters_with_sections(chapters)
     except Exception as exc:
         logger.warning("Invalid override tree payload during bulk PDF import", exc_info=True)
-        raise HTTPException(status_code=400, detail="Invalid override_tree_json") from exc
+        raise Refusal("Invalid override_tree_json") from exc
     read.files_processed = len(pdfs)
     read.pdf_by_ref = {hashlib.sha256(raw).hexdigest(): (safe_fname, raw) for _, safe_fname, raw in pdfs}
 

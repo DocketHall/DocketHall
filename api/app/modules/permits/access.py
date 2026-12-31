@@ -14,11 +14,11 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Finding one permit, and who may see it. Only the permit's own row is read; ``loading.py`` reads all that hangs off it."""
-from fastapi import HTTPException
 from psycopg import sql
 
 from ...auth.roles import has_permission
 from ...db.rows import Conn, Row
+from ...refusals import NotAllowed, NotFound
 
 # When the application was sent in: nothing for a draft. One entered without that step counts from when it was made.
 SUBMITTED_AT = (
@@ -47,7 +47,7 @@ def permit_row(conn: Conn, permit_id: int) -> Row:
         (permit_id,),
     ).fetchone()
     if not row:
-        raise HTTPException(status_code=404, detail="Permit not found")
+        raise NotFound("Permit not found")
     return row
 
 
@@ -67,4 +67,4 @@ def basic_permit_for(conn: Conn, permit_id: int, user: dict, refusal: str = "Acc
 def check_permit_access(permit: dict | Row, user: dict, refusal: str = "Access denied") -> None:
     """Refuse, in these words, everybody but the applicant and the staff who handle permits."""
     if permit["applicant_user_id"] != user["id"] and not has_permission(user, "permits.manage"):
-        raise HTTPException(status_code=403, detail=refusal)
+        raise NotAllowed(refusal)

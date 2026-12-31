@@ -25,9 +25,10 @@ import os
 from typing import Annotated
 import urllib.parse
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile
 from fastapi.responses import HTMLResponse, Response
 
+from ...refusals import NotFound, Refusal
 from ...values.money import format_cents
 from ...auth.config import require_not_demo_mode
 from ...auth.roles import has_permission
@@ -57,7 +58,7 @@ router = APIRouter(prefix="/api/calendar/spots", tags=["spots"])
 def _require_shown() -> None:
     """The public side is part of Reservations & Rentals, so it is hidden with that card."""
     if "reservations" in get_hidden_home_cards():
-        raise HTTPException(status_code=404, detail='Public feature "reservations" is disabled')
+        raise NotFound('Public feature "reservations" is disabled')
 
 
 _PUBLIC = [Depends(_require_shown)]
@@ -128,7 +129,7 @@ def _read_application(payload: str) -> buying.Application:
             answers={int(k): dict(v) for k, v in (data.get("answers") or {}).items()},
         )
     except (ValueError, TypeError, AttributeError):
-        raise HTTPException(status_code=400, detail="Invalid application details") from None
+        raise Refusal("Invalid application details") from None
     if len(application.address) > 300:
         raise field_error("Address must be 300 characters or fewer", "address")
     return application
@@ -141,7 +142,7 @@ def _read_attachment(file: UploadFile | None) -> buying.Attachment | None:
     filename = os.path.basename(file.filename)[:200]
     try:
         content_type = validate_document_upload(filename, raw, kind=SPOT_APPLICATION)
-    except HTTPException as exc:
+    except Refusal as exc:
         raise field_error(str(exc.detail), "file", status_code=exc.status_code) from None
     return buying.Attachment(filename, raw, content_type)
 
@@ -200,7 +201,7 @@ def confirm_order(token: str = Query("", max_length=128)):
     require_not_demo_mode("Online reservations")
     try:
         order = buying.confirm(token)
-    except HTTPException as exc:
+    except Refusal as exc:
         return email_link_page("Spots Not Reserved", f"{exc.detail}.", status_code=exc.status_code)
     if not order:
         return _confirm_link_invalid()

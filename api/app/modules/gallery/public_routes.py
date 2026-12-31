@@ -16,11 +16,12 @@
 """What visitors may see of the gallery: public albums, their photos, and likes."""
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 from psycopg import sql
 
 from ...auth.sessions import current_user, in_person, db_user_id
 from ...auth.roles import has_permission
+from ...refusals import NotFound
 from ...storage.images import detect_safe_image_type
 from ...db import pool
 from ...limits.public_limits import within_limit
@@ -73,7 +74,7 @@ def get_public_album(album_ref: str, offset: int = Query(0, ge=0)):
             (int(ref) if ref.isdigit() else ref,),
         ).fetchone()
         if not row:
-            raise HTTPException(status_code=404, detail="Photo album not found")
+            raise NotFound("Photo album not found")
         album = album_dict(conn, row, public_only=True)
         photos = conn.execute(
             sql.SQL(
@@ -93,7 +94,7 @@ def get_photo_image(photo_id: int, request: Request):
     is_mgr = bool(user and has_permission(user, "gallery.manage"))
     card_public = any(is_public_card_enabled(card) for card in ("gallery", "blog", "pages"))
     if not is_mgr and not card_public:
-        raise HTTPException(status_code=404, detail="Photo not found")
+        raise NotFound("Photo not found")
     with pool.connection() as conn:
         row = conn.execute(
             f"SELECT p.object_key, p.content_type, p.filename, (a.is_public AND {PHOTO_ON_SHOW}) AS is_public_now "
@@ -102,9 +103,9 @@ def get_photo_image(photo_id: int, request: Request):
             (photo_id,),
         ).fetchone()
     if row and not (is_mgr or row["is_public_now"]):
-        raise HTTPException(status_code=404, detail="Photo not found")
+        raise NotFound("Photo not found")
     if not row or not row["object_key"]:
-        raise HTTPException(status_code=404, detail="Photo not found")
+        raise NotFound("Photo not found")
     stored = open_stored_file(
         row["object_key"], WEB_PICTURE.max_bytes,
         missing="Photo file not found in storage", too_large="Photo exceeds size limit",
@@ -147,5 +148,5 @@ def like_public_photo(photo_id: int, request: Request):
             (1 if counted else 0, photo_id),
         ).fetchone()
     if not row:
-        raise HTTPException(status_code=404, detail="Photo not found or likes disabled")
+        raise NotFound("Photo not found or likes disabled")
     return {"id": row["id"], "likes_count": row["likes_count"]}

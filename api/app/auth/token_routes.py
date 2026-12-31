@@ -18,10 +18,11 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 
 from .. import audit
+from ..refusals import NotAllowed, NotFound, Refusal
 from ..saving.ask_first import ask_first
 from ..values.bounded_types import RequiredText
 from ..db import pool
@@ -56,12 +57,12 @@ admin_router = APIRouter(prefix="/api/admin/tokens", tags=["personal-access-toke
 
 def _require_tokens_enabled() -> None:
     if not tokens_enabled():
-        raise HTTPException(status_code=404, detail="Personal access tokens are disabled on this server.")
+        raise NotFound("Personal access tokens are disabled on this server.")
 
 
 def _own_local_account(user: dict) -> int:
     if user.get("is_platform_support"):
-        raise HTTPException(status_code=400, detail="Platform support sessions cannot manage personal access tokens.")
+        raise Refusal("Platform support sessions cannot manage personal access tokens.")
     return user["id"]
 
 
@@ -74,10 +75,7 @@ class TokenCreateIn(BaseModel):
 
 def _require_token_permission(user: dict) -> None:
     if not user_may_use_tokens(user):
-        raise HTTPException(
-            status_code=403,
-            detail="You do not have permission to create or use personal access tokens.",
-        )
+        raise NotAllowed("You do not have permission to create or use personal access tokens.")
 
 
 @router.get("", response_model=MyTokensOut, response_model_exclude_unset=True)
@@ -135,7 +133,7 @@ def revoke_my_token(token_id: int, user: dict = Depends(require_session_authenti
     with pool.connection() as conn, conn.transaction():
         existing = find_active_token_for_user(conn, user_id, token_id)
         if not existing:
-            raise HTTPException(status_code=404, detail="Token not found")
+            raise NotFound("Token not found")
         if existing["revoked_at"] is None:
             ask_first(
                 "revoke_token",
@@ -207,7 +205,7 @@ def admin_revoke_user_token(token_id: int, user: dict = Depends(require_session_
     with pool.connection() as conn, conn.transaction():
         existing = find_token_with_user(conn, token_id)
         if not existing:
-            raise HTTPException(status_code=404, detail="Token not found")
+            raise NotFound("Token not found")
         if existing["revoked_at"] is None:
             ask_first(
                 "admin_revoke_token",

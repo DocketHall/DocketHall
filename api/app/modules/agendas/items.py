@@ -19,8 +19,9 @@ import logging
 import os
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 
+from ...refusals import NotFound, Refusal
 from ...registry.file_use import remove_unused_files
 from ...saving.ask_first import ask_to_delete
 from ...auth.config import require_not_demo_mode
@@ -80,9 +81,9 @@ def reorder_items(
             ).fetchall()
         ]
         if not existing:
-            raise HTTPException(status_code=404, detail="Agenda not found or has no items")
+            raise NotFound("Agenda not found or has no items")
         if set(body.item_ids) != set(existing) or len(body.item_ids) != len(existing):
-            raise HTTPException(status_code=400, detail="item_ids must match all items on this agenda")
+            raise Refusal("item_ids must match all items on this agenda")
         for idx, iid in enumerate(body.item_ids, start=1):
             conn.execute(
                 "UPDATE agenda_items SET position = %s WHERE id = %s", (idx, iid)
@@ -102,7 +103,7 @@ def fetch_copy_sources(conn: Conn, item_ids: list[int]) -> list[tuple[Row, list[
             (src_item_id,),
         ).fetchone()
         if not src:
-            raise HTTPException(status_code=404, detail="Agenda item not found")
+            raise NotFound("Agenda item not found")
         docs = conn.execute(
             "SELECT position, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by, alt_text, accessibility_ok "
             "FROM agenda_documents WHERE agenda_item_id = %s ORDER BY position, id",
@@ -173,7 +174,7 @@ def delete_item(agenda_id: int, item_id: int, user: dict = Depends(get_staff_use
         require_minutes_editable(conn, agenda_id, user)
         removed = remove_item(conn, agenda_id, item_id)
         if not removed:
-            raise HTTPException(status_code=404, detail="Agenda item not found")
+            raise NotFound("Agenda item not found")
         title, keys = removed
         ask_to_delete(f"the item “{title}”", because=["Its documents go too."] if keys else [])
         record_audit(
@@ -197,7 +198,7 @@ def move_item(
     user: dict = Depends(get_staff_user),
 ):
     if body.target_agenda_id == agenda_id:
-        raise HTTPException(status_code=400, detail="Item is already on this agenda")
+        raise Refusal("Item is already on this agenda")
     if body.make_copy:
         with pool.connection() as conn:
             item = conn.execute(
@@ -205,12 +206,12 @@ def move_item(
                 (item_id, agenda_id),
             ).fetchone()
             if not item:
-                raise HTTPException(status_code=404, detail="Agenda item not found")
+                raise NotFound("Agenda item not found")
             target = conn.execute(
                 "SELECT title FROM agendas WHERE id = %s", (body.target_agenda_id,)
             ).fetchone()
             if not target:
-                raise HTTPException(status_code=404, detail="Target agenda not found")
+                raise NotFound("Target agenda not found")
             require_agenda_not_finalized(conn, body.target_agenda_id, "Target agenda not found")
             require_minutes_editable(conn, body.target_agenda_id, user)
             sources = fetch_copy_sources(conn, [item_id])
@@ -243,12 +244,12 @@ def move_item(
             (item_id, agenda_id),
         ).fetchone()
         if not item:
-            raise HTTPException(status_code=404, detail="Agenda item not found")
+            raise NotFound("Agenda item not found")
         target = conn.execute(
             "SELECT title FROM agendas WHERE id = %s", (body.target_agenda_id,)
         ).fetchone()
         if not target:
-            raise HTTPException(status_code=404, detail="Target agenda not found")
+            raise NotFound("Target agenda not found")
         require_agenda_not_finalized(conn, body.target_agenda_id, "Target agenda not found")
         require_minutes_editable(conn, body.target_agenda_id, user)
         require_agenda_not_finalized(conn, agenda_id)
@@ -280,7 +281,7 @@ def move_item_to_backlog(
     with pool.connection() as conn:
         ag = conn.execute("SELECT body FROM agendas WHERE id = %s", (agenda_id,)).fetchone()
         if not ag:
-            raise HTTPException(status_code=404, detail="Agenda not found")
+            raise NotFound("Agenda not found")
         require_agenda_not_finalized(conn, agenda_id)
         require_minutes_editable(conn, agenda_id, user)
         it = conn.execute(
@@ -288,7 +289,7 @@ def move_item_to_backlog(
             (item_id, agenda_id),
         ).fetchone()
         if not it:
-            raise HTTPException(status_code=404, detail="Agenda item not found")
+            raise NotFound("Agenda item not found")
         next_pos = returned_row(conn.execute(
             "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id IS NULL"
         ))[0]
@@ -313,7 +314,7 @@ def _copy_section(agenda_id: int, target_agenda_id: int, section_name: str, user
             "SELECT title FROM agendas WHERE id = %s", (target_agenda_id,)
         ).fetchone()
         if not target:
-            raise HTTPException(status_code=404, detail="Target agenda not found")
+            raise NotFound("Target agenda not found")
         require_agenda_not_finalized(conn, target_agenda_id, "Target agenda not found")
         require_minutes_editable(conn, target_agenda_id, user)
         rows = conn.execute(
@@ -321,7 +322,7 @@ def _copy_section(agenda_id: int, target_agenda_id: int, section_name: str, user
             (agenda_id, section_name),
         ).fetchall()
         if not rows:
-            raise HTTPException(status_code=404, detail="Section not found on this agenda")
+            raise NotFound("Section not found on this agenda")
         sources = fetch_copy_sources(conn, [r["id"] for r in rows])
 
     prepared, copied_keys = copy_sources_in_storage(sources, target_agenda_id)
@@ -364,7 +365,7 @@ def _lock_both_agendas(conn: Conn, agenda_id: int, target_agenda_id: int, user: 
         "SELECT title FROM agendas WHERE id = %s", (target_agenda_id,)
     ).fetchone()
     if not target:
-        raise HTTPException(status_code=404, detail="Target agenda not found")
+        raise NotFound("Target agenda not found")
     require_agenda_not_finalized(conn, target_agenda_id, "Target agenda not found")
     require_minutes_editable(conn, target_agenda_id, user)
     require_agenda_not_finalized(conn, agenda_id)
@@ -395,7 +396,7 @@ def move_section(
 ):
     section_name = body.section.strip()
     if body.target_agenda_id == agenda_id:
-        raise HTTPException(status_code=400, detail="Section is already on this agenda")
+        raise Refusal("Section is already on this agenda")
     if body.make_copy:
         return _copy_section(agenda_id, body.target_agenda_id, section_name, user)
 
@@ -406,7 +407,7 @@ def move_section(
             (agenda_id, section_name),
         ).fetchall()
         if not rows:
-            raise HTTPException(status_code=404, detail="Section not found on this agenda")
+            raise NotFound("Section not found on this agenda")
         cleared = _relocate_items(conn, rows, body.target_agenda_id)
         require_ready_if_scheduled(conn, body.target_agenda_id, user, [r["id"] for r in rows])
         renumber_items(conn, agenda_id)

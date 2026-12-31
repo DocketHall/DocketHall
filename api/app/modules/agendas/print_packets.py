@@ -16,13 +16,14 @@
 """Routes that serve a single merged PDF packet with every attached PDF for printing."""
 from collections.abc import Callable
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import Response
 
 from ...auth.roles import has_permission
 from ...db import pool
 from ...pdf.file_names import named_for
 from ...pdf_accessibility.exemptions import moved_to_archive
+from ...refusals import NotAllowed, NotFound
 from ...registry import require_public_card_enabled
 from ...storage import StoredFile
 from .agenda_pdf.packet_and_minutes import meeting_title
@@ -71,9 +72,9 @@ def _load_print_agenda(agenda_id: int, *, require_final: bool) -> tuple[dict, di
     with pool.connection() as conn:
         agenda = load_agenda(conn, agenda_id)
         if not agenda:
-            raise HTTPException(status_code=404, detail="Agenda not found")
+            raise NotFound("Agenda not found")
         if require_final and not is_council_finalized(conn, agenda_id):
-            raise HTTPException(status_code=403, detail="Access restricted to published agendas")
+            raise NotAllowed("Access restricted to published agendas")
         return agenda, load_preferences(conn)
 
 

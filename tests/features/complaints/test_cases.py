@@ -476,7 +476,7 @@ class CasesTests(unittest.TestCase):
     def test_complaint_public_quota_recheck_cleans_up_orphan_on_race(self):
         from app.modules.complaints import documents, enforcement
         from app.modules.complaints.filing import hash_upload_token
-        from fastapi import HTTPException
+        from app.refusals import Refusal
 
         tok = "secret-upload-token"
         tok_hash = hash_upload_token(tok)
@@ -518,7 +518,7 @@ class CasesTests(unittest.TestCase):
         ), patch.object(
             documents, "document_bucket", return_value="test-bucket"
         ):
-            with self.assertRaises(HTTPException) as ctx:
+            with self.assertRaises(Refusal) as ctx:
                 asyncio.run(
                     enforcement.upload_complaint_document(
                         complaint_id=1,

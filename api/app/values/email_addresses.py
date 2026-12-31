@@ -18,7 +18,8 @@ from __future__ import annotations
 
 import re
 
-from fastapi import HTTPException
+
+from ..refusals import Refusal
 
 _MAX_FORWARD_EMAILS = 10
 EMAIL_ERROR = "Please enter a valid email address"
@@ -53,7 +54,7 @@ def checked_email(raw: str, detail: str = EMAIL_ERROR) -> str:
     try:
         return validate_optional_email(raw)
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=detail) from exc
+        raise Refusal(detail) from exc
 
 
 def parse_and_validate_forward_emails(raw: str, *, strict: bool = True) -> list[str]:

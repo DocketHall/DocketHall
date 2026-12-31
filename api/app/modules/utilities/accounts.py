@@ -17,11 +17,12 @@
 
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, Response
 from psycopg import sql
 from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field
 
+from ...refusals import Conflict, NotFound, Refusal, TooMany
 from ...values.dates import parse_optional_date
 from ...values.bounded_types import Email, RequiredText
 from ...values.money import format_cents, to_cents
@@ -173,7 +174,7 @@ def create_utility_account(body: UtilityAccountIn, user: dict = Depends(require_
                 ))
                 give_bills_their_account(conn, {r["id"]: acct})
         except UniqueViolation:
-            raise HTTPException(status_code=409, detail=f"Account {acct} already exists") from None
+            raise Conflict(f"Account {acct} already exists") from None
         record_audit(user["username"], "utilities.create_account", "utility_accounts", acct, f"Created utility account {acct}" + (f", {OUTSIDE.lower()}" if body.outside_city else ""), conn=conn)
     return row_to_account(r)
 
@@ -184,11 +185,11 @@ def update_utility_account(account_id: int, body: UtilityAccountPatchIn, user: d
     if body.previous_balance is not None:
         updates["previous_balance_cents"] = to_cents(body.previous_balance)
     if not updates:
-        raise HTTPException(status_code=400, detail="No fields to update")
+        raise Refusal("No fields to update")
     if "status" in updates:
         clean_status = str(updates["status"] or "").strip()
         if clean_status not in ("active", "pending", "closed"):
-            raise HTTPException(status_code=400, detail="Invalid account status")
+            raise Refusal("Invalid account status")
         updates["status"] = clean_status
     if "customer_email" in updates:
         updates["customer_email"] = updates["customer_email"] or ""
@@ -199,7 +200,7 @@ def update_utility_account(account_id: int, body: UtilityAccountPatchIn, user: d
         before = conn.execute("SELECT outside_city FROM utility_accounts WHERE id = %s FOR UPDATE", (account_id,)).fetchone()
         r = update_row(conn, "utility_accounts", {**changes, "updated_at": NOW}, {"id": account_id}, _ACCOUNT_COLS, shown=row_to_account)
         if not before or not r:
-            raise HTTPException(status_code=404, detail="Account not found")
+            raise NotFound("Account not found")
         moved = f"; now {(OUTSIDE if r['outside_city'] else INSIDE).lower()}" if r["outside_city"] != before["outside_city"] else ""
         record_audit(user["username"], "utilities.update_account", "utility_accounts", account_id, f"Updated utility account {r['account_number']}{moved}", conn=conn)
     return row_to_account(r)
@@ -221,16 +222,16 @@ def delete_utility_account(account_id: int, user: dict = Depends(require_utiliti
             (account_id,),
         ).fetchone()
         if not existing:
-            raise HTTPException(status_code=404, detail="Account not found")
+            raise NotFound("Account not found")
         if existing["tax_certified_year"] is not None:
-            raise HTTPException(status_code=409, detail="Cannot delete a utility account certified to property taxes")
+            raise Conflict("Cannot delete a utility account certified to property taxes")
         open_bill = conn.execute(
             "SELECT 1 FROM municipal_bills "
             "WHERE utility_account_id = %s AND payment_status IN ('unpaid', 'partial') LIMIT 1",
             (account_id,),
         ).fetchone()
         if open_bill:
-            raise HTTPException(status_code=409, detail="Cannot delete a utility account with unpaid or partial bills")
+            raise Conflict("Cannot delete a utility account with unpaid or partial bills")
         ask_to_delete(
             f"utility account {existing['account_number']}",
             because=["Its meter readings and details are deleted.", _balance_lost(existing["previous_balance_cents"])],
@@ -257,10 +258,10 @@ def transfer_utility_account(
             (account_id,),
         ).fetchone()
         if not old_r:
-            raise HTTPException(status_code=404, detail="Source utility account not found")
+            raise NotFound("Source utility account not found")
         old_acct = row_to_account(old_r)
         if old_acct["status"] == "closed":
-            raise HTTPException(status_code=400, detail="Source account is already closed")
+            raise Refusal("Source account is already closed")
 
         final_read = body.final_read_value if body.final_read_value is not None else old_acct["last_read_value"]
         if final_read < old_acct["last_read_value"] and not body.meter_replaced:
@@ -280,7 +281,7 @@ def transfer_utility_account(
         if not new_acct_num:
             new_acct_num = f"{old_acct['account_number']}-{uuid.uuid4().hex[:4].upper()}"
         if conn.execute("SELECT 1 FROM utility_accounts WHERE UPPER(account_number) = UPPER(%s)", (new_acct_num,)).fetchone():
-            raise HTTPException(status_code=409, detail=f"Account {new_acct_num} already exists")
+            raise Conflict(f"Account {new_acct_num} already exists")
         balance = old_acct["previous_balance_cents"]
         ask_first(
             "transfer_account",
@@ -331,7 +332,7 @@ def transfer_utility_account(
             ))
             give_bills_their_account(conn, {new_r["id"]: new_acct_num})
         except UniqueViolation:
-            raise HTTPException(status_code=409, detail=f"Account {new_acct_num} already exists") from None
+            raise Conflict(f"Account {new_acct_num} already exists") from None
         record_audit(
             user["username"],
             "utilities.transfer_account",
@@ -358,12 +359,12 @@ def _refuse_too_many_applications(conn: Conn, user_id: int, address: str) -> Non
         (address, user_id),
     ))
     if waiting["at_address"] >= _MAX_PENDING_APPLICATIONS_PER_ADDRESS:
-        raise HTTPException(
-            status_code=429, detail="You already have several applications waiting for this service address. Contact the city to change one.",
+        raise TooMany(
+            "You already have several applications waiting for this service address. Contact the city to change one.",
         )
     if waiting["total"] >= _MAX_PENDING_APPLICATIONS:
-        raise HTTPException(
-            status_code=429, detail=f"You already have {_MAX_PENDING_APPLICATIONS} applications waiting. Wait for the city to review them.",
+        raise TooMany(
+            f"You already have {_MAX_PENDING_APPLICATIONS} applications waiting. Wait for the city to review them.",
         )
 
 
@@ -378,7 +379,7 @@ def apply_for_utility_account(
     require_not_demo_mode("Applying for utility accounts")
     is_mgr = has_permission(user, "utilities.manage")
     if not is_mgr and not is_public_card_enabled("utilities"):
-        raise HTTPException(status_code=404, detail="Utility account applications are currently disabled")
+        raise NotFound("Utility account applications are currently disabled")
     clean_email = body.customer_email or user.get("email") or ""
     clean_addr = body.service_address.strip()
     acct_num = f"APP-{uuid.uuid4().hex[:8].upper()}"
@@ -429,10 +430,10 @@ def approve_utility_account(
             (account_id,),
         ).fetchone()
         if not r:
-            raise HTTPException(status_code=404, detail="Utility account not found")
+            raise NotFound("Utility account not found")
         acct = row_to_account(r)
         if acct["status"] != "pending":
-            raise HTTPException(status_code=400, detail="Only pending applications can be approved")
+            raise Refusal("Only pending applications can be approved")
 
         prev_id = None
         carry_read = None

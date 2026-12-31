@@ -14,8 +14,9 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Staff revoke a permit that is in force, and reinstate one that was revoked in error."""
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Request
 
+from ....refusals import Conflict
 from ....saving.ask_first import ask_first
 from ....auth.sessions import require_permission
 from ....db import pool
@@ -120,11 +121,9 @@ def revoke_permit(
     with pool.connection() as conn, conn.transaction():
         permit = _locked_permit(conn, permit_id)
         if permit["status"] not in REVOCABLE_PERMIT_STATUSES:
-            raise HTTPException(status_code=409, detail="Only an approved or issued permit can be revoked.")
+            raise Conflict("Only an approved or issued permit can be revoked.")
         if permit["purchased"]:
-            raise HTTPException(
-                status_code=409, detail="This permit came with a purchase. Cancel the purchase to revoke the permit."
-            )
+            raise Conflict("This permit came with a purchase. Cancel the purchase to revoke the permit.")
         waiting = _waiting_renewals(conn, permit_id)
         reason = _ask_before_revoking(conn, permit, waiting)
         conn.execute(
@@ -144,9 +143,8 @@ def _refuse_second_renewal(conn: Conn, permit: dict) -> None:
         (permit["renewed_from_id"], [*FAILED_RENEWAL_STATUSES, "revoked"]),
     ).fetchone()
     if other:
-        raise HTTPException(
-            status_code=409,
-            detail=f"Another renewal ({other['permit_number']}) of the same permit stands, so this one cannot be reinstated.",
+        raise Conflict(
+            f"Another renewal ({other['permit_number']}) of the same permit stands, so this one cannot be reinstated.",
         )
 
 
@@ -160,12 +158,11 @@ def reinstate_permit(
     with pool.connection() as conn, conn.transaction():
         permit = _locked_permit(conn, permit_id)
         if permit["status"] != "revoked":
-            raise HTTPException(status_code=409, detail="Only a revoked permit can be reinstated.")
+            raise Conflict("Only a revoked permit can be reinstated.")
         previous = permit["revoked_from_status"]
         if not previous:
-            raise HTTPException(
-                status_code=409,
-                detail="Only a permit that staff revoked here can be reinstated, not one that followed a cancelled "
+            raise Conflict(
+                "Only a permit that staff revoked here can be reinstated, not one that followed a cancelled "
                 "purchase or came from past records.",
             )
         _refuse_second_renewal(conn, permit)

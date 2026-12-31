@@ -23,11 +23,12 @@ import secrets
 from urllib.parse import urlencode
 import uuid
 
-from fastapi import HTTPException, Request
+from fastapi import Request
 
 from ...auth.config import is_demo_mode
 from ...auth.roles import has_permission
 from ...auth.sessions import current_user, in_person
+from ...refusals import Conflict, Refusal, TooMany
 from ...values.civic_time import city_today
 from ...values.dates import parse_date
 from ...db import pool
@@ -143,17 +144,16 @@ def _identify(request: Request, email: str) -> _Sender:
 def _lock_open_facility(conn: Conn, facility_id: int, rental_mode: str) -> Row:
     facility = queries.lock_facility(conn, facility_id)
     if not facility or not facility["is_active"]:
-        raise HTTPException(status_code=400, detail="Selected facility is not available for reservation")
+        raise Refusal("Selected facility is not available for reservation")
     if rental_mode == "hourly" and facility["hourly_fee_cents"] is None:
-        raise HTTPException(status_code=400, detail=f"{facility['name']} only supports full-day rentals")
+        raise Refusal(f"{facility['name']} only supports full-day rentals")
     return facility
 
 
 def _refuse_too_many_mails(email: str) -> None:
     if not check_public_confirm_email_rate_limit(email, "reservation"):
-        raise HTTPException(
-            status_code=429,
-            detail=f"We already sent several confirmation emails to {email}. Check your inbox and spam folder, or try again in an hour.",
+        raise TooMany(
+            f"We already sent several confirmation emails to {email}. Check your inbox and spam folder, or try again in an hour.",
         )
 
 
@@ -235,7 +235,7 @@ def confirm(token: str) -> Row | None:
         if not facility or not row:
             return None
         if not facility["is_active"] or row["event_date"] < city_today(conn):
-            raise HTTPException(status_code=409, detail=f"{facility['name']} is no longer available on that date")
+            raise Conflict(f"{facility['name']} is no longer available on that date")
         require_slot_available(
             conn, facility["id"], facility["name"], row["event_date"], row["rental_mode"], row["start_time"],
             row["end_time"], row["requester_email"], row["requester_phone"],

@@ -19,7 +19,7 @@ The rules are in ``filing``, ``listings``, ``settings`` and ``work_orders``.
 """
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Query, Request, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
 
 from ...auth.config import require_not_demo_mode
@@ -28,6 +28,7 @@ from ...auth.sessions import current_user, in_person, require_permission
 from ...db import pool
 from ...answers.paging import Limit, Offset, PAGE_SIZE, Search, cut_page
 from ...limits.public_limits import enforce_visitor_limit
+from ...refusals import NotFound
 from ...registry import is_public_card_enabled, require_public_card_enabled
 from ...storage import WORK_ORDER_PHOTO, read_upload, StoredFileResponse
 from . import listings, settings, work_orders
@@ -59,7 +60,7 @@ def get_complaint_settings(request: Request):
     if not is_public_card_enabled("complaints"):
         user = current_user(request)
         if not user or not any(has_permission(user, p) for p in ("complaints.manage", "complaints.settings")):
-            raise HTTPException(status_code=404, detail="Not found")
+            raise NotFound("Not found")
     with pool.connection() as conn:
         return load_complaint_settings(conn)
 

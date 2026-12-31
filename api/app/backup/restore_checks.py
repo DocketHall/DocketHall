@@ -18,10 +18,10 @@ import hashlib
 import json
 import zipfile
 
-from fastapi import HTTPException
 
 from .. import migrations
 from ..migrations import TABLES_VERSION
+from ..refusals import Refusal, TooLarge
 from ..registry import folded_migrations, get_all_registered_modules
 from ..tenancy import strip_tenant_prefix, tenant_object_key
 from . import zip_reading
@@ -35,20 +35,19 @@ def read_manifest(zf: zipfile.ZipFile) -> tuple[dict, set[str], int]:
     """Returns the manifest, the member names and the bytes unpacked so far."""
     total_uncompressed = sum(info.file_size for info in zf.infolist())
     if total_uncompressed > zip_reading.MAX_IMPORT_DECOMPRESSED_BYTES:
-        raise HTTPException(status_code=413, detail="Backup archive exceeds maximum uncompressed size")
+        raise TooLarge("Backup archive exceeds maximum uncompressed size")
     names = set(zf.namelist())
     if "manifest.json" not in names:
-        raise HTTPException(status_code=400, detail="Archive is missing manifest.json")
+        raise Refusal("Archive is missing manifest.json")
     manifest_bytes = zip_reading.read_zip_member_bounded(zf, "manifest.json", zip_reading.MAX_IMPORT_MANIFEST_BYTES)
     actual_decompressed = len(manifest_bytes)
     manifest = json.loads(manifest_bytes.decode("utf-8"))
     if isinstance(manifest, dict) and manifest.get("format") in _EARLIER_BACKUP_FORMATS:
-        raise HTTPException(
-            status_code=400,
-            detail="This archive was made by an earlier version of DocketHall that this version cannot restore. Nothing was changed.",
+        raise Refusal(
+            "This archive was made by an earlier version of DocketHall that this version cannot restore. Nothing was changed.",
         )
     if not isinstance(manifest, dict) or manifest.get("format") != BACKUP_FORMAT:
-        raise HTTPException(status_code=400, detail="Unsupported backup archive format")
+        raise Refusal("Unsupported backup archive format")
     return manifest, names, actual_decompressed
 
 
@@ -60,28 +59,28 @@ def verify_stored_files(
     if raw_file_checksums is None:
         raw_file_checksums = {}
     if not isinstance(raw_file_checksums, dict):
-        raise HTTPException(status_code=400, detail="Archive manifest file_checksums must be an object")
+        raise Refusal("Archive manifest file_checksums must be an object")
     file_keys_to_restore: list[tuple[str, str, int]] = []
     for arc_path, expected_sha in raw_file_checksums.items():
         if arc_path not in names:
-            raise HTTPException(status_code=400, detail=f"Archive missing file: {arc_path}")
+            raise Refusal(f"Archive missing file: {arc_path}")
         info = zf.getinfo(arc_path)
         remaining_budget = max(0, zip_reading.MAX_IMPORT_DECOMPRESSED_BYTES - actual_decompressed)
         actual_sha, member_bytes = zip_reading.sha256_zip_member(zf, arc_path, max_bytes=remaining_budget)
         actual_decompressed += member_bytes
         if member_bytes != info.file_size:
-            raise HTTPException(status_code=400, detail=f"Size mismatch for {arc_path}")
+            raise Refusal(f"Size mismatch for {arc_path}")
         if actual_sha != expected_sha:
-            raise HTTPException(status_code=400, detail=f"Checksum mismatch for {arc_path}")
+            raise Refusal(f"Checksum mismatch for {arc_path}")
         if arc_path.startswith("files/"):
             raw_key = arc_path[len("files/"):]
             try:
                 stripped = strip_tenant_prefix(raw_key)
             except ValueError as exc:
-                raise HTTPException(status_code=400, detail=str(exc)) from exc
+                raise Refusal(str(exc)) from exc
             key = tenant_object_key(stripped)
             if not key:
-                raise HTTPException(status_code=400, detail=f"Invalid object key: {raw_key}")
+                raise Refusal(f"Invalid object key: {raw_key}")
             file_keys_to_restore.append((arc_path, key, member_bytes))
     return file_keys_to_restore, actual_decompressed
 
@@ -90,10 +89,10 @@ def _read_table(zf: zipfile.ZipFile, path: str, expected_sha: str, max_bytes: in
     """The rows of one table, checked against the manifest, and the bytes unpacked."""
     tbl_bytes = zip_reading.read_zip_member_bounded(zf, path, max_bytes)
     if hashlib.sha256(tbl_bytes).hexdigest() != expected_sha:
-        raise HTTPException(status_code=400, detail=f"Checksum mismatch for {path}")
+        raise Refusal(f"Checksum mismatch for {path}")
     rows = json.loads(tbl_bytes.decode("utf-8"))
     if not isinstance(rows, list) or any(not isinstance(r, dict) for r in rows):
-        raise HTTPException(status_code=400, detail=f"Invalid table payload structure in {path}")
+        raise Refusal(f"Invalid table payload structure in {path}")
     return rows, len(tbl_bytes)
 
 
@@ -139,7 +138,7 @@ def check_archived_tables(
     """Check the file of each table to restore against the manifest."""
     raw_table_checksums = manifest.get("table_checksums")
     if not isinstance(raw_table_checksums, dict) or not raw_table_checksums:
-        raise HTTPException(status_code=400, detail="Archive manifest is missing table_checksums")
+        raise Refusal("Archive manifest is missing table_checksums")
     tables = ArchivedTables(zf)
     core_names = {t for t, _, _, _ in _CORE_TABLES}
     for tname, _, _, _ in export_tables:
@@ -148,11 +147,11 @@ def check_archived_tables(
         path = f"data/{tname}.json"
         if path not in names:
             if tname in core_names and tname not in _OPTIONAL_CORE_TABLES:
-                raise HTTPException(status_code=400, detail=f"Archive missing {path}")
+                raise Refusal(f"Archive missing {path}")
             continue
         expected_tbl_sha = raw_table_checksums.get(path)
         if not isinstance(expected_tbl_sha, str) or not expected_tbl_sha:
-            raise HTTPException(status_code=400, detail=f"Archive manifest missing checksum for {path}")
+            raise Refusal(f"Archive manifest missing checksum for {path}")
         remaining_budget = max(0, zip_reading.MAX_IMPORT_DECOMPRESSED_BYTES - actual_decompressed)
         actual_decompressed += tables.check(
             tname, expected_tbl_sha, min(zip_reading.MAX_IMPORT_TABLE_JSON_BYTES, remaining_budget)
@@ -171,10 +170,7 @@ def refuse_too_old(tables: ArchivedTables) -> None:
         versions_made_with(tables) | {TABLES_VERSION}, folded_migrations()
     )
     if release:
-        raise HTTPException(
-            status_code=400,
-            detail=migrations.TOO_OLD.format(what="archive", first="Restore it into", release=release),
-        )
+        raise Refusal(migrations.TOO_OLD.format(what="archive", first="Restore it into", release=release))
 
 
 def require_active_admin(users: list[dict]) -> None:
@@ -183,7 +179,4 @@ def require_active_admin(users: list[dict]) -> None:
         (r.get("role") or "").strip().lower() == "admin" and bool(r.get("is_active"))
         for r in users
     ):
-        raise HTTPException(
-            status_code=400,
-            detail="Archive users.json must contain at least one active admin user",
-        )
+        raise Refusal("Archive users.json must contain at least one active admin user")

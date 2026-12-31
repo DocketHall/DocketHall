@@ -336,7 +336,7 @@ class UtilityAccountsTests(unittest.TestCase):
         if str(API_ROOT) not in sys.path:
             pass
         from app.modules.utilities import accounts as utility_accounts, mailing as utility_mailing
-        from fastapi import HTTPException
+        from app.refusals import Refusal
 
         # 1) apply_for_utility_account blocks non-staff when utilities public card is disabled
         body = utility_accounts.AccountApplicationIn(
@@ -348,7 +348,7 @@ class UtilityAccountsTests(unittest.TestCase):
             patch.object(utility_accounts, "require_not_demo_mode"),
             patch.object(utility_accounts, "is_public_card_enabled", return_value=False),
         ):
-            with self.assertRaises(HTTPException) as ctx:
+            with self.assertRaises(Refusal) as ctx:
                 utility_accounts.apply_for_utility_account(body, user=applicant)
             self.assertEqual(ctx.exception.status_code, 404)
 
@@ -369,7 +369,7 @@ class UtilityAccountsTests(unittest.TestCase):
             patch.object(utility_accounts, "require_not_demo_mode"),
             patch.object(utility_accounts, "pool", fake_pool),
         ):
-            with self.assertRaises(HTTPException) as ctx:
+            with self.assertRaises(Refusal) as ctx:
                 utility_accounts.delete_utility_account(7, user=staff)
             self.assertEqual(ctx.exception.status_code, 409)
 

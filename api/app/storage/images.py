@@ -16,9 +16,9 @@
 """Checks on uploaded pictures, and removing the private details in them."""
 from __future__ import annotations
 
-from fastapi import HTTPException
 
 from ..processes.picture_process import picture_without_details
+from ..refusals import Refusal
 from .file_types import WEB_PICTURE
 
 
@@ -51,9 +51,9 @@ def clean_picture(raw: bytes) -> tuple[str, str, bytes]:
     """The extension, media type and content of an uploaded picture, without its private details."""
     detected = detect_safe_image_type(raw)
     if not detected:
-        raise HTTPException(status_code=400, detail=WEB_PICTURE.refusal)
+        raise Refusal(WEB_PICTURE.refusal)
     ext, media_type = detected
     try:
         return ext, media_type, strip_image_metadata(raw, ext, strict=True)
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise Refusal(str(exc)) from exc

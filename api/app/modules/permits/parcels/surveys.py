@@ -20,9 +20,10 @@ import re
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
 
+from ....refusals import NotAllowed, NotFound
 from ....values.dates import parse_optional_date
 from ....audit import record_audit
 from ....auth.config import require_not_demo_mode
@@ -185,7 +186,7 @@ async def upload_historical_survey(
         with pool.connection() as conn:
             exists = conn.execute("SELECT id FROM permit_parcels WHERE id = %s", (parcel_db_id,)).fetchone()
             if not exists:
-                raise HTTPException(status_code=404, detail="Parcel not found")
+                raise NotFound("Parcel not found")
         orig_name = _SAFE_FILENAME_RE.sub("_", os.path.basename(file.filename or "survey.pdf")) or "survey.pdf"
         ctype = validate_document_upload(orig_name, raw, kind=PERMIT_DOCUMENT)
         obj_key = tenant_object_key(f"surveys/{parcel_db_id}/{uuid.uuid4().hex}_{orig_name}")
@@ -195,7 +196,7 @@ async def upload_historical_survey(
         ):
             # The parcel may have been deleted while the file was being stored.
             if not conn.execute("SELECT 1 FROM permit_parcels WHERE id = %s FOR KEY SHARE", (parcel_db_id,)).fetchone():
-                raise HTTPException(status_code=404, detail="Parcel not found")
+                raise NotFound("Parcel not found")
             row = returned_row(conn.execute(
                 "INSERT INTO property_surveys "
                 "(property_id, permit_id, survey_type, survey_date, surveyor_name, filename, content_type, size_bytes, object_key, notes, uploaded_by) "
@@ -235,7 +236,7 @@ def delete_property_survey(survey_id: int, user: dict = Depends(require_permissi
     with pool.connection() as conn, conn.transaction():
         row = conn.execute("DELETE FROM property_surveys WHERE id = %s RETURNING filename, object_key", (survey_id,)).fetchone()
         if not row:
-            raise HTTPException(status_code=404, detail="Survey not found")
+            raise NotFound("Survey not found")
         ask_to_delete(f"the survey {row['filename']}")  # a no, or no answer yet, takes the delete back
         record_audit(user["username"], "permits.survey_deleted", "property_surveys", str(survey_id), f"Deleted survey {row['filename']}", conn=conn)
     remove_unused_files([row["object_key"]])
@@ -254,9 +255,9 @@ def download_property_survey(
             (user["id"], survey_id),
         ).fetchone()
         if not row or not row["object_key"]:
-            raise HTTPException(status_code=404, detail="Survey file not found")
+            raise NotFound("Survey file not found")
         if not row["is_theirs"] and not has_permission(user, "permits.manage"):
-            raise HTTPException(status_code=403, detail="Access denied")
+            raise NotAllowed("Access denied")
     return send_private_file(
         row["object_key"], row["filename"], row["content_type"], unnamed="survey.pdf", missing="Survey file not found in storage",
     )

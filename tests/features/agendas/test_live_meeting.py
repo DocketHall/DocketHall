@@ -175,7 +175,7 @@ class LiveMeetingTests(unittest.TestCase):
         if str(API_ROOT) not in sys.path:
             pass
         from app.modules.agendas import live_meeting as sb
-        from fastapi import HTTPException
+        from app.refusals import Refusal
 
         class _ForeignItemConn(_FakeConnBase):
             def execute(self, q, params=()):
@@ -195,7 +195,7 @@ class LiveMeetingTests(unittest.TestCase):
         user = {"username": "clerk", "role": "admin_staff"}
 
         with patch.object(sb, "pool", fake_pool):
-            with self.assertRaises(HTTPException) as ctx:
+            with self.assertRaises(Refusal) as ctx:
                 sb.add_staff_speaker(agenda_id=1, body=body, user=user)
             self.assertEqual(ctx.exception.status_code, 400)
             self.assertIn("does not belong", ctx.exception.detail.lower())

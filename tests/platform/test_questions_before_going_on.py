@@ -18,6 +18,7 @@
 import json
 
 import pytest
+from app.answers.refused import answer_refusals
 from app.saving import ask_first
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -25,11 +26,11 @@ from tests.support.questions import agree, yes
 
 
 @pytest.fixture()
-def asking(api_app):
+def asking():
     """A small app that asks as the real one does. `facts` can change between two requests."""
     app = FastAPI()
     app.add_middleware(ask_first.HeadersMiddleware)
-    app.add_exception_handler(ask_first.AskFirst, api_app.exception_handlers[ask_first.AskFirst])
+    answer_refusals(app)
     app.state.people = 5
 
     @app.post("/email")

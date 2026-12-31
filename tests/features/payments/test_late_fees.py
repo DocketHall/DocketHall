@@ -28,13 +28,13 @@ from unittest.mock import MagicMock, patch
 from app.modules.utilities import rates as utility_rates
 from app.db import pool
 from app.payments import late_fees
-from fastapi import HTTPException
 from pydantic import ValidationError
 import pytest
 
 from tests.support.days import day
 from tests.support.paths import REPO
 from app.modules.utilities.common import _SETTINGS_COLS
+from app.refusals import Refusal
 from tests.support.payments import bill_row
 from tests.support.questions import agree, question as asked
 from tests.support.rows import row
@@ -330,7 +330,7 @@ class LateFeesTests(unittest.TestCase):
         for typed in ("2026-12-15", "12/15/2026"):
             self.assertEqual(read_due_date(typed), date(2026, 12, 15))
         for bad in ("13/15/2026", "2026-02-30", "next friday"):
-            with self.assertRaises(HTTPException) as ctx:
+            with self.assertRaises(Refusal) as ctx:
                 read_due_date(bad)
             self.assertEqual(ctx.exception.status_code, 400)
 

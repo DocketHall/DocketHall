@@ -19,9 +19,10 @@ Their attachments are in ``submission_documents``, and accepting or declining th
 """
 from datetime import date
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, Field
 
+from ...refusals import NotAllowed, NotFound, Refusal, TooMany
 from ...registry.file_use import remove_unused_files
 from ...values.bounded_types import RequiredText, TypedDay
 from ...saving.ask_first import ask_to_delete, goes_too
@@ -170,7 +171,7 @@ def create_council_submission(
             (user["id"],),
         ))[0]
         if int(pending_cnt or 0) >= _MAX_PENDING_SUBMISSIONS_PER_USER:
-            raise HTTPException(status_code=429, detail="Pending council submission limit reached")
+            raise TooMany("Pending council submission limit reached")
         if body.target_agenda_id is not None:
             require_target_agenda_available(conn, body.target_agenda_id)
         _require_coming_date(conn, body.target_date)
@@ -240,11 +241,11 @@ def update_council_submission(
             (sub_id,),
         ).fetchone()
         if not sub:
-            raise HTTPException(status_code=404, detail="Submission not found")
+            raise NotFound("Submission not found")
         if not has_permission(user, "agendas.manage") and sub["submitted_by"] != user["id"]:
-            raise HTTPException(status_code=403, detail="You may only edit your own submissions")
+            raise NotAllowed("You may only edit your own submissions")
         if sub["status"] != "pending":
-            raise HTTPException(status_code=400, detail="Only pending submissions can be edited")
+            raise Refusal("Only pending submissions can be edited")
         fields = (
             "title", "description", "section", "recommended_motion", "fiscal_impact",
             "target_agenda_id", "target_date", "target_note",
@@ -278,11 +279,11 @@ def delete_council_submission(sub_id: int, user: dict = Depends(get_council_or_s
             (sub_id,),
         ).fetchone()
         if not sub:
-            raise HTTPException(status_code=404, detail="Submission not found")
+            raise NotFound("Submission not found")
         if not has_permission(user, "agendas.manage") and sub["submitted_by"] != user["id"]:
-            raise HTTPException(status_code=403, detail="You may only delete your own submissions")
+            raise NotAllowed("You may only delete your own submissions")
         if sub["status"] != "pending":
-            raise HTTPException(status_code=400, detail="Only pending submissions can be deleted")
+            raise Refusal("Only pending submissions can be deleted")
         keys = [
             r["object_key"]
             for r in conn.execute(

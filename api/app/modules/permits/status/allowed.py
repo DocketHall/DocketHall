@@ -17,8 +17,8 @@
 
 What a change needs besides, such as a reason or a fee that is paid, is asked by whoever makes it.
 """
-from fastapi import HTTPException
 
+from ....refusals import Conflict
 from ....text.words import in_sentence
 
 # A permit that was sent in. Staff may set any of these back, because they correct mistakes that way.
@@ -56,7 +56,7 @@ def refuse_change(before: str, after: str) -> None:
         detail = "The applicant has not submitted this application yet."
     else:
         detail = f"This permit is {in_sentence('permit_status', before)}, so it cannot become {in_sentence('permit_status', after)}."
-    raise HTTPException(status_code=409, detail=detail)
+    raise Conflict(detail)
 
 
 def refuse_change_by_staff(before: str, after: str) -> None:

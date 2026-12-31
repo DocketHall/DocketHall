@@ -714,7 +714,7 @@ class ExportAndRestoreTests(unittest.TestCase):
         import zipfile
 
         from app.backup.zip_reading import read_zip_member_bounded, sha256_zip_member
-        from fastapi import HTTPException
+        from app.refusals import Refusal
 
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
@@ -728,11 +728,11 @@ class ExportAndRestoreTests(unittest.TestCase):
             self.assertEqual(size, 5)
             self.assertEqual(len(digest), 64)
 
-            with self.assertRaises(HTTPException) as ctx1:
+            with self.assertRaises(Refusal) as ctx1:
                 read_zip_member_bounded(zf, "large.txt", 1024)
             self.assertEqual(ctx1.exception.status_code, 413)
 
-            with self.assertRaises(HTTPException) as ctx2:
+            with self.assertRaises(Refusal) as ctx2:
                 sha256_zip_member(zf, "large.txt", max_bytes=1024)
             self.assertEqual(ctx2.exception.status_code, 413)
 

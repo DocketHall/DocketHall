@@ -19,12 +19,13 @@ import logging
 import re
 from datetime import date
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from fastapi.responses import Response
 
 from ....audit import record_audit
 from ....auth.roles import has_permission
 from ....auth.sessions import require_permission
+from ....refusals import Conflict, NotAllowed, NotFound, Refusal
 from ....values.civic_time import city_today, clock_in_words
 from ....db import pool
 from ....registry.offers import AgendaBacklog, BacklogItem
@@ -102,7 +103,7 @@ def get_neighbor_notices_pdf(
     pd = permit.get("planning_data") or {}
     owners = pd.get("abutting_owners") or []
     if not owners:
-        raise HTTPException(status_code=400, detail="Add at least one abutting neighbor in Planning & Zoning before generating notice letters.")
+        raise Refusal("Add at least one abutting neighbor in Planning & Zoning before generating notice letters.")
 
     missing = [
         label for key, label in (
@@ -110,16 +111,13 @@ def get_neighbor_notices_pdf(
         ) if not pd.get(key)
     ]
     if missing:
-        raise HTTPException(
-            status_code=400, detail=f"Enter and save the {', '.join(missing)} in Planning & Zoning before printing notice letters.",
-        )
+        raise Refusal(f"Enter and save the {', '.join(missing)} in Planning & Zoning before printing notice letters.")
     if date.fromisoformat(pd["public_hearing_date"]) < city_today():
-        raise HTTPException(status_code=400, detail="The Public Hearing Date has passed. Enter and save a new one before printing notice letters.")
+        raise Refusal("The Public Hearing Date has passed. Enter and save a new one before printing notice letters.")
     comments_to = pd.get("hearing_comments_to") or office_address
     if not comments_to:
-        raise HTTPException(
-            status_code=400,
-            detail="Enter and save where to send written comments in Planning & Zoning, or have an administrator enter the city's Office Address.",
+        raise Refusal(
+            "Enter and save where to send written comments in Planning & Zoning, or have an administrator enter the city's Office Address.",
         )
     letters = [_hearing_letter(permit, owner, letterhead, comments_to, other_format, first=idx == 0) for idx, owner in enumerate(owners)]
 
@@ -149,10 +147,10 @@ def get_neighbor_notices_pdf(
 def permit_for_agenda(conn: Conn, permit_id: int, user: dict) -> dict:
     """The permit, if this person may put it on an agenda and it has been submitted."""
     if not has_permission(user, "agendas.manage"):
-        raise HTTPException(status_code=403, detail=needs_permission("agendas.manage"))
+        raise NotAllowed(needs_permission("agendas.manage"))
     permit = get_permit_or_404(conn, permit_id)
     if permit["status"] == "draft":
-        raise HTTPException(status_code=409, detail="This application is a draft. It can go on an agenda once the applicant submits it.")
+        raise Conflict("This application is a draft. It can go on an agenda once the applicant submits it.")
     return permit
 
 
@@ -186,7 +184,7 @@ def push_permit_to_agenda_backlog(
     # audit-exempt: record_agenda_push calls record_audit()
     backlog = find_offer(AgendaBacklog)
     if not backlog:
-        raise HTTPException(status_code=404, detail='Module "agendas" is disabled')
+        raise NotFound('Module "agendas" is disabled')
     with pool.connection() as conn:
         permit = permit_for_agenda(conn, permit_id, user)
         pd = dict(permit.get("planning_data") or {})
@@ -203,7 +201,7 @@ def push_permit_to_agenda_backlog(
             ))
         except Exception as exc:
             logger.warning("Agenda backlog unavailable when pushing permit %s", permit_id, exc_info=True)
-            raise HTTPException(status_code=400, detail="Agenda backlog unavailable") from exc
+            raise Refusal("Agenda backlog unavailable") from exc
         pd["agenda_backlog_id"] = backlog_id
         conn.execute(
             "UPDATE permits SET planning_data = %s::jsonb WHERE id = %s",

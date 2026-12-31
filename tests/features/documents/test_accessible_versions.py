@@ -580,7 +580,8 @@ class AccessibleVersionsTests(unittest.TestCase):
 
     def test_list_public_companions_filters_visibility_and_rejects_bad_type(self) -> None:
         from app.pdf_accessibility.public_routes import list_public_companions
-        from fastapi import HTTPException, Response
+        from fastapi import Response
+        from app.refusals import Refusal
 
         class _FakeCursor:
             def __init__(self, rows):
@@ -633,7 +634,7 @@ class AccessibleVersionsTests(unittest.TestCase):
         )
         self.assertEqual(resp.headers.get("Cache-Control"), "public, max-age=30")
 
-        with self.assertRaises(HTTPException) as ctx:
+        with self.assertRaises(Refusal) as ctx:
             list_public_companions(Response(), source_type="invalid_type")
         self.assertEqual(ctx.exception.status_code, 400)
 

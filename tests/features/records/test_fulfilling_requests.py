@@ -98,7 +98,7 @@ def test_a_file_that_cannot_be_an_answer_is_refused(admin_client, monkeypatch):
 
 
 def test_staff_are_asked_once_before_a_file_that_some_people_cannot_read(admin_client, monkeypatch):
-    from fastapi import HTTPException
+    from app.refusals import Busy
 
     from app.modules.records import files
     from tests.support.pdf_files import small_pdf
@@ -117,7 +117,7 @@ def test_staff_are_asked_once_before_a_file_that_some_people_cannot_read(admin_c
     assert asked("a.pdf", small_pdf())["because"]
 
     def busy(*_args, **_kwargs):
-        raise HTTPException(status_code=503, detail="The checker is busy.")
+        raise Busy("The checker is busy.")
 
     with monkeypatch.context() as patched:
         patched.setattr(files, "problems_in", busy)

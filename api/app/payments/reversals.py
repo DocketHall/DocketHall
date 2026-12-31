@@ -23,9 +23,10 @@ import logging
 import re
 import urllib.parse
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
+from ..refusals import Conflict, NotFound
 from ..text.stand_ins import STRIPE
 from ..values.bounded_types import RequiredText
 from ..values.money import format_cents
@@ -195,9 +196,9 @@ def resolve_payment_reversal(reversal_id: int, body: ResolveReversalIn, user: di
     with pool.connection() as conn, conn.transaction():
         row = stripe_queries.lock_reversal(conn, reversal_id)
         if not row or not can_see_payment(user, row["item_type"], row["bill_type"]):
-            raise HTTPException(status_code=404, detail="Payment not found")
+            raise NotFound("Payment not found")
         if row["status"] != "open":
-            raise HTTPException(status_code=409, detail="This payment has already been handled")
+            raise Conflict("This payment has already been handled")
         ask_first(
             "settle_reversal",
             f"Take the reversed payment of {format_cents(row['amount_cents'])} ({row['stripe_id']}) off this list?",

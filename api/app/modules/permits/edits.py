@@ -17,9 +17,10 @@
 
 from datetime import date
 import json
-from fastapi import HTTPException, Request
+from fastapi import Request
 from psycopg import sql
 
+from ...refusals import NotFound, Refusal
 from ...saving.ask_first import ask_first
 from ...audit import record_audit
 from ...auth.roles import has_permission
@@ -430,14 +431,14 @@ def send_permit_update_notices(
 def edit_permit(permit_id: int, body: PermitPatchIn, user: dict, *, request: Request | None = None) -> dict:
     """Save what staff changed, and tell the applicant and the staff who follow permits."""
     if body.status is not None and body.status not in PERMIT_STATUSES:
-        raise HTTPException(status_code=400, detail="Invalid permit status")
+        raise Refusal("Invalid permit status")
     if body.payment_status is not None and body.payment_status not in PAYMENT_STATUSES:
-        raise HTTPException(status_code=400, detail="Invalid payment status")
+        raise Refusal("Invalid payment status")
 
     with pool.connection() as conn, conn.transaction():
         locked = conn.execute("SELECT id FROM permits WHERE id = %s FOR UPDATE", (permit_id,)).fetchone()
         if not locked:
-            raise HTTPException(status_code=404, detail="Permit not found")
+            raise NotFound("Permit not found")
         cur = get_permit_or_404(conn, permit_id)
         applicant_email = resolve_applicant_email(conn, cur)
         next_status = body.status if body.status is not None else cur["status"]

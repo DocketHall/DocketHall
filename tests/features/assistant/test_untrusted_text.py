@@ -83,7 +83,7 @@ class UntrustedTextTests(unittest.TestCase):
 
     def test_docx_extractor_rejects_oversized_decompressed_xml(self):
         from app.registry.tool_helpers import extract_document_text
-        from fastapi import HTTPException
+        from app.refusals import Refusal
 
         # Small valid DOCX works
         small_buf = io.BytesIO()
@@ -100,7 +100,7 @@ class UntrustedTextTests(unittest.TestCase):
         bomb_buf = io.BytesIO()
         with zipfile.ZipFile(bomb_buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
             zf.writestr("word/document.xml", b"<a>" + (b" " * (10 * 1024 * 1024 + 4096)) + b"</a>")
-        with self.assertRaises(HTTPException) as ctx:
+        with self.assertRaises(Refusal) as ctx:
             extract_document_text("bomb.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", bomb_buf.getvalue())
         self.assertEqual(ctx.exception.status_code, 400)
 

@@ -20,9 +20,9 @@ import math
 from collections import Counter
 from dataclasses import dataclass
 import re
-from fastapi import HTTPException
 from typing import Any
 
+from ....refusals import Conflict, Refusal
 from ....values.money import exact, format_cents, parse_plain_cents, percent_of, require_plain_amount, to_cents
 from ..activity import log_activity
 from ..schema import DEFAULT_VALUATION_BRACKETS, FINISHED_PERMIT_STATUSES, UNPAYABLE_PERMIT_STATUSES
@@ -59,12 +59,9 @@ def check_bracket_order(limits: list[float | None]) -> None:
     for number, (before, limit) in enumerate(zip(limits, limits[1:], strict=False), start=2):
         if before is None or (limit is not None and limit <= before):
             shown = "no maximum" if before is None else f"a maximum of ${before:,.0f}"
-            raise HTTPException(
-                status_code=400,
-                detail=(
-                    f"Bracket {number} must have a higher Max Valuation than bracket {number - 1}, which has {shown}. "
-                    "List the brackets from the lowest to the highest, with the open-ended one last."
-                ),
+            raise Refusal(
+                f"Bracket {number} must have a higher Max Valuation than bracket {number - 1}, which has {shown}. "
+                    "List the brackets from the lowest to the highest, with the open-ended one last.",
             )
 
 
@@ -334,15 +331,12 @@ def override_assessed_fee(conn: Conn, permit_id: int, status: str, target: int, 
     if target == assessed:
         return True
     if (status or "").strip().lower() in FINISHED_PERMIT_STATUSES:
-        raise HTTPException(status_code=409, detail=f"Cannot change the fee on a {in_sentence('permit_status', status)} permit")
+        raise Conflict(f"Cannot change the fee on a {in_sentence('permit_status', status)} permit")
     # The state surcharge and plan check fees are reported separately, so the city's share cannot go below zero.
     fixed = sum(int(r["amount_cents"] or 0) for r in rows if r["entry_type"] == "fee" and r["category"] in ("state_surcharge", "plan_check"))
     if target <= 0 or target < fixed:
         least = f" of at least {format_cents(fixed)}" if fixed else ""
-        raise HTTPException(
-            status_code=400,
-            detail=f"Enter a fee amount{least}. To charge nothing, waive the fees under Fees & Escrow.",
-        )
+        raise Refusal(f"Enter a fee amount{least}. To charge nothing, waive the fees under Fees & Escrow.")
     conn.execute(
         "INSERT INTO permit_fee_entries (permit_id, entry_type, category, description, amount_cents, recorded_by) "
         "VALUES (%s, 'adjustment', 'other', %s, %s, %s)",

@@ -20,9 +20,9 @@ import subprocess
 import threading
 import zipfile
 
-from fastapi import HTTPException
 import pytest
 
+from app.refusals import Refusal
 from app.storage import document_privacy
 from app.tenancy import tenant_context
 from tests.support.complaints import attach, file_complaint, picture, staff, stored
@@ -212,7 +212,7 @@ def test_one_city_cannot_take_every_turn(monkeypatch):
         with document_privacy._slot():
             if turns > 1:
                 return fill(turns - 1)
-            with pytest.raises(HTTPException) as busy:
+            with pytest.raises(Refusal) as busy:
                 _clean()
             with tenant_context("oak", "tenant_oak"):
                 return busy.value.status_code, _clean()
@@ -227,14 +227,14 @@ def test_all_cities_together_wait_for_their_turn(monkeypatch):
     monkeypatch.setattr(document_privacy, "_CITY_SLOTS", {})
     monkeypatch.setattr(document_privacy, "_WORKER_SLOTS", threading.BoundedSemaphore(1))
     with document_privacy._slot(), tenant_context("oak", "tenant_oak"):
-        with pytest.raises(HTTPException) as busy:
+        with pytest.raises(Refusal) as busy:
             _clean()
     assert busy.value.status_code == 503
 
 
 def test_a_file_that_grows_too_much_is_refused(monkeypatch):
     monkeypatch.setattr(document_privacy, "_MAX_OUTPUT_BYTES", 100)
-    with pytest.raises(HTTPException) as refused:
+    with pytest.raises(Refusal) as refused:
         _clean()
     assert (refused.value.status_code, "could not be removed" in refused.value.detail) == (400, True)
 

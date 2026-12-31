@@ -17,10 +17,11 @@
 import logging
 from typing import cast
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
+from ...refusals import Refusal
 from ...registry.file_use import remove_unused_files
 from ...audit import record_audit, record_event
 from ...auth.config import require_not_demo_mode
@@ -192,7 +193,7 @@ def _reextract_row(
         changed, used_ocr = _reextract_single_section(row, body.split_children, body.enable_ocr, user, tree_stats)
     except ValueError as exc:
         return (False, False, str(exc))
-    except HTTPException as exc:
+    except Refusal as exc:
         return (False, False, str(exc.detail))
     except Exception:
         logger.warning("Failed bulk reextract for section %s", row["id"], exc_info=True)
@@ -217,7 +218,7 @@ def _split_or_reformat(row: Row, action: str, user: dict, tree_stats: dict) -> t
             user=user,
             tree_stats=tree_stats,
         )
-    except HTTPException as exc:
+    except Refusal as exc:
         return (False, str(exc.detail))
     return (outcome == action or (action == "reformat" and outcome == "reformatted"), None)
 
@@ -317,9 +318,9 @@ async def bulk_section_action(
     # audit-exempt: _bulk_section_action_worker calls record_audit()
     action = (body.action or "").strip().lower()
     if action not in _ALLOWED_BULK_ACTIONS:
-        raise HTTPException(status_code=400, detail=f"Unsupported bulk action: {body.action}")
+        raise Refusal(f"Unsupported bulk action: {body.action}")
     require_not_demo_mode("Bulk code section modification")
     try:
         return await run_in_threadpool(_bulk_section_action_worker, body, user)
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise Refusal(str(exc)) from exc

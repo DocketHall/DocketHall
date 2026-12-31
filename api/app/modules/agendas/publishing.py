@@ -19,8 +19,8 @@ from __future__ import annotations
 from collections.abc import Sequence
 from datetime import date, datetime, time, timedelta
 
-from fastapi import HTTPException
 
+from ...refusals import NotFound
 from ...text.stand_ins import SYSTEM
 from ...messages import webhooks
 from ...subscriptions import announcements
@@ -113,7 +113,7 @@ def finalize_agenda(
     """
     prev = queries.lock_agenda(conn, agenda_id)
     if not prev:
-        raise HTTPException(status_code=404, detail="Agenda not found")
+        raise NotFound("Agenda not found")
     if is_public(prev):
         return loaded_agenda(conn, agenda_id), False
     note = ""

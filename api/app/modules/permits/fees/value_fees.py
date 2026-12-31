@@ -16,8 +16,8 @@
 """Fees of permit types priced by project value, worked out as the staff calculator does."""
 from dataclasses import dataclass
 
-from fastapi import HTTPException
 
+from ....refusals import NotFound
 from ....values.money import exact, format_cents, percent_of, read_cents
 from ....db.rows import Conn, Row
 from .totals import (
@@ -126,7 +126,7 @@ def price_text(conn: Conn, use_id: int, estimated_value: str, *, for_staff: bool
         (use_id, for_staff),
     ).fetchone()
     if not row:
-        raise HTTPException(status_code=404, detail="Permit item not found")
+        raise NotFound("Permit item not found")
     price = catalog_price(conn, row, row, _value_cents(estimated_value))
     if not price or not price.by_value:
         return ""

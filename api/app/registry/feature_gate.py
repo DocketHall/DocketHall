@@ -24,8 +24,9 @@ from __future__ import annotations
 from functools import cache
 import re
 
-from fastapi import HTTPException, Request
+from fastapi import Request
 
+from ..refusals import NotFound
 from . import feature_routes, is_feature_enabled
 
 @cache
@@ -37,4 +38,4 @@ def enforce_feature_switches(request: Request) -> None:
     path = request.scope["path"]
     for module, feature, pattern in feature_routes():
         if _pattern(pattern).search(path) and not is_feature_enabled(module, feature):
-            raise HTTPException(status_code=404, detail=f'Feature "{feature}" in "{module}" is disabled')
+            raise NotFound(f'Feature "{feature}" in "{module}" is disabled')

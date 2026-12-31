@@ -21,13 +21,13 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from fastapi import HTTPException
 
 from ..other_sites import http_client
 from ..credentials.crypto import decrypt_secret
 from ..db import pool
 from ..integrations.queries import save_provider
 from ..integrations import mask_key
+from ..refusals import OutsideFailure, Refusal
 from ..registry import get_all_registered_modules
 from ..db.rows import Conn
 
@@ -43,7 +43,7 @@ APP_REFUND_METADATA = ("started_in", "dockethall")
 KEY_REJECTED = "Stripe rejected the secret key"
 
 
-class StripeKeyRejected(HTTPException):
+class StripeKeyRejected(Refusal):
     """Stripe does not know the secret key."""
 
 
@@ -155,8 +155,8 @@ def stripe_request(
         except (ValueError, AttributeError):
             err_msg = raw
         logger.warning("Stripe API HTTP %s: %s", e.code, str(err_msg)[:240])
-        refusal = StripeKeyRejected if e.code == 401 else HTTPException
-        raise refusal(status_code=400, detail="Payment provider rejected the request") from e
+        refusal = StripeKeyRejected if e.code == 401 else Refusal
+        raise refusal("Payment provider rejected the request") from e
     except Exception as exc:
         logger.warning("Stripe API request failed", exc_info=True)
-        raise HTTPException(status_code=502, detail="Could not reach Stripe") from exc
+        raise OutsideFailure("Could not reach Stripe") from exc

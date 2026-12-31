@@ -21,7 +21,7 @@ from functools import partial
 import re
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 
 from ..auth import sessions as auth_sessions, roles as auth_roles
@@ -29,6 +29,7 @@ from ..messages import mail, outbox
 from ..people import residency
 from ..backup.offsite import offsite_failure_items
 from ..db import pool
+from ..refusals import NotSignedIn, Refusal
 from ..registry.module_answers import answer_of
 from ..registry.notification_items import ActionItem, Bell, MOST_OF_A_KIND, Severity, snippet, table_exists
 from ..payments.notifications import card_refund_items, payment_reversal_items, stripe_key_items, unapplied_payment_items
@@ -99,7 +100,7 @@ class ResolveManyIn(BaseModel):
 def _require_user(request: Request) -> dict:
     user = auth_sessions.current_user(request)
     if not user:
-        raise HTTPException(status_code=401, detail="Not authenticated")
+        raise NotSignedIn("Not authenticated")
     return user
 
 
@@ -264,7 +265,7 @@ def resolve_notification(body: ResolveOneIn, user: dict = Depends(auth_sessions.
     """Mark a single notification item key as resolved for the current user."""
     key = (body.item_key or "").strip()
     if not _KEY_RE.fullmatch(key):
-        raise HTTPException(status_code=400, detail="Valid item_key is required")
+        raise Refusal("Valid item_key is required")
     uid = int(user["id"])
     if uid <= 0 or user.get("is_platform_support"):
         return {"ok": True, "item_key": key}

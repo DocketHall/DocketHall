@@ -15,10 +15,11 @@
 
 """City Permitting module: public catalog, applications, documents, review, and Permit PDFs."""
 """Looking permits up, listing them, and the staff's edits, deletion and as-built review."""
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import Response
 from psycopg import sql
 
+from ...refusals import Conflict, NotAllowed, NotFound
 from ...values.money import format_cents
 from ...registry.file_use import remove_unused_files
 from ...text.search_words import each_word
@@ -221,21 +222,20 @@ def delete_permit(permit_id: int, user: dict = Depends(require_permission("permi
             (permit_id,),
         ).fetchone()
         if not cur_row:
-            raise HTTPException(status_code=404, detail="Permit not found")
+            raise NotFound("Permit not found")
         is_mgr = has_permission(user, "permits.manage")
         if is_mgr and permit_payment_received(conn, permit_id):
-            raise HTTPException(
-                status_code=409,
-                detail="This permit has payments, refunds or escrow on record, which must be kept. "
+            raise Conflict(
+                "This permit has payments, refunds or escrow on record, which must be kept. "
                 "Set its status to Withdrawn or Closed instead of deleting it.",
             )
         if not is_mgr:
             not_theirs = "You can only delete your own draft permits"
             check_permit_access(cur_row, user, not_theirs)
             if cur_row["status"] != "draft":
-                raise HTTPException(status_code=403, detail=not_theirs)
+                raise NotAllowed(not_theirs)
             if permit_payment_received(conn, permit_id):
-                raise HTTPException(status_code=409, detail="A payment is recorded on this application. Contact the city to cancel it.")
+                raise Conflict("A payment is recorded on this application. Contact the city to cancel it.")
         ask_to_delete(
             f"{'draft' if cur_row['status'] == 'draft' else 'permit'} {cur_row['permit_number']}",
             because=["Its answers, documents, fees and history are deleted too."]
@@ -255,7 +255,7 @@ def delete_permit(permit_id: int, user: dict = Depends(require_permission("permi
                 (permit_id,),
             ).fetchone()
         if not row:
-            raise HTTPException(status_code=409, detail="Permit could not be deleted in its current state")
+            raise Conflict("Permit could not be deleted in its current state")
         record_audit(user["username"], "permit.deleted", "permits", row["permit_number"], f"Deleted permit {row['permit_number']}", conn=conn)
     remove_unused_files(keys)
     return {"deleted": True, "id": permit_id}
@@ -270,14 +270,14 @@ def review_as_built(
     with pool.connection() as conn, conn.transaction():
         locked = conn.execute("SELECT id FROM permits WHERE id = %s FOR UPDATE", (permit_id,)).fetchone()
         if not locked:
-            raise HTTPException(status_code=404, detail="Permit not found")
+            raise NotFound("Permit not found")
         cur = get_permit_or_404(conn, permit_id, include_internal=True)
         require_as_built_approver(cur, user)
         notes_txt = body.notes.strip()
         if body.action == "approve":
             drawings = (d for d in cur["documents"] if not d["is_superseded"])
             if not any(document_category(d["doc_category"]) == "As-Built" for d in drawings):
-                raise HTTPException(status_code=409, detail="No as-built drawing has been uploaded, so there is nothing to approve.")
+                raise Conflict("No as-built drawing has been uploaded, so there is nothing to approve.")
             ask_first(
                 "permits.approve_as_built", f"Approve the as-built drawing of permit {cur['permit_number']}?",
                 because=[

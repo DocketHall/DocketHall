@@ -17,7 +17,7 @@
 
 Staff are warned. No upload is refused for it.
 """
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 
 from ....auth.sessions import require_permission
 from ....db import pool
@@ -25,6 +25,7 @@ from ....pdf_accessibility.file_problems import stored_file_problems
 from .. import queries
 from ..licensing_staff import require_licensing_staff
 from ....pdf.answers import FileProblemsOut
+from ....refusals import NotFound
 
 router = APIRouter()
 
@@ -38,7 +39,7 @@ def check_permit_document(permit_id: int, doc_id: int, _: dict = Depends(require
     with pool.connection() as conn:
         row = queries.permit_document(conn, permit_id, doc_id)
     if not row:
-        raise HTTPException(status_code=404, detail="Document not found")
+        raise NotFound("Document not found")
     return stored_file_problems(row["object_key"], row["filename"])
 
 
@@ -50,7 +51,7 @@ def check_property_survey(survey_id: int, _: dict = Depends(require_permission("
     with pool.connection() as conn:
         row = conn.execute("SELECT filename, object_key FROM property_surveys WHERE id = %s", (survey_id,)).fetchone()
     if not row or not row["object_key"]:
-        raise HTTPException(status_code=404, detail="Survey file not found")
+        raise NotFound("Survey file not found")
     return stored_file_problems(row["object_key"], row["filename"])
 
 
@@ -65,5 +66,5 @@ def check_contractor_document(contractor_id: int, doc_id: int, _: dict = Depends
             (doc_id, contractor_id),
         ).fetchone()
     if not row:
-        raise HTTPException(status_code=404, detail="Document not found")
+        raise NotFound("Document not found")
     return stored_file_problems(row["object_key"], row["filename"])

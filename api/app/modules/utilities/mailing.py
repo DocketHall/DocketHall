@@ -27,12 +27,13 @@ import urllib.request
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi.concurrency import run_in_threadpool
 from psycopg import sql
 
 from ...other_sites import http_client
 from ...answers import PublicAnswer
+from ...refusals import Conflict, NotAllowed, NotFound, NotSignedIn, Refusal, TooLarge
 from ...saving.ask_first import ask_first
 from ...audit import record_event
 from ...auth.config import is_demo_mode, require_not_demo_mode
@@ -221,7 +222,7 @@ def _ask_before_mailing(batch_id: str, vendor: str, reasons: list[str], agreed: 
     )
     to_mail = skipped[""]
     if not to_mail:
-        raise HTTPException(status_code=409, detail=f"No statement of batch {batch_id} can be mailed: {why_not}.")
+        raise Conflict(f"No statement of batch {batch_id} can be mailed: {why_not}.")
     if to_mail != agreed:
         ask_first(
             "mail_statements",
@@ -244,9 +245,8 @@ def mail_utility_batch(
     with pool.connection() as conn:
         enabled, vendor, api_key, cfg = _load_print_mail_runtime(conn)
         if not enabled or not api_key:
-            raise HTTPException(
-                status_code=400,
-                detail="Print & Mail integration is not enabled. An administrator can set it up under Email & Integrations.",
+            raise Refusal(
+                "Print & Mail integration is not enabled. An administrator can set it up under Email & Integrations.",
             )
         rows = conn.execute(
             sql.SQL(
@@ -257,7 +257,7 @@ def mail_utility_batch(
             (batch_id.strip(),),
         ).fetchall()
         if not rows:
-            raise HTTPException(status_code=404, detail="No utility statements found for this batch")
+            raise NotFound("No utility statements found for this batch")
         bills = [row_to_bill(r, include_private=True) for r in rows]
         other_format = other_format_html(conn)
         pay_page = online_pay_base(conn, "utility")
@@ -344,7 +344,7 @@ async def _read_webhook_body(request: Request) -> bytes:
     if content_len:
         try:
             if int(content_len) > MAX_MAIL_WEBHOOK_BYTES:
-                raise HTTPException(status_code=413, detail="Webhook payload too large")
+                raise TooLarge("Webhook payload too large")
         except ValueError:
             pass
 
@@ -353,7 +353,7 @@ async def _read_webhook_body(request: Request) -> bytes:
     async for chunk in request.stream():
         total_bytes += len(chunk)
         if total_bytes > MAX_MAIL_WEBHOOK_BYTES:
-            raise HTTPException(status_code=413, detail="Webhook payload too large")
+            raise TooLarge("Webhook payload too large")
         chunks.append(chunk)
     return b"".join(chunks)
 
@@ -403,11 +403,11 @@ def _require_verified_webhook(headers: Mapping[str, str], raw_body: bytes) -> No
     with pool.connection() as conn:
         enabled, vendor, _, cfg = _load_print_mail_runtime(conn)
     if not enabled:
-        raise HTTPException(status_code=403, detail="Print & Mail integration is disabled")
+        raise NotAllowed("Print & Mail integration is disabled")
     tenant_secret = (cfg.get("webhook_secret") or "").strip()
     secret = tenant_secret if is_multi_tenant() else tenant_secret or read_env_or_file("PRINT_MAIL_WEBHOOK_SECRET")
     if not secret:
-        raise HTTPException(status_code=401, detail="Invalid webhook signature")
+        raise NotSignedIn("Invalid webhook signature")
 
     provided_secret = (headers.get("X-Webhook-Secret") or "").strip()
     verified = _signature_matches(secret, headers, raw_body)
@@ -420,7 +420,7 @@ def _require_verified_webhook(headers: Mapping[str, str], raw_body: bytes) -> No
     ):
         verified = True
     if not verified:
-        raise HTTPException(status_code=401, detail="Invalid webhook signature")
+        raise NotSignedIn("Invalid webhook signature")
 
 
 def _mail_event(raw_body: bytes) -> tuple[str, str]:
@@ -428,9 +428,9 @@ def _mail_event(raw_body: bytes) -> tuple[str, str]:
     try:
         payload = json.loads(raw_body)
     except Exception as exc:
-        raise HTTPException(status_code=400, detail="Invalid JSON payload") from exc
+        raise Refusal("Invalid JSON payload") from exc
     if not isinstance(payload, dict):
-        raise HTTPException(status_code=400, detail="Invalid webhook payload")
+        raise Refusal("Invalid webhook payload")
 
     nested = payload.get("body")
     body_obj = nested if isinstance(nested, dict) else payload

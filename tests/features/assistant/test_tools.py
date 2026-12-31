@@ -110,7 +110,7 @@ def test_ai_blog_notice_page_publish_without_duplication(admin_client):
 
 def test_ai_configurable_daily_spend_cap(admin_client, monkeypatch):
     from app import ai_assistant
-    from fastapi import HTTPException
+    from app.refusals import Refusal
 
     admin_client.put("/api/modules/admin/ai_assistant", json={"enabled": True})
 
@@ -136,7 +136,7 @@ def test_ai_configurable_daily_spend_cap(admin_client, monkeypatch):
     try:
         ai_assistant.enforce_daily_budget()
         raise AssertionError("Expected HTTP 429 when daily spend cap reached")
-    except HTTPException as exc:
+    except Refusal as exc:
         assert exc.status_code == 429
 
     # Raising cap or setting 0 (unlimited) unblocks immediately

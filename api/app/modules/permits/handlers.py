@@ -21,8 +21,8 @@ import json
 import logging
 from datetime import datetime
 
-from fastapi import HTTPException
 
+from ...refusals import Conflict, Refusal
 from ...values.dates import day_text
 from ... import db, registry, storage
 from ...values.civic_time import city_timezone
@@ -243,7 +243,7 @@ def find_permit(pnum: str) -> Row | None:
 
 def _refuse_draft(permit: Row) -> None:
     if permit["status"] == "draft":
-        raise HTTPException(status_code=409, detail=f"{permit['permit_number']} is a draft that the applicant has not submitted yet")
+        raise Conflict(f"{permit['permit_number']} is a draft that the applicant has not submitted yet")
 
 
 def check_submitted(args: dict, _planned: list[dict]) -> dict:
@@ -258,9 +258,8 @@ def check_status_change(args: dict, planned: list[dict]) -> dict:
     check_submitted(args, planned)
     permit = find_permit(text_arg(args, "permit_number"))
     if text_arg(args, "status").lower() == "revoked" or (permit and permit["status"] == "revoked"):
-        raise HTTPException(
-            status_code=409,
-            detail="A permit is revoked or reinstated on its page, with a written reason. The assistant cannot do either.",
+        raise Conflict(
+            "A permit is revoked or reinstated on its page, with a written reason. The assistant cannot do either.",
         )
     return args
 
@@ -315,9 +314,8 @@ def find_permit_choice(args: dict) -> tuple[Row, Row]:
         types = conn.execute("SELECT id, name FROM permit_types WHERE is_active = TRUE ORDER BY sort_order, id").fetchall()
         ptype = next((t for t in types if t["name"].strip().lower() == type_name.lower()), None)
         if not ptype:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Permit type '{type_name}' not found. Available types: {', '.join(t['name'] for t in types) or 'none'}",
+            raise Refusal(
+                f"Permit type '{type_name}' not found. Available types: {', '.join(t['name'] for t in types) or 'none'}",
             )
         refuse_if_sold_by_module(conn, ptype["id"])
         uses = conn.execute(
@@ -329,10 +327,7 @@ def find_permit_choice(args: dict) -> tuple[Row, Row]:
         puse = uses[0]
     if not puse:
         problem = f"Permit use '{use_name}' not found" if use_name else "A permit use is required"
-        raise HTTPException(
-            status_code=400,
-            detail=f"{problem}. Available uses for {ptype['name']}: {', '.join(u['name'] for u in uses) or 'none'}",
-        )
+        raise Refusal(f"{problem}. Available uses for {ptype['name']}: {', '.join(u['name'] for u in uses) or 'none'}")
     return ptype, puse
 
 

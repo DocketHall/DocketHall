@@ -702,13 +702,13 @@ def test_staff_are_told_when_a_rental_falls_on_a_federal_holiday(admin_client, h
 def test_a_rental_today_starts_no_earlier_than_now(monkeypatch):
     from datetime import date, datetime
 
-    from fastapi import HTTPException
+    from app.refusals import Refusal
 
     from app.modules.reservations import reservation_rules as rules
 
     monkeypatch.setattr(rules, "city_now", lambda: datetime(2031, 3, 5, 10, 30))
     today = date(2031, 3, 5)
-    with pytest.raises(HTTPException):
+    with pytest.raises(Refusal):
         rules.require_bookable_hours(today, 10 * 60 + 15, 12 * 60)
     rules.require_bookable_hours(today, 10 * 60 + 30, 12 * 60)
 

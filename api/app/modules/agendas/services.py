@@ -21,9 +21,9 @@ from __future__ import annotations
 
 from datetime import date
 
-from fastapi import HTTPException
 
 from ...auth.config import require_not_demo_mode
+from ...refusals import NotFound, Refusal
 from ...saving.ask_first import ask_first
 from ...values.civic_time import city_today, parse_clock
 from ...values.dates import add_months, in_words
@@ -39,7 +39,7 @@ from .models import ItemIn, ItemPatch
 
 def require_configured_body(prefs: dict, body: str) -> None:
     if body not in prefs["bodies"]:
-        raise HTTPException(status_code=400, detail="Body must be one of the configured agenda bodies")
+        raise Refusal("Body must be one of the configured agenda bodies")
 
 
 def ask_about_meeting_day(conn: Conn, day: date) -> None:
@@ -97,10 +97,10 @@ def merge_items(conn: Conn, agenda_id: int, keep_id: int, remove_id: int, change
     require_agenda_not_finalized(conn, agenda_id)
     require_minutes_editable(conn, agenda_id, user)
     if keep_id == remove_id:
-        raise HTTPException(status_code=400, detail="keep_item_id and remove_item_id must be different")
+        raise Refusal("keep_item_id and remove_item_id must be different")
     kept, gone = queries.agenda_item(conn, agenda_id, keep_id), queries.agenda_item(conn, agenda_id, remove_id)
     if not kept or not gone:
-        raise HTTPException(status_code=404, detail=f"Both items (#{keep_id}, #{remove_id}) must exist on agenda #{agenda_id}")
+        raise NotFound(f"Both items (#{keep_id}, #{remove_id}) must exist on agenda #{agenda_id}")
     ask_first(
         "merge", f"Merge “{gone['title']}” into “{kept['title']}”?", button="Merge", danger=True,
         because=["The documents of both are kept. The text of the item that is merged away is not. This cannot be undone."],
@@ -135,7 +135,7 @@ def loaded_agenda(conn: Conn, agenda_id: int) -> dict:
     """An agenda with its items, documents and log, or a 404 answer."""
     agenda = helpers.load_agenda(conn, agenda_id)
     if agenda is None:
-        raise HTTPException(status_code=404, detail="Agenda not found")
+        raise NotFound("Agenda not found")
     return agenda
 
 

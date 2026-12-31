@@ -27,10 +27,10 @@ import subprocess
 import sys
 import threading
 
-from fastapi import HTTPException
 
 from ..processes.child_process import TooMuchOutput, run_limited
 from .images import strip_image_metadata
+from ..refusals import Busy, Refusal
 from ..tenancy import get_current_tenant_slug
 
 logger = logging.getLogger(__name__)
@@ -69,7 +69,7 @@ def _slot() -> Iterator[None]:
     with ExitStack() as held:
         for slots in (city, _WORKER_SLOTS):
             if not slots.acquire(timeout=_TIMEOUT_SECONDS):
-                raise HTTPException(status_code=503, detail="Too many files are being added. Please try again shortly.")
+                raise Busy("Too many files are being added. Please try again shortly.")
             held.callback(slots.release)
         yield
 
@@ -92,15 +92,15 @@ def _in_worker(kind: str, raw: bytes, title: str = "") -> bytes:
             )
     except (subprocess.TimeoutExpired, TooMuchOutput) as exc:
         logger.warning("Removing private details from a file stopped: %s", type(exc).__name__)
-        raise HTTPException(status_code=400, detail=_UNREADABLE) from exc
+        raise Refusal(_UNREADABLE) from exc
     if proc.returncode == _PASSWORD_NEEDED:
-        raise HTTPException(status_code=400, detail=_LOCKED_PDF)
+        raise Refusal(_LOCKED_PDF)
     if proc.returncode != 0 or not proc.stdout:
         logger.warning(
             "Private details could not be removed from a file (exit %s): %s",
             proc.returncode, proc.stderr[-500:].decode("utf-8", "replace"),
         )
-        raise HTTPException(status_code=400, detail=_UNREADABLE)
+        raise Refusal(_UNREADABLE)
     return proc.stdout
 
 
@@ -111,14 +111,14 @@ def without_private_details(filename: str, raw: bytes) -> bytes:
     """
     ext = os.path.splitext(filename)[1].lower()
     if ext == ".heic":
-        raise HTTPException(status_code=400, detail=_HEIC)
+        raise Refusal(_HEIC)
     if ext in PICTURES:
         try:
             return strip_image_metadata(raw, ext, strict=True)
         except ValueError as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
+            raise Refusal(str(exc)) from exc
     if ext in (".doc", ".xls"):
-        raise HTTPException(status_code=400, detail=_OLD_OFFICE)
+        raise Refusal(_OLD_OFFICE)
     if ext == ".pdf":
         # The title comes from the file's name, which travels with the file already. Its own title may name a person.
         stem = os.path.splitext(os.path.basename(filename))[0]

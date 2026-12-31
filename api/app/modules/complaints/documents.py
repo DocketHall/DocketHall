@@ -24,8 +24,9 @@ import secrets
 from collections.abc import Callable
 from typing import NamedTuple
 
-from fastapi import HTTPException, Request
+from fastapi import Request
 
+from ...refusals import NotAllowed, NotFound, Refusal, TooMany
 from ...text.stand_ins import ANONYMOUS, PUBLIC, RESIDENT
 from ...registry.file_use import remove_unused_files
 from ...env import constant_time_equal
@@ -94,10 +95,7 @@ def safe_filename(name: str | None) -> str:
 
 def _check_room(conn: Conn, complaint_id: int, sender: Sender) -> None:
     if not sender.is_staff and queries.count_documents(conn, complaint_id) >= MAX_PUBLIC_COMPLAINT_DOCS:
-        raise HTTPException(
-            status_code=429,
-            detail=f"Maximum of {MAX_PUBLIC_COMPLAINT_DOCS} public attachments per complaint reached",
-        )
+        raise TooMany(f"Maximum of {MAX_PUBLIC_COMPLAINT_DOCS} public attachments per complaint reached")
 
 
 def check_sender(complaint_id: int, user: dict | None, upload_token: str) -> Sender:
@@ -105,7 +103,7 @@ def check_sender(complaint_id: int, user: dict | None, upload_token: str) -> Sen
     with pool.connection() as conn:
         case = queries.upload_rights(conn, complaint_id)
         if not case:
-            raise HTTPException(status_code=404, detail="Complaint not found")
+            raise NotFound("Complaint not found")
         token_hash, token = (case["upload_token_hash"] or "").strip(), upload_token.strip()
         sender = Sender(
             user,
@@ -116,7 +114,7 @@ def check_sender(complaint_id: int, user: dict | None, upload_token: str) -> Sen
         # Only a complaint filed signed out has a token, though it may since have been given to an account.
         just_filed = case["is_recent"] and sender.is_filer
         if not (sender.is_staff or sender.is_owner or just_filed):
-            raise HTTPException(status_code=403, detail="Not authorized to upload documents to this complaint")
+            raise NotAllowed("Not authorized to upload documents to this complaint")
         _check_room(conn, complaint_id, sender)
     return sender
 
@@ -153,7 +151,7 @@ def _ask_to_publish(filename: str, problems: Callable[[], list[str]]) -> None:
     """The one question before a file on a case becomes public, on upload or later. `problems` says who could not read it."""
     try:
         found = problems()
-    except HTTPException:
+    except Refusal:
         found = ["It could not be checked."]
     ask_first(
         "publish-file", f"Show {filename} in the public Complaint Log Book?", button="Make Public", danger=True,
@@ -169,7 +167,7 @@ def _record(complaint_id: int, sender: Sender, document: dict) -> dict:
     name, category, is_confidential = document["filename"], document["doc_category"], document["is_confidential"]
     with pool.connection() as conn, conn.transaction():
         if queries.lock_case_number(conn, complaint_id) is None:
-            raise HTTPException(status_code=404, detail="Complaint not found")
+            raise NotFound("Complaint not found")
         # Files sent at the same moment all passed the first check.
         _check_room(conn, complaint_id, sender)
         uploader = ANONYMOUS if sender.is_filer and queries.is_anonymous(conn, complaint_id) else sender.shown_name
@@ -237,21 +235,21 @@ def _check_reader(doc: Row, user: dict | None, complaint_number: str, request: R
     is_owner = bool(user and follows_own_cases(user) and doc["complainant_user_id"] and user["id"] == doc["complainant_user_id"])
     if not (is_staff or is_owner):
         if not is_public_card_enabled("complaints"):
-            raise HTTPException(status_code=404, detail='Public feature "complaints" is disabled')
+            raise NotFound('Public feature "complaints" is disabled')
         expected = (doc["complaint_number"] or "").upper()
         if not CASE_NUMBERS.find(complaint_number, request, lambda given: constant_time_equal(given, expected) or None):
-            raise HTTPException(status_code=403, detail="Complaint number or authorization required")
+            raise NotAllowed("Complaint number or authorization required")
         if doc["pending_review"]:
-            raise HTTPException(status_code=404, detail="Document not found")
+            raise NotFound("Document not found")
     waits_for_review_of_own_case = is_owner and doc["pending_review"] and not doc["is_confidential"]
     hidden = doc["is_confidential"] or doc["pending_review"]
     if hidden and not (waits_for_review_of_own_case or ((is_staff or is_owner) and user and may_handle_file(doc, user))):
-        raise HTTPException(status_code=403, detail=_NEEDS_PRIVATE)
+        raise NotAllowed(_NEEDS_PRIVATE)
 
 
 def _require_may_handle(doc: Row, user: dict) -> None:
     if not may_handle_file(doc, user):
-        raise HTTPException(status_code=403, detail=_NEEDS_PRIVATE)
+        raise NotAllowed(_NEEDS_PRIVATE)
 
 
 def open_document(doc_id: int, user: dict | None, complaint_number: str, request: Request) -> tuple[StoredFile, str, str, str]:
@@ -259,7 +257,7 @@ def open_document(doc_id: int, user: dict | None, complaint_number: str, request
     with pool.connection() as conn:
         doc = queries.document_to_download(conn, doc_id)
     if not doc:
-        raise HTTPException(status_code=404, detail="Document not found")
+        raise NotFound("Document not found")
     _check_reader(doc, user, complaint_number, request)
 
     stored = open_stored_file(
@@ -275,7 +273,7 @@ def stored_document(doc_id: int, user: dict) -> Row:
     with pool.connection() as conn:
         doc = queries.document_to_download(conn, doc_id)
     if not doc:
-        raise HTTPException(status_code=404, detail="Document not found")
+        raise NotFound("Document not found")
     _require_may_handle(doc, user)
     return doc
 
@@ -283,7 +281,7 @@ def stored_document(doc_id: int, user: dict) -> Row:
 def _lock_document(conn: Conn, complaint_id: int, doc_id: int, user: dict) -> Row:
     doc = queries.lock_document(conn, complaint_id, doc_id)
     if not doc:
-        raise HTTPException(status_code=404, detail="Document not found")
+        raise NotFound("Document not found")
     _require_may_handle(doc, user)
     return doc
 

@@ -14,10 +14,11 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Sending a permit for review, its watchers and its workflow steps."""
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Request
 from psycopg import sql
 from pydantic import BaseModel, Field
 
+from ....refusals import NotFound, Refusal
 from ....saving.ask_first import ask_to_delete
 from ....audit import record_audit
 from ....auth.roles import has_permission
@@ -63,7 +64,7 @@ def _review_targets(body: SendForReviewIn) -> list[int]:
         raw_ids.append(body.user_id)
     target_ids = list(dict.fromkeys(int(uid) for uid in raw_ids))
     if not target_ids:
-        raise HTTPException(status_code=400, detail="Select at least one staff member")
+        raise Refusal("Select at least one staff member")
     return target_ids
 
 
@@ -79,7 +80,7 @@ def _move_review_step(
         (dept_label, username, message, message, step_id, permit_id),
     ).fetchone()
     if not step_row:
-        raise HTTPException(status_code=404, detail="Workflow step not found")
+        raise NotFound("Workflow step not found")
 
 
 def _open_review_step(
@@ -212,7 +213,7 @@ def add_workflow_step(
     user: dict = Depends(require_permission("permits.manage")),
 ):
     if body.status not in WORKFLOW_STATUSES:
-        raise HTTPException(status_code=400, detail="Invalid workflow status")
+        raise Refusal("Invalid workflow status")
     with pool.connection() as conn, conn.transaction():
         permit = basic_permit(conn, permit_id)
         done_at = sql.SQL("now()") if body.status in ("approved", "na") else sql.SQL("NULL")
@@ -278,7 +279,7 @@ def update_workflow_step(
 ):
     # audit-exempt: change_step() calls record_audit()
     if body.status is not None and body.status not in WORKFLOW_STATUSES:
-        raise HTTPException(status_code=400, detail="Invalid workflow status")
+        raise Refusal("Invalid workflow status")
     with pool.connection() as conn, conn.transaction():
         conn.execute("SELECT id FROM permits WHERE id = %s FOR UPDATE", (permit_id,)).fetchone()
         row = change_step(conn, permit_id, step_id, body, user["username"])

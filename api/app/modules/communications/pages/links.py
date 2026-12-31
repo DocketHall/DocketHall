@@ -14,8 +14,8 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Quick links: the short list of addresses beside the city's pages."""
-from fastapi import HTTPException
 
+from ....refusals import NotFound
 from ....values.web_addresses import web_address
 from ....saving.ask_first import ask_to_delete
 from .models import QuickLinkIn, QuickLinkPatch
@@ -69,7 +69,7 @@ def change_link(link_id: int, body: QuickLinkPatch, actor: str) -> dict:
     with pool.connection() as conn:
         row = queries.update_link(conn, link_id, {field: value for field, value in sent.items() if value is not None})
         if not row:
-            raise HTTPException(status_code=404, detail="Quick link not found")
+            raise NotFound("Quick link not found")
         record_audit(actor, "pages.quick_link_update", "city_quick_links", link_id, f"Updated quick link #{link_id}: {row['label']}", conn=conn)
     return shown_link(row)
 
@@ -79,7 +79,7 @@ def remove_link(link_id: int, actor: str) -> str:
     with pool.connection() as conn:
         row = queries.delete_link(conn, link_id)
         if not row:
-            raise HTTPException(status_code=404, detail="Quick link not found")
+            raise NotFound("Quick link not found")
         ask_to_delete(f"the quick link “{row['label']}”")
         record_audit(actor, "pages.quick_link_delete", "city_quick_links", link_id, f"Deleted quick link #{link_id}: {row['label']}", conn=conn)
     return row["label"]

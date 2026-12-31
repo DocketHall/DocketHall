@@ -19,10 +19,11 @@ import hashlib
 import secrets
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
+from ...refusals import Conflict, NotFound, Refusal, TooMany
 from ...values.bounded_types import Email, Phone, RequiredText
 from ...saving.ask_first import ask_to_delete
 from ...values.civic_time import clock_in_words
@@ -144,7 +145,7 @@ def list_public_speakers(agenda_id: int, response: Response):
     """Publicly list the speaker sign-up queue for a published agenda."""
     with pool.connection() as conn:
         if not is_council_finalized(conn, agenda_id):
-            raise HTTPException(status_code=404, detail="Agenda not found")
+            raise NotFound("Agenda not found")
         rows = conn.execute(
             _SPEAKER_SELECT
             + "WHERE s.agenda_id = %s AND s.status != 'cancelled' "
@@ -165,10 +166,10 @@ MAX_PUBLIC_SPEAKERS_PER_CLIENT_WHEN_FULL = 3
 def _require_signup_open(conn: Conn, agenda_id: int) -> None:
     """Refuse unless the agenda is published and its meeting day has not passed."""
     if not is_council_finalized(conn, agenda_id):
-        raise HTTPException(status_code=404, detail="Agenda not found")
+        raise NotFound("Agenda not found")
     meeting = meeting_of(conn, agenda_id)
     if not speakers_open(conn, meeting.day, meeting.cancelled):
-        raise HTTPException(status_code=409, detail=SIGNUP_CANCELLED if meeting.cancelled else SIGNUP_CLOSED)
+        raise Conflict(SIGNUP_CANCELLED if meeting.cancelled else SIGNUP_CLOSED)
 
 
 @router.post(
@@ -192,11 +193,10 @@ def public_speaker_signup(agenda_id: int, body: PublicSpeakerIn, request: Reques
         ))
         speaker_cnt, client_cnt = counts["speakers"], counts["client_speakers"]
         if speaker_cnt >= MAX_PUBLIC_SPEAKERS_PER_AGENDA and client_cnt >= MAX_PUBLIC_SPEAKERS_PER_CLIENT_WHEN_FULL:
-            raise HTTPException(status_code=429, detail="Public speaker sign-up limit reached for this agenda")
+            raise TooMany("Public speaker sign-up limit reached for this agenda")
         if client_cnt >= MAX_PUBLIC_SPEAKERS_PER_CLIENT:
-            raise HTTPException(
-                status_code=429,
-                detail="Too many people have signed up from this connection. Please contact the clerk to add more speakers.",
+            raise TooMany(
+                "Too many people have signed up from this connection. Please contact the clerk to add more speakers.",
             )
         if body.agenda_item_id is not None:
             it = conn.execute(
@@ -204,7 +204,7 @@ def public_speaker_signup(agenda_id: int, body: PublicSpeakerIn, request: Reques
                 (body.agenda_item_id, agenda_id),
             ).fetchone()
             if not it:
-                raise HTTPException(status_code=400, detail="Selected agenda item does not belong to this agenda")
+                raise Refusal("Selected agenda item does not belong to this agenda")
         # The same name with the same address or number, still waiting, is the same person pressing twice.
         if conn.execute(
             "SELECT 1 FROM agenda_speakers WHERE agenda_id = %s AND agenda_item_id IS NOT DISTINCT FROM %s "
@@ -212,7 +212,7 @@ def public_speaker_signup(agenda_id: int, body: PublicSpeakerIn, request: Reques
             "AND ((email <> '' AND LOWER(email) = LOWER(%s)) OR (phone <> '' AND phone = %s))",
             (agenda_id, body.agenda_item_id, name, body.email, body.phone),
         ).fetchone():
-            raise HTTPException(status_code=409, detail="You are already signed up to speak on this.")
+            raise Conflict("You are already signed up to speak on this.")
         next_ord = returned_row(conn.execute(
             "SELECT COALESCE(MAX(queue_order), 0) + 1 FROM agenda_speakers WHERE agenda_id = %s",
             (agenda_id,),
@@ -330,14 +330,14 @@ def get_public_live_board(agenda_id: int, response: Response):
     """Return live meeting item, roll-call vote tally, and speaker queue for the public Live Voting Board."""
     with pool.connection() as conn:
         if not is_council_finalized(conn, agenda_id):
-            raise HTTPException(status_code=404, detail="Agenda not found")
+            raise NotFound("Agenda not found")
         ag = conn.execute(
             "SELECT id, title, meeting_date, meeting_time, status, live_item_id, live_board_active, minutes_status "
             "FROM agendas WHERE id = %s",
             (agenda_id,),
         ).fetchone()
         if not ag:
-            raise HTTPException(status_code=404, detail="Agenda not found")
+            raise NotFound("Agenda not found")
 
         item_rows = conn.execute(
             "SELECT id, position, title, section, recommended_motion, minutes_action, "
@@ -429,14 +429,14 @@ def add_staff_speaker(agenda_id: int, body: StaffSpeakerIn, user: dict = Depends
     name = " ".join(body.speaker_name.split())
     with pool.connection() as conn, conn.transaction():
         if not conn.execute("SELECT 1 FROM agendas WHERE id = %s", (agenda_id,)).fetchone():
-            raise HTTPException(status_code=404, detail="Agenda not found")
+            raise NotFound("Agenda not found")
         if body.agenda_item_id is not None:
             it = conn.execute(
                 "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id = %s",
                 (body.agenda_item_id, agenda_id),
             ).fetchone()
             if not it:
-                raise HTTPException(status_code=400, detail="Selected agenda item does not belong to this agenda")
+                raise Refusal("Selected agenda item does not belong to this agenda")
         next_ord = returned_row(conn.execute(
             "SELECT COALESCE(MAX(queue_order), 0) + 1 FROM agenda_speakers WHERE agenda_id = %s",
             (agenda_id,),
@@ -488,7 +488,7 @@ def update_staff_speaker(
             (body.status, body.queue_order, body.speaking_seconds, speaker_id, agenda_id),
         ).fetchone()
         if not row:
-            raise HTTPException(status_code=404, detail="Speaker not found")
+            raise NotFound("Speaker not found")
         full = conn.execute(_SPEAKER_SELECT + "WHERE s.id = %s", (speaker_id,)).fetchone()
         record_audit(user["username"], "agenda.speaker_update", "agendas", str(agenda_id), f"Updated speaker #{speaker_id} ({in_sentence('speaker_status', body.status) if body.status else 'edit'})", conn=conn)
     return _row_to_speaker(full, include_contact=True)
@@ -503,7 +503,7 @@ def delete_staff_speaker(agenda_id: int, speaker_id: int, user: dict = Depends(g
             (speaker_id, agenda_id),
         ).fetchone()
         if not row:
-            raise HTTPException(status_code=404, detail="Speaker not found")
+            raise NotFound("Speaker not found")
         ask_to_delete(f"the speaker {row['speaker_name']}")
         record_audit(user["username"], "agenda.speaker_delete", "agendas", str(agenda_id), f"Removed speaker #{speaker_id}", conn=conn)
     return {"deleted": True, "id": speaker_id}
@@ -523,7 +523,7 @@ def update_live_board(
                 (body.live_item_id, agenda_id),
             ).fetchone()
             if not it:
-                raise HTTPException(status_code=400, detail="Item does not belong to this agenda")
+                raise Refusal("Item does not belong to this agenda")
         row = conn.execute(
             "UPDATE agendas SET live_item_id = CASE WHEN %s THEN %s ELSE live_item_id END, "
             "live_board_active = COALESCE(%s, live_board_active), updated_at = now() "
@@ -531,6 +531,6 @@ def update_live_board(
             ("live_item_id" in body.model_fields_set, body.live_item_id, body.live_board_active, agenda_id),
         ).fetchone()
         if not row:
-            raise HTTPException(status_code=404, detail="Agenda not found")
+            raise NotFound("Agenda not found")
         record_audit(user["username"], "agenda.live_board", "agendas", str(agenda_id), f"Updated live board for agenda #{agenda_id}", conn=conn)
     return {"agenda_id": row["id"], "live_item_id": row["live_item_id"], "live_board_active": bool(row["live_board_active"])}

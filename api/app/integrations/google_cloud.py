@@ -18,7 +18,7 @@ import json
 import logging
 import urllib.request
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
 from ..other_sites import http_client
@@ -33,6 +33,7 @@ from ..db.rows import Conn
 from ..credentials.key_masks import mask_key
 from .queries import saved_key
 from ..credentials.saved_secrets import ask_to_replace_secrets
+from ..refusals import Refusal
 from .answers import GoogleConfigOut, GoogleKeyCheckedOut
 
 
@@ -175,7 +176,7 @@ def update_google_cloud_config(
     new_enabled = cur_enabled if body.enabled is None else bool(body.enabled)
 
     if new_enabled and not new_key:
-        raise HTTPException(status_code=400, detail="An API key is required to enable Google Cloud integration")
+        raise Refusal("An API key is required to enable Google Cloud integration")
 
     validated_sql = "%s"
     validated_param = cur_val_at
@@ -189,7 +190,7 @@ def update_google_cloud_config(
         elif body.validate_key:
             ok, msg = _validate_google_api_key(new_key)
             if not ok:
-                raise HTTPException(status_code=400, detail=msg)
+                raise Refusal(msg)
             validated_sql = "now()"
             validated_param = None
             new_status = msg
@@ -257,7 +258,7 @@ def validate_google_cloud_key(body: GoogleCloudValidateIn, admin: dict = Depends
             ).fetchone()
             key_to_test = decrypt_secret((row[0] or "").strip()) if row else ""
             if not key_to_test:
-                raise HTTPException(status_code=400, detail="No Google Cloud API key is currently configured")
+                raise Refusal("No Google Cloud API key is currently configured")
         else:
             key_to_test = typed_key
 

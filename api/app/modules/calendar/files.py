@@ -21,8 +21,8 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Literal
 from zoneinfo import ZoneInfo
 
-from fastapi import HTTPException
 
+from ...refusals import NotFound
 from ...values.civic_time import city_timezone, parse_clock
 from ...db import pool
 from ...db.rows import Conn
@@ -46,11 +46,11 @@ def _find(conn: Conn, kind: EventKind, item_id: int) -> _Entry:
     if kind == "meeting":
         meeting = published_meeting(conn, item_id)
         if not meeting:
-            raise HTTPException(status_code=404, detail="Meeting not found")
+            raise NotFound("Meeting not found")
         return _Entry(meeting.title, meeting.meeting_date, meeting.meeting_time, "", meeting.location, meeting.body)
     r = queries.public_event(conn, item_id)
     if not r:
-        raise HTTPException(status_code=404, detail="Event not found")
+        raise NotFound("Event not found")
     return _Entry(
         r["title"], r["event_date"], r["start_time"] or "", r["end_time"] or "",
         r["location"] or "", r["description"] or "",
@@ -97,7 +97,7 @@ def _escaped(text: str) -> str:
 def event_file(kind: EventKind, item_id: int) -> str:
     """The text of the .ics file."""
     if kind == "meeting" and not meetings_are_public():
-        raise HTTPException(status_code=404, detail="Meeting not found")
+        raise NotFound("Meeting not found")
     with pool.connection() as conn:
         entry = _find(conn, kind, item_id)
         zone = city_timezone(conn)

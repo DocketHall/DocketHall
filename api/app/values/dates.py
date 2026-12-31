@@ -26,8 +26,8 @@ import re
 from datetime import UTC, date, datetime, time, tzinfo
 from zoneinfo import ZoneInfo
 
-from fastapi import HTTPException
 
+from ..refusals import Refusal
 from .field_errors import field_error
 
 
@@ -57,9 +57,9 @@ def iso_date(raw: str | None) -> str:
     return read_date(value).isoformat() if value else ""
 
 
-def _refusal(message: str, value: str, field: str) -> HTTPException:
+def _refusal(message: str, value: str, field: str) -> Refusal:
     words = message.format(value=value)
-    return field_error(words, field) if field else HTTPException(status_code=400, detail=words)
+    return field_error(words, field) if field else Refusal(words)
 
 
 def parse_optional_date(

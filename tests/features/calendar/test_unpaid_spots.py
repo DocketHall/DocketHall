@@ -627,12 +627,12 @@ def test_starting_to_pay_keeps_only_that_order_longer(anon_client, rack):
 
 
 def test_an_order_that_ran_out_cannot_be_paid_online(anon_client, rack):
-    from fastapi import HTTPException
+    from app.refusals import Refusal
 
     period, spots = rack
     order = ready(anon_client, period, spots[:1])
     sql("UPDATE spot_orders SET hold_expires_at = now() - interval '1 minute'")
-    with pytest.raises(HTTPException) as refused:
+    with pytest.raises(Refusal) as refused:
         pays_online(order)
     assert (refused.value.status_code, "hold has ended" in refused.value.detail) == (404, True)
 

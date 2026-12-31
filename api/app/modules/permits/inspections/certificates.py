@@ -16,13 +16,14 @@
 """The certificate of occupancy, and the page where anyone can check a printed permit or certificate."""
 import re
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 from fastapi.responses import HTMLResponse, Response
 from psycopg import sql
 
 from ....audit import record_audit
 from ....auth.roles import has_permission
 from ....auth.sessions import require_permission
+from ....refusals import Conflict, Refusal
 from ....values.civic_time import city_timezone, city_today
 from ....messages.confirm_pages import email_link_page
 from ....db import pool
@@ -58,10 +59,7 @@ _OVERRIDE_TEXT = (
 
 def _require_issued(permit: dict) -> None:
     if not has_certificate_status(permit["status"]):
-        raise HTTPException(
-            status_code=400,
-            detail="Certificate of Occupancy / Completion is only available after a permit is Issued or Closed.",
-        )
+        raise Refusal("Certificate of Occupancy / Completion is only available after a permit is Issued or Closed.")
 
 
 @router.post("/{permit_id}/certificate-of-occupancy", response_model=PermitDetailOut, response_model_exclude_unset=True)
@@ -77,7 +75,7 @@ def issue_certificate_without_passing(
         _require_issued(permit)
         missing = missing_pass(permit["inspections"])
         if not missing:
-            raise HTTPException(status_code=409, detail="Every inspection has passed. Open the certificate; no reason is needed.")
+            raise Conflict("Every inspection has passed. Open the certificate; no reason is needed.")
         reason = ask_to_issue_certificate(f"permit {permit['permit_number']}", [missing, *unfinished_business(permit)])
         conn.execute(
             "UPDATE permits SET certificate_override_reason = %s, certificate_override_by = %s, "
@@ -105,7 +103,7 @@ def get_certificate_of_occupancy(
         _require_issued(permit)
         missing = missing_pass(permit["inspections"])
         if missing and not permit["certificate_override_at"]:
-            raise HTTPException(status_code=400, detail=missing)
+            raise Refusal(missing)
         body = letterhead_html(conn) + _certificate_html(conn, permit, passed=not missing)
     pdf_bytes = render_pdf_ua(f"{permit['certificate_name']} — {permit['permit_number'] or permit_id}", body)
     safe_pnum = _SAFE_FILENAME_RE.sub("_", str(permit["permit_number"] or "")).strip("._") or f"permit-{permit_id}"

@@ -18,8 +18,8 @@ from __future__ import annotations
 
 from datetime import date
 
-from fastapi import HTTPException
 
+from ...refusals import Conflict, NotFound, Refusal
 from ...values.dates import parse_optional_date, require_order
 from ...messages.told import who_is_told
 from ...saving.ask_first import ask_first, ask_to_delete
@@ -98,7 +98,7 @@ def _check_dates(start: date, end: date | None, deadline: date | None) -> None:
 def create_program(body: ProgramIn, actor: str) -> dict:
     start = parse_optional_date(body.start_date, field="start_date")
     if not start:
-        raise HTTPException(status_code=400, detail="Start date is required")
+        raise Refusal("Start date is required")
     texts = {name: text.strip() for name, text in body.model_dump(include=_TEXTS | {"title"}).items()}
     values = {
         **texts,
@@ -174,7 +174,7 @@ def update_program(program_id: int, body: ProgramPatch, actor: str) -> dict:
                 _ask_to_cancel(conn, stored, registrants)
         program = queries.update_program(conn, program_id, changes)
         if not program:
-            raise HTTPException(status_code=404, detail="Program not found")
+            raise NotFound("Program not found")
         if stored and stored["status"] == "cancelled" and is_current(conn, program):
             promoted = _reopen(conn, program)
         elif body.capacity is not None and program["status"] != "cancelled":
@@ -194,11 +194,9 @@ def delete_program(program_id: int, actor: str) -> str:
     with pool.connection() as conn, conn.transaction():
         program = queries.lock_program(conn, program_id)
         if not program:
-            raise HTTPException(status_code=404, detail="Program not found")
+            raise NotFound("Program not found")
         if queries.has_paid_registration(conn, program_id):
-            raise HTTPException(
-                status_code=409, detail="Cannot delete a program with paid registrations; cancel or close it instead"
-            )
+            raise Conflict("Cannot delete a program with paid registrations; cancel or close it instead")
         registrants = queries.active_registrants(conn, program_id) if is_current(conn, program) else []
         count = queries.count_all_registrations(conn, program_id)
         ask_to_delete(f"the program “{program['title']}”", because=[

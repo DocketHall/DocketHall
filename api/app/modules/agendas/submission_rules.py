@@ -16,12 +16,12 @@
 """What the routes for council proposals share: which agendas take them, their locks, their files and their emails."""
 import uuid
 
-from fastapi import HTTPException
 from pydantic import BaseModel, Field
 
 from ...messages.told import was_told
 from ...messages.mail import send_direct_email
 from ...db.rows import Conn, Row, returned_row
+from ...refusals import Conflict, Refusal
 from ...storage import document_bucket, document_storage
 from ...tenancy import tenant_object_key
 from ...values.civic_time import city_today
@@ -48,7 +48,7 @@ def agendas_open_to_proposals(conn: Conn) -> list[Row]:
 def require_target_agenda_available(conn: Conn, agenda_id: int) -> None:
     """Raise 400 unless a proposal may ask for this agenda."""
     if all(row["id"] != agenda_id for row in agendas_open_to_proposals(conn)):
-        raise HTTPException(status_code=400, detail="Selected target agenda is not available")
+        raise Refusal("Selected target agenda is not available")
 
 
 def lock_accepted_item(conn: Conn, item_id: int | None) -> int | None:
@@ -58,23 +58,22 @@ def lock_accepted_item(conn: Conn, item_id: int | None) -> int | None:
     """
     row = conn.execute("SELECT agenda_id FROM agenda_items WHERE id = %s", (item_id,)).fetchone()
     if not row:
-        raise HTTPException(status_code=400, detail="Submission is not linked to an agenda item")
+        raise Refusal("Submission is not linked to an agenda item")
     if row["agenda_id"] is not None:
         require_agenda_not_finalized(conn, row["agenda_id"], "Target agenda not found")
     locked = conn.execute("SELECT agenda_id FROM agenda_items WHERE id = %s FOR UPDATE", (item_id,)).fetchone()
     if not locked or locked["agenda_id"] != row["agenda_id"]:
-        raise HTTPException(status_code=409, detail="The agenda item was moved; please retry")
+        raise Conflict("The agenda item was moved; please retry")
     return row["agenda_id"]
 
 
 def require_open_for_files(sub: Row) -> None:
     """Refuse a new file for a proposal that was declined, or whose agenda item was removed since."""
     if sub["status"] == "declined":
-        raise HTTPException(status_code=400, detail="Cannot attach files to a declined submission")
+        raise Refusal("Cannot attach files to a declined submission")
     if sub["status"] == "accepted" and sub["accepted_item_id"] is None:
-        raise HTTPException(
-            status_code=400,
-            detail="The agenda item made from this proposal was removed, so it cannot take more files. Submit a new proposal.",
+        raise Refusal(
+            "The agenda item made from this proposal was removed, so it cannot take more files. Submit a new proposal.",
         )
 
 

@@ -19,10 +19,11 @@
 from datetime import UTC, datetime
 
 import pytest
-from fastapi import HTTPException
 
 from tests.support.accounts import make_user, request_to
 from tests.support.payments import sql
+
+from app.refusals import Refusal
 
 
 def with_cookie(token):
@@ -50,7 +51,7 @@ def refusal(token, *, own_connection):
         else:
             with pool.connection() as conn:
                 verify_recent_reauth_for_user(with_cookie(token), {}, conn=conn)
-    except HTTPException as exc:
+    except Refusal as exc:
         return exc.status_code
     return None
 

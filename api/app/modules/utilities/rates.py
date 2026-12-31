@@ -17,11 +17,12 @@
 
 from decimal import Decimal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from psycopg import sql
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field, field_validator
 
+from ...refusals import Refusal
 from ...values.bounded_types import ListedPhone, RequiredText
 from ...audit import record_audit
 from ...db import pool
@@ -392,5 +393,5 @@ def preview_utility_calculation(body: CalculatePreviewIn, _: dict = Depends(requ
             adjustments_cents=to_cents(body.adjustments),
         )
     except RatesMissing as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from None
+        raise Refusal(str(exc)) from None
     return calculated | {name: calculated[f"{name}_cents"] / 100 for name in ("current_charges", "total_due", "credit_left")}

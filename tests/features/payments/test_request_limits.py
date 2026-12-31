@@ -15,9 +15,10 @@
 """Limits on what strangers may send, and who may test a Google key."""
 
 import pytest
-from fastapi import HTTPException
 
 from tests.support.payments import clerk
+
+from app.refusals import Refusal
 
 
 @pytest.mark.parametrize(("method", "path", "limit"), [
@@ -57,7 +58,7 @@ def test_only_whoever_runs_the_server_can_test_a_google_key(admin_client, monkey
     with monkeypatch.context() as demo:
         demo.setenv("DEMO_MODE", "true")
         assert admin_client.post(url, json=body).status_code == 403
-        with pytest.raises(HTTPException) as refused:  # also without the site-wide demo guard in front
+        with pytest.raises(Refusal) as refused:  # also without the site-wide demo guard in front
             google_cloud.validate_google_cloud_key(google_cloud.GoogleCloudValidateIn(**body), admin={"username": "admin"})
         assert refused.value.status_code == 403
     assert tested == []

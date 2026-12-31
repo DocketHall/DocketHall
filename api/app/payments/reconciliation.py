@@ -17,8 +17,9 @@
 from collections import Counter
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, Query, Response
 
+from ..refusals import NotAllowed
 from ..values.dates import date_text
 from ..values.civic_time import city_timezone
 from ..auth.roles import has_permission
@@ -54,7 +55,7 @@ def _fees_requested(user: dict, req_types: list[str]) -> tuple[list[FeeLines], l
             has_permission(user, "billing.manage") or has_permission(user, fees.permission)
         )
         if fees.bill_type in req_types and not allowed:
-            raise HTTPException(status_code=403, detail=f"Insufficient permissions for {fees.bill_type} reconciliation")
+            raise NotAllowed(f"Insufficient permissions for {fees.bill_type} reconciliation")
         if allowed and (not req_types or fees.bill_type in req_types):
             chosen.append(fees)
     return chosen, [t for t in req_types if t not in kinds]

@@ -73,7 +73,7 @@ def test_an_as_built_drawing_moves_only_its_own_permit_to_review(admin_client, a
 
 
 def test_a_checklist_entry_must_be_listed_for_the_permits_own_use(admin_client):
-    from fastapi import HTTPException
+    from app.refusals import Refusal
 
     from app.modules.permits.documents.documents import _checklist_name
 
@@ -85,7 +85,7 @@ def test_a_checklist_entry_must_be_listed_for_the_permits_own_use(admin_client):
         for name in ("Drainage Plan", "Site Photo")
     )
     assert call(_checklist_name, second, "site photo") == "Site Photo"
-    with pytest.raises(HTTPException):
+    with pytest.raises(Refusal):
         call(_checklist_name, first, "site photo")
 
 

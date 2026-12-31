@@ -314,7 +314,7 @@ def test_staff_can_revoke_a_contractor_and_restore_it(admin_client, monkeypatch)
 
 
 def test_refuse_expired_insurance_rejects_expired_contractor(admin_client):
-    from fastapi import HTTPException
+    from app.refusals import Refusal
     from app.db import pool
     from app.modules.permits.contractors.licenses import refuse_expired_insurance
 
@@ -329,6 +329,6 @@ def test_refuse_expired_insurance_rejects_expired_contractor(admin_client):
     )
     assert expired.status_code == 201, expired.text
     with pool.connection() as conn:
-        with pytest.raises(HTTPException) as exc:
+        with pytest.raises(Refusal) as exc:
             refuse_expired_insurance(conn, expired.json()["id"])
         assert exc.value.status_code == 400

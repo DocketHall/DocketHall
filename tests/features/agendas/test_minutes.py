@@ -87,10 +87,10 @@ class MinutesTests(unittest.TestCase):
         if str(API_ROOT) not in sys.path:
             pass
         from app.modules.agendas import minutes as pc
-        from fastapi import HTTPException
+        from app.refusals import NotAllowed, Refusal
 
         body = pc.SendMinutesForApprovalIn(target_agenda_id=2)
-        with patch.object(pc, "require_not_demo_mode", side_effect=HTTPException(status_code=403, detail="Demo mode")):
-            with self.assertRaises(HTTPException) as ctx:
+        with patch.object(pc, "require_not_demo_mode", side_effect=NotAllowed("Demo mode")):
+            with self.assertRaises(Refusal) as ctx:
                 pc.send_minutes_for_approval(1, body, user={"username": "clerk", "role": "staff", "id": 1})
             self.assertEqual(ctx.exception.status_code, 403)

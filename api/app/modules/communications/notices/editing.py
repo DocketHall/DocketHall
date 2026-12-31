@@ -18,8 +18,8 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from fastapi import HTTPException
 
+from ....refusals import NotFound, Refusal
 from ....values.web_addresses import web_address
 from ....subscriptions.announcements import STILL_PUBLIC
 from ....saving.ask_first import ask_to_delete, goes_too
@@ -139,7 +139,7 @@ def _require_picture_described(prev: Row, body: NoticePatch, schedule: datetime 
     scheduling = schedule is not None and schedule != prev["scheduled_publish_at"]
     description = prev["attachment_alt"] if body.attachment_alt is None else body.attachment_alt
     if (publishing or scheduling) and prev["attachment_key"] and is_picture(prev["attachment_filename"]) and is_placeholder_alt(description):
-        raise HTTPException(status_code=400, detail=ALT_REQUIRED)
+        raise Refusal(ALT_REQUIRED)
 
 
 def _attachment_changes(body: NoticePatch, new_url: str | None, *, drop_file: bool) -> dict:
@@ -169,7 +169,7 @@ def edit_notice(notice_id: int, body: NoticePatch, user: dict) -> dict:
     with pool.connection() as conn, conn.transaction():
         prev = queries.lock_notice(conn, notice_id)
         if not prev:
-            raise HTTPException(status_code=404, detail="Notice not found")
+            raise NotFound("Notice not found")
         new_url = web_address(body.attachment_url, "attachment_url", or_page=True) if body.attachment_url is not None else None
         drop_file = bool(prev["attachment_key"]) and new_url is not None and new_url != uploaded_url(notice_id)
         now_or_later = _publishing_changes(conn, prev, body, changes.get("publish_at"))
@@ -199,7 +199,7 @@ def remove_notice(notice_id: int, actor: str) -> str:
         answers = queries.count_responses(conn, notice_id)
         row = queries.delete_notice(conn, notice_id)
         if not row:
-            raise HTTPException(status_code=404, detail="Notice not found")
+            raise NotFound("Notice not found")
         ask_to_delete(f"“{row['title']}”", because=[STILL_PUBLIC if row["is_public_now"] else "", goes_too((answers, "response"))])
         originals = forget_originals(conn, "notice", [notice_id])
         record_audit(actor, "notice.delete", "city_notices", notice_id, f"Deleted notice #{notice_id}: {row['title']}", conn=conn)

@@ -19,9 +19,10 @@ from __future__ import annotations
 import html
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Query, Request, Response
 from fastapi.responses import HTMLResponse
 
+from ..refusals import NotFound, Refusal
 from ..values.civic_time import city_timezone
 from ..db import pool
 from ..registry import find_stored_pdf_kind
@@ -52,7 +53,7 @@ def list_public_companions(
             if not st:
                 continue
             if not find_stored_pdf_kind(st):
-                raise HTTPException(status_code=400, detail="Unsupported PDF source type")
+                raise Refusal("Unsupported PDF source type")
             if st not in requested_types:
                 requested_types.append(st)
 
@@ -116,7 +117,7 @@ def get_public_companion(
     st = validate_source_type(source_type)
     with pool.connection() as conn:
         if not _is_parent_publicly_visible(conn, st, source_id):
-            raise HTTPException(status_code=404, detail=NO_WEB_VERSION)
+            raise NotFound(NO_WEB_VERSION)
         row = conn.execute(
             "SELECT title, language, html_content, source_page_count, used_ocr, reviewed_at, published_at, "
             "status, publication "
@@ -133,12 +134,12 @@ def get_public_companion(
         tz = city_timezone(conn)
         document_url = stored_pdf_kind(st).public_url(conn, source_id)
     if not row:
-        raise HTTPException(status_code=404, detail=NO_WEB_VERSION)
+        raise NotFound(NO_WEB_VERSION)
     accept = (request.headers.get("accept") or "").lower()
     want_html = output_format.lower() == "html" or (output_format.lower() != "json" and "text/html" in accept)
     if row["status"] != "approved":
         if not want_html:
-            raise HTTPException(status_code=404, detail="Accessible version being updated")
+            raise NotFound("Accessible version being updated")
         ask = html.escape(request_link(row["title"], document_url, st, source_id), quote=True)
         now = f'<a href="{ask}">request an accessible version</a>'
         if is_reachable(contact):

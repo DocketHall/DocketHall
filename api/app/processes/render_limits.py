@@ -20,7 +20,8 @@ import logging
 import threading
 import time
 
-from fastapi import HTTPException
+
+from ..refusals import Busy, Refusal
 
 logger = logging.getLogger(__name__)
 
@@ -34,8 +35,8 @@ class RenderFailed(Exception):
     """The document could not be made, and trying again at once would fail too."""
 
 
-def _busy(detail: str, retry_after: float) -> HTTPException:
-    return HTTPException(status_code=503, detail=detail, headers={"Retry-After": str(max(1, int(retry_after)))})
+def _busy(detail: str, retry_after: float) -> Refusal:
+    return Busy(detail, headers={"Retry-After": str(max(1, int(retry_after)))})
 
 
 class RenderGate:
@@ -106,7 +107,7 @@ class RenderGate:
             self._acquire(self._slots)
             try:
                 result = render()
-            except HTTPException as exc:
+            except Refusal as exc:
                 if exc.status_code != 503:  # Busy is not broken.
                     self._note_failure(key)
                 raise

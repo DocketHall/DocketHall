@@ -21,11 +21,12 @@ The actions on selected sections, in ``bulk_actions``, use the same two steps.
 from datetime import date
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from fastapi.concurrency import run_in_threadpool
 from psycopg import sql
 from pydantic import BaseModel, Field
 
+from ...refusals import Refusal
 from ...values.dates import day_from
 from ...storage import CODE_PDF, document_bucket, document_storage
 from ...audit import record_event
@@ -235,7 +236,7 @@ def _run_bulk_linked_worker(body: BulkImportLinkedIn, user: dict) -> dict:
                     skipped += 1
             except ValueError as exc:
                 failed.append({"id": sec_id, "section_number": sec_num, "error": str(exc)})
-            except HTTPException as exc:
+            except Refusal as exc:
                 failed.append({"id": sec_id, "section_number": sec_num, "error": str(exc.detail)})
             except Exception:
                 logger.warning("Failed bulk linked PDF import for section %s", sec_id, exc_info=True)
@@ -256,7 +257,7 @@ def _run_bulk_linked_worker(body: BulkImportLinkedIn, user: dict) -> dict:
                     user=user,
                     tree_stats=tree_stats,
                 )
-            except HTTPException as exc:
+            except Refusal as exc:
                 failed.append({"id": sec_id, "section_number": sec_num, "error": str(exc.detail)})
                 continue
             if outcome in ("split", "reformatted"):

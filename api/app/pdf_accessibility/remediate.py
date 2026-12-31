@@ -26,7 +26,7 @@ import re
 from typing import Annotated, Any, NamedTuple
 import uuid
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
@@ -34,6 +34,7 @@ from ..audit import record_audit
 from ..auth.config import require_not_demo_mode
 from ..auth.sessions import require_permission
 from ..db import pool
+from ..refusals import Conflict, NotFound, Refusal, TooLarge, TooMany
 from ..registry.module_parts import StoredPdfKind
 from ..storage import (
     PDF_TO_CHECK, document_bucket, document_storage, open_stored_file, read_upload, staged_object, StoredFileResponse,
@@ -66,23 +67,22 @@ def _run_repair_job(job: str, pdf_bytes: bytes, **options: Any) -> tuple[Any, by
     try:
         return run_job(_REPAIR_WORKER, job, pdf_bytes, **options)
     except PdfJobError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+        raise Refusal(str(exc), status_code=exc.status_code) from exc
     except UnreadablePdfError as exc:
-        raise HTTPException(status_code=400, detail="Unable to parse PDF document") from exc
+        raise Refusal("Unable to parse PDF document") from exc
 
 
 def _described(pdf_bytes: bytes, verb: str) -> dict[str, Any]:
     """The page count and language of a PDF that can be worked on."""
     if not pdf_bytes or not pdf_bytes.lstrip()[:8].startswith(b"%PDF-"):
-        raise HTTPException(status_code=400, detail="File is not a valid PDF document")
+        raise Refusal("File is not a valid PDF document")
     about, _ = _run_repair_job("describe", pdf_bytes)
     if about["encrypted"]:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Encrypted PDFs cannot be {verb} automatically. Save a copy without a password or restrictions and use that.",
+        raise Refusal(
+            f"Encrypted PDFs cannot be {verb} automatically. Save a copy without a password or restrictions and use that.",
         )
     if about["pages"] > 500:
-        raise HTTPException(status_code=413, detail="PDF exceeds maximum supported page count (500 pages)")
+        raise TooLarge("PDF exceeds maximum supported page count (500 pages)")
     return about
 
 
@@ -149,9 +149,8 @@ def remediate_pdf_bytes(
     """
     about = _described(pdf_bytes, "remediated")
     if about.get("signed"):
-        raise HTTPException(
-            status_code=400,
-            detail="This PDF has a digital signature, and a change would break it, so it was not changed. "
+        raise Refusal(
+            "This PDF has a digital signature, and a change would break it, so it was not changed. "
             "Fix the original document and sign it again.",
         )
     before = pdf_check.check_pdf_compliance(pdf_bytes, filename=title or "document.pdf")
@@ -187,7 +186,7 @@ def remediate_pdf_bytes(
     if not text_added and not done["actions"]:
         return pdf_bytes, before, before, actions
     if len(remediated_bytes) > PDF_TO_CHECK.max_bytes:
-        raise HTTPException(status_code=413, detail=f"The repaired file would not be {PDF_TO_CHECK.size}, so the file was not changed")
+        raise TooLarge(f"The repaired file would not be {PDF_TO_CHECK.size}, so the file was not changed")
     actions.extend(done["actions"])
     after = pdf_check.check_pdf_compliance(remediated_bytes, filename=done["title"])
     if not after.get("is_tagged"):
@@ -218,9 +217,9 @@ def pdf_to_accessible_html(
     try:
         extracted = extract_pdf_document(source, enable_ocr=True, ocr_slot_held=True, language=doc_lang)
     except PdfJobError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+        raise Refusal(str(exc), status_code=exc.status_code) from exc
     except UnreadablePdfError as exc:
-        raise HTTPException(status_code=400, detail="Unable to parse PDF document") from exc
+        raise Refusal("Unable to parse PDF document") from exc
     unread_pages = extracted.get("unread_pages") or []
     pages = extracted.get("pages_text") or []
     own_title = "" if is_placeholder_title(about["title"]) else about["title"]
@@ -289,10 +288,10 @@ def _ocr_slot(work: str) -> Iterator[None]:
     """One turn with OCR for this organization and this server, or a 429 when they are busy."""
     tenant_slug = get_current_tenant_slug()
     if not _TENANT_OCR_LIMITER.acquire(tenant_slug):
-        raise HTTPException(status_code=429, detail=f"Too many concurrent PDF {work} jobs for this organization. Please retry shortly.")
+        raise TooMany(f"Too many concurrent PDF {work} jobs for this organization. Please retry shortly.")
     try:
         if not _PDF_OCR_SEMAPHORE.acquire(blocking=False):
-            raise HTTPException(status_code=429, detail=f"Too many concurrent PDF {work} jobs. Please retry shortly.")
+            raise TooMany(f"Too many concurrent PDF {work} jobs. Please retry shortly.")
         try:
             yield
         finally:
@@ -426,9 +425,9 @@ def _replace_stored_file(
     """Point the record at the repaired file and keep the old one. Answers what the change withdrew."""
     old_key = kind.stored_in.key(conn, body.source_id, lock="FOR UPDATE").lstrip("/")
     if not old_key:
-        raise HTTPException(status_code=404, detail="Stored PDF record not found")
+        raise NotFound("Stored PDF record not found")
     if old_key != repair.target["object_key"]:
-        raise HTTPException(status_code=409, detail="This PDF was replaced while it was being fixed. Run the fix again on the new file.")
+        raise Conflict("This PDF was replaced while it was being fixed. Run the fix again on the new file.")
     kind.require_unlocked(conn, body.source_id)
     web_version_withdrawn, exemption_revoked = _ask_to_change(conn, body, repair.target["default_title"])
     kind.stored_in.replace(conn, body.source_id, repair.new_key, len(repair.remediated), repair.new_digest)
@@ -455,7 +454,7 @@ def remediate_stored_pdf(
     with pool.connection() as conn:
         target = resolve_single_target(conn, body.source_type, body.source_id)
         if not target["object_key"].lower().endswith(".pdf"):
-            raise HTTPException(status_code=400, detail="Only PDF files can be updated here")
+            raise Refusal("Only PDF files can be updated here")
         kind = stored_pdf_kind(body.source_type)
         kind.require_unlocked(conn, body.source_id)
 
@@ -572,7 +571,7 @@ def original_pdf_file(
         # A repair made before the chain was recorded has only the order to go by
         row = earlier[-1] if earlier else row
     if not row or not is_key_in_current_tenant(row["object_key"]):
-        raise HTTPException(status_code=404, detail="No earlier version is stored for this document")
+        raise NotFound("No earlier version is stored for this document")
     return _staff_pdf_response(row["object_key"].lstrip("/"), f"original_{os.path.basename(row['object_key'])}")
 
 

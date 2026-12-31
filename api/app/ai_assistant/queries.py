@@ -15,7 +15,6 @@
 
 """The assistant's own tables, and the settings it keeps with the outside services."""
 
-from fastapi import HTTPException
 from psycopg.types.json import Jsonb
 
 from ..audit import record_audit
@@ -25,6 +24,7 @@ from ..integrations.queries import delete_provider, forget_provider_key, lock_pr
 from ..db.locks import AdvisoryLock
 from ..db.rows import Conn
 from ..credentials.saved_secrets import ask_to_replace_secrets
+from ..refusals import Conflict
 from ..saving.writes import NOW
 from .providers import DEFAULT_MUSE_MODEL
 
@@ -43,9 +43,8 @@ def use_confirmations(confirmed: list[tuple[int, str]]) -> None:
                 (jti, exp),
             ).fetchone()
             if not inserted:
-                raise HTTPException(
-                    status_code=409,
-                    detail="Confirmation token has already been used. Please re-run the AI command to confirm again.",
+                raise Conflict(
+                    "Confirmation token has already been used. Please re-run the AI command to confirm again.",
                 )
 
 
