@@ -19,27 +19,34 @@ Callers check permission and input, and write their own audit entry.
 """
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import date
 import secrets
 
 from psycopg import sql
 
+from ...money import Fee
 from ...notification_items import Bell
 from ...search_words import each_word
 from ...rows import Conn, Row, require_row, returned_row
 from ...writes import NOW, insert_row, update_row
 
-FACILITY_COLS = "id, name, description, daily_fee, hourly_fee, deposit_amount, capacity, rules, is_active, sort_order"
+FACILITY_COLS = "id, name, description, daily_fee_cents, hourly_fee_cents, deposit_amount_cents, capacity, rules, is_active, sort_order"
 RESERVATION_COLS = (
     "id, reservation_number, facility_id, facility_name, event_date, "
     "rental_mode, start_time, end_time, event_title, "
-    "requester_name, requester_email, requester_phone, notes, fee_amount, "
+    "requester_name, requester_email, requester_phone, notes, fee_amount_cents, deposit_amount_cents, "
     "payment_status, status, staff_notes, reviewed_by, created_at, updated_at, contact_verified, approved_before_end"
 )
 _FACILITIES = f"SELECT {FACILITY_COLS} FROM reservable_facilities "
 _RESERVATIONS = f"SELECT {RESERVATION_COLS} FROM facility_reservations "
 # The request an emailed link was sent for, while the link still works.
 _LINK_WORKS = "confirm_token_hash = %s AND status = 'unconfirmed' AND confirm_expires_at > now()"
+
+
+def fee_shown(row: Row) -> dict:
+    """The fee as the forms get it."""
+    return {"fee_amount": Fee.of(row).text}
 
 
 # ------------------------------------------------------------------ facilities
@@ -61,8 +68,8 @@ def insert_facility(conn: Conn, values: dict, returning: str = "id") -> Row:
     return insert_row(conn, "reservable_facilities", values, returning)
 
 
-def update_facility(conn: Conn, facility_id: int, changes: dict) -> Row | None:
-    return update_row(conn, "reservable_facilities", changes, {"id": facility_id}, FACILITY_COLS)
+def update_facility(conn: Conn, facility_id: int, changes: dict, *, shown: Callable[[Row], dict]) -> Row | None:
+    return update_row(conn, "reservable_facilities", changes, {"id": facility_id}, FACILITY_COLS, shown=shown)
 
 
 def delete_facility(conn: Conn, facility_id: int) -> None:
@@ -210,7 +217,7 @@ def number_reservation(conn: Conn, reservation_id: int, year: int, returning: st
 
 
 def update_reservation(conn: Conn, reservation_id: int, changes: dict) -> Row | None:
-    return update_row(conn, "facility_reservations", changes, {"id": reservation_id}, RESERVATION_COLS)
+    return update_row(conn, "facility_reservations", changes, {"id": reservation_id}, RESERVATION_COLS, shown=fee_shown)
 
 
 def delete_reservation(conn: Conn, reservation_id: int) -> None:

@@ -25,7 +25,7 @@ from ...told import who_is_told
 from ...ask_first import ask_first, ask_to_delete
 from ...civic_time import city_today
 from ...db import pool
-from ...money import require_fee
+from ...money import Fee, require_fee
 from ...rows import Conn, Row
 from . import program_queries as queries
 from .links import program_path
@@ -33,7 +33,7 @@ from .program_mail import Promotion, email_cancellations, email_promotions, emai
 from .program_models import ProgramIn, ProgramPatch
 from .program_places import HOLD_DAYS, is_current, promote_waitlist, reopen, sweep_expired_holds
 
-_TEXTS = {"category", "description", "instructor", "location", "age_group", "schedule_summary", "fee_amount"}
+_TEXTS = {"category", "description", "instructor", "location", "age_group", "schedule_summary"}
 _SETTINGS = {"capacity", "is_public", "status"}
 
 
@@ -55,7 +55,7 @@ def _program_dict(r: Row) -> dict:
         "end_date": r["end_date"].isoformat() if r["end_date"] else "",
         "registration_deadline": r["registration_deadline"].isoformat() if r["registration_deadline"] else "",
         "capacity": capacity,
-        "fee_amount": r["fee_amount"],
+        "fee_amount": Fee.of(r).text,
         "is_public": r["is_public"],
         "status": r["status"],
         "created_at": r["created_at"].isoformat(),
@@ -103,12 +103,11 @@ def create_program(body: ProgramIn) -> dict:
         **texts,
         **body.model_dump(include=_SETTINGS),
         "category": texts["category"] or "Recreation",
-        "fee_amount": texts["fee_amount"] or "$0.00",
+        **require_fee(body.fee_amount, "fee_amount").columns,
         "start_date": start,
         "end_date": parse_optional_date(body.end_date, field="end_date"),
         "registration_deadline": parse_optional_date(body.registration_deadline, field="registration_deadline"),
     }
-    require_fee(body.fee_amount, "fee_amount")
     _check_dates(start, values["end_date"], values["registration_deadline"])
     with pool.connection() as conn:
         return _program_dict(queries.program_with_counts(conn, queries.insert_program(conn, values)))
@@ -159,9 +158,8 @@ def update_program(program_id: int, body: ProgramPatch) -> dict:
     promoted: list[Promotion] = []
     with pool.connection() as conn, conn.transaction():
         stored = queries.lock_program(conn, program_id)
-        # A fee saved before it was checked must not stop other changes.
-        if stored and body.fee_amount is not None and changes["fee_amount"] != stored["fee_amount"]:
-            require_fee(body.fee_amount, "fee_amount")
+        if stored and body.fee_amount is not None:
+            changes |= require_fee(body.fee_amount, "fee_amount").columns
         # Dates saved before they were checked must not stop other changes.
         dates = ("start_date", "end_date", "registration_deadline")
         if stored and any(name in changes and changes[name] != stored[name] for name in dates):

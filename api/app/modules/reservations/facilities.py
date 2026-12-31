@@ -28,7 +28,7 @@ from ...auth.config import require_not_demo_mode
 from ...civic_time import city_today
 from ...db import pool
 from ...field_errors import field_error
-from ...money import require_plain_amount
+from ...money import format_cents, require_plain_amount
 from ...rows import Row
 from . import queries
 from .models import FacilityIn, FacilityPatch
@@ -41,10 +41,13 @@ def require_capacity(typed: str, field: str) -> None:
         raise field_error("Enter how many people fit as a whole number, such as 60", field)
 
 
-_CHECKS = {
-    "daily_fee": require_plain_amount, "hourly_fee": require_plain_amount, "deposit_amount": require_plain_amount,
-    "capacity": require_capacity,
-}
+def facility_fees(r: Row) -> dict[str, str]:
+    """What it costs, as text. No hourly fee means that it is only rented by the day."""
+    return {
+        "daily_fee": format_cents(r["daily_fee_cents"]),
+        "hourly_fee": format_cents(r["hourly_fee_cents"]),
+        "deposit_amount": format_cents(r["deposit_amount_cents"] or None),
+    }
 
 
 def facility_dict(r: Row) -> dict:
@@ -52,9 +55,7 @@ def facility_dict(r: Row) -> dict:
         "id": r["id"],
         "name": r["name"],
         "description": r["description"],
-        "daily_fee": r["daily_fee"],
-        "hourly_fee": r["hourly_fee"],
-        "deposit_amount": r["deposit_amount"],
+        **facility_fees(r),
         "capacity": r["capacity"],
         "rules": r["rules"],
         "is_active": bool(r["is_active"]),
@@ -63,9 +64,14 @@ def facility_dict(r: Row) -> dict:
 
 
 def _cleaned(body: FacilityIn | FacilityPatch) -> dict:
-    """The columns that were sent, with no spaces around the texts."""
+    """The columns that were sent, with no spaces around the texts and the fees in cents."""
     sent = body.model_dump(exclude_none=True)
-    return {name: value.strip() if isinstance(value, str) else value for name, value in sent.items()}
+    values = {name: value.strip() if isinstance(value, str) else value for name, value in sent.items()}
+    for field, column in (("daily_fee", "daily_fee_cents"), ("hourly_fee", "hourly_fee_cents"), ("deposit_amount", "deposit_amount_cents")):
+        if field in values:
+            typed = values.pop(field)
+            values[column] = require_plain_amount(typed, field) if typed or field != "hourly_fee" else None
+    return values
 
 
 def list_facilities() -> list[dict]:
@@ -77,9 +83,7 @@ def create_facility(body: FacilityIn, user: dict) -> dict:
     require_not_demo_mode("Creating facilities")
     values = _cleaned(body)
     name = values["name"]
-    for field, check in _CHECKS.items():
-        check(getattr(body, field), field)
-    values["daily_fee"] = values["daily_fee"] or "$0.00"
+    require_capacity(body.capacity, "capacity")
     with pool.connection() as conn:
         try:
             with conn.transaction():
@@ -90,23 +94,16 @@ def create_facility(body: FacilityIn, user: dict) -> dict:
     return facility_dict(row)
 
 
-def _check_changed(body: FacilityPatch, stored: Row) -> None:
-    for field, check in _CHECKS.items():
-        new = getattr(body, field)
-        # A fee or capacity saved before it was checked must not stop other changes.
-        if new is not None and new.strip() != stored[field]:
-            check(new, field)
-
-
 def update_facility(facility_id: int, body: FacilityPatch) -> dict:
     changes = _cleaned(body)
     with pool.connection() as conn:
         try:
             with conn.transaction():
                 stored = queries.lock_facility(conn, facility_id)
-                if stored:
-                    _check_changed(body, stored)
-                row = queries.update_facility(conn, facility_id, changes)
+                # A capacity saved before it was checked must not stop other changes.
+                if stored and "capacity" in changes and changes["capacity"] != stored["capacity"]:
+                    require_capacity(changes["capacity"], "capacity")
+                row = queries.update_facility(conn, facility_id, changes, shown=facility_fees)
         except UniqueViolation:
             raise HTTPException(status_code=409, detail="A facility with that name already exists") from None
     if not row:

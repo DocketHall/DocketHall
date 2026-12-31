@@ -31,7 +31,7 @@ from ...db import pool
 from ...field_errors import field_error
 from ...lookup_guard import NumberGuard
 from ...payment_receipts import ask_to_settle, email_payment_receipt
-from ...money import parse_fee_cents, require_fee
+from ...money import Fee, require_fee
 from ...notification_items import ActionItem, Bell
 from ...rows import Conn, Row, require_row
 from ...writes import NOW
@@ -60,7 +60,7 @@ def reservation_dict(r: Row) -> dict:
         "requester_email": r["requester_email"],
         "requester_phone": r["requester_phone"],
         "notes": r["notes"],
-        "fee_amount": r["fee_amount"],
+        "fee_amount": Fee.of(r).text,
         "payment_status": r["payment_status"],
         "status": r["status"],
         "staff_notes": r["staff_notes"],
@@ -93,7 +93,7 @@ def look_up(typed: str, request: Request) -> dict:
         "start_time": row["start_time"] or "",
         "end_time": row["end_time"] or "",
         "event_title": row["event_title"] or "",
-        "fee_amount": row["fee_amount"] or "",
+        "fee_amount": Fee.of(row).text,
         "payment_status": row["payment_status"] or "unpaid",
         "status": row["status"] or "pending",
     }
@@ -221,8 +221,8 @@ def _status_changes(before: str, after: str) -> dict:
 
 def _read_changes(body: ReservationPatch, username: str) -> dict:
     changes = {
-        name: value.strip() if name in ("fee_amount", "staff_notes") else value
-        for name, value in body.model_dump(exclude_none=True, exclude={"message_to_renter", "status"}).items()
+        name: value.strip() if name == "staff_notes" else value
+        for name, value in body.model_dump(exclude_none=True, exclude={"message_to_renter", "status", "fee_amount"}).items()
     }
     return {**changes, "reviewed_by": username, "updated_at": NOW}
 
@@ -249,7 +249,7 @@ def _ask_before(conn: Conn, row: Row, status: str) -> str:
     return ""
 
 
-def _tell_renter(conn: Conn, res: dict, message: str, *, moved: bool) -> str:
+def _tell_renter(conn: Conn, res: Row, message: str, *, moved: bool) -> str:
     """Email a new status with the message staff wrote, or refuse a message that no email would carry. Says who was told."""
     if message and not moved:
         raise field_error("A message to the renter goes out with a new status. Change the status too.", "message_to_renter")
@@ -275,26 +275,27 @@ def edit_reservation(res_id: int, body: ReservationPatch, user: dict) -> dict:
         if body.status in ("approved", "restored"):
             _require_no_conflict(conn, before, restoring=body.status == "restored")
         why = _ask_before(conn, before, changes.get("status", ""))
-        if body.fee_amount is not None and body.fee_amount.strip() != before["fee_amount"]:
+        if body.fee_amount is not None:
+            fee = require_fee(body.fee_amount, "fee_amount")
             # "Paid" means this amount was received, so another amount may not take its place.
-            if before["payment_status"] == "paid":
+            if before["payment_status"] == "paid" and fee != Fee.of(before):
                 raise field_error(
                     "This fee is marked paid. Mark it unpaid before you change the amount.", "fee_amount", status_code=409
                 )
-            require_fee(body.fee_amount, "fee_amount")
+            changes |= fee.columns
         saved = require_row(queries.update_reservation(conn, res_id, changes))
         updated = reservation_dict(saved)
         ask_to_settle(
             conn, f"reservation {updated['reservation_number']}", before["payment_status"], body.payment_status,
-            updated["fee_amount"], updated["requester_email"],
+            Fee.of(saved).total_cents, updated["requester_email"],
         )
         receipt_told = ""
         if body.payment_status == "paid" and before["payment_status"] != "paid":
             receipt_told = email_payment_receipt(
                 conn, updated["requester_email"], f"reservation {updated['reservation_number']}",
-                parse_fee_cents(updated["fee_amount"]),
+                Fee.of(saved).total_cents,
             )
-        updated["told"] = _tell_renter(conn, updated, message, moved=updated["status"] != before["status"]) or receipt_told
+        updated["told"] = _tell_renter(conn, saved, message, moved=updated["status"] != before["status"]) or receipt_told
         if approving:
             today = city_today(conn)
             # Read from before the approval: these are the requests that now lose the time.
@@ -332,7 +333,7 @@ def delete_reservation(reservation_id: int) -> str:
 def tell_cancelled(conn: Conn, rows: Sequence[Row]) -> None:
     """Tell the people whose reservations are deleted, before they are."""
     for row in rows:
-        tell_new_status({**reservation_dict(row), "status": "cancelled"}, conn=conn)
+        tell_new_status({**row, "status": "cancelled"}, conn=conn)
 
 
 def reservation_request_items(bell: Bell) -> list[ActionItem]:

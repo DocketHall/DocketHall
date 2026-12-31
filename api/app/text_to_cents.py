@@ -25,7 +25,7 @@ the migration once more.
 """
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
 from psycopg import sql
@@ -37,7 +37,7 @@ from .rows import Conn, Row
 from .stand_ins import SYSTEM
 
 
-def one_amount(column: str) -> Callable[[str], dict[str, object]]:
+def one_amount(column: str) -> Callable[[str], Mapping[str, object]]:
     """Reads a text that is one amount, such as "$1,234.50", into this column."""
     return lambda text: {column: read_cents(text)}
 
@@ -52,7 +52,7 @@ class OldAmount:
     # One that is NOT NULL needs a default, which an empty text leaves in place.
     into: tuple[tuple[str, str], ...]
     # The new values for a text that is not empty. Raises ValueError when it cannot be read.
-    read: Callable[[str], dict[str, object]]
+    read: Callable[[str], Mapping[str, object]]
 
     def is_there(self, conn: Conn) -> bool:
         return conn.execute(
@@ -67,7 +67,7 @@ class OldAmount:
             )
         ).fetchall()
 
-    def values(self, typed: str) -> dict[str, object] | None:
+    def values(self, typed: str) -> Mapping[str, object] | None:
         """What the new columns get, or None when the text cannot be read."""
         try:
             return self.read(typed)

@@ -21,7 +21,7 @@ from fastapi import HTTPException
 from ...dates import in_words
 from ...civic_time import city_today, clock_in_words
 from ...db import pool
-from ...money import shown_fee
+from ...money import Fee
 from ...rows import Conn, Row
 from ...tool_call import ToolCall, ToolResult
 from ...tool_helpers import text_arg
@@ -30,7 +30,7 @@ from . import queries
 from .models import RESERVATION_STATUSES, FacilityIn, PublicReservationIn, ReservationPatch
 from .reservation_requests import enter_request
 from .reservations import edit_reservation, other_requests
-from .facilities import create_facility
+from .facilities import create_facility, facility_fees
 from ...words import in_sentence
 
 
@@ -81,7 +81,7 @@ def list_facility_reservations_tool(call: ToolCall) -> ToolResult:
                     "requester_name": wrap_untrusted(r["requester_name"]),
                     "status": r["status"],
                     "payment_status": r["payment_status"],
-                    "fee_amount": shown_fee(r["fee_amount"]),
+                    "fee_amount": Fee.of(r).text,
                 }
                 for r in rows
             ],
@@ -100,10 +100,7 @@ def list_facilities_tool(call: ToolCall) -> ToolResult:
                     "id": r["id"],
                     "name": r["name"],
                     "description": (r["description"] or "")[:200],
-                    "daily_fee": shown_fee(r["daily_fee"]),
-                    "hourly_fee": shown_fee(r["hourly_fee"]),
-                    # Paid on top of the fee, and returned as the rules say.
-                    "deposit_amount": shown_fee(r["deposit_amount"]),
+                    **facility_fees(r),  # the deposit is paid on top of the fee, and returned as the rules say
                     "rules": (r["rules"] or "")[:500],
                     "capacity": r["capacity"],
                 }

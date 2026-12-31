@@ -144,7 +144,7 @@ def _lock_open_facility(conn: Conn, facility_id: int, rental_mode: str) -> Row:
     facility = queries.lock_facility(conn, facility_id)
     if not facility or not facility["is_active"]:
         raise HTTPException(status_code=400, detail="Selected facility is not available for reservation")
-    if rental_mode == "hourly" and not (facility["hourly_fee"] or "").strip():
+    if rental_mode == "hourly" and facility["hourly_fee_cents"] is None:
         raise HTTPException(status_code=400, detail=f"{facility['name']} only supports full-day rentals")
     return facility
 
@@ -157,7 +157,7 @@ def _refuse_too_many_mails(email: str) -> None:
         )
 
 
-def _save(conn: Conn, facility: Row, slot: _Slot, asked: dict, sender: _Sender, token: str) -> dict:
+def _save(conn: Conn, facility: Row, slot: _Slot, asked: dict, sender: _Sender, token: str) -> Row:
     """Save the request: waiting for its emailed link when there is a token, or for staff."""
     year = city_today(conn).year
     reservation_id = queries.insert_reservation(conn, {
@@ -169,16 +169,14 @@ def _save(conn: Conn, facility: Row, slot: _Slot, asked: dict, sender: _Sender, 
         "rental_mode": slot.rental_mode,
         "start_time": slot.start_time,
         "end_time": slot.end_time,
-        "fee_amount": compute_reservation_fee(
-            slot.rental_mode, slot.start_min, slot.end_min, facility["daily_fee"], facility["hourly_fee"], facility["deposit_amount"]
-        ),
+        **compute_reservation_fee(slot.rental_mode, slot.start_min, slot.end_min, facility).columns,
         "status": "unconfirmed" if token else "pending",
         "contact_verified": sender.known,
         "client_key": sender.client_key,
         "confirm_token_hash": _hash_token(token) if token else "",
         "confirm_expires_at": datetime.now(UTC) + timedelta(hours=CONFIRM_LINK_HOURS) if token else None,
     })["id"]
-    return reservation_dict(queries.number_reservation(conn, reservation_id, year, queries.RESERVATION_COLS))
+    return queries.number_reservation(conn, reservation_id, year, queries.RESERVATION_COLS)
 
 
 def request_reservation(body: PublicReservationIn, request: Request) -> dict:
@@ -210,27 +208,25 @@ def _take_request(conn: Conn, body: PublicReservationIn, contact: dict, slot: _S
     res = _save(conn, facility, slot, asked, sender, token)
     if token:
         if ask_to_confirm(res, f"{sender.link_base}{confirm_link(token)}", conn=conn):
-            return {**res, "needs_email_confirmation": True}
+            return {**reservation_dict(res), "needs_email_confirmation": True}
         # Email was switched off meanwhile: hand the request to staff as unverified instead of losing it.
-        handed_over = queries.stop_waiting_for_link(conn, res["id"])
-        res = reservation_dict(handed_over) if handed_over else res
+        res = queries.stop_waiting_for_link(conn, res["id"]) or res
     tell_staff(res, actor=actor, conn=conn)
     held = False
     if sender.known and email:
         held = not check_public_confirm_email_rate_limit(email, "reservation")
         if not held:
             say_received(res, conn=conn)
-    return {**res, "needs_email_confirmation": False, **({"receipt_held_back": True} if held else {})}
+    return {**reservation_dict(res), "needs_email_confirmation": False, **({"receipt_held_back": True} if held else {})}
 
 
-def find_unconfirmed(token: str) -> dict | None:
+def find_unconfirmed(token: str) -> Row | None:
     """The request an emailed link was sent for, while the link still works."""
     with pool.connection() as conn:
-        row = queries.unconfirmed_request(conn, _hash_token(token))
-    return reservation_dict(row) if row else None
+        return queries.unconfirmed_request(conn, _hash_token(token))
 
 
-def confirm(token: str) -> dict | None:
+def confirm(token: str) -> Row | None:
     """Pass the request on to staff, holding the date. None when the link no longer works."""
     token_hash = _hash_token(token)
     with pool.connection() as conn, conn.transaction():
@@ -240,12 +236,11 @@ def confirm(token: str) -> dict | None:
             return None
         if not facility["is_active"] or row["event_date"] < city_today(conn):
             raise HTTPException(status_code=409, detail=f"{facility['name']} is no longer available on that date")
-        waiting = reservation_dict(row)
         require_slot_available(
-            conn, facility["id"], facility["name"], row["event_date"], waiting["rental_mode"], waiting["start_time"],
-            waiting["end_time"], waiting["requester_email"], waiting["requester_phone"],
+            conn, facility["id"], facility["name"], row["event_date"], row["rental_mode"], row["start_time"],
+            row["end_time"], row["requester_email"], row["requester_phone"],
         )
-        res = reservation_dict(require_row(queries.confirm_request(conn, waiting["id"])))
+        res = require_row(queries.confirm_request(conn, row["id"]))
         tell_staff(res, actor="", conn=conn)
         say_received(res, conn=conn)
     return res

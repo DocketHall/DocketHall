@@ -229,7 +229,7 @@ def test_a_new_facility_is_logged_and_refuses_a_name_that_is_taken():
     assert "already exists" in refused("create_facility", name="PAVILION")
     assert "whole number" in refused("create_facility", name="Barn", capacity="many")
     assert logged("calendar.facility_create") == [str(made)]
-    assert sql("SELECT name, daily_fee, is_active FROM reservable_facilities WHERE id = %s", made) == [("Pavilion", "$0.00", True)]
+    assert sql("SELECT name, daily_fee_cents, hourly_fee_cents, is_active FROM reservable_facilities WHERE id = %s", made) == [("Pavilion", 0, 2500, True)]
 
 
 def test_a_new_meeting_place_is_logged_as_on_the_settings_screen():

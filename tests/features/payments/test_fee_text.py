@@ -20,6 +20,7 @@ import json
 import pytest
 from app import stripe_api
 from app import money
+from app.modules.reservations.migrations import MIGRATIONS
 
 from tests.support.paths import REPO
 from tests.support.payments import ok, sql, uid
@@ -63,13 +64,12 @@ def _register_and_pay(anon, program_id):
 
 
 @pytest.mark.parametrize("fee,registered,checkout,cents", [
-    # Saved before such text was refused, so it is written straight to the database.
-    ("Free for 12 and under", "waived", 400, []),
+    ("Free", "waived", 400, []),
     (".50", "unpaid", 200, [50]),
+    ("$25.00 + $10.00 deposit", "unpaid", 200, [3500]),
 ])
 def test_registration_and_checkout_agree(admin_client, anon_client, charged, fee, registered, checkout, cents):
-    program = ok(_program(admin_client), 201)["id"]
-    sql("UPDATE recreation_programs SET fee_amount = %s WHERE id = %s", fee, program)
+    program = ok(_program(admin_client, fee), 201)["id"]
     assert _register_and_pay(anon_client, program) == (registered, checkout)
     assert charged == cents
 
@@ -81,15 +81,9 @@ def _refused(res, field):
 
 def test_a_program_fee_that_cannot_be_read_is_not_saved(admin_client):
     _refused(_program(admin_client, "Free for 12 and under"), "fee_amount")
-    program = ok(_program(admin_client, "Free"), 201)["id"]
+    program = ok(_program(admin_client, "$25.00"), 201)["id"]
     _refused(admin_client.patch(f"/api/calendar/programs/{program}", json={"fee_amount": "Call us"}), "fee_amount")
-    assert sql("SELECT fee_amount FROM recreation_programs WHERE id = %s", program) == ("Free",)
-
-
-def test_a_stored_program_fee_does_not_block_other_changes(admin_client):
-    program = ok(_program(admin_client), 201)["id"]
-    sql("UPDATE recreation_programs SET fee_amount = 'Call us' WHERE id = %s", program)
-    ok(admin_client.patch(f"/api/calendar/programs/{program}", json={"title": "New", "fee_amount": "Call us"}))
+    assert sql("SELECT fee_amount_cents, deposit_amount_cents FROM recreation_programs WHERE id = %s", program) == (2500, 0)
 
 
 @pytest.mark.parametrize("field,bad", [
@@ -103,16 +97,45 @@ def test_a_facility_fee_that_cannot_be_read_is_not_saved(admin_client, field, ba
     made = ok(admin_client.post("/api/calendar/facilities", json={"name": f"Hall {uid()}", field: "Free"}), 201)
     path = f"/api/calendar/facilities/{made['id']}"
     _refused(admin_client.patch(path, json={field: bad}), field)
-    sql(f"UPDATE reservable_facilities SET {field} = %s WHERE id = %s", bad, made["id"])
-    ok(admin_client.patch(path, json={"description": "By the lake", field: bad}))
 
 
 def test_a_reservation_fee_that_cannot_be_read_is_not_saved(admin_client):
     hall = ok(admin_client.post("/api/calendar/facilities", json={"name": f"Hall {uid()}"}), 201)["id"]
     res_id = sql(
-        "INSERT INTO facility_reservations (reservation_number, facility_id, facility_name, event_date, requester_name, fee_amount) "
-        "VALUES ('RES-F-1', %s, 'Hall', CURRENT_DATE + 30, 'Pat', 'Call us') RETURNING id", hall)[0]
+        "INSERT INTO facility_reservations (reservation_number, facility_id, facility_name, event_date, requester_name) "
+        "VALUES ('RES-F-1', %s, 'Hall', CURRENT_DATE + 30, 'Pat') RETURNING id", hall)[0]
     path = f"/api/calendar/reservations/{res_id}"
-    ok(admin_client.patch(path, json={"staff_notes": "Phoned", "fee_amount": "Call us"}))
     _refused(admin_client.patch(path, json={"fee_amount": "Free for members"}), "fee_amount")
-    ok(admin_client.patch(path, json={"fee_amount": "$50.00 + $100.00 deposit"}))
+    assert ok(admin_client.patch(path, json={"fee_amount": "50 + 100 deposit"}))["fee_amount"] == "$50.00 + $100.00 deposit"
+    assert sql("SELECT fee_amount_cents, deposit_amount_cents FROM facility_reservations WHERE id = %s", res_id) == (5000, 10000)
+
+
+@pytest.mark.parametrize("text,cents,deposit,shown", [
+    ("", 0, 0, "$0.00"),
+    ("Free + $25.00 deposit", 0, 2500, "$0.00 + $25.00 deposit"),
+    ("$50 + 25", 7500, 0, "$75.00"),
+    ("$1,250.50 + $250.00 Deposit", 125050, 25000, "$1,250.50 + $250.00 deposit"),
+    ("$25 per child", 2500, 0, "$25.00"),
+])
+def test_a_fee_and_its_deposit_are_kept_apart(text, cents, deposit, shown):
+    fee = money.read_fee(text)
+    assert (fee.cents, fee.deposit_cents, fee.text) == (cents, deposit, shown)
+    assert money.read_fee(fee.text) == fee
+
+
+def test_a_fee_too_large_to_be_meant_is_refused(admin_client):
+    _refused(_program(admin_client, "$20,000,000.01"), "fee_amount")
+    ok(_program(admin_client, "$20,000,000.00"), 201)
+    _refused(admin_client.post("/api/calendar/facilities", json={"name": f"Hall {uid()}", "daily_fee": "$20,000,000.01"}), "daily_fee")
+
+
+def test_the_prices_that_a_city_typed_become_cents():
+    """Each text column of the first release, and what the upgrade makes of it."""
+    daily, hourly, deposit, *fees = MIGRATIONS[0].amounts
+    assert daily.values("$200 per day") == {"daily_fee_cents": 20000}
+    assert (hourly.values("Free"), hourly.values("$10 per hour")) == ({"hourly_fee_cents": 0}, None)
+    assert (deposit.values("100"), deposit.values("$100 refundable")) == ({"deposit_amount_cents": 10000}, None)
+    assert [f.table for f in fees] == ["facility_reservations", "recreation_programs", "program_registrations"]
+    for fee in fees:
+        assert fee.values("$50 + $100 deposit") == {"fee_amount_cents": 5000, "deposit_amount_cents": 10000}
+        assert fee.values("Call us") is None

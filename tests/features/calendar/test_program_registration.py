@@ -365,7 +365,7 @@ def test_a_free_place_is_held_one_day_for_the_emailed_link(admin_client, anon_cl
     kept = ok(anon_client.post(f"{URL}/{pid}/register", json={"confirm_token": token}), 201)
     assert kept == {"id": made["id"], "registration_number": made["registration_number"], "program_id": pid,
                     "status": "confirmed", "program_title": "Swim", "hold_expires_at": None,
-                    "fee_amount": "Free", "payment_status": "waived"}
+                    "fee_amount": "$0.00", "payment_status": "waived"}
 
 
 def test_a_link_only_confirms_a_place_in_its_own_program_that_is_still_held(admin_client, anon_client, mail):
@@ -719,7 +719,7 @@ def test_my_account_lists_the_registrations_of_its_address(admin_client, api_app
     assert (item["title"], item["status"]) == ("Swim", "confirmed")
     assert item["detail"] == f"Sam. Registration {mine['registration_number']}. Fee $25.00 not paid."
     assert item["href"] == f"/reserve/program-{pid}-swim"
-    sql("UPDATE program_registrations SET fee_amount = '$0.00' WHERE registration_number = %s", mine["registration_number"])
+    sql("UPDATE program_registrations SET fee_amount_cents = 0 WHERE registration_number = %s", mine["registration_number"])
     [item] = listed()
     assert item["detail"] == f"Sam. Registration {mine['registration_number']}."  # nothing to pay, so nothing is asked for
     ok(agree(admin_client, "PATCH", f"{URL}/{pid}", json={"status": "cancelled"}))

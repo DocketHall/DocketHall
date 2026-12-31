@@ -33,18 +33,19 @@ A box is ticked only when the change is in the code and its checks have passed. 
 ## 4. API contract
 
 - [ ] Every JSON endpoint declares what it answers.
-- [ ] Generate the web app's API types from the API, and fail CI when they are out of date.
+- [ ] Generate the web app's API types from the API (`openapi-typescript`), and fail CI when they are out of date.
 - [ ] An answer without a type is `unknown`, not `any`.
 - [ ] Check the types of the tests' stand-in answers.
 - [ ] Turn on the lint rules that use types.
 
 ## 5. Web app
 
-- [ ] Load and save through one query library, with caching, no duplicate requests and no late answers.
-- [ ] One router for the public site and the workspace, with the address as the only copy of where the person is.
+- [ ] Load and save through one query library (TanStack Query), with caching, no duplicate requests and no late answers.
+- [ ] One router (React Router) for the public site and the workspace, with the address as the only copy of where the person is.
 - [ ] Split the hooks that hand back dozens of unrelated values.
 - [ ] Contain an error in one page, so that the rest of the workspace stays.
-- [ ] Track unsaved changes from form state, not by reading the page.
+- [ ] Track unsaved changes from form state (React Hook Form), not by reading the page.
+- [ ] Dialogs, menus, tabs and autocomplete from an accessible library (React Aria).
 - [x] Remove the unused translations. *Done in PR 908.*
 - [ ] Limit the size of what the browser downloads, checked in CI.
 
@@ -60,7 +61,7 @@ A box is ticked only when the change is in the code and its checks have passed. 
 - [ ] Group the 120 files at the top of `api/app/` into packages.
 - [ ] Shared code reads module rules from the modules: rate limits, body limits and types of bill.
 
-## 7. Rule tests and tooling
+## 7. Rule tests, tooling and libraries
 
 - [ ] Import layers and loops: import-linter.
 - [ ] File size: remove the cap. Function length and complexity stay with Ruff and ESLint.
@@ -68,6 +69,9 @@ A box is ticked only when the change is in the code and its checks have passed. 
 - [ ] Replace the tripwires in `security_guard.py` with tests of behavior.
 - [ ] Planted bugs: fail when a mistake in blocking code was not tried.
 - [ ] Move the accessibility evidence tools out of `scripts/`.
+- [ ] Check Microsoft's sign-in tokens with PyJWT.
+- [ ] Call Stripe, and check its webhook signatures, with Stripe's own library.
+- [ ] Decide whether a library can take over the background jobs and the planted bugs, with one database schema for each city.
 - [ ] Measure branch coverage as well as line coverage.
 
 ## 8. Operations

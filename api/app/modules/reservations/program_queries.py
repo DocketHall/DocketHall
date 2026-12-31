@@ -23,11 +23,12 @@ from psycopg import sql
 from ...notification_items import Bell
 from ...rows import Conn, Row, require_row, returned_row
 from ...writes import NOW, insert_row, update_row
+from .queries import fee_shown
 
 _PROGRAM_WITH_COUNTS = (
     "SELECT p.id, p.title, p.category, p.description, p.instructor, p.location, "
     "p.age_group, p.schedule_summary, p.start_date, p.end_date, p.registration_deadline, "
-    "p.capacity, p.fee_amount, p.is_public, p.status, p.created_at, p.updated_at, "
+    "p.capacity, p.fee_amount_cents, p.deposit_amount_cents, p.is_public, p.status, p.created_at, p.updated_at, "
     "COALESCE(SUM(CASE WHEN r.status = 'confirmed' THEN 1 ELSE 0 END), 0) AS enrolled_count, "
     "COALESCE(SUM(CASE WHEN r.status = 'waitlisted' THEN 1 ELSE 0 END), 0) AS waitlist_count "
     "FROM recreation_programs p "
@@ -35,7 +36,7 @@ _PROGRAM_WITH_COUNTS = (
 )
 _REGISTRATION_COLS = (
     "id, registration_number, program_id, participant_name, participant_age, guardian_name, "
-    "contact_email, contact_phone, emergency_contact, notes, status, fee_amount, payment_status, "
+    "contact_email, contact_phone, emergency_contact, notes, status, fee_amount_cents, deposit_amount_cents, payment_status, "
     "staff_notes, created_at, updated_at, hold_expires_at"
 )
 # Registrations that take a place or wait for one, made with the same email, or phone when no email was given.
@@ -93,7 +94,7 @@ def program_title(conn: Conn, program_id: int) -> str | None:
 def lock_program(conn: Conn, program_id: int, *, skip_locked: bool = False) -> Row | None:
     """The program, locked until the transaction ends. With `skip_locked`, None when another request has it locked."""
     return conn.execute(
-        "SELECT id, title, status, is_public, registration_deadline, capacity, fee_amount, schedule_summary, start_date, end_date "
+        "SELECT id, title, status, is_public, registration_deadline, capacity, fee_amount_cents, deposit_amount_cents, schedule_summary, start_date, end_date "
         "FROM recreation_programs WHERE id = %s FOR UPDATE" + (" SKIP LOCKED" if skip_locked else ""),
         (program_id,),
     ).fetchone()
@@ -105,7 +106,8 @@ def insert_program(conn: Conn, values: dict) -> int:
 
 def update_program(conn: Conn, program_id: int, changes: dict) -> Row | None:
     return update_row(
-        conn, "recreation_programs", {**changes, "updated_at": NOW}, {"id": program_id}, "id, capacity, status, title, start_date, end_date"
+        conn, "recreation_programs", {**changes, "updated_at": NOW}, {"id": program_id}, "id, capacity, status, title, start_date, end_date",
+        shown=fee_shown,
     )
 
 
@@ -145,7 +147,7 @@ def renew_holds(conn: Conn, program_id: int, hold_days: int) -> None:
 def cancel_expired_holds(conn: Conn, program_id: int) -> list[Row]:
     return conn.execute(
         "UPDATE program_registrations r SET status = 'cancelled', updated_at = now() "
-        "WHERE r.program_id = %s AND " + _TIME_RAN_OUT + " RETURNING r.id, r.registration_number, r.status, r.contact_email, r.contact_verified, r.payment_status, r.fee_amount",
+        "WHERE r.program_id = %s AND " + _TIME_RAN_OUT + " RETURNING r.id, r.registration_number, r.status, r.contact_email, r.contact_verified, r.payment_status, r.fee_amount_cents, r.deposit_amount_cents",
         (program_id,),
     ).fetchall()
 
@@ -153,7 +155,7 @@ def cancel_expired_holds(conn: Conn, program_id: int) -> list[Row]:
 def lock_waitlist(conn: Conn, program_id: int, limit: int | None, passing_over: int | None) -> list[Row]:
     """The participants who have waited longest, locked, without `passing_over`. No `limit` means all of them."""
     return conn.execute(
-        "SELECT id, registration_number, participant_name, contact_email, fee_amount, payment_status, confirmed_at, "
+        "SELECT id, registration_number, participant_name, contact_email, fee_amount_cents, deposit_amount_cents, payment_status, confirmed_at, "
         "confirm_expires_at, contact_verified "
         "FROM program_registrations "
         "WHERE program_id = %s AND status = 'waitlisted' AND id IS DISTINCT FROM %s "
@@ -265,14 +267,14 @@ def confirm_by_token(conn: Conn, program_id: int, token_hash: str, *, days_to_pa
         "updated_at = now() FROM recreation_programs p "
         "WHERE p.id = r.program_id AND r.program_id = %s AND r.confirm_token_hash = %s AND r.confirm_token_hash <> '' "
         "AND r.status IN ('confirmed', 'waitlisted') "
-        "RETURNING r.id, r.registration_number, r.status, r.fee_amount, r.payment_status, r.hold_expires_at, p.title",
+        "RETURNING r.id, r.registration_number, r.status, r.fee_amount_cents, r.deposit_amount_cents, r.payment_status, r.hold_expires_at, p.title",
         (days_to_pay, program_id, token_hash),
     ).fetchone()
 
 
 def registration_by_number(conn: Conn, number: str) -> Row | None:
     return conn.execute(
-        "SELECT r.id, r.registration_number, r.program_id, r.status, r.fee_amount, "
+        "SELECT r.id, r.registration_number, r.program_id, r.status, r.fee_amount_cents, r.deposit_amount_cents, "
         "r.payment_status, r.created_at, r.updated_at, "
         "p.title, p.schedule_summary, p.start_date, p.status AS program_status, r.hold_expires_at "
         "FROM program_registrations r JOIN recreation_programs p ON p.id = r.program_id "
@@ -287,7 +289,7 @@ def registration_by_number(conn: Conn, number: str) -> Row | None:
 def active_registrants(conn: Conn, program_id: int) -> list[Row]:
     """Those with a place or a turn on the waitlist."""
     return conn.execute(
-        "SELECT registration_number, contact_email, payment_status, fee_amount, status, hold_expires_at, confirm_expires_at FROM program_registrations "
+        "SELECT registration_number, contact_email, payment_status, fee_amount_cents, deposit_amount_cents, status, hold_expires_at, confirm_expires_at FROM program_registrations "
         "WHERE program_id = %s AND status IN ('confirmed', 'waitlisted') ORDER BY id",
         (program_id,),
     ).fetchall()
@@ -297,7 +299,7 @@ def registrations_of_program(conn: Conn, program_id: int, limit: int, offset: in
     return conn.execute(
         "SELECT r.id, r.registration_number, r.program_id, r.participant_name, r.participant_age, "
         "r.guardian_name, r.contact_email, r.contact_phone, r.emergency_contact, r.notes, "
-        "r.status, r.fee_amount, r.payment_status, r.staff_notes, r.created_at, r.updated_at, "
+        "r.status, r.fee_amount_cents, r.deposit_amount_cents, r.payment_status, r.staff_notes, r.created_at, r.updated_at, "
         "p.title, p.schedule_summary, p.start_date, r.hold_expires_at "
         "FROM program_registrations r JOIN recreation_programs p ON p.id = r.program_id "
         "WHERE r.program_id = %s "
@@ -310,7 +312,7 @@ def registrations_of_program(conn: Conn, program_id: int, limit: int, offset: in
 def roster(conn: Conn, program_id: int) -> list[Row]:
     return conn.execute(
         "SELECT registration_number, participant_name, participant_age, guardian_name, "
-        "contact_email, contact_phone, emergency_contact, status, fee_amount, payment_status, notes, created_at "
+        "contact_email, contact_phone, emergency_contact, status, fee_amount_cents, deposit_amount_cents, payment_status, notes, created_at "
         "FROM program_registrations WHERE program_id = %s ORDER BY created_at ASC LIMIT 10000",
         (program_id,),
     ).fetchall()

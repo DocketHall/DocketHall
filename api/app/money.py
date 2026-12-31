@@ -17,9 +17,10 @@
 
 - `read_cents` reads what a person types as one exact amount. `require_amount` does so for a field that must be filled in,
   and `read_signed_cents` for one that may be a credit.
-- `parse_plain_cents` reads a stored rate or deposit, which may also say "Free".
-- `parse_fee_cents` reads what a stored fee text asks for, such as "$50.00 + $100.00 deposit": registration, checkout and
-  balances must agree on it. `require_fee` and `require_plain_amount` check such texts before they are saved.
+- `Fee` is a fee and its deposit in cents, as rentals and programs store them. `read_fee` and `require_fee` read one from
+  a text such as "$50.00 + $100.00 deposit", and `Fee.text` writes it.
+- `parse_plain_cents` reads a rate or deposit, which may also say "Free", and `require_plain_amount` one that somebody typed.
+- `parse_fee_cents` reads what a fee text of a permit or bill asks for.
 - `parse_estimate_dollars` reads valuations for report totals.
 - `format_cents` and `format_dollars` write every amount.
 
@@ -30,9 +31,11 @@ against the files in tests/fixtures.
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 
 from .field_errors import field_error
+from .rows import Row
 
 _NUM = r"(?:[0-9]+(?:\.[0-9]{1,2})?|\.[0-9]{1,2})"
 _END = r"(?![0-9]|\.[0-9])"
@@ -177,6 +180,12 @@ def _segments(text: str | None) -> list[str]:
     return [s.strip() for s in str(text or "").replace(",", "").split("+")]
 
 
+def _part_cents(segment: str, *, first: bool) -> int:
+    """The amount that one part of a fee, between plus signs, names."""
+    match = _DOLLAR_RE.search(segment) or (_LEADING_RE if first else _LATER_RE).match(segment)
+    return _cents(match.group(1)) if match else 0
+
+
 def parse_fee_cents(text: str | None) -> int:
     """The cents a fee text asks for; 0 when it names no amount or a negative one.
 
@@ -184,14 +193,10 @@ def parse_fee_cents(text: str | None) -> int:
     (`"$50.00 for 4 hours"`, `"ages 6-12"`). Without a "$", the first part counts only a number it
     starts with, and a later part only a number standing alone or before "deposit".
     """
-    total = 0
-    for index, segment in enumerate(_segments(text)):
-        if _NEGATIVE_RE.search(segment):
-            return 0
-        match = _DOLLAR_RE.search(segment) or (_LEADING_RE if index == 0 else _LATER_RE).match(segment)
-        if match:
-            total += _cents(match.group(1))
-    return total
+    segments = _segments(text)
+    if any(_NEGATIVE_RE.search(segment) for segment in segments):
+        return 0
+    return sum(_part_cents(segment, first=index == 0) for index, segment in enumerate(segments))
 
 
 def parse_plain_cents(text: str | None) -> int | None:
@@ -249,15 +254,69 @@ def _is_clear_fee(text: str) -> bool:
     return bool(parts) and all(parts)
 
 
-def require_fee(text: str, field: str) -> None:
-    """Refuse to save a fee that would not be charged as written."""
+@dataclass(frozen=True)
+class Fee:
+    """What somebody pays, and the deposit they pay with it, as the columns `fee_amount_cents` and `deposit_amount_cents` hold them."""
+
+    cents: int = 0
+    deposit_cents: int = 0
+
+    @classmethod
+    def of(cls, row: Row | dict) -> Fee:
+        return cls(row["fee_amount_cents"], row["deposit_amount_cents"])
+
+    @property
+    def columns(self) -> dict[str, int]:
+        return {"fee_amount_cents": self.cents, "deposit_amount_cents": self.deposit_cents}
+
+    @property
+    def total_cents(self) -> int:
+        return self.cents + self.deposit_cents
+
+    @property
+    def text(self) -> str:
+        """"$50.00 + $100.00 deposit", which `read_fee` reads back."""
+        deposit = f" + {format_cents(self.deposit_cents)} deposit" if self.deposit_cents else ""
+        return format_cents(self.cents) + deposit
+
+    @property
+    def in_words(self) -> str:
+        """`text` for a message, where nothing to pay is "Free"."""
+        return self.text if self.total_cents else "Free"
+
+
+def read_fee(text: str) -> Fee:
+    """The fee that a text such as "$50.00 + $100.00 deposit" names, none when it is empty or "Free".
+
+    Raises ValueError, saying what to enter instead, for a text that would not be charged as written.
+    """
     if not _is_clear_fee(text):
-        raise field_error(
-            'Enter a fee such as "$25.00" or "$50.00 + $100.00 deposit", or "Free". An hourly rate is not a total', field
-        )
+        raise ValueError('Enter a fee such as "$25.00" or "$50.00 + $100.00 deposit", or "Free". An hourly rate is not a total')
+    cents = deposit = 0
+    for index, segment in enumerate(_segments(text)):
+        amount = _part_cents(segment, first=index == 0)
+        if "deposit" in segment.lower():
+            deposit += amount
+        else:
+            cents += amount
+    if cents + deposit > MAX_ENTERED_CENTS:
+        raise ValueError(f"Enter at most {format_cents(MAX_ENTERED_CENTS)}")
+    return Fee(cents, deposit)
 
 
-def require_plain_amount(text: str, field: str) -> None:
-    """Refuse to save a rate or deposit that is not one amount."""
-    if parse_plain_cents(text) is None:
+def require_fee(text: str, field: str) -> Fee:
+    """`read_fee` for a route: the error names the field for the form."""
+    try:
+        return read_fee(text)
+    except ValueError as exc:
+        raise field_error(str(exc), field) from None
+
+
+def require_plain_amount(text: str, field: str) -> int:
+    """The cents of a rate or deposit that somebody typed. Refuses one that is not one amount."""
+    cents = parse_plain_cents(text)
+    if cents is None:
         raise field_error('Enter one amount such as "$25.00", or "Free"', field)
+    if cents > MAX_ENTERED_CENTS:
+        raise field_error(f"Enter at most {format_cents(MAX_ENTERED_CENTS)}", field)
+    return cents

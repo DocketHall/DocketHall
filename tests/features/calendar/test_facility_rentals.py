@@ -441,8 +441,8 @@ def test_two_approved_bookings_cannot_share_a_day(admin_client, hall):
 
 
 def test_what_staff_save_on_a_reservation(admin_client):
-    made = make_reservation(fee="see the clerk")
-    kept = ok(change(admin_client, made, fee_amount="see the clerk", staff_notes=" Paid cash "))
+    made = make_reservation()
+    kept = ok(change(admin_client, made, fee_amount="80", staff_notes=" Paid cash "))
     assert (kept["staff_notes"], kept["reviewed_by"], kept["status"]) == ("Paid cash", "admin", "approved")
     assert change(admin_client, made, fee_amount="lots").status_code == 400
     assert ok(change(admin_client, made, fee_amount=" $5.00 "))["fee_amount"] == "$5.00"

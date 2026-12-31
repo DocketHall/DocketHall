@@ -59,8 +59,8 @@ def test_a_facility_fee_returns_to_the_facility(admin_client, checkout_form):
     facility = admin_client.post("/api/calendar/facilities", json={"name": "Town Hall"}).json()
     res_id = sql(
         "INSERT INTO facility_reservations "
-        "(reservation_number, facility_id, facility_name, event_date, requester_name, status, fee_amount) "
-        "VALUES ('RES-T-2', %s, 'Town Hall', CURRENT_DATE + 30, 'Pat', 'approved', '$25.00') RETURNING id",
+        "(reservation_number, facility_id, facility_name, event_date, requester_name, status, fee_amount_cents) "
+        "VALUES ('RES-T-2', %s, 'Town Hall', CURRENT_DATE + 30, 'Pat', 'approved', 2500) RETURNING id",
         facility["id"],
     )[0]
     _returns_to(checkout_form("reservation", res_id, "RES-T-2"), f"/reserve/facility-{facility['id']}-town-hall")

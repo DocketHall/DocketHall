@@ -22,7 +22,7 @@ from fastapi import HTTPException
 from ...dates import in_words
 from ...env import constant_time_equal
 from ...auth.roles import has_permission
-from ...money import parse_fee_cents
+from ...money import Fee
 from ...payable import UNDERPAID, Charge, PayableItem, PayableKind, is_verified_owner
 from ...registry import is_feature_enabled, is_module_enabled, is_public_card_enabled
 from ...rows import Conn, Row
@@ -33,14 +33,14 @@ from ...words import in_sentence
 def _mark_reservation_paid(conn: Conn, item_id: int, _session_id: str, paid_amount_cents: int | None) -> int | None:
     """Credit a facility reservation fee, which must be paid in full."""
     prev = conn.execute(
-        "SELECT fee_amount FROM facility_reservations "
+        "SELECT fee_amount_cents, deposit_amount_cents FROM facility_reservations "
         "WHERE id = %s AND payment_status = 'unpaid' AND status NOT IN ('cancelled', 'declined') "
         "FOR UPDATE",
         (item_id,),
     ).fetchone()
     if not prev:
         return None
-    bal_cents = parse_fee_cents(prev[0])
+    bal_cents = Fee.of(prev).total_cents
     if paid_amount_cents is not None and paid_amount_cents < bal_cents:
         raise HTTPException(status_code=400, detail=UNDERPAID)
     row = conn.execute(
@@ -58,7 +58,7 @@ _PROGRAM_CANCELLED = "SELECT 1 FROM recreation_programs p WHERE p.id = r.program
 def _mark_program_registration_paid(conn: Conn, item_id: int, _session_id: str, paid_amount_cents: int | None) -> int | None:
     """Credit a program registration fee, which must be paid in full."""
     prev = conn.execute(
-        "SELECT fee_amount FROM program_registrations r "
+        "SELECT fee_amount_cents, deposit_amount_cents FROM program_registrations r "
         "WHERE id = %s AND payment_status = 'unpaid' AND status NOT IN ('cancelled', 'declined') "
         f"AND NOT EXISTS ({_PROGRAM_CANCELLED}) "
         "FOR UPDATE",
@@ -66,7 +66,7 @@ def _mark_program_registration_paid(conn: Conn, item_id: int, _session_id: str, 
     ).fetchone()
     if not prev:
         return None
-    bal_cents = parse_fee_cents(prev[0])
+    bal_cents = Fee.of(prev).total_cents
     if paid_amount_cents is not None and paid_amount_cents < bal_cents:
         raise HTTPException(status_code=400, detail=UNDERPAID)
     row = conn.execute(
@@ -109,7 +109,7 @@ def _program_registration_charge(conn: Conn, item_id: int, reference_number: str
     if not is_feature_enabled("reservations", "programs"):
         raise HTTPException(status_code=404, detail="Recreation programs are turned off")
     row = conn.execute(
-        "SELECT r.id, r.registration_number AS reference_number, p.title, p.start_date, r.fee_amount, r.payment_status, "
+        "SELECT r.id, r.registration_number AS reference_number, p.title, p.start_date, r.fee_amount_cents, r.deposit_amount_cents, r.payment_status, "
         "r.contact_email AS payer_email, r.status, p.status AS program_status "
         "FROM program_registrations r JOIN recreation_programs p ON p.id = r.program_id "
         "WHERE r.id = %s",
@@ -130,7 +130,7 @@ def _program_registration_charge(conn: Conn, item_id: int, reference_number: str
         raise HTTPException(status_code=400, detail=f"Cannot pay a {in_sentence('registration_status', row['status'])} program registration")
     if row["status"] != "confirmed":
         raise HTTPException(status_code=400, detail="Waitlisted registrations cannot be paid until confirmed")
-    cents = parse_fee_cents(row["fee_amount"])
+    cents = Fee.of(row).total_cents
     if cents <= 0:
         raise HTTPException(status_code=400, detail="No payable dollar fee amount is set on this registration")
     desc = f"Program Registration {row['reference_number']} — {row['title']}"
@@ -147,7 +147,7 @@ def _reservation_charge(conn: Conn, item_id: int, reference_number: str, user: d
     if not is_feature_enabled("reservations", "reservations"):
         raise HTTPException(status_code=404, detail="Facility reservations are turned off")
     row = conn.execute(
-        "SELECT id, reservation_number AS reference_number, facility_name, event_date, fee_amount, payment_status, "
+        "SELECT id, reservation_number AS reference_number, facility_name, event_date, fee_amount_cents, deposit_amount_cents, payment_status, "
         "requester_email AS payer_email, status "
         "FROM facility_reservations WHERE id = %s",
         (item_id,),
@@ -165,7 +165,7 @@ def _reservation_charge(conn: Conn, item_id: int, reference_number: str, user: d
         raise HTTPException(status_code=400, detail=f"Cannot pay a {in_sentence('reservation_status', row['status'])} reservation")
     if row["status"] not in ("approved", "confirmed"):
         raise HTTPException(status_code=400, detail="Reservation must be approved by staff before payment")
-    cents = parse_fee_cents(row["fee_amount"])
+    cents = Fee.of(row).total_cents
     if cents <= 0:
         raise HTTPException(status_code=400, detail="No payable dollar fee amount is set on this reservation")
     desc = f"Facility Reservation {row['reference_number']} — {row['facility_name']} ({in_words(row['event_date'])})"

@@ -25,7 +25,7 @@ from ...csv_utils import Downloaded, csv_download, csv_moment
 from ...told import was_told, who_is_told
 from ...ask_first import ask_first
 from ...db import pool
-from ...money import parse_fee_cents
+from ...money import Fee
 from ...notification_items import ActionItem, Bell
 from ...payment_receipts import ask_to_settle, email_payment_receipt
 from ...rows import Conn, Row
@@ -54,6 +54,8 @@ def list_registrations(program_id: int, limit: int, offset: int) -> list[dict]:
 
 
 def _cell(registration: Row, column: str) -> object:
+    if column == "fee_amount":
+        return Fee.of(registration).text
     kind = {"status": "registration_status", "payment_status": "payment_status"}.get(column)
     return words_for(kind, registration[column]) if kind else registration[column]
 
@@ -132,12 +134,12 @@ def update_registration(registration_id: int, body: RegistrationPatch) -> dict:
         row = queries.update_registration(conn, registration_id, changes, keep_place=keep_place)
         ask_to_settle(
             conn, f"program registration {row['registration_number']}", before["payment_status"], body.payment_status,
-            row["fee_amount"], row["contact_email"],
+            Fee.of(row).total_cents, row["contact_email"],
         )
         if body.payment_status == "paid" and before["payment_status"] != "paid":
             told = email_payment_receipt(
                 conn, row["contact_email"], f"program registration {row['registration_number']}",
-                parse_fee_cents(row["fee_amount"]),
+                Fee.of(row).total_cents,
             )
         lost_place = old_status == "confirmed" and body.status in ("cancelled", "waitlisted")
         if lost_place and program["status"] != "cancelled":

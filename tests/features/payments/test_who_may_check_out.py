@@ -185,7 +185,7 @@ def _calendar(user, row, number):
 
 def test_calendar_fees_are_paid_by_number_owner_or_calendar_staff(public_cards):
     reservation = row(
-        id=1, reference_number="RES-1", facility_name="Hall", event_date="", fee_amount="$5.00",
+        id=1, reference_number="RES-1", facility_name="Hall", event_date="", fee_amount_cents=500, deposit_amount_cents=0,
         payment_status="unpaid", payer_email="pat@example.com", status="approved",
     )
     _calendar(None, reservation, "res-1")

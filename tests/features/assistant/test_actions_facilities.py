@@ -32,7 +32,7 @@ pytestmark = pytest.mark.usefixtures("admin_client")
 
 @pytest.fixture(autouse=True)
 def lodge(admin_client):
-    sql("INSERT INTO reservable_facilities (name, daily_fee, hourly_fee) VALUES ('Lodge', '$80.00', '$20.00')")
+    sql("INSERT INTO reservable_facilities (name, daily_fee_cents, hourly_fee_cents) VALUES ('Lodge', 8000, 2000)")
 
 
 def test_an_inactive_facility_cannot_be_booked():

@@ -21,7 +21,7 @@ from urllib.parse import urlencode
 
 
 from ...mail import send_direct_email, send_notification_email
-from ...money import parse_fee_cents
+from ...money import Fee
 from ...rate_limit import check_public_confirm_email_rate_limit
 from ...rows import Conn, Row
 from .links import program_path, roster_link
@@ -37,20 +37,20 @@ class Promotion:
     number: str
     participant: str  # "" when nobody has confirmed the address
     email: str
-    fee_amount: str
+    fee: Fee
     payment_status: str
     hold_days: int | None  # None when the place does not expire
     token: str  # confirms the place from the emailed link; "" when there is none
 
 
-def _place_note(fee_amount: str, hold_days: int | None, token: str) -> str:
+def _place_note(fee: Fee, hold_days: int | None, token: str) -> str:
     """What the registrant must do to keep the place."""
     if hold_days is None:
         return "Your spot is confirmed."
     held = f"Your spot is held for {hold_days} {'day' if hold_days == 1 else 'days'}."
-    if parse_fee_cents(fee_amount) > 0 and token:
+    if fee.total_cents and token:
         return f"{held} Open the link below and choose Confirm My Spot to get more time to pay the fee, online or at City Hall."
-    if parse_fee_cents(fee_amount) > 0:
+    if fee.total_cents:
         return f"{held} Pay the fee online or at City Hall to keep it."
     if token:
         return f"{held} Open the link below and choose Confirm My Spot to keep it."
@@ -75,8 +75,8 @@ def email_promotions(conn: Conn, promoted: list[Promotion], program: Row) -> Non
                 f"Good news! A spot has opened up in {program['title']}.\n\n"
                 + (f"Participant: {p.participant}\n" if p.participant else "") +
                 f"Registration #: {p.number}\n"
-                f"Fee: {fee_as_sent(p.fee_amount, p.payment_status)}\n\n"
-                f"{_place_note(p.fee_amount, p.hold_days, p.token)}\n"
+                f"Fee: {fee_as_sent(p.fee, p.payment_status)}\n\n"
+                f"{_place_note(p.fee, p.hold_days, p.token)}\n"
             ),
             link_path=_program_link(program["id"], p.token),
             conn=conn,
@@ -86,7 +86,7 @@ def email_promotions(conn: Conn, promoted: list[Promotion], program: Row) -> Non
 def _ended_fee_note(registration: Row) -> str:
     if registration["payment_status"] == "paid":
         return "You paid a fee. Contact City Hall about a refund."
-    return "Do not pay the fee." if parse_fee_cents(registration["fee_amount"]) > 0 else ""
+    return "Do not pay the fee." if Fee.of(registration).total_cents else ""
 
 
 _NEWS = {
@@ -102,8 +102,8 @@ def email_new_status(conn: Conn, registration: Row, program: Row, *, why: str = 
     lines = [_NEWS[status].format(program["title"]), why, "", f"Registration #: {registration['registration_number']}"]
     if status == "cancelled":
         lines.append(_ended_fee_note(registration))
-    elif status == "confirmed" and parse_fee_cents(registration["fee_amount"]) > 0:
-        lines.append(f"Fee: {fee_as_sent(registration['fee_amount'], registration['payment_status'])}")
+    elif status == "confirmed" and Fee.of(registration).total_cents:
+        lines.append(f"Fee: {fee_as_sent(Fee.of(registration), registration['payment_status'])}")
     return send_direct_email(
         to_emails=[registration["contact_email"]],
         subject=f"Program Registration {registration['registration_number']} {words_for('registration_status', status)} — {program['title']}",
@@ -132,7 +132,7 @@ def email_reopening(conn: Conn, registrants: list[Row], program: Row, *, hold_da
         if r["confirm_expires_at"]:
             news += "\nOpen the link in the email that you got when you registered to keep it."
         elif r["hold_expires_at"] and r["payment_status"] != "paid":  # paying online leaves the time on it
-            news += f"\n{_place_note(r['fee_amount'], hold_days, '')}"
+            news += f"\n{_place_note(Fee.of(r), hold_days, '')}"
         email_new_status(conn, r, program, why=news)
 
 
@@ -146,7 +146,7 @@ def email_registrant(conn: Conn, registration: Row, program: Row, *, hold_days: 
         return False
     if not check_public_confirm_email_rate_limit(email, "program"):
         return None
-    number, fee, status = registration["registration_number"], registration["fee_amount"], registration["status"]
+    number, fee, status = registration["registration_number"], Fee.of(registration), registration["status"]
     if status == "waitlisted":
         note = "The program is currently at capacity, so you have been placed on the waitlist."
         if token:

@@ -30,8 +30,8 @@ DAY = {"facility_name": "Pavilion", "event_date": (date.today() + timedelta(days
 @pytest.fixture(autouse=True)
 def pavilion(admin_client):
     return sql(
-        "INSERT INTO reservable_facilities (name, daily_fee, hourly_fee, deposit_amount) "
-        "VALUES ('Pavilion', '$80.00', '$20.00', '$50.00') RETURNING id"
+        "INSERT INTO reservable_facilities (name, daily_fee_cents, hourly_fee_cents, deposit_amount_cents) "
+        "VALUES ('Pavilion', 8000, 2000, 5000) RETURNING id"
     )[0][0]
 
 
@@ -43,13 +43,13 @@ def book(facility, status="approved", number="RES-OTHER"):
 
 
 @pytest.mark.parametrize("times,fee", [
-    ({}, "$80.00 + $50.00 deposit"),
-    ({"start_time": "9:00", "end_time": "11:30"}, "$50.00 + $50.00 deposit"),
+    ({}, 8000),
+    ({"start_time": "9:00", "end_time": "11:30"}, 5000),
 ])
 def test_a_booking_gets_the_posted_fee_and_a_number_nobody_can_guess(times, fee):
     made = done("create_facility_reservation", **DAY, **times)
     assert re.fullmatch(r"RES-\d{4}-\d{4,}-[0-9A-F]{8}", made["reservation_number"])
-    assert sql("SELECT fee_amount, status, reservation_number FROM facility_reservations") == [(fee, "pending", made["reservation_number"])]
+    assert sql("SELECT fee_amount_cents, deposit_amount_cents, status, reservation_number FROM facility_reservations") == [(fee, 5000, "pending", made["reservation_number"])]
 
 
 @pytest.mark.parametrize("change,problem", [
@@ -70,7 +70,7 @@ def test_impossible_bookings_are_refused(change, problem):
 
 
 def test_a_facility_without_an_hourly_fee_is_booked_by_the_day(pavilion):
-    sql("UPDATE reservable_facilities SET hourly_fee = '' WHERE id = %s", pavilion)
+    sql("UPDATE reservable_facilities SET hourly_fee_cents = NULL WHERE id = %s", pavilion)
     assert "full-day" in refused("create_facility_reservation", **DAY, start_time="9:00", end_time="10:00")
 
 
@@ -163,12 +163,11 @@ def test_program_registrations_get_a_number_nobody_can_guess(admin_client):
     assert numbers[0][-8:] != numbers[1][-8:]
 
 
-def test_fees_typed_without_a_dollar_sign_are_told_as_amounts(pavilion):
-    sql("UPDATE reservable_facilities SET daily_fee = '80', hourly_fee = '20', deposit_amount = '50' WHERE id = %s", pavilion)
+def test_fees_are_told_as_amounts(pavilion):
     [facility] = done("list_facilities")["facilities"]
     assert [facility[fee] for fee in ("daily_fee", "hourly_fee", "deposit_amount")] == ["$80.00", "$20.00", "$50.00"]
     query, params = book(pavilion)
     sql(query, *params)
-    sql("UPDATE facility_reservations SET fee_amount = '80 + 50 deposit'")
+    sql("UPDATE facility_reservations SET fee_amount_cents = 8000, deposit_amount_cents = 5000")
     [booked] = done("list_facility_reservations")["reservations"]
     assert booked["fee_amount"] == "$80.00 + $50.00 deposit"
