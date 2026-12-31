@@ -161,7 +161,7 @@ def test_a_numbered_list_starts_where_a_bulleted_one_does():  # 04-001: a deeper
 
 
 def test_a_statement_without_an_address_has_no_empty_paragraph():  # 01-006
-    from app.payments.bill_pdfs import _utility_statement_section_html
+    from app.modules.utilities.statement_pdfs import _utility_statement_section_html
 
     pdf = render_pdf_ua("Statement", _utility_statement_section_html({"amount_due": "$5.00"}))
     assert all(tag.get("/K") for tag in tags(pdf, "P"))

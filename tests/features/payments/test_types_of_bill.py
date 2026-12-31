@@ -24,13 +24,21 @@ from app import registry
 from app.modules.citations.queries import search_citations
 from app.modules.utilities.queries import search_statements
 from app.payments import bill_checkout
-from app.payments.bill_kinds import bill_kinds, find_bill_kind, public_bill_types
+from app.payments.bill_kinds import bill_kinds, bill_name, find_bill_kind, public_bill_types
+from app.payments.bill_pdfs import render_bill_pdf
 from app.payments.bills import ALL_BILL_TYPES, bill_ledger_route, bill_types_allowed_for, lookup_hint
 from tests.support.assistant import act
 from tests.support.payments import make_bill, ok, turn_off, upload
 from tests.support.rows import row
 
 BILLS = "/api/payments/bills"
+
+
+def test_a_bill_of_a_type_that_no_module_issues_is_a_plain_bill(monkeypatch):
+    monkeypatch.setattr(registry, "_REGISTERED", {})
+    assert bill_name("citation", "CIT-1") == "bill CIT-1"
+    pdf = render_bill_pdf({"reference_number": "CIT-1", "bill_type": "citation", "payment_status": "unpaid", "amount_due": "$5.00", "payer_name": "Pat"})
+    assert pdf.startswith(b"%PDF")
 
 
 def test_every_type_is_described_once_by_the_module_that_issues_it():

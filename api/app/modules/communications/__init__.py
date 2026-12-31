@@ -208,6 +208,17 @@ MODULE = CivicModule(
             ],
         },
     ],
+    rate_limits=[
+        ("GET", "/api/notices/public/*/attachment$", 30, 60),
+        ("GET", "/api/notices/public", 60, 60),
+        ("POST", "/api/notices/public/*/respond$", 20, 60),
+        ("GET", "/api/forms/public", 60, 60),
+        ("POST", "/api/forms/public/*/submit$", 10, 60),
+        ("GET", "/api/blog/rss.xml", 30, 60),
+        ("POST", "/api/blog/public/posts/*/comments$", 20, 60),
+        ("GET", "/api/pages/public", 60, 60),
+        ("GET", "/api/directory/public", 60, 60),
+    ],
     public=PublicSite(
         cards=(
             PublicCard("directory", "/directory"),

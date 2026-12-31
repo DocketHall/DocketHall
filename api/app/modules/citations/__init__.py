@@ -17,7 +17,7 @@
 from ...payable import BillKind
 from ...module_parts import Alerts, BellItems, Billing, PublicCard, PublicSite
 from ...registry import CivicModule
-from . import bills, notifications, routes, tools
+from . import bills, notifications, papers, routes, tools
 
 MODULE = CivicModule(
     id="citations",
@@ -75,6 +75,13 @@ MODULE = CivicModule(
                 ledger_route="citations-manage",
                 public_card="citations",
                 account_in_reference=True,
+                noun="citation",
+                payer_label="Issued To",
+                about_label="Violation",
+                check_new=papers.check_new,
+                check_amount=papers.check_amount,
+                how_to_contest=papers.how_to_contest,
+                paper_instructions=papers.paper_instructions,
             ),
         ),
     ),

@@ -21,6 +21,7 @@ Payments takes money for permits, reservations and more. Each feature lists its 
 from __future__ import annotations
 
 from collections.abc import Callable
+from datetime import date
 from dataclasses import dataclass
 from datetime import datetime
 from typing import NamedTuple
@@ -177,8 +178,21 @@ class BillKind:
     # of the rule on the Automatic Late Fees page.
     late_fee_rule: Callable[[Conn], LateFeeRule] | None = None
     import_feature: str = ""
-    # When each bill belongs to an account whose balance follows it.
+    # When each bill belongs to an account whose balance follows it. Its total may then carry a balance that is not one
+    # of its lines, and it is emailed once staff have looked at it.
     accounts: BilledAccounts | None = None
+    # What a message calls one, and how its paper names the payer and what it is for.
+    noun: str = "bill"
+    payer_label: str = "Billed To"
+    about_label: str = "Description"
+    # (values about to be saved, today) and (cents). Raise what is wrong with one that staff enter or change.
+    check_new: Callable[[dict, date], None] | None = None
+    check_amount: Callable[[int], None] | None = None
+    # (conn, number) for an email and (conn, bill) for the paper: how to contest it, and on paper how to pay it.
+    how_to_contest: Callable[[Conn, str], str] | None = None
+    paper_instructions: Callable[[Conn, dict], str] | None = None
+    # (bill, how to get another format, address to pay at). The PDF of a bill that has the details of a statement.
+    print_statement: Callable[[dict, str, str], bytes] | None = None
 
 
 def is_verified_owner(user: dict | None, record_email: str | None) -> bool:

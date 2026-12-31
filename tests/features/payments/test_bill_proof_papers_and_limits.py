@@ -63,7 +63,7 @@ def statement(**meta):
 
 
 def test_the_late_amount_is_printed_only_with_both_a_due_date_and_an_amount():
-    from app.payments.bill_pdfs import _utility_statement_section_html
+    from app.modules.utilities.statement_pdfs import _utility_statement_section_html
 
     def late_line(**meta):
         return "if paid after Due Date" in _utility_statement_section_html(statement(**meta))
@@ -79,13 +79,13 @@ def test_the_late_amount_is_printed_only_with_both_a_due_date_and_an_amount():
     ({"due_date": "2030-07-20"}, "Water statement, due 20 Jul 2030"),
 ])
 def test_a_statement_is_titled_with_its_period(meta, title):
-    from app.payments.bill_pdfs import _statements_title
+    from app.modules.utilities.statement_pdfs import _statements_title
 
     assert _statements_title([statement(**meta)]) == title
 
 
 def test_a_batch_is_titled_with_a_period_only_when_all_share_it():
-    from app.payments.bill_pdfs import _statements_title
+    from app.modules.utilities.statement_pdfs import _statements_title
 
     june, july = statement(service_period="June"), statement(service_period="July")
     assert _statements_title([june, june]) == "Water statements, June, 2 accounts"

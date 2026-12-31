@@ -238,13 +238,14 @@ def test_a_fine_whose_bill_staff_waived_can_be_cleared_but_not_changed(admin_cli
     assert _billed(complaint) == [("waived", 5000)]
 
 
-def test_citation_receipt_is_not_a_utility_statement(monkeypatch):
+def test_citation_receipt_is_not_a_utility_statement():
     from app.payments import bill_pdfs as pdf
+    from tests.support.permits import pdf_text
 
-    monkeypatch.setattr(pdf, "render_utility_statement_pdf", lambda _b: pytest.fail("rendered as a utility statement"))
     bill = {"reference_number": "CIT-1", "bill_type": "citation", "payment_status": "unpaid", "amount_due": "$5.00",
-            "statement_meta": {}}
-    assert pdf.render_bill_pdf(bill).startswith(b"%PDF")
+            "statement_meta": {"cycle": "Q1"}}
+    printed = pdf_text(pdf.render_bill_pdf(bill))
+    assert "CIT-1" in printed and "Statement" not in printed
 
 
 def test_contested_filter_and_paging_reach_older_bills(admin_client):

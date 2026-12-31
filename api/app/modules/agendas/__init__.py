@@ -195,6 +195,18 @@ MODULE = CivicModule(
             ],
         },
     ],
+    rate_limits=[
+        # The papers with a proposal are counted apart from the proposals.
+        ("POST", "/api/agendas/council/submissions/*/documents$", 20, 60),
+        ("POST", "/api/agendas/council/submissions", 20, 60),
+        ("GET", "/api/agendas/public/*/packet.pdf|packet-print.pdf|minutes.pdf$", 20, 60),
+        ("GET", "/api/agendas/public/*/live-board$", 60, 60),
+        ("GET", "/api/agendas/public/*/speakers$", 60, 60),
+        ("POST", "/api/agendas/public/*/speakers$", 20, 60),
+        ("POST", "/api/agendas/public/*/comments$", 20, 60),
+        ("GET", "/api/agendas/public/*$", 60, 60),
+    ],
+    long_texts=[(r"PATCH /api/agendas/[0-9]+", 4 * 1024 * 1024)],
     public=PublicSite(
         cards=(PublicCard("agendas", "/agendas", preview=pages.preview_agenda),),
         search=pages.search,

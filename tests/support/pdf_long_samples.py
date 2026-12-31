@@ -152,7 +152,7 @@ def statement(meters: int, **over) -> dict:
 
 
 def statements(admin) -> dict[str, Sample]:
-    from app.payments.bill_pdfs import render_utility_batch_pdf
+    from app.modules.utilities.statement_pdfs import render_utility_batch_pdf
 
     def rows(meters):
         readings = [

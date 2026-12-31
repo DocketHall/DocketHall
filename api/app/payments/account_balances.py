@@ -22,6 +22,7 @@ from collections.abc import Iterable
 from ..money import format_cents
 from ..registry import find_billed_accounts
 from ..rows import Conn, Row
+from .bill_kinds import kind_of
 from .bill_parts import save_parts
 from .bill_queries import open_utility_cents
 from .bill_status import overpaid_cents, owed_cents
@@ -31,26 +32,26 @@ def lock_utility_accounts(
     conn: Conn, account_numbers: Iterable[str | None] = (), *, ids: Iterable[int] = (), bill_id: int | None = None
 ) -> list[int]:
     """Lock these accounts, and the account of ``bill_id``, and give their IDs. Call it before locking any of their bills."""
-    accounts = find_billed_accounts("utility")
+    accounts = find_billed_accounts()
     return accounts.lock(conn, account_numbers, ids=ids, bill_id=bill_id) if accounts else []
 
 
 def carry_charge_forward(conn: Conn, account_id: int | None, cents: int) -> None:
     """Add these cents to the account's balance, so the next statement carries it. Nothing for a bill without an account."""
-    accounts = find_billed_accounts("utility")
+    accounts = find_billed_accounts()
     if accounts and account_id and cents:
         accounts.carry_forward(conn, account_id, cents)
 
 
 def account_name(conn: Conn, account_id: int) -> str:
     """The number that people know this account by."""
-    accounts = find_billed_accounts("utility")
+    accounts = find_billed_accounts()
     return accounts.number_of(conn, account_id) if accounts else ""
 
 
 def _account_of(bill: Row) -> int | None:
     """The account whose balance this bill is part of."""
-    return bill["utility_account_id"] if bill["bill_type"] == "utility" else None
+    return bill["utility_account_id"] if kind_of(bill["bill_type"]).accounts else None
 
 
 def _credit_given(bill: Row) -> int:
@@ -97,7 +98,7 @@ def follow_bill(conn: Conn, before: Row, after: Row | None) -> str:
 
 def _credit_taken_back(conn: Conn, account_id: int, cents: int) -> str:
     """What to say when an overpayment that was credit on the account is refunded. A later statement may have used it."""
-    accounts = find_billed_accounts("utility")
+    accounts = find_billed_accounts()
     owed = accounts.balance_cents(conn, account_id) if accounts else 0
     on_no_bill = owed - open_utility_cents(conn, [account_id]).get(account_id, 0)
     used = max(0, min(cents, on_no_bill))

@@ -26,7 +26,7 @@ from ...offers import FineBilling
 from ...payments.bill_emails import email_waived, told_when_waived
 from ...payments.bill_queries import change_charge, insert_bill, waive_fine
 from ...payments.bill_status import unpaid_cents
-from ...payment_receipts import bill_name
+from ...payments.bill_kinds import bill_name
 from ...told import who_is_told
 from ...rows import Conn
 from .queries import locked_citation_of_complaint

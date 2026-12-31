@@ -40,6 +40,7 @@ MODULE = CivicModule(
         {"key": "tokens.use", "label": "Use Personal Access Tokens"},
         {"key": "mcp.use", "label": "Use MCP Server"},
     ],
+    rate_limits=[("POST", "/api/ai/public/command/stream", 20, 300)],
     features=[
         {
             "key": "public_front_page",

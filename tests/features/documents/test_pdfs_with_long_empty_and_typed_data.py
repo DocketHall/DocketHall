@@ -111,7 +111,7 @@ def test_a_spreadsheet_with_only_column_names_and_a_very_long_cell_are_explained
 
 @pytest.mark.parametrize("meters", [1, 2])
 def test_an_ordinary_utility_statement_is_one_page(meters):
-    from app.payments.bill_pdfs import render_utility_batch_pdf
+    from app.modules.utilities.statement_pdfs import render_utility_batch_pdf
 
     address = {"mailing_address_line1": "12 Elm St", "mailing_address_line2": "Oakridge, MN 55000"}
     reading = {"meter_id": "M-1", "prev_date": "11/01/2026", "cur_date": "12/01/2026", "consumption_display": "100"}

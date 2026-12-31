@@ -42,6 +42,17 @@ def find_bill_kind(bill_type: str | None) -> BillKind | None:
     return next((kind for kind in bill_kinds() if kind.bill_type == bill_type), None)
 
 
+def kind_of(bill_type: str) -> BillKind:
+    """The same, with the rules of a plain bill for a type that no installed module issues."""
+    return find_bill_kind(bill_type) or BillKind(
+        bill_type, module="", label="Other", number_prefix="FEE", permission="billing.manage", ledger_route="billing-manage",
+    )
+
+
+def bill_name(bill_type: str, reference: str) -> str:
+    return f"{kind_of(bill_type).noun} {reference}"
+
+
 def public_bill_types() -> set[str]:
     """The types residents may look up and pay now without signing in.
 

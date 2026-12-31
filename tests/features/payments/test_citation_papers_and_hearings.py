@@ -197,10 +197,10 @@ def test_a_contested_citation_points_to_city_hall(admin_client, city):
 
 def test_a_city_without_online_contests_or_online_lookup_does_not_offer_them(admin_client, city, monkeypatch):
     made = citation(admin_client)
-    monkeypatch.setattr("app.payments.bill_pdfs.is_feature_enabled", lambda *_: False)
+    monkeypatch.setattr("app.modules.citations.papers.is_feature_enabled", lambda *_: False)
     text = paper(admin_client, made)
     assert "Topayonline" in text and "selectContest" not in text and "contactCityHall" in text
-    monkeypatch.setattr("app.payments.bill_emails.is_public_card_enabled", lambda _: False)
+    monkeypatch.setattr("app.modules.citations.papers.is_public_card_enabled", lambda _: False)
     text = paper(admin_client, made)
     assert "Topayonline" not in text and "HowtoPay" in text
 

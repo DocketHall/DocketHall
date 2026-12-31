@@ -160,6 +160,7 @@ MODULE = CivicModule(
         },
     ],
     rate_limits=[
+        ("POST", "/api/complaints$", 30, 60),
         ("POST", "/api/complaints/public", 30, 60),
         ("GET", "/api/complaints/public-log", 30, 60),
         ("GET", "/api/complaints/public-lookup", 60, 60),

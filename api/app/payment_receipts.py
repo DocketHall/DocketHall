@@ -40,10 +40,6 @@ def email_payment_receipt(conn: Conn, email: str, what: str, cents: int, method:
     ))
 
 
-def bill_name(bill_type: str, reference: str) -> str:
-    return f"{'citation' if bill_type == 'citation' else 'bill'} {reference}"
-
-
 def ask_to_settle(conn: Conn, record: str, before: str, after: str | None, cents: int, email: str | None) -> None:
     """Ask when staff choose paid or waived in a list, for the records that have a payment status and no bill."""
     if after == before:

@@ -41,13 +41,14 @@ from ...db import pool
 from ...env import constant_time_equal, read_env_or_file
 from ...integration_queries import saved_providers
 from ...payments.bill_fields import row_to_bill
-from ...payments.bill_pdfs import online_pay_base, render_utility_statement_pdf
+from ...payments.bill_pdfs import online_pay_base
 from ...payments.bill_queries import BILL_COLS as _BILL_COLS
 from ...pdf_accessibility.status import other_format_html
 from ...payments.bill_queries import claim_for_mailing, mark_mailed, mark_mailing_failed, record_mail_progress
 from ...payments.bill_status import OPEN_BILL_STATUSES
 from ...payments.mailing_addresses import split_city_line, unit_line
 from ...tenancy import is_multi_tenant
+from .statement_pdfs import render_utility_statement_pdf
 from .common import require_utilities_staff
 from ...rows import Conn
 from ...words import counted
@@ -259,7 +260,7 @@ def mail_utility_batch(
             raise HTTPException(status_code=404, detail="No utility statements found for this batch")
         bills = [row_to_bill(r, include_private=True) for r in rows]
         other_format = other_format_html(conn)
-        pay_page = online_pay_base(conn)
+        pay_page = online_pay_base(conn, "utility")
         resolved_addrs: list[tuple[dict, dict | None]] = []
         reasons: list[str] = []
         for b in bills:

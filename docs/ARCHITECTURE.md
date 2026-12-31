@@ -28,7 +28,7 @@ An API request then passes, in this order (`api/app/main.py`):
 2. **Rate limit, logging and security headers.**
 3. **Origin check** for requests that change something.
 4. **Demo guard**, which refuses infrastructure changes in demo mode.
-5. **Body limits** (`body_guard.py`): 1 MiB, more for a file upload by someone signed in. A route whose JSON can be larger is listed there.
+5. **Body limits** (`body_guard.py`): 1 MiB, more for a file upload by someone signed in. A module says which of its screens save more text (`long_texts`).
 6. **Feature switches** (`feature_gate.py`), then, for a module's routes, a check that the module is on.
 7. **The route**, which states who may call it, usually with `Depends(require_permission(...))`.
 8. **The answer**, which has the fields of the route's `response_model` (`answers.py`). A page for the public sends only the fields that its `PublicAnswer` names. For somebody signed in, an `Answer` that does not fit its model is still sent, and logged; in the tests it fails. `web/openapi.json` describes all of them, and the web app's types are made from it ([how](TYPESCRIPT.md#the-apis-types)).
@@ -108,7 +108,7 @@ A module can also add to these shared screens and jobs, each through a field of 
 | Items under the staff bell | `alerts.bell`, and `actionLabels` in `site.tsx` |
 | Work that is late after some days, for the deadline alerts and their daily email | `alerts.deadlines`. A fault here fails the whole list, so that nobody is told nothing is late |
 | Things residents pay for online | `billing.payables` |
-| Types of bill it issues: who handles them, whether residents may look them up, late fees, and accounts whose balance follows them | `billing.bill_kinds`, read through `payments/bill_kinds.py` and `payments/account_balances.py`. `payments/` keeps the bills |
+| Types of bill it issues: who handles them, whether residents may look them up, late fees, what is checked, what their papers and emails say, and accounts whose balance follows them | `billing.bill_kinds`, read through `payments/bill_kinds.py` and `payments/account_balances.py`. `payments/` keeps the bills |
 | Fees charged without a bill, in the reconciliation report | `billing.fee_lines` |
 | A page elsewhere where people pay | `billing.payment_page`. The city's own, in the Stripe settings, comes first |
 | Permits that come with a purchase | `billing.sold_permits`, with the `PermitSales` offer |
@@ -120,6 +120,7 @@ A module can also add to these shared screens and jobs, each through a field of 
 | A place in the starting sets of modules | `presets` |
 | Examples for a new city, and what counts as its first content | `add_samples`, `content_tables` |
 | A limit on requests, or an upload without an account | `rate_limits` (`*` in an address is any one part, such as an id), `public_uploads` |
+| A screen where staff save more than 1 MiB of text | `long_texts` |
 | Something the AI assistant can do | `assistant_tools` |
 | Something other modules may use | `offers`; see [When one module uses another](#when-one-module-uses-another) |
 | Help guides | `help_docs/` in the module's folder. Only cities that have the module see them |
@@ -197,6 +198,7 @@ const form = useAppForm({
 - Call the fields what the API calls them, so that an error from the server marks the right one.
 - `send` throws what is wrong (`validationError`, `amountError`) before it asks the server. It returns `NOT_SENT` when a question was answered with No.
 - `blankAfter` is for a form that adds things. `guarded: false` is for one whose typing is never worth a question.
+- What the site fills in for the person, such as a saved address, goes in with `form.prefill({ address })`: it is not typing.
 - Leaving with something typed asks first, by itself, also when a dialog around the form closes.
 - Never call `reset` of React Hook Form: with the React Compiler the fields would keep their old text. `form.startOver()` puts back what is saved.
 - Draw from a value with `useWatch({ control: form.control, name })`, never with `watch`.

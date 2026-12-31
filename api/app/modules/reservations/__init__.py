@@ -106,6 +106,10 @@ MODULE = CivicModule(
             ],
         },
     ],
+    rate_limits=[
+        ("POST", "/api/calendar/reservations/public", 10, 300),
+        ("GET", "/api/calendar/reservations/public-lookup", 60, 60),
+    ],
     public=PublicSite(cards=(PublicCard("reservations", "/reserve"),), search=search.search, search_tier=SERVICE),
     account=Account(lists=(AccountList("reservations", pages.account_reservations, pages.reservation_totals),), items=pages.account_registrations),
     alerts=Alerts(

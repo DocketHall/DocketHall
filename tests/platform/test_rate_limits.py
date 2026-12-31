@@ -244,12 +244,12 @@ def test_only_a_proxy_listed_by_name_may_say_who_the_visitor_is(monkeypatch, pee
 
 
 @pytest.mark.parametrize(("method", "path", "rule"), [
-    ("GET", "/api/notices/public/7/attachment", ("/api/notices/public/attachment", 30, 60)),
+    ("GET", "/api/notices/public/7/attachment", ("/api/notices/public/*/attachment$", 30, 60)),
     ("GET", "/api/notices/public/7", ("/api/notices/public", 60, 60)),
-    ("GET", "/api/agendas/public/7/packet.pdf", ("/api/agendas/public/pdf", 20, 60)),
-    ("GET", "/api/agendas/public/7/minutes.pdf", ("/api/agendas/public/pdf", 20, 60)),
-    ("GET", "/api/agendas/public/7/live-board", ("/api/agendas/public/live-board", 60, 60)),
-    ("POST", "/api/permits/7/links", ("/api/permits/links", 20, 60)),
+    ("GET", "/api/agendas/public/7/packet.pdf", ("/api/agendas/public/*/packet.pdf|packet-print.pdf|minutes.pdf$", 20, 60)),
+    ("GET", "/api/agendas/public/7/minutes.pdf", ("/api/agendas/public/*/packet.pdf|packet-print.pdf|minutes.pdf$", 20, 60)),
+    ("GET", "/api/agendas/public/7/live-board", ("/api/agendas/public/*/live-board$", 60, 60)),
+    ("POST", "/api/permits/7/links", ("/api/permits/*/links$", 20, 60)),
 ])
 def test_files_and_links_have_limits_of_their_own(method, path, rule):
     assert match_rate_limit_rule(method, path) == rule
@@ -358,14 +358,22 @@ class RateLimitsTests(unittest.TestCase):
         """The first rule that fits an address counts, so a wider rule must come after the ones it covers."""
         from app import rate_limit
 
-        rules = {(m, address.replace("*", "1")): (limit, window) for m, address, limit, window in rate_limit._RULES}
+        def example(address):
+            return "/".join(part.split("|")[-1].replace("*", "1") for part in address.removesuffix("$").split("/"))
+
+        rules = {(m, example(address)): (limit, window) for m, address, limit, window in rate_limit._RULES}
         assert len(rules) == len(rate_limit._RULES), "Two rules for one address"
-        for m, start, end, _, limit, window in (*rate_limit._FIRST_PATTERNS, *rate_limit._PATTERNS):
-            rules[m, f"{start}1{end}"] = (limit, window)
-        rules |= rate_limit._EXACT
         applied = {rule: rate_limit.match_rate_limit_rule(*rule)[1:] for rule in rules}
         assert applied == rules
         assert applied["GET", "/api/calendar/public/ics"] == (30, 60)
+
+    def test_a_limit_can_cover_two_addresses_or_leave_out_what_is_below(self):
+        from app.rate_limit import match_rate_limit_rule
+
+        printed = {match_rate_limit_rule("GET", f"/api/agendas/public/7/{name}.pdf") for name in ("packet", "packet-print", "minutes")}
+        assert len(printed) == 1 and None not in printed, "They are counted together"
+        assert match_rate_limit_rule("POST", "/api/permits")
+        assert match_rate_limit_rule("POST", "/api/permits/7/issue") is None
 
     def test_rate_limit_rules_cover_public_and_payment_endpoints(self):
         from app.rate_limit import _RULES, match_rate_limit_rule
@@ -468,7 +476,7 @@ class RateLimitsTests(unittest.TestCase):
         )
         self.assertEqual(
             match_rate_limit_rule("POST", "/api/permits/contractors/mine/coi"),
-            ("/api/permits/contractors/mine/coi", 5, 600),
+            ("/api/permits/contractors/mine/coi$", 5, 600),
         )
 
     def test_complaint_log_public_records_and_payment_webhook_are_rate_limited(self):
@@ -548,7 +556,7 @@ class RateLimitsTests(unittest.TestCase):
         self.assertEqual(audit_rule, ("/api/pdf/audit", 30, 60))
 
         form_rule = rate_limit.match_rate_limit_rule("POST", "/api/forms/public/1/submit")
-        self.assertEqual(form_rule, ("/api/forms/public/submit", 10, 60))
+        self.assertEqual(form_rule, ("/api/forms/public/*/submit$", 10, 60))
 
     def test_rate_limit_covers_my_account_profile(self):
         from app import rate_limit
@@ -611,7 +619,7 @@ def test_proxies_listed_by_address_or_range_are_believed_and_no_others(monkeypat
 
 
 def test_only_one_agendas_page_has_the_limit_for_it():
-    assert match_rate_limit_rule("GET", "/api/agendas/public/7") == ("/api/agendas/public/detail", 60, 60)
+    assert match_rate_limit_rule("GET", "/api/agendas/public/7") == ("/api/agendas/public/*$", 60, 60)
     for method, path in [("POST", "/api/agendas/public/7"), ("GET", "/api/elsewhere/7"), ("GET", "/api/agendas/public/7/unlisted")]:
         assert match_rate_limit_rule(method, path) is None, f"{method} {path}"
 

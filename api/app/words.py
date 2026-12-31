@@ -178,6 +178,10 @@ def in_sentence(kind: str, code: object) -> str:
     return " ".join(word if word.isupper() and len(word) > 1 else word.lower() for word in words_for(kind, code).split(" "))
 
 
+def sentence_start(text: str) -> str:
+    return text[:1].upper() + text[1:]
+
+
 def counted(count: int, one: str, many: str = "") -> str:
     """How many there are: "1 bill", "1,200 bills". Give `many` when it is more than an "s" at the end: ("page has", "pages have")."""
     return f"{count:,} {one if count == 1 else many or f'{one}s'}"

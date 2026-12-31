@@ -248,7 +248,7 @@ def test_every_row_of_the_template_can_be_imported(admin_client):
     (("1 Main St", "Apt 4", "Oakridge", "MN", ""), ["1 Main St", "Apt 4"]),
 ])
 def test_a_printed_statement_shows_the_whole_address_once(address, lines):
-    from app.payments.bill_pdfs import _utility_statement_section_html
+    from app.modules.utilities.statement_pdfs import _utility_statement_section_html
 
     parts = ("address_line1", "address_line2", "city", "state", "zip")
     page = _utility_statement_section_html({

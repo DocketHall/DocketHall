@@ -83,6 +83,8 @@ def get_client_ip(request) -> str:
             return addr.compressed
     return peer
 
+
+# (method, address, requests, seconds). Modules add theirs (``CivicModule.rate_limits``).
 _RULES: list[tuple[str, str, int, int]] = [
     ("POST", "/api/login", 20, 60),
     ("POST", "/api/demo-login", 20, 60),
@@ -102,21 +104,13 @@ _RULES: list[tuple[str, str, int, int]] = [
     ("POST", "/api/auth/totp", 10, 300),
     ("GET", "/api/auth/o365/login", 30, 60),
     ("GET", "/api/auth/o365/callback", 30, 60),
-    ("POST", "/api/agendas/council/submissions", 20, 60),
     ("POST", "/api/payments/checkout", 20, 60),
     ("POST", "/api/payments/verify-session", 30, 60),
     ("POST", "/api/payments/webhook", 60, 60),
     ("GET", "/api/payments/public/bill", 60, 60),
     ("GET", "/api/payments/bills/public-lookup", 60, 60),
-    ("GET", "/api/notices/public", 60, 60),
-    ("GET", "/api/forms/public", 60, 60),
-    # Before the rule it falls under, or it would never count.
-    ("GET", "/api/calendar/public/ics", 30, 60),
-    ("GET", "/api/calendar/public", 60, 60),
-    ("GET", "/api/calendar/programs/public", 60, 60),
-    ("POST", "/api/calendar/reservations/public", 10, 300),
-    ("GET", "/api/calendar/reservations/public-lookup", 60, 60),
-    ("GET", "/api/calendar/programs/registrations/public-lookup", 60, 60),
+    ("GET", "/api/payments/public/bills/*/receipt.pdf$", 30, 60),
+    ("GET", "/api/pdf/public/archive/*/*/file$", 30, 60),
     ("GET", "/api/pdf/audit", 30, 60),
     ("POST", "/api/pdf/check", 20, 60),
     ("POST", "/api/pdf/remediate", 10, 60),
@@ -129,10 +123,6 @@ _RULES: list[tuple[str, str, int, int]] = [
     ("GET", "/api/subscriptions/confirm", 30, 60),
     ("GET", "/api/subscriptions/unsubscribe", 30, 60),
     ("POST", "/api/subscriptions/bulletin", 10, 300),
-    ("POST", "/api/ai/public/command/stream", 20, 300),
-    ("GET", "/api/permits/public/catalog", 60, 60),
-    ("GET", "/api/permits/public/lookup", 60, 60),
-    ("GET", "/api/permits/public/verify", 60, 60),
     ("GET", "/api/public/search", 60, 60),
     ("GET", "/api/docs/public", 60, 60),
     ("POST", "/api/docs/feedback", 30, 60),
@@ -140,9 +130,6 @@ _RULES: list[tuple[str, str, int, int]] = [
     ("GET", "/api/public/transparency", 30, 60),
     ("GET", "/api/public/performance", 30, 60),
     ("GET", "/api/public/performance.csv", 30, 60),
-    ("GET", "/api/blog/rss.xml", 30, 60),
-    ("GET", "/api/pages/public", 60, 60),
-    ("GET", "/api/directory/public", 60, 60),
     ("PUT", "/api/my-account/profile", 10, 300),
     ("POST", "/api/notifications/resolve", 30, 60),
     ("POST", "/api/notifications/resolve-all", 10, 60),
@@ -159,11 +146,11 @@ def add_rules(rules: list[tuple[str, str, int, int]]) -> None:
 
 
 def _covers(rule: str, path: str) -> bool:
-    """Whether a rule's address is ``path`` or a folder above it. ``*`` stands for one part, such as an id."""
-    if "*" not in rule:
-        return path == rule or path.startswith(rule + "/")
-    wanted, given = rule.split("/"), path.split("/")
-    return len(given) >= len(wanted) and all(w == "*" and g or w == g for w, g in zip(wanted, given, strict=False))
+    """Whether a rule's address is ``path`` or a folder above it. A part may be ``*`` for any one part, such as an id, or
+    ``a|b`` for either of two, which are then counted together. With ``$`` at the end it covers nothing below it."""
+    wanted, given = rule.removesuffix("$").split("/"), path.split("/")
+    long_enough = len(given) == len(wanted) if rule.endswith("$") else len(given) >= len(wanted)
+    return long_enough and all(g if w == "*" else g in w.split("|") for w, g in zip(wanted, given, strict=False))
 
 
 def is_shared_rate_limiting_enabled() -> bool:
@@ -189,67 +176,9 @@ def is_rate_limiting_enabled() -> bool:
     return env_settings.dockethall_test_pg.strip() != "1"
 
 
-# Limits for addresses with an id in them, which come before the plain prefixes of _RULES.
-_FIRST_PATTERNS = (
-    ("GET", "/api/notices/public/", "/attachment", "/api/notices/public/attachment", 30, 60),
-    ("POST", "/api/agendas/council/submissions/", "/documents", "/api/agendas/council/submissions/documents", 20, 60),
-)
-
-# (method, start of the path, end of the path, rule, limit, seconds). The first that fits counts.
-_PATTERNS = (
-    ("GET", "/api/payments/public/bills/", "/receipt.pdf", "/api/payments/public/bills/receipt.pdf", 30, 60),
-    ("GET", "/api/pdf/public/archive/", "/file", "/api/pdf/public/archive/file", 30, 60),
-    ("GET", "/api/agendas/public/", "/packet.pdf", "/api/agendas/public/pdf", 20, 60),
-    ("GET", "/api/agendas/public/", "/packet-print.pdf", "/api/agendas/public/pdf", 20, 60),
-    ("GET", "/api/agendas/public/", "/minutes.pdf", "/api/agendas/public/pdf", 20, 60),
-    ("GET", "/api/agendas/public/", "/live-board", "/api/agendas/public/live-board", 60, 60),
-    ("GET", "/api/agendas/public/", "/speakers", "/api/agendas/public/speakers", 60, 60),
-    ("POST", "/api/permits/", "/submit", "/api/permits/submit", 10, 60),
-    ("POST", "/api/permits/", "/documents", "/api/permits/documents", 20, 60),
-    ("POST", "/api/permits/", "/inspections", "/api/permits/inspections", 15, 60),
-    ("POST", "/api/permits/", "/messages", "/api/permits/messages", 20, 60),
-    ("POST", "/api/permits/", "/renew", "/api/permits/renew", 10, 60),
-    ("POST", "/api/permits/", "/links", "/api/permits/links", 20, 60),
-    ("POST", "/api/forms/public/", "/submit", "/api/forms/public/submit", 10, 60),
-    ("POST", "/api/agendas/public/", "/speakers", "/api/agendas/public/speakers", 20, 60),
-    ("POST", "/api/agendas/public/", "/comments", "/api/agendas/public/comments", 20, 60),
-    ("POST", "/api/blog/public/posts/", "/comments", "/api/blog/public/posts/comments", 20, 60),
-    ("POST", "/api/notices/public/", "/respond", "/api/notices/public/respond", 20, 60),
-    ("POST", "/api/calendar/programs/", "/register", "/api/calendar/programs/register", 20, 60),
-)
-
-# Whole addresses, each its own rule.
-_EXACT = {
-    ("POST", "/api/permits"): (10, 60),
-    ("POST", "/api/permits/contractors/mine"): (10, 300),
-    ("PATCH", "/api/permits/contractors/mine"): (10, 300),
-    ("POST", "/api/permits/contractors/mine/coi"): (5, 600),
-    ("POST", "/api/complaints"): (30, 60),
-}
-
-
-def _first_fit(patterns, method: str, path: str) -> tuple[str, int, int] | None:
-    for rule_method, start, end, rule, limit, window in patterns:
-        if method == rule_method and path.startswith(start) and path.endswith(end):
-            return rule, limit, window
-    return None
-
-
 def match_rate_limit_rule(method: str, path: str) -> tuple[str, int, int] | None:
     m = method.upper()
-    if found := _first_fit(_FIRST_PATTERNS, m, path):
-        return found
-    for rule_m, prefix, limit, window in _RULES:
-        if m == rule_m and _covers(prefix, path):
-            return prefix, limit, window
-    if (m, path) in _EXACT:
-        return path, *_EXACT[m, path]
-    if found := _first_fit(_PATTERNS, m, path):
-        return found
-    # One agenda's page.
-    if m == "GET" and path.startswith("/api/agendas/public/") and path.count("/") == 4:
-        return "/api/agendas/public/detail", 60, 60
-    return None
+    return next(((rule, limit, window) for method, rule, limit, window in _RULES if method == m and _covers(rule, path)), None)
 
 
 def check_public_confirm_email_rate_limit(email: str, purpose: str, limit: int = 3, window_sec: int = 3600) -> bool:

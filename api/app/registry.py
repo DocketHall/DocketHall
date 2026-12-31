@@ -97,10 +97,13 @@ class CivicModule:
     features: list[Feature] = field(default_factory=list)
     # The menus of the staff workspace.
     nav_groups: list[NavGroup] = field(default_factory=list)
-    # (method, address prefix, requests, seconds) for each visitor. In the address, "*" is any one part, such as an id.
+    # (method, address, requests, seconds) for each visitor, and for everything below the address. "*" is any one part,
+    # such as an id, "a|b" either of two, and "$" at the end leaves out what is below. The first that fits counts.
     rate_limits: list[tuple[str, str, int, int]] = field(default_factory=list)
     # (address pattern, bytes) for uploads that need no account, allowing for the form around the file.
     public_uploads: list[tuple[str, int]] = field(default_factory=list)
+    # ("PATCH /address pattern", bytes) for screens where staff save more text than the usual limit of a body.
+    long_texts: list[tuple[str, int]] = field(default_factory=list)
 
     public: PublicSite = field(default_factory=PublicSite)
     account: Account = field(default_factory=Account)
@@ -279,9 +282,9 @@ def module_bill_kinds() -> list[BillKind]:
     return [kind for mod in _REGISTERED.values() for kind in mod.billing.bill_kinds]
 
 
-def find_billed_accounts(bill_type: str) -> BilledAccounts | None:
-    """Who keeps the accounts that bills of this type belong to, whether or not the module is on."""
-    return next((kind.accounts for kind in module_bill_kinds() if kind.bill_type == bill_type), None)
+def find_billed_accounts() -> BilledAccounts | None:
+    """Who keeps the accounts that bills belong to, whether or not the module is on. One type of bill at most has them."""
+    return next((kind.accounts for kind in module_bill_kinds() if kind.accounts), None)
 
 
 def permit_types_sold_by_modules(conn: Conn) -> set[int]:
@@ -316,6 +319,11 @@ def public_upload_limit(path: str) -> int | None:
     return next(
         (size for m in _REGISTERED.values() for pattern, size in m.public_uploads if re.match(pattern, path)), None
     )
+
+
+def long_text_limit(route: str) -> int | None:
+    """The size allowed for the text that staff save at this method and address, or None for the usual limit."""
+    return next((size for m in _REGISTERED.values() for pattern, size in m.long_texts if re.fullmatch(pattern, route)), None)
 
 
 def find_assistant_tool(name: str) -> tuple[str, AssistantTool] | None:

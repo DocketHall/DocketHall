@@ -19,7 +19,7 @@ from ...payable import BilledAccounts, BillKind
 from ...payments.sample import add_sample
 from ...module_parts import BackupTable, Billing, PublicCard, PublicSite
 from ...registry import CivicModule
-from . import balances, billing, routes, schema, tools
+from . import balances, billing, routes, schema, statement_pdfs, tools
 from .address_records import ADDRESS_RECORDS
 
 BACKUP_TABLES: list[BackupTable] = [
@@ -130,6 +130,7 @@ MODULE = CivicModule(
                     find=balances.find_account, lock=balances.lock_utility_accounts, carry_forward=balances.carry_charge_forward,
                     balance_cents=balances.balance_cents, number_of=balances.number_of,
                 ),
+                print_statement=statement_pdfs.render_utility_statement_pdf,
             ),
         ),
     ),

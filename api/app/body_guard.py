@@ -45,15 +45,10 @@ BODY_BYTES = 1 * _MIB
 # A signed-in user's body on a route that takes a file: the largest kind of storage/file_types.py, and room for the form around it.
 UPLOAD_BODY_BYTES = AGENDA_FILE.max_bytes + _MIB
 BACKUP_IMPORT_BODY_BYTES = BACKUP_ARCHIVE.max_bytes + _MIB
-# Screens where staff save more text than BODY_BYTES. The routes limit the text in characters, which can
-# take several bytes each.
-_STAFF_BODIES = (
-    (re.compile(r"PUT /api/pdf/companions/[^/]+/[^/]+"), 4 * _MIB),
-    (re.compile(r"PATCH /api/agendas/[0-9]+"), 4 * _MIB),
-    (re.compile(r"(POST|PATCH) /api/codification/sections(/[0-9]+(/reformat|/split)?)?"), 4 * _MIB),
-    # Every section of a reviewed import.
-    (re.compile(r"POST /api/codification/import-tree"), 8 * _MIB),
-)
+# The web version of a PDF, saved by staff. Its route limits the text in characters, which can take several bytes each.
+# Modules say which of their own screens save as much (``CivicModule.long_texts``).
+_WEB_VERSION = re.compile(r"PUT /api/pdf/companions/[^/]+/[^/]+")
+WEB_VERSION_BYTES = 4 * _MIB
 
 # Bodies above these sizes share a small number of slots.
 LARGE_UPLOAD_BYTES = 16 * _MIB
@@ -138,7 +133,9 @@ class BodyGuardMiddleware:
             return BACKUP_IMPORT_BODY_BYTES if is_import else UPLOAD_BODY_BYTES
         if _is_staff(user):
             route = f"{scope['method']} {path}"
-            return next((size for pattern, size in _STAFF_BODIES if pattern.fullmatch(route)), BODY_BYTES)
+            if _WEB_VERSION.fullmatch(route):
+                return WEB_VERSION_BYTES
+            return registry.long_text_limit(route) or BODY_BYTES
         return BODY_BYTES
 
     def _take_slot(self, client: str, staff: bool) -> None:

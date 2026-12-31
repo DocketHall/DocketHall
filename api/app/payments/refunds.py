@@ -25,9 +25,9 @@ from ..audit import record_audit
 from ..auth.roles import has_permission
 from ..db import pool
 from ..money import format_cents, require_amount
-from ..payment_receipts import bill_name
 from ..told import who_is_told
 from .account_balances import follow_bill, lock_utility_accounts
+from .bill_kinds import bill_name
 from .bill_fields import PaymentMethod
 from .carried_debt import give_back
 from .bill_status import GIVEN_UP_BILL_STATUSES, OPEN_BILL_STATUSES, open_status, unpaid_cents

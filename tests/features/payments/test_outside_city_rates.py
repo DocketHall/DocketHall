@@ -79,7 +79,7 @@ def test_the_minimum_outside_is_its_own(both_sets):
 
 
 def test_the_printed_statement_names_the_outside_rates(both_sets):
-    from app.payments.bill_pdfs import _utility_statement_section_html
+    from app.modules.utilities.statement_pdfs import _utility_statement_section_html
 
     pages = {}
     for outside in (True, False):

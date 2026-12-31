@@ -27,6 +27,7 @@ from ..search_words import each_word
 from ..writes import insert_row, insert_row_if_new, NOW, update_row
 from ..rows import Conn, Row, require_row, returned_row
 from .bill_parts import PART_COLS, save_parts, split
+from .bill_kinds import kind_of
 from .bill_status import OPEN_BILL_STATUSES
 
 OWN_COLS = (
@@ -75,9 +76,9 @@ def insert_bill(conn: Conn, values: dict, returning: str = "id") -> Row:
 
 def _with_account(conn: Conn, values: dict) -> dict:
     """The values with the utility account that the number on the bill names now. None for any other type of bill."""
-    accounts = find_billed_accounts("utility")
+    accounts = find_billed_accounts()
     number = (values.get("account_number") or "").strip()
-    found = accounts.find(conn, number) if accounts and number and values["bill_type"] == "utility" else None
+    found = accounts.find(conn, number) if accounts and number and kind_of(values["bill_type"]).accounts else None
     return {**values, "utility_account_id": found}
 
 

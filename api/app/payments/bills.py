@@ -35,7 +35,7 @@ from ..field_errors import field_error
 from ..money import format_cents, optional_amount, require_amount
 from ..ask_first import ask_first, ask_to_delete
 from ..payment_receipts import (
-    ask_about_overpayment, ask_to_mark_paid, ask_to_waive, bill_name, email_payment_receipt,
+    ask_about_overpayment, ask_to_mark_paid, ask_to_waive, email_payment_receipt,
 )
 from ..two_editors import ask_about
 from .bill_access import (
@@ -56,15 +56,13 @@ from .bill_fields import (
     BillPatchIn,
     BillType as BillType,
     PaymentMethod,
-    check_citation_amount,
     check_covers_paid,
     check_due_date,
     check_line_items,
-    check_new_citation,
     row_to_bill,
     read_due_date,
 )
-from .bill_kinds import find_bill_kind, public_bill_types
+from .bill_kinds import bill_name, find_bill_kind, kind_of, public_bill_types
 from .bill_status import GIVEN_UP_BILL_STATUSES, OPEN_BILL_STATUSES, SETTLED_BILL_STATUSES, drops_paid_citation, open_status, overpaid_cents, owed_cents, takes_payment, unpaid_cents
 from . import bill_queries
 from .bill_queries import BILL_COLS, find_bills, insert_bill, insert_numbered_bill
@@ -77,7 +75,7 @@ from ..answers import DeletedOut
 from .models import BillOut, PublicBillOut
 from ..told import was_told, who_is_told
 from ..rows import Conn, Row
-from ..words import in_sentence
+from ..words import in_sentence, sentence_start
 from .answers import BillTransactionOut
 
 
@@ -254,11 +252,12 @@ def enter_bill(body: BillIn, user: dict) -> dict:
         "gl_account_code": body.gl_account_code.strip(),
         "line_items": line_items_json,
     }
-    email_now = body.bill_type != "utility" if body.send_email is None else body.send_email
-    if body.bill_type == "utility" and not email_now:
+    kind = kind_of(body.bill_type)
+    email_now = not kind.accounts if body.send_email is None else body.send_email
+    if kind.accounts and not email_now:
         values["notice_held"] = waits_for_release(values["payer_email"], values["amount_due_cents"])
-    if body.bill_type == "citation":
-        check_new_citation(values, city_today())
+    if kind.check_new:
+        kind.check_new(values, city_today())
     else:
         check_due_date(clean_due, city_today())
     check_line_items(body.line_items, due_cents)
@@ -337,8 +336,7 @@ def _ask_before_closing(conn: Conn, before: Row, row: Row, paid_cents: int, *, d
 def _email_decision(row: Row, before: Row, notes: str, *, conn: Conn) -> str:
     """Tell whoever contested a bill what the city decided, any new amount and what staff wrote."""
     ref = row["reference_number"]
-    what = "Citation" if row["bill_type"] == "citation" else "Bill"
-    said = [f"The city has decided your contest. {what} {ref} {_DECISIONS[row['dispute_status']]}.", *filter(None, [paid_before_decision(row, to_staff=False)])]
+    said = [f"The city has decided your contest. {sentence_start(bill_name(row['bill_type'], ref))} {_DECISIONS[row['dispute_status']]}.", *filter(None, [paid_before_decision(row, to_staff=False)])]
     old, new = before["amount_due_cents"] or 0, row["amount_due_cents"] or 0
     if row["dispute_status"] == "upheld" and new != old:
         said.append(f"The amount was {'reduced' if new < old else 'changed'} from {format_cents(old)} to {format_cents(new)}.")
@@ -367,8 +365,9 @@ def edit_bill(bill_id: int, body: BillPatchIn, user: dict) -> dict:
         # An overdue bill keeps its date while something else about it is changed.
         if clean_due_date != existing["due_date"]:
             check_due_date(clean_due_date, city_today(conn))
-        if due_cents and (body.bill_type or existing["bill_type"]) == "citation":
-            check_citation_amount(due_cents)
+        kind = kind_of(body.bill_type or existing["bill_type"])
+        if due_cents and kind.check_amount:
+            kind.check_amount(due_cents)
         # Money only changes together with a ledger entry, so it can be refunded or voided later.
         prev_paid = existing["amount_paid_cents"] or 0
         new_paid = prev_paid if typed_paid is None else typed_paid
@@ -376,8 +375,7 @@ def edit_bill(bill_id: int, body: BillPatchIn, user: dict) -> dict:
         check_covers_paid(due_cents, min(prev_paid, new_paid))
         if body.payment_status == "paid":
             new_paid = max(new_paid, new_due)
-        # A utility statement's total also carries a balance that is not a line.
-        if (body.bill_type or existing["bill_type"]) != "utility":
+        if not kind.accounts:
             check_line_items(body.line_items, new_due)
         status = _status_after_edit(body.payment_status, existing["payment_status"], new_due, new_paid)
         changes = _bill_changes(body, due_cents, new_paid if new_paid != prev_paid else None, status, normalized_dispute)
@@ -503,7 +501,7 @@ def apply_bill_payment(
         raise HTTPException(status_code=409, detail=f"No payment can be recorded, because this bill is {in_sentence('bill_status', cur_status)}")
     due_cents = r["amount_due_cents"] or 0
     prev_paid = r["amount_paid_cents"] or 0
-    if due_cents > 0 or r["bill_type"] == "utility":
+    if due_cents > 0 or kind_of(r["bill_type"]).accounts:
         ask_about_overpayment(r["reference_number"], pay_cents, owed_cents(r), where_the_rest_goes(conn, r, pay_cents - owed_cents(r)))
     new_paid = prev_paid + pay_cents
     next_status = open_status(due_cents, new_paid)

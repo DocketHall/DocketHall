@@ -35,7 +35,7 @@ from ..payable import BillKind, LateFeeRule
 from ..registry import is_feature_enabled, is_module_enabled, module_bill_kinds
 from . import late_fee_queries as queries
 from .account_balances import carry_charge_forward, lock_utility_accounts
-from .bill_kinds import GENERAL_KINDS, find_bill_kind
+from .bill_kinds import GENERAL_KINDS, bill_name, find_bill_kind, kind_of
 from .bill_access import lookup_hint
 from .bill_status import LATE_FEE_LABEL, owed_cents
 from .bills import BillType, pay_link, require_bill_type_permission, require_billing_staff
@@ -43,7 +43,7 @@ from .models import BillingAutomationOut
 from ..rows import Conn
 from ..two_editors import ask_before_overwriting
 from ..dates import in_words
-from ..words import counted
+from ..words import counted, sentence_start
 from .models import LateFeesOut
 
 
@@ -86,18 +86,13 @@ def _charge_late_fee(conn: Conn, row, fee_cents: int) -> str | None:
     items.append({"label": LATE_FEE_LABEL, "amount": format_cents(fee_cents)})
     if not queries.charge_fee(conn, row["id"], due_cents=new_total_cents, line_items=items):
         return None
-    if row["bill_type"] == "utility" and row["account_number"]:
+    if kind_of(row["bill_type"]).accounts and row["account_number"]:
         carry_charge_forward(conn, row["utility_account_id"], fee_cents)
     return format_cents(new_total_cents - (row["amount_paid_cents"] or 0))
 
 
 # Recipient, subject, body, and the bill's id and reference number.
 LateFeeEmail = tuple[str, str, str, int, str]
-
-
-def _bill_noun(row) -> str:
-    """What the payer would call it."""
-    return "Citation" if row["bill_type"] == "citation" else "Bill"
 
 
 def _how_to_pay(row) -> str:
@@ -108,7 +103,7 @@ def _late_fee_email(row, fee_cents: int, now_owed: str) -> LateFeeEmail:
     ref_num = row["reference_number"]
     paid = f", after the {format_cents(row['amount_paid_cents'])} already paid" if row["amount_paid_cents"] else ""
     subj = f"Past-Due Notice & Late Fee — {ref_num}"
-    body_txt = f"Hello {row['payer_name'] or 'Resident'},\n\n{_bill_noun(row)} {ref_num} (originally due {in_words(row['due_date'])}) is past due. A late fee of {format_cents(fee_cents)} has been applied. New total due: {now_owed}{paid}.\n\n{_how_to_pay(row)}"
+    body_txt = f"Hello {row['payer_name'] or 'Resident'},\n\n{sentence_start(bill_name(row['bill_type'], ref_num))} (originally due {in_words(row['due_date'])}) is past due. A late fee of {format_cents(fee_cents)} has been applied. New total due: {now_owed}{paid}.\n\n{_how_to_pay(row)}"
     return row["payer_email"], subj, body_txt, row["id"], ref_num
 
 
@@ -230,7 +225,7 @@ def apply_late_fees_impl(
         return 0
     cutoff, mail_on = _late_after(conn, grace_days), mail.is_set_up(conn)
     with conn.transaction():
-        if "utility" in allowed_bill_types:
+        if any(kind_of(t).accounts for t in allowed_bill_types):
             lock_utility_accounts(conn, ids=queries.overdue_accounts(conn, allowed_bill_types, cutoff, mail_on=mail_on))
         rows = queries.lock_overdue_bills(conn, allowed_bill_types, cutoff, mail_on=mail_on)
         applied, pending_emails = _charge_overdue(conn, rows, flat_cents, pct, combine, send_emails)
@@ -386,7 +381,7 @@ def _send_delinquency_notices(conn: Conn, bill_types: set[str], delinq_days: int
         queued = mail.send_direct_email(
             [r["payer_email"]],
             f"Delinquency Notice — {ref_num}",
-            f"Hello {r['payer_name'] or 'Resident'},\n\n{_bill_noun(r)} {ref_num} (due {in_words(r['due_date'])}) has not been paid in full. "
+            f"Hello {r['payer_name'] or 'Resident'},\n\n{sentence_start(bill_name(r['bill_type'], ref_num))} (due {in_words(r['due_date'])}) has not been paid in full. "
             f"Current amount due: {format_cents(owed_cents(r))}. Please pay it now.\n\n{_how_to_pay(r)}",
             link_path=pay_link(ref_num),
             conn=conn,

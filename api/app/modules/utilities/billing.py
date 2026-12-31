@@ -33,13 +33,14 @@ from ...payments import late_fees
 from ...pdf_accessibility.status import other_format_html
 from ...payments.bill_emails import email_new_bill, is_past_due, waits_for_release
 from ...payments.bill_fields import row_to_bill
-from ...payments.bill_pdfs import online_pay_base, render_utility_batch_pdf
+from ...payments.bill_pdfs import online_pay_base
 from ...payments.bill_queries import BILL_COLS as _BILL_COLS
 from ...payments.bill_status import owed_cents
 from ...payments.bill_queries import insert_bill, mark_released
 from ...payments.carried_debt import roll_over_earlier_statements
 from ...rows import Conn, Row
 from . import queries
+from .statement_pdfs import render_utility_batch_pdf
 from .balances import BACKWARDS_READING, dropped_balance_message, drops_balance
 from .common import to_decimal, row_to_account, row_to_settings
 from .models import GenerateBillIn, MeterReadingIn
@@ -384,7 +385,7 @@ def batch_pdf(batch_id: str, limit: int, offset: int) -> bytes:
     with pool.connection() as conn:
         rows = queries.statements_in_batch(conn, batch_id, limit, offset)
         other_format = other_format_html(conn)
-        pay_page = online_pay_base(conn)
+        pay_page = online_pay_base(conn, "utility")
     if not rows:
         raise HTTPException(status_code=404, detail="No utility statements found for this batch")
     return render_utility_batch_pdf([row_to_bill(r, include_private=True) for r in rows], other_format, pay_page)
