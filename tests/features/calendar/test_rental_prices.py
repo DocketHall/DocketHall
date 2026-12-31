@@ -43,6 +43,7 @@ def test_what_a_rental_costs(hall, mode, minutes, cents):
     (("", "$25", "", "up"), 61, "$25.00 per hour for 1 hour 1 minute, charged as 2 hours"),
     (("", "$25", "", "up"), 120, "$25.00 per hour for 2 hours"),
     (("$75", "$25"), 240, "the full-day price, which is less than these hours at the hourly rate"),
+    (("$75", "$25"), 180, "$25.00 per hour for 3 hours"),  # the same as the day, not less
     (("$75", "Free"), 60, ""),
 ])
 def test_how_the_price_of_some_hours_was_worked_out(hall, minutes, how):
@@ -137,3 +138,14 @@ def test_a_new_price_leaves_the_fee_of_a_booking_alone(admin_client, anon_client
 
 def test_times_are_written_as_people_read_them():
     assert [clock_in_words(t) for t in ("00:00", "12:30", "18:00", "soon")] == ["12:00 AM", "12:30 PM", "6:00 PM", "soon"]
+
+
+def test_each_place_is_paid_for_by_its_own_fee(admin_client, anon_client):
+    from app.db import pool
+    from app.modules.reservations.program_queries import registration_to_pay
+    from tests.support.payments import make_registration
+
+    places = [make_registration(admin_client, anon_client, fee=fee) for fee in ("$50", "$60")]
+    with pool.connection() as conn:
+        found = [registration_to_pay(conn, place["id"]) for place in places]
+    assert [(row["id"], row["cents"]) for row in found] == [(places[0]["id"], 5000), (places[1]["id"], 6000)]

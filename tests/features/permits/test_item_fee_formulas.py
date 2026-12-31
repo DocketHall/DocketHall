@@ -28,6 +28,9 @@ def test_a_value_must_be_given_when_the_formula_uses_it(admin_client, applicant_
     chosen = choice(admin_client, use={"fee_formula": FORMULA}, pricing_mode="quote_required")
     res = applicant_client.post(URL, json=application(chosen, estimated_value=""))
     assert res.status_code == 400 and res.json()["detail"][0]["loc"] == ["body", "estimated_value"]
+    draft = apply(applicant_client, chosen, estimated_value="", save_as_draft=True)
+    res = applicant_client.post(f"{URL}/{draft['id']}/submit")
+    assert res.status_code == 400 and res.json()["detail"][0]["loc"] == ["body", "estimated_value"]
     plain = choice(admin_client, use={"fee_formula": "$20 + $5"}, pricing_mode="quote_required", state_surcharge_cents=0)
     assert [cents for _, cents in fee_lines(apply(applicant_client, plain, estimated_value=""))] == [2500]
 
@@ -92,3 +95,12 @@ def test_the_public_catalog_says_what_applying_costs(admin_client, anon_client):
     chosen = choice(admin_client, use={"fee_formula": FORMULA}, pricing_mode="quote_required")
     [use] = [u for u in ok(anon_client.get(f"{URL}/public/catalog"))["uses"] if u["id"] == chosen["permit_use_id"]]
     assert (use["charged_cents"], use["asks_value"], use["apply_fee_text"]) == (None, True, "$50.00 + $8.00 per $1,000.00 of value")
+
+
+def test_each_item_has_its_own_price(admin_client):
+    from app.db import pool
+    from app.modules.permits.application_queries import price_columns
+
+    ids = [choice(admin_client, use={"fee_formula": text})["permit_use_id"] for text in ("$20", FORMULA)]
+    with pool.connection() as conn:
+        assert [price_columns(conn, use)["fee_formula"] for use in ids] == ["$20.00", "$50.00 + $8.00 per $1,000.00 of value"]

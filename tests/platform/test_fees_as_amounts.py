@@ -43,10 +43,16 @@ def test_the_prices_and_bookings_of_an_older_city(older):
                   "VALUES ('R-1', %s, 'Hall', '2031-05-01', 'Pat', '$200.00 + $100.00 deposit'), "
                   "('R-2', %s, 'Hall', '2031-05-02', 'Pat', 'See the clerk')", (hall, hall))
     camp = older.execute("INSERT INTO recreation_programs (title, start_date, fee_amount) VALUES ('Camp', '2031-06-01', '$25 (members $20)') RETURNING id").fetchone()["id"]
-    older.execute("INSERT INTO program_registrations (registration_number, program_id, participant_name, fee_amount) VALUES ('G-1', %s, 'Kid', '$25.00')", (camp,))
+    older.execute("INSERT INTO program_registrations (registration_number, program_id, participant_name, fee_amount) VALUES ('G-1', %s, 'Kid', '$25.00'), "
+                  "('G-2', %s, 'Kid', '$30.00 + $5.00 deposit')", (camp, camp))
+    older.execute("INSERT INTO recreation_programs (title, start_date, fee_amount) VALUES ('Swim', '2031-06-01', '10')")
 
     CHANGE.apply(older)
-    CHANGE.apply(older)  # once more changes nothing
+    # Once more changes nothing, also while another city on the server has yet to change.
+    older.execute("CREATE SCHEMA not_changed_yet")
+    older.execute("CREATE TABLE not_changed_yet.facility_reservations (fee_amount TEXT)")
+    CHANGE.apply(older)
+    older.execute("DROP SCHEMA not_changed_yet CASCADE")
 
     halls = older.execute("SELECT daily_fee, hourly_fee, hour_rounding, deposit_amount, rules FROM reservable_facilities ORDER BY id").fetchall()
     assert [tuple(row) for row in halls] == [
@@ -55,10 +61,11 @@ def test_the_prices_and_bookings_of_an_older_city(older):
     ]
     booked = older.execute("SELECT fee_cents, deposit_cents, fee_note FROM facility_reservations ORDER BY id").fetchall()
     assert [tuple(row) for row in booked] == [(20000, 10000, ""), (0, 0, "See the clerk")]
-    [program] = older.execute("SELECT fee_amount, fee_note FROM recreation_programs").fetchall()
+    program, swim = older.execute("SELECT fee_amount, fee_note FROM recreation_programs ORDER BY id").fetchall()
+    assert tuple(swim) == ("$10.00", "")
     assert program["fee_note"] == "$25 (members $20)" and program["fee_amount"].startswith("$")
-    [place] = older.execute("SELECT fee_cents, fee_note FROM program_registrations").fetchall()
-    assert tuple(place) == (2500, "")
+    places = older.execute("SELECT fee_cents, fee_note FROM program_registrations ORDER BY id").fetchall()
+    assert [tuple(place) for place in places] == [(2500, ""), (3500, "")]
     said = older.execute("SELECT summary FROM core_audit_log WHERE action = 'system.changed_unreadable_fee' ORDER BY id").fetchall()
     assert [row["summary"] for row in said][:2] == [
         "Changed daily_fee from 'Call us' to '$0.00', the amount it charged",
