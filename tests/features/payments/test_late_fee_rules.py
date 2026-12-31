@@ -392,3 +392,15 @@ def test_a_bill_settled_while_the_fees_are_charged_gets_none(admin_client, statu
         conn.execute("UPDATE municipal_bills SET payment_status = %s WHERE id = %s", (status, bill["id"]))
         assert _charge_late_fee(conn, listed, 500) is None
     assert sql("SELECT amount_due_cents, late_fee_applied FROM municipal_bills WHERE id = %s", bill["id"]) == (10000, False)
+
+
+def test_a_bill_that_got_its_late_fee_meanwhile_gets_no_second_one(admin_client):
+    from app.db import pool
+    from app.payments.late_fees import _charge_late_fee
+
+    bill = make_bill(admin_client)
+    with pool.connection() as conn:
+        listed = conn.execute("SELECT * FROM municipal_bills WHERE id = %s", (bill["id"],)).fetchone()
+        assert _charge_late_fee(conn, listed, 500) == "$105.00"
+        assert _charge_late_fee(conn, listed, 700) is None
+    assert sql("SELECT amount_due_cents FROM municipal_bills WHERE id = %s", bill["id"]) == (10500,)
