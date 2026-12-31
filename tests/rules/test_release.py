@@ -149,16 +149,20 @@ esac
 
     def test_tags_are_verified_first_and_only_release_refs_publish(self) -> None:
         wf = read(WORKFLOWS / "release.yml")
-        verify, publish = wf.split("\n  publish:\n", 1)
+        verify, rest = wf.split("\n  build:\n", 1)
+        build, publish = rest.split("\n  publish:\n", 1)
         self.assertLess(verify.index("release_tag_ok"), verify.index("pip install"))
         self.assertIn("if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')", publish)
-        self.assertLess(publish.index("Smoke-test"), publish.index("docker/login-action"))
+        self.assertIn("Smoke-test", build)
+        self.assertIn("docker/login-action", publish)
+        for right in ("packages: write", "id-token: write", "docker push"):
+            self.assertNotIn(right, build)
 
     def test_release_images_are_built_without_the_shared_cache(self) -> None:
         for name in ("api", "web"):
-            settings = workflow_step("release.yml", "publish", f"Build {name} image (local for Trivy scan)")["with"]
+            settings = workflow_step("release.yml", "build", f"Build {name} image (local for Trivy scan)")["with"]
             for key in ("cache-from", "cache-to"):
-                self.assertRegex(settings[key], r"^\$\{\{ !startsWith\(github\.ref, 'refs/tags/'\) && 'type=gha,[^']+' \|\| '' \}\}$")
+                self.assertRegex(settings[key], r"^\$\{\{ !startsWith\(github\.ref, 'refs/tags/'\) && format\('type=gha,[^']+', matrix\.arch\) \|\| '' \}\}$")
 
     def test_postgres_images_match_the_deployed_digest(self) -> None:
         image = re.search(r"postgres:16-alpine@sha256:[0-9a-f]{64}", read(ROOT / "docker-stack.yml"))[0]

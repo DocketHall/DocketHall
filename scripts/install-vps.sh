@@ -122,9 +122,9 @@ fi
 
 if [ "$DOCKETHALL_REGISTRY" = "ghcr.io/dockethall/" ] && [ "$DOCKETHALL_PULL_ONLY" = "true" ]; then
   case "$(uname -m)" in
-    x86_64|amd64) ;;
+    x86_64|amd64|aarch64|arm64) ;;
     *)
-      echo "ERROR: The published images are for Intel and AMD servers (x86-64) only; this one is $(uname -m). Nothing was installed." >&2
+      echo "ERROR: The published images are for 64-bit Intel, AMD and ARM servers only; this one is $(uname -m). Nothing was installed." >&2
       exit 1
       ;;
   esac
