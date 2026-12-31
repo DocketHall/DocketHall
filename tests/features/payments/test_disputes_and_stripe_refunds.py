@@ -329,3 +329,14 @@ def test_a_failed_refund_that_staff_handled_is_not_listed_again(admin_client, an
     with pool.connection() as conn:
         _flag(conn, "refund_failed", session, "re_failed", 4000, "usd", "")
     assert ok(admin_client.get(REVERSALS)) == []
+
+
+def test_a_refund_that_names_a_card_payment_is_not_taken_for_it(admin_client):
+    from app.db import pool
+    from app.payments.transaction_queries import add_transaction, bill_paid_with
+
+    refunded, paid = make_bill(admin_client), make_bill(admin_client)
+    with pool.connection() as conn:
+        for bill, kind in ((refunded, "refund"), (paid, "payment")):
+            add_transaction(conn, bill["id"], kind, 100, method="stripe", payment_ref="cs_test_named", username="admin")
+        assert bill_paid_with(conn, "cs_test_named") == paid["id"]
