@@ -13,7 +13,7 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""When a facility can be reserved, and what it costs. The screens and the assistant share these."""
+"""When a facility can be reserved. The screens and the assistant share these."""
 from __future__ import annotations
 
 from datetime import date
@@ -23,7 +23,6 @@ from fastapi import HTTPException
 from ...civic_time import city_now, clock_in_words
 from ...dates import in_words
 from ...field_errors import field_error
-from ...money import format_cents, parse_fee_cents, parse_plain_cents
 from ...rows import Conn
 from . import queries
 from .city_use import gathering_during, when_text
@@ -58,26 +57,15 @@ def require_bookable_hours(ev_date: date, start_min: int, end_min: int) -> None:
         raise field_error("That time has already passed today", "start_time")
 
 
-def compute_reservation_fee(rental_mode: str, start_min: int, end_min: int, daily_fee: str, hourly_fee: str, deposit_amount: str) -> str:
-    """What a rental costs, with its deposit.
-
-    web/src/modules/calendar/public/rentalPrice.ts repeats it to show the price before the request is sent.
-    Both are tested against tests/fixtures/rental_prices.json.
-    """
-    if rental_mode == "hourly":
-        # No rate, or "Free", is quoted as written.
-        base = hourly_fee or "$0.00"
-        rate = parse_plain_cents(hourly_fee)
-        if rate:
-            hours = (rate * (end_min - start_min) * 2 + 60) // 120  # half a cent goes up
-            # Some hours never cost more than the whole day.
-            base = format_cents(min(hours, parse_fee_cents(daily_fee) or hours))
-    else:
-        base = daily_fee or "$0.00"
-    dep = (deposit_amount or "").strip()
-    if parse_plain_cents(dep):
-        return f"{base} + {dep} deposit"
-    return base
+def read_hours(start_time: str, end_time: str) -> tuple[int, int]:
+    """The minutes of the day at which an hourly rental starts and ends."""
+    missing = [field for field, typed in (("start_time", start_time), ("end_time", end_time)) if not typed.strip()]
+    if missing:
+        raise field_error("Start time and end time are required for hourly rentals", *missing)
+    start, end = parse_hhmm_minutes(start_time, "Start time"), parse_hhmm_minutes(end_time, "End time")
+    if end <= start:
+        raise field_error("End time must be after start time", "end_time")
+    return start, end
 
 
 def find_reservation_conflict(

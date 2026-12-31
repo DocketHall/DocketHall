@@ -34,13 +34,15 @@ from ...db import pool
 from ...field_errors import field_error, require_contact
 from ...mail import email_base_url
 from ...mail_server import get_smtp_config
+from ...money import format_cents
 from ...public_limits import enforce_visitor_limit, visitor_key
 from ...rate_limit import check_public_confirm_email_rate_limit
 from ...rows import Conn, Row, require_row
 from . import queries
+from .booking_fees import fee_text, rental_price
 from .models import PublicReservationIn
 from .reservation_mail import CONFIRM_LINK_HOURS, ask_to_confirm, say_received, tell_staff
-from .reservation_rules import compute_reservation_fee, parse_hhmm_minutes, require_bookable_hours, require_slot_available
+from .reservation_rules import read_hours, require_bookable_hours, require_slot_available
 from .reservations import reservation_dict
 
 CONFIRM_ADDRESS = "/api/calendar/reservations/public/confirm"
@@ -106,14 +108,7 @@ def _read_slot(body: PublicReservationIn) -> _Slot:
     day = _read_day(body.event_date)
     if body.rental_mode != "hourly":
         return _Slot(day, body.rental_mode)
-    start_time, end_time = body.start_time.strip(), body.end_time.strip()
-    missing = [f for f, v in (("start_time", start_time), ("end_time", end_time)) if not v]
-    if missing:
-        raise field_error("Start time and end time are required for hourly rentals", *missing)
-    start = parse_hhmm_minutes(start_time, "Start time")
-    end = parse_hhmm_minutes(end_time, "End time")
-    if end <= start:
-        raise field_error("End time must be after start time", "end_time")
+    start, end = read_hours(body.start_time, body.end_time)
     require_bookable_hours(day, start, end)
     return _Slot(day, body.rental_mode, _hhmm(start), _hhmm(end), start, end)
 
@@ -140,13 +135,26 @@ def _identify(request: Request, email: str) -> _Sender:
     return _Sender(known, base if can_mail else "", "" if known else visitor_key(request))
 
 
-def _lock_open_facility(conn: Conn, facility_id: int, rental_mode: str) -> Row:
-    facility = queries.lock_facility(conn, facility_id)
+def _require_offered(facility: Row | None, rental_mode: str) -> Row:
     if not facility or not facility["is_active"]:
         raise HTTPException(status_code=400, detail="Selected facility is not available for reservation")
     if rental_mode == "hourly" and not (facility["hourly_fee"] or "").strip():
         raise HTTPException(status_code=400, detail=f"{facility['name']} only supports full-day rentals")
     return facility
+
+
+def quote(facility_id: int, rental_mode: str, start_time: str, end_time: str) -> dict:
+    """What a rental would cost, to show before the request is sent."""
+    start, end = read_hours(start_time, end_time) if rental_mode == "hourly" else (0, 0)
+    with pool.connection() as conn:
+        facility = _require_offered(queries.active_facility(conn, facility_id), rental_mode)
+    price = rental_price(facility, rental_mode, end - start)
+    deposit = f"includes the {format_cents(price.deposit_cents)} deposit" if price.deposit_cents else ""
+    return {
+        "total_cents": price.total_cents,
+        "total_text": fee_text(price.total_cents),
+        "detail": "; ".join(part for part in (price.how, deposit) if part),
+    }
 
 
 def _refuse_too_many_mails(email: str) -> None:
@@ -160,6 +168,7 @@ def _refuse_too_many_mails(email: str) -> None:
 def _save(conn: Conn, facility: Row, slot: _Slot, asked: dict, sender: _Sender, token: str) -> dict:
     """Save the request: waiting for its emailed link when there is a token, or for staff."""
     year = city_today(conn).year
+    price = rental_price(facility, slot.rental_mode, slot.end_min - slot.start_min)
     reservation_id = queries.insert_reservation(conn, {
         **asked,
         "reservation_number": f"RES-{year}-{uuid.uuid4().hex[:8].upper()}",
@@ -169,9 +178,9 @@ def _save(conn: Conn, facility: Row, slot: _Slot, asked: dict, sender: _Sender, 
         "rental_mode": slot.rental_mode,
         "start_time": slot.start_time,
         "end_time": slot.end_time,
-        "fee_amount": compute_reservation_fee(
-            slot.rental_mode, slot.start_min, slot.end_min, facility["daily_fee"], facility["hourly_fee"], facility["deposit_amount"]
-        ),
+        "fee_cents": price.fee_cents,
+        "deposit_cents": price.deposit_cents,
+        "fee_note": price.how,
         "status": "unconfirmed" if token else "pending",
         "contact_verified": sender.known,
         "client_key": sender.client_key,
@@ -197,7 +206,7 @@ def enter_request(conn: Conn, body: PublicReservationIn, *, actor: str) -> dict:
 def _take_request(conn: Conn, body: PublicReservationIn, contact: dict, slot: _Slot, sender: _Sender, actor: str) -> dict:
     email = contact["requester_email"]
     token = secrets.token_urlsafe(32) if sender.link_base else ""
-    facility = _lock_open_facility(conn, body.facility_id, slot.rental_mode)
+    facility = _require_offered(queries.lock_facility(conn, body.facility_id), slot.rental_mode)
     # Requests nobody confirmed in time are dropped rather than kept as personal data.
     queries.delete_expired_requests(conn)
     require_slot_available(

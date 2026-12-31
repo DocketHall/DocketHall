@@ -29,6 +29,8 @@ class FacilityOut(PublicAnswer):
     description: str
     daily_fee: str
     hourly_fee: str
+    # "up" when part of an hour costs as much as a whole one, or "exact".
+    hour_rounding: str
     deposit_amount: str
     capacity: str
     rules: str

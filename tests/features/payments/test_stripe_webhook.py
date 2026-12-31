@@ -178,7 +178,7 @@ def test_bookings_are_settled_only_in_full_while_open(
 ):
     if kind == "reservation":
         table = "facility_reservations"
-        item = make_reservation("$50.00", "approved" if status == "ok" else status, payment_status)
+        item = make_reservation(5000, "approved" if status == "ok" else status, payment_status)
     else:
         table = "program_registrations"
         item = make_registration(admin_client, anon_client, "$50.00", "confirmed" if status == "ok" else status, payment_status)

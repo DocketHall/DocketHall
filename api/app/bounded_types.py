@@ -25,7 +25,7 @@ from pydantic import AfterValidator, BeforeValidator, Field, StringConstraints
 
 from .dates import read_date
 from .email_addresses import validate_optional_email
-from .money import cents_above_zero
+from .money import cents_above_zero, cents_or_zero
 from .phone_numbers import validate_listed_phone, validate_optional_phone
 
 ShortStr = Annotated[str, Field(max_length=128)]
@@ -54,6 +54,9 @@ TypedDay = Annotated[date, AfterValidator(lambda day: read_date(day.isoformat())
 
 # A dollar amount above zero, sent as typed ("$1,234.50") or as a number, and kept as whole cents.
 TypedCents = Annotated[int, BeforeValidator(cents_above_zero)]
+
+# The same where nothing may be charged: "" is 0. A whole number is cents, as a program sends it.
+TypedCentsOrZero = Annotated[int, BeforeValidator(cents_or_zero)]
 
 BoundedStrList = Annotated[list[ShortStr], Field(max_length=100)]
 BoundedUrlList = Annotated[list[UrlStr], Field(max_length=100)]

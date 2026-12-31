@@ -15,28 +15,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 import { describe, expect, it } from 'vitest';
-import cases from '../../../../tests/fixtures/fee_texts.json';
 import amounts from '../../../../tests/fixtures/amount_texts.json';
-import shownFees from '../../../../tests/fixtures/shown_fees.json';
-import { dayPrice, feeCents, feeWithTotal, isOneAmount, moneyText, readCents, shownFee } from '../money.js';
-
-describe('feeCents', () => {
-  it.each(cases)('reads "$text" as the server does', ({ text, cents }) => {
-    expect(feeCents(text)).toBe(cents);
-  });
-});
-
-describe('shownFee', () => {
-  it.each(shownFees)('shows "$text" as the server does', ({ text, shown }) => {
-    expect(shownFee(text)).toBe(shown);
-  });
-
-  it('is used in totals and daily prices', () => {
-    expect(feeWithTotal('100 + 50 deposit')).toBe('$100.00 + $50.00 deposit, $150.00 in all');
-    expect(feeWithTotal('100')).toBe('$100.00');
-    expect(dayPrice('75', '/day')).toBe('$75.00/day');
-  });
-});
+import { dayPrice, feeWithTotal, isOneAmount, moneyText, readCents } from '../money.js';
 
 describe('isOneAmount', () => {
   it.each(amounts)('reads "$text" as the server does', ({ text, one }) => {
@@ -62,9 +42,9 @@ describe('moneyText', () => {
 
 describe('what a resident is told a rental costs', () => {
   it('adds up a fee and its deposit', () => {
-    expect(feeWithTotal('$100.00 + $50.00 deposit')).toBe('$100.00 + $50.00 deposit, $150.00 in all');
-    expect(feeWithTotal('$100.00')).toBe('$100.00');
-    expect(feeWithTotal('ages 6+')).toBe('ages 6+');
+    expect(feeWithTotal({ fee_text: '$100.00 + $50.00 deposit', total_cents: 15000 })).toBe('$100.00 + $50.00 deposit, $150.00 in all');
+    expect(feeWithTotal({ fee_text: '$100.00', total_cents: 10000 })).toBe('$100.00');
+    expect(feeWithTotal({ fee_text: 'ages 6+', total_cents: 0 })).toBe('ages 6+');
   });
 
   it.each(['', 'Free', 'free', '$0', '$0.00', '0', undefined])('calls a daily price of %j free', (fee) => {

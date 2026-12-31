@@ -73,7 +73,9 @@ A rule is written once, on the server where that is possible, and everything els
 | What a bill still asks for, and which statuses are open | `api/app/payments/bill_status.py` |
 | What a permit, a renewal or a renewal bill costs today | `catalog_price` in `api/app/modules/permits/value_fees.py`; one bill or one application asks for it, `renewal_bills.py` |
 | Whether a permit's fee text is an amount or a description | `quoted_fee_cents` in `api/app/modules/permits/fees.py`. New ones are amounts (`require_listed_fee`); words have a field of their own, `fee_note` |
-| The price of a rental | `compute_reservation_fee` in `api/app/modules/reservations/reservation_rules.py`; the form's copy is tested with the same file, `tests/fixtures/rental_prices.json` |
+| Reading a fee formula that a city wrote, and working it out | `api/app/fee_formulas.py` |
+| The price of a rental or a place in a program, and how its fee is written | `api/app/modules/reservations/booking_fees.py`; the browser asks the server for a price and computes none |
+| Whether a rental or a place can be paid for, and marking it paid | `_require_payable` in `api/app/modules/reservations/online_payments.py`, and `lock_unpaid` in the module's `queries.py` and `program_queries.py` |
 | That the lines of a bill add up to its total | `check_line_items` in `api/app/payments/bill_fields.py` |
 | Whether a permit is paid, in words | `payment_text` in `api/app/modules/permits/fees.py`, sent to the browser with the permit |
 | Reading and writing a dollar amount | `api/app/money.py`; in the browser `web/src/core/money.ts` |

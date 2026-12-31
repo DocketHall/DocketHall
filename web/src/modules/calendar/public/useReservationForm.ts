@@ -19,8 +19,7 @@ import { useState } from 'react';
 import { publicFetch } from '../../../core/publicFetch.js';
 import { formatDateOnly, formatTime } from '../../../core/api.js';
 import { loadKnownContact, useLateContact, saveKnownContact } from '../../../core/contactPrefill.js';
-import { hasPayableFee } from '../../../core/money.js';
-import { rentalPrice } from './rentalPrice.js';
+import { useRentalPrice } from './useRentalPrice.js';
 import type { FormEvent } from 'react';
 import type { useCalendarData } from './useCalendarData.js';
 import type { BookedSlot } from '../types.js';
@@ -82,7 +81,7 @@ export function useReservationForm({ me, calendar, busy, setBusy, paymentsEnable
     }),
   );
 
-  const price = selectedFac ? rentalPrice(selectedFac, effectiveMode, startTime, endTime) : null;
+  const price = useRentalPrice(selectedFac?.id, effectiveMode, startTime, endTime);
 
   async function handleReserve(e: FormEvent) {
     e.preventDefault();
@@ -110,7 +109,7 @@ export function useReservationForm({ me, calendar, busy, setBusy, paymentsEnable
         text: res.needs_email_confirmation
           ? `Request ${res.reservation_number} is not finished yet. We sent an email to ${reqEmail.trim()}. Open the link in it within 24 hours to send your request to staff. The date is not held for you until then.`
           : `Request ${res.reservation_number} submitted for ${res.facility_name} on ${formatDateOnly(res.event_date)}. Staff will confirm shortly.${
-          paymentsEnabled && hasPayableFee(res.fee_amount) ? ' Once it is approved, look it up below by its number to pay online.' : ''
+          paymentsEnabled && res.total_cents > 0 ? ' Once it is approved, look it up below by its number to pay online.' : ''
         } ${receiptNote(res.receipt_held_back, reqEmail)}`.trim(),
         isError: false,
         number: res.reservation_number,

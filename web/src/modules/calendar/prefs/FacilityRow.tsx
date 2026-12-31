@@ -66,6 +66,7 @@ export default function FacilityRow({ fac, feeErrorProps, feeError, saveFee, loa
           onSave={(fee, was) => saveFee(fee, was, fac, 'hourly_fee', 'hourly fee')}
         />
         {feeError(fac, 'hourly_fee')}
+        {fac.hourly_examples && <div className="muted small-text">{fac.hourly_examples}</div>}
       </td>
       <td>
         <RowTextBox

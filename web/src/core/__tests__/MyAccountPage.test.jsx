@@ -42,7 +42,7 @@ describe('payment links and contractor view', () => {
       { id: 42, permit_number: 'PRM-2026-0042', permit_type_name: 'Fence', property_address: '10 Oak St', payment_status: 'unpaid', fee_amount: '$120.00', fee_summary: { balance_due_cents: 12000 } },
     ],
     reservations: [
-      { id: 5, reservation_number: 'RES-2026-0005', facility_name: 'Pavilion', event_date: '2026-08-01', status: 'confirmed', payment_status: 'unpaid', fee_amount: '$50.00 + $100.00 deposit' },
+      { id: 5, reservation_number: 'RES-2026-0005', facility_name: 'Pavilion', event_date: '2026-08-01', status: 'confirmed', payment_status: 'unpaid', fee_text: '$50.00 + $100.00 deposit', total_cents: 15000 },
     ],
     bills: [
       { id: 9, bill_type: 'citation', reference_number: 'CIT-2026-0009', description: 'Parking', payment_status: 'partial', amount_due: '$59.90', balance_due: '$19.80', amount_paid: '$40.10', service_address: '10 Oak St' },
@@ -148,8 +148,8 @@ describe('fees, profile and forms', () => {
     counts: {},
     permits: [{ id: 1, permit_number: 'P-1', status: 'revoked', payment_status: 'unpaid', fee_amount: '$10' }],
     reservations: [
-      { id: 1, reservation_number: 'R-1', status: 'pending', payment_status: 'unpaid', fee_amount: '$20', event_date: '2026-12-24' },
-      { id: 2, reservation_number: 'R-2', status: 'approved', payment_status: 'waived', fee_amount: '$20', event_date: '2026-12-24' },
+      { id: 1, reservation_number: 'R-1', status: 'pending', payment_status: 'unpaid', fee_text: '$20.00', total_cents: 2000, event_date: '2026-12-24' },
+      { id: 2, reservation_number: 'R-2', status: 'approved', payment_status: 'waived', fee_text: '$20.00', total_cents: 2000, event_date: '2026-12-24' },
     ],
     bills: [BILL, { ...BILL, id: 2, reference_number: 'UTIL-2', payment_status: 'waived', balance_due: '$0.00' }],
     form_submissions: [{ id: 1, form_title: 'Block Party Form', form_kind: 'form', status: 'new', created_at: '2026-12-01T12:00:00Z' }],

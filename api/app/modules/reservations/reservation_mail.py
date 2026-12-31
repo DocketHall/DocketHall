@@ -22,7 +22,7 @@ from __future__ import annotations
 
 from ... import stripe_api
 from ...mail import send_direct_email, send_notification_email
-from ...money import format_cents, parse_fee_cents, shown_fee
+from ...money import format_cents
 from ...payment_links import build_external_payment_url
 from ...registry import is_public_card_enabled
 from ...rows import Conn
@@ -46,7 +46,7 @@ def ask_to_confirm(res: dict, link: str, *, conn: Conn) -> bool:
     return bool(send_direct_email(
         [res["requester_email"]],
         f"Confirm Your Reservation Request: {res['reservation_number']}",
-        f"Someone used this address to ask to reserve {res['facility_name']} on {reservation_when(res)} (Fee: {shown_fee(res['fee_amount'])}).\n\n"
+        f"Someone used this address to ask to reserve {res['facility_name']} on {reservation_when(res)} (Fee: {res['fee_text']}).\n\n"
         f"To send the request to city staff, open this link and press Confirm: {link}\n\n"
         f"The date is not held until you confirm. The link expires in {CONFIRM_LINK_HOURS} hours. "
         "If you did not ask for this, ignore this email.",
@@ -62,7 +62,7 @@ def tell_staff(res: dict, *, actor: str, conn: Conn) -> None:
         "calendar_reservation_requested",
         f"New Facility Reservation Request {res['reservation_number']}: {res['facility_name']}",
         f"{res['requester_name']} requested to reserve {res['facility_name']} on {reservation_when(res)} "
-        f"(Fee: {shown_fee(res['fee_amount'])}).{unverified}",
+        f"(Fee: {res['fee_text']}).{unverified}",
         link_path="/app#calendar-manage",
         conn=conn,
         actor=actor,
@@ -74,7 +74,7 @@ def say_received(res: dict, *, conn: Conn) -> None:
         [res["requester_email"]],
         f"Reservation Request Received: {res['reservation_number']}",
         f"We received your request ({res['reservation_number']}) to reserve {res['facility_name']} on {reservation_when(res)} "
-        f"(Fee: {shown_fee(res['fee_amount'])}). City staff will review and confirm your reservation.",
+        f"(Fee: {res['fee_text']}). City staff will review and confirm your reservation.",
         link_path=facility_path(res["facility_id"], res["facility_name"]),
         conn=conn,
     )
@@ -96,7 +96,7 @@ def _pay_online_line(conn: Conn, number: str, cents: int, payer: dict | None = N
 
 def _how_to_pay(conn: Conn, res: dict) -> str:
     """For an approved reservation with a fee still to pay."""
-    cents = parse_fee_cents(res["fee_amount"])
+    cents = res["total_cents"]
     if res["status"] != "approved" or res["payment_status"] != "unpaid" or not cents:
         return ""
     number = res["reservation_number"]
@@ -120,16 +120,16 @@ _WHAT_HAPPENED = {
 }
 
 
-def fee_as_sent(fee: str, payment_status: str) -> str:
+def fee_as_sent(fee: dict, payment_status: str) -> str:
     """A fee and whether it is paid. Where there is nothing to pay, as with "Free", only the fee."""
-    return f"{shown_fee(fee)} ({in_sentence('payment_status', payment_status)})" if parse_fee_cents(fee) else shown_fee(fee)
+    return f"{fee['fee_text']} ({in_sentence('payment_status', payment_status)})" if fee["total_cents"] else fee["fee_text"]
 
 
 def _fee_line(res: dict) -> str:
     """The fee, unless the reservation ended before it was paid: then nobody owes it."""
     if res["status"] in ("cancelled", "declined") and res["payment_status"] != "paid":
         return ""
-    return f"\nFee: {fee_as_sent(res['fee_amount'], res['payment_status'])}"
+    return f"\nFee: {fee_as_sent(res, res['payment_status'])}"
 
 
 def tell_new_status(res: dict, *, message: str = "", conn: Conn) -> bool:

@@ -40,6 +40,8 @@ APP = REPO / "api" / "app"
 EXEMPT = {
     ("db.py", "_prepare_app_role_once"): "makes the login; the commands come from PostgreSQL itself, and every start runs them",
     ("migration.py", "apply"): "a migration is for the tables as they were then; every new city runs all of them",
+    ("modules/reservations/migrations.py", "_booked_fees"): "part of a migration: it takes away the columns it reads",
+    ("modules/reservations/migrations.py", "apply"): "part of a migration: it takes away the columns it reads",
     ("new_city.py", "bring_up_to_date"): "makes the tables, which every new city does",
     ("rate_limit.py", "ensure_shared_schema"): "makes tables, at every start",
     ("tenancy.py", "bootstrap"): "makes tables, at every start",
@@ -59,6 +61,7 @@ def _examples() -> dict[tuple[str, str], list[dict]]:
 
     stored = [{"self": kind.stored_in} for _, kind in registry.stored_pdf_kinds()]
     return {
+        ("backup/restore.py", "_restore_table"): [{"tname": table[0], "cols": table[1], "has_serial": table[3]} for table in get_export_tables()],
         ("backup/export.py", "_default_fetch_table"): [{"table": table[0], "cols": table[1]} for table in get_export_tables()],
         ("modules/agendas/services.py", "add_backlog_item"): [{"values": dict.fromkeys(BacklogItem._fields, "")}],
         **{("module_parts.py", name): stored for name in ("files", "find", "stored_at", "filename", "replace")},
@@ -77,6 +80,7 @@ def _answers() -> dict[tuple[str, str], Callable[[dict], Any]]:
     return {
         ("ai_assistant/catalog.py", "find_tool"): lambda _: OneOf(("", tool) for tool in all_tools() if tool.changes or tool.new_title),
         ("civic_time.py", "city_timezone"): lambda _: ZoneInfo("America/Chicago"),
+        ("modules/reservations/booking_fees.py", "require_prices"): lambda given: dict.fromkeys(given["readers"], ""),
         ("tenancy.py", "validate_tenant_slug"): lambda _: "sample",
         ("tenant_state.py", "get_current_tenant_schema"): lambda _: "public",
         ("two_editors.py", "ask_before_overwriting"): lambda given: given["changes"],

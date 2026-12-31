@@ -22,13 +22,14 @@ import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 import { announce } from '../../../core/announce.js';
 import { api } from '../../../core/api.js';
+import { HourRoundingOptions } from './FacilityFields.jsx';
 import type { FormEvent } from 'react';
 import type { Facility } from '../types.js';
 
 /** What can be changed here; the fees are edited in the table itself. */
 export default function FacilityEditForm({ fac, onClose, load }: { fac: Facility; onClose: () => void; load: () => Promise<void> }) {
   const [opened] = useState({
-    name: fac.name, description: fac.description || '', capacity: fac.capacity || '', rules: fac.rules || '',
+    name: fac.name, description: fac.description || '', capacity: fac.capacity || '', rules: fac.rules || '', hour_rounding: fac.hour_rounding as string,
   });
   const [form, setForm] = useState(opened);
   const [saving, setSaving] = useState(false);
@@ -64,12 +65,17 @@ export default function FacilityEditForm({ fac, onClose, load }: { fac: Facility
       <div className="row">
         {field('name', 'Facility Name', true)}
         {field('capacity', 'Capacity (optional)')}
+        <Field label="Part of an Hour">
+          <select id={id('hour_rounding')} value={form.hour_rounding} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, hour_rounding: value })); }}>
+            <HourRoundingOptions />
+          </select>
+        </Field>
       </div>
       <div className="row">
         {field('description', 'Description')}
         {field('rules', 'Rental Rules / Notes')}
       </div>
-      <FormError error={error} fields={{ name: id('name'), capacity: id('capacity'), description: id('description'), rules: id('rules') }} />
+      <FormError error={error} fields={{ name: id('name'), capacity: id('capacity'), description: id('description'), rules: id('rules'), hour_rounding: id('hour_rounding') }} />
       <div className="cluster">
         <BusyButton type="submit" className="btn sm primary" busy={saving}>Save Facility</BusyButton>
         <button type="button" className="btn sm" onClick={onClose}>Cancel</button>

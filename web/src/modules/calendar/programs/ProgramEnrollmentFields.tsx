@@ -47,7 +47,12 @@ export default function ProgramEnrollmentFields({ form, setForm }: { form: Progr
       </div>
       <div>
         <label htmlFor="programsmanagetab-fee-amount" className="muted hint-label">Fee Amount</label>
-        <input id="programsmanagetab-fee-amount" value={form.fee_amount} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, fee_amount: value })); }} placeholder="$25.00" />
+        <input id="programsmanagetab-fee-amount" value={form.fee_amount} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, fee_amount: value })); }} placeholder="$25.00" aria-describedby="programsmanagetab-fee-hint" />
+        <p id="programsmanagetab-fee-hint" className="field-hint">An amount, or a formula with weeks or days, such as $12 per week.</p>
+      </div>
+      <div>
+        <label htmlFor="programsmanagetab-fee-note" className="muted hint-label">Fee Note (optional)</label>
+        <input id="programsmanagetab-fee-note" maxLength={500} value={form.fee_note} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, fee_note: value })); }} placeholder="e.g. Includes a T-shirt" />
       </div>
       <div>
         <label htmlFor="programsmanagetab-status" className="muted hint-label">Status</label>

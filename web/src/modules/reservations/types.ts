@@ -32,7 +32,7 @@ export interface RentedProgram {
   id: number;
   title: string;
   description: string;
-  fee_amount: string;
+  fee_text: string;
   start_date: string;
 }
 
@@ -47,7 +47,8 @@ export interface AccountReservation {
   start_time: string;
   end_time: string;
   status: 'unconfirmed' | 'pending' | 'approved' | 'declined' | 'cancelled';
-  fee_amount: string;
+  fee_text: string;
+  total_cents: number;
   payment_status: 'unpaid' | 'paid' | 'waived';
   created_at: string;
 }

@@ -22,7 +22,7 @@ Have the city's rental fees, deposit, capacity and rules.
 
 1. Open [**Calendar & Rental Settings**](/app/preferences-calendar).
 2. Under **Reservable Facilities**, enter **Facility Name** and **Daily Fee**.
-3. Add **Hourly Fee (opt.)** to allow hourly rental. Add **Deposit (opt.)**, **Capacity (optional)**, **Description** and **Rental Rules / Notes**.
+3. Add **Hourly Fee (opt.)** to allow hourly rental, and choose what **Part of an Hour** costs. Add **Deposit (opt.)**, which you give back, **Capacity (optional)**, **Description** and **Rental Rules / Notes**.
 4. Select **Add Reservable Facility**.
 5. In the facility's ⋯ menu, select **View page** to check the public page, or **Copy link** to share it.
 6. To change a fee later, type in its box in the table. It saves when you leave the box.
@@ -34,7 +34,18 @@ Nobody can rent a facility while the city uses it. A calendar event is at a faci
 
 - Active facilities can be requested on the [public reservation page](/reserve).
 - Without an hourly fee, a facility rents only by the full day.
-- New fees apply to new requests.
+- An hourly fee is an amount for each hour, such as $25, or a formula, such as $150 + $100 per hour. Under it, the table shows what some lengths of time cost. Check them.
+- With **Charge for that part**, 2 hours 30 minutes cost two and a half hours. With **Charge a whole hour**, they cost three.
+- Some hours never cost more than the full day.
+- New fees apply to new requests. A request keeps the fee it was given.
+
+A formula can add, subtract, multiply and divide, and use brackets. It can also use:
+
+- "per hour" or "hours": $150 + $100 per hour, or $150 + $100 × (hours - 2) for a price that covers two hours
+- "min" and "max", the smaller or larger of two amounts: max($50, $20 per hour) charges at least $50
+- "round_up", for whole steps: $40 × round_up(hours / 4) charges $40 for each four hours begun
+
+A daily fee cannot use hours. DocketHall refuses a formula that it cannot read, and says why.
 
 ## How to undo it
 
@@ -43,7 +54,7 @@ To change the name, description, capacity or rules, select **Edit** in the ⋯ m
 ## If something goes wrong
 
 - "Facility ... already exists": use a different name.
-- A fee is refused: enter one amount, such as $75.00. A daily fee cannot hold an hourly rate, so put that in **Hourly Fee (opt.)**. The box keeps your text with the reason under it.
+- A fee is refused: the box keeps your text with the reason under it. A daily fee cannot hold an hourly rate, so put that in **Hourly Fee (opt.)**. Words such as "members half price" belong in **Rental Rules / Notes**.
 - "Enter how many people fit as a whole number": type the capacity in digits only, or leave it empty.
 - "Cannot delete a facility with paid reservations": hide it instead.
 
