@@ -254,7 +254,7 @@ def resubmit_corrected_permit(
             (cur.get("permit_type_id"),),
         ).fetchone()
         if t_row:
-            validate_submission_fields(t_row, cur)
+            validate_submission_fields(t_row, queries.price_columns(conn, cur["permit_use_id"]), cur)
             require_reply_contact(cur, user)
         if not is_mgr:
             refuse_unchanged_resubmission(conn, cur, user)
@@ -316,7 +316,7 @@ def submit_draft_permit(
         if not u_row:
             raise HTTPException(status_code=400, detail="Selected permit use not found")
 
-        validate_submission_fields(t_row, cur)
+        validate_submission_fields(t_row, u_row, cur)
         require_reply_contact(cur, user)
         cid = cur.get("contractor_id")
         if not is_mgr:

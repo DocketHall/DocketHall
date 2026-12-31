@@ -33,7 +33,9 @@ from ...auth.roles import has_permission
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
 from ...db import pool
+from ...fee_formulas import require_formula
 from ...registry import require_public_card_enabled
+from .catalog_fees import VALUE
 from .loading import ITEM_COLUMNS, catalog_item, load_catalog, load_settings, permit_type_dict
 from .decision_deadline import DecisionDays, ask_before_moving_deadlines, require_longer_extension, type_days
 from .fees import check_bracket_order, normalize_valuation_brackets, require_listed_fee
@@ -273,15 +275,21 @@ def delete_permit_type(type_id: int, user: dict = Depends(require_permission("pe
     return {"deleted": True, "id": type_id}
 
 
+def _read_formula(typed: str) -> str:
+    """The formula of an item as it is stored, or "" for none."""
+    return require_formula(typed, "fee_formula", (VALUE,)).text if typed.strip() else ""
+
+
 @router.post("/admin/uses", status_code=201)
 def create_permit_use(body: PermitUseIn, user: dict = Depends(require_permission("permits.manage"))):
     name = body.name
     require_listed_fee(body.fee_amount, "fee_amount")
+    formula = _read_formula(body.fee_formula)
     with _saving_catalog_entry("use"), pool.connection() as conn:
         row = returned_row(conn.execute(
             sql.SQL("INSERT INTO permit_uses "
-            "(permit_type_id, name, description, fee_amount, fee_note, requires_plans, requires_coi, requires_survey, gives_occupancy, sort_order, is_active, gl_account_code, upfront_fee_cents, escrow_cents, extra_documents) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb) "
+            "(permit_type_id, name, description, fee_amount, fee_note, fee_formula, requires_plans, requires_coi, requires_survey, gives_occupancy, sort_order, is_active, gl_account_code, upfront_fee_cents, escrow_cents, extra_documents) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb) "
             "RETURNING {}").format(ITEM_COLUMNS),
             (
                 body.permit_type_id,
@@ -289,6 +297,7 @@ def create_permit_use(body: PermitUseIn, user: dict = Depends(require_permission
                 body.description.strip(),
                 body.fee_amount.strip(),
                 body.fee_note.strip(),
+                formula,
                 body.requires_plans,
                 body.requires_coi,
                 body.requires_survey,
@@ -308,8 +317,11 @@ def create_permit_use(body: PermitUseIn, user: dict = Depends(require_permission
 @router.patch("/admin/uses/{use_id}")
 def update_permit_use(use_id: int, body: PermitUsePatch, user: dict = Depends(require_permission("permits.manage"))):
     require_listed_fee(body.fee_amount or "", "fee_amount")
+    formula = _read_formula(body.fee_formula) if body.fee_formula is not None else None
     with _saving_catalog_entry("use"), pool.connection() as conn:
         sent = {name: value for name, value in body.model_dump(exclude_unset=True).items() if value is not None or name == "upfront_fee_cents"}
+        if formula is not None:
+            sent["fee_formula"] = formula
         save = ask_before_overwriting(conn, "permit_uses", sent, {"id": use_id}, shown=catalog_item)
         row = conn.execute(
             sql.SQL("UPDATE permit_uses SET "
@@ -318,6 +330,7 @@ def update_permit_use(use_id: int, body: PermitUsePatch, user: dict = Depends(re
             "description = COALESCE(%s, description), "
             "fee_amount = COALESCE(%s, fee_amount), "
             "fee_note = COALESCE(%s, fee_note), "
+            "fee_formula = COALESCE(%s, fee_formula), "
             "requires_plans = COALESCE(%s, requires_plans), "
             "requires_coi = COALESCE(%s, requires_coi), "
             "requires_survey = COALESCE(%s, requires_survey), "
@@ -336,6 +349,7 @@ def update_permit_use(use_id: int, body: PermitUsePatch, user: dict = Depends(re
                 body.description.strip() if body.description is not None else None,
                 body.fee_amount.strip() if body.fee_amount is not None else None,
                 body.fee_note.strip() if body.fee_note is not None else None,
+                formula,
                 body.requires_plans,
                 body.requires_coi,
                 body.requires_survey,

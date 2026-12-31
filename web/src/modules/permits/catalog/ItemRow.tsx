@@ -16,14 +16,19 @@
  */
 
 import { api, formatMoney } from '../../../core/api.js';
-import { upfrontFeeCents } from '../permitFees.js';
 import RowActions from '../../../core/RowActions.jsx';
 import { openInstead } from '../../../core/useEditAddress.js';
 import type { PermitUse } from '../detailTypes.js';
 import type { PermitCategory } from './usePermitCategory.js';
 
+function chargedText(u: PermitUse) {
+  if (u.fee_formula) return u.fee_formula;
+  if (u.charged_cents != null) return formatMoney(u.charged_cents / 100);
+  return u.asks_value ? 'worked out from the project value' : 'nothing; staff set the fee';
+}
+
 export default function ItemRow({ u, vm }: { u: PermitUse; vm: PermitCategory }) {
-  const { permitType, startEditUse, onReload } = vm;
+  const { startEditUse, onReload } = vm;
   // Only the escrow amount is asked for and collected: one written in the fee text alone is not.
   const escrowOnlyInText = !u.escrow_cents && /\$[\d,.]+[^$;()]*\bescrow\b/i.test(u.fee_note || '');
   return (
@@ -32,7 +37,7 @@ export default function ItemRow({ u, vm }: { u: PermitUse; vm: PermitCategory })
       <td>
         {u.fee_text || '—'}
         <div className="muted help-text">
-          Charged on submission: {upfrontFeeCents(permitType, u) == null ? 'nothing; staff set the fee' : formatMoney(upfrontFeeCents(permitType, u)! / 100)}
+          Charged on submission: {chargedText(u)}
           {(u.escrow_cents ?? 0) > 0 && ` · Escrow: ${formatMoney(u.escrow_cents! / 100)}`}
         </div>
         {escrowOnlyInText && (

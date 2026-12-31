@@ -39,6 +39,7 @@ GET /api/branding
 GET /api/branding/hero
 GET /api/branding/logo
 GET /api/calendar/facilities/public
+GET /api/calendar/facilities/public/{fac_id}/price
 GET /api/calendar/programs/public
 GET /api/calendar/programs/registrations/public-lookup
 POST /api/calendar/programs/{program_id}/register

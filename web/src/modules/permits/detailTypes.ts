@@ -122,6 +122,14 @@ export interface PermitUse {
   fee_note: string;
   /** The two together, as the server words them. */
   fee_text: string;
+  /** Charged on submission, such as "$50.00 + $8.00 per $1,000.00 of value". "" for none. */
+  fee_formula: string;
+  /** What every application is charged, or null when it depends on the value or staff set the fee. */
+  charged_cents: number | null;
+  /** Whether the fee is worked out from the value of the project. */
+  asks_value: boolean;
+  /** What an applicant is told that applying costs. */
+  apply_fee_text: string;
   requires_plans: boolean;
   requires_coi: boolean;
   requires_survey: boolean;

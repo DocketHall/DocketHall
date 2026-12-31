@@ -17,14 +17,13 @@
 
 import React from 'react';
 import Field from '../../../core/Field.jsx';
-import { upfrontFeeCents } from '../permitFees.js';
 import { documentChecklist } from './missingDocuments.js';
 import type { Catalog, PermitType, PermitUse } from '../detailTypes.js';
 import type { ApplicationForm } from './useApplicationFields.js';
 import type { Labels } from './applicationLabels.js';
 
-export function TypeAndUseSelects({ catalog, form, labels, availableUses, selectedType }: {
-  catalog: Catalog; form: ApplicationForm; labels: Labels; availableUses: PermitUse[]; selectedType?: PermitType | null;
+export function TypeAndUseSelects({ catalog, form, labels, availableUses }: {
+  catalog: Catalog; form: ApplicationForm; labels: Labels; availableUses: PermitUse[];
 }) {
   const { typeId, useId, setTypeId, setUseId } = form;
   return (
@@ -51,7 +50,7 @@ export function TypeAndUseSelects({ catalog, form, labels, availableUses, select
         <select id="permit-use-sel" name="permit_use_id" value={useId} disabled={!typeId} onChange={(e) => setUseId(e.target.value)}>
           <option value="">{typeId ? 'Choose what the permit is for…' : 'Choose a permit type first'}</option>
           {availableUses.map(u => (
-            <option key={u.id} value={u.id}>{u.name}{upfrontFeeCents(selectedType, u) == null && u.fee_text ? ` (${u.fee_text})` : ''}</option>
+            <option key={u.id} value={u.id}>{u.name}{u.charged_cents == null && u.fee_text ? ` (${u.fee_text})` : ''}</option>
           ))}
         </select>
       </Field>

@@ -100,7 +100,7 @@ def _permits() -> dict[str, Editor]:
         "contractor": Editor("contractor_licenses", f"{url}/contractors", f"{url}/contractors/{{id}}", ("business_name", "address", "bond_expires_at", "bond_amount")),
         "compliance program": Editor("recurring_compliance_programs", f"{url}/compliance-programs", f"{url}/compliance-programs/{{id}}", ("owner_name", "notes", "next_inspection_date")),
         "permit type": Editor("permit_types", f"{url}/admin/catalog", f"{url}/admin/types/{{id}}", ("name", "description", "base_fee_cents")),
-        "permit item": Editor("permit_uses", f"{url}/admin/catalog", f"{url}/admin/uses/{{id}}", ("name", "fee_amount", "upfront_fee_cents")),
+        "permit item": Editor("permit_uses", f"{url}/admin/catalog", f"{url}/admin/uses/{{id}}", ("name", "fee_amount", "fee_formula", "upfront_fee_cents")),
         "permit portal": Editor("permit_portal_settings", f"{url}/admin/catalog", f"{url}/admin/settings", ("general_instructions", "required_documents_note"), "PUT"),
     }
 
@@ -142,7 +142,7 @@ LISTS = {
 _DAYS, _TIMES, _AMOUNTS = ("2040-05-01", "2040-06-01"), ("2040-03-01T15:00:00Z", "2040-04-01T15:00:00Z"), ("$75.00", "$80.00")
 LISTS |= dict.fromkeys(("due_date", "expires_at", "bond_expires_at", "next_inspection_date", "expiration_date", "event_date", "registration_deadline", "reinspection_date", "compliance_date"), _DAYS)
 LISTS |= dict.fromkeys(("scheduled_publish_at", "publish_at"), _TIMES)
-LISTS |= dict.fromkeys(("amount_due", "amount_cents", "bond_amount", "fee_amount", "estimated_cost", "estimated_value", "fee_estimate", "daily_fee", "deposit_amount", "citation_amount", "flat_fee"), _AMOUNTS)
+LISTS |= dict.fromkeys(("amount_due", "amount_cents", "bond_amount", "fee_amount", "fee_formula", "estimated_cost", "estimated_value", "fee_estimate", "daily_fee", "deposit_amount", "citation_amount", "flat_fee"), _AMOUNTS)
 LISTS |= dict.fromkeys(("base_fee_cents", "upfront_fee_cents", "price_cents"), (7500, 8000))
 LISTS |= dict.fromkeys(("target_days", "grace_days", "capacity", "water_min_charge"), (17, 19))
 LISTS |= {"installed_date": ("2019-05-01", "2019-06-01"), "start_time": ("17:00", "18:00"), "sales_close_at": ("2040-05-01T15:00", "2040-06-01T15:00")}

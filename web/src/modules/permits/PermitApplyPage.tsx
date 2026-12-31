@@ -143,7 +143,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
                   <span className="muted"> · To change the permit type, contact the city.</span>
                 </p>
               ) : (
-                <TypeAndUseSelects catalog={catalog} form={form} labels={labels} availableUses={availableUses} selectedType={selectedType} />
+                <TypeAndUseSelects catalog={catalog} form={form} labels={labels} availableUses={availableUses} />
               )}
               <PermitNotices selectedType={selectedType} selectedUse={selectedUse} />
             </ApplicationSection>
