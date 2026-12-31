@@ -39,7 +39,7 @@ describe('ServiceIcon', () => {
     expect(menuIcons).toContain('calendar-manage/reservations');
   });
 
-  it.each([...new Set([...moduleIds, ...menuIcons])])('draws an icon for %s', (id) => {
+  it.each([...new Set([...moduleIds, ...menuIcons, 'account', 'workspace', 'help'])])('draws an icon for %s', (id) => {
     const { container } = render(<ServiceIcon id={id} />);
     expect(container.querySelector('svg')).not.toBeNull();
   });
