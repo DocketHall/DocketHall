@@ -67,5 +67,7 @@ describe('import dialog', () => {
     expect(screen.queryByText('1. March item')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /^Move Here:/ }));
     await waitFor(() => expect(sent('POST')).toEqual([['/api/agendas/2/items/22/move', { copy: false, target_agenda_id: 3 }]]));
+    // The move ends by looking after the focus, which must not happen once this page is gone.
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Move Here:/ })).not.toHaveAttribute('aria-disabled'));
   });
 });
