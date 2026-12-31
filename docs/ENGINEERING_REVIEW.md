@@ -47,7 +47,7 @@ A box is ticked only when the change is in the code and its checks have passed. 
 - [ ] Track unsaved changes from form state (React Hook Form), not by reading the page.
 - [ ] Dialogs, menus, tabs and autocomplete from an accessible library (React Aria).
 - [x] Remove the unused translations. *Done in PR 908.*
-- [ ] Limit the size of what the browser downloads, checked in CI.
+- [x] Limit the size of what the browser downloads, checked in CI.
 
 ## 6. Structure of the features
 
