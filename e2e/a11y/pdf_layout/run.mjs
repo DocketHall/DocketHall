@@ -3,7 +3,7 @@
  *
  *   node e2e/a11y/pdf_layout/run.mjs <folder of PDFs> <out folder>
  *
- * Writes <out>/layout.json, and for each PDF the narrow page as pictures. scripts/pdf_layout.py reads them.
+ * Writes <out>/layout.json, and for each PDF the narrow page as pictures. e2e/a11y/tools/pdf_layout.py reads them.
  */
 import fs from 'node:fs';
 import path from 'node:path';

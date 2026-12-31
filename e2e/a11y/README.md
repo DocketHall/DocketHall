@@ -2,7 +2,7 @@
 
 These test each WCAG 2.2 Level A and AA criterion in a real browser. The report says which ones are tested so far.
 
-**To run everything, or to see whether a commit may be released, use `scripts/wcag-run.sh`.** [`RUNNING.md`](RUNNING.md) explains
+**To run everything, or to see whether a commit may be released, use `e2e/a11y/tools/wcag-run.sh`.** [`RUNNING.md`](RUNNING.md) explains
 it. The rest of this page says what each part does.
 
 | File | What it holds |
@@ -24,7 +24,7 @@ it. The rest of this page says what each part does.
 
 ```bash
 cd e2e && npx playwright test --project wcag --workers 4
-python3 ../scripts/generate_a11y_evidence.py --out ../artifacts/a11y    # writes WCAG_RESULTS.md; needs Python 3.11
+python3 ../e2e/a11y/tools/generate_a11y_evidence.py --out ../artifacts/a11y    # writes WCAG_RESULTS.md; needs Python 3.11
 ```
 
 Add `--publish` before a release, after a full run and a full VoiceOver run. It saves the results that ship with DocketHall
@@ -32,7 +32,7 @@ and appear on a city's accessibility statement, and it writes the tables in `doc
 that did not pass needs a `failure` in `criteria.json`: what that means for a person using the site, and any way around it.
 
 Words that nobody has judged yet do not fail a test. The report then says "Partly tested" and the `judge-*.json` files in
-the results list them under `items`. `scripts/wcag-run.sh web` puts them before a new AI judge, together with the examples in
+the results list them under `items`. `e2e/a11y/tools/wcag-run.sh web` puts them before a new AI judge, together with the examples in
 `exam.js`, and adds its answers to `answers.json`. Use the sample data only (`POST /api/backup/seed-demo` on an empty
 database, then `sample.sql`), so that no city's data gets into this repository.
 

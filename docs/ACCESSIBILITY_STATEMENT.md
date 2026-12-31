@@ -58,9 +58,9 @@ A criterion passes only when every page is clean and the tests caught every faul
 - Windows screen readers, such as NVDA and JAWS, and physical phones were not tested.
 - The VoiceOver tests checked the status messages of only 22 tasks. Residents' tasks were signing in, a records request, a request for an accessible version, a 311 request, a code complaint and a records search. The others were staff and council tasks, such as reviewing a permit and saving a meeting. Other status messages were checked in the browser only.
 
-Do not edit the tables by hand. `scripts/generate_a11y_evidence.py --publish` writes them, together with the results that DocketHall shows on a city's accessibility statement.
+Do not edit the tables by hand. `e2e/a11y/tools/generate_a11y_evidence.py --publish` writes them, together with the results that DocketHall shows on a city's accessibility statement.
 
-<!-- test results: written by scripts/generate_a11y_evidence.py --publish -->
+<!-- test results: written by e2e/a11y/tools/generate_a11y_evidence.py --publish -->
 Tested on 2026-12-30 (UTC), at commit `8861af2da`.
 
 | Level A and AA criteria | Passed | Did not pass | Does not apply | Not tested | Total |
@@ -144,7 +144,7 @@ What was tried: scripts pressed Tab, Shift+Tab, Enter and the scrolling keys in 
 **Matterhorn Protocol:** DocketHall's own tests also checked 43 made-up sample PDFs, covering all 20 kinds that DocketHall makes, against the 137 failure conditions of the [Matterhorn Protocol 1.1](https://pdfa.org/resource/the-matterhorn-protocol/), the PDF Association's list of ways a PDF can fail PDF/UA-1. None failed: 76 conditions passed, 59 do not apply, and the protocol gives no test for the other 2. Scripts and an AI model did the testing, not a person, although the protocol expects a person to judge some conditions. This is not a certification of PDF/UA, and it does not cover uploaded files. [All results](../e2e/a11y/matterhorn/RESULTS.md).
 
 <!-- Do not edit the tables below by hand. -->
-<!-- PDF test results: written by scripts/generate_a11y_evidence.py --pdf-samples ... --publish -->
+<!-- PDF test results: written by e2e/a11y/tools/generate_a11y_evidence.py --pdf-samples ... --publish -->
 Results put together on 2026-12-30 (UTC), on made-up sample data. Scripts checked the PDFs at commit `8861af2da`. An AI model, Claude Opus 5.6 and Gemini, judged their pages and tags, and read a written record of what VoiceOver on macOS 26.6.2 (all 41 samples in Preview, and 12 of them in Safari and Chrome for Testing too) said. The model's answers, and any recording, may have been made with earlier versions of the software. They count only for samples whose words, tags and colors have not changed since, and a change in layout alone may not be noticed. No person has checked these PDFs or the model's answers.
 
 Kinds of PDF (20): Agenda packets; Agenda summaries; Meeting minutes; Attachments that DocketHall turns into PDFs; Resolutions, ordinances, proclamations and memos; The full city code; Single sections of the city code; Permit summaries; Permit receipts and fee statements; Certificates of occupancy; Certificates of compliance; Violation notices; Hearing letters to neighbors; Bill receipts; Utility statements; Inspector permit and fee reports; Assessor permit logs; Building inspection summaries; Delinquent utility tax rolls; Form submissions.

@@ -1,6 +1,6 @@
 # Matterhorn Protocol 1.1: test results for the PDFs that DocketHall makes
 
-Written by `scripts/matterhorn.py`. Do not edit it by hand.
+Written by `e2e/a11y/tools/matterhorn.py`. Do not edit it by hand.
 
 **Commit:** `8861af2da`  
 **Put together:** `2026-12-30T07:47:15Z`  
@@ -15,7 +15,7 @@ The protocol calls 48 conditions work for a person (H). Here a script decides th
 ## What the results mean
 
 - **Passed**: every sample of that kind passed every test listed. For a condition that an AI judge answered, a file with nothing of the kind, such as no formula, also passes.
-- **Does not apply**: a script found that no sample holds what the condition is about, or veraPDF found nothing to check. If a later version adds such a thing, the result turns into "Not tested" and `scripts/wcag-run.sh --check` fails.
+- **Does not apply**: a script found that no sample holds what the condition is about, or veraPDF found nothing to check. If a later version adds such a thing, the result turns into "Not tested" and `e2e/a11y/tools/wcag-run.sh --check` fails.
 - **No test**: the protocol itself gives no test.
 - One row can differ by kind. `results.json` has every result.
 

@@ -40,7 +40,7 @@ Everything, for debugging a CI failure or when you are asked to:
 ```bash
 ./scripts/test-docker.sh          # every backend test, against a real PostgreSQL container
 pytest -m "not db"                # backend tests that need no database
-ruff check api/app tests/ scripts/ && mypy && python3 scripts/security_guard.py
+ruff check api/app tests/ scripts/ e2e/a11y/tools/ && mypy && python3 scripts/security_guard.py
 cd web && npm run lint && npm run typecheck && npm test && npm run build
 ```
 

@@ -1,5 +1,5 @@
 {
- "about": "How each WCAG criterion is tested for the PDFs DocketHall makes. scripts/pdf_a11y_results.py reads this.",
+ "about": "How each WCAG criterion is tested for the PDFs DocketHall makes. e2e/a11y/tools/pdf_a11y_results.py reads this.",
  "kinds": [
   {"id": "agenda_packet", "name": "Agenda packets", "samples": ["agenda_packet.pdf", "agenda_packet_*.pdf"]},
   {"id": "agenda_summary", "name": "Agenda summaries", "samples": ["agenda_summary.pdf"]},

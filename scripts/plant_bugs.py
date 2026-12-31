@@ -25,8 +25,9 @@ The bugs are worked out from the code, so new code gets them too. Each belongs t
 Each area of a weekly run saves what got past (``--save``), and ``--issue`` puts them together for one GitHub issue.
 
 A pull request is checked in the same way, but only in the lines it changes (``--changed-since``). It fails when a bug
-gets past in the code of ``BLOCKING_AREAS``; elsewhere the bug is only reported. ``--plan`` says whether there is anything to try, ``--measure`` runs one share of the tests to learn which
-of them run those lines, and ``--measured`` plants the bugs once every share is done.
+gets past in the code of ``BLOCKING_AREAS``, or could not be tried there; elsewhere that is only reported. ``--plan`` says
+whether there is anything to try, ``--measure`` runs one share of the tests to learn which of them run those lines, and
+``--measured`` plants the bugs once every share is done. ``PLANT_SHARE=2/3`` plants only the second of three shares.
 """
 
 from __future__ import annotations
@@ -68,21 +69,22 @@ AREAS: dict[str, tuple[list[str], list[str]]] = {
     "money": (
         ["values/money.py", "payments", "modules/permits/fees/totals.py", "modules/permits/fees/routes.py", "modules/permits/fees/ledger.py",
          "modules/permits/fees/changes.py", "modules/utilities/rates.py",
-         "modules/utilities/billing.py", "modules/utilities/balances.py", "modules/utilities/tax_certification.py"],
+         "modules/utilities/billing.py", "modules/utilities/balances.py", "modules/utilities/tax_certification.py",
+         "modules/utilities/tax_certification_queries.py"],
         ["features/payments", "features/permits/test_fees.py", "features/permits/test_fee_override.py",
          "features/permits/test_item_fees.py", "features/permits/test_calculated_fees_to_the_cent.py",
          "features/permits/test_review_and_fees.py", "features/permits/test_payment_requests.py",
          "features/permits/test_contact_and_amounts.py", "features/permits/test_printed_papers.py"],
     ),
     "sign-in": (
-        ["auth", "sign_in", "sign_in/sso.py", "sign_in/sso_oidc.py", "accounts/users.py", "limits/lookup_guard.py", "limits/rate_limit.py", "messages/confirm_pages.py"],
+        ["auth", "sign_in", "accounts/users.py", "limits/lookup_guard.py", "limits/rate_limit.py", "messages/confirm_pages.py"],
         ["features/accounts", "platform/test_personal_access_tokens.py", "platform/test_rate_limits.py", "platform/test_lookup_limits.py",
          "platform/test_lockout_cleanup.py", "platform/test_email_confirmation.py", "platform/test_forgetting_expired_rows.py",
          "features/payments/test_oversized_answers.py"],
     ),
     "who sees what": (
-        ["auth/roles.py", "mcp", "tenancy.py", "db/tenant_state.py", "db/__init__.py", "storage", "registry/feature_gate.py", "accounts/my_account.py", "people/residency.py",
-         "accounts/residency_routes.py", "modules/complaints/messages.py", "modules/agendas/council_submissions.py",
+        ["auth/roles.py", "mcp", "tenancy", "db/tenant_state.py", "db/__init__.py", "storage", "registry/feature_gate.py", "accounts/my_account.py", "accounts/my_account_queries.py", "people/residency.py",
+         "accounts/residency_routes.py", "modules/complaints/messages.py", "modules/agendas/council_submissions.py", "modules/agendas/submission_queries.py",
          "modules/permits/access.py", "modules/permits/loading.py", "modules/permits/inspections/certificates.py"],
         ["platform/test_other_peoples_records.py", "platform/test_city_separation.py", "platform/test_tenancy.py",
          "platform/test_personal_access_tokens.py", "platform/test_mcp_server.py",
@@ -99,7 +101,7 @@ AREAS: dict[str, tuple[list[str], list[str]]] = {
          "features/permits/test_planning_data.py", "features/permits/test_applying.py"],
     ),
     "deletion": (
-        ["audit/__init__.py", "messages/outbox.py", "backup/offsite.py", "backup/storage_admin.py", "modules/complaints/retention.py",
+        ["audit/__init__.py", "messages/outbox.py", "messages/outbox_queries.py", "backup/offsite.py", "backup/storage_admin.py", "backup/queries.py", "modules/complaints/retention.py",
          "modules/records/queries.py", "modules/reservations/queries.py"],
         ["features/backup", "features/records", "features/complaints/test_deleting_a_complaint.py",
          "platform/test_forgetting_expired_rows.py", "platform/test_audit_entries.py", "platform/test_audit_log.py",
@@ -117,7 +119,8 @@ AREAS: dict[str, tuple[list[str], list[str]]] = {
          "features/website/test_public_visibility.py"],
     ),
     "permits": (
-        ["modules/permits/documents/documents.py", "modules/permits/parcels/surveys.py", "modules/permits/contractors/document_routes.py",
+        ["modules/permits/documents/documents.py", "modules/permits/documents/queries.py",
+         "modules/permits/parcels/queries.py", "modules/permits/parcels/surveys.py", "modules/permits/contractors/document_routes.py",
          "modules/permits/contractors/uploads.py", "modules/permits/contractors/self_routes.py", "modules/permits/applications/queries.py",
          "modules/permits/related_records.py", "modules/permits/parcels/views.py", "modules/permits/link_routes.py",
          "modules/permits/messages.py", "modules/permits/queries.py"],
@@ -147,7 +150,8 @@ AREAS: dict[str, tuple[list[str], list[str]]] = {
          "modules/agendas/text_search.py", "modules/agendas/publishing.py", "modules/agendas/deleting.py",
          "modules/agendas/item_documents.py", "modules/agendas/submission_documents.py", "modules/agendas/submission_review.py",
          "modules/agendas/uploaded_pdfs.py", "modules/agendas/comments.py", "modules/agendas/backlog.py",
-         "modules/agendas/member_names.py"],
+         "modules/agendas/member_names.py", "modules/agendas/item_queries.py", "modules/agendas/item_document_queries.py",
+         "modules/agendas/comment_queries.py", "modules/agendas/backlog_queries.py", "modules/agendas/meeting_queries.py"],
         ["features/agendas", "platform/test_other_peoples_records.py", "platform/test_public_privacy.py",
          "platform/test_city_separation.py", "platform/test_agenda_and_settings_staff.py",
          "features/assistant/test_agenda_tools.py", "features/assistant/test_agenda_visibility.py",
@@ -168,7 +172,8 @@ AREAS: dict[str, tuple[list[str], list[str]]] = {
     ),
     # Licensing, citations, and what the assistant may do for a person.
     "licensing": (
-        ["modules/permits/contractors/licenses.py", "modules/permits/contractors/routes.py", "modules/permits/contractors/changes.py",
+        ["modules/permits/contractors/licenses.py", "modules/permits/contractors/queries.py", "modules/permits/renewals/queries.py",
+         "modules/permits/compliance/queries.py", "modules/permits/contractors/routes.py", "modules/permits/contractors/changes.py",
          "modules/permits/compliance/programs.py", "modules/permits/compliance/rows.py", "modules/permits/compliance/certificate.py",
          "modules/permits/renewals/renewing.py", "modules/permits/licensing_handlers.py", "modules/permits/spreadsheet_imports.py"],
         ["features/licensing", "features/permits/test_contractor_insurance.py", "features/permits/test_contractor_privacy.py",
@@ -564,8 +569,15 @@ def changed_bugs(base: str, root: Path = ROOT) -> Changes:
             if reason is not None:
                 changes.unexplained.append(bug)
             changes.bugs.append(bug)
-    changes.bugs = choose(changes.bugs, None)
+    # Those that can stop the merge come first, so that time runs out on the others.
+    changes.bugs = sorted(choose(changes.bugs, None), key=lambda bug: not blocks(bug.path))
     return changes
+
+
+def share_of(changes: Changes, share: str) -> Changes:
+    """The bugs of one of several jobs, as "2/3". What was marked harmless is listed by the first."""
+    number, of = (int(part) for part in share.split("/"))
+    return Changes(changes.bugs[number - 1::of], *((changes.harmless, changes.unexplained) if number == 1 else ()))
 
 
 def closeness(changed_tests: set[str]) -> Callable[[Bug, str], int]:
@@ -760,7 +772,7 @@ def try_bug(bug: Bug, tree: Path, work: Path, tests: Tests, database: str) -> Re
 
 
 def run(bugs: list[Bug], paths: list[str], processes: int, minutes: float, measured: Tests | None = None) -> tuple[Tests, list[Result]]:
-    """Try the bugs. Without ``measured``, first run the tests in ``paths`` on the unchanged app."""
+    """Try the bugs in this order. Without ``measured``, first run the tests in ``paths`` on the unchanged app."""
     sys.path[:0] = [str(ROOT), str(ROOT / "api")]
     from tests.support.database import create_worker_database
 
@@ -931,6 +943,7 @@ def changes_report(changes: Changes, tests: Tests | None, results: list[Result])
     untried = [(bug, "") for bug in changes.bugs if bug.key not in tried] if tests else []
     got_past = of[MISSED] + of[NOT_RUN]
     past, stopping = len(got_past), sum(blocks(r.bug.path) for r in got_past)
+    must_try = [found for found in untried if blocks(found[0].path)]
     lines = ["## Planted bugs in the lines this change touches", ""]
     if not changes.bugs:
         lines += ["**Passed.** The changed lines under api/app give nothing to try.", ""]
@@ -939,6 +952,10 @@ def changes_report(changes: Changes, tests: Tests | None, results: list[Result])
         if past:
             verdict = f"**{'Failed' if stopping else 'Passed'}. {past} of {len(changes.bugs)} bugs got past the tests.** "
             verdict += f"In code for money, sign-in or who sees what, which fails the check: {stopping}."
+        if must_try:
+            verdict = verdict.replace("**Passed.", "**Failed.", 1) + (
+                f" **Time ran out before {len(must_try)} in code for money, sign-in or who sees what could be tried.** "
+                "Split the pull request into smaller ones.")
         lines += [verdict, "", f"Noticed: {len(of[NOTICED])}. Not settled: {len(of[UNSETTLED])}. Not tried: {len(untried)}. "
                   f"Broke the app: {len(of[BROKE])}.", ""]
     if past:
@@ -952,7 +969,8 @@ def changes_report(changes: Changes, tests: Tests | None, results: list[Result])
         ("No test noticed", _listed(of[MISSED])),
         ("No test runs the line", _listed(of[NOT_RUN])),
         ("Not settled, which does not fail the check", _listed(of[UNSETTLED])),
-        ("Not tried because time ran out, which does not fail the check", _bug_list(untried)),
+        ("Not tried because time ran out, which fails the check", _bug_list(must_try)),
+        ("Not tried because time ran out, which does not fail the check", _bug_list([u for u in untried if u not in must_try])),
         ("Marked harmless, so not tried", _bug_list(changes.harmless)),
         ("Marked harmless without a reason, so tried all the same", _bug_list([(b, "") for b in changes.unexplained])),
         ("Not counted: these broke the app or a query outright", _listed(of[BROKE])),
@@ -1020,7 +1038,12 @@ def _try_changes(changes: Changes, base: str, folder: Path | None, processes: in
         said = "No test noticed this" if result.verdict == MISSED else "No test runs this line"
         level = "error" if blocks(result.bug.path) else "warning"
         print(f"::{level} file={result.bug.path},line={result.bug.line},title=Planted bug got past::{said}: {_command_text(result.bug.what)}")
-    return 1 if any(blocks(r.bug.path) for r in past) else 0
+    tried = {r.bug.key for r in results}
+    untried = [bug for bug in changes.bugs if blocks(bug.path) and bug.key not in tried]
+    if untried:
+        print(f"::error title=Planted bugs not tried::Time ran out before {len(untried)} in code for money, sign-in or who sees what "
+              "could be tried. Split the pull request into smaller ones.")
+    return 1 if untried or any(blocks(r.bug.path) for r in past) else 0
 
 
 def check_changes(given: argparse.Namespace) -> int:
@@ -1033,7 +1056,7 @@ def check_changes(given: argparse.Namespace) -> int:
     elif given.measure:
         _measure(changes, given.measure, given.processes)
     else:
-        return _try_changes(changes, given.changed_since, given.measured, given.processes, given.minutes)
+        return _try_changes(share_of(changes, os.environ.get("PLANT_SHARE", "1/1")), given.changed_since, given.measured, given.processes, given.minutes)
     return 0
 
 
@@ -1087,7 +1110,7 @@ def _options() -> argparse.ArgumentParser:
     parser.add_argument("--save", type=Path, help="also write what got past to this file, for --issue")
     parser.add_argument("--issue", type=Path, help="plant nothing: write the issue for the areas saved in this folder")
     parser.add_argument("--body", type=Path, help="where --issue writes the issue's text")
-    parser.add_argument("--changed-since", metavar="REF", help="plant bugs only in the lines of api/app changed since REF; fail if one gets past in BLOCKING_AREAS")
+    parser.add_argument("--changed-since", metavar="REF", help="plant bugs only in the lines of api/app changed since REF; fail if one gets past, or is not tried, in BLOCKING_AREAS")
     parser.add_argument("--plan", action="store_true", help="with --changed-since: only say how many bugs there are")
     parser.add_argument("--measure", type=Path, help="with --changed-since: only run the tests (the share TEST_SHARD names) and save them here")
     parser.add_argument("--measured", type=Path, help="with --changed-since: use the tests saved in this folder")

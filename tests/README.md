@@ -87,7 +87,8 @@ finished and nothing got past.
 
 [`planted-bugs-on-changes.yml`](../.github/workflows/planted-bugs-on-changes.yml) plants the same mistakes, but only in the lines
 under `api/app` that the pull request changes, compared with its base branch. The check, `planted-bugs-in-changes`, **fails when
-one gets past in the code for money, sign-in or who sees what**: no test noticed it, or no test runs the line. Add a test that
+one gets past in the code for money, sign-in or who sees what**: no test noticed it, or no test runs the line. It also
+fails when time ran out before every mistake there was tried: split the pull request. Add a test that
 fails with that change. That code is what `BLOCKING_AREAS` in `scripts/plant_bugs.py` names. Elsewhere a mistake that gets past is
 a warning on the pull request and does not stop the merge. The check starts once the other required checks of `ci.yml` have
 passed. While one of them fails, it fails too, without planting anything.
@@ -107,10 +108,10 @@ job summary lists each mistake that a mark left out, with its reason.
 
 - A pull request that changes no lines under `api/app`, or none that give a mistake, is done in a minute. One that only removes
   lines gives none, and neither does one that only changes or deletes tests.
-- Otherwise three jobs run the whole backend suite on the unchanged app, to learn which tests run each line, and one plants the
-  mistakes. For each, it tries the tests the pull request changes first, then those named for the same part of the app.
-- It starts no mistake after 20 minutes, and runs at most 180 seconds of tests against each. What was **not tried**, and what was
-  **not settled** because slower tests were left out, is listed in the summary and **does not fail** the check.
+- Otherwise three jobs run the whole backend suite on the unchanged app, to learn which tests run each line, and three plant the
+  mistakes, those that can stop the merge first. For each, they try the tests the pull request changes first, then those named for the same part of the app.
+- They start no mistake after 25 minutes, and run at most 180 seconds of tests against each. What was **not tried** elsewhere,
+  and what was **not settled** because slower tests were left out, is listed in the summary and **does not fail** the check.
 - A test that fails without any mistake is named in the summary. A mistake that only it could have noticed is not settled.
 - A mistake that breaks the app or a query outright is not counted.
 

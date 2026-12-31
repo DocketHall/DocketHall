@@ -1,7 +1,7 @@
 # Instructions to the AI judge of DocketHall's web pages
 
 `judging.js bundle` copies everything below the line into each batch folder as `instructions.md`. For each folder,
-`scripts/wcag_judges.py` starts a fresh agent with only these words, and nothing else about the items:
+`e2e/a11y/tools/wcag_judges.py` starts a fresh agent with only these words, and nothing else about the items:
 
 > Read instructions.md in <the batch folder> and do what it says. Read and write only inside that folder.
 

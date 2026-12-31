@@ -33,14 +33,14 @@ jobs:
       - name: Run static security guard & Ruff SAST
         run: |
           python scripts/security_guard.py
-          ruff check api/app tests/ scripts/
+          ruff check api/app tests/ scripts/ e2e/a11y/tools/
       - name: Type check
         run: mypy
       - name: ShellCheck the install, upgrade and backup scripts
         run: |
           docker run --rm -v "$PWD:/mnt:ro" -w /mnt \
             mirror.gcr.io/koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d \
-            -x scripts/*.sh .githooks/*
+            -x scripts/*.sh e2e/a11y/tools/*.sh .githooks/*
       - name: Audit Python dependencies
         # Temporary: CVE-2026-137940 (GHSA-rr9w-vmjp-9cg9), a crash in Pillow's ImageMath divide/modulo.
         # No fixed release yet and our code does not call ImageMath. Remove once Pillow ships a fix.
@@ -288,7 +288,7 @@ jobs:
           npx playwright test --project tasks --workers 4
       - name: Report the result for each WCAG criterion
         if: always() && github.event_name != 'pull_request'
-        run: python3 scripts/generate_a11y_evidence.py --input e2e/a11y-results --out artifacts/a11y
+        run: python3 e2e/a11y/tools/generate_a11y_evidence.py --input e2e/a11y-results --out artifacts/a11y
       - name: Upload the WCAG results
         if: always() && github.event_name != 'pull_request'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -397,7 +397,7 @@ jobs:
           pytest -q tests/features/documents/test_every_kind_of_generated_pdf.py
       - name: Validate representative PDF/UA-1 tag trees
         run: |
-          python scripts/validate_pdf_ua_tree.py --skip-verapdf /tmp/pdf_ua_samples/*.pdf --json /tmp/pdf_ua_tree_report.json
+          python e2e/a11y/tools/validate_pdf_ua_tree.py --skip-verapdf /tmp/pdf_ua_samples/*.pdf --json /tmp/pdf_ua_tree_report.json
       - name: Validate representative PDF/UA-1 documents with veraPDF
         run: |
           VERAPDF_IMAGE="verapdf/cli:v1.30.4@sha256:63368707c56282f201d51c04b6697e0f25ba80fae48a855955cecb31512f2d88"

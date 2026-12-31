@@ -8,7 +8,7 @@ Which way each WCAG criterion is tested is in [`pdf_criteria.json`](pdf_criteria
 every way it `needs` was used, on every sample of every kind of PDF, and found no fault. All data is made up. Never use
 a city's data here.
 
-**`scripts/wcag-run.sh pdf` does all the steps below**, and judges and records only the samples that changed. See
+**`e2e/a11y/tools/wcag-run.sh pdf` does all the steps below**, and judges and records only the samples that changed. See
 [`RUNNING.md`](RUNNING.md). This page says what each step does, and how to do one by hand.
 
 ## What you need
@@ -34,7 +34,7 @@ mkdir -p "$WORK"
 ## 1. Make the samples and run veraPDF
 
 ```bash
-scripts/make-pdf-samples.sh "$WORK/samples"
+e2e/a11y/tools/make-pdf-samples.sh "$WORK/samples"
 ```
 
 This writes every kind of PDF that DocketHall makes, from made-up data, and checks each one against PDF/UA-1 with the
@@ -43,25 +43,25 @@ version of veraPDF that CI uses. After the test summary, every line from veraPDF
 
 ## 2. Script checks and their planted faults
 
-The script checks are in `tests/support/pdf_structure.py` and `scripts/validate_pdf_ua_tree.py`. They measure
+The script checks are in `tests/support/pdf_structure.py` and `e2e/a11y/tools/validate_pdf_ua_tree.py`. They measure
 contrast, reading order, headings, table headers, link words, the room around links, titles, language, picture
 descriptions and form fields. CI runs them on the samples (`tests/features/documents/test_every_kind_of_generated_pdf.py`),
 with planted faults in `tests/features/documents/test_pdf_structure_checks.py`.
 
 The report (step 6) runs them again, and has no command of its own for this. First it gives each check a small PDF with one fault in it (`planted_faults` in
-`scripts/pdf_a11y_results.py`), and stops if a check misses its fault.
+`e2e/a11y/tools/pdf_a11y_results.py`), and stops if a check misses its fault.
 
 ## 3. The AI judge reads the samples
 
 ```bash
-scripts/pdf-in-docker.sh "$WORK" pdf_judge.py bundle /work/samples /work/bundle --batches 3
+e2e/a11y/tools/pdf-in-docker.sh "$WORK" pdf_judge.py bundle /work/samples /work/bundle --batches 3
 ```
 
 (`/work` is how the container sees `$WORK`. Empty `$WORK/bundle` before a second run.)
 
 For each sample this writes a text file (title, language, bookmarks, tag tree in reading order, links and their
 sizes, pictures, colors) and a picture of each page at 100% and 200% zoom. Among them it mixes the files of
-`scripts/pdf_judge_exam.py`: for each criterion, at least one file with a fault only a reader can find, and a good
+`e2e/a11y/tools/pdf_judge_exam.py`: for each criterion, at least one file with a fault only a reader can find, and a good
 one. The files are named `doc01`, `doc02` and so on, so that nothing tells them apart. `bundle/key.json` says which is
 which. Every batch gets the whole exam.
 
@@ -76,7 +76,7 @@ In Claude Code, ask for one subagent per batch with those words. Do not let the 
 itself. Each judge writes `answers.json` in its folder. Then:
 
 ```bash
-scripts/pdf-in-docker.sh "$WORK" pdf_judge.py score /work/bundle --judge "Claude Opus 5.6" --date "$(date +%F)"
+e2e/a11y/tools/pdf-in-docker.sh "$WORK" pdf_judge.py score /work/bundle --judge "Claude Opus 5.6" --date "$(date +%F)"
 ```
 
 `score` replaces the whole saved round. When no answer counts, it saves nothing.
@@ -161,8 +161,8 @@ step 1 again does not change them.
 ## 5. The AI judge reads what VoiceOver said
 
 ```bash
-python3 scripts/pdf_heard_words.py "$WORK/recording" e2e/voiceover/pdf/heard
-scripts/pdf-in-docker.sh "$WORK" pdf_judge.py bundle-heard /work/recording /work/heard-bundle
+python3 e2e/a11y/tools/pdf_heard_words.py "$WORK/recording" e2e/voiceover/pdf/heard
+e2e/a11y/tools/pdf-in-docker.sh "$WORK" pdf_judge.py bundle-heard /work/recording /work/heard-bundle
 ```
 
 The first command puts what every app said about one sample into one file, without the hints. Those files are kept in
@@ -171,14 +171,14 @@ that has changed since it was recorded gets no result in step 6, and shows "Not 
 
 VoiceOver cannot be made to misread on demand, so the planted faults here are altered copies of real recordings:
 cells without their header names, headings not said as headings, passages out of order, links not said as links, and
-links without names (`PLANTED` in `scripts/pdf_judge_heard.py`). No batch holds both a recording and its altered copy.
+links without names (`PLANTED` in `e2e/a11y/tools/pdf_judge_heard.py`). No batch holds both a recording and its altered copy.
 When you add a sample that a planted fault is made from, or rename one, change `PLANTED`.
 
 Run three new judges as in step 3, with the same words, on `heard-bundle/batch1` to `batch3`. Their instructions come
 from [`pdf_heard_prompt.md`](pdf_heard_prompt.md). Then:
 
 ```bash
-scripts/pdf-in-docker.sh "$WORK" pdf_judge.py score /work/heard-bundle --judge "Claude Opus 5.6" --date "$(date +%F)" \
+e2e/a11y/tools/pdf-in-docker.sh "$WORK" pdf_judge.py score /work/heard-bundle --judge "Claude Opus 5.6" --date "$(date +%F)" \
   --heard "VoiceOver on macOS 26.6.2 (all 41 samples in Preview, and 12 of them in Safari and Chrome for Testing too)"
 ```
 
@@ -191,10 +191,10 @@ the statement's list of viewer limits in `docs/ACCESSIBILITY_STATEMENT.md` must 
 These need Node, and `npm ci` in `e2e/` with `npx playwright install chromium`. Make the samples first (step 1).
 
 ```bash
-scripts/pdf-in-docker.sh "$WORK" pdf_layout.py planted /work/planted
+e2e/a11y/tools/pdf-in-docker.sh "$WORK" pdf_layout.py planted /work/planted
 node e2e/a11y/pdf_layout/run.mjs "$WORK/planted" "$WORK/planted-seen"
 node e2e/a11y/pdf_layout/run.mjs "$WORK/samples" "$WORK/seen"
-scripts/pdf-in-docker.sh "$WORK" pdf_layout.py check /work --date "$(date +%F)"
+e2e/a11y/tools/pdf-in-docker.sh "$WORK" pdf_layout.py check /work --date "$(date +%F)"
 ```
 
 **Orientation (1.3.4).** A script looks in each file for anything that could hold it to one way round: a script, an
@@ -212,7 +212,7 @@ with the same words, on `bundle/batch1` to `batch3` (this `bundle` folder is mad
 instructions are [`pdf_reflow_prompt.md`](pdf_reflow_prompt.md)), and:
 
 ```bash
-scripts/pdf-in-docker.sh "$WORK" pdf_layout.py score /work --judge "Claude Opus 5.6" --date "$(date +%F)"
+e2e/a11y/tools/pdf-in-docker.sh "$WORK" pdf_layout.py score /work --judge "Claude Opus 5.6" --date "$(date +%F)"
 ```
 
 This shows that the tags hold what a reflow view needs. It does not show how any one reflow viewer, such as Adobe
@@ -291,17 +291,17 @@ criterion. The advice to residents: on a Mac, to follow links in a PDF by keyboa
 
 ## The Matterhorn Protocol
 
-`scripts/wcag-run.sh pdf --only pdf-85-matterhorn` tests the same samples, and two more, against each failure condition of the
+`e2e/a11y/tools/wcag-run.sh pdf --only pdf-85-matterhorn` tests the same samples, and two more, against each failure condition of the
 [Matterhorn Protocol 1.1](https://pdfa.org/resource/the-matterhorn-protocol/), the list of ways a PDF can fail PDF/UA-1.
 [`matterhorn/RESULTS.md`](matterhorn/RESULTS.md) has the results. It is not a certification, and no person judged.
 
 | File | What it holds |
 |---|---|
 | `matterhorn/conditions.json` | The 137 conditions, and under `test` how each is tested: veraPDF rules (`verapdf`), a fault a script looks for (`checks`), a thing a script finds absent (`absent`), or the AI judge (`judge`) |
-| `scripts/matterhorn_checks.py` | The scripts, each with small PDFs that hold its fault. No report is written if one is missed |
-| `scripts/matterhorn_exam.py`, `matterhorn/judge_prompt.md` | The faulty and sound files hidden among the judge's samples, and its instructions |
+| `e2e/a11y/tools/matterhorn_checks.py` | The scripts, each with small PDFs that hold its fault. No report is written if one is missed |
+| `e2e/a11y/tools/matterhorn_exam.py`, `matterhorn/judge_prompt.md` | The faulty and sound files hidden among the judge's samples, and its instructions |
 | `matterhorn/answers.json` | The judge's answers, kept until the sample changes. Never edit it |
-| `scripts/matterhorn.py`, `scripts/matterhorn_file.py`, `scripts/matterhorn_materials.py` | The run, the reading of a PDF, and what the judge is shown |
+| `e2e/a11y/tools/matterhorn.py`, `e2e/a11y/tools/matterhorn_file.py`, `e2e/a11y/tools/matterhorn_materials.py` | The run, the reading of a PDF, and what the judge is shown |
 
 veraPDF is itself tested on the PDF/UA-1 files of its own corpus, at a fixed commit, which the step downloads (30 MB). When a PDF
 gets something new, such as a form field, "Does not apply" turns into "Not tested". Then give that condition a test in
@@ -329,7 +329,7 @@ To see the results without saving them, run the command below without `--publish
 `$WORK/report/PDF_WCAG_RESULTS.md`. To publish, commit the code first, so that the results can name its commit. Then:
 
 ```bash
-scripts/pdf-in-docker.sh "$WORK" generate_a11y_evidence.py --pdf-samples /work/samples --out /work/report --publish
+e2e/a11y/tools/pdf-in-docker.sh "$WORK" generate_a11y_evidence.py --pdf-samples /work/samples --out /work/report --publish
 ```
 
 This writes `api/app/modules/communications/pages/pdf_accessibility_results.json`, which each city's accessibility

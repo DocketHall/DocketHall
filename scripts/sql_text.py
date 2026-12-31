@@ -33,8 +33,8 @@ from typing import NamedTuple
 
 # Text that is safe but cannot be traced, by file and function, and why. Prefer changing the code to adding one.
 SQL_TEXT_ALLOWLIST = {
-    ("backup/storage_admin.py", "_add_column_refs"): "tables and columns that modules declare in StoredFiles",
-    ("backup/storage_admin.py", "_saved_copies"): "tables that modules declare in SavedCopies",
+    ("backup/queries.py", "files_named_in"): "tables and columns that modules declare in StoredFiles",
+    ("backup/queries.py", "ids_with_copies"): "tables that modules declare in SavedCopies",
     ("values/civic_time.py", "_default_timezone"): "a setting of the server, used only when it is a known time zone name",
     ("db/__init__.py", "_prepare_app_role_once"): "statements that Postgres made with format() and %I from its own list of tables",
     ("schema_changes/migration.py", "apply"): "the text of a migration, which is a constant in a schema module",
