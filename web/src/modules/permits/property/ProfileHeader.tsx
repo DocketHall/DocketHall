@@ -26,7 +26,7 @@ const EDIT_FIELDS = ['parcel_id', 'address', 'owner_name', 'lot', 'block', 'sect
 export type EditingParcel = Record<(typeof EDIT_FIELDS)[number], string> & { original?: PropertyProfile['parcel'] | null };
 
 /** What the edit form starts with for the open parcel. */
-function editValues(parcel: PropertyProfile['parcel']): EditingParcel {
+export function editValues(parcel: PropertyProfile['parcel']): EditingParcel {
   // fromEntries forgets the names; every one of EDIT_FIELDS is there.
   const values = Object.fromEntries(EDIT_FIELDS.map((key) => [key, parcel[key] || ''])) as Record<(typeof EDIT_FIELDS)[number], string>;
   return { ...values, original: parcel.id ? parcel : null };

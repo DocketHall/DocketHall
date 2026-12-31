@@ -15,15 +15,15 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { centsToAmount } from '../../../core/money.js';
 import { api, formatMoney } from '../../../core/api.js';
 import { upfrontFeeCents } from '../permitFees.js';
 import RowActions from '../../../core/RowActions.jsx';
+import { openInstead } from '../../../core/useEditAddress.js';
 import type { PermitUse } from '../detailTypes.js';
 import type { PermitCategory } from './usePermitCategory.js';
 
 export default function ItemRow({ u, vm }: { u: PermitUse; vm: PermitCategory }) {
-  const { permitType, setEditingUseId, setUseDraft, onReload } = vm;
+  const { permitType, startEditUse, onReload } = vm;
   // Only the escrow amount is asked for and collected: one written in the fee text alone is not.
   const escrowOnlyInText = !u.escrow_cents && /\$[\d,.]+[^$;()]*\bescrow\b/i.test(u.fee_note || '');
   return (
@@ -51,22 +51,7 @@ export default function ItemRow({ u, vm }: { u: PermitUse; vm: PermitCategory })
             type="button"
             className="btn sm"
             aria-label={`Edit permit type ${u.name}`}
-            onClick={() => {
-              setEditingUseId(u.id);
-              setUseDraft({
-                name: u.name || '',
-                fee_amount: u.fee_amount || '',
-                fee_note: u.fee_note || '',
-                upfront_fee: u.upfront_fee_cents != null ? centsToAmount(u.upfront_fee_cents) : '',
-                escrow: u.escrow_cents ? centsToAmount(u.escrow_cents) : '',
-                gl_account_code: u.gl_account_code || '',
-                requires_coi: Boolean(u.requires_coi),
-                requires_plans: Boolean(u.requires_plans),
-                requires_survey: Boolean(u.requires_survey),
-                gives_occupancy: Boolean(u.gives_occupancy),
-                extra_documents: u.extra_documents || [],
-              });
-            }}
+            onClick={() => openInstead(() => startEditUse(u))}
           >
             Edit
           </button>

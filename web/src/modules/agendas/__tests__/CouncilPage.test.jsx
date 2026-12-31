@@ -20,6 +20,8 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import CouncilPage from '../CouncilPage.jsx';
 import { ToastProvider } from '../../../core/toast.jsx';
+import { addressNow, backTo, goTo } from '../../../test/editAddress.js';
+import { rowAction } from '../../../test/rowMenu.js';
 
 const mockApi = vi.fn();
 vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
@@ -193,5 +195,40 @@ describe('council submissions', () => {
     expect(screen.queryByText(/Added to/)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Add Attachment/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Remove map/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('a proposal being edited', () => {
+  const proposal = { id: 7, title: 'Trail grant', status: 'pending', documents: [] };
+  const show = async () => {
+    routes['GET /api/agendas/council/submissions?mine=true'] = () => [proposal, { ...proposal, id: 8, title: 'Old', status: 'accepted' }];
+    render(<ToastProvider><CouncilPage /></ToastProvider>);
+    await screen.findByText('Trail grant');
+  };
+  const heading = () => screen.queryByRole('heading', { name: 'Edit Proposed Agenda Item' });
+  afterEach(() => goTo('/'));
+
+  it('opens again after a reload, and closes on Back', async () => {
+    goTo('/app/council-submit?edit=proposal-7');
+    await show();
+    await waitFor(() => expect(heading()).toBeInTheDocument());
+    expect(screen.getByLabelText('Item Title (required)')).toHaveValue('Trail grant');
+    backTo('/app/council-submit');
+    expect(heading()).toBeNull();
+    expect(screen.getByLabelText('Item Title (required)')).toHaveValue('');
+  });
+
+  it('puts the row in the address', async () => {
+    goTo('/app/council-submit');
+    await show();
+    fireEvent.click(rowAction('Edit submission Trail grant'));
+    expect(heading()).toBeInTheDocument();
+    expect(addressNow()).toBe('/app/council-submit?edit=proposal-7');
+  });
+
+  it.each([['decided', 8], ['gone', 99]])('stays closed for one that is %s', async (_, id) => {
+    goTo(`/app/council-submit?edit=proposal-${id}`);
+    await show();
+    expect(heading()).toBeNull();
   });
 });

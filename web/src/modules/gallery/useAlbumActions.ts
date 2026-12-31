@@ -18,7 +18,7 @@
 import { api } from '../../core/api.js';
 import { changedFields } from '../../core/formFields.js';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
-import { EMPTY_ALBUM, albumPayload } from './galleryFields.js';
+import { albumPayload } from './galleryFields.js';
 import type { FormEvent } from 'react';
 import type { ShowToast } from '../../core/toast.jsx';
 import type { Album } from './types.js';
@@ -36,7 +36,7 @@ interface AlbumActionsOptions {
 export function useAlbumActions({ selection, editor, loadAlbums, setBusy, showToast }: AlbumActionsOptions) {
   const { selectedAlbumId, setSelectedAlbumId } = selection;
   const {
-    editingAlbumId, setEditingAlbumId, editingAlbum, albumForm, setAlbumForm, setAlbumError,
+    editingAlbumId, editingAlbum, albumForm, closeAlbum, setAlbumError,
   } = editor;
 
   const saveAlbum = async (e: FormEvent) => {
@@ -65,8 +65,7 @@ export function useAlbumActions({ selection, editor, loadAlbums, setBusy, showTo
         showToast('Album created', 'ok');
         if (created?.id) setSelectedAlbumId(created.id);
       }
-      setEditingAlbumId(null);
-      setAlbumForm({ ...EMPTY_ALBUM });
+      closeAlbum();
       await loadAlbums();
     } catch (err) {
       setAlbumError(err);

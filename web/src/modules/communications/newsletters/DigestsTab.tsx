@@ -24,6 +24,7 @@ import Tag from '../../../core/Tag.jsx';
 import { api, formatDate, todayIso } from '../../../core/api.js';
 import type { ShowToast } from '../../../core/toast.jsx';
 import { counted } from '../../../core/words.js';
+import { useEditAddress } from '../../../core/useEditAddress.js';
 import { AudiencePicker } from './AudiencePicker.jsx';
 import { DigestEditor } from './DigestEditor.jsx';
 import { toggleIn } from './types.js';
@@ -57,10 +58,18 @@ export function DigestsTab({
   const [newSubtitle, setNewSubtitle] = useState('');
   const [newNote, setNewNote] = useState('');
 
+  function startEdit(d: DigestIssue) {
+    setEditing(d);
+    setDigestAudiences((d.topic || 'all').split(',').map((x) => x.trim()).filter(Boolean));
+  }
+
+  useEditAddress('digest', {
+    rows: digests.filter((d) => d.status !== 'sent'), editingId: editing?.id, open: startEdit, close: () => setEditing(null),
+  });
+
   function replaceDigest(updated: DigestIssue) {
     setDigests((prev) => (prev.some((d) => d.id === updated.id) ? prev.map((d) => (d.id === updated.id ? updated : d)) : [updated, ...prev]));
-    setEditing(updated);
-    setDigestAudiences((updated.topic || 'all').split(',').map((x) => x.trim()).filter(Boolean));
+    startEdit(updated);
   }
 
   /** Says so when nobody is chosen. An empty list is never sent: the server takes it to mean every subscriber. */
@@ -211,7 +220,7 @@ export function DigestsTab({
                     <span className="muted">Staff only, not in the public archive</span>
                   )
                 ) : (
-                  <button type="button" className="btn sm" onClick={() => { setEditing(d); setDigestAudiences((d.topic || 'all').split(',').map((x) => x.trim()).filter(Boolean)); }}>
+                  <button type="button" className="btn sm" onClick={() => startEdit(d)}>
                     Edit Draft
                   </button>
                 )}

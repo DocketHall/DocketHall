@@ -27,14 +27,15 @@ export function useProfileLoader(setProfile: Dispatch<SetStateAction<PropertyPro
   const [profileError, setProfileError] = useState('');
 
   const loadProfile = useCallback((pid: string, addr: string) => {
-    if (pid.trim() || addr.trim()) setProfileQuery({ pid: pid.trim(), addr: addr.trim() });
+    const named = pid.trim() || addr.trim();
+    setProfileQuery(named ? { pid: pid.trim(), addr: addr.trim() } : null);
   }, []);
 
   useEffect(() => {
-    if (!profileQuery) return undefined;
     let active = true;
-    setLoading(true);
+    setLoading(Boolean(profileQuery));
     setProfileError('');
+    if (!profileQuery) return undefined;
     const params = new URLSearchParams();
     if (profileQuery.pid) params.set('parcel_id', profileQuery.pid);
     if (profileQuery.addr) params.set('address', profileQuery.addr);

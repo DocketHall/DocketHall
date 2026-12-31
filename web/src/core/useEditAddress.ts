@@ -5,6 +5,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { onLocationChange } from './router.js';
+import { guardNavigation } from './unsavedChanges.js';
 import { pushAppUrl } from './useUrlTab.js';
 
 const PARAM = 'edit';
@@ -20,6 +21,15 @@ function urlWith(value: string) {
   else query.delete(PARAM);
   const search = query.toString();
   return `${location.pathname}${search ? `?${search}` : ''}`;
+}
+
+/**
+ * Open a form on a screen that has several with an address. Only one of them is open at a time, so
+ * this asks before what was typed in another is lost.
+ */
+export function openInstead(open: () => void) {
+  if (new URLSearchParams(location.search).has(PARAM)) guardNavigation(open, { to: location.pathname });
+  else open();
 }
 
 /**
@@ -63,11 +73,10 @@ export function useEditAddress<Row extends { id: number }>(kind: string, { rows,
     wantedRef.current = wanted;
     const id = idInUrl(kind);
     const { editingId: shown } = latest.current;
-    if (id && id !== shown) {
-      const row = rows.find((r) => r.id === id);
-      if (row) latest.current.open(row);
-    } else if (!id && before && before === shown) {
-      latest.current.close();
-    }
+    if (id === (shown || null)) return;
+    const row = rows.find((r) => r.id === id);
+    if (row) latest.current.open(row);
+    // The address left the row in the form, for the list or for the form of something else.
+    else if (before && before === shown) latest.current.close();
   }, [kind, wanted, rows]);
 }

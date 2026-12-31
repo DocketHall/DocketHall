@@ -22,6 +22,7 @@ import { tabPanelAttrs } from '../../core/a11y.js';
 import { ROLE_LABELS as ROLE_NAMES, api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
+import { useEditAddress } from '../../core/useEditAddress.js';
 import { usePageTitle } from '../../core/pageTitle.js';
 import AccessTokensTab from './AccessTokensTab.jsx';
 import AddUserTab from './AddUserTab.jsx';
@@ -74,6 +75,10 @@ export default function UsersPage({ me, permissionsCatalog = NO_PERMISSIONS, ini
   });
   const { positions, typePermissions } = form;
   const grants = useGrants({ positions, loadUsers });
+  // An administrator has every permission, so there is nothing to grant.
+  useEditAddress('grants', {
+    rows: users.filter((u) => u.role !== 'admin'), editingId: grants.grantsUser?.id, open: grants.openGrantsModal, close: grants.closeGrants,
+  });
 
   const changeRole = async (u: DirectoryUser, nextRole: string) => {
     const grants = (u.permissions || []).length;

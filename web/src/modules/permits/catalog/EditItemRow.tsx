@@ -36,7 +36,7 @@ export default function EditItemRow({ u, vm }: { u: PermitUse; vm: PermitCategor
     name: u.name, fee_amount: u.fee_amount || '', fee_note: u.fee_note || '', gl_account_code: u.gl_account_code || '', extra_documents: u.extra_documents || [],
   }));
   // PermitItemsTable shows this row only while there is a draft.
-  const { useDraft, setUseDraft, showToast, setEditingUseId, onReload } = vm as Editing;
+  const { useDraft, setUseDraft, showToast, closeUse, onReload } = vm as Editing;
   const [saveError, setSaveError] = useState<unknown>(null);
   const fieldId = (field: string) => `permit-item-${u.id}-${field}`;
   const fields = Object.fromEntries(['name', 'fee_amount', 'fee_note', 'gl_account_code', 'upfront_fee_cents', 'escrow_cents'].map((f) => [f, fieldId(f)]));
@@ -165,8 +165,7 @@ export default function EditItemRow({ u, vm }: { u: PermitUse; vm: PermitCategor
                     extra_documents: (useDraft.extra_documents || []).filter((d) => d.name.trim()),
                   }),
                 });
-                setEditingUseId(null);
-                setUseDraft(null);
+                closeUse();
                 await onReload();
                 showToast('Permit item updated', 'ok');
               } catch (err) {
@@ -176,7 +175,7 @@ export default function EditItemRow({ u, vm }: { u: PermitUse; vm: PermitCategor
           >
             Save
           </button>
-          <button type="button" className="btn sm" aria-label={`Cancel editing ${u.name}`} onClick={() => { setEditingUseId(null); setUseDraft(null); }}>
+          <button type="button" className="btn sm" aria-label={`Cancel editing ${u.name}`} onClick={closeUse}>
             Cancel
           </button>
         </div>

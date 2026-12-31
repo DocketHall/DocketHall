@@ -27,6 +27,8 @@ import FormError from '../../../core/FormError.jsx';
 import { validationError } from '../../../core/http.js';
 import { centsToAmount, formatCents, readCents } from '../../../core/money.js';
 import RowActions from '../../../core/RowActions.jsx';
+import { useUnsavedChanges } from '../../../core/unsavedChanges.js';
+import { openInstead, useEditAddress } from '../../../core/useEditAddress.js';
 import MarkPaidForm from './MarkPaidForm.jsx';
 import type { FeeEntry, PermitDetail } from '../detailTypes.js';
 import { inWords } from '../../../core/words.js';
@@ -42,6 +44,25 @@ export default function FeeLedgerTable({ permit, entries, isManager, busy, setBu
   const [opened, setOpened] = useState<Partial<FeeEntry>>({});
   const [payingEntryId, setPayingEntryId] = useState<number | null>(null);
   const showToast = useToast();
+  const startEdit = (fe: FeeEntry) => {
+    setEditingEntryId(fe.id);
+    setPayingEntryId(null);
+    setEditError(null);
+    setEditDesc(fe.description);
+    setOpened({ description: fe.description, amount_cents: fe.amount_cents });
+    setEditAmt(centsToAmount(fe.amount_cents));
+  };
+  const close = () => setEditingEntryId(null);
+
+  useEditAddress('fee', {
+    rows: isManager ? entries.filter((fe) => fe.entry_type === 'fee' && fe.status === 'unpaid') : [],
+    editingId: editingEntryId, open: startEdit, close,
+  });
+  // The rest of the permit keeps its drafts between its tabs. This row does not.
+  useUnsavedChanges(
+    editingEntryId !== null && (editDesc !== opened.description || editAmt !== centsToAmount(opened.amount_cents ?? 0)),
+    { discard: close },
+  );
 
   async function change(fee: FeeEntry, request: { method: string; body?: unknown }, done: string) {
     setBusy(true);
@@ -122,7 +143,7 @@ export default function FeeLedgerTable({ permit, entries, isManager, busy, setBu
                       >
                         Save
                       </BusyButton>
-                      <button type="button" className="btn sm" aria-label={`Cancel editing fee ${fe.description || fe.id}`} onClick={() => setEditingEntryId(null)}>Cancel</button>
+                      <button type="button" className="btn sm" aria-label={`Cancel editing fee ${fe.description || fe.id}`} onClick={close}>Cancel</button>
                     </div>
                   ) : (
                     fe.description
@@ -147,14 +168,7 @@ export default function FeeLedgerTable({ permit, entries, isManager, busy, setBu
                             type="button"
                             className="btn sm"
                             aria-label={`Adjust fee ${fe.description}`}
-                            onClick={() => {
-                              setEditingEntryId(fe.id);
-                              setPayingEntryId(null);
-                              setEditError(null);
-                              setEditDesc(fe.description);
-                              setOpened({ description: fe.description, amount_cents: fe.amount_cents });
-                              setEditAmt(centsToAmount(fe.amount_cents));
-                            }}
+                            onClick={() => openInstead(() => startEdit(fe))}
                           >
                             Adjust
                           </button>

@@ -3,12 +3,14 @@
  * Licensed under the GNU Affero General Public License v3.0+
  */
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiCalls, sentBodies, serveApi } from '../../../test/api.js';
 import { ToastProvider } from '../../../core/toast.jsx';
 import PropertyProfilePage, { pointBounds } from '../PropertyProfilePage.jsx';
+import { addressNow, backTo, goTo, itHasAnAddress } from '../../../test/editAddress.js';
+import { onLocationChange } from '../../../core/router.js';
 
 const mockApi = vi.fn();
 vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
@@ -391,5 +393,49 @@ describe('mapped parcels', () => {
     refused = false;
     fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+  });
+});
+
+describe('the address of a property', () => {
+  const elm = { id: 1, parcel_id: 'P-1', address: '1 Elm St', owner_name: 'Pat' };
+  const routes = {
+    'GET /api/permits/parcels': [elm], 'GET /api/permits/parcels/map': [elm],
+    'GET /api/permits/parcels/profile?parcel_id=P-1&address=1+Elm+St': { found: true, parcel: elm, permits: [], inspections: [], surveys: [], compliance_programs: [], code_enforcement: [] },
+  };
+  /** Gives the page what its address says, as the workspace does. */
+  function Workspace() {
+    const [query, setQuery] = useState(location.search);
+    useEffect(() => onLocationChange(() => setQuery(location.search), { app: true }), []);
+    const named = new URLSearchParams(query);
+    return <PropertyProfilePage onNavigate={vi.fn()} initialParcel={named.get('parcel') || ''} initialAddress={named.get('address') || ''} />;
+  }
+  const show = async () => {
+    mockApi.mockReset();
+    serveApi(mockApi, routes);
+    render(<ToastProvider><Workspace /></ToastProvider>);
+    await act(async () => {});
+  };
+  const heading = () => screen.queryByRole('heading', { level: 2, name: '1 Elm St' });
+  const profile = '/app/properties?parcel=P-1&address=1+Elm+St';
+  afterEach(() => goTo('/'));
+
+  itHasAnAddress({
+    base: profile, edit: 'parcel-1', show, form: 'Owner Name',
+    press: async () => fireEvent.click(await screen.findByRole('button', { name: 'Edit Property' })),
+  });
+
+  it('is in the address bar once opened, is loaded once, and Back leaves it', async () => {
+    goTo('/app/properties');
+    await show();
+    fireEvent.click(screen.getByRole('button', { name: /Browse Saved Parcels/ }));
+    fireEvent.click(screen.getByRole('button', { name: '1 Elm St' }));
+    await waitFor(() => expect(heading()).toBeInTheDocument());
+    expect(addressNow()).toBe(profile);
+    expect(mockApi.mock.calls.filter(([path]) => path.includes('/profile?'))).toHaveLength(1);
+    backTo('/app/properties');
+    expect(heading()).toBeNull();
+    expect(screen.getByLabelText('Parcel ID')).toHaveValue('');
+    backTo(profile);
+    await waitFor(() => expect(heading()).toBeInTheDocument());
   });
 });

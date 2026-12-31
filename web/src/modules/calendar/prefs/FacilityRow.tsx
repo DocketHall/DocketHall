@@ -20,6 +20,7 @@ import Tag from '../../../core/Tag.jsx';
 import PageLinks from '../../../core/PageLinks.jsx';
 import RowActions from '../../../core/RowActions.jsx';
 import RowTextBox from '../../../core/RowTextBox.jsx';
+import { openInstead, useEditAddress } from '../../../core/useEditAddress.js';
 import { announce } from '../../../core/announce.js';
 import { api } from '../../../core/api.js';
 import { holdFocus } from '../../../core/holdFocus.js';
@@ -35,6 +36,9 @@ export default function FacilityRow({ fac, feeErrorProps, feeError, saveFee, loa
   load: () => Promise<void>;
 }) {
   const [editing, setEditing] = useState(false);
+  useEditAddress('facility', {
+    rows: [fac], editingId: editing ? fac.id : null, open: () => setEditing(true), close: () => setEditing(false),
+  });
   return (
     <>
     <tr>
@@ -87,7 +91,7 @@ export default function FacilityRow({ fac, feeErrorProps, feeError, saveFee, loa
             className="btn sm"
             aria-label={`Edit facility ${fac.name}`}
             aria-expanded={editing}
-            onClick={() => setEditing((open) => !open)}
+            onClick={() => (editing ? setEditing(false) : openInstead(() => setEditing(true)))}
           >
             Edit
           </button>

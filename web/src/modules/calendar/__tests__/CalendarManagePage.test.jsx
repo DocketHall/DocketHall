@@ -22,6 +22,7 @@ import { ToastProvider } from '../../../core/toast.jsx';
 import CalendarManagePage from '../CalendarManagePage.jsx';
 import { FeaturesContext } from '../../../core/features.js';
 import { findRowAction } from '../../../test/rowMenu.js';
+import { itHasAnAddress } from '../../../test/editAddress.js';
 
 const mockApi = vi.fn();
 vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
@@ -261,5 +262,18 @@ describe('switched-off calendar features', () => {
     show({ programs: false });
     expect(await screen.findByRole('tab', { name: /Facility Reservations/ })).toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: /Programs/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('the address of a reservation being edited', () => {
+  const show = () => {
+    mockApi.mockReset();
+    mockApi.mockImplementation(async (path) => (path.includes('/reservations')
+      ? [{ id: 7, reservation_number: 'RES-7', facility_name: 'Hall', event_date: '2099-01-01', fee_amount: '$5.00', payment_status: 'unpaid', status: 'pending' }] : []));
+    render(<ToastProvider><CalendarManagePage initialTab="reservations" /></ToastProvider>);
+  };
+  itHasAnAddress({
+    base: '/app/calendar-manage/reservations', edit: 'reservation-7', show, form: 'Staff Notes',
+    press: async () => fireEvent.click(await findRowAction(/^Edit or Write to Renter/)),
   });
 });

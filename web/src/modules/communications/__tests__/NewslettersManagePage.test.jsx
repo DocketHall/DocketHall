@@ -20,6 +20,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiCalls, sentBodies, serveApi } from '../../../test/api.js';
 import NewslettersManagePage from '../newsletters/NewslettersManagePage.jsx';
+import { itHasAnAddress } from '../../../test/editAddress.js';
 
 const mockApi = vi.fn();
 vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
@@ -35,14 +36,14 @@ const DRAFT = {
 const clerk = { permissions: ['newsletters.manage', 'notices.manage'] };
 const admin = { permissions: ['*'] };
 
-function show(me, lists) {
+function show(me, lists, tab) {
   serveApi(mockApi, {
     [`GET ${URL}/audiences`]: { lists, groups: [] },
     [`GET ${URL}/digests`]: { digests: [DRAFT] },
     [`POST ${URL}/send`]: { queued: true, recipient_count: 4 },
     [`PUT ${URL}/digests/5`]: DRAFT,
   });
-  render(<NewslettersManagePage me={me} />);
+  render(<NewslettersManagePage me={me} initialTab={tab} />);
 }
 
 beforeEach(() => {
@@ -257,5 +258,12 @@ describe('the weekly digest', () => {
     expect(screen.getByRole('link', { name: /View Archive/ })).toHaveAttribute('href', '/api/subscriptions/bulletins/week%200');
     expect(screen.getByText('Draft')).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Edit Draft' })).toHaveLength(1);
+  });
+});
+
+describe('the address of a digest being edited', () => {
+  itHasAnAddress({
+    base: '/app/newsletters-manage/digests', edit: 'digest-5', show: () => show(admin, [NOTICES, EVERYONE], 'digests'), form: 'Subtitle',
+    press: async () => fireEvent.click(await screen.findByRole('button', { name: /^Edit/ })),
   });
 });

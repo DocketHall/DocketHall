@@ -25,6 +25,7 @@ import { pushAppUrl, useUrlTab } from '../../core/useUrlTab.js';
 import { SectionEditor } from './SectionEditor.jsx';
 import CodificationImportStudio from './CodificationImportStudio.jsx';
 import { useKeepFocus } from '../../core/useKeepFocus.js';
+import { useEditAddress } from '../../core/useEditAddress.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import { usePageTitle } from '../../core/pageTitle.js';
 import { onLocationChange } from '../../core/router.js';
@@ -32,7 +33,7 @@ import { guardNavigation } from '../../core/unsavedChanges.js';
 import { useAddChapterForm } from './admin/AddChapterForm.jsx';
 import { useAddSectionForm } from './admin/AddSectionForm.jsx';
 import CodeTreeTab from './admin/CodeTreeTab.jsx';
-import EditChapterDialog, { useEditChapter } from './admin/EditChapterDialog.jsx';
+import EditChapterDialog, { chapterToEdit, useEditChapter } from './admin/EditChapterDialog.jsx';
 import { useBulkActions } from './admin/useBulkActions.js';
 import { useCodeData } from './admin/useCodeData.js';
 import { useSelection } from './admin/useSelection.js';
@@ -100,6 +101,10 @@ export default function CodificationAdminPage({ me, initialTab = '', initialSect
   const chapterForm = useAddChapterForm({ within: CODE_URL, allChapters, loadCode, showToast });
   const sectionForm = useAddSectionForm({ within: CODE_URL, newSecChapId, setNewSecChapId, loadCode, showToast });
   const edit = useEditChapter({ loadCode, showToast });
+  useEditAddress('chapter', {
+    rows: allChapters, editingId: edit.editingChapter?.id,
+    open: (c) => edit.openChapter(chapterToEdit(c)), close: () => edit.setEditingChapter(null),
+  });
 
   // Returns focus to the section's button when the editor closes.
   useViewFocus(editingSec?.id);

@@ -17,12 +17,14 @@
 
 import React, { useState } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiCalls, sentBodies, serveApi } from '../../../test/api.js';
 import { ConfirmDialogHost } from '../../../core/ConfirmDialog.jsx';
 import { ToastProvider } from '../../../core/toast.jsx';
 import PermitFeesTab from '../tabs/PermitFeesTab.jsx';
 import { rowAction } from '../../../test/rowMenu.js';
+import { goTo, itHasAnAddress } from '../../../test/editAddress.js';
+import { hasUnsavedChanges } from '../../../core/unsavedChanges.js';
 
 const mockApi = vi.fn();
 vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
@@ -254,5 +256,28 @@ describe('changing a fee', () => {
     click('Remove ledger entry Plan review');
     await waitFor(() => expect(screen.queryByText('Plan review')).toBeNull());
     expect(apiCalls(mockApi, 'DELETE', `${FEES}/1`)).toHaveLength(2);
+  });
+});
+
+describe('the address of a fee being adjusted', () => {
+  const base = '/app/permits-review/42/fees';
+  afterEach(() => goTo('/'));
+  itHasAnAddress({ base, edit: 'fee-1', show, press: () => click('Adjust fee Plan review'), form: 'Edit fee amount' });
+
+  it('opens nothing for a fee that is paid', async () => {
+    goTo(`${base}?edit=fee-3`);
+    await show();
+    expect(screen.queryByLabelText('Edit fee amount')).toBeNull();
+  });
+
+  it('counts a changed amount as unsaved, also when moving within the permit', async () => {
+    goTo(base);
+    await show();
+    click('Adjust fee Plan review');
+    expect(hasUnsavedChanges(base)).toBe(false);
+    type('Edit fee amount', '99');
+    expect(hasUnsavedChanges(base)).toBe(true);
+    click('Cancel editing fee Plan review');
+    expect(hasUnsavedChanges(base)).toBe(false);
   });
 });

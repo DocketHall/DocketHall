@@ -17,6 +17,7 @@
 
 import { api } from '../../../core/api.js';
 import CategoryBadges from './CategoryBadges.jsx';
+import { openInstead } from '../../../core/useEditAddress.js';
 import type { PermitCategory } from './usePermitCategory.js';
 
 export default function CategoryHeader({ vm }: { vm: PermitCategory }) {
@@ -55,7 +56,7 @@ export default function CategoryHeader({ vm }: { vm: PermitCategory }) {
           className="btn sm"
           aria-expanded={editingCat}
           aria-label={`${editingCat ? 'Close Editor' : 'Edit Category & Form'} for ${permitType.name}`}
-          onClick={() => (editingCat ? setEditingCat(false) : startEditCat())}
+          onClick={() => (editingCat ? setEditingCat(false) : openInstead(startEditCat))}
         >
           {editingCat ? 'Close Editor' : 'Edit Category & Form'}
         </button>

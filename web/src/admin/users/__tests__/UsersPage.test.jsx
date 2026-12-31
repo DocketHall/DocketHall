@@ -20,6 +20,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiCalls, sentBodies, serveApi } from '../../../test/api.js';
 import UsersPage from '../UsersPage.jsx';
+import { itHasAnAddress } from '../../../test/editAddress.js';
 
 const mockApi = vi.fn();
 const mockConfirm = vi.fn();
@@ -714,5 +715,19 @@ describe('positions', () => {
     expect(dialog.getByLabelText('Propose items')).not.toBeDisabled();
     fireEvent.click(dialog.getByRole('button', { name: 'Save Grants' }));
     await waitFor(() => expect(sentBody('PATCH', '/api/users/2')).toEqual({ permissions: ['agendas.submit'] }));
+  });
+});
+
+describe('the address of the permissions being edited', () => {
+  itHasAnAddress({
+    base: '/app/users', edit: 'grants-2', form: () => screen.queryByRole('heading', { name: /^Module Grants/ }),
+    show: () => {
+      serve({
+        '/api/users': [{ id: 2, username: 'clerk', email: 'c@x.gov', role: 'non_admin_staff', is_active: true, permissions: [], totp_enabled: false }],
+        '/api/users/positions': { positions: [{ key: 'clerk', label: 'Clerk', role: 'non_admin_staff', permissions: [] }] },
+      });
+      render(<UsersPage me={{ id: 1, username: 'admin', role: 'admin' }} permissionsCatalog={[]} />);
+    },
+    press: async () => fireEvent.click(await screen.findByRole('button', { name: 'Edit Grants for clerk' })),
   });
 });

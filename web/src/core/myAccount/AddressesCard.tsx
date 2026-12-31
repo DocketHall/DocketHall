@@ -24,6 +24,7 @@ import { api } from '../api.js';
 import { confirmAction } from '../ConfirmDialog.jsx';
 import { CONNECTIONS, addressText } from '../savedAddresses.js';
 import { useToast } from '../toast.jsx';
+import { useEditAddress } from '../useEditAddress.js';
 import { useKeepFocus } from '../useKeepFocus.js';
 import { useViewFocus } from '../useViewFocus.js';
 import AddressForm from './AddressForm.jsx';
@@ -81,6 +82,9 @@ export default function AddressesCard({ addresses, checks = null, onChange }: Ad
   const showToast = useToast();
   // An address id, "new", "verify-" and an address id, or "" while no form is open.
   const [editing, setEditing] = useState('');
+  useEditAddress('address', {
+    rows: addresses, editingId: Number(editing) || null, open: (a) => setEditing(String(a.id)), close: () => setEditing(''),
+  });
   const verifying = addresses.find((a) => `verify-${a.id}` === editing);
   const keepFocus = useKeepFocus() as RefCallback<HTMLDivElement>; // a state setter used as the ref
   const headingRef = useViewFocus(editing);

@@ -50,7 +50,7 @@ function ApplicantDetails(props: OverviewProps) {
             type="button"
             className="btn sm nowrap"
             onClick={() => {
-              detailsForm.reset();
+              if (editingDetails) detailsForm.reset();
               setEditingDetails(v => !v);
             }}
           >

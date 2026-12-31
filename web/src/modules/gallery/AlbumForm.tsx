@@ -19,7 +19,6 @@ import CreatePanel from '../../core/CreatePanel.jsx';
 import Field from '../../core/Field.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
-import { EMPTY_ALBUM } from './galleryFields.js';
 import type { FormEvent } from 'react';
 import type { AlbumEditor } from './useGalleryState.js';
 
@@ -31,7 +30,7 @@ interface AlbumFormProps {
 }
 
 export default function AlbumForm({ editor, savedCount, busy, saveAlbum }: AlbumFormProps) {
-  const { editingAlbumId, setEditingAlbumId, albumHeadingRef, albumError, albumForm, setAlbumForm } = editor;
+  const { editingAlbumId, closeAlbum, albumHeadingRef, albumError, albumForm, setAlbumForm } = editor;
   return (
     <CreatePanel label="+ Add Album" editing={Boolean(editingAlbumId)} savedCount={savedCount}>
       <div className="card">
@@ -91,10 +90,7 @@ export default function AlbumForm({ editor, savedCount, busy, saveAlbum }: Album
               <button
                 type="button"
                 className="btn"
-                onClick={() => {
-                  setEditingAlbumId(null);
-                  setAlbumForm({ ...EMPTY_ALBUM });
-                }}
+                onClick={closeAlbum}
               >
                 Cancel
               </button>

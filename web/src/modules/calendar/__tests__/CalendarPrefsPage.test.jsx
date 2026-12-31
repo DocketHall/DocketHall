@@ -22,6 +22,7 @@ import { apiCalls, sentBodies, serveApi } from '../../../test/api.js';
 import { ApiError } from '../../../core/http.js';
 import CalendarPrefsPage from '../CalendarPrefsPage.jsx';
 import { rowAction } from '../../../test/rowMenu.js';
+import { itHasAnAddress } from '../../../test/editAddress.js';
 
 const mockApi = vi.fn();
 const mockToast = vi.fn();
@@ -245,5 +246,13 @@ describe('editing a facility', () => {
     await settle();
     expect(sentBody('PATCH', `${FACILITIES}/4`)).toEqual({ rules: 'No glass' });
     expect(screen.queryByRole('form', { name: 'Edit facility Oakridge Pavilion' })).not.toBeInTheDocument();
+  });
+});
+
+describe('the address of a facility being edited', () => {
+  itHasAnAddress({
+    base: '/app/preferences-calendar', edit: 'facility-4', show: () => openPage([pavilion, hall]),
+    form: () => screen.queryByRole('form', { name: 'Edit facility Oakridge Pavilion' }),
+    press: () => press('Edit facility Oakridge Pavilion'),
   });
 });

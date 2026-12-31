@@ -28,6 +28,10 @@ import type { FormEvent } from 'react';
 import type { ShowToast } from '../../../core/toast.jsx';
 import type { EditingChapter } from '../types.js';
 
+export const chapterToEdit = (c: EditingChapter): EditingChapter => ({
+  id: c.id, code_prefix: c.code_prefix || '', title: c.title || '',
+});
+
 export function useEditChapter({ loadCode, showToast }: { loadCode: () => Promise<unknown>; showToast: ShowToast }) {
   const [chapterError, setChapterError] = useState<unknown>(null);
   const [editingChapter, setEditingChapter] = useState<EditingChapter | null>(null);
