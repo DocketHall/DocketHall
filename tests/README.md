@@ -38,6 +38,17 @@ Tests run in random order. The seed is printed first; repeat an order with `-p r
 - Put a permission or security test beside the feature it protects.
 - Count a day that must be in the future from today, with `day` in `support/days.py`: a meeting on a fixed day becomes short notice, and then a meeting in the past. A day that has passed can be fixed. `TEST_DAYS_AHEAD` finds what would stop working. It does not change the age of files, so the two tests that look at one fail under it: `test_purging_unused_files.py` and the interrupted upgrade in `test_shared_rules.py`.
 
+## Queries
+
+`platform/test_queries_fit_the_tables.py` has PostgreSQL read every query in the app against the real tables. You need not list a
+new query anywhere. Two failures ask for something:
+
+- **PostgreSQL cannot read these queries**: the name or the SQL is wrong. A query built by a helper such as `update_row` is
+  reported at the helper, so look for the table and column that the message names.
+- **The text depends on something that only a running app has**: a table or column comes from the database, or from a list that
+  modules declare. Add an example to `_examples()`. Add the function to `EXEMPT`, with the reason, only when its queries are for
+  tables that the finished database does not have, as in a migration.
+
 ## Planted bugs
 
 Coverage shows that a line ran, not that a test would notice if it were wrong. So once a week
