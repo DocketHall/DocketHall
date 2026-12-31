@@ -659,6 +659,15 @@ class Tests:
             names = set(self.seconds)
         return sorted(names & set(self.seconds), key=lambda n: (n not in ran, self.rank(bug, n), self.seconds[n], n))
 
+    def that_fit(self, names: list[str]) -> list[str]:
+        """Those there is time for, and always the first. A slow one is passed over, so that it does not keep out quicker ones after it."""
+        chosen, left = names[:1], self.most_seconds - sum(self.seconds[n] for n in names[:1])
+        for name in names[1:]:
+            if self.seconds[name] <= left:
+                chosen.append(name)
+                left -= self.seconds[name]
+        return chosen
+
 
 def _pytest(tree: Path, arguments: list[str], result: Path, *, timeout: float | None = None, **env: str) -> tuple[int | None, dict, str]:
     """Run pytest in a copy. Gives its exit code (None when it was stopped), what each test did, and its last words."""
@@ -722,12 +731,7 @@ def try_bug(bug: Bug, tree: Path, work: Path, tests: Tests, database: str) -> Re
     names = tests.for_bug(bug)
     if not names:
         return Result(bug, NOT_RUN)
-    chosen, seconds = [], 0.0
-    for name in names:
-        seconds += tests.seconds[name]
-        if chosen and seconds > tests.most_seconds:
-            break
-        chosen.append(name)
+    chosen = tests.that_fit(names)
     # Fixtures such as a sign-in run some lines for nearly every test, so those are tried only as far as time allows.
     left_out = len(tests.that_ran(bug) & set(names) - set(chosen))
     selected = work / f"{database}.tests.json"

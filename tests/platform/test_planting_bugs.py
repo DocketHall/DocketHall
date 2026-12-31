@@ -267,6 +267,13 @@ def test_tests_whose_fixtures_run_the_line_are_tried_after_those_that_run_it_the
     assert tests.for_bug(a_bug()) == ["quicker", "slow", "quick"]
 
 
+def test_a_test_too_slow_to_try_does_not_keep_out_quicker_ones_after_it():
+    tests = plant_bugs.Tests({"a": 30.0, "slow": 80.0, "b": 50.0, "c": 20.0, "d": 10.0}, [], most_seconds=90)
+    assert tests.that_fit(["a", "slow", "b", "c", "d"]) == ["a", "b", "d"]
+    assert tests.that_fit(["slow", "a", "d"]) == ["slow", "d"]
+    assert plant_bugs.Tests({"slow": 200.0, "a": 1.0}, []).that_fit(["slow", "a"]) == ["slow"]
+
+
 def test_the_test_that_happened_to_start_the_app_is_not_one_that_runs_its_code():
     source = "import x\nasync def lifespan(app):\n    start()\n    yield\n"
     path = "api/app/payments/late_fees.py"
