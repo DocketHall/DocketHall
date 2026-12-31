@@ -31,13 +31,14 @@ import { NOT_ISSUED_STATUSES } from './statuses.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import { useKeepFocus } from '../../core/useKeepFocus.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
-import { useLoad } from '../../core/useLoad.js';
+import { listOf, refresh, useLoaded } from '../../core/loaded.js';
+import { useApi } from '../../core/useApi.js';
 import RowActions from '../../core/RowActions.jsx';
 import { fetchAllPages } from '../../core/fetchAllPages.js';
 import { guardNavigation } from '../../core/unsavedChanges.js';
 import RequestAccessibleVersionButton from '../../core/RequestAccessibleVersionButton.jsx';
 import { hasPermission } from '../../core/roles.js';
-import type { Me, PermitDetail, PortalSettings, ShowToast } from './detailTypes.js';
+import type { Me, PermitDetail, ShowToast } from './detailTypes.js';
 import { todayIso } from '../../core/cityTime.js';
 import NotFoundNote from '../../core/NotFoundNote.jsx';
 import type { CatalogOut, PermitDetailOut } from '../../core/apiTypes/index.js';
@@ -86,7 +87,6 @@ interface RowContext {
   openPermit: (id: number) => void;
   onNavigate: (to: string) => void;
   showToast: ShowToast;
-  loadPermits: () => Promise<void>;
   me?: Me | null;
 }
 
@@ -94,7 +94,7 @@ interface RowContext {
 const renewalBlocked = (p: PermitDetail, me?: Me | null) => Boolean(p.renewal_revoked) && !hasPermission(me, 'permits.manage');
 
 // These two return fragments and are not components: RowActions reads the buttons themselves.
-function draftActions(p: PermitDetail, { openPermit, onNavigate, showToast, loadPermits }: RowContext) {
+function draftActions(p: PermitDetail, { openPermit, onNavigate, showToast }: RowContext) {
   return (
     <>
       <button
@@ -123,7 +123,7 @@ function draftActions(p: PermitDetail, { openPermit, onNavigate, showToast, load
         onClick={async () => {
           await api(`/api/permits/${p.id}`, { method: 'DELETE' });
           showToast(`Draft ${p.permit_number} deleted`, 'ok');
-          await loadPermits();
+          await refresh('/api/permits');
         }}
       >
         Delete
@@ -132,7 +132,7 @@ function draftActions(p: PermitDetail, { openPermit, onNavigate, showToast, load
   );
 }
 
-function submittedActions(p: PermitDetail, { paymentUrl, renewingId, setRenewingId, openPermit, showToast, loadPermits, me }: RowContext) {
+function submittedActions(p: PermitDetail, { paymentUrl, renewingId, setRenewingId, openPermit, showToast, me }: RowContext) {
   return (
     <>
       <button type="button" className="btn sm primary" aria-label={`Open permit ${p.permit_number}`} onClick={() => openPermit(p.id)}>Open</button>
@@ -159,7 +159,7 @@ function submittedActions(p: PermitDetail, { paymentUrl, renewingId, setRenewing
             try {
               const renewed = await api<PermitDetailOut>(`/api/permits/${p.id}/renew`, { method: 'POST' });
               showToast(`Renewal ${renewed.permit_number} submitted`, 'ok');
-              await loadPermits();
+              await refresh('/api/permits');
               openPermit(renewed.id);
             } finally {
               setRenewingId(null);
@@ -222,15 +222,27 @@ function PermitRow({ p, me, context }: { p: PermitDetail; me: Me | null; context
   );
 }
 
+const loadMine = (address: string) => fetchAllPages<PermitDetailOut>(address, { firstPageBare: true });
+
+/** The applicant's permits and how to pay for them. Without the way to pay, the permits are still shown. */
+function useMyPermits() {
+  const { data, error, loading, reload, change } = useLoaded<PermitDetail[]>('rows', '/api/permits/mine', loadMine, { fallback: 'Your permits could not be loaded.' });
+  const catalog = useApi<CatalogOut>('/api/permits/public/catalog');
+  const settings = catalog.data?.settings;
+  return {
+    permits: listOf(data), loaded: !loading && !catalog.loading, loadError: error, reload, change,
+    paymentInfo: { instructions: settings?.payment_instructions || '', url: settings?.payment_url || '' },
+  };
+}
+
 export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId = null, me = null }: MyPermitsPageProps) {
   const keepRef = useKeepFocus();
   const permitsMod = Array.isArray(modulesMeta) ? modulesMeta.find((m) => m.id === 'permits') : null;
   const inspectionsEnabled = permitsMod?.features ? permitsMod.features.inspections !== false : true;
-  const [permits, setPermits] = useState<PermitDetail[]>([]);
+  const { permits, loaded, loadError, reload, change, paymentInfo } = useMyPermits();
   const pg = usePagination(permits, 25);
   const [selectedId, setSelectedId] = useState(initialId || null);
   const [renewingId, setRenewingId] = useState<number | null>(null);
-  const [paymentInfo, setPaymentInfo] = useState({ instructions: '', url: '' });
   const showToast = useToast();
 
   useEffect(() => {
@@ -242,27 +254,6 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
     onNavigate?.(id ? `my-permits/${id}` : 'my-permits');
   }, [onNavigate]);
 
-  const loadPermits = useCallback(async () => {
-    const [list, cat] = await Promise.all([
-      fetchAllPages<PermitDetailOut>('/api/permits/mine', { firstPageBare: true }),
-      api<CatalogOut>('/api/permits/public/catalog')
-        .catch((): { settings: Partial<PortalSettings> } => ({ settings: {} })),
-    ]);
-    setPermits(Array.isArray(list) ? list : []);
-    setPaymentInfo({
-      instructions: cat.settings?.payment_instructions || '',
-      url: cat.settings?.payment_url || '',
-    });
-  }, []);
-
-  const { loading, loadError, reload: refresh } = useLoad(loadPermits, 'Your permits could not be loaded.', { quiet: true });
-  const loaded = !loading;
-
-  useEffect(() => {
-    window.addEventListener('dockethall:payment-verified', refresh);
-    return () => window.removeEventListener('dockethall:payment-verified', refresh);
-  }, [refresh]);
-
   const selectedPermit = useMemo(
     () => permits.find(p => p.id === selectedId) || null,
     [permits, selectedId],
@@ -271,7 +262,7 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
   useViewFocus(selectedPermit?.id);
 
   const context: RowContext = {
-    paymentUrl: paymentInfo.url, renewingId, setRenewingId, openPermit, onNavigate, showToast, loadPermits, me,
+    paymentUrl: paymentInfo.url, renewingId, setRenewingId, openPermit, onNavigate, showToast, me,
   };
 
   if (selectedPermit) {
@@ -282,7 +273,7 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
           me={me}
           isManager={false}
           inspectionsEnabled={inspectionsEnabled}
-          onUpdated={(updated) => setPermits(prev => prev.map(x => (x.id === updated.id ? updated : x)))}
+          onUpdated={(updated) => change((list) => list.map(x => (x.id === updated.id ? updated : x)))}
           onBack={() => guardNavigation(() => openPermit(null))}
         />
       </section>
@@ -302,7 +293,7 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
       {paymentInfo.instructions && <PaymentNotice paymentInfo={paymentInfo} />}
 
       {loadError && (
-        <LoadError message={loadError} onRetry={refresh} />
+        <LoadError message={loadError} onRetry={reload} />
       )}
       {!loaded ? (
         <div className="card muted" role="status">Loading your permits…</div>

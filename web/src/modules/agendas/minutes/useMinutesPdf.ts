@@ -17,21 +17,20 @@
 
 import { useState } from 'react';
 import { api } from '../../../core/api.js';
+import { refresh } from '../../../core/loaded.js';
 import { uploadFile } from '../../../core/uploadFile.js';
 import { warnUploadCheck } from '../../../core/warnPdf.js';
 import { useToast } from '../../../core/toast.jsx';
-import type { Agenda, FormMessage, UpdateAgenda } from '../types.js';
-import type { MinutesUploadedOut, UploadedMinutesRemovedOut } from '../../../core/apiTypes/index.js';
+import type { Agenda, FormMessage } from '../types.js';
+import type { MinutesUploadedOut } from '../../../core/apiTypes/index.js';
 
 interface MinutesPdfOptions {
   agenda: Agenda;
-  onAgendaUpdated?: UpdateAgenda;
-  onReload?: () => Promise<void>;
   setMsg: (msg: FormMessage) => void;
 }
 
 /** Uploading a pre-made minutes PDF and going back to the generated one. */
-export default function useMinutesPdf({ agenda, onAgendaUpdated, onReload, setMsg }: MinutesPdfOptions) {
+export default function useMinutesPdf({ agenda, setMsg }: MinutesPdfOptions) {
   const [uploadingMinutes, setUploadingMinutes] = useState(false);
   const showToast = useToast();
 
@@ -40,12 +39,8 @@ export default function useMinutesPdf({ agenda, onAgendaUpdated, onReload, setMs
     setUploadingMinutes(true);
     setMsg({ text: '', isError: false });
     try {
-      const { upload_check: check, ...data } = await uploadFile<MinutesUploadedOut>(`/api/agendas/${agenda.id}/minutes-pdf`, file);
-      if (onReload) {
-        await onReload();
-      } else {
-        onAgendaUpdated?.({ ...agenda, ...data });
-      }
+      const { upload_check: check } = await uploadFile<MinutesUploadedOut>(`/api/agendas/${agenda.id}/minutes-pdf`, file);
+      await refresh('/api/agendas');
       setMsg({ text: `Uploaded pre-made minutes PDF (${file.name}).`, isError: false });
       warnUploadCheck(check, file, showToast);
     } catch (err) {
@@ -60,12 +55,8 @@ export default function useMinutesPdf({ agenda, onAgendaUpdated, onReload, setMs
     setUploadingMinutes(true);
     setMsg({ text: '', isError: false });
     try {
-      const data = await api<UploadedMinutesRemovedOut>(`/api/agendas/${agenda.id}/minutes-pdf`, { method: 'DELETE' });
-      if (onReload) {
-        await onReload();
-      } else {
-        onAgendaUpdated?.({ ...agenda, ...data });
-      }
+      await api(`/api/agendas/${agenda.id}/minutes-pdf`, { method: 'DELETE' });
+      await refresh('/api/agendas');
       setMsg({ text: 'Reverted to generated minutes PDF.', isError: false });
     } catch (err) {
       setMsg({ text: (err as Error).message || 'Revert failed', isError: true });

@@ -20,15 +20,15 @@ import { formatMoney } from '../../core/api.js';
 import type { GeminiSettings } from './useGeminiSettings.js';
 
 export default function GeminiModelFields({ gemini }: { gemini: GeminiSettings }) {
-  const { geminiCfg, geminiModel, setGeminiModel, geminiDailyCap, setGeminiDailyCap } = gemini;
+  const { geminiCfg, form, type } = gemini;
   return (
     <>
       <div className="field">
         <label htmlFor="gemini-model">AI Model</label>
         <select
           id="gemini-model"
-          value={geminiModel}
-          onChange={(e) => setGeminiModel(e.target.value)}
+          value={form.model}
+          onChange={(e) => type({ model: e.target.value })}
         >
           {(geminiCfg?.available_models || ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.8-flash', 'gemini-3.8-pro', 'muse-ember-1.1']).map((m) => (
             <option key={m} value={m}>{m}</option>
@@ -44,8 +44,8 @@ export default function GeminiModelFields({ gemini }: { gemini: GeminiSettings }
           min="0"
           max="10000"
           step="0.25"
-          value={geminiDailyCap}
-          onChange={(e) => setGeminiDailyCap(e.target.value)}
+          value={form.dailyCap}
+          onChange={(e) => type({ dailyCap: e.target.value })}
         />
         {geminiCfg && (
           <div className="muted help-text">

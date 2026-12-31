@@ -47,7 +47,7 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
   const [liveBoardOpen, setLiveBoardOpen] = useState(false);
   const draft = useCommentDraft(me);
   const detail = useAgendaDetail(initialItemId, draft.resetComment);
-  const { selectedAgendaId, setSelectedAgendaId, agendaDetail, setAgendaDetail, openAgendaDetail } = detail;
+  const { selectedAgendaId, setSelectedAgendaId, agendaDetail, changeDetail, openAgendaDetail } = detail;
   const listHeadingRef = useRef<HTMLParagraphElement>(null);
   // Opening focuses the heading; closing returns to the button that opened it.
   // The hook only focuses what the ref holds, and allows for it holding nothing.
@@ -93,7 +93,7 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
           }}
           onLiveBoard={() => setLiveBoardOpen(true)}
           onJump={jumpToTimestamp}
-          onSubmit={(e) => draft.submitPublicComment(e, { onRequireAuth, selectedAgendaId, setAgendaDetail })}
+          onSubmit={(e) => draft.submitPublicComment(e, { onRequireAuth, selectedAgendaId, changeDetail })}
         />
       )}
       {liveBoardOpen && <LiveVotingBoardModal agendaId={selectedAgendaId} onClose={() => setLiveBoardOpen(false)} />}

@@ -10,9 +10,16 @@ const CALLS = {
   api: {},
   publicFetch: { method: publicMethodOf },
   usePublicResource: { method: () => 'GET' },
+  useApi: { method: () => 'GET' },
+  usePublicApi: { method: () => 'GET' },
+  usePublicFeed: { method: () => 'GET' },
   useStatusLookup: { method: () => 'GET' },
   uploadFile: { method: () => 'POST' },
   fetchAllPages: { method: () => 'GET', ofRows: true },
+  useRows: { method: () => 'GET', ofRows: true },
+  usePages: { method: () => 'GET', ofRows: true },
+  usePublicRows: { method: () => 'GET', ofRows: true },
+  usePublicPages: { method: () => 'GET', ofRows: true },
 };
 
 /** What a name stands for when it is a constant of the file, such as the start that several addresses share. */
@@ -28,6 +35,11 @@ function constantOf(node, scope) {
 /** The address as it reads with a value in each place, or null when it is worked out elsewhere. */
 function addressOf(given, scope) {
   const node = constantOf(given, scope) ?? given;
+  if (node?.type === 'ConditionalExpression') {
+    // `open ? '/api/x' : null` loads nothing until it is open.
+    const [one, other] = [node.consequent, node.alternate].filter((side) => side.type !== 'Literal' || side.value !== null);
+    return other ? null : addressOf(one, scope);
+  }
   if (node?.type === 'Literal' && typeof node.value === 'string') return node.value;
   if (node?.type !== 'TemplateLiteral') return null;
   let text = '';

@@ -22,6 +22,7 @@ import CloseDialogButton from '../../core/CloseDialogButton.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import { api } from '../../core/api.js';
+import { refresh } from '../../core/loaded.js';
 import { withTold } from '../../core/mailStatus.js';
 import { changedFields } from '../../core/formFields.js';
 import type { Dispatch, SetStateAction } from 'react';
@@ -50,7 +51,7 @@ const DECISIONS: Record<string, [string, string][]> = {
 };
 
 export default function ReservationEditDialog({
-  editingRes, setEditingRes, savingRes, setSavingRes, resErr, setResErr, loadAll, showToast,
+  editingRes, setEditingRes, savingRes, setSavingRes, resErr, setResErr, showToast,
 }: {
   editingRes: EditingReservation;
   setEditingRes: Dispatch<SetStateAction<EditingReservation | null>>;
@@ -58,7 +59,6 @@ export default function ReservationEditDialog({
   setSavingRes: (saving: boolean) => void;
   resErr: unknown;
   setResErr: (error: unknown) => void;
-  loadAll: () => Promise<void>;
   showToast: ShowToast;
 }) {
   const paid = editingRes.original.payment_status === 'paid';
@@ -92,7 +92,7 @@ export default function ReservationEditDialog({
               });
               showToast(withTold(`Updated ${editingRes.reservation_number}`, saved), 'ok');
               setEditingRes(null);
-              await loadAll();
+              await refresh('/api/calendar');
             } catch (err) {
               setResErr(err);
             } finally {

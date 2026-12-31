@@ -27,12 +27,11 @@ import type { Subscribers as SubscribersState } from './useSubscribers.js';
 
 interface SubscribersTabProps {
   subscribers: SubscribersState;
-  loadError?: string;
   showToast: ShowToast;
 }
 
-export default function SubscribersTab({ subscribers, loadError, showToast }: SubscribersTabProps) {
-  const { subData, subPg, subTotal, loadingSubs, loadMoreSubscribers, removeSubscriber } = subscribers;
+export default function SubscribersTab({ subscribers, showToast }: SubscribersTabProps) {
+  const { subData, loadError, subPg, subTotal, loadingSubs, loadMoreSubscribers, removeSubscriber } = subscribers;
   return (
     <div className="card">
       <div className="between gap-below">

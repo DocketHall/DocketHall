@@ -23,8 +23,8 @@ interface OpenBlogItemOptions {
   categories: BlogCategory[];
   posts: BlogPost[];
   /** Which of the lists have been read. */
-  loaded: { posts: boolean; categories: boolean };
-
+  postsLoaded: boolean;
+  categoriesLoaded: boolean;
   editCatId: number | null;
   editPostId: number | null;
   initialItemId: number | null;
@@ -37,7 +37,7 @@ interface OpenBlogItemOptions {
 
 /** Open the post or category named in the address, once per address. Returns what was not found, or "". */
 export function useOpenBlogItem({
-  categories, posts, loaded, editCatId, editPostId, initialItemId, initialTab, setTab,
+  categories, posts, postsLoaded, categoriesLoaded, editCatId, editPostId, initialItemId, initialTab, setTab,
   startEditCategory, startEditPost, openedItemRef,
 }: OpenBlogItemOptions) {
   const [missing, setMissing] = useState('');
@@ -55,7 +55,7 @@ export function useOpenBlogItem({
     const id = Number(m[2]);
     const found = (isPost ? posts : categories).find((row) => row.id === id);
     if (!found) {
-      if (isPost ? loaded.posts : loaded.categories) setMissing(isPost ? 'post' : 'category');
+      if (isPost ? postsLoaded : categoriesLoaded) setMissing(isPost ? 'post' : 'category');
       return;
     }
     openedItemRef.current = key;
@@ -63,6 +63,6 @@ export function useOpenBlogItem({
     if (id === (isPost ? editPostId : editCatId)) setTab(m[1], { skipUrl: true });
     else if (isPost) startEditPost(found as BlogPost /* looked for among the posts */, false);
     else startEditCategory(found as BlogCategory, false);
-  }, [categories, editCatId, editPostId, initialItemId, initialTab, loaded, posts, setTab, startEditCategory, startEditPost, openedItemRef]);
+  }, [categories, editCatId, editPostId, initialItemId, initialTab, postsLoaded, categoriesLoaded, posts, setTab, startEditCategory, startEditPost, openedItemRef]);
   return missing;
 }

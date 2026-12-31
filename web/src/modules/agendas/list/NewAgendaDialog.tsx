@@ -37,7 +37,7 @@ interface NewAgendaDialogProps {
 /** The one place to start an agenda. A board that has met gets its next date and the items that come back. */
 export default function NewAgendaDialog({ bodies, templates, agendas, onClose, onNavigate }: NewAgendaDialogProps) {
   const open = (id: number) => onNavigate(`#agendas/${id}`);
-  const form = useNewAgenda(bodies[0] || '', templates, open);
+  const form = useNewAgenda(bodies, templates, open);
   const { body, found, fields, source, busy } = form;
   const set = (name: keyof typeof fields) => (e: { target: { value: string } }) => {
     const { value } = e.target;

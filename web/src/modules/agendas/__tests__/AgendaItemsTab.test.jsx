@@ -23,6 +23,7 @@ import { browserRejections } from '../../../test/unhandled.js';
 import { ApiError } from '../../../core/api.js';
 import { rowAction } from '../../../test/rowMenu.js';
 import { ToastProvider } from '../../../core/toast.jsx';
+import { useApi } from '../../../core/useApi.js';
 import AgendaItemsTab from '../AgendaItemsTab.jsx';
 import AddItemCard from '../items/AddItemCard.jsx';
 
@@ -170,7 +171,7 @@ describe('working on the items of an agenda', () => {
   beforeEach(() => {
     routes = {};
     serveApi(mockApi, routes);
-    props = { onNavigate: vi.fn(), onOpenImportDialog: vi.fn(), onRefreshAgenda: vi.fn() };
+    props = { onNavigate: vi.fn(), onOpenImportDialog: vi.fn() };
     restore = browserRejections();
   });
   afterEach(() => restore());
@@ -548,14 +549,15 @@ describe('working on the items of an agenda', () => {
 
   it('opens the import dialog and a todo for the item', async () => {
     routes['POST /api/agendas/backlog'] = [];
-    render(<Page />);
+    const AgendaOnScreen = () => { useApi('/api/agendas/7'); return null; };
+    render(<><AgendaOnScreen /><Page /></>);
     fireEvent.click(button('Import from Another Agenda…'));
     expect(props.onOpenImportDialog).toHaveBeenCalled();
     fireEvent.click(rowAction('Create Todo: Elm St paving'));
     const dialog = within(await screen.findByRole('dialog', { name: 'Create Todo from Item' }));
     expect(dialog.getByLabelText('Title (required)')).toHaveValue('Elm St paving');
     fireEvent.click(dialog.getByRole('button', { name: 'Create Todo' }));
-    await waitFor(() => expect(props.onRefreshAgenda).toHaveBeenCalled());
+    await waitFor(() => expect(apiCalls(mockApi, 'GET', '/api/agendas/7')).toHaveLength(2));
     expect(sentBodies(mockApi, 'POST', '/api/agendas/backlog')[0]).toMatchObject({ source_agenda_id: 7, source_item_id: 3, target_body: 'Town Council' });
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });

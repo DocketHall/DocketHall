@@ -37,7 +37,6 @@ import { useParcelSave } from './property/useParcelSave.js';
 import { useProfileLoader } from './property/useProfileLoader.js';
 import { useSurveyUpload } from './property/useSurveyUpload.js';
 
-import type { PropertyProfile } from './detailTypes.js';
 import type { EditingParcel } from './property/ProfileHeader.jsx';
 import NotFoundNote from '../../core/NotFoundNote.jsx';
 
@@ -53,23 +52,22 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
   const keepRef = useKeepFocus();
   const [parcelId, setParcelId] = useState(initialParcel);
   const [address, setAddress] = useState(initialAddress);
-  const [profile, setProfile] = useState<PropertyProfile | null>(null);
+  const { profile, loading, loadProfile, profileError, retryProfile } = useProfileLoader();
   const profileHeadingRef = useViewFocus(profile?.found ? profile.parcel.parcel_id : null);
   const [editingParcel, setEditingParcel] = useState<EditingParcel | null>(null);
   const parcelHeadingRef = useViewFocus(editingParcel ? editingParcel.original?.parcel_id || 'new' : null);
   const showToast = useToast();
-  const { parcels, mapParcels, parcelsError, mapError, loadParcels, mapRegion, setMapRegion } = useParcelDirectory();
+  const { parcels, mapParcels, parcelsError, mapError, retryParcels, mapRegion, setMapRegion } = useParcelDirectory();
   const allParcels = useMemo(() => (mapParcels.length > 0 ? mapParcels : parcels), [mapParcels, parcels]);
   const map = useParcelMap({ mapParcels, mapRegion, parcelId, address });
-  const { loading, loadProfile, profileError, retryProfile } = useProfileLoader(setProfile);
 
-  const openParcel = useParcelAddress({ initialParcel, initialAddress, setParcelId, setAddress, loadProfile, setProfile });
+  const openParcel = useParcelAddress({ initialParcel, initialAddress, setParcelId, setAddress, loadProfile, askAgain: retryProfile });
   useParcelEditAddress(profile, editingParcel, setEditingParcel);
 
   usePageTitle(profile?.found ? profile.parcel.address || `Parcel ${profile.parcel.parcel_id}` : null);
 
-  const { parcelError, savingParcel, saveParcel } = useParcelSave({ editingParcel, setEditingParcel, openParcel, loadParcels, showToast });
-  const survey = useSurveyUpload({ profile, loadProfile, showToast });
+  const { parcelError, savingParcel, saveParcel } = useParcelSave({ editingParcel, setEditingParcel, openParcel, showToast });
+  const survey = useSurveyUpload({ profile, showToast });
   const addProperty = () => setEditingParcel({
     parcel_id: parcelId.trim(),
     address: address.trim(),
@@ -98,7 +96,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
       </div>
 
       {map.showMap && (
-        <ParcelMapCard mapError={mapError} onRetry={loadParcels} map={map} mapParcels={mapParcels} mapRegion={mapRegion} setMapRegion={setMapRegion} openParcel={openParcel} />
+        <ParcelMapCard mapError={mapError} onRetry={retryParcels} map={map} mapParcels={mapParcels} mapRegion={mapRegion} setMapRegion={setMapRegion} openParcel={openParcel} />
       )}
 
       <PropertySearchCard
@@ -109,7 +107,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
         allParcels={allParcels}
         loading={loading}
         parcelsError={parcelsError}
-        loadParcels={loadParcels}
+        retryParcels={retryParcels}
         loadProfile={openParcel}
         openParcel={openParcel}
         onAdd={addProperty}

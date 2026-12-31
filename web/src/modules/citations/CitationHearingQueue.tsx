@@ -24,27 +24,18 @@ import EmptyState from '../../core/EmptyState.jsx';
 import { amountToCents } from '../../core/billPayments.js';
 import { formatCents } from '../../core/money.js';
 import BusyButton from '../../core/BusyButton.jsx';
+import type { LoadedPages } from '../../core/loaded.js';
+import type { BillOut } from '../../core/apiTypes/index.js';
 import type { CitationBill } from './types.js';
 
-export default function CitationHearingQueue({
-  filter,
-  setFilter,
-  loadCitations,
-  loading,
-  loadError,
-  citations,
-  openReview,
-  hasMore,
-}: {
+export default function CitationHearingQueue({ filter, setFilter, queue, openReview }: {
   filter: string;
   setFilter: (filter: string) => void;
-  loadCitations: (offset?: number) => void;
-  loading: boolean;
-  loadError: string;
-  citations: CitationBill[];
+  queue: LoadedPages<BillOut>;
   openReview: (citation: CitationBill) => void;
-  hasMore: boolean;
 }) {
+  const { items: citations, loading, asking, hasMore, reload, loadMore } = queue;
+  const loadError = queue.error || queue.moreError;
   return (
     <div className="card stack">
       <div className="cluster-between">
@@ -55,14 +46,14 @@ export default function CitationHearingQueue({
             <option value="resolved">Resolved (Upheld / Dismissed)</option>
             <option value="all">All Dispute Activity</option>
           </select>
-          <BusyButton type="button" className="btn sm" onClick={() => loadCitations()} busy={loading}>
+          <BusyButton type="button" className="btn sm" onClick={reload} busy={asking}>
             Refresh
           </BusyButton>
         </div>
       </div>
 
       {loadError ? (
-        <LoadError message={loadError} onRetry={() => loadCitations()} />
+        <LoadError message={loadError} onRetry={reload} />
       ) : loading ? (
         <LoadingSkeleton variant="table" label="Loading contested citations…" />
       ) : citations.length === 0 ? (
@@ -111,7 +102,7 @@ export default function CitationHearingQueue({
       {hasMore && !loading && !loadError && (
         <p className="flush">
           Showing the newest {citations.length}.{' '}
-          <button type="button" className="btn sm" onClick={() => loadCitations(citations.length)}>Load older citations</button>
+          <BusyButton type="button" className="btn sm" busy={asking} onClick={loadMore}>Load older citations</BusyButton>
         </p>
       )}
     </div>

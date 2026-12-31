@@ -17,7 +17,7 @@
 
 import { ASSISTING_AGENCIES } from '../constants.jsx';
 import LoadError from '../../../core/LoadError.jsx';
-import type { useLoad } from '../../../core/useLoad.js';
+import type { useCodeSections } from './useCodeSections.js';
 import type { CaseEditForm } from './caseForms.js';
 import type { CodeSection } from '../types.js';
 import { wordChoices } from '../../../core/words.js';
@@ -31,7 +31,7 @@ export default function CaseFields({ editForm, setEditForm, codeSections, codeLo
   editForm: CaseEditForm;
   setEditForm: (form: CaseEditForm) => void;
   codeSections: CodeSection[];
-  codeLoad: ReturnType<typeof useLoad>;
+  codeLoad: ReturnType<typeof useCodeSections>['codeLoad'];
 }) {
   const linked = codeSections.find((s) => s.id === editForm.code_section_id);
   return (

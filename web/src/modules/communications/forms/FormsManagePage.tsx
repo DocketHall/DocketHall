@@ -18,7 +18,6 @@
 import { useCallback, useRef } from 'react';
 import TabList from '../../../core/TabList.jsx';
 import type { CityForm } from '../types.js';
-import { fetchAllPages } from '../../../core/fetchAllPages.js';
 import ModuleNotificationsCard from '../../../core/ModuleNotificationsCard.jsx';
 import { pushAppUrl } from '../../../core/useUrlTab.js';
 import { useKeepFocus } from '../../../core/useKeepFocus.js';
@@ -31,7 +30,6 @@ import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
 import OpenProblem from '../../../core/OpenProblem.jsx';
 import type { OpenedByAddress } from '../../../core/useDetailFromUrl.js';
 import FormResponses, { type OpenFormVm } from './manage/FormResponses.jsx';
-import type { FormSubmissionOut } from '../../../core/apiTypes/index.js';
 
 interface FormsManagePageProps {
   initialTab?: string;
@@ -42,41 +40,30 @@ interface FormsManagePageProps {
 export default function FormsManagePage({ initialTab = '', initialFormId = null, initialView = '' }: FormsManagePageProps) {
   const keepRef = useKeepFocus();
   const state = useFormsData({ initialTab });
-  const { setSelectedForm, setSubmissions, setSubsError, setSubsLoading } = state;
+  const { allForms, selectedForm, setSelectedFormId } = state;
+  const reloadResponses = state.responses.reload;
   // The address already acted on, so that reloading the list does not open a form again.
   const openedRef = useRef('');
-  const subsSeqRef = useRef(0);
 
-  const loadSubmissions = useCallback(async (frm: CityForm, pushUrl = true) => {
-    const seq = ++subsSeqRef.current;
-    setSelectedForm(frm);
-    // Never leave another form's responses under this title.
-    setSubmissions([]);
-    setSubsError('');
-    setSubsLoading(true);
+  const selectedId = selectedForm?.id;
+  const showResponses = useCallback((frm: CityForm, pushUrl = true) => {
+    if (frm.id === selectedId) void reloadResponses(); // pressed again, to see what has come in
+    setSelectedFormId(frm.id);
     if (pushUrl && typeof location !== 'undefined') {
       const target = `/app/forms-manage/${frm.id}/submissions`;
       openedRef.current = `${frm.id}/submissions`;
       if (location.pathname !== target) pushAppUrl(target);
     }
-    try {
-      const rows = await fetchAllPages<FormSubmissionOut>(`/api/forms/${frm.id}/submissions`);
-      if (seq === subsSeqRef.current) setSubmissions(rows);
-    } catch (err) {
-      if (seq === subsSeqRef.current) setSubsError((err as Error /* the request throws nothing else */).message);
-    } finally {
-      if (seq === subsSeqRef.current) setSubsLoading(false);
-    }
-  }, [setSelectedForm, setSubmissions, setSubsError, setSubsLoading]);
+  }, [selectedId, reloadResponses, setSelectedFormId]);
 
-  const vm = { ...state, ...useFormsEditor(state, loadSubmissions, openedRef, initialFormId, initialView) };
-  const { forms, tab, setTab, selectedForm, openNewForm } = vm;
+  const vm = { ...state, ...useFormsEditor(state, showResponses, openedRef, initialFormId, initialView) };
+  const { forms, tab, setTab, openNewForm } = vm;
   // The form in the address, until it is open: an empty form in its place would look like the saved one.
   const notOpen: OpenedByAddress | null = initialFormId && vm.editingId !== initialFormId ? {
-    missing: !vm.formsLoading && !vm.formsError && !forms.some((f) => f.id === initialFormId),
-    failed: vm.formsLoading ? '' : vm.formsError,
-    opening: vm.formsLoading,
-    retry: vm.loadForms,
+    missing: !allForms.asking && !allForms.error && !forms.some((f) => f.id === initialFormId),
+    failed: allForms.asking ? '' : allForms.error,
+    opening: allForms.asking,
+    retry: allForms.reload,
   } : null;
 
   return (
@@ -96,7 +83,7 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
       <TabList
         label="Forms management sections"
         tab={tab === 'notifications' ? tab : 'list'}
-        onTab={(next) => { if (next === 'list') setSelectedForm(null); setTab(next); }}
+        onTab={(next) => { if (next === 'list') setSelectedFormId(null); setTab(next); }}
         tabs={[
           ['list', `Forms & Polls (${forms.length})`],
           ['notifications', 'Email Notifications'],
@@ -107,9 +94,9 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
 
       {tab === 'list' && (
       <>
-      <FormsList vm={vm} openedRef={openedRef} loadSubmissions={loadSubmissions} />
+      <FormsList vm={vm} openedRef={openedRef} showResponses={showResponses} />
 
-      {selectedForm && <FormResponses vm={vm as OpenFormVm /* a form is selected */} loadSubmissions={loadSubmissions} />}
+      {selectedForm && <FormResponses vm={vm as OpenFormVm /* a form is selected */} />}
       </>
       )}
 

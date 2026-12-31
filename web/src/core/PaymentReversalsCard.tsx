@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useState } from 'react';
+import React, { useState } from 'react';
 import Field from './Field.jsx';
 import type { FormEvent } from 'react';
 import { api, formatDate } from './api.js';
@@ -24,7 +24,8 @@ import { paidItemLabel } from './billPayments.js';
 import { useToast } from './toast.jsx';
 import BusyButton from './BusyButton.jsx';
 import FormError from './FormError.jsx';
-import { useLoad } from './useLoad.js';
+import { listOf, refresh } from './loaded.js';
+import { useApi } from './useApi.js';
 import LoadError from './LoadError.jsx';
 import type { PaymentReversalOut } from './apiTypes/index.js';
 
@@ -35,17 +36,12 @@ const KIND_LABELS: Record<string, string> = { dispute: 'Disputed', refund: 'Refu
 /** Online payments that were disputed or refunded in Stripe, and refunds that failed, until staff have dealt with each. */
 export default function PaymentReversalsCard() {
   const showToast = useToast();
-  const [reversals, setReversals] = useState<Reversal[]>([]);
+  const { data, error: loadError, reload } = useApi<PaymentReversalOut[]>('/api/payments/reversals', { fallback: 'Could not check for disputed and refunded payments.' });
+  const reversals = listOf(data);
   const [handling, setHandling] = useState<Reversal | null>(null);
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<unknown>('');
-
-  const fetchReversals = useCallback(async () => {
-    const data = await api<PaymentReversalOut[]>('/api/payments/reversals');
-    setReversals(Array.isArray(data) ? data : []);
-  }, []);
-  const { loadError, reload: load } = useLoad(fetchReversals, 'Could not check for disputed and refunded payments.');
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -55,7 +51,7 @@ export default function PaymentReversalsCard() {
       await api(`/api/payments/reversals/${handling?.id}/resolve`, { method: 'POST', body: JSON.stringify({ note: note.trim() }) });
       showToast('Marked as handled', 'ok');
       setHandling(null);
-      await load();
+      await refresh('/api/payments');
     } catch (err) {
       setError(err);
     } finally {
@@ -65,7 +61,7 @@ export default function PaymentReversalsCard() {
 
   if (loadError) {
     return (
-      <LoadError message={loadError} onRetry={load} />
+      <LoadError message={loadError} onRetry={reload} />
     );
   }
   if (!reversals.length) return null;

@@ -23,10 +23,7 @@ import type { Facility } from '../types.js';
 
 type FeeTools = ReturnType<typeof useFacilityFees>;
 
-export default function FacilityTable({ facilities, feeErrorProps, feeError, saveFee, load }: FeeTools & {
-  facilities: Facility[];
-  load: () => Promise<void>;
-}) {
+export default function FacilityTable({ facilities, feeErrorProps, feeError, saveFee }: FeeTools & { facilities: Facility[] }) {
   return (
     <div role="region" aria-label="Reservable facilities" tabIndex={0} className="scroll-x">
     <DataTable aria-label="Reservable facilities">
@@ -35,7 +32,7 @@ export default function FacilityTable({ facilities, feeErrorProps, feeError, sav
       </thead>
       <tbody>
         {facilities.map((fac) => (
-          <FacilityRow key={fac.id} fac={fac} feeErrorProps={feeErrorProps} feeError={feeError} saveFee={saveFee} load={load} />
+          <FacilityRow key={fac.id} fac={fac} feeErrorProps={feeErrorProps} feeError={feeError} saveFee={saveFee} />
         ))}
       </tbody>
     </DataTable>

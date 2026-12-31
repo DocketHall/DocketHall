@@ -21,6 +21,7 @@ import { withTold } from '../../core/mailStatus.js';
 import DataTable from '../../core/DataTable.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import { api, formatDateOnly } from '../../core/api.js';
+import { refresh } from '../../core/loaded.js';
 import CsvLink from '../../core/CsvLink.jsx';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
 import LoadError from '../../core/LoadError.jsx';
@@ -40,7 +41,6 @@ export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showT
   showToast: ReturnType<typeof useToast>;
 }) {
   const foiaItems: FoiaRequest[] = list.items;
-  const setFoiaItems = list.setItems;
   const pg = usePagination(foiaItems, 25);
 
   return (
@@ -95,7 +95,7 @@ export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showT
                             fd.append('file', f);
                             try {
                               const updated = await api<FoiaRequestOut>(`/api/records/requests/${fr.id}/fulfillment-file`, { method: 'POST', body: fd });
-                              setFoiaItems((prev) => prev.map((x) => (x.id === fr.id ? updated : x)));
+                              list.change((rows) => rows.map((x) => (x.id === fr.id ? updated : x)));
                               showToast(withTold('Fulfillment packet uploaded', updated), 'ok');
                             } finally {
                               input.value = '';
@@ -119,7 +119,7 @@ export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showT
                             method: 'PATCH',
                             body: JSON.stringify({ status }),
                           });
-                          setFoiaItems((prev) => prev.map((x) => (x.id === fr.id ? updated : x)));
+                          list.change((rows) => rows.map((x) => (x.id === fr.id ? updated : x)));
                           showToast(withTold('FOIA request updated', updated), 'ok');
                         }}
                       >
@@ -141,7 +141,7 @@ export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showT
                             aria-label={`Delete FOIA request ${fr.request_number}`}
                             onClick={async () => {
                               await api(`/api/records/requests/${fr.id}`, { method: 'DELETE' });
-                              setFoiaItems((prev) => prev.filter((x) => x.id !== fr.id));
+                              await refresh('/api/records');
                               showToast('FOIA request deleted', 'ok');
                             }}
                           >

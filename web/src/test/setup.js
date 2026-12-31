@@ -3,6 +3,7 @@ import { cleanup, configure } from '@testing-library/react';
 import { afterEach } from 'vitest';
 import { cancelWaitingMessages } from '../core/announce.js';
 import { dropHeldFocus } from '../core/holdFocus.js';
+import { forgetLoaded } from '../core/loaded.js';
 import { failOnWrongAnswers } from './checkAnswer.js';
 
 // A spoken message waits over a second after the focus moves (core/announce.js).
@@ -20,6 +21,7 @@ if (!globalThis.localStorage || typeof globalThis.localStorage.getItem !== 'func
 
 afterEach(() => {
   cleanup();
+  forgetLoaded();
   cancelWaitingMessages();
   dropHeldFocus();
   // Spoken lines stay on the page for a few seconds, outside what cleanup() removes.

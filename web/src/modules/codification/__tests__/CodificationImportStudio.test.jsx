@@ -19,6 +19,7 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { jsonResponse } from '../../../test/fetch.js';
+import { useApi } from '../../../core/useApi.js';
 import CodificationImportStudio from '../CodificationImportStudio.jsx';
 
 const mockToast = vi.fn();
@@ -27,12 +28,21 @@ vi.mock('../../../core/toast.jsx', () => ({ useToast: () => mockToast }));
 const file = (name) => new File(['%PDF-1.4'], name, { type: 'application/pdf' });
 const node = (number, extra = {}) => ({ section_number: number, title: `Title ${number}`, body: `Body ${number}`, children: [], ...extra });
 let imports;
+let codeAsked;
 let respond;
+
+/** The rest of the page, which lists the chapters. */
+const CodeOnScreen = () => { useApi('/api/codification/admin?q='); return null; };
 
 beforeEach(() => {
   mockToast.mockReset();
   imports = [];
+  codeAsked = 0;
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, opts) => {
+    if (!opts?.method) {
+      codeAsked += 1;
+      return jsonResponse({ chapters: [] });
+    }
     const files = opts.body instanceof FormData ? opts.body.getAll('files').map((f) => f.name) : [];
     const call = { url: String(url), body: opts.body, files };
     imports.push(call);
@@ -43,10 +53,9 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 function renderStudio(props = {}) {
-  const onRefresh = vi.fn(async () => {});
-  const view = render(<CodificationImportStudio me={{ role: 'admin' }} chapters={[]} onRefresh={onRefresh} {...props} />);
+  const view = render(<><CodeOnScreen /><CodificationImportStudio me={{ role: 'admin' }} chapters={[]} {...props} /></>);
   const input = view.container.querySelector('#codification-bulk-files');
-  return { ...view, onRefresh, choose: (names) => fireEvent.change(input, { target: { files: names.map(file) } }) };
+  return { ...view, choose: (names) => fireEvent.change(input, { target: { files: names.map(file) } }) };
 }
 
 const readTree = (call) => call.body.get('override_tree').text().then((t) => JSON.parse(t));
@@ -77,12 +86,12 @@ describe('City Code import studio', () => {
       }
       return files.includes('d.pdf') ? jsonResponse({ detail: 'Try later' }, 503) : jsonResponse({ sections_created: 3 });
     };
-    const { choose, onRefresh } = renderStudio();
+    const { choose } = renderStudio();
     choose(['a.pdf', 'b.pdf', 'c.pdf', 'd.pdf']);
     fireEvent.click(screen.getByRole('button', { name: /Analyze/ }));
     fireEvent.click(await screen.findByRole('button', { name: /Commit Preview/ }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Try later');
-    await waitFor(() => expect(onRefresh).toHaveBeenCalled());
+    await waitFor(() => expect(codeAsked).toBe(2));
     expect(screen.getAllByLabelText('Preview section number').map((i) => i.value)).toEqual(['d.pdf']);
   });
 
@@ -112,7 +121,7 @@ describe('City Code import studio', () => {
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('bad.pdf: Could not read this PDF.');
     expect(alert).toHaveTextContent('page 3 could not be read');
-    expect(screen.getByRole('status')).toHaveTextContent('4 skipped');
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('4 skipped'));
   });
 
   it('neither replaces nor publishes anything unless staff ask for it', async () => {
@@ -136,7 +145,7 @@ describe('City Code import studio', () => {
     choose(['good.pdf']);
     fireEvent.click(screen.getByRole('button', { name: /Bulk Import & Codify Now/ }));
     expect(await screen.findByText(/left unchanged because "Publish immediately" is off: 1, 2/)).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('2 left unchanged (already public)');
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('2 left unchanged (already public)'));
   });
 
   it('clears the file input, so the same file can be chosen again', () => {

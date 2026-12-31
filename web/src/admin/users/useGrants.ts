@@ -18,6 +18,7 @@
 import { useState } from 'react';
 import { api } from '../../core/api.js';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import { refresh } from '../../core/loaded.js';
 import { useToast } from '../../core/toast.jsx';
 import { CUSTOM } from './constants.js';
 import type { DirectoryUser, Position } from './types.js';
@@ -25,7 +26,7 @@ import type { DirectoryUser, Position } from './types.js';
 const samePermissions = (a: string[], b: string[]) => a.length === b.length && a.every((key) => b.includes(key));
 
 /** The draft behind the Module Grants dialog; `grantsUser` is the account being edited. */
-export function useGrants({ positions, loadUsers }: { positions: Position[]; loadUsers: () => Promise<void> }) {
+export function useGrants({ positions }: { positions: Position[] }) {
   const [grantsRole, setGrantsRole] = useState('');
   const [grantsPosition, setGrantsPosition] = useState(CUSTOM);
   const [grantsUser, setGrantsUser] = useState<DirectoryUser | null>(null);
@@ -83,7 +84,7 @@ export function useGrants({ positions, loadUsers }: { positions: Position[]; loa
         }),
       });
       setGrantsUser(null);
-      await loadUsers();
+      await refresh('/api/users');
       showToast('Access updated.', 'ok');
     } catch (error) {
       setGrantsError(error);

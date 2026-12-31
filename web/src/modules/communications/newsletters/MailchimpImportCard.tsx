@@ -21,6 +21,7 @@ import FileInput from '../../../core/FileInput.jsx';
 import FormError from '../../../core/FormError.jsx';
 import LiveStatus from '../../../core/LiveStatus.jsx';
 import { api } from '../../../core/api.js';
+import { refresh } from '../../../core/loaded.js';
 import type { ShowToast } from '../../../core/toast.jsx';
 import { counted } from '../../../core/words.js';
 import type { AudienceOption, MailchimpImportResult } from './types.js';
@@ -29,10 +30,9 @@ import type { MailchimpImportResultOut } from '../../../core/apiTypes/index.js';
 interface MailchimpImportCardProps {
   topics: AudienceOption[];
   showToast: ShowToast;
-  onImported: () => void | Promise<void>;
 }
 
-export function MailchimpImportCard({ topics, showToast, onImported }: MailchimpImportCardProps) {
+export function MailchimpImportCard({ topics, showToast }: MailchimpImportCardProps) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [topic, setTopic] = useState(topics[0]?.id || 'announcements');
   const [hasFile, setHasFile] = useState(false);
@@ -73,7 +73,7 @@ export function MailchimpImportCard({ topics, showToast, onImported }: Mailchimp
         if (fileRef.current) fileRef.current.value = '';
         setHasFile(false);
         setConsent(false);
-        await onImported();
+        await refresh('/api/communications/newsletters');
       }
     } catch (err) {
       setError(err);

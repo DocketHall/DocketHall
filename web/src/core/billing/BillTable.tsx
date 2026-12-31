@@ -33,11 +33,11 @@ interface BillTableProps {
 }
 
 export default function BillTable({ ledger, ledgerState, pg, rowActions }: BillTableProps) {
-  const { bills, loading, loadError, hasMore, loadingMore, statusFilter, q, loadBills, loadOlderBills } = ledgerState;
+  const { bills, loading, loadError, hasMore, loadingMore, moreError, statusFilter, q, retry, loadOlderBills } = ledgerState;
   if (loading) return <LoadingSkeleton variant="table" label="Loading bills…" />;
   if (loadError) {
     return (
-      <LoadError message={loadError} onRetry={loadBills} />
+      <LoadError message={loadError} onRetry={retry} />
     );
   }
   if (bills.length === 0) {
@@ -73,7 +73,7 @@ export default function BillTable({ ledger, ledgerState, pg, rowActions }: BillT
         pageSize={pg.pageSize}
         onPageChange={pg.setPage}
         onPageSizeChange={pg.setPageSize}
-        more={{ hasMore, loading: loadingMore, loadMore: loadOlderBills }}
+        more={{ hasMore, loading: loadingMore, loadMore: loadOlderBills, error: moreError }}
       />
       </>
   );

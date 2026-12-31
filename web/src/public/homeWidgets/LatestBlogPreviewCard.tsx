@@ -15,14 +15,14 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useState } from 'react';
-import { publicFetch } from '../../core/publicFetch.js';
+import React from 'react';
+import { listOf } from '../../core/loaded.js';
 import Tag from '../../core/Tag.jsx';
 import { formatDate } from '../../core/api.js';
 import ServiceIcon from '../../core/ServiceIcon.jsx';
 import RichTextContent from '../../core/RichTextContent.jsx';
 import LoadError from '../../core/LoadError.jsx';
-import { useLoad } from '../../core/useLoad.js';
+import { usePublicApi } from '../../core/usePublicApi.js';
 import { counted } from '../../core/words.js';
 import type { PublicBlogOut } from '../../core/apiTypes/index.js';
 
@@ -65,16 +65,13 @@ export default function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 
   onOpenPost: (slug: string) => void;
   onViewAll: () => void;
 }) {
-  const [posts, setPosts] = useState<PreviewPost[]>([]);
   const safeLimit = Math.max(1, Math.min(20, Number(limit) || 3));
+  const { data, error, reload } = usePublicApi<Partial<PublicBlogOut>>(
+    enabled ? `/api/blog/public?home_only=true&limit=${safeLimit}` : null, { ifRefused: { posts: [] } },
+  );
+  const posts: PreviewPost[] = listOf(data?.posts);
 
-  const load = useCallback(async () => {
-    const d = enabled ? await publicFetch<Partial<PublicBlogOut>>(`/api/blog/public?home_only=true&limit=${safeLimit}`, { ifRefused: { posts: [] } }) : null;
-    setPosts(Array.isArray(d?.posts) ? d.posts : []);
-  }, [enabled, safeLimit]);
-  const { loadError, reload } = useLoad(load);
-
-  if (enabled && loadError) return <LoadError what="Recent blog posts" onRetry={reload} />;
+  if (enabled && error && !data) return <LoadError what="Recent blog posts" onRetry={reload} />;
   if (!enabled || posts.length === 0) return null;
   const sectionTitle = (heading || '').trim() || 'Latest from the Blog';
 

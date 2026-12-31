@@ -19,6 +19,7 @@ import { useRef, useState } from 'react';
 import type { ShowToast } from '../../core/toast.jsx';
 import { api } from '../../core/api.js';
 import { changedFields, formPayload } from '../../core/formFields.js';
+import { refresh } from '../../core/loaded.js';
 import { useEditAddress } from '../../core/useEditAddress.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import { EMPTY_EVENT } from './calendarEvents.js';
@@ -42,10 +43,9 @@ export function useEventFormState() {
 }
 
 /** Opening (also from the address), saving and closing the event form. */
-export function useEventEditor({ form, events, loadAll, showToast }: {
+export function useEventEditor({ form, events, showToast }: {
   form: ReturnType<typeof useEventFormState>;
   events: CalendarEvent[];
-  loadAll: () => Promise<void>;
   showToast: ShowToast;
 }) {
   const { editingEvId, setEditingEvId, savingEv, setSavingEv, openedEventRef, evForm, setEvForm, setEvErr } = form;
@@ -87,7 +87,7 @@ export function useEventEditor({ form, events, loadAll, showToast }: {
         showToast(`Saved, but ${saved.rental_warning}. Contact the renter or move the event.`, 'error');
       }
       closeEvent();
-      await loadAll();
+      await refresh('/api/calendar');
     } catch (err) {
       setEvErr(err);
     } finally {

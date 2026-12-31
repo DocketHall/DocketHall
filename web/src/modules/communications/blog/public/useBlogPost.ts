@@ -15,61 +15,16 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { publicFetch } from '../../../../core/publicFetch.js';
+import { usePublicApi } from '../../../../core/usePublicApi.js';
 import type { ApiError } from '../../../../core/api.js';
-import type { PostDetail } from '../types.js';
-import type { CommentMessage } from './useCommentForm.js';
 import type { PublicBlogPostPageOut } from '../../../../core/apiTypes/index.js';
 
-/** `setCMsg` must be stable: a change to it would reload the article. */
-interface BlogPostRequest {
-  activePostSlug: string;
-  canManage: boolean;
-  setCMsg: (message: CommentMessage) => void;
-}
-
-export function useBlogPost({ activePostSlug, canManage, setCMsg }: BlogPostRequest) {
-  const [detail, setDetail] = useState<PostDetail | null>(null);
-  const [detailLoading, setDetailLoading] = useState(false);
-  const [detailError, setDetailError] = useState('');
-  const [settledSlug, setSettledSlug] = useState<string | null>(null);
-
-  const detailSeqRef = useRef(0);
-
-  // A quiet reload keeps the article, and any confirmation next to it, on screen.
-  const loadPostDetail = useCallback(async ({ quiet = false } = {}) => {
-    const seq = ++detailSeqRef.current;
-    if (!activePostSlug) {
-      setDetail(null);
-      return;
-    }
-    if (!quiet) {
-      setDetailLoading(true);
-      setDetailError('');
-      setCMsg({ text: '', isError: false });
-    }
-    try {
-      const previewQs = canManage ? '?preview=1' : '';
-      const d = await publicFetch<PublicBlogPostPageOut>(`/api/blog/public/posts/${encodeURIComponent(activePostSlug)}${previewQs}`);
-      if (seq !== detailSeqRef.current) return;
-      setDetail(d);
-    } catch (err) {
-      if (seq !== detailSeqRef.current || quiet) return;
-      setDetail(null);
-      const failed = err as ApiError; // publicFetch throws nothing else that has a status
-      setDetailError(failed.status === 404 ? '' : failed.message);
-    } finally {
-      if (seq === detailSeqRef.current) {
-        setDetailLoading(false);
-        setSettledSlug(activePostSlug);
-      }
-    }
-  }, [activePostSlug, canManage, setCMsg]);
-
-  useEffect(() => {
-    void loadPostDetail();
-  }, [loadPostDetail]);
-
-  return { detail, detailLoading, detailError, settledSlug, loadPostDetail };
+/** The article that the address names, if any. Staff also see one that is not published yet. */
+export function useBlogPost({ activePostSlug, canManage }: { activePostSlug: string; canManage: boolean }) {
+  const { data, failure, error, loading, reload } = usePublicApi<PublicBlogPostPageOut>(
+    activePostSlug ? `/api/blog/public/posts/${encodeURIComponent(activePostSlug)}${canManage ? '?preview=1' : ''}` : null,
+  );
+  const missing = (failure as ApiError | null)?.status === 404;
+  // A reload that fails keeps the article, and any confirmation next to it, on screen.
+  return { detail: missing ? null : data ?? null, detailLoading: loading, detailError: missing || data ? '' : error, reloadPost: reload };
 }

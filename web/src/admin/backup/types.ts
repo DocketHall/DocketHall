@@ -52,7 +52,8 @@ export interface BackupPolicy {
   last_backup_warning?: string;
 }
 
-export type SetPolicy = (update: (prev: BackupPolicy) => BackupPolicy) => void;
+/** Takes the fields that were typed. */
+export type SetPolicy = (typed: Partial<BackupPolicy>) => void;
 
 export type Snapshot = BackupSnapshotOut;
 

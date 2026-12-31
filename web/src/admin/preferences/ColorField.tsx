@@ -43,7 +43,7 @@ export default function ColorField({ colorKey: key, label, form, setForm }: Colo
           value={pickerVal}
           onChange={(e) => {
             const next = { ...themeOf(form), [key]: e.target.value };
-            setForm((prev) => ({ ...prev, ...next }));
+            setForm(next);
             applyTheme(next);
           }}
           className="adm-swatch"
@@ -55,7 +55,7 @@ export default function ColorField({ colorKey: key, label, form, setForm }: Colo
           maxLength={7}
           onChange={(e) => {
             const next = { ...themeOf(form), [key]: e.target.value };
-            setForm((prev) => ({ ...prev, ...next }));
+            setForm(next);
             if (/^#[0-9a-f]{6}$/i.test(e.target.value)) applyTheme(next);
           }}
         />

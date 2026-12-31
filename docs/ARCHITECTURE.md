@@ -155,6 +155,26 @@ A module may be off, or its folder may be gone, so no module imports another. Wh
 
 Shared code uses `CivicModule`'s other fields instead, which ask every module. An offer comes from one module at most, unless its class says `from_several`; `find_offers` then answers with all of them.
 
+## Loading and saving in the web app
+
+What a page has loaded is kept by its address in one place, `web/src/core/loaded.ts`, which is a thin layer over [TanStack Query](https://tanstack.com/query). A page that opens again shows what it had and asks again behind it. Two parts that need the same address ask once. An answer to an older search is never shown.
+
+```ts
+const posts = useRows<BlogPostOut>(`/api/blog/posts${query}`);   // posts.data, posts.error, posts.loading, posts.reload
+const settings = useApi<BlogSettingsOut>(open ? '/api/blog/settings' : null);   // null: nothing is asked yet
+
+await api(`/api/blog/posts/${id}`, { method: 'DELETE' });
+await refresh('/api/blog');   // everything on screen whose address begins so is asked again
+```
+
+- Signed in: `useApi`, `useRows` (every row of a list) and `usePages` (a page at a time), in `core/useApi.ts`. Public pages: `usePublicApi`, `usePublicRows`, `usePublicPages` and `usePublicFeed`, in `core/usePublicApi.ts`.
+- Do not copy `data` into state. Work out what is shown from it while rendering (`listOf(posts.data)` is an empty list until the rows are here).
+- After a save call `refresh` with the start of the feature's addresses. Do not pass reload functions down. When the assistant changes something, everything on screen is asked for again by itself.
+- A form is a component of its own, shown once the data is here, and fills its first state from it. Load it with `once: true`, so that what somebody types is not replaced.
+- A search box waits with `useSettled(q.trim(), 150)`. With `keep: true` the last results stay until the next are here, and `stale` says so.
+- Several loads that a page shows as one: `together(a, b)`.
+- `api()` and `publicFetch()` are for saving, and for asking once when somebody presses a button.
+
 ## Layers
 
 Each module or package directly under `api/app/` is in one layer, and may import its own layer and the ones below it:

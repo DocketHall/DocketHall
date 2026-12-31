@@ -1,6 +1,7 @@
 import React from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { forgetLoaded } from '../../../core/loaded.js';
 import FieldInspectorPage from '../FieldInspectorPage.jsx';
 import { NotConfirmed } from '../../../core/http.js';
 
@@ -217,6 +218,16 @@ describe('Field Inspector drafts and photos', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('kept as a draft');
     expect(readDrafts()['101']).toMatchObject({ result: 'passed', finished: false });
     expect(screen.queryByRole('button', { name: /^Sync/ })).toBeNull();
+  });
+
+  it('opens an inspection from the copy on this device when the server cannot be reached', async () => {
+    await open();
+    cleanup();
+    forgetLoaded(); // the page is opened again later, with only what the device kept
+    mockApi.mockImplementation(async () => { throw offline; });
+    await open();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Showing the inspections last saved on this device');
+    expect(screen.getByLabelText('Inspection Result')).toBeInTheDocument();
   });
 
   it('says when the list could not be refreshed', async () => {

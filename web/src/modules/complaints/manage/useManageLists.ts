@@ -15,49 +15,43 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useState } from 'react';
 import { api } from '../../../core/api.js';
-import { usePagination } from '../../../core/Pagination.jsx';
-import { usePagedList } from '../../../core/usePagedList.js';
 import { fetchAllPages } from '../../../core/fetchAllPages.js';
-import type { Complaint, QueueStatsData, ReinspectionDue, WorkOrder } from '../types.js';
+import { listOf, useLoaded, useLoadedPages, useSettled } from '../../../core/loaded.js';
+import { usePagination } from '../../../core/Pagination.jsx';
+import type { Complaint, QueueStatsData } from '../types.js';
 import type { ComplaintPageOut, ReinspectionQueueOut, StaffWorkOrderOut } from '../../../core/apiTypes/index.js';
 
-const QUEUE_PAGE_SIZE = 500;
+/** The server sends pages of 500. */
+const QUEUE_PAGES = { rowsOf: (page: ComplaintPageOut) => page.items, moreAfter: (page: ComplaintPageOut) => page.items.length >= 500 };
+/** Their first page is as long as the pages that fetchAllPages asks for. */
+const WHOLE = { firstPageBare: true };
 const EMPTY_STATS: QueueStatsData = { total: 0, open_count: 0, overdue_nov_count: 0, avg_resolution_days: null };
 
 /** The queue with its totals, plus the work order and reinspection lists. */
 export function useManageLists({ q, statusFilter, tab, managesCases }: {
   q: string; statusFilter: string; tab: string; managesCases: boolean;
 }) {
-  const [stats, setStats] = useState<QueueStatsData>(EMPTY_STATS);
-
-  const loadQueuePage = useCallback(async (offset: number): Promise<Complaint[]> => {
-    const params = new URLSearchParams();
-    if (q.trim()) params.set('q', q.trim());
-    if (statusFilter) params.set('status', statusFilter);
-    if (offset) params.set('offset', String(offset));
-    const qs = params.toString();
-    const data = await api<ComplaintPageOut>(`/api/complaints${qs ? `?${qs}` : ''}`);
-    if (data.stats) setStats(data.stats);
-    return data.items || [];
-  }, [q, statusFilter]);
-  const queue = usePagedList(loadQueuePage, { pageSize: QUEUE_PAGE_SIZE, delay: q ? 150 : 0, enabled: managesCases });
-  const items: Complaint[] = queue.items;
+  const search = useSettled(q.trim(), 150);
+  const params = new URLSearchParams();
+  if (search) params.set('q', search);
+  if (statusFilter) params.set('status', statusFilter);
+  const pages = useLoadedPages(
+    managesCases ? `/api/complaints${params.size ? `?${params}` : ''}` : null, QUEUE_PAGES, (at) => api<ComplaintPageOut>(at), { keep: true },
+  );
+  const items: Complaint[] = pages.items;
+  const queue = {
+    ...pages, items, loading: pages.asking, error: pages.error || pages.moreError, loaded: pages.first !== undefined,
+    /** What is listed is what the server has now, not what it had when this page was last open. */
+    current: !pages.asking && !pages.error,
+  };
   const pg = usePagination(items, 25);
 
-  const loadWorkOrders = useCallback(async (): Promise<WorkOrder[]> => {
-    const rows = await fetchAllPages<StaffWorkOrderOut>('/api/complaints/work-orders', { firstPageBare: true });
-    return Array.isArray(rows) ? rows : [];
-  }, []);
-  // These two lists are always complete, so they never offer another page.
-  const workOrders = usePagedList(loadWorkOrders, { pageSize: Infinity, enabled: tab === 'work_orders' });
+  const workOrders = useLoaded('rows', tab === 'work_orders' ? '/api/complaints/work-orders' : null, (at) => fetchAllPages<StaffWorkOrderOut>(at, WHOLE));
+  const reinspections = useLoaded('rows', tab === 'reinspection' ? '/api/complaints/reinspections/queue' : null, (at) => fetchAllPages<ReinspectionQueueOut>(at, WHOLE));
 
-  const loadReinspections = useCallback(async (): Promise<ReinspectionDue[]> => {
-    const rows = await fetchAllPages<ReinspectionQueueOut>('/api/complaints/reinspections/queue', { firstPageBare: true });
-    return Array.isArray(rows) ? rows : [];
-  }, []);
-  const reinspections = usePagedList(loadReinspections, { pageSize: Infinity, enabled: tab === 'reinspection' });
-
-  return { stats, queue, pg, workOrders, reinspections };
+  return {
+    stats: pages.first?.stats ?? EMPTY_STATS, queue, pg,
+    workOrders: { ...workOrders, items: listOf(workOrders.data) }, reinspections: { ...reinspections, items: listOf(reinspections.data) },
+  };
 }

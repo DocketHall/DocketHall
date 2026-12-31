@@ -11,6 +11,8 @@ import { ConfirmDialogHost } from '../../../core/ConfirmDialog.jsx';
 import { CONTACT_NEEDED } from '../../../core/contactLimits.js';
 
 const mockApi = vi.fn();
+/** What is loaded is drawn a tick after it arrives. */
+const settle = () => act(async () => { await new Promise((resolve) => { setTimeout(resolve, 10); }); });
 vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 
 const send = () => fireEvent.click(screen.getByRole('button', { name: 'Submit Permit Application' }));
@@ -74,6 +76,7 @@ describe('choosing and submitting', () => {
       fireEvent.change(screen.getByLabelText(/^Project Name/), { target: { value: 'Yard' } });
       expect(project.open).toBe(true);
       unmount();
+      await settle(); // the next form asks for the catalog itself
       return inside;
     };
     expect((await shown([])).open).toBe(false);
@@ -325,7 +328,7 @@ describe('filling in an application', () => {
       'GET /api/permits/catalog': catalog, 'GET /api/permits/mine': [], [`POST ${PERMITS}`]: { id: 88, permit_number: 'PRM-88', status: 'submitted' }, ...routes,
     });
     render(<ToastProvider><PermitApplyPage initialTypeId={1} initialUseId={11} onNavigate={onNavigate} {...props} /></ToastProvider>);
-    await act(async () => {});
+    await settle();
   };
   const message = (text) => waitFor(() => expect(document.getElementById('toast-container')).toHaveTextContent(text));
   const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
@@ -529,7 +532,7 @@ describe('filling in an application', () => {
       click('Save Draft');
       await waitFor(() => expect(patched()).toHaveLength(1));
       fireEvent.change(depth, { target: { value: '7 ft' } }); // typed while the first save runs
-      await act(async () => {});
+      await settle();
       expect(depth).toHaveValue('7 ft');
       click('Save Draft');
       await waitFor(() => expect(patched()).toHaveLength(2));
@@ -640,7 +643,7 @@ describe('filling in an application', () => {
     expect(screen.getByRole('link', { name: 'Make a reservation' })).toHaveAttribute('href', '/reserve');
     for (const name of ['Check Your Answers', 'Save Draft']) expect(screen.getByRole('button', { name })).toHaveAttribute('aria-disabled', 'true');
     click('Save Draft');
-    await act(async () => {});
+    await settle();
     expect(sent()).toHaveLength(0);
   });
 

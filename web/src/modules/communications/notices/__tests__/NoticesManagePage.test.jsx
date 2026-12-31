@@ -22,6 +22,7 @@ import { ApiError } from '../../../../core/api.js';
 import { ConfirmDialogHost } from '../../../../core/ConfirmDialog.jsx';
 import { rowAction } from '../../../../test/rowMenu.js';
 import NoticesManagePage from '../NoticesManagePage.jsx';
+import { refresh } from '../../../../core/loaded.js';
 
 const mockApi = vi.fn();
 vi.mock('../../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
@@ -163,7 +164,7 @@ describe('posts and files', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
     expect(window.location.pathname).toBe('/app/notices-manage');
     rerender(<NoticesManagePage initialNoticeId={null} />);
-    await act(async () => { window.dispatchEvent(new Event('dockethall:ai-action')); });
+    await act(async () => { refresh(); });
     expect(screen.queryByLabelText('Title (required)')).not.toBeInTheDocument();
   });
 

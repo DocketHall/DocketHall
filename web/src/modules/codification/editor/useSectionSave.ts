@@ -17,6 +17,7 @@
 
 
 import { api } from '../../../core/api.js';
+import { refresh } from '../../../core/loaded.js';
 import type { FormEvent } from 'react';
 import type { ShowToast } from '../../../core/toast.jsx';
 import type { SectionValues, TreeSection } from '../types.js';
@@ -30,24 +31,16 @@ interface SectionSaveOptions {
   section: TreeSection;
   form: SectionForm;
   status: SaveStatus;
-  loadRevisions: () => Promise<void>;
-  onSaved?: () => unknown;
   showToast: ShowToast;
 }
 
-export function useSectionSave({ section, form, status, loadRevisions, onSaved, showToast }: SectionSaveOptions) {
+export function useSectionSave({ section, form, status, showToast }: SectionSaveOptions) {
   const {
     saved, current, body, setBody, noteSaved, fillBlankMetadata,
   } = form;
   const {
     changeSummary, setChangeSummary, emailSubscribers, setEmailSubscribers, setBusy, setSaveErr, setFieldError, setNotices, setSaveWarnings, showFailure,
   } = status;
-
-  const refreshAfterSave = async () => {
-    await loadRevisions();
-    // CodificationAdminPage, the one place that draws the editor, always passes it.
-    await onSaved!();
-  };
 
   const handleSave = async (e: FormEvent) => {
     e.preventDefault();
@@ -74,7 +67,7 @@ export function useSectionSave({ section, form, status, loadRevisions, onSaved, 
       setNotices([]);
       setSaveWarnings(res?.warnings || []);
       showToast(`Saved Section ${current.section_number}`, 'ok');
-      await refreshAfterSave();
+      await refresh('/api/codification');
     } catch (err) {
       showFailure(err);
     } finally {
@@ -97,7 +90,7 @@ export function useSectionSave({ section, form, status, loadRevisions, onSaved, 
         fillBlankMetadata(res);
         noteSaved({ body: text, ordinance_ref: res.ordinance_ref || '', effective_date: res.effective_date || '' });
         showToast(`Split into ${counted(res.children_count, 'child section')} (${res.scheme})`, 'ok');
-        await refreshAfterSave();
+        await refresh('/api/codification');
       } else {
         showToast('No sub-sections (e.g. 1., 2. or (a), (b)) detected to split', 'ok');
       }
@@ -129,5 +122,5 @@ export function useSectionSave({ section, form, status, loadRevisions, onSaved, 
     }
   };
 
-  return { refreshAfterSave, handleSave, handleSplit, handleReformat };
+  return { handleSave, handleSplit, handleReformat };
 }

@@ -15,50 +15,58 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
 import type React from 'react';
 import { api } from '../../core/api.js';
-import { useUnsavedChanges } from '../../core/unsavedChanges.js';
-import { fieldMessage } from './fieldMessage.js';
+import { listOf } from '../../core/loaded.js';
+import { useRecordEdits } from '../../core/recordForm.js';
 import type { ShowToast } from '../../core/toast.jsx';
-import type { AiConfig, AiKeys, AiSaved, StatusLine } from './types.js';
-import type { AiDisabledOut, AiSettingsOut } from '../../core/apiTypes/index.js';
+import { useApi } from '../../core/useApi.js';
+import { fieldMessage } from './fieldMessage.js';
+import { SETTINGS_PAGE, SETTINGS_FAILED } from './settingsPage.js';
+import type { AiKeys, AiSaved, AiStatus, StatusLine } from './types.js';
+import type { AiDisabledOut, AiSettingsOut, AiStatusOut } from '../../core/apiTypes/index.js';
+
+const formOf = (cfg?: AiStatus) => ({
+  model: cfg?.model || 'gemini-3.5-flash-lite',
+  dailyCap: String(cfg?.daily_spend_limit_usd ?? '1.00'),
+  externalUrls: listOf(cfg?.external_search_urls),
+  geminiKey: '',
+  metaKey: '',
+});
+
+type GeminiForm = ReturnType<typeof formOf>;
 
 /** What the form lacks before it can be sent, or null. */
-function geminiProblem({ geminiModel, geminiCfg, geminiKey, metaKey, geminiDailyCap }: {
-  geminiModel: string;
-  geminiCfg: AiConfig | null;
-  geminiKey: string;
-  metaKey: string;
-  geminiDailyCap: string;
-}) {
-  const isMuse = geminiModel.startsWith('muse-');
-  if (isMuse && !geminiCfg?.meta_configured && !metaKey.trim()) {
-    return fieldMessage(`Please enter a Meta AI API key for ${geminiModel}.`, 'meta_api_key');
+function geminiProblem(cfg: AiStatus | undefined, { model, dailyCap, geminiKey, metaKey }: GeminiForm) {
+  const isMuse = model.startsWith('muse-');
+  if (isMuse && !cfg?.meta_configured && !metaKey.trim()) {
+    return fieldMessage(`Please enter a Meta AI API key for ${model}.`, 'meta_api_key');
   }
-  if (!isMuse && !geminiCfg?.gemini_configured && !geminiCfg?.configured && !geminiKey.trim()) {
+  if (!isMuse && !cfg?.gemini_configured && !cfg?.configured && !geminiKey.trim()) {
     return fieldMessage('Please enter a Gemini API key.', 'api_key');
   }
-  const parsedCap = Number.parseFloat(geminiDailyCap);
+  const parsedCap = Number.parseFloat(dailyCap);
   if (!Number.isFinite(parsedCap) || parsedCap < 0) {
     return fieldMessage('Enter a daily spend cap, or 0 for unlimited.', 'daily_spend_limit_usd');
   }
   return null;
 }
 
-const savedConfig = (prev: AiConfig | null, res: AiSaved): AiConfig => ({
-  ...(prev || {}),
+/** What was spent today and the models there are stay as they were: a save does not answer them. */
+const savedConfig = (now: AiStatus, res: AiSaved): AiStatus => ({
+  ...now,
   configured: !!res.configured,
-  gemini_configured: res.gemini_configured ?? prev?.gemini_configured,
-  meta_configured: res.meta_configured ?? prev?.meta_configured,
+  gemini_configured: res.gemini_configured ?? now.gemini_configured,
+  meta_configured: res.meta_configured ?? now.meta_configured,
   model: res.model,
   source: res.source,
   daily_spend_limit_usd: res.daily_spend_limit_usd,
-  external_search_urls: res.external_search_urls || [],
+  external_search_urls: listOf(res.external_search_urls),
 });
 
-const clearedConfig = (prev: AiConfig | null, res: AiKeys): AiConfig => ({
-  ...(prev || {}),
+const clearedConfig = (now: AiStatus, res: AiKeys): AiStatus => ({
+  ...now,
   configured: !!res.configured,
   gemini_configured: !!res.gemini_configured,
   meta_configured: !!res.meta_configured,
@@ -67,63 +75,41 @@ const clearedConfig = (prev: AiConfig | null, res: AiKeys): AiConfig => ({
 });
 
 export function useGeminiSettings(showToast: ShowToast) {
-  const [geminiCfg, setGeminiCfg] = useState<AiConfig | null>(null);
-  const [geminiKey, setGeminiKey] = useState('');
-  const [metaKey, setMetaKey] = useState('');
-  const [geminiModel, setGeminiModel] = useState('gemini-3.5-flash-lite');
-  const [geminiDailyCap, setGeminiDailyCap] = useState('1.00');
-  const [externalUrls, setExternalUrls] = useState<string[]>([]);
+  const loaded = useApi<AiStatusOut>('/api/ai/status', SETTINGS_FAILED);
+  const geminiCfg = loaded.data;
+  const edits = useRecordEdits('gemini', formOf(geminiCfg), SETTINGS_PAGE);
+  const form = edits.values;
   const [geminiBusy, setGeminiBusy] = useState(false);
   const [geminiMsg, setGeminiMsg] = useState<StatusLine>({ text: '', isError: false });
   const [geminiError, setGeminiError] = useState<unknown>(null);
-
-  const applyGemini = useCallback((ai: AiConfig) => {
-    setGeminiCfg(ai);
-    setGeminiModel(ai.model || 'gemini-3.5-flash-lite');
-    if (ai.daily_spend_limit_usd !== undefined && ai.daily_spend_limit_usd !== null) {
-      setGeminiDailyCap(String(ai.daily_spend_limit_usd));
-    }
-    setExternalUrls(Array.isArray(ai.external_search_urls) ? ai.external_search_urls : []);
-  }, []);
-
-  // Boolean(geminiCfg) is checked first, so the casts hold.
-  useUnsavedChanges(Boolean(geminiCfg) && (
-    Boolean(geminiKey.trim() || metaKey.trim())
-    || geminiModel !== ((geminiCfg as AiConfig).model || 'gemini-3.5-flash-lite')
-    || Number.parseFloat(geminiDailyCap) !== Number((geminiCfg as AiConfig).daily_spend_limit_usd ?? 1)
-    || JSON.stringify(externalUrls.map((u) => u.trim()).filter(Boolean)) !== JSON.stringify((geminiCfg as AiConfig).external_search_urls || [])
-  ), { within: '/app/integrations' });
 
   async function saveGemini(e: React.FormEvent) {
     e.preventDefault();
     setGeminiMsg({ text: '', isError: false });
     setGeminiError(null);
-    const problem = geminiProblem({ geminiModel, geminiCfg, geminiKey, metaKey, geminiDailyCap });
+    const problem = geminiProblem(geminiCfg, form);
     if (problem) {
       setGeminiError(problem);
       return;
     }
-    const parsedCap = Number.parseFloat(geminiDailyCap);
+    const parsedCap = Number.parseFloat(form.dailyCap);
     setGeminiBusy(true);
     try {
       const payload: Record<string, string | number | string[]> = {
-        model: geminiModel,
+        model: form.model,
         daily_spend_limit_usd: parsedCap,
-        external_search_urls: externalUrls.map((u) => u.trim()).filter(Boolean),
+        external_search_urls: form.externalUrls.map((u) => u.trim()).filter(Boolean),
       };
-      if (geminiKey.trim()) payload.api_key = geminiKey.trim();
-      if (metaKey.trim()) payload.meta_api_key = metaKey.trim();
+      if (form.geminiKey.trim()) payload.api_key = form.geminiKey.trim();
+      if (form.metaKey.trim()) payload.meta_api_key = form.metaKey.trim();
       const res = await api<AiSettingsOut>('/api/ai/config', {
         method: 'PUT',
         body: JSON.stringify(payload),
       });
-      setGeminiCfg((prev) => savedConfig(prev, res));
-      setExternalUrls(Array.isArray(res.external_search_urls) ? res.external_search_urls : []);
-      setGeminiKey('');
-      setMetaKey('');
+      loaded.change((now) => savedConfig(now, res));
+      edits.markSaved(form);
       setGeminiMsg({ text: `Verified and saved (${res.model}).`, isError: false });
       showToast(`Saved AI settings (${res.model})`, 'ok');
-      window.dispatchEvent(new CustomEvent('dockethall:ai-config-changed'));
     } catch (err) {
       setGeminiError(err);
     } finally {
@@ -137,12 +123,10 @@ export function useGeminiSettings(showToast: ShowToast) {
     setGeminiError(null);
     try {
       const res = await api<AiDisabledOut>('/api/ai/config', { method: 'DELETE' });
-      setGeminiCfg((prev) => clearedConfig(prev, res));
-      setGeminiKey('');
-      setMetaKey('');
+      loaded.change((now) => clearedConfig(now, res));
+      edits.markSaved({ geminiKey: form.geminiKey, metaKey: form.metaKey });
       setGeminiMsg({ text: 'AI API keys removed.', isError: false });
       showToast('AI API keys removed', 'ok');
-      window.dispatchEvent(new CustomEvent('dockethall:ai-config-changed'));
     } catch (err) {
       setGeminiError(err);
     } finally {
@@ -151,8 +135,8 @@ export function useGeminiSettings(showToast: ShowToast) {
   }
 
   return {
-    geminiCfg, geminiKey, setGeminiKey, metaKey, setMetaKey, geminiModel, setGeminiModel, geminiDailyCap, setGeminiDailyCap,
-    externalUrls, setExternalUrls, geminiBusy, geminiMsg, geminiError, applyGemini, saveGemini, removeGeminiKeys,
+    geminiCfg, form, type: edits.setValues, geminiBusy, geminiMsg, geminiError, loadError: loaded.error, reload: loaded.reload,
+    saveGemini, removeGeminiKeys,
   };
 }
 

@@ -16,6 +16,7 @@
  */
 
 import { api } from '../../../core/api.js';
+import { refresh } from '../../../core/loaded.js';
 import { useSubmit } from '../../../core/useSubmit.js';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
@@ -23,7 +24,7 @@ import PermitCategoryCard from './PermitCategoryCard.jsx';
 import type { CatalogAdmin } from './useCatalogAdmin.js';
 
 export default function PermitCategoriesCard({ vm }: { vm: CatalogAdmin }) {
-  const { setExpandSignal, newTypeName, setTypeError, types, newTypeKind, newTypeExpRule, setNewTypeName, loadCatalog, typeError, setNewTypeKind, setNewTypeExpRule, uses, showToast, expandSignal } = vm;
+  const { setExpandSignal, newTypeName, setTypeError, types, newTypeKind, newTypeExpRule, setNewTypeName, typeError, setNewTypeKind, setNewTypeExpRule, uses, showToast, expandSignal } = vm;
   const [adding, addCategory] = useSubmit(async () => {
     setTypeError(null);
     if (!newTypeName.trim()) {
@@ -41,7 +42,7 @@ export default function PermitCategoriesCard({ vm }: { vm: CatalogAdmin }) {
         }),
       });
       setNewTypeName('');
-      await loadCatalog();
+      await refresh('/api/permits');
     } catch (err) {
       setTypeError(err);
     }
@@ -103,7 +104,6 @@ export default function PermitCategoriesCard({ vm }: { vm: CatalogAdmin }) {
           key={t.id}
           permitType={t}
           uses={uses.filter(u => u.permit_type_id === t.id)}
-          onReload={loadCatalog}
           showToast={showToast}
           expandSignal={expandSignal}
         />

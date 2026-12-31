@@ -23,6 +23,7 @@ import type { QuickLink } from '../types.js';
 import type { LinkDraft } from './PagesManagePage.jsx';
 import DataTable from '../../../core/DataTable.jsx';
 import { api } from '../../../core/api.js';
+import { refresh } from '../../../core/loaded.js';
 import CreatePanel from '../../../core/CreatePanel.jsx';
 import { getLinkTextWarnings } from '../../../core/a11y.js';
 import BusyButton from '../../../core/BusyButton.jsx';
@@ -41,7 +42,6 @@ interface QuickLinksTabProps {
   setEditLinkId: (id: number | null) => void;
   EMPTY_LINK: LinkDraft;
   openLink: (link: QuickLink) => void;
-  loadAll: () => unknown;
 }
 
 export default function QuickLinksTab({
@@ -56,7 +56,6 @@ export default function QuickLinksTab({
   setEditLinkId,
   EMPTY_LINK,
   openLink,
-  loadAll,
 }: QuickLinksTabProps) {
   return (
     <>
@@ -128,7 +127,7 @@ export default function QuickLinksTab({
                       aria-label={`Delete quick link ${l.label}`}
                       onClick={async () => {
                         await api(`/api/pages/quick-links/${l.id}`, { method: 'DELETE' });
-                        await loadAll();
+                        await refresh('/api/pages');
                       }}
                     >
                       Delete

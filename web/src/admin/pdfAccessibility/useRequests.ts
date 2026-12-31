@@ -15,10 +15,11 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { api } from '../../core/api.js';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { fetchAllPages } from '../../core/fetchAllPages.js';
+import { listOf, refresh, useLoaded } from '../../core/loaded.js';
 import type { RemediationRequest } from './types.js';
 import type { ShowToast } from '../../core/toast.jsx';
 import { inWords } from '../../core/words.js';
@@ -39,26 +40,16 @@ function linkNote({ web_version_url: url }: RemediationRequest) {
 /** A resolution note that is not saved yet, and what was saved when the person began to type. */
 export interface TypedNote { text: string; was: string }
 
-/** Residents' requests for accessible versions. */
-export function useRequests({ reloadIfOpened, showToast }: { reloadIfOpened: () => Promise<void>; showToast: ShowToast }) {
-  const [requests, setRequests] = useState<RemediationRequest[]>([]);
-  const [requestsErr, setRequestsErr] = useState('');
-  const [loadingReqs, setLoadingReqs] = useState(false);
+/** Residents' requests for accessible versions, asked for each time they are shown. */
+export function useRequests({ shown, showToast }: { shown: boolean; showToast: ShowToast }) {
+  const loaded = useLoaded<RemediationRequest[]>(
+    'rows', shown ? '/api/pdf/remediation-requests' : null,
+    (at) => fetchAllPages(at, { rowsOf: (answer: RemediationRequestPageOut) => answer.items, firstPageBare: true }),
+    { fallback: 'Failed to load accessibility requests' },
+  );
   const [reqNoteById, setReqNoteById] = useState<Record<string, TypedNote>>({});
   const [requestResult, setRequestResult] = useState('');
   const requestsHeadingRef = useRef<HTMLHeadingElement>(null);
-
-  const loadRequests = useCallback(async () => {
-    setLoadingReqs(true);
-    try {
-      setRequests(await fetchAllPages('/api/pdf/remediation-requests', { rowsOf: (answer: RemediationRequestPageOut) => answer.items, firstPageBare: true }));
-      setRequestsErr('');
-    } catch (err) {
-      setRequestsErr((err as Error).message || 'Failed to load accessibility requests');
-    } finally {
-      setLoadingReqs(false);
-    }
-  }, []);
 
   async function updateRequestStatus(reqItem: RemediationRequest, nextStatus: string) {
     const typed = reqNoteById[reqItem.id] as TypedNote | undefined;
@@ -87,12 +78,14 @@ export function useRequests({ reloadIfOpened, showToast }: { reloadIfOpened: () 
       setRequestResult(`Request #${reqItem.id} is now: ${inWords('document_request_status', nextStatus)}.${question ? ` ${emailed}` : ''}`);
       // The pressed button is removed with the status change, so keep focus nearby
       requestsHeadingRef.current?.focus();
-      await loadRequests();
-      await reloadIfOpened();
+      await refresh('/api/pdf/remediation-requests', '/api/pdf/audit');
     } catch (err) {
       showToast((err as Error).message || 'The request could not be updated', 'error');
     }
   }
 
-  return { requests, requestsErr, loadingReqs, reqNoteById, setReqNoteById, requestResult, requestsHeadingRef, loadRequests, updateRequestStatus };
+  return {
+    requests: listOf(loaded.data), requestsErr: loaded.error, loadingReqs: loaded.asking, loadRequests: loaded.reload,
+    reqNoteById, setReqNoteById, requestResult, requestsHeadingRef, updateRequestStatus,
+  };
 }

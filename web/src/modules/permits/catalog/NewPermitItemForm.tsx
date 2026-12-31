@@ -16,13 +16,14 @@
  */
 
 import { api } from '../../../core/api.js';
+import { refresh } from '../../../core/loaded.js';
 import { useSubmit } from '../../../core/useSubmit.js';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 import type { PermitCategory } from './usePermitCategory.js';
 
 export default function NewPermitItemForm({ vm }: { vm: PermitCategory }) {
-  const { newItemName, setItemError, permitType, newItemFee, newItemNote, setNewItemNote, newItemGl, newItemCoi, newItemPlans, newItemSurvey, uses, setNewItemName, setNewItemFee, setNewItemGl, onReload, itemError, setNewItemCoi, setNewItemPlans, setNewItemSurvey } = vm;
+  const { newItemName, setItemError, permitType, newItemFee, newItemNote, setNewItemNote, newItemGl, newItemCoi, newItemPlans, newItemSurvey, uses, setNewItemName, setNewItemFee, setNewItemGl, itemError, setNewItemCoi, setNewItemPlans, setNewItemSurvey } = vm;
   const [adding, addItem] = useSubmit(async () => {
     setItemError(null);
     try {
@@ -44,7 +45,7 @@ export default function NewPermitItemForm({ vm }: { vm: PermitCategory }) {
       setNewItemFee('');
       setNewItemNote('');
       setNewItemGl('');
-      await onReload();
+      await refresh('/api/permits');
     } catch (err) {
       setItemError(err);
     }

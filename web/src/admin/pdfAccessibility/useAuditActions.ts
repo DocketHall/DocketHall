@@ -20,22 +20,18 @@ import type React from 'react';
 import type { ApiError } from '../../core/api.js';
 import { api } from '../../core/api.js';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import { refresh } from '../../core/loaded.js';
 import { EMPTY_EXEMPTION, TRIAGE_LABELS } from './constants.js';
 import type { useAudit } from './useAudit.js';
 import type { AuditItem, Exemption, RepairReport } from './types.js';
 import type { ShowToast } from '../../core/toast.jsx';
 import type { RepairedPdfOut } from '../../core/apiTypes/index.js';
 
-interface ActionContext {
-  loadAudit: () => Promise<void>;
-  showToast: ShowToast;
-}
-
 const keyOf = (item: AuditItem) => `${item.source_type}:${item.source_id}`;
 const triageUrl = (item: AuditItem) => `/api/pdf/triage/${item.source_type}/${item.source_id}`;
 
 /** Sorting files into active, archive candidates and exempt ones, one at a time or several together. */
-function useTriage({ loadAudit, auditItems, showToast }: ActionContext & { auditItems: AuditItem[] }) {
+function useTriage({ auditItems, showToast }: { auditItems: AuditItem[]; showToast: ShowToast }) {
   const [triageBusyKey, setTriageBusyKey] = useState('');
   const [exemptModal, setExemptModal] = useState<AuditItem | null>(null);
   const [exemptError, setExemptError] = useState<unknown>(null);
@@ -44,6 +40,8 @@ function useTriage({ loadAudit, auditItems, showToast }: ActionContext & { audit
   const [chosen, setChosen] = useState<string[]>([]);
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkResult, setBulkResult] = useState('');
+  // A choice in a row that nobody saved is forgotten when several files are set together, also in a row that did not change.
+  const [bulkRounds, setBulkRounds] = useState(0);
   // A file that is no longer listed, or was made exempt, is not changed unseen
   const selectable = auditItems.filter((it) => it.triage_status !== 'archived_exempt');
   const selected = chosen.filter((key) => selectable.some((it) => keyOf(it) === key));
@@ -70,7 +68,7 @@ function useTriage({ loadAudit, auditItems, showToast }: ActionContext & { audit
       return;
     }
     setExemptModal(null);
-    await loadAudit();
+    await refresh('/api/pdf/audit');
   }
 
   async function saveTriage(item: AuditItem, nextStatus: string) {
@@ -89,7 +87,7 @@ function useTriage({ loadAudit, auditItems, showToast }: ActionContext & { audit
     }))) return;
     try {
       await put(item, { triage_status: nextStatus, exempt_reason: '' });
-      await loadAudit();
+      await refresh('/api/pdf/audit');
     } catch (err) {
       showToast((err as Error).message || 'The triage status could not be saved', 'error');
     }
@@ -119,17 +117,18 @@ function useTriage({ loadAudit, auditItems, showToast }: ActionContext & { audit
       + (failed.length ? ` ${failed.length} not changed: ${failed.map((it) => it.title).join(', ')}. ${reason}` : ''),
     );
     setBulkBusy(false);
-    await loadAudit();
+    await refresh('/api/pdf/audit');
+    setBulkRounds((n) => n + 1);
   }
 
   return {
     triageBusyKey, exemptModal, setExemptModal, exemptError, exemptReason, setExemptReason, exemption, setExemption,
-    saveExemption, saveTriage, selected, toggleSelected, bulkBusy, bulkResult, bulkTriage,
+    saveExemption, saveTriage, selected, toggleSelected, bulkBusy, bulkResult, bulkRounds, bulkTriage,
   };
 }
 
 /** Fixing a stored file's title and text layer. */
-function useRepair({ loadAudit, showToast }: ActionContext) {
+function useRepair(showToast: ShowToast) {
   const [remediatingKey, setRemediatingKey] = useState('');
   const [repairResult, setRepairResult] = useState<RepairReport | null>(null);
 
@@ -144,10 +143,10 @@ function useRepair({ loadAudit, showToast }: ActionContext) {
         }),
       });
       setRepairResult({ ...res, title: item.title });
-      await loadAudit();
+      await refresh('/api/pdf/audit');
     } catch (err) {
       showToast((err as Error).message || 'The file could not be fixed', 'error');
-      if ((err as ApiError).status === 409) await loadAudit(); // something changed since the list was loaded
+      if ((err as ApiError).status === 409) await refresh('/api/pdf/audit'); // something changed since the list was loaded
     } finally {
       setRemediatingKey('');
     }
@@ -157,7 +156,7 @@ function useRepair({ loadAudit, showToast }: ActionContext) {
 }
 
 /** Recording that a person checked a file, and taking that back. */
-function useReviews({ loadAudit, showToast }: ActionContext) {
+function useReviews(showToast: ShowToast) {
   const [reviewItem, setReviewItem] = useState<AuditItem | null>(null);
   const [reviewBusy, setReviewBusy] = useState(false);
   const [reviewError, setReviewError] = useState<unknown>(null);
@@ -175,7 +174,7 @@ function useReviews({ loadAudit, showToast }: ActionContext) {
       await api(url(item), { method: 'POST', body: JSON.stringify({ note: note.trim() }) });
       setReviewItem(null);
       showToast(`Recorded your review of "${item.title}"`, 'ok');
-      await loadAudit();
+      await refresh('/api/pdf/audit');
     } catch (err) {
       setReviewError(err);
     } finally {
@@ -194,7 +193,7 @@ function useReviews({ loadAudit, showToast }: ActionContext) {
     try {
       await api(url(item), { method: 'DELETE' });
       showToast(`Removed the review of "${item.title}"`, 'ok');
-      await loadAudit();
+      await refresh('/api/pdf/audit');
     } catch (err) {
       showToast((err as Error).message || 'The review could not be removed', 'error');
     }
@@ -204,11 +203,11 @@ function useReviews({ loadAudit, showToast }: ActionContext) {
 }
 
 /** What staff can do to stored files: triage them, fix their metadata, or record a review. */
-export function useAuditActions({ loadAudit, auditItems, showToast }: ActionContext & { auditItems: AuditItem[] }) {
+export function useAuditActions({ auditItems, showToast }: { auditItems: AuditItem[]; showToast: ShowToast }) {
   return {
-    ...useTriage({ loadAudit, auditItems, showToast }),
-    ...useRepair({ loadAudit, showToast }),
-    ...useReviews({ loadAudit, showToast }),
+    ...useTriage({ auditItems, showToast }),
+    ...useRepair(showToast),
+    ...useReviews(showToast),
   };
 }
 

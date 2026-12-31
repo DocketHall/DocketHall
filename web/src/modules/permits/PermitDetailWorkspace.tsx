@@ -16,9 +16,10 @@
  */
 
 
-import React from 'react';
+import React, { useCallback } from 'react';
 import LoadError from '../../core/LoadError.jsx';
 import { useFeature } from '../../core/features.js';
+import { refresh } from '../../core/loaded.js';
 import { useToast } from '../../core/toast.jsx';
 import { amountDue as amountDueOn } from './permitFees.js';
 import ApplicantChangesPanel from './ApplicantChangesPanel.jsx';
@@ -58,7 +59,13 @@ interface PermitDetailWorkspaceProps {
 
 const PERMIT_TABS = ['overview', 'planning', 'fees', 'workflow', 'inspections', 'documents'];
 
-export default function PermitDetailWorkspace({ permit, me, isManager = false, inspectionsEnabled = true, onUpdated, onDeleted, onBack }: PermitDetailWorkspaceProps) {
+export default function PermitDetailWorkspace({ permit, me, isManager = false, inspectionsEnabled = true, onUpdated: keepPermit, onDeleted, onBack }: PermitDetailWorkspaceProps) {
+  const permitId = permit.id;
+  // A save answers with the whole permit. What the server works out from it is asked for again.
+  const onUpdated = useCallback((updated: PermitDetail) => {
+    keepPermit(updated);
+    void refresh(`/api/permits/${permitId}/next`, `/api/ai/permits/${permitId}/reviews`);
+  }, [keepPermit, permitId]);
   // Each tab has its own address under the permit's. `forms` and `drafts` are kept between tabs.
   const section = `${isManager ? 'permits-review' : 'my-permits'}/${permit.id}`;
   const within = `/app/${section}`;
@@ -74,7 +81,7 @@ export default function PermitDetailWorkspace({ permit, me, isManager = false, i
   const forms = usePermitForms(permit, within);
   const contractorsOn = useFeature('licensing', 'contractors');
   const showToast = useToast();
-  const data = usePermitData({ permit, isManager, contractorsOn, onUpdated });
+  const data = usePermitData({ permit, isManager, contractorsOn });
   const actions = usePermitActions({ permit, onUpdated, setAiState: data.setAiState, setAiError: data.setAiError, showToast });
   const { busy, setBusy } = actions;
   const { sendReviewOpen, setSendReviewOpen } = drafts;

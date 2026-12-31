@@ -23,6 +23,7 @@ import { ApiError } from '../../../core/http.js';
 import CalendarPrefsPage from '../CalendarPrefsPage.jsx';
 import { rowAction } from '../../../test/rowMenu.js';
 import { itHasAnAddress } from '../../../test/editAddress.js';
+import { refresh } from '../../../core/loaded.js';
 
 const mockApi = vi.fn();
 const mockToast = vi.fn();
@@ -37,7 +38,7 @@ const hall = { ...pavilion, id: 5, name: 'Elm Hall', description: '', daily_fee:
 const calls = (method, path) => apiCalls(mockApi, method, path);
 const sentBody = (method, path) => sentBodies(mockApi, method, path).at(-1);
 const writes = () => mockApi.mock.calls.filter(([, opts]) => opts?.method && opts.method !== 'GET');
-const settle = () => act(async () => { await new Promise((resolve) => { setTimeout(resolve, 0); }); });
+const settle = () => act(async () => { await new Promise((resolve) => { setTimeout(resolve, 10); }); }); // the lists are drawn a tick after they arrive
 const press = (name) => fireEvent.click(rowAction(name));
 const row = (name) => within(screen.getByRole('table', { name: 'Reservable facilities' })).getByText(name).closest('tr');
 
@@ -89,7 +90,7 @@ describe('the facility list', () => {
   it('reloads after the assistant changes something', async () => {
     const routes = await openPage([pavilion]);
     routes[FACILITIES] = [pavilion, hall];
-    act(() => { window.dispatchEvent(new Event('dockethall:ai-action')); });
+    act(() => { void refresh(); });
     expect(await screen.findByText('Elm Hall')).toBeInTheDocument();
   });
 

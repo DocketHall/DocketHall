@@ -73,11 +73,11 @@ export default function SpotsPublicSection({ me = null, stripeEnabled = false, p
   const showOrder = useCallback((o: PublicSpotOrder) => setOrder({ ...o, endsAt: Date.now() + o.hold_seconds_left * 1000 }), []);
 
   const dropOrder = useCallback(() => setOrder(null), []);
-  useStoredOrder({ paymentChecks, loadPeriods, showOrder, dropOrder, setProblem, setNotice });
-  const { layout, layoutError, loadLayout } = useSpotLayout(periodId, mapId, setPicked);
+  useStoredOrder({ paymentChecks, showOrder, dropOrder, setProblem, setNotice });
+  const { layout, layoutError, loadLayout } = useSpotLayout(periodId, mapId, picked, setPicked);
   const { lookAgain, run, hold, release, extend, sendDetails, payNow, payLater, reserveAnother } = useSpotOrderActions({
     order, setOrder, showOrder, periods, periodId, setPeriodId, picked, setPicked, buyer, draft, setDraft, emptyDraft: EMPTY_DRAFT,
-    step, goTo, setBusy, setError, setProblem, setLinkNote, setNotice, loadLayout,
+    step, goTo, setBusy, setError, setProblem, setLinkNote, setNotice,
   });
 
   // Every step but 'pick' has an order, which the `!`s below rely on.

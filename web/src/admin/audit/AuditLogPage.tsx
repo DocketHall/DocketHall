@@ -15,87 +15,55 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import Tag from '../../core/Tag.jsx';
 import { api, formatDate, readableDates } from '../../core/api.js';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import { useToast } from '../../core/toast.jsx';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
 import LoadError from '../../core/LoadError.jsx';
+import { listOf, useSettled } from '../../core/loaded.js';
 import { SEARCH_LENGTH } from '../../core/searchWords.js';
-import type { AuditLogItemOut, AuditLogPageOut } from '../../core/apiTypes/index.js';
-
-/** One entry of `/api/audit` (api/app/audit_routes.py). */
-type AuditEvent = AuditLogItemOut;
-
-type AuditPage = AuditLogPageOut;
+import { useApi } from '../../core/useApi.js';
+import type { AuditLogPageOut } from '../../core/apiTypes/index.js';
 
 /** The name of an action or a table, such as "Permits Fee Added". */
 const titled = (name: string) => name.replace(/[._]+/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
 
 export default function AuditLogPage() {
   const showToast = useToast();
-  const [items, setItems] = useState<AuditEvent[]>([]);
-  const [targetTypes, setTargetTypes] = useState<string[]>([]);
-  const [categoryNames, setCategoryNames] = useState<AuditPage['category_names']>({});
   const [q, setQ] = useState('');
   const [targetType, setTargetType] = useState('');
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState('');
-  const [hasMore, setHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
+
+  const words = useSettled(q.trim(), 150);
+  const params = new URLSearchParams();
+  if (words) params.set('q', words);
+  if (targetType) params.set('target_type', targetType);
+  const log = useApi<AuditLogPageOut>(params.size ? `/api/audit?${params}` : '/api/audit', { fallback: 'Could not load the audit log.' });
+  // The categories to choose from stay while a search is loading or has failed.
+  const everything = useApi<AuditLogPageOut>('/api/audit');
+  const { target_types: targetTypes, category_names: categoryNames } = log.data ?? everything.data ?? {};
+  const items = listOf(log.data?.items);
   const pg = usePagination(items, 25);
 
-  const categoryLabel = (type: string) => categoryNames[type] || titled(type);
-
-  const reqSeqRef = useRef(0);
-
-  const fetchEvents = useCallback((beforeId = 0) => {
-    const params = new URLSearchParams();
-    if (q.trim()) params.set('q', q.trim());
-    if (targetType) params.set('target_type', targetType);
-    if (beforeId) params.set('before_id', String(beforeId));
-    const qs = params.toString();
-    return api<AuditLogPageOut>(`/api/audit${qs ? `?${qs}` : ''}`);
-  }, [q, targetType]);
-
-  const load = useCallback(async () => {
-    const seq = ++reqSeqRef.current;
-    setLoading(true);
-    try {
-      const data = await fetchEvents();
-      if (seq !== reqSeqRef.current) return;
-      setItems(Array.isArray(data.items) ? data.items : []);
-      setTargetTypes(Array.isArray(data.target_types) ? data.target_types : []);
-      setCategoryNames(data.category_names ?? {});
-      setHasMore(Boolean(data.has_more));
-      setLoadError('');
-    } catch (err) {
-      if (seq === reqSeqRef.current) setLoadError((err as Error).message || 'Could not load the audit log.');
-    } finally {
-      if (seq === reqSeqRef.current) setLoading(false);
-    }
-  }, [fetchEvents]);
+  const categoryLabel = (type: string) => categoryNames?.[type] || titled(type);
 
   const loadOlder = async () => {
-    const seq = reqSeqRef.current;
+    const oldest = items[items.length - 1].id;
+    const before = new URLSearchParams(params);
+    before.set('before_id', String(oldest));
     setLoadingMore(true);
     try {
-      const data = await fetchEvents(items[items.length - 1].id);
-      if (seq !== reqSeqRef.current) return;
-      setItems((prev) => [...prev, ...(data.items || [])]);
-      setHasMore(Boolean(data.has_more));
+      const older = await api<AuditLogPageOut>(`/api/audit?${before}`);
+      // The list may have been loaded again meanwhile, and then these no longer follow on it.
+      log.change((now) => (now.items.at(-1)?.id === oldest ? { ...now, items: [...now.items, ...older.items], has_more: older.has_more } : now));
     } catch (err) {
       showToast((err as Error).message || 'Could not load older events.', 'error');
     } finally {
       setLoadingMore(false);
     }
   };
-
-  useEffect(() => {
-    const t = setTimeout(load, 150);
-    return () => clearTimeout(t);
-  }, [load]);
 
   return (
     <section id="section-audit">
@@ -106,7 +74,7 @@ export default function AuditLogPage() {
             Read-only compliance trail of user, module, agenda, permit, and enforcement actions.
           </p>
         </div>
-        <button type="button" className="btn sm" onClick={load}>
+        <button type="button" className="btn sm" onClick={log.reload}>
           Refresh
         </button>
       </div>
@@ -128,17 +96,17 @@ export default function AuditLogPage() {
             <label htmlFor="audit-type">Category</label>
             <select id="audit-type" value={targetType} onChange={(e) => setTargetType(e.target.value)}>
               <option value="">All Categories</option>
-              {targetTypes.map((t) => (
+              {listOf(targetTypes).map((t) => (
                 <option key={t} value={t}>{categoryLabel(t)}</option>
               ))}
             </select>
           </div>
         </div>
 
-        {loading ? (
+        {log.loading ? (
           <LoadingSkeleton variant="table" label="Loading audit log…" />
-        ) : loadError ? (
-          <LoadError message={loadError} onRetry={load} />
+        ) : log.error ? (
+          <LoadError message={log.error} busy={log.asking} onRetry={log.reload} />
         ) : !items.length ? (
           <p className="muted">{q.trim() || targetType ? 'No audit events match this search.' : 'No audit events recorded yet.'}</p>
         ) : (
@@ -174,7 +142,7 @@ export default function AuditLogPage() {
             pageSize={pg.pageSize}
             onPageChange={pg.setPage}
             onPageSizeChange={pg.setPageSize}
-            more={{ hasMore, loading: loadingMore, loadMore: loadOlder }}
+            more={{ hasMore: Boolean(log.data?.has_more), loading: loadingMore, loadMore: loadOlder }}
           />
           </>
         )}

@@ -19,6 +19,7 @@
 import React, { useState } from 'react';
 import Field from '../../../core/Field.jsx';
 import { api } from '../../../core/api.js';
+import { refresh } from '../../../core/loaded.js';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 import ModalDialog from '../../../core/ModalDialog.jsx';
@@ -32,7 +33,7 @@ export const chapterToEdit = (c: EditingChapter): EditingChapter => ({
   id: c.id, code_prefix: c.code_prefix || '', title: c.title || '',
 });
 
-export function useEditChapter({ loadCode, showToast }: { loadCode: () => Promise<unknown>; showToast: ShowToast }) {
+export function useEditChapter({ showToast }: { showToast: ShowToast }) {
   const [chapterError, setChapterError] = useState<unknown>(null);
   const [editingChapter, setEditingChapter] = useState<EditingChapter | null>(null);
   const [savingChapter, setSavingChapter] = useState(false);
@@ -61,7 +62,7 @@ export function useEditChapter({ loadCode, showToast }: { loadCode: () => Promis
       });
       showToast('Chapter updated', 'ok');
       setEditingChapter(null);
-      await loadCode();
+      await refresh('/api/codification');
     } catch (err) {
       setChapterError(err);
     } finally {

@@ -21,6 +21,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BlogCategoriesTab, BlogCommentsTab, BlogSettingsTab } from '../BlogSecondaryTabs.jsx';
 import { rowAction } from '../../../../test/rowMenu.js';
 
+import { refresh } from '../../../../core/loaded.js';
+
+vi.mock('../../../../core/loaded.js', async (importOriginal) => ({ ...(await importOriginal()), refresh: vi.fn() }));
 const mockApi = vi.fn();
 vi.mock('../../../../core/api.js', async (importOriginal) => ({ ...(await importOriginal()), api: (await import('../../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 
@@ -39,11 +42,11 @@ function categoryProps() {
     COMMENT_POLICY_OPTIONS: [], RSS_POLICY_OPTIONS: [], POLICY_LABELS: { moderated: 'Moderated' },
     saving: false, handleSaveCategory: vi.fn(), resetCategoryForm: vi.fn(), formError: null, headingRef: { current: null },
     catImageInputKey: 0, setCatImageFile: vi.fn(), editingCatObj: null, setEditingCatObj: vi.fn(),
-    loadCategories: vi.fn(), loadPosts: vi.fn(), loadComments: vi.fn(), startEditCategory: vi.fn(), showToast: vi.fn(),
+    startEditCategory: vi.fn(), showToast: vi.fn(),
   };
 }
 
-beforeEach(() => mockApi.mockReset());
+beforeEach(() => { mockApi.mockReset(); refresh.mockClear(); });
 afterEach(() => vi.restoreAllMocks());
 
 describe('BlogCategoriesTab', () => {
@@ -62,7 +65,7 @@ describe('BlogCategoriesTab', () => {
     const props = categoryProps();
     render(<BlogCategoriesTab {...props} />);
     fireEvent.click(rowAction('Delete category City News'));
-    await waitFor(() => expect(props.loadCategories).toHaveBeenCalled());
+    await waitFor(() => expect(refresh).toHaveBeenCalledWith('/api/blog'));
     expect(mockApi).toHaveBeenCalledWith('/api/blog/categories/2', { method: 'DELETE' });
   });
 });
@@ -70,7 +73,7 @@ describe('BlogCategoriesTab', () => {
 describe('BlogCommentsTab', () => {
   const props = () => ({
     commentData: { items: [COMMENT], counts: { pending: 1 } }, commentFilter: 'pending',
-    setCommentFilter: vi.fn(), STATUS_BADGE: BADGES, loadComments: vi.fn(), loadPosts: vi.fn(),
+    setCommentFilter: vi.fn(), STATUS_BADGE: BADGES, onRetry: vi.fn(),
   });
 
   it('approves a comment and reloads the queue', async () => {
@@ -78,7 +81,7 @@ describe('BlogCommentsTab', () => {
     const given = props();
     render(<BlogCommentsTab {...given} />);
     fireEvent.click(screen.getByRole('button', { name: 'Approve comment by Ann' }));
-    await waitFor(() => expect(given.loadComments).toHaveBeenCalled());
+    await waitFor(() => expect(refresh).toHaveBeenCalledWith('/api/blog'));
     expect(mockApi).toHaveBeenCalledWith('/api/blog/comments/8', { method: 'PATCH', body: '{"status":"approved"}' });
   });
 
@@ -95,7 +98,7 @@ describe('BlogCommentsTab', () => {
     render(<BlogCommentsTab {...given} commentsError="Server busy" />);
     expect(screen.getByRole('alert')).toHaveTextContent('Comments could not be loaded: Server busy');
     fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
-    expect(given.loadComments).toHaveBeenCalled();
+    expect(given.onRetry).toHaveBeenCalled();
   });
 });
 
@@ -103,7 +106,7 @@ describe('BlogSettingsTab', () => {
   function renderSettings(overrides) {
     mockApi.mockResolvedValue([]);
     const props = {
-      homeBlogEnabled: true, setHomeBlogEnabled: vi.fn(), homeBlogCount: 3, setHomeBlogCount: vi.fn(),
+      homeLoaded: true, homeBlogEnabled: true, setHomeBlogEnabled: vi.fn(), homeBlogCount: 3, setHomeBlogCount: vi.fn(),
       homeBlogStyle: 'cards', setHomeBlogStyle: vi.fn(), homeBlogPosition: 'below_services', setHomeBlogPosition: vi.fn(),
       homeBlogHeading: '', setHomeBlogHeading: vi.fn(), savingHomeBlog: false,
       handleSaveHomeBlogSettings: vi.fn((e) => e.preventDefault()), formError: null, events: NO_EVENTS,
@@ -119,6 +122,12 @@ describe('BlogSettingsTab', () => {
     expect(props.setHomeBlogStyle).toHaveBeenCalledWith('full');
     fireEvent.click(screen.getByRole('button', { name: 'Save Display Settings' }));
     expect(props.handleSaveHomeBlogSettings).toHaveBeenCalled();
+    expect(await screen.findByRole('button', { name: 'Save Notification Routing' })).toBeInTheDocument();
+  });
+
+  it('offers nothing to save until the settings are here', async () => {
+    renderSettings({ homeLoaded: false });
+    expect(screen.queryByRole('button', { name: 'Save Display Settings' })).not.toBeInTheDocument();
     expect(await screen.findByRole('button', { name: 'Save Notification Routing' })).toBeInTheDocument();
   });
 

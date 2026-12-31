@@ -15,8 +15,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useEffect, useState } from 'react';
-import { api } from '../../../core/api.js';
+import { listOf } from '../../../core/loaded.js';
+import { useApi } from '../../../core/useApi.js';
 import type { AiStatusOut } from '../../../core/apiTypes/index.js';
 
 const DEFAULT_MODELS = [
@@ -27,36 +27,16 @@ const DEFAULT_MODELS = [
   'muse-ember-1.1',
 ];
 
-/** Whether the assistant is set up, refreshed when its settings change. */
+/** Whether the assistant is set up. */
 export function useAiStatus() {
-  const [status, setStatus] = useState({
-    configured: false,
-    can_configure: false,
-    model: 'gemini-3.8-flash',
-    available_models: DEFAULT_MODELS,
-    external_search_urls: [] as string[],
-    loading: true,
-  });
+  const { data, loading } = useApi<AiStatusOut>('/api/ai/status');
 
-  useEffect(() => {
-    const loadStatus = () => {
-      api<AiStatusOut>('/api/ai/status')
-        .then((d) => {
-          setStatus({
-            configured: !!d?.configured,
-            can_configure: !!d?.can_configure,
-            model: d?.model || 'gemini-3.8-flash',
-            available_models: Array.isArray(d?.available_models) && d.available_models.length ? d.available_models : DEFAULT_MODELS,
-            external_search_urls: Array.isArray(d?.external_search_urls) ? d.external_search_urls : [],
-            loading: false,
-          });
-        })
-        .catch(() => setStatus((s) => ({ ...s, loading: false })));
-    };
-    loadStatus();
-    window.addEventListener('dockethall:ai-config-changed', loadStatus);
-    return () => window.removeEventListener('dockethall:ai-config-changed', loadStatus);
-  }, []);
-
-  return status;
+  return {
+    configured: Boolean(data?.configured),
+    can_configure: Boolean(data?.can_configure),
+    model: data?.model || 'gemini-3.8-flash',
+    available_models: data?.available_models?.length ? data.available_models : DEFAULT_MODELS,
+    external_search_urls: listOf(data?.external_search_urls),
+    loading,
+  };
 }

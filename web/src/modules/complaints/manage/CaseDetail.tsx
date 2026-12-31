@@ -16,7 +16,7 @@
  */
 
 import CaseDocuments from './CaseDocuments.jsx';
-import type { useLoad } from '../../../core/useLoad.js';
+import type { useCodeSections } from './useCodeSections.js';
 import CaseForm from './CaseForm.jsx';
 import CaseMessages from './CaseMessages.jsx';
 import CaseReinspections from './CaseReinspections.jsx';
@@ -41,7 +41,7 @@ export default function CaseDetail({
   documentActions: ReturnType<typeof useDocumentActions>;
   entryActions: ReturnType<typeof useCaseEntryActions>;
   codeSections: CodeSection[];
-  codeLoad: ReturnType<typeof useLoad>;
+  codeLoad: ReturnType<typeof useCodeSections>['codeLoad'];
   novOn: boolean;
   workOrdersOn: boolean;
   canDelete: boolean;

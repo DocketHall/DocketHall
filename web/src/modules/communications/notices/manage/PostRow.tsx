@@ -16,6 +16,7 @@
  */
 
 import { api, formatDate, formatDateOnly } from '../../../../core/api.js';
+import { refresh } from '../../../../core/loaded.js';
 import Tag from '../../../../core/Tag.jsx';
 import { announce } from '../../../../core/announce.js';
 import { holdFocus } from '../../../../core/holdFocus.js';
@@ -29,10 +30,9 @@ interface PostRowProps {
   n: Notice;
   startEdit: (notice: Notice) => void;
   openResponses: (notice: Notice) => void;
-  loadItems: () => unknown;
 }
 
-export default function PostRow({ n, startEdit, openResponses, loadItems }: PostRowProps) {
+export default function PostRow({ n, startEdit, openResponses }: PostRowProps) {
   return (
     <tr key={n.id}>
       <td>
@@ -80,7 +80,7 @@ export default function PostRow({ n, startEdit, openResponses, loadItems }: Post
                 method: 'PATCH',
                 body: JSON.stringify({ is_published: !n.is_published }),
               });
-              await loadItems();
+              await refresh('/api/notices');
               announce(`${n.title} ${n.is_published ? 'unpublished' : 'published'}`);
               restore();
             }}
@@ -95,7 +95,7 @@ export default function PostRow({ n, startEdit, openResponses, loadItems }: Post
             onClick={async (e) => {
               const restore = holdFocus(e.currentTarget);
               await api(`/api/notices/${n.id}`, { method: 'DELETE' });
-              await loadItems();
+              await refresh('/api/notices');
               announce(`Deleted ${n.title}`);
               restore();
             }}

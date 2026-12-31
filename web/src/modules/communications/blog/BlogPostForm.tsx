@@ -29,14 +29,13 @@ import { COMMENT_POLICY_OPTIONS, POLICY_LABELS } from './blogFields.js';
 interface BlogPostFormProps {
   post: ReturnType<typeof usePostFormState>;
   categories: BlogCategory[];
-  loadPosts: () => unknown;
   saving: boolean;
   showToast: ShowToast;
   handleSavePost: FormEventHandler<HTMLFormElement>;
   resetPostForm: () => void;
 }
 
-export default function BlogPostForm({ post, categories, loadPosts, saving, showToast, handleSavePost, resetPostForm }: BlogPostFormProps) {
+export default function BlogPostForm({ post, categories, saving, showToast, handleSavePost, resetPostForm }: BlogPostFormProps) {
   const {
     postForm, setPostForm, editPostId, postHeadingRef, postError, editingPostObj, setEditingPostObj,
     postImageFile, setPostImageFile, postImageInputKey,
@@ -73,7 +72,6 @@ export default function BlogPostForm({ post, categories, loadPosts, saving, show
               postImageInputKey={postImageInputKey}
               editingPostObj={editingPostObj}
               setEditingPostObj={setEditingPostObj}
-              loadPosts={loadPosts}
               showToast={showToast}
             />
 

@@ -23,6 +23,7 @@ import FormError from '../../core/FormError.jsx';
 import { amountError } from '../../core/amountFields.js';
 import { centsToAmount, formatCents, readCents } from '../../core/money.js';
 import { api } from '../../core/api.js';
+import { refresh } from '../../core/loaded.js';
 import { useToast } from '../../core/toast.jsx';
 import PageLinks from '../../core/PageLinks.jsx';
 import { reservePath } from '../../core/reservePaths.js';
@@ -126,7 +127,7 @@ export function periodPayload(form: PeriodForm) {
   };
 }
 
-export default function SpotPeriodsPanel({ maps, periods, onChange }: { maps: StaffSpotMap[]; periods: StaffSpotPeriod[]; onChange: () => unknown }) {
+export default function SpotPeriodsPanel({ maps, periods }: { maps: StaffSpotMap[]; periods: StaffSpotPeriod[] }) {
   const showToast = useToast();
   const [editing, setEditing] = useState<number | null>(null);
   const [form, setForm] = useState(EMPTY);
@@ -144,7 +145,7 @@ export default function SpotPeriodsPanel({ maps, periods, onChange }: { maps: St
     try {
       await action();
       showToast(done);
-      await onChange();
+      await refresh('/api/calendar/spots');
       return true;
     } catch (err) {
       onError(err);

@@ -16,12 +16,13 @@
  */
 
 import { api } from '../../../core/api.js';
+import { refresh } from '../../../core/loaded.js';
 import CategoryBadges from './CategoryBadges.jsx';
 import { openInstead } from '../../../core/useEditAddress.js';
 import type { PermitCategory } from './usePermitCategory.js';
 
 export default function CategoryHeader({ vm }: { vm: PermitCategory }) {
-  const { expanded, setExpanded, permitType, uses, editingCat, setEditingCat, startEditCat, onReload, showToast } = vm;
+  const { expanded, setExpanded, permitType, uses, editingCat, setEditingCat, startEditCat, showToast } = vm;
   return (
     <div className={`between${expanded ? ' gap-below' : ''}`}>
       <div
@@ -67,7 +68,7 @@ export default function CategoryHeader({ vm }: { vm: PermitCategory }) {
           onClick={async () => {
             try {
               await api(`/api/permits/admin/types/${permitType.id}`, { method: 'DELETE' });
-              await onReload();
+              await refresh('/api/permits');
             } catch (err) {
               showToast((err as Error).message, 'error');
             }

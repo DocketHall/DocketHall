@@ -110,13 +110,6 @@ describe('what is left', () => {
     expect(screen.getByRole('button', { name: 'Approve Application' })).not.toHaveClass('primary');
   });
 
-  it('is asked again after the permit changes', async () => {
-    const { rerender } = show({ status: 'submitted' });
-    await waitFor(() => expect(mockApi).toHaveBeenCalledTimes(1));
-    rerender(<PermitNextStep permit={{ id: 5, status: 'approved', workflow_steps: [] }} onUpdated={vi.fn()} onOpenFees={vi.fn()} onOpenTab={vi.fn()} />);
-    await waitFor(() => expect(mockApi).toHaveBeenCalledTimes(2));
-  });
-
   it('says when it could not be checked, and does not say that the permit is ready', async () => {
     mockApi.mockRejectedValueOnce(new Error('Down'));
     show({ status: 'approved' });

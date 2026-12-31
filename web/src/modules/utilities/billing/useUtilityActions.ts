@@ -10,10 +10,11 @@
 import { useState } from 'react';
 import { withTold } from '../../../core/mailStatus.js';
 import { api } from '../../../core/api.js';
+import { refresh } from '../../../core/loaded.js';
 import { validationError } from '../../../core/http.js';
 import { changedFields } from '../../../core/formFields.js';
 import { safeHttpUrl } from '../../../core/safeUrl.js';
-import { EMPTY_SETTINGS, outsideRateErrors, settingsPayload } from './constants.js';
+import { outsideRateErrors, settingsPayload } from './constants.js';
 import type { FormEvent } from 'react';
 import type { useUtilityData } from './useUtilityData.js';
 import type { StatementBatch, Thrown, UtilityBill } from '../types.js';
@@ -28,8 +29,11 @@ import type {
 
 export type UtilityViewModel = ReturnType<typeof useUtilityData> & ReturnType<typeof useUtilityActions>;
 
+/** Statements are bills too, and the ledger shows them. */
+const refreshStatements = () => refresh('/api/utilities', '/api/payments/bills');
+
 export function useUtilityActions(data: ReturnType<typeof useUtilityData>) {
-  const { setSavingSettings, settings, savedSettings, setSettings, setSavedSettings, showToast, csvInputRef, setUploadingCsv, setBatchResult, loadBatchesAndBills, paymentBill, setRecordingPayment, payAmount, payMethod, payRef, setPaymentBill, setPayAmount, setPayRef } = data;
+  const { setSavingSettings, settings, savedSettings, keepSaved, showToast, csvInputRef, setUploadingCsv, setBatchResult, paymentBill, setRecordingPayment, payAmount, payMethod, payRef, setPaymentBill, setPayAmount, setPayRef } = data;
   const [settingsSaveError, setSettingsSaveError] = useState<unknown>(null);
   const handleSaveSettings = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -42,9 +46,7 @@ export function useUtilityActions(data: ReturnType<typeof useUtilityData>) {
         body: JSON.stringify(changedFields(settingsPayload(settings), settingsPayload(opened))),
         opened,
       });
-      const loaded = { ...EMPTY_SETTINGS, ...saved };
-      setSettings(loaded);
-      setSavedSettings(loaded);
+      keepSaved(saved);
       showToast('Saved utility rates & statement settings', 'ok');
     } catch (err) {
       const { detail } = (err || {}) as { detail?: unknown };
@@ -79,7 +81,7 @@ export function useUtilityActions(data: ReturnType<typeof useUtilityData>) {
         failed ? 'error' : 'ok',
       );
       if (csvInputRef.current) csvInputRef.current.value = '';
-      await loadBatchesAndBills();
+      await refreshStatements();
     } catch (err) {
       setUploadError(err);
     } finally {
@@ -110,7 +112,7 @@ export function useUtilityActions(data: ReturnType<typeof useUtilityData>) {
         throw new Error(`${(err as Thrown).message || 'Mail dispatch failed'}${sent ? ` (${counted(sent, 'statement was', 'statements were')} mailed first)` : ''}`);
       } finally {
         setMailProgress('');
-        await loadBatchesAndBills();
+        await refreshStatements();
       }
       showToast(
         `Mailed ${counted(sent, 'statement')}${failed ? ` (${failed} failed)` : ''}${remaining ? `; ${remaining} not sent yet. Send again to continue.` : ''}`,
@@ -131,7 +133,7 @@ export function useUtilityActions(data: ReturnType<typeof useUtilityData>) {
     } catch (err) {
       showToast((err as Thrown).message || 'The statements were not emailed', 'error');
     }
-    await loadBatchesAndBills();
+    await refreshStatements();
   };
   const handleEmailBatch = async (batch: StatementBatch) => {
     setEmailingBatchId(batch.batch_id);
@@ -155,7 +157,7 @@ export function useUtilityActions(data: ReturnType<typeof useUtilityData>) {
       setPaymentBill(null);
       setPayAmount('');
       setPayRef('');
-      await loadBatchesAndBills();
+      await refreshStatements();
     } catch (err) {
       setRecordError(err);
     } finally {

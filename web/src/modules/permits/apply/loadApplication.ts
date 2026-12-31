@@ -15,26 +15,16 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { api, PERMIT_PREFILL_STORAGE_KEY } from '../../../core/api.js';
-import { notNeeded } from '../../../core/notNeeded.js';
-import { fetchAllPages } from '../../../core/fetchAllPages.js';
-import type { Dispatch, SetStateAction } from 'react';
+import { PERMIT_PREFILL_STORAGE_KEY } from '../../../core/api.js';
 import type { Catalog, Contractor, PermitDetail } from '../detailTypes.js';
 import type { ApplicationSetters } from './useApplicationFields.js';
-import type {
-  LinkCandidateOut,
-  MyContractorOut,
-  PermitDetailOut,
-  RegisteredContractorOut,
-  StaffCatalogOut,
-} from '../../../core/apiTypes/index.js';
 
 const text = (value: string | null | undefined) => value || '';
 const idText = (value: number | null | undefined) => (value ? String(value) : '');
 
 type InitialId = number | null | undefined;
 
-function preselect(data: Catalog, initialTypeId: InitialId, initialUseId: InitialId, set: ApplicationSetters) {
+export function preselect(data: Catalog, initialTypeId: InitialId, initialUseId: InitialId, set: ApplicationSetters) {
   const { setTypeId, setUseId } = set;
   const types = data.types || [];
   const uses = data.uses || [];
@@ -47,25 +37,8 @@ function preselect(data: Catalog, initialTypeId: InitialId, initialUseId: Initia
   }
 }
 
-export async function loadCatalog({ initialTypeId, initialUseId, setCatalog, set }: {
-  initialTypeId: InitialId; initialUseId: InitialId; setCatalog: Dispatch<SetStateAction<Catalog>>; set: ApplicationSetters;
-}) {
-  const data = await api<StaffCatalogOut>('/api/permits/catalog');
-  setCatalog(data);
-  preselect(data, initialTypeId, initialUseId, set);
-}
-
-export async function loadLinkCandidates({ setLinkCandidates }: ApplicationSetters) {
-  const rows = await api<LinkCandidateOut[]>('/api/permits/link-candidates');
-  setLinkCandidates(Array.isArray(rows) ? rows : []);
-}
-
-export async function loadRegisteredContractors({ setRegisteredContractors }: ApplicationSetters) {
-  const rows = await fetchAllPages<RegisteredContractorOut>('/api/permits/contractors/registered', { firstPageBare: true });
-  setRegisteredContractors(Array.isArray(rows) ? rows : []);
-}
-
-function fillFromContractor(c: Partial<Contractor>, set: ApplicationSetters) {
+/** What the applicant's own registration says. Only blanks are filled in. */
+export function fillFromContractor(c: Partial<Contractor>, set: ApplicationSetters) {
   const { setApplicantName, setApplicantEmail, setApplicantPhone, setContractorId, setContractorName, setContractorLicense } = set;
   const knownName = (c.contact_name || c.business_name || '').trim();
   if (knownName) setApplicantName(prev => prev || knownName);
@@ -79,27 +52,12 @@ function fillFromContractor(c: Partial<Contractor>, set: ApplicationSetters) {
   }
 }
 
-export function loadOwnContractor(set: ApplicationSetters) {
-  api<MyContractorOut>('/api/permits/contractors/mine')
-    .then((res) => {
-      const c = res?.contractor;
-      if (!c) return;
-      fillFromContractor(c, set);
-    })
-    .catch(notNeeded('it only fills in blanks, which can be typed instead'));
-}
-
-export function loadOwnContact({ setApplicantName, setApplicantEmail, setApplicantPhone }: ApplicationSetters) {
-  api<PermitDetailOut[]>('/api/permits/mine')
-    .then((rows) => {
-      const latest = Array.isArray(rows) ? rows[0] : null;
-      if (!latest) return;
-      const { applicant_name: name, applicant_email: email, applicant_phone: phone } = latest;
-      if (name) setApplicantName(prev => prev || name.trim());
-      if (email) setApplicantEmail(prev => prev || email.trim());
-      if (phone) setApplicantPhone(prev => prev || phone.trim());
-    })
-    .catch(notNeeded('it only fills in blanks, which can be typed instead'));
+/** The contact of the applicant's latest application. Only blanks are filled in. */
+export function fillFromPermit(latest: PermitDetail, { setApplicantName, setApplicantEmail, setApplicantPhone }: ApplicationSetters) {
+  const { applicant_name: name, applicant_email: email, applicant_phone: phone } = latest;
+  if (name) setApplicantName(prev => prev || name.trim());
+  if (email) setApplicantEmail(prev => prev || email.trim());
+  if (phone) setApplicantPhone(prev => prev || phone.trim());
 }
 
 function restoreContractor(d: PermitDetail, set: ApplicationSetters) {
@@ -139,7 +97,7 @@ function restoreLinks(d: PermitDetail, set: ApplicationSetters) {
   set.setDraftDocs((d.documents || []).filter((doc) => !doc.is_superseded).map((doc) => ({ category: text(doc.doc_category), name: text(doc.filename), ...(doc.checklist_item ? { item: doc.checklist_item } : {}) })));
 }
 
-function restoreDraft(d: PermitDetail, set: ApplicationSetters) {
+export function restoreDraft(d: PermitDetail, set: ApplicationSetters) {
   set.setCorrecting(d.status === 'needs_info');
   set.setCorrectingName(`${d.permit_type_name}: ${d.permit_use_name}`);
   set.setCorrectingNote(text(d.review_notes));
@@ -176,11 +134,6 @@ function applyPrefill(pf: Prefill, set: ApplicationSetters) {
     if (value) setValue(value);
   }
   if (pf.prerequisite_permit_id) set.setPrerequisitePermitId(String(pf.prerequisite_permit_id));
-}
-
-export async function loadDraft(id: number, set: ApplicationSetters) {
-  const d = await api<PermitDetailOut>(`/api/permits/${id}`);
-  if (d && ['draft', 'needs_info'].includes(d.status)) restoreDraft(d, set);
 }
 
 /** Fill in the details carried over from another page in session storage. Returns the draft to resume, if one is. */

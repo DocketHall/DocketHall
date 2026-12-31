@@ -22,8 +22,8 @@ import { announce } from '../../../core/announce.js';
 import { useViewFocus } from '../../../core/useViewFocus.js';
 import { useKeepFocus } from '../../../core/useKeepFocus.js';
 import { FIELD_TABS, inspectorStorageKeys, readJsonStorage } from './storage.js';
-import type { ChecklistEntry, MapParcel, Me } from '../detailTypes.js';
-import type { Drafts, FieldPhoto, QueuedInspection } from './storage.js';
+import type { ChecklistEntry, Me } from '../detailTypes.js';
+import type { Drafts, FieldPhoto } from './storage.js';
 
 export type InspectorState = ReturnType<typeof useInspectorState>;
 
@@ -31,7 +31,6 @@ export function useInspectorState({ me, initialTab, initialInspectionId }: {
   me?: Me | null; initialTab?: string; initialInspectionId?: number | null;
 }) {
   const { scope, draftsKey, cacheKey, parcelsKey } = useMemo(() => inspectorStorageKeys(me), [me]);
-  const [queue, setQueue] = useState(() => readJsonStorage<QueuedInspection[]>(cacheKey, []));
   const [drafts, setDrafts] = useState(() => readJsonStorage<Drafts>(draftsKey, {}));
   const [online, setOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
   const [tab, setTab] = useUrlTab('field-inspector', FIELD_TABS, 'today', initialTab);
@@ -39,10 +38,8 @@ export function useInspectorState({ me, initialTab, initialInspectionId }: {
   const [selectedId, setSelectedId] = useUrlItemId(`field-inspector/${tab}`, initialInspectionId, {
     within: 'field-inspector', closed: tab === 'today' ? 'field-inspector' : `field-inspector/${tab}`,
   });
-  const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const syncingRef = useRef(false);
-  const [parcels, setParcels] = useState(() => readJsonStorage<MapParcel[]>(parcelsKey, []));
 
   // Active inspection form state
   const [checklist, setChecklist] = useState<ChecklistEntry[]>([]);
@@ -52,7 +49,6 @@ export function useInspectorState({ me, initialTab, initialInspectionId }: {
   const [signatureData, setSignatureData] = useState('');
   const [photos, setPhotos] = useState<FieldPhoto[]>([]); // every photo on this device not yet uploaded
   const [busy, setBusy] = useState(false);
-  const [loadError, setLoadError] = useState('');
   const [formError, setFormError] = useState<string | Error>('');
   const [syncErrors, setSyncErrors] = useState<string[]>([]);
   const draftsRef = useRef(drafts);
@@ -68,5 +64,5 @@ export function useInspectorState({ me, initialTab, initialInspectionId }: {
     announce(online ? 'Back online.' : 'Offline. Drafts are saved on this device.');
   }, [online]);
 
-  return { me, syncingRef, draftsRef, uploadingRef, toast, headingRef, keepRef, wasOnline, scope, draftsKey, cacheKey, parcelsKey, queue, setQueue, drafts, setDrafts, online, setOnline, tab, setTab, search, setSearch, selectedId, setSelectedId, loading, setLoading, syncing, setSyncing, parcels, setParcels, checklist, setChecklist, result, setResult, notes, setNotes, signedBy, setSignedBy, signatureData, setSignatureData, photos, setPhotos, busy, setBusy, loadError, setLoadError, formError, setFormError, syncErrors, setSyncErrors };
+  return { me, syncingRef, draftsRef, uploadingRef, toast, headingRef, keepRef, wasOnline, scope, draftsKey, cacheKey, parcelsKey, drafts, setDrafts, online, setOnline, tab, setTab, search, setSearch, selectedId, setSelectedId, syncing, setSyncing, checklist, setChecklist, result, setResult, notes, setNotes, signedBy, setSignedBy, signatureData, setSignatureData, photos, setPhotos, busy, setBusy, formError, setFormError, syncErrors, setSyncErrors };
 }

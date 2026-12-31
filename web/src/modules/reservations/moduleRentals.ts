@@ -15,15 +15,10 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useQueries } from '@tanstack/react-query';
+import { loadedData } from '../../core/loaded.js';
 import { publicFetch } from '../../core/publicFetch.js';
 import type { ModuleRental, ModuleRentalSource, Offered, RentalCard } from './types.js';
-
-interface RentalState {
-  rental?: ModuleRental;
-  list: RentalCard[] | null;
-  error: string;
-}
 
 /**
  * Loads what each module adds to the page. See ModuleRental in types.ts.
@@ -34,29 +29,28 @@ const LOADERS = Object.fromEntries(
 
 export const addsRentals = (id: string) => Object.hasOwn(LOADERS, id);
 
-/** The rentals of the modules that are on, each loading by itself. */
+/** The rentals of the modules that are on, each loading by itself: first what the module adds, then the list at its address. */
 export function useModuleRentals(enabledModules?: string[] | null): ModuleRentalSource[] {
   const ids = (enabledModules || []).filter(addsRentals);
-  const [state, setState] = useState<Record<string, RentalState>>({});
+  // The number of modules varies, so these are asked for together and not with one usePublicApi each.
+  const parts = useQueries({
+    queries: ids.map((id) => ({ queryKey: ['rental', id], queryFn: async () => (await LOADERS[id]()).default, staleTime: Infinity })),
+  }, loadedData);
+  const lists = useQueries({
+    queries: parts.map(({ data: rental }, i) => ({
+      queryKey: ['one', rental?.url ?? ids[i]], queryFn: () => publicFetch(rental!.url), enabled: rental !== undefined, // not asked for before
+    })),
+  }, loadedData);
 
-  const load = useCallback(async (id: string) => {
-    const save = (next: RentalState) => setState((all) => ({ ...all, [id]: next }));
-    let rental: ModuleRental | undefined;
-    save({ list: null, error: '' });
-    try {
-      rental = (await LOADERS[id]()).default;
-      save({ rental, list: rental.items(await publicFetch(rental.url)), error: '' });
-    } catch (err) {
-      save({ rental, list: null, error: (err as Error).message });
-    }
-  }, []);
-
-  const key = ids.join(',');
-  useEffect(() => { key.split(',').filter(Boolean).forEach(load); }, [key, load]);
-
-  return ids.map((id) => {
-    const { rental, list, error } = state[id] || { rental: undefined, list: null, error: '' };
-    return { id, heading: rental?.heading || 'Rentals', Page: rental?.Page, list, error, loading: !list && !error, load: () => { void load(id); } };
+  return ids.map((id, i) => {
+    const rental = parts[i].data;
+    const { data } = lists[i];
+    const list = rental && data !== undefined ? rental.items(data) : null;
+    const error = (parts[i].error ?? lists[i].error)?.message ?? '';
+    return {
+      id, heading: rental?.heading || 'Rentals', Page: rental?.Page, list, error, loading: !list && !error,
+      load: () => { void (rental ? lists[i] : parts[i]).refetch(); },
+    };
   });
 }
 

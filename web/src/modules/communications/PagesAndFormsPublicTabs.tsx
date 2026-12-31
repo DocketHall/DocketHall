@@ -34,13 +34,14 @@ import NotFoundNote from '../../core/NotFoundNote.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
 import { loadKnownContact, useLateContact, saveKnownContact } from '../../core/contactPrefill.js';
 import RichTextContent from '../../core/RichTextContent.jsx';
-import { usePublicResource } from '../../core/usePublicResource.js';
+import { usePublicApi } from '../../core/usePublicApi.js';
+import { listOf, useSettled } from '../../core/loaded.js';
 import { formatDateOnly } from '../../core/format.js';
 import QuickLinks from './pages/QuickLinks.jsx';
 import AccessibilityResults from './pages/AccessibilityResults.jsx';
 import type { Dispatch, FormEvent, RefObject, SetStateAction } from 'react';
 import type { UserPayload } from '../../core/types.js';
-import type { PollResults, PublicForm, PublicPage, QuickLink } from './types.js';
+import type { PollResults, PublicForm, PublicPage } from './types.js';
 import SentConfirmation from '../../core/SentConfirmation.jsx';
 import { receiptNote } from '../../core/receiptNote.js';
 import ContactHint from '../../core/ContactHint.jsx';
@@ -94,7 +95,7 @@ interface PageListProps {
   pages: PublicPage[];
   q: string;
   openId: number | null;
-  onRetry: () => void;
+  onRetry: () => unknown;
   onToggle: (page: PublicPage) => void;
 }
 
@@ -150,47 +151,24 @@ function useOpenPage(initialItemId: string, pages: PublicPage[]) {
   return [openId, setOpenId] as const;
 }
 
+/** The pages that match a search, and the quick links, which are the same for every search. */
+function usePublicPageList(q: string) {
+  const search = useSettled(q.trim(), 150);
+  const all = usePublicApi<PublicPagesOut>('/api/pages/public');
+  const found = usePublicApi<PublicPagesOut>(`/api/pages/public${search ? `?q=${encodeURIComponent(search)}` : ''}`, { keep: true });
+  return {
+    pages: listOf(found.data?.pages), quickLinks: listOf(all.data?.quick_links),
+    loading: found.loading || found.stale || search !== q.trim(), loadError: found.error, reload: found.reload,
+  };
+}
+
 export function PagesPublicTab({ me = null, initialItemId = '', onItemChange }: TabProps) {
-  const [data, setData] = useState<{ pages: PublicPage[]; quick_links: QuickLink[] }>({ pages: [], quick_links: [] });
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState('');
   const [q, setQ] = useState('');
-  const loadAbortRef = useRef<AbortController | null>(null);
-  const [openId, setOpenId] = useOpenPage(initialItemId, data.pages);
-  usePageTitle(data.pages.find((p) => p.id === openId)?.title
+  const { pages, quickLinks, loading, loadError, reload } = usePublicPageList(q);
+  const [openId, setOpenId] = useOpenPage(initialItemId, pages);
+  usePageTitle(pages.find((p) => p.id === openId)?.title
     || (initialItemId === 'accessibility-statement' ? 'Accessibility Statement' : ''));
-  useResultAnnouncement(q, loading ? null : countFound(data.pages.length, 'page'));
-
-  const load = useCallback(() => {
-    loadAbortRef.current?.abort();
-    const ctrl = new AbortController();
-    loadAbortRef.current = ctrl;
-    setLoading(true);
-    setLoadError('');
-    const qs = q.trim() ? `?q=${encodeURIComponent(q.trim())}` : '';
-    publicFetch<PublicPagesOut>(`/api/pages/public${qs}`, { signal: ctrl.signal })
-      .then((d) => {
-        if (!ctrl.signal.aborted) {
-          setData({ pages: d.pages || [], quick_links: d.quick_links || [] });
-          setLoading(false);
-        }
-      })
-      .catch((err) => {
-        if (err?.name !== 'AbortError' && !ctrl.signal.aborted) {
-          setData((prev) => ({ ...prev, pages: [] }));
-          setLoadError(err.message);
-          setLoading(false);
-        }
-      });
-  }, [q]);
-
-  useEffect(() => {
-    const t = setTimeout(() => load(), q ? 150 : 0);
-    return () => {
-      clearTimeout(t);
-      loadAbortRef.current?.abort();
-    };
-  }, [load, q]);
+  useResultAnnouncement(q, loading ? null : countFound(pages.length, 'page'));
 
   function toggle(p: PublicPage) {
     const nextOpen = openId === p.id ? null : p.id;
@@ -200,7 +178,7 @@ export function PagesPublicTab({ me = null, initialItemId = '', onItemChange }: 
 
   return (
     <div className="stack-lg">
-      {data.quick_links.length > 0 && <QuickLinks links={data.quick_links} />}
+      {quickLinks.length > 0 && <QuickLinks links={quickLinks} />}
 
       <div className="card">
         <div className="between wraps-head">
@@ -218,7 +196,7 @@ export function PagesPublicTab({ me = null, initialItemId = '', onItemChange }: 
         </div>
 
         {!loading && !loadError && !q.trim() && initialItemId
-          && !data.pages.some((p) => p.slug === initialItemId || String(p.id) === String(initialItemId)) && (
+          && !pages.some((p) => p.slug === initialItemId || String(p.id) === String(initialItemId)) && (
           initialItemId === 'accessibility-statement' ? (
             <p role="status">
               The city has not published its accessibility statement yet. If you need help using this site, or a document in another format, please contact City Hall.
@@ -237,7 +215,7 @@ export function PagesPublicTab({ me = null, initialItemId = '', onItemChange }: 
           </p>
         )}
 
-        <PageList loading={loading} loadError={loadError} pages={data.pages} q={q} openId={openId} onRetry={load} onToggle={toggle} />
+        <PageList loading={loading} loadError={loadError} pages={pages} q={q} openId={openId} onRetry={reload} onToggle={toggle} />
       </div>
     </div>
   );
@@ -280,7 +258,7 @@ interface FormListProps {
   loadError: string;
   forms: PublicForm[];
   activeFormId: number | null;
-  onRetry: () => void;
+  onRetry: () => unknown;
   onOpen: (id: number) => void;
 }
 
@@ -397,7 +375,7 @@ function ResponseForm({ form, signedIn, needsSignIn, draft, error, busy, onSubmi
 
 /** The address names a form that is not open: it has closed, or there is none. */
 function MissingForm({ id }: { id: string }) {
-  const { data: closed, loading } = usePublicResource<ClosedFormOut>(`/api/forms/public/${encodeURIComponent(id)}/closed`);
+  const { data: closed, loading } = usePublicApi<ClosedFormOut>(`/api/forms/public/${encodeURIComponent(id)}/closed`);
   if (loading) return null;
   if (!closed) return <NotFoundNote what="form" />;
   return (
@@ -455,8 +433,8 @@ function ActiveFormPanel({ headingRef, submitted, onAnother, onClose, ...formPro
 
 export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }: TabProps) {
   const initialContact = loadKnownContact(me);
-  const [forms, setForms] = useState<PublicForm[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { data, loading, error: loadError, reload, change } = usePublicApi<PublicFormOut[]>('/api/forms/public');
+  const forms = listOf(data);
   const [activeFormId, setActiveFormId] = useState<number | null>(() => (initialItemId ? Number(initialItemId) || null : null));
   const [subName, setSubName] = useState(initialContact.name);
   const [subEmail, setSubEmail] = useState(initialContact.email);
@@ -469,21 +447,9 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }: 
   const [responses, setResponses] = useState<Record<string, unknown>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
-  const [loadError, setLoadError] = useState('');
   const [submitted, setSubmitted] = useState<ActiveFormPanelProps['submitted']>(null);
   // State updates too late to stop a second click in the same moment.
   const submittingRef = useRef(false);
-
-  const loadForms = useCallback(() => {
-    setLoading(true);
-    setLoadError('');
-    publicFetch<PublicFormOut[]>('/api/forms/public')
-      .then((rows) => setForms(Array.isArray(rows) ? rows : []))
-      .catch((err) => { setForms([]); setLoadError(err.message); })
-      .finally(() => setLoading(false));
-  }, []);
-
-  useEffect(() => { loadForms(); }, [loadForms]);
 
   useEffect(() => {
     setActiveFormId(initialItemId ? (Number(initialItemId) || null) : null);
@@ -516,7 +482,7 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }: 
     setBusy(true);
     setError(null);
     try {
-      const data = await publicFetch<FormReceiptOut>(`/api/forms/public/${activeForm.id}/submit`, {
+      const receipt = await publicFetch<FormReceiptOut>(`/api/forms/public/${activeForm.id}/submit`, {
         body: {
           submitter_name: subName.trim(),
           submitter_email: subEmail.trim(),
@@ -528,9 +494,9 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }: 
       saveKnownContact(contactFromAnswers(formFields, responses));
       saveKnownContact({ name: subName, email: subEmail, phone: subPhone });
       setResponses(fillKnown({}));
-      setSubmitted({ id: data.id, note: receiptNote(data.receipt_held_back, subEmail) });
-      if (data.poll_results) {
-        setForms((prev) => prev.map((f) => (f.id === activeForm.id ? { ...f, poll_results: data.poll_results } : f)));
+      setSubmitted({ id: receipt.id, note: receiptNote(receipt.receipt_held_back, subEmail) });
+      if (receipt.poll_results) {
+        change((rows) => rows.map((f) => (f.id === activeForm.id ? { ...f, poll_results: receipt.poll_results } : f)));
       }
     } catch (err) {
       setError(err);
@@ -559,7 +525,7 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }: 
         {initialItemId && !loading && !loadError && !forms.some((f) => String(f.id) === initialItemId) && (
           <MissingForm id={initialItemId} />
         )}
-        <FormList loading={loading} loadError={loadError} forms={forms} activeFormId={activeFormId} onRetry={loadForms} onOpen={openForm} />
+        <FormList loading={loading} loadError={loadError} forms={forms} activeFormId={activeFormId} onRetry={reload} onOpen={openForm} />
       </div>
 
       {activeForm && (

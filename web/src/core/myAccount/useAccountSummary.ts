@@ -15,42 +15,37 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useEffect, useState } from 'react';
-import { api } from '../api.js';
+import { useCallback, useEffect, useMemo, useState, type SetStateAction } from 'react';
 import { saveKnownContact } from '../contactPrefill.js';
 import { formPayload } from '../formFields.js';
-import { useLoad } from '../useLoad.js';
+import { useApi } from '../useApi.js';
 import type { SavedAddress } from '../types.js';
-import type { AccountData } from './types.js';
 import type { AccountSummaryOut } from '../apiTypes/index.js';
 
 export const NO_PROFILE = { first_name: '', last_name: '', email: '', phone: '' };
 
-/** The account's activity, and the profile fields it fills in. */
+/** The account's activity, and the profile form: what is on file until somebody types in it. */
 export function useAccountSummary() {
-  const [data, setData] = useState<AccountData | null>(null);
-  const [profile, setProfile] = useState(NO_PROFILE);
-
-  const fetchSummary = useCallback(async () => {
-    const res = await api<AccountSummaryOut>('/api/my-account/summary');
-    setData(res);
-    setProfile(formPayload(NO_PROFILE, res?.user));
-    const full = [res?.user?.first_name, res?.user?.last_name].filter(Boolean).join(' ');
-    saveKnownContact({ name: full, email: res?.user?.email || '', phone: res?.user?.phone || '' });
-  }, []);
-  const { loading, loadError, reload: load } = useLoad(fetchSummary, 'Failed to load account summary');
+  const { data, loading, asking, error, reload, change } = useApi<AccountSummaryOut>('/api/my-account/summary', { fallback: 'Failed to load account summary' });
+  const user = data?.user;
+  const onFile = useMemo(() => formPayload(NO_PROFILE, user), [user]);
+  const [typed, setTyped] = useState<typeof NO_PROFILE | null>(null);
+  const setProfile = useCallback((next: SetStateAction<typeof NO_PROFILE>) => {
+    setTyped((now) => (typeof next === 'function' ? next(now ?? onFile) : next));
+  }, [onFile]);
 
   useEffect(() => {
-    window.addEventListener('dockethall:payment-verified', load);
-    return () => window.removeEventListener('dockethall:payment-verified', load);
-  }, [load]);
+    if (!user) return;
+    const full = [user.first_name, user.last_name].filter(Boolean).join(' ');
+    saveKnownContact({ name: full, email: user.email || '', phone: user.phone || '' });
+  }, [user]);
 
-  // Without loading the page again, which would undo an unsaved change to the profile.
   const setAddresses = useCallback((addresses: SavedAddress[]) => {
-    // Addresses can only be changed on a page that has loaded.
-    setData((d) => ({ ...d!, user: { ...d!.user!, addresses } }));
+    change((now) => ({ ...now, user: { ...now.user, addresses } }));
     window.dispatchEvent(new CustomEvent('dockethall:me-updated', { detail: { addresses } }));
-  }, []);
+  }, [change]);
 
-  return { data, loading, loadError, load, profile, setProfile, setAddresses };
+  return {
+    data, loading, asking, loadError: error, reload, profile: typed ?? onFile, setProfile, profileSaved: () => setTyped(null), setAddresses,
+  };
 }

@@ -15,13 +15,14 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api, formatDate } from '../../core/api.js';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
 import { useToast } from '../../core/toast.jsx';
 import LoadError from '../../core/LoadError.jsx';
-import { usePagedList } from '../../core/usePagedList.js';
+import { listOf, refresh } from '../../core/loaded.js';
+import { useApi } from '../../core/useApi.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import StatusBadge from '../../core/StatusBadge.jsx';
@@ -33,23 +34,18 @@ type ServiceRequest = Pick<WorkOrder, 'work_order_number' | 'category' | 'locati
 
 export default function MyComplaintsPage({ onNavigate, initialId }: { onNavigate: (section: string) => void; initialId?: number }) {
   const showToast = useToast();
-  const [requests, setRequests] = useState<ServiceRequest[]>([]);
-  const loadMine = useCallback(async (): Promise<Complaint[]> => {
-    const data = await api<MyComplaintsOut>('/api/complaints/mine');
-    setRequests(data.service_requests || []);
-    return data.items || [];
-  }, []);
-  const mine = usePagedList(loadMine, { pageSize: Infinity });
+  const mine = useApi<MyComplaintsOut>('/api/complaints/mine', { fallback: 'The list could not be loaded.' });
   const { loading } = mine;
-  const setItems = mine.setItems;
-  const items: Complaint[] = mine.items;
+  const items: Complaint[] = listOf(mine.data?.items);
+  const requests: ServiceRequest[] = listOf(mine.data?.service_requests);
+  const linkedIsListed = items.some((c) => c.id === initialId);
   // An emailed link names one report: bring it into view once the list is there.
   useEffect(() => {
-    if (loading || !initialId) return;
+    if (!linkedIsListed) return;
     const heading = document.getElementById(`my-report-${initialId}`);
     heading?.scrollIntoView?.();
     heading?.focus();
-  }, [loading, initialId]);
+  }, [linkedIsListed, initialId]);
   const [replyById, setReplyById] = useState<Record<number, string>>({});
   const [sendingId, setSendingId] = useState<number | null>(null);
   const [replyErr, setReplyErr] = useState<Record<number, unknown>>({});
@@ -69,7 +65,7 @@ export default function MyComplaintsPage({ onNavigate, initialId }: { onNavigate
       </div>
 
       <div className="card">
-        {!loading && !mine.error && Boolean(initialId) && !items.some((c) => c.id === initialId) && <NotFoundNote what="report" />}
+        {!mine.asking && !mine.error && Boolean(initialId) && !linkedIsListed && <NotFoundNote what="report" />}
         {mine.error && <LoadError message={mine.error} onRetry={mine.reload} />}
         {loading ? (
           <LoadingSkeleton variant="table" label="Loading your reports…" />
@@ -119,11 +115,11 @@ export default function MyComplaintsPage({ onNavigate, initialId }: { onNavigate
                       setSendingId(c.id);
                       setReplyErr((prev) => ({ ...prev, [c.id]: null }));
                       try {
-                        const updated = await api<StaffComplaintOut>(`/api/complaints/${c.id}/messages`, {
+                        await api<StaffComplaintOut>(`/api/complaints/${c.id}/messages`, {
                           method: 'POST',
                           body: JSON.stringify({ body: txt, is_internal: false }),
                         });
-                        setItems((prev: Complaint[]) => prev.map((x) => (x.id === c.id ? updated : x)));
+                        await refresh('/api/complaints');
                         setReplyById((prev) => ({ ...prev, [c.id]: '' }));
                         showToast('Reply sent', 'ok');
                       } catch (err) {

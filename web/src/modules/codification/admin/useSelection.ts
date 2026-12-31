@@ -16,16 +16,23 @@
  */
 
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { collectChapterSectionIds } from './bulkBatches.js';
 import type { CodeChapter, ImportFailure } from '../types.js';
 
 export type Selection = ReturnType<typeof useSelection>;
 
+/** The chapter that was chosen, or the first one when that is no longer in the code. */
+export const chapterOrFirst = (chosen: string, chapters: CodeChapter[]) => (
+  chapters.some((c) => String(c.id) === chosen) ? chosen : String(chapters[0]?.id ?? '')
+);
+
 /** Which sections are ticked, and what the last bulk action or sync reported. */
-export function useSelection() {
-  const [selectedIds, setSelectedIds] = useState(() => new Set<number>());
-  const [bulkMoveChapId, setBulkMoveChapId] = useState('');
+export function useSelection(allChapters: CodeChapter[]) {
+  const [ticked, setSelectedIds] = useState(() => new Set<number>());
+  // Without the sections that were deleted since
+  const selectedIds = useMemo(() => new Set(allChapters.flatMap(collectChapterSectionIds).filter((id) => ticked.has(id))), [allChapters, ticked]);
+  const [chosenChapId, setBulkMoveChapId] = useState('');
   const [bulkActionBusy, setBulkActionBusy] = useState(false);
   const [bulkProblems, setBulkProblems] = useState<{ failed: ImportFailure[]; warnings: string[] } | null>(null);
 
@@ -55,7 +62,7 @@ export function useSelection() {
   return {
     selectedIds,
     setSelectedIds,
-    bulkMoveChapId,
+    bulkMoveChapId: chapterOrFirst(chosenChapId, allChapters),
     setBulkMoveChapId,
     bulkActionBusy,
     setBulkActionBusy,

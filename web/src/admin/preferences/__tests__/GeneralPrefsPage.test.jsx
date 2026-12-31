@@ -22,6 +22,7 @@ import { apiCalls, sentBodies, serveApi } from '../../../test/api.js';
 import { stubFetch } from '../../../test/fetch.js';
 import { hasUnsavedChanges } from '../../../core/unsavedChanges.js';
 import GeneralPrefsPage from '../GeneralPrefsPage.jsx';
+import { refresh } from '../../../core/loaded.js';
 
 const mockApi = vi.fn();
 vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
@@ -76,7 +77,8 @@ const branding = {
   home_heading: '', home_intro_body: '', home_hidden_cards: ['blog'],
   theme_primary: '#1d4ed8', theme_secondary: '#1d4ed8', theme_tint: '#e6f0ff', theme_bg: '#f3f5f8', theme_surface: '#ffffff', theme_header_bg: '#ffffff',
 };
-const settle = () => act(async () => { await new Promise((resolve) => { setTimeout(resolve, 0); }); });
+// An answer is drawn a tick after it arrives.
+const settle = () => act(async () => { await new Promise((resolve) => { setTimeout(resolve, 10); }); });
 const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const press = (name) => fireEvent.click(screen.getByRole('button', { name }));
 const openTab = (name) => fireEvent.click(screen.getByRole('tab', { name }));
@@ -174,7 +176,7 @@ describe('saving general settings', () => {
     const routes = await openPage();
     type(/^City Title/, 'Half typed');
     routes['/api/branding'] = { ...branding, footer_text: 'Changed by the assistant' };
-    act(() => { window.dispatchEvent(new Event('dockethall:ai-action')); });
+    act(() => { void refresh(); });
     expect(await screen.findByDisplayValue('Changed by the assistant')).toBeInTheDocument();
     expect(screen.getByLabelText(/^City Title/)).toHaveValue('Half typed');
     save();

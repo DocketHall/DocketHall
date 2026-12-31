@@ -70,11 +70,9 @@ describe('City Code section editor', () => {
   });
 
   function renderEditor(props = {}) {
-    const onSaved = vi.fn(async () => {});
-    const view = render(
-      <SectionEditor section={SECTION} me={{ role: 'admin' }} allSectionsMap={new Map()} onBack={() => {}} onSaved={onSaved} {...props} />,
+    return render(
+      <SectionEditor section={SECTION} me={{ role: 'admin' }} allSectionsMap={new Map()} onBack={() => {}} {...props} />,
     );
-    return { ...view, onSaved };
   }
 
   const pdf = () => new File(['%PDF-1.4'], 'ordinance.pdf', { type: 'application/pdf' });
@@ -231,7 +229,7 @@ describe('section image warnings', () => {
     vi.stubGlobal('fetch', vi.fn(async (url, opts = {}) => (opts.method === 'PATCH'
       ? reply({ warnings: ['1 image needs a real description that says what it shows.'] })
       : reply([]))));
-    render(<SectionEditor section={{ id: 4, section_number: '1.1', title: 'Fences', body: '' }} allSectionsMap={new Map()} onSaved={async () => {}} />);
+    render(<SectionEditor section={{ id: 4, section_number: '1.1', title: 'Fences', body: '' }} allSectionsMap={new Map()} />);
     fireEvent.change(screen.getByLabelText('Section Title (required)'), { target: { value: 'Fences and walls' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save Section' }));
     expect(await screen.findByText(/needs a real description/)).toBeTruthy();

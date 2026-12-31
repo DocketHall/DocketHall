@@ -15,9 +15,9 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { useAssistantChanges } from '../../core/assistantChanges.js';
-import { useLoad } from '../../core/useLoad.js';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { listOf, refresh, together } from '../../core/loaded.js';
+import { useApi } from '../../core/useApi.js';
 import { api } from '../../core/api.js';
 import { scrollBehavior } from '../../core/a11y.js';
 import { useToast } from '../../core/toast.jsx';
@@ -37,7 +37,7 @@ import ProposalFields from './council/ProposalFields.jsx';
 import { fieldsToPayload, toPayload } from './council/proposalFields.js';
 import useProposalDraft from './council/useProposalDraft.js';
 import type { FormEvent } from 'react';
-import type { FormMessage, Submission, SubmissionDoc, TargetAgenda, UploadCheck } from './types.js';
+import type { FormMessage, Submission, SubmissionDoc, UploadCheck } from './types.js';
 import { counted } from '../../core/words.js';
 import { useEditAddress } from '../../core/useEditAddress.js';
 import type {
@@ -47,6 +47,8 @@ import type {
   SubmittedDocumentOut,
 } from '../../core/apiTypes/index.js';
 
+const SAID = { fallback: 'Submissions could not be loaded.' };
+
 interface CouncilPageProps {
   onNavigate?: (hash: string) => void;
   /** Opened from the staff's Proposals, which it leads back to. */
@@ -55,12 +57,15 @@ interface CouncilPageProps {
 
 export default function CouncilPage({ onNavigate, staffView = false }: CouncilPageProps) {
   const [guideOpen, setGuideOpen] = useState(false);
-  const [targets, setTargets] = useState<TargetAgenda[]>([]);
-  const [submissions, setSubmissions] = useState<Submission[]>([]);
+  const targets = useApi<CouncilTargetAgendaOut[]>('/api/agendas/council/targets', SAID);
+  const mine = useApi<CouncilSubmissionDetailOut[]>('/api/agendas/council/submissions?mine=true', SAID);
+  const { error: loadError, reload } = together(targets, mine);
+  const loaded = Boolean(targets.data && mine.data);
+  const submissions = listOf(mine.data);
+  const undecided = useMemo(() => submissions.filter((s) => s.status === 'pending'), [submissions]);
   const draft = useProposalDraft();
   const { editing, setEditing, fields, setField, queuedFiles, setQueuedFiles, reset: resetForm } = draft;
   const editingId = editing?.id ?? null;
-  const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<FormMessage>({ text: '', isError: false });
   const showToast = useToast();
@@ -78,19 +83,6 @@ export default function CouncilPage({ onNavigate, staffView = false }: CouncilPa
     focusElement(titleRef.current);
     return () => { agendaReturn.id = 0; };
   }, [staffView]);
-
-  const loadData = useCallback(async () => {
-    const [tgts, subs] = await Promise.all([
-      api<CouncilTargetAgendaOut[]>('/api/agendas/council/targets'),
-      api<CouncilSubmissionDetailOut[]>('/api/agendas/council/submissions?mine=true'),
-    ]);
-    setTargets(Array.isArray(tgts) ? tgts : []);
-    setSubmissions(Array.isArray(subs) ? subs : []);
-    setLoaded(true);
-  }, []);
-
-  const { loading, loadError, reload } = useLoad(loadData, 'Submissions could not be loaded.');
-  useAssistantChanges(loadData);
 
   useEffect(() => {
     const prevent = (e: DragEvent) => {
@@ -112,14 +104,14 @@ export default function CouncilPage({ onNavigate, staffView = false }: CouncilPa
     const failed = await sendFiles(subId, list);
     if (failed.length < list.length) showToast(`Uploaded ${counted(list.length - failed.length, 'attachment')}`, 'ok');
     if (failed.length) showToast(`Not uploaded: ${nameFailed(failed)}`, 'error');
-    await loadData();
+    await refresh('/api/agendas');
   };
 
   const removeFile = async (submission: Submission, doc: SubmissionDoc, restore: () => void) => {
     try {
       await api(`/api/agendas/council/submissions/${submission.id}/documents/${doc.id}`, { method: 'DELETE' });
       showToast(`Removed "${doc.filename}"`, 'ok');
-      await loadData();
+      await refresh('/api/agendas');
       restore();
     } catch (err) {
       // What a failed request or upload throws is an Error.
@@ -135,7 +127,7 @@ export default function CouncilPage({ onNavigate, staffView = false }: CouncilPa
 
   // Once it is decided, a proposal can no longer be edited.
   useEditAddress('proposal', {
-    rows: submissions.filter((s) => s.status === 'pending'), editingId, open: startEdit, close: resetForm,
+    rows: undecided, editingId, open: startEdit, close: resetForm,
   });
 
   const deleteSubmission = async (s: Submission, restore: () => void) => {
@@ -143,7 +135,7 @@ export default function CouncilPage({ onNavigate, staffView = false }: CouncilPa
       await api(`/api/agendas/council/submissions/${s.id}`, { method: 'DELETE' });
       if (editingId === s.id) resetForm();
       showToast('Submission deleted', 'ok');
-      await loadData();
+      await refresh('/api/agendas');
       announce(`Deleted ${s.title}`);
       restore();
     } catch (err) {
@@ -179,7 +171,7 @@ export default function CouncilPage({ onNavigate, staffView = false }: CouncilPa
         setMsg({ text: editing ? 'Proposed agenda item updated.' : 'Agenda item submitted for staff review.', isError: false });
         showToast(editing ? 'Submission updated' : 'Submitted to staff', 'ok');
       }
-      loadData().catch((err) => showToast(err.message, 'error'));
+      void refresh('/api/agendas');
     } catch (err) {
       setMsg({ text: (err as Error).message, isError: true, error: err });
     } finally {
@@ -215,7 +207,7 @@ export default function CouncilPage({ onNavigate, staffView = false }: CouncilPa
           Give it a title and say why it matters. The clerk reviews it and puts it on an agenda.
         </p>
         <form id="council-submit-form" onSubmit={handleSubmit}>
-          <ProposalFields fields={fields} setField={setField} editing={editing} targets={targets} hasError={Boolean(msg.error)}>
+          <ProposalFields fields={fields} setField={setField} editing={editing} targets={listOf(targets.data)} hasError={Boolean(msg.error)}>
             <ProposalAttachments queuedFiles={queuedFiles} setQueuedFiles={setQueuedFiles} />
           </ProposalFields>
           <div className="actions">
@@ -238,7 +230,6 @@ export default function CouncilPage({ onNavigate, staffView = false }: CouncilPa
         submissions={submissions}
         loaded={loaded}
         loadError={loadError}
-        busy={loading}
         onRetry={reload}
         uploadSubmissionFiles={uploadSubmissionFiles}
         showToast={showToast}

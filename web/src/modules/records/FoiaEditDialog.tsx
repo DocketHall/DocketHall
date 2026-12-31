@@ -26,17 +26,17 @@ import { withTold } from '../../core/mailStatus.js';
 import { editedFields } from '../../core/recordForm.js';
 import type { Dispatch, SetStateAction } from 'react';
 import type { useToast } from '../../core/toast.jsx';
-import type { EditingFoia, FoiaRequest } from './types.js';
+import type { EditingFoia } from './types.js';
 import type { FoiaRequestOut } from '../../core/apiTypes/index.js';
 
 type ShowToast = ReturnType<typeof useToast>;
 
-export default function FoiaEditDialog({ editingFoia, setEditingFoia, savingFoia, setSavingFoia, setFoiaItems, showToast }: {
+export default function FoiaEditDialog({ editingFoia, setEditingFoia, savingFoia, setSavingFoia, changeRequests, showToast }: {
   editingFoia: EditingFoia;
   setEditingFoia: Dispatch<SetStateAction<EditingFoia | null>>;
   savingFoia: boolean;
   setSavingFoia: (saving: boolean) => void;
-  setFoiaItems: Dispatch<SetStateAction<FoiaRequest[]>>;
+  changeRequests: (next: (rows: FoiaRequestOut[]) => FoiaRequestOut[]) => void;
   showToast: ShowToast;
 }) {
   const [error, setError] = useState<unknown>(null);
@@ -66,7 +66,7 @@ export default function FoiaEditDialog({ editingFoia, setEditingFoia, savingFoia
                 body: JSON.stringify(editedFields(opened, form)),
                 opened,
               });
-              setFoiaItems((prev) => prev.map((x) => (x.id === editingFoia.id ? updated : x)));
+              changeRequests((rows) => rows.map((x) => (x.id === editingFoia.id ? updated : x)));
               setEditingFoia(null);
               showToast(withTold('FOIA details saved', updated), 'ok');
             } catch (err) {

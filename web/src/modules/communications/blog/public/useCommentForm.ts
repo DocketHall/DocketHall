@@ -17,6 +17,7 @@
 
 import { useState, type FormEvent } from 'react';
 import { publicFetch } from '../../../../core/publicFetch.js';
+import { refresh } from '../../../../core/loaded.js';
 import type { UserPayload } from '../../../../core/types.js';
 import type { PostDetail } from '../types.js';
 import { loadKnownContact, useLateContact, saveKnownContact } from '../../../../core/contactPrefill.js';
@@ -31,13 +32,16 @@ export interface CommentMessage {
 interface CommentFormOptions {
   me?: UserPayload | null;
   detail: PostDetail | null;
-  loadPostDetail: (options?: { quiet?: boolean }) => Promise<void>;
-  cMsg: CommentMessage;
-  setCMsg: (message: CommentMessage) => void;
 }
 
-/** The message is held by the caller, because loading another article clears it. */
-export function useCommentForm({ me, detail, loadPostDetail, cMsg, setCMsg }: CommentFormOptions) {
+const NO_MESSAGE: CommentMessage = { text: '', isError: false };
+
+/** A message is about one article: another one opens without it. */
+export function useCommentForm({ me, detail }: CommentFormOptions) {
+  const postId = detail?.post?.id;
+  const [said, setSaid] = useState<{ about?: number; message: CommentMessage }>({ message: NO_MESSAGE });
+  const cMsg = said.about === postId ? said.message : NO_MESSAGE;
+  const setCMsg = (message: CommentMessage) => setSaid({ about: postId, message });
   const initialContact = loadKnownContact(me);
   const [cName, setCName] = useState(initialContact.name);
   const [cEmail, setCEmail] = useState(initialContact.email);
@@ -51,11 +55,11 @@ export function useCommentForm({ me, detail, loadPostDetail, cMsg, setCMsg }: Co
 
   const handleCommentSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!detail?.post?.id || cBusy) return;
+    if (!postId || cBusy) return;
     setCBusy(true);
     setCMsg({ text: '', isError: false });
     try {
-      const res = await publicFetch<SubmittedBlogCommentOut>(`/api/blog/public/posts/${detail.post.id}/comments`, {
+      const res = await publicFetch<SubmittedBlogCommentOut>(`/api/blog/public/posts/${postId}/comments`, {
         body: {
           author_name: cName.trim(),
           author_email: cEmail.trim(),
@@ -67,7 +71,7 @@ export function useCommentForm({ me, detail, loadPostDetail, cMsg, setCMsg }: Co
       setCBody('');
       setCWebsite('');
       setCMsg({ text: res.message || 'Comment submitted.', isError: false });
-      await loadPostDetail({ quiet: true });
+      await refresh('/api/blog/public');
     } catch (err) {
       setCMsg({ text: (err as Error /* publicFetch throws nothing else */).message, isError: true, error: err });
     } finally {

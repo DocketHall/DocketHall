@@ -188,7 +188,7 @@ export default function AuditRow(props: AuditView & { it: AuditItem }) {
       <SelectCell {...props} rowKey={rowKey} />
       <DocumentCell {...props} />
       <td data-label="Module" className="small-text">{props.it.module}</td>
-      <TriageCell {...props} rowKey={rowKey} />
+      <TriageCell key={props.bulkRounds} {...props} rowKey={rowKey} />
       <FindingsCells {...props} />
       <ActionsCell {...props} rowKey={rowKey} />
     </tr>

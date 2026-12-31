@@ -17,6 +17,7 @@
 
 import { useState } from 'react';
 import { api } from '../../core/api.js';
+import { refresh } from '../../core/loaded.js';
 import { editedFields } from '../../core/recordForm.js';
 import { nameFailed, sendEach } from '../../core/sendEach.js';
 import { counted } from '../../core/words.js';
@@ -30,9 +31,8 @@ import type { StaffRecordOut } from '../../core/apiTypes/index.js';
 import { uploadFile } from '../../core/uploadFile.js';
 
 /** Saving, deleting and file changes for the open record. */
-export function useRecordActions({ record, loadRecords, closeDetail, showToast }: {
+export function useRecordActions({ record, closeDetail, showToast }: {
   record: ReturnType<typeof useSelectedRecord>;
-  loadRecords: () => unknown;
   closeDetail: () => void;
   showToast: ReturnType<typeof useToast>;
 }) {
@@ -63,7 +63,7 @@ export function useRecordActions({ record, loadRecords, closeDetail, showToast }
       });
       showToast('Record updated', 'ok');
       applyRecord(updated, changes);
-      await loadRecords();
+      await refresh('/api/records');
     } catch (err) {
       setEditError(err);
     } finally {
@@ -76,7 +76,7 @@ export function useRecordActions({ record, loadRecords, closeDetail, showToast }
       await api(`/api/records/${rec.id}`, { method: 'DELETE' });
       showToast('Record deleted', 'ok');
       if (selectedIdRef.current === rec.id) closeDetail();
-      await loadRecords();
+      await refresh('/api/records');
     } catch (err) {
       showToast((err as Thrown).message || 'Failed to delete record', 'error');
     }
@@ -94,7 +94,7 @@ export function useRecordActions({ record, loadRecords, closeDetail, showToast }
       const sent = files.length - failed.length;
       if (sent) showToast(`${counted(sent, 'file')} uploaded`, 'ok');
       if (failed.length) showToast(`Not uploaded: ${nameFailed(failed)}`, 'error');
-      if (sent) await loadRecords();
+      if (sent) await refresh('/api/records');
     } finally {
       setUploading(false);
     }
@@ -108,7 +108,7 @@ export function useRecordActions({ record, loadRecords, closeDetail, showToast }
       });
       applyRecord(updated);
       showToast('File removed', 'ok');
-      await loadRecords();
+      await refresh('/api/records');
     } catch (err) {
       showToast((err as Thrown).message || 'Failed to remove file', 'error');
     }

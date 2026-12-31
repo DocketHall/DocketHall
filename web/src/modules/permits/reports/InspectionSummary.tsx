@@ -26,7 +26,7 @@ import EmptyState from '../../../core/EmptyState.jsx';
 import type { PermitReports } from './usePermitReports.js';
 
 export default function InspectionSummary({ vm }: { vm: PermitReports }) {
-  const { inspectorQs, inspFilter, setInspFilter, inspStatus, setInspStatus, inspStart, setInspStart, inspEnd, setInspEnd, inspLoading, listErrors, loadInspector, inspRows, inspCut } = vm;
+  const { inspectorQs, inspFilter, setInspFilter, inspStatus, setInspStatus, inspStart, setInspStart, inspEnd, setInspEnd, inspLoading, inspError, loadInspector, inspRows, inspCut } = vm;
   return (
     <div className="card report-card">
       <div className="between card-heading">
@@ -68,8 +68,8 @@ export default function InspectionSummary({ vm }: { vm: PermitReports }) {
       </div>
       {inspLoading ? (
         <LoadingSkeleton variant="table" label="Loading inspection summary…" />
-      ) : listErrors.inspector ? (
-        <LoadError message={listErrors.inspector} onRetry={loadInspector} />
+      ) : inspError ? (
+        <LoadError message={inspError} onRetry={loadInspector} />
       ) : !inspRows.length ? (
         <EmptyState>No active permits match the selected inspection filters.</EmptyState>
       ) : (

@@ -25,14 +25,13 @@ import type { Agenda, UpdateAgenda } from '../types.js';
 interface MeetingStageProps {
   agenda: Agenda;
   setAgenda: UpdateAgenda;
-  loadAll: () => Promise<void>;
   onNavigate: (hash: string) => void;
   activeTab: string;
   setTab: (tab: string) => void;
   recording: Omit<RecordingCardProps, 'agenda'>;
 }
 
-export default function MeetingStage({ agenda, setAgenda, loadAll, onNavigate, activeTab, setTab, recording }: MeetingStageProps) {
+export default function MeetingStage({ agenda, setAgenda, onNavigate, activeTab, setTab, recording }: MeetingStageProps) {
   return (
     <>
       <div className="card boxed-pad gap-below">
@@ -64,7 +63,7 @@ export default function MeetingStage({ agenda, setAgenda, loadAll, onNavigate, a
           onSwitchTab={(t) => setTab(t)}
         />
       ) : (
-        <AgendaMinutesTab agenda={agenda} onAgendaUpdated={setAgenda} onReload={loadAll} onNavigate={onNavigate} />
+        <AgendaMinutesTab agenda={agenda} onAgendaUpdated={setAgenda} onNavigate={onNavigate} />
       )}
       <RecordingCard agenda={agenda} {...recording} />
     </>

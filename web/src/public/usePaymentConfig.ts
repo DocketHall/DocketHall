@@ -15,19 +15,16 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useState } from 'react';
-import { publicFetch } from '../core/publicFetch.js';
-import { useLoad } from '../core/useLoad.js';
+import { usePublicApi } from '../core/usePublicApi.js';
 import type { PaymentConfigOut } from '../core/apiTypes/index.js';
 
 export type PaymentConfigLoad = ReturnType<typeof usePaymentConfig>;
 
 /** Whether bills can be paid on this site, or at the address of another. */
 export function usePaymentConfig() {
-  const [config, setConfig] = useState({ paymentsEnabled: false, externalPaymentUrl: '' });
-  const load = useCallback(async () => {
-    const d = await publicFetch<PaymentConfigOut>('/api/payments/config');
-    setConfig({ paymentsEnabled: Boolean(d?.enabled), externalPaymentUrl: String(d?.external_payment_url || '').trim() });
-  }, []);
-  return { ...config, ...useLoad(load) };
+  const { data, error, loading, reload } = usePublicApi<PaymentConfigOut>('/api/payments/config');
+  return {
+    paymentsEnabled: Boolean(data?.enabled), externalPaymentUrl: String(data?.external_payment_url || '').trim(),
+    loading, loadError: error, reload,
+  };
 }

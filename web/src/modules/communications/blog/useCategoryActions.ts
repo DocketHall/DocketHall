@@ -18,18 +18,17 @@
 import { useCallback, type FormEvent, type RefObject } from 'react';
 import type { ShowToast } from '../../../core/toast.jsx';
 import type { BlogCategory, SetTab } from './types.js';
-import type { useBlogData } from './useBlogData.js';
 import type { useCategoryFormState } from './useBlogFormState.js';
 import { api } from '../../../core/api.js';
 import { changedFields } from '../../../core/formFields.js';
 import { scrollBehavior } from '../../../core/a11y.js';
+import { refresh } from '../../../core/loaded.js';
 import { pushAppUrl } from '../../../core/useUrlTab.js';
 import { EMPTY_CATEGORY, categoryPayload, categoryToForm } from './blogFields.js';
 import type { PublicBlogCategoryOut } from '../../../core/apiTypes/index.js';
 
 interface CategoryActionsOptions {
   category: ReturnType<typeof useCategoryFormState>;
-  data: ReturnType<typeof useBlogData>;
   setTab: SetTab;
   openedItemRef: RefObject<string>;
   leaveItemUrl: (section: string) => void;
@@ -38,12 +37,11 @@ interface CategoryActionsOptions {
 }
 
 /** Saving, opening and clearing the category form. */
-export function useCategoryActions({ category, data, setTab, openedItemRef, leaveItemUrl, setSaving, showToast }: CategoryActionsOptions) {
+export function useCategoryActions({ category, setTab, openedItemRef, leaveItemUrl, setSaving, showToast }: CategoryActionsOptions) {
   const {
     setCategoryError, catForm, setCatForm, editCatId, setEditCatId, editingCatObj, setEditingCatObj,
     catImageFile, setCatImageFile, setCatImageInputKey,
   } = category;
-  const { loadPosts, loadCategories } = data;
 
   const resetCategoryForm = () => {
     leaveItemUrl('categories');
@@ -89,13 +87,13 @@ export function useCategoryActions({ category, data, setTab, openedItemRef, leav
           setEditCatId(saved.id);
           setEditingCatObj(saved);
           setCatForm(categoryToForm(saved));
-          loadCategories().catch(() => {});
+          void refresh('/api/blog');
           setCategoryError(`The category was saved, but its image was not uploaded: ${(err as Error /* api() throws nothing else */).message}. Save again to retry.`);
           return;
         }
       }
       resetCategoryForm();
-      await Promise.all([loadCategories(), loadPosts()]);
+      await refresh('/api/blog');
     } catch (err) {
       setCategoryError(err);
     } finally {

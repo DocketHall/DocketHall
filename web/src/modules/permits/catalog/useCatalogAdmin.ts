@@ -15,31 +15,41 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useRef, useState } from 'react';
+import { useState, type SetStateAction } from 'react';
 import { useSubmit } from '../../../core/useSubmit.js';
 import { api } from '../../../core/api.js';
 import { useToast } from '../../../core/toast.jsx';
 import { useUrlTab } from '../../../core/useUrlTab.js';
 import { usePageTitle } from '../../../core/pageTitle.js';
-import { useLoad } from '../../../core/useLoad.js';
+import { listOf } from '../../../core/loaded.js';
+import { useApi } from '../../../core/useApi.js';
 import { PERMIT_ADMIN_TABS } from './constants.js';
-import type { PermitType, PermitUse, PortalSettings } from '../detailTypes.js';
+import type { PortalSettings } from '../detailTypes.js';
 import type { PortalSettingsOut, StaffCatalogOut } from '../../../core/apiTypes/index.js';
 
 export type CatalogAdmin = ReturnType<typeof useCatalogAdmin>;
 
+const NO_SETTINGS: PortalSettings = {
+  general_instructions: '',
+  required_documents_note: '',
+  fee_schedule_url: '',
+  fee_schedule_label: '',
+  payment_instructions: '',
+  payment_url: '',
+  valuation_brackets: [],
+};
+
 export function useCatalogAdmin(initialTab?: string) {
-  const [settings, setSettings] = useState<PortalSettings>({
-    general_instructions: '',
-    required_documents_note: '',
-    fee_schedule_url: '',
-    fee_schedule_label: '',
-    payment_instructions: '',
-    payment_url: '',
-    valuation_brackets: [],
+  const { data, error: loadError, reload } = useApi<StaffCatalogOut>('/api/permits/admin/catalog', { fallback: 'The permit settings could not be loaded.' });
+  // From the first change on, the form keeps what is typed and what it was opened with: the catalog is loaded again beside it.
+  const [edit, setEdit] = useState<{ opened: PortalSettings; form: PortalSettings } | null>(null);
+  const loadedSettings = data?.settings;
+  const settings = edit?.form ?? loadedSettings ?? NO_SETTINGS;
+  const setSettings = (change: SetStateAction<PortalSettings>) => setEdit((now) => {
+    const kept = now ?? (loadedSettings && { opened: loadedSettings, form: loadedSettings });
+    if (!kept) return now; // nothing is typed over settings that are not known yet
+    return { ...kept, form: typeof change === 'function' ? change(kept.form) : change };
   });
-  const [types, setTypes] = useState<PermitType[]>([]);
-  const [uses, setUses] = useState<PermitUse[]>([]);
 
   const [newTypeName, setNewTypeName] = useState('');
   const [newTypeKind, setNewTypeKind] = useState('construction');
@@ -47,24 +57,6 @@ export function useCatalogAdmin(initialTab?: string) {
   const [expandSignal, setExpandSignal] = useState<{ open: boolean; v: number } | null>(null);
   const [msg, setMsg] = useState({ text: '', isError: false });
   const showToast = useToast();
-
-  const settingsLoadedRef = useRef(false);
-  const [openedSettings, setOpenedSettings] = useState<PortalSettings | null>(null);
-
-  const loadCatalog = useCallback(async () => {
-    const data = await api<StaffCatalogOut>('/api/permits/admin/catalog');
-    // Reloading after a catalog change must not discard unsaved portal or bracket edits.
-    if (data.settings && !settingsLoadedRef.current) {
-      settingsLoadedRef.current = true;
-      setSettings(data.settings);
-      setOpenedSettings(data.settings);
-    }
-    const tList = Array.isArray(data.types) ? data.types : [];
-    setTypes(tList);
-    setUses(Array.isArray(data.uses) ? data.uses : []);
-  }, []);
-
-  const { loadError, reload: loadFirst } = useLoad(loadCatalog, 'The permit settings could not be loaded.');
 
   const [typeError, setTypeError] = useState<unknown>(null);
   const [settingsError, setSettingsError] = useState<unknown>(null);
@@ -75,11 +67,10 @@ export function useCatalogAdmin(initialTab?: string) {
       const updated = await api<PortalSettingsOut>('/api/permits/admin/settings', {
         method: 'PUT',
         body: JSON.stringify(settings),
-        opened: openedSettings,
+        opened: edit?.opened ?? loadedSettings ?? null,
       });
       if (updated) {
-        setSettings(updated);
-        setOpenedSettings(updated);
+        setEdit({ opened: updated, form: updated });
       }
       setMsg({ text: successText, isError: false });
       showToast(successText, 'ok');
@@ -96,5 +87,5 @@ export function useCatalogAdmin(initialTab?: string) {
   const titles: Record<string, string> = { catalog: 'Catalog', portal: 'Portal Settings', notifications: 'Notifications' };
   usePageTitle(titles[tab]);
 
-  return { showToast, settingsLoadedRef, loadCatalog, savingSettings, handleSaveSettings, savingBrackets, handleSaveBrackets, settings, setSettings, types, setTypes, uses, setUses, newTypeName, setNewTypeName, newTypeKind, setNewTypeKind, newTypeExpRule, setNewTypeExpRule, expandSignal, setExpandSignal, msg, setMsg, loadError, loadFirst, typeError, setTypeError, settingsError, setSettingsError, tab, setTab };
+  return { showToast, settingsLoaded: loadedSettings !== undefined, savingSettings, handleSaveSettings, savingBrackets, handleSaveBrackets, settings, setSettings, types: listOf(data?.types), uses: listOf(data?.uses), newTypeName, setNewTypeName, newTypeKind, setNewTypeKind, newTypeExpRule, setNewTypeExpRule, expandSignal, setExpandSignal, msg, setMsg, loadError, reload, typeError, setTypeError, settingsError, setSettingsError, tab, setTab };
 }

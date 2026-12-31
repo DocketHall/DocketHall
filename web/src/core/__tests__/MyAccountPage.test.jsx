@@ -16,9 +16,10 @@
  */
 
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import MyAccountPage from '../MyAccountPage.jsx';
+import { refresh } from '../loaded.js';
 
 const mockApi = vi.fn();
 vi.mock('../api.js', async (original) => ({ ...(await original()), api: (await import('../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
@@ -189,7 +190,7 @@ describe('fees, profile and forms', () => {
     render(<MyAccountPage onNavigate={vi.fn()} />);
     await screen.findByText('Action Required: Unpaid Fees (1)');
     mockApi.mockResolvedValue({ ...account, bills: [] });
-    fireEvent(window, new CustomEvent('dockethall:payment-verified'));
+    await act(() => refresh()); // as useSession.ts does
     await waitFor(() => expect(screen.queryByText(/Action Required/)).toBeNull());
   });
 

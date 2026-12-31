@@ -19,6 +19,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { ShowToast } from '../toast.jsx';
 import type { RefObject } from 'react';
 import { api } from '../api.js';
+import { refresh } from '../loaded.js';
 import { replaceUrl } from '../router.js';
 import { PAYMENT_NOT_APPLIED } from '../paymentMessages.js';
 import type { SessionExtendedOut, VerifySessionOut } from '../apiTypes/index.js';
@@ -38,7 +39,7 @@ function usePaymentConfirmation(showToast: ShowToast) {
             res?.paid ? 'ok' : 'warning',
           );
         }
-        window.dispatchEvent(new CustomEvent('dockethall:payment-verified', { detail: res }));
+        void refresh();
         const rest = new URLSearchParams(location.search);
         rest.delete('payment');
         rest.delete('session_id');

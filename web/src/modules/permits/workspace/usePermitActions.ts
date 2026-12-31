@@ -19,7 +19,6 @@
 import { useState } from 'react';
 import { api } from '../../../core/api.js';
 import { safeHttpUrl } from '../../../core/safeUrl.js';
-import type { Dispatch, SetStateAction } from 'react';
 import type { PermitDetail, ShowToast } from '../detailTypes.js';
 import type { AiState, CheckType } from './usePermitData.js';
 import type { CheckoutOut, EvaluationOut, PermitDetailOut } from '../../../core/apiTypes/index.js';
@@ -27,7 +26,7 @@ import type { CheckoutOut, EvaluationOut, PermitDetailOut } from '../../../core/
 type Evaluation = EvaluationOut;
 
 export function usePermitActions({ permit, onUpdated, setAiState, setAiError, showToast }: {
-  permit: PermitDetail; onUpdated?: (permit: PermitDetail) => void; setAiState: Dispatch<SetStateAction<AiState>>;
+  permit: PermitDetail; onUpdated?: (permit: PermitDetail) => void; setAiState: (next: (now: AiState) => AiState) => void;
   setAiError: (error: string) => void; showToast: ShowToast;
 }) {
   const [busy, setBusy] = useState(false);

@@ -17,15 +17,14 @@
 
 import { useState } from 'react';
 import { api } from '../../../core/api.js';
+import { refresh } from '../../../core/loaded.js';
 import type { FormEvent } from 'react';
 import type { PropertyProfile, ShowToast } from '../detailTypes.js';
 
 /** The survey upload form. Its entries outlast closing the form or opening another parcel. */
 export type SurveyUpload = ReturnType<typeof useSurveyUpload>;
 
-export function useSurveyUpload({ profile, loadProfile, showToast }: {
-  profile: PropertyProfile | null; loadProfile: (parcelId: string, address: string) => void; showToast: ShowToast;
-}) {
+export function useSurveyUpload({ profile, showToast }: { profile: PropertyProfile | null; showToast: ShowToast }) {
   const [surveyError, setSurveyError] = useState<unknown>(null);
   const [showSurveyForm, setShowSurveyForm] = useState(false);
   const [surveyType, setSurveyType] = useState('boundary');
@@ -53,7 +52,7 @@ export function useSurveyUpload({ profile, loadProfile, showToast }: {
       setSurveyorName('');
       setSurveyNotes('');
       setSurveyFile(null);
-      loadProfile(profile!.parcel.parcel_id, profile!.parcel.address);
+      void refresh('/api/permits/parcels');
       showToast('Historical survey uploaded', 'ok');
     } catch (err) {
       setSurveyError(err);
@@ -65,7 +64,7 @@ export function useSurveyUpload({ profile, loadProfile, showToast }: {
   async function removeSurvey(id: number, filename: string) {
     await api(`/api/permits/surveys/${id}`, { method: 'DELETE' });
     showToast(`Deleted ${filename}`, 'ok');
-    loadProfile(profile!.parcel.parcel_id, profile!.parcel.address);
+    void refresh('/api/permits/parcels');
   }
 
   return {

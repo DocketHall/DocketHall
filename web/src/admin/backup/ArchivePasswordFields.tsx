@@ -35,7 +35,7 @@ export default function ArchivePasswordFields({ policy, setPolicy }: ArchivePass
           type="checkbox"
           checked={on}
           aria-describedby="bk-encrypt-help"
-          onChange={(e) => { const { checked } = e.target; setPolicy((p) => ({ ...p, encrypt_archives: checked, archive_password: '', archive_password_confirm: '' })); }}
+          onChange={(e) => setPolicy({ encrypt_archives: e.target.checked, archive_password: '', archive_password_confirm: '' })}
         />
         Encrypt Offsite Backups
       </label>
@@ -55,7 +55,7 @@ export default function ArchivePasswordFields({ policy, setPolicy }: ArchivePass
             maxLength={256}
             placeholder={saved ? '••••••••' : ''}
             value={policy.archive_password}
-            onChange={(e) => { const { value } = e.target; setPolicy((p) => ({ ...p, archive_password: value })); }}
+            onChange={(e) => setPolicy({ archive_password: e.target.value })}
           />
         </Field>
         <Field label="Confirm Archive Password" required={!saved || !!policy.archive_password}>
@@ -65,7 +65,7 @@ export default function ArchivePasswordFields({ policy, setPolicy }: ArchivePass
             autoComplete="new-password"
             maxLength={256}
             value={policy.archive_password_confirm}
-            onChange={(e) => { const { value } = e.target; setPolicy((p) => ({ ...p, archive_password_confirm: value })); }}
+            onChange={(e) => setPolicy({ archive_password_confirm: e.target.value })}
           />
         </Field>
         </>

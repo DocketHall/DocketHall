@@ -19,6 +19,7 @@ import { useRef, useState } from 'react';
 import { api } from '../../../core/api.js';
 import { changedFields } from '../../../core/formFields.js';
 import { holdFocus } from '../../../core/holdFocus.js';
+import { refresh } from '../../../core/loaded.js';
 import { useToast } from '../../../core/toast.jsx';
 import { EMPTY_FORM, toForm, toPayload } from './programForm.js';
 import type { FormEvent } from 'react';
@@ -26,12 +27,7 @@ import type { Program } from '../types.js';
 import type { ReservationProgramOut } from '../../../core/apiTypes/index.js';
 
 /** The create and edit form, and deleting a program. */
-export default function useProgramEditor({ rosterProg, setRosterProg, loadRoster, loadPrograms }: {
-  rosterProg: Program | null;
-  setRosterProg: (program: Program | null) => void;
-  loadRoster: (programId: number) => void;
-  loadPrograms: () => Promise<void>;
-}) {
+export default function useProgramEditor({ rosterProg, closeRoster }: { rosterProg: Program | null; closeRoster: () => void }) {
   const showToast = useToast();
   const [editingId, setEditingId] = useState<number | null>(null);
   const [form, setForm] = useState(EMPTY_FORM);
@@ -69,13 +65,12 @@ export default function useProgramEditor({ rosterProg, setRosterProg, loadRoster
           promoted.length ? `Program updated. Confirmed from the waitlist: ${promoted.join(', ')}` : 'Program updated',
           'ok',
         );
-        if (promoted.length && rosterProg?.id === editingId) loadRoster(editingId);
       } else {
         await api('/api/calendar/programs', { method: 'POST', body: JSON.stringify(payload) });
         showToast('Program created', 'ok');
       }
       closeEditor();
-      await loadPrograms();
+      await refresh('/api/calendar');
     } catch (err) {
       setSaveErr(err);
     } finally {
@@ -94,9 +89,9 @@ export default function useProgramEditor({ rosterProg, setRosterProg, loadRoster
     try {
       await api(`/api/calendar/programs/${p.id}`, { method: 'DELETE' });
       showToast('Program deleted', 'ok');
-      if (rosterProg?.id === p.id) setRosterProg(null);
+      if (rosterProg?.id === p.id) closeRoster();
       if (editingId === p.id) closeEditor();
-      await loadPrograms();
+      await refresh('/api/calendar');
       restore();
     } catch (err) {
       showToast((err as Error).message, 'error');

@@ -16,6 +16,7 @@
  */
 
 import { api } from '../../core/api.js';
+import { refresh } from '../../core/loaded.js';
 import { changedFields } from '../../core/formFields.js';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { albumPayload } from './galleryFields.js';
@@ -29,12 +30,11 @@ import type { GalleryAlbumOut } from '../../core/apiTypes/index.js';
 interface AlbumActionsOptions {
   selection: AlbumSelection;
   editor: AlbumEditor;
-  loadAlbums: () => Promise<void>;
   setBusy: (busy: boolean) => void;
   showToast: ShowToast;
 }
 
-export function useAlbumActions({ selection, editor, loadAlbums, setBusy, showToast }: AlbumActionsOptions) {
+export function useAlbumActions({ selection, editor, setBusy, showToast }: AlbumActionsOptions) {
   const { selectedAlbumId, setSelectedAlbumId } = selection;
   const {
     editingAlbumId, editingAlbum, albumForm, closeAlbum, setAlbumError,
@@ -67,7 +67,7 @@ export function useAlbumActions({ selection, editor, loadAlbums, setBusy, showTo
         if (created?.id) setSelectedAlbumId(created.id);
       }
       closeAlbum();
-      await loadAlbums();
+      await refresh('/api/gallery');
     } catch (err) {
       setAlbumError(err);
     } finally {
@@ -82,7 +82,7 @@ export function useAlbumActions({ selection, editor, loadAlbums, setBusy, showTo
       await api(`/api/gallery/albums/${album.id}`, { method: 'DELETE' });
       showToast('Album deleted', 'ok');
       if (selectedAlbumId === album.id) setSelectedAlbumId(null);
-      await loadAlbums();
+      await refresh('/api/gallery');
     } catch (err) {
       // api() rejects with an Error.
       showToast((err as Error).message || 'Failed to delete album', 'error');

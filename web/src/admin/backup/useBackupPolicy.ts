@@ -15,50 +15,30 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import type React from 'react';
 import { api } from '../../core/api.js';
 import { validationError } from '../../core/http.js';
+import { listOf } from '../../core/loaded.js';
+import { useRecordEdits } from '../../core/recordForm.js';
 import { useToast } from '../../core/toast.jsx';
-import { useUnsavedChanges } from '../../core/unsavedChanges.js';
-import { DEFAULT_POLICY, NUMBER_FIELDS, OFFSITE_FIELDS, RETENTION_FIELDS } from './policy.js';
-import type { BackupPolicy, SetFormError, Snapshot } from './types.js';
-import type { BackupPolicyPageOut } from '../../core/apiTypes/index.js';
-
-/** The saved fields, or the ones being sent. */
-type SavedPolicy = Partial<Record<keyof BackupPolicy, unknown>>;
+import { useApi } from '../../core/useApi.js';
+import { DEFAULT_POLICY, NUMBER_FIELDS, RETENTION_FIELDS } from './policy.js';
+import type { BackupPolicy, SetFormError } from './types.js';
+import type { BackupPolicyPageOut, SavedBackupPolicyOut } from '../../core/apiTypes/index.js';
 
 /**
  * The offsite and retention settings, which share one record on the server.
  */
 export function useBackupPolicy({ isManagedLocked, setFormError }: { isManagedLocked: boolean; setFormError: SetFormError }) {
   const showToast = useToast();
-  const [policy, setPolicy] = useState(DEFAULT_POLICY);
-  // What the server has. Only fields that differ from it are sent, so the two forms cannot undo each other.
-  const [savedPolicy, setSavedPolicy] = useState<SavedPolicy | null>(null);
-  const [policyError, setPolicyError] = useState('');
-  const [snapshots, setSnapshots] = useState<Snapshot[]>([]);
+  const page = useApi<BackupPolicyPageOut>(isManagedLocked ? null : '/api/backup/policy', { fallback: 'Request failed.' });
+  // What the server has. The passwords are never answered, only whether there is one.
+  const saved: BackupPolicy = { ...DEFAULT_POLICY, ...page.data?.policy };
+  const asText = Object.fromEntries([...NUMBER_FIELDS].map((key) => [key, String(saved[key])]));
+  const edits = useRecordEdits('policy', { ...saved, ...asText }, { within: '/app/preferences-backup' });
+  const policy = edits.values;
   const [savingPolicy, setSavingPolicy] = useState(false);
-  useUnsavedChanges(Boolean(savedPolicy) && [...OFFSITE_FIELDS, ...RETENTION_FIELDS].some((key) => (
-    // Boolean(savedPolicy) is checked first.
-    key in (savedPolicy as SavedPolicy) && String(policy[key] ?? '') !== String((savedPolicy as SavedPolicy)[key] ?? '')
-  )), { within: '/app/preferences-backup' });
-
-  const loadPolicy = useCallback(async () => {
-    if (isManagedLocked) return;
-    try {
-      const d = await api<BackupPolicyPageOut>('/api/backup/policy');
-      const loaded = { ...(d?.policy || {}), s3_secret_key: '', archive_password: '', archive_password_confirm: '' };
-      setPolicy((prev) => ({ ...prev, ...loaded }));
-      setSavedPolicy(loaded);
-      setSnapshots(d?.snapshots || []);
-      setPolicyError('');
-    } catch (err) {
-      setPolicyError((err as Error).message || 'Request failed.');
-    }
-  }, [isManagedLocked]);
-
-  useEffect(() => { void loadPolicy(); }, [loadPolicy]);
 
   async function savePolicy(e: React.FormEvent, fields: (keyof BackupPolicy)[]) {
     e.preventDefault();
@@ -69,11 +49,11 @@ export function useBackupPolicy({ isManagedLocked, setFormError }: { isManagedLo
       ]));
       return;
     }
-    const payload: SavedPolicy = {};
+    // Only fields that differ from what the server has are sent, so the two forms cannot undo each other.
+    const payload: Partial<Record<keyof BackupPolicy, unknown>> = {};
     for (const key of fields) {
       const value = NUMBER_FIELDS.has(key) ? Number(policy[key]) : policy[key];
-      // The Save buttons do nothing until the saved settings are loaded.
-      if (value !== (savedPolicy as SavedPolicy)[key]) payload[key] = value;
+      if (value !== saved[key]) payload[key] = value;
     }
     if (!Object.keys(payload).length) {
       showToast('No changes to save.', 'ok');
@@ -82,16 +62,11 @@ export function useBackupPolicy({ isManagedLocked, setFormError }: { isManagedLo
     setSavingPolicy(true);
     setFormError(form, null);
     try {
-      await api('/api/backup/policy', { method: 'PUT', body: JSON.stringify(payload) });
+      const answer = await api<SavedBackupPolicyOut>('/api/backup/policy', { method: 'PUT', body: JSON.stringify(payload) });
       showToast(fields === RETENTION_FIELDS ? 'Retention policy saved' : 'Offsite backup policy saved', 'ok');
-      setSavedPolicy((prev) => ({ ...prev, ...payload, s3_secret_key: '', archive_password: '' }));
-      setPolicy((prev) => ({
-        ...prev,
-        archive_password: '',
-        archive_password_confirm: '',
-        has_archive_password: !!prev.encrypt_archives && (prev.has_archive_password || !!payload.archive_password),
-        ...(payload.s3_secret_key ? { has_s3_secret: true, s3_secret_key: '' } : {}),
-      }));
+      page.change((now) => ({ ...now, policy: answer.policy }));
+      const sent: (keyof BackupPolicy)[] = form === 'offsite' ? [...fields, 'archive_password_confirm'] : fields;
+      edits.markSaved(Object.fromEntries(sent.map((key) => [key, policy[key]])));
     } catch (err) {
       setFormError(form, err);
     } finally {
@@ -99,17 +74,10 @@ export function useBackupPolicy({ isManagedLocked, setFormError }: { isManagedLo
     }
   }
 
-  // Refresh status and snapshots after a job without discarding unsaved edits in either form.
-  async function refreshAfterJob() {
-    try {
-      const d = await api<BackupPolicyPageOut>('/api/backup/policy');
-      const status = Object.fromEntries(Object.entries(d?.policy || {}).filter(([k]) => k.startsWith('last_')));
-      setPolicy((prev) => ({ ...prev, ...status }));
-      setSnapshots(d?.snapshots || []);
-    } catch { /* the job itself already reported its result */ }
-  }
-
-  return { policy, setPolicy, savedPolicy, policyError, loadPolicy, snapshots, savingPolicy, savePolicy, refreshAfterJob };
+  return {
+    policy, setPolicy: edits.setValues, loaded: Boolean(page.data), savingPolicy, savePolicy,
+    policyError: page.data ? '' : page.error, loadPolicy: page.reload, snapshots: listOf(page.data?.snapshots),
+  };
 }
 
 export type BackupSettings = ReturnType<typeof useBackupPolicy>;

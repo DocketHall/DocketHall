@@ -15,22 +15,27 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import BusyButton from '../../core/BusyButton.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
 import Field from '../../core/Field.jsx';
 import FormError from '../../core/FormError.jsx';
 import LoadError from '../../core/LoadError.jsx';
 import { api, formatDateOnly } from '../../core/api.js';
+import { refresh, useLoadedPages } from '../../core/loaded.js';
 import { CONNECTIONS, PROOF_KINDS } from '../../core/savedAddresses.js';
 import { useToast } from '../../core/toast.jsx';
-import { usePagedList } from '../../core/usePagedList.js';
 import ReasonForm from './ReasonForm.jsx';
 import type { ResidencyRequest } from './types.js';
 import type { ResidencyApprovedOut, ResidencyRequestsOut } from '../../core/apiTypes/index.js';
 
-const PAGE = 50;
 const BASE = '/api/residency/requests';
+const PAGE = 50;
+const PAGES = {
+  size: PAGE,
+  rowsOf: (answer: ResidencyRequestsOut) => answer.requests,
+  moreAfter: (answer: ResidencyRequestsOut) => answer.requests.length >= PAGE,
+};
 const CONNECTION_WORDS: Partial<Record<string, string>> = { owner: 'Owns it', renter: 'Rents it', manager: 'Landlord or manager', business: 'Has a business there' };
 
 interface RequestProps {
@@ -112,29 +117,29 @@ function Request({ request, onDone }: RequestProps) {
 export default function RequestsTab() {
   const showToast = useToast();
   const heading = useRef<HTMLHeadingElement>(null);
-  const load = useCallback((offset: number) => api<ResidencyRequestsOut>(`${BASE}?limit=${PAGE}&offset=${offset}`).then((d) => d.requests), []);
-  const list = usePagedList(load, { pageSize: PAGE });
+  const list = useLoadedPages<ResidencyRequest, ResidencyRequestsOut>(BASE, PAGES, (at) => api<ResidencyRequestsOut>(at));
+  const error = list.error || list.moreError;
 
   const onDone = (request: ResidencyRequest, said: string) => {
     showToast(said, 'ok');
-    list.setItems((all) => all.filter((r) => r.id !== request.id));
+    list.change((answer) => ({ ...answer, requests: answer.requests.filter((r) => r.id !== request.id) }));
     heading.current?.focus(); // the pressed button is gone
-    void list.reload();
+    void refresh('/api/residency');
   };
 
   return (
     <div className="card">
       <h2 ref={heading} tabIndex={-1}>Addresses to check</h2>
       <p className="muted">The proof is deleted as soon as you decide. The notes from other city records are only a hint: a match does not prove that this person lives there.</p>
-      {list.error && <LoadError message={`The requests could not be loaded: ${list.error}`} onRetry={list.reload} />}
+      {error && <LoadError message={`The requests could not be loaded: ${error}`} onRetry={list.error ? list.reload : list.loadMore} />}
       {list.items.length > 0 && (
         <ul className="address-list">
           {list.items.map((request) => <Request key={request.id} request={request} onDone={onDone} />)}
         </ul>
       )}
-      {!list.items.length && list.loading && <p className="muted" role="status">Loading…</p>}
-      {!list.items.length && list.loaded && !list.loading && <EmptyState>Nobody is waiting for an answer.</EmptyState>}
-      {list.hasMore && <BusyButton className="btn" busy={list.loading} onClick={list.loadMore}>Show more</BusyButton>}
+      {list.loading && <p className="muted" role="status">Loading…</p>}
+      {!list.items.length && list.first && <EmptyState>Nobody is waiting for an answer.</EmptyState>}
+      {list.hasMore && <BusyButton className="btn" busy={list.asking} onClick={list.loadMore}>Show more</BusyButton>}
     </div>
   );
 }

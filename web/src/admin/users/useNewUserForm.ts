@@ -15,45 +15,35 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useSubmit } from '../../core/useSubmit.js';
 import { api } from '../../core/api.js';
+import { listOf, refresh } from '../../core/loaded.js';
 import { useUnsavedChanges } from '../../core/unsavedChanges.js';
+import { useApi } from '../../core/useApi.js';
 import { CUSTOM } from './constants.js';
-import type { CatalogPermission, Position, TemporaryPassword, TypePermissions } from './types.js';
+import type { Position, TemporaryPassword, TypePermissions } from './types.js';
 import type { NewStaffAccountOut, StaffPositionsOut } from '../../core/apiTypes/index.js';
 
 /**
  * The Add User form, and the positions it and the grants dialog choose from. It lives in the page
  * so that a half-filled form survives a change of tab.
  */
-export function useNewUserForm({ permissionsCatalog, loadUsers, onCreated }: {
-  permissionsCatalog: CatalogPermission[];
-  loadUsers: () => Promise<void>;
-  onCreated: (created: TemporaryPassword) => void;
-}) {
+export function useNewUserForm({ onCreated }: { onCreated: (created: TemporaryPassword) => void }) {
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
   const [title, setTitle] = useState('');
   const [role, setRole] = useState('council_member');
   const [newPerms, setNewPerms] = useState<string[]>([]);
-  const [positions, setPositions] = useState<Position[]>([]);
-  const [typePermissions, setTypePermissions] = useState<TypePermissions>({});
+  const access = useApi<StaffPositionsOut>('/api/users/positions');
+  const positions: Position[] = listOf(access.data?.positions);
+  const typePermissions: TypePermissions = access.data?.type_permissions ?? {};
   const [position, setPosition] = useState('');
-  const [customOpen, setCustomOpen] = useState(false);
+  const [customChosen, setCustomOpen] = useState<boolean | null>(null);
+  const customOpen = customChosen ?? Boolean(access.error); // without the positions, the fields are filled in by hand
   const [err, setErr] = useState<unknown>(null);
   useUnsavedChanges(Boolean(firstName || lastName || email || title || position || newPerms.length), { within: '/app/users' });
-
-  // Modules can be turned on or off while this page is open, which changes what a position grants.
-  useEffect(() => {
-    api<StaffPositionsOut>('/api/users/positions')
-      .then((data) => {
-        setPositions(Array.isArray(data?.positions) ? data.positions : []);
-        setTypePermissions(data?.type_permissions || {});
-      })
-      .catch(() => setCustomOpen(true)); // the fields can still be filled in by hand
-  }, [permissionsCatalog]);
 
   const choosePosition = (key: string) => {
     setPosition(key);
@@ -94,7 +84,7 @@ export function useNewUserForm({ permissionsCatalog, loadUsers, onCreated }: {
       setPosition('');
       setCustomOpen(false);
       onCreated({ username: created.username, password: created.generated_password, invitedAt: created.invited ? created.email ?? '' : '' });
-      await loadUsers().catch(() => {}); // the directory says so itself
+      await refresh('/api/users');
     } catch (error) {
       setErr(error);
     }

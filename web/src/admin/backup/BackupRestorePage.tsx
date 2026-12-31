@@ -60,9 +60,9 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
   const setFormError = (form: BackupForm, error: unknown) => setFormErrors((prev) => ({ ...prev, [form]: error }));
   const checklist = useReadiness();
   const settings = useBackupPolicy({ isManagedLocked, setFormError });
-  const { policy, policyError, loadPolicy, refreshAfterJob } = settings;
+  const { policy, policyError, loadPolicy } = settings;
   const archive = useArchiveForms({ reminderDays, onRefreshBackupBanner, onRestored, setFormError });
-  const jobs = useBackupJobs({ onRefreshBackupBanner, refreshAfterJob });
+  const jobs = useBackupJobs({ onRefreshBackupBanner });
 
   return (
     <section id="section-preferences-backup">
@@ -79,7 +79,6 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
           archive={archive}
           formErrors={formErrors}
           onRefreshBackupBanner={onRefreshBackupBanner}
-          refreshAfterJob={refreshAfterJob}
         />
       )}
 

@@ -18,18 +18,17 @@
 import { useCallback, type FormEvent, type RefObject } from 'react';
 import type { ShowToast } from '../../../core/toast.jsx';
 import type { BlogPost, SetTab } from './types.js';
-import type { useBlogData } from './useBlogData.js';
 import type { usePostFormState } from './useBlogFormState.js';
 import { api } from '../../../core/api.js';
 import { changedFields } from '../../../core/formFields.js';
 import { scrollBehavior } from '../../../core/a11y.js';
+import { refresh } from '../../../core/loaded.js';
 import { pushAppUrl } from '../../../core/useUrlTab.js';
 import { EMPTY_POST, postPayload, postToForm } from './blogFields.js';
 import type { BlogPostOut } from '../../../core/apiTypes/index.js';
 
 interface PostActionsOptions {
   post: ReturnType<typeof usePostFormState>;
-  data: ReturnType<typeof useBlogData>;
   setTab: SetTab;
   openedItemRef: RefObject<string>;
   leaveItemUrl: (section: string) => void;
@@ -38,12 +37,11 @@ interface PostActionsOptions {
 }
 
 /** Saving, opening and clearing the post form. */
-export function usePostActions({ post, data, setTab, openedItemRef, leaveItemUrl, setSaving, showToast }: PostActionsOptions) {
+export function usePostActions({ post, setTab, openedItemRef, leaveItemUrl, setSaving, showToast }: PostActionsOptions) {
   const {
     postForm, setPostForm, editPostId, setEditPostId, setPostError, editingPostObj, setEditingPostObj,
     postImageFile, setPostImageFile, setPostImageInputKey,
   } = post;
-  const { categories, loadPosts, loadCategories } = data;
 
   const resetPostForm = () => {
     leaveItemUrl('posts');
@@ -52,10 +50,7 @@ export function usePostActions({ post, data, setTab, openedItemRef, leaveItemUrl
     setEditingPostObj(null);
     setPostImageFile(null);
     setPostImageInputKey((k) => k + 1);
-    setPostForm({
-      ...EMPTY_POST,
-      category_id: categories[0] ? String(categories[0].id) : '',
-    });
+    setPostForm({ ...EMPTY_POST });
   };
 
   const closeDeletedPost = (id: number) => { if (id === editPostId) resetPostForm(); };
@@ -100,13 +95,13 @@ export function usePostActions({ post, data, setTab, openedItemRef, leaveItemUrl
           setEditingPostObj(saved);
           // Keep the description typed for the picture that still has to be uploaded.
           setPostForm({ ...postToForm(saved), image_mode: postForm.image_mode, image_alt: postForm.image_alt });
-          void loadPosts();
+          void refresh('/api/blog');
           setPostError(`The post was saved, but its image was not uploaded: ${(err as Error /* api() throws nothing else */).message}. Save again to retry.`);
           return;
         }
       }
       resetPostForm();
-      await Promise.all([loadPosts(), loadCategories()]);
+      await refresh('/api/blog');
     } catch (err) {
       setPostError(err);
     } finally {

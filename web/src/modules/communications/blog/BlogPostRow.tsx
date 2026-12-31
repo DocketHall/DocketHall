@@ -16,6 +16,7 @@
  */
 
 import { api, formatDate } from '../../../core/api.js';
+import { refresh } from '../../../core/loaded.js';
 import StatusBadge from '../../../core/StatusBadge.jsx';
 import Tag from '../../../core/Tag.jsx';
 import RowActions from '../../../core/RowActions.jsx';
@@ -26,11 +27,9 @@ interface BlogPostRowProps {
   p: BlogPost;
   startEditPost: (post: BlogPost) => void;
   closeDeletedPost: (id: number) => void;
-  loadPosts: () => unknown;
-  loadCategories: () => unknown;
 }
 
-export default function BlogPostRow({ p, startEditPost, closeDeletedPost, loadPosts, loadCategories }: BlogPostRowProps) {
+export default function BlogPostRow({ p, startEditPost, closeDeletedPost }: BlogPostRowProps) {
   return (
     <tr>
       <td>
@@ -88,7 +87,7 @@ export default function BlogPostRow({ p, startEditPost, closeDeletedPost, loadPo
                 method: 'PATCH',
                 body: JSON.stringify({ is_published: !p.is_published }),
               });
-              await Promise.all([loadPosts(), loadCategories()]);
+              await refresh('/api/blog');
             }}
           >
             {p.is_published ? 'Unpublish' : 'Publish'}
@@ -100,7 +99,7 @@ export default function BlogPostRow({ p, startEditPost, closeDeletedPost, loadPo
             onClick={async () => {
               await api(`/api/blog/posts/${p.id}`, { method: 'DELETE' });
               closeDeletedPost(p.id);
-              await Promise.all([loadPosts(), loadCategories()]);
+              await refresh('/api/blog');
             }}
           >
             Delete

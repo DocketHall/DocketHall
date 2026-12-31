@@ -15,11 +15,13 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
+import React, { useState, type ChangeEvent, type FormEvent } from 'react';
 import { api } from '../../core/api.js';
 import { amountError } from '../../core/amountFields.js';
+import LoadError from '../../core/LoadError.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import { useToast } from '../../core/toast.jsx';
+import { useApi } from '../../core/useApi.js';
 import { useRecordForm } from '../../core/recordForm.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
@@ -77,8 +79,8 @@ function ProfileActions({ contractor, saving, uploadingCoi, onCoiUpload }: Actio
 export default function ContractorProfileCard({ userEmail = '' }: { userEmail?: string }) {
   const showToast = useToast();
   const [saveError, setSaveError] = useState<unknown>(null);
-  const [loading, setLoading] = useState(true);
-  const [contractor, setContractor] = useState<ContractorRegistration | null>(null);
+  const mine = useApi<MyContractorOut>('/api/permits/contractors/mine', { fallback: 'Could not load contractor registration' });
+  const contractor: ContractorRegistration | null = mine.data?.contractor ?? null;
   const [saving, setSaving] = useState(false);
   const [uploadingCoi, setUploadingCoi] = useState(false);
 
@@ -88,23 +90,6 @@ export default function ContractorProfileCard({ userEmail = '' }: { userEmail?: 
     email: contractor?.email || userEmail || '',
   } as ContractorProfileForm); // fromEntries forgets the names; EMPTY_PROFILE has every one
   const { form, setForm } = record;
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await api<MyContractorOut>('/api/permits/contractors/mine');
-      const c = res?.contractor || null;
-      setContractor(c);
-    } catch (err) {
-      showToast((err as Error).message || 'Could not load contractor registration', 'error');
-    } finally {
-      setLoading(false);
-    }
-  }, [showToast]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
 
   // The form offers a trade and an email address where the registration has none.
   const openedProfile = () => Object.fromEntries(Object.entries(record.opened()).map(
@@ -125,7 +110,7 @@ export default function ContractorProfileCard({ userEmail = '' }: { userEmail?: 
         : await api<MyContractorOut>('/api/permits/contractors/mine', { method: 'POST', body: JSON.stringify(form) });
       const next = res?.contractor || null;
       record.markSaved();
-      setContractor(next);
+      mine.change(() => res);
       showToast(
         contractor
           ? (next?.status === 'pending' ? 'Registration updated and sent for staff review' : 'Contact details updated')
@@ -150,8 +135,7 @@ export default function ContractorProfileCard({ userEmail = '' }: { userEmail?: 
       const fd = new FormData();
       fd.append('file', file);
       const res = await api<MyContractorOut>('/api/permits/contractors/mine/coi', { method: 'POST', body: fd });
-      const next = res?.contractor || null;
-      setContractor(next);
+      mine.change(() => res);
       showToast('Certificate of Insurance uploaded and sent for staff verification', 'ok');
     } catch (err) {
       setCoiError(err);
@@ -160,11 +144,21 @@ export default function ContractorProfileCard({ userEmail = '' }: { userEmail?: 
     }
   };
 
-  if (loading) {
+  if (mine.loading) {
     return (
       <div className="card">
         <h2 className="flush-top">My Contractor Registration</h2>
         <LoadingSkeleton variant="table" label="Loading contractor profile…" />
+      </div>
+    );
+  }
+
+  // An empty form would ask somebody who is registered to register again.
+  if (!mine.data) {
+    return (
+      <div className="card">
+        <h2 className="flush-top">My Contractor Registration</h2>
+        <LoadError message={mine.error} onRetry={mine.reload} />
       </div>
     );
   }

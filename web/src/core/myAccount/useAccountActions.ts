@@ -20,6 +20,7 @@ import type { FormEvent } from 'react';
 import type { AccountData, UnpaidItem } from './types.js';
 import type { NO_PROFILE } from './useAccountSummary.js';
 import { api } from '../api.js';
+import { refresh } from '../loaded.js';
 import { saveKnownContact } from '../contactPrefill.js';
 import { changedFields, formPayload } from '../formFields.js';
 import { safeHttpUrl } from '../safeUrl.js';
@@ -27,8 +28,8 @@ import { useToast } from '../toast.jsx';
 import type { CheckoutOut, VerificationSentOut } from '../apiTypes/index.js';
 
 /** Paying online, saving the profile and asking for a verification email. */
-export function useAccountActions({ data, load, profile }: {
-  data: AccountData | null | undefined; load: () => unknown; profile: typeof NO_PROFILE;
+export function useAccountActions({ data, profile, profileSaved }: {
+  data: AccountData | null | undefined; profile: typeof NO_PROFILE; profileSaved: () => void;
 }) {
   const showToast = useToast();
   const [savingProfile, setSavingProfile] = useState(false);
@@ -78,7 +79,8 @@ export function useAccountActions({ data, load, profile }: {
       });
       window.dispatchEvent(new CustomEvent('dockethall:me-updated', { detail: clean }));
       showToast('Profile updated', 'ok');
-      await load();
+      await refresh('/api/my-account');
+      profileSaved();
     } catch (err) {
       setProfileError(err);
     } finally {
@@ -92,7 +94,7 @@ export function useAccountActions({ data, load, profile }: {
       const res = await api<VerificationSentOut>('/api/my-account/verify-email/request', { method: 'POST' });
       showToast(res?.message || 'Verification email sent', 'ok');
       if (res?.already_verified) {
-        await load();
+        await refresh('/api/my-account');
       }
     } catch (err) {
       showToast((err as Error).message || 'Failed to send verification email', 'error');

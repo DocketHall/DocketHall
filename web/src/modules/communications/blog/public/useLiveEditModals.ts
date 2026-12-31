@@ -20,6 +20,7 @@ import type { UserPayload } from '../../../../core/types.js';
 import type { BlogCategory, ReadPost, CategoryModalForm, PostModalFields, PostModalForm } from '../types.js';
 import { changedFields } from '../../../../core/formFields.js';
 import { api } from '../../../../core/api.js';
+import { refresh } from '../../../../core/loaded.js';
 import type { BlogPostOut } from '../../../../core/apiTypes/index.js';
 
 const postModalPayload = (form: PostModalFields) => ({
@@ -49,12 +50,10 @@ interface LiveEditOptions {
   activeCategoryObj: BlogCategory | null;
   activePostSlug: string;
   selectPostSlug: (slug: string) => void;
-  loadFeed: () => Promise<void>;
-  loadPostDetail: () => Promise<void>;
 }
 
 export function useLiveEditModals({
-  me, categories, activeCategoryObj, activePostSlug, selectPostSlug, loadFeed, loadPostDetail,
+  me, categories, activeCategoryObj, activePostSlug, selectPostSlug,
 }: LiveEditOptions) {
   const [postModal, setPostModal] = useState<PostModalForm | null>(null);
   const [catModal, setCatModal] = useState<CategoryModalForm | null>(null);
@@ -121,11 +120,8 @@ export function useLiveEditModals({
         ? await api<BlogPostOut>(`/api/blog/posts/${postModal.id}`, { method: 'PATCH', body: JSON.stringify(payload), opened: postModal.loaded })
         : await api<BlogPostOut>('/api/blog/posts', { method: 'POST', body: JSON.stringify(payload) });
       setPostModal(null);
-      await loadFeed();
-      if (activePostSlug && saved?.slug) {
-        selectPostSlug(saved.slug);
-        await loadPostDetail();
-      }
+      if (activePostSlug && saved?.slug) selectPostSlug(saved.slug);
+      await refresh('/api/blog');
     } catch (err) {
       setModalErr((err as Error /* api() throws nothing else */).message);
     } finally {
@@ -146,7 +142,7 @@ export function useLiveEditModals({
         opened,
       });
       setCatModal(null);
-      await Promise.all([loadFeed(), loadPostDetail()]);
+      await refresh('/api/blog');
     } catch (err) {
       setModalErr((err as Error /* api() throws nothing else */).message);
     } finally {

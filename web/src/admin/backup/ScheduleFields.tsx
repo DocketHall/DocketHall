@@ -31,7 +31,7 @@ export default function ScheduleFields({ policy, setPolicy }: ScheduleFieldsProp
         <select
           id="bk-sched-freq"
           value={policy.schedule_frequency}
-          onChange={(e) => { const { value } = e.target; setPolicy((p) => ({ ...p, schedule_frequency: value })); }}
+          onChange={(e) => setPolicy({ schedule_frequency: e.target.value })}
         >
           <option value="daily">Daily</option>
           <option value="weekly">Weekly</option>
@@ -42,7 +42,7 @@ export default function ScheduleFields({ policy, setPolicy }: ScheduleFieldsProp
         <select
           id="bk-target-type"
           value={policy.target_type}
-          onChange={(e) => { const { value } = e.target; setPolicy((p) => ({ ...p, target_type: value })); }}
+          onChange={(e) => setPolicy({ target_type: e.target.value })}
         >
           <option value="local_s3">Local SeaweedFS Object Bucket</option>
           <option value="s3_compatible">External S3-Compatible Endpoint</option>
@@ -53,7 +53,7 @@ export default function ScheduleFields({ policy, setPolicy }: ScheduleFieldsProp
         <input
           id="bk-s3-prefix"
           value={policy.s3_prefix}
-          onChange={(e) => { const { value } = e.target; setPolicy((p) => ({ ...p, s3_prefix: value })); }}
+          onChange={(e) => setPolicy({ s3_prefix: e.target.value })}
         />
       </div>
       <div>
@@ -64,7 +64,7 @@ export default function ScheduleFields({ policy, setPolicy }: ScheduleFieldsProp
           min={1}
           max={3650}
           value={policy.retain_backups_count}
-          onChange={(e) => { const { value } = e.target; setPolicy((p) => ({ ...p, retain_backups_count: value })); }}
+          onChange={(e) => setPolicy({ retain_backups_count: e.target.value })}
         />
       </div>
     </div>

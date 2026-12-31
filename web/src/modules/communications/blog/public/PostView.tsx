@@ -24,9 +24,9 @@ import PostArticle from './PostArticle.jsx';
 
 interface PostViewProps {
   detail: PostDetail | null;
-  postPending: boolean;
+  loading: boolean;
   detailError: string;
-  loadPostDetail: () => unknown;
+  onRetry: () => unknown;
   headingRef: Ref<HTMLHeadingElement>;
   copyMsg: string;
   copyPostLink: () => void;
@@ -39,9 +39,9 @@ interface PostViewProps {
 
 export default function PostView({
   detail,
-  postPending,
+  loading,
   detailError,
-  loadPostDetail,
+  onRetry,
   headingRef,
   copyMsg,
   copyPostLink,
@@ -70,10 +70,10 @@ export default function PostView({
         </div>
       </div>
 
-      {postPending ? (
+      {loading ? (
         <LoadingSkeleton variant="table" label="Loading article…" />
       ) : detailError ? (
-        <LoadError what="This article" message={detailError} onRetry={() => loadPostDetail()} />
+        <LoadError what="This article" message={detailError} onRetry={onRetry} />
       ) : !detail?.post ? (
         <h2 ref={headingRef} tabIndex={-1} className="panel-title">This blog post could not be found.</h2>
       ) : (

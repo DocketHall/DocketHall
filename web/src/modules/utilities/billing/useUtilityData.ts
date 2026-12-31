@@ -7,30 +7,46 @@
  * License, or (at your option) any later version.
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useFeature } from '../../../core/features.js';
-import { api } from '../../../core/api.js';
+import { listOf, together } from '../../../core/loaded.js';
+import { useApi } from '../../../core/useApi.js';
 import { useToast } from '../../../core/toast.jsx';
 import { EMPTY_SETTINGS, BILLS_LIMIT } from './constants.js';
-import type { CsvBatchResult, StatementBatch, Thrown, UtilityBill, UtilitySettings } from '../types.js';
+import type { CsvBatchResult, UtilityBill, UtilitySettings } from '../types.js';
 import type { BillOut, PaymentConfigOut, StatementBatchOut, UtilitySettingsOut } from '../../../core/apiTypes/index.js';
+
+const SAID = { fallback: 'Failed to load utility batches and bills' };
+
+/** The rates form: the city's settings, null until they have loaded, and what is typed over them. */
+function useSettingsForm() {
+  const { data, error, reload, change } = useApi<UtilitySettingsOut>('/api/utilities/settings', { once: true, fallback: 'Failed to load utility settings' });
+  const savedSettings = useMemo<UtilitySettings | null>(() => (data ? { ...EMPTY_SETTINGS, ...data } : null), [data]);
+  const [typed, setTyped] = useState<UtilitySettings | null>(null);
+  return {
+    savedSettings, settings: typed ?? savedSettings ?? EMPTY_SETTINGS, settingsError: error, retrySettings: reload,
+    // Nothing can be typed over rates that are not known yet.
+    setSettings: (next: UtilitySettings) => { if (savedSettings) setTyped(next); },
+    keepSaved: (saved: UtilitySettingsOut) => {
+      change(() => saved);
+      setTyped({ ...EMPTY_SETTINGS, ...saved });
+    },
+  };
+}
 
 export function useUtilityData() {
   const showToast = useToast();
-  const [settings, setSettings] = useState<UtilitySettings>(EMPTY_SETTINGS);
-  const [savedSettings, setSavedSettings] = useState<UtilitySettings | null>(null); // null until the city's settings have loaded
-  const [settingsError, setSettingsError] = useState('');
+  const settingsForm = useSettingsForm();
   const [savingSettings, setSavingSettings] = useState(false);
 
   const csvInputRef = useRef<HTMLInputElement | null>(null);
   const csvImportOn = useFeature('utilities', 'csv_import');
   const [uploadingCsv, setUploadingCsv] = useState(false);
   const [batchResult, setBatchResult] = useState<CsvBatchResult | null>(null);
-  const [batches, setBatches] = useState<StatementBatch[]>([]);
-  const [bills, setBills] = useState<UtilityBill[]>([]);
-  const [listsLoaded, setListsLoaded] = useState(false);
-  const [listsError, setListsError] = useState('');
-  const [stripeEnabled, setStripeEnabled] = useState(false);
+  const batches = useApi<StatementBatchOut[]>('/api/utilities/batches', SAID);
+  const bills = useApi<BillOut[]>(`/api/payments/bills?bill_type=utility&limit=${BILLS_LIMIT}`, SAID);
+  const config = useApi<PaymentConfigOut>('/api/payments/config', SAID);
+  const lists = together(batches, bills, config);
 
   const [paymentBill, setPaymentBill] = useState<UtilityBill | null>(null);
   const [payAmount, setPayAmount] = useState('');
@@ -38,39 +54,11 @@ export function useUtilityData() {
   const [payRef, setPayRef] = useState('');
   const [recordingPayment, setRecordingPayment] = useState(false);
 
-  const loadSettings = useCallback(async () => {
-    try {
-      const data = await api<UtilitySettingsOut>('/api/utilities/settings');
-      const loaded = { ...EMPTY_SETTINGS, ...data };
-      setSettings(loaded);
-      setSavedSettings(loaded);
-      setSettingsError('');
-    } catch (err) {
-      setSettingsError((err as Thrown).message || 'Failed to load utility settings');
-    }
-  }, []);
-
-  const loadBatchesAndBills = useCallback(async () => {
-    try {
-      const [batchList, billList, payCfg] = await Promise.all([
-        api<StatementBatchOut[]>('/api/utilities/batches'),
-        api<BillOut[]>(`/api/payments/bills?bill_type=utility&limit=${BILLS_LIMIT}`),
-        api<PaymentConfigOut>('/api/payments/config'),
-      ]);
-      setBatches(Array.isArray(batchList) ? batchList : []);
-      setBills(Array.isArray(billList) ? billList : []);
-      setStripeEnabled(Boolean(payCfg?.enabled));
-      setListsLoaded(true);
-      setListsError('');
-    } catch (err) {
-      setListsError((err as Thrown).message || 'Failed to load utility batches and bills');
-    }
-  }, []);
-
-  useEffect(() => {
-    void loadSettings();
-    void loadBatchesAndBills();
-  }, [loadSettings, loadBatchesAndBills]);
-
-  return { showToast, csvInputRef, csvImportOn, loadSettings, loadBatchesAndBills, settings, setSettings, savedSettings, setSavedSettings, settingsError, setSettingsError, savingSettings, setSavingSettings, uploadingCsv, setUploadingCsv, batchResult, setBatchResult, batches, setBatches, bills, setBills, listsLoaded, setListsLoaded, listsError, setListsError, stripeEnabled, setStripeEnabled, paymentBill, setPaymentBill, payAmount, setPayAmount, payMethod, setPayMethod, payRef, setPayRef, recordingPayment, setRecordingPayment };
+  return {
+    showToast, ...settingsForm, savingSettings, setSavingSettings,
+    csvInputRef, csvImportOn, uploadingCsv, setUploadingCsv, batchResult, setBatchResult,
+    batches: listOf(batches.data), bills: listOf(bills.data), stripeEnabled: Boolean(config.data?.enabled),
+    listsLoaded: Boolean(batches.data && bills.data && config.data), listsError: lists.error, retryLists: lists.reload,
+    paymentBill, setPaymentBill, payAmount, setPayAmount, payMethod, setPayMethod, payRef, setPayRef, recordingPayment, setRecordingPayment,
+  };
 }

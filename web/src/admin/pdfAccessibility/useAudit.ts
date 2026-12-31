@@ -15,9 +15,10 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../../core/api.js';
 import type { ApiError } from '../../core/http.js';
+import { listOf, useLoaded } from '../../core/loaded.js';
 import type { AuditItem, AuditTotals, AuditAnswer } from './types.js';
 
 const SUMMED_COUNTS = [
@@ -25,12 +26,8 @@ const SUMMED_COUNTS = [
   'active_needing_attention', 'companions_approved', 'companions_stale', 'archived_exempt',
 ] as const;
 
-/** The totals on screen. Nothing is shown until the first answer. */
-type ShownTotals = Partial<AuditTotals>;
-
 /** Add one more page of audit results to the totals shown so far. */
-function addSummaries(prev: ShownTotals | null, next: ShownTotals): ShownTotals {
-  if (!prev) return next;
+function addSummaries(prev: AuditTotals, next: AuditTotals): AuditTotals {
   const out = { ...next };
   for (const k of SUMMED_COUNTS) out[k] = (prev[k] || 0) + (next[k] || 0);
   out.average_score = out.total
@@ -39,90 +36,82 @@ function addSummaries(prev: ShownTotals | null, next: ShownTotals): ShownTotals 
   return out;
 }
 
+const keyOf = (item: AuditItem) => `${item.source_type}:${item.source_id}`;
+
+function addPage(now: AuditAnswer, more: AuditAnswer): AuditAnswer {
+  const seen = new Set(now.items.map(keyOf));
+  return { ...more, summary: addSummaries(now.summary, more.summary), items: [...now.items, ...more.items.filter((it) => !seen.has(keyOf(it)))] };
+}
+
 // A scan goes on when its page is closed, and only a few may run. A page that is opened meanwhile asks again until one
 // ends, for longer than a scan may take. After that it is an error.
 const ASK_AGAIN_MS = 10_000;
 const MOST_TRIES = 12;
 
-/** The answer of the server, or undefined when nobody waits for it any more. `onBusy` is called when the server has no room yet. */
+/** The answer of the server. While it has no room, `onBusy` is called and it is asked again, until nobody waits for it any more. */
 async function askWhenThereIsRoom(address: string, wanted: () => boolean, onBusy: () => void) {
-  for (let tries = 1; wanted(); tries += 1) {
+  for (let tries = 1; ; tries += 1) {
     try {
-      const answer = await api<Partial<AuditAnswer>>(address);
-      return wanted() ? answer : undefined;
+      return await api<AuditAnswer>(address);
     } catch (err) {
-      if ((err as ApiError).status !== 503 || tries === MOST_TRIES) throw err;
-      if (wanted()) onBusy();
+      if ((err as ApiError).status !== 503 || tries === MOST_TRIES || !wanted()) throw err;
+      onBusy();
       await new Promise((resolve) => { setTimeout(resolve, ASK_AGAIN_MS); });
+      if (!wanted()) throw err;
     }
   }
-  return undefined;
 }
 
 /**
  * The stored PDFs that match the filters, and the totals for those checked so far. Every file is checked again, and the
- * server does that for few people at a time, so it waits until the list is `shown`.
+ * server does that for few people at a time, so it waits until the list has been `opened`.
  */
-export function useAudit(setWarnings: (warnings: string[]) => void, allowed: boolean, shown: boolean) {
+export function useAudit(opened: boolean) {
   const [moduleFilter, setModuleFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [triageFilter, setTriageFilter] = useState('all');
-  const [loadingAudit, setLoadingAudit] = useState(allowed);
+  const address = opened ? `/api/pdf/audit?${new URLSearchParams({ module: moduleFilter, status: statusFilter, triage: triageFilter })}` : null;
   const [waitingForScan, setWaitingForScan] = useState(false);
-  const [auditErr, setAuditErr] = useState('');
-  const [auditSummary, setAuditSummary] = useState<ShownTotals | null>(null);
-  const [auditItems, setAuditItems] = useState<AuditItem[]>([]);
-  const [complianceDate, setComplianceDate] = useState('');
+  const [checkingMore, setCheckingMore] = useState(false);
+  const [moreErr, setMoreErr] = useState('');
 
-  const auditSeqRef = useRef(0);
-  const openRef = useRef(true);
+  const onScreen = useRef<string | null>(null);
   useEffect(() => {
-    openRef.current = true;
-    return () => { openRef.current = false; };
-  }, []);
-  const loadAudit = useCallback(async (offset: number | null = 0) => {
-    if (!allowed) return;
-    const seq = ++auditSeqRef.current;
-    setLoadingAudit(true);
-    setAuditErr('');
+    onScreen.current = address;
+    return () => { onScreen.current = null; };
+  }, [address]);
+  const newest = useRef<Record<string, number>>({});
+  const scan = (list: string, offset = 0) => {
+    const at = offset ? `${list}&offset=${offset}` : list;
+    const mine = (newest.current[at] ?? 0) + 1;
+    newest.current[at] = mine;
+    setWaitingForScan(false);
+    setMoreErr('');
+    return askWhenThereIsRoom(at, () => onScreen.current === list && newest.current[at] === mine, () => setWaitingForScan(true));
+  };
+  const audit = useLoaded<AuditAnswer>('one', address, (at) => scan(at), { keep: true, fallback: 'The stored files could not be checked' });
+  const auditSummary = audit.data?.summary;
+
+  /** The server says where it stopped, because it counts the files it checked and not the ones that match. */
+  const checkMore = async () => {
+    const offset = auditSummary?.next_offset;
+    if (!address || !offset) return;
+    setCheckingMore(true);
     try {
-      const qs = new URLSearchParams({ module: moduleFilter, status: statusFilter, triage: triageFilter });
-      if (offset) qs.set('offset', String(offset));
-      const wanted = () => openRef.current && seq === auditSeqRef.current;
-      const res = await askWhenThereIsRoom(`/api/pdf/audit?${qs.toString()}`, wanted, () => setWaitingForScan(true));
-      if (!res) return;
-      setWarnings(res.warnings || []);
-      setComplianceDate(res.compliance_date || '');
-      setAuditSummary((prev) => (offset ? addSummaries(prev, res.summary || {}) : (res.summary || null)));
-      setAuditItems((prev) => {
-        if (!offset) return res.items || [];
-        const seen = new Set(prev.map((it) => `${it.source_type}:${it.source_id}`));
-        return [...prev, ...(res.items || []).filter((it) => !seen.has(`${it.source_type}:${it.source_id}`))];
-      });
+      const more = await scan(address, offset);
+      audit.change((now) => (now.summary.next_offset === offset ? addPage(now, more) : now));
     } catch (err) {
-      if (seq === auditSeqRef.current) setAuditErr((err as Error).message || 'The stored files could not be checked');
+      if (onScreen.current === address) setMoreErr((err as Error).message || 'The stored files could not be checked');
     } finally {
-      if (seq === auditSeqRef.current) {
-        setLoadingAudit(false);
-        setWaitingForScan(false);
-      }
+      setCheckingMore(false);
     }
-  }, [moduleFilter, statusFilter, triageFilter, setWarnings, allowed]);
-
-  const loadedWithRef = useRef<typeof loadAudit | null>(null);
-  useEffect(() => {
-    if (!shown || loadedWithRef.current === loadAudit) return;
-    loadedWithRef.current = loadAudit;
-    void loadAudit();
-  }, [shown, loadAudit]);
-
-  /** After a change elsewhere: only a list that was opened can be out of date. */
-  const reloadIfOpened = async () => {
-    if (loadedWithRef.current) await loadAudit();
   };
 
+  const loadingAudit = audit.asking || checkingMore;
   return {
     moduleFilter, setModuleFilter, statusFilter, setStatusFilter, triageFilter, setTriageFilter,
-    loadingAudit, waitingForScan, auditErr, auditSummary, auditItems, complianceDate, loadAudit, reloadIfOpened,
+    loadingAudit, waitingForScan: loadingAudit && waitingForScan, auditErr: audit.error || moreErr, auditSummary,
+    auditItems: listOf(audit.data?.items), complianceDate: audit.data?.compliance_date || '', warnings: audit.data?.warnings,
+    loadAudit: audit.reload, checkMore,
   };
 }

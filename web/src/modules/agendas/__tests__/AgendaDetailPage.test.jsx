@@ -54,7 +54,7 @@ describe('lifecycle stages', () => {
     mockApi.mockReset();
     mockApi.mockImplementation((path) => {
       if (path === '/api/agendas/10') return Promise.resolve(sampleAgenda);
-      if (path === '/api/agendas') {
+      if (path === '/api/agendas?limit=500&offset=0') {
         return Promise.resolve([
           { id: 10, title: 'Draft Council Meeting', body: 'City Council', meeting_date: '2026-12-15', status: 'In-Progress Agendas', item_count: 1 },
           { id: 11, title: 'Published Council Meeting', body: 'City Council', meeting_date: '2026-12-20', status: 'Finalized Agendas', finalized_at: '2026-12-10T00:00:00Z', item_count: 3 },
@@ -269,7 +269,7 @@ describe('running an agenda from its page', () => {
       '/api/agendas/backlog/for-agenda/10': [],
       [`${PAGE}/comments`]: [],
     };
-    serveApi(mockApi, routes);
+    serveApi(mockApi, routes, { anyQuery: true });
   });
   afterEach(() => restore());
 

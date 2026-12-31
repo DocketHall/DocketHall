@@ -16,7 +16,7 @@
  */
 
 import React, { useEffect, useState, useRef } from 'react';
-import { publicFetch } from '../core/publicFetch.js';
+import { usePublicApi } from '../core/usePublicApi.js';
 import type { FormEvent } from 'react';
 import ModalDialog from '../core/ModalDialog.jsx';
 import CloseDialogButton from '../core/CloseDialogButton.jsx';
@@ -71,7 +71,8 @@ export default function AuthModal({ initialRegister, initialResetToken, nextUrl,
   const [checkingLink, setCheckingLink] = useState(Boolean(initialResetToken));
   const [needsCode, setNeedsCode] = useState(false);
   const [totpCode, setTotpCode] = useState('');
-  const [o365Enabled, setO365Enabled] = useState(false);
+  // When the city does not answer, the button is simply not offered.
+  const o365Enabled = usePublicApi<SsoProvidersOut>('/api/auth/sso-providers').data?.o365_enabled;
   const totpRef = useRef<HTMLInputElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
 
@@ -83,12 +84,6 @@ export default function AuthModal({ initialRegister, initialResetToken, nextUrl,
   useEffect(() => {
     formRef.current?.querySelector('input')?.focus();
   }, [mode, checkingLink]);
-
-  useEffect(() => {
-    publicFetch<SsoProvidersOut>('/api/auth/sso-providers')
-      .then((d) => setO365Enabled(Boolean(d?.o365_enabled)))
-      .catch(() => setO365Enabled(false));
-  }, []);
 
   useEffect(() => {
     if (initialResetToken) {

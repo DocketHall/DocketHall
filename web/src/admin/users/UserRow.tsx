@@ -19,6 +19,7 @@ import React from 'react';
 import Tag from '../../core/Tag.jsx';
 import { InlineEditable } from '../../core/InlineEditable.jsx';
 import { ROLE_LABELS, api, formatDate } from '../../core/api.js';
+import { refresh } from '../../core/loaded.js';
 import SelectThenApply from '../../core/SelectThenApply.jsx';
 import UserActions from './UserActions.jsx';
 import UserGrantsCell from './UserGrantsCell.jsx';
@@ -28,14 +29,13 @@ import type { CatalogPermission, DirectoryUser, TemporaryPassword } from './type
 export interface UserRowProps {
   user: DirectoryUser;
   me?: UserPayload;
-  loadUsers: () => Promise<void>;
   permByKey: Map<string, CatalogPermission>;
   openGrantsModal: (user: DirectoryUser) => void;
   changeRole: (user: DirectoryUser, role: string) => void;
   showPassword: (banner: TemporaryPassword) => void;
 }
 
-export default function UserRow({ user: u, me, loadUsers, permByKey, openGrantsModal, changeRole, showPassword }: UserRowProps) {
+export default function UserRow({ user: u, me, permByKey, openGrantsModal, changeRole, showPassword }: UserRowProps) {
   const isSelf = me && u.id === me.id;
   return (
     <tr>
@@ -64,7 +64,7 @@ export default function UserRow({ user: u, me, loadUsers, permByKey, openGrantsM
                 method: 'PATCH',
                 body: JSON.stringify({ title: next }),
               });
-              await loadUsers();
+              await refresh('/api/users');
             }}
           />
         </td>
@@ -78,7 +78,7 @@ export default function UserRow({ user: u, me, loadUsers, permByKey, openGrantsM
                 method: 'PATCH',
                 body: JSON.stringify({ email: next }),
               });
-              await loadUsers();
+              await refresh('/api/users');
             }}
           />
           {u.email && (
@@ -113,7 +113,7 @@ export default function UserRow({ user: u, me, loadUsers, permByKey, openGrantsM
           <div className="muted help-text">{u.last_login_at ? `Last login ${formatDate(u.last_login_at)}` : 'Never signed in'}</div>
         </td>
       <td data-label="Actions">
-        <UserActions user={u} isSelf={isSelf} loadUsers={loadUsers} showPassword={showPassword} />
+        <UserActions user={u} isSelf={isSelf} showPassword={showPassword} />
       </td>
     </tr>
   );

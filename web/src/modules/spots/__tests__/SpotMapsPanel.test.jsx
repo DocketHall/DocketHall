@@ -28,7 +28,7 @@ vi.mock('../../../core/toast.jsx', () => ({ useToast: () => vi.fn() }));
 
 const maps = [{ id: 1, name: 'Marina', permit_type_id: 5, is_active: true, scene_above: '', scene_below: '', group_style: '', groups: [] }];
 const permitTypes = [{ id: 5, name: 'Slip permit' }, { id: 6, name: 'Rack permit' }];
-const show = (props) => render(<SpotMapsPanel maps={maps} permitTypes={permitTypes} onChange={() => Promise.resolve()} {...props} />);
+const show = (props) => render(<SpotMapsPanel maps={maps} permitTypes={permitTypes} {...props} />);
 const choice = () => screen.getByLabelText('Issue this permit with each spot');
 
 beforeEach(() => mockApi.mockReset());

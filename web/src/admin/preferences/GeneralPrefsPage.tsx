@@ -45,7 +45,7 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
   const canManageInfra = user?.can_manage_infra !== false;
   const visibleTabs = canManageInfra ? GENERAL_TABS_WITH_UPDATES : GENERAL_TABS;
   const {
-    saved, form, setForm, setField, loadError, loadBranding, saving, handleSave, msg, timezoneInUse, images,
+    loaded, form, setForm, setField, loadError, loadBranding, saving, handleSave, msg, timezoneInUse, images,
   } = useBrandingForm(onBrandingChange);
   useSpokenMessage(msg);
   const [tab, setTab] = useUrlTab('preferences-general', visibleTabs, 'identity', initialTab);
@@ -72,10 +72,10 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
             {tab === 'theme' && <ThemeTab form={form} setForm={setForm} />}
 
             <div className="divided">
-              <HomeServiceCards form={form} setForm={setForm} setField={setField} />
+              <HomeServiceCards form={form} setField={setField} />
             </div>
 
-            <BusyButton type="submit" className="btn primary" busy={!saved || saving}>
+            <BusyButton type="submit" className="btn primary" busy={!loaded || saving}>
               {saving ? 'Saving…' : 'Save General Preferences'}
             </BusyButton>
             {msg.text && (

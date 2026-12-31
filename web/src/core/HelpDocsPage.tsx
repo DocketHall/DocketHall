@@ -15,12 +15,14 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { GuideForm, HelpGuide } from './componentTypes.js';
 import type { UserPayload } from './types.js';
 import { confirmAction } from './ConfirmDialog.jsx';
 import { api, hasPermission } from './api.js';
+import { listOf, refresh } from './loaded.js';
+import { useApi } from './useApi.js';
 import { DocketHallLogo } from './PublicChrome.jsx';
 import { useToast } from './toast.jsx';
 import { focusElement, useViewFocus } from './useViewFocus.js';
@@ -67,27 +69,6 @@ function pageTitleFor(editing: boolean, editingGuide: HelpGuide | null, selected
   return editingGuide ? `Edit: ${editingGuide.title}` : 'New Guide';
 }
 
-/** Every guide this person may read, loaded when the page opens. */
-function useGuideList() {
-  const [docs, setDocs] = useState<HelpGuide[]>([]);
-  const [loadError, setLoadError] = useState('');
-
-  const loadDocs = useCallback(async () => {
-    const rows = await api<HelpGuideOut[]>('/api/docs');
-    const list: HelpGuide[] = Array.isArray(rows) ? rows : [];
-    setDocs(list);
-    setLoadError('');
-  }, []);
-
-  const retryLoad = useCallback(() => {
-    loadDocs().catch((e: Error) => setLoadError(e.message));
-  }, [loadDocs]);
-
-  useEffect(() => { retryLoad(); }, [retryLoad]);
-
-  return { docs, loadError, loadDocs, retryLoad };
-}
-
 /** The guides that match the screen, search and audience, also grouped by category. */
 function useGuideSearch(docs: HelpGuide[], screen: string, search: string, audienceFilter: string) {
   const forScreen = useMemo(() => guidesForScreen(docs, screen), [docs, screen]);
@@ -129,7 +110,8 @@ export default function HelpDocsPage({ me }: { me?: UserPayload | null }) {
   const showToast = useToast();
   const editorRef = useViewFocus(editing ? `edit-${editingGuide?.slug ?? 'new'}` : '');
 
-  const { docs, loadError, loadDocs, retryLoad } = useGuideList();
+  const guides = useApi<HelpGuideOut[]>('/api/docs');
+  const docs = listOf<HelpGuide>(guides.data);
 
   const { forScreen, filtered, grouped } = useGuideSearch(docs, screen, search, audienceFilter);
 
@@ -198,7 +180,7 @@ export default function HelpDocsPage({ me }: { me?: UserPayload | null }) {
         : await api<HelpGuideOut>('/api/docs', { method: 'POST', body: JSON.stringify(payload) });
       showToast('Documentation saved', 'ok');
       setEditing(false);
-      await loadDocs();
+      await refresh('/api/docs');
       if (saved?.slug) openGuide(saved.slug);
     } catch (err) {
       setSaveError(err);
@@ -222,7 +204,7 @@ export default function HelpDocsPage({ me }: { me?: UserPayload | null }) {
         pushAppUrl('/app/help', { replace: true });
         setSelectedSlug(null);
       }
-      await loadDocs();
+      await refresh('/api/docs');
     } catch (err) {
       showToast((err as Error).message, 'error'); // api() throws errors
     }
@@ -258,8 +240,8 @@ export default function HelpDocsPage({ me }: { me?: UserPayload | null }) {
           onShowAll={() => setScreen('')}
           hasGuides={docs.length > 0}
           hasScreenGuides={forScreen.length > 0}
-          loadError={loadError}
-          onRetry={retryLoad}
+          loadError={guides.error}
+          onRetry={guides.reload}
           grouped={grouped}
           activeSlug={editing ? undefined : selectedDoc?.slug}
           onOpenGuide={askThenOpen}

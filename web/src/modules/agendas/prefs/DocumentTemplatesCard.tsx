@@ -16,7 +16,7 @@
  */
 
 import { changedFields } from '../../../core/formFields.js';
-import React, { useCallback, useState } from 'react';
+import React, { useState } from 'react';
 import Field from '../../../core/Field.jsx';
 import Tag from '../../../core/Tag.jsx';
 import { useSubmit } from '../../../core/useSubmit.js';
@@ -28,7 +28,8 @@ import FormError from '../../../core/FormError.jsx';
 import { useViewFocus } from '../../../core/useViewFocus.js';
 import { holdFocus } from '../../../core/holdFocus.js';
 import { useEditAddress } from '../../../core/useEditAddress.js';
-import { useLoad } from '../../../core/useLoad.js';
+import { listOf, refresh } from '../../../core/loaded.js';
+import { useApi } from '../../../core/useApi.js';
 import type { DocumentTemplate } from '../types.js';
 import { useSpokenMessage } from '../../../core/useSpokenMessage.js';
 import { inWords } from '../../../core/words.js';
@@ -43,7 +44,8 @@ const templatePayload = ({ name, doc_kind, description, body_template }: Omit<Te
 });
 
 export default function DocumentTemplatesCard() {
-  const [docTemplates, setDocTemplates] = useState<DocumentTemplate[]>([]);
+  const { data, loading, error: loadErr, reload } = useApi<DocTemplateOut[]>('/api/agendas/doc-templates', { fallback: 'The templates could not be loaded.' });
+  const docTemplates = listOf(data);
   const [editing, setEditing] = useState<TemplateDraft | null>(null);
   const [newName, setNewName] = useState('');
   const [newKind, setNewKind] = useState('resolution');
@@ -53,11 +55,6 @@ export default function DocumentTemplatesCard() {
   const [err, setErr] = useState<string | Error>('');
   const [createErr, setCreateErr] = useState<Error | null>(null);
   const editHeadingRef = useViewFocus(editing?.id);
-
-  const fetchTemplates = useCallback(async () => {
-    setDocTemplates(await api<DocTemplateOut[]>('/api/agendas/doc-templates'));
-  }, []);
-  const { loading, loadError: loadErr, reload: load } = useLoad(fetchTemplates, 'The templates could not be loaded.');
 
   useEditAddress('template', {
     rows: docTemplates, editingId: editing?.id, open: (t) => setEditing({ ...t, original: t }), close: () => setEditing(null),
@@ -76,7 +73,7 @@ export default function DocumentTemplatesCard() {
       });
       setEditing(null);
       setMsg(`Saved "${editing.name}".`);
-      await load();
+      await refresh('/api/agendas');
     } catch (error) {
       // What a failed request or upload throws is an Error.
       setErr(error as Error);
@@ -93,7 +90,7 @@ export default function DocumentTemplatesCard() {
       setNewName('');
       setNewBody('');
       setMsg('Created document template.');
-      await load();
+      await refresh('/api/agendas');
     } catch (error) {
       setCreateErr(error as Error);
     }
@@ -105,7 +102,7 @@ export default function DocumentTemplatesCard() {
         Customize boilerplate templates for Resolutions, Ordinances, Proclamations, and Staff Memos.
         Supported placeholders: <code>{'{{city_name}}'}</code>, <code>{'{{doc_number}}'}</code>, <code>{'{{title}}'}</code>, <code>{'{{meeting_date}}'}</code>, <code>{'{{effective_date}}'}</code>, <code>{'{{passed_date}}'}</code>, <code>{'{{effective_clause}}'}</code>, <code>{'{{city_name_caps}}'}</code>.
       </p>
-      {loading && !docTemplates.length ? (
+      {loading ? (
         <div role="status" aria-live="polite" className="muted">Loading…</div>
       ) : (
         <div className="stack gap-below">
@@ -153,7 +150,7 @@ export default function DocumentTemplatesCard() {
                         onClick={async (e) => {
                           const restore = holdFocus(e.currentTarget);
                           await api(`/api/agendas/doc-templates/${t.id}`, { method: 'DELETE' });
-                          await load();
+                          await refresh('/api/agendas');
                           announce(`Deleted template ${t.name}`);
                           restore();
                         }}
@@ -193,7 +190,7 @@ export default function DocumentTemplatesCard() {
           <FormError error={createErr} fields={{ name: 'agendaprefspage-template-name', doc_kind: 'agendaprefspage-kind-2', body_template: 'agendaprefspage-template-body-2' }} />
         </form>
       </details>
-      {loadErr && <LoadError message={loadErr} onRetry={load} />}
+      {loadErr && <LoadError message={loadErr} onRetry={reload} />}
       {msg && <div className="ok-msg">{msg}</div>}
       {err && !editing && <div role="alert" className="error-msg">{typeof err === 'string' ? err : err.message}</div>}
     </div>

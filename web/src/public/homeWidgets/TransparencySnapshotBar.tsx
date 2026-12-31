@@ -15,24 +15,17 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useState } from 'react';
-import { publicFetch } from '../../core/publicFetch.js';
+import React from 'react';
+import { listOf } from '../../core/loaded.js';
 import LoadError from '../../core/LoadError.jsx';
-import { useLoad } from '../../core/useLoad.js';
+import { usePublicApi } from '../../core/usePublicApi.js';
 import type { SelectTab } from '../types.js';
-import type { TransparencyMetricOut, TransparencyOut } from '../../core/apiTypes/index.js';
-
-/** One count from `/api/public/transparency`. */
-type Metric = TransparencyMetricOut;
+import type { TransparencyOut } from '../../core/apiTypes/index.js';
 
 export default function TransparencySnapshotBar({ onSelectTab }: { onSelectTab: SelectTab }) {
-  const [metrics, setMetrics] = useState<Metric[]>([]);
-  const load = useCallback(async () => {
-    const d = await publicFetch<TransparencyOut>('/api/public/transparency', { ifRefused: { metrics: [] } });
-    setMetrics(Array.isArray(d.metrics) ? d.metrics : []);
-  }, []);
-  const { loadError, reload } = useLoad(load);
-  if (loadError) return <LoadError what="City statistics" onRetry={reload} />;
+  const { data, error, reload } = usePublicApi<TransparencyOut>('/api/public/transparency', { ifRefused: { metrics: [] } });
+  const metrics = listOf(data?.metrics);
+  if (error && !data) return <LoadError what="City statistics" onRetry={reload} />;
   if (!metrics.length) return null;
   return (
     <div className="card flush-bottom">

@@ -16,9 +16,9 @@
  */
 
 import { useMemo, useEffect, useState } from 'react';
-import { useAssistantChanges } from '../../core/assistantChanges.js';
 import { useFeature } from '../../core/features.js';
 import { api, hasPermission } from '../../core/api.js';
+import { refresh } from '../../core/loaded.js';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
 import { useToast } from '../../core/toast.jsx';
 import { pushAppUrl, useUrlTab } from '../../core/useUrlTab.js';
@@ -41,7 +41,7 @@ import {
 } from './recordFields.js';
 import type { FormEvent } from 'react';
 import type { UserPayload } from '../../core/types.js';
-import type { EditingFoia, FoiaRequest, RepositoryRecord } from './types.js';
+import type { EditingFoia, RepositoryRecord } from './types.js';
 import OpenProblem from '../../core/OpenProblem.jsx';
 import type { StaffRecordOut } from '../../core/apiTypes/index.js';
 
@@ -69,26 +69,20 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }: {
   const [savingFoia, setSavingFoia] = useState(false);
 
   const lists = useRecordLists(tab);
-  const { list, foiaList, loadFoia } = lists;
-  const loadRecords = list.reload;
+  const { list, foiaList } = lists;
+  const { current } = list;
   const items: RepositoryRecord[] = list.items;
-  const foiaItems: FoiaRequest[] = lists.foiaItems;
-  const setFoiaItems = lists.setFoiaItems;
   // The email about a new request leads to ?edit=request-<id>.
   useEditAddress('request', {
-    rows: foiaItems, editingId: editingFoia?.id,
+    rows: foiaList.items, editingId: editingFoia?.id,
     open: (fr) => setEditingFoia(requestToEdit(fr)), close: () => setEditingFoia(null),
   });
 
+  // A list from an earlier visit or search may be older than the open record, and would undo what was just saved.
   useEffect(() => {
-    const fresh = items.find((x) => x.id === selectedIdRef.current);
+    const fresh = current && items.find((x) => x.id === selectedIdRef.current);
     if (fresh) applyRecord(fresh);
-  }, [items, applyRecord, selectedIdRef]);
-
-  useAssistantChanges(() => {
-    void loadRecords();
-    if (tab === 'foia') void loadFoia();
-  });
+  }, [items, current, applyRecord, selectedIdRef]);
 
   function openDetail(rec: RepositoryRecord, pushUrl = true) {
     if (selectedIdRef.current !== rec.id) {
@@ -138,7 +132,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }: {
       showToast('Record created', 'ok');
       setNewForm({ ...EMPTY_FORM });
       openDetail(created);
-      await loadRecords();
+      await refresh('/api/records');
     } catch (err) {
       setCreateError(err);
     } finally {
@@ -146,7 +140,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }: {
     }
   }
 
-  const actions = useRecordActions({ record, loadRecords, closeDetail, showToast });
+  const actions = useRecordActions({ record, closeDetail, showToast });
 
   usePageTitle(selected ? selected.title : ({ repository: 'Repository', foia: 'FOIA Requests', add: 'New Record', notifications: 'Notifications' } as Record<string, string>)[tab]);
 
@@ -197,7 +191,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }: {
           setEditingFoia={setEditingFoia}
           savingFoia={savingFoia}
           setSavingFoia={setSavingFoia}
-          setFoiaItems={setFoiaItems}
+          changeRequests={foiaList.change}
           showToast={showToast}
         />
       )}

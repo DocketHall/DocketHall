@@ -55,8 +55,8 @@ export default function AgendasListPage({ onNavigate, onBadge, initialTab = 'age
   const [tab, setTab] = useUrlTab('agendas', tabs, 'agendas', initialTab);
   const showToast = useToast();
   const {
-    agendas, bodies, proposalBodies, categories, templates, submissions, dueBacklogCount, loaded, loading, loadError, reload,
-    subsErr, loadSubs, loadAll,
+    agendas, bodies, proposalBodies, categories, templates, submissions, dueBacklogCount, loaded, loadError, reload,
+    subsErr, retrySubs,
   } = useAgendaListData({ backlogOn, proposalsOn, onBadge });
   const filters = useAgendaFilters({ agendas, bodies, categories });
 
@@ -95,9 +95,8 @@ export default function AgendasListPage({ onNavigate, onBadge, initialTab = 'age
         queueCount={proposalsOn ? submissions.length : dueBacklogCount}
       />
 
-      {!loaded && (loadError
-        ? <div className="card"><LoadError message={loadError} busy={loading} onRetry={reload} /></div>
-        : <div className="card muted" role="status">Loading agendas…</div>)}
+      {loadError && <div className="card"><LoadError message={loadError} onRetry={reload} /></div>}
+      {!loaded && !loadError && <div className="card muted" role="status">Loading agendas…</div>}
 
       {loaded && tab === 'queue' && (
         <QueueTab
@@ -109,8 +108,7 @@ export default function AgendasListPage({ onNavigate, onBadge, initialTab = 'age
           agendas={agendas}
           proposalBodies={proposalBodies}
           categories={categories}
-          loadAll={loadAll}
-          loadSubs={loadSubs}
+          retrySubs={retrySubs}
           onNavigate={onNavigate}
         />
       )}
@@ -124,7 +122,6 @@ export default function AgendasListPage({ onNavigate, onBadge, initialTab = 'age
             key={sec.name}
             sec={sec}
             onNavigate={onNavigate}
-            onReloadAll={loadAll}
             showToast={showToast}
           />
         ))}

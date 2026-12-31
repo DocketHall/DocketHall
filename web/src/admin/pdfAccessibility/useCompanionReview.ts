@@ -21,6 +21,7 @@ import { publicStream } from '../../core/publicFetch.js';
 import type { ApiError } from '../../core/api.js';
 import { api } from '../../core/api.js';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import { refresh } from '../../core/loaded.js';
 import { validationError } from '../../core/http.js';
 import { EMPTY_CHECKLIST, WEB_ONLY_TYPES } from './constants.js';
 import { riskTokensOf, savedPreview } from './previewContent.js';
@@ -70,7 +71,7 @@ const savedText = (companion: Companion | null) => ({
 });
 
 /** Loading, saving, approving and unpublishing the web version of a stored file. */
-export function useCompanionReview(preview: PreviewState, { loadAudit, showToast }: { loadAudit: () => Promise<void>; showToast: ShowToast }) {
+export function useCompanionReview(preview: PreviewState, showToast: ShowToast) {
   const {
     publication, setPublication, keepReason, setKeepReason, resolvedGaps, setResolvedGaps, setApproveError, setSaveError,
     setSourceUrl, htmlPreview, setHtmlPreview, previewTarget, setPreviewTarget, companion, setCompanion,
@@ -161,7 +162,7 @@ export function useCompanionReview(preview: PreviewState, { loadAudit, showToast
       setChecklist(EMPTY_CHECKLIST);
       setResolvedGaps([]);
       showToast('Saved the web version as a draft', 'ok');
-      await loadAudit();
+      await refresh('/api/pdf/audit');
     } catch (err) {
       setSaveError(err);
     } finally {
@@ -191,14 +192,14 @@ export function useCompanionReview(preview: PreviewState, { loadAudit, showToast
       setApproveError(null);
       setCompanion(approved);
       showToast('Approved and published the web version', 'ok');
-      await loadAudit();
+      await refresh('/api/pdf/audit');
     } catch (err) {
       setApproveError(err);
       if ((err as ApiError).status === 409) {
         showToast((err as Error).message, 'error');
         // The source PDF or the saved version changed: show what is stored now, unapproved
         await openStoredHtml(previewTarget);
-        await loadAudit();
+        await refresh('/api/pdf/audit');
       }
     } finally {
       setCompanionBusy(false);
@@ -222,7 +223,7 @@ export function useCompanionReview(preview: PreviewState, { loadAudit, showToast
       setHtmlPreview(savedPreview(draft));
       setChecklist(EMPTY_CHECKLIST);
       showToast('The web version is no longer public', 'ok');
-      await loadAudit();
+      await refresh('/api/pdf/audit');
     } catch (err) {
       showToast((err as Error).message || 'The web version could not be unpublished', 'error');
     } finally {

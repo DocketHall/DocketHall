@@ -98,13 +98,14 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
     () => (forSomeoneElse ? { name: '', email: '', phone: '' } : loadKnownContact(me)),
     [me, forSomeoneElse],
   );
-  const { form, setters } = useApplicationFields(initialContact);
+  const { form: typed, setters } = useApplicationFields(initialContact);
   const contractorsOn = useFeature('licensing', 'contractors');
   const contractorSeqRef = useRef(0);
   const showToast = useToast();
-  const { catalog, failed } = useLoadApplication({
+  const { catalog, linkCandidates, registeredContractors, failed } = useLoadApplication({
     initialTypeId, initialUseId, me, forSomeoneElse, contractorsOn, set: setters,
   });
+  const form = { ...typed, linkCandidates, registeredContractors };
   const surveyNotice = useSurveyNotice(form.propertyAddress, form.parcelId);
   const { selectedType, selectedUse, availableUses, isAnnualLicense, isReq } = useSelection(catalog, form.typeId, form.useId);
   const saveOrSubmit = useSaveApplication({ form, selectedUse, forSomeoneElse, fromQueue, showToast, onNavigate });
@@ -126,8 +127,8 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
       {!form.checking && <ApplyIntro form={form} settings={catalog.settings} forSomeoneElse={forSomeoneElse} />}
       <ApplySteps form={form} isAnnualLicense={isAnnualLicense} documentsMissing={formMissingDocuments(form, selectedUse).length > 0} />
 
-      {failed.map(({ what, meanwhile, loadError, loading, reload }) => (
-        <LoadError key={what} what={what} message={loadError} busy={loading} onRetry={reload}>{meanwhile}</LoadError>
+      {failed.map(({ what, meanwhile, error, asking, reload }) => (
+        <LoadError key={what} what={what} message={error} busy={asking} onRetry={reload}>{meanwhile}</LoadError>
       ))}
       <div className="permit-apply-layout">
       <div className="card flush-bottom">

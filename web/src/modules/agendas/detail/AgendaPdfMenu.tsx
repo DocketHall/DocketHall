@@ -17,6 +17,7 @@
 
 import React from 'react';
 import { api } from '../../../core/api.js';
+import { refresh } from '../../../core/loaded.js';
 import PdfComplianceButton from '../../../core/PdfComplianceButton.jsx';
 import { FileButton } from '../../../core/FileInput.jsx';
 import HeaderMenu from './HeaderMenu.jsx';
@@ -27,13 +28,12 @@ import type { Agenda, FormMessage } from '../types.js';
 interface AgendaPdfMenuProps {
   me?: UserPayload | null;
   agenda: Agenda;
-  loadAll: () => Promise<void>;
   setSaveMsg: Dispatch<SetStateAction<FormMessage>>;
   handleStandalonePdfUpload: (kind: string, file: File | undefined) => Promise<void>;
 }
 
 /** The agenda and the minutes as PDFs: read, check, or put a file of one's own in their place. */
-export default function AgendaPdfMenu({ me = null, agenda, loadAll, setSaveMsg, handleStandalonePdfUpload }: AgendaPdfMenuProps) {
+export default function AgendaPdfMenu({ me = null, agenda, setSaveMsg, handleStandalonePdfUpload }: AgendaPdfMenuProps) {
   return (
     <HeaderMenu label="PDFs" name="Agenda PDFs">
       {(close) => (
@@ -64,7 +64,7 @@ export default function AgendaPdfMenu({ me = null, agenda, loadAll, setSaveMsg, 
                 close();
                 await api(`/api/agendas/${agenda.id}/packet-pdf`, { method: 'DELETE' });
                 setSaveMsg({ text: 'Reverted to assembled agenda packet.', isError: false });
-                await loadAll();
+                await refresh('/api/agendas');
               }}
             >
               Revert to Assembled Agenda ({agenda.uploaded_packet_name || 'PDF'})
@@ -90,7 +90,7 @@ export default function AgendaPdfMenu({ me = null, agenda, loadAll, setSaveMsg, 
                 close();
                 await api(`/api/agendas/${agenda.id}/minutes-pdf`, { method: 'DELETE' });
                 setSaveMsg({ text: 'Reverted to generated minutes PDF.', isError: false });
-                await loadAll();
+                await refresh('/api/agendas');
               }}
             >
               Revert to Generated Minutes ({agenda.uploaded_minutes_name || 'PDF'})

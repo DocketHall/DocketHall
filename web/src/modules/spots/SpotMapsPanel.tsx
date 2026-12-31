@@ -23,6 +23,7 @@ import FormError from '../../core/FormError.jsx';
 import RowTextBox from '../../core/RowTextBox.jsx';
 import SpotDiagram from './SpotDiagram.jsx';
 import { api } from '../../core/api.js';
+import { refresh } from '../../core/loaded.js';
 import { useToast } from '../../core/toast.jsx';
 import type { FormEvent, MouseEvent } from 'react';
 import type { StaffSpot, StaffSpotGroup, StaffSpotMap } from './types.js';
@@ -37,11 +38,10 @@ type GroupForm = Record<NumberKey, number | string> & { label: string; prefix: s
 
 const EMPTY_GROUP: GroupForm = { label: '', rows: 4, cols: 2, first_number: 1, prefix: '', pos_row: 1, pos_col: 1 };
 
-export default function SpotMapsPanel({ maps, permitTypes, canChoosePermit = false, onChange }: {
+export default function SpotMapsPanel({ maps, permitTypes, canChoosePermit = false }: {
   maps: StaffSpotMap[];
   permitTypes: { id: number; name: string }[];
   canChoosePermit?: boolean;
-  onChange: () => unknown;
 }) {
   const showToast = useToast();
   const [mapId, setMapId] = useState('');
@@ -59,7 +59,7 @@ export default function SpotMapsPanel({ maps, permitTypes, canChoosePermit = fal
     try {
       const result = await action();
       if (done) showToast(done);
-      await onChange();
+      await refresh('/api/calendar/spots');
       return result;
     } catch (err) {
       onError(err);

@@ -15,14 +15,16 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useViewFocus } from '../../../core/useViewFocus.js';
 import { EMPTY_CATEGORY, EMPTY_POST } from './blogFields.js';
 import type { BlogCategory, BlogPost, CategoryForm, PostForm } from './types.js';
 
-/** The post form and the post it is editing. */
-export function usePostFormState() {
-  const [postForm, setPostForm] = useState<PostForm>({ ...EMPTY_POST });
+/** The post form and the post it is editing. A post goes in the first category until another is chosen. */
+export function usePostFormState(categories: BlogCategory[]) {
+  const [typed, setPostForm] = useState<PostForm>({ ...EMPTY_POST });
+  const first = categories[0]?.id;
+  const postForm = useMemo(() => ({ ...typed, category_id: typed.category_id || String(first ?? '') }), [typed, first]);
   const [editPostId, setEditPostId] = useState<number | null>(null);
   const postHeadingRef = useViewFocus(editPostId);
   const [postError, setPostError] = useState<unknown>(null);

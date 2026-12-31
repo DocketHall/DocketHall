@@ -15,21 +15,26 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import BusyButton from '../../core/BusyButton.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
 import Field from '../../core/Field.jsx';
 import LoadError from '../../core/LoadError.jsx';
 import { api, formatDateOnly } from '../../core/api.js';
+import { refresh, useLoadedPages, useSettled } from '../../core/loaded.js';
 import { PROOF_KINDS } from '../../core/savedAddresses.js';
 import { useToast } from '../../core/toast.jsx';
-import { usePagedList } from '../../core/usePagedList.js';
 import ReasonForm from './ReasonForm.jsx';
 import type { ResidencyRecord } from './types.js';
 import { SEARCH_LENGTH } from '../../core/searchWords.js';
 import type { VerifiedPeopleOut } from '../../core/apiTypes/index.js';
 
 const PAGE = 50;
+const PAGES = {
+  size: PAGE,
+  rowsOf: (answer: VerifiedPeopleOut) => answer.people,
+  moreAfter: (answer: VerifiedPeopleOut) => answer.people.length >= PAGE,
+};
 const PROOF = Object.fromEntries(PROOF_KINDS);
 
 /** Everyone whose address is verified today. */
@@ -38,19 +43,20 @@ export default function VerifiedTab() {
   const heading = useRef<HTMLHeadingElement>(null);
   const [search, setSearch] = useState('');
   const [ending, setEnding] = useState(0);
-  const load = useCallback(
-    (offset: number) => api<VerifiedPeopleOut>(`/api/residency/verified?${new URLSearchParams({ search, limit: String(PAGE), offset: String(offset) })}`).then((d) => d.people),
-    [search],
+  const typed = useSettled(search, 250);
+  const query = new URLSearchParams({ search: typed });
+  const list = useLoadedPages<ResidencyRecord, VerifiedPeopleOut>(
+    `/api/residency/verified?${query}`, PAGES, (at) => api<VerifiedPeopleOut>(at), { keep: true },
   );
-  const list = usePagedList(load, { pageSize: PAGE, delay: search ? 250 : 0 });
+  const error = list.error || list.moreError;
 
   const end = async (person: ResidencyRecord, reason: string) => {
     await api(`/api/residency/verified/${person.id}/end`, { method: 'POST', body: JSON.stringify({ reason }) });
     showToast(`${person.name} is no longer verified`, 'ok');
     setEnding(0);
-    list.setItems((all) => all.filter((p) => p.id !== person.id));
+    list.change((answer) => ({ ...answer, people: answer.people.filter((p) => p.id !== person.id) }));
     heading.current?.focus();
-    void list.reload();
+    void refresh('/api/residency');
   };
 
   return (
@@ -61,7 +67,7 @@ export default function VerifiedTab() {
           <input type="search" name="search" maxLength={SEARCH_LENGTH} value={search} onChange={(e) => setSearch(e.target.value)} />
         </Field>
       </div>
-      {list.error && <LoadError message={`The list could not be loaded: ${list.error}`} onRetry={list.reload} />}
+      {error && <LoadError message={`The list could not be loaded: ${error}`} onRetry={list.error ? list.reload : list.loadMore} />}
       {list.items.length > 0 && (
         <ul className="address-list">
           {list.items.map((person) => (
@@ -82,9 +88,9 @@ export default function VerifiedTab() {
           ))}
         </ul>
       )}
-      {!list.items.length && list.loading && <p className="muted" role="status">Loading…</p>}
-      {!list.items.length && list.loaded && !list.loading && <EmptyState>{search ? 'Nobody matches.' : 'No address is verified yet.'}</EmptyState>}
-      {list.hasMore && <BusyButton className="btn" busy={list.loading} onClick={list.loadMore}>Show more</BusyButton>}
+      {!list.items.length && (list.loading || list.stale) && <p className="muted" role="status">Loading…</p>}
+      {!list.items.length && list.first && !list.stale && <EmptyState>{search ? 'Nobody matches.' : 'No address is verified yet.'}</EmptyState>}
+      {list.hasMore && <BusyButton className="btn" busy={list.asking} onClick={list.loadMore}>Show more</BusyButton>}
     </div>
   );
 }

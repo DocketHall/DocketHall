@@ -15,20 +15,22 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { api } from '../../core/api.js';
 import { amountToCents } from '../../core/billPayments.js';
+import { refresh } from '../../core/loaded.js';
 import { withTold } from '../../core/mailStatus.js';
 import { centsToAmount } from '../../core/money.js';
 import { useToast } from '../../core/toast.jsx';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
+import { usePages } from '../../core/useApi.js';
 import { useKeepFocus } from '../../core/useKeepFocus.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import CitationHearingQueue from './CitationHearingQueue.jsx';
 import { useEditAddress } from '../../core/useEditAddress.js';
 import { usePageTitle } from '../../core/pageTitle.js';
 import CitationHearingReview from './CitationHearingReview.jsx';
-import type { CitationBill, Thrown } from './types.js';
+import type { CitationBill } from './types.js';
 import type { BillOut } from '../../core/apiTypes/index.js';
 
 const CITATION_NOTIFICATION_EVENTS = [
@@ -56,11 +58,11 @@ function decisionLimit(citation: CitationBill) {
 export default function CitationsContestsTab() {
   const keepRef = useKeepFocus();
   const showToast = useToast();
-  const [citations, setCitations] = useState<CitationBill[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState('');
-  const [hasMore, setHasMore] = useState(false);
   const [filter, setFilter] = useState('contested');
+  const queue = usePages<BillOut>(
+    `/api/payments/bills?bill_type=citation&dispute_status=${filter === 'all' ? 'any' : filter}`, PAGE_SIZE,
+    { fallback: 'Failed to load contested citations' },
+  );
   const [reviewing, setReviewing] = useState<CitationBill | null>(null);
   const [resolutionNotes, setResolutionNotes] = useState('');
   const [adjustedAmount, setAdjustedAmount] = useState('');
@@ -68,35 +70,6 @@ export default function CitationsContestsTab() {
   const [resolveError, setResolveError] = useState<unknown>(null);
   const reviewHeadingRef = useViewFocus(reviewing?.id);
   usePageTitle(reviewing ? `Hearing Review: ${reviewing.reference_number}` : null);
-
-  const seqRef = useRef(0);
-
-  const loadCitations = useCallback(async (offset = 0) => {
-    const seq = ++seqRef.current;
-    setLoading(true);
-    try {
-      const params = new URLSearchParams({
-        bill_type: 'citation',
-        dispute_status: filter === 'all' ? 'any' : filter,
-        limit: String(PAGE_SIZE),
-        ...(offset ? { offset: String(offset) } : {}),
-      });
-      const res = await api<BillOut[]>(`/api/payments/bills?${params}`);
-      if (seq !== seqRef.current) return;
-      const rows = Array.isArray(res) ? res : [];
-      setCitations((prev) => (offset ? [...prev, ...rows.filter((r) => !prev.some((p) => p.id === r.id))] : rows));
-      setHasMore(rows.length === PAGE_SIZE);
-      setLoadError('');
-    } catch (err) {
-      if (seq === seqRef.current) setLoadError((err as Thrown).message || 'Failed to load contested citations');
-    } finally {
-      if (seq === seqRef.current) setLoading(false);
-    }
-  }, [filter]);
-
-  useEffect(() => {
-    void loadCitations();
-  }, [loadCitations]);
 
   function openReview(c: CitationBill) {
     setReviewing(c);
@@ -107,7 +80,7 @@ export default function CitationsContestsTab() {
   }
 
   // The email about a contest leads to ?edit=contest-<id>.
-  useEditAddress('contest', { rows: citations, editingId: reviewing?.id, open: openReview, close: () => setReviewing(null) });
+  useEditAddress('contest', { rows: queue.items, editingId: reviewing?.id, open: openReview, close: () => setReviewing(null) });
 
   async function resolveContest(outcome: CitationBill['dispute_status']) {
     if (!reviewing) return;
@@ -139,7 +112,7 @@ export default function CitationsContestsTab() {
         'ok',
       );
       setReviewing(null);
-      await loadCitations();
+      await refresh('/api/payments');
     } catch (err) {
       setResolveError(err);
     } finally {
@@ -155,16 +128,7 @@ export default function CitationsContestsTab() {
           Review online resident contest requests, record hearing outcomes, adjust fines, or dismiss citations.
         </p>
       </div>
-      <CitationHearingQueue
-        filter={filter}
-        setFilter={setFilter}
-        loadCitations={loadCitations}
-        loading={loading}
-        loadError={loadError}
-        citations={citations}
-        openReview={openReview}
-        hasMore={hasMore}
-      />
+      <CitationHearingQueue filter={filter} setFilter={setFilter} queue={queue} openReview={openReview} />
 
       {reviewing && (
         <CitationHearingReview

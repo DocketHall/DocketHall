@@ -24,7 +24,10 @@ export interface DraftDoc { category: string; name: string; item?: string }
 /** A permit this application can depend on. */
 export type LinkCandidate = Pick<PermitDetail, 'id' | 'permit_number' | 'permit_type_name' | 'permit_use_name' | 'property_address' | 'status' | 'project_name'>;
 export type SavedPrerequisite = LinkedPermit & { id?: number };
-export type ApplicationForm = ReturnType<typeof useApplicationFields>['form'];
+/** The fields with their setters, and the lists that some of them are chosen from. */
+export type ApplicationForm = ReturnType<typeof useApplicationFields>['form'] & {
+  linkCandidates: LinkCandidate[]; registeredContractors: RegisteredContractor[];
+};
 export type ApplicationSetters = ReturnType<typeof useApplicationFields>['setters'];
 
 /** Who is applying, for what, and where. */
@@ -74,15 +77,13 @@ function useContractorFields() {
   const [contractorLicense, setContractorLicense] = useState('');
   const [contractorCheck, setContractorCheck] = useState<ContractorCheck | null>(null);
   const [manualContractor, setManualContractor] = useState(false);
-  const [registeredContractors, setRegisteredContractors] = useState<RegisteredContractor[]>([]);
   const [setters] = useState(() => ({
     setPerformedBy, setContractorId, setContractorName, setContractorLicense, setContractorCheck,
-    setManualContractor, setRegisteredContractors,
+    setManualContractor,
   }));
   return {
     values: {
       performedBy, contractorId, contractorName, contractorLicense, contractorCheck, manualContractor,
-      registeredContractors,
     },
     setters,
   };
@@ -91,7 +92,6 @@ function useContractorFields() {
 /** The saved record behind the form: draft, correction or submitted permit, and its documents. */
 function useRecordState() {
   const [savedPrerequisite, setSavedPrerequisite] = useState<SavedPrerequisite | null>(null); // the one already saved with the draft
-  const [linkCandidates, setLinkCandidates] = useState<LinkCandidate[]>([]);
   const [queuedDocs, setQueuedDocs] = useState<QueuedDoc[]>([]); // { file, category }
   const [draftDocs, setDraftDocs] = useState<DraftDoc[]>([]); // { category, name } of files already uploaded to the draft
   const [submitting, setSubmitting] = useState(false);
@@ -105,12 +105,12 @@ function useRecordState() {
   const [err, setErr] = useState<unknown>(null);
   const [checking, setChecking] = useState(false); // the answers are shown before they are sent
   const [setters] = useState(() => ({
-    setSavedPrerequisite, setLinkCandidates, setQueuedDocs, setDraftDocs, setSubmitting, setDraftId, setOpenedPermit,
+    setSavedPrerequisite, setQueuedDocs, setDraftDocs, setSubmitting, setDraftId, setOpenedPermit,
     setDraftNumber, setCorrecting, setCorrectingName, setCorrectingNote, setSubmittedPermit, setErr, setChecking,
   }));
   return {
     values: {
-      savedPrerequisite, linkCandidates, queuedDocs, draftDocs, submitting, draftId, openedPermit, draftNumber, correcting,
+      savedPrerequisite, queuedDocs, draftDocs, submitting, draftId, openedPermit, draftNumber, correcting,
       correctingName, correctingNote, submittedPermit, err, checking,
     },
     setters,

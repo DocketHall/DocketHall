@@ -44,7 +44,8 @@ export type BrandingSettings = Partial<BrandingForm>;
 
 export type SetField = <K extends keyof BrandingForm>(key: K, value: BrandingForm[K]) => void;
 
-export type SetForm = (update: (prev: BrandingForm) => BrandingForm) => void;
+/** Takes the fields that were changed. */
+export type SetForm = (fields: Partial<BrandingForm>) => void;
 
 export interface StatusLine {
   text: string;

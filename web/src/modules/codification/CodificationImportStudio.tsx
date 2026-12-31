@@ -43,23 +43,22 @@ const STUDIO_TABS = ['upload', 'urls', 'sync'];
 interface CodificationImportStudioProps {
   me?: UserPayload | null;
   chapters: CodeChapter[];
-  onRefresh: () => unknown;
 }
 
-export default function CodificationImportStudio({ me, chapters, onRefresh }: CodificationImportStudioProps) {
+export default function CodificationImportStudio({ me, chapters }: CodificationImportStudioProps) {
   const showToast = useToast();
   const [studioTab, setStudioTab] = useUrlTab('codification-admin/import', STUDIO_TABS, 'upload');
   // The tabs unmount when switched, so what they hold is kept here
   const run = useImportRun();
   const options = useImportOptions();
-  const upload = usePdfImport({ run, options, showToast, onRefresh });
-  const urls = useUrlImport({ run, options, showToast, onRefresh });
-  const sync = useLinkedSync({ chapters, run, options, showToast, onRefresh });
+  const upload = usePdfImport({ run, options, showToast });
+  const urls = useUrlImport({ run, options, showToast });
+  const sync = useLinkedSync({ chapters, run, options, showToast });
   useUnsavedChanges(Boolean(
     upload.importFiles.length || run.importPreview || (urls.crawlUrlsText.trim() && !urls.discoveredUrls.length),
   ), { within: '/app/codification-admin/import' });
   const editing = usePreviewEditing(run.setImportPreview);
-  const commitEditedPreview = useCommitPreview({ run, options, setImportFiles: upload.setImportFiles, showToast, onRefresh });
+  const commitEditedPreview = useCommitPreview({ run, options, setImportFiles: upload.setImportFiles, showToast });
 
   return (
       <div className="card" data-no-unsaved>

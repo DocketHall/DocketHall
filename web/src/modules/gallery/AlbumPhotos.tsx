@@ -22,23 +22,23 @@ import PhotoCard from './PhotoCard.jsx';
 import PhotoEditForm from './PhotoEditForm.jsx';
 import PhotoUploadForm from './PhotoUploadForm.jsx';
 import type { Album, Photo } from './types.js';
-import type { AlbumSelection, PhotoEditor, PhotoList } from './useGalleryState.js';
+import type { AlbumSelection, PhotoEditor } from './useGalleryState.js';
+import type { GalleryData } from './useGalleryData.js';
 import type { PhotoActions } from './usePhotoActions.js';
 
 /** The open album: upload form, photo being edited, and the photos. */
 interface AlbumPhotosProps {
   selectedAlbum: Album;
   selection: AlbumSelection;
-  photoList: PhotoList;
+  data: GalleryData;
   editor: PhotoEditor;
   busy: boolean;
   actions: PhotoActions;
-  loadPhotos: (albumId: number | null) => void;
 }
 
-export default function AlbumPhotos({ selectedAlbum, selection, photoList, editor, busy, actions, loadPhotos }: AlbumPhotosProps) {
-  const { selectedAlbumId, photosHeadingRef, uploadError } = selection;
-  const { photos, photosPg, photosError } = photoList;
+export default function AlbumPhotos({ selectedAlbum, selection, data, editor, busy, actions }: AlbumPhotosProps) {
+  const { photosHeadingRef, uploadError } = selection;
+  const { photoList, photos, photosPg } = data;
   const { editingPhoto, setEditingPhoto } = editor;
   return (
     <div className="card">
@@ -49,8 +49,8 @@ export default function AlbumPhotos({ selectedAlbum, selection, photoList, edito
         <PhotoEditForm editor={editor} busy={busy} savePhotoEdit={actions.savePhotoEdit} />
       )}
 
-      {photosError ? (
-        <LoadError what="Photos" message={photosError} onRetry={() => loadPhotos(selectedAlbumId)} />
+      {photoList.error ? (
+        <LoadError what="Photos" message={photoList.error} onRetry={photoList.reload} />
       ) : photos.length === 0 ? (
         <EmptyState>No photos in this album yet.</EmptyState>
       ) : (

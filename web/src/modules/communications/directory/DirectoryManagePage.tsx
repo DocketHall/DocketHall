@@ -38,7 +38,7 @@ export default function DirectoryManagePage({ initialTab = '' }: { initialTab?: 
   const [tab, setTab] = useUrlTab('directory-manage', tabs, 'contacts', initialTab);
   const data = useDirectoryData(resourcesOn);
   const vm = { ...data, ...useDirectoryEditors(data), tab, setTab, tabs, resourcesOn };
-  const { loadError, loadAll } = vm;
+  const { loadError, reload } = vm;
 
   // Keyed by tab, which the address decides.
   usePageTitle(({ contacts: 'Directory', resources: 'Local Resources', boards: 'Boards and Commissions', locations: 'Locations and Parks', faqs: 'FAQs' } as Record<string, string>)[tab]);
@@ -51,7 +51,7 @@ export default function DirectoryManagePage({ initialTab = '' }: { initialTab?: 
       </div>
 
       {loadError && (
-        <LoadError what="The directory" message={loadError} onRetry={loadAll} />
+        <LoadError what="The directory" message={loadError} onRetry={reload} />
       )}
 
       <DirectoryTabs vm={vm} />

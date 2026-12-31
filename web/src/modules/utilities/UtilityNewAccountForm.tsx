@@ -11,6 +11,7 @@ import React, { useState } from 'react';
 import RequiredMark from '../../core/RequiredMark.jsx';
 import type { FormEvent } from 'react';
 import { api } from '../../core/api.js';
+import { refresh } from '../../core/loaded.js';
 import { useToast } from '../../core/toast.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import Field from '../../core/Field.jsx';
@@ -33,10 +34,9 @@ const EMPTY_ACCT = {
 };
 
 /** Opens a utility account. It stays mounted while closed, so what was typed is still there. */
-export default function UtilityNewAccountForm({ open, setShowNew, load }: {
+export default function UtilityNewAccountForm({ open, setShowNew }: {
   open: boolean;
   setShowNew: (open: boolean) => void;
-  load: () => unknown;
 }) {
   const showToast = useToast();
   const [form, setForm] = useState(EMPTY_ACCT);
@@ -58,7 +58,7 @@ export default function UtilityNewAccountForm({ open, setShowNew, load }: {
       showToast('Utility account created', 'ok');
       setForm(EMPTY_ACCT);
       setShowNew(false);
-      await load();
+      await refresh('/api/utilities');
     } catch (err) {
       setCreateError(err);
     } finally {

@@ -18,29 +18,26 @@
 import React from 'react';
 import DataTable from '../../../core/DataTable.jsx';
 import { api, formatTime } from '../../../core/api.js';
+import { listOf, refresh } from '../../../core/loaded.js';
+import { useApi } from '../../../core/useApi.js';
 import LoadError from '../../../core/LoadError.jsx';
 import { announce } from '../../../core/announce.js';
 import { holdFocus } from '../../../core/holdFocus.js';
-import type { MeetingTemplate } from '../types.js';
+import type { AgendaTemplateOut } from '../../../core/apiTypes/index.js';
 
-interface MeetingTemplatesCardProps {
-  templates: MeetingTemplate[];
-  tplLoading: boolean;
-  tplErr: string;
-  loadTemplates: () => Promise<void>;
-}
-
-export default function MeetingTemplatesCard({ templates, tplLoading, tplErr, loadTemplates }: MeetingTemplatesCardProps) {
+export default function MeetingTemplatesCard() {
+  const { data, loading, error, reload } = useApi<AgendaTemplateOut[]>('/api/agendas/templates', { fallback: 'Templates could not be loaded.' });
+  const templates = listOf(data);
   return (
     <div className="card">
       <h2>Meeting Templates</h2>
       <p className="muted flush-top">
         Reusable templates available when creating a new agenda. You can also save any agenda as a template from its detail page.
       </p>
-      {tplLoading && !templates.length ? (
+      {loading ? (
         <div role="status" aria-live="polite" className="muted">Loading…</div>
-      ) : tplErr ? (
-        <LoadError message={tplErr} onRetry={loadTemplates} />
+      ) : error ? (
+        <LoadError message={error} onRetry={reload} />
       ) : !templates.length ? (
         <div className="muted">No saved meeting templates.</div>
       ) : (
@@ -65,7 +62,7 @@ export default function MeetingTemplatesCard({ templates, tplLoading, tplErr, lo
                     onClick={async (e) => {
                       const restore = holdFocus(e.currentTarget);
                       await api(`/api/agendas/templates/${t.id}`, { method: 'DELETE' });
-                      await loadTemplates();
+                      await refresh('/api/agendas');
                       announce(`Deleted template ${t.name}`);
                       restore();
                     }}

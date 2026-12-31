@@ -15,13 +15,14 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import LoadError from '../../core/LoadError.jsx';
 import RefundDialog from './RefundDialog.jsx';
 import SpotDiagram from './SpotDiagram.jsx';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import { fetchAllPages } from '../../core/fetchAllPages.js';
+import { listOf, refresh, useLoaded } from '../../core/loaded.js';
 import SpotPaperSaleForm from './SpotPaperSaleForm.jsx';
 import SpotAwaitingPayment from './SpotAwaitingPayment.jsx';
 import SpotReservationsTable from './SpotReservationsTable.jsx';
@@ -43,12 +44,14 @@ function bookingHolders(orders: StaffSpotOrder[]) {
   return holders;
 }
 
+const loadOrders = (address: string) => fetchAllPages<SpotOrderOut>(address, { firstPageBare: true });
+
 export default function SpotOrdersPanel({ maps, periods }: { maps: StaffSpotMap[]; periods: StaffSpotPeriod[] }) {
   const showToast = useToast();
   const [periodId, setPeriodId] = useState(() => String((periods.find((p) => p.on_sale) || periods[0])?.id || ''));
   const [mapId, setMapId] = useState('');
-  const [loaded, setLoaded] = useState<StaffSpotOrder[] | null>(null); // null until read, so a spot is never shown as open by mistake
-  const [loadError, setLoadError] = useState('');
+  const { data, error: loadError, reload } = useLoaded<StaffSpotOrder[]>('rows', periodId ? `${BASE}/orders?period_id=${periodId}` : null, loadOrders);
+  const loaded = data ?? null; // null until read, so a spot is never shown as open by mistake
   const [picked, setPicked] = useState(() => new Set<number>());
   const [sale, setSale] = useState(EMPTY_SALE);
   const [answers, setAnswers] = useState<Record<number, SpotAnswers>>({});
@@ -56,25 +59,14 @@ export default function SpotOrdersPanel({ maps, periods }: { maps: StaffSpotMap[
   const [refunding, setRefunding] = useState<{ order: StaffSpotOrder; booking: StaffSpotBooking } | null>(null); // the order and booking whose check or cash is given back
   const [received, setReceived] = useState({ payment_method: 'check', payment_ref: '' });
   const [busy, setBusy] = useState(false);
-  const seq = useRef(0);
 
   const period = periods.find((p) => String(p.id) === periodId) || null;
   const periodMaps = maps.filter((m) => period?.map_ids.includes(m.id));
   const current = periodMaps.find((m) => String(m.id) === mapId) || periodMaps[0] || null;
 
-  const load = useCallback(() => {
-    if (!periodId) return Promise.resolve();
-    const mine = ++seq.current;
-    return fetchAllPages<SpotOrderOut>(`${BASE}/orders?period_id=${periodId}`, { firstPageBare: true })
-      .then((d) => { if (mine === seq.current) { setLoaded(d); setLoadError(''); } })
-      .catch((err) => { if (mine === seq.current) { setLoadError(err.message); } });
-  }, [periodId]);
-
-  useEffect(() => { setLoaded(null); setLoadError(''); setPicked(new Set()); void load(); }, [load]);
-
   if (!period) return <div className="card"><p className="muted flush">Add a map, then a season or show, to start taking reservations.</p></div>;
 
-  const orders = loaded || [];
+  const orders = listOf(data);
   const holders = bookingHolders(orders);
   const chosen = [...picked].filter((id) => !holders.has(id)); // someone else may have taken one since
   const spotLabels = new Map(maps.flatMap((m) => m.groups.flatMap((g) => g.spots.map((s) => [s.id, `${m.name} ${s.label}`]))));
@@ -83,18 +75,22 @@ export default function SpotOrdersPanel({ maps, periods }: { maps: StaffSpotMap[
   /** Resolves to whether it worked. A refusal is a toast, unless `onError` shows it in a form. */
   async function run(action: () => Promise<unknown>, done: string, onError: (err: unknown) => void = (err) => showToast((err as Error).message, 'error')) {
     setBusy(true);
+    let worked = false;
     try {
       await action();
       showToast(done);
-      await load();
-      return true;
+      worked = true;
     } catch (err) {
       onError(err);
-      await load();
-      return false;
-    } finally {
-      setBusy(false);
     }
+    await refresh('/api/calendar/spots');
+    setBusy(false);
+    return worked;
+  }
+
+  function choosePeriod(id: string) {
+    setPeriodId(id);
+    setPicked(new Set());
   }
 
   async function sell(e: FormEvent) {
@@ -124,9 +120,8 @@ export default function SpotOrdersPanel({ maps, periods }: { maps: StaffSpotMap[
   async function giveBack(reference: string) {
     await api(cancelUrl(refunding!.booking), { method: 'POST', body: { refund: true, refund_ref: reference } });
     showToast('Cancelled');
-    await load();
+    await refresh('/api/calendar/spots');
   }
-
 
   const awaiting = orders.filter((o) => o.status === 'awaiting_payment');
 
@@ -136,7 +131,7 @@ export default function SpotOrdersPanel({ maps, periods }: { maps: StaffSpotMap[
         <div className="row">
           <div className="field">
             <label htmlFor="spot-orders-period">Season or show</label>
-            <select id="spot-orders-period" value={periodId} onChange={(e) => setPeriodId(e.target.value)}>
+            <select id="spot-orders-period" value={periodId} onChange={(e) => choosePeriod(e.target.value)}>
               {periods.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
           </div>
@@ -150,7 +145,7 @@ export default function SpotOrdersPanel({ maps, periods }: { maps: StaffSpotMap[
           )}
         </div>
         {loadError && (
-          <LoadError what="Reservations" message={loadError} onRetry={load} />
+          <LoadError what="Reservations" message={loadError} onRetry={reload} />
         )}
         {!loaded && !loadError && <p role="status" className="muted">Loading…</p>}
         {current && loaded && (

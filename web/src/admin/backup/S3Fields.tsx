@@ -33,7 +33,7 @@ export default function S3Fields({ policy, setPolicy }: S3FieldsProps) {
           id="bk-s3-endpoint"
           placeholder="s3.amazonaws.com"
           value={policy.s3_endpoint}
-          onChange={(e) => { const { value } = e.target; setPolicy((p) => ({ ...p, s3_endpoint: value })); }}
+          onChange={(e) => setPolicy({ s3_endpoint: e.target.value })}
         />
       </div>
       <div>
@@ -42,7 +42,7 @@ export default function S3Fields({ policy, setPolicy }: S3FieldsProps) {
           id="bk-s3-bucket"
           placeholder="city-backups"
           value={policy.s3_bucket}
-          onChange={(e) => { const { value } = e.target; setPolicy((p) => ({ ...p, s3_bucket: value })); }}
+          onChange={(e) => setPolicy({ s3_bucket: e.target.value })}
         />
       </div>
       <div>
@@ -50,7 +50,7 @@ export default function S3Fields({ policy, setPolicy }: S3FieldsProps) {
         <input
           id="bk-s3-ak"
           value={policy.s3_access_key}
-          onChange={(e) => { const { value } = e.target; setPolicy((p) => ({ ...p, s3_access_key: value })); }}
+          onChange={(e) => setPolicy({ s3_access_key: e.target.value })}
         />
       </div>
       <div>
@@ -63,7 +63,7 @@ export default function S3Fields({ policy, setPolicy }: S3FieldsProps) {
           autoComplete="new-password"
           placeholder={policy.has_s3_secret ? '••••••••' : 'Enter secret key'}
           value={policy.s3_secret_key}
-          onChange={(e) => { const { value } = e.target; setPolicy((p) => ({ ...p, s3_secret_key: value })); }}
+          onChange={(e) => setPolicy({ s3_secret_key: e.target.value })}
         />
       </div>
     </div>

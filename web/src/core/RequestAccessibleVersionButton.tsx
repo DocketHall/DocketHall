@@ -15,9 +15,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useEffect, useId, useState } from 'react';
-import { notNeeded } from './notNeeded.js';
-import { publicFetch } from './publicFetch.js';
+import React, { useId, useState } from 'react';
+import { usePublicApi } from './usePublicApi.js';
 import type { FormEvent } from 'react';
 import { api } from './api.js';
 import BusyButton from './BusyButton.jsx';
@@ -64,15 +63,7 @@ interface RequestAccessibleVersionButtonProps {
 
 /** The city's accessibility contact, so that asking never depends on this form alone. */
 function useCityContact() {
-  const [contact, setContact] = useState<AccessibilityContact | null>(null);
-  useEffect(() => {
-    let active = true;
-    publicFetch<AccessibilityContactOut>('/api/pdf/public/accessibility-contact')
-      .then((d) => { if (active) setContact(d); })
-      .catch(notNeeded('the form itself is the way to ask'));
-    return () => { active = false; };
-  }, []);
-  return contact;
+  return usePublicApi<AccessibilityContactOut>('/api/pdf/public/accessibility-contact').data ?? null;
 }
 
 /** Who is asking, filled in from what is known about them. */

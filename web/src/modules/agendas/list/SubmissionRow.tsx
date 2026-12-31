@@ -18,6 +18,7 @@
 import React, { useState } from 'react';
 import { useConfirmDialog } from '../../../core/ConfirmDialog.jsx';
 import { api, formatDateOnly, todayIso } from '../../../core/api.js';
+import { refresh } from '../../../core/loaded.js';
 import { useToast } from '../../../core/toast.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
@@ -69,11 +70,9 @@ interface SubmissionRowProps {
   agendas: AgendaSummary[];
   proposalBodies: string[];
   categories?: AgendaCategory[];
-  onReloadAll: () => Promise<void>;
-  onReloadSubs: () => Promise<void>;
 }
 
-export default function SubmissionRow({ sub, agendas, proposalBodies, categories = [], onReloadAll, onReloadSubs }: SubmissionRowProps) {
+export default function SubmissionRow({ sub, agendas, proposalBodies, categories = [] }: SubmissionRowProps) {
   const showToast = useToast();
   const { askConfirm, confirmDialog } = useConfirmDialog();
   const editableAgendas = agendas.filter(a => !isAgendaFinalized(a, categories));
@@ -180,7 +179,7 @@ export default function SubmissionRow({ sub, agendas, proposalBodies, categories
                     onClick={() => runSubmission(async () => {
                       const answer = await api<SubmissionDocumentApprovedOut>(`/api/agendas/council/submissions/${sub.id}/documents/${d.id}/approve`, { method: 'POST' });
                       showToast(withTold(`Approved "${d.filename}"`, answer), 'ok');
-                      await onReloadAll();
+                      await refresh('/api/agendas');
                     })}
                   >
                     Approve {d.filename}
@@ -205,7 +204,7 @@ export default function SubmissionRow({ sub, agendas, proposalBodies, categories
                       body: JSON.stringify({ review_note: reason.trim() }),
                     });
                     showToast(withTold(`Declined "${d.filename}"`, answer), 'ok');
-                    await onReloadSubs();
+                    await refresh('/api/agendas');
                   })}
                 >
                   Decline {d.filename}
@@ -229,7 +228,7 @@ export default function SubmissionRow({ sub, agendas, proposalBodies, categories
                     body: JSON.stringify(payload),
                   });
                   showToast(withTold(`Added "${sub.title}" to agenda`, answer), 'ok');
-                  await onReloadAll();
+                  await refresh('/api/agendas');
                 })}
               >
                 Accept &amp; Add
@@ -255,7 +254,7 @@ export default function SubmissionRow({ sub, agendas, proposalBodies, categories
                     body: JSON.stringify({ review_note: reason.trim() }),
                   });
                   showToast(withTold(`Declined "${sub.title}"`, answer), 'ok');
-                  await onReloadSubs();
+                  await refresh('/api/agendas');
                 })}
               >
                 Decline

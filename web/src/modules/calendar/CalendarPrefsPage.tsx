@@ -15,19 +15,18 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useState } from 'react';
-import { useAssistantChanges } from '../../core/assistantChanges.js';
+import React, { useState } from 'react';
 import LoadError from '../../core/LoadError.jsx';
 import { useFeature } from '../../core/features.js';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
-import { useLoad } from '../../core/useLoad.js';
+import { listOf, refresh } from '../../core/loaded.js';
+import { useApi } from '../../core/useApi.js';
 import FacilityAddForm from './prefs/FacilityAddForm.jsx';
 import FacilityTable from './prefs/FacilityTable.jsx';
 import useFacilityFees from './prefs/useFacilityFees.jsx';
 import type { FormEvent } from 'react';
-import type { Facility } from './types.js';
 import type { ReservationFacilityOut } from '../../core/apiTypes/index.js';
 
 const CALENDAR_NOTIFICATION_EVENTS = [
@@ -52,22 +51,14 @@ export default function CalendarPrefsPage() {
   const events = CALENDAR_NOTIFICATION_EVENTS.filter(
     (e) => (e.key === 'calendar_reservation_requested' ? rentalsOn : programsOn),
   );
-  const [facilities, setFacilities] = useState<Facility[]>([]);
+  const { data, error: loadError, reload } = useApi<ReservationFacilityOut[]>(rentalsOn ? '/api/calendar/facilities' : null, { fallback: 'Facilities could not be loaded' });
+  const facilities = listOf(data);
   const [form, setForm] = useState(EMPTY_FACILITY);
 
   const [adding, setAdding] = useState(false);
   const [addErr, setAddErr] = useState<unknown>(null);
 
-  const fetchFacilities = useCallback(async () => {
-    if (!rentalsOn) return;
-    const list = await api<ReservationFacilityOut[]>('/api/calendar/facilities');
-    setFacilities(Array.isArray(list) ? list : []);
-  }, [rentalsOn]);
-  const { loadError, reload: load } = useLoad(fetchFacilities, 'Facilities could not be loaded');
-
-  useAssistantChanges(load);
-
-  const { saveFee, feeErrorProps, feeError } = useFacilityFees(load);
+  const { saveFee, feeErrorProps, feeError } = useFacilityFees();
 
   const addFacility = async (e: FormEvent) => {
     e.preventDefault();
@@ -81,7 +72,7 @@ export default function CalendarPrefsPage() {
       });
       setForm(EMPTY_FACILITY);
       showToast('Facility added', 'ok');
-      await load();
+      await refresh('/api/calendar');
     } catch (err) {
       setAddErr(err);
     } finally {
@@ -103,9 +94,9 @@ export default function CalendarPrefsPage() {
         <FacilityAddForm form={form} setForm={setForm} adding={adding} addErr={addErr} onSubmit={addFacility} />
 
         {loadError && (
-          <LoadError what="Facilities" message={loadError} onRetry={load} />
+          <LoadError what="Facilities" message={loadError} onRetry={reload} />
         )}
-        <FacilityTable facilities={facilities} feeErrorProps={feeErrorProps} feeError={feeError} saveFee={saveFee} load={load} />
+        <FacilityTable facilities={facilities} feeErrorProps={feeErrorProps} feeError={feeError} saveFee={saveFee} />
       </div>
       )}
 

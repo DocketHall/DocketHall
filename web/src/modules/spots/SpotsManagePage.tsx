@@ -17,21 +17,21 @@
 
 import FilterChips from '../../core/FilterChips.jsx';
 import LoadError from '../../core/LoadError.jsx';
-import React, { useCallback, useState } from 'react';
+import React from 'react';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
-import { api, hasPermission } from '../../core/api.js';
+import { hasPermission } from '../../core/api.js';
+import { listOf, together } from '../../core/loaded.js';
+import { useApi } from '../../core/useApi.js';
 import SpotMapsPanel from './SpotMapsPanel.jsx';
 import SpotOrdersPanel from './SpotOrdersPanel.jsx';
 import SpotPeriodsPanel from './SpotPeriodsPanel.jsx';
 import { useKeepFocus } from '../../core/useKeepFocus.js';
-import { useLoad } from '../../core/useLoad.js';
 import { usePageTitle } from '../../core/pageTitle.js';
 import { useUrlTab } from '../../core/useUrlTab.js';
 import type { UserPayload } from '../../core/types.js';
-import type { StaffSpotMap, StaffSpotPeriod } from './types.js';
 import type { PermitTypeChoiceOut, SpotMapOut, StaffSpotPeriodOut } from '../../core/apiTypes/index.js';
 
-const BASE = '/api/calendar/spots';
+const SAID = { fallback: 'Spot sales could not be loaded.' };
 const VIEWS: [string, string][] = [['orders', 'Reservations'], ['maps', 'Maps & Layout'], ['periods', 'Seasons & Sales']];
 const VIEW_IDS = VIEWS.map(([id]) => id);
 
@@ -39,17 +39,12 @@ export default function SpotsManagePage({ me = null, initialTab = '' }: { me?: U
   const [view, setView] = useUrlTab('spots', VIEW_IDS, 'orders', initialTab);
   usePageTitle(VIEWS.find(([id]) => id === view)?.[1]);
   const keepRef = useKeepFocus();
-  const [maps, setMaps] = useState<StaffSpotMap[]>([]);
-  const [periods, setPeriods] = useState<StaffSpotPeriod[]>([]);
-  const [permitTypes, setPermitTypes] = useState<{ id: number; name: string }[]>([]);
-
-  const fetchAll = useCallback(async () => {
-    const [m, p, t] = await Promise.all([api<SpotMapOut[]>(`${BASE}/maps`), api<StaffSpotPeriodOut[]>(`${BASE}/periods`), api<PermitTypeChoiceOut[]>(`${BASE}/permit-types`)]);
-    setMaps(m);
-    setPeriods(p);
-    setPermitTypes(t);
-  }, []);
-  const { loading, loadError: error, reload } = useLoad(fetchAll, 'Spot sales could not be loaded.', { quiet: true });
+  const mapsRead = useApi<SpotMapOut[]>('/api/calendar/spots/maps', SAID);
+  const periodsRead = useApi<StaffSpotPeriodOut[]>('/api/calendar/spots/periods', SAID);
+  const permitTypes = useApi<PermitTypeChoiceOut[]>('/api/calendar/spots/permit-types', SAID);
+  const { loading, error, reload } = together(mapsRead, periodsRead, permitTypes);
+  const maps = listOf(mapsRead.data);
+  const periods = listOf(periodsRead.data);
 
   return (
     <section id="section-spots" ref={keepRef}>
@@ -57,8 +52,8 @@ export default function SpotsManagePage({ me = null, initialTab = '' }: { me?: U
       <FilterChips label="Spot reservation views" className="row gap-below" choices={VIEWS.map(([id, label]) => ({ id, label }))} value={view} onChange={setView} />
       {error && <LoadError message={error} onRetry={reload} />}
       {loading ? <LoadingSkeleton variant="table" />
-        : view === 'maps' ? <SpotMapsPanel maps={maps} permitTypes={permitTypes} canChoosePermit={hasPermission(me, 'permits.manage')} onChange={reload} />
-          : view === 'periods' ? <SpotPeriodsPanel maps={maps} periods={periods} onChange={reload} />
+        : view === 'maps' ? <SpotMapsPanel maps={maps} permitTypes={listOf(permitTypes.data)} canChoosePermit={hasPermission(me, 'permits.manage')} />
+          : view === 'periods' ? <SpotPeriodsPanel maps={maps} periods={periods} />
             : <SpotOrdersPanel maps={maps} periods={periods} />}
     </section>
   );

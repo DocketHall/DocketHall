@@ -66,13 +66,13 @@ export default function ReconciliationTab({ ledger, rec }: { ledger: Ledger; rec
 }
 
 function ReconciliationSummary({ rec }: { rec: Reconciliation }) {
-  const { recLoading, recError, recSummary, loadReconciliation } = rec;
+  const { recLoading, recError, recSummary, retry } = rec;
   return (
     <>
       {recLoading ? (
         <p className="muted flush">Calculating GL totals…</p>
       ) : recError ? (
-        <LoadError message={recError} onRetry={loadReconciliation} />
+        <LoadError message={recError} onRetry={retry} />
       ) : !recSummary.length ? (
         <EmptyState>No billing records match the selected filters.</EmptyState>
       ) : (

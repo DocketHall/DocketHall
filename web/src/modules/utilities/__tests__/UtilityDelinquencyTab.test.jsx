@@ -88,7 +88,7 @@ describe('late fee preview and certified roll', () => {
     await waitFor(() => expect(screen.queryByLabelText('Parcel ID for U-2')).not.toBeInTheDocument());
     const saved = mockApi.mock.calls.find(([path]) => path === '/api/utilities/accounts/2');
     expect(JSON.parse(saved[1].body)).toEqual({ parcel_id: 'PAR-2' });
-    expect(screen.getByRole('heading', { name: /Year-End Delinquent/ })).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole('heading', { name: /Year-End Delinquent/ })).toHaveFocus());
   });
 });
 

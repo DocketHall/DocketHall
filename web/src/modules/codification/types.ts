@@ -23,7 +23,6 @@ import type {
   ImportedChapterOut,
   ImportedSectionOut,
   LinkedPdfSyncOut,
-  SectionRevisionOut,
 } from '../../core/apiTypes/index.js';
 
 /** What the City Code routes send. See api/app/modules/codification/models.py and schema.py. */
@@ -135,8 +134,6 @@ export interface SyncResult {
 /** What one request to POST /api/codification/import-linked-pdfs answers. */
 export type SyncPage = LinkedPdfSyncOut;
 
-export type CodeRevision = SectionRevisionOut;
-
 /** A section as the editor's form holds it and sends it. */
 export interface SectionValues {
   section_number: string;
@@ -158,7 +155,6 @@ export type EditingChapter = Pick<CodeChapter, 'id' | 'code_prefix' | 'title'>;
 /** What the chapter tables of the admin page read and change. */
 export interface AdminView {
   search: string;
-  loadCode: () => Promise<unknown>;
   openSection: (sectionId: number) => void;
   expandedChapters: Record<number, boolean>;
   setExpandedChapters: import('react').Dispatch<import('react').SetStateAction<Record<number, boolean>>>;

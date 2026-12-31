@@ -15,56 +15,36 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import LoadError from '../../core/LoadError.jsx';
 import { api } from '../../core/api.js';
+import { refresh, useSettled } from '../../core/loaded.js';
 import { useToast } from '../../core/toast.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import { formatBytes } from './storageFiles.jsx';
 import StorageSummaryCards from './StorageSummaryCards.jsx';
 import StorageFilesTable from './StorageFilesTable.jsx';
 import WaitingRemovals from './WaitingRemovals.jsx';
-import type { StorageItem, StorageSummary, WaitingRemoval } from './types.js';
+import type { StorageItem } from './types.js';
 import { counted } from '../../core/words.js';
 import { SEARCH_LENGTH } from '../../core/searchWords.js';
+import { useApi } from '../../core/useApi.js';
 import type { PurgeResultOut, StorageListingOut } from '../../core/apiTypes/index.js';
 
 export default function StorageFilesPanel() {
   const showToast = useToast();
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [search, setSearch] = useState('');
   const [graceHours, setGraceHours] = useState(24);
-  const [summary, setSummary] = useState<StorageSummary | null>(null);
-  const [items, setItems] = useState<StorageItem[]>([]);
-  const [waiting, setWaiting] = useState<WaitingRemoval[]>([]);
   const [deletingKey, setDeletingKey] = useState('');
   const [purging, setPurging] = useState(false);
 
-  const loadStorage = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const params = new URLSearchParams({
-        status: statusFilter,
-        grace_hours: String(graceHours),
-      });
-      if (search.trim()) params.set('q', search.trim());
-      const res = await api<StorageListingOut>(`/api/backup/storage?${params.toString()}`);
-      setSummary(res.summary || null);
-      setItems(res.items || []);
-      setWaiting(res.waiting_removals || []);
-    } catch (err) {
-      setError((err as Error).message || 'Failed to inspect object storage');
-    } finally {
-      setLoading(false);
-    }
-  }, [statusFilter, graceHours, search]);
-
-  useEffect(() => {
-    void loadStorage();
-  }, [loadStorage]);
+  const params = new URLSearchParams({ status: statusFilter, grace_hours: String(graceHours) });
+  const wanted = useSettled(search.trim(), 200);
+  if (wanted) params.set('q', wanted);
+  const listing = useApi<StorageListingOut>(`/api/backup/storage?${params}`, { keep: true, fallback: 'Failed to inspect object storage' });
+  const { asking: loading, error, reload: loadStorage } = listing;
+  const { summary, items = [], waiting_removals: waiting = [] } = listing.data ?? {};
 
   async function handleDelete(item: StorageItem) {
     setDeletingKey(item.key);
@@ -73,7 +53,7 @@ export default function StorageFilesPanel() {
         method: 'DELETE',
       });
       showToast(`Deleted ${item.key}`, 'ok');
-      await loadStorage();
+      await refresh('/api/backup/storage');
     } catch (err) {
       showToast((err as Error).message || 'Delete failed', 'error');
     } finally {
@@ -101,7 +81,7 @@ export default function StorageFilesPanel() {
       } else {
         showToast(purged, 'ok');
       }
-      await loadStorage();
+      await refresh('/api/backup/storage');
     } catch (err) {
       showToast((err as Error).message || 'Purge failed', 'error');
     } finally {

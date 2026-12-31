@@ -15,14 +15,14 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useState } from 'react';
+import React, { useState } from 'react';
 import BusyButton from '../../core/BusyButton.jsx';
 import Field from '../../core/Field.jsx';
 import FormError from '../../core/FormError.jsx';
 import LoadError from '../../core/LoadError.jsx';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
-import { useLoad } from '../../core/useLoad.js';
+import { useApi } from '../../core/useApi.js';
 import type { ResidencyRules } from './types.js';
 import type { ResidencyRulesOut } from '../../core/apiTypes/index.js';
 
@@ -36,22 +36,24 @@ const WHO = [
 
 /** Whom the city counts as a resident, and for how long. */
 export default function RulesTab() {
+  const { data, loading, error, reload } = useApi<ResidencyRulesOut>('/api/residency/settings', { once: true, fallback: 'The rules could not be loaded' });
+  if (loading) return <p className="muted" role="status">Loading…</p>;
+  if (!data) return <LoadError message={error} onRetry={reload} />;
+  return <RulesForm saved={data} />;
+}
+
+function RulesForm({ saved }: { saved: ResidencyRules }) {
   const showToast = useToast();
-  const [rules, setRules] = useState<ResidencyRules | null>(null);
+  const [rules, setRules] = useState(saved);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
-  const load = useCallback(async () => setRules(await api<ResidencyRulesOut>('/api/residency/settings')), []);
-  const { loadError, reload } = useLoad(load, 'The rules could not be loaded');
-  // The form, the only caller, is rendered once the rules are loaded.
-  const set = (patch: Partial<ResidencyRules>) => setRules((r) => ({ ...(r as ResidencyRules), ...patch }));
+  const set = (patch: Partial<ResidencyRules>) => setRules((r) => ({ ...r, ...patch }));
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     if (busy) return;
     setError(null);
-    // The form that submits is rendered once the rules are loaded.
-    const loaded = rules as ResidencyRules;
-    if (!loaded.connections.length) {
+    if (!rules.connections.length) {
       setError(new Error('Choose at least one group under Who counts as a resident.'));
       return;
     }
@@ -59,7 +61,7 @@ export default function RulesTab() {
     try {
       setRules(await api<ResidencyRulesOut>('/api/residency/settings', {
         method: 'PUT',
-        body: JSON.stringify({ ...loaded, owner_years: Number(loaded.owner_years), renter_years: Number(loaded.renter_years) }),
+        body: JSON.stringify({ ...rules, owner_years: Number(rules.owner_years), renter_years: Number(rules.renter_years) }),
       }));
       showToast('Rules saved', 'ok');
     } catch (err) {
@@ -69,8 +71,6 @@ export default function RulesTab() {
     }
   };
 
-  if (loadError) return <LoadError message={loadError} onRetry={reload} />;
-  if (!rules) return <p className="muted" role="status">Loading…</p>;
   const years = (name: 'owner_years' | 'renter_years', label: string) => (
     <Field label={label} required>
       <input type="number" name={name} min={1} max={10} value={rules[name]} onChange={(e) => set({ [name]: e.target.value })} />

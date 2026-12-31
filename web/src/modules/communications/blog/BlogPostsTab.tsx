@@ -33,14 +33,13 @@ interface BlogPostsTabProps {
 
 export default function BlogPostsTab({ post, data, saving, showToast, actions }: BlogPostsTabProps) {
   const { editPostId } = post;
-  const { categories, posts, loadPosts } = data;
+  const { categories, posts } = data;
   return (
     <>
       <CreatePanel label="+ New Post" editing={Boolean(editPostId)} savedCount={posts.length}>
         <BlogPostForm
           post={post}
           categories={categories}
-          loadPosts={loadPosts}
           saving={saving}
           showToast={showToast}
           handleSavePost={actions.handleSavePost}

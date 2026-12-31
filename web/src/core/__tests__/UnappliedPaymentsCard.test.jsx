@@ -37,14 +37,12 @@ describe('UnappliedPaymentsCard', () => {
     let open = [{ id: 7, item_type: 'bill', item_id: 1, reference_number: 'UTIL-1', amount: '$50.00', currency: 'usd', reason: 'bill is waived', session_id: 'cs_1' }];
     const path = '/api/payments/unapplied/7/resolve';
     serve({ '/api/payments/unapplied': () => open, [`POST ${path}`]: () => { open = []; return {}; } });
-    const onResolved = vi.fn();
-    render(<UnappliedPaymentsCard onResolved={onResolved} />);
+    render(<UnappliedPaymentsCard />);
     expect(await screen.findByText('bill is waived')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Resolve payment of $50.00 for Bill UTIL-1' }));
     fireEvent.change(screen.getByLabelText(/^Bill reference #/), { target: { value: ' UTIL-2 ' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(onResolved).toHaveBeenCalled());
+    await waitFor(() => expect(screen.queryByText('bill is waived')).toBeNull());
     expect(calls(path)).toEqual([{ action: 'apply_to_bill', note: '', reference_number: 'UTIL-2' }]);
-    expect(screen.queryByText('bill is waived')).toBeNull();
   });
 });

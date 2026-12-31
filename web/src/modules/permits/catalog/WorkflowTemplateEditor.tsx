@@ -15,17 +15,17 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import LoadError from '../../../core/LoadError.jsx';
-import { useLoad } from '../../../core/useLoad.js';
+import { listOf } from '../../../core/loaded.js';
+import { useApi } from '../../../core/useApi.js';
 import { confirmAction } from '../../../core/ConfirmDialog.jsx';
-import { api } from '../../../core/api.js';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 import { validationError } from '../../../core/http.js';
 import { announce } from '../../../core/announce.js';
 import { DEFAULT_WORKFLOW_STEPS } from './constants.js';
-import type { PermitType, StaffUser, TemplateStep } from '../detailTypes.js';
+import type { PermitType, TemplateStep } from '../detailTypes.js';
 import { counted } from '../../../core/words.js';
 import type { AssignableStaffOut } from '../../../core/apiTypes/index.js';
 
@@ -36,12 +36,7 @@ export default function WorkflowTemplateEditor({ permitType, onSave }: {
   const [stepName, setStepName] = useState('');
   const [dept, setDept] = useState('');
   const [assignee, setAssignee] = useState('');
-  const [staff, setStaff] = useState<StaffUser[]>([]);
-  const loadStaff = useCallback(async () => {
-    const rows = await api<AssignableStaffOut[]>('/api/permits/staff-users');
-    setStaff(Array.isArray(rows) ? rows : []);
-  }, []);
-  const { loadError: staffError, reload: reloadStaff } = useLoad(loadStaff);
+  const staff = useApi<AssignableStaffOut[]>('/api/permits/staff-users');
 
   const [saveError, setSaveError] = useState<unknown>(null);
   /** Whether the new list of steps was saved. A refusal is shown with the steps. */
@@ -187,9 +182,9 @@ export default function WorkflowTemplateEditor({ permitType, onSave }: {
           />
         </label>
         <datalist id={`workflow-staff-${permitType.id}`}>
-          {staff.map((u) => <option key={u.id} value={u.username}>{u.title || u.username}</option>)}
+          {listOf(staff.data).map((u) => <option key={u.id} value={u.username}>{u.title || u.username}</option>)}
         </datalist>
-        {staffError && <LoadError what="Staff names" message={staffError} onRetry={reloadStaff}>You can also type the username.</LoadError>}
+        {staff.error && <LoadError what="Staff names" message={staff.error} onRetry={staff.reload}>You can also type the username.</LoadError>}
         <button type="button" className="btn sm primary" onClick={addStep}>
           + Add Step
         </button>

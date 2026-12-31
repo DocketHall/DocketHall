@@ -33,7 +33,7 @@ export default function BlogPostList({ data, startEditPost, closeDeletedPost }: 
 }) {
   const {
     categories, posts, postsPg, postsError, catFilter, setCatFilter, statusFilter, setStatusFilter,
-    q, setQ, loadPosts, loadCategories,
+    q, setQ, retryPosts,
   } = data;
   return (
     <div className="card">
@@ -60,7 +60,7 @@ export default function BlogPostList({ data, startEditPost, closeDeletedPost }: 
       </div>
 
       {postsError ? (
-        <LoadError what="Blog posts" message={postsError} onRetry={loadPosts} />
+        <LoadError what="Blog posts" message={postsError} onRetry={retryPosts} />
       ) : posts.length === 0 ? (
         <EmptyState>No matching blog posts yet.</EmptyState>
       ) : (
@@ -79,7 +79,7 @@ export default function BlogPostList({ data, startEditPost, closeDeletedPost }: 
           </thead>
           <tbody>
                 {postsPg.pageItems.map((p: BlogPost) => (
-                  <BlogPostRow key={p.id} p={p} startEditPost={startEditPost} closeDeletedPost={closeDeletedPost} loadPosts={loadPosts} loadCategories={loadCategories} />
+                  <BlogPostRow key={p.id} p={p} startEditPost={startEditPost} closeDeletedPost={closeDeletedPost} />
                 ))}
                     </tbody>
                   </DataTable>

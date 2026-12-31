@@ -21,6 +21,8 @@ import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { tabPanelAttrs } from '../../core/a11y.js';
 import { ROLE_LABELS as ROLE_NAMES, api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
+import { listOf, refresh } from '../../core/loaded.js';
+import { useRows } from '../../core/useApi.js';
 import { useUrlTab } from '../../core/useUrlTab.js';
 import { useEditAddress } from '../../core/useEditAddress.js';
 import { usePageTitle } from '../../core/pageTitle.js';
@@ -33,8 +35,8 @@ import TwoFactorCard from '../../core/myAccount/TwoFactorCard.jsx';
 import { useGrants } from './useGrants.js';
 import { useNewUserForm } from './useNewUserForm.js';
 import { usePermissionCatalog } from './usePermissionCatalog.js';
-import { useUsersList } from './useUsersList.js';
 import type { UserPayload } from '../../core/types.js';
+import type { StaffAccountOut } from '../../core/apiTypes/index.js';
 import type { CatalogPermission, DirectoryUser, TemporaryPassword } from './types.js';
 import { counted } from '../../core/words.js';
 
@@ -48,12 +50,13 @@ interface UsersPageProps {
 
 const USERS_TABS = ['directory', 'add', 'security', 'tokens'];
 const ROLE_LABELS: Partial<Record<string, string>> = ROLE_NAMES;
-const NO_PERMISSIONS: CatalogPermission[] = []; // one array, so effects that depend on the catalog do not rerun
+const NO_PERMISSIONS: CatalogPermission[] = [];
 
 export default function UsersPage({ me, permissionsCatalog = NO_PERMISSIONS, initialTab = '' }: UsersPageProps) {
   const [tab, setTab] = useUrlTab('users', USERS_TABS, 'directory', initialTab);
   usePageTitle(TAB_TITLES[tab]);
-  const { users, loadError, loaded, loadUsers } = useUsersList();
+  const directory = useRows<StaffAccountOut>('/api/users');
+  const users: DirectoryUser[] = listOf(directory.data);
   const [pwBanner, setPwBanner] = useState<TemporaryPassword | null>(null);
   const [copied, setCopied] = useState(false);
   const [userSearch, setUserSearch] = useState('');
@@ -66,15 +69,13 @@ export default function UsersPage({ me, permissionsCatalog = NO_PERMISSIONS, ini
     setCopied(false);
   };
   const form = useNewUserForm({
-    permissionsCatalog,
-    loadUsers,
     onCreated: (banner) => {
       showPassword(banner);
       setTab('directory');
     },
   });
   const { positions, typePermissions } = form;
-  const grants = useGrants({ positions, loadUsers });
+  const grants = useGrants({ positions });
   // An administrator has every permission, so there is nothing to grant.
   useEditAddress('grants', {
     rows: users.filter((u) => u.role !== 'admin'), editingId: grants.grantsUser?.id, open: grants.openGrantsModal, close: grants.closeGrants,
@@ -90,7 +91,7 @@ export default function UsersPage({ me, permissionsCatalog = NO_PERMISSIONS, ini
     if (!ok) return;
     try {
       await api(`/api/users/${u.id}`, { method: 'PATCH', body: JSON.stringify({ role: nextRole }) });
-      await loadUsers();
+      await refresh('/api/users');
     } catch (error) {
       showToast((error as Error).message, 'error');
     }
@@ -126,7 +127,7 @@ export default function UsersPage({ me, permissionsCatalog = NO_PERMISSIONS, ini
         <TwoFactorCard
           enabled={Boolean(users.find((u) => u.id === me?.id)?.totp_enabled)}
           loaded={users.length > 0}
-          onChanged={loadUsers}
+          onChanged={() => refresh('/api/users')}
         />
       )}
 
@@ -135,9 +136,9 @@ export default function UsersPage({ me, permissionsCatalog = NO_PERMISSIONS, ini
       {tab === 'directory' && (
         <DirectoryTab
           users={users}
-          loadError={loadError}
-          loaded={loaded}
-          loadUsers={loadUsers}
+          loadError={directory.error}
+          loaded={Boolean(directory.data)}
+          onRetry={directory.reload}
           filters={{ userSearch, setUserSearch, roleFilter, setRoleFilter }}
           me={me}
           rowProps={{ permByKey, openGrantsModal: grants.openGrantsModal, changeRole, showPassword }}

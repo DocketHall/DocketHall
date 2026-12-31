@@ -19,28 +19,29 @@ import { useCallback, useEffect, type FormEvent, type RefObject } from 'react';
 import type { CityForm, FormField, FormSubmission } from '../../types.js';
 import type { useFormsData } from './useFormsData.js';
 import { api, missingError } from '../../../../core/api.js';
+import { refresh } from '../../../../core/loaded.js';
 import { changedFields } from '../../../../core/formFields.js';
 import { announce } from '../../../../core/announce.js';
 import { onLocationChange } from '../../../../core/router.js';
 import { guardNavigation } from '../../../../core/unsavedChanges.js';
 import { EMPTY_FORM, formToDraft, draftPayload, otherDates } from './constants.js';
 
-export type LoadSubmissions = (form: CityForm, pushUrl?: boolean) => Promise<void>;
+export type ShowResponses = (form: CityForm, pushUrl?: boolean) => void;
 
 /** What the parts of the Forms screen read: its data and what can be done with it. */
 export type FormsVm = ReturnType<typeof useFormsData> & ReturnType<typeof useFormsEditor>;
 
 export function useFormsEditor(
   state: ReturnType<typeof useFormsData>,
-  loadSubmissions: LoadSubmissions,
+  showResponses: ShowResponses,
   openedRef: RefObject<string>,
   initialFormId: number | null,
   initialView: string,
 ) {
-  const { setSubmissions, forms, setSelectedForm, editingId, populateEditDraft, setTab, fLabel, fSection, fType, fReq, fNotBefore, setFNotBefore, fOptionList, setFormDraft, editingFieldIdx, setEditingFieldIdx, setFLabel, setFOptionList, setFReq, setFSection, setFType, resetFieldBuilder, setEditingId, setEditingForm, setSaveError, busy, formDraft, setBusy, editingForm, showToast, loadForms } = state;
+  const { responses, forms, setSelectedFormId, editingId, populateEditDraft, setTab, fLabel, fSection, fType, fReq, fNotBefore, setFNotBefore, fOptionList, setFormDraft, editingFieldIdx, setEditingFieldIdx, setFLabel, setFOptionList, setFReq, setFSection, setFType, resetFieldBuilder, setEditingId, setEditingForm, setSaveError, busy, formDraft, setBusy, editingForm, showToast } = state;
   const updateSubmission = async (id: number, change: Partial<FormSubmission>, opened?: Partial<FormSubmission>) => {
     await api(`/api/forms/submissions/${id}`, { method: 'PATCH', body: JSON.stringify(change), opened });
-    setSubmissions((prev) => prev.map((row) => (row.id === id ? { ...row, ...change } : row)));
+    responses.change((rows) => rows.map((row) => (row.id === id ? { ...row, ...change } : row)));
   };
 
   const syncFromUrl = useCallback(() => {
@@ -53,7 +54,7 @@ export function useFormsEditor(
     }
     if (openedRef.current === key) return;
     if (!key) {
-      if (openedRef.current.endsWith('/submissions')) setSelectedForm(null);
+      if (openedRef.current.endsWith('/submissions')) setSelectedFormId(null);
       openedRef.current = '';
       return;
     }
@@ -61,13 +62,13 @@ export function useFormsEditor(
     if (!frm) return;
     openedRef.current = key;
     if (key.endsWith('/submissions')) {
-      void loadSubmissions(frm, false);
+      showResponses(frm, false);
     } else {
       // Coming back to the form that is still open must not discard unsaved typing.
       if (editingId !== frm.id) populateEditDraft(frm);
       setTab('create', { skipUrl: true });
     }
-  }, [editingId, forms, initialFormId, initialView, loadSubmissions, populateEditDraft, setTab, openedRef, setSelectedForm]);
+  }, [editingId, forms, initialFormId, initialView, showResponses, populateEditDraft, setTab, openedRef, setSelectedFormId]);
 
   useEffect(() => {
     syncFromUrl();
@@ -180,7 +181,7 @@ export function useFormsEditor(
         showToast('Form created', 'ok');
       }
       closeEditor();
-      await loadForms();
+      await refresh('/api/forms');
     } catch (err) {
       setSaveError(err);
     } finally {
@@ -198,7 +199,7 @@ export function useFormsEditor(
       setFormDraft({ ...EMPTY_FORM });
       resetFieldBuilder();
     }
-    setSelectedForm(null);
+    setSelectedFormId(null);
     setTab('create');
   });
 

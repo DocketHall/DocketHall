@@ -44,6 +44,8 @@ beforeEach(() => {
     if (p === '/api/me') return me();
     if (p === '/api/email-verification/confirm') return jsonResponse({ ok: true, email: 'pat@example.com' });
     if (p === '/api/payments/verify-session') return jsonResponse({ paid: true, item_type: 'bill', item_id: 1 });
+    if (p === '/api/calendar/programs/public') return jsonResponse([]);
+    if (p === '/api/complaints/public-log') return jsonResponse({ items: [] });
     if (p.startsWith('/api/calendar/public')) return jsonResponse({ month: '2026-12', facilities: [], items: [], booked_slots: [] });
     if (p === '/api/auth/sso-providers') return jsonResponse({ o365_enabled: true });
     if (p === '/api/docs/public') return jsonResponse([{ slug: 'pay-a-bill', title: 'Pay a bill', body: 'How to pay.' }]);

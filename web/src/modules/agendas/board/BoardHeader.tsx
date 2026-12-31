@@ -16,7 +16,6 @@
  */
 
 import React from 'react';
-import type { Dispatch, SetStateAction } from 'react';
 import type { ReactNode } from 'react';
 import type { LiveBoard } from '../types.js';
 import { formatDateOnly, formatTime } from '../../../core/format.js';
@@ -25,12 +24,12 @@ interface BoardHeaderProps {
   title: ReactNode;
   board: LiveBoard | null;
   paused: boolean;
-  setPaused: Dispatch<SetStateAction<boolean>>;
+  togglePause: () => void;
   loadBoard: () => void;
   onClose: () => void;
 }
 
-export default function BoardHeader({ title, board, paused, setPaused, loadBoard, onClose }: BoardHeaderProps) {
+export default function BoardHeader({ title, board, paused, togglePause, loadBoard, onClose }: BoardHeaderProps) {
   return (
     <div className="between gap-below">
       <div>
@@ -60,7 +59,7 @@ export default function BoardHeader({ title, board, paused, setPaused, loadBoard
           type="button"
           className="btn sm"
           aria-pressed={paused}
-          onClick={() => setPaused((v) => !v)}
+          onClick={togglePause}
         >
           {paused ? 'Resume Auto-Update' : 'Pause Auto-Update'}
         </button>

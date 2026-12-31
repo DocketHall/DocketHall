@@ -142,3 +142,14 @@ it('does not send a bond that is not an amount', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent('Enter one amount');
   expect(mockApi).toHaveBeenCalledTimes(1);
 });
+
+it('does not offer to register while the registration could not be read', async () => {
+  mockApi.mockReset();
+  mockApi.mockRejectedValueOnce(new Error('Database is down'));
+  render(<ContractorProfileCard />);
+  expect(await screen.findByRole('alert')).toHaveTextContent('Database is down');
+  expect(screen.queryByRole('button', { name: 'Submit Contractor Registration' })).not.toBeInTheDocument();
+  mockApi.mockResolvedValue({ contractor: { id: 7, business_name: 'Oakridge Builders', license_number: 'GC-900' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
+  expect(await screen.findByDisplayValue('Oakridge Builders')).toBeInTheDocument();
+});

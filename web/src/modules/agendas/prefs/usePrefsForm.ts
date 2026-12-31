@@ -15,8 +15,9 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useRef, useState } from 'react';
+import { useState } from 'react';
 import { api, toTimeInputValue } from '../../../core/api.js';
+import { refresh } from '../../../core/loaded.js';
 import type { FormEvent } from 'react';
 import type { AgendaCategory, AgendaPreferences, FormMessage } from '../types.js';
 import type { AgendaPreferencesOut } from '../../../core/apiTypes/index.js';
@@ -44,33 +45,31 @@ function toForm(prefs: PrefsInput) {
 }
 
 /** The preferences being edited (cover sheet and structure tabs share one Save), and what is typed to add to them. */
-export default function usePrefsForm() {
-  const [coverSheets, setCoverSheets] = useState(true);
-  const [pageNumbers, setPageNumbers] = useState(true);
-  const [cityName, setCityName] = useState('');
-  const [meetingLocation, setMeetingLocation] = useState('');
-  const [meetingTime, setMeetingTime] = useState('');
-  const [otherNotes, setOtherNotes] = useState('');
-  const [footerDisclosures, setFooterDisclosures] = useState('');
-  const [bodies, setBodies] = useState<string[]>([]);
-  const [proposalBodies, setProposalBodies] = useState<string[]>([]);
-  const [sections, setSections] = useState<string[]>([]);
-  const [categories, setCategories] = useState<AgendaCategory[]>([]);
+export default function usePrefsForm(start: AgendaPreferences) {
+  const [saved, setSaved] = useState(() => toForm(start));
+  const [coverSheets, setCoverSheets] = useState(saved.include_item_cover_sheets);
+  const [pageNumbers, setPageNumbers] = useState(saved.include_page_numbers);
+  const [cityName, setCityName] = useState(saved.city_name);
+  const [meetingLocation, setMeetingLocation] = useState(saved.meeting_location);
+  const [meetingTime, setMeetingTime] = useState(saved.meeting_time);
+  const [otherNotes, setOtherNotes] = useState(saved.other_notes);
+  const [footerDisclosures, setFooterDisclosures] = useState(saved.footer_disclosures);
+  const [bodies, setBodies] = useState(saved.bodies);
+  const [proposalBodies, setProposalBodies] = useState(saved.proposal_bodies);
+  const [sections, setSections] = useState(saved.sections);
+  const [categories, setCategories] = useState<AgendaCategory[]>(saved.categories);
   const [newBody, setNewBody] = useState('');
   const [newSection, setNewSection] = useState('');
   const [newCatName, setNewCatName] = useState('');
   const [newCatWarn, setNewCatWarn] = useState(false);
-  const [postingNoticeHours, setPostingNoticeHours] = useState('72');
+  const [postingNoticeHours, setPostingNoticeHours] = useState(String(saved.posting_notice_hours));
   const [msg, setMsg] = useState<FormMessage>({ text: '', isError: false });
-  const savedRef = useRef<ReturnType<typeof toForm> | null>(null);
-  const [loaded, setLoaded] = useState(false);
-  const [loadErr, setLoadErr] = useState('');
   const [saving, setSaving] = useState(false);
-  const [storedTime, setStoredTime] = useState('');
+  const [storedTime, setStoredTime] = useState(start.meeting_time || '');
 
   const fillForm = (prefs: AgendaPreferences) => {
     const form = toForm(prefs);
-    savedRef.current = form;
+    setSaved(form);
     setCoverSheets(form.include_item_cover_sheets);
     setPageNumbers(form.include_page_numbers);
     setCityName(form.city_name);
@@ -85,16 +84,6 @@ export default function usePrefsForm() {
     setCategories(form.categories);
     setPostingNoticeHours(String(form.posting_notice_hours));
   };
-
-  const loadPrefs = useCallback(() => {
-    setLoadErr('');
-    api<AgendaPreferencesOut>('/api/agendas/preferences')
-      .then((prefs: AgendaPreferences) => {
-        fillForm(prefs);
-        setLoaded(true);
-      })
-      .catch(e => setLoadErr(e.message || 'Preferences could not be loaded.'));
-  }, []);
 
   const handleSave = async (e: FormEvent) => {
     e.preventDefault();
@@ -112,9 +101,8 @@ export default function usePrefsForm() {
       categories,
       posting_notice_hours: postingNoticeHours,
     });
-    // Save is offered only once the preferences have filled the form.
     const changed = Object.fromEntries(Object.entries(form).filter(
-      ([name, value]) => JSON.stringify(value) !== JSON.stringify(savedRef.current![name as keyof typeof form]),
+      ([name, value]) => JSON.stringify(value) !== JSON.stringify(saved[name as keyof typeof form]),
     ));
     // The server chooses for new bodies when it is not told, so it is told what the page shows.
     if (changed.bodies) changed.proposal_bodies = form.proposal_bodies;
@@ -125,8 +113,9 @@ export default function usePrefsForm() {
     setMsg({ text: '', isError: false });
     setSaving(true);
     try {
-      fillForm(await api<AgendaPreferencesOut>('/api/agendas/preferences', { method: 'PUT', body: JSON.stringify(changed), opened: savedRef.current }));
+      fillForm(await api<AgendaPreferencesOut>('/api/agendas/preferences', { method: 'PUT', body: JSON.stringify(changed), opened: saved }));
       setMsg({ text: 'Preferences saved.', isError: false });
+      await refresh('/api/agendas');
     } catch (err) {
       // What a failed request or upload throws is an Error.
       setMsg({ text: (err as Error).message, isError: true, error: err });
@@ -141,6 +130,6 @@ export default function usePrefsForm() {
     footerDisclosures, setFooterDisclosures, bodies, setBodies, proposalBodies, setProposalBodies, sections, setSections,
     categories, setCategories, newBody, setNewBody, newSection, setNewSection, newCatName, setNewCatName,
     newCatWarn, setNewCatWarn, postingNoticeHours, setPostingNoticeHours,
-    msg, loaded, loadErr, saving, storedTime, loadPrefs, handleSave,
+    msg, saving, storedTime, handleSave,
   };
 }

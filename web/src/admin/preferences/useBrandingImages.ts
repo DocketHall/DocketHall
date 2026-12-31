@@ -18,21 +18,25 @@
 import { useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { api } from '../../core/api.js';
+import type { Loaded } from '../../core/loaded.js';
 import type { BrandingChange, StatusLine } from './types.js';
-import type { SavedBrandingOut } from '../../core/apiTypes/index.js';
+import type { BrandingOut, SavedBrandingOut } from '../../core/apiTypes/index.js';
 
 /** The city logo and hero banner, which are saved as soon as they are chosen. */
-export function useBrandingImages({ cityTitle, setMsg, onBrandingChange }: {
+export function useBrandingImages({ branding, cityTitle, setMsg, onBrandingChange }: {
+  branding: Loaded<BrandingOut>;
   cityTitle: string;
   setMsg: (msg: StatusLine) => void;
   onBrandingChange?: (change: BrandingChange) => void;
 }) {
-  const [hasLogo, setHasLogo] = useState(false);
+  const hasLogo = Boolean(branding.data?.has_city_logo);
+  const hasHero = Boolean(branding.data?.has_hero_image);
   const [logoVer, setLogoVer] = useState(() => Date.now());
   const [logoLoadErr, setLogoLoadErr] = useState(false);
-  const [hasHero, setHasHero] = useState(false);
   const [heroVer, setHeroVer] = useState(() => Date.now());
   const [heroLoadErr, setHeroLoadErr] = useState(false);
+
+  const showSaved = (images: Partial<BrandingOut>) => branding.change((now) => ({ ...now, ...images }));
 
   const uploadLogoFile = async (file: File | undefined) => {
     if (!file) return;
@@ -48,7 +52,7 @@ export function useBrandingImages({ cityTitle, setMsg, onBrandingChange }: {
       fd.append('file', file);
       const data = await api<SavedBrandingOut>('/api/branding/logo', { method: 'POST', body: fd });
       const ver = Date.now();
-      setHasLogo(!!data.has_city_logo);
+      showSaved({ has_city_logo: !!data.has_city_logo });
       setLogoVer(ver);
       setLogoLoadErr(false);
       setMsg({ text: 'City logo uploaded.', isError: false });
@@ -72,7 +76,7 @@ export function useBrandingImages({ cityTitle, setMsg, onBrandingChange }: {
       fd.append('file', file);
       const data = await api<SavedBrandingOut>('/api/branding/hero', { method: 'POST', body: fd });
       const ver = Date.now();
-      setHasHero(!!data.has_hero_image);
+      showSaved({ has_hero_image: !!data.has_hero_image });
       setHeroVer(ver);
       setHeroLoadErr(false);
       setMsg({ text: 'Hero banner image uploaded.', isError: false });
@@ -86,7 +90,7 @@ export function useBrandingImages({ cityTitle, setMsg, onBrandingChange }: {
     setMsg({ text: '', isError: false });
     try {
       const saved = await api<SavedBrandingOut>('/api/branding/hero', { method: 'DELETE' });
-      setHasHero(!!saved.has_hero_image);
+      showSaved({ has_hero_image: !!saved.has_hero_image });
       setHeroVer(Date.now());
       setHeroLoadErr(false);
       setMsg({ text: 'Hero banner image removed.', isError: false });
@@ -101,7 +105,7 @@ export function useBrandingImages({ cityTitle, setMsg, onBrandingChange }: {
     try {
       const saved = await api<SavedBrandingOut>('/api/branding/logo', { method: 'DELETE' });
       const ver = Date.now();
-      setHasLogo(!!saved.has_city_logo);
+      showSaved({ has_city_logo: !!saved.has_city_logo });
       setLogoVer(ver);
       setLogoLoadErr(false);
       setMsg({ text: 'City logo removed.', isError: false });
@@ -112,7 +116,7 @@ export function useBrandingImages({ cityTitle, setMsg, onBrandingChange }: {
   };
 
   return {
-    hasLogo, setHasLogo, logoVer, logoLoadErr, setLogoLoadErr, hasHero, setHasHero, heroVer,
+    hasLogo, logoVer, logoLoadErr, setLogoLoadErr, hasHero, heroVer,
     heroLoadErr, setHeroLoadErr, uploadLogoFile, uploadHeroFile, handleRemoveHero, handleRemoveLogo,
   };
 }

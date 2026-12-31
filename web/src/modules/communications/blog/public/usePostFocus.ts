@@ -24,20 +24,17 @@ interface PostFocusOptions {
   activePostSlug: string;
   detail: PostDetail | null;
   detailLoading: boolean;
-  settledSlug: string | null;
   loading: boolean;
   resultKey: string;
   postCount: number;
 }
 
 /** Focus, page title and result announcements for the list and article views. */
-export function usePostFocus({ activePostSlug, detail, detailLoading, settledSlug, loading, resultKey, postCount }: PostFocusOptions) {
+export function usePostFocus({ activePostSlug, detail, detailLoading, loading, resultKey, postCount }: PostFocusOptions) {
   const openPost = detail?.post && detail.post.slug === activePostSlug ? detail.post : null;
-  // Until the request for this slug has finished, "not found" is not known yet.
-  const postPending = detailLoading || (!openPost && settledSlug !== activePostSlug);
-  const postHeadingRef = useViewFocus(activePostSlug, { ready: activePostSlug ? !postPending : !loading });
+  const postHeadingRef = useViewFocus(activePostSlug, { ready: activePostSlug ? !detailLoading : !loading });
   usePageTitle(activePostSlug ? openPost?.title : null);
   useResultAnnouncement(resultKey, loading ? null : countFound(postCount, 'post'));
 
-  return { postPending, postHeadingRef };
+  return { postHeadingRef };
 }

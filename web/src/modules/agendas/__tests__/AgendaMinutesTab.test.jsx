@@ -18,6 +18,7 @@
 import React, { useState } from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useApi } from '../../../core/useApi.js';
 import AgendaMinutesTab from '../AgendaMinutesTab.jsx';
 
 const mockApi = vi.fn();
@@ -114,7 +115,8 @@ describe('drafting, uploading and approving', () => {
   });
 
   it('supports uploading a pre-made minutes PDF and reverting to generated minutes', async () => {
-    const onReload = vi.fn().mockResolvedValue(undefined);
+    const AgendaOnScreen = () => { useApi('/api/agendas/10'); return null; };
+    const agendaAsked = () => mockApi.mock.calls.filter(([path, opts]) => path === '/api/agendas/10' && !opts?.method).length;
     mockApi.mockImplementation(async (path, opts) => {
       if (path.startsWith('/api/agendas/council-members')) return { members: [] };
       if (path === '/api/agendas/10/minutes-pdf' && opts?.method === 'DELETE') {
@@ -123,8 +125,10 @@ describe('drafting, uploading and approving', () => {
       return {};
     });
     const { rerender } = render(
-      <AgendaMinutesTab agenda={baseAgenda} onAgendaUpdated={vi.fn()} onReload={onReload} />,
+      <><AgendaOnScreen /><AgendaMinutesTab agenda={baseAgenda} onAgendaUpdated={vi.fn()} /></>,
     );
+
+    await act(async () => {}); // the agenda is here
 
     const fileInput = document.querySelector('input[type="file"]');
     const pdfFile = new File(['%PDF-1.4\n'], 'signed_minutes.pdf', { type: 'application/pdf' });
@@ -135,22 +139,25 @@ describe('drafting, uploading and approving', () => {
         '/api/agendas/10/minutes-pdf',
         expect.objectContaining({ method: 'POST', body: expect.any(FormData) }),
       );
-      expect(onReload).toHaveBeenCalled();
+      expect(agendaAsked()).toBe(2);
     });
 
     // Re-render with uploaded minutes active and revert
     rerender(
-      <AgendaMinutesTab
-        agenda={{ ...baseAgenda, has_uploaded_minutes: true, uploaded_minutes_name: 'signed_minutes.pdf' }}
-        onAgendaUpdated={vi.fn()}
-        onReload={onReload}
-      />,
+      <>
+        <AgendaOnScreen />
+        <AgendaMinutesTab
+          agenda={{ ...baseAgenda, has_uploaded_minutes: true, uploaded_minutes_name: 'signed_minutes.pdf' }}
+          onAgendaUpdated={vi.fn()}
+        />
+      </>,
     );
     expect(screen.getByText('Pre-Made Minutes PDF')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Revert to Generated Minutes/i }));
     await waitFor(() => {
       expect(mockApi).toHaveBeenCalledWith('/api/agendas/10/minutes-pdf', { method: 'DELETE' });
+      expect(agendaAsked()).toBe(3);
     });
   });
 
@@ -179,7 +186,7 @@ describe('drafting, uploading and approving', () => {
     });
 
     render(
-      <AgendaMinutesTab agenda={baseAgenda} onAgendaUpdated={vi.fn()} onReload={vi.fn()} onNavigate={onNavigate} />,
+      <AgendaMinutesTab agenda={baseAgenda} onAgendaUpdated={vi.fn()} onNavigate={onNavigate} />,
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Send to Agenda for Approval' }));

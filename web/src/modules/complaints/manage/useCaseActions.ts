@@ -17,6 +17,7 @@
 
 import { useState } from 'react';
 import { api } from '../../../core/api.js';
+import { refresh } from '../../../core/loaded.js';
 import { withTold } from '../../../core/mailStatus.js';
 import { focusElement } from '../../../core/useViewFocus.js';
 import { editedFields } from '../../../core/recordForm.js';
@@ -30,12 +31,11 @@ import type { Complaint, Thrown } from '../types.js';
 import type { StaffComplaintOut, StaffWorkOrderOut } from '../../../core/apiTypes/index.js';
 
 /** Save, notice of violation, work order and delete for the open case. */
-export function useCaseActions({ me, selection, drafts, closeCase, loadAll, setTab, showToast, detailHeadingRef, pageHeadingRef }: {
+export function useCaseActions({ me, selection, drafts, closeCase, setTab, showToast, detailHeadingRef, pageHeadingRef }: {
   me?: UserPayload | null;
   selection: ReturnType<typeof useCaseSelection>;
   drafts: ReturnType<typeof useCaseDrafts>;
   closeCase: () => void;
-  loadAll: () => unknown;
   setTab: (tab: string) => void;
   showToast: ReturnType<typeof useToast>;
   detailHeadingRef: RefObject<HTMLElement | null>;
@@ -65,7 +65,7 @@ export function useCaseActions({ me, selection, drafts, closeCase, loadAll, setT
       });
       applyCase(updated, changes);
       showToast(withTold('Complaint updated', updated), 'ok');
-      await loadAll();
+      await refresh('/api/complaints');
     } catch (err) {
       setError('case', err);
     } finally {
@@ -97,7 +97,7 @@ export function useCaseActions({ me, selection, drafts, closeCase, loadAll, setT
         setTimeout(() => focusElement(detailHeadingRef.current), 0);
       }
       showToast(withTold('Notice of Violation issued', updated), 'ok');
-      await loadAll();
+      await refresh('/api/complaints');
     } catch (err) {
       setError('nov', err);
     } finally {
@@ -134,7 +134,7 @@ export function useCaseActions({ me, selection, drafts, closeCase, loadAll, setT
       await api(`/api/complaints/${c.id}`, { method: 'DELETE' });
       showToast('Complaint deleted', 'ok');
       closeCase();
-      await loadAll();
+      await refresh('/api/complaints');
     } catch (err) {
       showToast((err as Thrown).message || 'Failed to delete complaint', 'error');
     }

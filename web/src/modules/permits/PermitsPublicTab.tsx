@@ -23,7 +23,7 @@ import LoadError from '../../core/LoadError.jsx';
 import NotFoundNote from '../../core/NotFoundNote.jsx';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
 import { safeHttpUrl } from '../../core/safeUrl.js';
-import { usePublicResource } from '../../core/usePublicResource.js';
+import { usePublicApi } from '../../core/usePublicApi.js';
 import PermitLookupCard from './public/PermitLookupCard.jsx';
 import PermitInstructions from './public/PermitInstructions.jsx';
 import PermitUseCard from './public/PermitUseCard.jsx';
@@ -43,7 +43,7 @@ interface PermitsPublicTabProps {
 }
 
 export default function PermitsPublicTab({ me, onRequireAuth, slug = '' }: PermitsPublicTabProps) {
-  const catalogRes = usePublicResource<CatalogOut>('/api/permits/public/catalog', { fallback: 'The permit catalog could not be loaded.' });
+  const catalogRes = usePublicApi<CatalogOut>('/api/permits/public/catalog', { fallback: 'The permit catalog could not be loaded.' });
   const catalog: PublicCatalog = catalogRes.data || EMPTY_CATALOG;
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('');

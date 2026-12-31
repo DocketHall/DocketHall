@@ -18,7 +18,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { api } from '../../../core/api.js';
 import { loadKnownContact } from '../../../core/contactPrefill.js';
-import type { Dispatch, FormEvent, SetStateAction } from 'react';
+import type { FormEvent } from 'react';
 import type { UserPayload } from '../../../core/types.js';
 import type { PublicAgenda } from '../types.js';
 import type { SubmittedCommentOut } from '../../../core/apiTypes/index.js';
@@ -29,7 +29,8 @@ export type RequireAuth = (path: string, register: boolean, reason: string) => v
 interface SubmitContext {
   onRequireAuth?: RequireAuth;
   selectedAgendaId: number | null;
-  setAgendaDetail: Dispatch<SetStateAction<PublicAgenda | null>>;
+  /** Changes the meeting that the comment is about. */
+  changeDetail: (next: (now: PublicAgenda) => PublicAgenda) => void;
 }
 
 /** The public comment being written. Kept by the tab, so the words survive moving between meetings. */
@@ -50,7 +51,7 @@ export function useCommentDraft(me: UserPayload | null | undefined) {
     setCommentMsg('');
   }, []);
 
-  async function submitPublicComment(e: FormEvent, { onRequireAuth, selectedAgendaId, setAgendaDetail }: SubmitContext) {
+  async function submitPublicComment(e: FormEvent, { onRequireAuth, selectedAgendaId, changeDetail }: SubmitContext) {
     e.preventDefault();
     if (!me) {
       onRequireAuth?.('/app', false, 'Sign in to submit an online public comment.');
@@ -74,10 +75,7 @@ export function useCommentDraft(me: UserPayload | null | undefined) {
       });
       setCommentBody('');
       setCommentMsg('Your public comment has been submitted.');
-      setAgendaDetail((prev) => (prev?.id === agendaId ? {
-        ...prev,
-        public_comments: [created, ...(prev.public_comments || [])],
-      } : prev));
+      changeDetail((now) => ({ ...now, public_comments: [created, ...(now.public_comments || [])] }));
     } catch (err) {
       // What a failed request or upload throws is an Error.
       setCommentErr((err as Error).message ? err as Error : 'Failed to submit comment.');

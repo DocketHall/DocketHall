@@ -16,10 +16,11 @@
  */
 
 import React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { jsonResponse } from '../../../test/fetch.js';
 import { ConfirmDialogHost } from '../../../core/ConfirmDialog.jsx';
+import { refresh } from '../../../core/loaded.js';
 import CodificationAdminPage from '../CodificationAdminPage.jsx';
 import { itHasAnAddress } from '../../../test/editAddress.js';
 
@@ -150,6 +151,17 @@ describe('City Code admin page', () => {
     expect(screen.getByLabelText('Codified Text')).toHaveValue('Amended text.');
     fireEvent.click(screen.getByRole('button', { name: /Back/ }));
     expect(await screen.findByRole('heading', { level: 1, name: /City Code Editor/ })).toBeInTheDocument();
+  });
+
+  it('keeps the text being written when the assistant changes the code meanwhile', async () => {
+    window.history.replaceState(null, '', '/app/codification-admin/sections/7');
+    render(<CodificationAdminPage me={{ role: 'admin' }} />);
+    fireEvent.change(await screen.findByLabelText('Codified Text'), { target: { value: 'Amended text.' } });
+    const before = callsTo('GET', '/admin?q=').length;
+    act(() => { void refresh(); });
+    await waitFor(() => expect(callsTo('GET', '/admin?q=').length).toBeGreaterThan(before));
+    await act(async () => {});
+    expect(screen.getByLabelText('Codified Text')).toHaveValue('Amended text.');
   });
 
   it('hides a chapter at once, because Publish brings it back, and leaves the question about publishing to the server', async () => {

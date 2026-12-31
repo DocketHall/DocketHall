@@ -15,33 +15,28 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback } from 'react';
-import { useAssistantChanges } from '../../../../core/assistantChanges.js';
 import { api } from '../../../../core/api.js';
+import { useLoadedPages, useSettled } from '../../../../core/loaded.js';
 import { usePagination } from '../../../../core/Pagination.jsx';
-import { usePagedList } from '../../../../core/usePagedList.js';
 import { PAGE_SIZE } from './constants.js';
 import type { Notice } from '../../types.js';
 import type { useNoticesState } from './useNoticesState.js';
 import type { StaffNoticeOut } from '../../../../core/apiTypes/index.js';
 
+/** The server sends pages of its own size. */
+const PAGES = { rowsOf: (rows: StaffNoticeOut[]) => rows, moreAfter: (rows: StaffNoticeOut[]) => rows.length >= PAGE_SIZE };
+
 export function useNoticesList(state: ReturnType<typeof useNoticesState>) {
   const { catFilter, q } = state;
-  const loadPage = useCallback(async (offset: number) => {
-    const params = new URLSearchParams();
-    if (catFilter) params.set('category', catFilter);
-    if (q.trim()) params.set('q', q.trim());
-    if (offset) params.set('offset', String(offset));
-    const qs = params.toString() ? `?${params.toString()}` : '';
-    const rows = await api<StaffNoticeOut[]>(`/api/notices${qs}`);
-    return Array.isArray(rows) ? rows : [];
-  }, [catFilter, q]);
-  const list = usePagedList(loadPage, { pageSize: PAGE_SIZE, delay: q ? 150 : 0 });
+  const search = useSettled(q.trim(), 150);
+
+  const params = new URLSearchParams();
+  if (catFilter) params.set('category', catFilter);
+  if (search) params.set('q', search);
+  const pages = useLoadedPages(`/api/notices${params.size ? `?${params}` : ''}`, PAGES, (at) => api<StaffNoticeOut[]>(at), { keep: true });
+  const list = { ...pages, loading: pages.asking, error: pages.error || pages.moreError };
   const items: Notice[] = list.items;
-  const { reload: loadItems } = list;
   const pg = usePagination(items, 25);
 
-  useAssistantChanges(loadItems);
-
-  return { loadPage, list, pg, items, loadItems };
+  return { list, pg, items };
 }

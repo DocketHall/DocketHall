@@ -26,7 +26,7 @@ import RepairResult from './RepairResult.jsx';
 import type { AuditView } from './useAuditActions.js';
 
 export default function AuditTab(props: AuditView) {
-  const { loadAudit, loadingAudit, waitingForScan, auditErr, auditSummary, auditItems } = props;
+  const { loadAudit, checkMore, loadingAudit, waitingForScan, auditErr, auditSummary, auditItems } = props;
   return (
     <div className="card">
       <div className="between gap-below">
@@ -39,7 +39,7 @@ export default function AuditTab(props: AuditView) {
             Not listed: packets, minutes and code book PDFs that DocketHall makes itself, and notice files linked from other websites.
           </p>
         </div>
-        <BusyButton className="btn sm" onClick={() => loadAudit()} busy={loadingAudit}>
+        <BusyButton className="btn sm" onClick={loadAudit} busy={loadingAudit}>
           {loadingAudit ? 'Scanning…' : 'Rescan PDFs'}
         </BusyButton>
       </div>
@@ -55,7 +55,7 @@ export default function AuditTab(props: AuditView) {
           Another scan is running, perhaps from a page that you closed. This one starts by itself when there is room.
         </p>
       )}
-      {auditErr && <LoadError what="Stored files" message={auditErr} busy={loadingAudit} onRetry={() => loadAudit()} />}
+      {auditErr && <LoadError what="Stored files" message={auditErr} busy={loadingAudit} onRetry={loadAudit} />}
 
       {!loadingAudit && !!auditSummary?.total_available && auditSummary.total_available > 0 && (
         <div className="between gap-below small-text" role="status">
@@ -63,7 +63,7 @@ export default function AuditTab(props: AuditView) {
             Checked {auditSummary.scanned} of {auditSummary.total_available} stored PDFs. {auditItems.length} match the filters.
           </span>
           {auditSummary.has_more && (
-            <button type="button" className="btn sm" onClick={() => loadAudit(auditSummary.next_offset)}>
+            <button type="button" className="btn sm" onClick={checkMore}>
               Check More PDFs
             </button>
           )}

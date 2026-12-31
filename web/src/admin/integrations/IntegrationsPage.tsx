@@ -35,8 +35,6 @@ import { useEmailSettings } from './useEmailSettings.js';
 import { useGeminiSettings } from './useGeminiSettings.js';
 import { useGoogleSettings } from './useGoogleSettings.js';
 import { useO365Settings } from './useO365Settings.js';
-import { useSettingsLoader } from './useSettingsLoader.js';
-import type { SettingsSection } from './useSettingsLoader.js';
 import { useSubscribers } from './useSubscribers.js';
 
 const INTEGRATIONS_TABS = ['email', 'subscribers', 'payments', 'print_mail', 'webhooks', 'google', 'gemini', 'o365'];
@@ -59,13 +57,8 @@ export default function IntegrationsPage({ user = null, initialTab = '' }: Integ
   const subscribers = useSubscribers(showToast);
   const gemini = useGeminiSettings(showToast);
   const o365 = useO365Settings();
-  const { loadErrors, loadConfig } = useSettingsLoader({
-    applyO365: o365.applyO365,
-    applyGoogle: google.applyGoogle,
-    applyEmail: email.applyEmail,
-    applySubscribers: subscribers.applySubscribers,
-    applyGemini: gemini.applyGemini,
-  });
+  const sections: Partial<Record<string, { loadError: string; reload: () => unknown }>> = { google, email, subscribers, gemini, o365 };
+  const section = sections[tab];
 
   return (
     <section id="section-integrations">
@@ -73,13 +66,13 @@ export default function IntegrationsPage({ user = null, initialTab = '' }: Integ
       <IntegrationsTabs tab={tab} setTab={setTab} isManagedLocked={isManagedLocked} subTotal={subscribers.subTotal} />
       <div {...tabPanelAttrs('integrations', tab)}>
 
-      {loadErrors[tab] && (
-        <LoadError what="The saved settings" message={loadErrors[tab]} onRetry={() => loadConfig([tab as SettingsSection]) /* only a section has a load error */}>
+      {section?.loadError && (
+        <LoadError what="The saved settings" message={section.loadError} onRetry={section.reload}>
           They cannot be changed yet.
         </LoadError>
       )}
 
-      {tab === 'o365' && <O365Tab o365={o365} reload={loadConfig} />}
+      {tab === 'o365' && <O365Tab o365={o365} />}
 
       {!isManagedLocked && tab === 'gemini' && <GeminiTab gemini={gemini} />}
 
@@ -89,7 +82,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }: Integ
 
       {tab === 'email' && <UnsentMessagesCard />}
 
-      {tab === 'subscribers' && <SubscribersTab subscribers={subscribers} loadError={loadErrors.subscribers} showToast={showToast} />}
+      {tab === 'subscribers' && <SubscribersTab subscribers={subscribers} showToast={showToast} />}
 
       {tab === 'payments' && <StripePaymentsCard showToast={showToast} />}
       {tab === 'print_mail' && !isManagedLocked && <PrintMailCard showToast={showToast} />}

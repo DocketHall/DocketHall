@@ -20,19 +20,18 @@ import LoadError from '../../../core/LoadError.jsx';
 
 interface AgendaLoadingProps {
   loadError: string;
-  busy: boolean;
   onRetry: () => void;
   onNavigate: (hash: string) => void;
 }
 
 /** Shown until the agenda arrives, or when it could not be loaded. */
-export default function AgendaLoading({ loadError, busy, onRetry, onNavigate }: AgendaLoadingProps) {
+export default function AgendaLoading({ loadError, onRetry, onNavigate }: AgendaLoadingProps) {
   return (
     <section id="section-agendas">
       {loadError ? (
         <>
           <button type="button" className="btn sm gap-below" onClick={() => onNavigate('#agendas')}><span aria-hidden="true">←</span> Back to Agendas</button>
-          <LoadError message={loadError} busy={busy} onRetry={onRetry} />
+          <LoadError message={loadError} onRetry={onRetry} />
         </>
       ) : <div className="muted" role="status">Loading agenda…</div>}
     </section>

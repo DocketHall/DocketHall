@@ -18,6 +18,7 @@
 import { useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { api } from '../api.js';
+import { refresh } from '../loaded.js';
 import { useToast } from '../toast.jsx';
 import type { Ledger } from './constants.js';
 import { inWords, counted } from '../words.js';
@@ -25,7 +26,7 @@ import type { BillImportOut, LateFeesOut } from '../apiTypes/index.js';
 import type { BillTools } from '../componentTypes.js';
 
 /** CSV import and late fees. Held by the page so that results survive a change of tab. */
-export function useBillTools({ ledger, loadBills }: { ledger: Ledger; loadBills: () => unknown }) {
+export function useBillTools({ ledger }: { ledger: Ledger }) {
   const allTypes = ledger.types.join(',');
   const hasTypeChoice = ledger.types.length > 1;
   const showToast = useToast();
@@ -58,7 +59,7 @@ export function useBillTools({ ledger, loadBills }: { ledger: Ledger; loadBills:
         failed.length ? 'error' : 'ok',
       );
       if (csvRef.current) csvRef.current.value = '';
-      await loadBills();
+      await refresh('/api/payments');
     } catch (err) {
       setImportError(err);
     } finally {
@@ -82,7 +83,7 @@ export function useBillTools({ ledger, loadBills }: { ledger: Ledger; loadBills:
           : `No overdue bills of type "${inWords('bill_type', lateFeeType)}" need a late fee${res.left_out ? `. ${res.left_out}` : ''}`,
         'ok',
       );
-      await loadBills();
+      await refresh('/api/payments');
     } catch (err) {
       setLateFeeError(err);
     } finally {

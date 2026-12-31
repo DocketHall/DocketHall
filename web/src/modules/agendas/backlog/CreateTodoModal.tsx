@@ -20,6 +20,7 @@ import BusyButton from '../../../core/BusyButton.jsx';
 import CloseDialogButton from '../../../core/CloseDialogButton.jsx';
 import ModalDialog from '../../../core/ModalDialog.jsx';
 import ModalHeader from '../../../core/ModalHeader.jsx';
+import { refresh } from '../../../core/loaded.js';
 import { useToast } from '../../../core/toast.jsx';
 import TodoFields from './TodoFields.jsx';
 import { EMPTY_TODO, useTodoForm } from './useTodoForm.js';
@@ -29,16 +30,15 @@ interface CreateTodoModalProps {
   context: TodoContext;
   bodies?: string[];
   onClose: () => void;
-  onCreated?: () => void;
 }
 
-export default function CreateTodoModal({ context, bodies = [], onClose, onCreated }: CreateTodoModalProps) {
+export default function CreateTodoModal({ context, bodies = [], onClose }: CreateTodoModalProps) {
   const showToast = useToast();
   const todo = useTodoForm({ ...EMPTY_TODO, title: context.title || '', target_body: context.body || '' }, {
     source: { source_agenda_id: context.agendaId, source_item_id: context.itemId },
     onSaved: () => {
       showToast('Todo created from agenda item', 'ok');
-      onCreated?.();
+      void refresh('/api/agendas');
       onClose();
     },
   });

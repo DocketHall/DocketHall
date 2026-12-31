@@ -8,6 +8,8 @@ import { rowAction } from '../../../test/rowMenu.js';
 import { goTo, itHasAnAddress } from '../../../test/editAddress.js';
 
 const mockApi = vi.fn();
+/** What is loaded is drawn a tick after it arrives. */
+const settle = () => act(async () => { await new Promise((resolve) => { setTimeout(resolve, 10); }); });
 vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 
 const bodyOf = (call) => JSON.parse(call[1].body);
@@ -80,7 +82,7 @@ function serveCatalog({ types = [building, golfCart], uses = [deck, garage], set
 }
 const show = async (props) => {
   render(<ToastProvider><PermitCatalogAdminPage {...props} /></ToastProvider>);
-  await act(async () => {});
+  await settle();
 };
 const openEditor = async () => { await show(); click('Edit Category & Form for Building'); };
 
@@ -106,6 +108,15 @@ describe('permit categories', () => {
     click('Try Again');
     expect(await screen.findByLabelText('General Instructions')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('offers nothing to save until the settings are here', async () => {
+    serve({ [CATALOG]: () => new Promise(() => {}) });
+    await show();
+    expect(screen.queryByRole('button', { name: /^Save/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: /Portal Instructions/ }));
+    expect(screen.queryByRole('button', { name: /^Save/ })).not.toBeInTheDocument();
+    expect(screen.getByText('Loading permit settings…')).toBeInTheDocument();
   });
 
   it('adds a category, and expects annual licenses to expire each year', async () => {
@@ -299,7 +310,7 @@ describe('form questions', () => {
     fireEvent.change(screen.getAllByLabelText('Question / Field Label')[1], { target: { value: 'Roof' } });
     click('+ Add Question');
     await waitFor(() => expect(questions()).toHaveLength(1));
-    await act(async () => {});
+    await settle();
     click('Save');
     await waitFor(() => expect(questions()).toHaveLength(2));
     expect(apiCalls(mockApi, 'PATCH', TYPE)[1][1].opened.custom_fields[0]).toEqual(lot);
@@ -534,7 +545,7 @@ describe('valuation fee brackets', () => {
     click('Expand Building');
     click('Delete permit type Deck');
     await waitFor(() => expect(callsTo(CATALOG, 'GET')).toHaveLength(2));
-    await act(async () => {});
+    await settle();
     expect(screen.getByLabelText('Bracket 1 base fee')).toHaveValue(60);
   });
 

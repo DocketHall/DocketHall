@@ -20,6 +20,7 @@ import Field from '../../../../core/Field.jsx';
 import Tag from '../../../../core/Tag.jsx';
 import EmptyState from '../../../../core/EmptyState.jsx';
 import { api } from '../../../../core/api.js';
+import { refresh } from '../../../../core/loaded.js';
 import CreatePanel from '../../../../core/CreatePanel.jsx';
 import { changedFields } from '../../../../core/formFields.js';
 import BusyButton from '../../../../core/BusyButton.jsx';
@@ -30,7 +31,7 @@ import type { DirectoryVm } from './useDirectoryEditors.js';
 import { EMAIL_LENGTH } from '../../../../core/contactLimits.js';
 
 export default function LocationsTab({ vm }: { vm: DirectoryVm }) {
-  const { editLocId, locations, locHeadingRef, setLocationError, locForm, setBusy, openedRef, showToast, setLocForm, setEditLocId, loadAll, locationError, busy, loadError, openLocation } = vm;
+  const { editLocId, locations, locHeadingRef, setLocationError, locForm, setBusy, openedRef, showToast, setLocForm, setEditLocId, locationError, busy, loadError, openLocation } = vm;
   return (
     <>
       <CreatePanel label="+ Add Location" editing={Boolean(editLocId)} savedCount={locations.length}>
@@ -53,7 +54,7 @@ export default function LocationsTab({ vm }: { vm: DirectoryVm }) {
                 }
                 setLocForm({ ...EMPTY_LOCATION });
                 setEditLocId(null);
-                await loadAll();
+                await refresh('/api/directory');
               } catch (err) {
                 setLocationError(err);
               } finally {
@@ -174,7 +175,7 @@ export default function LocationsTab({ vm }: { vm: DirectoryVm }) {
                         aria-label={`Delete location ${loc.name}`}
                         onClick={async () => {
                           await api(`/api/directory/locations/${loc.id}`, { method: 'DELETE' });
-                          await loadAll();
+                          await refresh('/api/directory');
                         }}
                       >
                         Delete

@@ -16,7 +16,7 @@
  */
 
 import BusyButton from '../../../core/BusyButton.jsx';
-import type { useLoad } from '../../../core/useLoad.js';
+import type { useCodeSections } from './useCodeSections.js';
 import RequiredMark from '../../../core/RequiredMark.jsx';
 import FormError from '../../../core/FormError.jsx';
 import StatusBadge from '../../../core/StatusBadge.jsx';
@@ -34,7 +34,7 @@ export default function CaseForm({
   editForm: CaseEditForm;
   setEditForm: (form: CaseEditForm) => void;
   codeSections: CodeSection[];
-  codeLoad: ReturnType<typeof useLoad>;
+  codeLoad: ReturnType<typeof useCodeSections>['codeLoad'];
   error: unknown;
   novOn: boolean;
   workOrdersOn: boolean;

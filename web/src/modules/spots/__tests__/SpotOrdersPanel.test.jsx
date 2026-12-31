@@ -56,7 +56,7 @@ const ORDERS = '/api/calendar/spots/orders?period_id=8';
 
 const calls = (method, path) => apiCalls(mockApi, method, path);
 const writes = () => mockApi.mock.calls.filter(([, opts]) => opts?.method && opts.method !== 'GET');
-const settle = () => act(async () => { await new Promise((resolve) => { setTimeout(resolve, 0); }); });
+const settle = () => act(async () => { await new Promise((resolve) => { setTimeout(resolve, 10); }); }); // the lists are drawn a tick after they arrive
 const press = (name) => fireEvent.click(rowAction(name));
 const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 
@@ -193,6 +193,7 @@ describe('recording a paper application', () => {
       application_received: true, period_id: 8, spot_ids: [103], answers: { 103: { boat: 'Heron' } },
     });
     // The next applicant starts with an empty form.
+    await settle();
     press('Spot A1 open, Dock A');
     expect(screen.getByLabelText(/^Applicant name/)).toHaveValue('');
     expect(screen.getByLabelText(/both in hand/)).not.toBeChecked();

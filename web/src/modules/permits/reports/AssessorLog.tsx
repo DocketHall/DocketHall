@@ -26,7 +26,7 @@ import type { PermitReports } from './usePermitReports.js';
 import { inWords } from '../../../core/words.js';
 
 export default function AssessorLog({ vm }: { vm: PermitReports }) {
-  const { assessorQs, assessorDateField, setAssessorDateField, assessorStart, setAssessorStart, assessorEnd, setAssessorEnd, assessorStatus, setAssessorStatus, assessorLoading, listErrors, loadAssessor, assessorRows, assessorTotalValue, assessorCut } = vm;
+  const { assessorQs, assessorDateField, setAssessorDateField, assessorStart, setAssessorStart, assessorEnd, setAssessorEnd, assessorStatus, setAssessorStatus, assessorLoading, assessorError, loadAssessor, assessorRows, assessorTotalValue, assessorCut } = vm;
   return (
     <div className="card report-card">
       <div className="between card-heading">
@@ -72,8 +72,8 @@ export default function AssessorLog({ vm }: { vm: PermitReports }) {
       </div>
       {assessorLoading ? (
         <LoadingSkeleton variant="table" label="Loading assessor report…" />
-      ) : listErrors.assessor ? (
-        <LoadError message={listErrors.assessor} onRetry={loadAssessor} />
+      ) : assessorError ? (
+        <LoadError message={assessorError} onRetry={loadAssessor} />
       ) : !assessorRows.length ? (
         <EmptyState>No permits match the selected assessor filters.</EmptyState>
       ) : (

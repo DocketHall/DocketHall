@@ -20,13 +20,18 @@ import { api } from '../../core/api.js';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { usePagination } from '../../core/Pagination.jsx';
 import type { ShowToast } from '../../core/toast.jsx';
+import { useApi } from '../../core/useApi.js';
+import { SETTINGS_FAILED } from './settingsPage.js';
 import type { Subscriber, SubscriberData } from './types.js';
 import type { SubscriberDataOut } from '../../core/apiTypes/index.js';
 
+const NO_SUBSCRIBERS: SubscriberData = { topics: [], counts: {}, subscribers: [], total: 0, user_count: 0 };
+
 export function useSubscribers(showToast: ShowToast) {
-  const [subData, setSubData] = useState<SubscriberData>({ topics: [], counts: {}, subscribers: [], total: 0, user_count: 0 });
+  const loaded = useApi<SubscriberDataOut>('/api/subscriptions', SETTINGS_FAILED);
+  const subData = loaded.data ?? NO_SUBSCRIBERS;
   const [loadingSubs, setLoadingSubs] = useState(false);
-  const subPg = usePagination(subData.subscribers || [], 25);
+  const subPg = usePagination(subData.subscribers, 25);
 
   const subTotal = subData.total ?? (subData.subscribers || []).length;
 
@@ -34,9 +39,9 @@ export function useSubscribers(showToast: ShowToast) {
     setLoadingSubs(true);
     try {
       const more = await api<SubscriberDataOut>(`/api/subscriptions?offset=${subData.subscribers.length}`);
-      setSubData((prev) => {
-        const seen = new Set(prev.subscribers.map((x) => x.id));
-        return { ...prev, total: more.total, subscribers: [...prev.subscribers, ...more.subscribers.filter((x) => !seen.has(x.id))] };
+      loaded.change((now) => {
+        const seen = new Set(now.subscribers.map((x) => x.id));
+        return { ...now, total: more.total, subscribers: [...now.subscribers, ...more.subscribers.filter((x) => !seen.has(x.id))] };
       });
     } catch (err) {
       showToast((err as Error).message || 'Could not load more subscribers', 'error');
@@ -54,11 +59,11 @@ export function useSubscribers(showToast: ShowToast) {
     }))) return;
     try {
       await api(`/api/subscriptions/${sub.id}`, { method: 'DELETE' });
-      setSubData((prev) => ({
-        ...prev,
-        total: Math.max(0, (prev.total ?? prev.subscribers.length) - 1),
-        counts: { ...prev.counts, [sub.topic]: Math.max(0, (prev.counts?.[sub.topic] ?? 0) - 1) },
-        subscribers: prev.subscribers.filter((x) => x.id !== sub.id),
+      loaded.change((now) => ({
+        ...now,
+        total: Math.max(0, (now.total ?? now.subscribers.length) - 1),
+        counts: { ...now.counts, [sub.topic]: Math.max(0, (now.counts?.[sub.topic] ?? 0) - 1) },
+        subscribers: now.subscribers.filter((x) => x.id !== sub.id),
       }));
       showToast('Subscriber removed', 'ok');
     } catch (err) {
@@ -66,7 +71,7 @@ export function useSubscribers(showToast: ShowToast) {
     }
   }
 
-  return { subData, applySubscribers: setSubData, subPg, subTotal, loadingSubs, loadMoreSubscribers, removeSubscriber };
+  return { subData, loadError: loaded.error, reload: loaded.reload, subPg, subTotal, loadingSubs, loadMoreSubscribers, removeSubscriber };
 }
 
 export type Subscribers = ReturnType<typeof useSubscribers>;

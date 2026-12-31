@@ -15,39 +15,54 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useEffect, useState } from 'react';
-import { publicFetch } from '../../../core/publicFetch.js';
+import { useEffect, useState } from 'react';
+import { useSettled } from '../../../core/loaded.js';
+import { usePublicApi, usePublicFeed } from '../../../core/usePublicApi.js';
 import { usePagination } from '../../../core/Pagination.jsx';
 import { usePageTitle } from '../../../core/pageTitle.js';
 import { useViewFocus } from '../../../core/useViewFocus.js';
 import { useResultAnnouncement, countFound } from '../../../public/useResultAnnouncement.js';
-import { usePagedList } from '../../../core/usePagedList.js';
 import type { PublicComplaint, Thrown } from '../types.js';
 import type { PublicComplaintLogOut, PublicComplaintOut } from '../../../core/apiTypes/index.js';
 
-const LOG_PAGE_SIZE = 100;
+/** The server sends pages of 100. */
+const LOG_PAGES = { rowsOf: (log: PublicComplaintLogOut) => log.items, moreAfter: (log: PublicComplaintLogOut) => log.items.length >= 100 };
+
+/** The entries that match a search and a status. */
+function useLogPages(q: string, statusFilter: string) {
+  const search = useSettled(q.trim(), 150);
+  const params = new URLSearchParams();
+  if (search) params.set('q', search);
+  if (statusFilter) params.set('status', statusFilter);
+  const pages = usePublicFeed<PublicComplaintLogOut, PublicComplaint>(
+    `/api/complaints/public-log${params.size ? `?${params}` : ''}`, LOG_PAGES, { keep: true, fallback: 'The complaint log could not be loaded.' },
+  );
+  return { ...pages, loading: pages.asking || search !== q.trim(), error: pages.error || pages.moreError };
+}
+
+/** The complaint that the address names, until it is open. */
+function useLinkedComplaint(wanted: string, log: ReturnType<typeof useLogPages>) {
+  const listed = wanted ? log.items.find((c) => c.complaint_number === wanted || String(c.id) === wanted) : undefined;
+  const notListed = Boolean(wanted) && !listed && log.first !== undefined;
+  const isId = /^\d+$/.test(wanted);
+  // Linked complaints can be older than the entries loaded so far.
+  const linked = usePublicApi<PublicComplaintOut>(
+    notListed && !isId ? `/api/complaints/public-lookup?number=${encodeURIComponent(wanted)}` : null, { fallback: 'Complaint not found' },
+  );
+  const linkedFailure: Thrown | null = linked.failure;
+  const unknownNumber = linkedFailure?.status === 404;
+  const missing = isId ? notListed && !log.asking : unknownNumber;
+  return { found: listed ?? linked.data, missing, linkErr: unknownNumber ? '' : linked.error };
+}
 
 /** The public log book: its filters, the complaint that is open, and the lookup by number. */
 export function useComplaintLog(recordSlug: string) {
   const [q, setQ] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [selected, setSelected] = useState<PublicComplaint | null>(null);
-  const [linkErr, setLinkErr] = useState('');
-  const [missing, setMissing] = useState(false);
 
-  // Public complaint filing state
-
-  const loadPage = useCallback(async (offset: number): Promise<PublicComplaint[]> => {
-    const params = new URLSearchParams();
-    if (q.trim()) params.set('q', q.trim());
-    if (statusFilter) params.set('status', statusFilter);
-    if (offset) params.set('offset', String(offset));
-    const qs = params.toString();
-    const d = await publicFetch<PublicComplaintLogOut>(`/api/complaints/public-log${qs ? `?${qs}` : ''}`, { fallback: 'The complaint log could not be loaded.' });
-    return d.items || [];
-  }, [q, statusFilter]);
-  const log = usePagedList(loadPage, { pageSize: LOG_PAGE_SIZE, delay: q ? 150 : 0 });
-  const items: PublicComplaint[] = log.items;
+  const log = useLogPages(q, statusFilter);
+  const { items } = log;
   const pg = usePagination(items, 25);
 
   const detailHeadingRef = useViewFocus(selected?.id);
@@ -59,31 +74,8 @@ export function useComplaintLog(recordSlug: string) {
     if (!recordSlug) setSelected(null);
   }, [recordSlug]);
 
-  useEffect(() => {
-    setMissing(false);
-    if (!recordSlug || isOpen) return undefined;
-    const match = items.find((c) => c.complaint_number === recordSlug || String(c.id) === String(recordSlug));
-    if (match) {
-      setSelected(match);
-      return undefined;
-    }
-    if (!log.loaded) return undefined;
-    if (/^\d+$/.test(String(recordSlug))) {
-      setMissing(true);
-      return undefined;
-    }
-    // Linked complaints can be older than the entries loaded so far.
-    let active = true;
-    setLinkErr('');
-    publicFetch<PublicComplaintOut>(`/api/complaints/public-lookup?number=${encodeURIComponent(recordSlug)}`, { fallback: 'Complaint not found' })
-      .then((d) => { if (active) setSelected(d); })
-      .catch((err: Thrown) => {
-        if (!active) return;
-        if (err.status === 404) setMissing(true);
-        else setLinkErr(err.message);
-      });
-    return () => { active = false; };
-  }, [recordSlug, isOpen, items, log.loaded]);
+  const { found, missing, linkErr } = useLinkedComplaint(isOpen ? '' : recordSlug, log);
+  useEffect(() => { if (found) setSelected(found); }, [found]);
 
   return { q, setQ, statusFilter, setStatusFilter, selected, setSelected, linkErr, missing, log, items, pg, detailHeadingRef };
 }

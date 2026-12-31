@@ -16,33 +16,22 @@
  */
 
 import { useEffect, useState } from 'react';
-import { usePagination } from '../../core/Pagination.jsx';
 import { useUrlItemId } from '../../core/useUrlTab.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import { EMPTY_ALBUM, EMPTY_PHOTO_FORM } from './galleryFields.js';
-import type { Album, EditingPhoto, Photo } from './types.js';
+import type { Album, EditingPhoto } from './types.js';
 
 export type AlbumSelection = ReturnType<typeof useAlbumSelection>;
-export type PhotoList = ReturnType<typeof usePhotoList>;
 export type AlbumEditor = ReturnType<typeof useAlbumEditor>;
 export type PhotoEditor = ReturnType<typeof usePhotoEditor>;
 
-/** The albums, which one is open (from the address), and the upload error for it. */
+/** Which album is open (from the address), and the upload error for it. */
 export function useAlbumSelection(initialAlbumId: number | null) {
-  const [albums, setAlbums] = useState<Album[]>([]);
   const [selectedAlbumId, setSelectedAlbumId] = useUrlItemId('gallery-manage', initialAlbumId);
   const photosHeadingRef = useViewFocus(selectedAlbumId, { ready: Boolean(selectedAlbumId) });
   const [uploadError, setUploadError] = useState<unknown>(null);
   useEffect(() => { setUploadError(null); }, [selectedAlbumId]);
-  return { albums, setAlbums, selectedAlbumId, setSelectedAlbumId, photosHeadingRef, uploadError, setUploadError };
-}
-
-/** The photos of the open album. */
-export function usePhotoList() {
-  const [photos, setPhotos] = useState<Photo[]>([]);
-  const photosPg = usePagination(photos, 50);
-  const [photosError, setPhotosError] = useState('');
-  return { photos, setPhotos, photosPg, photosError, setPhotosError };
+  return { selectedAlbumId, setSelectedAlbumId, photosHeadingRef, uploadError, setUploadError };
 }
 
 /** The album create and edit form. */
@@ -74,14 +63,15 @@ export function useAlbumEditor() {
   };
 }
 
-/** The new photo being uploaded and the photo being edited. */
-export function usePhotoEditor() {
+/** The new photo being uploaded and the photo of the open album being edited. */
+export function usePhotoEditor(selectedAlbumId: number | null) {
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoInputKey, setPhotoInputKey] = useState(0);
   const [photoForm, setPhotoForm] = useState({ ...EMPTY_PHOTO_FORM });
 
   // Photo edit
   const [editingPhoto, setEditingPhoto] = useState<EditingPhoto | null>(null);
+  useEffect(() => { setEditingPhoto(null); }, [selectedAlbumId]);
   const photoHeadingRef = useViewFocus(editingPhoto?.id);
   const [photoError, setPhotoError] = useState<unknown>(null);
   useEffect(() => { setPhotoError(null); }, [editingPhoto]);

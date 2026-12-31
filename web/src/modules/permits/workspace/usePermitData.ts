@@ -16,12 +16,12 @@
  */
 
 
-import { useCallback, useEffect, useState, useRef } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useEditAddress } from '../../../core/useEditAddress.js';
-import { notNeeded } from '../../../core/notNeeded.js';
-import { api } from '../../../core/api.js';
 import { fetchAllPages } from '../../../core/fetchAllPages.js';
-import type { ContractorCheck, CustomField, PermitDetail, RegisteredContractor, StaffUser } from '../detailTypes.js';
+import { listOf, together, useLoaded } from '../../../core/loaded.js';
+import { useApi } from '../../../core/useApi.js';
+import type { CustomField, PermitDetail } from '../detailTypes.js';
 import type {
   AiStateOut,
   AssignableStaffOut,
@@ -29,7 +29,6 @@ import type {
   ContractorCheckOut,
   LinkCandidateOut,
   PaymentConfigOut,
-  PermitDetailOut,
   PermitReviewOut,
   RegisteredContractorOut,
 } from '../../../core/apiTypes/index.js';
@@ -40,142 +39,75 @@ export type AiReview = PermitReviewOut;
 
 export type AiState = AiStateOut;
 
-type Watch = (name: string, request: () => Promise<unknown>) => void;
-type LinkCandidate = Pick<PermitDetail, 'id' | 'permit_number' | 'permit_type_name' | 'permit_use_name' | 'property_address' | 'status' | 'project_name'>;
-
 const AI_OFF: AiState = { enabled: false, configured: false, checks: { completeness: true, code_check: true }, reviews: [], up_to_date: { completeness: false, code_check: false } };
 
-/**
- * The lookups that last failed, by what they would have shown. A later success takes its name off.
- * Returns the names, `watch(name, request)` and what asks again for all that failed.
- */
-function useLookupFailures(): [string[], Watch, () => void] {
-  const [failures, setFailures] = useState<string[]>([]);
-  const requests = useRef(new Map<string, () => Promise<unknown>>());
-  const watch = useCallback<Watch>((name, request) => {
-    const mark = (failed: boolean) => setFailures((prev) => {
-      if (prev.includes(name) === failed) return prev;
-      return failed ? [...prev, name] : prev.filter((n) => n !== name);
-    });
-    requests.current.set(name, request);
-    request().then(() => mark(false), () => mark(true));
-  }, []);
-  return [failures, watch, () => failures.forEach((name) => watch(name, requests.current.get(name)!))];
-}
+const NO_FIELDS: CustomField[] = [];
 
-/** Staff list and AI reviews for managers; how to pay for applicants. */
-function useRoleData(permit: PermitDetail, isManager: boolean | undefined, watch: Watch) {
-  const [staffUsers, setStaffUsers] = useState<StaffUser[]>([]);
-  const [paymentsEnabled, setPaymentsEnabled] = useState(false);
-  const [externalPayUrl, setExternalPayUrl] = useState('');
-  const [payInstructions, setPayInstructions] = useState('');
-  const [aiState, setAiState] = useState(AI_OFF);
+/** The AI reviews of the permit, for managers. An extra: without an answer it stays hidden. */
+function useAiState(permit: PermitDetail, isManager: boolean | undefined) {
+  const { data, error, change } = useApi<AiStateOut>(isManager ? `/api/ai/permits/${permit.id}/reviews` : null);
   const [aiError, setAiError] = useState('');
-
-  useEffect(() => {
-    setAiError('');
-    if (isManager) {
-      watch('the staff list', () => api<AssignableStaffOut[]>('/api/permits/staff-users')
-        .then((u) => setStaffUsers(Array.isArray(u) ? u : []))
-        .catch((err) => { setStaffUsers([]); throw err; }));
-      api<AiStateOut>(`/api/ai/permits/${permit.id}/reviews`)
-        .then((d) => setAiState({
-          enabled: !!d?.enabled,
-          configured: !!d?.configured,
-          checks: d?.checks || { completeness: true, code_check: true },
-          reviews: Array.isArray(d?.reviews) ? d.reviews : [],
-          up_to_date: d?.up_to_date || { completeness: false, code_check: false },
-        }))
-        .catch(() => setAiState(AI_OFF)); // AI review is an extra: without an answer it stays hidden
-    }
-    if (!isManager) {
-      watch('the payment link', () => api<CatalogOut>('/api/permits/public/catalog')
-        .then((cat) => {
-          if (cat?.settings?.payment_url) setExternalPayUrl(cat.settings.payment_url);
-          setPayInstructions((cat?.settings?.payment_instructions || '').trim());
-        }));
-      watch('payment options', () => api<PaymentConfigOut>('/api/payments/config')
-        .then((cfg) => {
-          setPaymentsEnabled(Boolean(cfg?.enabled));
-          const url = cfg?.external_payment_url;
-          if (url) {
-            setExternalPayUrl((prev) => prev || url);
-          }
-        }));
-    }
-  }, [isManager, permit, watch]);
-
-  return { staffUsers, paymentsEnabled, setPaymentsEnabled, externalPayUrl, payInstructions, aiState, setAiState, aiError, setAiError };
+  useEffect(() => setAiError(''), [permit]);
+  return {
+    aiState: data && !error ? { ...AI_OFF, ...data } : AI_OFF, aiError, setAiError,
+    setAiState: (next: (now: AiState) => AiState) => change((now) => next({ ...AI_OFF, ...now })),
+  };
 }
 
-/** The linked contractor's standing, and the contractors a manager can choose from. */
-function useContractorData(permit: PermitDetail, isManager: boolean | undefined, contractorsOn: boolean, watch: Watch) {
-  const [contractorCheck, setContractorCheck] = useState<ContractorCheck | null>(null);
-  const [registeredContractors, setRegisteredContractors] = useState<RegisteredContractor[]>([]);
-
-  useEffect(() => {
-    const license = (permit.contractor_license || '').trim();
-    const qs = permit.contractor_id
-      ? `contractor_id=${encodeURIComponent(permit.contractor_id)}`
-      : (license ? `license=${encodeURIComponent(license)}` : '');
-    let active = true;
-    setContractorCheck(null);
-    if (qs && contractorsOn) {
-      api<ContractorCheckOut>(`/api/permits/contractors/check?${qs}`)
-        .then((res) => { if (active) setContractorCheck(res); })
-        .catch(notNeeded('it only adds a badge, and the license itself is still shown'));
-    }
-    return () => { active = false; };
-  }, [permit.contractor_id, permit.contractor_license, contractorsOn]);
-
-  useEffect(() => {
-    if (!isManager || !contractorsOn) return;
-    watch('registered contractors', () => fetchAllPages<RegisteredContractorOut>('/api/permits/contractors/registered', { firstPageBare: true })
-      .then((rows) => setRegisteredContractors(Array.isArray(rows) ? rows : [])));
-  }, [isManager, contractorsOn, watch]);
-
-  return { contractorCheck, registeredContractors };
+/** The linked contractor's standing. It only adds a badge, so a failure is not told: the license itself is still shown. */
+function useContractorCheck(permit: PermitDetail, contractorsOn: boolean) {
+  const license = (permit.contractor_license || '').trim();
+  const asked = permit.contractor_id
+    ? `contractor_id=${encodeURIComponent(permit.contractor_id)}`
+    : (license && `license=${encodeURIComponent(license)}`);
+  return useApi<ContractorCheckOut>(asked && contractorsOn ? `/api/permits/contractors/check?${asked}` : null).data ?? null;
 }
 
-/** The permit type's extra fields and the permits that can be linked. */
-function useCatalogData(permit: PermitDetail, setPaymentsEnabled: (enabled: boolean) => void, watch: Watch) {
-  const [customFieldDefs, setCustomFieldDefs] = useState<CustomField[]>([]);
-  const [linkCandidates, setLinkCandidates] = useState<LinkCandidate[]>([]);
+const loadRegistered = (address: string) => fetchAllPages<RegisteredContractorOut>(address, { firstPageBare: true });
 
-  useEffect(() => {
-    watch('the extra application fields', () => api<CatalogOut>('/api/permits/public/catalog')
-      .then((cat) => {
-        const t = (cat.types || []).find((x) => x.id === permit.permit_type_id);
-        setCustomFieldDefs(Array.isArray(t?.custom_fields) ? t.custom_fields : []);
-      }));
-    watch('permits that can be linked', () => api<LinkCandidateOut[]>('/api/permits/link-candidates')
-      .then((rows) => {
-        setLinkCandidates((Array.isArray(rows) ? rows : []).filter((r) => r.id !== permit.id));
-      }));
-    watch('payment options', () => api<PaymentConfigOut>('/api/payments/config')
-      .then((cfg) => setPaymentsEnabled(Boolean(cfg?.enabled))));
-  }, [permit.id, permit.permit_type_id, setPaymentsEnabled, watch]);
-
-  return { customFieldDefs, linkCandidates };
+/** How an applicant pays. Staff only need to know whether paying online is on. */
+function waysToPay(isManager: boolean | undefined, settings: CatalogOut['settings'] | undefined, config: PaymentConfigOut | undefined) {
+  const paymentsEnabled = Boolean(config?.enabled);
+  if (isManager) return { paymentsEnabled, externalPayUrl: '', payInstructions: '' };
+  return {
+    paymentsEnabled,
+    externalPayUrl: settings?.payment_url || config?.external_payment_url || '',
+    payInstructions: (settings?.payment_instructions || '').trim(),
+  };
 }
 
-// The app shell confirms online payments; show the result here.
-function usePaymentRefresh(permitId: number, onUpdated: ((permit: PermitDetail) => void) | undefined, watch: Watch) {
-  useEffect(() => {
-    const refresh = () => {
-      watch('the latest payment status', () => api<PermitDetailOut>(`/api/permits/${permitId}`).then((u) => onUpdated?.(u)));
-    };
-    window.addEventListener('dockethall:payment-verified', refresh);
-    return () => window.removeEventListener('dockethall:payment-verified', refresh);
-  }, [permitId, onUpdated, watch]);
+/** What the choices and the ways to pay are made from. What failed is named above the permit, with one retry. */
+function useLookups(permit: PermitDetail, isManager: boolean | undefined, contractorsOn: boolean) {
+  const staff = useApi<AssignableStaffOut[]>(isManager ? '/api/permits/staff-users' : null);
+  const registered = useLoaded<RegisteredContractorOut[]>('rows', isManager && contractorsOn ? '/api/permits/contractors/registered' : null, loadRegistered);
+  const catalog = useApi<CatalogOut>('/api/permits/public/catalog');
+  const linkable = useApi<LinkCandidateOut[]>('/api/permits/link-candidates');
+  const config = useApi<PaymentConfigOut>('/api/payments/config');
+
+  const linkCandidates = useMemo(() => listOf(linkable.data).filter((r) => r.id !== permit.id), [linkable.data, permit.id]);
+  return {
+    staffUsers: listOf(staff.data),
+    registeredContractors: listOf(registered.data),
+    customFieldDefs: catalog.data?.types?.find((x) => x.id === permit.permit_type_id)?.custom_fields ?? NO_FIELDS,
+    linkCandidates,
+    ...waysToPay(isManager, catalog.data?.settings, config.data),
+    lookupFailures: [
+      staff.error && 'the staff list',
+      registered.error && 'registered contractors',
+      catalog.error && !isManager && 'the payment link',
+      config.error && 'payment options',
+      catalog.error && 'the extra application fields',
+      linkable.error && 'permits that can be linked',
+    ].filter(Boolean),
+    retryLookups: together(staff, registered, catalog, config, linkable).reload,
+  };
 }
 
-/** Everything the workspace loads beside the permit itself. Effects run in the order written. */
-export function usePermitData({ permit, isManager, contractorsOn, onUpdated }: {
-  permit: PermitDetail; isManager?: boolean; contractorsOn: boolean; onUpdated?: (permit: PermitDetail) => void;
+/** Everything the workspace loads beside the permit itself. */
+export function usePermitData({ permit, isManager, contractorsOn }: {
+  permit: PermitDetail; isManager?: boolean; contractorsOn: boolean;
 }) {
-  const [lookupFailures, watch, retryLookups] = useLookupFailures();
-  const role = useRoleData(permit, isManager, watch);
+  const ai = useAiState(permit, isManager);
   const [editingDetails, setEditingDetails] = useState(false);
   useEffect(() => {
     setEditingDetails(false);
@@ -185,8 +117,7 @@ export function usePermitData({ permit, isManager, contractorsOn, onUpdated }: {
     rows: isManager ? [permit] : [], editingId: editingDetails ? permit.id : null,
     open: () => setEditingDetails(true), close: () => setEditingDetails(false),
   });
-  const contractor = useContractorData(permit, isManager, contractorsOn, watch);
-  const catalog = useCatalogData(permit, role.setPaymentsEnabled, watch);
-  usePaymentRefresh(permit.id, onUpdated, watch);
-  return { ...role, ...contractor, ...catalog, editingDetails, setEditingDetails, lookupFailures, retryLookups };
+  const contractorCheck = useContractorCheck(permit, contractorsOn);
+  const lookups = useLookups(permit, isManager, contractorsOn);
+  return { ...ai, ...lookups, contractorCheck, editingDetails, setEditingDetails };
 }

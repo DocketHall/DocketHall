@@ -72,7 +72,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }: MyAcc
   const [tab, setTab] = useUrlTab('my-account', tabs, 'all', initialTab);
   usePageTitle(SHARED_TITLES[tab] || ownTabs.find((t) => t.id === tab)?.label);
   const account = useAccountSummary();
-  const { data, loading, loadError, load } = account;
+  const { data, loading, asking, loadError, reload } = account;
   const actions = useAccountActions(account);
 
   const parts = useMemo(
@@ -102,7 +102,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }: MyAcc
     return (
       <div className="card">
         <h1>My Account</h1>
-        <LoadError message={loadError} onRetry={load} />
+        <LoadError message={loadError} onRetry={reload} />
       </div>
     );
   }
@@ -125,17 +125,17 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }: MyAcc
   return (
     <div>
       {loadError && (
-        <LoadError message={`${loadError} This page may be out of date.`} onRetry={load} />
+        <LoadError message={`${loadError} This page may be out of date.`} onRetry={reload} />
       )}
       {(data.unavailable?.length ?? 0) > 0 && (
-        <LoadError message={`These could not be loaded, so what you see here may be incomplete: ${data.unavailable!.join(', ')}.`} onRetry={load} />
+        <LoadError message={`These could not be loaded, so what you see here may be incomplete: ${data.unavailable.join(', ')}.`} onRetry={reload} />
       )}
       <AccountHeader
         user={user}
         displayName={displayName}
         parts={parts}
-        loading={loading}
-        load={load}
+        loading={asking}
+        load={reload}
         sendingVerify={actions.sendingVerify}
         handleRequestVerification={actions.handleRequestVerification}
       />

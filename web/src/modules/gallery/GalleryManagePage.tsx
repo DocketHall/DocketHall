@@ -25,7 +25,7 @@ import AlbumList from './AlbumList.jsx';
 import AlbumPhotos from './AlbumPhotos.jsx';
 import { useAlbumActions } from './useAlbumActions.js';
 import { useGalleryData } from './useGalleryData.js';
-import { useAlbumEditor, useAlbumSelection, usePhotoEditor, usePhotoList } from './useGalleryState.js';
+import { useAlbumEditor, useAlbumSelection, usePhotoEditor } from './useGalleryState.js';
 import { usePhotoActions } from './usePhotoActions.js';
 import { photoToForm } from './galleryFields.js';
 import { useEditAddress } from '../../core/useEditAddress.js';
@@ -36,31 +36,29 @@ export default function GalleryManagePage({ initialAlbumId = null }: { initialAl
   const showToast = useToast();
   const { askConfirm, confirmDialog } = useConfirmDialog();
   const selection = useAlbumSelection(initialAlbumId);
-  const photoList = usePhotoList();
   const [busy, setBusy] = useState(false);
   const albumEditor = useAlbumEditor();
-  const photoEditor = usePhotoEditor();
-  const { loading, albumsError, loadAlbums, loadPhotos } = useGalleryData({
-    selection, photoList, setEditingPhoto: photoEditor.setEditingPhoto,
-  });
-  const { albums, selectedAlbumId } = selection;
+  const { selectedAlbumId } = selection;
+  const photoEditor = usePhotoEditor(selectedAlbumId);
+  const data = useGalleryData(selectedAlbumId);
+  const { albums, albumList } = data;
   const { editingPhoto, setEditingPhoto } = photoEditor;
   useEditAddress('album', {
     rows: albums, editingId: albumEditor.editingAlbumId, open: albumEditor.startEditAlbum, close: albumEditor.closeAlbum,
   });
   // The photos are those of the open album, which has an address of its own.
   useEditAddress('photo', {
-    rows: photoList.photos, editingId: editingPhoto?.id,
+    rows: data.photos, editingId: editingPhoto?.id,
     open: (p) => setEditingPhoto({ ...photoToForm(p), original: p }), close: () => setEditingPhoto(null),
   });
 
   const selectedAlbum = albums.find((a) => a.id === selectedAlbumId) || null;
 
   const { saveAlbum, deleteAlbum } = useAlbumActions({
-    selection, editor: albumEditor, loadAlbums, setBusy, showToast,
+    selection, editor: albumEditor, setBusy, showToast,
   });
   const photoActions = usePhotoActions({
-    selection, editor: photoEditor, loadAlbums, loadPhotos, setBusy, showToast, askConfirm,
+    selection, editor: photoEditor, setBusy, showToast, askConfirm,
   });
 
   usePageTitle(selectedAlbum ? `Album: ${selectedAlbum.title}` : null);
@@ -79,15 +77,14 @@ export default function GalleryManagePage({ initialAlbumId = null }: { initialAl
         <span className="sr-only"> (opens in new tab)</span></a>
       </div>
 
-      {!loading && !albumsError && Boolean(selectedAlbumId) && !selectedAlbum && <NotFoundNote what="album" />}
+      {!albumList.asking && !albumList.error && Boolean(selectedAlbumId) && !selectedAlbum && <NotFoundNote what="album" />}
       <AlbumForm editor={albumEditor} savedCount={albums.length} busy={busy} saveAlbum={saveAlbum} />
 
       <AlbumList
         selection={selection}
         editor={albumEditor}
-        loading={loading}
-        albumsError={albumsError}
-        loadAlbums={loadAlbums}
+        albums={albums}
+        albumList={albumList}
         deleteAlbum={deleteAlbum}
       />
 
@@ -95,11 +92,10 @@ export default function GalleryManagePage({ initialAlbumId = null }: { initialAl
         <AlbumPhotos
           selectedAlbum={selectedAlbum}
           selection={selection}
-          photoList={photoList}
+          data={data}
           editor={photoEditor}
           busy={busy}
           actions={photoActions}
-          loadPhotos={loadPhotos}
         />
       )}
       {confirmDialog}

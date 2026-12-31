@@ -21,25 +21,25 @@ import EmptyState from '../../core/EmptyState.jsx';
 import AlbumCard from './AlbumCard.jsx';
 import type { Album } from './types.js';
 import type { AlbumEditor, AlbumSelection } from './useGalleryState.js';
+import type { GalleryData } from './useGalleryData.js';
 
 interface AlbumListProps {
   selection: AlbumSelection;
   editor: AlbumEditor;
-  loading: boolean;
-  albumsError: string;
-  loadAlbums: () => void;
+  albums: Album[];
+  albumList: GalleryData['albumList'];
   deleteAlbum: (album: Album) => void;
 }
 
-export default function AlbumList({ selection, editor, loading, albumsError, loadAlbums, deleteAlbum }: AlbumListProps) {
-  const { albums, selectedAlbumId, setSelectedAlbumId } = selection;
+export default function AlbumList({ selection, editor, albums, albumList, deleteAlbum }: AlbumListProps) {
+  const { selectedAlbumId, setSelectedAlbumId } = selection;
   return (
     <div className="card">
       <h2>Albums ({albums.length})</h2>
-      {loading ? (
+      {albumList.loading ? (
         <LoadingSkeleton variant="table" label="Loading albums…" />
-      ) : albumsError ? (
-        <LoadError what="Albums" message={albumsError} onRetry={loadAlbums} />
+      ) : albumList.error ? (
+        <LoadError what="Albums" message={albumList.error} onRetry={albumList.reload} />
       ) : albums.length === 0 ? (
         <EmptyState>No photo albums yet. Create one above to start uploading pictures.</EmptyState>
       ) : (

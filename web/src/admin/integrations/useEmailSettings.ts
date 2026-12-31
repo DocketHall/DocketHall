@@ -15,65 +15,40 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
 import type React from 'react';
 import { api } from '../../core/api.js';
-import { useUnsavedChanges } from '../../core/unsavedChanges.js';
+import { useRecordEdits } from '../../core/recordForm.js';
 import type { ShowToast } from '../../core/toast.jsx';
+import { useApi } from '../../core/useApi.js';
+import { SETTINGS_PAGE, SETTINGS_FAILED } from './settingsPage.js';
 import type { EmailConfig, StatusLine } from './types.js';
 import type { EmailConfigOut, TestEmailSentOut } from '../../core/apiTypes/index.js';
 
-interface EmailForm {
-  smtpHost: string;
-  smtpPort: string;
-  smtpUsername: string;
-  senderEmail: string;
-  appPassword: string;
-  emailEnabled: boolean;
-}
-
-function differsFromSaved(cfg: EmailConfig | null, form: EmailForm) {
-  if (!cfg) return false;
-  return form.smtpHost.trim() !== (cfg.smtp_host || 'smtp.gmail.com')
-    || form.smtpPort.trim() !== String(cfg.smtp_port || 587)
-    || form.smtpUsername.trim() !== (cfg.smtp_username || '')
-    || form.senderEmail.trim() !== (cfg.sender_email || '')
-    || Boolean(form.appPassword.trim())
-    || (cfg.has_password && form.emailEnabled !== Boolean(cfg.enabled));
-}
+const formOf = (cfg?: EmailConfig) => ({
+  smtpHost: cfg?.smtp_host || 'smtp.gmail.com',
+  smtpPort: String(cfg?.smtp_port || 587),
+  smtpUsername: cfg?.smtp_username || '',
+  senderEmail: cfg?.sender_email || '',
+  appPassword: '',
+  emailEnabled: cfg?.has_password ? Boolean(cfg.enabled) : true,
+});
 
 export function useEmailSettings(showToast: ShowToast) {
-  const [emailCfg, setEmailCfg] = useState<EmailConfig | null>(null);
-  const [smtpHost, setSmtpHost] = useState('smtp.gmail.com');
-  const [smtpPort, setSmtpPort] = useState('587');
-  const [smtpUsername, setSmtpUsername] = useState('');
-  const [senderEmail, setSenderEmail] = useState('');
-  const [appPassword, setAppPassword] = useState('');
+  const loaded = useApi<EmailConfigOut>('/api/integrations/email', SETTINGS_FAILED);
+  const emailCfg = loaded.data;
+  const saved = formOf(emailCfg);
+  const edits = useRecordEdits('email', saved, SETTINGS_PAGE);
+  const form = edits.values;
   const [testRecipient, setTestRecipient] = useState('');
-  const [emailEnabled, setEmailEnabled] = useState(true);
   const [emailBusy, setEmailBusy] = useState(false);
   const [emailMsg, setEmailMsg] = useState<StatusLine>({ text: '', isError: false });
   const [emailSaveError, setEmailSaveError] = useState<unknown>(null);
 
-  const applyEmail = useCallback((em: EmailConfig) => {
-    setEmailCfg(em);
-    setSmtpHost(em.smtp_host || 'smtp.gmail.com');
-    setSmtpPort(String(em.smtp_port || 587));
-    setSmtpUsername(em.smtp_username || '');
-    setSenderEmail(em.sender_email || '');
-    setEmailEnabled(em.has_password ? Boolean(em.enabled) : true);
-  }, []);
-
-  // has_password is checked first, so the casts below hold.
   const smtpNeedsPassword = Boolean(emailCfg?.has_password) && (
-    (smtpHost.trim() || 'smtp.gmail.com').toLowerCase() !== ((emailCfg as EmailConfig).smtp_host || 'smtp.gmail.com').toLowerCase()
-    || (Number(smtpPort) || 587) !== Number((emailCfg as EmailConfig).smtp_port || 587)
-    || smtpUsername.trim() !== ((emailCfg as EmailConfig).smtp_username || '')
-  );
-
-  useUnsavedChanges(
-    Boolean(differsFromSaved(emailCfg, { smtpHost, smtpPort, smtpUsername, senderEmail, appPassword, emailEnabled })),
-    { within: '/app/integrations' },
+    (form.smtpHost.trim() || 'smtp.gmail.com').toLowerCase() !== saved.smtpHost.toLowerCase()
+    || (Number(form.smtpPort) || 587) !== Number(saved.smtpPort)
+    || form.smtpUsername.trim() !== saved.smtpUsername
   );
 
   async function saveEmail(e: React.FormEvent) {
@@ -83,26 +58,28 @@ export function useEmailSettings(showToast: ShowToast) {
     setEmailBusy(true);
     try {
       const payload: Record<string, string | number | boolean> = {
-        smtp_host: smtpHost.trim() || 'smtp.gmail.com',
-        smtp_port: Number(smtpPort) || 587,
-        smtp_username: smtpUsername.trim(),
-        sender_email: senderEmail.trim(),
-        enabled: emailEnabled,
+        smtp_host: form.smtpHost.trim() || 'smtp.gmail.com',
+        smtp_port: Number(form.smtpPort) || 587,
+        smtp_username: form.smtpUsername.trim(),
+        sender_email: form.senderEmail.trim(),
+        enabled: form.emailEnabled,
       };
-      if (appPassword.trim()) payload.app_password = appPassword.trim();
+      if (form.appPassword.trim()) payload.app_password = form.appPassword.trim();
       const updated = await api<EmailConfigOut>('/api/integrations/email', {
         method: 'PUT',
         body: JSON.stringify(payload),
       });
-      setEmailCfg(updated);
-      setAppPassword('');
+      loaded.change(() => updated);
+      // Without a password the server's switch is always off, so the person's own choice stays.
+      const { emailEnabled: _choice, ...others } = form;
+      edits.markSaved(updated.has_password ? form : others);
       setEmailMsg({ text: 'Outgoing SMTP settings saved.', isError: false });
       showToast('Email settings saved', 'ok');
     } catch (err) {
       setEmailSaveError(err);
     } finally {
       setEmailBusy(false);
-  }
+    }
   }
 
   async function sendTestEmail() {
@@ -113,14 +90,15 @@ export function useEmailSettings(showToast: ShowToast) {
         method: 'POST',
         body: JSON.stringify({ to_email: testRecipient.trim() }),
       });
-      if (res.config) setEmailCfg(res.config);
+      const { config } = res;
+      if (config) loaded.change(() => config);
       setEmailMsg({ text: res.message, isError: false });
       showToast(res.message, 'ok');
     } catch (err) {
       setEmailMsg({ text: (err as Error).message, isError: true });
     } finally {
       setEmailBusy(false);
-  }
+    }
   }
 
   async function removeEmailConfig() {
@@ -128,12 +106,8 @@ export function useEmailSettings(showToast: ShowToast) {
     setEmailBusy(true);
     try {
       const updated = await api<EmailConfigOut>('/api/integrations/email', { method: 'DELETE' });
-      setEmailCfg(updated);
-      setSmtpHost('smtp.gmail.com');
-      setSmtpPort('587');
-      setSmtpUsername('');
-      setSenderEmail('');
-      setAppPassword('');
+      loaded.change(() => updated);
+      edits.markSaved(form);
       setTestRecipient('');
       setEmailMsg({ text: 'Email configuration removed.', isError: false });
       showToast('Email configuration removed', 'ok');
@@ -141,13 +115,12 @@ export function useEmailSettings(showToast: ShowToast) {
       setEmailSaveError(err);
     } finally {
       setEmailBusy(false);
-  }
+    }
   }
 
   return {
-    emailCfg, smtpHost, setSmtpHost, smtpPort, setSmtpPort, smtpUsername, setSmtpUsername, senderEmail, setSenderEmail,
-    appPassword, setAppPassword, testRecipient, setTestRecipient, emailEnabled, setEmailEnabled, emailBusy, emailMsg,
-    emailSaveError, smtpNeedsPassword, applyEmail, saveEmail, sendTestEmail, removeEmailConfig,
+    emailCfg, form, type: edits.setValues, testRecipient, setTestRecipient, emailBusy, emailMsg, emailSaveError, smtpNeedsPassword,
+    loadError: loaded.error, reload: loaded.reload, saveEmail, sendTestEmail, removeEmailConfig,
   };
 }
 

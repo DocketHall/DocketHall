@@ -17,7 +17,7 @@
 
 import { publicFetch } from '../../core/publicFetch.js';
 import { replaceUrl } from '../../core/router.js';
-import type { PublicSpotMapOut, PublicSpotOrderOut, ReleasedOut, SpotPeriodsOut } from '../../core/apiTypes/index.js';
+import type { PublicSpotOrderOut, ReleasedOut } from '../../core/apiTypes/index.js';
 import type { SpotAnswers } from './types.js';
 
 const STORAGE_KEY = 'dockethall_spot_order';
@@ -26,8 +26,6 @@ const BASE = '/api/calendar/spots/public';
 /** What is spoken about how long the spots are held. */
 export const HOLD_TOPIC = 'spot-hold';
 
-export const loadSalePeriods = () => publicFetch<SpotPeriodsOut>(BASE);
-export const loadSpotLayout = (periodId: string, mapId: string) => publicFetch<PublicSpotMapOut>(`${BASE}/periods/${periodId}/maps/${mapId}`);
 export const holdSpots = (body: object) => publicFetch<PublicSpotOrderOut>(`${BASE}/orders`, { body });
 export const findOrder = (number: string) => publicFetch<PublicSpotOrderOut>(`${BASE}/orders/${encodeURIComponent(number)}`);
 export const releaseOrder = (number: string) => publicFetch<ReleasedOut>(`${BASE}/orders/${encodeURIComponent(number)}`, { method: 'DELETE' });

@@ -51,8 +51,6 @@ export function formFromBranding(b: BrandingSettings | null): BrandingForm {
   };
 }
 
-export const BLANK_FORM = formFromBranding(null);
-
 /** What differs from the saved settings, with the text settings trimmed as they will be sent. */
 export function changedSettings(before: BrandingForm | null, after: BrandingForm) {
   const textKeys: string[] = TEXT_KEYS;

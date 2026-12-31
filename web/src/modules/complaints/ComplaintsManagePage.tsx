@@ -45,7 +45,7 @@ import { useManageLists } from './manage/useManageLists.js';
 import { useOralIntake } from './manage/useOralIntake.js';
 import type { UserPayload } from '../../core/types.js';
 import type { EditingWorkOrder } from './manage/WorkOrderDialog.jsx';
-import type { Complaint, WorkOrder } from './types.js';
+import type { WorkOrder } from './types.js';
 
 /** The work order in the dialog. The email about a new request leads to ?edit=order-<id>. */
 function useEditedOrder(rows: WorkOrder[]) {
@@ -84,31 +84,29 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
     : ({ reinspection: 'Reinspection and Deadlines', intake: 'Log Complaint', work_orders: 'Work Orders', assets: 'Assets' } as Record<string, string>)[tab] || ''); // other tabs have no title of their own
 
   const { stats, queue, pg, workOrders, reinspections } = useManageLists({ q, statusFilter, tab, managesCases });
-  const loadAll = queue.reload;
-  const items: Complaint[] = queue.items;
   const woList: WorkOrder[] = workOrders.items;
-  const setWoList = workOrders.setItems;
+  const setWoList = workOrders.change;
   const [editingWo, setEditingWo] = useEditedOrder(woList);
 
-  useCaseRefresh({ items, applyCase, loadAll, selectedIdRef });
+  useCaseRefresh({ queue, applyCase, selectedIdRef });
   const { codeSections, codeLoad } = useCodeSections();
 
   const { openCase, closeCase, openById, opened } = useCaseNavigation({
     selection, resetCaseDrafts, tab, setTab, queue, initialId, showToast, pushAppUrl,
   });
-  const oral = useOralIntake({ openCase, loadAll, setError, showToast });
+  const oral = useOralIntake({ openCase, setError, showToast });
   const caseActions = useCaseActions({
-    me, selection, drafts, closeCase, loadAll, setTab, showToast, detailHeadingRef, pageHeadingRef,
+    me, selection, drafts, closeCase, setTab, showToast, detailHeadingRef, pageHeadingRef,
   });
-  const documentActions = useDocumentActions({ selection, drafts, loadAll, showToast });
-  const entryActions = useCaseEntryActions({ me, selection, drafts, loadAll, showToast });
+  const documentActions = useDocumentActions({ selection, drafts, showToast });
+  const entryActions = useCaseEntryActions({ me, selection, drafts, showToast });
 
   return (
     <div className="stack-lg">
       <ManageHeading tab={tab} novOn={novOn} headingRef={pageHeadingRef} />
 
       {tab !== 'work_orders' && tab !== 'assets' && (
-        <ManageTabs tab={tab} setTab={setTab} count={items.length} />
+        <ManageTabs tab={tab} setTab={setTab} count={queue.items.length} />
       )}
 
       {tab === 'work_orders' && (

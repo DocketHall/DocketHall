@@ -21,7 +21,7 @@ import RequiredMark from '../../core/RequiredMark.jsx';
 import type { EmailSettings } from './useEmailSettings.js';
 
 export default function EmailPasswordField({ email }: { email: EmailSettings }) {
-  const { emailCfg, smtpNeedsPassword, appPassword, setAppPassword } = email;
+  const { emailCfg, smtpNeedsPassword, form, type } = email;
   return (
     <div className="field">
       <label htmlFor="em-pass">
@@ -39,8 +39,8 @@ export default function EmailPasswordField({ email }: { email: EmailSettings }) 
         required={smtpNeedsPassword}
         aria-describedby={smtpNeedsPassword ? 'em-pass-note' : undefined}
         placeholder={emailCfg?.has_password && !smtpNeedsPassword ? 'Enter new password to replace…' : 'Enter SMTP password or App Password'}
-        value={appPassword}
-        onChange={(e) => setAppPassword(e.target.value)}
+        value={form.appPassword}
+        onChange={(e) => type({ appPassword: e.target.value })}
       />
       <LiveStatus id="em-pass-note" className="subtitle">
         {smtpNeedsPassword && 'You changed the SMTP server, port, or username. Enter the SMTP password again so the saved one is not sent to a different server.'}

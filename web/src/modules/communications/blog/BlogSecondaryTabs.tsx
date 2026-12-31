@@ -18,6 +18,7 @@
 
 import FilterChips from '../../../core/FilterChips.jsx';
 import LoadError from '../../../core/LoadError.jsx';
+import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
 import Field from '../../../core/Field.jsx';
 import StatusBadge from '../../../core/StatusBadge.jsx';
 import React, { type FormEventHandler } from 'react';
@@ -28,6 +29,7 @@ import type { useHomeBlogSettings } from './useHomeBlogSettings.js';
 import DataTable from '../../../core/DataTable.jsx';
 import EmptyState from '../../../core/EmptyState.jsx';
 import { api, formatDate } from '../../../core/api.js';
+import { refresh } from '../../../core/loaded.js';
 import CreatePanel from '../../../core/CreatePanel.jsx';
 import Pagination, { usePagination } from '../../../core/Pagination.jsx';
 import ModuleNotificationsCard from '../../../core/ModuleNotificationsCard.jsx';
@@ -59,9 +61,6 @@ interface BlogCategoriesTabProps {
   setCatImageFile: CategoryState['setCatImageFile'];
   editingCatObj: BlogCategory | null;
   setEditingCatObj: CategoryState['setEditingCatObj'];
-  loadCategories: () => unknown;
-  loadPosts: () => unknown;
-  loadComments: () => unknown;
   startEditCategory: (category: BlogCategory) => void;
   showToast: ShowToast;
 }
@@ -70,7 +69,7 @@ export function BlogCategoriesTab({
   categories, editCatId, catForm, setCatForm,
   COMMENT_POLICY_OPTIONS, RSS_POLICY_OPTIONS, POLICY_LABELS, saving, handleSaveCategory,
   resetCategoryForm, formError, headingRef, catImageInputKey, setCatImageFile, editingCatObj, setEditingCatObj,
-  loadCategories, loadPosts, loadComments, startEditCategory, showToast,
+  startEditCategory, showToast,
 }: BlogCategoriesTabProps) {
   return (
         <>
@@ -166,7 +165,7 @@ export function BlogCategoriesTab({
                         onClick={async () => {
                           const updated = await api<PublicBlogCategoryOut>(`/api/blog/categories/${editingCatObj.id}/image`, { method: 'DELETE' });
                           setEditingCatObj(updated);
-                          await loadCategories();
+                          await refresh('/api/blog');
                           showToast('Category image removed', 'ok');
                         }}
                       >
@@ -225,9 +224,6 @@ export function BlogCategoriesTab({
             POLICY_LABELS={POLICY_LABELS}
             startEditCategory={startEditCategory}
             closeDeletedCategory={(id) => { if (id === editCatId) resetCategoryForm(); }}
-            loadCategories={loadCategories}
-            loadPosts={loadPosts}
-            loadComments={loadComments}
           />
         </>
   );
@@ -240,11 +236,10 @@ interface BlogCommentsTabProps {
   commentData: CommentQueue;
   commentFilter: string;
   setCommentFilter: (filter: string) => void;
-  loadComments: () => unknown;
-  loadPosts: () => unknown;
+  onRetry: () => unknown;
 }
 
-export function BlogCommentsTab({ commentsError = '', commentData, commentFilter, setCommentFilter, loadComments, loadPosts }: BlogCommentsTabProps) {
+export function BlogCommentsTab({ commentsError = '', commentData, commentFilter, setCommentFilter, onRetry }: BlogCommentsTabProps) {
   const pg = usePagination(commentData.items, COMMENTS_PER_PAGE);
   return (
         <div className="card">
@@ -264,7 +259,7 @@ export function BlogCommentsTab({ commentsError = '', commentData, commentFilter
           </div>
 
           {commentsError ? (
-            <LoadError what="Comments" message={commentsError} onRetry={loadComments} />
+            <LoadError what="Comments" message={commentsError} onRetry={onRetry} />
           ) : commentData.items.length === 0 ? (
             <EmptyState>No comments in this queue.</EmptyState>
           ) : (
@@ -309,7 +304,7 @@ export function BlogCommentsTab({ commentsError = '', commentData, commentFilter
                                   method: 'PATCH',
                                   body: JSON.stringify({ status: 'approved' }),
                                 });
-                                await Promise.all([loadComments(), loadPosts()]);
+                                await refresh('/api/blog');
                               }}
                             >
                               Approve
@@ -325,7 +320,7 @@ export function BlogCommentsTab({ commentsError = '', commentData, commentFilter
                                   method: 'PATCH',
                                   body: JSON.stringify({ status: 'rejected' }),
                                 });
-                                await Promise.all([loadComments(), loadPosts()]);
+                                await refresh('/api/blog');
                               }}
                             >
                               Reject
@@ -337,7 +332,7 @@ export function BlogCommentsTab({ commentsError = '', commentData, commentFilter
                             aria-label={`Delete comment by ${cm.author_name || cm.id}`}
                             onClick={async () => {
                               await api(`/api/blog/comments/${cm.id}`, { method: 'DELETE' });
-                              await Promise.all([loadComments(), loadPosts()]);
+                              await refresh('/api/blog');
                             }}
                           >
                             Delete
@@ -367,7 +362,7 @@ type BlogSettingsTabProps = ReturnType<typeof useHomeBlogSettings> & {
 export function BlogSettingsTab({
   homeBlogEnabled, setHomeBlogEnabled, homeBlogCount, setHomeBlogCount,
   homeBlogStyle, setHomeBlogStyle, homeBlogPosition, setHomeBlogPosition,
-  homeBlogHeading, setHomeBlogHeading, savingHomeBlog, handleSaveHomeBlogSettings, formError, events, homeLoadError, reloadHomeBlog,
+  homeBlogHeading, setHomeBlogHeading, savingHomeBlog, handleSaveHomeBlogSettings, formError, events, homeLoaded, homeLoadError, reloadHomeBlog,
 }: BlogSettingsTabProps) {
   return (
         <>
@@ -378,7 +373,7 @@ export function BlogSettingsTab({
               Only categories with <strong>Show Posts on Portal Homepage Feed</strong> enabled appear on the main page.
             </p>
             {/* Saving without the settings read would replace them with the usual ones. */}
-            {homeLoadError ? <LoadError what="These settings" onRetry={reloadHomeBlog} /> : (
+            {homeLoadError ? <LoadError what="These settings" onRetry={reloadHomeBlog} /> : !homeLoaded ? <LoadingSkeleton label="Loading these settings…" /> : (
             <form onSubmit={handleSaveHomeBlogSettings}>
               <FormError error={formError} />
               <label className="check-option strong gap-below">

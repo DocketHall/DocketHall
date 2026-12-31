@@ -39,12 +39,12 @@ import NotFoundNote from '../../../core/NotFoundNote.jsx';
 export default function BlogManagePage({ initialTab = '', initialItemId = null }: { initialTab?: string; initialItemId?: number | null }) {
   const keepRef = useKeepFocus();
   const [tab, setTab] = useUrlTab('blog-manage', BLOG_TABS, 'posts', initialTab);
-  const post = usePostFormState();
+  const data = useBlogData();
+  const post = usePostFormState(data.categories);
   const category = useCategoryFormState();
   const [saving, setSaving] = useState(false);
   const showToast = useToast();
 
-  const data = useBlogData(post.setPostForm);
   const home = useHomeBlogSettings(showToast);
 
   // The item address already acted on, so that later list reloads do not open a form again.
@@ -58,16 +58,16 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
     }
   };
 
-  const shared = { data, setTab, openedItemRef, leaveItemUrl, setSaving, showToast };
+  const shared = { setTab, openedItemRef, leaveItemUrl, setSaving, showToast };
   const postActions = usePostActions({ post, ...shared });
   const categoryActions = useCategoryActions({ category, ...shared });
   const { startEditPost } = postActions;
   const { startEditCategory } = categoryActions;
-  const { categories, posts, commentData, loadCategories, loadPosts, loadComments } = data;
+  const { categories, posts, commentData } = data;
   const { editPostId, postForm } = post;
 
   const missing = useOpenBlogItem({
-    categories, posts, loaded: data.loaded, editCatId: category.editCatId, editPostId, initialItemId, initialTab, setTab,
+    categories, posts, postsLoaded: data.postsLoaded, categoriesLoaded: data.categoriesLoaded, editCatId: category.editCatId, editPostId, initialItemId, initialTab, setTab,
     startEditCategory, startEditPost, openedItemRef,
   });
 
@@ -88,7 +88,7 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
         <BlogPostsTab post={post} data={data} saving={saving} showToast={showToast} actions={postActions} />
       )}
 
-      {tab === 'categories' && data.loaded.categories && (
+      {tab === 'categories' && data.categoriesLoaded && (
         <BlogCategoriesTab
           headingRef={category.catHeadingRef}
           categories={categories} editCatId={category.editCatId}
@@ -97,14 +97,13 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
           POLICY_LABELS={POLICY_LABELS} saving={saving} handleSaveCategory={categoryActions.handleSaveCategory} formError={category.categoryError}
           resetCategoryForm={categoryActions.resetCategoryForm} catImageInputKey={category.catImageInputKey}
           setCatImageFile={category.setCatImageFile} editingCatObj={category.editingCatObj} setEditingCatObj={category.setEditingCatObj}
-          loadCategories={loadCategories} loadPosts={loadPosts} loadComments={loadComments}
           startEditCategory={startEditCategory} showToast={showToast}
         />
       )}
       {tab === 'comments' && (
         <BlogCommentsTab
           commentsError={data.commentsError} commentData={commentData} commentFilter={data.commentFilter} setCommentFilter={data.setCommentFilter}
-          loadComments={loadComments} loadPosts={loadPosts}
+          onRetry={data.retryComments}
         />
       )}
       {tab === 'settings' && (

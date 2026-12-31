@@ -26,7 +26,7 @@ import PostView from './public/PostView.jsx';
 import { useActivePostSlug } from './public/useActivePostSlug.js';
 import { useBlogFeed } from './public/useBlogFeed.js';
 import { useBlogPost } from './public/useBlogPost.js';
-import { useCommentForm, type CommentMessage } from './public/useCommentForm.js';
+import { useCommentForm } from './public/useCommentForm.js';
 import type { UserPayload } from '../../../core/types.js';
 import type { CategoryModalForm, ModalSetter, PostModalForm } from './types.js';
 import { useCopyPostLink } from './public/useCopyPostLink.js';
@@ -49,21 +49,17 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
   const [selectedCat, setSelectedCat] = useState('');
   const [selectedTag, setSelectedTag] = useState('');
   const [q, setQ] = useState('');
-  // Held here so that loading an article can clear it.
-  const [cMsg, setCMsg] = useState<CommentMessage>({ text: '', isError: false });
 
   const { activePostSlug, selectPostSlug } = useActivePostSlug(initialPostSlug, onSlugChange);
   const {
     categories, posts, postsPg, tags, loading, feedError, hasMore, moreBusy, loadFeed, loadMorePosts,
   } = useBlogFeed({ liveEdit, canManage, selectedCat, selectedTag, q });
-  const { detail, detailLoading, detailError, settledSlug, loadPostDetail } = useBlogPost({
-    activePostSlug, canManage, setCMsg,
-  });
-  const commentForm = useCommentForm({ me, detail, loadPostDetail, cMsg, setCMsg });
+  const { detail, detailLoading, detailError, reloadPost } = useBlogPost({ activePostSlug, canManage });
+  const commentForm = useCommentForm({ me, detail });
   const subscribe = useSubscribe();
 
-  const { postPending, postHeadingRef } = usePostFocus({
-    activePostSlug, detail, detailLoading, settledSlug, loading,
+  const { postHeadingRef } = usePostFocus({
+    activePostSlug, detail, detailLoading, loading,
     resultKey: `${q}|${selectedCat}|${selectedTag}`, postCount: posts.length,
   });
   const { copyMsg, copyPostLink } = useCopyPostLink(activePostSlug);
@@ -77,7 +73,7 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
     postModal, setPostModal, catModal, setCatModal, modalBusy, modalErr,
     openNewPostModal, openEditPostModal, openEditCatModal, savePostModal, saveCatModal,
   } = useLiveEditModals({
-    me, categories, activeCategoryObj, activePostSlug, selectPostSlug, loadFeed, loadPostDetail,
+    me, categories, activeCategoryObj, activePostSlug, selectPostSlug,
   });
 
   const canEdit = liveEdit && canManage;
@@ -106,9 +102,9 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
       {activePostSlug ? (
         <PostView
           detail={detail}
-          postPending={postPending}
+          loading={detailLoading}
           detailError={detailError}
-          loadPostDetail={loadPostDetail}
+          onRetry={reloadPost}
           headingRef={postHeadingRef}
           copyMsg={copyMsg}
           copyPostLink={copyPostLink}

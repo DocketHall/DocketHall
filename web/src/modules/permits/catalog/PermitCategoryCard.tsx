@@ -16,6 +16,7 @@
  */
 
 import { api } from '../../../core/api.js';
+import { refresh } from '../../../core/loaded.js';
 import CustomFieldsEditor from './CustomFieldsEditor.jsx';
 import WorkflowTemplateEditor from './WorkflowTemplateEditor.jsx';
 import { usePermitCategory } from './usePermitCategory.js';
@@ -27,7 +28,7 @@ import type { PermitCategoryProps } from './usePermitCategory.js';
 
 export default function PermitCategoryCard(props: PermitCategoryProps) {
   const vm = usePermitCategory(props);
-  const { permitType, onReload, expanded, editingCat } = vm;
+  const { permitType, expanded, editingCat } = vm;
   return (
     <div className="panel box-pad gap-below">
       <CategoryHeader vm={vm} />
@@ -45,7 +46,7 @@ export default function PermitCategoryCard(props: PermitCategoryProps) {
                 body: JSON.stringify({ custom_fields: next }),
                 opened: { custom_fields: was },
               });
-              await onReload();
+              await refresh('/api/permits');
             }}
           />
           <WorkflowTemplateEditor
@@ -56,7 +57,7 @@ export default function PermitCategoryCard(props: PermitCategoryProps) {
                 body: JSON.stringify({ workflow_template: next }),
                 opened: { workflow_template: was },
               });
-              await onReload();
+              await refresh('/api/permits');
             }}
           />
         </div>

@@ -20,6 +20,7 @@ import Tag from '../../../core/Tag.jsx';
 import React, { useState } from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
 import { api, formatDateOnly } from '../../../core/api.js';
+import { refresh } from '../../../core/loaded.js';
 import RowActions from '../../../core/RowActions.jsx';
 import ContractorDocs from './ContractorDocs.jsx';
 import LinkedPermitsRow from './LinkedPermitsRow.jsx';
@@ -28,7 +29,7 @@ import type { Contractors } from './useContractors.js';
 import type { ContractorOut, ContractorPermitOut } from '../../../core/apiTypes/index.js';
 
 export default function ContractorRow({ c, vm }: { c: Contractor; vm: Contractors }) {
-  const { openPermitsId, setOpenPermitsId, permitsByCid, setPermitsByCid, showToast, open, reload } = vm;
+  const { openPermitsId, setOpenPermitsId, permitsByCid, setPermitsByCid, showToast, open } = vm;
   const [approving, setApproving] = useState(false);
   const name = c.business_name || c.license_number;
   const approve = async () => {
@@ -36,7 +37,7 @@ export default function ContractorRow({ c, vm }: { c: Contractor; vm: Contractor
     try {
       const approved = await api<ContractorOut>(`/api/permits/contractors/${c.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'active' }) });
       showToast(withTold(`${name} approved`, approved), 'ok');
-      await reload();
+      await refresh('/api/permits/contractors');
     } catch (err) {
       showToast((err as Error).message, 'error');
     } finally {
@@ -124,7 +125,7 @@ export default function ContractorRow({ c, vm }: { c: Contractor; vm: Contractor
             aria-label={`Delete contractor ${c.business_name || c.license_number}`}
             onClick={async () => {
               await api(`/api/permits/contractors/${c.id}`, { method: 'DELETE' });
-              await reload();
+              await refresh('/api/permits/contractors');
             }}
           >
             Delete

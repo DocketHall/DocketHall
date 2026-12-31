@@ -86,8 +86,9 @@ describe('policies and restore', () => {
   it('saves an archive password only when it is typed the same way twice', async () => {
     serve({ '/api/backup/policy': { policy: { ...policy, encrypt_archives: false }, snapshots: [] } });
     render(<BackupRestorePage reminderDays={0} />);
+    expect(await screen.findByText(/over the limit for a restore/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: /Offsite/ }));
-    fireEvent.click(await screen.findByRole('checkbox', { name: 'Encrypt Offsite Backups' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Encrypt Offsite Backups' }));
     const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
     type(/^Archive Password/, 'correct horse battery');
     type('Confirm Archive Password (required)', 'correct horse batery');

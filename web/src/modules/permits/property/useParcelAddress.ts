@@ -31,9 +31,9 @@ function propertyQuery(parcel: string, address: string) {
 }
 
 /** Shows the property that the page's address names, and gives the address of the one opened here. */
-export function useParcelAddress({ initialParcel, initialAddress, setParcelId, setAddress, loadProfile, setProfile }: {
+export function useParcelAddress({ initialParcel, initialAddress, setParcelId, setAddress, loadProfile, askAgain }: {
   initialParcel: string; initialAddress: string; setParcelId: (parcelId: string) => void; setAddress: (address: string) => void;
-  loadProfile: (parcelId: string, address: string) => void; setProfile: (profile: null) => void;
+  loadProfile: (parcelId: string, address: string) => void; askAgain: () => Promise<unknown>;
 }) {
   const shownRef = useRef('');
   useEffect(() => {
@@ -42,15 +42,15 @@ export function useParcelAddress({ initialParcel, initialAddress, setParcelId, s
     shownRef.current = named;
     setParcelId(initialParcel);
     setAddress(initialAddress);
-    if (!named) setProfile(null);
     loadProfile(initialParcel, initialAddress);
-  }, [initialParcel, initialAddress, setParcelId, setAddress, loadProfile, setProfile]);
+  }, [initialParcel, initialAddress, setParcelId, setAddress, loadProfile]);
 
   return (parcelId: string, address: string) => openInstead(() => {
     setParcelId(parcelId);
     setAddress(address);
     loadProfile(parcelId, address);
     const named = propertyQuery(parcelId, address);
+    if (named && named === shownRef.current) void askAgain();
     if (!named || named === shownRef.current) return;
     shownRef.current = named;
     if (location.pathname.startsWith('/app/')) pushAppUrl(`/app/properties?${named}`);

@@ -15,61 +15,56 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
 import type React from 'react';
 import { api } from '../../core/api.js';
-import { useUnsavedChanges } from '../../core/unsavedChanges.js';
-import { fieldMessage } from './fieldMessage.js';
+import { useRecordEdits } from '../../core/recordForm.js';
 import type { ShowToast } from '../../core/toast.jsx';
+import { useApi } from '../../core/useApi.js';
+import { fieldMessage } from './fieldMessage.js';
+import { SETTINGS_PAGE, SETTINGS_FAILED } from './settingsPage.js';
 import type { GoogleConfig, StatusLine } from './types.js';
 import type { GoogleConfigOut, GoogleKeyCheckedOut } from '../../core/apiTypes/index.js';
 
+const formOf = (cfg?: GoogleConfig) => ({
+  apiKey: '',
+  projectId: cfg?.project_id || '',
+  enabled: cfg?.has_api_key ? Boolean(cfg.enabled) : true,
+});
+
 export function useGoogleSettings(showToast: ShowToast) {
-  const [cfg, setCfg] = useState<GoogleConfig | null>(null);
-  const [apiKey, setApiKey] = useState('');
-  const [projectId, setProjectId] = useState('');
-  const [enabled, setEnabled] = useState(true);
+  const loaded = useApi<GoogleConfigOut>('/api/integrations/google-cloud', SETTINGS_FAILED);
+  const cfg = loaded.data;
+  const edits = useRecordEdits('google', formOf(cfg), SETTINGS_PAGE);
+  const form = edits.values;
   const [busy, setBusy] = useState(false);
   const [googleError, setGoogleError] = useState<unknown>(null);
   const [statusMsg, setStatusMsg] = useState<StatusLine>({ text: '', isError: false });
-
-  const applyGoogle = useCallback((google: GoogleConfig) => {
-    setCfg(google);
-    setProjectId(google.project_id || '');
-    setEnabled(google.has_api_key ? Boolean(google.enabled) : true);
-  }, []);
-
-  // Boolean(cfg) is checked first, so the casts hold.
-  useUnsavedChanges(Boolean(cfg) && Boolean(
-    Boolean(apiKey.trim())
-    || projectId.trim() !== ((cfg as GoogleConfig).project_id || '')
-    || ((cfg as GoogleConfig).has_api_key && enabled !== Boolean((cfg as GoogleConfig).enabled))
-  ), { within: '/app/integrations' });
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
     setStatusMsg({ text: '', isError: false });
     setGoogleError(null);
-    if (!cfg?.has_api_key && !apiKey.trim()) {
+    if (!cfg?.has_api_key && !form.apiKey.trim()) {
       setGoogleError(fieldMessage('Please enter a Google Cloud API key to link.', 'api_key'));
       return;
     }
     setBusy(true);
     try {
       const payload: Record<string, string | boolean> = {
-        project_id: projectId.trim(),
-        enabled,
+        project_id: form.projectId.trim(),
+        enabled: form.enabled,
         validate_key: true,
       };
-      if (apiKey.trim()) {
-        payload.api_key = apiKey.trim();
+      if (form.apiKey.trim()) {
+        payload.api_key = form.apiKey.trim();
       }
       const updated = await api<GoogleConfigOut>('/api/integrations/google-cloud', {
         method: 'PUT',
         body: JSON.stringify(payload),
       });
-      setCfg(updated);
-      setApiKey('');
+      loaded.change(() => updated);
+      edits.markSaved(form);
       setStatusMsg({
         text: updated.last_status || 'Google Cloud configuration saved.',
         isError: false,
@@ -89,9 +84,10 @@ export function useGoogleSettings(showToast: ShowToast) {
     try {
       const res = await api<GoogleKeyCheckedOut>('/api/integrations/google-cloud/validate', {
         method: 'POST',
-        body: JSON.stringify({ api_key: apiKey.trim() || null }),
+        body: JSON.stringify({ api_key: form.apiKey.trim() || null }),
       });
-      if (res.config) setCfg(res.config);
+      const { config } = res;
+      if (config) loaded.change(() => config);
       setStatusMsg({ text: res.valid ? res.message : '', isError: false });
       if (!res.valid) setGoogleError(fieldMessage(res.message, 'api_key'));
       showToast(res.valid ? 'Google Cloud API key is valid' : 'Google Cloud API key validation failed', res.valid ? 'ok' : 'error');
@@ -109,10 +105,8 @@ export function useGoogleSettings(showToast: ShowToast) {
     setGoogleError(null);
     try {
       const updated = await api<GoogleConfigOut>('/api/integrations/google-cloud', { method: 'DELETE' });
-      setCfg(updated);
-      setApiKey('');
-      setProjectId('');
-      setEnabled(true);
+      loaded.change(() => updated);
+      edits.markSaved(form);
       setStatusMsg({ text: 'Google Cloud account unlinked.', isError: false });
       showToast('Google Cloud API key removed', 'ok');
     } catch (err) {
@@ -123,8 +117,8 @@ export function useGoogleSettings(showToast: ShowToast) {
   }
 
   return {
-    cfg, apiKey, setApiKey, projectId, setProjectId, enabled, setEnabled, busy, googleError, statusMsg,
-    applyGoogle, handleSave, handleTest, handleDisconnect,
+    cfg, form, type: edits.setValues, busy, googleError, statusMsg, loadError: loaded.error, reload: loaded.reload,
+    handleSave, handleTest, handleDisconnect,
   };
 }
 

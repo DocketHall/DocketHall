@@ -7,7 +7,7 @@
  * License, or (at your option) any later version.
  */
 
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import CsvLink from '../../core/CsvLink.jsx';
 import { useFeature } from '../../core/features.js';
 import DataTable from '../../core/DataTable.jsx';
@@ -17,7 +17,8 @@ import StatusBadge from '../../core/StatusBadge.jsx';
 import { api, formatMoney } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
-import { useLoad } from '../../core/useLoad.js';
+import { refresh } from '../../core/loaded.js';
+import { useApi } from '../../core/useApi.js';
 import { focusElement } from '../../core/useViewFocus.js';
 import NoParcelAccounts from './NoParcelAccounts.jsx';
 import LoadError from '../../core/LoadError.jsx';
@@ -43,25 +44,22 @@ function rollPdfs(year: string, which: 'pending' | 'certified', count: number) {
 
 const EMPTY_ROLL: Partial<TaxRoll> = { items: [], count: 0, total_certified: 0 };
 
+function useRoll(year: string) {
+  const { data, loading, error, reload } = useApi<TaxRollOut>(
+    `/api/utilities/tax-certification?year=${encodeURIComponent(year)}`, { fallback: 'Could not load tax certification roll' },
+  );
+  const roll: Partial<TaxRoll> = (!error && data) || EMPTY_ROLL; // nothing is certified from a roll that may be out of date
+  return { roll, loading, loadError: error, reload };
+}
+
 export default function UtilityDelinquencyTab({ settings }: { settings: UtilitySettings | null }) {
   const lateFeesOn = useFeature('utilities', 'late_fees');
   const showToast = useToast();
   const rollHeading = useRef<HTMLHeadingElement | null>(null);
   const [year, setYear] = useState(todayIso().slice(0, 4));
-  const [roll, setRoll] = useState<Partial<TaxRoll>>(EMPTY_ROLL);
+  const { roll, loading, loadError, reload } = useRoll(year);
   const [applyingLate, setApplyingLate] = useState(false);
   const [certifying, setCertifying] = useState(false);
-
-  const fetchRoll = useCallback(async () => {
-    try {
-      const data = await api<TaxRollOut>(`/api/utilities/tax-certification?year=${encodeURIComponent(year)}`);
-      setRoll(data || EMPTY_ROLL);
-    } catch (err) {
-      setRoll(EMPTY_ROLL); // never show another year's roll
-      throw err;
-    }
-  }, [year]);
-  const { loading, loadError, reload: loadRoll } = useLoad(fetchRoll, 'Could not load tax certification roll');
 
   const handleApplyLateFees = async () => {
     setApplyingLate(true);
@@ -71,7 +69,7 @@ export default function UtilityDelinquencyTab({ settings }: { settings: UtilityS
         res.applied ? `Applied late fees to ${counted(res.applied, 'overdue utility bill')} (${res.emailed} emailed)` : `No overdue utility bills need a late fee${res.left_out ? `. ${res.left_out}` : ''}`,
         'ok',
       );
-      await loadRoll();
+      await refresh('/api/utilities', '/api/payments');
     } catch (err) {
       showToast((err as Thrown).message || 'Could not apply late fees', 'error');
     } finally {
@@ -82,7 +80,7 @@ export default function UtilityDelinquencyTab({ settings }: { settings: UtilityS
   const noParcel = roll.no_parcel || [];
 
   const handleParcelSaved = async () => {
-    await loadRoll();
+    await refresh('/api/utilities');
     // The row, with the pressed button, has just moved to the roll.
     focusElement(rollHeading.current);
   };
@@ -93,7 +91,7 @@ export default function UtilityDelinquencyTab({ settings }: { settings: UtilityS
       const res = await api<TaxCertifiedOut>(`/api/utilities/tax-certification/certify?year=${encodeURIComponent(year)}`, { method: 'POST' });
       const leftOut = res.no_parcel?.length ? `. Left out, with no parcel ID: ${res.no_parcel.join(', ')}` : '';
       showToast(`Certified ${counted(res.certified_count, 'account')} to ${res.year} property taxes${leftOut}`, 'ok');
-      await loadRoll();
+      await refresh('/api/utilities');
     } catch (err) {
       showToast((err as Thrown).message || 'Certification failed', 'error');
     } finally {
@@ -151,7 +149,7 @@ export default function UtilityDelinquencyTab({ settings }: { settings: UtilityS
         {loading ? (
           <LoadingSkeleton variant="table" label="Loading delinquent roll…" />
         ) : loadError ? (
-          <LoadError message={loadError} onRetry={loadRoll} />
+          <LoadError message={loadError} onRetry={reload} />
         ) : !roll.items?.length ? (
           <EmptyState>No unpaid utility accounts currently qualify for {year} property tax certification.</EmptyState>
         ) : (

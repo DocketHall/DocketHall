@@ -15,12 +15,13 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { api, toTimeInputValue } from '../../../core/api.js';
+import { useApi } from '../../../core/useApi.js';
 import { useToast } from '../../../core/toast.jsx';
 import { useRentalWarning } from '../rentalWarning.js';
 import type { FormEvent } from 'react';
-import type { MeetingTemplate, NextMeeting } from '../types.js';
+import type { MeetingTemplate } from '../types.js';
 import type { AgendaDetailOut, NextMeetingOut } from '../../../core/apiTypes/index.js';
 
 /** What to start with: the items of the board's last meeting, nothing, or the number of a template. */
@@ -28,37 +29,35 @@ export const LAST = 'last';
 export const BLANK = 'blank';
 
 /** The New Agenda form: what the server suggests for the board, under what the person typed. */
-export default function useNewAgenda(firstBody: string, templates: MeetingTemplate[], onCreated: (agendaId: number) => void) {
-  const [body, setBody] = useState(firstBody);
-  const [found, setFound] = useState<NextMeeting | null>(null);
-  const [loadErr, setLoadErr] = useState('');
+export default function useNewAgenda(bodies: string[], templates: MeetingTemplate[], onCreated: (agendaId: number) => void) {
+  const [wanted, setWanted] = useState(bodies[0]);
+  // A board may have been renamed or removed since the page was opened.
+  const body = (bodies.includes(wanted) ? wanted : bodies[0]) || '';
+  const { data: found, error: loadErr, reload: retry } = useApi<NextMeetingOut>(
+    `/api/agendas/next-meeting?body=${encodeURIComponent(body)}`, { once: true, fallback: 'The last meeting could not be loaded.' },
+  );
   const [typed, setTyped] = useState<{ title?: string; meeting_date?: string; meeting_time?: string }>({});
   const [picked, setPicked] = useState('');
-  const [chosen, setChosen] = useState(() => new Set<number>());
-  const [withMinutes, setWithMinutes] = useState(false);
+  // What the person ticked or unticked, instead of what is suggested.
+  const [ticked, setTicked] = useState<Set<number> | null>(null);
+  const [minutesTicked, setWithMinutes] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<unknown>(null);
   const showToast = useToast();
   const warnOfRental = useRentalWarning();
-  const [attempt, setAttempt] = useState(0);
-  const retry = useCallback(() => setAttempt((n) => n + 1), []);
 
-  useEffect(() => {
-    let current = true;
-    setFound(null);
-    setLoadErr('');
+  const setBody = (next: string) => {
+    setWanted(next);
     setErr(null);
     setPicked('');
-    setWithMinutes(false);
-    api<NextMeetingOut>(`/api/agendas/next-meeting?body=${encodeURIComponent(body)}`).then((next: NextMeeting) => {
-      if (!current) return;
-      setFound(next);
-      setWithMinutes(Boolean(next.minutes));
-      // The last meeting's own item about minutes gives way to the one for the minutes that wait now.
-      setChosen(new Set(next.items.filter((i) => i.standing && !(next.minutes && /minutes/i.test(i.title))).map((i) => i.id)));
-    }, (e: Error) => { if (current) setLoadErr(e.message || 'The last meeting could not be loaded.'); });
-    return () => { current = false; };
-  }, [body, attempt]);
+    setTicked(null);
+    setWithMinutes(null);
+  };
+
+  const withMinutes = minutesTicked ?? Boolean(found?.minutes);
+  // The last meeting's own item about minutes gives way to the one for the minutes that wait now.
+  const suggested = () => new Set(found?.items.filter((i) => i.standing && !(found.minutes && /minutes/i.test(i.title))).map((i) => i.id));
+  const chosen = ticked ?? suggested();
 
   const source = picked || (found?.items.length ? LAST : BLANK);
   const template = templates.find((t) => String(t.id) === source);
@@ -75,11 +74,11 @@ export default function useNewAgenda(firstBody: string, templates: MeetingTempla
     if (typed.meeting_time === '') setTyped({ ...typed, meeting_time: undefined });
   };
 
-  const toggle = (id: number) => setChosen((prev) => {
-    const next = new Set(prev);
+  const toggle = (id: number) => {
+    const next = new Set(chosen);
     if (!next.delete(id)) next.add(id);
-    return next;
-  });
+    setTicked(next);
+  };
 
   const create = async (e: FormEvent) => {
     e.preventDefault();

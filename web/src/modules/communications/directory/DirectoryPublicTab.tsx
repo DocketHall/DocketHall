@@ -21,7 +21,8 @@ import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
 import NotFoundNote from '../../../core/NotFoundNote.jsx';
 import LoadError from '../../../core/LoadError.jsx';
 import { useResultAnnouncement, countFound } from '../../../public/useResultAnnouncement.js';
-import { usePublicResource } from '../../../core/usePublicResource.js';
+import { useSettled } from '../../../core/loaded.js';
+import { usePublicApi } from '../../../core/usePublicApi.js';
 import DirectoryListings from './public/DirectoryListings.jsx';
 import type { PublicDirectory } from '../types.js';
 import { SEARCH_LENGTH } from '../../../core/searchWords.js';
@@ -54,16 +55,16 @@ export default function DirectoryPublicTab({ features = {}, initialItemId = '', 
   const { known, subTab, setSubTab } = useLinkedPart(initialItemId, features.resources !== false);
   const [resourceCat, setResourceCat] = useState('');
 
+  const search = useSettled(q.trim(), 150);
   const params = new URLSearchParams();
-  if (q.trim()) params.set('q', q.trim());
+  if (search) params.set('q', search);
   if (resourceCat) params.set('resource_category', resourceCat);
   const qs = params.toString();
-  const directory = usePublicResource<PublicDirectoryOut>(`/api/directory/public${qs ? `?${qs}` : ''}`, {
-    delay: q ? 150 : 0,
+  const directory = usePublicApi<PublicDirectoryOut>(`/api/directory/public${qs ? `?${qs}` : ''}`, {
+    keep: true, // while filtering, the list stays, and the pressed button with it
     fallback: 'The directory could not be loaded.',
   });
-  const loaded = directory.data;
-  const data: PublicDirectory = { contacts: [], faqs: [], resources: [], boards: [], locations: [], ...loaded };
+  const data: PublicDirectory = { contacts: [], faqs: [], resources: [], boards: [], locations: [], ...directory.data };
 
   // FAQs are named only when the city has some. Once seen, they stay while a search finds none.
   const [seenFaqs, setSeenFaqs] = useState(false);
@@ -71,7 +72,7 @@ export default function DirectoryPublicTab({ features = {}, initialItemId = '', 
   const searchWords = searchLabel(features.resources !== false, seenFaqs);
 
   const entryCount = data.contacts.length + data.faqs.length + data.resources.length + data.boards.length + data.locations.length;
-  useResultAnnouncement(`${q}|${resourceCat}`, directory.loading ? null : countFound(entryCount, 'directory entry', 'directory entries'));
+  useResultAnnouncement(`${q}|${resourceCat}`, directory.asking || search !== q.trim() ? null : countFound(entryCount, 'directory entry', 'directory entries'));
   return (
     <div className="stack-lg">
       {!known && <NotFoundNote what="part of the directory" />}
@@ -111,7 +112,7 @@ export default function DirectoryPublicTab({ features = {}, initialItemId = '', 
 
         {directory.error ? (
           <LoadError message={directory.error} onRetry={directory.reload} />
-        ) : directory.loading && !directory.data ? (  // while filtering, the list stays, and the pressed button with it
+        ) : directory.loading ? (
           <LoadingSkeleton variant="table" label="Loading directory…" />
         ) : (
           <DirectoryListings data={data} searched={Boolean(qs)} features={features} subTab={subTab} resourceCat={resourceCat} setResourceCat={setResourceCat} />

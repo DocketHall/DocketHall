@@ -29,12 +29,11 @@ interface ProposalsCardProps {
   agendas: AgendaSummary[];
   proposalBodies: string[];
   categories: AgendaCategory[];
-  loadAll: () => Promise<void>;
-  loadSubs: () => Promise<void>;
+  retrySubs: () => Promise<void>;
   onNavigate: (hash: string) => void;
 }
 
-export default function ProposalsCard({ submissions, subsErr, agendas, proposalBodies, categories, loadAll, loadSubs, onNavigate }: ProposalsCardProps) {
+export default function ProposalsCard({ submissions, subsErr, agendas, proposalBodies, categories, retrySubs, onNavigate }: ProposalsCardProps) {
   return (
     <div className="card">
       <div className="between wraps-head">
@@ -47,7 +46,7 @@ export default function ProposalsCard({ submissions, subsErr, agendas, proposalB
         </button>
       </div>
       {subsErr ? (
-        <LoadError message={subsErr} onRetry={loadSubs} />
+        <LoadError message={subsErr} onRetry={retrySubs} />
       ) : submissions.length === 0 ? (
         <EmptyState>No proposals are waiting.</EmptyState>
       ) : (
@@ -58,7 +57,7 @@ export default function ProposalsCard({ submissions, subsErr, agendas, proposalB
           </thead>
           <tbody>
             {submissions.map(s => (
-              <SubmissionRow key={s.id} sub={s} agendas={agendas} proposalBodies={proposalBodies} categories={categories} onReloadAll={loadAll} onReloadSubs={loadSubs} />
+              <SubmissionRow key={s.id} sub={s} agendas={agendas} proposalBodies={proposalBodies} categories={categories} />
             ))}
           </tbody>
         </DataTable>

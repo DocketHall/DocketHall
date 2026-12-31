@@ -34,7 +34,7 @@ const season = {
   address_required: false, attachment_required: false, attachment_label: '', is_active: true, map_ids: [1], pay_later_days: 0, pay_later_instructions: '', link_name: 'docks', on_sale: true,
 };
 const URL = '/api/calendar/spots/periods/8';
-const show = () => render(<SpotPeriodsPanel maps={[{ id: 1, name: 'Marina' }]} periods={[season]} onChange={() => Promise.resolve()} />);
+const show = () => render(<SpotPeriodsPanel maps={[{ id: 1, name: 'Marina' }]} periods={[season]} />);
 const press = (name) => fireEvent.click(screen.getByRole('button', { name }));
 
 beforeEach(() => mockApi.mockReset());
@@ -47,7 +47,7 @@ describe('editing a season', () => {
   });
 
   it('says that a season on sale is hidden while none of its maps is shown', () => {
-    const panel = (shown) => <SpotPeriodsPanel maps={[]} periods={[{ ...season, has_shown_map: shown }]} onChange={() => Promise.resolve()} />;
+    const panel = (shown) => <SpotPeriodsPanel maps={[]} periods={[{ ...season, has_shown_map: shown }]} />;
     const { rerender } = render(panel(false));
     expect(screen.getByText('Hidden: none of its maps is shown to the public')).toBeInTheDocument();
     rerender(panel(true));

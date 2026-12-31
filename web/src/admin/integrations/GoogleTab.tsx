@@ -24,7 +24,7 @@ import FormError from '../../core/FormError.jsx';
 import type { GoogleSettings } from './useGoogleSettings.js';
 import type { GoogleConfig } from './types.js';
 
-function GoogleSummary({ cfg }: { cfg: GoogleConfig | null }) {
+function GoogleSummary({ cfg }: { cfg?: GoogleConfig }) {
   if (!cfg?.has_api_key) return null;
   return (
     <div
@@ -39,7 +39,7 @@ function GoogleSummary({ cfg }: { cfg: GoogleConfig | null }) {
 }
 
 export default function GoogleTab({ google }: { google: GoogleSettings }) {
-  const { cfg, apiKey, setApiKey, projectId, setProjectId, enabled, setEnabled, busy, googleError, statusMsg, handleSave, handleTest, handleDisconnect } = google;
+  const { cfg, form, type, busy, googleError, statusMsg, handleSave, handleTest, handleDisconnect } = google;
   return (
     <div className="card">
       <div className="between gap-below">
@@ -69,8 +69,8 @@ export default function GoogleTab({ google }: { google: GoogleSettings }) {
             type="password"
             autoComplete="new-password"
             placeholder={cfg?.has_api_key ? 'Enter new key to replace existing…' : 'AIza…'}
-            value={apiKey}
-            onChange={(e) => setApiKey(e.target.value)}
+            value={form.apiKey}
+            onChange={(e) => type({ apiKey: e.target.value })}
           />
         </div>
 
@@ -79,16 +79,16 @@ export default function GoogleTab({ google }: { google: GoogleSettings }) {
           <input
             id="gc-project-id"
             placeholder="e.g. my-city-dockethall"
-            value={projectId}
-            onChange={(e) => setProjectId(e.target.value)}
+            value={form.projectId}
+            onChange={(e) => type({ projectId: e.target.value })}
           />
         </div>
 
         <label className="check-option">
           <input
             type="checkbox"
-            checked={enabled}
-            onChange={(e) => setEnabled(e.target.checked)}
+            checked={form.enabled}
+            onChange={(e) => type({ enabled: e.target.checked })}
           />
           <span>Enable Google Cloud integration</span>
         </label>
@@ -100,7 +100,7 @@ export default function GoogleTab({ google }: { google: GoogleSettings }) {
           <BusyButton
             type="button"
             className="btn"
-            busy={busy || (!apiKey.trim() && !cfg?.has_api_key)}
+            busy={busy || (!form.apiKey.trim() && !cfg?.has_api_key)}
             onClick={handleTest}
           >
             Test Connection

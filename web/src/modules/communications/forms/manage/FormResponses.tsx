@@ -23,25 +23,25 @@ import EmptyState from '../../../../core/EmptyState.jsx';
 import { pushAppUrl } from '../../../../core/useUrlTab.js';
 import Pagination from '../../../../core/Pagination.jsx';
 import ResponseRow from './ResponseRow.jsx';
-import type { FormsVm, LoadSubmissions } from './useFormsEditor.js';
+import type { FormsVm } from './useFormsEditor.js';
 import type { CityForm } from '../../types.js';
 
 /** The screen's state while a form's responses are open. */
 export type OpenFormVm = FormsVm & { selectedForm: CityForm };
 
-export default function FormResponses({ vm, loadSubmissions }: { vm: OpenFormVm; loadSubmissions: LoadSubmissions }) {
-  const { responsesHeadingRef, selectedForm, submissions, setSelectedForm, subsError, subsLoading, subPg, updateSubmission } = vm;
+export default function FormResponses({ vm }: { vm: OpenFormVm }) {
+  const { responsesHeadingRef, selectedForm, responses, setSelectedFormId, subPg, updateSubmission } = vm;
   return (
     <div className="card">
       <div className="between wraps-head">
-        <h2 ref={responsesHeadingRef} tabIndex={-1} className="flush">Responses: {selectedForm.title} ({submissions.length})</h2>
+        <h2 ref={responsesHeadingRef} tabIndex={-1} className="flush">Responses: {selectedForm.title} ({subPg.totalItems})</h2>
         <div className="actions">
           <CsvLink className="btn sm" href={`/api/forms/${selectedForm.id}/submissions.csv`}>Export CSV</CsvLink>
           <button
             type="button"
             className="btn sm"
             onClick={() => {
-              setSelectedForm(null);
+              setSelectedFormId(null);
               if (location.pathname !== '/app/forms-manage') pushAppUrl('/app/forms-manage');
             }}
           >
@@ -49,11 +49,11 @@ export default function FormResponses({ vm, loadSubmissions }: { vm: OpenFormVm;
           </button>
         </div>
       </div>
-      {subsError ? (
-        <LoadError what="Responses" message={subsError} onRetry={() => loadSubmissions(selectedForm, false)} />
-      ) : subsLoading ? (
+      {responses.error ? (
+        <LoadError what="Responses" message={responses.error} onRetry={responses.reload} />
+      ) : responses.loading ? (
         <LoadingSkeleton variant="table" label="Loading responses…" />
-      ) : submissions.length === 0 ? (
+      ) : subPg.totalItems === 0 ? (
         <EmptyState>No submissions yet.</EmptyState>
       ) : (
         <>

@@ -17,14 +17,12 @@
 
 import { useState } from 'react';
 import { api, downloadOffsiteSnapshot } from '../../core/api.js';
+import { refresh } from '../../core/loaded.js';
 import { useToast } from '../../core/toast.jsx';
 import type { OffsiteRunOut, RetentionRunOut } from '../../core/apiTypes/index.js';
 
 /** Running a backup or a cleanup now, and downloading a snapshot. */
-export function useBackupJobs({ onRefreshBackupBanner, refreshAfterJob }: {
-  onRefreshBackupBanner?: () => unknown;
-  refreshAfterJob: () => Promise<void>;
-}) {
+export function useBackupJobs({ onRefreshBackupBanner }: { onRefreshBackupBanner?: () => unknown }) {
   const showToast = useToast();
   const [runningOffsite, setRunningOffsite] = useState(false);
   const [offsiteError, setOffsiteError] = useState('');
@@ -38,12 +36,12 @@ export function useBackupJobs({ onRefreshBackupBanner, refreshAfterJob }: {
       const res = await api<OffsiteRunOut>('/api/backup/run-offsite', { method: 'POST' });
       showToast(`Uploaded offsite snapshot (${res.object_key})`, 'ok');
       await onRefreshBackupBanner?.();
-      await refreshAfterJob();
+      await refresh('/api/backup');
     } catch (err) {
       const msg = (err as Error).message || 'Offsite backup failed';
       setOffsiteError(msg);
       showToast(msg, 'error');
-      await refreshAfterJob();
+      await refresh('/api/backup');
     } finally {
       setRunningOffsite(false);
     }
@@ -54,7 +52,7 @@ export function useBackupJobs({ onRefreshBackupBanner, refreshAfterJob }: {
     try {
       const res = await api<RetentionRunOut>('/api/backup/run-retention', { method: 'POST' });
       showToast(`Retention cleanup complete (Complaints: ${res.complaints_pruned}, FOIA: ${res.foia_pruned}, Audit: ${res.audit_pruned})`, 'ok');
-      await refreshAfterJob();
+      await refresh('/api/backup');
     } catch (err) {
       showToast((err as Error).message, 'error');
     } finally {
@@ -63,14 +61,14 @@ export function useBackupJobs({ onRefreshBackupBanner, refreshAfterJob }: {
   }
 
   const downloadSnapshot = async (objectKey: string) => {
-setDownloadingKey(objectKey);
-try {
-  await downloadOffsiteSnapshot(objectKey, showToast);
-} catch (err) {
-  showToast((err as Error).message || 'Download failed', 'error');
-} finally {
-  setDownloadingKey('');
-}
+    setDownloadingKey(objectKey);
+    try {
+      await downloadOffsiteSnapshot(objectKey, showToast);
+    } catch (err) {
+      showToast((err as Error).message || 'Download failed', 'error');
+    } finally {
+      setDownloadingKey('');
+    }
   };
 
   return { runningOffsite, offsiteError, downloadingKey, runningRetention, runOffsiteNow, runRetentionNow, downloadSnapshot };

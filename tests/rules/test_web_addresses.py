@@ -20,7 +20,7 @@ from __future__ import annotations
 from app.main import app
 
 from tests.support.paths import REPO
-from tests.support.web_addresses import addresses_in, is_served, web_addresses
+from tests.support.web_addresses import addresses_in, is_served, refreshed_in, web_addresses
 
 
 def test_every_api_address_the_web_app_calls_exists():
@@ -31,6 +31,14 @@ def test_every_api_address_the_web_app_calls_exists():
     assert not missing, f"The API has no route for these: {missing}"
 
 
+def test_what_a_screen_asks_for_again_is_how_some_route_begins():
+    """A misspelt one would refresh nothing, and the screen would go on showing what was there before the change."""
+    routes = [route + "/" for route in app.openapi()["paths"]]
+    starts = web_addresses(REPO / "web" / "src", refreshed_in)
+    assert starts, "the scan stopped finding refresh()"
+    assert not {start: files for start, files in starts.items() if not any(route.startswith(start + "/") for route in routes)}
+
+
 def test_addresses_are_read_from_constants_templates_and_queries():
     source = (
         "const BASE = '/api/spots';\n"
@@ -38,6 +46,11 @@ def test_addresses_are_read_from_constants_templates_and_queries():
         "api(`/api/bills${proof({ a: 1 })}`);\n"
     )
     assert addresses_in(source) == ["/api/spots/orders/{}", "/api/bills{}"]
+
+
+def test_the_start_of_addresses_to_ask_for_again_is_not_taken_for_a_request():
+    source = "await refresh('/api/blog', '/api/notices');\napi('/api/me');"
+    assert (refreshed_in(source), addresses_in(source)) == (["/api/blog", "/api/notices"], ["/api/me"])
 
 
 def test_a_misspelled_address_is_not_served():

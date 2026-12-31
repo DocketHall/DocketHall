@@ -21,6 +21,7 @@ import Field from '../../../core/Field.jsx';
 import { useSubmit } from '../../../core/useSubmit.js';
 import BusyButton from '../../../core/BusyButton.jsx';
 import { api } from '../../../core/api.js';
+import { refresh } from '../../../core/loaded.js';
 import FormError from '../../../core/FormError.jsx';
 import { useUnsavedChanges } from '../../../core/unsavedChanges.js';
 import type { ShowToast } from '../../../core/toast.jsx';
@@ -30,11 +31,10 @@ import type { CodeChapter } from '../types.js';
 interface AddChapterOptions {
   within: string;
   allChapters: CodeChapter[];
-  loadCode: () => Promise<unknown>;
   showToast: ShowToast;
 }
 
-export function useAddChapterForm({ within, allChapters, loadCode, showToast }: AddChapterOptions) {
+export function useAddChapterForm({ within, allChapters, showToast }: AddChapterOptions) {
   const [addChapterError, setAddChapterError] = useState<unknown>(null);
   const [newPrefix, setNewPrefix] = useState('');
   const [newChapTitle, setNewChapTitle] = useState('');
@@ -49,7 +49,7 @@ export function useAddChapterForm({ within, allChapters, loadCode, showToast }: 
       });
       setNewPrefix(''); setNewChapTitle('');
       showToast('Chapter added', 'ok');
-      await loadCode();
+      await refresh('/api/codification');
     } catch (err) {
       setAddChapterError(err);
     }

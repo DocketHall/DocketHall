@@ -18,6 +18,7 @@
 
 import { useCallback, useState } from 'react';
 import { api } from '../../../core/api.js';
+import { refresh } from '../../../core/loaded.js';
 import { addToSummary, buildUploadBatches, emptySummary, mergePreviewTree, saveByBatch, sectionClashes, sortChosenFiles, summaryText } from './importHelpers.js';
 import type { ChangeEvent } from 'react';
 import type { ShowToast } from '../../../core/toast.jsx';
@@ -32,12 +33,11 @@ interface PdfImportOptions {
   run: ImportRun;
   options: ImportSettings;
   showToast: ShowToast;
-  onRefresh: () => unknown;
 }
 
 export type PdfImport = ReturnType<typeof usePdfImport>;
 
-export function usePdfImport({ run, options, showToast, onRefresh }: PdfImportOptions) {
+export function usePdfImport({ run, options, showToast }: PdfImportOptions) {
   const { setImportPreview, setPreviewBatches, setImportBusy, setImportError, setProgressInfo, setImportSummary } = run;
   const { uploadForm, importTargetChapId } = options;
   const [importFiles, setImportFiles] = useState<File[]>([]);
@@ -133,7 +133,7 @@ export function usePdfImport({ run, options, showToast, onRefresh }: PdfImportOp
         // Leave only what still has to be imported, so trying again does not repeat finished files
         setImportFiles(batches.slice(doneBatches).flat());
         setImportSummary(summary);
-        await onRefresh();
+        await refresh('/api/codification');
       }
       setProgressInfo(null);
       setImportBusy(false);

@@ -20,6 +20,7 @@ import Field from '../../../../core/Field.jsx';
 import Tag from '../../../../core/Tag.jsx';
 import EmptyState from '../../../../core/EmptyState.jsx';
 import { api } from '../../../../core/api.js';
+import { refresh } from '../../../../core/loaded.js';
 import CreatePanel from '../../../../core/CreatePanel.jsx';
 import BusyButton from '../../../../core/BusyButton.jsx';
 import FormError from '../../../../core/FormError.jsx';
@@ -28,7 +29,7 @@ import { EMPTY_FAQ } from './constants.js';
 import type { DirectoryVm } from './useDirectoryEditors.js';
 
 export default function FaqsTab({ vm }: { vm: DirectoryVm }) {
-  const { editFaqId, faqs, faqHeadingRef, saveFaq, faqError, faqForm, setFaqForm, busy, setEditFaqId, loadError, openFaq, loadAll } = vm;
+  const { editFaqId, faqs, faqHeadingRef, saveFaq, faqError, faqForm, setFaqForm, busy, setEditFaqId, loadError, openFaq } = vm;
   return (
     <>
       <CreatePanel label="+ Add FAQ" editing={Boolean(editFaqId)} savedCount={faqs.length}>
@@ -99,7 +100,7 @@ export default function FaqsTab({ vm }: { vm: DirectoryVm }) {
                         aria-label={`Delete FAQ ${fq.question}`}
                         onClick={async () => {
                           await api(`/api/directory/faqs/${fq.id}`, { method: 'DELETE' });
-                          await loadAll();
+                          await refresh('/api/directory');
                         }}
                       >
                         Delete

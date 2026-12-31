@@ -23,16 +23,13 @@ import type { MailVendor } from './types.js';
 
 /** Where statements are sent, and the credentials for it. */
 export default function MailVendorFields({ mail }: { mail: PrintMail }) {
-  const {
-    cfg, vendor, changeVendor, apiUrl, setApiUrl, apiKey, setApiKey, needsNewKey, placement, setPlacement,
-    webhookSecret, setWebhookSecret,
-  } = mail;
+  const { cfg, form, type, changeVendor, needsNewKey } = mail;
   return (
     <>
       <div className="row">
         <div className="field field-sm">
           <label htmlFor="mail-vendor">Mail Vendor</label>
-          <select id="mail-vendor" value={vendor} onChange={(e) => changeVendor(e.target.value as MailVendor) /* the options below */}>
+          <select id="mail-vendor" value={form.vendor} onChange={(e) => changeVendor(e.target.value as MailVendor) /* the options below */}>
             <option value="lob">Lob Letters API</option>
             <option value="postgrid">PostGrid Letters API</option>
             <option value="custom_webhook">Custom Print-Mail Webhook</option>
@@ -40,7 +37,7 @@ export default function MailVendorFields({ mail }: { mail: PrintMail }) {
         </div>
         <div className="field field-main">
           <label htmlFor="mail-api-url">API Endpoint URL</label>
-          <input id="mail-api-url" type="url" value={apiUrl} onChange={(e) => setApiUrl(e.target.value)} />
+          <input id="mail-api-url" type="url" value={form.apiUrl} onChange={(e) => type({ apiUrl: e.target.value })} />
         </div>
       </div>
 
@@ -54,8 +51,8 @@ export default function MailVendorFields({ mail }: { mail: PrintMail }) {
             required={needsNewKey}
             aria-describedby={needsNewKey ? 'mail-api-key-note' : undefined}
             placeholder={cfg?.has_api_key && !needsNewKey ? 'Leave blank to keep existing key' : 'live_... or test_...'}
-            value={apiKey}
-            onChange={(e) => setApiKey(e.target.value)}
+            value={form.apiKey}
+            onChange={(e) => type({ apiKey: e.target.value })}
           />
           <LiveStatus id="mail-api-key-note" className="subtitle">
             {needsNewKey && 'You changed the vendor or the API address. Enter the API key again so the saved one is not sent to a different company.'}
@@ -63,7 +60,7 @@ export default function MailVendorFields({ mail }: { mail: PrintMail }) {
         </div>
         <div className="field field-md">
           <label htmlFor="mail-address-placement">Address Placement</label>
-          <select id="mail-address-placement" value={placement} onChange={(e) => setPlacement(e.target.value)}>
+          <select id="mail-address-placement" value={form.placement} onChange={(e) => type({ placement: e.target.value })}>
             <option value="insert_blank_page">Insert Blank Address Page (recommended)</option>
             <option value="top_first_page">Top of First Page</option>
           </select>
@@ -81,8 +78,8 @@ export default function MailVendorFields({ mail }: { mail: PrintMail }) {
             type="password"
             autoComplete="new-password"
             placeholder={cfg?.has_webhook_secret ? 'Leave blank to keep existing secret' : 'From your mail vendor dashboard'}
-            value={webhookSecret}
-            onChange={(e) => setWebhookSecret(e.target.value)}
+            value={form.webhookSecret}
+            onChange={(e) => type({ webhookSecret: e.target.value })}
           />
         </div>
       </div>

@@ -86,7 +86,7 @@ describe('opened while another scan runs', () => {
     const { unmount } = render(<PdfAccessibilityPage canManageSettings />);
     await pass(100_000);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    await pass(10_000);
+    await pass(10_001); // the answer is drawn a tick after it arrives
     expect(screen.getByRole('alert')).toHaveTextContent('PDF compliance checker is busy');
     expect(screen.queryByText(/^Another scan is running/)).not.toBeInTheDocument();
     expect(scans()).toBe(12);

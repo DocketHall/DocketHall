@@ -25,7 +25,7 @@ import LedgerTable from './LedgerTable.jsx';
 import type { PermitReports } from './usePermitReports.js';
 
 export default function InspectorFeeReport({ vm }: { vm: PermitReports }) {
-  const { doliData, ledgerCfg, doliYear, setDoliYear, currentYear, doliQuarter, setDoliQuarter, showLedgerCfg, setShowLedgerCfg, editLedgerCfg, savingLedgerCfg, saveLedgerCfg, doliLoading, listErrors, loadDoli, ledgerCfgError } = vm;
+  const { doliData, ledgerCfg, doliYear, setDoliYear, currentYear, doliQuarter, setDoliQuarter, showLedgerCfg, setShowLedgerCfg, editLedgerCfg, savingLedgerCfg, saveLedgerCfg, doliLoading, doliError, loadDoli, ledgerCfgError } = vm;
   return (
     <div className="card report-card">
       <div className="between card-heading">
@@ -90,8 +90,8 @@ export default function InspectorFeeReport({ vm }: { vm: PermitReports }) {
 
       {doliLoading ? (
         <LoadingSkeleton variant="table" label="Loading Building Inspector Permit & Fee report…" />
-      ) : listErrors.doli ? (
-        <LoadError message={listErrors.doli} onRetry={() => loadDoli()} />
+      ) : doliError ? (
+        <LoadError message={doliError} onRetry={loadDoli} />
       ) : !doliData || !doliData.rows.length ? (
         <EmptyState>No issued permits found for {doliData?.period_label || `${doliYear}`}.</EmptyState>
       ) : (

@@ -15,13 +15,11 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useState } from 'react';
-import { useAssistantChanges } from '../../../core/assistantChanges.js';
-import { useLoad } from '../../../core/useLoad.js';
-import { api } from '../../../core/api.js';
-import { fetchAllPages } from '../../../core/fetchAllPages.js';
+import { useEffect } from 'react';
+import { listOf, together } from '../../../core/loaded.js';
+import { useApi, useRows } from '../../../core/useApi.js';
+import { categoriesOf } from '../backlog/agendaRules.js';
 import { dueCount } from '../backlog/dueCount.js';
-import type { AgendaCategory, AgendaSummary, MeetingTemplate, Submission } from '../types.js';
 import type {
   AgendaOut,
   AgendaPreferencesOut,
@@ -36,69 +34,27 @@ interface ListSource {
   onBadge?: (name: string, count: number) => void;
 }
 
-/** Agendas, preferences, templates and proposals, loaded together and refreshed after AI actions. */
+const SAID = { fallback: 'Agendas could not be loaded.' };
+
+/** Agendas, preferences, templates and to-dos, shown together, and the proposals. */
 export default function useAgendaListData({ backlogOn, proposalsOn, onBadge }: ListSource) {
-  const [agendas, setAgendas] = useState<AgendaSummary[]>([]);
-  const [bodies, setBodies] = useState<string[]>([]);
-  const [proposalBodies, setProposalBodies] = useState<string[]>([]);
-  const [categories, setCategories] = useState([
-    { name: 'In-Progress Agendas', warn_on_leave: false },
-    { name: 'Finalized Agendas', warn_on_leave: true },
-  ]);
-  const [templates, setTemplates] = useState<MeetingTemplate[]>([]);
-  const [submissions, setSubmissions] = useState<Submission[]>([]);
-  const [dueBacklogCount, setDueBacklogCount] = useState(0);
-  const [loaded, setLoaded] = useState(false);
-  const [subsErr, setSubsErr] = useState('');
+  const agendas = useRows<AgendaOut>('/api/agendas', SAID);
+  const prefs = useApi<AgendaPreferencesOut>('/api/agendas/preferences', SAID);
+  const templates = useApi<AgendaTemplateOut[]>('/api/agendas/templates', SAID);
+  const backlog = useRows<BacklogItemOut>(backlogOn ? '/api/agendas/backlog' : null, SAID);
+  const { error: loadError, reload } = together(agendas, prefs, templates, backlog);
+  const subs = useApi<CouncilSubmissionDetailOut[]>(proposalsOn ? '/api/agendas/council/submissions' : null, { fallback: 'Proposals could not be loaded.' });
 
-  const loadSubs = useCallback(async () => {
-    if (!proposalsOn) return;
-    try {
-      const subs = await api<CouncilSubmissionDetailOut[]>('/api/agendas/council/submissions');
-      const waiting = Array.isArray(subs) ? subs : [];
-      setSubmissions(waiting);
-      onBadge?.('council_submissions', waiting.length);
-      setSubsErr('');
-    } catch (err) {
-      // What a failed request or upload throws is an Error.
-      setSubsErr((err as Error).message || 'Proposals could not be loaded.');
-    }
-  }, [proposalsOn, onBadge]);
-
-  const loadAll = useCallback(async () => {
-    const [ags, prefs, tpls, backlog] = await Promise.all([
-      fetchAllPages<AgendaOut>('/api/agendas', { firstPageBare: true }),
-      api<AgendaPreferencesOut>('/api/agendas/preferences'),
-      api<AgendaTemplateOut[]>('/api/agendas/templates'),
-      backlogOn ? fetchAllPages<BacklogItemOut>('/api/agendas/backlog', { firstPageBare: true }) : Promise.resolve([]),
-    ]);
-    const list = Array.isArray(ags) ? ags : [];
-    setAgendas(list);
-    const bList = Array.isArray(prefs.bodies) ? prefs.bodies : [];
-    setBodies(bList);
-    setProposalBodies(prefs.proposal_bodies || []);
-    const cats = Array.isArray(prefs.categories) && prefs.categories.length
-      ? prefs.categories.map((c: AgendaCategory) => ({ name: c.name, warn_on_leave: !!c.warn_on_leave }))
-      : [
-          { name: 'In-Progress Agendas', warn_on_leave: false },
-          { name: 'Finalized Agendas', warn_on_leave: true },
-        ];
-    setCategories(cats);
-    setTemplates(Array.isArray(tpls) ? tpls : []);
-
-    const bl = Array.isArray(backlog) ? backlog : [];
-    setDueBacklogCount(dueCount(bl));
-
-    setLoaded(true);
-
-    await loadSubs();
-  }, [loadSubs, backlogOn]);
-
-  const { loading, loadError, reload } = useLoad(loadAll, 'Agendas could not be loaded.');
-  useAssistantChanges(loadAll);
+  const waiting = subs.data?.length;
+  useEffect(() => {
+    if (waiting !== undefined) onBadge?.('council_submissions', waiting);
+  }, [waiting, onBadge]);
 
   return {
-    agendas, bodies, proposalBodies, categories, templates, submissions, dueBacklogCount, loaded, loading, loadError, reload,
-    subsErr, loadSubs, loadAll,
+    agendas: listOf(agendas.data), bodies: listOf(prefs.data?.bodies), proposalBodies: listOf(prefs.data?.proposal_bodies),
+    categories: categoriesOf(prefs.data), templates: listOf(templates.data), submissions: listOf(subs.data),
+    dueBacklogCount: dueCount(listOf(backlog.data)),
+    loaded: Boolean(agendas.data && prefs.data && templates.data && (backlog.data || !backlogOn)), loadError, reload,
+    subsErr: subs.error, retrySubs: subs.reload,
   };
 }

@@ -55,7 +55,7 @@ describe('filters', () => {
     mockApi.mockReset();
     mockApi.mockImplementation((path) => {
       if (path === '/api/agendas/10') return Promise.resolve(sampleAgenda);
-      if (path === '/api/agendas') {
+      if (path === '/api/agendas?limit=500&offset=0') {
         return Promise.resolve([
           { id: 10, title: 'Draft Council Meeting', body: 'City Council', meeting_date: '2026-12-15', status: 'In-Progress Agendas', item_count: 1 },
           { id: 11, title: 'Published Council Meeting', body: 'City Council', meeting_date: '2026-12-20', status: 'Finalized Agendas', finalized_at: '2026-12-10T00:00:00Z', item_count: 3 },
@@ -104,7 +104,7 @@ describe('loading and due dates', () => {
       }),
     };
     mockApi.mockImplementation(async (path, opts = {}) => {
-      const route = routes[`${opts.method || 'GET'} ${path}`];
+      const route = routes[`${opts.method || 'GET'} ${path.replace('?limit=500&offset=0', '')}`];
       return route ? route(opts) : [];
     });
   });
@@ -176,7 +176,7 @@ describe('agenda actions', () => {
       '/api/agendas/backlog': [],
       [SUBS]: () => subs,
     };
-    serveApi(mockApi, routes);
+    serveApi(mockApi, routes, { anyQuery: true });
   });
 
   const button = (name) => rowAction(name);
@@ -567,7 +567,7 @@ describe('switched-off agenda features', () => {
       <AgendasListPage initialTab={initialTab} onNavigate={() => {}} />
     </FeaturesContext.Provider>,
   );
-  const asked = (path) => mockApi.mock.calls.some(([p]) => p === path);
+  const asked = (path) => mockApi.mock.calls.some(([p]) => p.split('?')[0] === path);
 
   it('shows only council proposals when the backlog is off', async () => {
     show({ backlog: false }, 'queue');
@@ -603,7 +603,7 @@ describe('numbers', () => {
       '/api/agendas/backlog': backlog,
       '/api/agendas/templates': [],
       '/api/agendas/council/submissions': [1, 2].map((id) => ({ id, title: `Bench ${id}`, status: 'pending', documents: [] })),
-    });
+    }, { anyQuery: true });
     const onBadge = vi.fn();
     render(<AgendasListPage onNavigate={vi.fn()} onBadge={onBadge} />);
     await screen.findByText('Budget draft');

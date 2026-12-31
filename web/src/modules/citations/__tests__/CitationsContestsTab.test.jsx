@@ -99,7 +99,7 @@ describe('contested citations', () => {
     render(<CitationsContestsTab />);
     await screen.findByText('CIT-1');
     fireEvent.change(screen.getByLabelText('Filter contested citations'), { target: { value: 'resolved' } });
-    await waitFor(() => expect(mockApi).toHaveBeenCalledWith('/api/payments/bills?bill_type=citation&dispute_status=resolved&limit=200'));
+    await waitFor(() => expect(mockApi).toHaveBeenCalledWith('/api/payments/bills?bill_type=citation&dispute_status=resolved&limit=200&offset=0'));
   });
 
   it('shows a load failure with a retry', async () => {
@@ -132,7 +132,7 @@ describe('hearing outcomes', () => {
     ];
 
     mockApi.mockImplementation(async (url, opts) => {
-      if (url === '/api/payments/bills?bill_type=citation&dispute_status=contested&limit=200') return bills;
+      if (url === '/api/payments/bills?bill_type=citation&dispute_status=contested&limit=200&offset=0') return bills;
       if (url === '/api/payments/bills/11' && opts?.method === 'PATCH') return {};
       return {};
     });
@@ -163,7 +163,8 @@ describe('hearing outcomes', () => {
       );
     });
 
-    // Also test Dismiss & Waive outcome
+    // Also test Dismiss & Waive outcome, once the first decision is saved and its form is closed
+    await waitFor(() => expect(screen.queryByText(/Hearing Review:/)).toBeNull());
     fireEvent.click(screen.getByRole('button', { name: /Review \/ Resolve/i }));
     fireEvent.click(screen.getByRole('button', { name: /Dismiss & Waive Citation/i }));
     await waitFor(() => {

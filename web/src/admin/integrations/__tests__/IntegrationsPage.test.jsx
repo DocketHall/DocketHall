@@ -21,6 +21,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NOT_CONFIRMED, NotConfirmed } from '../../../core/http.js';
 import { apiCalls, sentBodies, serveApi } from '../../../test/api.js';
 import { hasUnsavedChanges } from '../../../core/unsavedChanges.js';
+import { loadedData } from '../../../core/loaded.js';
 import IntegrationsPage from '../IntegrationsPage.jsx';
 
 const mockApi = vi.fn();
@@ -142,6 +143,9 @@ const paths = {
 const topics = [{ id: 'agendas', label: 'Agendas', module_id: 'agendas' }, { id: 'records', label: 'Public Records', module_id: 'records' }];
 const subscriber = (id, over) => ({ id, email: `r${id}@home.example`, topic: 'agendas', topic_label: 'Agendas', is_active: true, created_at: '2026-01-05T15:00:00+00:00', ...over });
 
+// An answer is drawn a tick after it arrives.
+const settle = () => act(async () => { await new Promise((resolve) => { setTimeout(resolve, 10); }); });
+
 /** Open one tab with everything set up, and wait for its settings. The answers may be changed later. */
 async function openTab(tab, routes = {}, props = {}) {
   const table = { [paths.subscribers]: { topics, counts: { agendas: 2 }, subscribers: [], total: 0 } };
@@ -149,10 +153,9 @@ async function openTab(tab, routes = {}, props = {}) {
   Object.assign(table, routes);
   serve(table);
   render(<IntegrationsPage initialTab={tab} {...props} />);
-  await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 0); }); });
+  await settle();
   return table;
 }
-const settle = () => act(async () => { await new Promise((resolve) => { setTimeout(resolve, 0); }); });
 const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const press = (name) => fireEvent.click(screen.getByRole('button', { name }));
 const openSection = (name) => fireEvent.click(screen.getByRole('tab', { name: new RegExp(name) }));
@@ -359,8 +362,6 @@ describe('AI assistant settings', () => {
   });
 
   it('saves the model, spending limit and websites, and tells the rest of the app', async () => {
-    const changed = vi.fn();
-    window.addEventListener('dockethall:ai-config-changed', changed);
     await openTab('gemini', {
       'PUT /api/ai/config': (opts) => ({ ...JSON.parse(opts.body), configured: true, gemini_configured: true, meta_configured: false, source: 'integrations' }),
     });
@@ -373,11 +374,11 @@ describe('AI assistant settings', () => {
     press('Remove external URL https://library.oakridge.example/');
     press('Verify & Save');
     expect(await screen.findByText('Verified and saved (gemini-3.8-pro).')).toBeInTheDocument();
-    window.removeEventListener('dockethall:ai-config-changed', changed);
     expect(sentBody('PUT', '/api/ai/config')).toEqual({ model: 'gemini-3.8-pro', daily_spend_limit_usd: 0, external_search_urls: ['https://parks.oakridge.example/'] });
     expect(screen.getByText(/Today's estimated spend/)).toHaveTextContent('(unlimited, 3 calls)');
     expect(screen.queryByLabelText('External website URL 2')).not.toBeInTheDocument();
-    expect(changed).toHaveBeenCalledTimes(1);
+    // The assistant reads the same address.
+    expect(loadedData.getQueryData(['one', paths.ai])).toMatchObject({ configured: true, model: 'gemini-3.8-pro' });
   });
 
   it('asks for a spending limit instead of choosing one', async () => {

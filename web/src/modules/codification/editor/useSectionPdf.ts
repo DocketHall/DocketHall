@@ -18,6 +18,7 @@
 
 import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { api } from '../../../core/api.js';
+import { refresh } from '../../../core/loaded.js';
 import { warnPdf } from '../../../core/warnPdf.js';
 import type { ShowToast } from '../../../core/toast.jsx';
 import { uploadFile } from '../../../core/uploadFile.js';
@@ -32,11 +33,10 @@ interface SectionPdfOptions {
   section: TreeSection;
   form: SectionForm;
   status: SaveStatus;
-  refreshAfterSave: () => Promise<void>;
   showToast: ShowToast;
 }
 
-export function useSectionPdf({ section, form, status, refreshAfterSave, showToast }: SectionPdfOptions) {
+export function useSectionPdf({ section, form, status, showToast }: SectionPdfOptions) {
   const { saved, body, setBody, noteSaved, fillBlankMetadata } = form;
   const { changeSummary, setChangeSummary, setBusy, setSaveErr, setFieldError, setNotices, showFailure } = status;
 
@@ -109,7 +109,7 @@ export function useSectionPdf({ section, form, status, refreshAfterSave, showToa
       } else {
         showToast(res.text_kept || hasText ? 'Official PDF uploaded. The section text was not changed.' : 'Official PDF uploaded', 'ok');
       }
-      await refreshAfterSave();
+      await refresh('/api/codification');
     } catch (err) {
       showFailure(err);
     } finally {

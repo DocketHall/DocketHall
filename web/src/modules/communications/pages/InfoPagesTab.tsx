@@ -22,6 +22,7 @@ import type { CityPage } from '../types.js';
 import type { PageDraft } from './PagesManagePage.jsx';
 import DataTable from '../../../core/DataTable.jsx';
 import { api } from '../../../core/api.js';
+import { refresh } from '../../../core/loaded.js';
 import CreatePanel from '../../../core/CreatePanel.jsx';
 import RichTextEditor from '../../../core/RichTextEditor.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
@@ -40,7 +41,6 @@ interface InfoPagesTabProps {
   setEditPageId: (id: number | null) => void;
   EMPTY_PAGE: PageDraft;
   openPage: (page: CityPage) => void;
-  loadAll: () => unknown;
 }
 
 export default function InfoPagesTab({
@@ -55,7 +55,6 @@ export default function InfoPagesTab({
   setEditPageId,
   EMPTY_PAGE,
   openPage,
-  loadAll,
 }: InfoPagesTabProps) {
   return (
     <>
@@ -134,7 +133,7 @@ export default function InfoPagesTab({
                       aria-label={`Delete page ${p.title}`}
                       onClick={async () => {
                         await api(`/api/pages/${p.id}`, { method: 'DELETE' });
-                        await loadAll();
+                        await refresh('/api/pages');
                       }}
                     >
                       Delete

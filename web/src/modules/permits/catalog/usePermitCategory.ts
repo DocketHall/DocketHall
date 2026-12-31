@@ -20,6 +20,7 @@ import { useEditAddress } from '../../../core/useEditAddress.js';
 import { useSubmit } from '../../../core/useSubmit.js';
 import { amountError } from '../../../core/amountFields.js';
 import { api } from '../../../core/api.js';
+import { refresh } from '../../../core/loaded.js';
 import { changedFields } from '../../../core/formFields.js';
 import { centsToAmount, readCents } from '../../../core/money.js';
 import type { ChecklistDocument, PermitType, PermitUse, ShowToast } from '../detailTypes.js';
@@ -42,7 +43,6 @@ export interface ItemDraft {
 export interface PermitCategoryProps {
   permitType: PermitType;
   uses: PermitUse[];
-  onReload: () => Promise<unknown>;
   showToast: ShowToast;
   expandSignal?: { open: boolean; v: number } | null;
 }
@@ -74,7 +74,7 @@ const readDays = (typed: string) => {
   return /^\d+$/.test(text) ? Number(text) : text;
 };
 
-export function usePermitCategory({ permitType, uses, onReload, showToast, expandSignal }: PermitCategoryProps) {
+export function usePermitCategory({ permitType, uses, showToast, expandSignal }: PermitCategoryProps) {
   const [itemError, setItemError] = useState<unknown>(null);
   const [categoryError, setCategoryError] = useState<unknown>(null);
   const [expanded, setExpanded] = useState(false);
@@ -197,12 +197,12 @@ export function usePermitCategory({ permitType, uses, onReload, showToast, expan
         opened,
       });
       setEditingCat(false);
-      await onReload();
+      await refresh('/api/permits');
       showToast(`Saved "${catName.trim()}"`, 'ok');
     } catch (err) {
       setCategoryError(err);
     }
   });
 
-  return { permitType, uses, onReload, showToast, startEditCat, startEditUse, closeUse, savingCat, saveCat, itemError, setItemError, categoryError, setCategoryError, expanded, setExpanded, editingCat, setEditingCat, catName, setCatName, catDesc, setCatDesc, catKind, setCatKind, catExp, setCatExp, catReqFields, setCatReqFields, catPricingMode, setCatPricingMode, catBaseFee, setCatBaseFee, catSurcharge, setCatSurcharge, catAutoIssue, setCatAutoIssue, catRequiresAsBuilt, setCatRequiresAsBuilt, catAsBuiltReqText, setCatAsBuiltReqText, catAsBuiltRole, setCatAsBuiltRole, catDays, setCatDays, catDaysExtended, setCatDaysExtended, editingUseId, useDraft, setUseDraft, newItemName, setNewItemName, newItemFee, setNewItemFee, newItemNote, setNewItemNote, newItemGl, setNewItemGl, newItemCoi, setNewItemCoi, newItemPlans, setNewItemPlans, newItemSurvey, setNewItemSurvey };
+  return { permitType, uses, showToast, startEditCat, startEditUse, closeUse, savingCat, saveCat, itemError, setItemError, categoryError, setCategoryError, expanded, setExpanded, editingCat, setEditingCat, catName, setCatName, catDesc, setCatDesc, catKind, setCatKind, catExp, setCatExp, catReqFields, setCatReqFields, catPricingMode, setCatPricingMode, catBaseFee, setCatBaseFee, catSurcharge, setCatSurcharge, catAutoIssue, setCatAutoIssue, catRequiresAsBuilt, setCatRequiresAsBuilt, catAsBuiltReqText, setCatAsBuiltReqText, catAsBuiltRole, setCatAsBuiltRole, catDays, setCatDays, catDaysExtended, setCatDaysExtended, editingUseId, useDraft, setUseDraft, newItemName, setNewItemName, newItemFee, setNewItemFee, newItemNote, setNewItemNote, newItemGl, setNewItemGl, newItemCoi, setNewItemCoi, newItemPlans, setNewItemPlans, newItemSurvey, setNewItemSurvey };
 }

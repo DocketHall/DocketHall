@@ -16,18 +16,19 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
-import { api } from '../../../../core/api.js';
-import { useLoad } from '../../../../core/useLoad.js';
+import { listOf } from '../../../../core/loaded.js';
+import { useApi, useRows } from '../../../../core/useApi.js';
 import { useToast } from '../../../../core/toast.jsx';
 import { useUrlTab } from '../../../../core/useUrlTab.js';
 import { usePagination } from '../../../../core/Pagination.jsx';
 import { useViewFocus } from '../../../../core/useViewFocus.js';
 import { FORM_TABS, EMPTY_FORM, formToDraft } from './constants.js';
-import type { CityForm, FormDraft, FormField, FormSubmission } from '../../types.js';
-import type { StaffFormOut } from '../../../../core/apiTypes/index.js';
+import type { CityForm, FormDraft, FormField } from '../../types.js';
+import type { FormSubmissionOut, StaffFormOut } from '../../../../core/apiTypes/index.js';
 
 export function useFormsData({ initialTab }: { initialTab: string }) {
-  const [forms, setForms] = useState<CityForm[]>([]);
+  const allForms = useApi<StaffFormOut[]>('/api/forms', { fallback: 'Forms could not be loaded.' });
+  const forms = listOf(allForms.data);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [saveError, setSaveError] = useState<unknown>(null);
   useEffect(() => { setSaveError(null); }, [editingId]);
@@ -56,20 +57,13 @@ export function useFormsData({ initialTab }: { initialTab: string }) {
   }, []);
 
   // Submissions viewer
-  const [selectedForm, setSelectedForm] = useState<CityForm | null>(null);
+  const [selectedFormId, setSelectedFormId] = useState<number | null>(null);
+  const selectedForm = forms.find((f) => f.id === selectedFormId) ?? null;
   const responsesHeadingRef = useViewFocus(selectedForm?.id);
-  const [submissions, setSubmissions] = useState<FormSubmission[]>([]);
-  const [subsLoading, setSubsLoading] = useState(false);
-  const [subsError, setSubsError] = useState('');
-  const subPg = usePagination(submissions, 25);
+  const responses = useRows<FormSubmissionOut>(selectedForm && `/api/forms/${selectedForm.id}/submissions`);
+  const subPg = usePagination(listOf(responses.data), 25);
   const [busy, setBusy] = useState(false);
   const showToast = useToast();
-
-  const readForms = useCallback(async () => {
-    const rows = await api<StaffFormOut[]>('/api/forms');
-    setForms(Array.isArray(rows) ? rows : []);
-  }, []);
-  const { loading: formsLoading, loadError: formsError, reload: loadForms } = useLoad(readForms, 'Forms could not be loaded.');
 
   const populateEditDraft = useCallback((frm: CityForm) => {
     setEditingId(frm.id);
@@ -78,5 +72,5 @@ export function useFormsData({ initialTab }: { initialTab: string }) {
     resetFieldBuilder();
   }, [resetFieldBuilder]);
 
-  return { editHeadingRef, resetFieldBuilder, responsesHeadingRef, subPg, showToast, loadForms, populateEditDraft, forms, setForms, formsLoading, formsError, editingId, setEditingId, saveError, setSaveError, editingForm, setEditingForm, tab, setTab, formDraft, setFormDraft, editingFieldIdx, setEditingFieldIdx, fSection, setFSection, fLabel, setFLabel, fType, setFType, fOptionList, setFOptionList, fReq, setFReq, fNotBefore, setFNotBefore, selectedForm, setSelectedForm, submissions, setSubmissions, subsLoading, setSubsLoading, subsError, setSubsError, busy, setBusy };
+  return { editHeadingRef, resetFieldBuilder, responsesHeadingRef, subPg, showToast, populateEditDraft, allForms, forms, editingId, setEditingId, saveError, setSaveError, editingForm, setEditingForm, tab, setTab, formDraft, setFormDraft, editingFieldIdx, setEditingFieldIdx, fSection, setFSection, fLabel, setFLabel, fType, setFType, fOptionList, setFOptionList, fReq, setFReq, fNotBefore, setFNotBefore, selectedForm, setSelectedFormId, responses, busy, setBusy };
 }

@@ -20,6 +20,7 @@ import Field from '../../../../core/Field.jsx';
 import Tag from '../../../../core/Tag.jsx';
 import EmptyState from '../../../../core/EmptyState.jsx';
 import { api } from '../../../../core/api.js';
+import { refresh } from '../../../../core/loaded.js';
 import CreatePanel from '../../../../core/CreatePanel.jsx';
 import { safeHttpUrl } from '../../../../core/safeUrl.js';
 import BusyButton from '../../../../core/BusyButton.jsx';
@@ -30,7 +31,7 @@ import type { DirectoryVm } from './useDirectoryEditors.js';
 import { EMAIL_LENGTH } from '../../../../core/contactLimits.js';
 
 export default function ResourcesTab({ vm }: { vm: DirectoryVm }) {
-  const { editResourceId, resources, resourceHeadingRef, saveResource, resourceError, resourceForm, setResourceForm, busy, setEditResourceId, loadError, openResource, loadAll } = vm;
+  const { editResourceId, resources, resourceHeadingRef, saveResource, resourceError, resourceForm, setResourceForm, busy, setEditResourceId, loadError, openResource } = vm;
   return (
     <>
       <CreatePanel label="+ Add Business or Resource" editing={Boolean(editResourceId)} savedCount={resources.length}>
@@ -142,7 +143,7 @@ export default function ResourcesTab({ vm }: { vm: DirectoryVm }) {
                         aria-label={`Delete resource ${r.name}`}
                         onClick={async () => {
                           await api(`/api/directory/resources/${r.id}`, { method: 'DELETE' });
-                          await loadAll();
+                          await refresh('/api/directory');
                         }}
                       >
                         Delete

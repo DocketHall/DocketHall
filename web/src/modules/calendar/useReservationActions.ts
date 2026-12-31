@@ -18,13 +18,14 @@
 import { useState } from 'react';
 import type { ShowToast } from '../../core/toast.jsx';
 import { api } from '../../core/api.js';
+import { refresh } from '../../core/loaded.js';
 import { withTold } from '../../core/mailStatus.js';
 import { holdFocus } from '../../core/holdFocus.js';
 import type { Reservation, ReservationChange } from './types.js';
 import type { ReservationOut } from '../../core/apiTypes/index.js';
 
 /** Change a reservation in place, one at a time. */
-export function useReservationActions({ loadAll, showToast }: { loadAll: () => Promise<void>; showToast: ShowToast }) {
+export function useReservationActions(showToast: ShowToast) {
   const [busyResId, setBusyResId] = useState<number | null>(null);
 
   async function patchReservation(r: Reservation, patch: ReservationChange, message: string) {
@@ -34,7 +35,7 @@ export function useReservationActions({ loadAll, showToast }: { loadAll: () => P
     try {
       const saved = await api<ReservationOut>(`/api/calendar/reservations/${r.id}`, { method: 'PATCH', body: JSON.stringify(patch) });
       showToast(withTold(message, saved), 'ok');
-      await loadAll();
+      await refresh('/api/calendar');
     } catch (err) {
       showToast((err as Error).message, 'error');
     } finally {

@@ -15,18 +15,13 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useState } from 'react';
-import { publicFetch } from '../../core/publicFetch.js';
-import { useLoad } from '../../core/useLoad.js';
+import { usePublicApi } from '../../core/usePublicApi.js';
 import { ORDINANCE_PRESETS } from './constants.jsx';
 import type { ComplaintSettingsOut } from '../../core/apiTypes/index.js';
 
 /** Ordinance categories from Complaint Preferences (built-in list until they load). */
 export function useOrdinancePresets() {
-  const [presets, setPresets] = useState<string[]>(ORDINANCE_PRESETS);
-  const load = useCallback(async () => {
-    const s = await publicFetch<ComplaintSettingsOut>('/api/complaints/settings');
-    if (Array.isArray(s?.ordinance_presets) && s.ordinance_presets.length) setPresets(s.ordinance_presets);
-  }, []);
-  return { presets, ...useLoad(load) };
+  // Once, like the preferences form, which reads the same address: neither may start from what the other had long ago.
+  const { data, error, reload } = usePublicApi<ComplaintSettingsOut>('/api/complaints/settings', { once: true });
+  return { presets: data?.ordinance_presets?.length ? data.ordinance_presets : ORDINANCE_PRESETS, loadError: error, reload };
 }

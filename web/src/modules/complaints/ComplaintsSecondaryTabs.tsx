@@ -32,11 +32,11 @@ import FormError from '../../core/FormError.jsx';
 import { holdFocus } from '../../core/holdFocus.js';
 import { WorkOrderPlace, WorkOrderReporter } from './manage/WorkOrderSource.jsx';
 import RowActions from '../../core/RowActions.jsx';
-import type { Dispatch, FormEvent, SetStateAction } from 'react';
+import type { FormEvent } from 'react';
 import type { useToast } from '../../core/toast.jsx';
 import { orderToEdit } from './manage/caseForms.js';
 import type { IntakeForm } from './manage/caseForms.js';
-import type { EditingWorkOrder } from './manage/WorkOrderDialog.jsx';
+import type { ChangeOrders, EditingWorkOrder } from './manage/WorkOrderDialog.jsx';
 import type { WorkOrder, ReinspectionDue } from './types.js';
 import { inWords } from '../../core/words.js';
 import WordOptions from '../../core/WordOptions.jsx';
@@ -45,17 +45,17 @@ import type { StaffWorkOrderOut } from '../../core/apiTypes/index.js';
 
 type ShowToast = ReturnType<typeof useToast>;
 
-/** What these tabs read of a list from usePagedList. */
+/** What these tabs read of a list from useManageLists. */
 interface ListState {
   error: string;
   loading: boolean;
-  reload: () => void;
+  reload: () => unknown;
 }
 
 export function WorkOrdersTab({ list, woList, setWoList, setEditingWo, canDelete, showToast }: {
   list: ListState;
   woList: WorkOrder[];
-  setWoList: Dispatch<SetStateAction<WorkOrder[]>>;
+  setWoList: ChangeOrders;
   setEditingWo: (editing: EditingWorkOrder) => void;
   canDelete: boolean;
   showToast: ShowToast;

@@ -15,8 +15,10 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { publicFetch } from '../../core/publicFetch.js';
+import { listOf, refresh } from '../../core/loaded.js';
+import { usePublicApi } from '../../core/usePublicApi.js';
 import LoadError from '../../core/LoadError.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import { loadKnownContact, useLateContact, fillBlanks, saveKnownContact } from '../../core/contactPrefill.js';
@@ -53,8 +55,8 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
 }) {
   const single = programId !== null;
   const initialContact = loadKnownContact(me);
-  const [programs, setPrograms] = useState<Program[]>([]);
-  const [loadError, setLoadError] = useState('');
+  const { data, error: loadError, reload } = usePublicApi<PublicProgramOut[]>('/api/calendar/programs/public');
+  const programs = listOf(data);
   const [selectedProg, setSelectedProg] = useState<Program | null>(null);
   const [regForm, setRegForm] = useState({
     ...EMPTY_REG,
@@ -77,20 +79,6 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
   const [confirming, setConfirming] = useState(false);
 
   const lookup = useStatusLookup<RegistrationLookupOut>('/api/calendar/programs/registrations/public-lookup', 'registration_number');
-
-  const loadPrograms = useCallback(async () => {
-    try {
-      const d = await publicFetch<PublicProgramOut[]>('/api/calendar/programs/public');
-      setPrograms(Array.isArray(d) ? d : []);
-      setLoadError('');
-    } catch (err) {
-      setLoadError((err as Error).message);
-    }
-  }, []);
-
-  useEffect(() => {
-    void loadPrograms();
-  }, [loadPrograms]);
 
   const openedRef = useRef(false);
   // Somebody who came to confirm a place has registered, so no form opens for them.
@@ -161,7 +149,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
         contact_email: regForm.contact_email,
         contact_phone: regForm.contact_phone,
       });
-      await loadPrograms();
+      await refresh('/api/calendar/programs');
     } catch (err) {
       setFormError(err);
     } finally {
@@ -208,7 +196,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
       )}
 
       {loadError && (
-        <LoadError what="Programs" message={loadError} onRetry={loadPrograms} />
+        <LoadError what="Programs" message={loadError} onRetry={reload} />
       )}
 
       <div className="list-grid">

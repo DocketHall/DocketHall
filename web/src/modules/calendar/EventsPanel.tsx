@@ -25,14 +25,13 @@ import type { useEventEditor, useEventFormState } from './useEventEditor.js';
 import type { CalendarEvent } from './types.js';
 
 /** City events, holidays and closures: the form and the list. */
-export default function EventsPanel({ form, editor, events, eventsPg, loading, loadError, loadAll }: {
+export default function EventsPanel({ form, editor, events, eventsPg, loading, loadError }: {
   form: ReturnType<typeof useEventFormState>;
   editor: ReturnType<typeof useEventEditor>;
   events: CalendarEvent[];
   eventsPg: ReturnType<typeof usePagination<CalendarEvent>>;
   loading: boolean;
   loadError: string;
-  loadAll: () => Promise<void>;
 }) {
   const { eventsHeadingRef, editingEvId } = form;
   const { openEvent, closeEvent, saveEvent } = editor;
@@ -57,7 +56,7 @@ export default function EventsPanel({ form, editor, events, eventsPg, loading, l
           </thead>
           <tbody>
                 {eventsPg.pageItems.map((ev) => (
-                  <EventRow key={ev.id} ev={ev} editingEvId={editingEvId} openEvent={openEvent} closeEvent={closeEvent} loadAll={loadAll} />
+                  <EventRow key={ev.id} ev={ev} editingEvId={editingEvId} openEvent={openEvent} closeEvent={closeEvent} />
                 ))}
           </tbody>
         </DataTable>

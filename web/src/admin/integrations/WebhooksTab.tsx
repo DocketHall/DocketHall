@@ -15,22 +15,21 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useState } from 'react';
+import React, { useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
-import { useLoad } from '../../core/useLoad.js';
+import { listOf, refresh } from '../../core/loaded.js';
+import { useApi } from '../../core/useApi.js';
 import WebhookCreateForm from './WebhookCreateForm.jsx';
 import WebhookList from './WebhookList.jsx';
 import WebhookDeliveries from './WebhookDeliveries.jsx';
-import type { Webhook, WebhookDelivery, WebhookEvent } from './types.js';
+import type { Webhook } from './types.js';
 import type { RecentDeliveryOut, StaffWebhookOut, WebhookOverviewOut } from '../../core/apiTypes/index.js';
 
 export default function WebhooksTab() {
   const showToast = useToast();
-  const [eventsCatalog, setEventsCatalog] = useState<WebhookEvent[]>([]);
-  const [webhooks, setWebhooks] = useState<Webhook[]>([]);
-  const [deliveries, setDeliveries] = useState<WebhookDelivery[]>([]);
+  const overview = useApi<WebhookOverviewOut>('/api/integrations/webhooks', { fallback: 'Failed to load webhooks' });
 
   const [name, setName] = useState('');
   const [targetUrl, setTargetUrl] = useState('');
@@ -39,14 +38,6 @@ export default function WebhooksTab() {
   const [saving, setSaving] = useState(false);
   const [createdSecret, setCreatedSecret] = useState('');
   const [testingId, setTestingId] = useState<number | null>(null);
-
-  const fetchWebhooks = useCallback(async () => {
-    const res = await api<WebhookOverviewOut>('/api/integrations/webhooks');
-    setEventsCatalog(res.events || []);
-    setWebhooks(res.webhooks || []);
-    setDeliveries(res.recent_deliveries || []);
-  }, []);
-  const { loading, loadError, reload: loadWebhooks } = useLoad(fetchWebhooks, 'Failed to load webhooks');
 
   function toggleEvent(key: string) {
     if (key === '*') {
@@ -82,7 +73,7 @@ export default function WebhooksTab() {
       setTargetUrl('');
       setSecret('');
       setSelectedEvents(['*']);
-      await loadWebhooks();
+      await refresh('/api/integrations/webhooks');
     } catch (err) {
       setCreateError(err);
     } finally {
@@ -96,7 +87,7 @@ export default function WebhooksTab() {
         method: 'PATCH',
         body: JSON.stringify({ enabled: !hook.enabled }),
       });
-      await loadWebhooks();
+      await refresh('/api/integrations/webhooks');
     } catch (err) {
       showToast((err as Error).message || 'Failed to update webhook', 'error');
     }
@@ -115,7 +106,7 @@ export default function WebhooksTab() {
           : `Test delivery failed (${res.error_message || `HTTP ${res.status_code}`})`,
         res.success ? 'ok' : 'error'
       );
-      await loadWebhooks();
+      await refresh('/api/integrations/webhooks');
     } catch (err) {
       showToast((err as Error).message || 'Test delivery failed', 'error');
     } finally {
@@ -128,7 +119,7 @@ export default function WebhooksTab() {
     try {
       await api(`/api/integrations/webhooks/${hook.id}`, { method: 'DELETE' });
       showToast('Webhook deleted', 'ok');
-      await loadWebhooks();
+      await refresh('/api/integrations/webhooks');
     } catch (err) {
       showToast((err as Error).message || 'Delete failed', 'error');
     }
@@ -166,23 +157,23 @@ export default function WebhooksTab() {
           setSecret={setSecret}
           selectedEvents={selectedEvents}
           toggleEvent={toggleEvent}
-          eventsCatalog={eventsCatalog}
+          eventsCatalog={listOf(overview.data?.events)}
           saving={saving}
         />
       </div>
 
       <WebhookList
-        webhooks={webhooks}
-        loadWebhooks={loadWebhooks}
-        loading={loading}
-        loadError={loadError}
+        webhooks={listOf(overview.data?.webhooks)}
+        loadWebhooks={overview.reload}
+        loading={overview.asking}
+        loadError={overview.error}
         toggleEnabled={toggleEnabled}
         testingId={testingId}
         testHook={testHook}
         deleteHook={deleteHook}
       />
 
-      <WebhookDeliveries deliveries={deliveries} />
+      <WebhookDeliveries deliveries={listOf(overview.data?.recent_deliveries)} />
     </div>
   );
 }

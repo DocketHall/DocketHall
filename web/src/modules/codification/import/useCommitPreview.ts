@@ -17,6 +17,7 @@
 
 
 import { api } from '../../../core/api.js';
+import { refresh } from '../../../core/loaded.js';
 import { addToSummary, emptySummary, saveByBatch, sectionClashes, summaryText } from './importHelpers.js';
 import type { ShowToast } from '../../../core/toast.jsx';
 import type { ImportSettings } from './useImportOptions.js';
@@ -29,10 +30,9 @@ interface CommitPreviewOptions {
   options: ImportSettings;
   setImportFiles: (files: File[]) => void;
   showToast: ShowToast;
-  onRefresh: () => unknown;
 }
 
-export function useCommitPreview({ run, options, setImportFiles, showToast, onRefresh }: CommitPreviewOptions) {
+export function useCommitPreview({ run, options, setImportFiles, showToast }: CommitPreviewOptions) {
   const { importPreview, previewBatches, setImportPreview, setImportBusy, setImportError, setProgressInfo, setImportSummary } = run;
   const { importTargetChapId, importOverwrite, importPublishImmediately, uploadForm } = options;
 
@@ -82,7 +82,7 @@ export function useCommitPreview({ run, options, setImportFiles, showToast, onRe
         summary.ocr_files = importPreview.ocr_files || 0;
         setImportPreview(remaining.length ? { ...importPreview, chapters: remaining } : null);
         setImportSummary(summary);
-        await onRefresh();
+        await refresh('/api/codification');
       }
       setProgressInfo(null);
       setImportBusy(false);

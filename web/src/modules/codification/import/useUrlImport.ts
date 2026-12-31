@@ -18,6 +18,7 @@
 
 import { useState } from 'react';
 import { api } from '../../../core/api.js';
+import { refresh } from '../../../core/loaded.js';
 import { addToSummary, chaptersFromBatch, emptySummary, mergePreviewTree, sectionClashes, summaryText } from './importHelpers.js';
 import type { ShowToast } from '../../../core/toast.jsx';
 import type { DiscoveredUrl, ImportPreview } from '../types.js';
@@ -34,12 +35,11 @@ interface UrlImportOptions {
   run: ImportRun;
   options: ImportSettings;
   showToast: ShowToast;
-  onRefresh: () => unknown;
 }
 
 export type UrlImport = ReturnType<typeof useUrlImport>;
 
-export function useUrlImport({ run, options, showToast, onRefresh }: UrlImportOptions) {
+export function useUrlImport({ run, options, showToast }: UrlImportOptions) {
   const { setImportPreview, setPreviewBatches, setImportBusy, setImportError, setProgressInfo, setImportSummary } = run;
   const {
     importTargetChapId,
@@ -163,7 +163,7 @@ export function useUrlImport({ run, options, showToast, onRefresh }: UrlImportOp
     } finally {
       if (committed) {
         setImportSummary(summary);
-        await onRefresh();
+        await refresh('/api/codification');
       }
       setProgressInfo(null);
       setImportBusy(false);

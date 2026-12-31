@@ -21,6 +21,7 @@ import ActionMenu from '../../core/ActionMenu.jsx';
 import { announce } from '../../core/announce.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import { holdFocus } from '../../core/holdFocus.js';
+import { refresh } from '../../core/loaded.js';
 import type { EditingReservation } from './ReservationEditDialog.jsx';
 import type { useReservationActions } from './useReservationActions.js';
 import { reservationToEdit } from './reservationToEdit.js';
@@ -41,12 +42,11 @@ function restoring(r: Reservation, patchReservation: Patch) {
   };
 }
 
-export default function ReservationRow({ r, busyResId, patchReservation, setEditingRes, loadAll }: {
+export default function ReservationRow({ r, busyResId, patchReservation, setEditingRes }: {
   r: Reservation;
   busyResId: number | null;
   patchReservation: Patch;
   setEditingRes: (editing: EditingReservation) => void;
-  loadAll: () => Promise<void>;
 }) {
   // The server asks before it declines or cancels, and before an approval that clashes with something.
   const decide = (status: string) => patchReservation(r, { status }, `${r.reservation_number} ${status}`);
@@ -141,7 +141,7 @@ export default function ReservationRow({ r, busyResId, patchReservation, setEdit
                 onClick: async () => {
                   const restore = holdFocus();
                   await api(`/api/calendar/reservations/${r.id}`, { method: 'DELETE' });
-                  await loadAll();
+                  await refresh('/api/calendar');
                   announce(`Deleted reservation ${r.reservation_number}`);
                   restore();
                 },

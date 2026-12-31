@@ -16,12 +16,13 @@
  */
 
 import React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NotConfirmed } from '../../../../core/api.js';
 import { ToastProvider } from '../../../../core/toast.jsx';
 import BlogManagePage from '../BlogManagePage.jsx';
 import { findRowAction } from '../../../../test/rowMenu.js';
+import { refresh } from '../../../../core/loaded.js';
 
 const mockApi = vi.fn();
 vi.mock('../../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
@@ -109,7 +110,7 @@ describe('BlogManagePage', () => {
     await screen.findByRole('heading', { name: 'Edit Blog Post' });
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(location.pathname).toBe('/app/blog-manage');
-    window.dispatchEvent(new CustomEvent('dockethall:ai-action'));
+    act(() => { void refresh(); });
     await waitFor(() => expect(mockApi.mock.calls.filter(([p]) => p.startsWith('/api/blog/posts?')).length).toBeGreaterThan(1));
     expect(screen.getByRole('button', { name: '+ New Post' })).toBeInTheDocument();
   });

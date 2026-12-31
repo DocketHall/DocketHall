@@ -37,7 +37,7 @@ export default function ThemeTab({ form, setForm }: { form: BrandingForm; setFor
             className="btn sm"
             onClick={() => {
               const next = { ...preset.colors };
-              setForm((prev) => ({ ...prev, ...next }));
+              setForm(next);
               applyTheme(next);
             }}
           >

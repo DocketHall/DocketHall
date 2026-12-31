@@ -4,8 +4,8 @@
  */
 
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { notNeeded } from './notNeeded.js';
 import { publicFetch } from './publicFetch.js';
+import { usePublicApi } from './usePublicApi.js';
 import Field from './Field.jsx';
 import type { FormEvent } from 'react';
 import { setReauthHandler } from './api.js';
@@ -57,7 +57,7 @@ function MicrosoftConfirm({ onConfirmed }: { onConfirmed: () => void }) {
           className="btn"
           onClick={() => {
             const asked = signedInAs();
-            asked.catch(notNeeded('the password confirms too'));
+            asked.catch(() => {});
             setAccount(asked);
           }}
         >
@@ -81,7 +81,7 @@ export default function ReauthDialogHost() {
   const [needsCode, setNeedsCode] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [ssoEnabled, setSsoEnabled] = useState(false);
+  const ssoEnabled = Boolean(usePublicApi<SsoProvidersOut>(open ? '/api/auth/sso-providers' : null).data?.o365_enabled);
   const resolverRef = useRef<((ok: boolean) => void) | null>(null);
   const passwordId = useId();
   const codeId = useId();
@@ -101,9 +101,6 @@ export default function ReauthDialogHost() {
     const unregister = setReauthHandler(() => new Promise<boolean>((resolve) => {
       resolverRef.current = resolve;
       setOpen(true);
-      publicFetch<SsoProvidersOut>('/api/auth/sso-providers')
-        .then((d: { o365_enabled?: boolean }) => setSsoEnabled(Boolean(d?.o365_enabled)))
-        .catch(() => {});
     }));
     return () => {
       unregister();

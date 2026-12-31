@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useState } from 'react';
+import React, { useState } from 'react';
 import Field from './Field.jsx';
 import type { FormEvent } from 'react';
 import { api, formatDate } from './api.js';
@@ -25,26 +25,22 @@ import { useToast } from './toast.jsx';
 import BusyButton from './BusyButton.jsx';
 import RequiredMark from './RequiredMark.jsx';
 import FormError from './FormError.jsx';
-import { useLoad } from './useLoad.js';
+import { listOf, refresh } from './loaded.js';
+import { useApi } from './useApi.js';
 import LoadError from './LoadError.jsx';
 import type { UnappliedPaymentOut } from './apiTypes/index.js';
 
 type UnappliedPayment = UnappliedPaymentOut;
 
 /** Online payments that were received but could not be credited, with a way to settle each. */
-export default function UnappliedPaymentsCard({ onResolved }: { onResolved?: () => void }) {
+export default function UnappliedPaymentsCard() {
   const showToast = useToast();
-  const [payments, setPayments] = useState<UnappliedPayment[]>([]);
+  const { data, error: loadError, reload } = useApi<UnappliedPaymentOut[]>('/api/payments/unapplied', { fallback: 'Could not check for payments that need attention.' });
+  const payments = listOf(data);
   const [resolving, setResolving] = useState<UnappliedPayment | null>(null);
   const [form, setForm] = useState({ action: 'apply_to_bill', reference_number: '', note: '' });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<unknown>('');
-
-  const fetchPayments = useCallback(async () => {
-    const data = await api<UnappliedPaymentOut[]>('/api/payments/unapplied');
-    setPayments(Array.isArray(data) ? data : []);
-  }, []);
-  const { loadError, reload: load } = useLoad(fetchPayments, 'Could not check for payments that need attention.');
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -61,8 +57,7 @@ export default function UnappliedPaymentsCard({ onResolved }: { onResolved?: () 
       });
       showToast('Payment resolved', 'ok');
       setResolving(null);
-      await load();
-      onResolved?.();
+      await refresh('/api/payments');
     } catch (err) {
       setError(err);
     } finally {
@@ -72,7 +67,7 @@ export default function UnappliedPaymentsCard({ onResolved }: { onResolved?: () 
 
   if (loadError) {
     return (
-      <LoadError message={loadError} onRetry={load} />
+      <LoadError message={loadError} onRetry={reload} />
     );
   }
   if (!payments.length) return null;

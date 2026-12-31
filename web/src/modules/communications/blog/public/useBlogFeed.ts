@@ -15,9 +15,9 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { publicFetch } from '../../../../core/publicFetch.js';
-import { fetchAllPages } from '../../../../core/fetchAllPages.js';
+import { useMemo } from 'react';
+import { listOf, together, useSettled } from '../../../../core/loaded.js';
+import { usePublicApi, usePublicFeed, usePublicRows } from '../../../../core/usePublicApi.js';
 import { usePagination } from '../../../../core/Pagination.jsx';
 import type { BlogCategory, ReadPost } from '../types.js';
 import type { BlogPostOut, PublicBlogCategoryOut, PublicBlogOut } from '../../../../core/apiTypes/index.js';
@@ -30,96 +30,53 @@ interface FeedFilter {
   q: string;
 }
 
+const FEED = { rowsOf: (feed: PublicBlogOut) => feed.posts, moreAfter: (feed: PublicBlogOut) => Boolean(feed.has_more) };
+
+/** Each tag once, as it was first written. */
+function tagsOf(posts: ReadPost[]): string[] {
+  const found = new Map<string, string>();
+  for (const tag of posts.flatMap((p) => p.tags || [])) if (tag && !found.has(tag.toLowerCase())) found.set(tag.toLowerCase(), tag);
+  return [...found.values()].sort((a, b) => a.localeCompare(b));
+}
+
+/** What the public sees, from the address with these filters. */
+function usePublished(on: boolean, selectedCat: string, selectedTag: string, q: string) {
+  const params = new URLSearchParams();
+  if (selectedCat) params.set('category', selectedCat);
+  if (selectedTag) params.set('tag', selectedTag);
+  if (q) params.set('q', q);
+  const query = params.size ? `?${params}` : '';
+  const feed = usePublicFeed<PublicBlogOut, ReadPost>(on ? `/api/blog/public${query}` : null, FEED, { keep: true });
+  return { ...feed, posts: feed.items, categories: listOf(feed.first?.categories), tags: listOf(feed.first?.tags) };
+}
+
+/** Every post, drafts too, for staff who edit on the page itself. */
+function useEditable(on: boolean, selectedCat: string, selectedTag: string, q: string) {
+  const cats = usePublicApi<PublicBlogCategoryOut[]>(on ? '/api/blog/categories' : null);
+  const all = usePublicRows<BlogPostOut>(on ? `/api/blog/posts${q ? `?q=${encodeURIComponent(q)}` : ''}` : null, { keep: true });
+  const shown = useMemo(() => {
+    const posts: ReadPost[] = listOf(all.data);
+    const tagged = selectedTag ? posts.filter((p) => (p.tags || []).some((t) => t.toLowerCase() === selectedTag.toLowerCase())) : posts;
+    const inCategory = (slug: string) => tagged.filter((p) => p.category_slug === slug);
+    return {
+      posts: selectedCat ? inCategory(selectedCat) : tagged,
+      // Drafts are listed here too, so the number is of the posts listed, not of those the public sees.
+      categories: listOf(cats.data).map((c: BlogCategory) => ({ ...c, published_count: inCategory(c.slug).length })),
+      tags: tagsOf(posts),
+    };
+  }, [all.data, cats.data, selectedCat, selectedTag]);
+  return { ...shown, ...together(cats, all), stale: all.stale };
+}
+
 export function useBlogFeed({ liveEdit, canManage, selectedCat, selectedTag, q }: FeedFilter) {
-  const [categories, setCategories] = useState<BlogCategory[]>([]);
-  const [posts, setPosts] = useState<ReadPost[]>([]);
-  const postsPg = usePagination(posts, 12);
-  const [tags, setTags] = useState<string[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [feedError, setFeedError] = useState('');
-  const [hasMore, setHasMore] = useState(false);
-  const [moreBusy, setMoreBusy] = useState(false);
-
-  const feedSeqRef = useRef(0);
-
-  const publicFeedUrl = useCallback((offset = 0) => {
-    const params = new URLSearchParams();
-    if (selectedCat) params.set('category', selectedCat);
-    if (selectedTag) params.set('tag', selectedTag);
-    if (q.trim()) params.set('q', q.trim());
-    if (offset) params.set('offset', String(offset));
-    const qs = params.toString();
-    return `/api/blog/public${qs ? `?${qs}` : ''}`;
-  }, [selectedCat, selectedTag, q]);
-
-  const loadFeed = useCallback(async () => {
-    const seq = ++feedSeqRef.current;
-    setLoading(true);
-    setFeedError('');
-    try {
-      if (liveEdit && canManage) {
-        const [cats, allPosts] = await Promise.all([
-          publicFetch<PublicBlogCategoryOut[]>('/api/blog/categories'),
-          fetchAllPages<BlogPostOut>(`/api/blog/posts${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ''}`),
-        ]);
-        if (seq !== feedSeqRef.current) return;
-        const catList = Array.isArray(cats) ? cats : [];
-        let postList: ReadPost[] = Array.isArray(allPosts) ? allPosts : [];
-        if (selectedTag) {
-          postList = postList.filter((p) => (p.tags || []).some((t) => t.toLowerCase() === selectedTag.toLowerCase()));
-        }
-        // Drafts are listed here too, so the number is of the posts listed, not of those the public sees.
-        const inCategory = (slug: string) => postList.filter((p) => p.category_slug === slug);
-        const tagSet = new Map<string, string>();
-        (Array.isArray(allPosts) ? allPosts : []).forEach((p: ReadPost) => {
-          (p.tags || []).forEach((t) => {
-            if (t && !tagSet.has(t.toLowerCase())) tagSet.set(t.toLowerCase(), t);
-          });
-        });
-        setCategories(catList.map((c: BlogCategory) => ({ ...c, published_count: inCategory(c.slug).length })));
-        setPosts(selectedCat ? inCategory(selectedCat) : postList);
-        setHasMore(false);
-        setTags(Array.from(tagSet.values()).sort((a, b) => a.localeCompare(b)));
-      } else {
-        const d = await publicFetch<PublicBlogOut>(publicFeedUrl());
-        if (seq !== feedSeqRef.current) return;
-        setCategories(Array.isArray(d.categories) ? d.categories : []);
-        setPosts(Array.isArray(d.posts) ? d.posts : []);
-        setHasMore(Boolean(d.has_more));
-        setTags(Array.isArray(d.tags) ? d.tags : []);
-      }
-    } catch (err) {
-      if (seq !== feedSeqRef.current) return;
-      setPosts([]);
-      setHasMore(false);
-      setFeedError((err as Error /* the requests throw nothing else */).message);
-    } finally {
-      if (seq === feedSeqRef.current) setLoading(false);
-    }
-  }, [liveEdit, canManage, selectedCat, selectedTag, q, publicFeedUrl]);
-
-  const loadMorePosts = async () => {
-    const seq = feedSeqRef.current;
-    setMoreBusy(true);
-    try {
-      const d = await publicFetch<PublicBlogOut>(publicFeedUrl(posts.length));
-      if (seq !== feedSeqRef.current) return;
-      const next = Array.isArray(d.posts) ? d.posts : [];
-      setPosts((prev) => [...prev, ...next.filter((p: ReadPost) => !prev.some((x) => x.id === p.id))]);
-      setHasMore(Boolean(d.has_more));
-    } catch (err) {
-      if (seq === feedSeqRef.current) setFeedError((err as Error /* the requests throw nothing else */).message);
-    } finally {
-      setMoreBusy(false);
-    }
-  };
-
-  useEffect(() => {
-    const t = setTimeout(() => loadFeed(), q ? 150 : 0);
-    return () => clearTimeout(t);
-  }, [loadFeed, q]);
-
+  const editing = liveEdit && canManage;
+  const search = useSettled(q.trim(), 150);
+  const published = usePublished(!editing, selectedCat, selectedTag, search);
+  const editable = useEditable(editing, selectedCat, selectedTag, search);
+  const feed = editing ? editable : published;
+  const postsPg = usePagination(feed.posts, 12);
   return {
-    categories, posts, postsPg, tags, loading, feedError, hasMore, moreBusy, loadFeed, loadMorePosts,
+    categories: feed.categories, posts: feed.posts, postsPg, tags: feed.tags, loading: feed.loading || feed.stale || search !== q.trim(),
+    feedError: feed.error || (editing ? '' : published.moreError), loadFeed: feed.reload, hasMore: !editing && published.hasMore, moreBusy: published.asking, loadMorePosts: published.loadMore,
   };
 }

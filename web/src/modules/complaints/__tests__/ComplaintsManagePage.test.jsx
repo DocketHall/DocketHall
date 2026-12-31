@@ -24,6 +24,7 @@ import ComplaintsManagePage from '../ComplaintsManagePage.jsx';
 import { FeaturesContext } from '../../../core/features.js';
 import { ApiError } from '../../../core/http.js';
 import { rowAction } from '../../../test/rowMenu.js';
+import { refresh } from '../../../core/loaded.js';
 
 const mockApi = vi.fn();
 const mockToast = vi.fn();
@@ -151,7 +152,7 @@ describe('editing cases', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Close' }));
     expect(window.location.pathname).toBe('/app/complaints-manage');
     rerender(<ComplaintsManagePage me={me} initialId={null} />);
-    await act(async () => { window.dispatchEvent(new Event('dockethall:ai-action')); });
+    await act(async () => { refresh(); });
     expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
   });
 
@@ -220,7 +221,8 @@ describe('editing cases', () => {
     fireEvent.change(search, { target: { value: 'b' } });
     await waitFor(() => expect(waiting.b).toBeDefined());
     await act(async () => waiting.b({ items: [make(22)] }));
-    await act(async () => waiting.a({ items: [make(11)] }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'COM-2026-0011' })).not.toBeInTheDocument());
+    await act(async () => { waiting.a({ items: [make(11)] }); await new Promise((r) => { setTimeout(r, 10); }); });
     expect(screen.getByRole('button', { name: 'COM-2026-0022' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'COM-2026-0011' })).not.toBeInTheDocument();
   });
@@ -430,8 +432,8 @@ describe('staff work on complaints', () => {
       expect(total('Avg. Resolution')).toHaveTextContent('6.5d');
       type('Status Filter', 'investigating');
       type(/^Search #, property/, ' elm ');
+      await waitFor(() => expect(apiCalls(mockApi, 'GET', filtered)).toHaveLength(1));
       expect(await screen.findByText('No complaints match the current filters.')).toBeInTheDocument();
-      expect(apiCalls(mockApi, 'GET', filtered)).toHaveLength(1);
     });
 
     it('reports a case from a link that cannot be opened', async () => {
@@ -648,6 +650,7 @@ describe('staff work on complaints', () => {
       expect(await screen.findByRole('link', { name: /^photo.jpg/ })).toHaveAttribute('href', '/api/complaints/documents/5/download');
       const form = apiCalls(mockApi, 'POST', `${CASE}/documents`).at(-1)[1].body;
       expect([form.get('doc_category'), form.get('is_confidential'), form.get('title'), form.get('file').name]).toEqual(['evidence', 'true', 'photo.jpg', 'photo.jpg']);
+      await settle();
       fireEvent.click(screen.getByLabelText('Confidential (exclude from public log)'));
       fireEvent.change(screen.getByLabelText('Upload complaint supporting documents'), { target: { files } });
       await waitFor(() => expect(apiCalls(mockApi, 'POST', `${CASE}/documents`).at(-1)[1].body.get('is_confidential')).toBe('false'));
@@ -700,6 +703,7 @@ describe('staff work on complaints', () => {
       expect(sent('POST', `${CASE}/messages`)).toEqual({ body: 'Call the owner', is_internal: true });
       expect(screen.getByLabelText(box)).toHaveValue('');
       expect(screen.getByLabelText(internal)).not.toBeChecked();
+      await settle();
       type(box, 'We visited today');
       press('Send Message');
       await waitFor(() => expect(sent('POST', `${CASE}/messages`)).toEqual({ body: 'We visited today', is_internal: false }));

@@ -15,28 +15,18 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { publicFetch } from '../../../core/publicFetch.js';
+import { useMemo } from 'react';
+import { listOf } from '../../../core/loaded.js';
+import { usePublicApi } from '../../../core/usePublicApi.js';
 import { buildSectionMap, extractSubsectionsForToc, flattenTreeSections } from '../codeHelpers.jsx';
 import type { CodeChapter, SubsectionEntry, TreeSection } from '../types.js';
 import type { CodeOut, PublicCompanionsOut } from '../../../core/apiTypes/index.js';
 
 /** The sections that have a web version, and those whose PDF is archived. */
 export function useCompanionIds() {
-  const [archivedEntries, setArchivedEntries] = useState(() => new Map<number, string>());
-  const [companionIds, setCompanionIds] = useState(() => new Set<number>());
-
-  useEffect(() => {
-    const qs = new URLSearchParams({ source_type: 'codification' }).toString();
-    publicFetch<PublicCompanionsOut>(`/api/pdf/public/companions?${qs}`)
-      .then((d) => {
-        const ids = (list?: { source_id: number | string }[]) => new Set((list || []).map((c) => Number(c.source_id)));
-        setCompanionIds(ids(d.items));
-        setArchivedEntries(new Map((d.archived || []).map((c: { source_id: number; url: string }) => [Number(c.source_id), c.url])));
-      })
-      .catch(() => setCompanionIds(new Set()));
-  }, []);
-
+  const { data } = usePublicApi<PublicCompanionsOut>('/api/pdf/public/companions?source_type=codification');
+  const companionIds = useMemo(() => new Set(data?.items?.map((c) => Number(c.source_id))), [data]);
+  const archivedEntries = useMemo(() => new Map(data?.archived?.map((c) => [Number(c.source_id), c.url])), [data]);
   return { companionIds, archivedEntries };
 }
 
@@ -69,26 +59,8 @@ function indexChapters(fullChapters: CodeChapter[]) {
 }
 
 export function useCodeTree() {
-  const [fullChapters, setFullChapters] = useState<CodeChapter[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadFailed, setLoadFailed] = useState(false);
-
-  const loadCode = useCallback(async () => {
-    setLoading(true);
-    setLoadFailed(false);
-    try {
-      const data = await publicFetch<CodeOut>('/api/codification/public');
-      setFullChapters(Array.isArray(data?.chapters) ? data.chapters : []);
-    } catch {
-      setLoadFailed(true);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void loadCode();
-  }, [loadCode]);
+  const code = usePublicApi<CodeOut>('/api/codification/public');
+  const fullChapters = listOf(code.data?.chapters);
 
   const index = useMemo(() => indexChapters(fullChapters), [fullChapters]);
   const { sectionById } = index;
@@ -103,5 +75,5 @@ export function useCodeTree() {
     return cache;
   }, [sectionById]);
 
-  return { fullChapters, loading, loadFailed, loadCode, subsectionTocCache, ...index };
+  return { fullChapters, loading: code.loading, loadFailed: Boolean(code.error), loadCode: code.reload, subsectionTocCache, ...index };
 }

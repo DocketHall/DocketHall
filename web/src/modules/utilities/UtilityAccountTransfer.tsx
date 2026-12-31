@@ -10,6 +10,7 @@
 import React, { useState } from 'react';
 import RequiredMark from '../../core/RequiredMark.jsx';
 import { api, formatMoney } from '../../core/api.js';
+import { refresh } from '../../core/loaded.js';
 import { useToast } from '../../core/toast.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
@@ -21,7 +22,7 @@ import type { AccountTransferOut } from '../../core/apiTypes/index.js';
 const lowerThanLast = (account: UtilityAccount, reading: string) => reading !== '' && Number(reading) < Number(account.last_read_value || 0);
 
 /** The handover of one account's meter to a new resident. */
-export function useAccountTransfer(load: () => unknown) {
+export function useAccountTransfer() {
   const showToast = useToast();
   const [transferSource, setTransferSource] = useState<UtilityAccount | null>(null);
   const [transferForm, setTransferForm] = useState({
@@ -56,7 +57,7 @@ export function useAccountTransfer(load: () => unknown) {
       });
       showToast(`Transferred meter to ${res.new_account.account_number}`, 'ok');
       setTransferSource(null);
-      await load();
+      await refresh('/api/utilities');
     } catch (err) {
       setTransferError(err);
     } finally {

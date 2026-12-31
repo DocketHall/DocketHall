@@ -16,11 +16,13 @@
  */
 
 
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import TabList from '../../core/TabList.jsx';
 import { tabPanelAttrs } from '../../core/a11y.js';
 import PdfExportChecklist from '../../core/PdfExportChecklist.jsx';
 import { useToast } from '../../core/toast.jsx';
+import { listOf } from '../../core/loaded.js';
+import { useApi } from '../../core/useApi.js';
 import { useUrlTab } from '../../core/useUrlTab.js';
 import { usePageTitle } from '../../core/pageTitle.js';
 import AuditTab from './AuditTab.jsx';
@@ -33,9 +35,9 @@ import UploadTab from './UploadTab.jsx';
 import { useAudit } from './useAudit.js';
 import { useAuditActions } from './useAuditActions.js';
 import { useCompanionReview, usePreviewState } from './useCompanionReview.js';
-import { usePolicySettings } from './usePolicySettings.js';
 import { useRequests } from './useRequests.js';
 import { useUploadActions, useUploadState } from './useUpload.js';
+import type { PdfPolicyOut } from '../../core/apiTypes/index.js';
 
 const TABS = ['audit', 'upload', 'requests', 'settings'];
 // Checking and fixing stored files, and the policy, need permission to manage city settings
@@ -49,34 +51,32 @@ const TAB_LABELS: Record<string, string> = {
   settings: 'Policy & SLA',
 };
 
-/** The page's data and actions. The order of these hooks is the order their effects run in. */
+/** Whether something was shown at least once. */
+function useOpened(shown: boolean) {
+  const [opened, setOpened] = useState(shown);
+  if (shown && !opened) setOpened(true);
+  return opened || shown;
+}
+
+/** The page's data and actions. */
 function usePdfAccessibility(tab: string, canManageSettings: boolean) {
   const showToast = useToast();
-  const [warnings, setWarnings] = useState<string[]>([]);
   const upload = useUploadState();
   const preview = usePreviewState();
-  const audit = useAudit(setWarnings, canManageSettings, tab === 'audit');
-  const { loadAudit, reloadIfOpened, auditItems } = audit;
-  const requests = useRequests({ reloadIfOpened, showToast });
-  const settings = usePolicySettings({ setWarnings, showToast });
-  const { loadRequests } = requests;
-  const { loadSettings } = settings;
-
-  useEffect(() => {
-    if (tab === 'requests') void loadRequests();
-    if (tab === 'settings') void loadSettings();
-  }, [tab, loadRequests, loadSettings]);
-
-  const auditActions = useAuditActions({ loadAudit, auditItems, showToast });
-  const review = useCompanionReview(preview, { loadAudit, showToast });
+  const audit = useAudit(useOpened(canManageSettings && tab === 'audit'));
+  const requests = useRequests({ shown: tab === 'requests', showToast });
+  // The settings tab asks for the same answer. What it warns of stays while other tabs are shown.
+  const settings = useApi<PdfPolicyOut>(useOpened(tab === 'settings') ? '/api/pdf/settings' : null);
+  const rescan = async () => { await Promise.all([audit.loadAudit(), settings.reload()]); };
+  const auditActions = useAuditActions({ auditItems: audit.auditItems, showToast });
+  const review = useCompanionReview(preview, showToast);
   const uploadActions = useUploadActions(upload, { preview, showToast });
 
   return {
-    warnings,
-    audit: { ...audit, ...auditActions, openStoredHtml: review.openStoredHtml },
+    warnings: listOf(settings.data?.warnings ?? audit.warnings),
+    audit: { ...audit, ...auditActions, loadAudit: rescan, openStoredHtml: review.openStoredHtml },
     upload: { ...upload, ...uploadActions },
     requests,
-    settings,
     preview: { ...preview, ...review, uploadBlobUrl: upload.uploadBlobUrl },
   };
 }
@@ -91,7 +91,7 @@ export default function PdfAccessibilityPage({ canManageSettings = false, canAns
   const tabs = canManageSettings ? TABS : staffTabs;
   const [tab, setTab] = useUrlTab('pdf-accessibility', tabs, tabs[0]);
   usePageTitle(TAB_TITLES[tab]);
-  const { warnings, audit, upload, requests, settings, preview } = usePdfAccessibility(tab, canManageSettings);
+  const { warnings, audit, upload, requests, preview } = usePdfAccessibility(tab, canManageSettings);
   const openRequests = audit.auditSummary?.open_requests;
 
   return (
@@ -124,7 +124,7 @@ export default function PdfAccessibilityPage({ canManageSettings = false, canAns
         {tab === 'audit' && <AuditTab {...audit} />}
         {tab === 'upload' && <UploadTab {...upload} />}
         {tab === 'requests' && <RequestsTab {...requests} />}
-        {tab === 'settings' && <SettingsTab {...settings} />}
+        {tab === 'settings' && <SettingsTab />}
       </div>
 
       {audit.exemptModal && <ExemptDialog {...audit} />}

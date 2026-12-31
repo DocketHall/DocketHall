@@ -17,6 +17,7 @@
 
 import { useState } from 'react';
 import { api } from '../../../core/api.js';
+import { refresh } from '../../../core/loaded.js';
 import { EMPTY_INTAKE } from './caseForms.js';
 import type { FormEvent } from 'react';
 import type { useToast } from '../../../core/toast.jsx';
@@ -24,9 +25,8 @@ import type { Complaint } from '../types.js';
 import type { StaffComplaintOut } from '../../../core/apiTypes/index.js';
 
 /** The oral / staff complaint form. */
-export function useOralIntake({ openCase, loadAll, setError, showToast }: {
+export function useOralIntake({ openCase, setError, showToast }: {
   openCase: (complaint: Complaint) => void;
-  loadAll: () => unknown;
   setError: (key: string, value: unknown) => void;
   showToast: ReturnType<typeof useToast>;
 }) {
@@ -46,7 +46,7 @@ export function useOralIntake({ openCase, loadAll, setError, showToast }: {
       showToast(`Logged ${created.complaint_number}`, 'ok');
       setOralForm(EMPTY_INTAKE);
       openCase(created);
-      await loadAll();
+      await refresh('/api/complaints');
     } catch (err) {
       setError('oral', err);
     } finally {

@@ -18,6 +18,7 @@
 import { useState } from 'react';
 import { announce } from '../../../core/announce.js';
 import { api } from '../../../core/api.js';
+import { refresh } from '../../../core/loaded.js';
 import { withTold } from '../../../core/mailStatus.js';
 import { holdFocus } from '../../../core/holdFocus.js';
 import { emptyReinspection } from './caseForms.js';
@@ -30,11 +31,10 @@ import type { Reinspection } from '../types.js';
 import type { StaffComplaintOut } from '../../../core/apiTypes/index.js';
 
 /** Reinspections and messages on the open case. */
-export function useCaseEntryActions({ me, selection, drafts, loadAll, showToast }: {
+export function useCaseEntryActions({ me, selection, drafts, showToast }: {
   me?: UserPayload | null;
   selection: ReturnType<typeof useCaseSelection>;
   drafts: ReturnType<typeof useCaseDrafts>;
-  loadAll: () => unknown;
   showToast: ReturnType<typeof useToast>;
 }) {
   const { selected, selectedIdRef, applyCase } = selection;
@@ -57,7 +57,7 @@ export function useCaseEntryActions({ me, selection, drafts, loadAll, showToast 
         setReinspForm(emptyReinspection(me));
       }
       showToast(withTold('Reinspection recorded', updated), 'ok');
-      await loadAll();
+      await refresh('/api/complaints');
     } catch (err) {
       setError('reinsp', err);
     } finally {
@@ -69,7 +69,7 @@ export function useCaseEntryActions({ me, selection, drafts, loadAll, showToast 
     const restore = holdFocus(e.currentTarget);
     const updated = await api<StaffComplaintOut>(`/api/complaints/${selected!.id}/reinspections/${ri.id}`, { method: 'DELETE' });
     applyCase(updated);
-    await loadAll();
+    await refresh('/api/complaints');
     announce('Reinspection removed');
     restore();
   }
@@ -94,7 +94,7 @@ export function useCaseEntryActions({ me, selection, drafts, loadAll, showToast 
             : 'Message sent',
         'ok',
       );
-      await loadAll();
+      await refresh('/api/complaints');
     } catch (err) {
       setError('msg', err);
     } finally {

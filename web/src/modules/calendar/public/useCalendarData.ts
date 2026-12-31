@@ -15,10 +15,11 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { publicFetch } from '../../../core/publicFetch.js';
+import { useCallback, useMemo, useState } from 'react';
+import { listOf } from '../../../core/loaded.js';
+import { usePublicApi } from '../../../core/usePublicApi.js';
 import { useResultAnnouncement } from '../../../public/useResultAnnouncement.js';
-import type { CalendarItem, Facility, PublicCalendar } from '../types.js';
+import type { CalendarItem } from '../types.js';
 import { todayIso } from '../../../core/cityTime.js';
 import type { PublicCalendarOut } from '../../../core/apiTypes/index.js';
 
@@ -28,38 +29,22 @@ const isDay = (text: string) => /^\d{4}-\d\d-\d\d$/.test(text) && new Date(`${te
 /** The month on screen (or the one facility of a request page), its facilities, and the day picked. */
 export function useCalendarData({ single, facilityId, day }: { single: boolean; facilityId: number | null; day: string }) {
   const [month, setMonth] = useState(() => (isDay(day) ? day : todayIso()).slice(0, 7));
-  const [data, setData] = useState<Pick<PublicCalendar, 'facilities' | 'items' | 'booked_slots'>>({ facilities: [], items: [], booked_slots: [] });
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState('');
-  const [facId, setFacId] = useState(facilityId ? String(facilityId) : '');
+  const [pickedFacility, setFacId] = useState(facilityId ? String(facilityId) : '');
   const [evDate, pickDate] = useState(isDay(day) ? day : '');
 
   // One facility's answer covers every month, so turning the page there loads nothing.
   const url = single ? '/api/calendar/facilities/public' : `/api/calendar/public?month=${encodeURIComponent(month)}`;
-  const loadSeqRef = useRef(0);
-  const loadMonth = useCallback(() => {
-    const seq = ++loadSeqRef.current;
-    setLoading(true);
-    setLoadError('');
-    publicFetch<PublicCalendarOut>(url)
-      .then((d) => {
-        if (seq !== loadSeqRef.current) return;
-        const facs: Facility[] = (d.facilities || []).filter((f: Facility) => !single || f.id === facilityId);
-        setData(single ? { items: [], booked_slots: d.booked_slots || [], facilities: facs } : d);
-        if (facs.length) {
-          setFacId((prev) => (prev && facs.some((f) => String(f.id) === String(prev)) ? prev : String(facs[0].id)));
-        }
-      })
-      .catch((err) => {
-        if (seq !== loadSeqRef.current) return;
-        // Keep the facilities so a request in progress is not lost, but never show another month's events.
-        setData((prev) => ({ ...prev, items: [] }));
-        setLoadError(err.message);
-      })
-      .finally(() => { if (seq === loadSeqRef.current) setLoading(false); });
-  }, [url, single, facilityId]);
-
-  useEffect(() => { loadMonth(); }, [loadMonth]);
+  const answer = usePublicApi<PublicCalendarOut>(url, { keep: true });
+  // When a month fails, the facilities stay, so that a request in progress is not lost, but not the events of another month.
+  const known = answer.data;
+  const items = listOf(single || (answer.stale && !answer.asking) ? undefined : known?.items);
+  const data = useMemo(() => ({
+    items, booked_slots: listOf(known?.booked_slots), facilities: listOf(known?.facilities).filter((f) => !single || f.id === facilityId),
+  }), [items, known, single, facilityId]);
+  const loading = answer.loading || (answer.stale && answer.asking);
+  const loadError = loading ? '' : answer.error;
+  const { facilities } = data;
+  const facId = !facilities.length || facilities.some((f) => String(f.id) === pickedFacility) ? pickedFacility : String(facilities[0].id);
 
   // A typed date turns the calendar to its month. Half-typed years, such as 0002, do not.
   const setEvDate = useCallback((iso: string) => {
@@ -95,12 +80,12 @@ export function useCalendarData({ single, facilityId, day }: { single: boolean; 
   useResultAnnouncement(month, single || loading || loadError ? null : `Showing ${monthLabel}`);
   const itemsByDay = useMemo(() => {
     const m: Record<string, CalendarItem[]> = {};
-    for (const it of data.items || []) {
+    for (const it of items) {
       if (!m[it.event_date]) m[it.event_date] = [];
       m[it.event_date].push(it);
     }
     return m;
-  }, [data.items]);
+  }, [items]);
 
-  return { month, data, loading, loadError, loadMonth, shiftMonth, monthLabel, noSuchDay: Boolean(day) && !isDay(day), weeks, itemsByDay, facId, setFacId, evDate, setEvDate };
+  return { month, data, loading, loadError, loadMonth: answer.reload, shiftMonth, monthLabel, noSuchDay: Boolean(day) && !isDay(day), weeks, itemsByDay, facId, setFacId, evDate, setEvDate };
 }

@@ -28,7 +28,7 @@ interface LiveVotingBoardModalProps {
 }
 
 export default function LiveVotingBoardModal({ agendaId, onClose }: LiveVotingBoardModalProps) {
-  const { board, error, paused, setPaused, announcement, loadBoard } = useVotingBoard(agendaId);
+  const { board, error, paused, togglePause, announcement, loadBoard } = useVotingBoard(agendaId);
 
   const active = board?.active_item;
   return (
@@ -45,7 +45,7 @@ export default function LiveVotingBoardModal({ agendaId, onClose }: LiveVotingBo
       <BoardHeader
         board={board}
         paused={paused}
-        setPaused={setPaused}
+        togglePause={togglePause}
         loadBoard={loadBoard}
         onClose={onClose}
         title={(

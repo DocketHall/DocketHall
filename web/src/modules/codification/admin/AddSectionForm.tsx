@@ -21,6 +21,7 @@ import Field from '../../../core/Field.jsx';
 import { useSubmit } from '../../../core/useSubmit.js';
 import BusyButton from '../../../core/BusyButton.jsx';
 import { api } from '../../../core/api.js';
+import { refresh } from '../../../core/loaded.js';
 import FormError from '../../../core/FormError.jsx';
 import { useUnsavedChanges } from '../../../core/unsavedChanges.js';
 import { flattenTreeSections } from '../codeHelpers.jsx';
@@ -36,11 +37,10 @@ interface AddSectionOptions {
   within: string;
   newSecChapId: string;
   setNewSecChapId: (id: string) => void;
-  loadCode: () => Promise<unknown>;
   showToast: ShowToast;
 }
 
-export function useAddSectionForm({ within, newSecChapId, setNewSecChapId, loadCode, showToast }: AddSectionOptions) {
+export function useAddSectionForm({ within, newSecChapId, setNewSecChapId, showToast }: AddSectionOptions) {
   const [addSectionError, setAddSectionError] = useState<unknown>(null);
   const [addWarnings, setAddWarnings] = useState<string[]>([]);
   const [newSecParentId, setNewSecParentId] = useState('');
@@ -64,7 +64,7 @@ export function useAddSectionForm({ within, newSecChapId, setNewSecChapId, loadC
       setAddWarnings(created?.warnings || []);
       setNewSecNum(''); setNewSecTitle('');
       showToast('Section added as a draft. Open it to add the text and publish it.', 'ok');
-      await loadCode();
+      await refresh('/api/codification');
     } catch (err) {
       setAddSectionError(err);
     }

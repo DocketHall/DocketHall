@@ -27,7 +27,7 @@ import type { ShowToast } from '../../core/toast.jsx';
 
 export function PrintMailCard({ showToast }: { showToast: ShowToast }) {
   const mail = usePrintMail(showToast);
-  const { cfg, loadError, load, enabled, setEnabled, color, setColor, busy, error, removeConfig, save } = mail;
+  const { cfg, loadError, load, form, type, busy, error, removeConfig, save } = mail;
 
   return (
     <div className="card">
@@ -56,11 +56,11 @@ export function PrintMailCard({ showToast }: { showToast: ShowToast }) {
 
         <div className="cluster-section">
           <label className="check-option">
-            <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
+            <input type="checkbox" checked={form.enabled} onChange={(e) => type({ enabled: e.target.checked })} />
             <span>Enable automated Print &amp; Mail dispatch for utility batches</span>
           </label>
           <label className="check-option">
-            <input type="checkbox" checked={color} onChange={(e) => setColor(e.target.checked)} />
+            <input type="checkbox" checked={form.color} onChange={(e) => type({ color: e.target.checked })} />
             <span>Print in color</span>
           </label>
         </div>

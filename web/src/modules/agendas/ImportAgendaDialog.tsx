@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { api, formatDateOnly } from '../../core/api.js';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import ModalDialog from '../../core/ModalDialog.jsx';
@@ -25,63 +25,25 @@ import { useToast } from '../../core/toast.jsx';
 import FormError from '../../core/FormError.jsx';
 import LoadError from '../../core/LoadError.jsx';
 import { holdFocus } from '../../core/holdFocus.js';
-import { fetchAllPages } from '../../core/fetchAllPages.js';
+import { listOf, refresh } from '../../core/loaded.js';
+import { useApi, useRows } from '../../core/useApi.js';
 import ImportableSections from './import/ImportableSections.jsx';
-import type { Agenda, AgendaSummary } from './types.js';
 import type { AgendaDetailOut, AgendaOut } from '../../core/apiTypes/index.js';
 
 interface ImportAgendaDialogProps {
   currentAgendaId: number;
   onClose: () => void;
-  onImported?: () => Promise<void>;
 }
 
-export default function ImportAgendaDialog({ currentAgendaId, onClose, onImported }: ImportAgendaDialogProps) {
-  const [others, setOthers] = useState<AgendaSummary[]>([]);
-  const [sourceId, setSourceId] = useState('');
-  const [srcData, setSrcData] = useState<Agenda | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [err, setErr] = useState('');
+export default function ImportAgendaDialog({ currentAgendaId, onClose }: ImportAgendaDialogProps) {
+  const list = useRows<AgendaOut>('/api/agendas', { fallback: 'Agendas could not be loaded.' });
+  const others = useMemo(() => listOf(list.data).filter((a) => a.id !== currentAgendaId), [list.data, currentAgendaId]);
+  const [chosenId, setChosenId] = useState('');
+  const sourceId = others.some((a) => String(a.id) === chosenId) ? chosenId : String(others[0]?.id ?? '');
+  const { data: source, loading, error: err, reload } = useApi<AgendaDetailOut>(sourceId ? `/api/agendas/${sourceId}` : null);
   const [moveErr, setMoveErr] = useState<Error | null>(null);
-  const [listErr, setListErr] = useState('');
   const [busy, setBusy] = useState(false);
-  const [reloads, setReloads] = useState(0);
   const showToast = useToast();
-
-  const loadList = useCallback(async () => {
-    setListErr('');
-    try {
-      const all = await fetchAllPages<AgendaOut>('/api/agendas', { firstPageBare: true });
-      const list = (Array.isArray(all) ? all : []).filter((a: AgendaSummary) => a.id !== currentAgendaId);
-      setOthers(list);
-      setSourceId(list.length ? String(list[0].id) : '');
-      setReloads(n => n + 1);
-    } catch (error) {
-      // What a failed request or upload throws is an Error.
-      setListErr((error as Error).message || 'Agendas could not be loaded.');
-    }
-  }, [currentAgendaId]);
-
-  useEffect(() => {
-    void loadList();
-  }, [loadList]);
-
-  useEffect(() => {
-    if (!sourceId) return undefined;
-    let stale = false;
-    setSrcData(null);
-    setErr('');
-    setMoveErr(null);
-    setLoading(true);
-    api<AgendaDetailOut>(`/api/agendas/${sourceId}`)
-      .then((data) => { if (!stale) setSrcData(data); })
-      .catch((error) => { if (!stale) setErr(error.message); })
-      .finally(() => { if (!stale) setLoading(false); });
-    return () => { stale = true; };
-  }, [sourceId, reloads]);
-
-  // Never offer items of an agenda other than the one selected.
-  const source = !loading && srcData && String(srcData.id) === sourceId ? srcData : null;
 
   const importHere = async (path: string, body: { section?: string; copy: boolean }, label: string) => {
     if (busy) return;
@@ -95,10 +57,8 @@ export default function ImportAgendaDialog({ currentAgendaId, onClose, onImporte
         body: JSON.stringify({ ...body, target_agenda_id: currentAgendaId }),
       });
       showToast(`${body.copy ? 'Copied' : 'Moved'} ${label} here`, 'ok');
-      await onImported?.();
-      setReloads(n => n + 1);
-      // The moved row disappears once the source list has reloaded.
-      setTimeout(restore, 300);
+      await refresh('/api/agendas');
+      restore();
     } catch (error) {
       setMoveErr(error as Error);
     } finally {
@@ -120,7 +80,7 @@ export default function ImportAgendaDialog({ currentAgendaId, onClose, onImporte
           data-no-unsaved // chooses what the list shows
           aria-disabled={busy || undefined}
           value={sourceId}
-          onChange={(e) => { if (!busy) setSourceId(e.target.value); }}
+          onChange={(e) => { if (!busy) { setChosenId(e.target.value); setMoveErr(null); } }}
         >
           {!others.length ? (
             <option value="">(No other agendas available)</option>
@@ -131,10 +91,10 @@ export default function ImportAgendaDialog({ currentAgendaId, onClose, onImporte
       </div>
 
       <div className="stack scroll-y gap-below">
-        {listErr && <LoadError message={listErr} onRetry={loadList} />}
-        {!listErr && !others.length && <p className="muted">Create another agenda first to import items from it.</p>}
-        {loading && <LoadingSkeleton variant="table" label="Loading…" />}
-        {err && <LoadError what="This agenda" message={err} onRetry={() => setReloads((n) => n + 1)} />}
+        {list.error && <LoadError message={list.error} onRetry={list.reload} />}
+        {list.data && !others.length && <p className="muted">Create another agenda first to import items from it.</p>}
+        {(list.loading || loading) && <LoadingSkeleton variant="table" label="Loading…" />}
+        {err && <LoadError what="This agenda" message={err} onRetry={reload} />}
         {source && !(source.items || []).length && <p className="muted">This agenda has no items.</p>}
         <ImportableSections items={source?.items} busy={busy} importHere={importHere} />
       </div>

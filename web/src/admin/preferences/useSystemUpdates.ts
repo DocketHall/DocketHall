@@ -15,58 +15,42 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { api } from '../../core/api.js';
-import type { SystemUpdateInfo } from './types.js';
+import { refresh } from '../../core/loaded.js';
+import { useApi } from '../../core/useApi.js';
 import type { SystemUpdateInfoOut } from '../../core/apiTypes/index.js';
 
 /** The installed release, what GitHub has, and the one-click upgrade. */
 export function useSystemUpdates() {
-  const [info, setInfo] = useState<SystemUpdateInfo | null>(null);
-  const [loading, setLoading] = useState(false);
+  const updates = useApi<SystemUpdateInfoOut>('/api/system/updates');
+  const state = updates.data?.upgrade_status?.state;
+  // The same answer again, asked for every few seconds until the upgrade is done.
+  useApi<SystemUpdateInfoOut>('/api/system/updates', { every: state === 'queued' || state === 'running' ? 3000 : undefined });
   const [triggering, setTriggering] = useState(false);
-  const [err, setErr] = useState('');
+  const [upgradeErr, setUpgradeErr] = useState('');
 
-  const loadUpdates = async () => {
-    setLoading(true);
-    setErr('');
-    try {
-      const data = await api<SystemUpdateInfoOut>('/api/system/updates');
-      setInfo(data);
-    } catch (e) {
-      setErr((e as Error).message);
-    } finally {
-      setLoading(false);
-    }
+  const loadUpdates = () => {
+    setUpgradeErr('');
+    return updates.reload();
   };
-
-  useEffect(() => {
-    void loadUpdates();
-  }, []);
-
-  const state = info?.upgrade_status?.state;
-  useEffect(() => {
-    if (state !== 'queued' && state !== 'running') return undefined;
-    const t = setInterval(loadUpdates, 3000);
-    return () => clearInterval(t);
-  }, [state]);
 
   const startUpgrade = async () => {
     if (!(await confirmAction({ title: 'Install the latest release and restart the site?', message: 'The site is away for a short time while it restarts. Your database and uploaded files will be preserved.', confirmLabel: 'Update and Restart' }))) {
       return;
     }
     setTriggering(true);
-    setErr('');
+    setUpgradeErr('');
     try {
       await api('/api/system/upgrade', { method: 'POST' });
-      await loadUpdates();
+      await refresh('/api/system/updates');
     } catch (e) {
-      setErr((e as Error).message);
+      setUpgradeErr((e as Error).message);
     } finally {
       setTriggering(false);
     }
   };
 
-  return { info, loading, triggering, err, state, loadUpdates, startUpgrade };
+  return { info: updates.data, loading: updates.asking, triggering, err: upgradeErr || updates.error, state, loadUpdates, startUpgrade };
 }

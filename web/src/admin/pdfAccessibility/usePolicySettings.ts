@@ -15,38 +15,26 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
 import type React from 'react';
 import { api } from '../../core/api.js';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import { refresh } from '../../core/loaded.js';
+import { useRecordEdits } from '../../core/recordForm.js';
+import { useToast } from '../../core/toast.jsx';
 import { SETTINGS_TEXT_FIELDS } from './constants.js';
 import type { PolicySettings } from './types.js';
-import type { ShowToast } from '../../core/toast.jsx';
 import type { PdfPolicyOut } from '../../core/apiTypes/index.js';
 
-/** The publishing policy, contact details and turnaround time. */
-export function usePolicySettings({ setWarnings, showToast }: { setWarnings: (warnings: string[]) => void; showToast: ShowToast }) {
-  const [policy, setPolicy] = useState<string | null>(null); // null until loaded, so an unread policy is never saved over
-  const [settingsErr, setSettingsErr] = useState('');
-  const [slaDays, setSlaDays] = useState(5);
+/** The form for the publishing policy, contact details and turnaround time. `onSaved` takes what the server then has. */
+export function usePolicySettings(saved: PolicySettings, onSaved: (answer: PolicySettings) => void) {
+  const showToast = useToast();
+  const edits = useRecordEdits('pdf-settings', {
+    ...saved, publish_policy: saved.publish_policy || 'strict', remediation_sla_days: Number(saved.remediation_sla_days || 5),
+  });
+  const settings = edits.values;
   const [settingsBusy, setSettingsBusy] = useState(false);
-  const [settings, setSettings] = useState<Partial<PolicySettings>>({});
-  const [opened, setOpened] = useState<PolicySettings | null>(null);
   const [saveError, setSaveError] = useState<unknown>(null);
-
-  const loadSettings = useCallback(async () => {
-    try {
-      const res = await api<PdfPolicyOut>('/api/pdf/settings');
-      setPolicy(res.publish_policy || 'strict');
-      setSlaDays(Number(res.remediation_sla_days || 5));
-      setSettings(res);
-      setOpened(res);
-      setWarnings(res.warnings || []);
-      setSettingsErr('');
-    } catch (err) {
-      setSettingsErr((err as Error).message || 'The policy settings could not be loaded.');
-    }
-  }, [setWarnings]);
 
   async function saveSettings(e: React.FormEvent) {
     e.preventDefault();
@@ -61,14 +49,14 @@ export function usePolicySettings({ setWarnings, showToast }: { setWarnings: (wa
       const res = await api<PdfPolicyOut>('/api/pdf/settings', {
         method: 'PUT',
         body: JSON.stringify({
-          publish_policy: policy,
-          remediation_sla_days: Number(slaDays || 5),
+          publish_policy: settings.publish_policy,
+          remediation_sla_days: Number(settings.remediation_sla_days || 5),
           ...extra,
         }),
-        opened,
+        opened: { ...saved, ...edits.opened },
       });
-      setOpened(res);
-      setWarnings(res?.warnings || []);
+      onSaved(res);
+      edits.markSaved(settings);
       showToast('Saved PDF accessibility policy settings', 'ok');
     } catch (err) {
       setSaveError(err);
@@ -87,14 +75,11 @@ export function usePolicySettings({ setWarnings, showToast }: { setWarnings: (wa
     try {
       await api('/api/pages/accessibility-statement/use-current-template', { method: 'POST' });
       showToast('Accessibility statement replaced with the current template', 'ok');
-      setWarnings((await api<PdfPolicyOut>('/api/pdf/settings')).warnings || []); // only the warnings, so edits on this form stay
+      await refresh('/api/pdf/settings'); // for the warnings; edits on this form stay
     } catch (err) {
       showToast((err as Error).message || 'Failed to replace the statement', 'error');
     }
   }
 
-  return {
-    policy, setPolicy, settingsErr, slaDays, setSlaDays, settingsBusy, settings, setSettings, saveError,
-    loadSettings, saveSettings, useCurrentStatement,
-  };
+  return { settings, setSettings: edits.setValues, settingsBusy, saveError, saveSettings, useCurrentStatement };
 }

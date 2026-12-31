@@ -17,6 +17,7 @@
 
 import React, { useState } from 'react';
 import { api } from '../../../core/api.js';
+import { refresh } from '../../../core/loaded.js';
 import { errorFields } from '../../../core/FormError.jsx';
 import { KEEP_DRAFT } from '../../../core/useRowDraft.js';
 import { useToast } from '../../../core/toast.jsx';
@@ -25,7 +26,7 @@ import type { Facility } from '../types.js';
 type FeeKey = 'daily_fee' | 'hourly_fee' | 'deposit_amount';
 
 /** Saving a fee typed into the facility table, and showing why one was refused. */
-export default function useFacilityFees(load: () => Promise<void>) {
+export default function useFacilityFees() {
   const showToast = useToast();
   // Refused fees in the table, by input id.
   const [feeErrors, setFeeErrors] = useState<Record<string, string>>({});
@@ -45,7 +46,7 @@ export default function useFacilityFees(load: () => Promise<void>) {
       showToast(`${fac.name} ${label} was not changed: ${(err as Error).message}`, 'error');
       return null;
     }
-    await load();
+    await refresh('/api/calendar');
     return null;
   };
 

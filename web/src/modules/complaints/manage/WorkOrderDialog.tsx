@@ -37,6 +37,9 @@ import type { StaffWorkOrderOut } from '../../../core/apiTypes/index.js';
 /** The work order open in the dialog: what staff can edit, and which one it is. */
 export type EditingWorkOrder = WorkOrderForm & Pick<WorkOrder, 'id' | 'work_order_number'>;
 
+/** Put the answer to a save in the list at once, so that a chosen status does not jump back while the list loads. */
+export type ChangeOrders = (next: (now: WorkOrder[]) => WorkOrder[]) => void;
+
 export default function WorkOrderDialog({
   editingWo, setEditingWo, savingWo, setSavingWo, woList, setWoList, error, setError, showToast,
 }: {
@@ -45,7 +48,7 @@ export default function WorkOrderDialog({
   savingWo: boolean;
   setSavingWo: (saving: boolean) => void;
   woList: WorkOrder[];
-  setWoList: Dispatch<SetStateAction<WorkOrder[]>>;
+  setWoList: ChangeOrders;
   error: unknown;
   setError: (key: string, value: unknown) => void;
   showToast: ReturnType<typeof useToast>;

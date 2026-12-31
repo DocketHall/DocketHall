@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import SpeakerSignupSection from '../SpeakerSignupSection.jsx';
 import { forgetKnownContact } from '../../../core/contactPrefill.js';
@@ -53,6 +53,7 @@ describe('SpeakerSignupSection', () => {
     serveFetch({ [`GET ${URL}`]: () => reply([]), [`POST ${URL}`]: () => reply({ queue_place: 1 }, 201) });
     const asked = vi.spyOn(globalThis, 'fetch');
     render(<SpeakerSignupSection agendaId={4} />);
+    await act(async () => {}); // the first list is here
     type(/^Your Name/, 'Sam Roe');
     type('Phone', '555-0100');
     signUp();

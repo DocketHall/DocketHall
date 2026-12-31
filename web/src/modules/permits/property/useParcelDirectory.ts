@@ -15,52 +15,21 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useEffect, useState } from 'react';
-import { notNeeded } from '../../../core/notNeeded.js';
-import { useAssistantChanges } from '../../../core/assistantChanges.js';
-import { api } from '../../../core/api.js';
-import type { MapParcel, Parcel } from '../detailTypes.js';
+import { useEffect, useState } from 'react';
+import { listOf, together } from '../../../core/loaded.js';
+import { useApi } from '../../../core/useApi.js';
 import type { BrandingOut, MapParcelOut, ParcelOut } from '../../../core/apiTypes/index.js';
 
 /** The saved and mapped parcels, and the region used to look up addresses without coordinates. */
 export function useParcelDirectory() {
-  const [parcels, setParcels] = useState<Parcel[]>([]);
-  const [mapParcels, setMapParcels] = useState<MapParcel[]>([]);
-  const [parcelsError, setParcelsError] = useState('');
-  const [mapError, setMapError] = useState('');
-  const [mapRegion, setMapRegion] = useState(() => {
-    try { return localStorage.getItem('dockethall.mapRegion') || ''; } catch { return ''; }
+  const saved = useApi<ParcelOut[]>('/api/permits/parcels', { fallback: 'Saved parcels could not be loaded.' });
+  const mapped = useApi<MapParcelOut[]>('/api/permits/parcels/map', { fallback: 'Request failed.' });
+  // It only suggests a region, which can be typed, so a failure is not told.
+  const { data: branding } = useApi<BrandingOut>('/api/branding');
+  const [typedRegion, setMapRegion] = useState(() => {
+    try { return localStorage.getItem('dockethall.mapRegion') || null; } catch { return null; }
   });
-
-  const loadParcels = useCallback(() => {
-    api<ParcelOut[]>('/api/permits/parcels')
-      .then((rows) => {
-        setParcels(Array.isArray(rows) ? rows : []);
-        setParcelsError('');
-      })
-      .catch((err) => setParcelsError(err.message || 'Saved parcels could not be loaded.'));
-    api<MapParcelOut[]>('/api/permits/parcels/map')
-      .then((rows) => {
-        setMapParcels(Array.isArray(rows) ? rows : []);
-        setMapError('');
-      })
-      .catch((err) => setMapError(err.message || 'Request failed.'));
-  }, []);
-
-  useEffect(() => {
-    loadParcels();
-    api<BrandingOut>('/api/branding')
-      .then((b) => {
-        setMapRegion((prev) => {
-          if (prev) return prev;
-          const t = (b?.city_title || '').trim();
-          return t;
-        });
-      })
-      .catch(notNeeded('it only suggests a region for address lookups, which can be typed'));
-  }, [loadParcels]);
-
-  useAssistantChanges(loadParcels);
+  const mapRegion = typedRegion ?? (branding?.city_title || '').trim();
 
   useEffect(() => {
     try {
@@ -68,5 +37,8 @@ export function useParcelDirectory() {
     } catch { /* ignore */ }
   }, [mapRegion]);
 
-  return { parcels, mapParcels, parcelsError, mapError, loadParcels, mapRegion, setMapRegion };
+  return {
+    parcels: listOf(saved.data), mapParcels: listOf(mapped.data), parcelsError: saved.error, mapError: mapped.error,
+    retryParcels: together(saved, mapped).reload, mapRegion, setMapRegion,
+  };
 }

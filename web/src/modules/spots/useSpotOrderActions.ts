@@ -20,6 +20,7 @@ import { clockTime } from './saleDates.js';
 import { ApiError,  } from '../../core/api.js';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { announce } from '../../core/announce.js';
+import { refresh } from '../../core/loaded.js';
 import { saveKnownContact } from '../../core/contactPrefill.js';
 import { startCheckout } from '../../public/startCheckout.js';
 import {
@@ -67,12 +68,11 @@ interface OrderActionsOptions {
   setProblem: (problem: string) => void;
   setLinkNote: (note: string) => void;
   setNotice: (notice: string) => void;
-  loadLayout: () => void;
 }
 
 export function useSpotOrderActions({
   order, setOrder, showOrder, periods, periodId, setPeriodId, picked, setPicked, buyer, draft, setDraft, emptyDraft,
-  step, goTo, setBusy, setError, setProblem, setLinkNote, setNotice, loadLayout,
+  step, goTo, setBusy, setError, setProblem, setLinkNote, setNotice,
 }: OrderActionsOptions) {
   const sentFile = useRef<{ number: string; file: File | null }>({ number: '', file: null });
 
@@ -81,8 +81,8 @@ export function useSpotOrderActions({
     store('');
     setOrder(null);
     goTo('');
-    loadLayout();
-  }, [setOrder, goTo, loadLayout]);
+    void refresh('/api/calendar/spots/public/periods');
+  }, [setOrder, goTo]);
 
   /**
    * Look the order up again and show where it stands. Returns false when that could not be learned.
@@ -151,7 +151,7 @@ export function useSpotOrderActions({
         }
       }
       setError(err);
-      if (!order) loadLayout();
+      if (!order) void refresh('/api/calendar/spots/public/periods');
     } finally {
       if (!leaving) setBusy(false);
     }

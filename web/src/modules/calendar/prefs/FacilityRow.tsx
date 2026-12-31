@@ -24,6 +24,7 @@ import { openInstead, useEditAddress } from '../../../core/useEditAddress.js';
 import { announce } from '../../../core/announce.js';
 import { api } from '../../../core/api.js';
 import { holdFocus } from '../../../core/holdFocus.js';
+import { refresh } from '../../../core/loaded.js';
 import { facilitySlug, reservePath } from '../../../core/reservePaths.js';
 import FacilityEditForm from './FacilityEditForm.jsx';
 import type useFacilityFees from './useFacilityFees.jsx';
@@ -31,10 +32,7 @@ import type { Facility } from '../types.js';
 
 type FeeTools = ReturnType<typeof useFacilityFees>;
 
-export default function FacilityRow({ fac, feeErrorProps, feeError, saveFee, load }: FeeTools & {
-  fac: Facility;
-  load: () => Promise<void>;
-}) {
+export default function FacilityRow({ fac, feeErrorProps, feeError, saveFee }: FeeTools & { fac: Facility }) {
   const [editing, setEditing] = useState(false);
   useEditAddress('facility', {
     rows: [fac], editingId: editing ? fac.id : null, open: () => setEditing(true), close: () => setEditing(false),
@@ -104,7 +102,7 @@ export default function FacilityRow({ fac, feeErrorProps, feeError, saveFee, loa
                 method: 'PATCH',
                 body: JSON.stringify({ is_active: !fac.is_active }),
               });
-              await load();
+              await refresh('/api/calendar');
               announce(`${fac.name} ${fac.is_active ? 'hidden' : 'enabled'}`);
             }}
           >
@@ -119,7 +117,7 @@ export default function FacilityRow({ fac, feeErrorProps, feeError, saveFee, loa
             onClick={async (e) => {
               const restore = holdFocus(e.currentTarget);
               await api(`/api/calendar/facilities/${fac.id}`, { method: 'DELETE' });
-              await load();
+              await refresh('/api/calendar');
               announce(`Removed ${fac.name}`);
               restore();
             }}
@@ -130,7 +128,7 @@ export default function FacilityRow({ fac, feeErrorProps, feeError, saveFee, loa
       </td>
     </tr>
     {editing && (
-      <tr><td colSpan={7}><FacilityEditForm fac={fac} load={load} onClose={() => setEditing(false)} /></td></tr>
+      <tr><td colSpan={7}><FacilityEditForm fac={fac} onClose={() => setEditing(false)} /></td></tr>
     )}
     </>
   );

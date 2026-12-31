@@ -16,6 +16,7 @@
  */
 
 import { api, NotConfirmed } from '../../../../core/api.js';
+import { refresh } from '../../../../core/loaded.js';
 import { checkPdfFileBeforeUpload } from '../../../../core/a11y.js';
 import { isOfficeFile } from '../../../../core/fileProblems.js';
 import { officeWarning } from '../../../../core/warnPdf.js';
@@ -34,7 +35,7 @@ type Listed = ReturnType<typeof useNoticesState> & ReturnType<typeof useNoticesL
 export type NoticesVm = Listed & ReturnType<typeof useNoticeEditing>;
 
 export function useNoticeEditing(state: Listed) {
-  const { attachFileRef, setAttachFile, setPdfWarn, setFileInputKey, baseForm, setForm, setEditingId, setBaseForm, setStoredFile, setSaveErr, saving, form, setSaving, editingId, attachFile, uploadFile, showToast, setTab, loadItems } = state;
+  const { attachFileRef, setAttachFile, setPdfWarn, setFileInputKey, baseForm, setForm, setEditingId, setBaseForm, setStoredFile, setSaveErr, saving, form, setSaving, editingId, attachFile, uploadFile, showToast, setTab } = state;
   // A chosen file belongs to one post: it must never follow staff to another one.
   function clearAttachment() {
     attachFileRef.current = null;
@@ -130,7 +131,7 @@ export function useNoticeEditing(state: Listed) {
     } finally {
       setSaving(false);
     }
-    await loadItems();
+    await refresh('/api/notices');
   };
 
   return { handleSubmit, clearAttachment, handleFileChosen, stopEditing };

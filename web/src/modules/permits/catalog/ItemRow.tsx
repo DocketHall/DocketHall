@@ -16,6 +16,7 @@
  */
 
 import { api, formatMoney } from '../../../core/api.js';
+import { refresh } from '../../../core/loaded.js';
 import { upfrontFeeCents } from '../permitFees.js';
 import RowActions from '../../../core/RowActions.jsx';
 import { openInstead } from '../../../core/useEditAddress.js';
@@ -23,7 +24,7 @@ import type { PermitUse } from '../detailTypes.js';
 import type { PermitCategory } from './usePermitCategory.js';
 
 export default function ItemRow({ u, vm }: { u: PermitUse; vm: PermitCategory }) {
-  const { permitType, startEditUse, onReload } = vm;
+  const { permitType, startEditUse } = vm;
   // Only the escrow amount is asked for and collected: one written in the fee text alone is not.
   const escrowOnlyInText = !u.escrow_cents && /\$[\d,.]+[^$;()]*\bescrow\b/i.test(u.fee_note || '');
   return (
@@ -61,7 +62,7 @@ export default function ItemRow({ u, vm }: { u: PermitUse; vm: PermitCategory })
             aria-label={`Delete permit type ${u.name}`}
             onClick={async () => {
               await api(`/api/permits/admin/uses/${u.id}`, { method: 'DELETE' });
-              await onReload();
+              await refresh('/api/permits');
             }}
           >
             Delete

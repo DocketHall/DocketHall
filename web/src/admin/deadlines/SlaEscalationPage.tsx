@@ -16,7 +16,7 @@
  */
 
 import { changedFields } from '../../core/formFields.js';
-import React, { useCallback, useState } from 'react';
+import React, { useState } from 'react';
 import { tabPanelAttrs } from '../../core/a11y.js';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import { api } from '../../core/api.js';
@@ -26,7 +26,8 @@ import { useUrlTab } from '../../core/useUrlTab.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import { usePageTitle } from '../../core/pageTitle.js';
 import { mailIsSetUp } from '../../core/mailStatus.js';
-import { useLoad } from '../../core/useLoad.js';
+import { listOf, together } from '../../core/loaded.js';
+import { useApi } from '../../core/useApi.js';
 import { validationError } from '../../core/http.js';
 import { guardNavigation, useUnsavedChanges } from '../../core/unsavedChanges.js';
 import SlaSummaryCards from './SlaSummaryCards.jsx';
@@ -34,7 +35,7 @@ import SlaRuleForm from './SlaRuleForm.jsx';
 import SlaTabs from './SlaTabs.jsx';
 import LoadError from '../../core/LoadError.jsx';
 import SlaAlertsCard from './SlaAlertsCard.jsx';
-import type { SlaAlerts, SlaRule } from './types.js';
+import type { SlaRule } from './types.js';
 import { counted } from '../../core/words.js';
 import type { DeadlineAlertsOut, DeadlineRuleOut, DeadlineRulesOut, DigestRunOut } from '../../core/apiTypes/index.js';
 
@@ -66,6 +67,15 @@ function blankDays(rule: SlaRule) {
   return blank.length ? validationError(blank.map(([key, msg]) => ({ loc: ['body', key], msg }))) : null;
 }
 
+/** What was typed into a rule and not saved, and the rule as it was when the person began. */
+interface RuleEdit {
+  opened: SlaRule;
+  typed: Partial<SlaRule>;
+}
+
+const NO_ALERTS = { total: 0, overdue: 0, warning: 0, by_rule: {} };
+const WHEN_FAILED = { fallback: 'Failed to load SLA rules' };
+
 const TAB_TITLES: Record<string, string> = { alerts: 'Overdue Alerts', rules: 'SLA Rules' };
 
 interface SlaEscalationPageProps {
@@ -76,35 +86,36 @@ interface SlaEscalationPageProps {
 export default function SlaEscalationPage({ onNavigate, initialTab = '' }: SlaEscalationPageProps) {
   const [tab, setTab] = useUrlTab('sla-rules', SLA_TABS, 'alerts', initialTab);
   usePageTitle(TAB_TITLES[tab]);
-  const [rules, setRules] = useState<SlaRule[]>([]);
-  const [savedRules, setSavedRules] = useState<SlaRule[]>([]);
+  const loadedRules = useApi<DeadlineRulesOut>('/api/sla/rules', WHEN_FAILED);
+  const loadedAlerts = useApi<DeadlineAlertsOut>('/api/sla/alerts', WHEN_FAILED);
+  const { loading, error: loadError, reload: tryAgain } = together(loadedRules, loadedAlerts);
+  const savedRules: SlaRule[] = listOf(loadedRules.data?.rules);
+  // The edits are kept while the Active Alerts tab is shown.
+  const [edits, setEdits] = useState<Record<string, RuleEdit>>({});
+  const rules = savedRules.map((r) => ({ ...r, ...edits[r.rule_key]?.typed }));
   const [ruleErrors, setRuleErrors] = useState<Record<string, unknown>>({});
-  const [alertsData, setAlertsData] = useState<SlaAlerts>({ summary: { total: 0, overdue: 0, warning: 0, by_rule: {} }, alerts: [] });
   const [filterSeverity, setFilterSeverity] = useState('all');
   const [savingKey, setSavingKey] = useState('');
   const [runningDigest, setRunningDigest] = useState(false);
   const toast = useToast();
 
-  const fetchAll = useCallback(async () => {
-    const [rRes, aRes] = await Promise.all([
-      api<DeadlineRulesOut>('/api/sla/rules'),
-      api<DeadlineAlertsOut>('/api/sla/alerts'),
-    ]);
-    setRules(rRes.rules || []);
-    setSavedRules(rRes.rules || []);
+  const loadAll = () => {
+    setEdits({});
     setRuleErrors({});
-    setAlertsData(aRes || { summary: { total: 0, overdue: 0, warning: 0, by_rule: {} }, alerts: [] });
-  }, []);
-  const { loading, loadError, reload: loadAll } = useLoad(fetchAll, 'Failed to load SLA rules');
+    void loadedRules.reload();
+    void loadedAlerts.reload();
+  };
 
-  // The rules are kept while the Active Alerts tab is shown.
   useUnsavedChanges(
-    rules.some((r) => !sameRule(r, savedRules.find((s) => s.rule_key === r.rule_key) || {})),
-    { within: '/app/sla-rules', discard: () => setRules(savedRules) },
+    rules.some((r, i) => !sameRule(r, savedRules[i])),
+    { within: '/app/sla-rules', discard: () => setEdits({}) },
   );
 
-  function updateLocalRule(ruleKey: string, patch: Partial<SlaRule>) {
-    setRules((prev) => prev.map((r) => (r.rule_key === ruleKey ? { ...r, ...patch } : r)));
+  function typeInRule(saved: SlaRule, patch: Partial<SlaRule>) {
+    setEdits((prev) => {
+      const { opened = saved, typed = {} } = prev[saved.rule_key] ?? {};
+      return { ...prev, [saved.rule_key]: { opened, typed: { ...typed, ...patch } } };
+    });
   }
 
   async function saveRule(rule: SlaRule) {
@@ -113,14 +124,18 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }: SlaEs
     if (problem) return;
     setSavingKey(rule.rule_key);
     try {
-      const opened = savedRules.find((r) => r.rule_key === rule.rule_key) ?? rule;
+      const edit = edits[rule.rule_key];
+      const opened = edit?.opened ?? rule;
       const updated = await api<DeadlineRuleOut>(`/api/sla/rules/${rule.rule_key}`, {
         method: 'PATCH',
-        body: JSON.stringify(changedFields(rulePayload(rule), rulePayload(opened))),
+        body: JSON.stringify(changedFields(rulePayload({ ...opened, ...edit?.typed }), rulePayload(opened))),
         opened,
       });
-      updateLocalRule(rule.rule_key, updated);
-      setSavedRules((prev) => prev.map((r) => (r.rule_key === rule.rule_key ? { ...r, ...updated } : r)));
+      loadedRules.change((now) => ({ ...now, rules: now.rules.map((r) => (r.rule_key === rule.rule_key ? { ...r, ...updated } : r)) }));
+      setEdits(({ [rule.rule_key]: latest, ...others }) => (
+        // What was typed while the request ran now changes what was just saved.
+        latest && latest !== edit ? { ...others, [rule.rule_key]: { opened: updated, typed: latest.typed } } : others
+      ));
       toast(`Saved ${rule.label}`);
     } catch (e) {
       setRuleErrors((prev) => ({ ...prev, [rule.rule_key]: e }));
@@ -129,7 +144,9 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }: SlaEs
       setSavingKey('');
     }
     try {
-      setAlertsData(await api<DeadlineAlertsOut>('/api/sla/alerts'));
+      // Asked for here, not with refresh(), to say that the rule itself was saved when this fails.
+      const alerts = await api<DeadlineAlertsOut>('/api/sla/alerts');
+      loadedAlerts.change(() => alerts);
     } catch (e) {
       toast(`The rule was saved, but the alerts could not be refreshed: ${(e as Error).message}`, 'error');
     }
@@ -155,7 +172,7 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }: SlaEs
     }
   }
 
-  const summary = alertsData.summary || { total: 0, overdue: 0, warning: 0 };
+  const summary = loadedAlerts.data?.summary || NO_ALERTS;
 
   return (
     <section id="section-sla-rules">
@@ -167,7 +184,7 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }: SlaEs
           </p>
         </div>
         <div className="actions">
-          <BusyButton type="button" className="btn sm" onClick={() => guardNavigation(loadAll)} busy={loading}>Refresh</BusyButton>
+          <BusyButton type="button" className="btn sm" onClick={() => guardNavigation(loadAll)} busy={loadedRules.asking || loadedAlerts.asking}>Refresh</BusyButton>
           <BusyButton type="button" className="btn sm primary" onClick={runDigestNow} busy={runningDigest}>
             {runningDigest ? 'Sending…' : 'Send Escalation Digest Now'}
           </BusyButton>
@@ -175,7 +192,7 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }: SlaEs
       </div>
 
       {loadError && (
-        <LoadError message={loadError} onRetry={loadAll} />
+        <LoadError message={loadError} onRetry={tryAgain} />
       )}
 
       <SlaSummaryCards summary={summary} />
@@ -190,13 +207,13 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }: SlaEs
           <LoadingSkeleton variant="table" label="Loading SLA rules…" />
         ) : (
           <div className="stack">
-            {rules.map((r) => (
+            {rules.map((r, i) => (
               <SlaRuleForm
                 key={r.rule_key}
                 rule={r}
                 error={ruleErrors[r.rule_key]}
                 saving={savingKey === r.rule_key}
-                onChange={(patch) => updateLocalRule(r.rule_key, patch)}
+                onChange={(patch) => typeInRule(savedRules[i], patch)}
                 onSave={() => saveRule(r)}
               />
             ))}
@@ -211,7 +228,7 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }: SlaEs
 
       {tab === 'alerts' && (
       <SlaAlertsCard
-        alerts={alertsData.alerts || []}
+        alerts={listOf(loadedAlerts.data?.alerts)}
         filterSeverity={filterSeverity}
         setFilterSeverity={setFilterSeverity}
         loadError={loadError}

@@ -28,15 +28,14 @@ interface OwnProps extends Pick<RowProps, 'uploadSubmissionFiles' | 'showToast' 
   submissions: Submission[];
   loaded: boolean;
   loadError: string;
-  busy: boolean;
   onRetry: () => void;
 }
 
 export default function MySubmissions({
-  submissions, loaded, loadError, busy, onRetry, uploadSubmissionFiles, showToast, removeFile, onEdit, onDelete,
+  submissions, loaded, loadError, onRetry, uploadSubmissionFiles, showToast, removeFile, onEdit, onDelete,
 }: OwnProps) {
   const [dragRowId, setDragRowId] = useState<number | null>(null);
-  if (loaded && !submissions.length) return <p className="muted">No submissions yet.</p>;
+  if (loaded && !loadError && !submissions.length) return <p className="muted">No submissions yet.</p>;
   return (
     <div className="card">
       <h2>My Submissions</h2>
@@ -46,8 +45,9 @@ export default function MySubmissions({
           <tr><th scope="col">Title</th><th scope="col">Requested</th><th scope="col">Status</th><th scope="col">Attachments &amp; Notes</th></tr>
         </thead>
         <tbody>
+          {loadError && <tr><td colSpan={4} className="muted"><LoadError message={loadError} onRetry={onRetry} /></td></tr>}
           {!loaded ? (
-            <tr><td colSpan={4} className="muted">{loadError ? <LoadError message={loadError} busy={busy} onRetry={onRetry} /> : <span role="status">Loading…</span>}</td></tr>
+            !loadError && <tr><td colSpan={4} className="muted"><span role="status">Loading…</span></td></tr>
           ) : submissions.map(s => (
             <MySubmissionRow
               key={s.id}

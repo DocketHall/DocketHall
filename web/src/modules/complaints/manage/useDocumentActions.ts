@@ -17,6 +17,7 @@
 
 import { useState } from 'react';
 import { api } from '../../../core/api.js';
+import { refresh } from '../../../core/loaded.js';
 import { holdFocus } from '../../../core/holdFocus.js';
 import { nameFailed, sendEach } from '../../../core/sendEach.js';
 import { counted } from '../../../core/words.js';
@@ -27,10 +28,9 @@ import type { ComplaintDocument } from '../types.js';
 import type { StaffComplaintOut } from '../../../core/apiTypes/index.js';
 
 /** Upload, publish and delete attachments on the open case. */
-export function useDocumentActions({ selection, drafts, loadAll, showToast }: {
+export function useDocumentActions({ selection, drafts, showToast }: {
   selection: ReturnType<typeof useCaseSelection>;
   drafts: ReturnType<typeof useCaseDrafts>;
-  loadAll: () => unknown;
   showToast: ReturnType<typeof useToast>;
 }) {
   const { selected, applyCase } = selection;
@@ -56,7 +56,7 @@ export function useDocumentActions({ selection, drafts, loadAll, showToast }: {
       const sent = files.length - failed.length;
       if (sent) showToast(`${counted(sent, 'document')} uploaded`, 'ok');
       if (failed.length) showToast(`Not uploaded: ${nameFailed(failed)}`, 'error');
-      if (sent) await loadAll();
+      if (sent) await refresh('/api/complaints');
     } finally {
       setUploading(false);
     }
@@ -69,7 +69,7 @@ export function useDocumentActions({ selection, drafts, loadAll, showToast }: {
       body: JSON.stringify({ is_confidential: confidential }),
     }));
     showToast(confidential ? 'Document is now confidential' : 'Document is now public', 'ok');
-    await loadAll();
+    await refresh('/api/complaints');
     restore();
   }
 
@@ -77,7 +77,7 @@ export function useDocumentActions({ selection, drafts, loadAll, showToast }: {
     const restore = holdFocus();
     applyCase(await api<StaffComplaintOut>(`/api/complaints/${selected!.id}/documents/${d.id}`, { method: 'DELETE' }));
     showToast('Document deleted', 'ok');
-    await loadAll();
+    await refresh('/api/complaints');
     restore();
   }
 

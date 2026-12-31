@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useState, useRef } from 'react';
+import React, { useState } from 'react';
 import LoadError from '../../core/LoadError.jsx';
 import Tag from '../../core/Tag.jsx';
 import { api, formatDateOnly } from '../../core/api.js';
@@ -24,6 +24,8 @@ import DataTable from '../../core/DataTable.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
 import FormError from '../../core/FormError.jsx';
+import { refresh } from '../../core/loaded.js';
+import { useApi } from '../../core/useApi.js';
 import { useToast } from '../../core/toast.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import { useKeepFocus } from '../../core/useKeepFocus.js';
@@ -34,6 +36,14 @@ import type { RenewalsGeneratedOut, UpcomingRenewalsOut } from '../../core/apiTy
 
 const NOTHING: Omit<UpcomingRenewals, 'days_ahead'> = { summary: { total: 0, business_licenses: 0, compliance_programs: 0, contractors: 0 }, items: [] };
 
+/** What expires within `days`. Another window's list is neither shown nor billed, nor is one that may be out of date. */
+function useUpcoming(days: number) {
+  const { data, error, loading, asking, stale, reload } = useApi<UpcomingRenewalsOut>(
+    `/api/permits/renewals/upcoming?days=${days}`, { keep: true, fallback: 'Failed to load upcoming renewals' },
+  );
+  return { data: (!error && data) || NOTHING, loadError: error, loading: loading || (stale && asking), asking, reload };
+}
+
 export default function RenewalsPage() {
   const keepRef = useKeepFocus();
   const [days, setDays] = useState(60);
@@ -41,35 +51,13 @@ export default function RenewalsPage() {
   const [complianceFee, setComplianceFee] = useState('75.00');
   const [contractorFee, setContractorFee] = useState('100.00');
   const [sendEmails, setSendEmails] = useState(true);
-  const [data, setData] = useState(NOTHING);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState('');
+  const { data, loadError, loading, asking, reload } = useUpcoming(days);
   const [generating, setGenerating] = useState(false);
   const toast = useToast();
-  const seqRef = useRef(0);
-
-  const load = useCallback(async () => {
-    const seq = ++seqRef.current;
-    setLoading(true);
-    try {
-      const res = await api<UpcomingRenewalsOut>(`/api/permits/renewals/upcoming?days=${days}`);
-      if (seq !== seqRef.current) return;
-      setData(res || NOTHING);
-      setLoadError('');
-    } catch (err) {
-      if (seq !== seqRef.current) return;
-      setData(NOTHING); // bills are never made from the list of another window
-      setLoadError((err as Error).message || 'Failed to load upcoming renewals');
-    } finally {
-      if (seq === seqRef.current) setLoading(false);
-    }
-  }, [days]);
-
-  useEffect(() => { void load(); }, [load]);
 
   const pendingCount = (data.items || []).filter((it) => !it.bill_exists).length;
 
-  const nothingToBill = loading || loadError || pendingCount ? ''
+  const nothingToBill = asking || loadError || pendingCount ? ''
     : data.items?.length ? `Everything that expires within ${days} days already has a renewal bill.` : `Nothing expires within ${days} days, so there is nothing to bill.`;
 
   const [generateError, setGenerateError] = useState<unknown>(null);
@@ -89,7 +77,7 @@ export default function RenewalsPage() {
         }),
       });
       toast(`Generated ${counted(res.created_bills, 'renewal bill')} and sent ${counted(res.emailed, 'notice')}`);
-      await load();
+      await refresh('/api/permits');
     } catch (err) {
       setGenerateError(err);
     } finally {
@@ -109,8 +97,8 @@ export default function RenewalsPage() {
           </p>
         </div>
         <div className="actions">
-          <BusyButton type="button" className="btn sm" onClick={load} busy={loading}>Refresh</BusyButton>
-          <BusyButton type="button" className="btn sm primary" onClick={handleGenerate} busy={generating || loading} unavailable={!pendingCount} aria-describedby={nothingToBill ? 'renewals-nothing-to-bill' : undefined}>
+          <BusyButton type="button" className="btn sm" onClick={reload} busy={asking}>Refresh</BusyButton>
+          <BusyButton type="button" className="btn sm primary" onClick={handleGenerate} busy={generating || asking} unavailable={!pendingCount} aria-describedby={nothingToBill ? 'renewals-nothing-to-bill' : undefined}>
             {generating ? 'Generating…' : 'Generate Renewal Bills & Notices'}
           </BusyButton>
         </div>
@@ -173,7 +161,7 @@ export default function RenewalsPage() {
         {loading ? (
           <LoadingSkeleton variant="table" label="Loading upcoming renewals…" />
         ) : loadError ? (
-          <LoadError message={loadError} onRetry={load} />
+          <LoadError message={loadError} onRetry={reload} />
         ) : !(data.items || []).length ? (
           <EmptyState>No licenses, inspections, or contractor registrations expiring within {days} days.</EmptyState>
         ) : (

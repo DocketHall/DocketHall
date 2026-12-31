@@ -21,6 +21,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import RecordsPage from '../RecordsPage.jsx';
 import { ToastProvider } from '../../../core/toast.jsx';
 import { FeaturesContext } from '../../../core/features.js';
+import { refresh } from '../../../core/loaded.js';
 
 const mockApi = vi.fn();
 vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
@@ -104,7 +105,7 @@ describe('editing and listing records', () => {
     expect(await screen.findByRole('heading', { name: 'Old lease' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     rerender(<RecordsPage me={admin} initialId={null} />);
-    await act(async () => { window.dispatchEvent(new Event('dockethall:ai-action')); });
+    await act(async () => { refresh(); });
     expect(screen.queryByRole('heading', { name: 'Old lease' })).not.toBeInTheDocument();
     expect(window.location.pathname).toBe('/app/records-repo');
   });

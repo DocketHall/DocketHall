@@ -15,15 +15,14 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { api } from '../../core/api.js';
-import { useAssistantChanges } from '../../core/assistantChanges.js';
 import { fetchAllPages } from '../../core/fetchAllPages.js';
+import { listOf, refresh, useLoaded, useSettled } from '../../core/loaded.js';
 import { changedRecordFields } from '../../core/recordForm.js';
 import { reminderSummary, type ReminderResult } from '../../core/sentCount.js';
 import { useToast } from '../../core/toast.jsx';
 import { useEditAddress } from '../../core/useEditAddress.js';
-import { useLoad } from '../../core/useLoad.js';
 import { useUrlTab } from '../../core/useUrlTab.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
 
@@ -55,7 +54,6 @@ export function useRegister<Row extends { id: number }, Form extends object>({
   url, page, entry, emptyForm, initialTab, check, toSend, added, updated,
 }: RegisterOptions<Form>) {
   const showToast = useToast();
-  const [items, setItems] = useState<Row[]>([]);
   const [tab, setTab] = useUrlTab(page, TABS, 'directory', initialTab);
   const [filters, setFilters] = useState<Record<string, string>>({});
   const [form, setForm] = useState<Form>(emptyForm);
@@ -68,19 +66,12 @@ export function useRegister<Row extends { id: number }, Form extends object>({
 
   const asking = new URLSearchParams(Object.entries(filters).map(([name, value]) => [name, value.trim()]).filter(([, value]) => value));
   asking.sort(); // the same choices ask the same question, whichever was made first
-  const query = asking.toString();
-  const asked = useRef(0);
-  const load = useCallback(async () => {
-    const mine = ++asked.current;
-    try {
-      const rows = await fetchAllPages<Row>(query ? `${url}?${query}` : url, { firstPageBare: true });
-      if (mine === asked.current) setItems(rows);
-    } catch (err) {
-      if (mine === asked.current) throw err; // a newer search has its own answer
-    }
-  }, [url, query]);
-  const { loading, loadError, reload } = useLoad(load, 'The list could not be loaded.', { quiet: true });
-  useAssistantChanges(load);
+  const query = useSettled(asking.toString(), 200);
+  const { data, loading, error: loadError, reload } = useLoaded<Row[]>(
+    'rows', query ? `${url}?${query}` : url, (address) => fetchAllPages<Row>(address, { firstPageBare: true }),
+    { keep: true, fallback: 'The list could not be loaded.' },
+  );
+  const items = listOf(data);
 
   const close = () => { setOriginal(null); setForm(emptyForm); };
   const open = (row: Row) => {
@@ -103,7 +94,7 @@ export function useRegister<Row extends { id: number }, Form extends object>({
       else await api(url, { method: 'POST', body: JSON.stringify(values) });
       showToast(original ? updated : added);
       backToList();
-      await reload();
+      await refresh('/api/permits');
     } catch (err) {
       setSaveError(err);
     } finally {

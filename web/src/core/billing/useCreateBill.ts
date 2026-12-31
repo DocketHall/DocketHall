@@ -19,6 +19,7 @@ import { useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { confirmAction } from '../ConfirmDialog.jsx';
 import { api } from '../api.js';
+import { refresh } from '../loaded.js';
 import { useToast } from '../toast.jsx';
 import { EMPTY_FORM } from './constants.js';
 import type { Ledger } from './constants.js';
@@ -27,8 +28,8 @@ import type { BillForm, BillRecord } from '../componentTypes.js';
 import type { BillOut } from '../apiTypes/index.js';
 
 /** The new-bill form. Held by the page so that a half-filled bill survives a change of tab. */
-export function useCreateBill({ ledger, setTab, loadBills }: {
-  ledger: Ledger; setTab: (tab: string) => void; loadBills: () => unknown;
+export function useCreateBill({ ledger, setTab }: {
+  ledger: Ledger; setTab: (tab: string) => void;
 }) {
   const showToast = useToast();
   const [form, setForm] = useState<BillForm>({ ...EMPTY_FORM, bill_type: ledger.types[0] });
@@ -97,7 +98,7 @@ export function useCreateBill({ ledger, setTab, loadBills }: {
       setLineItemsText('');
       setPayerFrom('');
       setTab('ledger');
-      await loadBills();
+      await refresh('/api/payments');
     } catch (err) {
       setCreateError(err);
     } finally {

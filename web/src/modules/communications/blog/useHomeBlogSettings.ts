@@ -15,52 +15,56 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import type { ShowToast } from '../../../core/toast.jsx';
 import { api } from '../../../core/api.js';
-import { useLoad } from '../../../core/useLoad.js';
+import { useApi } from '../../../core/useApi.js';
 import type { BrandingOut, SavedBrandingOut } from '../../../core/apiTypes/index.js';
+
+interface HomeBlogForm {
+  enabled: boolean;
+  count: number | string;
+  style: string;
+  position: string;
+  heading: string;
+}
+
+const formOf = (b?: BrandingOut | SavedBrandingOut): HomeBlogForm => ({
+  enabled: b?.home_blog_enabled !== false,
+  count: Number(b?.home_blog_count) || 3,
+  style: b?.home_blog_style === 'full' ? 'full' : 'cards',
+  position: b?.home_blog_position === 'above_services' ? 'above_services' : 'below_services',
+  heading: b?.home_blog_heading || '',
+});
 
 /** How the latest posts are shown on the city's main page. */
 export function useHomeBlogSettings(showToast: ShowToast) {
-  const [homeBlogEnabled, setHomeBlogEnabled] = useState(true);
-  const [homeBlogCount, setHomeBlogCount] = useState<number | string>(3);
-  const [homeBlogStyle, setHomeBlogStyle] = useState('cards');
-  const [homeBlogPosition, setHomeBlogPosition] = useState('below_services');
-  const [homeBlogHeading, setHomeBlogHeading] = useState('');
+  const branding = useApi<BrandingOut>('/api/branding', { once: true });
+  const [saved, setSaved] = useState<SavedBrandingOut>();
+  const [typed, setTyped] = useState<Partial<HomeBlogForm>>({});
   const [savingHomeBlog, setSavingHomeBlog] = useState(false);
   const [homeError, setHomeError] = useState<unknown>(null);
 
-  const load = useCallback(async () => {
-    const b = await api<BrandingOut>('/api/branding');
-    setHomeBlogEnabled(b?.home_blog_enabled !== false);
-    setHomeBlogCount(Number(b?.home_blog_count) || 3);
-    setHomeBlogStyle(b?.home_blog_style === 'full' ? 'full' : 'cards');
-    setHomeBlogPosition(b?.home_blog_position === 'above_services' ? 'above_services' : 'below_services');
-    setHomeBlogHeading(b?.home_blog_heading || '');
-  }, []);
-  const { loadError: homeLoadError, reload: reloadHomeBlog } = useLoad(load);
+  // Held by the page and not by the tab, so that what was typed is still there after a look at another tab.
+  const form = { ...formOf(saved ?? branding.data), ...typed };
+  const type = (change: Partial<HomeBlogForm>) => setTyped((now) => ({ ...now, ...change }));
 
   const handleSaveHomeBlogSettings = async (e: FormEvent) => {
     e.preventDefault();
     setHomeError(null);
     setSavingHomeBlog(true);
     try {
-      const saved = await api<SavedBrandingOut>('/api/branding/home-text', {
+      setSaved(await api<SavedBrandingOut>('/api/branding/home-text', {
         method: 'PUT',
         body: JSON.stringify({
-          home_blog_enabled: homeBlogEnabled,
-          home_blog_count: Math.max(1, Math.min(20, Number(homeBlogCount) || 3)),
-          home_blog_style: homeBlogStyle,
-          home_blog_position: homeBlogPosition,
-          home_blog_heading: homeBlogHeading.trim(),
+          home_blog_enabled: form.enabled,
+          home_blog_count: Math.max(1, Math.min(20, Number(form.count) || 3)),
+          home_blog_style: form.style,
+          home_blog_position: form.position,
+          home_blog_heading: form.heading.trim(),
         }),
-      });
-      setHomeBlogEnabled(saved?.home_blog_enabled !== false);
-      setHomeBlogCount(Number(saved?.home_blog_count) || 3);
-      setHomeBlogStyle(saved?.home_blog_style === 'full' ? 'full' : 'cards');
-      setHomeBlogPosition(saved?.home_blog_position === 'above_services' ? 'above_services' : 'below_services');
-      setHomeBlogHeading(saved?.home_blog_heading || '');
+      }));
+      setTyped({});
       showToast('Main page blog display settings saved', 'ok');
     } catch (err) {
       setHomeError(err);
@@ -70,10 +74,13 @@ export function useHomeBlogSettings(showToast: ShowToast) {
   };
 
   return {
-    homeLoadError, reloadHomeBlog,
-    homeBlogEnabled, setHomeBlogEnabled, homeBlogCount, setHomeBlogCount,
-    homeBlogStyle, setHomeBlogStyle, homeBlogPosition, setHomeBlogPosition,
-    homeBlogHeading, setHomeBlogHeading, savingHomeBlog, handleSaveHomeBlogSettings,
+    homeLoaded: Boolean(saved ?? branding.data), homeLoadError: branding.error, reloadHomeBlog: branding.reload,
+    homeBlogEnabled: form.enabled, setHomeBlogEnabled: (enabled: boolean) => type({ enabled }),
+    homeBlogCount: form.count, setHomeBlogCount: (count: number | string) => type({ count }),
+    homeBlogStyle: form.style, setHomeBlogStyle: (style: string) => type({ style }),
+    homeBlogPosition: form.position, setHomeBlogPosition: (position: string) => type({ position }),
+    homeBlogHeading: form.heading, setHomeBlogHeading: (heading: string) => type({ heading }),
+    savingHomeBlog, handleSaveHomeBlogSettings,
     formError: homeError,
   };
 }

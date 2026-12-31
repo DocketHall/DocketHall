@@ -16,7 +16,6 @@
  */
 
 import React, { useMemo } from 'react';
-import { useAssistantChanges } from './assistantChanges.js';
 import type { Ledger } from './componentTypes.js';
 import { tabPanelAttrs } from './a11y.js';
 import PaymentReversalsCard from './PaymentReversalsCard.jsx';
@@ -57,19 +56,13 @@ export default function BillingManagePage({ fixedBillType = 'utility', pageTitle
   const [tab, setTab] = useUrlTab(sectionKey, tabs, 'ledger', initialTab);
   usePageTitle(hideTabs ? '' : ({ ledger: 'Bills & Ledger', create: 'Create Bill', tools: 'Import & Late Fees', reconciliation: 'Reconciliation' } as Record<string, string>)[tab]);
   const ledgerState = useBills(allTypes);
-  const { bills, hasMore, loadBills } = ledgerState;
+  const { bills, hasMore } = ledgerState;
   const pg = usePagination(bills, 25);
   const rec = useReconciliation(allTypes, tab);
-  const { loadReconciliation } = rec;
-  const draft = useCreateBill({ ledger, setTab, loadBills });
-  const tools = useBillTools({ ledger, loadBills });
-  const payment = useRecordPayment(loadBills);
-  const { handleReopen, handleSetStatus, handleDelete } = useBillActions(loadBills);
-
-  useAssistantChanges(() => {
-    void loadBills();
-    if (tab === 'reconciliation') void loadReconciliation();
-  });
+  const draft = useCreateBill({ ledger, setTab });
+  const tools = useBillTools({ ledger });
+  const payment = useRecordPayment();
+  const { handleReopen, handleSetStatus, handleDelete } = useBillActions();
 
   return (
     <section id={`section-${sectionKey}`} className="shrinkable">
@@ -99,7 +92,7 @@ export default function BillingManagePage({ fixedBillType = 'utility', pageTitle
 
       {tab === 'create' && <CreateBillTab fixedBillType={fixedBillType} ledger={ledger} draft={draft} />}
 
-      {tab === 'ledger' && <UnappliedPaymentsCard onResolved={loadBills} />}
+      {tab === 'ledger' && <UnappliedPaymentsCard />}
       {tab === 'ledger' && <PaymentReversalsCard />}
       {tab === 'ledger' && (
         <LedgerTab

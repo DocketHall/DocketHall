@@ -15,10 +15,11 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { api } from '../../../core/api.js';
+import { listOf, refresh, useSettled } from '../../../core/loaded.js';
 import { useToast } from '../../../core/toast.jsx';
-import { useLoad } from '../../../core/useLoad.js';
+import { useApi } from '../../../core/useApi.js';
 import { DEFAULT_LEDGER_CFG } from './constants.js';
 import type { LedgerConfig } from './constants.js';
 import { todayIso } from '../../../core/cityTime.js';
@@ -45,121 +46,56 @@ export type ReportSummary = PermitReportSummaryOut;
 
 export type PermitReports = ReturnType<typeof usePermitReports>;
 
+/** The columns and rates of the inspector's report. What is typed stays when another period is loaded. */
+function useLedgerConfig(loaded: LedgerReport['config'] | undefined) {
+  const [held, setHeld] = useState({ config: DEFAULT_LEDGER_CFG, typed: false, from: undefined as typeof loaded });
+  if (loaded && !held.typed && loaded !== held.from) setHeld({ config: { ...DEFAULT_LEDGER_CFG, ...loaded }, typed: false, from: loaded });
+  return {
+    ledgerCfg: held.config,
+    editLedgerCfg: (change: (config: LedgerConfig) => LedgerConfig) => setHeld((now) => ({ ...now, config: change(now.config), typed: true })),
+    // The report on screen is still from before the save, so it does not count as newer.
+    keepSaved: (saved: LedgerSettingsOut) => setHeld({ config: { ...DEFAULT_LEDGER_CFG, ...saved }, typed: false, from: loaded }),
+  };
+}
+
 export function usePermitReports() {
   const currentYear = Number(todayIso().slice(0, 4));
-  const [data, setData] = useState<ReportSummary | null>(null);
-  const [doliYear, setDoliYear] = useState(currentYear);
-  const [doliQuarter, setDoliQuarter] = useState('0');
-  const [doliData, setDoliData] = useState<LedgerReport | null>(null);
-  const [doliLoading, setDoliLoading] = useState(false);
-  const [ledgerCfg, setLedgerCfg] = useState(DEFAULT_LEDGER_CFG);
+  const summary = useApi<PermitReportSummaryOut>('/api/permits/reports/summary', { fallback: 'The report could not be loaded.' });
+
   const [assessorDateField, setAssessorDateField] = useState('issued');
   const [assessorStart, setAssessorStart] = useState('');
   const [assessorEnd, setAssessorEnd] = useState('');
   const [assessorStatus, setAssessorStatus] = useState('all');
-  const [assessorRows, setAssessorRows] = useState<AssessorRow[]>([]);
-  const [assessorTotalValue, setAssessorTotalValue] = useState(0);
-  const [assessorCut, setAssessorCut] = useState(false);
-  const [assessorLoading, setAssessorLoading] = useState(false);
-  const [listErrors, setListErrors] = useState({ assessor: '', inspector: '', doli: '' });
-  const seqRef = useRef({ assessor: 0, inspector: 0, doli: 0 }); // a slow older answer never replaces a newer one
-  const [inspFilter, setInspFilter] = useState('');
-  const [inspStatus, setInspStatus] = useState('all');
-  const [inspStart, setInspStart] = useState('');
-  const [inspEnd, setInspEnd] = useState('');
-  const [inspRows, setInspRows] = useState<InspectionRow[]>([]);
-  const [inspCut, setInspCut] = useState(false);
-  const [inspLoading, setInspLoading] = useState(false);
-
   const assessorQs = new URLSearchParams({
     date_field: assessorDateField,
     start_date: assessorStart,
     end_date: assessorEnd,
     status: assessorStatus,
   }).toString();
+  const assessor = useApi<AssessorReportOut>(`/api/permits/reports/assessor?${assessorQs}`);
 
+  const [inspFilter, setInspFilter] = useState('');
+  const [inspStatus, setInspStatus] = useState('all');
+  const [inspStart, setInspStart] = useState('');
+  const [inspEnd, setInspEnd] = useState('');
   const inspectorQs = new URLSearchParams({
-    inspector: inspFilter,
+    inspector: useSettled(inspFilter.trim(), 200),
     status: inspStatus,
     start_date: inspStart,
     end_date: inspEnd,
   }).toString();
+  const inspector = useApi<InspectorReportOut>(`/api/permits/reports/inspector?${inspectorQs}`);
 
-  const loadAssessor = useCallback(async () => {
-    const seq = ++seqRef.current.assessor;
-    setAssessorLoading(true);
-    try {
-      const res = await api<AssessorReportOut>(`/api/permits/reports/assessor?${assessorQs}`);
-      if (seq !== seqRef.current.assessor) return;
-      setAssessorRows(Array.isArray(res?.rows) ? res.rows : []);
-      setAssessorTotalValue(Number(res?.total_project_value) || 0);
-      setAssessorCut(Boolean(res?.cut_short));
-      setListErrors((prev) => ({ ...prev, assessor: '' }));
-    } catch (err) {
-      if (seq !== seqRef.current.assessor) return;
-      setAssessorRows([]);
-      setAssessorTotalValue(0);
-      setListErrors((prev) => ({ ...prev, assessor: (err as Error).message }));
-    } finally {
-      if (seq === seqRef.current.assessor) setAssessorLoading(false);
-    }
-  }, [assessorQs]);
+  const [doliYear, setDoliYear] = useState(currentYear);
+  const [doliQuarter, setDoliQuarter] = useState('0');
+  const quarter = Number(doliQuarter) > 0 ? `&quarter=${Number(doliQuarter)}` : '';
+  const doli = useApi<LedgerReportOut>(`/api/permits/reports/doli?year=${Number(doliYear)}${quarter}`);
+  const doliData = doli.error ? undefined : doli.data;
 
-  const loadInspector = useCallback(async () => {
-    const seq = ++seqRef.current.inspector;
-    setInspLoading(true);
-    try {
-      const res = await api<InspectorReportOut>(`/api/permits/reports/inspector?${inspectorQs}`);
-      if (seq !== seqRef.current.inspector) return;
-      setInspRows(Array.isArray(res?.rows) ? res.rows : []);
-      setInspCut(Boolean(res?.cut_short));
-      setListErrors((prev) => ({ ...prev, inspector: '' }));
-    } catch (err) {
-      if (seq !== seqRef.current.inspector) return;
-      setInspRows([]);
-      setListErrors((prev) => ({ ...prev, inspector: (err as Error).message }));
-    } finally {
-      if (seq === seqRef.current.inspector) setInspLoading(false);
-    }
-  }, [inspectorQs]);
-
-  useEffect(() => {
-    void loadAssessor();
-  }, [loadAssessor]);
-
-  useEffect(() => {
-    void loadInspector();
-  }, [loadInspector]);
-  const ledgerCfgEditedRef = useRef(false);
+  const { ledgerCfg, editLedgerCfg, keepSaved } = useLedgerConfig(doliData?.config);
   const [showLedgerCfg, setShowLedgerCfg] = useState(false);
   const [savingLedgerCfg, setSavingLedgerCfg] = useState(false);
   const showToast = useToast();
-
-  const editLedgerCfg = (change: (config: LedgerConfig) => LedgerConfig) => {
-    ledgerCfgEditedRef.current = true;
-    setLedgerCfg(change);
-  };
-
-  const loadDoli = useCallback(async (yr = doliYear, qtr = doliQuarter) => {
-    const seq = ++seqRef.current.doli;
-    setDoliLoading(true);
-    try {
-      const qParam = Number(qtr) > 0 ? `&quarter=${Number(qtr)}` : '';
-      const res = await api<LedgerReportOut>(`/api/permits/reports/doli?year=${Number(yr)}${qParam}`);
-      if (seq !== seqRef.current.doli) return;
-      setDoliData(res);
-      setListErrors((prev) => ({ ...prev, doli: '' }));
-      // Changing the period reloads the ledger; settings being edited stay as typed.
-      if (res?.config && !ledgerCfgEditedRef.current) setLedgerCfg({ ...DEFAULT_LEDGER_CFG, ...res.config });
-    } catch (err) {
-      if (seq !== seqRef.current.doli) return;
-      setDoliData(null);
-      setListErrors((prev) => ({ ...prev, doli: (err as Error).message }));
-    } finally {
-      if (seq === seqRef.current.doli) setDoliLoading(false);
-    }
-  }, [doliYear, doliQuarter]);
-
   const [ledgerCfgError, setLedgerCfgError] = useState<unknown>(null);
   const saveLedgerCfg = async (nextCfg: LedgerConfig = ledgerCfg) => {
     setLedgerCfgError(null);
@@ -169,11 +105,10 @@ export function usePermitReports() {
         method: 'PUT',
         body: nextCfg,
       });
-      ledgerCfgEditedRef.current = false;
-      setLedgerCfg({ ...DEFAULT_LEDGER_CFG, ...saved });
+      keepSaved(saved);
       showToast('Report configuration saved', 'ok');
       setShowLedgerCfg(false);
-      await loadDoli(doliYear, doliQuarter);
+      await refresh('/api/permits/reports/doli');
     } catch (err) {
       setLedgerCfgError(err);
     } finally {
@@ -181,11 +116,15 @@ export function usePermitReports() {
     }
   };
 
-  const fetchReport = useCallback(async () => {
-    setData(await api<PermitReportSummaryOut>('/api/permits/reports/summary'));
-  }, []);
-  const { loading, loadError, reload: load } = useLoad(fetchReport, 'The report could not be loaded.');
-  useEffect(() => { void loadDoli(doliYear, doliQuarter); }, [doliYear, doliQuarter, loadDoli]);
-
-  return { ledgerCfgError, currentYear, seqRef, assessorQs, inspectorQs, loadAssessor, loadInspector, ledgerCfgEditedRef, showToast, editLedgerCfg, loadDoli, saveLedgerCfg, fetchReport, data, setData, doliYear, setDoliYear, doliQuarter, setDoliQuarter, doliData, setDoliData, doliLoading, setDoliLoading, ledgerCfg, setLedgerCfg, assessorDateField, setAssessorDateField, assessorStart, setAssessorStart, assessorEnd, setAssessorEnd, assessorStatus, setAssessorStatus, assessorRows, setAssessorRows, assessorTotalValue, setAssessorTotalValue, assessorCut, assessorLoading, setAssessorLoading, listErrors, setListErrors, inspFilter, setInspFilter, inspStatus, setInspStatus, inspStart, setInspStart, inspEnd, setInspEnd, inspRows, setInspRows, inspCut, inspLoading, setInspLoading, showLedgerCfg, setShowLedgerCfg, savingLedgerCfg, setSavingLedgerCfg, loading, loadError, load };
+  return {
+    data: summary.data, loading: summary.loading, loadError: summary.error, load: summary.reload, showToast, currentYear,
+    assessorQs, assessorDateField, setAssessorDateField, assessorStart, setAssessorStart, assessorEnd, setAssessorEnd, assessorStatus, setAssessorStatus,
+    assessorRows: listOf(assessor.data?.rows), assessorTotalValue: Number(assessor.data?.total_project_value) || 0, assessorCut: Boolean(assessor.data?.cut_short),
+    assessorLoading: assessor.loading, assessorError: assessor.error, loadAssessor: assessor.reload,
+    inspectorQs, inspFilter, setInspFilter, inspStatus, setInspStatus, inspStart, setInspStart, inspEnd, setInspEnd,
+    inspRows: listOf(inspector.data?.rows), inspCut: Boolean(inspector.data?.cut_short),
+    inspLoading: inspector.loading, inspError: inspector.error, loadInspector: inspector.reload,
+    doliYear, setDoliYear, doliQuarter, setDoliQuarter, doliData, doliLoading: doli.loading, doliError: doli.error, loadDoli: doli.reload,
+    ledgerCfg, editLedgerCfg, showLedgerCfg, setShowLedgerCfg, savingLedgerCfg, saveLedgerCfg, ledgerCfgError,
+  };
 }

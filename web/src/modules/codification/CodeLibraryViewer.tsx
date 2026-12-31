@@ -164,7 +164,7 @@ export default function CodeLibraryViewer({ branding = {}, initialSection = '', 
           />
 
           {/* MODE 1: SEARCH RESULTS */}
-          {viewMode === 'search' && (
+          {viewMode === 'search' && (searchResults || !searchFailed) && (
             <SearchResultsView
               {...heading}
               q={q}

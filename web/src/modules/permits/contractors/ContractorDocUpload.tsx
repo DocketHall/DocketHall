@@ -18,13 +18,14 @@
 import { useState } from 'react';
 import FormError from '../../../core/FormError.jsx';
 import { api } from '../../../core/api.js';
+import { refresh } from '../../../core/loaded.js';
 import type { Dispatch, SetStateAction } from 'react';
 import type { Contractor, ShowToast } from '../detailTypes.js';
 import FileInput from '../../../core/FileInput.jsx';
 
-export default function ContractorDocUpload({ c, inputPrefix, docCategory, setDocCategory, load, showToast }: {
+export default function ContractorDocUpload({ c, inputPrefix, docCategory, setDocCategory, showToast }: {
   c: Contractor; inputPrefix: string; docCategory: string; setDocCategory: Dispatch<SetStateAction<string>>;
-  load: () => Promise<unknown>; showToast: ShowToast;
+  showToast: ShowToast;
 }) {
   const [uploadError, setUploadError] = useState<unknown>(null);
   return (
@@ -60,7 +61,7 @@ export default function ContractorDocUpload({ c, inputPrefix, docCategory, setDo
           try {
             await api(`/api/permits/contractors/${c.id}/documents`, { method: 'POST', body: fd });
             showToast(`${docCategory} uploaded`, 'ok');
-            await load();
+            await refresh('/api/permits/contractors');
           } catch (err) {
             setUploadError(err);
           } finally {

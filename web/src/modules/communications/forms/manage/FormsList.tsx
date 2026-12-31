@@ -19,12 +19,13 @@ import DataTable from '../../../../core/DataTable.jsx';
 import LoadError from '../../../../core/LoadError.jsx';
 import Tag from '../../../../core/Tag.jsx';
 import { api } from '../../../../core/api.js';
+import { refresh } from '../../../../core/loaded.js';
 import { scrollBehavior } from '../../../../core/a11y.js';
 import { pushAppUrl } from '../../../../core/useUrlTab.js';
 import RowActions from '../../../../core/RowActions.jsx';
 import type { RefObject } from 'react';
 import type { CityForm } from '../../types.js';
-import type { FormsVm, LoadSubmissions } from './useFormsEditor.js';
+import type { FormsVm, ShowResponses } from './useFormsEditor.js';
 
 function statusOf(frm: CityForm) {
   if (!frm.is_public) return 'Hidden';
@@ -34,16 +35,16 @@ function statusOf(frm: CityForm) {
 interface FormsListProps {
   vm: FormsVm;
   openedRef: RefObject<string>;
-  loadSubmissions: LoadSubmissions;
+  showResponses: ShowResponses;
 }
 
-export default function FormsList({ vm, openedRef, loadSubmissions }: FormsListProps) {
-  const { forms, formsError, loadForms, populateEditDraft, setTab, selectedForm, setSelectedForm } = vm;
+export default function FormsList({ vm, openedRef, showResponses }: FormsListProps) {
+  const { allForms, forms, populateEditDraft, setTab, selectedForm, setSelectedFormId } = vm;
   return (
     <div className="card">
       <h2>Configured Forms &amp; Polls ({forms.length})</h2>
-      {formsError && (
-        <LoadError what="Forms" message={formsError} onRetry={loadForms} />
+      {allForms.error && (
+        <LoadError what="Forms" message={allForms.error} onRetry={allForms.reload} />
       )}
       <div role="region" tabIndex={0} aria-label="Configured Forms & Polls" className="scroll-x">
       <DataTable aria-label="Configured Forms & Polls">
@@ -62,7 +63,7 @@ export default function FormsList({ vm, openedRef, loadSubmissions }: FormsListP
               <td><Tag tone={frm.is_public && !frm.is_closed ? 'ok' : 'danger'}>{statusOf(frm)}</Tag></td>
               <td>
                 <RowActions label={`More actions for form ${frm.title}`}>
-                  <button type="button" className="btn sm primary" aria-label={`Responses for ${frm.title}`} onClick={() => loadSubmissions(frm)}>Responses</button>
+                  <button type="button" className="btn sm primary" aria-label={`Responses for ${frm.title}`} onClick={() => showResponses(frm)}>Responses</button>
                   <button
                     type="button"
                     className="btn sm"
@@ -84,8 +85,8 @@ export default function FormsList({ vm, openedRef, loadSubmissions }: FormsListP
                     aria-label={`Delete form ${frm.title}`}
                     onClick={async () => {
                       await api(`/api/forms/${frm.id}`, { method: 'DELETE' });
-                      if (selectedForm?.id === frm.id) setSelectedForm(null);
-                      await loadForms();
+                      if (selectedForm?.id === frm.id) setSelectedFormId(null);
+                      await refresh('/api/forms');
                     }}
                   >
                     Delete

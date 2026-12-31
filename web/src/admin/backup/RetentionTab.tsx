@@ -32,7 +32,7 @@ interface RetentionTabProps {
 }
 
 export default function RetentionTab({ settings, jobs, formErrors }: RetentionTabProps) {
-  const { policy, setPolicy, savedPolicy, savingPolicy, savePolicy } = settings;
+  const { policy, setPolicy, loaded, savingPolicy, savePolicy } = settings;
   const { runningRetention, runRetentionNow } = jobs;
   return (
   <div className="card">
@@ -53,13 +53,13 @@ export default function RetentionTab({ settings, jobs, formErrors }: RetentionTa
         <input
           type="checkbox"
           checked={!!policy.retention_enabled}
-          onChange={(e) => { const { checked } = e.target; setPolicy((p) => ({ ...p, retention_enabled: checked })); }}
+          onChange={(e) => setPolicy({ retention_enabled: e.target.checked })}
         />
         Enable Automated Retention Policy Enforcement
       </label>
         <RetentionFields policy={policy} setPolicy={setPolicy} />
       <div className="actions">
-        <BusyButton type="submit" className="btn sm primary" busy={savingPolicy || !savedPolicy}>
+        <BusyButton type="submit" className="btn sm primary" busy={savingPolicy || !loaded}>
           {savingPolicy ? 'Saving…' : 'Save Retention Policies'}
         </BusyButton>
         {policy.last_retention_run_at && (

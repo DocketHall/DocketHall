@@ -15,12 +15,14 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React from 'react';
 import StatusBadge from '../../../core/StatusBadge.jsx';
 import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../../core/EmptyState.jsx';
 import LoadError from '../../../core/LoadError.jsx';
 import { api } from '../../../core/api.js';
+import { listOf, refresh } from '../../../core/loaded.js';
+import { useApi } from '../../../core/useApi.js';
 import { useToast } from '../../../core/toast.jsx';
 import { holdFocus } from '../../../core/holdFocus.js';
 import type { StaffComment } from '../types.js';
@@ -33,28 +35,9 @@ interface AgendaCommentsPanelProps {
 }
 
 export default function AgendaCommentsPanel({ agendaId, draft = false }: AgendaCommentsPanelProps) {
-  const [comments, setComments] = useState<StaffComment[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadErr, setLoadErr] = useState('');
+  const { data, loading, error: loadErr, reload } = useApi<StaffAgendaCommentOut[]>(`/api/agendas/${agendaId}/comments`, { fallback: 'Comments could not be loaded.' });
+  const comments = listOf(data);
   const toast = useToast();
-
-  const loadComments = useCallback(async () => {
-    setLoading(true);
-    setLoadErr('');
-    try {
-      const list = await api<StaffAgendaCommentOut[]>(`/api/agendas/${agendaId}/comments`);
-      setComments(Array.isArray(list) ? list : []);
-    } catch (e) {
-      // What a failed request or upload throws is an Error.
-      setLoadErr((e as Error).message || 'Comments could not be loaded.');
-    } finally {
-      setLoading(false);
-    }
-  }, [agendaId]);
-
-  useEffect(() => {
-    void loadComments();
-  }, [loadComments]);
 
   async function setStatus(commentId: number, status: string) {
     try {
@@ -64,7 +47,7 @@ export default function AgendaCommentsPanel({ agendaId, draft = false }: AgendaC
       });
       toast(`Comment ${status}`);
       const restore = holdFocus();
-      await loadComments();
+      await refresh('/api/agendas');
       restore();
     } catch (e) {
       toast((e as Error).message || 'Update failed', 'error');
@@ -76,7 +59,7 @@ export default function AgendaCommentsPanel({ agendaId, draft = false }: AgendaC
     try {
       await api(`/api/agendas/${agendaId}/comments/${c.id}`, { method: 'DELETE' });
       toast('Comment deleted');
-      await loadComments();
+      await refresh('/api/agendas');
       restore();
     } catch (e) {
       toast((e as Error).message || 'Delete failed', 'error');
@@ -89,12 +72,12 @@ export default function AgendaCommentsPanel({ agendaId, draft = false }: AgendaC
     <div className="card">
       <div className="between gap-below">
         <h2 className="card-title">Online Public Comments ({comments.length})</h2>
-        <button type="button" className="btn sm" onClick={loadComments}>Refresh</button>
+        <button type="button" className="btn sm" onClick={reload}>Refresh</button>
       </div>
-      {loading && !comments.length ? (
+      {loading ? (
         <LoadingSkeleton variant="table" label="Loading comments…" />
       ) : loadErr ? (
-        <LoadError message={loadErr} onRetry={loadComments} />
+        <LoadError message={loadErr} onRetry={reload} />
       ) : !comments.length ? (
         <EmptyState>No online public comments have been submitted for this meeting.</EmptyState>
       ) : (

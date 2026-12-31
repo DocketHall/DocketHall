@@ -16,6 +16,7 @@
  */
 
 import { TAB_USER_KEY, forgetKnownContact, isKnownContactOf } from './contactPrefill.js';
+import { forgetLoaded, loadForSomebodyElse } from './loaded.js';
 
 type Who = { id?: number | string | null; email?: string } | null | undefined;
 
@@ -82,6 +83,7 @@ export function forgetOtherUsers(me: Who) {
     if (before === user) return;
     // Somebody who filled in a form and then signed in keeps what they typed; nobody else sees it.
     clearTabData(before ? '' : me?.email);
+    if (before) void loadForSomebodyElse();
     if (user) sessionStorage.setItem(TAB_USER_KEY, user);
   } catch { /* ignore storage errors */ }
 }
@@ -94,6 +96,7 @@ export function forgetOtherUsers(me: Who) {
  */
 export function clearClientSessionCaches({ signingInAs = '' } = {}) {
   removeInspectorCopies();
+  forgetLoaded();
   clearTabData(signingInAs);
   try {
     if (typeof caches !== 'undefined' && typeof caches.delete === 'function') {

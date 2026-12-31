@@ -25,7 +25,6 @@ import type {
   MailchimpImportResultOut,
   O365ConfigOut,
   OutboxMessageOut,
-  OutboxOut,
   PrintMailConfigOut,
   RecentDeliveryOut,
   StaffTopicOut,
@@ -61,9 +60,6 @@ export type AiSaved = AiSettingsOut;
 /** `/api/ai/status`. */
 export type AiStatus = AiStatusOut;
 
-/** The settings as the screen holds them: the status, brought up to date by later answers. */
-export type AiConfig = AiKeys & Partial<Omit<AiStatus, keyof AiKeys>>;
-
 export type O365Config = O365ConfigOut;
 
 /** `/api/integrations/print-mail`, with the same shorter answer under managed hosting. */
@@ -91,6 +87,3 @@ export type WebhookDelivery = RecentDeliveryOut;
 export type WebhookEvent = AvailableScopeOut;
 
 export type OutboxMessage = OutboxMessageOut;
-
-/** `/api/integrations/outbox`. */
-export type Outbox = OutboxOut;

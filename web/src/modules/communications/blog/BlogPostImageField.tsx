@@ -16,6 +16,7 @@
  */
 
 import { api } from '../../../core/api.js';
+import { refresh } from '../../../core/loaded.js';
 import Field from '../../../core/Field.jsx';
 import RequiredMark from '../../../core/RequiredMark.jsx';
 import type { ShowToast } from '../../../core/toast.jsx';
@@ -28,13 +29,12 @@ type PostState = ReturnType<typeof usePostFormState>;
 
 type BlogPostImageFieldProps = Pick<PostState,
   'postForm' | 'setPostForm' | 'postImageFile' | 'setPostImageFile' | 'postImageInputKey' | 'editingPostObj' | 'setEditingPostObj'> & {
-  loadPosts: () => unknown;
   showToast: ShowToast;
 };
 
 export default function BlogPostImageField({
   postForm, setPostForm, postImageFile, setPostImageFile, postImageInputKey,
-  editingPostObj, setEditingPostObj, loadPosts, showToast,
+  editingPostObj, setEditingPostObj, showToast,
 }: BlogPostImageFieldProps) {
   return (
     <div className="field field-lg">
@@ -59,7 +59,7 @@ export default function BlogPostImageField({
               const updated = await api<BlogPostOut>(`/api/blog/posts/${editingPostObj.id}/image`, { method: 'DELETE' });
               setEditingPostObj(updated);
               setPostForm((f) => ({ ...f, image_mode: '', image_alt: '' }));
-              await loadPosts();
+              await refresh('/api/blog');
               showToast('Cover image removed', 'ok');
             }}
           >

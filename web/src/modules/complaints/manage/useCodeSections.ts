@@ -15,9 +15,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useState } from 'react';
-import { useLoad } from '../../../core/useLoad.js';
-import { publicFetch } from '../../../core/publicFetch.js';
+import { useMemo } from 'react';
+import { usePublicApi } from '../../../core/usePublicApi.js';
 import type { CodeSection } from '../types.js';
 import type { CodeOut } from '../../../core/apiTypes/index.js';
 
@@ -40,12 +39,8 @@ function inReadingOrder(sections: PublicSection[], parent = ''): CodeSection[] {
 
 /** City code sections a case can be linked to. */
 export function useCodeSections() {
-  const [codeSections, setCodeSections] = useState<CodeSection[]>([]);
+  const { data, error, reload } = usePublicApi<Partial<CodeOut>>('/api/codification/public', { ifRefused: { chapters: [] } });
+  const codeSections = useMemo(() => (data?.chapters || []).flatMap((ch) => inReadingOrder(ch.sections || [])), [data]);
 
-  const load = useCallback(async () => {
-    const d = await publicFetch<Partial<CodeOut>>('/api/codification/public', { ifRefused: {} });
-    setCodeSections((d.chapters || []).flatMap((ch) => inReadingOrder(ch.sections || [])));
-  }, []);
-
-  return { codeSections, codeLoad: useLoad(load) };
+  return { codeSections, codeLoad: { loadError: error, reload } };
 }

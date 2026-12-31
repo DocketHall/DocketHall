@@ -19,15 +19,15 @@ import { api, formatTime, formatDateOnly } from '../../core/api.js';
 import Tag from '../../core/Tag.jsx';
 import { announce } from '../../core/announce.js';
 import { holdFocus } from '../../core/holdFocus.js';
+import { refresh } from '../../core/loaded.js';
 import RowActions from '../../core/RowActions.jsx';
 import type { CalendarEvent } from './types.js';
 
-export default function EventRow({ ev, editingEvId, openEvent, closeEvent, loadAll }: {
+export default function EventRow({ ev, editingEvId, openEvent, closeEvent }: {
   ev: CalendarEvent;
   editingEvId: number | null;
   openEvent: (ev: CalendarEvent) => void;
   closeEvent: () => void;
-  loadAll: () => Promise<void>;
 }) {
   return (
     <tr>
@@ -56,7 +56,7 @@ export default function EventRow({ ev, editingEvId, openEvent, closeEvent, loadA
               const restore = holdFocus(e.currentTarget);
               await api(`/api/calendar/events/${ev.id}`, { method: 'DELETE' });
               if (editingEvId === ev.id) closeEvent();
-              await loadAll();
+              await refresh('/api/calendar');
               announce(`Removed ${ev.title}`);
               restore();
             }}

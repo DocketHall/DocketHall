@@ -140,7 +140,11 @@ const LOST_LOADS = [
   { selector: ':matches(JSXText[value=/(reload|refresh) the page to try again/i], Literal[value=/(reload|refresh) the page to try again/i])', message: FAILED_LOAD },
 ];
 
-const ASSISTANT = { selector: "Literal[value='dockethall:ai-action']", message: 'Use useAssistantChanges from core/assistantChanges.js.' };
+const HAND_LOADED = {
+  // One argument is a request that only reads.
+  selector: "CallExpression[callee.name='useEffect'] CallExpression[callee.name=/^(api|publicFetch|fetchAllPages)$/][arguments.length=1]",
+  message: 'Load with useApi, useRows or usePages from core/useApi.js, or their public twins in core/usePublicApi.js.',
+};
 
 const FETCH = {
   // Only another website's address may be asked directly.
@@ -154,8 +158,8 @@ const LATE_CONTACT = {
 };
 
 /** The files that own what the others may not write for themselves. */
-const OWNERS = ['src/core/contactPrefill.ts', 'src/core/{http,publicFetch}.ts', 'src/core/assistantChanges.ts', 'src/core/safeUrl.{js,ts}', 'src/core/{FilterChips,SearchForm,Tag,RequiredMark,TabList,LoadError}.tsx', 'src/core/shell/ViewTabs.tsx', 'src/core/{ModalHeader,ModalDialog,ConfirmDialog,ReauthDialog}.tsx'];
-const ONE_OWNER = [...NEVER, HTTP_REGEX, ...COUNTED_FILTERS, ...CODE_WORDS, ...OWN_CLOCK, ...QUESTIONS, ...BY_ROLE, ROW_COPIES, ...DIALOG_CLOSE, ...DIALOG_STATE, SPOKEN_CODE, ...SUBMIT_BUTTON, BADGE, ...REQUIRED_MARK, TABS, TRY_AGAIN, ...LOST_LOADS, ASSISTANT, FETCH, LATE_CONTACT];
+const OWNERS = ['src/core/contactPrefill.ts', 'src/core/{http,publicFetch}.ts', 'src/core/safeUrl.{js,ts}', 'src/core/{FilterChips,SearchForm,Tag,RequiredMark,TabList,LoadError}.tsx', 'src/core/shell/ViewTabs.tsx', 'src/core/{ModalHeader,ModalDialog,ConfirmDialog,ReauthDialog}.tsx'];
+const ONE_OWNER = [...NEVER, HTTP_REGEX, ...COUNTED_FILTERS, ...CODE_WORDS, ...OWN_CLOCK, ...QUESTIONS, ...BY_ROLE, ROW_COPIES, ...DIALOG_CLOSE, ...DIALOG_STATE, SPOKEN_CODE, ...SUBMIT_BUTTON, BADGE, ...REQUIRED_MARK, TABS, TRY_AGAIN, ...LOST_LOADS, HAND_LOADED, FETCH, LATE_CONTACT];
 
 export default [
   { ignores: ['dist/**', 'node_modules/**', 'scripts/**', 'src/core/apiTypes/**'] },

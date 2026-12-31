@@ -23,13 +23,8 @@ import FormError from '../../core/FormError.jsx';
 import O365Fields from './O365Fields.jsx';
 import type { O365Settings } from './useO365Settings.js';
 
-interface O365TabProps {
-  o365: O365Settings;
-  reload: Parameters<O365Settings['removeO365']>[0];
-}
-
-export default function O365Tab({ o365, reload }: O365TabProps) {
-  const { o365Cfg, o365Enabled, setO365Enabled, o365Busy, o365Msg, o365Error, removeO365, saveO365 } = o365;
+export default function O365Tab({ o365 }: { o365: O365Settings }) {
+  const { o365Cfg, form, type, o365Busy, o365Msg, o365Error, removeO365, saveO365 } = o365;
   return (
     <div className="card">
       <div className="between gap-below">
@@ -55,7 +50,7 @@ export default function O365Tab({ o365, reload }: O365TabProps) {
       >
         <FormError error={o365Error} fields={{ tenant_id: 'o365-tid', client_id: 'o365-cid', client_secret: 'o365-sec', allowed_domains: 'o365-dom', default_role: 'o365-role' }} />
         <label className="check-option">
-          <input type="checkbox" checked={o365Enabled} onChange={(e) => setO365Enabled(e.target.checked)} />
+          <input type="checkbox" checked={form.enabled} onChange={(e) => type({ enabled: e.target.checked })} />
           <span>Enable &ldquo;Sign in with Microsoft&rdquo; on login screen</span>
         </label>
         <O365Fields o365={o365} />
@@ -66,7 +61,7 @@ export default function O365Tab({ o365, reload }: O365TabProps) {
               type="button"
               className="btn danger"
               busy={o365Busy}
-              onClick={() => removeO365(reload)}
+              onClick={removeO365}
             >
               Remove
             </BusyButton>

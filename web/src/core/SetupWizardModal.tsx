@@ -3,7 +3,7 @@
  * Licensed under the GNU Affero General Public License v3.0+
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import Tag from './Tag.jsx';
 import type { FormEvent, ReactNode } from 'react';
 import type { Navigate } from './componentTypes.js';
@@ -16,6 +16,8 @@ import BusyButton from './BusyButton.jsx';
 import FormError from './FormError.jsx';
 import CloseDialogButton from './CloseDialogButton.jsx';
 import LoadError from './LoadError.jsx';
+import { formPayload } from './formFields.js';
+import { useApi } from './useApi.js';
 import { counted } from './words.js';
 import type { BrandingOut, EmailConfigOut, SeededPagesOut } from './apiTypes/index.js';
 
@@ -36,6 +38,8 @@ const EMAIL_STATUS_LABELS = {
 
 /** The city's name, welcome heading and time zone. */
 type CityForm = Record<'city_title' | 'home_heading' | 'city_timezone', string>;
+
+const NO_CITY: CityForm = { city_title: '', home_heading: '', city_timezone: '' };
 
 interface IdentityStepProps {
   form: CityForm;
@@ -101,42 +105,19 @@ function OpenPage({ go, children }: { go: () => void; children: ReactNode }) {
 export default function SetupWizardModal({ onClose, onNavigate }: { onClose?: () => void; onNavigate?: Navigate }) {
   const showToast = useToast();
   const [step, setStep] = useState(0);
-  const [saved, setSaved] = useState<CityForm | null>(null);
-  const [form, setForm] = useState({ city_title: '', home_heading: '', city_timezone: '' });
-  const [timezoneInUse, setTimezoneInUse] = useState('');
-  const [loadError, setLoadError] = useState('');
-  const [emailStatus, setEmailStatus] = useState('checking');
+  const { data: city, error: loadError, reload: loadBranding } = useApi<BrandingOut>('/api/branding', { once: true, fallback: 'Could not load the current settings.' });
+  const email = useApi<EmailConfigOut>('/api/integrations/email');
+  const emailStatus = email.data ? (email.data.configured ? 'configured' : 'missing') : email.error ? 'unknown' : 'checking';
+  const [changed, setChanged] = useState<Partial<CityForm>>({}); // saved since the wizard opened
+  const [typed, setTyped] = useState<Partial<CityForm>>({});
+  const saved = city ? { ...formPayload(NO_CITY, city), ...changed } : null;
+  const form = { ...(saved ?? NO_CITY), ...typed };
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<unknown>(null);
 
-  const loadBranding = useCallback(async () => {
-    setLoadError('');
-    try {
-      const b = await api<BrandingOut>('/api/branding');
-      const current = {
-        city_title: b.city_title || '',
-        home_heading: b.home_heading || '',
-        city_timezone: b.city_timezone || '',
-      };
-      setSaved(current);
-      setForm(current);
-      setTimezoneInUse(b.city_timezone_effective || '');
-    } catch (err) {
-      setLoadError((err as Error).message || 'Could not load the current settings.'); // api() throws errors
-    }
-  }, []);
-
-  useEffect(() => {
-    void loadBranding();
-    setEmailStatus('checking');
-    api<EmailConfigOut>('/api/integrations/email')
-      .then((e) => setEmailStatus(e?.configured ? 'configured' : 'missing'))
-      .catch(() => setEmailStatus('unknown'));
-  }, [loadBranding]);
-
   const goTo = (page: string) => { onClose?.(); onNavigate?.(page); };
 
-  const setField = (key: keyof CityForm, value: string) => setForm((prev) => ({ ...prev, [key]: value }));
+  const setField = (key: keyof CityForm, value: string) => setTyped((prev) => ({ ...prev, [key]: value }));
 
   const saveBranding = async (e: FormEvent) => {
     e.preventDefault();
@@ -153,7 +134,7 @@ export default function SetupWizardModal({ onClose, onNavigate }: { onClose?: ()
     setSaving(true);
     try {
       await api('/api/branding', { method: 'PUT', body: JSON.stringify(changes), opened: saved });
-      setSaved({ ...saved, ...changes });
+      setChanged((prev) => ({ ...prev, ...changes }));
       showToast('City settings saved', 'ok');
       setStep(1);
     } catch (err) {
@@ -207,7 +188,7 @@ export default function SetupWizardModal({ onClose, onNavigate }: { onClose?: ()
 
         {step === 0 && (
           <IdentityStep
-            form={form} setField={setField} timezoneInUse={timezoneInUse} ready={Boolean(saved)} saving={saving}
+            form={form} setField={setField} timezoneInUse={city?.city_timezone_effective || ''} ready={Boolean(saved)} saving={saving}
             loadError={loadError} loadBranding={loadBranding} saveError={saveError} onSave={saveBranding}
           />
         )}

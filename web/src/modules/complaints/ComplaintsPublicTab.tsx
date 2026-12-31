@@ -18,6 +18,7 @@
 import FilterChips from '../../core/FilterChips.jsx';
 import React, { useEffect, useState } from 'react';
 import { AttachmentRetry } from './EvidenceUpload.jsx';
+import { refresh } from '../../core/loaded.js';
 import { useOrdinancePresets } from './useOrdinancePresets.js';
 import ServiceRequestForm from './public/ServiceRequestForm.jsx';
 import ComplaintForm from './public/ComplaintForm.jsx';
@@ -80,7 +81,7 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
   };
   const service = useServiceRequest(me, isRequestNumber(initialItemId) ? initialItemId : '');
   const state = useComplaintLog(recordSlug);
-  const filing = useComplaintFiling(me, () => state.log.reload());
+  const filing = useComplaintFiling(me, () => { void refresh('/api/complaints'); });
   const { pending, setPending, submitting, retryAttachments, finishFiling } = filing;
 
   return (

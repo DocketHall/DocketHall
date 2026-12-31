@@ -136,7 +136,7 @@ interface OwnProps extends HeaderProps, Pick<ComponentProps<typeof AgendaItemLis
 }
 
 export default function AgendaDetailView({ me, onRequireAuth, detail, draft, headingRef: detailHeadingRef, onBack, onLiveBoard, onJump: jumpToTimestamp, onSubmit }: OwnProps) {
-  const { selectedAgendaId, agendaDetail, detailLoading, detailErr, openAgendaDetail } = detail;
+  const { selectedAgendaId, agendaDetail, detailLoading, detailErr, retry } = detail;
 
   // This view is drawn only while a meeting is selected.
   return (
@@ -145,7 +145,7 @@ export default function AgendaDetailView({ me, onRequireAuth, detail, draft, hea
       {detailLoading ? (
         <LoadingSkeleton variant="table" label="Loading agenda items…" />
       ) : !agendaDetail ? (
-        <LoadError message={detailErr || 'Unable to load agenda.'} onRetry={() => openAgendaDetail(selectedAgendaId!)} />
+        <LoadError message={detailErr || 'Unable to load agenda.'} onRetry={retry} />
       ) : (
         <div className="stack-lg">
           <AgendaItemList agenda={agendaDetail} onJump={jumpToTimestamp} />

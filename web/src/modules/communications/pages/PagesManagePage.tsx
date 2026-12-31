@@ -15,11 +15,12 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { useAssistantChanges } from '../../../core/assistantChanges.js';
+import React, { useEffect, useRef, useState, type FormEvent } from 'react';
 import LoadError from '../../../core/LoadError.jsx';
 import TabList from '../../../core/TabList.jsx';
 import { api } from '../../../core/api.js';
+import { listOf, refresh, together } from '../../../core/loaded.js';
+import { useApi } from '../../../core/useApi.js';
 import { changedFields, formPayload } from '../../../core/formFields.js';
 import { scrollBehavior } from '../../../core/a11y.js';
 import { useToast } from '../../../core/toast.jsx';
@@ -62,8 +63,11 @@ const EMPTY_LINK: LinkDraft = {
 export default function PagesManagePage({ initialTab = '' }: { initialTab?: string }) {
   const keepRef = useKeepFocus();
   const [tab, setTab] = useUrlTab('pages-manage', PAGES_TABS, 'pages', initialTab);
-  const [pages, setPages] = useState<CityPage[]>([]);
-  const [links, setLinks] = useState<QuickLink[]>([]);
+  const loadedPages = useApi<StaffPageOut[]>('/api/pages', { fallback: 'Pages could not be loaded' });
+  const loadedLinks = useApi<QuickLinkOut[]>('/api/pages/quick-links', { fallback: 'Pages could not be loaded' });
+  const { error: loadError, reload } = together(loadedPages, loadedLinks);
+  const pages = listOf(loadedPages.data);
+  const links = listOf(loadedLinks.data);
 
   const [pageForm, setPageForm] = useState<PageDraft>({ ...EMPTY_PAGE });
   const [editPageId, setEditPageId] = useState<number | null>(null);
@@ -78,28 +82,9 @@ export default function PagesManagePage({ initialTab = '' }: { initialTab?: stri
   useEffect(() => { setLinkError(null); }, [editLinkId]);
 
   const [busy, setBusy] = useState(false);
-  const [loadError, setLoadError] = useState('');
   // The records as they were opened, so that saving sends only what was changed.
   const openedRef = useRef<{ page: CityPage | null; link: QuickLink | null }>({ page: null, link: null });
   const showToast = useToast();
-
-  const loadAll = useCallback(async () => {
-    const [pRows, lRows] = await Promise.all([
-      api<StaffPageOut[]>('/api/pages'),
-      api<QuickLinkOut[]>('/api/pages/quick-links'),
-    ]);
-    setPages(Array.isArray(pRows) ? pRows : []);
-    setLinks(Array.isArray(lRows) ? lRows : []);
-    setLoadError('');
-  }, []);
-
-  const retryLoad = useCallback(() => {
-    loadAll().catch((e) => setLoadError(e.message || 'Pages could not be loaded'));
-  }, [loadAll]);
-
-  useEffect(() => { retryLoad(); }, [retryLoad]);
-
-  useAssistantChanges(loadAll);
 
   const openPage = (row: CityPage) => { openedRef.current.page = row; setEditPageId(row.id); setPageForm({ ...row }); window.scrollTo?.({ top: 0, behavior: scrollBehavior() }); };
   useEditAddress('page', {
@@ -129,7 +114,7 @@ export default function PagesManagePage({ initialTab = '' }: { initialTab?: stri
       }
       setEditPageId(null);
       setPageForm({ ...EMPTY_PAGE });
-      await loadAll();
+      await refresh('/api/pages');
     } catch (err) {
       setPageError(err);
     } finally {
@@ -153,7 +138,7 @@ export default function PagesManagePage({ initialTab = '' }: { initialTab?: stri
       }
       setEditLinkId(null);
       setLinkForm({ ...EMPTY_LINK });
-      await loadAll();
+      await refresh('/api/pages');
     } catch (err) {
       setLinkError(err);
     } finally {
@@ -183,7 +168,7 @@ export default function PagesManagePage({ initialTab = '' }: { initialTab?: stri
                     : 'All legal & accessibility pages already exist',
                   'ok',
                 );
-                await loadAll();
+                await refresh('/api/pages');
               } catch (err) {
                 showToast((err as Error /* api() throws nothing else */).message, 'error');
               } finally {
@@ -198,7 +183,7 @@ export default function PagesManagePage({ initialTab = '' }: { initialTab?: stri
       </div>
 
       {loadError && (
-        <LoadError what="Pages and links" message={loadError} onRetry={retryLoad} />
+        <LoadError what="Pages and links" message={loadError} onRetry={reload} />
       )}
 
       <TabList
@@ -224,7 +209,6 @@ export default function PagesManagePage({ initialTab = '' }: { initialTab?: stri
           setEditPageId={setEditPageId}
           EMPTY_PAGE={EMPTY_PAGE}
           openPage={openPage}
-          loadAll={loadAll}
         />
       )}
 
@@ -241,7 +225,6 @@ export default function PagesManagePage({ initialTab = '' }: { initialTab?: stri
           setEditLinkId={setEditLinkId}
           EMPTY_LINK={EMPTY_LINK}
           openLink={openLink}
-          loadAll={loadAll}
         />
       )}
     </section>

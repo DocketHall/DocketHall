@@ -19,8 +19,5 @@
 
 import type { StaffBill } from '../../core/types.js';
 
-/** What a failed request throws: api and publicFetch throw an Error. The casts in catch blocks rely on it. */
-export type Thrown = Error;
-
 /** A citation as GET /api/payments/bills sends it to staff. */
 export type CitationBill = StaffBill;

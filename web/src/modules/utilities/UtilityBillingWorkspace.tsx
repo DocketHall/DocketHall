@@ -24,12 +24,12 @@ export default function UtilityBillingWorkspace({ initialTab = '' }: { initialTa
   const lateFeesOn = useFeature('utilities', 'late_fees');
   const [section] = useUrlTab('utilities-manage', UTILITY_TABS, 'batch', initialTab);
   const vm = { ...data, ...useUtilityActions(data) };
-  const { settingsError, loadSettings, savedSettings } = vm;
+  const { settingsError, retrySettings, savedSettings } = vm;
 
   return (
     <div className="single-column">
       {settingsError && (section === 'rates' || section === 'delinquency') && (
-        <LoadError message={settingsError} onRetry={loadSettings} />
+        <LoadError message={settingsError} onRetry={retrySettings} />
       )}
       {section === 'accounts' && <UtilityAccountsTab outsideRatesMissing={Boolean(savedSettings && !savedSettings.outside_rates)} />}
 

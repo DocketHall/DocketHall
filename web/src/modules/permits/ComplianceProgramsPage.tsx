@@ -23,6 +23,7 @@ import { api } from '../../core/api.js';
 import { validationError } from '../../core/http.js';
 import { useKeepFocus } from '../../core/useKeepFocus.js';
 import { usePageTitle } from '../../core/pageTitle.js';
+import { refresh } from '../../core/loaded.js';
 import { useRegister } from './useRegister.js';
 import RecordInspectionDialog from './RecordInspectionDialog.jsx';
 import ComplianceProgramForm from './ComplianceProgramForm.jsx';
@@ -80,7 +81,7 @@ export default function ComplianceProgramsPage({ initialTab = '', me = null }: C
     try {
       await api(`/api/permits/compliance-programs/${p.id}/certificate`, { method: 'POST' });
       showToast('Certificate issued. Open it from the list.', 'ok');
-      await reload();
+      await refresh('/api/permits/compliance-programs');
     } catch (err) {
       showToast((err as Error).message, 'error'); // api() rejects with an Error
     }
@@ -148,7 +149,7 @@ export default function ComplianceProgramsPage({ initialTab = '', me = null }: C
           onSaved={async (result, answer) => {
             setRecording(null);
             showToast(result === 'passed' ? 'Inspection passed & next due date advanced' : withTold(`Inspection recorded as ${result}`, answer), 'ok');
-            await reload();
+            await refresh('/api/permits/compliance-programs');
           }}
         />
       )}

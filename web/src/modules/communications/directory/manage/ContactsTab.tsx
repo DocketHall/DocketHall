@@ -20,6 +20,7 @@ import Field from '../../../../core/Field.jsx';
 import Tag from '../../../../core/Tag.jsx';
 import EmptyState from '../../../../core/EmptyState.jsx';
 import { api } from '../../../../core/api.js';
+import { refresh } from '../../../../core/loaded.js';
 import CreatePanel from '../../../../core/CreatePanel.jsx';
 import BusyButton from '../../../../core/BusyButton.jsx';
 import FormError from '../../../../core/FormError.jsx';
@@ -29,7 +30,7 @@ import type { DirectoryVm } from './useDirectoryEditors.js';
 import { EMAIL_LENGTH } from '../../../../core/contactLimits.js';
 
 export default function ContactsTab({ vm }: { vm: DirectoryVm }) {
-  const { editContactId, contacts, contactHeadingRef, saveContact, contactError, contactForm, setContactForm, busy, setEditContactId, loadError, openContact, loadAll } = vm;
+  const { editContactId, contacts, contactHeadingRef, saveContact, contactError, contactForm, setContactForm, busy, setEditContactId, loadError, openContact } = vm;
   return (
     <>
       <CreatePanel label="+ Add Person" editing={Boolean(editContactId)} savedCount={contacts.length}>
@@ -129,7 +130,7 @@ export default function ContactsTab({ vm }: { vm: DirectoryVm }) {
                         aria-label={`Delete contact ${c.name}`}
                         onClick={async () => {
                           await api(`/api/directory/contacts/${c.id}`, { method: 'DELETE' });
-                          await loadAll();
+                          await refresh('/api/directory');
                         }}
                       >
                         Delete

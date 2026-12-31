@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { api } from '../../core/api.js';
 import LoadError from '../../core/LoadError.jsx';
 import { trimmed } from './rollCall.js';
@@ -24,6 +24,7 @@ import AttendanceCard from './minutes/AttendanceCard.jsx';
 import ItemMinutesCard from './minutes/ItemMinutesCard.jsx';
 import OrdinanceHistory from './minutes/OrdinanceHistory.jsx';
 import SendForApprovalDialog from './minutes/SendForApprovalDialog.jsx';
+import useRoster from './live/useRoster.js';
 import useAutosave from './minutes/useAutosave.js';
 import useMinutesPdf from './minutes/useMinutesPdf.js';
 import useOrdinanceHistory from './minutes/useOrdinanceHistory.js';
@@ -31,16 +32,15 @@ import useSendForApproval from './minutes/useSendForApproval.js';
 import type { FormEvent } from 'react';
 import type { Agenda, FormMessage, UpdateAgenda } from './types.js';
 import { useSpokenMessage } from '../../core/useSpokenMessage.js';
-import type { AgendaDetailOut, CouncilRosterOut } from '../../core/apiTypes/index.js';
+import type { AgendaDetailOut } from '../../core/apiTypes/index.js';
 
 interface AgendaMinutesTabProps {
   agenda: Agenda;
   onAgendaUpdated?: UpdateAgenda;
-  onReload?: () => Promise<void>;
   onNavigate?: (hash: string) => void;
 }
 
-export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, onNavigate }: AgendaMinutesTabProps) {
+export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onNavigate }: AgendaMinutesTabProps) {
   const saved = {
     minutes_attendance: agenda.minutes_attendance || '',
     minutes_notes: agenda.minutes_notes || '',
@@ -49,22 +49,13 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
   const edits = useRecordEdits(agenda.id, saved);
   const { values, changed, opened, setValues, markSaved } = edits;
   const [savingMeta, setSavingMeta] = useState(false);
-  const [rosterMembers, setRosterMembers] = useState<string[]>([]);
-  const [rosterErr, setRosterErr] = useState('');
+  const { roster, rosterErr, loadRoster } = useRoster(agenda.body);
   const [generating, setGenerating] = useState(false);
   const [msg, setMsg] = useState<FormMessage>({ text: '', isError: false });
   useSpokenMessage(msg);
   const history = useOrdinanceHistory();
   const approval = useSendForApproval({ agenda, setMsg });
-  const pdf = useMinutesPdf({ agenda, onAgendaUpdated, onReload, setMsg });
-
-  const loadRoster = useCallback(() => {
-    setRosterErr('');
-    api<CouncilRosterOut>(`/api/agendas/council-members?body=${encodeURIComponent(agenda.body || '')}`)
-      .then((d) => setRosterMembers(d.members || []))
-      .catch((err) => setRosterErr(err.message || 'The council roster could not be loaded.'));
-  }, [agenda.body]);
-  useEffect(() => { loadRoster(); }, [loadRoster]);
+  const pdf = useMinutesPdf({ agenda, setMsg });
 
   async function saveMeta(fields: Partial<typeof saved>) {
     const updated = await api<AgendaDetailOut>(`/api/agendas/${agenda.id}`, {
@@ -148,7 +139,7 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
         handleMetaSave={handleMetaSave}
         onBlur={autosave.onBlur}
         setStatus={setStatus}
-        members={rosterMembers}
+        members={roster}
         handleGenerateDraft={handleGenerateDraft}
         approval={approval}
         history={history}
@@ -180,7 +171,7 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
                 <h2 className="plain-heading">{sec}</h2>
               </div>
             )}
-            <ItemMinutesCard agendaId={agenda.id} item={item} rosterMembers={rosterMembers} attendance={values.minutes_attendance} locked={agenda.minutes_status === 'approved'} onSaved={onAgendaUpdated} />
+            <ItemMinutesCard agendaId={agenda.id} item={item} rosterMembers={roster} attendance={values.minutes_attendance} locked={agenda.minutes_status === 'approved'} onSaved={onAgendaUpdated} />
           </React.Fragment>
         );
       })}

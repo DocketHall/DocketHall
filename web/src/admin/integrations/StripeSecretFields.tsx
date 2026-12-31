@@ -19,7 +19,7 @@ import React from 'react';
 import type { StripeSettings } from './useStripeSettings.js';
 
 export default function StripeSecretFields({ stripe }: { stripe: StripeSettings }) {
-  const { cfg, secretKey, setSecretKey, currency, setCurrency, webhookSecret, setWebhookSecret } = stripe;
+  const { cfg, form, type } = stripe;
   return (
     <>
       <div className="row">
@@ -32,13 +32,13 @@ export default function StripeSecretFields({ stripe }: { stripe: StripeSettings 
             type="password"
             autoComplete="new-password"
             placeholder={cfg?.has_secret_key ? 'Enter new secret key to replace…' : 'sk_test_... or sk_live_...'}
-            value={secretKey}
-            onChange={(e) => setSecretKey(e.target.value)}
+            value={form.secretKey}
+            onChange={(e) => type({ secretKey: e.target.value })}
           />
         </div>
         <div className="field field-sm">
           <label htmlFor="stripe-cur">Currency</label>
-          <select id="stripe-cur" value={currency} onChange={(e) => setCurrency(e.target.value)}>
+          <select id="stripe-cur" value={form.currency} onChange={(e) => type({ currency: e.target.value })}>
             <option value="usd">USD ($)</option>
             <option value="cad">CAD ($)</option>
           </select>
@@ -55,8 +55,8 @@ export default function StripeSecretFields({ stripe }: { stripe: StripeSettings 
             type="password"
             autoComplete="new-password"
             placeholder={cfg?.has_webhook_secret ? 'Saved (enter to replace)' : 'whsec_...'}
-            value={webhookSecret}
-            onChange={(e) => setWebhookSecret(e.target.value)}
+            value={form.webhookSecret}
+            onChange={(e) => type({ webhookSecret: e.target.value })}
           />
         </div>
         <div className="field field-lg">

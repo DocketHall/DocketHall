@@ -19,6 +19,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import type { BoardSeat, CityLocation, CommunityResource, DirectoryContact, Faq } from '../../types.js';
 import type { useDirectoryData } from './useDirectoryData.js';
 import { api } from '../../../../core/api.js';
+import { refresh } from '../../../../core/loaded.js';
 import { changedFields, formPayload } from '../../../../core/formFields.js';
 import { useToast } from '../../../../core/toast.jsx';
 import { useEditAddress } from '../../../../core/useEditAddress.js';
@@ -35,7 +36,7 @@ export type DirectoryVm = ReturnType<typeof useDirectoryData> & ReturnType<typeo
 };
 
 export function useDirectoryEditors(data: ReturnType<typeof useDirectoryData>) {
-  const { openedRef, contacts, resources, boards, faqs, locations, loadAll } = data;
+  const { openedRef, contacts, resources, boards, faqs, locations } = data;
   const [contactForm, setContactForm] = useState<ContactDraft>({ ...EMPTY_CONTACT });
   const [editContactId, setEditContactId] = useState<number | null>(null);
   const contactHeadingRef = useViewFocus(editContactId);
@@ -110,7 +111,7 @@ export function useDirectoryEditors(data: ReturnType<typeof useDirectoryData>) {
       }
       setContactForm({ ...EMPTY_CONTACT });
       setEditContactId(null);
-      await loadAll();
+      await refresh('/api/directory');
     } catch (err) {
       setContactError(err);
     } finally {
@@ -135,7 +136,7 @@ export function useDirectoryEditors(data: ReturnType<typeof useDirectoryData>) {
       }
       setFaqForm({ ...EMPTY_FAQ });
       setEditFaqId(null);
-      await loadAll();
+      await refresh('/api/directory');
     } catch (err) {
       setFaqError(err);
     } finally {
@@ -160,7 +161,7 @@ export function useDirectoryEditors(data: ReturnType<typeof useDirectoryData>) {
       }
       setResourceForm({ ...EMPTY_RESOURCE });
       setEditResourceId(null);
-      await loadAll();
+      await refresh('/api/directory');
     } catch (err) {
       setResourceError(err);
     } finally {

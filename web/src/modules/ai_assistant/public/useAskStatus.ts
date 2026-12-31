@@ -1,33 +1,14 @@
-import { useEffect, useState } from 'react';
-import { publicFetch } from '../../../core/publicFetch.js';
+import { listOf } from '../../../core/loaded.js';
+import { usePublicApi } from '../../../core/usePublicApi.js';
 import type { PublicAiStatusOut } from '../../../core/apiTypes/index.js';
 
-/** Whether the city has the public assistant turned on. */
+/** Whether the city has the public assistant turned on. When that cannot be found out, it counts as off. */
 export function useAskStatus() {
-  const [status, setStatus] = useState({ loaded: false, enabled: false, configured: false, outsideSites: [] as string[] });
-
-  useEffect(() => {
-    let active = true;
-    publicFetch<PublicAiStatusOut>('/api/ai/public/status')
-      .then((data) => {
-        if (active) {
-          setStatus({
-            loaded: true,
-            enabled: Boolean(data?.enabled),
-            configured: Boolean(data?.configured),
-            outsideSites: Array.isArray(data?.external_search_urls) ? data.external_search_urls : [],
-          });
-        }
-      })
-      .catch(() => {
-        if (active) {
-          setStatus({ loaded: true, enabled: false, configured: false, outsideSites: [] });
-        }
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  return status;
+  const { data, loading } = usePublicApi<PublicAiStatusOut>('/api/ai/public/status');
+  return {
+    loaded: !loading,
+    enabled: Boolean(data?.enabled),
+    configured: Boolean(data?.configured),
+    outsideSites: listOf(data?.external_search_urls),
+  };
 }

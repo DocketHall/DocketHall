@@ -19,7 +19,7 @@ import React from 'react';
 import type { GeminiSettings } from './useGeminiSettings.js';
 
 export default function GeminiKeyFields({ gemini }: { gemini: GeminiSettings }) {
-  const { geminiCfg, geminiKey, setGeminiKey, metaKey, setMetaKey } = gemini;
+  const { geminiCfg, form, type } = gemini;
   return (
     <>
       <div className="field">
@@ -31,8 +31,8 @@ export default function GeminiKeyFields({ gemini }: { gemini: GeminiSettings }) 
           type="password"
           autoComplete="new-password"
           placeholder={geminiCfg?.gemini_configured ? '•••••••• (saved)' : 'Paste Gemini API key (AQ... or AIza...)'}
-          value={geminiKey}
-          onChange={(e) => setGeminiKey(e.target.value)}
+          value={form.geminiKey}
+          onChange={(e) => type({ geminiKey: e.target.value })}
         />
       </div>
 
@@ -47,8 +47,8 @@ export default function GeminiKeyFields({ gemini }: { gemini: GeminiSettings }) 
           type="password"
           autoComplete="new-password"
           placeholder={geminiCfg?.meta_configured ? '•••••••• (saved)' : 'Paste Meta AI API key'}
-          value={metaKey}
-          onChange={(e) => setMetaKey(e.target.value)}
+          value={form.metaKey}
+          onChange={(e) => type({ metaKey: e.target.value })}
         />
       </div>
     </>

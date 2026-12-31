@@ -15,10 +15,12 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { useEditAddress } from '../../core/useEditAddress.js';
 import { useFeature } from '../../core/features.js';
 import { api } from '../../core/api.js';
+import { listOf, refresh } from '../../core/loaded.js';
+import { useApi } from '../../core/useApi.js';
 import { useToast } from '../../core/toast.jsx';
 import { editedFields } from '../../core/recordForm.js';
 import BusyButton from '../../core/BusyButton.jsx';
@@ -28,7 +30,7 @@ import AssetSummary from './AssetSummary.jsx';
 import AssetFormPanel from './AssetFormPanel.jsx';
 import AssetInventory from './AssetInventory.jsx';
 import type { FormEvent } from 'react';
-import type { Asset, AssetSummaryData, Thrown } from './types.js';
+import type { Asset, Thrown } from './types.js';
 import { counted } from '../../core/words.js';
 import type { AssetPageOut, MaintenanceOrdersOut, StaffWorkOrderOut } from '../../core/apiTypes/index.js';
 
@@ -58,11 +60,6 @@ const assetToForm = (a: Asset) => (Object.fromEntries(
 export default function AssetsManageTab({ canDelete }: { canDelete: boolean }) {
   const workOrdersOn = useFeature('complaints', 'work_orders');
   const showToast = useToast();
-  const [summary, setSummary] = useState<AssetSummaryData | null>(null);
-  const [assets, setAssets] = useState<Asset[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState('');
-  const seqRef = useRef(0);
   const [catFilter, setCatFilter] = useState('');
   const [dueOnly, setDueOnly] = useState(false);
 
@@ -74,28 +71,12 @@ export default function AssetsManageTab({ canDelete }: { canDelete: boolean }) {
   const [saveErr, setSaveErr] = useState<unknown>(null);
   const formHeadingRef = useViewFocus(editingId);
 
-  const loadAssets = useCallback(async () => {
-    const seq = ++seqRef.current;
-    setLoading(true);
-    setLoadError('');
-    try {
-      const qs = new URLSearchParams();
-      if (catFilter) qs.set('category', catFilter);
-      if (dueOnly) qs.set('due_only', 'true');
-      const res = await api<AssetPageOut>(`/api/complaints/assets?${qs.toString()}`);
-      if (seq !== seqRef.current) return;
-      setSummary(res.summary || null);
-      setAssets(res.items || []);
-    } catch (err) {
-      if (seq === seqRef.current) setLoadError((err as Thrown).message || 'Failed to load municipal assets');
-    } finally {
-      if (seq === seqRef.current) setLoading(false);
-    }
-  }, [catFilter, dueOnly]);
-
-  useEffect(() => {
-    void loadAssets();
-  }, [loadAssets]);
+  const params = new URLSearchParams();
+  if (catFilter) params.set('category', catFilter);
+  if (dueOnly) params.set('due_only', 'true');
+  const loaded = useApi<AssetPageOut>(`/api/complaints/assets?${params}`, { keep: true, fallback: 'Failed to load municipal assets' });
+  const summary = loaded.data?.summary;
+  const assets = listOf<Asset>(loaded.data?.items);
 
   async function saveAsset(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -122,7 +103,7 @@ export default function AssetsManageTab({ canDelete }: { canDelete: boolean }) {
       }
       setEditingId(null);
       setForm(EMPTY_ASSET);
-      await loadAssets();
+      await refresh('/api/complaints');
     } catch (err) {
       setSaveErr(err);
     } finally {
@@ -146,7 +127,7 @@ export default function AssetsManageTab({ canDelete }: { canDelete: boolean }) {
     try {
       await api(`/api/complaints/assets/${a.id}`, { method: 'DELETE' });
       showToast('Asset deleted', 'ok');
-      await loadAssets();
+      await refresh('/api/complaints');
       restore();
     } catch (err) {
       showToast((err as Thrown).message, 'error');
@@ -161,7 +142,7 @@ export default function AssetsManageTab({ canDelete }: { canDelete: boolean }) {
         body: JSON.stringify({}),
       });
       showToast(`Generated ${counted(res.created_count || 0, 'preventive maintenance work order')}`, 'ok');
-      await loadAssets();
+      await refresh('/api/complaints');
     } catch (err) {
       showToast((err as Thrown).message || 'Failed to generate PM work orders', 'error');
     } finally {
@@ -184,7 +165,7 @@ export default function AssetsManageTab({ canDelete }: { canDelete: boolean }) {
         }),
       });
       showToast(`Created work order ${wo.work_order_number} for ${a.asset_tag}`, 'ok');
-      await loadAssets();
+      await refresh('/api/complaints');
       restore();
     } catch (err) {
       showToast((err as Thrown).message || 'Failed to create work order', 'error');
@@ -230,9 +211,9 @@ export default function AssetsManageTab({ canDelete }: { canDelete: boolean }) {
         setCatFilter={setCatFilter}
         dueOnly={dueOnly}
         setDueOnly={setDueOnly}
-        loadError={loadError}
-        loadAssets={loadAssets}
-        loading={loading}
+        loadError={loaded.error}
+        onRetry={loaded.reload}
+        loading={loaded.asking}
         workOrdersOn={workOrdersOn}
         createWoForAsset={createWoForAsset}
         startEdit={startEdit}

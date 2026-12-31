@@ -27,7 +27,7 @@ import type { ShowToast } from '../../core/toast.jsx';
 
 export function StripePaymentsCard({ showToast }: { showToast: ShowToast }) {
   const stripe = useStripeSettings(showToast);
-  const { cfg, extUrl, setExtUrl, enabled, setEnabled, busy, msg, error, loadError, load, handleSave } = stripe;
+  const { cfg, form, type, busy, msg, error, loadError, load, handleSave } = stripe;
   const on = Boolean(cfg?.enabled && cfg.has_secret_key);
   const rejected = cfg?.last_status === KEY_REJECTED;
   const unconfirmed = on && (rejected || !cfg?.validated_at);
@@ -74,8 +74,8 @@ export function StripePaymentsCard({ showToast }: { showToast: ShowToast }) {
             id="stripe-ext-url"
             type="url"
             placeholder="https://secure.cpteller.com/terminal/portal/?op=..."
-            value={extUrl}
-            onChange={(e) => setExtUrl(e.target.value)}
+            value={form.extUrl}
+            onChange={(e) => type({ extUrl: e.target.value })}
           />
           <span className="muted small-text">
             Used for permits, utility bills, citations, and reservations when Stripe Checkout is not enabled. CPTeller URLs are automatically pre-filled.
@@ -86,8 +86,8 @@ export function StripePaymentsCard({ showToast }: { showToast: ShowToast }) {
           <input
             type="checkbox"
             className="keep-size"
-            checked={enabled}
-            onChange={(e) => setEnabled(e.target.checked)}
+            checked={form.enabled}
+            onChange={(e) => type({ enabled: e.target.checked })}
           />
           <span>Enable Stripe online payments for Permits and Facility Rentals</span>
         </label>

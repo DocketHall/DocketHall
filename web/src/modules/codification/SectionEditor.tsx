@@ -27,7 +27,6 @@ import SaveButtons from './editor/SaveButtons.jsx';
 import SectionFields from './editor/SectionFields.jsx';
 import SectionTitleBar from './editor/SectionTitleBar.jsx';
 import { useImageInsert } from './editor/useImageInsert.js';
-import { useRevisions } from './editor/useRevisions.js';
 import { useSaveStatus } from './editor/useSaveStatus.js';
 import { useSectionFields } from './editor/useSectionFields.js';
 import { useSectionPdf } from './editor/useSectionPdf.js';
@@ -40,11 +39,10 @@ interface SectionEditorProps {
   section: TreeSection;
   allSectionsMap?: Map<string, TreeSection>;
   onBack?: () => void;
-  onSaved?: () => unknown;
 }
 
 /** Edits one section. To load another section, or a newer copy of this one, remount it with a new `key`. */
-export function SectionEditor({ section, allSectionsMap, onBack, onSaved }: SectionEditorProps) {
+export function SectionEditor({ section, allSectionsMap, onBack }: SectionEditorProps) {
   const form = useSectionFields(section);
   const status = useSaveStatus();
   // Reading a PDF, cleaning up the text and inserting an image all change it without typing.
@@ -60,11 +58,8 @@ export function SectionEditor({ section, allSectionsMap, onBack, onSaved }: Sect
 
   const { body, setBody } = form;
   const image = useImageInsert({ sectionId: section.id, body, setBody, taRef, showToast });
-  const { revisions, revisionsErr, loadRevisions } = useRevisions(section.id);
-  const { refreshAfterSave, handleSave, handleSplit, handleReformat } = useSectionSave(
-    { section, form, status, loadRevisions, onSaved, showToast },
-  );
-  const { handleExtract, handlePdfUpload } = useSectionPdf({ section, form, status, refreshAfterSave, showToast });
+  const { handleSave, handleSplit, handleReformat } = useSectionSave({ section, form, status, showToast });
+  const { handleExtract, handlePdfUpload } = useSectionPdf({ section, form, status, showToast });
 
   const openImageDialog = () => {
     setPreviewMode(false);
@@ -100,7 +95,7 @@ export function SectionEditor({ section, allSectionsMap, onBack, onSaved }: Sect
         </form>
       </div>
 
-      <RevisionHistory revisions={revisions} revisionsErr={revisionsErr} loadRevisions={loadRevisions} />
+      <RevisionHistory sectionId={section.id} />
     </section>
   );
 }

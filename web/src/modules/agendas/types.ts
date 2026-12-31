@@ -32,7 +32,6 @@ import type {
   CouncilTargetAgendaOut,
   DocTemplateOut,
   LiveBoardOut,
-  NextMeetingOut,
   OrdinancePassageOut,
   PublicAgendaCommentOut,
   PublicAgendaOut,
@@ -137,6 +136,3 @@ export interface TodoContext {
 
 /** What `/api/agendas/:id/readiness` answers. */
 export type Readiness = AgendaReadinessOut;
-
-/** What `/api/agendas/next-meeting` suggests for a new agenda of a board. */
-export type NextMeeting = NextMeetingOut;

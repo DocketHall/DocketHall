@@ -22,11 +22,12 @@ import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 import { announce } from '../../../core/announce.js';
 import { api } from '../../../core/api.js';
+import { refresh } from '../../../core/loaded.js';
 import type { FormEvent } from 'react';
 import type { Facility } from '../types.js';
 
 /** What can be changed here; the fees are edited in the table itself. */
-export default function FacilityEditForm({ fac, onClose, load }: { fac: Facility; onClose: () => void; load: () => Promise<void> }) {
+export default function FacilityEditForm({ fac, onClose }: { fac: Facility; onClose: () => void }) {
   const [opened] = useState({
     name: fac.name, description: fac.description || '', capacity: fac.capacity || '', rules: fac.rules || '',
   });
@@ -49,7 +50,7 @@ export default function FacilityEditForm({ fac, onClose, load }: { fac: Facility
       if (Object.keys(changes).length) {
         await api(`/api/calendar/facilities/${fac.id}`, { method: 'PATCH', body: JSON.stringify(changes), opened });
       }
-      await load();
+      await refresh('/api/calendar');
       announce(`${form.name} saved`);
       onClose();
     } catch (err) {

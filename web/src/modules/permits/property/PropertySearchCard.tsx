@@ -23,10 +23,10 @@ import SavedParcels from './SavedParcels.jsx';
 import type { ListedParcel } from '../detailTypes.js';
 
 export default function PropertySearchCard({
-  parcelId, setParcelId, address, setAddress, allParcels, loading, parcelsError, loadParcels, loadProfile, openParcel, onAdd,
+  parcelId, setParcelId, address, setAddress, allParcels, loading, parcelsError, retryParcels, loadProfile, openParcel, onAdd,
 }: {
   parcelId: string; setParcelId: (value: string) => void; address: string; setAddress: (value: string) => void;
-  allParcels: ListedParcel[]; loading?: boolean; parcelsError?: string; loadParcels: () => void;
+  allParcels: ListedParcel[]; loading?: boolean; parcelsError?: string; retryParcels: () => void;
   loadProfile: (parcelId: string, address: string) => void; openParcel: (parcelId: string, address: string) => void;
   onAdd: () => void;
 }) {
@@ -76,7 +76,7 @@ export default function PropertySearchCard({
       </form>
 
       {parcelsError && (
-        <LoadError message={parcelsError} onRetry={loadParcels} />
+        <LoadError message={parcelsError} onRetry={retryParcels} />
       )}
 
       <SavedParcels allParcels={allParcels} parcelId={parcelId} address={address} openParcel={openParcel} />

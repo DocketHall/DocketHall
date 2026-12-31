@@ -15,38 +15,21 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useEffect, useState } from 'react';
-import { api } from '../../../core/api.js';
-import type { Dispatch, SetStateAction } from 'react';
-import type { PropertyProfile } from '../detailTypes.js';
+import { useCallback, useState } from 'react';
+import { useApi } from '../../../core/useApi.js';
 import type { PropertyProfileOut } from '../../../core/apiTypes/index.js';
 
-/** Fetch the profile of whichever parcel was asked for last. */
-export function useProfileLoader(setProfile: Dispatch<SetStateAction<PropertyProfile | null>>) {
-  const [profileQuery, setProfileQuery] = useState<{ pid: string; addr: string } | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [profileError, setProfileError] = useState('');
+/** The profile of whichever parcel was asked for last. The one before it stays until the next is here, also when that fails. */
+export function useProfileLoader() {
+  const [asked, setAsked] = useState<string | null>(null);
+  const { data, error, asking, reload } = useApi<PropertyProfileOut>(
+    asked && `/api/permits/parcels/profile?${asked}`, { keep: true, fallback: 'the city did not answer' },
+  );
 
   const loadProfile = useCallback((pid: string, addr: string) => {
-    const named = pid.trim() || addr.trim();
-    setProfileQuery(named ? { pid: pid.trim(), addr: addr.trim() } : null);
+    const named = new URLSearchParams({ ...(pid.trim() && { parcel_id: pid.trim() }), ...(addr.trim() && { address: addr.trim() }) });
+    setAsked(named.toString() || null);
   }, []);
 
-  useEffect(() => {
-    let active = true;
-    setLoading(Boolean(profileQuery));
-    setProfileError('');
-    if (!profileQuery) return undefined;
-    const params = new URLSearchParams();
-    if (profileQuery.pid) params.set('parcel_id', profileQuery.pid);
-    if (profileQuery.addr) params.set('address', profileQuery.addr);
-    api<PropertyProfileOut>(`/api/permits/parcels/profile?${params.toString()}`)
-      .then((res) => { if (active) setProfile(res); })
-      .catch((err) => { if (active) setProfileError(err.message || 'the city did not answer'); })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, [profileQuery, setProfile]);
-
-  // A new object asks again.
-  return { loading, loadProfile, profileError, retryProfile: () => setProfileQuery((q) => q && { ...q }) };
+  return { profile: (asked && data) || null, loading: asking, loadProfile, profileError: error, retryProfile: reload };
 }

@@ -15,74 +15,41 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { openedAfterRefresh } from '../../core/recordForm.js';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { useAssistantChanges } from '../../core/assistantChanges.js';
+import { useEffect, useRef, useState } from 'react';
 import type React from 'react';
 import { api } from '../../core/api.js';
+import { useRecordEdits } from '../../core/recordForm.js';
 import { applyTheme } from '../../core/theme.js';
-import { useUnsavedChanges } from '../../core/unsavedChanges.js';
-import { BLANK_FORM, changedSettings, formFromBranding, themeOf } from './settings.js';
+import { useApi } from '../../core/useApi.js';
+import { changedSettings, formFromBranding, themeOf } from './settings.js';
 import { useBrandingImages } from './useBrandingImages.js';
 import type { BrandingChange, BrandingForm, SetField, StatusLine } from './types.js';
 import type { BrandingOut, SavedBrandingOut } from '../../core/apiTypes/index.js';
 
 /** The general settings being edited, the city's images, and the status line they share. */
 export function useBrandingForm(onBrandingChange?: (change: BrandingChange) => void) {
+  const branding = useApi<BrandingOut>('/api/branding', { fallback: 'Could not load the current settings.' });
+  const loaded = Boolean(branding.data);
   // `saved` is what the server has; only fields that differ from it are sent on save.
-  const [saved, setSaved] = useState<BrandingForm | null>(null);
-  // What a field with unsaved typing held before: a reload changes `saved`.
-  const openedRef = useRef<object>({});
-  const [form, setForm] = useState(BLANK_FORM);
-  const [loadError, setLoadError] = useState('');
+  const saved: BrandingForm = formFromBranding(branding.data ?? null);
+  const edits = useRecordEdits('branding', saved, { within: '/app/preferences-general' });
+  const form = edits.values;
+  const setField: SetField = (key, value) => edits.setValues({ [key]: value });
   const [saving, setSaving] = useState(false);
-  const latest = useRef<{ saved: BrandingForm | null; form: BrandingForm }>({ saved: null, form: BLANK_FORM });
-  useEffect(() => { latest.current = { saved, form }; }, [saved, form]);
-  // Compared with an untouched form, as trimming alone can make stored text look changed.
-  const unsavedIn = (values: BrandingForm) => JSON.stringify(changedSettings(saved, values));
-  // Boolean(saved) is checked first, so the cast holds where the result is used.
-  useUnsavedChanges(Boolean(saved) && unsavedIn(form) !== unsavedIn(saved as BrandingForm), { within: '/app/preferences-general' });
-  const setField: SetField = (key, value) => setForm((prev) => ({ ...prev, [key]: value }));
-  const [timezoneInUse, setTimezoneInUse] = useState('');
   const [msg, setMsg] = useState<StatusLine>({ text: '', isError: false });
-  const images = useBrandingImages({ cityTitle: form.city_title, setMsg, onBrandingChange });
-  const { setHasLogo, setLogoLoadErr, setHasHero, setHeroLoadErr, hasLogo, logoVer } = images;
-
-  const loadBranding = useCallback(async () => {
-    try {
-      const b = await api<BrandingOut>('/api/branding');
-      const next = formFromBranding(b);
-      const { saved: prevSaved, form: prevForm } = latest.current;
-      // Keep edits that have not been saved yet when something else reloads the page data.
-      const unsaved = prevSaved ? changedSettings(prevSaved, prevForm) : {};
-      openedRef.current = prevSaved ? openedAfterRefresh(prevForm, prevSaved, openedRef.current, next) : next;
-      setSaved(next);
-      setForm({ ...next, ...unsaved });
-      setTimezoneInUse(b.city_timezone_effective || '');
-      setHasLogo(!!b.has_city_logo);
-      setLogoLoadErr(false);
-      setHasHero(!!b.has_hero_image);
-      setHeroLoadErr(false);
-      setLoadError('');
-    } catch (err) {
-      setLoadError((err as Error).message || 'Could not load the current settings.');
-    }
-  }, [setHasLogo, setLogoLoadErr, setHasHero, setHeroLoadErr]);
-
-  useEffect(() => {
-    void loadBranding();
-  }, [loadBranding]);
-
-  useAssistantChanges(loadBranding);
+  const images = useBrandingImages({ branding, cityTitle: form.city_title, setMsg, onBrandingChange });
+  const { hasLogo, logoVer } = images;
 
   // A previewed theme that was not saved ends with the page.
+  const savedTheme = useRef(loaded ? themeOf(saved) : null);
+  useEffect(() => { savedTheme.current = loaded ? themeOf(saved) : null; });
   useEffect(() => () => {
-    if (latest.current.saved) applyTheme(themeOf(latest.current.saved));
+    if (savedTheme.current) applyTheme(savedTheme.current);
   }, []);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!saved) return;
+    if (!loaded) return;
     const changes = changedSettings(saved, form);
     if (!Object.keys(changes).length) {
       setMsg({ text: 'No changes to save.', isError: false });
@@ -91,12 +58,10 @@ export function useBrandingForm(onBrandingChange?: (change: BrandingChange) => v
     setMsg({ text: '', isError: false });
     setSaving(true);
     try {
-      const res = await api<SavedBrandingOut>('/api/branding', { method: 'PUT', body: JSON.stringify(changes), opened: openedRef.current });
+      const res = await api<SavedBrandingOut>('/api/branding', { method: 'PUT', body: JSON.stringify(changes), opened: edits.opened });
       const next = formFromBranding(res);
-      openedRef.current = next;
-      setSaved(next);
-      setForm(next);
-      setTimezoneInUse(res.city_timezone_effective || '');
+      branding.change((now) => ({ ...now, ...res }));
+      edits.markSaved(form);
       applyTheme(themeOf(next));
       setMsg({ text: 'General preferences saved.', isError: false });
       onBrandingChange?.({ cityTitle: next.city_title, hasLogo, logoVer });
@@ -107,5 +72,8 @@ export function useBrandingForm(onBrandingChange?: (change: BrandingChange) => v
     }
   };
 
-  return { saved, form, setForm, setField, loadError, loadBranding, saving, handleSave, msg, timezoneInUse, images };
+  return {
+    loaded, form, setForm: edits.setValues, setField, loadError: branding.error, loadBranding: branding.reload, saving, handleSave, msg,
+    timezoneInUse: branding.data?.city_timezone_effective || '', images,
+  };
 }

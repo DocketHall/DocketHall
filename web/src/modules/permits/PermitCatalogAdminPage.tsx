@@ -21,6 +21,7 @@ import TabList from '../../core/TabList.jsx';
 import { useKeepFocus } from '../../core/useKeepFocus.js';
 import { PERMIT_NOTIFICATION_EVENTS } from './catalog/constants.js';
 import { useCatalogAdmin } from './catalog/useCatalogAdmin.js';
+import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import PortalSettingsForm from './catalog/PortalSettingsForm.jsx';
 import PermitCategoriesCard from './catalog/PermitCategoriesCard.jsx';
 import ValuationBracketsCard from './catalog/ValuationBracketsCard.jsx';
@@ -28,7 +29,7 @@ import ValuationBracketsCard from './catalog/ValuationBracketsCard.jsx';
 export default function PermitCatalogAdminPage({ initialTab = '' }: { initialTab?: string }) {
   const keepRef = useKeepFocus();
   const vm = useCatalogAdmin(initialTab);
-  const { types, loadError, loadFirst, tab, setTab } = vm;
+  const { types, loadError, reload, settingsLoaded, tab, setTab } = vm;
 
   return (
     <section ref={keepRef} id="section-permits-catalog-admin">
@@ -50,11 +51,12 @@ export default function PermitCatalogAdminPage({ initialTab = '' }: { initialTab
 
       {/* Settings that were not read must not be saved over. */}
       {loadError && tab !== 'notifications' && (
-        <LoadError message={loadError} onRetry={loadFirst} />
+        <LoadError message={loadError} onRetry={reload} />
       )}
-      {tab === 'portal' && !loadError && <PortalSettingsForm vm={vm} />}
+      {tab !== 'notifications' && !loadError && !settingsLoaded && <LoadingSkeleton variant="table" label="Loading permit settings…" />}
+      {tab === 'portal' && !loadError && settingsLoaded && <PortalSettingsForm vm={vm} />}
 
-      {tab === 'catalog' && !loadError && (
+      {tab === 'catalog' && !loadError && settingsLoaded && (
       <>
       <PermitCategoriesCard vm={vm} />
 

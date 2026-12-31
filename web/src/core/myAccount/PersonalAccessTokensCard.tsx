@@ -15,9 +15,11 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import type { FormEvent } from 'react';
 import { api } from '../api.js';
+import { refresh } from '../loaded.js';
+import { useApi } from '../useApi.js';
 import BusyButton from '../BusyButton.jsx';
 import Field from '../Field.jsx';
 import FormError from '../FormError.jsx';
@@ -30,8 +32,6 @@ import type { AccessTokenOut, AvailableScopeOut, MyTokensOut, NewAccessTokenOut 
 type TokenScope = AvailableScopeOut;
 
 type TokenRecord = AccessTokenOut;
-
-type TokensResponse = MyTokensOut;
 
 const EXPIRY_OPTIONS = [
   { value: 7, label: '7 days' },
@@ -197,9 +197,7 @@ function TokensTable({ tokens, busyId, onRevoke }: TokensTableProps) {
 
 export default function PersonalAccessTokensCard() {
   const showToast = useToast();
-  const [data, setData] = useState<TokensResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState('');
+  const { data, loading, error: loadError, reload } = useApi<MyTokensOut>('/api/my-account/tokens', { fallback: 'Could not load personal access tokens.' });
   const [showForm, setShowForm] = useState(false);
   const [name, setName] = useState('');
   const [accessMode, setAccessMode] = useState<'read' | 'read_write'>('read');
@@ -209,24 +207,6 @@ export default function PersonalAccessTokensCard() {
   const [createError, setCreateError] = useState<unknown>(null);
   const [newSecret, setNewSecret] = useState<{ name: string; secret: string } | null>(null);
   const [busyId, setBusyId] = useState<number | 'all' | null>(null);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    setLoadError('');
-    try {
-      const res = await api<MyTokensOut>('/api/my-account/tokens');
-      setData(res);
-      setExpiresInDays((prev) => prev || res.default_expiry_days || 90);
-    } catch (err) {
-      setLoadError(err instanceof Error ? err.message : 'Could not load personal access tokens.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
 
   const toggleScope = (key: string) => {
     setSelectedScopes((prev) => (prev.includes(key) ? prev.filter((s) => s !== key) : [...prev, key]));
@@ -254,7 +234,7 @@ export default function PersonalAccessTokensCard() {
       setAccessMode('read');
       setSelectedScopes([]);
       setShowForm(false);
-      await load();
+      await refresh('/api/my-account/tokens');
       showToast('Personal access token created', 'ok');
     } catch (err) {
       setCreateError(err);
@@ -267,7 +247,7 @@ export default function PersonalAccessTokensCard() {
     setBusyId(token.id);
     try {
       await api(`/api/my-account/tokens/${token.id}`, { method: 'DELETE' });
-      await load();
+      await refresh('/api/my-account/tokens');
       showToast(`Revoked ${token.name}`, 'ok');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Could not revoke token.', 'error');
@@ -280,7 +260,7 @@ export default function PersonalAccessTokensCard() {
     setBusyId('all');
     try {
       await api('/api/my-account/tokens/revoke-all', { method: 'POST' });
-      await load();
+      await refresh('/api/my-account/tokens');
       showToast('All active tokens revoked', 'ok');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Could not revoke tokens.', 'error');
@@ -355,7 +335,7 @@ export default function PersonalAccessTokensCard() {
         />
       )}
 
-      {loadError && <LoadError message={loadError} onRetry={() => void load()} />}
+      {loadError && <LoadError message={loadError} onRetry={reload} />}
 
       {!loading && data && data.tokens.length === 0 && !showForm && (
         <p className="muted small-text gap-above-sm flush-bottom">You have no personal access tokens yet.</p>

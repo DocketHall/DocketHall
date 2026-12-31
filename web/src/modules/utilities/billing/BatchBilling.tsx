@@ -17,7 +17,7 @@ import type { UtilityViewModel } from './useUtilityActions.js';
 import { useSpokenMessage } from '../../../core/useSpokenMessage.js';
 
 export default function BatchBilling({ vm }: { vm: UtilityViewModel }) {
-  const { csvImportOn, mailProgress, listsError, loadBatchesAndBills, batches, mailingBatchId, handleMailBatch, emailingBatchId, handleEmailBatch, paymentBill } = vm;
+  const { csvImportOn, mailProgress, listsError, retryLists, batches, mailingBatchId, handleMailBatch, emailingBatchId, handleEmailBatch, paymentBill } = vm;
   // The form opens below every bill in the list, so go to it, and back to the bill afterwards.
   const paymentHeadingRef = useViewFocus(paymentBill?.id);
   useSpokenMessage(mailProgress);
@@ -28,7 +28,7 @@ export default function BatchBilling({ vm }: { vm: UtilityViewModel }) {
 
       {mailProgress && <p className="flush">{mailProgress}</p>}
       {listsError && (
-        <LoadError message={listsError} onRetry={loadBatchesAndBills} />
+        <LoadError message={listsError} onRetry={retryLists} />
       )}
 
           {batches.length > 0 && (

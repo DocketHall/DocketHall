@@ -16,7 +16,8 @@
  */
 
 import { useEffect, useMemo, useState } from 'react';
-import { publicFetch } from '../../../core/publicFetch.js';
+import { listOf, useSettled } from '../../../core/loaded.js';
+import { usePublicApi } from '../../../core/usePublicApi.js';
 import { announce } from '../../../core/announce.js';
 import { flattenTreeSections } from '../codeHelpers.jsx';
 import type { Dispatch, SetStateAction } from 'react';
@@ -25,39 +26,21 @@ import { counted } from '../../../core/words.js';
 import { hasEveryWord } from '../../../core/searchWords.js';
 import type { CodeOut } from '../../../core/apiTypes/index.js';
 
+/** What the code has for `q`: the last answer until the next one is here, and null when there is no search. */
 export function useCodeSearch(q: string, setViewMode: Dispatch<SetStateAction<ViewMode>>) {
-  const [searchResults, setSearchResults] = useState<CodeChapter[] | null>(null);
-  const [searchFailed, setSearchFailed] = useState(false);
+  const term = useSettled(q.trim(), 200);
+  const found = usePublicApi<CodeOut>(term ? `/api/codification/public?q=${encodeURIComponent(term)}` : null, { keep: true });
+  const answered = Boolean(term && found.data && !found.stale);
+  // A new search does not begin with what an earlier one found.
+  const [searching, setSearching] = useState(false);
+  if (term ? answered && !searching : searching) setSearching(!searching);
 
-  // Debounced backend search when q changes
   useEffect(() => {
-    const term = q.trim();
-    if (!term) {
-      setSearchResults(null);
-      setSearchFailed(false);
-      setViewMode((prev) => (prev === 'search' ? 'overview' : prev));
-      return undefined;
-    }
-    const controller = new AbortController();
-    const timer = setTimeout(() => {
-      publicFetch<CodeOut>(`/api/codification/public?q=${encodeURIComponent(term)}`, { signal: controller.signal })
-        .then((d) => {
-          const list = Array.isArray(d?.chapters) ? d.chapters : [];
-          setSearchResults(list);
-          setSearchFailed(false);
-          setViewMode('search');
-        })
-        .catch(() => {
-          if (!controller.signal.aborted) setSearchFailed(true);
-        });
-    }, 200);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [q, setViewMode]);
+    if (!term) setViewMode((prev) => (prev === 'search' ? 'overview' : prev));
+    else if (answered) setViewMode('search');
+  }, [term, answered, setViewMode]);
 
-  return { searchResults, searchFailed };
+  return { searchResults: searching && found.data ? listOf(found.data.chapters) : null, searchFailed: Boolean(term && found.error) };
 }
 
 export function useSearchMatches(q: string, searchResults: CodeChapter[] | null) {

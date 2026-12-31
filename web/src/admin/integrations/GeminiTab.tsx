@@ -24,9 +24,9 @@ import ExternalUrlsField from './ExternalUrlsField.jsx';
 import GeminiKeyFields from './GeminiKeyFields.jsx';
 import GeminiModelFields from './GeminiModelFields.jsx';
 import type { GeminiSettings } from './useGeminiSettings.js';
-import type { AiConfig } from './types.js';
+import type { AiStatus } from './types.js';
 
-function GeminiSummary({ geminiCfg }: { geminiCfg: AiConfig | null }) {
+function GeminiSummary({ geminiCfg }: { geminiCfg?: AiStatus }) {
   if (!geminiCfg?.configured) return null;
   return (
     <div
@@ -74,7 +74,7 @@ export default function GeminiTab({ gemini }: { gemini: GeminiSettings }) {
 
         <GeminiKeyFields gemini={gemini} />
 
-        <ExternalUrlsField externalUrls={gemini.externalUrls} setExternalUrls={gemini.setExternalUrls} />
+        <ExternalUrlsField externalUrls={gemini.form.externalUrls} setExternalUrls={(externalUrls) => gemini.type({ externalUrls })} />
 
         <div className="actions">
           <BusyButton type="submit" className="btn primary" busy={geminiBusy || !geminiCfg}>

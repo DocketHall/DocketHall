@@ -18,6 +18,7 @@
 import React, { useState } from 'react';
 import DataTable from '../../../core/DataTable.jsx';
 import { api, formatTime, formatDateOnly } from '../../../core/api.js';
+import { refresh } from '../../../core/loaded.js';
 import Pagination, { usePagination } from '../../../core/Pagination.jsx';
 import { holdFocus } from '../../../core/holdFocus.js';
 import ActionMenu from '../../../core/ActionMenu.jsx';
@@ -32,11 +33,10 @@ import type { AgendaDeletedOut } from '../../../core/apiTypes/index.js';
 interface PaginatedAgendaSectionProps {
   sec: { name: string; rows: AgendaSummary[] };
   onNavigate: (hash: string) => void;
-  onReloadAll: () => Promise<void>;
   showToast: ShowToast;
 }
 
-export default function PaginatedAgendaSection({ sec, onNavigate, onReloadAll, showToast }: PaginatedAgendaSectionProps) {
+export default function PaginatedAgendaSection({ sec, onNavigate, showToast }: PaginatedAgendaSectionProps) {
   const pg = usePagination(sec.rows, 25);
   const clone = useCloneAgenda(onNavigate);
   const [busy, setBusy] = useState(false);
@@ -111,7 +111,7 @@ export default function PaginatedAgendaSection({ sec, onNavigate, onReloadAll, s
                                 } else {
                                   showToast('Agenda removed', 'ok');
                                 }
-                                await onReloadAll();
+                                await refresh('/api/agendas');
                                 restore();
                               }),
                             },

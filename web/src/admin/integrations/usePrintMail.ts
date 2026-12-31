@@ -15,10 +15,12 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import type React from 'react';
 import { api } from '../../core/api.js';
+import { useRecordEdits } from '../../core/recordForm.js';
 import type { ShowToast } from '../../core/toast.jsx';
+import { useApi } from '../../core/useApi.js';
 import type { MailVendor, PrintMailConfig } from './types.js';
 import type { PrintMailConfigOut } from '../../core/apiTypes/index.js';
 
@@ -38,64 +40,47 @@ function mailDestination(vendor: MailVendor, url: string) {
   }
 }
 
+const formOf = (cfg?: PrintMailConfig) => ({
+  enabled: Boolean(cfg?.enabled),
+  vendor: cfg?.vendor || 'lob',
+  apiUrl: cfg?.api_url || MAIL_API_URLS.lob,
+  apiKey: '',
+  webhookSecret: '',
+  fromName: cfg?.from_name || '',
+  fromLine1: cfg?.from_address_line1 || '',
+  fromCity: cfg?.from_city || '',
+  fromState: cfg?.from_state || '',
+  fromZip: cfg?.from_zip || '',
+  placement: cfg?.address_placement || 'insert_blank_page',
+  color: Boolean(cfg?.color),
+});
+
 /** The saved print-and-mail vendor and the form that changes it. */
 export function usePrintMail(showToast: ShowToast) {
-  const [cfg, setCfg] = useState<PrintMailConfig | null>(null);
-  const [loadError, setLoadError] = useState('');
-  const [webhookSecret, setWebhookSecret] = useState('');
-  const [enabled, setEnabled] = useState(false);
-  const [vendor, setVendor] = useState<MailVendor>('lob');
-  const [apiUrl, setApiUrl] = useState('https://api.lob.com/v1/letters');
-  const [apiKey, setApiKey] = useState('');
-  const [fromName, setFromName] = useState('');
-  const [fromLine1, setFromLine1] = useState('');
-  const [fromCity, setFromCity] = useState('');
-  const [fromState, setFromState] = useState('');
-  const [fromZip, setFromZip] = useState('');
-  const [placement, setPlacement] = useState('insert_blank_page');
-  const [color, setColor] = useState(false);
+  const loaded = useApi<PrintMailConfigOut>('/api/integrations/print-mail', { fallback: 'Request failed.' });
+  const cfg = loaded.data;
+  const edits = useRecordEdits('print-mail', formOf(cfg));
+  const form = edits.values;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
-  const showConfig = useCallback((d: PrintMailConfig) => {
-    setCfg(d);
-    setEnabled(Boolean(d.enabled));
-    setVendor(d.vendor || 'lob');
-    setApiUrl(d.api_url || MAIL_API_URLS.lob);
-    setFromName(d.from_name || '');
-    setFromLine1(d.from_address_line1 || '');
-    setFromCity(d.from_city || '');
-    setFromState(d.from_state || '');
-    setFromZip(d.from_zip || '');
-    setPlacement(d.address_placement || 'insert_blank_page');
-    setColor(Boolean(d.color));
-    setApiKey('');
-    setWebhookSecret('');
-  }, []);
-
-  const load = useCallback(() => {
-    setLoadError('');
-    api<PrintMailConfigOut>('/api/integrations/print-mail')
-      .then(showConfig)
-      .catch((err) => setLoadError(err.message || 'Request failed.'));
-  }, [showConfig]);
-
-  useEffect(() => { load(); }, [load]);
-
-  // has_api_key is checked first, so the casts hold.
   const needsNewKey = Boolean(cfg?.has_api_key)
-    && mailDestination(vendor, apiUrl) !== mailDestination((cfg as PrintMailConfig).vendor || 'lob', (cfg as PrintMailConfig).api_url || '');
+    && mailDestination(form.vendor, form.apiUrl) !== mailDestination(cfg?.vendor || 'lob', cfg?.api_url || '');
 
-  const changeVendor = (next: MailVendor) => {
-    setVendor(next);
-    setApiUrl(cfg?.vendor === next && cfg.api_url ? cfg.api_url : MAIL_API_URLS[next]);
+  const changeVendor = (vendor: MailVendor) => {
+    edits.setValues({ vendor, apiUrl: cfg?.vendor === vendor && cfg.api_url ? cfg.api_url : MAIL_API_URLS[vendor] });
+  };
+
+  const showSaved = (answer: PrintMailConfig) => {
+    loaded.change(() => answer);
+    edits.markSaved(form);
   };
 
   const removeConfig = async () => {
     setBusy(true);
     setError(null);
     try {
-      showConfig(await api<PrintMailConfigOut>('/api/integrations/print-mail', { method: 'DELETE' }));
+      showSaved(await api<PrintMailConfigOut>('/api/integrations/print-mail', { method: 'DELETE' }));
       showToast('Print & Mail configuration removed', 'ok');
     } catch (err) {
       setError(err);
@@ -112,21 +97,21 @@ export function usePrintMail(showToast: ShowToast) {
       const updated = await api<PrintMailConfigOut>('/api/integrations/print-mail', {
         method: 'PUT',
         body: JSON.stringify({
-          enabled,
-          vendor,
-          api_url: apiUrl.trim(),
-          api_key: apiKey.trim() || undefined,
-          webhook_secret: webhookSecret.trim() || undefined,
-          from_name: fromName.trim(),
-          from_address_line1: fromLine1.trim(),
-          from_city: fromCity.trim(),
-          from_state: fromState.trim(),
-          from_zip: fromZip.trim(),
-          address_placement: placement,
-          color,
+          enabled: form.enabled,
+          vendor: form.vendor,
+          api_url: form.apiUrl.trim(),
+          api_key: form.apiKey.trim() || undefined,
+          webhook_secret: form.webhookSecret.trim() || undefined,
+          from_name: form.fromName.trim(),
+          from_address_line1: form.fromLine1.trim(),
+          from_city: form.fromCity.trim(),
+          from_state: form.fromState.trim(),
+          from_zip: form.fromZip.trim(),
+          address_placement: form.placement,
+          color: form.color,
         }),
       });
-      showConfig(updated);
+      showSaved(updated);
       showToast('Print & Mail settings saved', 'ok');
     } catch (err) {
       setError(err);
@@ -136,10 +121,7 @@ export function usePrintMail(showToast: ShowToast) {
   };
 
   return {
-    cfg, loadError, load, webhookSecret, setWebhookSecret, enabled, setEnabled, vendor, changeVendor,
-    apiUrl, setApiUrl, apiKey, setApiKey, fromName, setFromName, fromLine1, setFromLine1, fromCity,
-    setFromCity, fromState, setFromState, fromZip, setFromZip, placement, setPlacement, color, setColor,
-    busy, error, needsNewKey, removeConfig, save,
+    cfg, form, type: edits.setValues, changeVendor, busy, error, needsNewKey, loadError: loaded.error, load: loaded.reload, removeConfig, save,
   };
 }
 

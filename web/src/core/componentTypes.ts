@@ -195,9 +195,10 @@ export interface LedgerState {
   loadError: string;
   hasMore: boolean;
   loadingMore: boolean;
+  moreError: string;
   statusFilter: string;
   q: string;
-  loadBills: () => unknown;
+  retry: () => unknown;
   loadOlderBills: () => unknown;
 }
 
@@ -244,7 +245,7 @@ export interface Reconciliation {
   recLoading: boolean;
   recError: string;
   recSummary: { gl_account_code: string; count: number; billed: string; collected: string; outstanding: string }[];
-  loadReconciliation: () => void;
+  retry: () => unknown;
 }
 
 // The rich text editor.

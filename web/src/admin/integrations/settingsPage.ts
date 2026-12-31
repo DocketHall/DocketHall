@@ -15,8 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-/**
- * For the `.catch` of a load whose failure changes nothing for the person. `why` says what they have without it.
- * Any other failed load is shown with LoadError, which can try again.
- */
-export const notNeeded = (_why: string) => () => {};
+/** What is typed in a section stays while another tab of this page is shown. */
+export const SETTINGS_PAGE = { within: '/app/integrations' };
+
+export const SETTINGS_FAILED = { fallback: 'Could not load these settings.' };

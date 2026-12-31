@@ -22,6 +22,7 @@ import FormError from '../../../core/FormError.jsx';
 import LiveStatus from '../../../core/LiveStatus.jsx';
 import Tag from '../../../core/Tag.jsx';
 import { api, formatDate, todayIso } from '../../../core/api.js';
+import { listOf, refresh, type Loaded } from '../../../core/loaded.js';
 import type { ShowToast } from '../../../core/toast.jsx';
 import { counted } from '../../../core/words.js';
 import { useEditAddress } from '../../../core/useEditAddress.js';
@@ -29,25 +30,22 @@ import { AudiencePicker } from './AudiencePicker.jsx';
 import { DigestEditor } from './DigestEditor.jsx';
 import { toggleIn } from './types.js';
 import type { AudienceData, DigestIssue } from './types.js';
-import type { DigestIssueOut, DigestOut, DigestTestOut } from '../../../core/apiTypes/index.js';
+import type { DigestIssueOut, DigestListOut, DigestOut, DigestTestOut } from '../../../core/apiTypes/index.js';
 
 export function DigestsTab({
   audiences,
-  digests,
-  setDigests,
-  loadDigests,
+  list,
   digestError,
   setDigestError,
   showToast,
 }: {
   audiences: AudienceData;
-  digests: DigestIssue[];
-  setDigests: React.Dispatch<React.SetStateAction<DigestIssue[]>>;
-  loadDigests: () => Promise<void>;
+  list: Loaded<DigestListOut>;
   digestError: unknown;
   setDigestError: (err: unknown) => void;
   showToast: ShowToast;
 }) {
+  const digests = listOf(list.data?.digests);
   const [editing, setEditing] = useState<DigestIssue | null>(null);
   const [digestAudiences, setDigestAudiences] = useState<string[]>([]);
   const [digestMsg, setDigestMsg] = useState('');
@@ -68,9 +66,11 @@ export function DigestsTab({
     rows: digests.filter((d) => d.status !== 'sent'), editingId: editing?.id, open: startEdit, close: () => setEditing(null),
   });
 
-  function replaceDigest(updated: DigestIssue) {
-    setDigests((prev) => (prev.some((d) => d.id === updated.id) ? prev.map((d) => (d.id === updated.id ? updated : d)) : [updated, ...prev]));
-    startEdit(updated);
+  /** Its form is in its row of the list, so the row has to be there at once. */
+  async function showSaved(saved: DigestIssueOut) {
+    startEdit(saved);
+    if (list.data) list.change((now) => ({ ...now, digests: now.digests.some((d) => d.id === saved.id) ? now.digests.map((d) => (d.id === saved.id ? saved : d)) : [saved, ...now.digests] }));
+    else await list.reload();
   }
 
   /** Says so when nobody is chosen. An empty list is never sent: the server takes it to mean every subscriber. */
@@ -98,7 +98,7 @@ export function DigestsTab({
           note: newNote.trim(),
         }),
       });
-      replaceDigest(created);
+      await showSaved(created);
       setNewSubject('');
       setNewSubtitle('');
       setNewNote('');
@@ -132,7 +132,7 @@ export function DigestsTab({
       method: 'PUT',
       body: JSON.stringify({ subject: editing.subject, subtitle: editing.subtitle, topic: digestAudiences.join(','), sections: editing.sections }),
     });
-    replaceDigest(updated);
+    await showSaved(updated);
     return 'Draft saved.';
   });
 
@@ -144,7 +144,7 @@ export function DigestsTab({
   const handleSendDigest = () => editing && runAction('send', async () => {
     const res = await api<DigestOut>(`/api/communications/newsletters/digests/${editing.id}/send`, { method: 'POST' });
     setEditing(null);
-    await loadDigests();
+    await refresh('/api/communications/newsletters');
     return `Digest queued for ${counted(res.recipient_count, 'recipient')}.`;
   });
 

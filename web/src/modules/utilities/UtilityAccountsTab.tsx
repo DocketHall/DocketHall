@@ -7,14 +7,14 @@
  * License, or (at your option) any later version.
  */
 
-import React, { useCallback, useState } from 'react';
+import React, { useState } from 'react';
 import { api } from '../../core/api.js';
 import PageHeader from '../../core/PageHeader.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
 import { useToast } from '../../core/toast.jsx';
-import { useLoad } from '../../core/useLoad.js';
 import { fetchAllPages } from '../../core/fetchAllPages.js';
+import { listOf, refresh, useLoaded } from '../../core/loaded.js';
 import { FilterSelect } from '../../core/FilterChips.jsx';
 import { rowsFor } from '../../core/filterChoices.js';
 import type { FilterChoice } from '../../core/filterChoices.js';
@@ -41,19 +41,18 @@ const SIDE_CHOICES: FilterChoice<UtilityAccount>[] = [
   { id: 'outside', label: 'Outside the city', test: (a) => Boolean(a.outside_city) },
 ];
 
+const loadAccounts = (address: string) => fetchAllPages<UtilityAccountOut>(address, { firstPageBare: true });
+
 export default function UtilityAccountsTab({ outsideRatesMissing = false }: { outsideRatesMissing?: boolean }) {
   const showToast = useToast();
-  const [accounts, setAccounts] = useState<UtilityAccount[]>([]);
+  const { data, loading, error: loadError, reload, change } = useLoaded<UtilityAccount[]>(
+    'rows', '/api/utilities/accounts', loadAccounts, { fallback: 'Could not load utility accounts' },
+  );
+  const accounts = listOf(data);
   const [statusFilter, setStatusFilter] = useState('all');
   const [sideFilter, setSideFilter] = useState('all');
   const [q, setQ] = useState('');
   const [showNew, setShowNew] = useState(false);
-
-  const fetchAccounts = useCallback(async () => {
-    const list = await fetchAllPages<UtilityAccountOut>('/api/utilities/accounts', { firstPageBare: true });
-    setAccounts(Array.isArray(list) ? list : []);
-  }, []);
-  const { loading, loadError, reload: load } = useLoad(fetchAccounts, 'Could not load utility accounts');
 
   const found = accounts.filter((a) => (
     hasEveryWord(q, a.account_number, a.customer_name, a.service_address, a.parcel_id, a.meter_id)
@@ -62,14 +61,14 @@ export default function UtilityAccountsTab({ outsideRatesMissing = false }: { ou
   const forSide = rowsFor(found, STATUS_CHOICES, statusFilter);
   const filtered = rowsFor(forStatus, STATUS_CHOICES, statusFilter);
 
-  const transfer = useAccountTransfer(load);
+  const transfer = useAccountTransfer();
 
   const handleApprove = async (acct: UtilityAccount) => {
     const url = `/api/utilities/accounts/${acct.id}/approve`;
     try {
       await api(url, { method: 'POST' });
       showToast(`Approved ${acct.account_number}`, 'ok');
-      await load();
+      await refresh('/api/utilities');
     } catch (err) {
       showToast((err as Thrown).message || 'Failed to approve application', 'error');
     }
@@ -79,7 +78,7 @@ export default function UtilityAccountsTab({ outsideRatesMissing = false }: { ou
     const outside = !acct.outside_city;
     try {
       const saved = await api<UtilityAccountOut>(`/api/utilities/accounts/${acct.id}`, { method: 'PATCH', body: JSON.stringify({ outside_city: outside }) });
-      setAccounts((list) => list.map((a) => (a.id === acct.id ? saved : a)));
+      change((list) => list.map((a) => (a.id === acct.id ? saved : a)));
       showToast(
         `${acct.account_number} is now ${sideOf(outside)}. This counts from its next statement.${
           outside && outsideRatesMissing ? ' No outside rates are entered yet, so it cannot be billed from meter readings until they are.' : ''}`,
@@ -102,7 +101,7 @@ export default function UtilityAccountsTab({ outsideRatesMissing = false }: { ou
         )}
       />
       <div className="card">
-        <UtilityNewAccountForm open={showNew} setShowNew={setShowNew} load={load} />
+        <UtilityNewAccountForm open={showNew} setShowNew={setShowNew} />
 
         <div className="row gap-below">
           <input maxLength={SEARCH_LENGTH} aria-label="Search account #, customer, meter ID, parcel, or address"
@@ -125,7 +124,7 @@ export default function UtilityAccountsTab({ outsideRatesMissing = false }: { ou
         {loading ? (
           <LoadingSkeleton variant="table" label="Loading accounts…" />
         ) : loadError ? (
-          <LoadError message={loadError} onRetry={load} />
+          <LoadError message={loadError} onRetry={reload} />
         ) : !filtered.length ? (
           <EmptyState>No utility accounts match your filter.</EmptyState>
         ) : (

@@ -20,6 +20,7 @@ import RequiredMark from '../../../../core/RequiredMark.jsx';
 import Field from '../../../../core/Field.jsx';
 import Tag from '../../../../core/Tag.jsx';
 import { api, formatDateOnly } from '../../../../core/api.js';
+import { refresh } from '../../../../core/loaded.js';
 import CreatePanel from '../../../../core/CreatePanel.jsx';
 import { changedFields, formPayload } from '../../../../core/formFields.js';
 import BusyButton from '../../../../core/BusyButton.jsx';
@@ -30,7 +31,7 @@ import type { DirectoryVm } from './useDirectoryEditors.js';
 import { EMAIL_LENGTH } from '../../../../core/contactLimits.js';
 
 export default function BoardsTab({ vm }: { vm: DirectoryVm }) {
-  const { editBoardId, boards, boardHeadingRef, setBoardError, boardForm, setBusy, openedRef, showToast, setBoardForm, setEditBoardId, loadAll, boardError, busy, openBoard } = vm;
+  const { editBoardId, boards, boardHeadingRef, setBoardError, boardForm, setBusy, openedRef, showToast, setBoardForm, setEditBoardId, boardError, busy, openBoard } = vm;
   return (
     <>
       <CreatePanel label="+ Add Board Member" editing={Boolean(editBoardId)} savedCount={boards.length}>
@@ -53,7 +54,7 @@ export default function BoardsTab({ vm }: { vm: DirectoryVm }) {
                 }
                 setBoardForm({ ...EMPTY_BOARD });
                 setEditBoardId(null);
-                await loadAll();
+                await refresh('/api/directory');
               } catch (err) {
                 setBoardError(err);
               } finally {
@@ -128,7 +129,7 @@ export default function BoardsTab({ vm }: { vm: DirectoryVm }) {
                 <td>
                   <RowActions label={`More actions for ${b.board_name} seat ${b.seat_name || b.member_name || 'member'}`}>
                     <button type="button" className="btn sm" aria-label={`Edit ${b.board_name} seat ${b.seat_name || b.member_name || 'member'}`} onClick={() => openBoard(b)}>Edit</button>
-                    <button type="button" className="btn sm danger" aria-label={`Delete ${b.board_name} seat ${b.seat_name || b.member_name || 'member'}`} onClick={async () => { await api(`/api/directory/boards/${b.id}`, { method: 'DELETE' }); await loadAll(); }}>Delete</button>
+                    <button type="button" className="btn sm danger" aria-label={`Delete ${b.board_name} seat ${b.seat_name || b.member_name || 'member'}`} onClick={async () => { await api(`/api/directory/boards/${b.id}`, { method: 'DELETE' }); await refresh('/api/directory'); }}>Delete</button>
                   </RowActions>
                 </td>
               </tr>

@@ -26,12 +26,12 @@ import { renderAdminSectionRows } from './SectionRows.jsx';
 import type { AdminView } from '../types.js';
 
 /** One chapter with its section table. */
-interface ChapterCardProps extends Omit<ChapterActionsProps, 'loadCode'> {
+interface ChapterCardProps extends ChapterActionsProps {
   view: AdminView;
 }
 
 export default function ChapterCard({ chapter: c, view, selection, showToast, setEditingChapter }: ChapterCardProps) {
-  const { search, selectedIds, expandedChapters, setExpandedChapters, loadCode } = view;
+  const { search, selectedIds, expandedChapters, setExpandedChapters } = view;
   const { toggleSelectChapter } = selection;
   const chapAllIds = collectChapterSectionIds(c);
   const chapAllSelected = chapAllIds.length > 0 && chapAllIds.every((id) => selectedIds.has(id));
@@ -62,7 +62,7 @@ export default function ChapterCard({ chapter: c, view, selection, showToast, se
             <span className="muted">({(c.sections || []).length} top-level)</span>
           </button>
         </div>
-        <ChapterActions chapter={c} selection={selection} loadCode={loadCode} showToast={showToast} setEditingChapter={setEditingChapter} />
+        <ChapterActions chapter={c} selection={selection} showToast={showToast} setEditingChapter={setEditingChapter} />
       </div>
       {isChapOpen && (
         <div

@@ -15,7 +15,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useRef, useState } from 'react';
+import { listOf, refresh, useLoaded } from '../../core/loaded.js';
 import { publicFetch } from '../../core/publicFetch.js';
 import LoadError from '../../core/LoadError.jsx';
 import Tag from '../../core/Tag.jsx';
@@ -26,7 +27,7 @@ import StatusBadge from '../../core/StatusBadge.jsx';
 import { loadKnownContact, useLateContact, saveKnownContact } from '../../core/contactPrefill.js';
 import type { FormEvent } from 'react';
 import type { UserPayload } from '../../core/types.js';
-import type { AgendaItem, Speaker } from './types.js';
+import type { AgendaItem } from './types.js';
 import SentConfirmation from '../../core/SentConfirmation.jsx';
 import { receiptNote } from '../../core/receiptNote.js';
 import { inWords } from '../../core/words.js';
@@ -45,7 +46,6 @@ interface SpeakerSignupSectionProps {
 
 export default function SpeakerSignupSection({ agendaId, items = [], me = null, open = true }: SpeakerSignupSectionProps) {
   const initialContact = loadKnownContact(me);
-  const [speakers, setSpeakers] = useState<Speaker[]>([]);
   const [speakerName, setSpeakerName] = useState(initialContact.name);
   const [organization, setOrganization] = useState(initialContact.organization);
   const [email, setEmail] = useState(initialContact.email);
@@ -58,22 +58,15 @@ export default function SpeakerSignupSection({ agendaId, items = [], me = null, 
   const [done, setDone] = useState<{ heading: string; note: string } | null>(null);
   const [cancelToken, setCancelToken] = useState('');
   const [err, setErr] = useState<string | Error>('');
-  const [loadErr, setLoadErr] = useState(false);
 
-  const loadSpeakers = useCallback(async (fresh = false) => {
-    if (!agendaId) return;
-    try {
-      const d = await publicFetch(`/api/agendas/public/${agendaId}/speakers`, fresh ? { cache: 'reload' } : {});
-      setSpeakers(Array.isArray(d) ? d : []);
-      setLoadErr(false);
-    } catch {
-      setLoadErr(true);
-    }
-  }, [agendaId]);
-
-  useEffect(() => {
-    void loadSpeakers();
-  }, [loadSpeakers]);
+  // After a change the browser may still have the list from before it.
+  const changed = useRef(false);
+  const list = useLoaded<PublicSpeakerOut[]>('one', `/api/agendas/public/${agendaId}/speakers`, (at) => publicFetch(at, changed.current ? { cache: 'reload' } : {}));
+  const speakers = listOf(list.data);
+  const showChange = () => {
+    changed.current = true;
+    return refresh('/api/agendas');
+  };
 
   useLateContact(me, (known) => {
     setSpeakerName((typed) => typed || known.name);
@@ -105,7 +98,7 @@ export default function SpeakerSignupSection({ agendaId, items = [], me = null, 
       setCancelToken(d.cancel_token || '');
       setDone({ heading: `Signed up! You are #${d.queue_place} in the speaker queue.`, note: receiptNote(d.receipt_held_back, email) });
       setTopicNote('');
-      await loadSpeakers(true); // the browser may have kept the list from before the change
+      await showChange();
     } catch (ex) {
       // What a failed request or upload throws is an Error.
       setErr((ex as Error).message ? ex as Error : 'Sign-up failed');
@@ -122,7 +115,7 @@ export default function SpeakerSignupSection({ agendaId, items = [], me = null, 
       });
       setCancelToken('');
       setDone({ heading: 'Your sign-up is cancelled.', note: '' });
-      await loadSpeakers(true); // the browser may have kept the list from before the change
+      await showChange();
     } catch (ex) {
       setErr(ex as Error);
     }
@@ -131,8 +124,8 @@ export default function SpeakerSignupSection({ agendaId, items = [], me = null, 
   return (
     <div className="divided">
       <h3 className="panel-title">Public Speaker Sign-Up ({speakers.length})</h3>
-      {loadErr && (
-        <LoadError what="The speaker list" onRetry={() => loadSpeakers()} />
+      {list.error && (
+        <LoadError what="The speaker list" onRetry={list.reload} />
       )}
       {speakers.length > 0 && (
         <div className="stack-sm gap-below">

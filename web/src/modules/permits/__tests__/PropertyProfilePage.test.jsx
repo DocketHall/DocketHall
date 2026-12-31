@@ -13,6 +13,8 @@ import { addressNow, backTo, goTo, itHasAnAddress } from '../../../test/editAddr
 import { onLocationChange } from '../../../core/router.js';
 
 const mockApi = vi.fn();
+/** What is loaded is drawn a tick after it arrives. */
+const settle = () => act(async () => { await new Promise((resolve) => { setTimeout(resolve, 10); }); });
 vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 
 describe('property page', () => {
@@ -54,7 +56,7 @@ describe('property page', () => {
     vi.useFakeTimers();
     try {
       render(<PropertyProfilePage onNavigate={vi.fn()} />);
-      await act(async () => {});
+      await act(async () => { await vi.advanceTimersByTimeAsync(10); });
       fireEvent.click(screen.getByRole('button', { name: /Interactive Parcel/ }));
       for (const value of ['1', '10', '10 Oak']) {
         fireEvent.change(screen.getByLabelText('Street Address'), { target: { value } });
@@ -141,7 +143,7 @@ describe('property records', () => {
       .map((query) => [`GET ${PARCELS}/profile?${query}`, { ...empty, parcel }]));
     serveApi(mockApi, { [`GET ${PARCELS}`]: [elm, oak], [`GET ${PARCELS}/map`]: onMap, ...Object.fromEntries(profiles), ...routes });
     render(<ToastProvider><PropertyProfilePage onNavigate={onNavigate} {...props} /></ToastProvider>);
-    await act(async () => {});
+    await settle();
   };
   const message = (text) => waitFor(() => expect(document.getElementById('toast-container')).toHaveTextContent(text));
   const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
@@ -295,8 +297,7 @@ describe('property records', () => {
     it('adds it to the property', async () => {
       let surveys = [];
       await show({
-        [`GET ${PARCELS}/profile?parcel_id=P-1`]: { ...empty, parcel: elm },
-        [`GET ${PARCELS}/profile?parcel_id=P-1&address=1+Elm+St`]: () => ({ ...empty, parcel: elm, surveys }),
+        [`GET ${PARCELS}/profile?parcel_id=P-1`]: () => ({ ...empty, parcel: elm, surveys }),
         [`POST ${SURVEYS}`]: () => { surveys = [{ id: 8, survey_type: 'topographic', survey_date: '2019-05-06' }]; return surveys[0]; },
       }, { initialParcel: 'P-1' });
       await opened('1 Elm St');
@@ -321,11 +322,10 @@ describe('property records', () => {
     });
 
     it('is taken off again', async () => {
-      const surveys = [{ id: 8, survey_type: 'boundary', filename: 'lot.pdf' }];
+      let surveys = [{ id: 8, survey_type: 'boundary', filename: 'lot.pdf' }];
       await show({
-        [`GET ${PARCELS}/profile?parcel_id=P-1`]: { ...empty, parcel: elm, surveys },
-        [`GET ${PARCELS}/profile?parcel_id=P-1&address=1+Elm+St`]: { ...empty, parcel: elm },
-        'DELETE /api/permits/surveys/8': { deleted: true, id: 8 },
+        [`GET ${PARCELS}/profile?parcel_id=P-1`]: () => ({ ...empty, parcel: elm, surveys }),
+        'DELETE /api/permits/surveys/8': () => { surveys = []; return { deleted: true, id: 8 }; },
       }, { initialParcel: 'P-1' });
       fireEvent.click(await screen.findByRole('button', { name: 'Delete survey lot.pdf' }));
       expect(await screen.findByText('No surveys on file for this property yet.')).toBeInTheDocument();
@@ -389,7 +389,7 @@ describe('mapped parcels', () => {
       'GET /api/permits/parcels/map': () => { if (refused) throw new Error('Server error'); return []; },
     });
     render(<PropertyProfilePage onNavigate={vi.fn()} />);
-    await act(async () => {});
+    await settle();
     fireEvent.click(screen.getByRole('button', { name: /Interactive Parcel/ }));
     expect(screen.getByRole('alert')).toHaveTextContent('Mapped parcels could not be loaded');
     refused = false;
@@ -415,7 +415,7 @@ describe('the address of a property', () => {
     mockApi.mockReset();
     serveApi(mockApi, routes);
     render(<ToastProvider><Workspace /></ToastProvider>);
-    await act(async () => {});
+    await settle();
   };
   const heading = () => screen.queryByRole('heading', { level: 2, name: '1 Elm St' });
   const profile = '/app/properties?parcel=P-1&address=1+Elm+St';

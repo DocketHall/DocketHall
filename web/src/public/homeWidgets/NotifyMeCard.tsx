@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { publicFetch } from '../../core/publicFetch.js';
 import Field from '../../core/Field.jsx';
 import type { FormEvent } from 'react';
@@ -27,17 +27,14 @@ import ServiceIcon from '../../core/ServiceIcon.jsx';
 import { loadKnownContact, useLateContact, saveKnownContact } from '../../core/contactPrefill.js';
 import RequiredMark from '../../core/RequiredMark.jsx';
 import LoadError from '../../core/LoadError.jsx';
-import { useLoad } from '../../core/useLoad.js';
+import { listOf } from '../../core/loaded.js';
+import { usePublicApi } from '../../core/usePublicApi.js';
 import { EMAIL_LENGTH } from '../../core/contactLimits.js';
-import type { StaffTopicOut, SubscribeOut, TopicsOut } from '../../core/apiTypes/index.js';
-
-/** One thing to be told about, from `/api/subscriptions/topics`. */
-type Topic = StaffTopicOut;
+import type { SubscribeOut, TopicsOut } from '../../core/apiTypes/index.js';
 
 export default function NotifyMeCard({ me = null }: {
   me?: { email?: string } | null;
 }) {
-  const [topics, setTopics] = useState<Topic[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
   const [email, setEmail] = useState(() => loadKnownContact(me).email);
   const typed = useRef(false);
@@ -45,11 +42,8 @@ export default function NotifyMeCard({ me = null }: {
   const [done, setDone] = useState('');
   const [error, setError] = useState<unknown>(null);
 
-  const load = useCallback(async () => {
-    const d = await publicFetch<TopicsOut>('/api/subscriptions/topics', { ifRefused: { topics: [] } });
-    setTopics(Array.isArray(d.topics) ? d.topics : []);
-  }, []);
-  const { loadError, reload } = useLoad(load);
+  const { data, error: loadError, reload } = usePublicApi<TopicsOut>('/api/subscriptions/topics', { ifRefused: { topics: [] } });
+  const topics = listOf(data?.topics);
 
   // The card is on screen before the server has said who is signed in. Only typing outranks that.
   useLateContact(me, (known) => { if (!typed.current) setEmail(known.email); });
@@ -60,7 +54,7 @@ export default function NotifyMeCard({ me = null }: {
     if (topics.length && new URLSearchParams(location.search).has('alerts')) headingRef.current?.focus();
   }, [topics]);
 
-  if (loadError) return <LoadError what="Email alert sign-up" onRetry={reload} />;
+  if (loadError && !data) return <LoadError what="Email alert sign-up" onRetry={reload} />;
 
   if (!topics.length) return null;
 

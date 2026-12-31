@@ -44,7 +44,7 @@ beforeEach(() => {
     }),
   };
   mockApi.mockImplementation(async (path, opts = {}) => {
-    const route = routes[`${opts.method || 'GET'} ${path}`];
+    const route = routes[`${opts.method || 'GET'} ${path.replace('?limit=500&offset=0', '')}`];
     return route ? route(opts) : [];
   });
 });

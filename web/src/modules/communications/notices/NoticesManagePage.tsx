@@ -69,7 +69,7 @@ export default function NoticesManagePage({ initialTab = '', initialNoticeId = n
     initialId: initialNoticeId,
     selectedId: editingId,
     items,
-    ready: list.loaded || Boolean(list.error),
+    ready: !list.asking, // a post opens as it is now, not as it was listed a while ago
     onOpen: (n: Notice) => startEdit(n, false),
     onClose: () => { if (editingId) stopEditing(); },
     fetchOne: (id: number) => api<StaffNoticeOut>(`/api/notices/${id}`),

@@ -17,6 +17,7 @@
 
 import React from 'react';
 import { api, formatDateOnly } from '../../../core/api.js';
+import { refresh } from '../../../core/loaded.js';
 import { useToast } from '../../../core/toast.jsx';
 import { announce } from '../../../core/announce.js';
 import { holdFocus } from '../../../core/holdFocus.js';
@@ -27,13 +28,11 @@ interface BacklogItemActionsProps {
   it: BacklogItem;
   isDone: boolean;
   agendas: AgendaSummary[];
-  loadAll: () => Promise<void>;
-  onAgendasChanged?: () => void;
   onNavigate: (hash: string) => void;
 }
 
 /** Put the item on an agenda, mark it done or reopen it, or delete it. */
-export default function BacklogItemActions({ it, isDone, agendas, loadAll, onAgendasChanged, onNavigate }: BacklogItemActionsProps) {
+export default function BacklogItemActions({ it, isDone, agendas, onNavigate }: BacklogItemActionsProps) {
   const showToast = useToast();
   return (
     <div className="actions">
@@ -56,8 +55,7 @@ export default function BacklogItemActions({ it, isDone, agendas, loadAll, onAge
               label: 'Open',
               onClick: () => onNavigate(`#agendas/${agendaId}`),
             });
-            await loadAll();
-            onAgendasChanged?.();
+            await refresh('/api/agendas');
             restore();
           } catch (err) {
             // What a failed request or upload throws is an Error.
@@ -99,7 +97,7 @@ export default function BacklogItemActions({ it, isDone, agendas, loadAll, onAge
             method: 'PATCH',
             body: JSON.stringify({ todo_status: isDone ? 'open' : 'done' }),
           });
-          await loadAll();
+          await refresh('/api/agendas');
           announce(`${it.title} ${isDone ? 'reopened' : 'marked done'}`);
           restore();
         }}
@@ -114,7 +112,7 @@ export default function BacklogItemActions({ it, isDone, agendas, loadAll, onAge
         onClick={async (e) => {
           const restore = holdFocus(e.currentTarget);
           await api(`/api/agendas/backlog/${it.id}`, { method: 'DELETE' });
-          await loadAll();
+          await refresh('/api/agendas');
           announce(`Deleted ${it.title}`);
           restore();
         }}

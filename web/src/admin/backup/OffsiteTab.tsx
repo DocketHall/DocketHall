@@ -35,7 +35,7 @@ interface OffsiteTabProps {
 }
 
 export default function OffsiteTab({ settings, jobs, formErrors }: OffsiteTabProps) {
-  const { policy, setPolicy, savedPolicy, snapshots, savingPolicy, savePolicy } = settings;
+  const { policy, setPolicy, loaded, snapshots, savingPolicy, savePolicy } = settings;
   const { runningOffsite, runOffsiteNow, downloadingKey, downloadSnapshot } = jobs;
   return (
   <div className="card">
@@ -56,7 +56,7 @@ export default function OffsiteTab({ settings, jobs, formErrors }: OffsiteTabPro
         <input
           type="checkbox"
           checked={!!policy.enabled}
-          onChange={(e) => { const { checked } = e.target; setPolicy((p) => ({ ...p, enabled: checked })); }}
+          onChange={(e) => setPolicy({ enabled: e.target.checked })}
         />
         Enable Scheduled Offsite Backups
       </label>
@@ -67,7 +67,7 @@ export default function OffsiteTab({ settings, jobs, formErrors }: OffsiteTabPro
         <ArchivePasswordFields policy={policy} setPolicy={setPolicy} />
 
       <div className="actions">
-        <BusyButton type="submit" className="btn sm primary" busy={savingPolicy || !savedPolicy}>
+        <BusyButton type="submit" className="btn sm primary" busy={savingPolicy || !loaded}>
           {savingPolicy ? 'Saving…' : 'Save Offsite Policy'}
         </BusyButton>
         {policy.last_offsite_backup_at && (

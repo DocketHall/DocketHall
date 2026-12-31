@@ -17,6 +17,7 @@
 
 
 import { api } from '../../../core/api.js';
+import { refresh } from '../../../core/loaded.js';
 import { bulkBatches } from './bulkBatches.js';
 import type { ShowToast } from '../../../core/toast.jsx';
 import type { BulkAction, CodeChapter, ImportFailure } from '../types.js';
@@ -44,11 +45,10 @@ function addResult(total: BulkTotal, res: Partial<BulkTotal>) {
 interface BulkActionsOptions {
   selection: Selection;
   allChapters: CodeChapter[];
-  loadCode: () => Promise<unknown>;
   showToast: ShowToast;
 }
 
-export function useBulkActions({ selection, allChapters, loadCode, showToast }: BulkActionsOptions) {
+export function useBulkActions({ selection, allChapters, showToast }: BulkActionsOptions) {
   const { selectedIds, setSelectedIds, bulkMoveChapId, setBulkActionBusy, setBulkProblems } = selection;
 
   const runBulkTableAction = async (action: BulkAction) => {
@@ -95,7 +95,7 @@ export function useBulkActions({ selection, allChapters, loadCode, showToast }: 
     } finally {
       // Earlier batches may have gone through even when a later one failed
       setBulkProblems(total);
-      await loadCode();
+      await refresh('/api/codification');
       setBulkActionBusy(false);
     }
   };

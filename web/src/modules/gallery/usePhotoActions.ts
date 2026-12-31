@@ -16,6 +16,7 @@
  */
 
 import { api } from '../../core/api.js';
+import { refresh } from '../../core/loaded.js';
 import { changedFields } from '../../core/formFields.js';
 import { confirmAction, type useConfirmDialog } from '../../core/ConfirmDialog.jsx';
 import { EMPTY_PHOTO_FORM, photoPayload, photoToForm } from './galleryFields.js';
@@ -29,8 +30,6 @@ import { cityMoment } from '../../core/cityTime.js';
 interface PhotoActionsOptions {
   selection: AlbumSelection;
   editor: PhotoEditor;
-  loadAlbums: () => Promise<void>;
-  loadPhotos: (albumId: number | null) => Promise<void>;
   setBusy: (busy: boolean) => void;
   showToast: ShowToast;
   askConfirm: ReturnType<typeof useConfirmDialog>['askConfirm'];
@@ -38,7 +37,7 @@ interface PhotoActionsOptions {
 
 export type PhotoActions = ReturnType<typeof usePhotoActions>;
 
-export function usePhotoActions({ selection, editor, loadAlbums, loadPhotos, setBusy, showToast, askConfirm }: PhotoActionsOptions) {
+export function usePhotoActions({ selection, editor, setBusy, showToast, askConfirm }: PhotoActionsOptions) {
   const { selectedAlbumId, setUploadError } = selection;
   const {
     photoFile, setPhotoFile, setPhotoInputKey, photoForm, setPhotoForm,
@@ -76,7 +75,7 @@ export function usePhotoActions({ selection, editor, loadAlbums, loadPhotos, set
       setPhotoFile(null);
       setPhotoInputKey((k) => k + 1);
       setPhotoForm({ ...EMPTY_PHOTO_FORM });
-      await Promise.all([loadPhotos(selectedAlbumId), loadAlbums()]);
+      await refresh('/api/gallery');
     } catch (err) {
       setUploadError(err);
     } finally {
@@ -102,7 +101,7 @@ export function usePhotoActions({ selection, editor, loadAlbums, loadPhotos, set
       });
       showToast('Photo details updated', 'ok');
       setEditingPhoto(null);
-      await Promise.all([loadPhotos(selectedAlbumId), loadAlbums()]);
+      await refresh('/api/gallery');
     } catch (err) {
       setPhotoError(err);
     } finally {
@@ -118,7 +117,7 @@ export function usePhotoActions({ selection, editor, loadAlbums, loadPhotos, set
         body: JSON.stringify({ cover_photo_id: photoId }),
       });
       showToast('Album cover updated', 'ok');
-      await loadAlbums();
+      await refresh('/api/gallery');
     } catch (err) {
       // api() rejects with an Error.
       showToast((err as Error).message || 'Failed to set cover photo', 'error');
@@ -130,7 +129,7 @@ export function usePhotoActions({ selection, editor, loadAlbums, loadPhotos, set
     try {
       await api(`/api/gallery/photos/${photo.id}`, { method: 'DELETE' });
       showToast('Photo deleted', 'ok');
-      await Promise.all([loadPhotos(selectedAlbumId), loadAlbums()]);
+      await refresh('/api/gallery');
     } catch (err) {
       showToast((err as Error).message || 'Failed to delete photo', 'error');
     }

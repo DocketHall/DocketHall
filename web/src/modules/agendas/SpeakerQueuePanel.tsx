@@ -15,9 +15,11 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import StatusBadge from '../../core/StatusBadge.jsx';
 import { api } from '../../core/api.js';
+import { listOf, refresh } from '../../core/loaded.js';
+import { useApi } from '../../core/useApi.js';
 import { useToast } from '../../core/toast.jsx';
 import LoadError from '../../core/LoadError.jsx';
 import { announce } from '../../core/announce.js';
@@ -25,7 +27,7 @@ import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import { holdFocus } from '../../core/holdFocus.js';
 import type { FormEvent } from 'react';
-import type { AgendaItem, Speaker, StaffSpeaker } from './types.js';
+import type { AgendaItem, Speaker } from './types.js';
 import { inWords } from '../../core/words.js';
 import type { AgendaSpeakerOut } from '../../core/apiTypes/index.js';
 
@@ -37,28 +39,12 @@ interface SpeakerQueuePanelProps {
 
 export default function SpeakerQueuePanel({ agendaId, items = [], onCallSpeaker }: SpeakerQueuePanelProps) {
   const showToast = useToast();
-  const [speakers, setSpeakers] = useState<StaffSpeaker[]>([]);
+  const { data, error: loadErr, reload } = useApi<AgendaSpeakerOut[]>(`/api/agendas/${agendaId}/speakers`, { fallback: 'The speaker queue could not be loaded.' });
+  const speakers = listOf(data);
   const [walkinName, setWalkinName] = useState('');
   const [walkinItemId, setWalkinItemId] = useState('');
   const [adding, setAdding] = useState(false);
-  const [loadErr, setLoadErr] = useState('');
   const [addErr, setAddErr] = useState<Error | null>(null);
-
-  const loadSpeakers = useCallback(async () => {
-    if (!agendaId) return;
-    try {
-      const list = await api<AgendaSpeakerOut[]>(`/api/agendas/${agendaId}/speakers`);
-      setSpeakers(Array.isArray(list) ? list : []);
-      setLoadErr('');
-    } catch (err) {
-      // What a failed request or upload throws is an Error.
-      setLoadErr((err as Error).message || 'The speaker queue could not be loaded.');
-    }
-  }, [agendaId]);
-
-  useEffect(() => {
-    void loadSpeakers();
-  }, [loadSpeakers]);
 
   async function addWalkin(e: FormEvent) {
     e.preventDefault();
@@ -74,7 +60,7 @@ export default function SpeakerQueuePanel({ agendaId, items = [], onCallSpeaker 
       });
       announce(`${walkinName.trim()} added to the speaker queue`);
       setWalkinName('');
-      await loadSpeakers();
+      await refresh('/api/agendas');
     } catch (err) {
       setAddErr(err as Error);
     } finally {
@@ -92,7 +78,7 @@ export default function SpeakerQueuePanel({ agendaId, items = [], onCallSpeaker 
       if (status === 'speaking') {
         onCallSpeaker?.(s);
       }
-      await loadSpeakers();
+      await refresh('/api/agendas');
       if (status !== 'speaking') announce(`${s.speaker_name}: ${inWords('speaker_status', status)}`);
       restore();
     } catch (err) {
@@ -104,10 +90,10 @@ export default function SpeakerQueuePanel({ agendaId, items = [], onCallSpeaker 
     <div className="divided">
       <div className="between gap-below">
         <div className="small-text"><h3 className="plain-heading">Speaker Queue ({speakers.filter((s) => s.status === 'waiting' || s.status === 'speaking').length} active)</h3></div>
-        <button type="button" className="btn sm" onClick={loadSpeakers}>Refresh</button>
+        <button type="button" className="btn sm" onClick={reload}>Refresh</button>
       </div>
 
-      {loadErr && <LoadError message={`Speaker queue: ${loadErr}`} onRetry={loadSpeakers} />}
+      {loadErr && <LoadError message={`Speaker queue: ${loadErr}`} onRetry={reload} />}
       {speakers.length > 0 && (
         <div className="stack-sm scroll-y gap-below">
           {speakers.map((s) => (

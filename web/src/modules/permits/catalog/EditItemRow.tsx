@@ -16,6 +16,7 @@
  */
 
 import { api } from '../../../core/api.js';
+import { refresh } from '../../../core/loaded.js';
 import { useState } from 'react';
 import FormError from '../../../core/FormError.jsx';
 import { validationError } from '../../../core/http.js';
@@ -36,7 +37,7 @@ export default function EditItemRow({ u, vm }: { u: PermitUse; vm: PermitCategor
     name: u.name, fee_amount: u.fee_amount || '', fee_note: u.fee_note || '', gl_account_code: u.gl_account_code || '', extra_documents: u.extra_documents || [],
   }));
   // PermitItemsTable shows this row only while there is a draft.
-  const { useDraft, setUseDraft, showToast, closeUse, onReload } = vm as Editing;
+  const { useDraft, setUseDraft, showToast, closeUse } = vm as Editing;
   const [saveError, setSaveError] = useState<unknown>(null);
   const fieldId = (field: string) => `permit-item-${u.id}-${field}`;
   const fields = Object.fromEntries(['name', 'fee_amount', 'fee_note', 'gl_account_code', 'upfront_fee_cents', 'escrow_cents'].map((f) => [f, fieldId(f)]));
@@ -166,7 +167,7 @@ export default function EditItemRow({ u, vm }: { u: PermitUse; vm: PermitCategor
                   }),
                 });
                 closeUse();
-                await onReload();
+                await refresh('/api/permits');
                 showToast('Permit item updated', 'ok');
               } catch (err) {
                 setSaveError(err);

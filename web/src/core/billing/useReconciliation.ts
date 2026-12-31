@@ -15,10 +15,10 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { api } from '../api.js';
+import { useState } from 'react';
+import { listOf } from '../loaded.js';
+import { useApi } from '../useApi.js';
 import type { ReconciliationOut } from '../apiTypes/index.js';
-import type { Reconciliation } from '../componentTypes.js';
 
 /** The GL summary, fetched while its tab is open. */
 export function useReconciliation(allTypes: string, tab: string) {
@@ -26,10 +26,6 @@ export function useReconciliation(allTypes: string, tab: string) {
   const [recTo, setRecTo] = useState('');
   const [recType, setRecType] = useState(allTypes);
   const [recStatus, setRecStatus] = useState('');
-  const [recError, setRecError] = useState('');
-  const [recSummary, setRecSummary] = useState<Reconciliation['recSummary']>([]);
-  const [recTotalRows, setRecTotalRows] = useState(0);
-  const [recLoading, setRecLoading] = useState(false);
 
   const recParams = new URLSearchParams({
     ...(recType ? { bill_type: recType } : {}),
@@ -37,32 +33,13 @@ export function useReconciliation(allTypes: string, tab: string) {
     ...(recFrom ? { date_from: recFrom } : {}),
     ...(recTo ? { date_to: recTo } : {}),
   }).toString();
-
-  const recSeqRef = useRef(0);
-
-  const loadReconciliation = useCallback(async () => {
-    const seq = ++recSeqRef.current;
-    setRecLoading(true);
-    setRecError('');
-    try {
-      const qs = recParams ? `?${recParams}` : '';
-      const res = await api<ReconciliationOut>(`/api/payments/reconciliation${qs}`);
-      if (seq !== recSeqRef.current) return;
-      setRecSummary(res.summary || []);
-      setRecTotalRows(res.total_rows || 0);
-    } catch (err) {
-      if (seq === recSeqRef.current) setRecError((err as Error).message || 'Failed to load reconciliation');
-    } finally {
-      if (seq === recSeqRef.current) setRecLoading(false);
-    }
-  }, [recParams]);
-
-  useEffect(() => {
-    if (tab === 'reconciliation') void loadReconciliation();
-  }, [tab, loadReconciliation]);
+  const query = recParams ? `?${recParams}` : '';
+  const { data, error, loading, reload } = useApi<ReconciliationOut>(
+    tab === 'reconciliation' ? `/api/payments/reconciliation${query}` : null, { fallback: 'Failed to load reconciliation' },
+  );
 
   return {
-    recFrom, setRecFrom, recTo, setRecTo, recType, setRecType, recStatus, setRecStatus, recError,
-    recSummary, recTotalRows, recLoading, recParams, loadReconciliation,
+    recFrom, setRecFrom, recTo, setRecTo, recType, setRecType, recStatus, setRecStatus, recError: error,
+    recSummary: listOf(data?.summary), recTotalRows: data?.total_rows ?? 0, recLoading: loading, recParams, retry: reload,
   };
 }

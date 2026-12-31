@@ -14,8 +14,7 @@
  * You should have received a copy of the GNU Affero General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-import React, { useEffect, useState } from 'react';
-import { publicFetch } from '../../../core/publicFetch.js';
+import { usePublicApi } from '../../../core/usePublicApi.js';
 import Tag from '../../../core/Tag.jsx';
 import type { Tone } from '../../../core/Tag.jsx';
 import DataTable from '../../../core/DataTable.jsx';
@@ -23,17 +22,9 @@ import LoadError from '../../../core/LoadError.jsx';
 import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
 import { formatDateOnly } from '../../../core/format.js';
 import { counted } from '../../../core/words.js';
-import type { AccessibilityResultsOut, CriterionResultOut, PdfResultsOut } from '../../../core/apiTypes/index.js';
-
-type Criterion = CriterionResultOut;
+import type { AccessibilityResultsOut, PdfResultsOut } from '../../../core/apiTypes/index.js';
 
 type PdfTestResults = PdfResultsOut;
-
-/** What GET /api/pages/public/accessibility-results sends. */
-interface Results {
-  criteria: Criterion[];
-  pdf: PdfTestResults;
-}
 
 const sentence = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
 const TONES: Partial<Record<string, Tone>> = { Passed: 'ok', 'Did not pass': 'danger', 'Not tested': 'warn' };
@@ -75,23 +66,12 @@ function PdfResults({ pdf }: { pdf: PdfTestResults }) {
 
 /** Every WCAG criterion, and how DocketHall did on it in its own tests. */
 export default function AccessibilityResults() {
-  const [results, setResults] = useState<Results | null>(null);
-  const [error, setError] = useState('');
-  const [tries, setTries] = useState(0);
-
-  useEffect(() => {
-    const ctrl = new AbortController();
-    setError('');
-    publicFetch<AccessibilityResultsOut>('/api/pages/public/accessibility-results', { signal: ctrl.signal })
-      .then((found) => { if (!ctrl.signal.aborted) setResults(found); })
-      .catch((err) => { if (!ctrl.signal.aborted) setError(err.message); });
-    return () => ctrl.abort();
-  }, [tries]);
+  const { data: results, error, reload } = usePublicApi<AccessibilityResultsOut>('/api/pages/public/accessibility-results');
 
   return (
     <div className="divided">
       <h3 id="accessibility-results">Test Results for Each WCAG Criterion</h3>
-      {error && <LoadError message={`The test results could not be loaded: ${error}`} onRetry={() => setTries((n) => n + 1)} />}
+      {error && <LoadError message={`The test results could not be loaded: ${error}`} onRetry={reload} />}
       {!error && !results && <LoadingSkeleton variant="table" label="Loading test results…" />}
       {!error && results && (
         <div className="table-scroll" role="region" tabIndex={0} aria-labelledby="accessibility-results">

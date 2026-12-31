@@ -18,6 +18,7 @@
 import React from 'react';
 import Tag from '../../../core/Tag.jsx';
 import { api, formatDateOnly } from '../../../core/api.js';
+import { refresh } from '../../../core/loaded.js';
 import { InlineEditable } from '../../../core/InlineEditable.jsx';
 import { recurrenceLabel } from './agendaRules.js';
 import type { BacklogItem } from '../types.js';
@@ -26,11 +27,9 @@ interface BacklogItemHeadingProps {
   it: BacklogItem;
   isDone: boolean;
   isDue: boolean | string | null;
-  loadAll: () => Promise<void>;
-  onAgendasChanged?: () => void;
 }
 
-export default function BacklogItemHeading({ it, isDone, isDue, loadAll, onAgendasChanged }: BacklogItemHeadingProps) {
+export default function BacklogItemHeading({ it, isDone, isDue }: BacklogItemHeadingProps) {
   return (
     <div>
       <h2 className="plain-heading">
@@ -41,7 +40,7 @@ export default function BacklogItemHeading({ it, isDone, isDue, loadAll, onAgend
           title={`Click to edit title of ${it.title}`}
           onSave={async (next, was) => {
             await api(`/api/agendas/backlog/${it.id}`, { method: 'PATCH', body: JSON.stringify({ title: next }), opened: { title: was } });
-            await loadAll();
+            await refresh('/api/agendas');
           }}
         />
       </h2>
@@ -59,8 +58,7 @@ export default function BacklogItemHeading({ it, isDone, isDue, loadAll, onAgend
             title={`Click to edit folder of ${it.title}`}
             onSave={async (next, was) => {
               await api(`/api/agendas/backlog/${it.id}`, { method: 'PATCH', body: JSON.stringify({ folder: next }), opened: { folder: was } });
-              await loadAll();
-            onAgendasChanged?.();
+              await refresh('/api/agendas');
             }}
           />
         </Tag>

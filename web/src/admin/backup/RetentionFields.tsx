@@ -33,7 +33,7 @@ export default function RetentionFields({ policy, setPolicy }: RetentionFieldsPr
           min={0}
           max={100}
           value={policy.retention_complaints_years}
-          onChange={(e) => { const { value } = e.target; setPolicy((p) => ({ ...p, retention_complaints_years: value })); }}
+          onChange={(e) => setPolicy({ retention_complaints_years: e.target.value })}
         />
       </div>
       <div>
@@ -43,7 +43,7 @@ export default function RetentionFields({ policy, setPolicy }: RetentionFieldsPr
           min={0}
           max={100}
           value={policy.retention_foia_years}
-          onChange={(e) => { const { value } = e.target; setPolicy((p) => ({ ...p, retention_foia_years: value })); }}
+          onChange={(e) => setPolicy({ retention_foia_years: e.target.value })}
         />
       </div>
       <div>
@@ -53,7 +53,7 @@ export default function RetentionFields({ policy, setPolicy }: RetentionFieldsPr
           min={0}
           max={100}
           value={policy.retention_audit_years}
-          onChange={(e) => { const { value } = e.target; setPolicy((p) => ({ ...p, retention_audit_years: value })); }}
+          onChange={(e) => setPolicy({ retention_audit_years: e.target.value })}
         />
       </div>
     </div>

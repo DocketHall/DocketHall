@@ -29,7 +29,7 @@ import { SEARCH_LENGTH } from '../../../../core/searchWords.js';
 export type PostsVm = NoticesVm & { startEdit: (notice: Notice) => void; openResponses: (notice: Notice) => void };
 
 export default function PostsCard({ vm }: { vm: PostsVm }) {
-  const { items, list, catFilter, setCatFilter, categories, q, setQ, loadItems, pg, startEdit, openResponses } = vm;
+  const { items, list, catFilter, setCatFilter, categories, q, setQ, pg, startEdit, openResponses } = vm;
   return (
     <div className="card">
       <div className="between wraps-head">
@@ -50,7 +50,7 @@ export default function PostsCard({ vm }: { vm: PostsVm }) {
         </div>
       </div>
 
-      {list.error && <LoadError message={list.error} onRetry={loadItems} />}
+      {list.error && <LoadError message={list.error} onRetry={list.reload} />}
       {list.loading && !items.length ? (
         <LoadingSkeleton variant="table" label="Loading posts…" />
       ) : items.length === 0 ? !list.error && (
@@ -72,7 +72,7 @@ export default function PostsCard({ vm }: { vm: PostsVm }) {
           </thead>
           <tbody>
                   {pg.pageItems.map((n: Notice) => (
-                    <PostRow key={n.id} n={n} startEdit={startEdit} openResponses={openResponses} loadItems={loadItems} />
+                    <PostRow key={n.id} n={n} startEdit={startEdit} openResponses={openResponses} />
                   ))}
           </tbody>
         </DataTable>

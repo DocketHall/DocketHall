@@ -3,9 +3,10 @@
  * Licensed under the GNU Affero General Public License v3.0+
  */
 
-import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { api } from '../../core/api.js';
+import React, { useId, useMemo, useState } from 'react';
+import { listOf, useSettled } from '../../core/loaded.js';
 import { hasEveryWord } from '../../core/searchWords.js';
+import { useApi } from '../../core/useApi.js';
 import type { ParcelOut } from '../../core/apiTypes/index.js';
 
 /** What a suggestion needs to be listed and found. */
@@ -44,35 +45,19 @@ export default function ParcelAutocompleteInput({
   const baseId = id || `parcel-ac-${autoId}`;
   const [open, setOpen] = useState(false);
   const [activeIdx, setActiveIdx] = useState(-1);
-  const [remoteMatches, setRemoteMatches] = useState<ParcelSuggestion[]>([]);
-  const reqSeqRef = useRef(0);
 
   const q = String(value || '').trim().toLowerCase();
 
-  useEffect(() => {
-    if (parcels !== null) return undefined;
-    const seq = ++reqSeqRef.current;
-    if (q.length < minChars) {
-      setRemoteMatches([]);
-      return undefined;
-    }
-    const timer = setTimeout(() => {
-      api<ParcelOut[]>(`/api/permits/parcels?q=${encodeURIComponent(q)}`)
-        .then((list) => {
-          if (reqSeqRef.current === seq) {
-            setRemoteMatches(Array.isArray(list) ? list.slice(0, 12) : []);
-          }
-        })
-        .catch(() => {
-          if (reqSeqRef.current === seq) setRemoteMatches([]);
-        });
-    }, 100);
-    return () => clearTimeout(timer);
-  }, [minChars, parcels, q]);
+  // Without an answer nothing is suggested, and the address can still be typed.
+  const settled = useSettled(q, 100);
+  const { data, error } = useApi<ParcelOut[]>(
+    parcels === null && settled.length >= minChars ? `/api/permits/parcels?q=${encodeURIComponent(settled)}` : null, { keep: true },
+  );
+  const found = error ? undefined : data;
 
   const matches = useMemo(() => {
     if (q.length < minChars) return [];
-    const source = parcels !== null ? parcels : remoteMatches;
+    const source: ParcelSuggestion[] = parcels ?? listOf(found).slice(0, 12);
     return source
       .filter((pr) => hasEveryWord(q, pr.address, pr.parcel_id, pr.owner_name))
       .sort((a, b) => {
@@ -82,7 +67,7 @@ export default function ParcelAutocompleteInput({
         return (a.address || '').localeCompare(b.address || '');
       })
       .slice(0, 12);
-  }, [minChars, parcels, q, remoteMatches]);
+  }, [minChars, parcels, q, found]);
 
   const handleSelect = (pr: ParcelSuggestion) => {
     setOpen(false);

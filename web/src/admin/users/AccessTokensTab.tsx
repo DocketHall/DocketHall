@@ -15,15 +15,17 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import BusyButton from '../../core/BusyButton.jsx';
 import LoadError from '../../core/LoadError.jsx';
 import Tag from '../../core/Tag.jsx';
 import WordOptions from '../../core/WordOptions.jsx';
 import { api } from '../../core/api.js';
 import { formatDate } from '../../core/format.js';
+import { listOf, refresh } from '../../core/loaded.js';
 import { SEARCH_LENGTH, hasEveryWord } from '../../core/searchWords.js';
 import { useToast } from '../../core/toast.jsx';
+import { useApi } from '../../core/useApi.js';
 import type { AdminAccessTokenOut, AdminTokensOut } from '../../core/apiTypes/index.js';
 
 type AdminTokenRecord = AdminAccessTokenOut;
@@ -36,29 +38,11 @@ const STATUS_TONE: Record<AdminTokenRecord['status'], 'ok' | 'warn' | 'neutral'>
 
 export default function AccessTokensTab() {
   const showToast = useToast();
-  const [tokens, setTokens] = useState<AdminTokenRecord[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState('');
+  const { data, loading, error: loadError, reload } = useApi<AdminTokensOut>('/api/admin/tokens', { fallback: 'Could not load access tokens.' });
+  const tokens = listOf(data?.tokens);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'expired' | 'revoked'>('active');
   const [busyId, setBusyId] = useState<number | null>(null);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    setLoadError('');
-    try {
-      const res = await api<AdminTokensOut>('/api/admin/tokens');
-      setTokens(res.tokens || []);
-    } catch (err) {
-      setLoadError(err instanceof Error ? err.message : 'Could not load access tokens.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
 
   const filtered = useMemo(() => {
     return tokens.filter((t) => {
@@ -71,7 +55,7 @@ export default function AccessTokensTab() {
     setBusyId(token.id);
     try {
       await api(`/api/admin/tokens/${token.id}`, { method: 'DELETE' });
-      await load();
+      await refresh('/api/admin/tokens');
       showToast(`Revoked ${token.username}'s token ${token.name}`, 'ok');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Could not revoke token.', 'error');
@@ -128,7 +112,7 @@ export default function AccessTokensTab() {
             {loadError ? (
               <tr>
                 <td colSpan={9}>
-                  <LoadError what="Access tokens" message={loadError} onRetry={() => void load()} />
+                  <LoadError what="Access tokens" message={loadError} onRetry={reload} />
                 </td>
               </tr>
             ) : filtered.length === 0 ? (

@@ -16,12 +16,13 @@
  */
 
 import React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiCalls, sentBodies, serveApi } from '../../../test/api.js';
 import { browserRejections } from '../../../test/unhandled.js';
 import { ApiError } from '../../../core/api.js';
 import { ToastProvider } from '../../../core/toast.jsx';
+import { refresh } from '../../../core/loaded.js';
 import AgendaPrefsPage from '../AgendaPrefsPage.jsx';
 import { itHasAnAddress } from '../../../test/editAddress.js';
 
@@ -69,6 +70,13 @@ describe('agenda preferences', () => {
     await screen.findByText('Preferences saved.', onPage);
     await waitFor(() => expect(spoken()).toHaveTextContent('Preferences saved.'));
     expect(sent('PUT')).toEqual([['/api/agendas/preferences', { city_name: 'Newville' }]]);
+  });
+
+  it('keeps what is being typed when the assistant has changed something', async () => {
+    render(<AgendaPrefsPage />);
+    fireEvent.change(await screen.findByLabelText('City Name'), { target: { value: 'Newville' } });
+    await act(async () => { refresh(); });
+    expect(screen.getByLabelText('City Name')).toHaveValue('Newville');
   });
 
   it('offers no form to save when the preferences did not load', async () => {

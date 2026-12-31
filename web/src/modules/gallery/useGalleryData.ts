@@ -15,55 +15,18 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useEffect, useRef } from 'react';
-import { api } from '../../core/api.js';
-import { fetchAllPages } from '../../core/fetchAllPages.js';
-import { useLoad } from '../../core/useLoad.js';
-import type { AlbumSelection, PhotoList } from './useGalleryState.js';
+import { usePagination } from '../../core/Pagination.jsx';
+import { listOf } from '../../core/loaded.js';
+import { useApi, useRows } from '../../core/useApi.js';
 import type { GalleryAlbumOut, GalleryPhotoOut } from '../../core/apiTypes/index.js';
 
-/** Load the albums, and the photos of whichever album is open. */
-interface GalleryDataOptions {
-  selection: AlbumSelection;
-  photoList: PhotoList;
-  setEditingPhoto: (photo: null) => void;
-}
+export type GalleryData = ReturnType<typeof useGalleryData>;
 
-export function useGalleryData({ selection, photoList, setEditingPhoto }: GalleryDataOptions) {
-  const { setAlbums, selectedAlbumId } = selection;
-  const { setPhotos, setPhotosError } = photoList;
-
-  const fetchAlbums = useCallback(async () => {
-    const list = await api<GalleryAlbumOut[]>('/api/gallery/albums');
-    setAlbums(Array.isArray(list) ? list : []);
-  }, [setAlbums]);
-  const { loading, loadError: albumsError, reload: loadAlbums } = useLoad(fetchAlbums, 'Request failed');
-
-  const photosSeqRef = useRef(0);
-  const loadPhotos = useCallback(async (albumId: number | null) => {
-    const seq = ++photosSeqRef.current;
-    setPhotosError('');
-    if (!albumId) {
-      setPhotos([]);
-      return;
-    }
-    try {
-      const list = await fetchAllPages<GalleryPhotoOut>(`/api/gallery/photos?album_id=${albumId}`);
-      if (seq === photosSeqRef.current) setPhotos(list);
-    } catch (err) {
-      if (seq !== photosSeqRef.current) return;
-      setPhotos([]);
-      // fetchAllPages rejects with an Error.
-      setPhotosError((err as Error).message || 'Request failed');
-    }
-  }, [setPhotos, setPhotosError]);
-
-  useEffect(() => {
-    // Never leave another album's photos under this album's title.
-    setPhotos([]);
-    setEditingPhoto(null);
-    void loadPhotos(selectedAlbumId);
-  }, [selectedAlbumId, loadPhotos, setPhotos, setEditingPhoto]);
-
-  return { loading, albumsError, loadAlbums, loadPhotos };
+/** The albums, and the photos of whichever album is open. */
+export function useGalleryData(selectedAlbumId: number | null) {
+  const albumList = useApi<GalleryAlbumOut[]>('/api/gallery/albums', { fallback: 'Request failed' });
+  const photoList = useRows<GalleryPhotoOut>(selectedAlbumId ? `/api/gallery/photos?album_id=${selectedAlbumId}` : null, { fallback: 'Request failed' });
+  const photos = listOf(photoList.data);
+  const photosPg = usePagination(photos, 50);
+  return { albumList, albums: listOf(albumList.data), photoList, photos, photosPg };
 }

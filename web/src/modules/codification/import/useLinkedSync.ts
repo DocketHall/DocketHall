@@ -17,6 +17,7 @@
 
 
 import { useState } from 'react';
+import { refresh } from '../../../core/loaded.js';
 import { emptySyncResult, syncLinkedPdfs } from '../linkedPdfSync.js';
 import type { ShowToast } from '../../../core/toast.jsx';
 import type { CodeChapter, SyncResult } from '../types.js';
@@ -29,12 +30,11 @@ interface LinkedSyncOptions {
   run: ImportRun;
   options: ImportSettings;
   showToast: ShowToast;
-  onRefresh: () => unknown;
 }
 
 export type LinkedSync = ReturnType<typeof useLinkedSync>;
 
-export function useLinkedSync({ chapters, run, options, showToast, onRefresh }: LinkedSyncOptions) {
+export function useLinkedSync({ chapters, run, options, showToast }: LinkedSyncOptions) {
   const { setImportBusy, setImportError, setProgressInfo } = run;
   const { importSplitChildren, importEnableOcr } = options;
   // Linked-PDF sync state
@@ -74,7 +74,7 @@ export function useLinkedSync({ chapters, run, options, showToast, onRefresh }: 
       setImportError(err);
     } finally {
       setBulkResult(agg);
-      await onRefresh();
+      await refresh('/api/codification');
       setProgressInfo(null);
       setImportBusy(false);
     }
