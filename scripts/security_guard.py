@@ -1084,9 +1084,9 @@ def check_scheduled_jobs() -> list[str]:
 # 27. Row-locking invariants on critical payment & user mutations
 _ROW_LOCK_CHECKS = (
     ("modules/permits/online_payments.py", "_mark_permit_paid"),
-    ("modules/reservations/online_payments.py", "_mark_reservation_paid"),
+    ("modules/reservations/queries.py", "lock_unpaid"),
     ("modules/spots/online_payments.py", "_mark_spot_order_paid"),
-    ("modules/reservations/online_payments.py", "_mark_program_registration_paid"),
+    ("modules/reservations/program_queries.py", "lock_unpaid"),
     ("payments/bill_checkout.py", "_mark_bill_paid"),
     ("payments/late_fee_queries.py", "lock_overdue_bills"),
     ("payments/bill_queries.py", "lock_bill"),
@@ -1097,6 +1097,8 @@ _ROW_LOCK_CHECKS = (
 
 # A lock taken by a helper protects nothing unless the change still calls it.
 _ROW_LOCK_CALLERS = (
+    ("modules/reservations/online_payments.py", "_mark_program_registration_paid", "program_queries.lock_unpaid("),
+    ("modules/reservations/online_payments.py", "_mark_reservation_paid", "queries.lock_unpaid("),
     ("payments/late_fees.py", "apply_late_fees_impl", "queries.lock_overdue_bills("),
     ("payments/bills.py", "_lock_bill_for_edit", "bill_queries.lock_bill("),
     ("payments/bills.py", "delete_bill", "bill_queries.lock_bill_to_delete("),

@@ -24,6 +24,7 @@ import FormError from '../../core/FormError.jsx';
 import { api } from '../../core/api.js';
 import { withTold } from '../../core/mailStatus.js';
 import { changedFields } from '../../core/formFields.js';
+import { reservationToEdit } from './reservationToEdit.js';
 import type { Dispatch, SetStateAction } from 'react';
 import type { Reservation, SavedReservation } from './types.js';
 
@@ -32,7 +33,9 @@ export interface EditingReservation {
   original: Reservation;
   id: number;
   reservation_number: string;
-  fee_amount: string;
+  /** These two as typed. */
+  fee_cents: string;
+  deposit_cents: string;
   staff_notes: string;
   /** "" keeps the status. */
   status: string;
@@ -76,18 +79,19 @@ export default function ReservationEditDialog({
             setSavingRes(true);
             setResErr(null);
             try {
-              const opened = { fee_amount: editingRes.original.fee_amount || '', staff_notes: editingRes.original.staff_notes || '', status: '', message_to_renter: '' };
+              const before = reservationToEdit(editingRes.original);
+              const opened = { fee_cents: before.fee_cents, deposit_cents: before.deposit_cents, staff_notes: editingRes.original.staff_notes || '', status: '', message_to_renter: '' };
               const saved = await api<SavedReservation>(`/api/calendar/reservations/${editingRes.id}`, {
                 method: 'PATCH',
                 body: JSON.stringify(changedFields(
                   {
-                    fee_amount: editingRes.fee_amount, staff_notes: editingRes.staff_notes, status: editingRes.status,
+                    fee_cents: editingRes.fee_cents, deposit_cents: editingRes.deposit_cents, staff_notes: editingRes.staff_notes, status: editingRes.status,
                     message_to_renter: editingRes.status ? editingRes.message_to_renter.trim() : '',
                   },
                   opened,
                 )),
                 // The status is not one that the reservation had: the form asks whether to change it.
-                opened: { fee_amount: opened.fee_amount, staff_notes: opened.staff_notes },
+                opened: { fee_cents: editingRes.original.fee_cents, deposit_cents: editingRes.original.deposit_cents, staff_notes: opened.staff_notes },
               });
               showToast(withTold(`Updated ${editingRes.reservation_number}`, saved), 'ok');
               setEditingRes(null);
@@ -100,11 +104,15 @@ export default function ReservationEditDialog({
           }}
           className="stack"
         >
-          <div className="field">
-            <label htmlFor="res-edit-fee">Fee Amount</label>
-            <input id="res-edit-fee" value={editingRes.fee_amount} readOnly={paid} aria-describedby={paid ? 'res-edit-fee-paid' : undefined} onChange={(e) => { const { value } = e.target; setEditingRes((f) => ({ ...f!, fee_amount: value })); }} placeholder="e.g. $50.00" />
-            {paid && <p id="res-edit-fee-paid" className="field-hint">The fee is marked paid. Mark it unpaid before you change the amount.</p>}
+          <div className="field-row">
+            {([['fee_cents', 'res-edit-fee', 'Fee Amount'], ['deposit_cents', 'res-edit-deposit', 'Refundable Deposit']] as const).map(([name, id, label]) => (
+              <div className="field" key={name}>
+                <label htmlFor={id}>{label}</label>
+                <input id={id} inputMode="decimal" value={editingRes[name]} readOnly={paid} aria-describedby={paid ? 'res-edit-fee-paid' : undefined} onChange={(e) => { const { value } = e.target; setEditingRes((f) => ({ ...f!, [name]: value })); }} placeholder="e.g. $50.00" />
+              </div>
+            ))}
           </div>
+          {paid && <p id="res-edit-fee-paid" className="field-hint">The fee is marked paid. Mark it unpaid before you change the amount.</p>}
           <div className="field">
             <label htmlFor="res-edit-status">Decision</label>
             <select id="res-edit-status" aria-describedby="res-edit-status-hint" value={editingRes.status} onChange={(e) => { const { value } = e.target; setEditingRes((f) => ({ ...f!, status: value })); }}>
@@ -124,7 +132,7 @@ export default function ReservationEditDialog({
             <p id="res-edit-notes-hint" className="field-hint">Only staff see these. To tell the renter something, make a decision above and write the message there.</p>
             <textarea id="res-edit-notes" aria-describedby="res-edit-notes-hint" rows={3} value={editingRes.staff_notes} onChange={(e) => { const { value } = e.target; setEditingRes((f) => ({ ...f!, staff_notes: value })); }} />
           </div>
-          <FormError error={resErr} fields={{ status: 'res-edit-status', message_to_renter: 'res-edit-message', fee_amount: 'res-edit-fee', staff_notes: 'res-edit-notes' }} />
+          <FormError error={resErr} fields={{ status: 'res-edit-status', message_to_renter: 'res-edit-message', fee_cents: 'res-edit-fee', deposit_cents: 'res-edit-deposit', staff_notes: 'res-edit-notes' }} />
           <div className="actions actions-end">
             <CloseDialogButton />
             <BusyButton type="submit" className="btn primary" busy={savingRes}>{savingRes ? 'Saving…' : 'Save'}</BusyButton>

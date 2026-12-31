@@ -17,13 +17,15 @@
 
 import type { EditingReservation } from './ReservationEditDialog.jsx';
 import type { Reservation } from './types.js';
+import { formatCents } from '../../core/money.js';
 
 /** A reservation as its dialog opens: nothing decided and nothing written to the renter yet. */
 export const reservationToEdit = (r: Reservation): EditingReservation => ({
   original: r,
   id: r.id,
   reservation_number: r.reservation_number,
-  fee_amount: r.fee_amount || '',
+  fee_cents: formatCents(r.fee_cents),
+  deposit_cents: formatCents(r.deposit_cents),
   staff_notes: r.staff_notes || '',
   status: '',
   message_to_renter: '',

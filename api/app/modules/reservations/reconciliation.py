@@ -18,7 +18,6 @@ from psycopg import sql
 from psycopg.types.json import Jsonb
 
 from ...civic_time import CITY_TIMEZONE_SQL
-from ...money import parse_fee_cents
 from ...payable import FeeLines, LedgerLine
 from ...payments.bill_queries import card_payments
 from ...rows import Conn, Row
@@ -28,12 +27,12 @@ from ...rows import Conn, Row
 _FEES = (
     "WITH s AS (SELECT * FROM jsonb_to_recordset(%s) "
     "AS c(item_type text, item_id bigint, session_id text, processed_at timestamptz)) "
-    "SELECT r.reservation_number AS number, r.requester_name AS payer, r.facility_name AS what, r.fee_amount, "
+    "SELECT r.reservation_number AS number, r.requester_name AS payer, r.facility_name AS what, r.fee_cents::bigint + r.deposit_cents AS cents, "
     "r.payment_status, COALESCE(s.processed_at, r.created_at) AS counted_at, s.session_id "
     "FROM facility_reservations r LEFT JOIN s ON s.item_type = 'reservation' AND s.item_id = r.id "
     "WHERE r.payment_status = 'paid' OR r.status = 'approved' "
     "UNION ALL "
-    "SELECT r.registration_number, r.participant_name, p.title, r.fee_amount, "
+    "SELECT r.registration_number, r.participant_name, p.title, r.fee_cents, "
     "r.payment_status, COALESCE(s.processed_at, r.created_at), s.session_id "
     "FROM program_registrations r JOIN recreation_programs p ON p.id = r.program_id "
     "LEFT JOIN s ON s.item_type = 'program_registration' AND s.item_id = r.id "
@@ -60,7 +59,7 @@ def _fee_lines(conn: Conn, date_from: str, date_to: str, payment_status: str) ->
         ),
         (Jsonb(card_payments(conn, ("reservation", "program_registration"))), *params),
     ).fetchall()
-    return [_line(r, cents) for r in rows if (cents := parse_fee_cents(r["fee_amount"]))]
+    return [_line(r, r["cents"]) for r in rows if r["cents"]]
 
 
 def _line(r: Row, cents: int) -> LedgerLine:

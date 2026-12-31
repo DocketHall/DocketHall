@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import { dayPrice, shownFee } from '../../../core/money.js';
+import { dayPrice } from '../../../core/money.js';
 import SentConfirmation from '../../../core/SentConfirmation.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import Field from '../../../core/Field.jsx';
@@ -42,7 +42,7 @@ function WhenFields({ calendar, request, single }: { calendar: Calendar; request
         <select name="facility_id" value={facId} onChange={(e) => setFacId(e.target.value)}>
           {data.facilities.map((f) => (
             <option key={f.id} value={f.id}>
-              {f.name} ({dayPrice(f.daily_fee, '/day')}{f.hourly_fee ? `, ${shownFee(f.hourly_fee)}/hr` : ''})
+              {f.name} ({dayPrice(f.daily_fee, '/day')}{f.hourly_fee ? `, ${f.hourly_fee}` : ''})
             </option>
           ))}
         </select>
@@ -56,8 +56,8 @@ function WhenFields({ calendar, request, single }: { calendar: Calendar; request
         {hasHourly && (
           <Field label="Rental Type">
             <select name="rental_mode" value={effectiveMode} onChange={(e) => setRentalMode(e.target.value)}>
-              <option value="full_day">Full Day / 24hrs ({shownFee(selectedFac!.daily_fee)})</option>
-              <option value="hourly">Hourly ({shownFee(selectedFac!.hourly_fee)}/hr)</option>
+              <option value="full_day">Full Day / 24hrs ({dayPrice(selectedFac!.daily_fee, '')})</option>
+              <option value="hourly">Hourly ({selectedFac!.hourly_fee})</option>
             </select>
           </Field>
         )}
@@ -93,7 +93,7 @@ function RentalTotal({ request }: { request: Request }) {
   const price = request.price;
   return (
     <p className="strong flush" role="status">
-      {price && <>Total for this request: {price.total}{price.detail && <span className="muted"> ({price.detail})</span>}</>}
+      {price && <>Total for this request: {price.total_text}{price.detail && <span className="muted"> ({price.detail})</span>}</>}
     </p>
   );
 }
@@ -105,11 +105,12 @@ function FacilityTerms({ facility: selectedFac, single }: { facility: Facility |
         <div className="surface box-pad">
           <div>
             <strong>{selectedFac.name}</strong> — {dayPrice(selectedFac.daily_fee, '/24hrs')}
-            {selectedFac.hourly_fee ? ` or ${shownFee(selectedFac.hourly_fee)}/hr` : ''}
-            {selectedFac.deposit_amount ? ` + ${shownFee(selectedFac.deposit_amount)} deposit` : ''}
+            {selectedFac.hourly_fee ? ` or ${selectedFac.hourly_fee}` : ''}
+            {selectedFac.deposit_amount ? ` + ${selectedFac.deposit_amount} refundable deposit` : ''}
             {selectedFac.capacity ? ` · Capacity: ${selectedFac.capacity}` : ''}
           </div>
           {!single && selectedFac.description && <div className="muted">{selectedFac.description}</div>}
+          {selectedFac.hourly_fee && selectedFac.hour_rounding === 'up' && <div className="muted">Part of an hour is charged as a whole hour.</div>}
           {selectedFac.rules && <div className="muted">Rules: {selectedFac.rules}</div>}
         </div>
       )}

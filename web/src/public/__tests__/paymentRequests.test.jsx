@@ -31,7 +31,7 @@ beforeEach(() => {
     '/api/payments/config': { enabled: true },
     '/api/payments/checkout': {},
     '/api/calendar/public': { facilities: [], items: [], booked_slots: [] },
-    '/api/calendar/programs/public': [{ id: 4, title: 'Camp', category: 'Camp', start_date: '2099-01-01', capacity: 5, status: 'open', fee_amount: '$20.00' }],
+    '/api/calendar/programs/public': [{ id: 4, title: 'Camp', category: 'Camp', start_date: '2099-01-01', capacity: 5, status: 'open', fee_text: '$20.00', total_cents: 2000 }],
   };
   vi.stubGlobal('fetch', vi.fn(async (url) => new Response(JSON.stringify(answers[String(url).split('?')[0]] ?? {}), { headers: { 'Content-Type': 'application/json' } })));
 });
@@ -74,7 +74,7 @@ it('a bill found by its account is paid with that account', async () => {
 });
 
 it('a program is paid with its registration number', async () => {
-  answers['/api/calendar/programs/registrations/public-lookup'] = { id: 6, registration_number: 'REG-6', program_title: 'Camp', status: 'confirmed', payment_status: 'unpaid', fee_amount: '$20.00' };
+  answers['/api/calendar/programs/registrations/public-lookup'] = { id: 6, registration_number: 'REG-6', program_title: 'Camp', status: 'confirmed', payment_status: 'unpaid', fee_text: '$20.00', total_cents: 2000 };
   render(<><ConfirmDialogHost /><CalendarPublicTab /></>);
   const input = await screen.findByLabelText('Registration number (required)');
   fireEvent.change(input, { target: { value: 'REG-6' } });

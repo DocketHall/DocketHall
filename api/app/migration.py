@@ -31,6 +31,9 @@ class Migration:
     up: str | Callable
     # Also run after restoring a backup made before this migration, because it changes the data and not only the tables.
     repeat_on_restore: bool = False
+    # Columns it takes away, each a table and its column. A restore fills them from an older backup, once ``make_way`` made
+    # them again. Only with ``repeat_on_restore``.
+    old_columns: tuple[tuple[str, str], ...] = ()
     # What in the stored data would stop it, described. Asked before an upgrade is deployed, so it must only read.
     check: Callable[[Conn], list[str]] | None = None
 

@@ -42,7 +42,7 @@ const CALENDAR_NOTIFICATION_EVENTS = [
   },
 ];
 
-const EMPTY_FACILITY = { name: '', daily_fee: '$75.00', hourly_fee: '', deposit_amount: '', capacity: '', description: '', rules: '' };
+const EMPTY_FACILITY = { name: '', daily_fee: '$75.00', hourly_fee: '', hour_rounding: 'exact', deposit_amount: '', capacity: '', description: '', rules: '' };
 
 export default function CalendarPrefsPage() {
   const showToast = useToast();

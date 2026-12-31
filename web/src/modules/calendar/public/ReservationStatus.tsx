@@ -19,7 +19,7 @@ import React from 'react';
 import { formatDateOnly } from '../../../core/api.js';
 import BusyButton from '../../../core/BusyButton.jsx';
 import StatusLookup from '../../../core/StatusLookup.jsx';
-import { feeWithTotal, hasPayableFee } from '../../../core/money.js';
+import { feeWithTotal } from '../../../core/money.js';
 import LookupFee from './LookupFee.jsx';
 import type { useReservationLookup } from './useReservationLookup.js';
 
@@ -40,9 +40,9 @@ export default function ReservationStatus({ lookup, paymentsEnabled, busy }: {
           <>
             <LookupFee of={found} />
             {paymentsEnabled && found.id && found.status === 'approved'
-              && found.payment_status === 'unpaid' && hasPayableFee(found.fee_amount) && (
+              && found.payment_status === 'unpaid' && found.total_cents > 0 && (
               <BusyButton className="btn sm primary" busy={busy} onClick={() => lookup.payFee(found)}>
-                {busy ? 'Please wait…' : `Pay Rental Fee Online (${feeWithTotal(found.fee_amount)})`}
+                {busy ? 'Please wait…' : `Pay Rental Fee Online (${feeWithTotal(found)})`}
               </BusyButton>
             )}
           </>

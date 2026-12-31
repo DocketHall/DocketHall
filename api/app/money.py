@@ -19,12 +19,11 @@
   and `read_signed_cents` for one that may be a credit.
 - `parse_plain_cents` reads a stored rate or deposit, which may also say "Free".
 - `parse_fee_cents` reads what a stored fee text asks for, such as "$50.00 + $100.00 deposit": registration, checkout and
-  balances must agree on it. `require_fee` and `require_plain_amount` check such texts before they are saved.
+  balances must agree on it. `require_plain_amount` checks a rate before it is saved.
 - `parse_estimate_dollars` reads valuations for report totals.
 - `format_cents` and `format_dollars` write every amount.
 
-web/src/core/money.ts repeats `read_cents`, `parse_fee_cents` and `shown_fee` for the browser. Both sides are tested
-against the files in tests/fixtures.
+web/src/core/money.ts repeats `read_cents` for the browser. Both sides are tested against the files in tests/fixtures.
 """
 
 from __future__ import annotations
@@ -42,14 +41,7 @@ _LATER_RE = re.compile(rf"({_NUM})(?:\s*deposit)?$", re.IGNORECASE)
 _NEGATIVE_RE = re.compile(r"(?:^\s*-\s*\$?\s*\.?[0-9]|-\s*\$\s*\.?[0-9])")
 _ESTIMATE_RE = re.compile(r"-?(?:\d+(?:\.\d+)?|\.\d+)")
 
-# A number with no "$" is only clear when nothing but a unit follows it.
-_BARE_RE = re.compile(rf"{_NUM}\s*(?:deposit|each|/\s*[a-z]+|per [a-z]+)?", re.IGNORECASE)
 _FREE_RE = re.compile(r"(?:free(?: of charge)?|no (?:charge|fee|cost)|none|n/a|waived)\.?", re.IGNORECASE)
-# An hourly rate names no total: "$150 + $100/hr after 1 hr" is not $250.
-_HOURLY_RE = re.compile(r"(?:/\s*|\b(?:per|an|each)\s+)(?:hr|hour)s?\b|\bhourly\b", re.IGNORECASE)
-_UNIT_RE = re.compile(r"/|\b(?:per|each)\b", re.IGNORECASE)
-_WITH_COMMAS_RE = re.compile(r"[0-9][0-9,]*,[0-9]+")
-_THOUSANDS_RE = re.compile(r"[0-9]{1,3}(?:,[0-9]{3})+")
 
 
 def _cents(amount: str) -> int:
@@ -129,6 +121,14 @@ def require_amount(text: str | None, field: str) -> int:
         raise field_error(str(exc), field) from None
 
 
+def cents_or_zero(text: str | int | None) -> int:
+    """The cents of an amount that may be left empty or zero. A text is dollars as typed; a whole number is cents already."""
+    cents = text if isinstance(text, int) else _entered_cents(text)
+    if not 0 <= cents <= MAX_ENTERED_CENTS:
+        raise ValueError(f"Enter an amount from $0 to {format_cents(MAX_ENTERED_CENTS)}")
+    return cents
+
+
 def optional_amount(text: str | None, field: str) -> int:
     """The cents typed in a field that may be left empty or zero."""
     try:
@@ -194,67 +194,23 @@ def parse_fee_cents(text: str | None) -> int:
     return total
 
 
+def is_free_word(text: str) -> bool:
+    """Whether a typed fee says in a word that nothing is charged, such as "Free" or "No charge"."""
+    return bool(_FREE_RE.fullmatch(text.strip()))
+
+
 def parse_plain_cents(text: str | None) -> int | None:
     """The cents of one amount with no words ("$25", ".50"), 0 for empty or "Free", else None.
 
     For rates and deposits, which are multiplied or added rather than shown and charged as written.
     """
     clean = str(text or "").strip()
-    if not clean or _FREE_RE.fullmatch(clean):
+    if not clean or is_free_word(clean):
         return 0
     try:
         return read_cents(clean)
     except ValueError:
         return None
-
-
-_SHOWN_RE = re.compile(
-    r"\$?\s*((?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]{1,2})?|\.[0-9]{1,2})(\s*(?:deposit|each|/\s*[a-z]+|per [a-z]+))?",
-    re.IGNORECASE,
-)
-
-
-def shown_fee(text: str | None) -> str:
-    """A fee typed as "50 + 100 deposit" as people read it: "$50.00 + $100.00 deposit". Words such as "Free" stay as typed.
-
-    web/src/core/money.ts repeats it for the browser. Both are tested against tests/fixtures/shown_fees.json.
-    """
-    parts = []
-    for part in str(text or "").split("+"):
-        match = _SHOWN_RE.fullmatch(part.strip())
-        parts.append(f"{format_cents(_cents(match[1].replace(',', '')))}{match[2] or ''}" if match else part.strip())
-    # An empty part means a plus sign in prose, such as "ages 6+".
-    return " + ".join(parts) if len(parts) == 1 or all(parts) else str(text)
-
-
-def _is_clear_part(part: str, *, first: bool) -> bool:
-    """Whether this part of a fee, between plus signs, is one amount or "Free"."""
-    if _FREE_RE.fullmatch(part):
-        return True
-    if _NEGATIVE_RE.search(part) or (not first and _UNIT_RE.search(part)):
-        return False  # "$50 + $10 per child" names no total
-    if "$" in part:
-        return part.count("$") == 1 and bool(_DOLLAR_RE.search(part))
-    return bool((_BARE_RE if first else _LATER_RE).fullmatch(part))
-
-
-def _is_clear_fee(text: str) -> bool:
-    """Whether `parse_fee_cents` reads all of what this text says about money."""
-    if not text.strip():
-        return True
-    if _HOURLY_RE.search(text) or not all(_THOUSANDS_RE.fullmatch(number) for number in _WITH_COMMAS_RE.findall(text)):
-        return False  # "$1,23" may mean 1.23 or 123
-    # What is left of "ages 6+)" says nothing.
-    parts = [_is_clear_part(part, first=index == 0) for index, part in enumerate(_segments(text)) if any(c.isalnum() or c == "$" for c in part)]
-    return bool(parts) and all(parts)
-
-
-def require_fee(text: str, field: str) -> None:
-    """Refuse to save a fee that would not be charged as written."""
-    if not _is_clear_fee(text):
-        raise field_error(
-            'Enter a fee such as "$25.00" or "$50.00 + $100.00 deposit", or "Free". An hourly rate is not a total', field
-        )
 
 
 def require_plain_amount(text: str, field: str) -> None:

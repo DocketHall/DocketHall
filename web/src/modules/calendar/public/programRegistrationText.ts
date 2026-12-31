@@ -16,7 +16,6 @@
  */
 
 import { formatDate } from '../../../core/api.js';
-import { hasPayableFee } from '../../../core/money.js';
 import { receiptNote } from '../../../core/receiptNote.js';
 import { inSentence } from '../../../core/words.js';
 import type { PublicRegistration } from '../types.js';
@@ -27,10 +26,10 @@ export function holdText(reg: Partial<PublicRegistration> | null) {
   if (reg?.status === 'waitlisted' && reg.confirmation_emailed) return 'Open the link we emailed you within 1 day to keep your turn.';
   if (!reg?.hold_expires_at) return '';
   const until = formatDate(reg.hold_expires_at);
-  if (hasPayableFee(reg.fee_amount) && reg.confirmation_emailed) {
+  if (reg.total_cents && reg.confirmation_emailed) {
     return `Your spot is held until ${until}. Open the link we emailed you to get more time to pay, or pay the fee now.`;
   }
-  if (hasPayableFee(reg.fee_amount)) return `Your spot is held until ${until}. Pay the fee online or at City Hall to keep it.`;
+  if (reg.total_cents) return `Your spot is held until ${until}. Pay the fee online or at City Hall to keep it.`;
   if (reg.confirmation_emailed) return `Your spot is held until ${until}. Open the link we emailed you to confirm it.`;
   return `Your spot is held until ${until}. Contact the city to confirm it.`;
 }

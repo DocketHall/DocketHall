@@ -81,16 +81,16 @@ def make_permit(admin, applicant, fee="$100.00", **over) -> dict:
     }), 201)
 
 
-def make_reservation(fee="$80.00", status="approved", payment_status="unpaid", email="pat@example.com") -> dict:
+def make_reservation(fee_cents=8000, status="approved", payment_status="unpaid", email="pat@example.com") -> dict:
     from tests.support.days import day
 
     hall = sql("INSERT INTO reservable_facilities (name) VALUES (%s) RETURNING id", f"Hall {uid()}")[0]
     number = f"RES-2026-0001-{uuid.uuid4().hex[:8].upper()}"
     row = sql(
         "INSERT INTO facility_reservations (facility_id, reservation_number, facility_name, event_date, requester_name, "
-        "requester_email, fee_amount, payment_status, status) "
+        "requester_email, fee_cents, payment_status, status) "
         "VALUES (%s, %s, 'Hall', %s, 'Pat', %s, %s, %s, %s) RETURNING id",
-        hall, number, day(0), email, fee, payment_status, status,
+        hall, number, day(0), email, fee_cents, payment_status, status,
     )
     return {"id": row[0], "number": number}
 

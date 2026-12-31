@@ -35,7 +35,7 @@ export default function FacilityAddForm({ form, setForm, adding, addErr, onSubmi
       className="stack gap-below"
     >
       <FacilityFields form={form} setForm={setForm} />
-      <FormError error={addErr} fields={{ name: 'calendarprefspage-facility-name', daily_fee: 'calendarprefspage-daily-fee', hourly_fee: 'calendarprefspage-hourly-fee-opt', deposit_amount: 'calendarprefspage-deposit-opt', capacity: 'calendarprefspage-capacity-optional', description: 'calendarprefspage-description', rules: 'calendarprefspage-rental-rules-notes' }} />
+      <FormError error={addErr} fields={{ name: 'calendarprefspage-facility-name', daily_fee: 'calendarprefspage-daily-fee', hourly_fee: 'calendarprefspage-hourly-fee-opt', hour_rounding: 'calendarprefspage-hour-rounding', deposit_amount: 'calendarprefspage-deposit-opt', capacity: 'calendarprefspage-capacity-optional', description: 'calendarprefspage-description', rules: 'calendarprefspage-rental-rules-notes' }} />
       <div>
         <BusyButton type="submit" className="btn sm primary" busy={adding}>Add Reservable Facility</BusyButton>
       </div>

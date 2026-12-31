@@ -31,11 +31,11 @@ from ...db import pool
 from ...field_errors import field_error
 from ...lookup_guard import NumberGuard
 from ...payment_receipts import ask_to_settle, email_payment_receipt
-from ...money import parse_fee_cents, require_fee
 from ...notification_items import ActionItem, Bell
 from ...rows import Conn, Row, require_row
 from ...writes import NOW
 from . import queries
+from .booking_fees import booked_fee
 from .city_use import gathering_during, hours_overlap, unplaced_meetings, when_text
 from .models import ReservationPatch
 from .reservation_mail import tell_new_status
@@ -60,7 +60,7 @@ def reservation_dict(r: Row) -> dict:
         "requester_email": r["requester_email"],
         "requester_phone": r["requester_phone"],
         "notes": r["notes"],
-        "fee_amount": r["fee_amount"],
+        **booked_fee(r),
         "payment_status": r["payment_status"],
         "status": r["status"],
         "staff_notes": r["staff_notes"],
@@ -84,6 +84,7 @@ def look_up(typed: str, request: Request) -> dict:
     row = _NUMBERS.find(typed, request, _read)
     if not row:
         raise HTTPException(status_code=404, detail="Reservation not found")
+    fee = booked_fee(row)
     return {
         "id": row["id"],
         "reservation_number": row["reservation_number"],
@@ -93,7 +94,8 @@ def look_up(typed: str, request: Request) -> dict:
         "start_time": row["start_time"] or "",
         "end_time": row["end_time"] or "",
         "event_title": row["event_title"] or "",
-        "fee_amount": row["fee_amount"] or "",
+        "fee_text": fee["fee_text"],
+        "total_cents": fee["total_cents"],
         "payment_status": row["payment_status"] or "unpaid",
         "status": row["status"] or "pending",
     }
@@ -221,10 +223,20 @@ def _status_changes(before: str, after: str) -> dict:
 
 def _read_changes(body: ReservationPatch, username: str) -> dict:
     changes = {
-        name: value.strip() if name in ("fee_amount", "staff_notes") else value
+        name: value.strip() if name == "staff_notes" else value
         for name, value in body.model_dump(exclude_none=True, exclude={"message_to_renter", "status"}).items()
     }
     return {**changes, "reviewed_by": username, "updated_at": NOW}
+
+
+def _fee_changes(before: Row, changes: dict) -> dict:
+    """What else changes with the amounts staff typed. "Paid" means these were received, so no others may take their place."""
+    changed = [name for name in ("fee_cents", "deposit_cents") if changes.get(name, before[name]) != before[name]]
+    if not changed:
+        return {}
+    if before["payment_status"] == "paid":
+        raise field_error("This fee is marked paid. Mark it unpaid before you change the amount.", changed[0], status_code=409)
+    return {"fee_note": ""}  # It told how the other amount was worked out.
 
 
 def _ask_before(conn: Conn, row: Row, status: str) -> str:
@@ -275,24 +287,18 @@ def edit_reservation(res_id: int, body: ReservationPatch, user: dict) -> dict:
         if body.status in ("approved", "restored"):
             _require_no_conflict(conn, before, restoring=body.status == "restored")
         why = _ask_before(conn, before, changes.get("status", ""))
-        if body.fee_amount is not None and body.fee_amount.strip() != before["fee_amount"]:
-            # "Paid" means this amount was received, so another amount may not take its place.
-            if before["payment_status"] == "paid":
-                raise field_error(
-                    "This fee is marked paid. Mark it unpaid before you change the amount.", "fee_amount", status_code=409
-                )
-            require_fee(body.fee_amount, "fee_amount")
+        changes |= _fee_changes(before, changes)
         saved = require_row(queries.update_reservation(conn, res_id, changes))
         updated = reservation_dict(saved)
         ask_to_settle(
             conn, f"reservation {updated['reservation_number']}", before["payment_status"], body.payment_status,
-            updated["fee_amount"], updated["requester_email"],
+            updated["total_cents"], updated["requester_email"],
         )
         receipt_told = ""
         if body.payment_status == "paid" and before["payment_status"] != "paid":
             receipt_told = email_payment_receipt(
                 conn, updated["requester_email"], f"reservation {updated['reservation_number']}",
-                parse_fee_cents(updated["fee_amount"]),
+                updated["total_cents"],
             )
         updated["told"] = _tell_renter(conn, updated, message, moved=updated["status"] != before["status"]) or receipt_told
         if approving:

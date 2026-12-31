@@ -22,7 +22,11 @@ export interface Facility {
   name: string;
   description: string;
   daily_fee: string;
+  /** Like the daily fee it may be a formula, such as "$150.00 + $100.00 per hour". "" when rented by the day only. */
   hourly_fee: string;
+  hour_rounding: 'exact' | 'up';
+  /** What some lengths of time cost. In the staff list only. */
+  hourly_examples?: string;
   deposit_amount: string;
   capacity: string;
   rules: string;
@@ -99,7 +103,13 @@ export interface Reservation {
   requester_email: string;
   requester_phone: string;
   notes: string;
-  fee_amount: string;
+  /** The fee and deposit as people read them, and what is paid in all. */
+  fee_text: string;
+  total_cents: number;
+  fee_cents: number;
+  deposit_cents: number;
+  /** How the fee was worked out. */
+  fee_note: string;
   payment_status: 'unpaid' | 'paid' | 'waived';
   status: 'unconfirmed' | 'pending' | 'approved' | 'declined' | 'cancelled';
   staff_notes: string;
@@ -124,7 +134,8 @@ export interface SavedReservation extends Reservation {
 export interface ReservationChange {
   status?: string;
   payment_status?: string;
-  fee_amount?: string;
+  fee_cents?: string;
+  deposit_cents?: string;
   staff_notes?: string;
   /** Sent in the email about the new status, so only with one. */
   message_to_renter?: string;
@@ -140,7 +151,8 @@ export interface ReservationLookup {
   start_time: string;
   end_time: string;
   event_title: string;
-  fee_amount: string;
+  fee_text: string;
+  total_cents: number;
   payment_status: 'unpaid' | 'paid' | 'waived';
   status: 'unconfirmed' | 'pending' | 'approved' | 'declined' | 'cancelled';
 }
@@ -158,7 +170,12 @@ export interface Program {
   end_date: string;
   registration_deadline: string;
   capacity: number;
-  fee_amount: string;
+  /** As staff wrote it, which may be a formula. In the staff list only. */
+  fee_amount?: string;
+  /** What a place costs, how that was worked out, and what the city says about it. */
+  fee_text: string;
+  fee_how: string;
+  fee_note: string;
   is_public: boolean;
   status: 'open' | 'closed' | 'cancelled';
   created_at: string;
@@ -191,8 +208,9 @@ export interface PublicRegistration {
   guardian_name?: string;
   notes?: string;
   confirmation_emailed?: boolean;
-  /** When just made or looked up, not in the answer to an emailed link. So are the four after it. */
-  fee_amount?: string;
+  /** When just made or looked up, not in the answer to an emailed link. So are the five after it. */
+  fee_text?: string;
+  total_cents?: number;
   payment_status?: PaymentStatus;
   schedule_summary?: string;
   start_date?: string;
@@ -213,7 +231,8 @@ export interface RosterRegistration {
   emergency_contact: string;
   notes: string;
   status: RegistrationStatus;
-  fee_amount: string;
+  fee_text: string;
+  total_cents: number;
   payment_status: PaymentStatus;
   staff_notes: string;
   created_at: string;

@@ -16,7 +16,6 @@
  */
 
 import { formatDateOnly } from '../../core/api.js';
-import { feeCents, hasPayableFee } from '../../core/money.js';
 import AccountCard from './AccountCard.jsx';
 import type { AccountReservation } from './types.js';
 
@@ -33,7 +32,7 @@ export default {
   matches: 'facility reservations',
   shortcut: { label: 'Reserve & Rent', href: '/reserve' },
   unpaid: ({ reservations = [] }: { reservations?: AccountReservation[] }) => reservations
-    .filter((r) => r.payment_status === 'unpaid' && ['approved', 'confirmed'].includes(r.status) && hasPayableFee(r.fee_amount))
+    .filter((r) => r.payment_status === 'unpaid' && ['approved', 'confirmed'].includes(r.status) && r.total_cents > 0)
     .map((r) => ({
       key: `reservation-${r.id}`,
       item_type: 'reservation',
@@ -41,7 +40,7 @@ export default {
       label: `Reservation ${r.reservation_number}`,
       detail: `${r.facility_name} on ${formatDateOnly(r.event_date)}`,
       reference_number: r.reservation_number,
-      amount_cents: feeCents(r.fee_amount),
+      amount_cents: r.total_cents,
       view: { label: 'View Reservation', tab: 'reservations' },
     })),
 };

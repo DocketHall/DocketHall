@@ -22,6 +22,7 @@ from typing import Annotated, Literal
 from pydantic import AfterValidator, BaseModel, Field
 
 from ...bounded_types import Email, Phone, RequiredText
+from ...fee_formulas import FORMULA_LENGTH
 
 
 class ProgramIn(BaseModel):
@@ -36,7 +37,9 @@ class ProgramIn(BaseModel):
     end_date: str = Field(default="", max_length=64)
     registration_deadline: str = Field(default="", max_length=64)
     capacity: int = Field(20, ge=0, le=10000)
-    fee_amount: str = Field("$0.00", max_length=40)
+    # May be a formula, such as "$12 per week".
+    fee_amount: str = Field("$0.00", max_length=FORMULA_LENGTH)
+    fee_note: str = Field("", max_length=500)
     is_public: bool = True
     status: Literal["open", "closed", "cancelled"] = "open"
 
@@ -53,7 +56,8 @@ class ProgramPatch(BaseModel):
     end_date: str | None = Field(default=None, max_length=64)
     registration_deadline: str | None = Field(default=None, max_length=64)
     capacity: int | None = Field(None, ge=0, le=10000)
-    fee_amount: str | None = Field(default=None, max_length=500)
+    fee_amount: str | None = Field(default=None, max_length=FORMULA_LENGTH)
+    fee_note: str | None = Field(default=None, max_length=500)
     is_public: bool | None = None
     status: Literal["open", "closed", "cancelled"] | None = None
 

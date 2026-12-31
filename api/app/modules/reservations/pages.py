@@ -18,11 +18,12 @@
 from ...civic_time import city_today
 from ...dates import in_words
 from ...module_parts import AccountItem, AccountPage
-from ...money import parse_fee_cents, shown_fee
+from ...money import format_cents
 from ...notification_items import ActionItem, Bell, table_exists
 from ...registry import is_feature_enabled
 from ...rows import Conn
 from . import queries
+from .booking_fees import booked_fee
 from .city_use import unplaced_meetings
 from .links import program_path
 from .program_roster import program_registration_items
@@ -74,7 +75,7 @@ def account_reservations(page: AccountPage) -> list[dict]:
         return []
     r_rows = page.conn.execute(
         "SELECT id, reservation_number, facility_name, event_date, rental_mode, "
-        "start_time, end_time, event_title, fee_amount, payment_status, status, created_at "
+        "start_time, end_time, event_title, fee_cents, deposit_cents, fee_note, payment_status, status, created_at "
         "FROM facility_reservations WHERE LOWER(requester_email) = LOWER(%s) "
         "ORDER BY event_date DESC, id DESC LIMIT %s OFFSET %s",
         (page.email, page.limit, page.offset),
@@ -89,7 +90,8 @@ def account_reservations(page: AccountPage) -> list[dict]:
             "start_time": r["start_time"] or "",
             "end_time": r["end_time"] or "",
             "event_title": r["event_title"] or "",
-            "fee_amount": r["fee_amount"] or "",
+            "fee_text": booked_fee(r)["fee_text"],
+            "total_cents": booked_fee(r)["total_cents"],
             "payment_status": r["payment_status"] or "unpaid",
             "status": r["status"],
             "created_at": r["created_at"].isoformat() if r["created_at"] else None,
@@ -109,7 +111,7 @@ def account_registrations(page: AccountPage) -> list[AccountItem]:
     if not page.email or not is_feature_enabled("reservations", "programs"):
         return []
     rows = page.conn.execute(
-        "SELECT r.registration_number, r.participant_name, r.status, r.payment_status, r.fee_amount, "
+        "SELECT r.registration_number, r.participant_name, r.status, r.payment_status, r.fee_cents, "
         "p.id AS program_id, p.title, p.status AS program_status, p.is_public "
         "FROM program_registrations r JOIN recreation_programs p ON p.id = r.program_id "
         "WHERE LOWER(r.contact_email) = LOWER(%s) ORDER BY r.created_at DESC, r.id DESC LIMIT %s",
@@ -120,8 +122,8 @@ def account_registrations(page: AccountPage) -> list[AccountItem]:
         cancelled = r["program_status"] == "cancelled"
         status = "cancelled" if cancelled else r["status"]
         detail = f"{r['participant_name']}. Registration {r['registration_number']}."
-        if status == "confirmed" and r["payment_status"] == "unpaid" and parse_fee_cents(r["fee_amount"]) > 0:
-            detail += f" Fee {shown_fee(r['fee_amount'])} not paid."
+        if status == "confirmed" and r["payment_status"] == "unpaid" and r["fee_cents"] > 0:
+            detail += f" Fee {format_cents(r['fee_cents'])} not paid."
         href = program_path(r["program_id"], r["title"]) if r["is_public"] and not cancelled else ""
         items.append(AccountItem(r["title"], detail, status, href, "registration_status"))
     return items

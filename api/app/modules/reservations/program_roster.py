@@ -25,11 +25,11 @@ from ...csv_utils import Downloaded, csv_download, csv_moment
 from ...told import was_told, who_is_told
 from ...ask_first import ask_first
 from ...db import pool
-from ...money import parse_fee_cents
 from ...notification_items import ActionItem, Bell
 from ...payment_receipts import ask_to_settle, email_payment_receipt
 from ...rows import Conn, Row
 from . import program_queries as queries
+from .booking_fees import place_fee
 from .links import roster_link
 from .program_mail import Promotion, email_new_status, email_promotions
 from .program_models import RegistrationPatch
@@ -40,7 +40,7 @@ from ...words import in_sentence, words_for, counted
 _CSV_COLUMNS = {
     "registration_number": "Registration #", "participant_name": "Participant", "participant_age": "Age",
     "guardian_name": "Guardian", "contact_email": "Email", "contact_phone": "Phone",
-    "emergency_contact": "Emergency Contact", "status": "Status", "fee_amount": "Fee",
+    "emergency_contact": "Emergency Contact", "status": "Status", "fee_text": "Fee",
     "payment_status": "Payment Status", "notes": "Notes",
 }
 
@@ -55,6 +55,8 @@ def list_registrations(program_id: int, limit: int, offset: int) -> list[dict]:
 
 def _cell(registration: Row, column: str) -> object:
     kind = {"status": "registration_status", "payment_status": "payment_status"}.get(column)
+    if column == "fee_text":
+        return place_fee(registration)["fee_text"]
     return words_for(kind, registration[column]) if kind else registration[column]
 
 
@@ -132,12 +134,12 @@ def update_registration(registration_id: int, body: RegistrationPatch) -> dict:
         row = queries.update_registration(conn, registration_id, changes, keep_place=keep_place)
         ask_to_settle(
             conn, f"program registration {row['registration_number']}", before["payment_status"], body.payment_status,
-            row["fee_amount"], row["contact_email"],
+            row["fee_cents"], row["contact_email"],
         )
         if body.payment_status == "paid" and before["payment_status"] != "paid":
             told = email_payment_receipt(
                 conn, row["contact_email"], f"program registration {row['registration_number']}",
-                parse_fee_cents(row["fee_amount"]),
+                row["fee_cents"],
             )
         lost_place = old_status == "confirmed" and body.status in ("cancelled", "waitlisted")
         if lost_place and program["status"] != "cancelled":

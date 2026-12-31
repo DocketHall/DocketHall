@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { hasPayableFee } from '../money.js';
 import { buildPaymentUrl } from '../paymentUrl.js';
 
 describe('buildPaymentUrl', () => {
@@ -43,21 +42,5 @@ describe('buildPaymentUrl', () => {
       name: 'Alex Jordan',
       email: 'alex@example.org',
     })).toBe('https://pay.example.org/');
-  });
-});
-
-describe('hasPayableFee', () => {
-  it('returns false for empty, TBD, or zero amounts', () => {
-    expect(hasPayableFee('')).toBe(false);
-    expect(hasPayableFee(null)).toBe(false);
-    expect(hasPayableFee('TBD')).toBe(false);
-    expect(hasPayableFee('$0')).toBe(false);
-    expect(hasPayableFee('$0.00')).toBe(false);
-  });
-
-  it('returns true for positive dollar amounts', () => {
-    expect(hasPayableFee('$125.00')).toBe(true);
-    expect(hasPayableFee('153.25')).toBe(true);
-    expect(hasPayableFee('$120 + $3,500 refundable escrow')).toBe(true);
   });
 });

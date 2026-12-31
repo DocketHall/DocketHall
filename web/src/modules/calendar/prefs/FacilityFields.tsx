@@ -24,10 +24,21 @@ export interface FacilityDraft {
   name: string;
   daily_fee: string;
   hourly_fee: string;
+  hour_rounding: string;
   deposit_amount: string;
   capacity: string;
   description: string;
   rules: string;
+}
+
+/** What part of an hour costs. */
+export function HourRoundingOptions() {
+  return (
+    <>
+      <option value="exact">Charge for that part</option>
+      <option value="up">Charge a whole hour</option>
+    </>
+  );
 }
 
 export default function FacilityFields({ form, setForm }: { form: FacilityDraft; setForm: Dispatch<SetStateAction<FacilityDraft>> }) {
@@ -43,7 +54,14 @@ export default function FacilityFields({ form, setForm }: { form: FacilityDraft;
         </div>
         <div className="field min-xs">
           <label htmlFor="calendarprefspage-hourly-fee-opt">Hourly Fee (opt.)</label>
-          <input id="calendarprefspage-hourly-fee-opt" placeholder="$25.00" value={form.hourly_fee} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, hourly_fee: value })); }} />
+          <input id="calendarprefspage-hourly-fee-opt" placeholder="$150 + $100 per hour" aria-describedby="calendarprefspage-hourly-fee-hint" value={form.hourly_fee} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, hourly_fee: value })); }} />
+          <p id="calendarprefspage-hourly-fee-hint" className="field-hint">An amount for each hour, or a formula such as $150 + $100 per hour.</p>
+        </div>
+        <div className="field min-xs">
+          <label htmlFor="calendarprefspage-hour-rounding">Part of an Hour</label>
+          <select id="calendarprefspage-hour-rounding" value={form.hour_rounding} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, hour_rounding: value })); }}>
+            <HourRoundingOptions />
+          </select>
         </div>
         <div className="field min-xs">
           <label htmlFor="calendarprefspage-deposit-opt">Deposit (opt.)</label>

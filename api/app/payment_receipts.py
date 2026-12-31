@@ -20,7 +20,7 @@ from . import mail
 from .ask_first import ask_first
 from .civic_time import city_today
 from .dates import in_words
-from .money import format_cents, parse_fee_cents
+from .money import format_cents
 from .rows import Conn
 from .told import was_told, who_is_told
 from .words import in_sentence
@@ -44,14 +44,14 @@ def bill_name(bill_type: str, reference: str) -> str:
     return f"{'citation' if bill_type == 'citation' else 'bill'} {reference}"
 
 
-def ask_to_settle(conn: Conn, record: str, before: str, after: str | None, fee: str | None, email: str | None) -> None:
+def ask_to_settle(conn: Conn, record: str, before: str, after: str | None, cents: int, email: str | None) -> None:
     """Ask when staff choose paid or waived in a list, for the records that have a payment status and no bill."""
     if after == before:
         return
     if after == "paid":
-        ask_to_mark_paid(conn, record, parse_fee_cents(fee), email)
+        ask_to_mark_paid(conn, record, cents, email)
     if after == "waived":
-        ask_to_waive(conn, record, parse_fee_cents(fee))
+        ask_to_waive(conn, record, cents)
 
 
 def ask_about_overpayment(record: str, paid_cents: int, owed_cents: int, rest: str = "") -> None:

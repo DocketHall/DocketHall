@@ -98,7 +98,7 @@ def test_marking_a_permit_fee_paid(admin_client, permit, sent):
 
 
 def test_a_rental_marked_paid_is_receipted_once(admin_client, sent):
-    hall = make_reservation(fee="$80.00", email=PAYER)
+    hall = make_reservation(email=PAYER)
     url = f"/api/calendar/reservations/{hall['id']}"
     ok(admin_client.patch(url, json={"staff_notes": "Called"}))
     assert receipts(sent) == []
