@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import LoadError from '../../core/LoadError.jsx';
 import { useToast } from '../../core/toast.jsx';
 import { useKeepFocus } from '../../core/useKeepFocus.js';
@@ -30,6 +30,7 @@ import PermitsCard from './property/PermitsCard.jsx';
 import ProfileHeader from './property/ProfileHeader.jsx';
 import PropertySearchCard from './property/PropertySearchCard.jsx';
 import SurveysCard from './property/SurveysCard.jsx';
+import { useParcelAddress, useParcelEditAddress } from './property/useParcelAddress.js';
 import { useParcelDirectory } from './property/useParcelDirectory.js';
 import { useParcelMap } from './property/useParcelMap.js';
 import { useParcelSave } from './property/useParcelSave.js';
@@ -62,21 +63,11 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
   const map = useParcelMap({ mapParcels, mapRegion, parcelId, address });
   const { loading, loadProfile, profileError, retryProfile } = useProfileLoader(setProfile);
 
-  useEffect(() => {
-    if (initialParcel || initialAddress) {
-      setParcelId(initialParcel);
-      setAddress(initialAddress);
-      loadProfile(initialParcel, initialAddress);
-    }
-  }, [initialParcel, initialAddress, loadProfile]);
+  const openParcel = useParcelAddress({ initialParcel, initialAddress, setParcelId, setAddress, loadProfile, setProfile });
+  useParcelEditAddress(profile, editingParcel, setEditingParcel);
 
   usePageTitle(profile?.found ? profile.parcel.address || `Parcel ${profile.parcel.parcel_id}` : null);
 
-  const openParcel = (pid: string, addr: string) => {
-    setParcelId(pid);
-    setAddress(addr);
-    loadProfile(pid, addr);
-  };
   const { parcelError, savingParcel, saveParcel } = useParcelSave({ editingParcel, setEditingParcel, openParcel, loadParcels, showToast });
   const survey = useSurveyUpload({ profile, loadProfile, showToast });
   const addProperty = () => setEditingParcel({
@@ -119,7 +110,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
         loading={loading}
         parcelsError={parcelsError}
         loadParcels={loadParcels}
-        loadProfile={loadProfile}
+        loadProfile={openParcel}
         openParcel={openParcel}
         onAdd={addProperty}
       />

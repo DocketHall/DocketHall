@@ -17,11 +17,12 @@
 
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiCalls, serveApi } from '../../../test/api.js';
 import { rowAction } from '../../../test/rowMenu.js';
 import { ApiError } from '../../../core/http.js';
 import SpotPeriodsPanel from '../SpotPeriodsPanel.jsx';
+import { addressNow, backTo, goTo } from '../../../test/editAddress.js';
 
 const mockApi = vi.fn();
 vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
@@ -92,5 +93,25 @@ describe('editing a season', () => {
     expect(screen.getByLabelText(/^Question 1/, { selector: 'input' })).toHaveFocus();
     press('Remove question 1');
     expect(screen.getByRole('button', { name: 'Add a question' })).toHaveFocus();
+  });
+});
+
+describe('the address of a season being edited', () => {
+  afterEach(() => goTo('/'));
+
+  it('opens it again after a reload, and Back closes it', () => {
+    goTo('/app/spots/periods?edit=season-8');
+    show();
+    expect(screen.getByRole('heading', { name: 'Edit Summer docks' })).toBeInTheDocument();
+    backTo('/app/spots/periods');
+    expect(screen.queryByRole('heading', { name: 'Edit Summer docks' })).toBeNull();
+    fireEvent.click(rowAction('Edit Summer docks'));
+    expect(addressNow()).toBe('/app/spots/periods?edit=season-8');
+  });
+
+  it('opens nothing for a season that is gone', () => {
+    goTo('/app/spots/periods?edit=season-9');
+    show();
+    expect(screen.queryByRole('heading', { name: /^Edit / })).toBeNull();
   });
 });

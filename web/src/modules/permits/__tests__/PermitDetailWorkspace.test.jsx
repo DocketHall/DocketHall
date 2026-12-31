@@ -7,6 +7,7 @@ import { PERMIT_PREFILL_STORAGE_KEY } from '../../../core/api.js';
 import { ToastProvider } from '../../../core/toast.jsx';
 import { hasUnsavedChanges } from '../../../core/unsavedChanges.js';
 import PermitDetailWorkspace from '../PermitDetailWorkspace.jsx';
+import { backTo, goTo, itHasAnAddress } from '../../../test/editAddress.js';
 
 const mockApi = vi.fn();
 vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
@@ -880,5 +881,31 @@ describe('a review request', () => {
     render(<PermitDetailWorkspace permit={{ ...permit, status }} isManager onUpdated={vi.fn()} onBack={vi.fn()} />);
     await act(async () => {});
     expect(screen.queryAllByRole('button', { name: 'Request Review' })).toHaveLength(offered);
+  });
+});
+
+describe('the address of the details being edited', () => {
+  const base = '/app/permits-review/42';
+  const show = async () => {
+    render(<PermitDetailWorkspace permit={permit} isManager onUpdated={vi.fn()} onBack={vi.fn()} />);
+    await act(async () => {});
+  };
+  const press = () => fireEvent.click(screen.getByRole('button', { name: 'Edit Details' }));
+  afterEach(() => goTo('/'));
+  itHasAnAddress({ base, edit: 'details-42', show, press, form: 'Applicant Name (required)' });
+
+  it('keeps what was typed when Back closes the form, until Cancel', async () => {
+    goTo(base);
+    await show();
+    press();
+    const name = () => screen.getByLabelText('Applicant Name (required)');
+    fireEvent.change(name(), { target: { value: 'Sam Resident' } });
+    backTo(base);
+    expect(screen.queryByLabelText('Applicant Name (required)')).toBeNull();
+    press();
+    expect(name()).toHaveValue('Sam Resident');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Cancel' })[0]);
+    press();
+    expect(name()).toHaveValue('Jane Resident');
   });
 });

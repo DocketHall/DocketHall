@@ -27,6 +27,7 @@ import { announce } from '../../../core/announce.js';
 import FormError from '../../../core/FormError.jsx';
 import { useViewFocus } from '../../../core/useViewFocus.js';
 import { holdFocus } from '../../../core/holdFocus.js';
+import { useEditAddress } from '../../../core/useEditAddress.js';
 import { useLoad } from '../../../core/useLoad.js';
 import type { DocumentTemplate } from '../types.js';
 import { useSpokenMessage } from '../../../core/useSpokenMessage.js';
@@ -56,6 +57,10 @@ export default function DocumentTemplatesCard() {
     setDocTemplates(await api('/api/agendas/doc-templates'));
   }, []);
   const { loading, loadError: loadErr, reload: load } = useLoad(fetchTemplates, 'The templates could not be loaded.');
+
+  useEditAddress('template', {
+    rows: docTemplates, editingId: editing?.id, open: (t) => setEditing({ ...t, original: t }), close: () => setEditing(null),
+  });
 
   const [saving, saveTemplate] = useSubmit(async () => {
     if (!editing) return;

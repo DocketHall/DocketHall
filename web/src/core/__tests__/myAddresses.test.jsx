@@ -22,6 +22,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import MyAccountPage from '../MyAccountPage.jsx';
 import { ConfirmDialogHost } from '../ConfirmDialog.jsx';
 import { ApiError } from '../api.js';
+import { itHasAnAddress } from '../../test/editAddress.js';
 
 const mockApi = vi.fn();
 vi.mock('../api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
@@ -139,4 +140,9 @@ it('passes axe-core with the list and with the form open', async () => {
   expect(await check()).toEqual([]);
   fireEvent.click(button('Add an address'));
   expect(await check()).toEqual([]);
+});
+
+itHasAnAddress({
+  base: '/app/my-account', edit: 'address-7', show: () => open([HOME, CABIN]), form: /^Street/,
+  press: () => fireEvent.click(button('Edit Home')),
 });

@@ -17,6 +17,7 @@
 
 
 import { useCallback, useEffect, useState, useRef } from 'react';
+import { useEditAddress } from '../../../core/useEditAddress.js';
 import { notNeeded } from '../../../core/notNeeded.js';
 import { api } from '../../../core/api.js';
 import { fetchAllPages } from '../../../core/fetchAllPages.js';
@@ -186,6 +187,11 @@ export function usePermitData({ permit, isManager, contractorsOn, onUpdated }: {
   useEffect(() => {
     setEditingDetails(false);
   }, [permit.id]);
+  // Back hides the form and keeps what was typed in it, as moving between the tabs does.
+  useEditAddress('details', {
+    rows: isManager ? [permit] : [], editingId: editingDetails ? permit.id : null,
+    open: () => setEditingDetails(true), close: () => setEditingDetails(false),
+  });
   const contractor = useContractorData(permit, isManager, contractorsOn, watch);
   const catalog = useCatalogData(permit, role.setPaymentsEnabled, watch);
   usePaymentRefresh(permit.id, onUpdated, watch);

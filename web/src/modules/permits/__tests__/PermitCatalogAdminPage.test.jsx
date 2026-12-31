@@ -1,10 +1,11 @@
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiCalls, sentBodies, serveApi } from '../../../test/api.js';
 import { ToastProvider } from '../../../core/toast.jsx';
 import PermitCatalogAdminPage from '../PermitCatalogAdminPage.jsx';
 import { rowAction } from '../../../test/rowMenu.js';
+import { goTo, itHasAnAddress } from '../../../test/editAddress.js';
 
 const mockApi = vi.fn();
 vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
@@ -608,5 +609,29 @@ describe('an escrow written only in the fee note', () => {
     await show();
     click('Expand Building');
     expect(Boolean(screen.queryByText(warning))).toBe(warned);
+  });
+});
+
+describe('forms with an address', () => {
+  const base = '/app/preferences-permits';
+  const open = async () => { serveCatalog(); await show(); };
+  afterEach(() => goTo('/'));
+
+  itHasAnAddress({ base, edit: 'category-1', show: open, press: () => click('Edit Category & Form for Building'), form: 'Category Name (required)' });
+  itHasAnAddress({
+    base, edit: 'item-7', show: open, form: 'Item name',
+    press: () => {
+      if (screen.queryByRole('button', { name: 'Expand Building' })) click('Expand Building');
+      click('Edit permit type Deck');
+    },
+  });
+
+  it('has one form open at a time', async () => {
+    goTo(`${base}?edit=item-7`);
+    await open();
+    expect(await screen.findByLabelText('Item name')).toHaveValue('Deck');
+    click('Edit Category & Form for Building');
+    expect(await screen.findByLabelText('Category Name (required)')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Item name')).toBeNull();
   });
 });

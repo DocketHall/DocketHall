@@ -32,6 +32,8 @@ import { upcomingFirst } from './calendarEvents.js';
 import { useCalendarData } from './useCalendarData.js';
 import { useEventEditor, useEventFormState } from './useEventEditor.js';
 import { useReservationActions } from './useReservationActions.js';
+import { reservationToEdit } from './reservationToEdit.js';
+import { useEditAddress } from '../../core/useEditAddress.js';
 import type { EditingReservation } from './ReservationEditDialog.jsx';
 
 const HEADINGS: Record<string, string> = { reservations: 'Reservations & Rentals', events: 'City Events', programs: 'Programs & Activities' };
@@ -62,6 +64,10 @@ export default function CalendarManagePage({ initialTab = '' }: { initialTab?: s
 
   const { busyResId, patchReservation } = useReservationActions({ loadAll, showToast });
   const eventEditor = useEventEditor({ form: eventForm, events, loadAll, showToast });
+
+  useEditAddress('reservation', {
+    rows: reservations, editingId: editingRes?.id, open: (r) => setEditingRes(reservationToEdit(r)), close: () => setEditingRes(null),
+  });
 
   function changeStatusFilter(next: string) {
     setStatusFilter(next);

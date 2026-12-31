@@ -23,6 +23,7 @@ import { browserRejections } from '../../../test/unhandled.js';
 import { ApiError } from '../../../core/api.js';
 import { ToastProvider } from '../../../core/toast.jsx';
 import AgendaPrefsPage from '../AgendaPrefsPage.jsx';
+import { itHasAnAddress } from '../../../test/editAddress.js';
 
 const mockApi = vi.fn();
 vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
@@ -364,5 +365,19 @@ describe('changing agenda settings', () => {
       fireEvent.click(button(DELETE));
       await waitFor(() => expect(screen.queryByRole('button', { name: DELETE })).not.toBeInTheDocument());
     });
+  });
+});
+
+describe('the address of a document template being edited', () => {
+  const show = () => {
+    serveApi(mockApi, {
+      '/api/agendas/templates': [],
+      '/api/agendas/doc-templates': [{ id: 2, name: 'Street ordinance', doc_kind: 'ordinance', description: '', body_template: 'BE IT ORDAINED', is_system: false }],
+    });
+    render(<ToastProvider><AgendaPrefsPage initialTab="templates" /></ToastProvider>);
+  };
+  itHasAnAddress({
+    base: '/app/preferences-agenda/templates', edit: 'template-2', show, form: 'Name (required)',
+    press: async () => fireEvent.click(await screen.findByRole('button', { name: 'Edit Street ordinance' })),
   });
 });

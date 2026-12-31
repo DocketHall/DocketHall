@@ -21,6 +21,7 @@ import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { api } from '../../../core/api.js';
 import BusyButton from '../../../core/BusyButton.jsx';
 import { syncLinkedPdfs } from '../linkedPdfSync.js';
+import { chapterToEdit } from './EditChapterDialog.jsx';
 import type { ShowToast } from '../../../core/toast.jsx';
 import type { CodeChapter, EditingChapter } from '../types.js';
 import type { Selection } from './useSelection.js';
@@ -76,11 +77,7 @@ export default function ChapterActions({ chapter: c, selection, loadCode, showTo
         className="btn sm"
         aria-label={`Edit chapter ${c.code_prefix}`}
         onClick={() => {
-          setEditingChapter({
-            id: c.id,
-            code_prefix: c.code_prefix || '',
-            title: c.title || '',
-          });
+          setEditingChapter(chapterToEdit(c));
         }}
       >
         Edit Chapter

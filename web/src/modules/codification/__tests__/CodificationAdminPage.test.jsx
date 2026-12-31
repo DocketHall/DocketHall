@@ -21,6 +21,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { jsonResponse } from '../../../test/fetch.js';
 import { ConfirmDialogHost } from '../../../core/ConfirmDialog.jsx';
 import CodificationAdminPage from '../CodificationAdminPage.jsx';
+import { itHasAnAddress } from '../../../test/editAddress.js';
 
 const mockToast = vi.fn();
 vi.mock('../../../core/toast.jsx', () => ({ useToast: () => mockToast }));
@@ -169,5 +170,16 @@ describe('City Code admin page', () => {
     fireEvent.click(within(screen.getByRole('region', { name: 'Bulk City Code actions' })).getByRole('button', { name: 'Publish selected sections' }));
     await waitFor(() => expect(mockToast).toHaveBeenCalledWith(expect.stringContaining('620 affected'), 'ok'));
     expect(callsTo('POST', '/bulk-action').map((c) => JSON.parse(c.body).section_ids.length)).toEqual([500, 120]);
+  });
+});
+
+describe('the address of a chapter being edited', () => {
+  itHasAnAddress({
+    base: '/app/codification-admin', edit: 'chapter-1', form: 'Chapter Title (required)',
+    show: () => {
+      routes.push(['GET', '/admin?q=', () => jsonResponse({ chapters: [{ id: 1, code_prefix: '1XX', title: 'General', is_published: true, sections: [SECTION] }] })]);
+      render(<CodificationAdminPage me={{ role: 'admin' }} />);
+    },
+    press: async () => fireEvent.click(await screen.findByRole('button', { name: 'Edit chapter 1XX' })),
   });
 });

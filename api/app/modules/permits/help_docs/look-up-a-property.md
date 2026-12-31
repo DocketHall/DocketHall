@@ -21,7 +21,7 @@ You need a parcel ID or a street address.
 ## Steps
 
 1. Open [**Property & Parcel Profile**](/app/properties).
-2. Enter the **Parcel ID** or **Street Address** and select **Open Property Profile**. You can also select **Browse Saved Parcels** and pick one.
+2. Enter the **Parcel ID** or **Street Address** and select **Open Property Profile**. You can also select **Browse Saved Parcels** and pick one. The address in your browser then names the property, so you can bookmark it or send the link to another member of staff.
 3. Read the sections. **Open** beside a permit or code case takes you to it.
 4. To add a parcel, select **+ Add Property**, fill it in and select **Save Property**. To correct one, select **Edit Property**.
 5. To file an old survey, select **+ Upload Historical Survey**, choose the file and select **Save Survey**.

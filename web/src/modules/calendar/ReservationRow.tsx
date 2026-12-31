@@ -23,6 +23,7 @@ import BusyButton from '../../core/BusyButton.jsx';
 import { holdFocus } from '../../core/holdFocus.js';
 import type { EditingReservation } from './ReservationEditDialog.jsx';
 import type { useReservationActions } from './useReservationActions.js';
+import { reservationToEdit } from './reservationToEdit.js';
 import type { Reservation } from './types.js';
 import { shownFee } from '../../core/money.js';
 import WordOptions from '../../core/WordOptions.jsx';
@@ -126,15 +127,7 @@ export default function ReservationRow({ r, busyResId, patchReservation, setEdit
               { ...restoring(r, patchReservation), disabled: busyResId === r.id },
               {
                 label: 'Edit or Write to Renter',
-                onClick: () => setEditingRes({
-                  original: r,
-                  id: r.id,
-                  reservation_number: r.reservation_number,
-                  fee_amount: r.fee_amount || '',
-                  staff_notes: r.staff_notes || '',
-                  status: '',
-                  message_to_renter: '',
-                }),
+                onClick: () => setEditingRes(reservationToEdit(r)),
               },
               {
                 label: 'Cancel Reservation',

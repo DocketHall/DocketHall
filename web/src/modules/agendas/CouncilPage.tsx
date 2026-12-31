@@ -39,6 +39,7 @@ import useProposalDraft from './council/useProposalDraft.js';
 import type { FormEvent } from 'react';
 import type { FormMessage, Submission, SubmissionDoc, TargetAgenda, UploadCheck } from './types.js';
 import { counted } from '../../core/words.js';
+import { useEditAddress } from '../../core/useEditAddress.js';
 
 interface CouncilPageProps {
   onNavigate?: (hash: string) => void;
@@ -125,6 +126,11 @@ export default function CouncilPage({ onNavigate, staffView = false }: CouncilPa
     setMsg({ text: '', isError: false });
     window.scrollTo({ top: 0, behavior: scrollBehavior() });
   };
+
+  // Once it is decided, a proposal can no longer be edited.
+  useEditAddress('proposal', {
+    rows: submissions.filter((s) => s.status === 'pending'), editingId, open: startEdit, close: resetForm,
+  });
 
   const deleteSubmission = async (s: Submission, restore: () => void) => {
     try {

@@ -27,6 +27,8 @@ import { useAlbumActions } from './useAlbumActions.js';
 import { useGalleryData } from './useGalleryData.js';
 import { useAlbumEditor, useAlbumSelection, usePhotoEditor, usePhotoList } from './useGalleryState.js';
 import { usePhotoActions } from './usePhotoActions.js';
+import { photoToForm } from './galleryFields.js';
+import { useEditAddress } from '../../core/useEditAddress.js';
 import NotFoundNote from '../../core/NotFoundNote.jsx';
 
 export default function GalleryManagePage({ initialAlbumId = null }: { initialAlbumId?: number | null }) {
@@ -42,6 +44,15 @@ export default function GalleryManagePage({ initialAlbumId = null }: { initialAl
     selection, photoList, setEditingPhoto: photoEditor.setEditingPhoto,
   });
   const { albums, selectedAlbumId } = selection;
+  const { editingPhoto, setEditingPhoto } = photoEditor;
+  useEditAddress('album', {
+    rows: albums, editingId: albumEditor.editingAlbumId, open: albumEditor.startEditAlbum, close: albumEditor.closeAlbum,
+  });
+  // The photos are those of the open album, which has an address of its own.
+  useEditAddress('photo', {
+    rows: photoList.photos, editingId: editingPhoto?.id,
+    open: (p) => setEditingPhoto({ ...photoToForm(p), original: p }), close: () => setEditingPhoto(null),
+  });
 
   const selectedAlbum = albums.find((a) => a.id === selectedAlbumId) || null;
 

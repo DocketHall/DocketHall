@@ -53,9 +53,24 @@ export function useAlbumEditor() {
   useEffect(() => { setAlbumError(null); }, [editingAlbumId]);
   const [editingAlbum, setEditingAlbum] = useState<Album | null>(null);
   const [albumForm, setAlbumForm] = useState({ ...EMPTY_ALBUM });
+  const startEditAlbum = (album: Album) => {
+    setEditingAlbumId(album.id);
+    setEditingAlbum(album);
+    setAlbumForm({
+      title: album.title,
+      description: album.description || '',
+      sort_order: album.sort_order || 0,
+      is_public: album.is_public,
+      allow_likes: album.allow_likes,
+    });
+  };
+  const closeAlbum = () => {
+    setEditingAlbumId(null);
+    setAlbumForm({ ...EMPTY_ALBUM });
+  };
   return {
     editingAlbumId, setEditingAlbumId, albumHeadingRef, albumError, setAlbumError,
-    editingAlbum, setEditingAlbum, albumForm, setAlbumForm,
+    editingAlbum, albumForm, setAlbumForm, startEditAlbum, closeAlbum,
   };
 }
 
