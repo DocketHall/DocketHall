@@ -3,7 +3,7 @@
  * Licensed under the GNU Affero General Public License v3.0+
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { onLocationChange } from './router.js';
 import { guardNavigation } from './unsavedChanges.js';
 import { pushAppUrl } from './useUrlTab.js';
@@ -52,11 +52,12 @@ export function useEditAddress<Row extends { id: number }>(kind: string, { rows,
   const shownRef = useRef(editingId);
   const wantedRef = useRef(wanted);
 
-  useEffect(() => { latest.current = { editingId, open, close, replace }; });
+  // These two run as the form appears: a Back that came before them would put the form's address back.
+  useLayoutEffect(() => { latest.current = { editingId, open, close, replace }; });
   useEffect(() => onLocationChange(() => setWanted(idInUrl(kind)), { app: true }), [kind]);
 
   // The screen opened or closed the form: the address follows.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const was = shownRef.current;
     shownRef.current = editingId;
     if (was === editingId || !location.pathname.startsWith('/app/')) return;
