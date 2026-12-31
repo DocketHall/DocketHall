@@ -83,6 +83,22 @@ it('does not count an empty value as a change', () => {
   expect(form.changes()).toEqual({ kind: null });
 });
 
+it('fills in what is known of the person, without counting it as typing', () => {
+  const blank = { ...SAVED, name: '', extra: '' };
+  const { rerender } = render(<Editor values={blank} />);
+  type('Name', 'Pat');
+  act(() => form.prefill({ name: 'Patricia', extra: '12 Oak St' }));
+  expect(form.getValues()).toMatchObject({ name: 'Pat', extra: '12 Oak St' });
+  expect(form.changes()).toEqual({ name: 'Pat' });
+  type('Name', '');
+  expect(hasUnsavedChanges()).toBe(false);
+  // It stays when the page loads its data again, and when the form starts over.
+  rerender(<Editor values={{ ...blank, on: true }} />);
+  act(() => form.startOver());
+  expect(form.getValues()).toMatchObject({ name: '', on: true, extra: '12 Oak St' });
+  expect(hasUnsavedChanges()).toBe(false);
+});
+
 it('starts afresh for another record', async () => {
   const { rerender } = render(<Editor record={1} />);
   type('Name', 'Elm');

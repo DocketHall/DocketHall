@@ -89,6 +89,8 @@ export function useAppForm<T extends FieldValues, Answer>({
   /** `saved` is what counts as unchanged; `opened` is what a field with typing in it held when it was opened. */
   const held = useRef({ record, saved: values, opened: values });
   const latest = useRef(values);
+  /** What was filled in for the person; see `prefill`. */
+  const known = useRef<Partial<T>>({});
   const valuesJson = JSON.stringify(values);
 
   /**
@@ -102,13 +104,17 @@ export function useAppForm<T extends FieldValues, Answer>({
     }
   };
 
+  const withKnown = (next: T): T => ({ ...next, ...blanksOf(next, known.current) });
+
   const takeNewer = useRef<(next: T) => void>(() => {});
   useEffect(() => {
     latest.current = values;
-    takeNewer.current = (next) => {
+    takeNewer.current = (newer) => {
       const { record: before, saved, opened } = held.current;
       const form = getValues();
       const same = before === record;
+      if (!same) known.current = {};
+      const next = withKnown(newer);
       held.current = { record, saved: next, opened: same ? openedAfterRefresh(form, saved, opened, next) : next };
       startFrom(next, same ? changedRecordFields(form, saved) : {});
       if (!same) setError(null);
@@ -124,9 +130,21 @@ export function useAppForm<T extends FieldValues, Answer>({
 
   /** Put back what is saved, or the blank form. */
   const startOver = () => {
-    held.current = { record, saved: latest.current, opened: latest.current };
+    const saved = withKnown(latest.current);
+    held.current = { record, saved, opened: saved };
     setError(null);
-    startFrom(latest.current);
+    startFrom(saved);
+  };
+
+  const prefill = (more: Partial<T>) => {
+    const { saved, opened } = held.current;
+    const typed = changedRecordFields(getValues(), saved);
+    const blanks = blanksOf(getValues(), more);
+    for (const name of Object.keys(typed)) delete blanks[name];
+    if (!Object.keys(blanks).length) return;
+    known.current = { ...known.current, ...blanks };
+    held.current = { ...held.current, saved: { ...saved, ...blanks }, opened: { ...opened, ...blanks } };
+    startFrom(held.current.saved, typed);
   };
 
   const keepAsSaved = (sent: T) => {
@@ -170,6 +188,8 @@ export function useAppForm<T extends FieldValues, Answer>({
     getValues,
     /** Change a field from a button or another field. */
     set: <N extends Path<T>>(name: N, value: PathValue<T, N>) => setValue(name, value, { shouldDirty: true }),
+    /** Fill in what is known of the person, such as an address, where they left a field blank. It does not count as typing. */
+    prefill,
     submit,
     busy,
     error,
@@ -179,6 +199,11 @@ export function useAppForm<T extends FieldValues, Answer>({
     startOver,
   };
 }
+
+/** Those of `more` whose field in `values` is empty. */
+const blanksOf = <T extends object>(values: T, more: Partial<T>) => (
+  Object.fromEntries(Object.entries(more).filter(([name, value]) => value && !values[name as keyof T])) as Partial<T>
+);
 
 /** Lists are copied, so that typing on does not change what is being sent. Files stay what they are. */
 function structuredCopy<T extends object>(values: T): T {
