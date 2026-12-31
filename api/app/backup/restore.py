@@ -261,6 +261,7 @@ def _restore_database(
                 continue
             kept.fill(tname, rows)
             # A column added since the archive was made takes its default, except where a check must fill it.
+            cols = [*cols, *(c for m in repeated for c in m.older_columns(tname))]
             cols = [c for c in cols if c in _ALWAYS_WRITTEN or any(c in row for row in rows)]
             _restore_table(conn, tname, cols, jsonb_cols, has_serial, rows, has_users, user_id_map)
             del rows  # before the next table is read

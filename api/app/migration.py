@@ -45,3 +45,7 @@ class Migration:
 
         Only for one with ``repeat_on_restore``: ``apply`` then puts it back.
         """
+
+    def older_columns(self, table: str) -> list[str]:  # noqa: ARG002 - for a migration that takes columns away
+        """The columns of this table that ``make_way`` brings back, for a restore to fill from an older backup."""
+        return []
