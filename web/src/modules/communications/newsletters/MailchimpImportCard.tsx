@@ -24,6 +24,7 @@ import { api } from '../../../core/api.js';
 import type { ShowToast } from '../../../core/toast.jsx';
 import { counted } from '../../../core/words.js';
 import type { AudienceOption, MailchimpImportResult } from './types.js';
+import type { MailchimpImportResultOut } from '../../../core/apiTypes/index.js';
 
 interface MailchimpImportCardProps {
   topics: AudienceOption[];
@@ -58,7 +59,7 @@ export function MailchimpImportCard({ topics, showToast, onImported }: Mailchimp
       fd.append('topic', selectedTopic);
       fd.append('dry_run', String(dryRun));
       fd.append('consent_confirmed', String(consent));
-      const res = await api<MailchimpImportResult>('/api/communications/newsletters/import-csv', {
+      const res = await api<MailchimpImportResultOut>('/api/communications/newsletters/import-csv', {
         method: 'POST',
         body: fd,
       });

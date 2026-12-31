@@ -24,6 +24,7 @@ import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import { useLoad } from '../../core/useLoad.js';
 import type { ResidencyRules } from './types.js';
+import type { ResidencyRulesOut } from '../../core/apiTypes/index.js';
 
 const WHO = [
   ['owner', 'People who own it'],
@@ -39,7 +40,7 @@ export default function RulesTab() {
   const [rules, setRules] = useState<ResidencyRules | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
-  const load = useCallback(async () => setRules(await api<ResidencyRules>('/api/residency/settings')), []);
+  const load = useCallback(async () => setRules(await api<ResidencyRulesOut>('/api/residency/settings')), []);
   const { loadError, reload } = useLoad(load, 'The rules could not be loaded');
   // The form, the only caller, is rendered once the rules are loaded.
   const set = (patch: Partial<ResidencyRules>) => setRules((r) => ({ ...(r as ResidencyRules), ...patch }));
@@ -56,7 +57,7 @@ export default function RulesTab() {
     }
     setBusy(true);
     try {
-      setRules(await api<ResidencyRules>('/api/residency/settings', {
+      setRules(await api<ResidencyRulesOut>('/api/residency/settings', {
         method: 'PUT',
         body: JSON.stringify({ ...loaded, owner_years: Number(loaded.owner_years), renter_years: Number(loaded.renter_years) }),
       }));

@@ -24,8 +24,9 @@ import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { validationError } from '../../core/http.js';
 import { EMPTY_CHECKLIST, WEB_ONLY_TYPES } from './constants.js';
 import { riskTokensOf, savedPreview } from './previewContent.js';
-import type { AuditItem, Companion, HtmlPreview, PreviewState, ConvertedDocument } from './types.js';
+import type { AuditItem, Companion, HtmlPreview, PreviewState } from './types.js';
 import type { ShowToast } from '../../core/toast.jsx';
+import type { ConvertedDocumentOut, WebVersionOut } from '../../core/apiTypes/index.js';
 
 /** What the preview dialog shows, and the choices made in it. */
 export function usePreviewState(): PreviewState {
@@ -91,7 +92,7 @@ export function useCompanionReview(preview: PreviewState, { loadAudit, showToast
     try {
       // A conversion is asked for only of a stored file.
       const { source_type, source_id } = item as AuditItem;
-      const res = await api<ConvertedDocument>(`/api/pdf/audit/${source_type}/${source_id}/html`);
+      const res = await api<ConvertedDocumentOut>(`/api/pdf/audit/${source_type}/${source_id}/html`);
       setSaveError(null);
       setHtmlPreview({ ...res, loaded_html: res.html });
     } catch (err) {
@@ -105,7 +106,7 @@ export function useCompanionReview(preview: PreviewState, { loadAudit, showToast
   async function openStoredHtml(item: AuditItem) {
     let existing: Companion | null = null;
     try {
-      const res = await api<Companion | null>(`/api/pdf/companions/${item.source_type}/${item.source_id}`);
+      const res = await api<WebVersionOut>(`/api/pdf/companions/${item.source_type}/${item.source_id}`);
       if (res?.html_content) existing = res;
     } catch (err) {
       if ((err as ApiError).status !== 404) {
@@ -134,7 +135,7 @@ export function useCompanionReview(preview: PreviewState, { loadAudit, showToast
       return;
     }
     if (companion?.status === 'approved' && !(await confirmAction({
-      title: `Replace the published web version of "${(previewTarget as AuditItem).title}"?`,
+      title: `Replace the published web version of "${previewTarget.title}"?`,
       message: 'Saving this replaces the published web version. Residents cannot open it again until the new version is reviewed and approved.',
       confirmLabel: 'Replace with draft',
       danger: true,
@@ -142,7 +143,7 @@ export function useCompanionReview(preview: PreviewState, { loadAudit, showToast
     setCompanionBusy(true);
     setSaveError(null);
     try {
-      const saved = await api<Companion>(`/api/pdf/companions/${previewTarget.source_type}/${previewTarget.source_id}`, {
+      const saved = await api<WebVersionOut>(`/api/pdf/companions/${previewTarget.source_type}/${previewTarget.source_id}`, {
         method: 'PUT',
         body: JSON.stringify({
           title: htmlPreview.title || previewTarget.title || '',
@@ -177,7 +178,7 @@ export function useCompanionReview(preview: PreviewState, { loadAudit, showToast
     }))) return;
     setCompanionBusy(true);
     try {
-      const approved = await api<Companion>(`/api/pdf/companions/${previewTarget.source_type}/${previewTarget.source_id}/approve`, {
+      const approved = await api<WebVersionOut>(`/api/pdf/companions/${previewTarget.source_type}/${previewTarget.source_id}/approve`, {
         method: 'POST',
         body: JSON.stringify({
           ...checklist,
@@ -216,7 +217,7 @@ export function useCompanionReview(preview: PreviewState, { loadAudit, showToast
     setCompanionBusy(true);
     try {
       const { source_type, source_id } = previewTarget as AuditItem;
-      const draft = await api<Companion>(`/api/pdf/companions/${source_type}/${source_id}/unpublish`, { method: 'POST' });
+      const draft = await api<WebVersionOut>(`/api/pdf/companions/${source_type}/${source_id}/unpublish`, { method: 'POST' });
       setCompanion(draft);
       setHtmlPreview(savedPreview(draft));
       setChecklist(EMPTY_CHECKLIST);

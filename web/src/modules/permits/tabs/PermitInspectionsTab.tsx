@@ -27,6 +27,7 @@ import InspectionChecklist from './InspectionChecklist.jsx';
 import VisitDay from './VisitDay.jsx';
 import VisitResult from './VisitResult.jsx';
 import type { Inspection, InspectionChanges, PermitDetail, StaffUser } from '../detailTypes.js';
+import type { PermitDetailOut } from '../../../core/apiTypes/index.js';
 
 /** A visit is in someone's Assigned to Me list when its inspector holds their username. */
 function namesNobody(inspector: string, staff: StaffUser[]) {
@@ -49,7 +50,7 @@ export default function PermitInspectionsTab({ permit, isManager, staffUsers = [
   /** `opened` is what a changed text held when the person began. The result is a menu, which shows what it replaces. */
   async function patchInspection(ins: Inspection, body: InspectionChanges, opened?: Partial<Inspection>) {
     try {
-      const updated = await api<PermitDetail>(`/api/permits/${permit.id}/inspections/${ins.id}`, {
+      const updated = await api<PermitDetailOut>(`/api/permits/${permit.id}/inspections/${ins.id}`, {
         method: 'PATCH',
         body: JSON.stringify(body),
         opened,
@@ -63,7 +64,7 @@ export default function PermitInspectionsTab({ permit, isManager, staffUsers = [
 
   async function cancelVisit(ins: Inspection) {
     try {
-      const updated = await api<PermitDetail>(`/api/permits/${permit.id}/inspections/${ins.id}/cancel`, { method: 'POST' });
+      const updated = await api<PermitDetailOut>(`/api/permits/${permit.id}/inspections/${ins.id}/cancel`, { method: 'POST' });
       onUpdated(updated);
       showToast(withTold(`${ins.inspection_type} cancelled`, updated), 'ok');
     } catch (err) {
@@ -151,7 +152,7 @@ export default function PermitInspectionsTab({ permit, isManager, staffUsers = [
                           className="btn sm danger"
                           aria-label={`Remove inspection ${ins.inspection_type || ins.id}`}
                           onClick={async () => {
-                            const updated = await api<PermitDetail>(`/api/permits/${permit.id}/inspections/${ins.id}`, { method: 'DELETE' });
+                            const updated = await api<PermitDetailOut>(`/api/permits/${permit.id}/inspections/${ins.id}`, { method: 'DELETE' });
                             onUpdated(updated);
                             showToast(withTold(`${ins.inspection_type} removed`, updated), 'ok');
                           }}

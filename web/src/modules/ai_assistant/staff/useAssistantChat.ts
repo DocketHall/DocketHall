@@ -24,6 +24,7 @@ import { readCommandStream } from './readCommandStream.js';
 import { reportActions } from './reportActions.js';
 import { sendCommand } from './sendCommand.js';
 import type { ChatTurn, CommandReply, ConfirmReply, PendingAction, StreamPayload } from '../types.js';
+import type { ConfirmedActionsOut } from '../../../core/apiTypes/index.js';
 
 type UpdateReply = (change: (m: ChatTurn) => ChatTurn) => void;
 
@@ -145,7 +146,7 @@ export function useAssistantChat({ onNavigate, currentRoute, inputRef }: {
     // Confirm and Cancel are replaced by a status line, so focus moves to the input.
     if (!othersWait) inputRef.current?.focus();
     try {
-      const res: ConfirmReply = await api('/api/ai/confirm', {
+      const res: ConfirmReply = await api<ConfirmedActionsOut>('/api/ai/confirm', {
         method: 'POST',
         body: JSON.stringify({
           pending_actions: [{ tool: proposed.tool, args: proposed.args || {}, confirm_token: proposed.confirm_token || '' }],

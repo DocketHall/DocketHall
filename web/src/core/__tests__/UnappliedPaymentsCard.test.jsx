@@ -22,7 +22,7 @@ import { serveApi, sentBody } from '../../test/api.js';
 import UnappliedPaymentsCard from '../UnappliedPaymentsCard.jsx';
 
 const mockApi = vi.fn();
-vi.mock('../api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../api.js', async (original) => ({ ...(await original()), api: (await import('../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 
 const calls = (path) => mockApi.mock.calls.filter(([p]) => p === path).map(([, o]) => sentBody(o));
 const serve = (routes) => serveApi(mockApi, routes, { fallback: [], anyQuery: true });

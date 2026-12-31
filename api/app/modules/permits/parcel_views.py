@@ -34,6 +34,7 @@ from .compliance_rows import row_to_comp_program
 from .loading import SUBMITTED_AT
 from .queries import _COMP_COLS
 from .schema import FINISHED_PERMIT_STATUSES
+from .staff_answers import MapParcelOut, PropertyProfileOut
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -241,7 +242,7 @@ def _inspection_payload(r: Row) -> dict:
     }
 
 
-@router.get("/parcels/profile")
+@router.get("/parcels/profile", response_model=PropertyProfileOut, response_model_exclude_unset=True)
 def get_property_profile(
     parcel_id: Annotated[str, Query(max_length=500)] = "",
     address: Annotated[str, Query(max_length=500)] = "",
@@ -276,7 +277,7 @@ def get_property_profile(
     }
 
 
-@router.get("/parcels/map")
+@router.get("/parcels/map", response_model=list[MapParcelOut], response_model_exclude_unset=True)
 def get_parcels_map(user: dict = Depends(require_permission("permits.manage"))):
     """Return registered parcels with coordinates, zoning, and permit/code counts for the interactive SVG GIS viewer."""
     with pool.connection() as conn:

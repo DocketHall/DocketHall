@@ -26,6 +26,7 @@ import PermitMessages from './PermitMessages.jsx';
 import { FINISHED_STATUSES } from '../statuses.js';
 import type { PermitDetail, StaffUser } from '../detailTypes.js';
 import { inSentence } from '../../../core/words.js';
+import type { PermitDetailOut } from '../../../core/apiTypes/index.js';
 
 export function outstandingReviewTags(permit: Partial<Pick<PermitDetail, 'status' | 'workflow_steps'>> | null | undefined) {
   // Nothing is waited for on a finished permit, whatever its steps were left at.
@@ -66,7 +67,7 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
     }
     setBusy(true);
     try {
-      const updated = await api<PermitDetail>(`/api/permits/${permit.id}/workflow/${stepId}`, {
+      const updated = await api<PermitDetailOut>(`/api/permits/${permit.id}/workflow/${stepId}`, {
         method: 'PATCH',
         body: JSON.stringify({ status: nextStatus }),
       });

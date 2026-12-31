@@ -28,6 +28,7 @@ import type { ChecklistItem, Me, PermitDetail, PermitDocument } from '../detailT
 import FileInput from '../../../core/FileInput.jsx';
 import { nameFailed, sendEach } from '../../../core/sendEach.js';
 import { counted } from '../../../core/words.js';
+import type { PermitDetailOut } from '../../../core/apiTypes/index.js';
 
 /** The round a new file most likely belongs to: the next one after a request for changes, once something was sent. */
 function suggestedRound(permit: PermitDetail) {
@@ -70,7 +71,7 @@ export default function PermitDocumentsTab({ permit, isManager, me = null, onUpd
       fd.append('doc_category', category);
       fd.append('revision_round', String(docRound));
       if (item) fd.append('checklist_item', item);
-      onUpdated(await api<PermitDetail>(`/api/permits/${permit.id}/documents`, { method: 'POST', body: fd }));
+      onUpdated(await api<PermitDetailOut>(`/api/permits/${permit.id}/documents`, { method: 'POST', body: fd }));
     });
     setUploading(false);
     if (failed.length) setUploadError(`Not uploaded: ${nameFailed(failed)}`);

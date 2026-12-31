@@ -20,7 +20,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 
 const mockApi = vi.fn();
-vi.mock('../api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../api.js', async (original) => ({ ...(await original()), api: (await import('../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 vi.mock('../MyAccountPage.jsx', () => ({ default: () => <div>Account page</div> }));
 vi.mock('../ActionItemsPage.jsx', () => ({ default: () => <div>Action items page</div> }));
 

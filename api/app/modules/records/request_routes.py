@@ -33,6 +33,8 @@ from .answers import RecordsRequestReceiptOut, RecordsRequestStatusOut
 from .files import send_request_file, store_request_file
 from .models import FoiaRequestIn, FoiaRequestPatch
 from .requests import edit_foia_request, remove_request, request_answer, requests_as_csv, submit_request
+from ...answers import DeletedOut
+from .staff_answers import FoiaRequestOut
 
 router = APIRouter(prefix="/api/records", tags=["records"])
 
@@ -82,7 +84,7 @@ def lookup_public_foia_request(request: Request, request_number: str = Query("",
     }
 
 
-@router.post("/requests/{req_id}/fulfillment-file")
+@router.post("/requests/{req_id}/fulfillment-file", response_model=FoiaRequestOut, response_model_exclude_unset=True)
 async def upload_foia_fulfillment_file(
     req_id: int,
     file: UploadFile = File(...),
@@ -94,7 +96,7 @@ async def upload_foia_fulfillment_file(
     return await run_in_threadpool(store_request_file, req_id, file.filename, raw, user)
 
 
-@router.get("/requests/public-download/{request_number}", dependencies=[Depends(require_public_card_enabled("records"))])
+@router.get("/requests/public-download/{request_number}", dependencies=[Depends(require_public_card_enabled("records"))], response_class=Response)
 def download_foia_fulfillment_file(request_number: str, request: Request):
     row = _REQUEST_NUMBERS.find(request_number, request, _read_request)
     if not row or row["status"] not in ("ready", "fulfilled"):
@@ -102,7 +104,7 @@ def download_foia_fulfillment_file(request_number: str, request: Request):
     return send_request_file(row)
 
 
-@router.get("/requests/{req_id}/fulfillment-file")
+@router.get("/requests/{req_id}/fulfillment-file", response_class=Response)
 def download_foia_fulfillment_file_staff(
     req_id: int,
     _: dict = Depends(require_permission("records.manage")),
@@ -113,12 +115,12 @@ def download_foia_fulfillment_file_staff(
     return send_request_file(row)
 
 
-@router.get("/requests/export.csv")
+@router.get("/requests/export.csv", response_class=Response)
 def export_foia_requests(user: dict = Depends(require_permission("records.manage"))):
     return requests_as_csv(user["username"])
 
 
-@router.get("/requests")
+@router.get("/requests", response_model=list[FoiaRequestOut], response_model_exclude_unset=True)
 def list_foia_requests(
     response: Response,
     status: str = Query("", max_length=64),
@@ -132,7 +134,7 @@ def list_foia_requests(
     return [request_answer(r) for r in cut_page(response, rows, limit, offset)]
 
 
-@router.patch("/requests/{req_id}")
+@router.patch("/requests/{req_id}", response_model=FoiaRequestOut, response_model_exclude_unset=True)
 def update_foia_request(
     req_id: int,
     body: FoiaRequestPatch,
@@ -142,7 +144,7 @@ def update_foia_request(
     return edit_foia_request(req_id, body, user)
 
 
-@router.delete("/requests/{req_id}")
+@router.delete("/requests/{req_id}", response_model=DeletedOut, response_model_exclude_unset=True)
 def delete_foia_request(req_id: int, user: dict = Depends(require_permission("records.manage"))):
     # audit-exempt: remove_request calls record_audit()
     remove_request(req_id, user)

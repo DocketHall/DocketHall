@@ -21,6 +21,7 @@ import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 import { api } from '../../../core/api.js';
 import type { PermitDetail, RecordForm, ShowToast, StaffUser } from '../detailTypes.js';
+import type { PermitDetailOut } from '../../../core/apiTypes/index.js';
 
 type Watchers = RecordForm<{ ids: number[] }>;
 
@@ -77,7 +78,7 @@ export default function WatchersPanel({ permit, staffUsers, watchers, watchersBu
               setSaveError(null);
               setWatchersBusy(true);
               try {
-                const updated = await api<PermitDetail>(`/api/permits/${permit.id}/watchers`, {
+                const updated = await api<PermitDetailOut>(`/api/permits/${permit.id}/watchers`, {
                   method: 'PUT',
                   body: JSON.stringify({ user_ids: watcherIds }),
                 });

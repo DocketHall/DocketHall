@@ -19,6 +19,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../../../core/api.js';
 import type { CodeRevision } from '../types.js';
+import type { SectionRevisionOut } from '../../../core/apiTypes/index.js';
 
 export function useRevisions(sectionId: number) {
   const [revisions, setRevisions] = useState<CodeRevision[]>([]);
@@ -26,7 +27,7 @@ export function useRevisions(sectionId: number) {
 
   const loadRevisions = useCallback(async () => {
     try {
-      const list = await api(`/api/codification/sections/${sectionId}/revisions`);
+      const list = await api<SectionRevisionOut[]>(`/api/codification/sections/${sectionId}/revisions`);
       setRevisions(Array.isArray(list) ? list : []);
       setRevisionsErr('');
     } catch (err) {
@@ -36,7 +37,7 @@ export function useRevisions(sectionId: number) {
   }, [sectionId]);
 
   useEffect(() => {
-    loadRevisions();
+    void loadRevisions();
   }, [loadRevisions]);
 
   return { revisions, revisionsErr, loadRevisions };

@@ -18,7 +18,7 @@
 import React from 'react';
 import { formatDate } from '../../../../core/api.js';
 import CommentForm from './CommentForm.jsx';
-import type { BlogPost, PostDetail } from '../types.js';
+import type { PostDetail } from '../types.js';
 import type { useCommentForm } from './useCommentForm.js';
 
 const COMMENT_POLICY_LABELS: Record<string, string> = {
@@ -28,7 +28,7 @@ const COMMENT_POLICY_LABELS: Record<string, string> = {
 };
 
 export default function PostComments({ detail, commentForm }: {
-  detail: PostDetail & { post: BlogPost };
+  detail: PostDetail;
   commentForm: ReturnType<typeof useCommentForm>;
 }) {
   return (
@@ -46,9 +46,9 @@ export default function PostComments({ detail, commentForm }: {
         <p className="muted flush">Comments are disabled for this post.</p>
       ) : (
         <>
-          {detail.comments?.length! > 0 ? (
+          {detail.comments?.length > 0 ? (
             <div className="stack gap-below">
-              {detail.comments!.map((cm) => (
+              {detail.comments.map((cm) => (
                 <div
                   key={cm.id}
                   className="box-pad surface"

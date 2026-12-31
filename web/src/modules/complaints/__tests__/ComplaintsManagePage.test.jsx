@@ -27,7 +27,7 @@ import { rowAction } from '../../../test/rowMenu.js';
 
 const mockApi = vi.fn();
 const mockToast = vi.fn();
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 vi.mock('../../../core/toast.jsx', () => ({ useToast: () => mockToast }));
 vi.mock('../../../core/ModuleNotificationsCard.jsx', () => ({ default: () => null }));
 
@@ -156,7 +156,7 @@ describe('editing cases', () => {
   });
 
   it('opens a reinspection whose case is not in the loaded list', async () => {
-    handlers['GET /api/complaints/reinspections/queue'] = () => [{ id: 77, complaint_number: 'COM-2026-0077', status: 'open', enforcement_stage: 'nov_issued' }];
+    handlers['GET /api/complaints/reinspections/queue'] = () => [{ id: 77, complaint_number: 'COM-2026-0077', status: 'notice_of_violation', enforcement_stage: 'formal_nov' }];
     handlers['GET /api/complaints/77'] = () => make(77);
     render(<ComplaintsManagePage me={me} />);
     fireEvent.click(await screen.findByRole('tab', { name: /Reinspection/i }));
@@ -232,14 +232,12 @@ describe('enforcement', () => {
     complaint_number: 'COM-2026-0033',
     status: 'submitted',
     enforcement_stage: 'intake',
-    intake_channel: 'web',
+    intake_channel: 'written',
     subject_property_address: '505 Oak Ave',
     subject_person_name: 'Owner Doe',
     ordinance_section: 'Section 618.030 Tall Grass',
     conduct_description: 'Overgrown weeds in front yard',
-    assigned_investigator: '',
     final_resolution: '',
-    docs: [],
     activity: [],
     messages: [],
     reinspections: [],
@@ -320,7 +318,7 @@ describe('enforcement', () => {
 /* Cases as the server sends them to staff who may see private details. */
 const person = { is_anonymous: false, complainant_name: 'Pat Reed', complainant_email: 'pat@home.example', complainant_phone: '555-0100', complainant_address: '9 Birch Ln' };
 const makeCase = (over = {}) => ({
-  id: 41, complaint_number: 'COM-2026-0041', intake_channel: 'web', status: 'submitted', enforcement_stage: 'intake', assigned_to: '', assisting_agency: 'City Staff',
+  id: 41, complaint_number: 'COM-2026-0041', intake_channel: 'written', status: 'submitted', enforcement_stage: 'intake', assigned_to: '', assisting_agency: 'City Staff',
   subject_property_address: '12 Elm St', subject_person_name: '', ordinance_section: 'Noise', conduct_description: 'Loud music at night', date_observed: '',
   investigation_report: '', internal_notes: '', final_resolution: '', council_meeting_date: '', reinspection_date: '', citation_amount: '', nov_compliance_deadline: '',
   code_section_id: null, linked_code_section: null, reinspections: [], documents: [], activity: [], messages: [], restricted_document_count: 0,
@@ -405,7 +403,7 @@ describe('staff work on complaints', () => {
     const order = { id: 8, work_order_number: 'WO-2026-0008', category: 'Streets', location: 'Elm St', status: 'open' };
 
     it('hides deleting and new work orders from staff who only investigate', async () => {
-      const visit = { id: 3, inspect_date: '2026-04-02', outcome: 'passed', inspector: 'Sam', notes: '' };
+      const visit = { id: 3, inspect_date: '2026-04-02', outcome: 'in_compliance', inspector: 'Sam', notes: '' };
       const file = { id: 4, filename: 'photo.jpg', doc_category: 'evidence', size_bytes: 10 };
       await openCase({ reinspections: [visit], documents: [file] }, {}, may('complaints.manage'));
       expect(screen.getByText('photo.jpg')).toBeInTheDocument();

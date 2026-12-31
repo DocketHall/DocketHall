@@ -23,7 +23,7 @@ import type { QueuedInspection } from './storage.js';
 export default function QueueCard({ ins, hasDraft, waiting, openInspection }: {
   ins: QueuedInspection; hasDraft?: boolean; waiting?: boolean; openInspection: (ins: QueuedInspection) => void;
 }) {
-  const overdue = ins.result === 'scheduled' && Boolean(ins.scheduled_date) && ins.scheduled_date! < todayIso();
+  const overdue = ins.result === 'scheduled' && Boolean(ins.scheduled_date) && ins.scheduled_date < todayIso();
   return (
     <div
       key={ins.id}

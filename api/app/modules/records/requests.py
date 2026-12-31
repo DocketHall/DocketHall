@@ -14,6 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Requests for public records: when one is due, who is told, and what its status allows."""
+from typing import get_args
 from datetime import date, timedelta
 import secrets
 import uuid
@@ -42,8 +43,9 @@ from .models import FoiaRequestIn, FoiaRequestPatch
 from ...dates import day_text, in_words, parse_optional_date
 from .links import request_link
 from ...words import in_sentence, words_for, counted
+from .values import FoiaStatus
 
-FOIA_STATUSES = ("submitted", "in_review", "ready", "fulfilled", "denied")
+FOIA_STATUSES = get_args(FoiaStatus)
 
 
 def request_answer(r: Row) -> dict:

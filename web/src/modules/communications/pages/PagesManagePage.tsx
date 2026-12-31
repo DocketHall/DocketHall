@@ -35,6 +35,7 @@ import InfoPagesTab from './InfoPagesTab.jsx';
 import QuickLinksTab from './QuickLinksTab.jsx';
 import type { CityPage, QuickLink } from '../types.js';
 import { counted } from '../../../core/words.js';
+import type { QuickLinkOut, SeededPagesOut, StaffPageOut } from '../../../core/apiTypes/index.js';
 
 /** A record as its form holds it: the order is text while it is typed. */
 type Draft<T> = Omit<T, 'id' | 'slug' | 'sort_order'> & { sort_order: number | string };
@@ -84,8 +85,8 @@ export default function PagesManagePage({ initialTab = '' }: { initialTab?: stri
 
   const loadAll = useCallback(async () => {
     const [pRows, lRows] = await Promise.all([
-      api('/api/pages'),
-      api('/api/pages/quick-links'),
+      api<StaffPageOut[]>('/api/pages'),
+      api<QuickLinkOut[]>('/api/pages/quick-links'),
     ]);
     setPages(Array.isArray(pRows) ? pRows : []);
     setLinks(Array.isArray(lRows) ? lRows : []);
@@ -175,7 +176,7 @@ export default function PagesManagePage({ initialTab = '' }: { initialTab?: stri
             onClick={async () => {
               setBusy(true);
               try {
-                const res = await api('/api/pages/seed-legal-templates', { method: 'POST' });
+                const res = await api<SeededPagesOut>('/api/pages/seed-legal-templates', { method: 'POST' });
                 showToast(
                   res.created?.length
                     ? `Created ${counted(res.created.length, 'hidden draft page')}. Review each one, then publish it.`

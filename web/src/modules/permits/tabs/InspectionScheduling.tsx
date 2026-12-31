@@ -23,6 +23,7 @@ import { useToast } from '../../../core/toast.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 import type { PermitDetail } from '../detailTypes.js';
+import type { PermitDetailOut } from '../../../core/apiTypes/index.js';
 
 /** Asks for or schedules an inspection, or says why an applicant cannot yet. */
 export default function InspectionScheduling({ permit, isManager, busy, setBusy, onUpdated }: {
@@ -51,7 +52,7 @@ export default function InspectionScheduling({ permit, isManager, busy, setBusy,
             if (busy) return;
             setBusy(true);
             try {
-              const updated = await api<PermitDetail>(`/api/permits/${permit.id}/inspections`, {
+              const updated = await api<PermitDetailOut>(`/api/permits/${permit.id}/inspections`, {
                 method: 'POST',
                 body: JSON.stringify({
                   inspection_type: inspType.trim(),

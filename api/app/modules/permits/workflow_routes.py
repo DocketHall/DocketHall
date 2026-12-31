@@ -38,6 +38,7 @@ from .schema import REVIEW_PERMIT_STATUSES, WORKFLOW_STATUSES
 from .status_changes import move_permit, notify_permit_status_change, review_started
 from ...rows import Conn, Row, returned_row
 from ...words import counted
+from .staff_answers import PermitDetailOut
 
 router = APIRouter()
 
@@ -118,7 +119,7 @@ def _record_review_request(conn: Conn, permit_id: int, user: dict, who: str, mes
     return act_note
 
 
-@router.post("/{permit_id}/send-for-review")
+@router.post("/{permit_id}/send-for-review", response_model=PermitDetailOut, response_model_exclude_unset=True)
 def send_permit_for_review(
     permit_id: int,
     body: SendForReviewIn,
@@ -168,7 +169,7 @@ def send_permit_for_review(
     return updated
 
 
-@router.put("/{permit_id}/watchers")
+@router.put("/{permit_id}/watchers", response_model=PermitDetailOut, response_model_exclude_unset=True)
 def update_permit_watchers(
     permit_id: int,
     body: PermitWatchersIn,
@@ -200,7 +201,9 @@ def update_permit_watchers(
 
 
 # ------------------------------------------------------------------ workflow steps
-@router.post("/{permit_id}/workflow", status_code=201)
+@router.post(
+    "/{permit_id}/workflow", status_code=201, response_model=PermitDetailOut, response_model_exclude_unset=True,
+)
 def add_workflow_step(
     permit_id: int,
     body: WorkflowStepIn,
@@ -264,7 +267,7 @@ def _ask_for_revisions(conn: Conn, permit: dict, step_name: str, username: str, 
     return move_permit(conn, permit, "needs_info", username, log=log, notes=message, step=step_name)
 
 
-@router.patch("/{permit_id}/workflow/{step_id}")
+@router.patch("/{permit_id}/workflow/{step_id}", response_model=PermitDetailOut, response_model_exclude_unset=True)
 def update_workflow_step(
     permit_id: int,
     step_id: int,
@@ -307,7 +310,7 @@ def update_workflow_step(
     return updated
 
 
-@router.delete("/{permit_id}/workflow/{step_id}")
+@router.delete("/{permit_id}/workflow/{step_id}", response_model=PermitDetailOut, response_model_exclude_unset=True)
 def delete_workflow_step(
     permit_id: int,
     step_id: int,

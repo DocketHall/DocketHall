@@ -28,6 +28,7 @@ import FacilityTable from './prefs/FacilityTable.jsx';
 import useFacilityFees from './prefs/useFacilityFees.jsx';
 import type { FormEvent } from 'react';
 import type { Facility } from './types.js';
+import type { ReservationFacilityOut } from '../../core/apiTypes/index.js';
 
 const CALENDAR_NOTIFICATION_EVENTS = [
   {
@@ -59,7 +60,7 @@ export default function CalendarPrefsPage() {
 
   const fetchFacilities = useCallback(async () => {
     if (!rentalsOn) return;
-    const list = await api('/api/calendar/facilities');
+    const list = await api<ReservationFacilityOut[]>('/api/calendar/facilities');
     setFacilities(Array.isArray(list) ? list : []);
   }, [rentalsOn]);
   const { loadError, reload: load } = useLoad(fetchFacilities, 'Facilities could not be loaded');

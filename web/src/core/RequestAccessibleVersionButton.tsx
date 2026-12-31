@@ -30,6 +30,7 @@ import CloseDialogButton from './CloseDialogButton.jsx';
 import SentConfirmation from './SentConfirmation.jsx';
 import ModalHeader from './ModalHeader.jsx';
 import { EMAIL_LENGTH, PHONE_LENGTH } from './contactLimits.js';
+import type { AccessibilityContactOut, RemediationRequestReceiptOut } from './apiTypes/index.js';
 
 type Me = Parameters<typeof loadKnownContact>[0];
 
@@ -66,7 +67,7 @@ function useCityContact() {
   const [contact, setContact] = useState<AccessibilityContact | null>(null);
   useEffect(() => {
     let active = true;
-    publicFetch('/api/pdf/public/accessibility-contact')
+    publicFetch<AccessibilityContactOut>('/api/pdf/public/accessibility-contact')
       .then((d) => { if (active) setContact(d); })
       .catch(notNeeded('the form itself is the way to ask'));
     return () => { active = false; };
@@ -178,7 +179,7 @@ function RequestDialog({ documentTitle, documentUrl, sourceType, sourceId, docum
     setBusy(true);
     setError(null);
     try {
-      const res = await api<{ message?: string } | null>('/api/pdf/public/remediation-requests', {
+      const res = await api<RemediationRequestReceiptOut>('/api/pdf/public/remediation-requests', {
         method: 'POST',
         body: JSON.stringify({
           source_type: doc.sourceType,

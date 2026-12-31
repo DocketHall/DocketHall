@@ -51,7 +51,7 @@ export default function CsvUploadForm({ vm }: { vm: UtilityViewModel }) {
             )}
             {(batchResult.new_accounts?.length || 0) > 0 && (
               <p className="flush">
-                New customer accounts created: {batchResult.new_accounts!.join(', ')}. Check each number. A mistyped one makes a second account.
+                New customer accounts created: {batchResult.new_accounts.join(', ')}. Check each number. A mistyped one makes a second account.
               </p>
             )}
           </div>

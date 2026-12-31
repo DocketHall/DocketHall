@@ -18,6 +18,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../../../core/api.js';
 import type { Agenda, Readiness } from '../types.js';
+import type { AgendaReadinessOut } from '../../../core/apiTypes/index.js';
 
 /** What a draft still needs before it can be published. Asked again whenever the agenda changes. */
 export default function useReadiness(agenda: Agenda | null, wanted: boolean) {
@@ -30,7 +31,7 @@ export default function useReadiness(agenda: Agenda | null, wanted: boolean) {
   useEffect(() => {
     if (!id || !wanted) { setReadiness(null); return undefined; }
     let current = true;
-    api(`/api/agendas/${id}/readiness`).then((found: Readiness) => {
+    api<AgendaReadinessOut>(`/api/agendas/${id}/readiness`).then((found: Readiness) => {
       if (!current) return;
       setReadiness(Array.isArray(found?.problems) ? found : null);
       setError('');

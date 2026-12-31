@@ -18,12 +18,9 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../../core/api.js';
 import LoadError from '../../core/LoadError.jsx';
+import type { NextStepsOut } from '../../core/apiTypes/index.js';
 
-export interface Left {
-  /** The status it is about, or "" when no other status comes next. */
-  target: string;
-  left: { text: string; tab: string }[];
-}
+export type Left = NextStepsOut;
 
 const BEFORE: Record<string, string> = {
   approved: 'Before it can be approved:', issued: 'Before it can be issued:', closed: 'Before it can be closed:',
@@ -41,7 +38,7 @@ export function useWhatIsLeft(permit: { id: number }) {
   const [tries, setTries] = useState(0);
   useEffect(() => {
     let current = true;
-    api<Left>(`/api/permits/${permit.id}/next`).then(
+    api<NextStepsOut>(`/api/permits/${permit.id}/next`).then(
       (found) => { if (current) { setAnswer(found); setFailed(false); } },
       () => { if (current) { setAnswer(null); setFailed(true); } },
     );

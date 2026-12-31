@@ -20,8 +20,9 @@ import type { FormEvent } from 'react';
 import { api } from '../api.js';
 import { useToast } from '../toast.jsx';
 import type { Ledger } from './constants.js';
-import type { JsonAnswer } from '../types.js';
 import { inWords, counted } from '../words.js';
+import type { BillImportOut, LateFeesOut } from '../apiTypes/index.js';
+import type { BillTools } from '../componentTypes.js';
 
 /** CSV import and late fees. Held by the page so that results survive a change of tab. */
 export function useBillTools({ ledger, loadBills }: { ledger: Ledger; loadBills: () => unknown }) {
@@ -30,7 +31,7 @@ export function useBillTools({ ledger, loadBills }: { ledger: Ledger; loadBills:
   const showToast = useToast();
   const [sendImportEmails, setSendImportEmails] = useState(false);
   const [importing, setImporting] = useState(false);
-  const [importErrors, setImportErrors] = useState<JsonAnswer[]>([]);
+  const [importErrors, setImportErrors] = useState<NonNullable<BillTools['importErrors']>>([]);
   const [lateFeeType, setLateFeeType] = useState(hasTypeChoice ? '' : allTypes);
   const [lateFeeFlat, setLateFeeFlat] = useState('10.00');
   const [lateFeeEmails, setLateFeeEmails] = useState(false);
@@ -49,7 +50,7 @@ export function useBillTools({ ledger, loadBills }: { ledger: Ledger; loadBills:
       const fd = new FormData();
       fd.append('file', file);
       fd.append('send_emails', String(sendImportEmails));
-      const res = await api('/api/payments/bills/import-csv', { method: 'POST', body: fd });
+      const res = await api<BillImportOut>('/api/payments/bills/import-csv', { method: 'POST', body: fd });
       const failed = res.errors || [];
       setImportErrors(failed);
       showToast(
@@ -71,7 +72,7 @@ export function useBillTools({ ledger, loadBills }: { ledger: Ledger; loadBills:
     setLateFeeError(null);
     setApplyingLateFees(true);
     try {
-      const res = await api('/api/payments/bills/apply-late-fees', {
+      const res = await api<LateFeesOut>('/api/payments/bills/apply-late-fees', {
         method: 'POST',
         body: { bill_type: lateFeeType, flat_fee: lateFeeFlat, send_emails: lateFeeEmails },
       });

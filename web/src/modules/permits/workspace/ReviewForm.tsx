@@ -28,6 +28,7 @@ import type { PermitDetail, RecordForm, ShowToast } from '../detailTypes.js';
 import type { ReviewValues } from './usePermitForms.js';
 import { inWords } from '../../../core/words.js';
 import WordOptions from '../../../core/WordOptions.jsx';
+import type { PermitDetailOut } from '../../../core/apiTypes/index.js';
 
 type SetReview = (key: keyof ReviewValues) => (e: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => void;
 const RARE_FIELDS = ['status', 'fee_amount', 'payment_status', 'expires_at', 'assessment_final_date'];
@@ -153,7 +154,7 @@ async function saveReview({ permit, review, setReviewError, setBusy, onUpdated, 
   }
   setBusy(true);
   try {
-    const updated = await api<PermitDetail>(`/api/permits/${permit.id}`, { method: 'PATCH', body: JSON.stringify(changed), opened: review.opened() });
+    const updated = await api<PermitDetailOut>(`/api/permits/${permit.id}`, { method: 'PATCH', body: JSON.stringify(changed), opened: review.opened() });
     review.markSaved();
     showToast(withTold(`Updated ${permit.permit_number}`, updated), 'ok');
     onUpdated(updated);
@@ -175,7 +176,7 @@ export default function ReviewForm(props: Review) {
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        saveReview(props);
+        void saveReview(props);
       }}
     >
       <FormError error={reviewError} />

@@ -53,7 +53,7 @@ export default function SurveysCard({ profile, survey }: { profile: PropertyProf
             <tr><th scope="col">Survey Date</th><th scope="col">Type</th><th scope="col">Surveyor</th><th scope="col">Source Permit #</th><th scope="col">Actions</th></tr>
           </thead>
           <tbody>
-            {profile.surveys!.map((s) => ( // not empty, so there
+            {profile.surveys.map((s) => ( // not empty, so there
               <tr key={s.id}>
                 <td>{formatDateOnly(s.survey_date, 'Not given')}</td>
                 <td><Tag>{inWords('survey_type', s.survey_type || 'other')}</Tag></td>

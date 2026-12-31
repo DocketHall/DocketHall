@@ -7,6 +7,7 @@ says how to write them to a folder.
 from dataclasses import dataclass, field
 import io
 
+from app.money import format_cents
 from tests.support.payments import import_batch, ok, sql, uid
 from tests.support.pdf_samples import _pdf, office
 from tests.support.permits import permit_with_status, sign_up
@@ -51,7 +52,7 @@ def _many_permits(admin, applicant, count: int, **template) -> list[dict]:
             "contractor_name": "" if n % 3 else f"{LONG_NAME} {n:04d}",
             "contractor_license": "" if n % 3 else f"BC{100000 + n}",
             "owner_name": "" if n % 5 == 0 else f"Owner {n:04d}",
-            "estimated_value": f"${n * 1250:,}",
+            "estimated_value_cents": n * 125000,
             "project_description": f"Job {n:04d}: replace the roof and the windows of the house.",
             "status": "closed" if n % 4 == 0 else "issued",
         }
@@ -84,10 +85,10 @@ def reports(admin, applicant, count: int = 61) -> dict[str, Sample]:
     ok(admin.put("/api/permits/reports/doli/config", json={"include_contractor_license": True}))  # the fourteenth column
     doli = [
         (p["permit_number"], (p["contractor_name"] or p["applicant_name"]), p["contractor_license"] or "Not recorded",
-         p["property_address"], f"{p['estimated_value']}.00") for p in permits
+         p["property_address"], format_cents(p['estimated_value_cents'])) for p in permits
     ]
     assessor = [
-        (p["permit_number"], p["owner_name"] or "Not recorded", p["property_address"], f"{p['estimated_value']}.00", p["project_description"])
+        (p["permit_number"], p["owner_name"] or "Not recorded", p["property_address"], format_cents(p['estimated_value_cents']), p["project_description"])
         for p in permits
     ]
     inspected = [

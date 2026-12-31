@@ -23,6 +23,7 @@ import { usePagedList } from '../../../../core/usePagedList.js';
 import { PAGE_SIZE } from './constants.js';
 import type { Notice } from '../../types.js';
 import type { useNoticesState } from './useNoticesState.js';
+import type { StaffNoticeOut } from '../../../../core/apiTypes/index.js';
 
 export function useNoticesList(state: ReturnType<typeof useNoticesState>) {
   const { catFilter, q } = state;
@@ -32,7 +33,7 @@ export function useNoticesList(state: ReturnType<typeof useNoticesState>) {
     if (q.trim()) params.set('q', q.trim());
     if (offset) params.set('offset', String(offset));
     const qs = params.toString() ? `?${params.toString()}` : '';
-    const rows = await api(`/api/notices${qs}`);
+    const rows = await api<StaffNoticeOut[]>(`/api/notices${qs}`);
     return Array.isArray(rows) ? rows : [];
   }, [catFilter, q]);
   const list = usePagedList(loadPage, { pageSize: PAGE_SIZE, delay: q ? 150 : 0 });

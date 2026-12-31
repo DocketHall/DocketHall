@@ -39,7 +39,7 @@ export function recurrenceLabel(item: Pick<BacklogItem, 'recurrence' | 'recurren
 export function isFinalCategory(name: string | null | undefined, categories: AgendaCategory[] = []) {
   const wanted = String(name || '').trim();
   return wanted.toLowerCase().startsWith('finalized')
-    || (Array.isArray(categories) && categories.some((c) => c && (c.warn_on_leave || c.is_final) && c.name === wanted));
+    || (Array.isArray(categories) && categories.some((c) => c && c.warn_on_leave && c.name === wanted));
 }
 
 export function isAgendaFinalized(

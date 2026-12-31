@@ -23,6 +23,7 @@ import { withTold } from '../../../core/mailStatus.js';
 import { holdFocus } from '../../../core/holdFocus.js';
 import { useToast } from '../../../core/toast.jsx';
 import type { Program, RegistrationChange, RosterRegistration } from '../types.js';
+import type { StaffProgramRegistrationOut } from '../../../core/apiTypes/index.js';
 
 /** One program's participants, and changes to their status and payment. */
 export default function useProgramRoster(loadPrograms: () => Promise<void>) {
@@ -40,7 +41,7 @@ export default function useProgramRoster(loadPrograms: () => Promise<void>) {
     setLoadingRoster(true);
     setRosterError('');
     try {
-      const rows = await fetchAllPages(`/api/calendar/programs/${programId}/registrations`);
+      const rows = await fetchAllPages<StaffProgramRegistrationOut>(`/api/calendar/programs/${programId}/registrations`);
       if (seq === rosterSeqRef.current) setRoster(rows);
     } catch (err) {
       if (seq !== rosterSeqRef.current) return;
@@ -56,7 +57,7 @@ export default function useProgramRoster(loadPrograms: () => Promise<void>) {
     setRoster([]);
     rosterPg.setPage(1);
     setRosterProg(p);
-    loadRoster(p.id);
+    void loadRoster(p.id);
   }
 
   async function updateRegistration(reg: RosterRegistration, patch: RegistrationChange) {
@@ -64,7 +65,7 @@ export default function useProgramRoster(loadPrograms: () => Promise<void>) {
     const restore = holdFocus();
     setBusyRegId(reg.id);
     try {
-      const res = await api(`/api/calendar/programs/registrations/${reg.id}`, {
+      const res = await api<StaffProgramRegistrationOut>(`/api/calendar/programs/registrations/${reg.id}`, {
         method: 'PATCH',
         body: JSON.stringify(patch),
       });

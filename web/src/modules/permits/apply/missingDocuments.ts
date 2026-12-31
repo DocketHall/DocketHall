@@ -38,7 +38,7 @@ export function documentChecklist(
     name, required: true, note: '', built_in: true,
     done: have.includes(word) || (word === 'insurance' && Boolean(contractorInsured)),
   }));
-  const extra = (use?.extra_documents || []).map((d) => ({ ...d, built_in: false, done: answered.has(d.name.toLowerCase()) }));
+  const extra = (use?.extra_documents || []).map((d) => ({ note: '', ...d, built_in: false, done: answered.has(d.name.toLowerCase()) }));
   return [...builtIn, ...extra];
 }
 

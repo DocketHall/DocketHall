@@ -16,14 +16,25 @@
  */
 
 import { useCallback, useEffect, useRef } from 'react';
-import { publicFetch } from '../../core/publicFetch.js';
 import { clockTime } from './saleDates.js';
 import { ApiError,  } from '../../core/api.js';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { announce } from '../../core/announce.js';
 import { saveKnownContact } from '../../core/contactPrefill.js';
 import { startCheckout } from '../../public/startCheckout.js';
-import { HOLD_TOPIC, ORDERS_URL, carryAnswers, hasEnded, isUnpaid, orderUrl, store } from './spotReservationApi.js';
+import {
+  HOLD_TOPIC,
+  carryAnswers,
+  chooseToPayLater,
+  extendHold,
+  findOrder,
+  hasEnded,
+  holdSpots,
+  isUnpaid,
+  releaseOrder,
+  sendOrderDetails,
+  store,
+} from './spotReservationApi.js';
 import type { Dispatch, FormEvent, SetStateAction } from 'react';
 import type { PickedSpot, PublicSpotOrder, PublicSpotPeriod, ShownSpotOrder, SpotBuyer, SpotDraft } from './types.js';
 
@@ -80,7 +91,7 @@ export function useSpotOrderActions({
   const lookAgain = useCallback(async ({ asked = false }: { asked?: boolean } = {}) => {
     let o: PublicSpotOrder;
     try {
-      o = await publicFetch(orderUrl(order!.order_number));
+      o = await findOrder(order!.order_number);
     } catch (err) {
       setProblem(`Your reservation could not be looked up: ${(err as Error).message}`);
       return false;
@@ -118,7 +129,7 @@ export function useSpotOrderActions({
   useEffect(() => { look.current = lookAgain; });
   useEffect(() => {
     if (!waiting) return undefined;
-    const back = () => { look.current(); };
+    const back = () => { void look.current(); };
     window.addEventListener('focus', back);
     return () => window.removeEventListener('focus', back);
   }, [waiting]);
@@ -133,7 +144,7 @@ export function useSpotOrderActions({
     } catch (err) {
       // The requests here throw ApiError, which has the status.
       if (order && hasEnded(err as ApiError)) {
-        const o = await publicFetch(orderUrl(order.order_number)).catch(() => null);
+        const o = await findOrder(order.order_number).catch(() => null);
         if (o && !isUnpaid(o)) {
           await lookAgain();
           return;
@@ -149,10 +160,8 @@ export function useSpotOrderActions({
   function hold(e: FormEvent) {
     e.preventDefault();
     setNotice('');
-    run(async () => {
-      const o = await publicFetch(ORDERS_URL, {
-        body: { ...buyer, period_id: Number(periodId), spot_ids: [...picked.keys()] },
-      });
+    void run(async () => {
+      const o = await holdSpots({ ...buyer, period_id: Number(periodId), spot_ids: [...picked.keys()] });
       saveKnownContact(buyer);
       store(o.order_number);
       setDraft((d) => ({ ...d, answers: carryAnswers(d.answers, o.bookings) }));
@@ -171,7 +180,7 @@ export function useSpotOrderActions({
     }))) return;
     await run(async () => {
       try {
-        await publicFetch(orderUrl(order!.order_number), { method: 'DELETE' });
+        await releaseOrder(order!.order_number);
       } catch (err) {
         if (!hasEnded(err as ApiError)) throw err; // an expired hold is already released
       }
@@ -181,7 +190,7 @@ export function useSpotOrderActions({
   };
 
   const extend = () => run(async () => {
-    const o = await publicFetch(orderUrl(order!.order_number, '/extend'), { method: 'POST' });
+    const o = await extendHold(order!.order_number);
     showOrder(o);
     announce(`Your spots are now held until ${clockTime(Date.now() + o.hold_seconds_left * 1000)}.`, { topic: HOLD_TOPIC });
   });
@@ -193,7 +202,7 @@ export function useSpotOrderActions({
     body.append('payload', JSON.stringify({ address: draft.address, waiver_accepted: draft.accepted, answers }));
     const alreadySent = sentFile.current.number === number && sentFile.current.file === draft.file;
     if (draft.file && !alreadySent) body.append('file', draft.file);
-    const data = await publicFetch(orderUrl(number, '/details'), { body, fallback: 'Your application could not be saved' });
+    const data = await sendOrderDetails(number, body);
     sentFile.current = { number, file: draft.file };
     showOrder(data);
     goTo('check');
@@ -205,7 +214,7 @@ export function useSpotOrderActions({
   });
 
   const payLater = () => run(async () => {
-    showOrder(await publicFetch(orderUrl(order!.order_number, '/pay-later'), { method: 'POST' }));
+    showOrder(await chooseToPayLater(order!.order_number));
     goTo('');
   });
 

@@ -33,6 +33,7 @@ import { inWords } from '../../core/words.js';
 import WordOptions from '../../core/WordOptions.jsx';
 import ContactHint from '../../core/ContactHint.jsx';
 import { EMAIL_LENGTH, PHONE_LENGTH } from '../../core/contactLimits.js';
+import type { PublicSpeakerOut } from '../../core/apiTypes/index.js';
 
 interface SpeakerSignupSectionProps {
   agendaId: number;
@@ -71,7 +72,7 @@ export default function SpeakerSignupSection({ agendaId, items = [], me = null, 
   }, [agendaId]);
 
   useEffect(() => {
-    loadSpeakers();
+    void loadSpeakers();
   }, [loadSpeakers]);
 
   useLateContact(me, (known) => {
@@ -88,7 +89,7 @@ export default function SpeakerSignupSection({ agendaId, items = [], me = null, 
     setErr('');
     setDone(null);
     try {
-      const d = await publicFetch(`/api/agendas/public/${agendaId}/speakers`, {
+      const d = await publicFetch<PublicSpeakerOut>(`/api/agendas/public/${agendaId}/speakers`, {
         body: {
           agenda_item_id: itemId ? Number(itemId) : null,
           speaker_name: speakerName.trim(),

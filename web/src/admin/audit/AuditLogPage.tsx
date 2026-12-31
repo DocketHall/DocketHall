@@ -23,25 +23,12 @@ import { useToast } from '../../core/toast.jsx';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
 import LoadError from '../../core/LoadError.jsx';
 import { SEARCH_LENGTH } from '../../core/searchWords.js';
+import type { AuditLogItemOut, AuditLogPageOut } from '../../core/apiTypes/index.js';
 
 /** One entry of `/api/audit` (api/app/audit_routes.py). */
-interface AuditEvent {
-  id: number;
-  actor_username: string;
-  action: string;
-  target_type: string;
-  target_id: string;
-  summary: string;
-  created_at: string;
-}
+type AuditEvent = AuditLogItemOut;
 
-interface AuditPage {
-  items: AuditEvent[];
-  target_types: string[];
-  /** Names of the categories whose code would not mean much to staff. The search finds these words too. */
-  category_names: Partial<Record<string, string>>;
-  has_more: boolean;
-}
+type AuditPage = AuditLogPageOut;
 
 /** The name of an action or a table, such as "Permits Fee Added". */
 const titled = (name: string) => name.replace(/[._]+/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
@@ -69,7 +56,7 @@ export default function AuditLogPage() {
     if (targetType) params.set('target_type', targetType);
     if (beforeId) params.set('before_id', String(beforeId));
     const qs = params.toString();
-    return api<AuditPage>(`/api/audit${qs ? `?${qs}` : ''}`);
+    return api<AuditLogPageOut>(`/api/audit${qs ? `?${qs}` : ''}`);
   }, [q, targetType]);
 
   const load = useCallback(async () => {

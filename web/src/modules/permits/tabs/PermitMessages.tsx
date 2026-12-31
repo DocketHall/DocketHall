@@ -25,6 +25,7 @@ import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 import { useToast } from '../../../core/toast.jsx';
 import type { ActivityEntry, PermitDetail, PermitMessage } from '../detailTypes.js';
+import type { PermitDetailOut } from '../../../core/apiTypes/index.js';
 
 type FeedEntry = { key: string; created_at: string | null } & (
   { kind: 'message'; item: PermitMessage } | { kind: 'log'; item: ActivityEntry }
@@ -124,7 +125,7 @@ export default function PermitMessages({ permit, isManager, busy, setBusy, onUpd
           setMessageError(null);
           setBusy(true);
           try {
-            const updated = await api<PermitDetail>(`/api/permits/${permit.id}/messages`, {
+            const updated = await api<PermitDetailOut>(`/api/permits/${permit.id}/messages`, {
               method: 'POST',
               body: JSON.stringify({ body: msgText.trim(), is_internal: isManager && msgInternal }),
             });

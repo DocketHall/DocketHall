@@ -17,12 +17,12 @@
 
 import { useState } from 'react';
 import { BLANK_PROPOSAL, toFields } from './proposalFields.js';
-import type { Submission } from '../types.js';
+import type { EditedSubmission } from '../types.js';
 import type { ProposalDraft } from './proposalFields.js';
 
 /** The proposal being written or edited, and the files waiting to go with it. */
 export default function useProposalDraft() {
-  const [editing, setEditing] = useState<Submission | null>(null);
+  const [editing, setEditing] = useState<EditedSubmission | null>(null);
   const [fields, setFields] = useState(BLANK_PROPOSAL);
   const [queuedFiles, setQueuedFiles] = useState<File[]>([]);
   const setField = (name: keyof ProposalDraft, value: string) => setFields((cur) => ({ ...cur, [name]: value }));
@@ -31,7 +31,7 @@ export default function useProposalDraft() {
     setFields(BLANK_PROPOSAL);
     setQueuedFiles([]);
   };
-  const edit = (submission: Submission) => {
+  const edit = (submission: EditedSubmission) => {
     setEditing(submission);
     setFields(toFields(submission));
     setQueuedFiles([]);

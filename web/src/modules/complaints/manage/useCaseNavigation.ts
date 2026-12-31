@@ -21,6 +21,7 @@ import { caseToForm } from './caseForms.js';
 import type { useToast } from '../../../core/toast.jsx';
 import type { useCaseSelection } from './useCaseSelection.js';
 import type { Complaint, Thrown } from '../types.js';
+import type { StaffComplaintOut } from '../../../core/apiTypes/index.js';
 
 /** Open and close cases, keeping the URL in step. */
 export function useCaseNavigation({ selection, resetCaseDrafts, tab, setTab, queue, initialId, showToast, pushAppUrl }: {
@@ -57,7 +58,7 @@ export function useCaseNavigation({ selection, resetCaseDrafts, tab, setTab, que
     if (pushUrl && location.pathname !== '/app/complaints-manage') pushAppUrl('/app/complaints-manage');
   }
 
-  const fetchCase = (id: number) => api<Complaint>(`/api/complaints/${id}`);
+  const fetchCase = (id: number) => api<StaffComplaintOut>(`/api/complaints/${id}`);
 
   const opened = useDetailFromUrl({
     initialId,

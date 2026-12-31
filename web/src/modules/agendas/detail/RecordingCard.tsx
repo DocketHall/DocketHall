@@ -88,7 +88,7 @@ export default function RecordingCard({ agenda, details, setDetails, saveMsg, ch
                   if (!file) return;
                   const fd = new FormData();
                   fd.append('file', file);
-                  changeCaptions({ method: 'POST', body: fd }, 'Caption file uploaded').finally(() => { input.value = ''; });
+                  void changeCaptions({ method: 'POST', body: fd }, 'Caption file uploaded').finally(() => { input.value = ''; });
                 }}
               />
               <span id="detail-captions-file-hint" className="muted small-text">

@@ -22,7 +22,7 @@ import { serveApi } from '../../test/api.js';
 import ModuleNotificationsCard from '../ModuleNotificationsCard.jsx';
 
 const mockApi = vi.fn();
-vi.mock('../api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../api.js', async (original) => ({ ...(await original()), api: (await import('../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 
 const serve = (routes) => serveApi(mockApi, routes);
 

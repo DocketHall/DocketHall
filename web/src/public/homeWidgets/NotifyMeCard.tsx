@@ -29,14 +29,10 @@ import RequiredMark from '../../core/RequiredMark.jsx';
 import LoadError from '../../core/LoadError.jsx';
 import { useLoad } from '../../core/useLoad.js';
 import { EMAIL_LENGTH } from '../../core/contactLimits.js';
+import type { StaffTopicOut, SubscribeOut, TopicsOut } from '../../core/apiTypes/index.js';
 
 /** One thing to be told about, from `/api/subscriptions/topics`. */
-interface Topic {
-  id: string;
-  module_id: string;
-  label: string;
-  description: string;
-}
+type Topic = StaffTopicOut;
 
 export default function NotifyMeCard({ me = null }: {
   me?: { email?: string } | null;
@@ -50,7 +46,7 @@ export default function NotifyMeCard({ me = null }: {
   const [error, setError] = useState<unknown>(null);
 
   const load = useCallback(async () => {
-    const d = await publicFetch('/api/subscriptions/topics', { ifRefused: { topics: [] } });
+    const d = await publicFetch<TopicsOut>('/api/subscriptions/topics', { ifRefused: { topics: [] } });
     setTopics(Array.isArray(d.topics) ? d.topics : []);
   }, []);
   const { loadError, reload } = useLoad(load);
@@ -82,7 +78,7 @@ export default function NotifyMeCard({ me = null }: {
     }
     setBusy(true);
     try {
-      const data = await publicFetch('/api/subscriptions/subscribe', {
+      const data = await publicFetch<SubscribeOut>('/api/subscriptions/subscribe', {
         body: { email: email.trim(), topics: selected }, fallback: 'Subscription failed',
       });
       saveKnownContact({ email });

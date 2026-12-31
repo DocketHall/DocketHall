@@ -25,7 +25,7 @@ const mockApi = vi.fn();
 const mockApiFetch = vi.fn();
 vi.mock('../../../core/api.js', async (importOriginal) => ({
   ...(await importOriginal()),
-  api: (...args) => mockApi(...args),
+  api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)),
   apiFetch: (...args) => mockApiFetch(...args),
 }));
 

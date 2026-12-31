@@ -39,11 +39,12 @@ from .bill_kinds import GENERAL_KINDS, find_bill_kind
 from .bill_access import lookup_hint
 from .bill_status import LATE_FEE_LABEL, owed_cents
 from .bills import BillType, pay_link, require_bill_type_permission, require_billing_staff
-from .models import BillingAutomationOut, LateFeesOut
+from .models import BillingAutomationOut
 from ..rows import Conn
 from ..two_editors import ask_before_overwriting
 from ..dates import in_words
 from ..words import counted
+from .models import LateFeesOut
 
 
 router = APIRouter()

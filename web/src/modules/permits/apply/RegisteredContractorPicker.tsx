@@ -22,6 +22,7 @@ import type { MutableRefObject } from 'react';
 import type { ContractorCheck } from '../detailTypes.js';
 import type { ApplicationForm } from './useApplicationFields.js';
 import type { Labels } from './applicationLabels.js';
+import type { ContractorCheckOut } from '../../../core/apiTypes/index.js';
 
 function SelectedContractor({ id, name, license, check }: {
   id: string; name: string; license: string; check: ContractorCheck | null;
@@ -76,7 +77,7 @@ export default function RegisteredContractorPicker({ form, isReq, seqRef, contra
       setContractorLicense(match.license_number || '');
     }
     const seq = ++seqRef.current;
-    const res = contractorsOn && await api<ContractorCheck>(`/api/permits/contractors/check?contractor_id=${encodeURIComponent(val)}`).catch(() => null);
+    const res = contractorsOn && await api<ContractorCheckOut>(`/api/permits/contractors/check?contractor_id=${encodeURIComponent(val)}`).catch(() => null);
     if (seq === seqRef.current) setContractorCheck(res || null);
   };
 

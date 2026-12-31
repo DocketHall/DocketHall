@@ -22,6 +22,7 @@ import { useUnsavedChanges } from '../../core/unsavedChanges.js';
 import { fieldMessage } from './fieldMessage.js';
 import type { ShowToast } from '../../core/toast.jsx';
 import type { AiConfig, AiKeys, AiSaved, StatusLine } from './types.js';
+import type { AiDisabledOut, AiSettingsOut } from '../../core/apiTypes/index.js';
 
 /** What the form lacks before it can be sent, or null. */
 function geminiProblem({ geminiModel, geminiCfg, geminiKey, metaKey, geminiDailyCap }: {
@@ -112,7 +113,7 @@ export function useGeminiSettings(showToast: ShowToast) {
       };
       if (geminiKey.trim()) payload.api_key = geminiKey.trim();
       if (metaKey.trim()) payload.meta_api_key = metaKey.trim();
-      const res = await api<AiSaved>('/api/ai/config', {
+      const res = await api<AiSettingsOut>('/api/ai/config', {
         method: 'PUT',
         body: JSON.stringify(payload),
       });
@@ -135,7 +136,7 @@ export function useGeminiSettings(showToast: ShowToast) {
     setGeminiMsg({ text: '', isError: false });
     setGeminiError(null);
     try {
-      const res = await api<AiSaved>('/api/ai/config', { method: 'DELETE' });
+      const res = await api<AiDisabledOut>('/api/ai/config', { method: 'DELETE' });
       setGeminiCfg((prev) => clearedConfig(prev, res));
       setGeminiKey('');
       setMetaKey('');

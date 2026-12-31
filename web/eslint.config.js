@@ -3,6 +3,7 @@ import globals from 'globals';
 import reactPlugin from 'eslint-plugin-react';
 import reactHooks from 'eslint-plugin-react-hooks';
 import tseslint from 'typescript-eslint';
+import apiAnswer from './eslint-rules/apiAnswer.js';
 import moduleFolders from './eslint-rules/moduleFolders.js';
 
 const unused = { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' };
@@ -157,7 +158,7 @@ const OWNERS = ['src/core/contactPrefill.ts', 'src/core/{http,publicFetch}.ts', 
 const ONE_OWNER = [...NEVER, HTTP_REGEX, ...COUNTED_FILTERS, ...CODE_WORDS, ...OWN_CLOCK, ...QUESTIONS, ...BY_ROLE, ROW_COPIES, ...DIALOG_CLOSE, ...DIALOG_STATE, SPOKEN_CODE, ...SUBMIT_BUTTON, BADGE, ...REQUIRED_MARK, TABS, TRY_AGAIN, ...LOST_LOADS, ASSISTANT, FETCH, LATE_CONTACT];
 
 export default [
-  { ignores: ['dist/**', 'node_modules/**', 'scripts/**'] },
+  { ignores: ['dist/**', 'node_modules/**', 'scripts/**', 'src/core/apiTypes/**'] },
   js.configs.recommended,
   {
     files: ['src/**/*.{js,jsx,ts,tsx}'],
@@ -206,6 +207,20 @@ export default [
       '@typescript-eslint/no-unused-vars': ['error', unused],
       '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/ban-ts-comment': ['error', { 'ts-ignore': true, 'ts-nocheck': true, 'ts-expect-error': 'allow-with-description' }],
+    },
+  },
+  {
+    // Rules that ask tsc what a value is. A refused request that no screen handles is shown by ToastProvider, so
+    // `void` before a call says that nothing waits for it, and an async function may be a button's action.
+    files: ['src/**/*.{ts,tsx}'],
+    languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname } },
+    plugins: { api: { rules: { answer: apiAnswer } } },
+    rules: {
+      'api/answer': 'error',
+      '@typescript-eslint/await-thenable': 'error',
+      '@typescript-eslint/no-floating-promises': 'error',
+      '@typescript-eslint/no-misused-promises': ['error', { checksVoidReturn: false }],
+      '@typescript-eslint/no-unnecessary-type-assertion': 'error',
     },
   },
   {

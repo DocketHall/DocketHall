@@ -21,6 +21,7 @@ import { loadKnownContact } from '../../../core/contactPrefill.js';
 import type { Dispatch, FormEvent, SetStateAction } from 'react';
 import type { UserPayload } from '../../../core/types.js';
 import type { PublicAgenda } from '../types.js';
+import type { SubmittedCommentOut } from '../../../core/apiTypes/index.js';
 
 /** Asks the visitor to sign in. */
 export type RequireAuth = (path: string, register: boolean, reason: string) => void;
@@ -63,7 +64,7 @@ export function useCommentDraft(me: UserPayload | null | undefined) {
     setCommentErr('');
     setCommentMsg('');
     try {
-      const created = await api(`/api/agendas/public/${agendaId}/comments`, {
+      const created = await api<SubmittedCommentOut>(`/api/agendas/public/${agendaId}/comments`, {
         method: 'POST',
         body: JSON.stringify({
           agenda_item_id: commentItemId ? Number(commentItemId) : null,

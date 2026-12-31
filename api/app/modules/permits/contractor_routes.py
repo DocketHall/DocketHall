@@ -41,10 +41,12 @@ from .contractor_changes import add_contractor, edit_contractor
 from .licensing_staff import require_licensing_staff
 from .renewal_bills import bills_that_stay, contractor_bill_start
 from .models import ContractorIn, ContractorPatch
+from ...answers import DeletedOut
+from .staff_answers import ContractorCheckOut, ContractorOut, ContractorPermitOut, RegisteredContractorOut
 
 router = APIRouter()
 
-@router.get("/contractors/check")
+@router.get("/contractors/check", response_model=ContractorCheckOut, response_model_exclude_unset=True)
 def check_contractor_license(
     license: Annotated[str, Query(max_length=500)] = "",
     contractor_id: int | None = None,
@@ -59,7 +61,7 @@ def check_contractor_license(
         )
 
 
-@router.get("/contractors")
+@router.get("/contractors", response_model=list[ContractorOut], response_model_exclude_unset=True)
 def list_contractors(
     response: Response,
     q: Search = "",
@@ -78,7 +80,7 @@ def list_contractors(
     return items
 
 
-@router.get("/contractors/registered")
+@router.get("/contractors/registered", response_model=list[RegisteredContractorOut], response_model_exclude_unset=True)
 def list_registered_contractors(
     response: Response,
     q: Search = "",
@@ -118,7 +120,10 @@ def list_registered_contractors(
 router.include_router(contractor_self_routes.router)
 
 
-@router.get("/contractors/{contractor_id}/permits")
+@router.get(
+    "/contractors/{contractor_id}/permits",
+    response_model=list[ContractorPermitOut], response_model_exclude_unset=True,
+)
 def list_contractor_permits(
     contractor_id: int,
     response: Response,
@@ -156,13 +161,13 @@ def list_contractor_permits(
     ]
 
 
-@router.post("/contractors", status_code=201)
+@router.post("/contractors", status_code=201, response_model=ContractorOut, response_model_exclude_unset=True)
 def create_contractor(body: ContractorIn, user: dict = Depends(require_licensing_staff)):
     # audit-exempt: add_contractor calls record_audit()
     return add_contractor(body, user)
 
 
-@router.patch("/contractors/{contractor_id}")
+@router.patch("/contractors/{contractor_id}", response_model=ContractorOut, response_model_exclude_unset=True)
 def update_contractor(
     contractor_id: int,
     body: ContractorPatch,
@@ -172,7 +177,7 @@ def update_contractor(
     return edit_contractor(contractor_id, body, user)
 
 
-@router.delete("/contractors/{contractor_id}")
+@router.delete("/contractors/{contractor_id}", response_model=DeletedOut, response_model_exclude_unset=True)
 def delete_contractor(contractor_id: int, user: dict = Depends(require_licensing_staff)):
     require_not_demo_mode("Deleting contractors")
     with pool.connection() as conn, conn.transaction():

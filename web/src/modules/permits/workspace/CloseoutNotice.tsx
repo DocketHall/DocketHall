@@ -21,6 +21,7 @@ import React from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
 import { api, formatMoney } from '../../../core/api.js';
 import type { PermitDetail, ShowToast } from '../detailTypes.js';
+import type { PermitDetailOut } from '../../../core/apiTypes/index.js';
 
 /** What a certificate does not wait for, but staff should know before they give one out. */
 function openAtCertificate(permit: PermitDetail) {
@@ -58,7 +59,7 @@ export default function CloseoutNotice({ permit, inspectionsEnabled = true, busy
         onClick={async () => {
           setBusy(true);
           try {
-            const updated = await api<PermitDetail>(`/api/permits/${permit.id}`, {
+            const updated = await api<PermitDetailOut>(`/api/permits/${permit.id}`, {
               method: 'PATCH',
               body: JSON.stringify({ status: 'closed' }),
             });

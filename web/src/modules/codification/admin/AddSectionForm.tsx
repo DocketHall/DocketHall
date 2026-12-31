@@ -26,6 +26,7 @@ import { useUnsavedChanges } from '../../../core/unsavedChanges.js';
 import { flattenTreeSections } from '../codeHelpers.jsx';
 import type { ShowToast } from '../../../core/toast.jsx';
 import type { CodeChapter } from '../types.js';
+import type { CodeSectionAddedOut } from '../../../core/apiTypes/index.js';
 
 /**
  * Kept by the page, whose addresses are under `within`, so what was typed survives a switch of tab. The chosen chapter is passed in
@@ -51,7 +52,7 @@ export function useAddSectionForm({ within, newSecChapId, setNewSecChapId, loadC
     setAddSectionError(null);
     setAddWarnings([]);
     try {
-      const created = await api('/api/codification/sections', {
+      const created = await api<CodeSectionAddedOut>('/api/codification/sections', {
         method: 'POST',
         body: JSON.stringify({
           chapter_id: Number(newSecChapId),

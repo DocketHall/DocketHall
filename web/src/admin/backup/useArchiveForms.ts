@@ -20,8 +20,9 @@ import { useSubmit } from '../../core/useSubmit.js';
 import { api, holdSignInRedirect } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import { useUnsavedChanges } from '../../core/unsavedChanges.js';
-import type { SetFormError, RestoreResult } from './types.js';
+import type { SetFormError } from './types.js';
 import { counted } from '../../core/words.js';
+import type { RestoreResultOut } from '../../core/apiTypes/index.js';
 
 /** The reminder interval and restoring from an archive. */
 export function useArchiveForms({ reminderDays, onRefreshBackupBanner, onRestored, setFormError }: {
@@ -70,7 +71,7 @@ export function useArchiveForms({ reminderDays, onRefreshBackupBanner, onRestore
       const fd = new FormData();
       fd.append('file', file);
       if (passwordRef.current?.value) fd.append('archive_password', passwordRef.current.value);
-      const data = await api<RestoreResult>('/api/backup/import', {
+      const data = await api<RestoreResultOut>('/api/backup/import', {
         method: 'POST',
         body: fd,
       });

@@ -29,7 +29,7 @@ from . import mail, outbox, residency
 from .backup.offsite import offsite_failure_items
 from .db import pool
 from .module_answers import answer_of
-from .notification_items import MOST_OF_A_KIND, ActionItem, Bell, snippet, table_exists
+from .notification_items import ActionItem, Bell, MOST_OF_A_KIND, Severity, snippet, table_exists
 from .payments.notifications import card_refund_items, payment_reversal_items, stripe_key_items, unapplied_payment_items
 from .pdf_accessibility.companions import stale_companion_items
 from .pdf_accessibility.remediation_requests import remediation_request_items
@@ -37,6 +37,7 @@ from .registry import get_enabled_modules
 from .rows import Conn, Cursor
 from .ask_first import ask_first
 from .words import counted
+from .answers import Answer
 
 router = APIRouter(prefix="/api/notifications", tags=["notifications"])
 
@@ -48,6 +49,38 @@ CREATE TABLE user_notification_resolutions (
     PRIMARY KEY (user_id, item_key)
 );
 """
+
+
+class MailStatusOut(Answer):
+    configured: bool
+    has_site_address: bool
+
+
+class NotificationItemOut(Answer):
+    key: str
+    category: str
+    badge: str
+    severity: Severity
+    title: str
+    detail: str
+    route: str
+    created_at: str
+
+
+class PendingNotificationsOut(Answer):
+    items: list[NotificationItemOut]
+    count: int
+    at_least: bool
+
+
+class NotificationResolvedOut(Answer):
+    ok: bool
+    item_key: str
+
+
+class NotificationsResolvedOut(Answer):
+    ok: bool
+    resolved: int
 
 
 class ResolveOneIn(BaseModel):
@@ -69,7 +102,7 @@ def _require_user(request: Request) -> dict:
     return user
 
 
-@router.get("/mail-status")
+@router.get("/mail-status", response_model=MailStatusOut, response_model_exclude_unset=True)
 def mail_status(_: dict = Depends(auth_sessions.require_authenticated)) -> dict[str, bool]:
     """Whether outgoing email is set up, and has an address for its links, so that a screen can say so beforehand."""
     with pool.connection() as conn:
@@ -197,7 +230,7 @@ def pending_action_items(conn: Conn, user: dict) -> tuple[list[ActionItem], bool
     return visible, bell.cut_short or bool(failed)
 
 
-@router.get("/pending")
+@router.get("/pending", response_model=PendingNotificationsOut, response_model_exclude_unset=True)
 def list_pending_notifications(request: Request):
     """Return unresolved action items tailored to the signed-in user's role & permissions."""
     user = _require_user(request)
@@ -225,7 +258,7 @@ def _prune_user_resolutions(cur: Cursor, uid: int) -> None:
     )
 
 
-@router.post("/resolve")
+@router.post("/resolve", response_model=NotificationResolvedOut, response_model_exclude_unset=True)
 def resolve_notification(body: ResolveOneIn, user: dict = Depends(auth_sessions.require_session_authenticated)):
     """Mark a single notification item key as resolved for the current user."""
     key = (body.item_key or "").strip()
@@ -249,7 +282,7 @@ def resolve_notification(body: ResolveOneIn, user: dict = Depends(auth_sessions.
     return {"ok": True, "item_key": key}
 
 
-@router.post("/resolve-all")
+@router.post("/resolve-all", response_model=NotificationsResolvedOut, response_model_exclude_unset=True)
 def resolve_all_notifications(body: ResolveManyIn, user: dict = Depends(auth_sessions.require_session_authenticated)):
     """Mark multiple notification item keys as resolved for the current user."""
     # One that cannot be a key does not keep the others on the list.

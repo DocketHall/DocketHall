@@ -24,7 +24,8 @@ import { applyTheme } from '../../core/theme.js';
 import { useUnsavedChanges } from '../../core/unsavedChanges.js';
 import { BLANK_FORM, changedSettings, formFromBranding, themeOf } from './settings.js';
 import { useBrandingImages } from './useBrandingImages.js';
-import type { BrandingChange, BrandingForm, BrandingAnswer, SetField, StatusLine, SavedBranding } from './types.js';
+import type { BrandingChange, BrandingForm, SetField, StatusLine } from './types.js';
+import type { BrandingOut, SavedBrandingOut } from '../../core/apiTypes/index.js';
 
 /** The general settings being edited, the city's images, and the status line they share. */
 export function useBrandingForm(onBrandingChange?: (change: BrandingChange) => void) {
@@ -49,7 +50,7 @@ export function useBrandingForm(onBrandingChange?: (change: BrandingChange) => v
 
   const loadBranding = useCallback(async () => {
     try {
-      const b = await api<BrandingAnswer>('/api/branding');
+      const b = await api<BrandingOut>('/api/branding');
       const next = formFromBranding(b);
       const { saved: prevSaved, form: prevForm } = latest.current;
       // Keep edits that have not been saved yet when something else reloads the page data.
@@ -69,7 +70,7 @@ export function useBrandingForm(onBrandingChange?: (change: BrandingChange) => v
   }, [setHasLogo, setLogoLoadErr, setHasHero, setHeroLoadErr]);
 
   useEffect(() => {
-    loadBranding();
+    void loadBranding();
   }, [loadBranding]);
 
   useAssistantChanges(loadBranding);
@@ -90,7 +91,7 @@ export function useBrandingForm(onBrandingChange?: (change: BrandingChange) => v
     setMsg({ text: '', isError: false });
     setSaving(true);
     try {
-      const res = await api<SavedBranding>('/api/branding', { method: 'PUT', body: JSON.stringify(changes), opened: openedRef.current });
+      const res = await api<SavedBrandingOut>('/api/branding', { method: 'PUT', body: JSON.stringify(changes), opened: openedRef.current });
       const next = formFromBranding(res);
       openedRef.current = next;
       setSaved(next);

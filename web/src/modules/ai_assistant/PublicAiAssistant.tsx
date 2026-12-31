@@ -109,7 +109,7 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
 
   useEffect(() => {
     if (open || embedded) {
-      import('../../core/MarkdownMessage.jsx');
+      void import('../../core/MarkdownMessage.jsx');
     }
   }, [open, embedded]);
 

@@ -25,6 +25,7 @@ import type { TreeSection } from '../types.js';
 import type { SaveStatus } from './useSaveStatus.js';
 import type { SectionForm } from './useSectionFields.js';
 import { counted } from '../../../core/words.js';
+import type { SectionPdfOut, SectionPdfTextOut } from '../../../core/apiTypes/index.js';
 
 /** Reading the section's text from its PDF, and attaching a new one. */
 interface SectionPdfOptions {
@@ -50,7 +51,7 @@ export function useSectionPdf({ section, form, status, refreshAfterSave, showToa
     setFieldError(null);
     setNotices([]);
     try {
-      const res = await api(`/api/codification/sections/${section.id}/extract-pdf`, { method: 'POST' });
+      const res = await api<SectionPdfTextOut>(`/api/codification/sections/${section.id}/extract-pdf`, { method: 'POST' });
       setNotices(res.warnings || []);
       if (res.text) {
         setBody(res.text);
@@ -90,7 +91,7 @@ export function useSectionPdf({ section, form, status, refreshAfterSave, showToa
     setNotices([]);
     try {
       await warnPdf(file, showToast);
-      const res = await uploadFile(`/api/codification/sections/${section.id}/pdf`, file, {
+      const res = await uploadFile<SectionPdfOut>(`/api/codification/sections/${section.id}/pdf`, file, {
         auto_extract: String(!hasText || replaceText),
         replace_text: String(replaceText),
         split_children: 'true',

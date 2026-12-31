@@ -49,9 +49,41 @@ from .subscriptions_models import SubscribeOut, TopicsOut
 from .rows import Row, Conn, returned_row
 from .site_settings.contact import city_hall
 from .words import counted
+from .answers import OkOut
+from .answers import Answer
 
 router = APIRouter(prefix="/api/subscriptions", tags=["subscriptions"])
 logger = logging.getLogger(__name__)
+
+
+class StaffTopicOut(Answer):
+    id: str
+    module_id: str
+    label: str
+    description: str
+
+
+class SubscriberOut(Answer):
+    id: int
+    email: str
+    topic: str
+    topic_label: str
+    is_active: bool
+    unsubscribed: bool
+    created_at: str
+
+
+class SubscriberDataOut(Answer):
+    topics: list[StaffTopicOut]
+    counts: dict[str, int]
+    subscribers: list[SubscriberOut]
+    total: int
+    user_count: int
+
+
+class MailQueuedOut(Answer):
+    queued: bool
+    recipient_count: int
 
 
 def _topics() -> dict[str, tuple[str, AlertTopic]]:
@@ -439,7 +471,7 @@ def unsubscribe(request: Request, token: str = Query("", max_length=128)):
     return email_link_page("Unsubscribed", f"{row['email']} has been unsubscribed from {_topic_list([row['topic']])} alerts.")
 
 
-@router.get("")
+@router.get("", response_model=SubscriberDataOut, response_model_exclude_unset=True)
 def list_subscribers(
     response: Response,
     limit: int = Query(default=200, ge=1, le=500),
@@ -543,7 +575,7 @@ def _queue_bulletin(rows: list[Row], subject: str, message: str, link: str, base
         record_audit(actor, "subscription.bulletin_sent", "public_subscriptions", topic, f"Topic={topic}, recipients={len(rows)}, subject={subject}", conn=conn)
 
 
-@router.post("/bulletin")
+@router.post("/bulletin", response_model=MailQueuedOut, response_model_exclude_unset=True)
 def send_email_bulletin(body: BulletinIn, user: dict = Depends(_require_bulletin_writer)):
     require_not_demo_mode("Sending email bulletins")
     subj, msg_body, topic = body.subject, body.body, (body.topic or "all").strip()
@@ -557,7 +589,7 @@ def send_email_bulletin(body: BulletinIn, user: dict = Depends(_require_bulletin
     return {"queued": True, "recipient_count": len(rows)}
 
 
-@router.delete("/{sub_id}")
+@router.delete("/{sub_id}", response_model=OkOut, response_model_exclude_unset=True)
 def delete_subscriber(sub_id: int, user: dict = Depends(require_admin)):
     require_not_demo_mode("Deleting subscribers")
     with pool.connection() as conn:

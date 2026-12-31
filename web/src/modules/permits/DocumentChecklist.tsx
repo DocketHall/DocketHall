@@ -19,16 +19,10 @@
 import React, { useId } from 'react';
 import FileInput from '../../core/FileInput.jsx';
 import Tag from '../../core/Tag.jsx';
+import type { DocumentChecklistOut } from '../../core/apiTypes/index.js';
 
 /** Each document asked for, whether it has been added, and a button to add it. */
-interface ChecklistItem {
-  name: string;
-  done?: boolean;
-  required?: boolean;
-  note?: string;
-  /** Asked for by a setting of the permit use, not listed by the city. */
-  built_in?: boolean | string;
-}
+type ChecklistItem = DocumentChecklistOut;
 
 interface DocumentChecklistProps<T> {
   items: T[];

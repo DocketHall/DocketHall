@@ -21,15 +21,12 @@ import { useResultAnnouncement, countFound } from '../../../../public/useResultA
 import { usePagedList } from '../../../../core/usePagedList.js';
 
 import type { Notice } from '../../types.js';
+import type { PublicCompanionsOut, PublicNoticeOut } from '../../../../core/apiTypes/index.js';
 
 const NOTICES_PAGE_SIZE = 100;
 
 /** The accessible versions of notices' attachments, by where each stands. */
-interface Companions {
-  items?: { source_id: number | string; web_only?: boolean }[];
-  updating?: { source_id: number | string }[];
-  archived?: { source_id: number | string; url: string }[];
-}
+type Companions = PublicCompanionsOut;
 
 /** Published notices for the category and search, and which of them have an accessible version. */
 export function useNoticeList({ cat, q }: { cat: string; q: string }) {
@@ -44,7 +41,7 @@ export function useNoticeList({ cat, q }: { cat: string; q: string }) {
     if (q.trim()) params.set('q', q.trim());
     if (offset) params.set('offset', String(offset));
     const qs = params.toString();
-    const rows = await publicFetch(`/api/notices/public${qs ? `?${qs}` : ''}`, { fallback: 'Notices could not be loaded.' });
+    const rows = await publicFetch<PublicNoticeOut[]>(`/api/notices/public${qs ? `?${qs}` : ''}`, { fallback: 'Notices could not be loaded.' });
     return Array.isArray(rows) ? rows : [];
   }, [cat, q]);
   const list = usePagedList(loadPage, { pageSize: NOTICES_PAGE_SIZE, delay: q ? 150 : 0 });
@@ -52,7 +49,7 @@ export function useNoticeList({ cat, q }: { cat: string; q: string }) {
   useResultAnnouncement(`${cat}|${q}`, list.loading ? null : countFound(items.length, 'notice'));
 
   useEffect(() => {
-    publicFetch('/api/pdf/public/companions?source_type=notice')
+    publicFetch<PublicCompanionsOut>('/api/pdf/public/companions?source_type=notice')
       .then((d: Companions) => {
         setCompanionIds(new Set((d.items || []).map((c) => Number(c.source_id))));
         setWebOnlyIds(new Set((d.items || []).filter((c) => c.web_only).map((c) => Number(c.source_id))));

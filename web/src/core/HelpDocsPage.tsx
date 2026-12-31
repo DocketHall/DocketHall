@@ -35,6 +35,7 @@ import HelpDocsIndex from './HelpDocsIndex.jsx';
 import { useRecordMiss } from './helpFeedback.js';
 import { usePageTitle } from './pageTitle.js';
 import { countFound, useResultAnnouncement } from './useResultAnnouncement.js';
+import type { HelpGuideOut } from './apiTypes/index.js';
 
 const EMPTY_FORM: GuideForm = {
   slug: '',
@@ -72,7 +73,7 @@ function useGuideList() {
   const [loadError, setLoadError] = useState('');
 
   const loadDocs = useCallback(async () => {
-    const rows = await api('/api/docs');
+    const rows = await api<HelpGuideOut[]>('/api/docs');
     const list: HelpGuide[] = Array.isArray(rows) ? rows : [];
     setDocs(list);
     setLoadError('');
@@ -193,8 +194,8 @@ export default function HelpDocsPage({ me }: { me?: UserPayload | null }) {
         sort_order: String(form.sort_order).trim() === '' ? 100 : Number(form.sort_order),
       };
       const saved = editingGuide
-        ? await api(`/api/docs/${editingGuide.slug}`, { method: 'PUT', body: JSON.stringify(payload), opened: formFromGuide(editingGuide) })
-        : await api('/api/docs', { method: 'POST', body: JSON.stringify(payload) });
+        ? await api<HelpGuideOut>(`/api/docs/${editingGuide.slug}`, { method: 'PUT', body: JSON.stringify(payload), opened: formFromGuide(editingGuide) })
+        : await api<HelpGuideOut>('/api/docs', { method: 'POST', body: JSON.stringify(payload) });
       showToast('Documentation saved', 'ok');
       setEditing(false);
       await loadDocs();

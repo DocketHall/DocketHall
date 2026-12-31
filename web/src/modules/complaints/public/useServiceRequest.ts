@@ -24,7 +24,8 @@ import { useStatusLookup } from '../../../core/useStatusLookup.js';
 import { coordinateErrors } from './coordinates.js';
 import type { FormEvent } from 'react';
 import type { UserPayload } from '../../../core/types.js';
-import type { ServiceRequestStatus, Thrown } from '../types.js';
+import type { Thrown } from '../types.js';
+import type { WorkOrderOut, WorkOrderStatusOut } from '../../../core/apiTypes/index.js';
 
 /**
  * A 311 service request and the status lookup. Kept by the tab, so switching views keeps what was typed.
@@ -41,11 +42,11 @@ export function useServiceRequest(me?: UserPayload | null, linkedNumber = '') {
     latitude: '',
     longitude: '',
   });
-  const [woDone, setWoDone] = useState<(ServiceRequestStatus & { photoError?: string }) | null>(null);
+  const [woDone, setWoDone] = useState<(WorkOrderOut & { photoError?: string }) | null>(null);
   const [photo, setPhoto] = useState<File | null>(null);
   // A new key empties the file box.
   const [photoBox, setPhotoBox] = useState(0);
-  const lookup = useStatusLookup<ServiceRequestStatus>('/api/complaints/work-orders/public-lookup', 'work_order_number');
+  const lookup = useStatusLookup<WorkOrderStatusOut>('/api/complaints/work-orders/public-lookup', 'work_order_number');
   const [woSubmitting, setWoSubmitting] = useState(false);
   const [woErr, setWoErr] = useState<unknown>(null);
 
@@ -68,7 +69,7 @@ export function useServiceRequest(me?: UserPayload | null, linkedNumber = '') {
       longitude: woForm.longitude.trim() !== '' ? Number(woForm.longitude) : null,
     };
     try {
-      const done = await publicFetch('/api/complaints/work-orders/public', {
+      const done = await publicFetch<WorkOrderOut>('/api/complaints/work-orders/public', {
         body: payload,
         fallback: 'Unable to submit 311 service request.',
       });
@@ -123,7 +124,7 @@ export function useServiceRequest(me?: UserPayload | null, linkedNumber = '') {
     announce('The map location was added to the form.');
   }
 
-  const openLinked = useEffectEvent((number: string) => { lookup.lookUp(number); });
+  const openLinked = useEffectEvent((number: string) => { void lookup.lookUp(number); });
   useEffect(() => { if (linkedNumber) openLinked(linkedNumber); }, [linkedNumber]);
 
   return {

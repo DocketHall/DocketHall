@@ -17,6 +17,7 @@
 
 import { useState, type FormEvent } from 'react';
 import { publicFetch } from '../../../../core/publicFetch.js';
+import type { SubscribeOut } from '../../../../core/apiTypes/index.js';
 
 export function useSubscribe() {
   const [subOpen, setSubOpen] = useState(false);
@@ -30,7 +31,7 @@ export function useSubscribe() {
     setSubBusy(true);
     setSubMsg({ text: '', isError: false });
     try {
-      const res = await publicFetch('/api/subscriptions/subscribe', {
+      const res = await publicFetch<SubscribeOut>('/api/subscriptions/subscribe', {
         body: { email: subEmail.trim(), topics: ['blog'] },
       });
       const sent = res.email_sent !== false;

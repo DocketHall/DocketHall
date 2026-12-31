@@ -29,6 +29,7 @@ import { useEditAddress } from '../../core/useEditAddress.js';
 import { usePageTitle } from '../../core/pageTitle.js';
 import CitationHearingReview from './CitationHearingReview.jsx';
 import type { CitationBill, Thrown } from './types.js';
+import type { BillOut } from '../../core/apiTypes/index.js';
 
 const CITATION_NOTIFICATION_EVENTS = [
   {
@@ -80,7 +81,7 @@ export default function CitationsContestsTab() {
         limit: String(PAGE_SIZE),
         ...(offset ? { offset: String(offset) } : {}),
       });
-      const res = await api<CitationBill[]>(`/api/payments/bills?${params}`);
+      const res = await api<BillOut[]>(`/api/payments/bills?${params}`);
       if (seq !== seqRef.current) return;
       const rows = Array.isArray(res) ? res : [];
       setCitations((prev) => (offset ? [...prev, ...rows.filter((r) => !prev.some((p) => p.id === r.id))] : rows));
@@ -94,7 +95,7 @@ export default function CitationsContestsTab() {
   }, [filter]);
 
   useEffect(() => {
-    loadCitations();
+    void loadCitations();
   }, [loadCitations]);
 
   function openReview(c: CitationBill) {
@@ -128,7 +129,7 @@ export default function CitationsContestsTab() {
       } else if (adjustedAmount !== '' && amountToCents(adjustedAmount) !== amountToCents(reviewing.amount_due)) {
         payload.amount_due = String(adjustedAmount);
       }
-      const saved = await api<CitationBill>(`/api/payments/bills/${reviewing.id}`, {
+      const saved = await api<BillOut>(`/api/payments/bills/${reviewing.id}`, {
         method: 'PATCH',
         body: JSON.stringify(payload),
         opened: { dispute_notes, amount_due },

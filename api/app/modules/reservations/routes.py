@@ -34,6 +34,8 @@ from . import bookings, facilities, program_routes, reservation_requests, reserv
 from .answers import CreatedReservationOut, PublicFacilitiesOut, ReservationLookupOut
 from .models import FacilityIn, FacilityPatch, PublicReservationIn, ReservationPatch
 from .reservation_mail import reservation_when
+from ...answers import DeletedOut
+from .staff_answers import ReservationFacilityOut, ReservationOut
 
 router = APIRouter(prefix="/api/calendar", tags=["reservations"])
 
@@ -112,25 +114,25 @@ def list_public_facilities():
 # ------------------------------------------------------------------ staff
 
 
-@router.get("/facilities")
+@router.get("/facilities", response_model=list[ReservationFacilityOut], response_model_exclude_unset=True)
 def list_facilities(_: dict = Depends(require_permission("calendar.manage"))):
     return facilities.list_facilities()
 
 
-@router.post("/facilities", status_code=201)
+@router.post("/facilities", status_code=201, response_model=ReservationFacilityOut, response_model_exclude_unset=True)
 def create_facility(body: FacilityIn, user: dict = Depends(require_permission("calendar.manage"))):
     # audit-exempt: facilities.create_facility calls record_audit()
     return facilities.create_facility(body, user)
 
 
-@router.patch("/facilities/{fac_id}")
+@router.patch("/facilities/{fac_id}", response_model=ReservationFacilityOut, response_model_exclude_unset=True)
 def update_facility(fac_id: int, body: FacilityPatch, user: dict = Depends(require_permission("calendar.manage"))):
     require_not_demo_mode("Updating facilities")
     # audit-exempt: update_facility calls record_audit()
     return facilities.update_facility(fac_id, body, user["username"])
 
 
-@router.delete("/facilities/{fac_id}")
+@router.delete("/facilities/{fac_id}", response_model=DeletedOut, response_model_exclude_unset=True)
 def delete_facility(fac_id: int, user: dict = Depends(require_permission("calendar.manage"))):
     require_not_demo_mode("Deleting facilities")
     # audit-exempt: delete_facility calls record_audit()
@@ -138,7 +140,7 @@ def delete_facility(fac_id: int, user: dict = Depends(require_permission("calend
     return {"deleted": True, "id": fac_id}
 
 
-@router.get("/reservations")
+@router.get("/reservations", response_model=list[ReservationOut], response_model_exclude_unset=True)
 def list_reservations(
     response: Response,
     status: Annotated[str, Query(max_length=64)] = "",
@@ -149,7 +151,7 @@ def list_reservations(
     return cut_page(response, reservations.list_reservations(status, limit + 1, offset), limit, offset)
 
 
-@router.patch("/reservations/{res_id}")
+@router.patch("/reservations/{res_id}", response_model=ReservationOut, response_model_exclude_unset=True)
 def update_reservation(
     res_id: int,
     body: ReservationPatch,
@@ -159,7 +161,7 @@ def update_reservation(
     return reservations.edit_reservation(res_id, body, user)
 
 
-@router.delete("/reservations/{res_id}")
+@router.delete("/reservations/{res_id}", response_model=DeletedOut, response_model_exclude_unset=True)
 def delete_reservation(res_id: int, user: dict = Depends(require_permission("calendar.manage"))):
     require_not_demo_mode("Deleting reservations")
     # audit-exempt: delete_reservation calls record_audit()

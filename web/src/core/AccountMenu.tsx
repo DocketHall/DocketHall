@@ -120,7 +120,7 @@ export default function AccountMenu({
   }
 
   const displayName = me.full_name || [me.first_name, me.last_name].filter(Boolean).join(' ') || me.username || 'Account';
-  const roleLabel = (ROLE_LABELS as Record<string, string>)[me.role!] || me.role || '' // no role finds no label;
+  const roleLabel = ROLE_LABELS[me.role!] || me.role || ''; // no role finds no label
 
   // Inside the workspace, change section in place instead of reloading the app.
   const go = (section: string) => (e: ReactMouseEvent) => {

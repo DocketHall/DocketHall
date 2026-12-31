@@ -31,6 +31,7 @@ import AddressForm from './AddressForm.jsx';
 import AddressStanding from './AddressStanding.jsx';
 import VerifyAddressForm from './VerifyAddressForm.jsx';
 import { canAsk } from './addressChecks.js';
+import type { SavedAddressesOut } from '../apiTypes/index.js';
 
 const LIMIT = 10; // MAX_ADDRESSES in api/app/saved_contact.py
 const CONNECTION_LABELS: Record<string, string> = Object.fromEntries(CONNECTIONS);
@@ -104,7 +105,7 @@ export default function AddressesCard({ addresses, checks = null, onChange }: Ad
     });
     if (!sure) return;
     try {
-      const res = await api(`/api/my-account/addresses/${address.id}/verification`, { method: 'DELETE' });
+      const res = await api<SavedAddressesOut>(`/api/my-account/addresses/${address.id}/verification`, { method: 'DELETE' });
       onChange(res.addresses);
       showToast('Request withdrawn', 'ok');
     } catch (err) {
@@ -121,7 +122,7 @@ export default function AddressesCard({ addresses, checks = null, onChange }: Ad
     });
     if (!sure) return;
     try {
-      const res = await api(`/api/my-account/addresses/${address.id}`, { method: 'DELETE' });
+      const res = await api<SavedAddressesOut>(`/api/my-account/addresses/${address.id}`, { method: 'DELETE' });
       onChange(res.addresses);
       showToast('Address deleted', 'ok');
     } catch (err) {

@@ -6,24 +6,19 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { api } from '../../core/api.js';
 import { hasEveryWord } from '../../core/searchWords.js';
+import type { ParcelOut } from '../../core/apiTypes/index.js';
 
 /** What a suggestion needs to be listed and found. */
-export interface ParcelSuggestion {
-  id?: number | string;
-  parcel_id?: string | null;
-  address?: string | null;
-  owner_name?: string | null;
-  building_name?: string | null;
-  suite_name?: string | null;
-}
+/** What a parcel is found by. Those that the server finds have the rest of ParcelOut too. */
+export type ParcelSuggestion = Pick<ParcelOut, 'parcel_id' | 'address' | 'owner_name'> & Partial<ParcelOut>;
 
-interface ParcelAutocompleteInputProps<T> {
+interface ParcelAutocompleteInputProps {
   id?: string;
   placeholder?: string;
   value?: string;
   onChange: (value: string) => void;
-  onSelect: (parcel: T) => void;
-  parcels?: T[] | null;
+  onSelect: (parcel: ParcelSuggestion) => void;
+  parcels?: ParcelSuggestion[] | null;
   minChars?: number;
   type?: string;
   listboxLabel?: string;
@@ -34,7 +29,7 @@ interface ParcelAutocompleteInputProps<T> {
  * When `parcels` is supplied, filters that list in memory; otherwise queries
  * `/api/permits/parcels?q=...` as the user types.
  */
-export default function ParcelAutocompleteInput<T extends ParcelSuggestion = ParcelSuggestion>({
+export default function ParcelAutocompleteInput({
   id,
   placeholder = 'Search by Parcel ID, Address, or Owner...',
   value,
@@ -44,12 +39,12 @@ export default function ParcelAutocompleteInput<T extends ParcelSuggestion = Par
   minChars = 1,
   type = 'text',
   listboxLabel = 'Matching properties',
-}: ParcelAutocompleteInputProps<T>) {
+}: ParcelAutocompleteInputProps) {
   const autoId = useId();
   const baseId = id || `parcel-ac-${autoId}`;
   const [open, setOpen] = useState(false);
   const [activeIdx, setActiveIdx] = useState(-1);
-  const [remoteMatches, setRemoteMatches] = useState<T[]>([]);
+  const [remoteMatches, setRemoteMatches] = useState<ParcelSuggestion[]>([]);
   const reqSeqRef = useRef(0);
 
   const q = String(value || '').trim().toLowerCase();
@@ -62,7 +57,7 @@ export default function ParcelAutocompleteInput<T extends ParcelSuggestion = Par
       return undefined;
     }
     const timer = setTimeout(() => {
-      api<T[]>(`/api/permits/parcels?q=${encodeURIComponent(q)}`)
+      api<ParcelOut[]>(`/api/permits/parcels?q=${encodeURIComponent(q)}`)
         .then((list) => {
           if (reqSeqRef.current === seq) {
             setRemoteMatches(Array.isArray(list) ? list.slice(0, 12) : []);
@@ -89,7 +84,7 @@ export default function ParcelAutocompleteInput<T extends ParcelSuggestion = Par
       .slice(0, 12);
   }, [minChars, parcels, q, remoteMatches]);
 
-  const handleSelect = (pr: T) => {
+  const handleSelect = (pr: ParcelSuggestion) => {
     setOpen(false);
     setActiveIdx(-1);
     onSelect(pr);

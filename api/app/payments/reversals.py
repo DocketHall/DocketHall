@@ -39,7 +39,8 @@ from . import stripe_queries
 from .bill_checkout import payable_kind
 from .bill_queries import bill_type_of
 from .bills import require_billing_staff
-from .models import OkOut, PaymentReversalOut
+from ..answers import OkOut
+from .models import PaymentReversalOut
 from .refunds import can_see_payment
 from .transaction_queries import bill_paid_with
 

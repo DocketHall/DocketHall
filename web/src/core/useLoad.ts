@@ -42,7 +42,7 @@ export function useLoad(load: () => Promise<unknown>, fallback = 'The city did n
   }, [load, fallback, quiet]);
 
   useEffect(() => {
-    reload();
+    void reload();
   }, [reload]);
 
   return { loading, loadError, reload };

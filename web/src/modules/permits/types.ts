@@ -23,6 +23,7 @@ import type {
   Catalog, Contractor, Parcel, PermitDetail, PermitType, PermitUse, QueueInspection, WorkflowStep,
 } from './detailTypes.js';
 import type { ComplianceProgram } from './complianceTypes.js';
+import type { UpcomingRenewalsOut } from '../../core/apiTypes/index.js';
 
 export type { WorkflowStep };
 
@@ -107,29 +108,4 @@ export interface ContractorProfileForm {
   bond_expires_at: string;
 }
 
-export interface RenewalItem {
-  category: 'business_license' | 'compliance_program' | 'contractor';
-  category_label: string;
-  source_id: number;
-  reference: string;
-  bill_reference: string;
-  bill_type: 'license' | 'misc';
-  entity_name: string;
-  email: string;
-  address: string;
-  description: string;
-  /** Null when no catalog names an amount, so the default fee is billed. */
-  fee_cents: number | null;
-  expires_at: string;
-  days_remaining: number;
-  /** The bill's status and amount are blank without one, or for someone who may not read it. */
-  bill_exists: boolean;
-  payment_status: string;
-  bill_amount: string;
-}
-
-export interface UpcomingRenewals {
-  days_ahead: number;
-  summary: { total: number; business_licenses: number; compliance_programs: number; contractors: number };
-  items: RenewalItem[];
-}
+export type UpcomingRenewals = UpcomingRenewalsOut;

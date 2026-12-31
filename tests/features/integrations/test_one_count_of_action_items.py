@@ -50,7 +50,7 @@ def test_the_count_is_whole_up_to_the_limit_and_says_so_past_it(admin_client, fe
 
 
 def test_addresses_to_verify_are_counted_the_same_way(admin_client, few):
-    ask = "INSERT INTO address_verifications (user_id, address_text, household_key, connection, proof_kind, status) VALUES (%s, %s, %s, 'owner', 'deed', 'waiting')"
+    ask = "INSERT INTO address_verifications (user_id, address_text, household_key, connection, proof_kind, status) VALUES (%s, %s, %s, 'owner', 'lease', 'waiting')"
     for i in range(4):
         assert pending(admin_client)["at_least"] is False, i
         home = sql("INSERT INTO users (username, email, password_hash) VALUES (%s, %s, 'x') RETURNING id", f"r{i}", f"r{i}@example.com")[0][0]

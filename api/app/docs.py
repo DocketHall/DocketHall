@@ -42,6 +42,7 @@ from .docs_models import PublicGuideOut
 from .slugs import slugify
 from .rows import Conn, Row, returned_row
 from .two_editors import ask_before_overwriting
+from .answers import LEFT_OUT, Answer
 
 router = APIRouter(prefix="/api/docs", tags=["docs"])
 
@@ -84,6 +85,27 @@ _MAX_CITY_GUIDES = 300
 _MAX_CITY_GUIDE_TEXT = 5_000_000
 
 _COLUMNS = "id, slug, title, category, audience, sort_order, body, is_published, base_hash, updated_by, created_at, updated_at"
+
+
+class HelpFeedbackOut(Answer):
+    kind: str
+    subject: str
+    hits: int
+
+
+class HelpGuideOut(Answer):
+    slug: str
+    title: str
+    category: str
+    audience: str
+    sort_order: int
+    body: str
+    is_published: bool
+    source: Literal["builtin", "city", "customized"] = LEFT_OUT
+    routes: list[str]
+    builtin_changed: bool = LEFT_OUT
+    updated_by: str = LEFT_OUT
+    updated_at: str | None
 
 
 @dataclass(frozen=True)
@@ -329,7 +351,7 @@ def send_feedback(body: FeedbackIn):
             )
 
 
-@router.get("/feedback")
+@router.get("/feedback", response_model=list[HelpFeedbackOut], response_model_exclude_unset=True)
 def read_feedback(
     response: Response, limit: Limit = 200, offset: Offset = 0,
     _: dict = Depends(require_permission("settings.manage")),
@@ -343,7 +365,7 @@ def read_feedback(
     return [{"kind": r["kind"], "subject": r["subject"], "hits": r["hits"]} for r in rows]
 
 
-@router.get("")
+@router.get("", response_model=list[HelpGuideOut], response_model_exclude_unset=True)
 def list_docs(user: dict | None = Depends(current_user)):
     if not user:
         raise HTTPException(status_code=401, detail="Not authenticated")
@@ -374,7 +396,7 @@ def _refuse_too_much(conn: Conn, slug: str, body: str) -> None:
         raise HTTPException(status_code=409, detail="The help guides are full. Delete or shorten one first.")
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, response_model=HelpGuideOut, response_model_exclude_unset=True)
 def create_doc(
     body: DocIn,
     user: dict = Depends(require_permission("settings.manage")),
@@ -400,7 +422,7 @@ def create_doc(
     return _city_guide(row, None)
 
 
-@router.put("/{slug}")
+@router.put("/{slug}", response_model=HelpGuideOut, response_model_exclude_unset=True)
 def update_doc(
     slug: str,
     body: DocIn,

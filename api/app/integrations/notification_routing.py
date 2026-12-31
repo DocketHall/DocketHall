@@ -29,6 +29,7 @@ from ..db import pool
 from ..mail import load_notification_routing
 from ..registry import SHARED_ALERT_GROUPS, modules_shown, permissions_for_alerts
 from .email_lists import parse_and_validate_email_list
+from .answers import ModuleNotificationOut, NotificationUserOut
 
 
 router = APIRouter()
@@ -61,7 +62,7 @@ class ModuleNotificationsIn(BaseModel):
     rules: dict[str, NotificationRuleIn] = Field(default_factory=dict, max_length=100)
 
 
-@router.get("/notification-users")
+@router.get("/notification-users", response_model=list[NotificationUserOut], response_model_exclude_unset=True)
 def list_notification_users(module_id: str = Query(max_length=64), user: dict = Depends(_require_alert_manager)):
     """The active staff who can be chosen for a group of events, without their addresses."""
     _require_module_pref_access(module_id, user)
@@ -78,7 +79,7 @@ def _require_module_pref_access(module_id: str, user: dict) -> None:
         raise HTTPException(status_code=403, detail="Insufficient permissions")
 
 
-@router.get("/notifications/{module_id}")
+@router.get("/notifications/{module_id}", response_model=ModuleNotificationOut, response_model_exclude_unset=True)
 def get_module_notifications(
     module_id: str,
     user: dict = Depends(_require_alert_manager),
@@ -103,7 +104,7 @@ def get_module_notifications(
     return {"module_id": module_id, "rules": mod_rules}
 
 
-@router.put("/notifications/{module_id}")
+@router.put("/notifications/{module_id}", response_model=ModuleNotificationOut, response_model_exclude_unset=True)
 def update_module_notifications(
     module_id: str,
     body: ModuleNotificationsIn,

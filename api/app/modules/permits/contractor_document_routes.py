@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Staff work on a contractor's documents and Certificate of Insurance."""
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
 from psycopg import sql
 
 from ...file_use import remove_unused_files
@@ -30,10 +30,14 @@ from .contractor_uploads import store_contractor_document
 from .file_downloads import send_private_file
 from .contractors import _CONTRACTOR_COLS, attach_contractor_documents, row_to_contractor
 from .licensing_staff import require_licensing_staff
+from .staff_answers import ContractorOut
 
 router = APIRouter()
 
-@router.post("/contractors/{contractor_id}/coi", status_code=201)
+@router.post(
+    "/contractors/{contractor_id}/coi", status_code=201,
+    response_model=ContractorOut, response_model_exclude_unset=True,
+)
 async def upload_contractor_coi(
     contractor_id: int,
     file: UploadFile = File(...),
@@ -45,7 +49,10 @@ async def upload_contractor_coi(
     return await store_contractor_document(contractor_id, file, "Certificate of Insurance", supersede_existing, user)
 
 
-@router.post("/contractors/{contractor_id}/documents", status_code=201)
+@router.post(
+    "/contractors/{contractor_id}/documents", status_code=201,
+    response_model=ContractorOut, response_model_exclude_unset=True,
+)
 async def upload_contractor_document(
     contractor_id: int,
     file: UploadFile = File(...),
@@ -60,7 +67,7 @@ async def upload_contractor_document(
     )
 
 
-@router.get("/contractors/{contractor_id}/documents/{doc_id}/download")
+@router.get("/contractors/{contractor_id}/documents/{doc_id}/download", response_class=Response)
 def download_contractor_document(
     contractor_id: int,
     doc_id: int,
@@ -78,7 +85,10 @@ def download_contractor_document(
     )
 
 
-@router.patch("/contractors/{contractor_id}/documents/{doc_id}/supersede")
+@router.patch(
+    "/contractors/{contractor_id}/documents/{doc_id}/supersede",
+    response_model=ContractorOut, response_model_exclude_unset=True,
+)
 def toggle_contractor_document_superseded(
     contractor_id: int,
     doc_id: int,
@@ -105,7 +115,10 @@ def toggle_contractor_document_superseded(
     return c
 
 
-@router.delete("/contractors/{contractor_id}/documents/{doc_id}")
+@router.delete(
+    "/contractors/{contractor_id}/documents/{doc_id}",
+    response_model=ContractorOut, response_model_exclude_unset=True,
+)
 def delete_contractor_document(
     contractor_id: int,
     doc_id: int,
@@ -134,7 +147,7 @@ def delete_contractor_document(
     return c
 
 
-@router.get("/contractors/{contractor_id}/coi/download")
+@router.get("/contractors/{contractor_id}/coi/download", response_class=Response)
 def download_contractor_coi(
     contractor_id: int,
     user: dict = Depends(require_permission("permits.manage")),
@@ -153,7 +166,7 @@ def download_contractor_coi(
     )
 
 
-@router.delete("/contractors/{contractor_id}/coi")
+@router.delete("/contractors/{contractor_id}/coi", response_model=ContractorOut, response_model_exclude_unset=True)
 def delete_contractor_coi(
     contractor_id: int,
     user: dict = Depends(require_licensing_staff),

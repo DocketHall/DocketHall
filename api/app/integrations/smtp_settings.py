@@ -33,6 +33,7 @@ from ..rows import Conn
 from .email_lists import parse_and_validate_email_list
 from ..integration_queries import saved_key
 from ..saved_secrets import ask_to_replace_secrets, require_new_secret
+from .answers import EmailConfigOut, TestEmailSentOut
 
 
 router = APIRouter()
@@ -123,7 +124,7 @@ class EmailTestIn(BaseModel):
     to_email: str = Field("", max_length=2000)
 
 
-@router.get("/email")
+@router.get("/email", response_model=EmailConfigOut, response_model_exclude_unset=True)
 def get_email_config(user: dict = Depends(require_admin)):
     with pool.connection() as conn:
         state = load_email_state(conn)
@@ -146,7 +147,7 @@ def _smtp_destination(cfg: dict) -> tuple[str, int, str]:
     )
 
 
-@router.put("/email")
+@router.put("/email", response_model=EmailConfigOut, response_model_exclude_unset=True)
 def update_email_config(
     body: EmailConfigIn,
     admin: dict = Depends(require_infra_admin),
@@ -216,7 +217,7 @@ def update_email_config(
     return state
 
 
-@router.post("/email/test")
+@router.post("/email/test", response_model=TestEmailSentOut, response_model_exclude_unset=True)
 def test_email_config(body: EmailTestIn, admin: dict = Depends(require_infra_admin)):
     require_not_demo_mode("Testing outgoing email configuration")
     with pool.connection() as conn:
@@ -295,7 +296,7 @@ def test_email_config(body: EmailTestIn, admin: dict = Depends(require_infra_adm
         raise HTTPException(status_code=400, detail="SMTP test failed. Check server logs or SMTP settings.") from exc
 
 
-@router.delete("/email")
+@router.delete("/email", response_model=EmailConfigOut, response_model_exclude_unset=True)
 def delete_email_config(
     admin: dict = Depends(require_infra_admin),
     _reauth: dict = Depends(require_recent_reauth),

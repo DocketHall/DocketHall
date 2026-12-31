@@ -30,6 +30,7 @@ import { useKeepFocus } from '../../core/useKeepFocus.js';
 import type { UpcomingRenewals } from './types.js';
 import MailOffNote from '../../core/MailOffNote.jsx';
 import { inWords, counted } from '../../core/words.js';
+import type { RenewalsGeneratedOut, UpcomingRenewalsOut } from '../../core/apiTypes/index.js';
 
 const NOTHING: Omit<UpcomingRenewals, 'days_ahead'> = { summary: { total: 0, business_licenses: 0, compliance_programs: 0, contractors: 0 }, items: [] };
 
@@ -51,7 +52,7 @@ export default function RenewalsPage() {
     const seq = ++seqRef.current;
     setLoading(true);
     try {
-      const res = await api<UpcomingRenewals | null>(`/api/permits/renewals/upcoming?days=${days}`);
+      const res = await api<UpcomingRenewalsOut>(`/api/permits/renewals/upcoming?days=${days}`);
       if (seq !== seqRef.current) return;
       setData(res || NOTHING);
       setLoadError('');
@@ -64,7 +65,7 @@ export default function RenewalsPage() {
     }
   }, [days]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { void load(); }, [load]);
 
   const pendingCount = (data.items || []).filter((it) => !it.bill_exists).length;
 
@@ -77,7 +78,7 @@ export default function RenewalsPage() {
     setGenerateError(null);
     setGenerating(true);
     try {
-      const res = await api<{ created_bills: number; emailed: number }>('/api/permits/renewals/generate', {
+      const res = await api<RenewalsGeneratedOut>('/api/permits/renewals/generate', {
         method: 'POST',
         body: JSON.stringify({
           days_ahead: Number(days),

@@ -23,7 +23,8 @@ import { counted } from '../../../core/words.js';
 import type { useToast } from '../../../core/toast.jsx';
 import type { useCaseDrafts } from './useCaseDrafts.js';
 import type { useCaseSelection } from './useCaseSelection.js';
-import type { Complaint, ComplaintDocument } from '../types.js';
+import type { ComplaintDocument } from '../types.js';
+import type { StaffComplaintOut } from '../../../core/apiTypes/index.js';
 
 /** Upload, publish and delete attachments on the open case. */
 export function useDocumentActions({ selection, drafts, loadAll, showToast }: {
@@ -47,7 +48,7 @@ export function useDocumentActions({ selection, drafts, loadAll, showToast }: {
         fd.append('doc_category', docCategory);
         fd.append('is_confidential', String(docConfidential));
         fd.append('title', f.name);
-        applyCase(await api<Complaint>(`/api/complaints/${selected.id}/documents`, {
+        applyCase(await api<StaffComplaintOut>(`/api/complaints/${selected.id}/documents`, {
           method: 'POST',
           body: fd,
         }));
@@ -63,7 +64,7 @@ export function useDocumentActions({ selection, drafts, loadAll, showToast }: {
 
   async function handleDocVisibility(d: ComplaintDocument, confidential: boolean) {
     const restore = holdFocus();
-    applyCase(await api<Complaint>(`/api/complaints/${selected!.id}/documents/${d.id}`, {
+    applyCase(await api<StaffComplaintOut>(`/api/complaints/${selected!.id}/documents/${d.id}`, {
       method: 'PATCH',
       body: JSON.stringify({ is_confidential: confidential }),
     }));
@@ -74,7 +75,7 @@ export function useDocumentActions({ selection, drafts, loadAll, showToast }: {
 
   async function handleDeleteDoc(d: ComplaintDocument) {
     const restore = holdFocus();
-    applyCase(await api<Complaint>(`/api/complaints/${selected!.id}/documents/${d.id}`, { method: 'DELETE' }));
+    applyCase(await api<StaffComplaintOut>(`/api/complaints/${selected!.id}/documents/${d.id}`, { method: 'DELETE' }));
     showToast('Document deleted', 'ok');
     await loadAll();
     restore();

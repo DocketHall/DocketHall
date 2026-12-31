@@ -32,7 +32,7 @@ export default function ChecklistItems({ checklist, setChecklistStatus }: {
               key={idx}
               className="surface cluster-between box-pad"
             >
-              <span className="grow">{item.item || item.label}</span>
+              <span className="grow">{item.item}</span>
               <div className="inline-group">
                 {([
                   ['pass', 'Pass', 'var(--cd-green-700)'],
@@ -46,7 +46,7 @@ export default function ChecklistItems({ checklist, setChecklistStatus }: {
                       type="button"
                       className="btn sm"
                       aria-pressed={active}
-                      aria-label={`${lbl}: ${item.item || item.label}`}
+                      aria-label={`${lbl}: ${item.item}`}
                       onClick={() => setChecklistStatus(idx, st)}
                       style={{
                         minWidth: 56,

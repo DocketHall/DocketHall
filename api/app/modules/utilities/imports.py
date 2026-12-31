@@ -20,7 +20,7 @@ import re
 import uuid
 from typing import NamedTuple
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from psycopg import sql
 from psycopg.types.json import Jsonb
@@ -47,6 +47,7 @@ from .rates import OutsideRatesMissing, ZeroRate, late_fee_label, calculate_util
 from ...money import format_cents, read_cents, read_signed_cents
 from ...rows import Conn, returned_row
 from ...words import counted
+from .staff_answers import CsvBatchResultOut
 
 
 router = APIRouter()
@@ -79,7 +80,7 @@ _CSV_HEADERS = [
 ]
 
 
-@router.get("/csv-template")
+@router.get("/csv-template", response_class=Response)
 def download_utility_csv_template(_: dict = Depends(require_utilities_staff)):
     lines: list[list] = [_CSV_HEADERS]
     lines.append([
@@ -487,7 +488,7 @@ def _save_utility_import(raw_bytes: bytes, username: str) -> dict:
     }
 
 
-@router.post("/import-csv", status_code=201)
+@router.post("/import-csv", status_code=201, response_model=CsvBatchResultOut, response_model_exclude_unset=True)
 async def import_utility_csv(
     file: UploadFile = File(...),
     user: dict = Depends(require_utilities_staff),

@@ -23,6 +23,7 @@ from ...ai_assistant import staff_reports
 from ...auth.sessions import require_permission
 from ...registry import is_feature_enabled, is_module_enabled
 from . import ai_reviews
+from .staff_answers import AiStateOut, EvaluationOut
 
 ASSISTANT = "ai_assistant"
 
@@ -33,7 +34,7 @@ class PermitEvaluateIn(BaseModel):
     check_type: str = Field(..., max_length=32, pattern="^(completeness|code_check)$")
 
 
-@router.get("/{permit_id}/reviews")
+@router.get("/{permit_id}/reviews", response_model=AiStateOut, response_model_exclude_unset=True)
 def list_permit_ai_reviews(permit_id: int, _: dict = Depends(require_permission("permits.manage"))):
     if not is_module_enabled(ASSISTANT):
         off = dict.fromkeys(ai_reviews.CHECKS, False)
@@ -53,7 +54,7 @@ def _evaluate(permit_id: int, check_type: str, user: dict) -> dict:
     )
 
 
-@router.post("/{permit_id}/evaluate")
+@router.post("/{permit_id}/evaluate", response_model=EvaluationOut, response_model_exclude_unset=True)
 async def evaluate_permit_ai(
     permit_id: int,
     body: PermitEvaluateIn,

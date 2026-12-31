@@ -20,7 +20,7 @@ import re
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
 
 from ...dates import parse_optional_date
@@ -45,6 +45,8 @@ from ...storage import (
 from ...tenancy import tenant_object_key
 from .file_downloads import send_private_file
 from .property_links import find_or_create_parcel_for_permit
+from ...answers import DeletedOut
+from .staff_answers import PermitSurveyOut, SurveyLookupOut
 
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 router = APIRouter()
@@ -107,7 +109,7 @@ def file_permit_surveys(conn: Conn, permit: dict, username: str) -> int:
 _VALID_SURVEY_TYPES = ("boundary", "topographic", "as_built", "wetland_shoreland", "other")
 
 
-@router.get("/surveys/lookup")
+@router.get("/surveys/lookup", response_model=SurveyLookupOut, response_model_exclude_unset=True)
 def lookup_property_surveys(
     parcel_id: Annotated[str, Query(max_length=500)] = "",
     address: Annotated[str, Query(max_length=500)] = "",
@@ -157,7 +159,10 @@ def lookup_property_surveys(
     }
 
 
-@router.post("/parcels/{parcel_db_id}/surveys", status_code=201)
+@router.post(
+    "/parcels/{parcel_db_id}/surveys", status_code=201,
+    response_model=PermitSurveyOut, response_model_exclude_unset=True,
+)
 async def upload_historical_survey(
     parcel_db_id: int,
     file: UploadFile = File(...),
@@ -223,7 +228,7 @@ async def upload_historical_survey(
     return await run_in_threadpool(_store_survey)
 
 
-@router.delete("/surveys/{survey_id}")
+@router.delete("/surveys/{survey_id}", response_model=DeletedOut, response_model_exclude_unset=True)
 def delete_property_survey(survey_id: int, user: dict = Depends(require_permission("permits.manage"))):
     """Take a survey off a property. A permit that has the same file as a document keeps it."""
     require_not_demo_mode("Deleting parcel surveys")
@@ -237,7 +242,7 @@ def delete_property_survey(survey_id: int, user: dict = Depends(require_permissi
     return {"deleted": True, "id": survey_id}
 
 
-@router.get("/surveys/{survey_id}/download")
+@router.get("/surveys/{survey_id}/download", response_class=Response)
 def download_property_survey(
     survey_id: int,
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),

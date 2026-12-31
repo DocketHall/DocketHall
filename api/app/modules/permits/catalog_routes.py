@@ -46,11 +46,14 @@ from .response_models import CatalogOut
 from ...rows import Conn, returned_row
 from ...two_editors import ask_before_overwriting
 from ...writes import NOW, upsert_row
+from ...answers import DeletedOut
+from .response_models import PortalSettingsOut
+from .staff_answers import StaffCatalogOut, StaffPermitTypeOut, StaffPermitUseOut, UsePriceOut
 
 router = APIRouter()
 
 
-@router.get("/catalog")
+@router.get("/catalog", response_model=StaffCatalogOut, response_model_exclude_unset=True)
 def get_authenticated_catalog(user: dict = Depends(require_permission("permits.submit", "permits.manage"))):
     with pool.connection() as conn:
         catalog = load_catalog(conn, active_only=True)
@@ -60,7 +63,7 @@ def get_authenticated_catalog(user: dict = Depends(require_permission("permits.s
     return CatalogOut.model_validate(catalog).model_dump(exclude_unset=True)
 
 
-@router.get("/uses/{use_id}/price")
+@router.get("/uses/{use_id}/price", response_model=UsePriceOut, response_model_exclude_unset=True)
 def get_price(
     use_id: int, estimated_value: Annotated[str, Query(max_length=64)],
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
@@ -76,13 +79,13 @@ def get_public_catalog():
         return load_catalog(conn, active_only=True)
 
 
-@router.get("/admin/catalog")
+@router.get("/admin/catalog", response_model=StaffCatalogOut, response_model_exclude_unset=True)
 def get_admin_catalog(_: dict = Depends(require_permission("permits.manage"))):
     with pool.connection() as conn:
         return load_catalog(conn, active_only=False)
 
 
-@router.put("/admin/settings")
+@router.put("/admin/settings", response_model=PortalSettingsOut, response_model_exclude_unset=True)
 def update_portal_settings(
     body: PortalSettingsIn,
     user: dict = Depends(require_permission("permits.manage")),
@@ -128,7 +131,7 @@ def _check_new_reviewers(conn: Conn, type_id: int, steps: list[dict]) -> None:
     require_reviewers(conn, *(s["assigned_to"] for s in steps if s["assigned_to"] not in saved))
 
 
-@router.post("/admin/types", status_code=201)
+@router.post("/admin/types", status_code=201, response_model=StaffPermitTypeOut, response_model_exclude_unset=True)
 def create_permit_type(body: PermitTypeIn, user: dict = Depends(require_permission("permits.manage"))):
     name = body.name
     req_fields = clean_required_fields(body.required_fields) or []
@@ -192,7 +195,7 @@ def _new_days(conn: Conn, type_id: int, body: PermitTypePatch) -> DecisionDays:
     return after
 
 
-@router.patch("/admin/types/{type_id}")
+@router.patch("/admin/types/{type_id}", response_model=StaffPermitTypeOut, response_model_exclude_unset=True)
 def update_permit_type(type_id: int, body: PermitTypePatch, user: dict = Depends(require_permission("permits.manage"))):
     base_fee_set = "base_fee_cents" in body.model_fields_set
     with _saving_catalog_entry("type"), pool.connection() as conn:
@@ -254,7 +257,7 @@ def update_permit_type(type_id: int, body: PermitTypePatch, user: dict = Depends
     return permit_type_dict(row)
 
 
-@router.delete("/admin/types/{type_id}")
+@router.delete("/admin/types/{type_id}", response_model=DeletedOut, response_model_exclude_unset=True)
 def delete_permit_type(type_id: int, user: dict = Depends(require_permission("permits.manage"))):
     require_not_demo_mode("Deleting permit types")
     with pool.connection() as conn:
@@ -273,7 +276,7 @@ def delete_permit_type(type_id: int, user: dict = Depends(require_permission("pe
     return {"deleted": True, "id": type_id}
 
 
-@router.post("/admin/uses", status_code=201)
+@router.post("/admin/uses", status_code=201, response_model=StaffPermitUseOut, response_model_exclude_unset=True)
 def create_permit_use(body: PermitUseIn, user: dict = Depends(require_permission("permits.manage"))):
     name = body.name
     fee = require_listed_fee(body.fee_amount, "fee_amount")
@@ -306,7 +309,7 @@ def create_permit_use(body: PermitUseIn, user: dict = Depends(require_permission
     return catalog_item(row)
 
 
-@router.patch("/admin/uses/{use_id}")
+@router.patch("/admin/uses/{use_id}", response_model=StaffPermitUseOut, response_model_exclude_unset=True)
 def update_permit_use(use_id: int, body: PermitUsePatch, user: dict = Depends(require_permission("permits.manage"))):
     fee = require_listed_fee(body.fee_amount, "fee_amount") if body.fee_amount is not None else None
     with _saving_catalog_entry("use"), pool.connection() as conn:
@@ -360,7 +363,7 @@ def update_permit_use(use_id: int, body: PermitUsePatch, user: dict = Depends(re
     return catalog_item(row)
 
 
-@router.delete("/admin/uses/{use_id}")
+@router.delete("/admin/uses/{use_id}", response_model=DeletedOut, response_model_exclude_unset=True)
 def delete_permit_use(use_id: int, user: dict = Depends(require_permission("permits.manage"))):
     require_not_demo_mode("Deleting permit uses")
     with pool.connection() as conn:

@@ -67,8 +67,8 @@ export default function BillingManagePage({ fixedBillType = 'utility', pageTitle
   const { handleReopen, handleSetStatus, handleDelete } = useBillActions(loadBills);
 
   useAssistantChanges(() => {
-    loadBills();
-    if (tab === 'reconciliation') loadReconciliation();
+    void loadBills();
+    if (tab === 'reconciliation') void loadReconciliation();
   });
 
   return (

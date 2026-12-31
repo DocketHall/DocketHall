@@ -17,14 +17,13 @@
 
 import React from 'react';
 import type { Ref } from 'react';
-import type { Complaint } from '../types.js';
-import { formatDate } from '../../../core/api.js';
+import type { PublicComplaint } from '../types.js';
 import { isPdf } from '../../../core/isPdf.js';
 import RequestAccessibleVersionButton from '../../../core/RequestAccessibleVersionButton.jsx';
 import StatusBadge from '../../../core/StatusBadge.jsx';
 
 interface ComplaintDetailProps {
-  complaint: Complaint;
+  complaint: PublicComplaint;
   headingRef?: Ref<HTMLHeadingElement>;
   onClose: () => void;
 }
@@ -48,22 +47,6 @@ export default function ComplaintDetail({ complaint: selected, headingRef: detai
       {selected.final_resolution && (
         <div className="box-success box-pad">
           <strong>Final Resolution:</strong> {selected.final_resolution}
-        </div>
-      )}
-      {selected.messages && selected.messages.length > 0 && (
-        <div>
-          <strong>Updates:</strong>
-          <div className="list-grid gap-above-sm">
-            {selected.messages.map((m) => (
-              <div key={m.id} className="surface box-pad small-text">
-                <div className="head-row">
-                  <strong>{m.sender_username || 'City Staff'}</strong>
-                  <span className="muted small-text">{formatDate(m.created_at)}</span>
-                </div>
-                <div>{m.body}</div>
-              </div>
-            ))}
-          </div>
         </div>
       )}
       {selected.documents && selected.documents.length > 0 && (

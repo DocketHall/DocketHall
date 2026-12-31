@@ -47,7 +47,7 @@ export default function CaseReinspections({ selected, canDelete, reinspForm, set
       />
       {(selected.reinspections || []).length > 0 && (
         <div className="stack-sm">
-          {selected.reinspections!.map((ri) => (
+          {selected.reinspections.map((ri) => (
             <div key={ri.id} className="surface box-pad head-row">
               <span>
                 <strong>{ri.outcome === 'extended' ? 'New deadline ' : ''}{formatDateOnly(ri.inspect_date, 'TBD')}</strong> · <StatusBadge kind="reinspection_outcome" status={ri.outcome} /> ({ri.inspector})

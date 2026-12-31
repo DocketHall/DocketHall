@@ -27,6 +27,7 @@ import Tag from '../../../core/Tag.jsx';
 import type { AgendaSummary } from '../types.js';
 import type { ShowToast } from '../../../core/toast.jsx';
 import { counted } from '../../../core/words.js';
+import type { AgendaDeletedOut } from '../../../core/apiTypes/index.js';
 
 interface PaginatedAgendaSectionProps {
   sec: { name: string; rows: AgendaSummary[] };
@@ -104,7 +105,7 @@ export default function PaginatedAgendaSection({ sec, onNavigate, onReloadAll, s
                               disabled: busy,
                               onClick: () => runOnce(async () => {
                                 const restore = holdFocus();
-                                const res = await api(`/api/agendas/${a.id}`, { method: 'DELETE' });
+                                const res = await api<AgendaDeletedOut>(`/api/agendas/${a.id}`, { method: 'DELETE' });
                                 if (res?.moved_to_backlog > 0) {
                                   showToast(`Removed agenda; moved ${counted(res.moved_to_backlog, 'unique item')} to Backlog folder "${res.folder}"`, 'ok');
                                 } else {

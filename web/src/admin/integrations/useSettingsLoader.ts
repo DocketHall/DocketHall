@@ -71,7 +71,7 @@ export function useSettingsLoader({ applyO365, applyGoogle, applyEmail, applySub
     if (ai) applyGemini(ai);
   }, [applyO365, applyGoogle, applyEmail, applySubscribers, applyGemini]);
 
-  useEffect(() => { loadConfig(); }, [loadConfig]);
+  useEffect(() => { void loadConfig(); }, [loadConfig]);
 
   return { loadErrors, loadConfig };
 }

@@ -24,6 +24,7 @@ import { api } from '../../../core/api.js';
 import { useToast } from '../../../core/toast.jsx';
 import { holdFocus } from '../../../core/holdFocus.js';
 import type { StaffComment } from '../types.js';
+import type { StaffAgendaCommentOut } from '../../../core/apiTypes/index.js';
 
 interface AgendaCommentsPanelProps {
   agendaId: number;
@@ -41,7 +42,7 @@ export default function AgendaCommentsPanel({ agendaId, draft = false }: AgendaC
     setLoading(true);
     setLoadErr('');
     try {
-      const list = await api(`/api/agendas/${agendaId}/comments`);
+      const list = await api<StaffAgendaCommentOut[]>(`/api/agendas/${agendaId}/comments`);
       setComments(Array.isArray(list) ? list : []);
     } catch (e) {
       // What a failed request or upload throws is an Error.
@@ -52,7 +53,7 @@ export default function AgendaCommentsPanel({ agendaId, draft = false }: AgendaC
   }, [agendaId]);
 
   useEffect(() => {
-    loadComments();
+    void loadComments();
   }, [loadComments]);
 
   async function setStatus(commentId: number, status: string) {

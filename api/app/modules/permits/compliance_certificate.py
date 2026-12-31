@@ -37,6 +37,7 @@ from .printed import agent_text, last_inspection_text, overdue_text
 from .queries import _COMP_COLS
 from ...words import in_sentence, words_for, counted
 from ...dates import in_words
+from .staff_answers import ComplianceProgramOut
 
 router = APIRouter()
 
@@ -85,7 +86,10 @@ def _render_certificate_pdf(p: dict, letterhead: str, check_url: str, today: dat
     return render_pdf_ua(f"Compliance Certificate {cert_num}", body)
 
 
-@router.post("/compliance-programs/{prog_id}/certificate")
+@router.post(
+    "/compliance-programs/{prog_id}/certificate",
+    response_model=ComplianceProgramOut, response_model_exclude_unset=True,
+)
 def issue_compliance_certificate_without_passing(
     prog_id: int, admin: dict = Depends(require_admin),
 ):
@@ -115,7 +119,7 @@ def issue_compliance_certificate_without_passing(
         return row_to_comp_program(row, city_today(conn))
 
 
-@router.get("/compliance-programs/{prog_id}/certificate")
+@router.get("/compliance-programs/{prog_id}/certificate", response_class=Response)
 def get_compliance_certificate_pdf(
     prog_id: int,
     _: dict = Depends(require_licensing_staff),

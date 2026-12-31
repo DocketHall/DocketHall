@@ -25,6 +25,7 @@ import { useSpokenMessage } from '../../../core/useSpokenMessage.js';
 import type { FormEvent } from 'react';
 import type { Agenda, UpdateAgenda } from '../types.js';
 import { cityMoment } from '../../../core/cityTime.js';
+import type { AgendaDetailOut } from '../../../core/apiTypes/index.js';
 
 /** Publishing an agenda at a later time: setting it, seeing it and cancelling it. */
 export default function SchedulePublishing({ agenda, setAgenda }: { agenda: Agenda; setAgenda: UpdateAgenda }) {
@@ -42,7 +43,7 @@ export default function SchedulePublishing({ agenda, setAgenda }: { agenda: Agen
     setMessage('');
     setBusy(true);
     try {
-      setAgenda(await api(`/api/agendas/${agenda.id}`, {
+      setAgenda(await api<AgendaDetailOut>(`/api/agendas/${agenda.id}`, {
         method: 'PATCH', body: JSON.stringify({ scheduled_publish_at: time }), opened: { scheduled_publish_at: was },
       }));
       setWhen('');
@@ -62,7 +63,7 @@ export default function SchedulePublishing({ agenda, setAgenda }: { agenda: Agen
       setErr('Choose a date and time that have not passed.');
       return;
     }
-    save(at.toISOString(), setBefore, 'Publishing is scheduled.');
+    void save(at.toISOString(), setBefore, 'Publishing is scheduled.');
   };
 
   return (

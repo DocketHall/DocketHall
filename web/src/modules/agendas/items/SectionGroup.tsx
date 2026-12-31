@@ -23,6 +23,7 @@ import SectionHeader from './SectionHeader.jsx';
 import type { ComponentProps, Dispatch, SetStateAction } from 'react';
 import type { UserPayload } from '../../../core/types.js';
 import type { AgendaItem } from '../types.js';
+import type { AgendaDetailOut } from '../../../core/apiTypes/index.js';
 
 type CardProps = ComponentProps<typeof ItemCard>;
 type HeaderProps = ComponentProps<typeof SectionHeader>;
@@ -92,7 +93,7 @@ export default function SectionGroup({
         if (fromIdx < gIdx) insertAt -= 1;
         reordered.splice(insertAt, 0, moved);
         const orderedIds = reordered.flatMap(g => g.items.map(it => it.id));
-        onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/reorder`, {
+        onAgendaUpdated(await api<AgendaDetailOut>(`/api/agendas/${agenda.id}/items/reorder`, {
           method: 'POST', body: JSON.stringify({ item_ids: orderedIds }),
         }));
       }}

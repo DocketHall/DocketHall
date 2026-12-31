@@ -8,7 +8,7 @@ const mockApi = vi.fn();
 
 vi.mock('../api.js', async (importOriginal) => ({
   ...(await importOriginal()),
-  api: (...args) => mockApi(...args),
+  api: (await import('../../test/checkAnswer.js')).checked((...args) => mockApi(...args)),
 }));
 
 describe('ActionGavel', () => {
@@ -27,7 +27,7 @@ describe('ActionGavel', () => {
       key: 'agenda-proposal-7',
       category: 'agendas',
       badge: 'Agenda Proposal',
-      severity: 'action',
+      severity: 'standard',
       title: 'Park Trail Grant Resolution',
       detail: 'Proposed by @council1 — awaiting assignment.',
       route: '#agendas/queue',

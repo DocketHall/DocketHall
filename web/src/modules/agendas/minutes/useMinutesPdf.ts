@@ -21,6 +21,7 @@ import { uploadFile } from '../../../core/uploadFile.js';
 import { warnUploadCheck } from '../../../core/warnPdf.js';
 import { useToast } from '../../../core/toast.jsx';
 import type { Agenda, FormMessage, UpdateAgenda } from '../types.js';
+import type { MinutesUploadedOut, UploadedMinutesRemovedOut } from '../../../core/apiTypes/index.js';
 
 interface MinutesPdfOptions {
   agenda: Agenda;
@@ -39,7 +40,7 @@ export default function useMinutesPdf({ agenda, onAgendaUpdated, onReload, setMs
     setUploadingMinutes(true);
     setMsg({ text: '', isError: false });
     try {
-      const { upload_check: check, ...data } = await uploadFile(`/api/agendas/${agenda.id}/minutes-pdf`, file);
+      const { upload_check: check, ...data } = await uploadFile<MinutesUploadedOut>(`/api/agendas/${agenda.id}/minutes-pdf`, file);
       if (onReload) {
         await onReload();
       } else {
@@ -59,7 +60,7 @@ export default function useMinutesPdf({ agenda, onAgendaUpdated, onReload, setMs
     setUploadingMinutes(true);
     setMsg({ text: '', isError: false });
     try {
-      const data = await api(`/api/agendas/${agenda.id}/minutes-pdf`, { method: 'DELETE' });
+      const data = await api<UploadedMinutesRemovedOut>(`/api/agendas/${agenda.id}/minutes-pdf`, { method: 'DELETE' });
       if (onReload) {
         await onReload();
       } else {

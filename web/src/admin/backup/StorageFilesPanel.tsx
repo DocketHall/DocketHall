@@ -24,9 +24,10 @@ import { formatBytes } from './storageFiles.jsx';
 import StorageSummaryCards from './StorageSummaryCards.jsx';
 import StorageFilesTable from './StorageFilesTable.jsx';
 import WaitingRemovals from './WaitingRemovals.jsx';
-import type { StorageItem, StorageSummary, StorageListing, PurgeResult, WaitingRemoval } from './types.js';
+import type { StorageItem, StorageSummary, WaitingRemoval } from './types.js';
 import { counted } from '../../core/words.js';
 import { SEARCH_LENGTH } from '../../core/searchWords.js';
+import type { PurgeResultOut, StorageListingOut } from '../../core/apiTypes/index.js';
 
 export default function StorageFilesPanel() {
   const showToast = useToast();
@@ -50,7 +51,7 @@ export default function StorageFilesPanel() {
         grace_hours: String(graceHours),
       });
       if (search.trim()) params.set('q', search.trim());
-      const res = await api<StorageListing>(`/api/backup/storage?${params.toString()}`);
+      const res = await api<StorageListingOut>(`/api/backup/storage?${params.toString()}`);
       setSummary(res.summary || null);
       setItems(res.items || []);
       setWaiting(res.waiting_removals || []);
@@ -62,7 +63,7 @@ export default function StorageFilesPanel() {
   }, [statusFilter, graceHours, search]);
 
   useEffect(() => {
-    loadStorage();
+    void loadStorage();
   }, [loadStorage]);
 
   async function handleDelete(item: StorageItem) {
@@ -83,7 +84,7 @@ export default function StorageFilesPanel() {
   async function handlePurgeOrphans() {
     setPurging(true);
     try {
-      const res = await api<PurgeResult>('/api/backup/storage/purge-orphans', {
+      const res = await api<PurgeResultOut>('/api/backup/storage/purge-orphans', {
         method: 'POST',
         body: JSON.stringify({ grace_hours: Number(graceHours) }),
       });

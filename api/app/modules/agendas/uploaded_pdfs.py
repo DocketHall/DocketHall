@@ -38,6 +38,7 @@ from .helpers import get_staff_user, log_agenda_event
 from .schema import _SAFE_NAME_RE, extract_pdf_text
 from .scheduled import require_ready_if_scheduled
 from . import pdf_sizes
+from .staff_answers import PacketUploadedOut, MinutesUploadedOut, UploadedMinutesRemovedOut, UploadedPacketRemovedOut
 
 router = APIRouter()
 
@@ -205,7 +206,7 @@ def _clear_standalone_agenda_pdf(
     return {cfg["has_field"]: False, cfg["name_field"]: ""}
 
 
-@router.post("/{agenda_id}/packet-pdf")
+@router.post("/{agenda_id}/packet-pdf", response_model=PacketUploadedOut, response_model_exclude_unset=True)
 def upload_existing_agenda_packet_pdf(
     agenda_id: int,
     file: UploadFile = File(...),
@@ -215,7 +216,7 @@ def upload_existing_agenda_packet_pdf(
     return _upload_standalone_agenda_pdf(agenda_id, file, user, "packet")
 
 
-@router.delete("/{agenda_id}/packet-pdf")
+@router.delete("/{agenda_id}/packet-pdf", response_model=UploadedPacketRemovedOut, response_model_exclude_unset=True)
 def clear_uploaded_agenda_packet_pdf(
     agenda_id: int,
     user: dict = Depends(get_staff_user),
@@ -226,7 +227,7 @@ def clear_uploaded_agenda_packet_pdf(
     return _clear_standalone_agenda_pdf(agenda_id, user, "packet")
 
 
-@router.post("/{agenda_id}/minutes-pdf")
+@router.post("/{agenda_id}/minutes-pdf", response_model=MinutesUploadedOut, response_model_exclude_unset=True)
 def upload_existing_minutes_pdf(
     agenda_id: int,
     file: UploadFile = File(...),
@@ -236,7 +237,7 @@ def upload_existing_minutes_pdf(
     return _upload_standalone_agenda_pdf(agenda_id, file, user, "minutes")
 
 
-@router.delete("/{agenda_id}/minutes-pdf")
+@router.delete("/{agenda_id}/minutes-pdf", response_model=UploadedMinutesRemovedOut, response_model_exclude_unset=True)
 def clear_uploaded_minutes_pdf(
     agenda_id: int,
     user: dict = Depends(get_staff_user),

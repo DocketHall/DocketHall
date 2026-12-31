@@ -25,6 +25,7 @@ import type { ImportSettings } from './useImportOptions.js';
 import type { ImportRun } from './useImportRun.js';
 import { counted } from '../../../core/words.js';
 import { hasEveryWord } from '../../../core/searchWords.js';
+import type { CodeTreeImportOut, CodeUrlImportOut, DiscoveredPdfsOut } from '../../../core/apiTypes/index.js';
 
 const URLS_PER_REQUEST = 3;
 
@@ -63,7 +64,7 @@ export function useUrlImport({ run, options, showToast, onRefresh }: UrlImportOp
       const payload = mode === 'page'
         ? { page_url: crawlPageUrl.trim(), urls_text: '' }
         : { page_url: '', urls_text: crawlUrlsText.trim() };
-      const res = await api('/api/codification/discover-urls', {
+      const res = await api<DiscoveredPdfsOut>('/api/codification/discover-urls', {
         method: 'POST',
         body: JSON.stringify(payload),
       });
@@ -102,7 +103,7 @@ export function useUrlImport({ run, options, showToast, onRefresh }: UrlImportOp
     });
     const send = (i: number, save: boolean) => {
       showProgress(save ? 'Importing' : 'Downloading & analyzing', i);
-      return api('/api/codification/import-urls', {
+      return api<CodeUrlImportOut>('/api/codification/import-urls', {
         method: 'POST',
         body: JSON.stringify({
           items: chunks[i].map((it) => ({ url: it.url, title: it.title, link_text: it.link_text })),
@@ -124,7 +125,7 @@ export function useUrlImport({ run, options, showToast, onRefresh }: UrlImportOp
         const chapters = chaptersFromBatch(merged.chapters, i);
         if (!chapters.length) continue;
         showProgress('Importing', i);
-        addToSummary(summary, await api('/api/codification/import-tree', { method: 'POST', body: JSON.stringify({ chapters, ...saveOptions }), answers }));
+        addToSummary(summary, await api<CodeTreeImportOut>('/api/codification/import-tree', { method: 'POST', body: JSON.stringify({ chapters, ...saveOptions }), answers }));
         committed = true;
       }
       summary.files_processed = merged.files_processed;

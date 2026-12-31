@@ -21,6 +21,7 @@ import { api } from '../../../core/api.js';
 import { sameSiteImageSrc } from '../../../core/safeUrl.js';
 import type { RefObject } from 'react';
 import type { ShowToast } from '../../../core/toast.jsx';
+import type { SectionImageOut } from '../../../core/apiTypes/index.js';
 
 /** The Insert Image dialog's state. It is kept by the editor, so closing the dialog keeps what was typed. */
 interface ImageInsertOptions {
@@ -87,7 +88,7 @@ export function useImageInsert({ sectionId, body, setBody, taRef, showToast }: I
     try {
       const fd = new FormData();
       fd.append('file', imgFile);
-      const res = await api(`/api/codification/sections/${sectionId}/images`, {
+      const res = await api<SectionImageOut>(`/api/codification/sections/${sectionId}/images`, {
         method: 'POST',
         body: fd,
       });

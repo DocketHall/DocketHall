@@ -17,7 +17,7 @@
 
 import React from 'react';
 import Field from '../../../core/Field.jsx';
-import type { Submission, TargetAgenda } from '../types.js';
+import type { EditedSubmission, TargetAgenda } from '../types.js';
 import MoreDetails from '../MoreDetails.jsx';
 import type { ReactNode } from 'react';
 import { ANOTHER_DATE, meetingChoice, toFields } from './proposalFields.js';
@@ -26,7 +26,7 @@ import type { ProposalDraft } from './proposalFields.js';
 interface ProposalFieldsProps {
   fields: ProposalDraft;
   setField: (name: keyof ProposalDraft, value: string) => void;
-  editing: Submission | null;
+  editing: EditedSubmission | null;
   targets: TargetAgenda[];
   /** Something in the folded part needs attention. */
   hasError: boolean;

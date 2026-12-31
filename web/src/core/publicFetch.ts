@@ -16,7 +16,6 @@
  */
 
 import { ApiError, formatApiError, noteWrite, refusalFallback } from './http.js';
-import type { JsonAnswer } from './types.js';
 
 type PublicOptions = Omit<RequestInit, 'body'> & {
   /** Sent as JSON, or as it is when it is a FormData. Sent with POST unless `method` says otherwise. */
@@ -58,7 +57,7 @@ export async function publicStream(
  * Resolves to the JSON of the answer. `ifRefused` is the answer for content that a city may turn off: it stands in
  * for a refusal, but a fault of the server or the network is still thrown, so that the page can say what is missing.
  */
-export async function publicFetch<T = JsonAnswer>(
+export async function publicFetch<T = unknown>(
   url: string, { ifRefused, ...opts }: PublicOptions & { ifRefused?: T } = {},
 ): Promise<T> {
   let r;

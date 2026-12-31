@@ -18,7 +18,6 @@
 import { useState } from 'react';
 import { publicFetch } from './publicFetch.js';
 import { validationError } from './http.js';
-import type { JsonAnswer } from './types.js';
 
 export type StatusLookupState<T> = ReturnType<typeof useStatusLookup<T>>;
 
@@ -28,7 +27,7 @@ export type StatusLookupState<T> = ReturnType<typeof useStatusLookup<T>>;
  * @param param What the address calls the number. The answer has it under the same name.
  * @param onFound Called with what was found, for a page that shows it in its own way
  */
-export function useStatusLookup<T = JsonAnswer>(url: string, param: string, onFound?: (found: T) => void) {
+export function useStatusLookup<T>(url: string, param: string, onFound?: (found: T) => void) {
   const [number, setNumber] = useState('');
   const [found, setFound] = useState<T | null>(null);
   const [error, setError] = useState<unknown>(null);

@@ -38,7 +38,7 @@ export default function CustomFieldsEditor({ permitType, onSave }: {
   const fields = Array.isArray(permitType.custom_fields) ? permitType.custom_fields : [];
   const [section, setSection] = useState('');
   const [label, setLabel] = useState('');
-  const [ftype, setFtype] = useState('text');
+  const [ftype, setFtype] = useState<CustomField['type']>('text');
   const [req, setReq] = useState(false);
   const [editIdx, setEditIdx] = useState<number | null>(null);
   const [editDraft, setEditDraft] = useState<CustomField | null>(null);
@@ -111,7 +111,7 @@ export default function CustomFieldsEditor({ permitType, onSave }: {
                     <span>Answer Type</span>
                   <select
                     value={editDraft.type || 'text'}
-                    onChange={(e) => { const { value } = e.target; setEditDraft(d => ({ ...d!, type: value })); }}
+                    onChange={(e) => { const { value } = e.target; setEditDraft(d => ({ ...d!, type: value as CustomField['type'] })); }}
                   >
                     <option value="text">Short Text</option>
                     <option value="textarea">Long Text</option>
@@ -205,7 +205,7 @@ export default function CustomFieldsEditor({ permitType, onSave }: {
         </label>
         <label className="labelled-field">
           <span>Answer Type</span>
-        <select value={ftype} onChange={(e) => setFtype(e.target.value)}>
+        <select value={ftype} onChange={(e) => setFtype(e.target.value as CustomField['type'])}>
           <option value="text">Short Text</option>
           <option value="textarea">Long Text</option>
           <option value="yes_no_explain">Yes / No + Explain</option>
@@ -221,7 +221,7 @@ export default function CustomFieldsEditor({ permitType, onSave }: {
             name="label"
             value={label}
             onChange={(e) => setLabel(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addField(); } }}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void addField(); } }}
           />
         </label>
         <label className="check-label">

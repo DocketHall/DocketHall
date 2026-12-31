@@ -52,6 +52,7 @@ from ...paging import PAGE_SIZE, Limit, Offset, cut_page
 from ...two_editors import ask_before_overwriting
 from .links import own_permit_link
 from ...words import in_sentence, words_for
+from .staff_answers import PermitDetailOut, PermitInspectionOut
 
 router = APIRouter()
 
@@ -62,7 +63,7 @@ def require_inspections_enabled() -> None:
         raise HTTPException(status_code=403, detail="Permit inspections are disabled in Modules -> City Permitting.")
 
 
-@router.get("/inspections/queue")
+@router.get("/inspections/queue", response_model=list[PermitInspectionOut], response_model_exclude_unset=True)
 def list_inspection_queue(
     response: Response,
     result: Annotated[str, Query(max_length=64)] = "scheduled",
@@ -343,7 +344,9 @@ def schedule_inspection(permit_id: int, body: InspectionIn, user: dict, *, reque
     return updated
 
 
-@router.post("/{permit_id}/inspections", status_code=201)
+@router.post(
+    "/{permit_id}/inspections", status_code=201, response_model=PermitDetailOut, response_model_exclude_unset=True,
+)
 def add_inspection(
     permit_id: int,
     body: InspectionIn,
@@ -459,7 +462,7 @@ def edit_inspection(
     return updated
 
 
-@router.patch("/{permit_id}/inspections/{insp_id}")
+@router.patch("/{permit_id}/inspections/{insp_id}", response_model=PermitDetailOut, response_model_exclude_unset=True)
 def update_inspection(
     permit_id: int,
     insp_id: int,
@@ -470,7 +473,9 @@ def update_inspection(
     return edit_inspection(permit_id, insp_id, body, user, request=request)
 
 
-@router.post("/{permit_id}/inspections/{insp_id}/cancel")
+@router.post(
+    "/{permit_id}/inspections/{insp_id}/cancel", response_model=PermitDetailOut, response_model_exclude_unset=True,
+)
 def cancel_own_inspection(permit_id: int, insp_id: int, request: Request, user: dict = Depends(require_permission("permits.submit"))):
     # audit-exempt: edit_inspection calls record_audit()
     return edit_inspection(permit_id, insp_id, InspectionPatch(result="cancelled"), user, request=request)
@@ -520,7 +525,7 @@ def _tell_applicant_of_removal(conn: Conn, permit: dict, visit: Row) -> str:
     return was_told(address, sent)
 
 
-@router.delete("/{permit_id}/inspections/{insp_id}")
+@router.delete("/{permit_id}/inspections/{insp_id}", response_model=PermitDetailOut, response_model_exclude_unset=True)
 def delete_inspection(
     permit_id: int,
     insp_id: int,

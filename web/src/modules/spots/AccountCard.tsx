@@ -21,19 +21,9 @@ import { formatDateOnly } from '../../core/api.js';
 import { formatCents } from '../../core/money.js';
 import { statusBadge } from '../../core/myAccount/statusBadge.jsx';
 import { safeHttpUrl } from '../../core/safeUrl.js';
+import type { MyAccountSpotOrderOut } from '../../core/apiTypes/index.js';
 
-export interface AccountSpotOrder {
-  id: number;
-  order_number: string;
-  name: string;
-  spots: string;
-  starts_at: string;
-  ends_at: string;
-  total_cents: number;
-  status: string;
-  hold_expires_at: string | null;
-  href: string;
-}
+export type AccountSpotOrder = MyAccountSpotOrderOut;
 
 export default function AccountCard({ user, items: orders }: { user: { email?: string; email_verified?: boolean }; items: AccountSpotOrder[] }) {
   return (

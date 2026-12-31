@@ -18,7 +18,7 @@
 import { useState } from 'react';
 import { api, downloadOffsiteSnapshot } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
-import type { OffsiteRun, RetentionRun } from './types.js';
+import type { OffsiteRunOut, RetentionRunOut } from '../../core/apiTypes/index.js';
 
 /** Running a backup or a cleanup now, and downloading a snapshot. */
 export function useBackupJobs({ onRefreshBackupBanner, refreshAfterJob }: {
@@ -35,7 +35,7 @@ export function useBackupJobs({ onRefreshBackupBanner, refreshAfterJob }: {
     setRunningOffsite(true);
     setOffsiteError('');
     try {
-      const res = await api<OffsiteRun>('/api/backup/run-offsite', { method: 'POST' });
+      const res = await api<OffsiteRunOut>('/api/backup/run-offsite', { method: 'POST' });
       showToast(`Uploaded offsite snapshot (${res.object_key})`, 'ok');
       await onRefreshBackupBanner?.();
       await refreshAfterJob();
@@ -52,7 +52,7 @@ export function useBackupJobs({ onRefreshBackupBanner, refreshAfterJob }: {
   async function runRetentionNow() {
     setRunningRetention(true);
     try {
-      const res = await api<RetentionRun>('/api/backup/run-retention', { method: 'POST' });
+      const res = await api<RetentionRunOut>('/api/backup/run-retention', { method: 'POST' });
       showToast(`Retention cleanup complete (Complaints: ${res.complaints_pruned}, FOIA: ${res.foia_pruned}, Audit: ${res.audit_pruned})`, 'ok');
       await refreshAfterJob();
     } catch (err) {

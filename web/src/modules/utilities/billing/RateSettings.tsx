@@ -61,7 +61,7 @@ function RateCard<R extends RateValues>({ title, intro = null, prefix = '', rate
                 placeholder="Charge Description (e.g. STATE SURCHARGE)"
                 value={fc.label}
                 onChange={(e) => {
-                  const next = [...rates.fixed_charges];
+                  const next = [...(rates.fixed_charges || [])];
                   next[idx] = { ...next[idx], label: e.target.value };
                   onChange({ ...rates, fixed_charges: next });
                 }}
@@ -75,7 +75,7 @@ function RateCard<R extends RateValues>({ title, intro = null, prefix = '', rate
                 placeholder="Amount"
                 value={fc.amount}
                 onChange={(e) => {
-                  const next = [...rates.fixed_charges];
+                  const next = [...(rates.fixed_charges || [])];
                   next[idx] = { ...next[idx], amount: e.target.value };
                   onChange({ ...rates, fixed_charges: next });
                 }}
@@ -85,7 +85,7 @@ function RateCard<R extends RateValues>({ title, intro = null, prefix = '', rate
               type="button"
               className="btn sm"
               aria-label={`Remove fixed charge ${fc.label || idx + 1}`}
-              onClick={() => onChange({ ...rates, fixed_charges: rates.fixed_charges.filter((_, i) => i !== idx) })}
+              onClick={() => onChange({ ...rates, fixed_charges: rates.fixed_charges?.filter((_, i) => i !== idx) })}
             >
               Remove
             </button>

@@ -16,12 +16,7 @@
  */
 
 import React, { lazy } from 'react';
-import type { UserPayload } from '../../core/types.js';
-
-interface SitePage {
-  me?: UserPayload | null;
-  publicFeatures?: Record<string, Record<string, boolean>>;
-}
+import type { SitePage, SitePart } from '../../core/siteParts.js';
 
 const PayBillsPublicTab = lazy(() => import('../../public/PayBillsPublicTab.jsx'));
 
@@ -58,4 +53,4 @@ export default {
   footer: [
     { column: 'Payments', order: 10, label: 'Pay Utility Bill', tab: 'utilities' },
   ],
-};
+} satisfies SitePart;

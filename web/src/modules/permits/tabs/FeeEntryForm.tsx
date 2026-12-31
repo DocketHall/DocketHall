@@ -27,6 +27,7 @@ import { paymentMessage } from './feeLedgerFormat.js';
 import type { PermitDetail } from '../detailTypes.js';
 import WordOptions from '../../../core/WordOptions.jsx';
 import { PAID_BY } from '../../../core/words.js';
+import type { PermitDetailOut } from '../../../core/apiTypes/index.js';
 
 const MOVES_MONEY = ['payment', 'refund', 'escrow_deposit', 'escrow_refund'];
 
@@ -66,7 +67,7 @@ export default function FeeEntryForm({ permit, paymentAsked = 0, busy, setBusy, 
         setEntryError(null);
         setBusy(true);
         try {
-          const updated = await api<PermitDetail>(`/api/permits/${permit.id}/fees`, {
+          const updated = await api<PermitDetailOut>(`/api/permits/${permit.id}/fees`, {
             method: 'POST',
             body: {
               entry_type: feeType,

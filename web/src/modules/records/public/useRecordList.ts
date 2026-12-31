@@ -20,7 +20,8 @@ import { notNeeded } from '../../../core/notNeeded.js';
 import { publicFetch } from '../../../core/publicFetch.js';
 import { usePagedList } from '../../../core/usePagedList.js';
 import { CATEGORIES } from '../recordFields.js';
-import type { RepositoryRecord } from '../types.js';
+import type { PublicRecord } from '../types.js';
+import type { PublicCompanionsOut, RecordFiltersOut, RecordOut } from '../../../core/apiTypes/index.js';
 
 const RECORDS_PAGE_SIZE = 200;
 
@@ -28,7 +29,7 @@ const RECORDS_PAGE_SIZE = 200;
 function useRecordFilterOptions() {
   const [options, setOptions] = useState<{ categories: string[]; years: string[] }>({ categories: CATEGORIES, years: [] });
   useEffect(() => {
-    publicFetch('/api/records/public/filters')
+    publicFetch<RecordFiltersOut>('/api/records/public/filters')
       .then((d: { categories?: string[]; years?: string[] } | null) => {
         if (d?.categories && d.years) setOptions({ categories: d.categories, years: d.years });
       })
@@ -42,23 +43,23 @@ export function useRecordList({ q, category, year }: { q: string; category: stri
   const [updatingIds, setUpdatingIds] = useState(() => new Set<number>());
 
   useEffect(() => {
-    publicFetch('/api/pdf/public/companions?source_type=record')
+    publicFetch<PublicCompanionsOut>('/api/pdf/public/companions?source_type=record')
       .then((d: { updating?: { source_id: number }[] } | null) => setUpdatingIds(new Set((d?.updating || []).map((c) => Number(c.source_id)))))
       .catch(notNeeded('it only adds that a web version is being updated'));
   }, []);
 
-  const loadPage = useCallback(async (offset: number): Promise<RepositoryRecord[]> => {
+  const loadPage = useCallback(async (offset: number): Promise<PublicRecord[]> => {
     const params = new URLSearchParams();
     if (q.trim()) params.set('q', q.trim());
     if (category) params.set('category', category);
     if (year) params.set('year', year);
     if (offset) params.set('offset', String(offset));
     const qs = params.toString();
-    const d = await publicFetch(`/api/records/public${qs ? `?${qs}` : ''}`, { fallback: 'Public records could not be loaded.' });
-    return Array.isArray(d) ? d : (d.items || []);
+    const d = await publicFetch<RecordOut[]>(`/api/records/public${qs ? `?${qs}` : ''}`, { fallback: 'Public records could not be loaded.' });
+    return Array.isArray(d) ? d : [];
   }, [q, category, year]);
   const list = usePagedList(loadPage, { pageSize: RECORDS_PAGE_SIZE, delay: q ? 200 : 0 });
-  const items: RepositoryRecord[] = list.items;
+  const items: PublicRecord[] = list.items;
 
   const { categories: categoryOptions, years: yearOptions } = useRecordFilterOptions();
 

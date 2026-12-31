@@ -39,6 +39,7 @@ from .contractors import (
 from .models import ContractorSelfPatchIn, ContractorSelfRegisterIn
 from .links import staff_contractor_link
 from ...words import in_sentence
+from .staff_answers import MyContractorOut
 
 router = APIRouter()
 
@@ -90,7 +91,7 @@ def _own_contact_email(user: dict, asked: str | None, current: str) -> str:
     return verified
 
 
-@router.get("/contractors/mine")
+@router.get("/contractors/mine", response_model=MyContractorOut, response_model_exclude_unset=True)
 def get_my_contractor_profile(user: dict = Depends(require_permission("permits.submit", "permits.manage"))):
     """Return the signed-in user's linked contractor registration, if any."""
     with pool.connection() as conn, conn.transaction():
@@ -104,7 +105,7 @@ def get_my_contractor_profile(user: dict = Depends(require_permission("permits.s
         return {"contractor": c}
 
 
-@router.post("/contractors/mine", status_code=201)
+@router.post("/contractors/mine", status_code=201, response_model=MyContractorOut, response_model_exclude_unset=True)
 def self_register_contractor(
     body: ContractorSelfRegisterIn,
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
@@ -163,7 +164,7 @@ def self_register_contractor(
     return {"contractor": c}
 
 
-@router.patch("/contractors/mine")
+@router.patch("/contractors/mine", response_model=MyContractorOut, response_model_exclude_unset=True)
 def update_my_contractor_profile(
     body: ContractorSelfPatchIn,
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
@@ -205,7 +206,9 @@ def update_my_contractor_profile(
 MAX_SELF_CONTRACTOR_DOCS = 20
 
 
-@router.post("/contractors/mine/coi", status_code=201)
+@router.post(
+    "/contractors/mine/coi", status_code=201, response_model=MyContractorOut, response_model_exclude_unset=True,
+)
 async def upload_my_contractor_coi(
     file: UploadFile = File(...),
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),

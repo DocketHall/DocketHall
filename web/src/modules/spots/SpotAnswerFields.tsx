@@ -57,7 +57,7 @@ export default function SpotAnswerFields({ id, fields, values = {}, onChange, ab
               {f.type === 'select' ? (
                 <select {...shared}>
                   <option value="">Choose…</option>
-                  {f.options.map((o) => <option key={o} value={o}>{o}</option>)}
+                  {(f.options ?? []).map((o) => <option key={o} value={o}>{o}</option>)}
                 </select>
               ) : (
                 <input {...shared} maxLength={128} />

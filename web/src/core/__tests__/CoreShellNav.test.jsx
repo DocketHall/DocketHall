@@ -7,7 +7,7 @@ const mockApi = vi.fn();
 
 vi.mock('../api.js', async (importOriginal) => ({
   ...(await importOriginal()),
-  api: (...args) => mockApi(...args),
+  api: (await import('../../test/checkAnswer.js')).checked((...args) => mockApi(...args)),
   hasPermission: () => true,
   roleLabel: (r) => r,
   ROLE_LABELS: { admin: 'Administrator', applicant: 'Resident' },

@@ -18,6 +18,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../../core/api.js';
 import type { SurveyLookup } from '../detailTypes.js';
+import type { SurveyLookupOut } from '../../../core/apiTypes/index.js';
 
 /** The latest survey the city has on file for the address or parcel, or null. */
 export function useSurveyNotice(propertyAddress: string, parcelId: string) {
@@ -34,7 +35,7 @@ export function useSurveyNotice(propertyAddress: string, parcelId: string) {
       const qs = new URLSearchParams();
       if (addr) qs.set('address', addr);
       if (pid) qs.set('parcel_id', pid);
-      api<{ count: number; latest: SurveyLookup | null }>(`/api/permits/surveys/lookup?${qs.toString()}`)
+      api<SurveyLookupOut>(`/api/permits/surveys/lookup?${qs.toString()}`)
         .then((res) => { if (active) setSurveyNotice(res?.count > 0 ? res.latest : null); })
         .catch(() => { if (active) setSurveyNotice(null); });
     }, 300);

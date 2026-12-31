@@ -26,7 +26,7 @@ import IntegrationsPage from '../IntegrationsPage.jsx';
 const mockApi = vi.fn();
 const mockConfirm = vi.fn();
 const mockToast = vi.fn();
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 vi.mock('../../../core/ConfirmDialog.jsx', async (original) => ({ ...(await original()), confirmAction: (...args) => mockConfirm(...args) }));
 vi.mock('../../../core/toast.jsx', () => ({ useToast: () => mockToast }));
 
@@ -133,6 +133,8 @@ const saved = {
     from_name: 'Oakridge', from_address_line1: '1 Elm St', from_city: 'Oakridge', from_state: 'MN', from_zip: '55000', address_placement: 'top_first_page', color: true,
   },
 };
+/** What a save of the assistant's settings answers: not what was spent today, nor the models there are. */
+const { available_models: _models, today_spend_usd: _spent, today_requests: _asked, ...savedAi } = saved.ai;
 const paths = {
   google: '/api/integrations/google-cloud', email: '/api/integrations/email', o365: '/api/integrations/o365', ai: '/api/ai/status',
   stripe: '/api/payments/admin/stripe', mail: '/api/integrations/print-mail', subscribers: '/api/subscriptions',
@@ -175,7 +177,7 @@ describe('saved secrets', () => {
     ['payments', paths.stripe, 'Save & Validate Stripe', [[/^Replace Stripe Secret Key/, 'secret_key'], [/^Replace Webhook Signing Secret/, 'webhook_secret']], stripeBody, { validate_key: true }],
     ['print_mail', paths.mail, 'Save Print & Mail Settings', [[/^API Key/, 'api_key'], [/^Delivery Webhook Secret/, 'webhook_secret']], mailBody],
   ];
-  const answerFor = { email: saved.email, google: saved.google, gemini: saved.ai, o365: saved.o365, payments: saved.stripe, print_mail: saved.mail };
+  const answerFor = { email: saved.email, google: saved.google, gemini: savedAi, o365: saved.o365, payments: saved.stripe, print_mail: saved.mail };
 
   it.each(forms)('%s: saving without retyping a secret leaves it out and keeps the other settings', async (tab, path, button, secrets, body) => {
     await openTab(tab, { [`PUT ${path}`]: answerFor[tab] });
@@ -471,7 +473,7 @@ describe('subscribers and bulletins', () => {
   });
 
   it('removes a subscriber only after confirming', async () => {
-    await openTab('subscribers', { [paths.subscribers]: { topics, counts: { agendas: 2 }, subscribers: [subscriber(1), subscriber(2)], total: 2 }, 'DELETE /api/subscriptions/1': { deleted: true } });
+    await openTab('subscribers', { [paths.subscribers]: { topics, counts: { agendas: 2 }, subscribers: [subscriber(1), subscriber(2)], total: 2 }, 'DELETE /api/subscriptions/1': { ok: true } });
     mockConfirm.mockResolvedValueOnce(false);
     press('Remove subscriber r1@home.example from Agendas');
     await settle();

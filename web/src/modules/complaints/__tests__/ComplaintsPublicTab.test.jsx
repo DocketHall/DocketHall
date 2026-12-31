@@ -177,7 +177,7 @@ describe('complaint panel focus', () => {
 
   it('focuses the complaint panel and returns to the complaint on close', async () => {
     stubFetch({
-      '/api/complaints/public-log': { items: [{ id: 5, complaint_number: 'COM-1', status: 'received', conduct_description: 'Noise' }] },
+      '/api/complaints/public-log': { items: [{ id: 5, complaint_number: 'COM-1', status: 'submitted', conduct_description: 'Noise' }] },
     });
     render(<ComplaintsPublicTab me={null} onRequireAuth={() => {}} initialItemId="log" />);
     const trigger = await screen.findByRole('button', { name: 'COM-1' });

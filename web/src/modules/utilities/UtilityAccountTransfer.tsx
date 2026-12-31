@@ -16,6 +16,7 @@ import FormError from '../../core/FormError.jsx';
 import type { FormEvent } from 'react';
 import type { UtilityAccount } from './types.js';
 import { EMAIL_LENGTH } from '../../core/contactLimits.js';
+import type { AccountTransferOut } from '../../core/apiTypes/index.js';
 
 const lowerThanLast = (account: UtilityAccount, reading: string) => reading !== '' && Number(reading) < Number(account.last_read_value || 0);
 
@@ -41,7 +42,7 @@ export function useAccountTransfer(load: () => unknown) {
     if (!transferSource) return;
     setTransferring(true);
     try {
-      const res = await api<{ new_account: UtilityAccount }>(`/api/utilities/accounts/${transferSource.id}/transfer`, {
+      const res = await api<AccountTransferOut>(`/api/utilities/accounts/${transferSource.id}/transfer`, {
         method: 'POST',
         body: JSON.stringify({
           new_customer_name: transferForm.new_customer_name.trim(),

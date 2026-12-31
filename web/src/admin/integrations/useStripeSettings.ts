@@ -20,6 +20,7 @@ import type React from 'react';
 import { api } from '../../core/api.js';
 import type { ShowToast } from '../../core/toast.jsx';
 import type { StripeConfig } from './types.js';
+import type { StripeSettingsOut } from '../../core/apiTypes/index.js';
 
 /** The saved status once Stripe says it does not know the key (api/app/stripe_api.py). */
 export const KEY_REJECTED = 'Stripe rejected the secret key';
@@ -41,7 +42,7 @@ export function useStripeSettings(showToast: ShowToast) {
 
   const load = useCallback(() => {
     setLoadError('');
-    api<StripeConfig>('/api/payments/admin/stripe')
+    api<StripeSettingsOut>('/api/payments/admin/stripe')
       .then((d) => {
         setCfg(d);
         setPubKey(d.publishable_key || '');
@@ -70,7 +71,7 @@ export function useStripeSettings(showToast: ShowToast) {
       };
       if (secretKey.trim()) payload.secret_key = secretKey.trim();
       if (webhookSecret.trim()) payload.webhook_secret = webhookSecret.trim();
-      const updated = await api<StripeConfig>('/api/payments/admin/stripe', {
+      const updated = await api<StripeSettingsOut>('/api/payments/admin/stripe', {
         method: 'PUT',
         body: JSON.stringify(payload),
       });

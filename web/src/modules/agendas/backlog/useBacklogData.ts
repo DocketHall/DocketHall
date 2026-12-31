@@ -22,6 +22,7 @@ import { api } from '../../../core/api.js';
 import { fetchAllPages } from '../../../core/fetchAllPages.js';
 import { isAgendaFinalized } from './agendaRules.js';
 import type { AgendaSummary, BacklogItem } from '../types.js';
+import type { AgendaOut, AgendaPreferencesOut, BacklogItemOut } from '../../../core/apiTypes/index.js';
 
 /** The backlog with the agendas, bodies and sections it offers, refreshed after AI actions. */
 export default function useBacklogData() {
@@ -33,9 +34,9 @@ export default function useBacklogData() {
 
   const loadAll = useCallback(async () => {
     const [bl, ags, prefs] = await Promise.all([
-      fetchAllPages('/api/agendas/backlog', { firstPageBare: true }),
-      fetchAllPages('/api/agendas', { firstPageBare: true }),
-      api('/api/agendas/preferences'),
+      fetchAllPages<BacklogItemOut>('/api/agendas/backlog', { firstPageBare: true }),
+      fetchAllPages<AgendaOut>('/api/agendas', { firstPageBare: true }),
+      api<AgendaPreferencesOut>('/api/agendas/preferences'),
     ]);
     const list = Array.isArray(bl) ? bl : [];
     setItems(list);

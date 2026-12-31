@@ -49,6 +49,64 @@ from .storage import remove_storage_objects
 from . import mail, rate_limit, residency, tenancy
 from .paging import PAGE_SIZE, Limit, Offset, cut_page
 from .rows import Conn, Row, require_row
+from .answers import DeletedOut
+from .answers import LEFT_OUT, Answer
+
+
+class StaffAccountOut(Answer):
+    id: int
+    username: str
+    role: str
+    is_active: bool
+    created_at: str
+    last_login_at: str | None
+    permissions: list[str]
+    effective_permissions: list[str]
+    email: str
+    title: str
+    email_verified: bool
+    first_name: str
+    last_name: str
+    totp_enabled: bool = LEFT_OUT
+
+
+class NewStaffAccountOut(StaffAccountOut):
+    """The password is shown once. ``invited`` says whether an invitation was emailed."""
+
+    generated_password: str
+    invited: bool
+
+
+class StaffPositionOut(Answer):
+    key: str
+    label: str
+    role: str
+    permissions: list[str]
+
+
+class TypePermissionOut(Answer):
+    council_member: list[str]
+    admin_staff: list[str]
+    non_admin_staff: list[str]
+    applicant: list[str]
+    read_only: list[str]
+
+
+class StaffPositionsOut(Answer):
+    positions: list[StaffPositionOut]
+    type_permissions: TypePermissionOut
+
+
+class PasswordResetOut(Answer):
+    id: int
+    username: str
+    generated_password: str
+
+
+class VerificationSentOut(Answer):
+    ok: bool
+    already_verified: bool
+    message: str
 
 
 def _validate_permissions(perms: list[str]) -> list[str]:
@@ -135,7 +193,7 @@ class UpdateUserIn(BaseModel):
     permissions: list[Annotated[str, Field(max_length=500)]] | None = Field(None, max_length=100)
 
 
-@router.get("")
+@router.get("", response_model=list[StaffAccountOut], response_model_exclude_unset=True)
 def list_users(response: Response, _: dict = Depends(require_admin), limit: Limit = PAGE_SIZE, offset: Offset = 0):
     with pool.connection() as conn:
         rows = user_queries.list_users(conn, limit + 1, offset)
@@ -143,7 +201,7 @@ def list_users(response: Response, _: dict = Depends(require_admin), limit: Limi
     return [_row_to_user(r) for r in rows]
 
 
-@router.get("/positions")
+@router.get("/positions", response_model=StaffPositionsOut, response_model_exclude_unset=True)
 def list_positions(_: dict = Depends(require_admin)):
     """Suggested access by job, and what each user type already allows."""
     return {
@@ -207,7 +265,7 @@ def _invitation(conn: Conn, user: Row, base_url: str) -> tuple[list[str], str, s
     )
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, response_model=NewStaffAccountOut, response_model_exclude_unset=True)
 def create_user(body: CreateUserIn, admin: dict = Depends(require_admin_recent_reauth)):
     require_not_demo_mode("Creating user accounts")
     username, clean_email = _new_account_names(body)
@@ -298,7 +356,7 @@ def _account_changes(body: UpdateUserIn, current_role: str, new_email: str | Non
     return {name: value for name, value in sent.items() if value is not None}
 
 
-@router.patch("/{user_id}")
+@router.patch("/{user_id}", response_model=StaffAccountOut, response_model_exclude_unset=True)
 def update_user(user_id: int, body: UpdateUserIn, admin: dict = Depends(require_admin_recent_reauth)):
     # audit-exempt: change_account calls record_audit()
     return change_account(user_id, body, admin)
@@ -339,7 +397,7 @@ def _require_admin_reauth(request: Request) -> None:
     verify_recent_reauth_for_user(request, {})
 
 
-@router.post("/{user_id}/reset-password")
+@router.post("/{user_id}/reset-password", response_model=PasswordResetOut, response_model_exclude_unset=True)
 def reset_password(user_id: int, request: Request, admin: dict = Depends(require_admin)):
     require_not_demo_mode("Resetting user passwords")
     if user_id == admin["id"]:
@@ -360,7 +418,9 @@ def reset_password(user_id: int, request: Request, admin: dict = Depends(require
     return {"id": target["id"], "username": target["username"], "generated_password": password}
 
 
-@router.post("/{user_id}/send-verification-email")
+@router.post(
+    "/{user_id}/send-verification-email", response_model=VerificationSentOut, response_model_exclude_unset=True,
+)
 def admin_send_verification_email(
     user_id: int,
     admin: dict = Depends(require_admin_recent_reauth),
@@ -403,7 +463,7 @@ def admin_send_verification_email(
     return {"ok": True, "already_verified": False, "message": f"Verification link sent to {target_email}."}
 
 
-@router.delete("/{user_id}")
+@router.delete("/{user_id}", response_model=DeletedOut, response_model_exclude_unset=True)
 def delete_user(user_id: int, admin: dict = Depends(require_admin_recent_reauth)):
     require_not_demo_mode("Deleting user accounts")
     if user_id == admin["id"]:

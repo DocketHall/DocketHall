@@ -21,6 +21,7 @@ import { api } from '../../core/api.js';
 import { useUnsavedChanges } from '../../core/unsavedChanges.js';
 import type { SettingsSection } from './useSettingsLoader.js';
 import type { O365Config, StatusLine } from './types.js';
+import type { O365ConfigOut } from '../../core/apiTypes/index.js';
 
 export function useO365Settings() {
   const [o365Cfg, setO365Cfg] = useState<O365Config | null>(null);
@@ -78,7 +79,7 @@ export function useO365Settings() {
     setO365Msg({ text: '', isError: false });
     setO365Error(null);
     try {
-      const updated = await api<O365Config>('/api/integrations/o365', {
+      const updated = await api<O365ConfigOut>('/api/integrations/o365', {
         method: 'PUT',
         body: JSON.stringify({
           enabled: o365Enabled,

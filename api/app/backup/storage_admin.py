@@ -37,6 +37,7 @@ from ..registry import get_all_registered_modules
 from ..rows import Conn
 from ..ask_first import ask_first
 from ..words import counted
+from .answers import PurgeResultOut, StorageListingOut, StorageObjectOut
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -291,7 +292,7 @@ def _waiting_removals() -> list[dict]:
     ]
 
 
-@router.get("/storage")
+@router.get("/storage", response_model=StorageListingOut, response_model_exclude_unset=True)
 def list_storage_objects(
     status: str = Query("all", pattern="^(all|orphaned|referenced|recent)$"),
     q: Search = "",
@@ -314,7 +315,7 @@ def list_storage_objects(
     return {"summary": summary, "items": items, "waiting_removals": _waiting_removals()}
 
 
-@router.delete("/storage/object")
+@router.delete("/storage/object", response_model=StorageObjectOut, response_model_exclude_unset=True)
 def delete_storage_object(
     request: Request,
     key: str = Query(..., min_length=1, max_length=512),
@@ -357,7 +358,7 @@ class PurgeOrphansIn(BaseModel):
     grace_hours: int = Field(24, ge=1, le=720)
 
 
-@router.post("/storage/purge-orphans")
+@router.post("/storage/purge-orphans", response_model=PurgeResultOut, response_model_exclude_unset=True)
 def purge_orphaned_storage(
     body: PurgeOrphansIn,
     request: Request,

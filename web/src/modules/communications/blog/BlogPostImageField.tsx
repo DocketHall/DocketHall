@@ -21,6 +21,7 @@ import RequiredMark from '../../../core/RequiredMark.jsx';
 import type { ShowToast } from '../../../core/toast.jsx';
 import type { usePostFormState } from './useBlogFormState.js';
 import FileInput from '../../../core/FileInput.jsx';
+import type { BlogPostOut } from '../../../core/apiTypes/index.js';
 
 /** The cover image of a post and its description for screen readers. */
 type PostState = ReturnType<typeof usePostFormState>;
@@ -55,7 +56,7 @@ export default function BlogPostImageField({
             type="button"
             className="btn sm danger"
             onClick={async () => {
-              const updated = await api(`/api/blog/posts/${editingPostObj.id}/image`, { method: 'DELETE' });
+              const updated = await api<BlogPostOut>(`/api/blog/posts/${editingPostObj.id}/image`, { method: 'DELETE' });
               setEditingPostObj(updated);
               setPostForm((f) => ({ ...f, image_mode: '', image_alt: '' }));
               await loadPosts();

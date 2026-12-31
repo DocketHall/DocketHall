@@ -26,6 +26,7 @@ import TaxRollRule from './TaxRollRule.jsx';
 import type { TaxRoll, Thrown, UtilitySettings } from './types.js';
 import { todayIso } from '../../core/cityTime.js';
 import { counted } from '../../core/words.js';
+import type { LateFeesOut, TaxCertifiedOut, TaxRollOut } from '../../core/apiTypes/index.js';
 
 // The most accounts the server puts in one tax roll PDF.
 const ACCOUNTS_PER_PDF = 3000;
@@ -40,21 +41,23 @@ function rollPdfs(year: string, which: 'pending' | 'certified', count: number) {
   }));
 }
 
+const EMPTY_ROLL: Partial<TaxRoll> = { items: [], count: 0, total_certified: 0 };
+
 export default function UtilityDelinquencyTab({ settings }: { settings: UtilitySettings | null }) {
   const lateFeesOn = useFeature('utilities', 'late_fees');
   const showToast = useToast();
   const rollHeading = useRef<HTMLHeadingElement | null>(null);
   const [year, setYear] = useState(todayIso().slice(0, 4));
-  const [roll, setRoll] = useState<TaxRoll>({ items: [], count: 0, total_certified: 0 });
+  const [roll, setRoll] = useState<Partial<TaxRoll>>(EMPTY_ROLL);
   const [applyingLate, setApplyingLate] = useState(false);
   const [certifying, setCertifying] = useState(false);
 
   const fetchRoll = useCallback(async () => {
     try {
-      const data = await api<TaxRoll | null>(`/api/utilities/tax-certification?year=${encodeURIComponent(year)}`);
-      setRoll(data || { items: [], count: 0, total_certified: 0 });
+      const data = await api<TaxRollOut>(`/api/utilities/tax-certification?year=${encodeURIComponent(year)}`);
+      setRoll(data || EMPTY_ROLL);
     } catch (err) {
-      setRoll({ items: [], count: 0, total_certified: 0 }); // never show another year's roll
+      setRoll(EMPTY_ROLL); // never show another year's roll
       throw err;
     }
   }, [year]);
@@ -63,7 +66,7 @@ export default function UtilityDelinquencyTab({ settings }: { settings: UtilityS
   const handleApplyLateFees = async () => {
     setApplyingLate(true);
     try {
-      const res = await api<{ applied: number; emailed: number; left_out?: string }>('/api/utilities/apply-late-fees', { method: 'POST' });
+      const res = await api<LateFeesOut>('/api/utilities/apply-late-fees', { method: 'POST' });
       showToast(
         res.applied ? `Applied late fees to ${counted(res.applied, 'overdue utility bill')} (${res.emailed} emailed)` : `No overdue utility bills need a late fee${res.left_out ? `. ${res.left_out}` : ''}`,
         'ok',
@@ -87,7 +90,7 @@ export default function UtilityDelinquencyTab({ settings }: { settings: UtilityS
   const handleCertify = async () => {
     setCertifying(true);
     try {
-      const res = await api<{ certified_count: number; year: number; no_parcel?: string[] }>(`/api/utilities/tax-certification/certify?year=${encodeURIComponent(year)}`, { method: 'POST' });
+      const res = await api<TaxCertifiedOut>(`/api/utilities/tax-certification/certify?year=${encodeURIComponent(year)}`, { method: 'POST' });
       const leftOut = res.no_parcel?.length ? `. Left out, with no parcel ID: ${res.no_parcel.join(', ')}` : '';
       showToast(`Certified ${counted(res.certified_count, 'account')} to ${res.year} property taxes${leftOut}`, 'ok');
       await loadRoll();

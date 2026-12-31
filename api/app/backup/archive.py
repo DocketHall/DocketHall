@@ -19,7 +19,7 @@ import tempfile
 from datetime import datetime, timedelta, UTC
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
@@ -37,6 +37,7 @@ from .spool import SPOOL_PREFIX, spool_dir
 from ..ask_first import ask_first
 from ..storage import BACKUP_ARCHIVE
 from ..words import counted
+from .answers import BackupStatusOut, RestoreResultOut
 
 
 router = APIRouter()
@@ -67,14 +68,14 @@ def load_backup_status(conn: Conn) -> dict:
     }
 
 
-@router.get("/status")
+@router.get("/status", response_model=BackupStatusOut, response_model_exclude_unset=True)
 def get_backup_status(_: dict = Depends(require_admin)):
     """Return backup reminder settings and whether a backup is currently overdue."""
     with pool.connection() as conn:
         return load_backup_status(conn)
 
 
-@router.put("/settings")
+@router.put("/settings", response_model=BackupStatusOut, response_model_exclude_unset=True)
 def update_backup_settings(body: BackupSettingsIn, admin: dict = Depends(require_admin)):
     """Update the backup reminder interval in days (0 disables the reminder)."""
     require_not_demo_mode("Updating backup settings")
@@ -92,7 +93,7 @@ def update_backup_settings(body: BackupSettingsIn, admin: dict = Depends(require
     return status
 
 
-@router.get("/export")
+@router.get("/export", response_class=Response)
 def export_archive(
     request: Request,
     include_users: bool = True,
@@ -132,7 +133,7 @@ def _ask_to_replace_everything() -> None:
     )
 
 
-@router.post("/import")
+@router.post("/import", response_model=RestoreResultOut, response_model_exclude_unset=True)
 async def import_archive(
     file: UploadFile = File(...),
     user: dict = Depends(require_infra_admin),

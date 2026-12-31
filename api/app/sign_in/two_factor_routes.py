@@ -37,6 +37,7 @@ from .attempts import (
     refuse_confirming_if_locked,
     used_code,
 )
+from .answers import TotpSetupOut, TotpStateOut
 
 
 router = APIRouter(prefix="/api")
@@ -47,7 +48,7 @@ class TotpVerifyIn(BaseModel):
     password: str = Field(..., max_length=1024)
 
 
-@router.post("/auth/totp/setup")
+@router.post("/auth/totp/setup", response_model=TotpSetupOut, response_model_exclude_unset=True)
 def setup_totp(user: dict = Depends(require_staff_session)):
     """Generate a new TOTP secret for a staff account (pending verification)."""
     require_not_demo_mode("Configuring TOTP 2FA")
@@ -70,7 +71,7 @@ def setup_totp(user: dict = Depends(require_staff_session)):
     return {"secret": secret, "otpauth_uri": uri, "qr_svg": qr_svg(uri)}
 
 
-@router.post("/auth/totp/enable")
+@router.post("/auth/totp/enable", response_model=TotpStateOut, response_model_exclude_unset=True)
 def enable_totp(body: TotpVerifyIn, request: Request, user: dict = Depends(require_staff_session)):
     """Verify password + initial TOTP code and enable 2FA on the signed-in staff account."""
     require_not_demo_mode("Enabling TOTP 2FA")
@@ -105,7 +106,7 @@ def enable_totp(body: TotpVerifyIn, request: Request, user: dict = Depends(requi
     return {"totp_enabled": True}
 
 
-@router.post("/auth/totp/disable")
+@router.post("/auth/totp/disable", response_model=TotpStateOut, response_model_exclude_unset=True)
 def disable_totp(body: TotpVerifyIn, request: Request, user: dict = Depends(require_session_authenticated)):
     """Verify password + TOTP code and disable 2FA on the signed-in account, also one that is no longer staff."""
     require_not_demo_mode("Disabling TOTP 2FA")

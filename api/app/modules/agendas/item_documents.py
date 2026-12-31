@@ -58,12 +58,16 @@ from .helpers import load_agenda, load_preferences, renumber_docs, touch_agenda,
 from .models import GenerateDocIn, TextDocIn
 from .schema import AGENDA_IMAGE, _SAFE_NAME_RE
 from .services import files_of
+from .staff_answers import AgendaDetailOut
 
 
 router = APIRouter()
 
 
-@router.post("/{agenda_id}/items/{item_id}/documents", status_code=201)
+@router.post(
+    "/{agenda_id}/items/{item_id}/documents", status_code=201,
+    response_model=AgendaDetailOut, response_model_exclude_unset=True,
+)
 async def upload_document(
     agenda_id: int,
     item_id: int,
@@ -159,7 +163,10 @@ async def upload_document(
     return await run_in_threadpool(_store_document)
 
 
-@router.post("/{agenda_id}/items/{item_id}/text-documents", status_code=201)
+@router.post(
+    "/{agenda_id}/items/{item_id}/text-documents", status_code=201,
+    response_model=AgendaDetailOut, response_model_exclude_unset=True,
+)
 def create_text_document(
     agenda_id: int,
     item_id: int,
@@ -227,7 +234,10 @@ def create_text_document(
         return load_agenda(conn, agenda_id)
 
 
-@router.post("/{agenda_id}/items/{item_id}/generate-document", status_code=201)
+@router.post(
+    "/{agenda_id}/items/{item_id}/generate-document", status_code=201,
+    response_model=AgendaDetailOut, response_model_exclude_unset=True,
+)
 def generate_document_from_template(
     agenda_id: int,
     item_id: int,
@@ -365,7 +375,10 @@ def generate_document_from_template(
         return load_agenda(conn, agenda_id)
 
 
-@router.delete("/{agenda_id}/items/{item_id}/documents/{doc_id}")
+@router.delete(
+    "/{agenda_id}/items/{item_id}/documents/{doc_id}",
+    response_model=AgendaDetailOut, response_model_exclude_unset=True,
+)
 def delete_document(
     agenda_id: int, item_id: int, doc_id: int, user: dict = Depends(get_staff_user)
 ):
@@ -405,7 +418,7 @@ def delete_document(
     return agenda
 
 
-@router.get("/{agenda_id}/documents/{doc_id}/download")
+@router.get("/{agenda_id}/documents/{doc_id}/download", response_class=Response)
 def download_document(agenda_id: int, doc_id: int, _: dict = Depends(get_staff_user)):
     with pool.connection() as conn:
         row = conn.execute(
@@ -485,7 +498,7 @@ def document_as_pdf(agenda_id: int, doc_id: int) -> bytes:
     return _made_into_pdf(*_item_and_document(agenda_id, doc_id))
 
 
-@router.get("/{agenda_id}/documents/{doc_id}/pdf")
+@router.get("/{agenda_id}/documents/{doc_id}/pdf", response_class=Response)
 def view_document_as_pdf(agenda_id: int, doc_id: int, _: dict = Depends(get_staff_user)):
     item, doc = _item_and_document(agenda_id, doc_id)
     raw_base = os.path.splitext(os.path.basename(doc["filename"] or "document"))[0]

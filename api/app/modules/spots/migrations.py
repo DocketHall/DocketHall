@@ -16,4 +16,13 @@
 """Changes to the tables of Pick-a-Spot since they were first released."""
 from ...migrations import Migration
 
-MIGRATIONS: tuple[Migration, ...] = ()
+MIGRATIONS: tuple[Migration, ...] = (
+    Migration(
+        version="0001",
+        name="map_scenes",
+        up="""
+        ALTER TABLE spot_maps ADD CONSTRAINT spot_maps_scene_above_allowed CHECK (scene_above IN ('', 'lake', 'road'));
+        ALTER TABLE spot_maps ADD CONSTRAINT spot_maps_scene_below_allowed CHECK (scene_below IN ('', 'lake', 'road'));
+        """,
+    ),
+)

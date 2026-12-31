@@ -25,6 +25,7 @@ import type { FormEvent } from 'react';
 import type { useCalendarData } from './useCalendarData.js';
 import type { BookedSlot } from '../types.js';
 import { receiptNote } from '../../../core/receiptNote.js';
+import type { CreatedReservationOut } from '../../../core/apiTypes/index.js';
 
 /** Why the chosen hours cannot be asked for, and what still can. */
 function takenText(name: string, day: string, slots: BookedSlot[], mode: string, hasHourly: boolean) {
@@ -90,7 +91,7 @@ export function useReservationForm({ me, calendar, busy, setBusy, paymentsEnable
     setMsg({ text: '', isError: false });
     setBusy(true);
     try {
-      const res = await publicFetch('/api/calendar/reservations/public', {
+      const res = await publicFetch<CreatedReservationOut>('/api/calendar/reservations/public', {
         body: {
           facility_id: Number(facId),
           event_date: evDate,

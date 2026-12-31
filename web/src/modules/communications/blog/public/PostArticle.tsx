@@ -18,15 +18,14 @@
 import React, { type Ref } from 'react';
 import StatusBadge from '../../../../core/StatusBadge.jsx';
 import Tag from '../../../../core/Tag.jsx';
-import type { BlogPost, PostDetail } from '../types.js';
+import type { PostDetail } from '../types.js';
 import type { useCommentForm } from './useCommentForm.js';
 import { formatDate } from '../../../../core/api.js';
 import RichTextContent from '../../../../core/RichTextContent.jsx';
 import PostComments from './PostComments.jsx';
 
 interface PostArticleProps {
-  /** Shown only for an article that was found. */
-  detail: PostDetail & { post: BlogPost };
+  detail: PostDetail;
   headingRef: Ref<HTMLHeadingElement>;
   onTag: (tag: string) => void;
   commentForm: ReturnType<typeof useCommentForm>;

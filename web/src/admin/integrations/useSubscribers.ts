@@ -21,9 +21,10 @@ import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { usePagination } from '../../core/Pagination.jsx';
 import type { ShowToast } from '../../core/toast.jsx';
 import type { Subscriber, SubscriberData } from './types.js';
+import type { SubscriberDataOut } from '../../core/apiTypes/index.js';
 
 export function useSubscribers(showToast: ShowToast) {
-  const [subData, setSubData] = useState<SubscriberData>({ topics: [], counts: {}, subscribers: [], total: 0 });
+  const [subData, setSubData] = useState<SubscriberData>({ topics: [], counts: {}, subscribers: [], total: 0, user_count: 0 });
   const [loadingSubs, setLoadingSubs] = useState(false);
   const subPg = usePagination(subData.subscribers || [], 25);
 
@@ -32,7 +33,7 @@ export function useSubscribers(showToast: ShowToast) {
   async function loadMoreSubscribers() {
     setLoadingSubs(true);
     try {
-      const more = await api<SubscriberData>(`/api/subscriptions?offset=${subData.subscribers.length}`);
+      const more = await api<SubscriberDataOut>(`/api/subscriptions?offset=${subData.subscribers.length}`);
       setSubData((prev) => {
         const seen = new Set(prev.subscribers.map((x) => x.id));
         return { ...prev, total: more.total, subscribers: [...prev.subscribers, ...more.subscribers.filter((x) => !seen.has(x.id))] };

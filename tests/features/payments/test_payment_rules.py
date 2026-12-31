@@ -250,12 +250,12 @@ def test_staff_only_fields_are_hidden_from_the_applicant(admin_client, applicant
     _ok(agree(admin_client, "POST", f"/api/permits/{pid}/fees", json={"entry_type": "fee", "description": "Extra", "amount_dollars": 5, "notes": "internal note"}), 201)
     _sql(
         "UPDATE permits SET assigned_to = 'reviewer1', "
-        "planning_data = '{\"abutting_owners\": [{\"name\": \"Neighbor\"}], \"agenda_backlog_id\": 4, \"zone\": \"R1\"}' WHERE id = %s", pid,
+        "planning_data = '{\"abutting_owners\": [{\"name\": \"Neighbor\", \"address\": \"\", \"parcel_id\": \"\"}], \"agenda_backlog_id\": 4, \"zoning_district\": \"R1\"}' WHERE id = %s", pid,
     )
     mine = _ok(applicant_client.get(f"/api/permits/{pid}"))
     staff = _ok(admin_client.get(f"/api/permits/{pid}"))
     assert mine["assigned_to"] == "" and staff["assigned_to"] == "reviewer1"
-    assert mine["planning_data"] == {"zone": "R1"} and "abutting_owners" in staff["planning_data"]
+    assert mine["planning_data"] == {"zoning_district": "R1"} and "abutting_owners" in staff["planning_data"]
     assert {(e["notes"], e["recorded_by"]) for e in mine["fee_entries"]} == {("", "")}
     assert "internal note" in {e["notes"] for e in staff["fee_entries"]}
     assert "internal note" not in applicant_client.get("/api/permits/mine").text

@@ -21,6 +21,7 @@ The programs that read untrusted PDFs load this file too, so it must not import 
 """
 
 import json
+from typing import Literal
 
 _PAYMENT = {"unpaid": "Unpaid", "paid": "Paid", "waived": "Waived", "refunded": "Refunded", "partial_refund": "Partly refunded"}
 _COMPLIANCE = {"active": "Active", "non_compliant": "Non-Compliant", "suspended": "Suspended", "inactive": "Inactive"}
@@ -184,3 +185,9 @@ def counted(count: int, one: str, many: str = "") -> str:
 
 if __name__ == "__main__":  # harmless: a developer runs it by hand, and a rule test compares the file it writes
     print(json.dumps(WORDS, indent=2, ensure_ascii=False))
+
+# The kinds that a module's own list may name; "" is for a line with no status.
+ListedStatusKind = Literal[
+    "", "complaint_status", "permit_status", "records_request_status", "registration_status", "reservation_status", "spot_status",
+    "work_order_status",
+]

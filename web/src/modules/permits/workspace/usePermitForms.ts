@@ -19,8 +19,6 @@
 import { useRecordForm } from '../../../core/recordForm.js';
 import type { CustomData, PermitDetail, RecordForm } from '../detailTypes.js';
 
-export type PermitForms = ReturnType<typeof usePermitForms>;
-
 export type DetailsValues = ReturnType<typeof applicantValues> & ReturnType<typeof projectValues>;
 
 export interface ReviewValues {

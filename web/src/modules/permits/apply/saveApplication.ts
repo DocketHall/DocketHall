@@ -20,6 +20,7 @@ import { openedParts } from '../../../core/openedText.js';
 import { changedRecordFields } from '../../../core/recordForm.js';
 import type { PermitDetail } from '../detailTypes.js';
 import type { ApplicationForm } from './useApplicationFields.js';
+import type { PermitDetailOut } from '../../../core/apiTypes/index.js';
 
 export function buildPayload(form: ApplicationForm) {
   const {
@@ -58,7 +59,7 @@ async function updateDraft(form: ApplicationForm, payload: Payload) {
   const { custom_data: answers, ...details } = payload;
   const custom_data = changedRecordFields(answers, openedPermit?.custom_data);
   const body = { ...details, custom_data };
-  const saved = await api<PermitDetail>(`/api/permits/${draftId}/draft`, {
+  const saved = await api<PermitDetailOut>(`/api/permits/${draftId}/draft`, {
     method: 'PATCH',
     body: JSON.stringify(prerequisitePermitId === String(savedPrerequisite?.permit_id ?? '')
       ? body
@@ -80,7 +81,7 @@ async function createPermit(form: ApplicationForm, payload: Payload, asDraft: bo
   // With documents to attach, start as a draft: if an upload fails the application
   // is not submitted without it, and trying again continues the same record.
   const startAsDraft = asDraft || queuedDocs.length > 0;
-  const saved = await api<PermitDetail>('/api/permits', {
+  const saved = await api<PermitDetailOut>('/api/permits', {
     method: 'POST',
     body: JSON.stringify({
       ...payload,

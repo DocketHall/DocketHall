@@ -23,7 +23,7 @@ import FormsManagePage from '../FormsManagePage.jsx';
 import { findRowAction } from '../../../../test/rowMenu.js';
 
 const mockApi = vi.fn();
-vi.mock('../../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 vi.mock('../../../../core/ModuleNotificationsCard.jsx', () => ({ default: () => null }));
 
 describe('editing a saved form', () => {
@@ -166,7 +166,7 @@ describe('building forms and reading responses', () => {
             form_kind: 'form',
             is_public: true,
             submission_count: 1,
-            fields: [{ id: 'priority', label: 'Top Priority', type: 'text', required: true }],
+            fields: [{ key: 'priority', label: 'Top Priority', type: 'text', required: true }],
           },
         ];
       }
@@ -177,7 +177,6 @@ describe('building forms and reading responses', () => {
             created_at: '2026-12-01T12:00:00Z',
             submitter_name: 'Resident',
             status: 'new',
-            data: undefined,
             responses: { priority: 'More shade trees' },
           },
         ];

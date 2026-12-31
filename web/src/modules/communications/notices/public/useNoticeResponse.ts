@@ -22,6 +22,7 @@ import { receiptNote } from '../../../../core/receiptNote.js';
 import type { FormEvent } from 'react';
 import type { UserPayload } from '../../../../core/types.js';
 import type { Notice } from '../../types.js';
+import type { NoticeResponseReceiptOut } from '../../../../core/apiTypes/index.js';
 
 export type NoticeResponseState = ReturnType<typeof useNoticeResponse>;
 
@@ -55,7 +56,7 @@ export function useNoticeResponse(me?: UserPayload | null) {
     setRespErr(null);
     setResponding(true);
     try {
-      const saved = await publicFetch(`/api/notices/public/${n.id}/respond`, { body: respForm, fallback: 'Submission failed' });
+      const saved = await publicFetch<NoticeResponseReceiptOut>(`/api/notices/public/${n.id}/respond`, { body: respForm, fallback: 'Submission failed' });
       saveKnownContact({
         name: respForm.applicant_name,
         email: respForm.applicant_email,

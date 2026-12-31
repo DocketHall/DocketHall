@@ -38,7 +38,7 @@ export default function PublishedActions({ me, agenda, configuredCategories, set
   if (!isAgendaFinalized(agenda, configuredCategories)) return null;
   const change = (path: string, options: object, done: string) => {
     closeMenu();
-    runOnce(async () => {
+    void runOnce(async () => {
       setAgenda(await api(`/api/agendas/${agenda.id}${path}`, options));
       announce(done);
     });

@@ -18,10 +18,10 @@
 import React from 'react';
 import { formatDate } from '../../../core/api.js';
 import { isClosedStatus } from '../constants.jsx';
-import type { Complaint } from '../types.js';
+import type { PublicComplaint } from '../types.js';
 import StatusBadge from '../../../core/StatusBadge.jsx';
 
-export default function ComplaintCard({ c, isSel, onOpen }: { c: Complaint; isSel: boolean; onOpen: (complaint: Complaint) => void }) {
+export default function ComplaintCard({ c, isSel, onOpen }: { c: PublicComplaint; isSel: boolean; onOpen: (complaint: PublicComplaint) => void }) {
   return (
     <article className={`${isSel ? 'box-info' : 'panel'} box-pad stack-md justify-between shrinkable`}>
       <div>

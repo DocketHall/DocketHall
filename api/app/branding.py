@@ -16,7 +16,7 @@
 """Core site branding & general preferences endpoints."""
 from typing import Literal
 
-from fastapi import APIRouter, Depends, File, UploadFile
+from fastapi import APIRouter, Depends, File, Response, UploadFile
 from pydantic import BaseModel, Field
 
 from .auth.config import require_not_demo_mode
@@ -25,8 +25,52 @@ from .branding_models import BrandingOut
 from .site_settings import general, images
 from .site_settings.models import GeneralPreferencesIn
 from .storage import kinds_for_the_browser
+from .answers import LEFT_OUT, Answer
+from .site_settings.values import HomeBlogPosition, HomeBlogStyle
 
 router = APIRouter(prefix="/api/branding", tags=["branding"])
+
+
+class SavedBrandingOut(Answer):
+    city_title: str
+    alert_enabled: bool
+    alert_level: str
+    alert_title: str
+    alert_message: str
+    alert_link_url: str
+    alert_link_label: str
+    office_address: str
+    office_phone: str
+    records_law_name: str
+    footer_text: str
+    footer_important_numbers: str
+    city_website_url: str
+    city_website_label: str
+    theme_primary: str
+    theme_secondary: str
+    theme_tint: str
+    theme_bg: str
+    theme_surface: str
+    theme_header_bg: str
+    theme_footer_bg: str
+    directory_url: str
+    directory_label: str
+    home_heading: str
+    home_intro_body: str
+    home_blog_enabled: bool
+    home_blog_count: int
+    home_blog_style: HomeBlogStyle
+    home_blog_position: HomeBlogPosition
+    home_blog_heading: str
+    home_hidden_cards: list[str]
+    city_logo_key: str = LEFT_OUT
+    has_city_logo: bool
+    hero_image_key: str = LEFT_OUT
+    has_hero_image: bool
+    city_timezone: str = LEFT_OUT
+    city_timezone_effective: str = LEFT_OUT
+    demo_mode: bool = LEFT_OUT
+    managed_hosting: bool = LEFT_OUT
 
 
 @router.get("", response_model=BrandingOut, response_model_exclude_unset=True)
@@ -44,7 +88,7 @@ class HomeTextIn(BaseModel):
     home_blog_heading: str | None = Field(default=None, max_length=500)
 
 
-@router.put("")
+@router.put("", response_model=SavedBrandingOut, response_model_exclude_unset=True)
 def update_branding(
     body: GeneralPreferencesIn,
     user: dict = Depends(require_permission("settings.manage")),
@@ -53,7 +97,7 @@ def update_branding(
     return general.update_general_preferences(body, user)
 
 
-@router.put("/home-text")
+@router.put("/home-text", response_model=SavedBrandingOut, response_model_exclude_unset=True)
 def update_branding_home_text(
     body: HomeTextIn,
     user: dict = Depends(require_permission("settings.manage", "pages.manage", "blog.manage")),
@@ -71,12 +115,12 @@ def update_branding_home_text(
     )
 
 
-@router.get("/logo")
+@router.get("/logo", response_class=Response)
 def get_branding_logo():
     return images.get_preferences_logo()
 
 
-@router.post("/logo")
+@router.post("/logo", response_model=SavedBrandingOut, response_model_exclude_unset=True)
 async def upload_branding_logo(
     file: UploadFile = File(...),
     user: dict = Depends(require_permission("settings.manage")),
@@ -85,7 +129,7 @@ async def upload_branding_logo(
     return await images.upload_preferences_logo(file=file, _=user)
 
 
-@router.delete("/logo")
+@router.delete("/logo", response_model=SavedBrandingOut, response_model_exclude_unset=True)
 def delete_branding_logo(
     user: dict = Depends(require_permission("settings.manage")),
 ):
@@ -94,12 +138,12 @@ def delete_branding_logo(
     return images.delete_preferences_logo(user)
 
 
-@router.get("/hero")
+@router.get("/hero", response_class=Response)
 def get_branding_hero():
     return images.get_preferences_hero()
 
 
-@router.post("/hero")
+@router.post("/hero", response_model=SavedBrandingOut, response_model_exclude_unset=True)
 async def upload_branding_hero(
     file: UploadFile = File(...),
     user: dict = Depends(require_permission("settings.manage")),
@@ -108,7 +152,7 @@ async def upload_branding_hero(
     return await images.upload_preferences_hero(file=file, _=user)
 
 
-@router.delete("/hero")
+@router.delete("/hero", response_model=SavedBrandingOut, response_model_exclude_unset=True)
 def delete_branding_hero(
     user: dict = Depends(require_permission("settings.manage")),
 ):

@@ -29,6 +29,7 @@ import { isPastVisit } from './visitDays.js';
 import RequestChangesForm from './RequestChangesForm.jsx';
 import { counted } from '../../core/words.js';
 import type { PermitDetail, WorkflowStep } from './detailTypes.js';
+import type { PermitDetailOut } from '../../core/apiTypes/index.js';
 
 const OPEN = ['pending', 'in_progress', 'revisions_required'];
 
@@ -164,7 +165,7 @@ function NextStepPanel({ next, permit, onUpdated, onOpenFees, onOpenTab }: Omit<
   // What is in the way comes first, so the button that goes past it does not stand out.
   const go = `btn sm${left.answer?.left?.length ? '' : ' primary'}`;
 
-  const patch = (path: string, body: { status: string; approves_step?: number; review_notes?: string }) => api<PermitDetail>(`/api/permits/${permit.id}${path}`, { method: 'PATCH', body: JSON.stringify(body) });
+  const patch = (path: string, body: { status: string; approves_step?: number; review_notes?: string }) => api<PermitDetailOut>(`/api/permits/${permit.id}${path}`, { method: 'PATCH', body: JSON.stringify(body) });
   const run = async (work: () => Promise<PermitDetail>, done: string) => {
     if (busy) return;
     setBusy(true);

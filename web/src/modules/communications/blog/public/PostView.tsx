@@ -17,7 +17,7 @@
 
 import React, { type Ref } from 'react';
 import LoadError from '../../../../core/LoadError.jsx';
-import type { BlogPost, PostDetail } from '../types.js';
+import type { ReadPost, PostDetail } from '../types.js';
 import type { useCommentForm } from './useCommentForm.js';
 import LoadingSkeleton from '../../../../core/LoadingSkeleton.jsx';
 import PostArticle from './PostArticle.jsx';
@@ -31,7 +31,7 @@ interface PostViewProps {
   copyMsg: string;
   copyPostLink: () => void;
   canEdit: boolean;
-  onEdit: (post: BlogPost) => void;
+  onEdit: (post: ReadPost) => void;
   onBack: () => void;
   onTag: (tag: string) => void;
   commentForm: ReturnType<typeof useCommentForm>;
@@ -63,7 +63,7 @@ export default function PostView({
             Copy Link
           </button>
           {canEdit && detail?.post && (
-            <button type="button" className="btn sm primary" onClick={() => onEdit(detail.post!)}>
+            <button type="button" className="btn sm primary" onClick={() => onEdit(detail.post)}>
               Edit This Post
             </button>
           )}
@@ -78,7 +78,7 @@ export default function PostView({
         <h2 ref={headingRef} tabIndex={-1} className="panel-title">This blog post could not be found.</h2>
       ) : (
         <PostArticle
-          detail={detail as PostDetail & { post: BlogPost } /* checked above */}
+          detail={detail}
           headingRef={headingRef}
           onTag={onTag}
           commentForm={commentForm}

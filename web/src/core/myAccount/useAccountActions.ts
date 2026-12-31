@@ -17,17 +17,18 @@
 
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import type { FieldValues } from '../formFields.js';
 import type { AccountData, UnpaidItem } from './types.js';
+import type { NO_PROFILE } from './useAccountSummary.js';
 import { api } from '../api.js';
 import { saveKnownContact } from '../contactPrefill.js';
 import { changedFields, formPayload } from '../formFields.js';
 import { safeHttpUrl } from '../safeUrl.js';
 import { useToast } from '../toast.jsx';
+import type { CheckoutOut, VerificationSentOut } from '../apiTypes/index.js';
 
 /** Paying online, saving the profile and asking for a verification email. */
 export function useAccountActions({ data, load, profile }: {
-  data: AccountData | null | undefined; load: () => unknown; profile: FieldValues;
+  data: AccountData | null | undefined; load: () => unknown; profile: typeof NO_PROFILE;
 }) {
   const showToast = useToast();
   const [savingProfile, setSavingProfile] = useState(false);
@@ -37,7 +38,7 @@ export function useAccountActions({ data, load, profile }: {
   const handlePayOnline = async (item: UnpaidItem) => {
     setPayingKey(item.key);
     try {
-      const res = await api('/api/payments/checkout', {
+      const res = await api<CheckoutOut>('/api/payments/checkout', {
         method: 'POST',
         body: JSON.stringify({ item_type: item.item_type, item_id: item.item_id }),
       });
@@ -88,7 +89,7 @@ export function useAccountActions({ data, load, profile }: {
   const handleRequestVerification = async () => {
     setSendingVerify(true);
     try {
-      const res = await api('/api/my-account/verify-email/request', { method: 'POST' });
+      const res = await api<VerificationSentOut>('/api/my-account/verify-email/request', { method: 'POST' });
       showToast(res?.message || 'Verification email sent', 'ok');
       if (res?.already_verified) {
         await load();

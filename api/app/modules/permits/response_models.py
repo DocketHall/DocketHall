@@ -20,7 +20,8 @@ Only the fields listed here are sent; see ``app.answers``.
 
 from __future__ import annotations
 
-from ...answers import PublicAnswer
+from ...answers import LEFT_OUT, PublicAnswer
+from .values import (ApproverRole, CustomFieldType, ExpirationRule, PermitKind, PermitStatus, PricingMode)
 
 
 class ValuationBracketOut(PublicAnswer):
@@ -35,43 +36,42 @@ class ValuationBracketOut(PublicAnswer):
 class CustomFieldOut(PublicAnswer):
     """One extra question on the application form."""
 
-    key: str | None = None
-    section: str | None = None
-    label: str | None = None
-    type: str | None = None
-    required: bool | None = None
-    help_text: str | None = None
-    options: list[str] | None = None
-    rows: list[str] | None = None
+    key: str
+    section: str = LEFT_OUT
+    label: str
+    type: CustomFieldType
+    required: bool
+    help_text: str = LEFT_OUT
+    rows: list[str] = LEFT_OUT
 
 
 class PortalSettingsOut(PublicAnswer):
-    general_instructions: str | None = None
-    required_documents_note: str | None = None
-    fee_schedule_url: str | None = None
-    fee_schedule_label: str | None = None
-    payment_instructions: str | None = None
-    payment_url: str | None = None
+    general_instructions: str
+    required_documents_note: str
+    fee_schedule_url: str
+    fee_schedule_label: str
+    payment_instructions: str
+    payment_url: str
     valuation_brackets: list[ValuationBracketOut]
 
 
 class PermitTypeOut(PublicAnswer):
     id: int
-    name: str | None
-    description: str | None
-    sort_order: int | None
+    name: str
+    description: str
+    sort_order: int
     is_active: bool
-    kind: str
-    expiration_rule: str
+    kind: PermitKind
+    expiration_rule: ExpirationRule
     required_fields: list[str]
     custom_fields: list[CustomFieldOut]
-    pricing_mode: str
+    pricing_mode: PricingMode
     base_fee_cents: int | None
     state_surcharge_cents: int
     auto_issue_on_payment: bool
     requires_as_built: bool
     as_built_requirements_text: str
-    as_built_approver_role: str
+    as_built_approver_role: ApproverRole
     decision_days: int | None
     decision_days_extended: int | None
     comes_with_purchase: bool
@@ -80,15 +80,15 @@ class PermitTypeOut(PublicAnswer):
 class ChecklistDocumentOut(PublicAnswer):
     name: str
     required: bool
-    note: str
+    note: str = LEFT_OUT
 
 
 class PermitUseOut(PublicAnswer):
     id: int
     permit_type_id: int
-    name: str | None
-    description: str | None
-    fee_amount: str | None
+    name: str
+    description: str
+    fee_amount: str
     fee_note: str
     fee_text: str
     requires_plans: bool
@@ -96,7 +96,7 @@ class PermitUseOut(PublicAnswer):
     requires_survey: bool
     gives_occupancy: bool
     extra_documents: list[ChecklistDocumentOut]
-    sort_order: int | None
+    sort_order: int
     is_active: bool
     upfront_fee_cents: int | None
     escrow_cents: int
@@ -109,10 +109,10 @@ class CatalogOut(PublicAnswer):
 
 
 class PermitStatusOut(PublicAnswer):
-    permit_number: str | None
-    permit_type_name: str | None
-    permit_use_name: str | None
-    property_address: str | None
-    status: str | None
-    created_at: str | None
+    permit_number: str
+    permit_type_name: str
+    permit_use_name: str
+    property_address: str
+    status: PermitStatus
+    created_at: str
     issued_at: str | None

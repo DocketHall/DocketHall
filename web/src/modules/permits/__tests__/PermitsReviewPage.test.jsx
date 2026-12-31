@@ -7,7 +7,7 @@ import { ConfirmDialogHost } from '../../../core/ConfirmDialog.jsx';
 import PermitsReviewPage from '../PermitsReviewPage.jsx';
 
 const mockApi = vi.fn();
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 vi.mock('../../ai_assistant/AiAssistantBar.jsx', () => ({
   MarkdownMessage: ({ text }) => <div>{text}</div>,
 }));
@@ -96,7 +96,6 @@ describe('reviewing a permit', () => {
     messages: [],
     activity_log: [],
     fee_entries: [],
-    links: [],
   };
 
   beforeEach(() => {
@@ -310,7 +309,7 @@ it('lists as many permits as each choice of the queue says', async () => {
   mockApi.mockReset();
   serveApi(mockApi, {
     'GET /api/permits': statuses.map((status, i) => ({
-      id: i + 1, permit_number: `PRM-${i + 1}`, status, permit_kind: i % 2 ? 'annual_license' : 'permit', assigned_to: i < 3 ? 'clerk' : '',
+      id: i + 1, permit_number: `PRM-${i + 1}`, status, permit_kind: i % 2 ? 'annual_license' : 'construction', assigned_to: i < 3 ? 'clerk' : '',
       applicant_name: i < 6 ? 'Ann' : 'Bo', workflow_steps: [], statutory_clock: { started: i === 1 },
     })),
   });

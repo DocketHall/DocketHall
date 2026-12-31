@@ -20,7 +20,8 @@ import { useSubmit } from '../../core/useSubmit.js';
 import { api } from '../../core/api.js';
 import { useUnsavedChanges } from '../../core/unsavedChanges.js';
 import { CUSTOM } from './constants.js';
-import type { CatalogPermission, Position, TemporaryPassword, TypePermissions, PositionsAnswer, CreatedUser } from './types.js';
+import type { CatalogPermission, Position, TemporaryPassword, TypePermissions } from './types.js';
+import type { NewStaffAccountOut, StaffPositionsOut } from '../../core/apiTypes/index.js';
 
 /**
  * The Add User form, and the positions it and the grants dialog choose from. It lives in the page
@@ -46,7 +47,7 @@ export function useNewUserForm({ permissionsCatalog, loadUsers, onCreated }: {
 
   // Modules can be turned on or off while this page is open, which changes what a position grants.
   useEffect(() => {
-    api<PositionsAnswer | null>('/api/users/positions')
+    api<StaffPositionsOut>('/api/users/positions')
       .then((data) => {
         setPositions(Array.isArray(data?.positions) ? data.positions : []);
         setTypePermissions(data?.type_permissions || {});
@@ -73,7 +74,7 @@ export function useNewUserForm({ permissionsCatalog, loadUsers, onCreated }: {
   const [creating, handleCreate] = useSubmit(async () => {
     setErr(null);
     try {
-      const created = await api<CreatedUser>('/api/users', {
+      const created = await api<NewStaffAccountOut>('/api/users', {
         method: 'POST',
         body: JSON.stringify({
           email: email.trim(),
@@ -92,7 +93,7 @@ export function useNewUserForm({ permissionsCatalog, loadUsers, onCreated }: {
       setNewPerms([]);
       setPosition('');
       setCustomOpen(false);
-      onCreated({ username: created.username, password: created.generated_password, invitedAt: created.invited ? created.email : '' });
+      onCreated({ username: created.username, password: created.generated_password, invitedAt: created.invited ? created.email ?? '' : '' });
       await loadUsers().catch(() => {}); // the directory says so itself
     } catch (error) {
       setErr(error);

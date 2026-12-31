@@ -22,7 +22,8 @@ import { validationError } from '../../core/http.js';
 import { useToast } from '../../core/toast.jsx';
 import { useUnsavedChanges } from '../../core/unsavedChanges.js';
 import { DEFAULT_POLICY, NUMBER_FIELDS, OFFSITE_FIELDS, RETENTION_FIELDS } from './policy.js';
-import type { BackupPolicy, PolicyAnswer, SetFormError, Snapshot } from './types.js';
+import type { BackupPolicy, SetFormError, Snapshot } from './types.js';
+import type { BackupPolicyPageOut } from '../../core/apiTypes/index.js';
 
 /** The saved fields, or the ones being sent. */
 type SavedPolicy = Partial<Record<keyof BackupPolicy, unknown>>;
@@ -46,7 +47,7 @@ export function useBackupPolicy({ isManagedLocked, setFormError }: { isManagedLo
   const loadPolicy = useCallback(async () => {
     if (isManagedLocked) return;
     try {
-      const d = await api<PolicyAnswer | null>('/api/backup/policy');
+      const d = await api<BackupPolicyPageOut>('/api/backup/policy');
       const loaded = { ...(d?.policy || {}), s3_secret_key: '', archive_password: '', archive_password_confirm: '' };
       setPolicy((prev) => ({ ...prev, ...loaded }));
       setSavedPolicy(loaded);
@@ -57,7 +58,7 @@ export function useBackupPolicy({ isManagedLocked, setFormError }: { isManagedLo
     }
   }, [isManagedLocked]);
 
-  useEffect(() => { loadPolicy(); }, [loadPolicy]);
+  useEffect(() => { void loadPolicy(); }, [loadPolicy]);
 
   async function savePolicy(e: React.FormEvent, fields: (keyof BackupPolicy)[]) {
     e.preventDefault();
@@ -101,7 +102,7 @@ export function useBackupPolicy({ isManagedLocked, setFormError }: { isManagedLo
   // Refresh status and snapshots after a job without discarding unsaved edits in either form.
   async function refreshAfterJob() {
     try {
-      const d = await api<PolicyAnswer | null>('/api/backup/policy');
+      const d = await api<BackupPolicyPageOut>('/api/backup/policy');
       const status = Object.fromEntries(Object.entries(d?.policy || {}).filter(([k]) => k.startsWith('last_')));
       setPolicy((prev) => ({ ...prev, ...status }));
       setSnapshots(d?.snapshots || []);

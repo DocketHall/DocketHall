@@ -33,6 +33,7 @@ from .report_common import BAD_DATE
 from .report_pdf import render_landscape_table_pdf
 from .schema import CITY_ACTION_PERMIT_STATUSES
 from ...words import words_for, counted
+from .staff_answers import InspectorReportOut
 
 router = APIRouter()
 
@@ -130,7 +131,7 @@ def _build_inspector_rows(
     return out, cut
 
 
-@router.get("/reports/inspector")
+@router.get("/reports/inspector", response_model=InspectorReportOut, response_model_exclude_unset=True)
 def get_inspector_report(
     inspector: str = Query("", max_length=120),
     status: Literal["issued", "inspection_requested", "as_built_pending", "all"] = "all",
@@ -149,7 +150,7 @@ def _downloaded(user: dict, rows: list[dict], kind: str) -> Downloaded:
     return Downloaded(user["username"], "permits.report_export", "permits", "inspector", f"Exported the inspection summary as {kind} ({counted(len(rows), 'permit')})")
 
 
-@router.get("/reports/inspector.csv")
+@router.get("/reports/inspector.csv", response_class=Response)
 def export_inspector_report_csv(
     inspector: str = Query("", max_length=120),
     status: Literal["issued", "inspection_requested", "as_built_pending", "all"] = "all",
@@ -187,7 +188,7 @@ def export_inspector_report_csv(
     return csv_download("building-inspection-summary.csv", lines, cut_short=cut, log=_downloaded(user, rows, "CSV"))
 
 
-@router.get("/reports/inspector.pdf")
+@router.get("/reports/inspector.pdf", response_class=Response)
 def export_inspector_report_pdf(
     inspector: str = Query("", max_length=120),
     status: Literal["issued", "inspection_requested", "as_built_pending", "all"] = "all",

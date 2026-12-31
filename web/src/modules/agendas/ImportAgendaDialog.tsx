@@ -28,6 +28,7 @@ import { holdFocus } from '../../core/holdFocus.js';
 import { fetchAllPages } from '../../core/fetchAllPages.js';
 import ImportableSections from './import/ImportableSections.jsx';
 import type { Agenda, AgendaSummary } from './types.js';
+import type { AgendaDetailOut, AgendaOut } from '../../core/apiTypes/index.js';
 
 interface ImportAgendaDialogProps {
   currentAgendaId: number;
@@ -50,7 +51,7 @@ export default function ImportAgendaDialog({ currentAgendaId, onClose, onImporte
   const loadList = useCallback(async () => {
     setListErr('');
     try {
-      const all = await fetchAllPages('/api/agendas', { firstPageBare: true });
+      const all = await fetchAllPages<AgendaOut>('/api/agendas', { firstPageBare: true });
       const list = (Array.isArray(all) ? all : []).filter((a: AgendaSummary) => a.id !== currentAgendaId);
       setOthers(list);
       setSourceId(list.length ? String(list[0].id) : '');
@@ -62,7 +63,7 @@ export default function ImportAgendaDialog({ currentAgendaId, onClose, onImporte
   }, [currentAgendaId]);
 
   useEffect(() => {
-    loadList();
+    void loadList();
   }, [loadList]);
 
   useEffect(() => {
@@ -72,7 +73,7 @@ export default function ImportAgendaDialog({ currentAgendaId, onClose, onImporte
     setErr('');
     setMoveErr(null);
     setLoading(true);
-    api(`/api/agendas/${sourceId}`)
+    api<AgendaDetailOut>(`/api/agendas/${sourceId}`)
       .then((data) => { if (!stale) setSrcData(data); })
       .catch((error) => { if (!stale) setErr(error.message); })
       .finally(() => { if (!stale) setLoading(false); });

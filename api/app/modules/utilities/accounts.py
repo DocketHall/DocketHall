@@ -38,6 +38,8 @@ from .common import INSIDE, OUTSIDE, _ACCOUNT_COLS, require_utilities_staff, row
 from ...paging import PAGE_SIZE, Limit, Offset, cut_page
 from ...rows import Conn, returned_row
 from ...writes import NOW, update_row
+from ...answers import DeletedOut
+from .staff_answers import AccountTransferOut, UtilityAccountOut
 
 
 router = APIRouter()
@@ -119,7 +121,7 @@ class AccountApplicationIn(BaseModel):
     notes: str = Field("", max_length=2000)
 
 
-@router.get("/accounts")
+@router.get("/accounts", response_model=list[UtilityAccountOut], response_model_exclude_unset=True)
 def list_utility_accounts(response: Response, _: dict = Depends(require_utilities_staff), limit: Limit = PAGE_SIZE, offset: Offset = 0):
     with pool.connection() as conn:
         rows = conn.execute(
@@ -130,7 +132,7 @@ def list_utility_accounts(response: Response, _: dict = Depends(require_utilitie
     return [row_to_account(r) for r in rows]
 
 
-@router.post("/accounts", status_code=201)
+@router.post("/accounts", status_code=201, response_model=UtilityAccountOut, response_model_exclude_unset=True)
 def create_utility_account(body: UtilityAccountIn, user: dict = Depends(require_utilities_staff)):
     acct = body.account_number.strip().upper()
     clean_email = body.customer_email
@@ -176,7 +178,7 @@ def create_utility_account(body: UtilityAccountIn, user: dict = Depends(require_
     return row_to_account(r)
 
 
-@router.patch("/accounts/{account_id}")
+@router.patch("/accounts/{account_id}", response_model=UtilityAccountOut, response_model_exclude_unset=True)
 def update_utility_account(account_id: int, body: UtilityAccountPatchIn, user: dict = Depends(require_utilities_staff)):
     updates = body.model_dump(exclude_unset=True, exclude_none=True, exclude={"previous_balance"})
     if body.previous_balance is not None:
@@ -210,7 +212,7 @@ def _balance_lost(cents: int) -> str:
     return f"It has a credit of {format_cents(-cents)}, which the customer loses." if cents < 0 else ""
 
 
-@router.delete("/accounts/{account_id}")
+@router.delete("/accounts/{account_id}", response_model=DeletedOut, response_model_exclude_unset=True)
 def delete_utility_account(account_id: int, user: dict = Depends(require_utilities_staff)):
     require_not_demo_mode("Deleting utility accounts")
     with pool.connection() as conn, conn.transaction():
@@ -239,7 +241,10 @@ def delete_utility_account(account_id: int, user: dict = Depends(require_utiliti
 
 
 # ------------------------------------------------------------------ transfers, applications, late fees & tax certification
-@lifecycle_router.post("/accounts/{account_id}/transfer", status_code=201)
+@lifecycle_router.post(
+    "/accounts/{account_id}/transfer", status_code=201,
+    response_model=AccountTransferOut, response_model_exclude_unset=True,
+)
 def transfer_utility_account(
     account_id: int,
     body: AccountTransferIn,
@@ -362,7 +367,9 @@ def _refuse_too_many_applications(conn: Conn, user_id: int, address: str) -> Non
         )
 
 
-@lifecycle_router.post("/accounts/apply", status_code=201)
+@lifecycle_router.post(
+    "/accounts/apply", status_code=201, response_model=UtilityAccountOut, response_model_exclude_unset=True,
+)
 def apply_for_utility_account(
     body: AccountApplicationIn,
     user: dict = Depends(require_permission("permits.submit", "utilities.manage")),
@@ -407,7 +414,9 @@ def apply_for_utility_account(
     return row_to_account(r)
 
 
-@lifecycle_router.post("/accounts/{account_id}/approve")
+@lifecycle_router.post(
+    "/accounts/{account_id}/approve", response_model=UtilityAccountOut, response_model_exclude_unset=True,
+)
 def approve_utility_account(
     account_id: int,
     close_existing_at_address: bool = True,

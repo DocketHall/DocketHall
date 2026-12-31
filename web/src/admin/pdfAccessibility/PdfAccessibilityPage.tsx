@@ -63,8 +63,8 @@ function usePdfAccessibility(tab: string, canManageSettings: boolean) {
   const { loadSettings } = settings;
 
   useEffect(() => {
-    if (tab === 'requests') loadRequests();
-    if (tab === 'settings') loadSettings();
+    if (tab === 'requests') void loadRequests();
+    if (tab === 'settings') void loadSettings();
   }, [tab, loadRequests, loadSettings]);
 
   const auditActions = useAuditActions({ loadAudit, auditItems, showToast });

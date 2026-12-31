@@ -21,6 +21,7 @@ import { EMPTY_INTAKE } from './caseForms.js';
 import type { FormEvent } from 'react';
 import type { useToast } from '../../../core/toast.jsx';
 import type { Complaint } from '../types.js';
+import type { StaffComplaintOut } from '../../../core/apiTypes/index.js';
 
 /** The oral / staff complaint form. */
 export function useOralIntake({ openCase, loadAll, setError, showToast }: {
@@ -38,7 +39,7 @@ export function useOralIntake({ openCase, loadAll, setError, showToast }: {
     setSavingOral(true);
     setError('oral', null);
     try {
-      const created = await api<Complaint>('/api/complaints', {
+      const created = await api<StaffComplaintOut>('/api/complaints', {
         method: 'POST',
         body: JSON.stringify(oralForm),
       });

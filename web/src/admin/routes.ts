@@ -21,7 +21,7 @@ import { page } from '../core/shell/resolveRoute.js';
 import type { UserPayload } from '../core/types.js';
 import type { BrandingChange } from './preferences/types.js';
 import type { CatalogPermission } from './users/types.js';
-import type { BrandingAnswer } from './preferences/types.js';
+import type { BrandingOut } from '../core/apiTypes/index.js';
 
 const UsersPage = React.lazy(() => import('./users/UsersPage.jsx'));
 const ResidentAddressesPage = React.lazy(() => import('./residents/ResidentAddressesPage.jsx'));
@@ -65,7 +65,7 @@ function backupPage(subSeg: string, { me, applyBranding, reminderDays, refreshBa
     reminderDays,
     onRefreshBackupBanner: refreshBackupBanner,
     onRestored: async () => {
-      const b = await api<BrandingAnswer>('/api/branding').catch(() => null);
+      const b = await api<BrandingOut>('/api/branding').catch(() => null);
       if (b) applyBranding({ cityTitle: b.city_title || '', hasLogo: !!b.has_city_logo, logoVer: Date.now() });
       await refreshBackupBanner();
     },

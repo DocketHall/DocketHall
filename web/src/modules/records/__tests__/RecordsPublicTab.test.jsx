@@ -122,6 +122,7 @@ describe('public record files', () => {
 
   it('puts the web page first, hides a retired PDF and sends archived files to the archive and marks updating ones', async () => {
     stubFetch({
+      '/api/records/public/filters': { categories: [], years: [] },
       '/api/records/public': [{
         id: 1,
         category: 'Policy',

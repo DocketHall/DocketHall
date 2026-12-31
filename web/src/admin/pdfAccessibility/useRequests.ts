@@ -19,9 +19,10 @@ import { useCallback, useRef, useState } from 'react';
 import { api } from '../../core/api.js';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { fetchAllPages } from '../../core/fetchAllPages.js';
-import type { RemediationRequest, UpdatedRemediationRequest } from './types.js';
+import type { RemediationRequest } from './types.js';
 import type { ShowToast } from '../../core/toast.jsx';
 import { inWords } from '../../core/words.js';
+import type { RemediationRequestOut, RemediationRequestPageOut } from '../../core/apiTypes/index.js';
 
 const QUESTIONS: Partial<Record<string, { title: string; confirmLabel: string }>> = {
   fulfilled: { title: 'Mark this request fulfilled?', confirmLabel: 'Mark Fulfilled' },
@@ -50,7 +51,7 @@ export function useRequests({ reloadIfOpened, showToast }: { reloadIfOpened: () 
   const loadRequests = useCallback(async () => {
     setLoadingReqs(true);
     try {
-      setRequests(await fetchAllPages('/api/pdf/remediation-requests', { rowsOf: (answer) => answer.items || [], firstPageBare: true }));
+      setRequests(await fetchAllPages('/api/pdf/remediation-requests', { rowsOf: (answer: RemediationRequestPageOut) => answer.items, firstPageBare: true }));
       setRequestsErr('');
     } catch (err) {
       setRequestsErr((err as Error).message || 'Failed to load accessibility requests');
@@ -72,7 +73,7 @@ export function useRequests({ reloadIfOpened, showToast }: { reloadIfOpened: () 
     }))) return;
     setRequestResult('');
     try {
-      const res = await api<UpdatedRemediationRequest | null>(`/api/pdf/remediation-requests/${reqItem.id}`, {
+      const res = await api<RemediationRequestOut>(`/api/pdf/remediation-requests/${reqItem.id}`, {
         method: 'PATCH',
         body: JSON.stringify({
           status: nextStatus,

@@ -21,6 +21,7 @@ import { useToast } from '../../../core/toast.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 import type { PermitDetail } from '../detailTypes.js';
+import type { PermitDetailOut } from '../../../core/apiTypes/index.js';
 
 /** Works out permit and plan review fees from a valuation or floor area, and adds them to the ledger. */
 export default function FeeCalculator({ permit, busy, setBusy, onUpdated }: {
@@ -64,7 +65,7 @@ export default function FeeCalculator({ permit, busy, setBusy, onUpdated }: {
             setCalcError(null);
             setBusy(true);
             try {
-              const updated = await api<PermitDetail>(`/api/permits/${permit.id}/fees/calculate`, {
+              const updated = await api<PermitDetailOut>(`/api/permits/${permit.id}/fees/calculate`, {
                 method: 'POST',
                 body: JSON.stringify({
                   valuation_dollars: Number(calcVal) || 0,

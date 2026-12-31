@@ -25,7 +25,7 @@ import UtilityAccountsTab from '../UtilityAccountsTab.jsx';
 
 const mockApi = vi.fn();
 const mockToast = vi.fn();
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 vi.mock('../../../core/toast.jsx', () => ({ useToast: () => mockToast }));
 vi.mock('../../../core/BillingManagePage.jsx', () => ({ default: () => null }));
 
@@ -45,7 +45,7 @@ describe('accounts and meters', () => {
         parcel_id: 'PAR-10',
         meter_id: 'M-10',
         status: 'active',
-        previous_balance: '0.00',
+        previous_balance: 0,
         last_read_value: 1200,
       },
       {
@@ -56,7 +56,7 @@ describe('accounts and meters', () => {
         parcel_id: 'PAR-20',
         meter_id: 'M-20',
         status: 'pending',
-        previous_balance: '0.00',
+        previous_balance: 0,
         last_read_value: 500,
       },
     ];
@@ -149,7 +149,7 @@ describe('inside or outside the city', () => {
 
 it('lists as many accounts as each choice says', async () => {
   const account = (id, status, outside_city = false) => ({ id, account_number: `U-${id}`, customer_name: `Customer ${id}`, status, outside_city });
-  serveApi(mockApi, { '/api/utilities/accounts': [account(1, 'active'), account(2, 'active', true), account(3, 'pending'), account(4, 'closed', true), account(5, '')] });
+  serveApi(mockApi, { '/api/utilities/accounts': [account(1, 'active'), account(2, 'active', true), account(3, 'pending'), account(4, 'closed', true), account(5, 'pending')] });
   render(<UtilityAccountsTab />);
   await screen.findByText('U-1');
   const shown = () => screen.queryAllByText(/^U-\d$/).length;

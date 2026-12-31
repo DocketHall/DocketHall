@@ -344,7 +344,7 @@ def _bill_file_name(bill: dict, pdf: bytes, fallback: str) -> str:
     return named_for_title(pdf, fallback, suffix=str(bill.get("reference_number") or "") if statement else "")
 
 
-@router.get("/bills/{bill_id}/receipt.pdf")
+@router.get("/bills/{bill_id}/receipt.pdf", response_class=Response)
 def download_staff_bill_pdf(bill_id: int, user: dict = Depends(require_billing_staff)):
     with pool.connection() as conn:
         r = get_bill(conn, bill_id)
@@ -369,7 +369,7 @@ def download_staff_bill_pdf(bill_id: int, user: dict = Depends(require_billing_s
     )
 
 
-@router.get("/public/bills/{reference_number}/receipt.pdf")
+@router.get("/public/bills/{reference_number}/receipt.pdf", response_class=Response)
 def download_public_bill_pdf(reference_number: str, request: Request, verify: str = Query("", max_length=64)):
     with pool.connection() as conn:
         row = load_verified_public_bill(conn, reference_number, verify, request)

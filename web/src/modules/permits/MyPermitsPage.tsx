@@ -40,6 +40,7 @@ import { hasPermission } from '../../core/roles.js';
 import type { Me, PermitDetail, PortalSettings, ShowToast } from './detailTypes.js';
 import { todayIso } from '../../core/cityTime.js';
 import NotFoundNote from '../../core/NotFoundNote.jsx';
+import type { CatalogOut, PermitDetailOut } from '../../core/apiTypes/index.js';
 
 interface MyPermitsPageProps {
   modulesMeta?: { id: string; features?: { inspections?: boolean } | null }[];
@@ -156,7 +157,7 @@ function submittedActions(p: PermitDetail, { paymentUrl, renewingId, setRenewing
           onClick={async () => {
             setRenewingId(p.id);
             try {
-              const renewed = await api<PermitDetail>(`/api/permits/${p.id}/renew`, { method: 'POST' });
+              const renewed = await api<PermitDetailOut>(`/api/permits/${p.id}/renew`, { method: 'POST' });
               showToast(`Renewal ${renewed.permit_number} submitted`, 'ok');
               await loadPermits();
               openPermit(renewed.id);
@@ -243,8 +244,8 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
 
   const loadPermits = useCallback(async () => {
     const [list, cat] = await Promise.all([
-      fetchAllPages<PermitDetail>('/api/permits/mine', { firstPageBare: true }),
-      api<{ settings?: Partial<PortalSettings> }>('/api/permits/public/catalog')
+      fetchAllPages<PermitDetailOut>('/api/permits/mine', { firstPageBare: true }),
+      api<CatalogOut>('/api/permits/public/catalog')
         .catch((): { settings: Partial<PortalSettings> } => ({ settings: {} })),
     ]);
     setPermits(Array.isArray(list) ? list : []);

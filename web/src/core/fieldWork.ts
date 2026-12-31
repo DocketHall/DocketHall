@@ -19,7 +19,6 @@ import { INSPECTOR_DRAFTS_KEY_PREFIX, signOut } from './api.js';
 import { confirmAction } from './ConfirmDialog.jsx';
 import { fieldPhotoStore } from './fieldPhotoStore.js';
 import { inspectorScope } from './session.js';
-import type { JsonAnswer } from './types.js';
 import { counted } from './words.js';
 
 type Inspector = Parameters<typeof inspectorScope>[0];
@@ -30,8 +29,11 @@ export { inspectorScope };
 export const FIELD_WORK_MAX_AGE_DAYS = 30;
 const MAX_AGE_MS = FIELD_WORK_MAX_AGE_DAYS * 24 * 60 * 60 * 1000;
 
-/** Inspections saved on this device, by id, in the shape the inspector's screens wrote them. */
-function readDrafts(key: string): Record<string, JsonAnswer> {
+/** What is read here of an inspection saved on this device; the inspector's screens wrote it. */
+type SavedDraft = { photos?: unknown[]; saved_at?: string } | null;
+
+/** Inspections saved on this device, by id. */
+function readDrafts(key: string): Record<string, SavedDraft> {
   try {
     const val = JSON.parse(localStorage.getItem(key) || '{}');
     return val && typeof val === 'object' ? val : {};
@@ -75,7 +77,7 @@ export async function expireFieldWork(me: Inspector) {
       if (!key?.startsWith(INSPECTOR_DRAFTS_KEY_PREFIX) || key === INSPECTOR_DRAFTS_KEY_PREFIX + own) continue;
       const kept = Object.entries(readDrafts(key))
         .filter(([, d]) => d && !expired(d.saved_at))
-        .map(([id, d]) => [id, undated(d.saved_at) ? { ...d, saved_at: stamp } : d]);
+        .map(([id, d]) => [id, undated(d?.saved_at) ? { ...d, saved_at: stamp } : d]);
       if (kept.length) localStorage.setItem(key, JSON.stringify(Object.fromEntries(kept)));
       else localStorage.removeItem(key);
     }

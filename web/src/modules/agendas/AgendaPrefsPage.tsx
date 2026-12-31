@@ -34,6 +34,7 @@ import usePrefsForm from './prefs/usePrefsForm.js';
 import PrefsTabs from './prefs/PrefsTabs.jsx';
 import type { MeetingTemplate } from './types.js';
 import { useSpokenMessage } from '../../core/useSpokenMessage.js';
+import type { AgendaTemplateOut } from '../../core/apiTypes/index.js';
 
 const AGENDA_PREF_TABS = ['cover', 'structure', 'templates', 'notifications'];
 
@@ -77,7 +78,7 @@ export default function AgendaPrefsPage({ initialTab = '' }: { initialTab?: stri
     setTplLoading(true);
     setTplErr('');
     try {
-      const list = await api('/api/agendas/templates');
+      const list = await api<AgendaTemplateOut[]>('/api/agendas/templates');
       setTemplates(Array.isArray(list) ? list : []);
     } catch (e) {
       // What a failed request throws is an Error.
@@ -89,7 +90,7 @@ export default function AgendaPrefsPage({ initialTab = '' }: { initialTab?: stri
 
   useEffect(() => {
     loadPrefs();
-    loadTemplates();
+    void loadTemplates();
   }, [loadPrefs, loadTemplates]);
 
   return (

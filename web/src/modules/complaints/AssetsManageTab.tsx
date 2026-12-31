@@ -30,6 +30,7 @@ import AssetInventory from './AssetInventory.jsx';
 import type { FormEvent } from 'react';
 import type { Asset, AssetSummaryData, Thrown } from './types.js';
 import { counted } from '../../core/words.js';
+import type { AssetPageOut, MaintenanceOrdersOut, StaffWorkOrderOut } from '../../core/apiTypes/index.js';
 
 const EMPTY_ASSET = {
   asset_tag: '',
@@ -81,7 +82,7 @@ export default function AssetsManageTab({ canDelete }: { canDelete: boolean }) {
       const qs = new URLSearchParams();
       if (catFilter) qs.set('category', catFilter);
       if (dueOnly) qs.set('due_only', 'true');
-      const res = await api<{ summary?: AssetSummaryData; items?: Asset[] }>(`/api/complaints/assets?${qs.toString()}`);
+      const res = await api<AssetPageOut>(`/api/complaints/assets?${qs.toString()}`);
       if (seq !== seqRef.current) return;
       setSummary(res.summary || null);
       setAssets(res.items || []);
@@ -93,7 +94,7 @@ export default function AssetsManageTab({ canDelete }: { canDelete: boolean }) {
   }, [catFilter, dueOnly]);
 
   useEffect(() => {
-    loadAssets();
+    void loadAssets();
   }, [loadAssets]);
 
   async function saveAsset(e: FormEvent<HTMLFormElement>) {
@@ -155,7 +156,7 @@ export default function AssetsManageTab({ canDelete }: { canDelete: boolean }) {
   async function generateDuePm() {
     setGeneratingPm(true);
     try {
-      const res = await api('/api/complaints/assets/generate-pm-orders', {
+      const res = await api<MaintenanceOrdersOut>('/api/complaints/assets/generate-pm-orders', {
         method: 'POST',
         body: JSON.stringify({}),
       });
@@ -171,7 +172,7 @@ export default function AssetsManageTab({ canDelete }: { canDelete: boolean }) {
   async function createWoForAsset(a: Asset) {
     const restore = holdFocus();
     try {
-      const wo = await api('/api/complaints/work-orders', {
+      const wo = await api<StaffWorkOrderOut>('/api/complaints/work-orders', {
         method: 'POST',
         body: JSON.stringify({
           category: a.category || 'Infrastructure',

@@ -28,6 +28,7 @@ import ContractorRegistrationStatus from './ContractorRegistrationStatus.jsx';
 import type { ContractorProfileForm, ContractorRegistration } from './types.js';
 import { FileButton } from '../../core/FileInput.jsx';
 import { inSentence } from '../../core/words.js';
+import type { MyContractorOut } from '../../core/apiTypes/index.js';
 
 const EMPTY_PROFILE: ContractorProfileForm = {
   license_number: '',
@@ -44,8 +45,6 @@ const EMPTY_PROFILE: ContractorProfileForm = {
   bond_amount: '',
   bond_expires_at: '',
 };
-
-type MineResponse = { contractor?: ContractorRegistration | null } | null;
 
 interface ActionsProps {
   contractor: ContractorRegistration | null;
@@ -93,7 +92,7 @@ export default function ContractorProfileCard({ userEmail = '' }: { userEmail?: 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await api<MineResponse>('/api/permits/contractors/mine');
+      const res = await api<MyContractorOut>('/api/permits/contractors/mine');
       const c = res?.contractor || null;
       setContractor(c);
     } catch (err) {
@@ -104,7 +103,7 @@ export default function ContractorProfileCard({ userEmail = '' }: { userEmail?: 
   }, [showToast]);
 
   useEffect(() => {
-    load();
+    void load();
   }, [load]);
 
   // The form offers a trade and an email address where the registration has none.
@@ -122,8 +121,8 @@ export default function ContractorProfileCard({ userEmail = '' }: { userEmail?: 
     setSaving(true);
     try {
       const res = contractor
-        ? await api<MineResponse>('/api/permits/contractors/mine', { method: 'PATCH', body: JSON.stringify(record.changes()), opened: openedProfile() })
-        : await api<MineResponse>('/api/permits/contractors/mine', { method: 'POST', body: JSON.stringify(form) });
+        ? await api<MyContractorOut>('/api/permits/contractors/mine', { method: 'PATCH', body: JSON.stringify(record.changes()), opened: openedProfile() })
+        : await api<MyContractorOut>('/api/permits/contractors/mine', { method: 'POST', body: JSON.stringify(form) });
       const next = res?.contractor || null;
       record.markSaved();
       setContractor(next);
@@ -150,7 +149,7 @@ export default function ContractorProfileCard({ userEmail = '' }: { userEmail?: 
     try {
       const fd = new FormData();
       fd.append('file', file);
-      const res = await api<MineResponse>('/api/permits/contractors/mine/coi', { method: 'POST', body: fd });
+      const res = await api<MyContractorOut>('/api/permits/contractors/mine/coi', { method: 'POST', body: fd });
       const next = res?.contractor || null;
       setContractor(next);
       showToast('Certificate of Insurance uploaded and sent for staff verification', 'ok');

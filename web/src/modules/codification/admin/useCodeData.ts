@@ -23,6 +23,7 @@ import { collectChapterSectionIds } from './bulkBatches.js';
 import type { Dispatch, SetStateAction } from 'react';
 import type { ShowToast } from '../../../core/toast.jsx';
 import type { CodeChapter } from '../types.js';
+import type { CodeAdminOut } from '../../../core/apiTypes/index.js';
 
 /**
  * The code's chapters and the search over them. After each load, the chapter choices and the
@@ -52,7 +53,7 @@ export function useCodeData({ showToast, setNewSecChapId, setBulkMoveChapId, set
   const loadAll = useCallback(async () => {
     const seq = ++loadSeqRef.current;
     try {
-      const data = await api('/api/codification/admin?q=');
+      const data = await api<CodeAdminOut>('/api/codification/admin?q=');
       if (seq !== loadSeqRef.current) return;
       const chaps: CodeChapter[] = Array.isArray(data.chapters) ? data.chapters : [];
       setAllChapters(chaps);
@@ -76,7 +77,7 @@ export function useCodeData({ showToast, setNewSecChapId, setBulkMoveChapId, set
       return;
     }
     try {
-      const data = await api(`/api/codification/admin?q=${encodeURIComponent(search)}`);
+      const data = await api<CodeAdminOut>(`/api/codification/admin?q=${encodeURIComponent(search)}`);
       if (seq === searchSeqRef.current) setSearchChapters(Array.isArray(data.chapters) ? data.chapters : []);
     } catch (err) {
       if (seq === searchSeqRef.current) showToast((err as Error).message, 'error');
@@ -86,7 +87,7 @@ export function useCodeData({ showToast, setNewSecChapId, setBulkMoveChapId, set
   const loadCode = useCallback(() => Promise.all([loadAll(), runSearch()]), [loadAll, runSearch]);
 
   useEffect(() => {
-    loadAll();
+    void loadAll();
   }, [loadAll]);
 
   useEffect(() => {

@@ -24,11 +24,15 @@ from ...db import pool
 from ...pdf_accessibility.file_problems import stored_file_problems
 from . import queries
 from .licensing_staff import require_licensing_staff
+from ...pdf.answers import FileProblemsOut
 
 router = APIRouter()
 
 
-@router.get("/{permit_id}/documents/{doc_id}/accessibility")
+@router.get(
+    "/{permit_id}/documents/{doc_id}/accessibility",
+    response_model=FileProblemsOut, response_model_exclude_unset=True,
+)
 def check_permit_document(permit_id: int, doc_id: int, _: dict = Depends(require_permission("permits.manage"))):
     """What a screen reader would have trouble with. Staff are warned; no upload is refused for it."""
     with pool.connection() as conn:
@@ -38,7 +42,10 @@ def check_permit_document(permit_id: int, doc_id: int, _: dict = Depends(require
     return stored_file_problems(row["object_key"], row["filename"])
 
 
-@router.get("/surveys/{survey_id}/accessibility")
+@router.get(
+    "/surveys/{survey_id}/accessibility",
+    response_model=FileProblemsOut, response_model_exclude_unset=True,
+)
 def check_property_survey(survey_id: int, _: dict = Depends(require_permission("permits.manage"))):
     with pool.connection() as conn:
         row = conn.execute("SELECT filename, object_key FROM property_surveys WHERE id = %s", (survey_id,)).fetchone()
@@ -47,7 +54,10 @@ def check_property_survey(survey_id: int, _: dict = Depends(require_permission("
     return stored_file_problems(row["object_key"], row["filename"])
 
 
-@router.get("/contractors/{contractor_id}/documents/{doc_id}/accessibility")
+@router.get(
+    "/contractors/{contractor_id}/documents/{doc_id}/accessibility",
+    response_model=FileProblemsOut, response_model_exclude_unset=True,
+)
 def check_contractor_document(contractor_id: int, doc_id: int, _: dict = Depends(require_licensing_staff)):
     with pool.connection() as conn:
         row = conn.execute(

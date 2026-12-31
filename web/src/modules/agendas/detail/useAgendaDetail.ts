@@ -22,6 +22,7 @@ import { api } from '../../../core/api.js';
 import { useFeature } from '../../../core/features.js';
 import { fetchAllPages } from '../../../core/fetchAllPages.js';
 import type { Agenda, AgendaCategory, AgendaSummary, BacklogItem } from '../types.js';
+import type { AgendaDetailOut, AgendaOut, AgendaPreferencesOut, BacklogItemOut } from '../../../core/apiTypes/index.js';
 
 /** The agenda on screen, with the preferences, agenda list and backlog matches it needs. */
 export default function useAgendaDetail(agendaId: number) {
@@ -41,10 +42,10 @@ export default function useAgendaDetail(agendaId: number) {
 
   const loadAll = useCallback(async () => {
     const [ag, prefs, allAgs, forAgendaBacklog] = await Promise.all([
-      api(`/api/agendas/${agendaId}`),
-      api('/api/agendas/preferences'),
-      fetchAllPages('/api/agendas', { firstPageBare: true }),
-      backlogOn ? fetchAllPages(`/api/agendas/backlog/for-agenda/${agendaId}`, { firstPageBare: true }) : Promise.resolve([]),
+      api<AgendaDetailOut>(`/api/agendas/${agendaId}`),
+      api<AgendaPreferencesOut>('/api/agendas/preferences'),
+      fetchAllPages<AgendaOut>('/api/agendas', { firstPageBare: true }),
+      backlogOn ? fetchAllPages<BacklogItemOut>(`/api/agendas/backlog/for-agenda/${agendaId}`, { firstPageBare: true }) : Promise.resolve([]),
     ]);
     setDefaultMeetingTime(prefs.meeting_time || '');
     setPostingNoticeHours(Number(prefs.posting_notice_hours ?? 72));

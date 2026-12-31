@@ -28,6 +28,7 @@ import HelpFeedback from '../core/HelpFeedback.jsx';
 import { useRecordMiss } from '../core/helpFeedback.js';
 import { onLocationChange, pushUrl } from '../core/router.js';
 import type { HelpGuide } from '../core/componentTypes.js';
+import type { PublicGuideOut } from '../core/apiTypes/index.js';
 
 /** A guide anyone may read, from `/api/docs/public`. */
 type PublicGuide = Pick<HelpGuide, 'slug' | 'title' | 'body' | 'category' | 'routes'>;
@@ -44,7 +45,7 @@ export default function HelpPublicTab() {
 
   const load = () => {
     setError('');
-    publicFetch('/api/docs/public', { fallback: 'The help guides could not be loaded.' })
+    publicFetch<PublicGuideOut[]>('/api/docs/public', { fallback: 'The help guides could not be loaded.' })
       .then(setGuides)
       .catch((e) => setError(e.message));
   };

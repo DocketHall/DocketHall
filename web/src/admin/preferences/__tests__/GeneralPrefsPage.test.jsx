@@ -24,7 +24,7 @@ import { hasUnsavedChanges } from '../../../core/unsavedChanges.js';
 import GeneralPrefsPage from '../GeneralPrefsPage.jsx';
 
 const mockApi = vi.fn();
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 
 const serve = (routes) => serveApi(mockApi, routes);
 const calls = (method, path) => apiCalls(mockApi, method, path);

@@ -15,7 +15,7 @@
 
 """The permit reports. The operational summary is here; each other report has a module of its own."""
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 
 from ...auth.roles import has_permission
 from ...auth.sessions import require_permission
@@ -23,17 +23,18 @@ from ...csv_utils import csv_download
 from ...db import pool
 from . import assessor_reports, doli_reports, inspector_reports
 from .operational_report import build_operational_report
+from .staff_answers import PermitReportSummaryOut
 
 router = APIRouter()
 
-@router.get("/reports/summary")
+@router.get("/reports/summary", response_model=PermitReportSummaryOut, response_model_exclude_unset=True)
 def get_operational_report(user: dict = Depends(require_permission("permits.manage"))):
     can_ce = has_permission(user, "complaints.manage")
     with pool.connection() as conn:
         return build_operational_report(conn, include_code_enforcement=can_ce)
 
 
-@router.get("/reports/summary.csv")
+@router.get("/reports/summary.csv", response_class=Response)
 def export_operational_report_csv(user: dict = Depends(require_permission("permits.manage"))):
     can_ce = has_permission(user, "complaints.manage")
     with pool.connection() as conn:

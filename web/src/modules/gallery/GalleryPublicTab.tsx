@@ -29,9 +29,10 @@ import GalleryAlbum from './GalleryAlbum.jsx';
 import GalleryAlbumList from './GalleryAlbumList.jsx';
 import GallerySlideshow from './GallerySlideshow.jsx';
 import type { UserPayload } from '../../core/types.js';
-import type { Album, AlbumDetail, Photo, PhotoLikes } from './types.js';
+import type { AlbumDetail, PublicAlbum, PublicPhoto } from './types.js';
 import { hasPermission } from '../../core/roles.js';
 import NotFoundNote from '../../core/NotFoundNote.jsx';
+import type { PhotoLikesOut, PublicAlbumOut, PublicAlbumPageOut } from '../../core/apiTypes/index.js';
 
 interface GalleryPublicTabProps {
   me?: UserPayload | null;
@@ -40,7 +41,7 @@ interface GalleryPublicTabProps {
 }
 
 export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onSlugChange }: GalleryPublicTabProps) {
-  const [albums, setAlbums] = useState<Album[]>([]);
+  const [albums, setAlbums] = useState<PublicAlbum[]>([]);
   const [selectedAlbum, setSelectedAlbum] = useState<AlbumDetail | null>(null);
   const [slideIdx, setSlideIdx] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
@@ -55,7 +56,7 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
     setLoading(true);
     setListError('');
     try {
-      const data = await publicFetch<Album[]>('/api/gallery/public/albums');
+      const data = await publicFetch<PublicAlbumOut[]>('/api/gallery/public/albums');
       setAlbums(Array.isArray(data) ? data : []);
     } catch (err) {
       setAlbums([]);
@@ -77,7 +78,7 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
       return;
     }
     try {
-      const data = await publicFetch<AlbumDetail>(`/api/gallery/public/albums/${encodeURIComponent(slugOrId)}`);
+      const data = await publicFetch<PublicAlbumPageOut>(`/api/gallery/public/albums/${encodeURIComponent(slugOrId)}`);
       if (seq !== albumSeqRef.current) return;
       setSelectedAlbum(data);
       setSlideIdx(null);
@@ -102,7 +103,7 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
     const { id, photos: shown } = selectedAlbum!;
     setMoreBusy(true);
     try {
-      const data = await publicFetch<AlbumDetail>(`/api/gallery/public/albums/${id}?offset=${shown.length}`);
+      const data = await publicFetch<PublicAlbumPageOut>(`/api/gallery/public/albums/${id}?offset=${shown.length}`);
       if (seq !== albumSeqRef.current) return;
       const fresh = (data.photos || []).filter((p) => !shown.some((x) => x.id === p.id));
       // Closing or changing the album moves albumSeqRef on, so it is still open here.
@@ -115,12 +116,12 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
   };
 
   useEffect(() => {
-    loadAlbums();
+    void loadAlbums();
   }, [loadAlbums]);
 
   useEffect(() => {
     if (initialAlbumSlug) {
-      openAlbum(initialAlbumSlug, false);
+      void openAlbum(initialAlbumSlug, false);
     } else {
       setSelectedAlbum(null);
       setSlideIdx(null);
@@ -140,10 +141,10 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
     return () => window.removeEventListener('keydown', onKey);
   }, [slideIdx, photos.length]);
 
-  const handleLike = async (photo: Photo) => {
+  const handleLike = async (photo: PublicPhoto) => {
     if (!photo || likedIds.has(photo.id)) return;
     try {
-      const updated = await publicFetch<PhotoLikes>(`/api/gallery/public/photos/${photo.id}/like`, { method: 'POST' });
+      const updated = await publicFetch<PhotoLikesOut>(`/api/gallery/public/photos/${photo.id}/like`, { method: 'POST' });
       setLikedIds((prev) => new Set([...prev, photo.id]));
       setSelectedAlbum((alb) => {
         if (!alb) return alb;

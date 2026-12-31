@@ -17,7 +17,7 @@
 from collections import Counter
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 
 from ..dates import date_text
 from ..civic_time import city_timezone
@@ -140,7 +140,7 @@ def get_gl_reconciliation(
     return {"summary": summary, "total_rows": sum(group["count"] for group in groups.values())}
 
 
-@router.get("/reconciliation.csv")
+@router.get("/reconciliation.csv", response_class=Response)
 def export_gl_reconciliation_csv(
     date_from: Annotated[str, Query(max_length=32)] = "",
     date_to: Annotated[str, Query(max_length=32)] = "",

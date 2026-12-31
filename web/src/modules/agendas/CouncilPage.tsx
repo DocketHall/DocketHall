@@ -40,6 +40,12 @@ import type { FormEvent } from 'react';
 import type { FormMessage, Submission, SubmissionDoc, TargetAgenda, UploadCheck } from './types.js';
 import { counted } from '../../core/words.js';
 import { useEditAddress } from '../../core/useEditAddress.js';
+import type {
+  CouncilSubmissionDetailOut,
+  CouncilSubmissionOut,
+  CouncilTargetAgendaOut,
+  SubmittedDocumentOut,
+} from '../../core/apiTypes/index.js';
 
 interface CouncilPageProps {
   onNavigate?: (hash: string) => void;
@@ -59,7 +65,7 @@ export default function CouncilPage({ onNavigate, staffView = false }: CouncilPa
   const [msg, setMsg] = useState<FormMessage>({ text: '', isError: false });
   const showToast = useToast();
   const sendFiles = (subId: number, files: File[]) => sendEach(files, async (file) => {
-    const stored: { upload_check?: UploadCheck | null } | null = await uploadFile(`/api/agendas/council/submissions/${subId}/documents`, file);
+    const stored: { upload_check?: UploadCheck | null } | null = await uploadFile<SubmittedDocumentOut>(`/api/agendas/council/submissions/${subId}/documents`, file);
     warnUploadCheck(stored?.upload_check, file, showToast);
   });
   const formHeadingRef = useViewFocus(editingId);
@@ -75,8 +81,8 @@ export default function CouncilPage({ onNavigate, staffView = false }: CouncilPa
 
   const loadData = useCallback(async () => {
     const [tgts, subs] = await Promise.all([
-      api('/api/agendas/council/targets'),
-      api('/api/agendas/council/submissions?mine=true'),
+      api<CouncilTargetAgendaOut[]>('/api/agendas/council/targets'),
+      api<CouncilSubmissionDetailOut[]>('/api/agendas/council/submissions?mine=true'),
     ]);
     setTargets(Array.isArray(tgts) ? tgts : []);
     setSubmissions(Array.isArray(subs) ? subs : []);
@@ -152,22 +158,20 @@ export default function CouncilPage({ onNavigate, staffView = false }: CouncilPa
     setBusy(true);
     try {
       const payload = fieldsToPayload(fields);
-      let current = editing;
-      if (!current) {
-        current = await api('/api/agendas/council/submissions', { method: 'POST', body: JSON.stringify(payload) });
-      } else {
-        const saved = toPayload(current);
+      const current = editing ?? await api<CouncilSubmissionOut>('/api/agendas/council/submissions', { method: 'POST', body: JSON.stringify(payload) });
+      if (editing) {
+        const saved = toPayload(editing);
         // The names below come from a payload of the same shape.
         const changed = Object.fromEntries(Object.entries(payload).filter(([name, value]) => value !== saved[name as keyof typeof saved]));
         if (Object.keys(changed).length) {
-          await api(`/api/agendas/council/submissions/${current.id}`, { method: 'PATCH', body: JSON.stringify(changed), opened: saved });
+          await api(`/api/agendas/council/submissions/${editing.id}`, { method: 'PATCH', body: JSON.stringify(changed), opened: saved });
         }
       }
       // By now this is the proposal being edited, or the one just made.
-      const failed = await sendFiles(current!.id, queuedFiles);
+      const failed = await sendFiles(current.id, queuedFiles);
       if (failed.length) {
         // The item itself is saved: keep it open so trying again only sends the missing files.
-        setEditing({ ...current!, ...payload });
+        setEditing({ ...current, ...payload });
         setQueuedFiles(failed.map((f) => f.file));
         setMsg({ text: `The item was saved, but these attachments were not uploaded: ${nameFailed(failed)}. Remove them or save again to retry.`, isError: true });
       } else {

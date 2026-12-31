@@ -31,6 +31,7 @@ import { DemoSignIn, MicrosoftSignIn } from './AuthOtherSignIns.jsx';
 import { confirmPasswordReset, MIN_PASSWORD_LENGTH, requestPasswordReset, checkResetLink, signInOrRegister } from './authRequests.js';
 import type { ApiError } from '../core/api.js';
 import type { AuthMode } from './types.js';
+import type { SsoProvidersOut } from '../core/apiTypes/index.js';
 
 const HEADINGS = {
   login: 'Sign In to DocketHall',
@@ -84,7 +85,7 @@ export default function AuthModal({ initialRegister, initialResetToken, nextUrl,
   }, [mode, checkingLink]);
 
   useEffect(() => {
-    publicFetch('/api/auth/sso-providers')
+    publicFetch<SsoProvidersOut>('/api/auth/sso-providers')
       .then((d) => setO365Enabled(Boolean(d?.o365_enabled)))
       .catch(() => setO365Enabled(false));
   }, []);
@@ -101,7 +102,7 @@ export default function AuthModal({ initialRegister, initialResetToken, nextUrl,
     setCheckingLink(Boolean(initialResetToken));
     if (!initialResetToken) return undefined;
     let gone = false;
-    checkResetLink(initialResetToken).then(({ problem, minLength }) => {
+    void checkResetLink(initialResetToken).then(({ problem, minLength }) => {
       if (gone) return;
       setMinLength(minLength);
       setCheckingLink(false);

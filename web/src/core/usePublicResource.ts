@@ -17,13 +17,12 @@
 
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { publicFetch } from './publicFetch.js';
-import type { JsonAnswer } from './types.js';
 
 /**
  * One public JSON resource with separate loading, failed and loaded states.
  * @param opts delay debounces URL changes while typing
  */
-export function usePublicResource<T = JsonAnswer>(url: string, { delay = 0, fallback }: { delay?: number; fallback?: string } = {}) {
+export function usePublicResource<T>(url: string, { delay = 0, fallback }: { delay?: number; fallback?: string } = {}) {
   const [state, setState] = useState<{ data: T | null; error: string; loading: boolean }>({ data: null, error: '', loading: true });
   const seqRef = useRef(0);
 

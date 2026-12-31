@@ -35,6 +35,7 @@ from .helpers import get_staff_user, load_agenda, renumber_docs, touch_agenda
 from .models import DocPatch
 from .schema import _SAFE_NAME_RE
 from .scheduled import require_ready_if_scheduled
+from .staff_answers import AgendaDetailOut
 
 
 router = APIRouter()
@@ -152,7 +153,10 @@ def _place_document(conn: Conn, item_id: int, doc_id: int, position: int) -> Non
         )
 
 
-@router.patch("/{agenda_id}/items/{item_id}/documents/{doc_id}")
+@router.patch(
+    "/{agenda_id}/items/{item_id}/documents/{doc_id}",
+    response_model=AgendaDetailOut, response_model_exclude_unset=True,
+)
 def update_document(
     agenda_id: int,
     item_id: int,

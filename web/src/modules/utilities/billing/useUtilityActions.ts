@@ -9,7 +9,6 @@
 
 import { useState } from 'react';
 import { withTold } from '../../../core/mailStatus.js';
-import type { StaffBill } from '../../../core/types.js';
 import { api } from '../../../core/api.js';
 import { validationError } from '../../../core/http.js';
 import { changedFields } from '../../../core/formFields.js';
@@ -17,8 +16,15 @@ import { safeHttpUrl } from '../../../core/safeUrl.js';
 import { EMPTY_SETTINGS, outsideRateErrors, settingsPayload } from './constants.js';
 import type { FormEvent } from 'react';
 import type { useUtilityData } from './useUtilityData.js';
-import type { CsvBatchResult, StatementBatch, Thrown, UtilityBill, UtilitySettings } from '../types.js';
+import type { StatementBatch, Thrown, UtilityBill } from '../types.js';
 import { counted } from '../../../core/words.js';
+import type {
+  BillOut,
+  CheckoutOut,
+  CsvBatchResultOut,
+  MailedBillsOut,
+  UtilitySettingsOut,
+} from '../../../core/apiTypes/index.js';
 
 export type UtilityViewModel = ReturnType<typeof useUtilityData> & ReturnType<typeof useUtilityActions>;
 
@@ -31,7 +37,7 @@ export function useUtilityActions(data: ReturnType<typeof useUtilityData>) {
     setSavingSettings(true);
     try {
       const opened = savedSettings!;
-      const saved = await api<Partial<UtilitySettings>>('/api/utilities/settings', {
+      const saved = await api<UtilitySettingsOut>('/api/utilities/settings', {
         method: 'PUT',
         body: JSON.stringify(changedFields(settingsPayload(settings), settingsPayload(opened))),
         opened,
@@ -61,7 +67,7 @@ export function useUtilityActions(data: ReturnType<typeof useUtilityData>) {
     try {
       const fd = new FormData();
       fd.append('file', file);
-      const data = await api<CsvBatchResult>('/api/utilities/import-csv', {
+      const data = await api<CsvBatchResultOut>('/api/utilities/import-csv', {
         method: 'POST',
         body: fd,
       });
@@ -94,7 +100,7 @@ export function useUtilityActions(data: ReturnType<typeof useUtilityData>) {
       try {
         do {
           setMailProgress(sent ? `Mailing batch ${batchId}: ${sent} sent, ${remaining} to go…` : `Mailing batch ${batchId}…`);
-          const res = await api<{ sent_count?: number; failed_count?: number; remaining_count?: number }>(`/api/utilities/batches/${encodeURIComponent(batchId)}/mail${remaining ? `?remaining=${remaining}` : ''}`, { method: 'POST' });
+          const res = await api<MailedBillsOut>(`/api/utilities/batches/${encodeURIComponent(batchId)}/mail${remaining ? `?remaining=${remaining}` : ''}`, { method: 'POST' });
           sent += res.sent_count || 0;
           failed += res.failed_count || 0;
           remaining = res.remaining_count || 0;
@@ -141,7 +147,7 @@ export function useUtilityActions(data: ReturnType<typeof useUtilityData>) {
     if (!paymentBill) return;
     setRecordingPayment(true);
     try {
-      const saved = await api<StaffBill>(`/api/payments/bills/${paymentBill.id}/record-payment`, {
+      const saved = await api<BillOut>(`/api/payments/bills/${paymentBill.id}/record-payment`, {
         method: 'POST',
         body: { payment_amount: payAmount.trim(), payment_method: payMethod, payment_ref: payRef },
       });
@@ -159,7 +165,7 @@ export function useUtilityActions(data: ReturnType<typeof useUtilityData>) {
 
   const handlePayOnline = async (bill: UtilityBill) => {
     try {
-      const res = await api<{ checkout_url?: string }>('/api/payments/checkout', {
+      const res = await api<CheckoutOut>('/api/payments/checkout', {
         method: 'POST',
         body: JSON.stringify({ item_type: 'bill', item_id: bill.id }),
       });

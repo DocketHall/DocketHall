@@ -25,6 +25,7 @@ import LoadError from '../../core/LoadError.jsx';
 import ModuleRow from './ModuleRow.jsx';
 import ModulePresets from './ModulePresets.jsx';
 import type { AdminModule, ModuleFeature, ModulePreset } from './types.js';
+import type { AdminModuleOut, ModulePresetOut } from '../../core/apiTypes/index.js';
 
 export default function ModulesPage({ onModulesChanged }: { onModulesChanged?: () => unknown }) {
   const [modules, setModules] = useState<AdminModule[]>([]);
@@ -38,8 +39,8 @@ export default function ModulesPage({ onModulesChanged }: { onModulesChanged?: (
 
   const loadAll = useCallback(async () => {
     const [list, presetList] = await Promise.all([
-      api<AdminModule[]>('/api/modules/admin'),
-      api<ModulePreset[]>('/api/modules/admin/presets').catch(() => []),
+      api<AdminModuleOut[]>('/api/modules/admin'),
+      api<ModulePresetOut[]>('/api/modules/admin/presets').catch(() => []),
     ]);
     setModules(Array.isArray(list) ? list : []);
     setLoadError('');
@@ -51,7 +52,7 @@ export default function ModulesPage({ onModulesChanged }: { onModulesChanged?: (
     [loadAll],
   );
 
-  useEffect(() => { reload(); }, [reload]);
+  useEffect(() => { void reload(); }, [reload]);
 
   const setBusy = (id: string, busy: boolean) => setBusyIds((prev) => {
     const next = new Set(prev);
@@ -77,7 +78,7 @@ export default function ModulesPage({ onModulesChanged }: { onModulesChanged?: (
     setBusy(mod.id, true);
     setSaveError(null);
     try {
-      const updated = await api<AdminModule[]>(`/api/modules/admin/${mod.id}`, {
+      const updated = await api<AdminModuleOut[]>(`/api/modules/admin/${mod.id}`, {
         method: 'PATCH',
         body: JSON.stringify({ enabled: !mod.enabled }),
       });
@@ -102,7 +103,7 @@ export default function ModulesPage({ onModulesChanged }: { onModulesChanged?: (
     setBusy(key, true);
     setSaveError(null);
     try {
-      const updated = await api<AdminModule[]>(`/api/modules/admin/${mod.id}`, {
+      const updated = await api<AdminModuleOut[]>(`/api/modules/admin/${mod.id}`, {
         method: 'PATCH',
         body: JSON.stringify({ features: { [feat.key]: !feat.enabled } }),
       });
@@ -131,7 +132,7 @@ export default function ModulesPage({ onModulesChanged }: { onModulesChanged?: (
     setBusyPreset(preset.id);
     setSaveError(null);
     try {
-      const updated = await api<AdminModule[]>('/api/modules/admin/preset', {
+      const updated = await api<AdminModuleOut[]>('/api/modules/admin/preset', {
         method: 'POST',
         body: JSON.stringify({ preset: preset.id }),
       });

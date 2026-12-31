@@ -16,7 +16,6 @@
  */
 
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
-import type { JsonAnswer } from './types.js';
 
 const IDLE = { loading: false, error: '', hasMore: false, loaded: false };
 
@@ -27,7 +26,7 @@ const IDLE = { loading: false, error: '', hasMore: false, loaded: false };
  * @param loadPage Memoized; a new identity reloads the list.
  * @param opts pageSize is the server's page limit
  */
-export function usePagedList<Row extends { id?: unknown } = JsonAnswer>(
+export function usePagedList<Row extends { id?: unknown }>(
   loadPage: (offset: number) => Promise<Row[]>,
   { pageSize, enabled = true, delay = 0 }: { pageSize: number; enabled?: boolean; delay?: number },
 ) {

@@ -16,15 +16,7 @@
  */
 
 import React, { lazy } from 'react';
-import type { UserPayload } from '../../core/types.js';
-import type { RequireAuth } from './public/useCommentDraft.js';
-
-interface TabContext {
-  me?: UserPayload | null;
-  slug?: string;
-  onSelect?: (slug: string) => void;
-  onRequireAuth?: RequireAuth;
-}
+import type { SitePage, SitePart } from '../../core/siteParts.js';
 
 const AgendasPublicTab = lazy(() => import('./AgendasPublicTab.jsx'));
 
@@ -55,10 +47,10 @@ export default {
       launcher: { order: 30, label: 'Agendas' },
       hero: { order: 40, label: 'View Agendas' },
       Page: AgendasPublicTab,
-      props: ({ me, slug, onSelect, onRequireAuth }: TabContext) => ({ me, onRequireAuth, initialItemId: slug, onItemChange: onSelect }),
+      props: ({ me, slug, onSelect, onRequireAuth }: SitePage) => ({ me, onRequireAuth, initialItemId: slug, onItemChange: onSelect }),
     },
   ],
   footer: [
     { column: 'City Government', order: 10, label: 'Agendas & Minutes', tab: 'agendas' },
   ],
-};
+} satisfies SitePart;

@@ -5,6 +5,7 @@ The security guard does not bound their strings, so none may be a request body.
 
 import typing
 
+from fastapi.datastructures import DefaultPlaceholder
 from fastapi.routing import APIRoute, iter_route_contexts
 from pydantic import BaseModel
 
@@ -14,61 +15,22 @@ from app.payments.models import PublicBillOut
 
 from tests.support.paths import REPO
 
-# Public routes that send something other than JSON, or nothing.
-NOT_JSON = """
-POST /api/docs/feedback
-GET /api/agendas/public/{agenda_id}/captions.vtt
-GET /api/agendas/public/{agenda_id}/documents/{doc_id}/file
-GET /api/agendas/public/{agenda_id}/minutes.pdf
-GET /api/agendas/public/{agenda_id}/packet.pdf
-GET /api/agendas/public/{agenda_id}/packet-print.pdf
-GET /api/agendas/public/speaker-signups/cancel
-POST /api/agendas/public/speaker-signups/cancel
-POST /api/ai/public/command/stream
-GET /api/auth/o365/callback
-GET /api/auth/o365/confirmed
-GET /api/auth/o365/login
-GET /api/blog/public/categories/{category_id}/image
-GET /api/blog/public/posts/{post_id}/image
-GET /api/blog/rss.xml
-GET /api/branding/hero
-GET /api/branding/logo
-GET /api/calendar/public/ics
-GET /api/calendar/reservations/public/confirm
-POST /api/calendar/reservations/public/confirm
-GET /api/calendar/spots/public/confirm
-POST /api/calendar/spots/public/confirm
-GET /api/codification/images/{section_id}/{filename}
-GET /api/codification/public/full.pdf
-GET /api/codification/sections/{section_id}/pdf
-GET /api/complaints/documents/{doc_id}/download
-GET /api/gallery/public/photos/{photo_id}/image
-GET /api/notices/public/{notice_id}/attachment
-GET /api/pdf/public/archive/{source_type}/{source_id}/file
-GET /api/payments/public/bills/{reference_number}/receipt.pdf
-GET /api/public/performance.csv
-GET /api/public/share-card
-GET /api/records/public/files/{file_id}/download
-GET /api/records/requests/public-download/{request_number}
-GET /api/subscriptions/bulletins/{slug}
-GET /api/subscriptions/confirm
-POST /api/subscriptions/confirm
-GET /api/subscriptions/unsubscribe
-POST /api/subscriptions/unsubscribe
-GET /api/permits/public/verify
-"""
-
-# JSON with no response model, and why.
-NO_MODEL = """
+# These answer in the words of the Model Context Protocol, which the web app does not use.
+OTHER_PROTOCOL = """
+POST /api/mcp
 GET /api/mcp
 DELETE /api/mcp
+"""
+
+# Listed with the public ones, but what they answer is not only for the public. The platform ones need the hosting
+# provider's token. The upload also answers staff with the whole case, so its handler filters what others get
+# through the public models.
+NOT_ONLY_PUBLIC = """
 GET /api/platform/tenants
 POST /api/platform/tenants
 PATCH /api/platform/tenants/{slug}
 POST /api/complaints/{complaint_id}/documents
 """
-# The platform ones need the hosting provider's token. The upload also answers staff with the whole
-# case, so its handler filters what others get through the public models.
 
 # Open to residents as well as staff, about things that are not their own.
 ALSO_PUBLIC = """
@@ -94,6 +56,16 @@ def _routes() -> dict:
         if isinstance(context.original_route, APIRoute)
         for method in context.methods
     }
+
+
+def _sends_json(route) -> bool:
+    """False for a file, a page, a stream or nothing: the route has a response class for it, or a status without a body."""
+    return isinstance(route.response_class, DefaultPlaceholder) and route.status_code != 204
+
+
+def _public() -> set[str]:
+    """The routes whose whole answer anyone may read."""
+    return (_open_to_everyone() | _listed(ALSO_PUBLIC)) - _listed(NOT_ONLY_PUBLIC) - _listed(OTHER_PROTOCOL)
 
 
 def _models(annotation, seen: set | None = None) -> set:
@@ -129,19 +101,21 @@ def test_no_route_reads_an_answer_model_from_a_request():
     assert not taking, f"Use a bounded request model instead: {taking}"
 
 
-def test_every_public_route_is_accounted_for():
-    routes = _routes()
-    public = _open_to_everyone() | _listed(ALSO_PUBLIC)
-    assert len(public) > 100 and public <= set(routes), public - set(routes)
-    unmodelled = public - _listed(NOT_JSON) - _listed(NO_MODEL)
-    missing = sorted(key for key in unmodelled if routes[key].response_model is None)
-    assert not missing, f"Give these a PublicAnswer response model: {missing}"
+def test_every_json_endpoint_says_what_it_answers():
+    """The web app's types come from this. A route that sends something else has a ``response_class`` for it."""
+    missing = [
+        key for key, route in sorted(_routes().items())
+        if key not in _listed(OTHER_PROTOCOL) and _sends_json(route) and _holds_untyped(route.response_model or dict)
+    ]
+    assert not missing, f"Give these a response_model made of Answer (app/answers.py): {missing}"
 
 
 def test_public_responses_send_only_listed_fields():
     routes = _routes()
+    public = _public()
+    assert len(public) > 100 and public <= set(routes), public - set(routes)
     problems = []
-    for key in sorted(_open_to_everyone() | _listed(ALSO_PUBLIC)):
+    for key in sorted(public):
         for model in _models(routes[key].response_model):
             if not issubclass(model, PublicAnswer) or model.model_config.get("extra") != "ignore":
                 problems.append(f"{key}: {model.__name__} lets extra keys through")
@@ -158,7 +132,7 @@ def test_a_key_that_is_not_listed_is_not_sent():
     bill = PublicBillOut.model_validate({
         "id": 1, "reference_number": "UT-1", "bill_type": "utility", "account_number": "A-1", "service_address": "1 Main",
         "description": "Water", "amount_due": "$1.00", "due_date": None, "payment_status": "unpaid", "paid_at": None,
-        "created_at": None, "amount_paid": "$0.00", "late_fee_applied": False, "dispute_status": "",
+        "created_at": "2026-01-02T00:00:00Z", "amount_paid": "$0.00", "late_fee_applied": False, "dispute_status": "",
         "line_items": [line], "statement_meta": {"cycle": "1", "customer_name": "Jane Doe"}, "payer_email": "jane@example.com", "balance_due": "$1.00",
     }).model_dump(exclude_unset=True)
     assert "payer_email" not in bill

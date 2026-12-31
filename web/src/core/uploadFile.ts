@@ -18,9 +18,9 @@
 import { api } from './api.js';
 
 /** Send one file, with other form fields if there are any. `opened` is for a file whose text replaces a saved one: see `api()`. */
-export function uploadFile(url: string, file: File, fields: Record<string, string | Blob> = {}, opened?: object) {
+export function uploadFile<T>(url: string, file: File, fields: Record<string, string | Blob> = {}, opened?: object) {
   const fd = new FormData();
   fd.append('file', file);
   for (const [k, v] of Object.entries(fields)) fd.append(k, v);
-  return api(url, { method: 'POST', body: fd, opened });
+  return api<T>(url, { method: 'POST', body: fd, opened });
 }

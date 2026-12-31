@@ -25,6 +25,7 @@ import { useToast } from '../../core/toast.jsx';
 import { counted } from '../../core/words.js';
 import { DEADLINE_TONES, openDeadline, timeLeft } from './decisionDeadline.js';
 import type { PermitDetail } from './detailTypes.js';
+import type { PermitDetailOut } from '../../core/apiTypes/index.js';
 
 type DecideByPermit = Pick<PermitDetail, 'id' | 'status' | 'statutory_clock'>;
 
@@ -42,7 +43,7 @@ function CompleteDateForm({ permit, onUpdated }: { permit: DecideByPermit; onUpd
         setBusy(true);
         setError(null);
         try {
-          const updated = await api<PermitDetail>(`/api/permits/${permit.id}`, {
+          const updated = await api<PermitDetailOut>(`/api/permits/${permit.id}`, {
             method: 'PATCH', body: JSON.stringify({ planning_data: { complete_date: day } }), opened: { planning_data: { complete_date: '' } },
           });
           showToast('Complete date saved', 'ok');

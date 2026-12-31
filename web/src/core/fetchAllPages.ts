@@ -15,7 +15,6 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 import { api } from './api.js';
-import type { JsonAnswer } from './types.js';
 
 const PAGE_SIZE = 500;
 
@@ -27,17 +26,17 @@ const PAGE_SIZE = 500;
  *   (public pages, which must not be sent to sign in). With `firstPageBare` the first request is the
  *   path itself, for endpoints whose default page is PAGE_SIZE.
  */
-export async function fetchAllPages<Row = JsonAnswer>(path: string, {
+export async function fetchAllPages<Row>(path: string, {
   rowsOf = (answer) => answer, maxPages = Infinity, load = (url) => api(url), firstPageBare = false,
 }: {
-  rowsOf?: (answer: JsonAnswer) => unknown; maxPages?: number; load?: (url: string) => Promise<unknown>; firstPageBare?: boolean;
+  rowsOf?: (answer: never) => Row[]; maxPages?: number; load?: (url: string) => Promise<unknown>; firstPageBare?: boolean;
 } = {}): Promise<Row[]> {
   const joiner = path.includes('?') ? '&' : '?';
   const rows: Row[] = [];
   const seen = new Set();
   for (let page = 0; page < maxPages; page += 1) {
     const url = page === 0 && firstPageBare ? path : `${path}${joiner}limit=${PAGE_SIZE}&offset=${page * PAGE_SIZE}`;
-    const batch = rowsOf(await load(url));
+    const batch = rowsOf(await load(url) as never) as (Row & { id?: unknown })[]; // each caller names what its address answers
     if (!Array.isArray(batch)) break;
     const before = rows.length;
     for (const row of batch) {

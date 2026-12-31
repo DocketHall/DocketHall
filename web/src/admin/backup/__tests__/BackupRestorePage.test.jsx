@@ -28,7 +28,7 @@ const mockToast = vi.fn();
 const mockDownloadOffsiteSnapshot = vi.fn();
 vi.mock('../../../core/api.js', async (importOriginal) => ({
   ...(await importOriginal()),
-  api: (...args) => mockApi(...args),
+  api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)),
   downloadBackupArchive: vi.fn(),
   downloadOffsiteSnapshot: (...args) => mockDownloadOffsiteSnapshot(...args),
 }));
@@ -134,8 +134,6 @@ describe('launch checklist and offsite snapshots', () => {
     mockApi.mockImplementation(async (path) => {
       if (path === '/api/backup/readiness') {
         return {
-          ready_count: 2,
-          total_count: 2,
           checks: [
             { id: 'admin_pw', label: 'Admin password changed', done: true, route: '/app/my-account' },
             { id: 'smtp', label: 'Email configured', done: true, route: '/app/integrations' },
@@ -144,7 +142,7 @@ describe('launch checklist and offsite snapshots', () => {
         };
       }
       if (path === '/api/backup/policy') {
-        return { enabled: false, retention_days: 30, prefix: 'backups/' };
+        return { policy: { enabled: false, s3_prefix: 'backups/' }, snapshots: [] };
       }
       return {};
     });

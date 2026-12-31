@@ -20,6 +20,7 @@ import { publicFetch } from '../../../../core/publicFetch.js';
 import type { UserPayload } from '../../../../core/types.js';
 import type { PostDetail } from '../types.js';
 import { loadKnownContact, useLateContact, saveKnownContact } from '../../../../core/contactPrefill.js';
+import type { SubmittedBlogCommentOut } from '../../../../core/apiTypes/index.js';
 
 export interface CommentMessage {
   text: string;
@@ -54,7 +55,7 @@ export function useCommentForm({ me, detail, loadPostDetail, cMsg, setCMsg }: Co
     setCBusy(true);
     setCMsg({ text: '', isError: false });
     try {
-      const res = await publicFetch(`/api/blog/public/posts/${detail.post.id}/comments`, {
+      const res = await publicFetch<SubmittedBlogCommentOut>(`/api/blog/public/posts/${detail.post.id}/comments`, {
         body: {
           author_name: cName.trim(),
           author_email: cEmail.trim(),

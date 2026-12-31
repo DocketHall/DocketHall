@@ -20,7 +20,14 @@ import { notNeeded } from '../../../core/notNeeded.js';
 import { fetchAllPages } from '../../../core/fetchAllPages.js';
 import type { Dispatch, SetStateAction } from 'react';
 import type { Catalog, Contractor, PermitDetail } from '../detailTypes.js';
-import type { ApplicationSetters, LinkCandidate } from './useApplicationFields.js';
+import type { ApplicationSetters } from './useApplicationFields.js';
+import type {
+  LinkCandidateOut,
+  MyContractorOut,
+  PermitDetailOut,
+  RegisteredContractorOut,
+  StaffCatalogOut,
+} from '../../../core/apiTypes/index.js';
 
 const text = (value: string | null | undefined) => value || '';
 const idText = (value: number | null | undefined) => (value ? String(value) : '');
@@ -43,18 +50,18 @@ function preselect(data: Catalog, initialTypeId: InitialId, initialUseId: Initia
 export async function loadCatalog({ initialTypeId, initialUseId, setCatalog, set }: {
   initialTypeId: InitialId; initialUseId: InitialId; setCatalog: Dispatch<SetStateAction<Catalog>>; set: ApplicationSetters;
 }) {
-  const data = await api<Catalog>('/api/permits/catalog');
+  const data = await api<StaffCatalogOut>('/api/permits/catalog');
   setCatalog(data);
   preselect(data, initialTypeId, initialUseId, set);
 }
 
 export async function loadLinkCandidates({ setLinkCandidates }: ApplicationSetters) {
-  const rows = await api<LinkCandidate[]>('/api/permits/link-candidates');
+  const rows = await api<LinkCandidateOut[]>('/api/permits/link-candidates');
   setLinkCandidates(Array.isArray(rows) ? rows : []);
 }
 
 export async function loadRegisteredContractors({ setRegisteredContractors }: ApplicationSetters) {
-  const rows = await fetchAllPages('/api/permits/contractors/registered', { firstPageBare: true });
+  const rows = await fetchAllPages<RegisteredContractorOut>('/api/permits/contractors/registered', { firstPageBare: true });
   setRegisteredContractors(Array.isArray(rows) ? rows : []);
 }
 
@@ -73,7 +80,7 @@ function fillFromContractor(c: Partial<Contractor>, set: ApplicationSetters) {
 }
 
 export function loadOwnContractor(set: ApplicationSetters) {
-  api<{ contractor: Contractor | null }>('/api/permits/contractors/mine')
+  api<MyContractorOut>('/api/permits/contractors/mine')
     .then((res) => {
       const c = res?.contractor;
       if (!c) return;
@@ -83,7 +90,7 @@ export function loadOwnContractor(set: ApplicationSetters) {
 }
 
 export function loadOwnContact({ setApplicantName, setApplicantEmail, setApplicantPhone }: ApplicationSetters) {
-  api<PermitDetail[]>('/api/permits/mine')
+  api<PermitDetailOut[]>('/api/permits/mine')
     .then((rows) => {
       const latest = Array.isArray(rows) ? rows[0] : null;
       if (!latest) return;
@@ -172,7 +179,7 @@ function applyPrefill(pf: Prefill, set: ApplicationSetters) {
 }
 
 export async function loadDraft(id: number, set: ApplicationSetters) {
-  const d = await api<PermitDetail>(`/api/permits/${id}`);
+  const d = await api<PermitDetailOut>(`/api/permits/${id}`);
   if (d && ['draft', 'needs_info'].includes(d.status)) restoreDraft(d, set);
 }
 

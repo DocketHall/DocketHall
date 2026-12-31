@@ -16,13 +16,14 @@
 """What the blog endpoints accept, and how categories, posts and comments are shown."""
 from __future__ import annotations
 
-from typing import Annotated, Literal
+from typing import Annotated
 
 from pydantic import BaseModel, Field
 
 from ....bounded_types import Email, RequiredText
 from .rules import compute_post_status, effective_comment_policy, post_included_in_rss
 from ....public_names import public_author_name, public_byline
+from .values import CommentPolicy, CommentStatus, PostCommentPolicy, RssPolicy
 
 # Up to 50 tags as a list, or one comma-separated string.
 TagsInput = (
@@ -36,9 +37,9 @@ class CategoryIn(BaseModel):
     slug: str = Field(default="", max_length=120)
     description: str = Field(default="", max_length=20000)
     header_text: str = Field(default="", max_length=20000)
-    comment_policy: Literal["disabled", "moderated", "open"] = "moderated"
+    comment_policy: CommentPolicy = "moderated"
     allow_subscriptions: bool = True
-    rss_policy: Literal["always_ask", "include", "exclude"] = "always_ask"
+    rss_policy: RssPolicy = "always_ask"
     show_on_home: bool = True
     sort_order: int = 0
     is_public: bool = True
@@ -48,9 +49,9 @@ class CategoryPatch(BaseModel):
     name: RequiredText | None = Field(default=None, max_length=500)
     description: str | None = Field(default=None, max_length=20000)
     header_text: str | None = Field(default=None, max_length=20000)
-    comment_policy: Literal["disabled", "moderated", "open"] | None = None
+    comment_policy: CommentPolicy | None = None
     allow_subscriptions: bool | None = None
-    rss_policy: Literal["always_ask", "include", "exclude"] | None = None
+    rss_policy: RssPolicy | None = None
     show_on_home: bool | None = None
     sort_order: int | None = None
     is_public: bool | None = None
@@ -69,7 +70,7 @@ class PostIn(BaseModel):
     publish_at: str | None = Field(default=None, max_length=64)
     expires_at: str | None = Field(default=None, max_length=64)
     include_in_rss: bool = True
-    comment_policy_override: Literal["inherit", "disabled", "moderated", "open"] = "inherit"
+    comment_policy_override: PostCommentPolicy = "inherit"
     image_alt: str = Field(default="", max_length=500)
     image_decorative: bool = False
     notify_subscribers: bool = True
@@ -87,7 +88,7 @@ class PostPatch(BaseModel):
     publish_at: str | None = Field(default=None, max_length=64)
     expires_at: str | None = Field(default=None, max_length=64)
     include_in_rss: bool | None = None
-    comment_policy_override: Literal["inherit", "disabled", "moderated", "open"] | None = None
+    comment_policy_override: PostCommentPolicy | None = None
     image_alt: str | None = Field(default=None, max_length=500)
     image_decorative: bool | None = None
     notify_subscribers: bool = False
@@ -101,7 +102,7 @@ class CommentIn(BaseModel):
 
 
 class CommentModerateIn(BaseModel):
-    status: Literal["pending", "approved", "rejected"]
+    status: CommentStatus
 
 
 def row_to_category(r, post_count: int = 0, published_count: int = 0) -> dict:

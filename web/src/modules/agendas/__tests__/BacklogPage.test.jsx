@@ -25,7 +25,7 @@ import { ToastProvider } from '../../../core/toast.jsx';
 import BacklogPage, { CreateTodoModal, isAgendaFinalized, recurrenceLabel } from '../BacklogPage.jsx';
 
 const mockApi = vi.fn();
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 
 const BACKLOG = '/api/agendas/backlog';
 const todo = (id, title, fields = {}) => ({
@@ -34,7 +34,7 @@ const todo = (id, title, fields = {}) => ({
   recurrence_month: null, source_agenda_id: null, source_agenda_title: '', source_item_id: null, completed_at: null,
   folder: '', documents: [], ...fields,
 });
-const memo = { id: 40, position: 1, title: 'Cost memo', filename: 'memo.txt', content_type: 'text/plain', doc_type: 'TXT', size_bytes: 2048 };
+const memo = { id: 40, position: 1, title: 'Cost memo', filename: 'memo.txt', content_type: 'text/plain', doc_type: 'TEXT', size_bytes: 2048 };
 
 let items;
 let routes;

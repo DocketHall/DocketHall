@@ -17,6 +17,7 @@
 
 import { useEffect, useState } from 'react';
 import { api } from '../../../core/api.js';
+import type { AiStatusOut } from '../../../core/apiTypes/index.js';
 
 const DEFAULT_MODELS = [
   'gemini-3.5-flash-lite',
@@ -39,7 +40,7 @@ export function useAiStatus() {
 
   useEffect(() => {
     const loadStatus = () => {
-      api('/api/ai/status')
+      api<AiStatusOut>('/api/ai/status')
         .then((d) => {
           setStatus({
             configured: !!d?.configured,

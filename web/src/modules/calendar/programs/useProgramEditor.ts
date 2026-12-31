@@ -23,6 +23,7 @@ import { useToast } from '../../../core/toast.jsx';
 import { EMPTY_FORM, toForm, toPayload } from './programForm.js';
 import type { FormEvent } from 'react';
 import type { Program } from '../types.js';
+import type { ReservationProgramOut } from '../../../core/apiTypes/index.js';
 
 /** The create and edit form, and deleting a program. */
 export default function useProgramEditor({ rosterProg, setRosterProg, loadRoster, loadPrograms }: {
@@ -61,7 +62,7 @@ export default function useProgramEditor({ rosterProg, setRosterProg, loadRoster
         const opened = openedRef.current!;
         const changes = changedFields(payload, toPayload(toForm(opened)));
         const res = Object.keys(changes).length
-          ? await api(`/api/calendar/programs/${editingId}`, { method: 'PATCH', body: JSON.stringify(changes), opened })
+          ? await api<ReservationProgramOut>(`/api/calendar/programs/${editingId}`, { method: 'PATCH', body: JSON.stringify(changes), opened })
           : null;
         const promoted = res?.promoted_registration_numbers || [];
         showToast(

@@ -21,11 +21,29 @@ from .audit import entry_categories, find_entries
 from .audit_names import CATEGORY_NAMES
 from .auth.sessions import require_admin
 from .db import pool
+from .answers import Answer
 
 router = APIRouter(prefix="/api/audit", tags=["audit"])
 
 
-@router.get("")
+class AuditLogItemOut(Answer):
+    id: int
+    actor_username: str
+    action: str
+    target_type: str
+    target_id: str
+    summary: str
+    created_at: str
+
+
+class AuditLogPageOut(Answer):
+    target_types: list[str]
+    category_names: dict[str, str]
+    has_more: bool
+    items: list[AuditLogItemOut]
+
+
+@router.get("", response_model=AuditLogPageOut, response_model_exclude_unset=True)
 def list_audit_log(
     q: Search = "",
     target_type: str = Query("", max_length=64),

@@ -15,58 +15,26 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import type {
+  GalleryAlbumOut,
+  GalleryPhotoOut,
+  PublicAlbumOut,
+  PublicAlbumPageOut,
+  PublicPhotoOut,
+} from '../../core/apiTypes/index.js';
+
 /** What the gallery routes send. See api/app/modules/gallery/routes.py. */
 
-export interface Album {
-  id: number;
-  slug: string;
-  title: string;
-  description: string;
-  cover_photo_id: number | null;
-  cover_image_url: string;
-  sort_order: number;
-  is_public: boolean;
-  allow_likes: boolean;
-  created_at: string;
-  updated_at: string;
-  photo_count: number;
-  /** The username of who made it. Staff routes only. */
-  created_by?: string;
-}
+export type Album = GalleryAlbumOut;
 
-export interface Photo {
-  id: number;
-  album_id: number;
-  album_title: string;
-  title: string;
-  alt_text: string;
-  caption: string;
-  credit: string;
-  filename: string;
-  content_type: string;
-  size_bytes: number;
-  is_published: boolean;
-  publish_at: string;
-  expires_at: string | null;
-  sort_order: number;
-  likes_count: number;
-  created_at: string;
-  updated_at: string;
-  image_url: string;
-  /** The username of who added it. Staff routes only. */
-  uploaded_by?: string;
-}
+export type Photo = GalleryPhotoOut;
 
-/** What POST /api/gallery/public/photos/{id}/like answers. */
-export interface PhotoLikes {
-  id: number;
-  likes_count: number;
-}
+export type PublicAlbum = PublicAlbumOut;
+
+export type PublicPhoto = PublicPhotoOut;
 
 /** One public album, with a page of its photos. */
-export interface AlbumDetail extends Album {
-  photos: Photo[];
-}
+export type AlbumDetail = PublicAlbumPageOut;
 
 export interface AlbumFields {
   title: string;

@@ -6,7 +6,7 @@ import citationsModule from '../index.jsx';
 const mockApi = vi.fn();
 vi.mock('../../../core/api.js', async (importOriginal) => ({
   ...(await importOriginal()),
-  api: (...args) => mockApi(...args),
+  api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)),
   formatDate: (d) => d || '—',
   formatDateOnly: (d) => d || '—',
   hasPermission: () => true,

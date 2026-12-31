@@ -20,6 +20,7 @@ import { publicFetch } from '../../../core/publicFetch.js';
 import { fetchAllPages } from '../../../core/fetchAllPages.js';
 import type { AgendaSummary } from '../types.js';
 import { hasEveryWord } from '../../../core/searchWords.js';
+import type { PublicCompanionsOut } from '../../../core/apiTypes/index.js';
 
 /** The published meetings, which have accessible versions, and the board, year and word filters over them. */
 export function useAgendaList() {
@@ -51,8 +52,8 @@ export function useAgendaList() {
   }, []);
 
   useEffect(() => {
-    loadAgendas();
-    publicFetch('/api/pdf/public/companions?source_type=agenda_packet,agenda_minutes')
+    void loadAgendas();
+    publicFetch<PublicCompanionsOut>('/api/pdf/public/companions?source_type=agenda_packet,agenda_minutes')
       .then((d) => {
         const keys = (list: { source_type: string; source_id: number }[] | undefined) => new Set((list || []).map((c) => `${c.source_type}:${c.source_id}`));
         setCompanionKeys(keys(d.items));

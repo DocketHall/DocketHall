@@ -21,6 +21,7 @@ import { addToSummary, emptySummary, saveByBatch, sectionClashes, summaryText } 
 import type { ShowToast } from '../../../core/toast.jsx';
 import type { ImportSettings } from './useImportOptions.js';
 import type { ImportRun } from './useImportRun.js';
+import type { CodeTreeImportOut } from '../../../core/apiTypes/index.js';
 
 /** Saves the reviewed preview tree into the City Code. */
 interface CommitPreviewOptions {
@@ -60,7 +61,7 @@ export function useCommitPreview({ run, options, setImportFiles, showToast, onRe
         });
         setImportFiles([]);
       } else {
-        addToSummary(summary, await api('/api/codification/import-tree', {
+        addToSummary(summary, await api<CodeTreeImportOut>('/api/codification/import-tree', {
           method: 'POST',
           body: JSON.stringify({
             chapters: importPreview.chapters.map((ch) => ({ ...ch, sections: ch.sections.map(({ _batch, ...sec }) => sec) })),

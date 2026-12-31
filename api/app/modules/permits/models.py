@@ -15,6 +15,7 @@
 
 """City Permitting module: public catalog, applications, documents, review, and Permit PDFs."""
 """Pydantic request and response models for the permits module."""
+from typing import get_args
 import re
 from typing import Annotated, Any, Literal
 
@@ -24,6 +25,8 @@ from ...bounded_types import PHONE_LENGTH, Email, Phone, RequiredText, TypedCent
 from ...money import read_cents, require_one_amount
 from ...payments.bill_fields import PaymentMethodIfAny
 from .decision_deadline import MOST_DAYS
+from .values import ApproverRole, ExpirationRule, PermitKind, PricingMode
+from .values import ComplianceResult, ComplianceStatus, ContractorStatus, FeeItemStatus
 
 PERMIT_FEE_LENGTH = 500  # characters in the fee of one permit, which may be in words
 
@@ -51,18 +54,18 @@ class PermitTypeIn(BaseModel):
     description: str = Field(default="", max_length=20000)
     sort_order: int = 0
     is_active: bool = True
-    kind: Literal["construction", "annual_license"] = "construction"
-    expiration_rule: Literal["none", "calendar_year", "one_year"] = "none"
+    kind: PermitKind = "construction"
+    expiration_rule: ExpirationRule = "none"
     required_fields: list[Annotated[str, Field(max_length=500)]] = Field(default_factory=lambda: list(["property_address"]), max_length=200)
     custom_fields: list[dict[str, Any]] = Field(default_factory=list, max_length=100)
     workflow_template: list[dict[str, Any]] = Field(default_factory=list, max_length=50)
-    pricing_mode: Literal["fixed_instant", "base_plus_review", "quote_required", "valuation"] = "quote_required"
+    pricing_mode: PricingMode = "quote_required"
     base_fee_cents: int | None = None
     state_surcharge_cents: int = 0
     auto_issue_on_payment: bool = False
     requires_as_built: bool = False
     as_built_requirements_text: str = Field(default="", max_length=20000)
-    as_built_approver_role: Literal["building_inspector", "city_engineer", "zoning_admin", "clerk"] = "city_engineer"
+    as_built_approver_role: ApproverRole = "city_engineer"
     # How long the city has to decide, and how long once an extension notice was sent. None is no deadline.
     decision_days: int | None = Field(default=None, ge=1, le=MOST_DAYS)
     decision_days_extended: int | None = Field(default=None, ge=1, le=MOST_DAYS)
@@ -78,18 +81,18 @@ class PermitTypePatch(BaseModel):
     description: str | None = Field(default=None, max_length=20000)
     sort_order: int | None = None
     is_active: bool | None = None
-    kind: Literal["construction", "annual_license"] | None = None
-    expiration_rule: Literal["none", "calendar_year", "one_year"] | None = None
+    kind: PermitKind | None = None
+    expiration_rule: ExpirationRule | None = None
     required_fields: list[Annotated[str, Field(max_length=500)]] | None = Field(default=None, max_length=200)
     custom_fields: list[dict[str, Any]] | None = Field(default=None, max_length=100)
     workflow_template: list[dict[str, Any]] | None = Field(default=None, max_length=50)
-    pricing_mode: Literal["fixed_instant", "base_plus_review", "quote_required", "valuation"] | None = None
+    pricing_mode: PricingMode | None = None
     base_fee_cents: int | None = None
     state_surcharge_cents: int | None = None
     auto_issue_on_payment: bool | None = None
     requires_as_built: bool | None = None
     as_built_requirements_text: str | None = Field(default=None, max_length=20000)
-    as_built_approver_role: Literal["building_inspector", "city_engineer", "zoning_admin", "clerk"] | None = None
+    as_built_approver_role: ApproverRole | None = None
     decision_days: int | None = Field(default=None, ge=1, le=MOST_DAYS)
     decision_days_extended: int | None = Field(default=None, ge=1, le=MOST_DAYS)
 
@@ -282,7 +285,7 @@ class PermitPatchIn(BaseModel):
         return validate_jsonb_payload(v)
 
 
-CONTRACTOR_STATUSES = ("active", "pending", "suspended", "expired", "revoked")
+CONTRACTOR_STATUSES = get_args(ContractorStatus)
 
 
 class ContractorIn(BaseModel):
@@ -463,7 +466,7 @@ class PermitMessageIn(BaseModel):
 
 FEE_ENTRY_TYPES = ("fee", "payment", "refund", "waiver", "escrow_deposit", "escrow_refund")
 FEE_CATEGORIES = ("base_permit", "state_surcharge", "admin", "planner", "engineer", "consultant", "other")
-FEE_ITEM_STATUSES = ("unpaid", "paid", "waived")
+FEE_ITEM_STATUSES = get_args(FeeItemStatus)
 
 
 class FeeEntryIn(BaseModel):
@@ -493,8 +496,8 @@ class FeeEntryPatch(BaseModel):
     reference_number: str = Field(default="", max_length=500)
 
 
-COMPLIANCE_PROGRAM_STATUSES = ("active", "non_compliant", "suspended", "inactive")
-COMPLIANCE_RESULTS = ("pending", "passed", "failed", "conditional")
+COMPLIANCE_PROGRAM_STATUSES = get_args(ComplianceStatus)
+COMPLIANCE_RESULTS = get_args(ComplianceResult)
 
 
 class AsBuiltReviewIn(BaseModel):

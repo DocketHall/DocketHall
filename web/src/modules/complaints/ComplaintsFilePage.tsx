@@ -24,15 +24,16 @@ import { useComplaintFiling } from './public/useComplaintFiling.js';
 import { useOrdinancePresets } from './useOrdinancePresets.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import type { Resident } from './types.js';
-import type { Complaint } from './types.js';
+import type { FiledComplaint } from './types.js';
+import type { StaffComplaintOut } from '../../core/apiTypes/index.js';
 
-const send = (body: object) => api<Complaint>('/api/complaints', { method: 'POST', body: JSON.stringify(body) });
+const send = (body: object) => api<StaffComplaintOut>('/api/complaints', { method: 'POST', body: JSON.stringify(body) });
 
 /** The public complaint form in the workspace, where a complaint is filed under the person's account. */
 export default function ComplaintsFilePage({ me, onNavigate }: { me?: Resident | null; onNavigate: (section: string) => void }) {
   const showToast = useToast();
   const ordinances = useOrdinancePresets();
-  const [submittedRec, setSubmittedRec] = useState<Complaint | null>(null);
+  const [submittedRec, setSubmittedRec] = useState<FiledComplaint | null>(null);
   const filing = useComplaintFiling(me, (created) => {
     setSubmittedRec(created);
     showToast(`Complaint ${created.complaint_number} submitted`, 'ok');

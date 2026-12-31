@@ -26,7 +26,8 @@ import type { useToast } from '../../../core/toast.jsx';
 import type { UserPayload } from '../../../core/types.js';
 import type { useCaseDrafts } from './useCaseDrafts.js';
 import type { useCaseSelection } from './useCaseSelection.js';
-import type { Complaint, Reinspection } from '../types.js';
+import type { Reinspection } from '../types.js';
+import type { StaffComplaintOut } from '../../../core/apiTypes/index.js';
 
 /** Reinspections and messages on the open case. */
 export function useCaseEntryActions({ me, selection, drafts, loadAll, showToast }: {
@@ -47,7 +48,7 @@ export function useCaseEntryActions({ me, selection, drafts, loadAll, showToast 
     setSavingReinsp(true);
     setError('reinsp', null);
     try {
-      const updated = await api<Complaint>(`/api/complaints/${selected!.id}/reinspections`, {
+      const updated = await api<StaffComplaintOut>(`/api/complaints/${selected!.id}/reinspections`, {
         method: 'POST',
         body: JSON.stringify(reinspForm),
       });
@@ -66,7 +67,7 @@ export function useCaseEntryActions({ me, selection, drafts, loadAll, showToast 
 
   async function handleRemoveReinspection(e: MouseEvent<HTMLButtonElement>, ri: Reinspection) {
     const restore = holdFocus(e.currentTarget);
-    const updated = await api<Complaint>(`/api/complaints/${selected!.id}/reinspections/${ri.id}`, { method: 'DELETE' });
+    const updated = await api<StaffComplaintOut>(`/api/complaints/${selected!.id}/reinspections/${ri.id}`, { method: 'DELETE' });
     applyCase(updated);
     await loadAll();
     announce('Reinspection removed');
@@ -78,7 +79,7 @@ export function useCaseEntryActions({ me, selection, drafts, loadAll, showToast 
     setSendingMsg(true);
     setError('msg', null);
     try {
-      const updated = await api<Complaint>(`/api/complaints/${selected!.id}/messages`, {
+      const updated = await api<StaffComplaintOut>(`/api/complaints/${selected!.id}/messages`, {
         method: 'POST',
         body: JSON.stringify({ body: msgText.trim(), is_internal: msgInternal }),
       });

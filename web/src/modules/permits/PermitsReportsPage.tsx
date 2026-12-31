@@ -26,6 +26,7 @@ import AssessorLog from './reports/AssessorLog.jsx';
 import InspectionSummary from './reports/InspectionSummary.jsx';
 import MailOffNote from '../../core/MailOffNote.jsx';
 import { mailIsSetUp } from '../../core/mailStatus.js';
+import type { DigestSentOut } from '../../core/apiTypes/index.js';
 
 export default function PermitsReportsPage({ onNavigate }: { onNavigate: (section: string) => void }) {
   const keepRef = useKeepFocus();
@@ -64,7 +65,7 @@ export default function PermitsReportsPage({ onNavigate }: { onNavigate: (sectio
             className="btn sm"
             onClick={async () => {
               try {
-                const res = await api<{ sent?: boolean; items?: number }>('/api/permits/reports/send-daily-digest', { method: 'POST' });
+                const res = await api<DigestSentOut>('/api/permits/reports/send-daily-digest', { method: 'POST' });
                 if (res.sent) showToast('Daily compliance digest sent to staff recipients', 'ok');
                 else if (res.items) {
                   showToast(await mailIsSetUp() === false

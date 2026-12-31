@@ -35,6 +35,7 @@ from .queries import sections_without_text
 from .services import announce_published_sections
 from .questions import ask_to_change_many
 from ...words import counted
+from .staff_answers import BulkSectionResultOut
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -308,7 +309,7 @@ def _bulk_section_action_worker(body: BulkSectionActionIn, user: dict) -> dict:
     return _rewrite_sections(body, action, raw_ids, rows, user)
 
 
-@router.post("/sections/bulk-action")
+@router.post("/sections/bulk-action", response_model=BulkSectionResultOut, response_model_exclude_unset=True)
 async def bulk_section_action(
     body: BulkSectionActionIn,
     user: dict = Depends(require_permission("codification.manage")),

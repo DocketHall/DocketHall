@@ -34,8 +34,9 @@ import SlaRuleForm from './SlaRuleForm.jsx';
 import SlaTabs from './SlaTabs.jsx';
 import LoadError from '../../core/LoadError.jsx';
 import SlaAlertsCard from './SlaAlertsCard.jsx';
-import type { DigestRun, SlaAlerts, SlaRule } from './types.js';
+import type { SlaAlerts, SlaRule } from './types.js';
 import { counted } from '../../core/words.js';
+import type { DeadlineAlertsOut, DeadlineRuleOut, DeadlineRulesOut, DigestRunOut } from '../../core/apiTypes/index.js';
 
 const SLA_TABS = ['alerts', 'rules'];
 const SLA_EVENTS = [
@@ -86,8 +87,8 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }: SlaEs
 
   const fetchAll = useCallback(async () => {
     const [rRes, aRes] = await Promise.all([
-      api<{ rules: SlaRule[] }>('/api/sla/rules'),
-      api<SlaAlerts | null>('/api/sla/alerts'),
+      api<DeadlineRulesOut>('/api/sla/rules'),
+      api<DeadlineAlertsOut>('/api/sla/alerts'),
     ]);
     setRules(rRes.rules || []);
     setSavedRules(rRes.rules || []);
@@ -113,7 +114,7 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }: SlaEs
     setSavingKey(rule.rule_key);
     try {
       const opened = savedRules.find((r) => r.rule_key === rule.rule_key) ?? rule;
-      const updated = await api<SlaRule>(`/api/sla/rules/${rule.rule_key}`, {
+      const updated = await api<DeadlineRuleOut>(`/api/sla/rules/${rule.rule_key}`, {
         method: 'PATCH',
         body: JSON.stringify(changedFields(rulePayload(rule), rulePayload(opened))),
         opened,
@@ -128,7 +129,7 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }: SlaEs
       setSavingKey('');
     }
     try {
-      setAlertsData(await api<SlaAlerts>('/api/sla/alerts'));
+      setAlertsData(await api<DeadlineAlertsOut>('/api/sla/alerts'));
     } catch (e) {
       toast(`The rule was saved, but the alerts could not be refreshed: ${(e as Error).message}`, 'error');
     }
@@ -137,7 +138,7 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }: SlaEs
   async function runDigestNow() {
     setRunningDigest(true);
     try {
-      const res = await api<DigestRun>('/api/sla/run-digest', { method: 'POST' });
+      const res = await api<DigestRunOut>('/api/sla/run-digest', { method: 'POST' });
       if (res.sent) {
         toast(`Escalation digest queued for ${counted(res.recipient_count, 'recipient')} (${res.overdue_count} overdue, ${res.warning_count} approaching)`);
       } else if (res.overdue_count || res.warning_count) {

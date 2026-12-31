@@ -18,10 +18,11 @@
 import { startCheckout } from '../../../public/startCheckout.js';
 import { useStatusLookup } from '../../../core/useStatusLookup.js';
 import type { ReservationLookup } from '../types.js';
+import type { ReservationLookupOut } from '../../../core/apiTypes/index.js';
 
 /** Looking up a reservation by number, and paying its fee. `busy` is shared with the request form. */
 export function useReservationLookup(setBusy: (busy: boolean) => void) {
-  const lookup = useStatusLookup<ReservationLookup>('/api/calendar/reservations/public-lookup', 'reservation_number');
+  const lookup = useStatusLookup<ReservationLookupOut>('/api/calendar/reservations/public-lookup', 'reservation_number');
 
   async function payFee(found: ReservationLookup) {
     setBusy(true);

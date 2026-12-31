@@ -22,7 +22,7 @@ import { apiCalls, sentBodies, serveApi } from '../../../test/api.js';
 import { AdoptToCodeForm, ArchiveToRecordsForm, InlineTemplateDocForm, InlineTextDocForm } from '../AgendaItemForms.jsx';
 
 const mockApi = vi.fn();
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 
 const FINAL = 'This agenda is published and cannot be changed. An administrator can reopen it.';
 const agenda = { id: 7, title: 'June Meeting', meeting_date: '2030-06-04', items: [] };

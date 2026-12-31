@@ -22,12 +22,14 @@ from ..auth.config import require_not_demo_mode
 from ..auth.sessions import require_admin
 from ..db import pool
 from ..registry import modules_shown
+from .answers import SamplesAddedOut
 
 logger = logging.getLogger(__name__)
+
 router = APIRouter()
 
 
-@router.post("/seed-demo")
+@router.post("/seed-demo", response_model=SamplesAddedOut, response_model_exclude_unset=True)
 def seed_demo_city_data(user: dict = Depends(require_admin)):
     """Idempotently populate realistic sample city data for evaluation and onboarding."""
     require_not_demo_mode("Seeding demo city data")

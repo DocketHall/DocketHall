@@ -23,7 +23,7 @@ import { ApiError } from '../../../core/http.js';
 import SpotMapsPanel from '../SpotMapsPanel.jsx';
 
 const mockApi = vi.fn();
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 vi.mock('../../../core/toast.jsx', () => ({ useToast: () => vi.fn() }));
 
 const maps = [{ id: 1, name: 'Marina', permit_type_id: 5, is_active: true, scene_above: '', scene_below: '', group_style: '', groups: [] }];

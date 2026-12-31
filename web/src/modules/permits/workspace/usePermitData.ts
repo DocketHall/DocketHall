@@ -21,30 +21,25 @@ import { useEditAddress } from '../../../core/useEditAddress.js';
 import { notNeeded } from '../../../core/notNeeded.js';
 import { api } from '../../../core/api.js';
 import { fetchAllPages } from '../../../core/fetchAllPages.js';
-import type { ContractorCheck, CustomField, PermitDetail, PermitType, RegisteredContractor, StaffUser } from '../detailTypes.js';
+import type { ContractorCheck, CustomField, PermitDetail, RegisteredContractor, StaffUser } from '../detailTypes.js';
+import type {
+  AiStateOut,
+  AssignableStaffOut,
+  CatalogOut,
+  ContractorCheckOut,
+  LinkCandidateOut,
+  PaymentConfigOut,
+  PermitDetailOut,
+  PermitReviewOut,
+  RegisteredContractorOut,
+} from '../../../core/apiTypes/index.js';
 
 export type CheckType = 'completeness' | 'code_check';
 
-export interface AiReview {
-  id: number;
-  check_type: string;
-  model: string;
-  report: string;
-  created_by: string;
-  created_at: string;
-  /** Whether the permit has not changed since. A report just written comes without it. */
-  is_current?: boolean;
-}
+export type AiReview = PermitReviewOut;
 
-export interface AiState {
-  enabled: boolean;
-  configured: boolean;
-  checks: Partial<Record<CheckType, boolean>>;
-  reviews: AiReview[];
-  up_to_date: Partial<Record<CheckType, boolean>>;
-}
+export type AiState = AiStateOut;
 
-export type PermitData = ReturnType<typeof usePermitData>;
 type Watch = (name: string, request: () => Promise<unknown>) => void;
 type LinkCandidate = Pick<PermitDetail, 'id' | 'permit_number' | 'permit_type_name' | 'permit_use_name' | 'property_address' | 'status' | 'project_name'>;
 
@@ -68,8 +63,6 @@ function useLookupFailures(): [string[], Watch, () => void] {
   return [failures, watch, () => failures.forEach((name) => watch(name, requests.current.get(name)!))];
 }
 
-interface PaymentConfig { enabled: boolean; currency: string; external_payment_url: string }
-
 /** Staff list and AI reviews for managers; how to pay for applicants. */
 function useRoleData(permit: PermitDetail, isManager: boolean | undefined, watch: Watch) {
   const [staffUsers, setStaffUsers] = useState<StaffUser[]>([]);
@@ -82,10 +75,10 @@ function useRoleData(permit: PermitDetail, isManager: boolean | undefined, watch
   useEffect(() => {
     setAiError('');
     if (isManager) {
-      watch('the staff list', () => api<StaffUser[]>('/api/permits/staff-users')
+      watch('the staff list', () => api<AssignableStaffOut[]>('/api/permits/staff-users')
         .then((u) => setStaffUsers(Array.isArray(u) ? u : []))
         .catch((err) => { setStaffUsers([]); throw err; }));
-      api<Partial<AiState>>(`/api/ai/permits/${permit.id}/reviews`)
+      api<AiStateOut>(`/api/ai/permits/${permit.id}/reviews`)
         .then((d) => setAiState({
           enabled: !!d?.enabled,
           configured: !!d?.configured,
@@ -96,12 +89,12 @@ function useRoleData(permit: PermitDetail, isManager: boolean | undefined, watch
         .catch(() => setAiState(AI_OFF)); // AI review is an extra: without an answer it stays hidden
     }
     if (!isManager) {
-      watch('the payment link', () => api<{ settings?: { payment_url?: string; payment_instructions?: string } }>('/api/permits/public/catalog')
+      watch('the payment link', () => api<CatalogOut>('/api/permits/public/catalog')
         .then((cat) => {
           if (cat?.settings?.payment_url) setExternalPayUrl(cat.settings.payment_url);
           setPayInstructions((cat?.settings?.payment_instructions || '').trim());
         }));
-      watch('payment options', () => api<PaymentConfig>('/api/payments/config')
+      watch('payment options', () => api<PaymentConfigOut>('/api/payments/config')
         .then((cfg) => {
           setPaymentsEnabled(Boolean(cfg?.enabled));
           const url = cfg?.external_payment_url;
@@ -128,7 +121,7 @@ function useContractorData(permit: PermitDetail, isManager: boolean | undefined,
     let active = true;
     setContractorCheck(null);
     if (qs && contractorsOn) {
-      api<ContractorCheck>(`/api/permits/contractors/check?${qs}`)
+      api<ContractorCheckOut>(`/api/permits/contractors/check?${qs}`)
         .then((res) => { if (active) setContractorCheck(res); })
         .catch(notNeeded('it only adds a badge, and the license itself is still shown'));
     }
@@ -137,7 +130,7 @@ function useContractorData(permit: PermitDetail, isManager: boolean | undefined,
 
   useEffect(() => {
     if (!isManager || !contractorsOn) return;
-    watch('registered contractors', () => fetchAllPages('/api/permits/contractors/registered', { firstPageBare: true })
+    watch('registered contractors', () => fetchAllPages<RegisteredContractorOut>('/api/permits/contractors/registered', { firstPageBare: true })
       .then((rows) => setRegisteredContractors(Array.isArray(rows) ? rows : [])));
   }, [isManager, contractorsOn, watch]);
 
@@ -150,16 +143,16 @@ function useCatalogData(permit: PermitDetail, setPaymentsEnabled: (enabled: bool
   const [linkCandidates, setLinkCandidates] = useState<LinkCandidate[]>([]);
 
   useEffect(() => {
-    watch('the extra application fields', () => api<{ types?: PermitType[] }>('/api/permits/public/catalog')
+    watch('the extra application fields', () => api<CatalogOut>('/api/permits/public/catalog')
       .then((cat) => {
         const t = (cat.types || []).find((x) => x.id === permit.permit_type_id);
         setCustomFieldDefs(Array.isArray(t?.custom_fields) ? t.custom_fields : []);
       }));
-    watch('permits that can be linked', () => api<LinkCandidate[]>('/api/permits/link-candidates')
+    watch('permits that can be linked', () => api<LinkCandidateOut[]>('/api/permits/link-candidates')
       .then((rows) => {
         setLinkCandidates((Array.isArray(rows) ? rows : []).filter((r) => r.id !== permit.id));
       }));
-    watch('payment options', () => api<PaymentConfig>('/api/payments/config')
+    watch('payment options', () => api<PaymentConfigOut>('/api/payments/config')
       .then((cfg) => setPaymentsEnabled(Boolean(cfg?.enabled))));
   }, [permit.id, permit.permit_type_id, setPaymentsEnabled, watch]);
 
@@ -170,7 +163,7 @@ function useCatalogData(permit: PermitDetail, setPaymentsEnabled: (enabled: bool
 function usePaymentRefresh(permitId: number, onUpdated: ((permit: PermitDetail) => void) | undefined, watch: Watch) {
   useEffect(() => {
     const refresh = () => {
-      watch('the latest payment status', () => api<PermitDetail>(`/api/permits/${permitId}`).then((u) => onUpdated?.(u)));
+      watch('the latest payment status', () => api<PermitDetailOut>(`/api/permits/${permitId}`).then((u) => onUpdated?.(u)));
     };
     window.addEventListener('dockethall:payment-verified', refresh);
     return () => window.removeEventListener('dockethall:payment-verified', refresh);

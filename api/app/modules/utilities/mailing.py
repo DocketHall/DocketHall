@@ -51,6 +51,7 @@ from ...tenancy import is_multi_tenant
 from .common import require_utilities_staff
 from ...rows import Conn
 from ...words import counted
+from .staff_answers import MailedBillsOut
 
 
 logger = logging.getLogger(__name__)
@@ -229,7 +230,7 @@ def _ask_before_mailing(batch_id: str, vendor: str, reasons: list[str], agreed: 
         )
 
 
-@router.post("/batches/{batch_id}/mail")
+@router.post("/batches/{batch_id}/mail", response_model=MailedBillsOut, response_model_exclude_unset=True)
 def mail_utility_batch(
     batch_id: str,
     *,

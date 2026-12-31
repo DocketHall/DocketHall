@@ -16,14 +16,16 @@
 """Pure rules for blog posts: tags, what is public, comments and the RSS feed."""
 from __future__ import annotations
 
+from typing import get_args
 from datetime import date, datetime, UTC
 from email.utils import format_datetime
 import re
 import xml.etree.ElementTree as ET
+from .values import CommentPolicy, CommentStatus
 
 
-COMMENT_POLICIES = ("disabled", "moderated", "open")
-COMMENT_STATUSES = ("pending", "approved", "rejected")
+COMMENT_POLICIES = get_args(CommentPolicy)
+COMMENT_STATUSES = get_args(CommentStatus)
 
 def normalize_tags(raw: list[str] | str | None) -> list[str]:
     """Normalize tags from comma-separated text or list into deduplicated labels."""

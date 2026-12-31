@@ -65,8 +65,9 @@ from .attempts import (
     refuse_if_locked,
     used_code,
 )
-from .models import LoginOut, OkOut, SignedInOut
+from .models import LoginOut, SignedOutOut, SignedInOut
 from .session_cookie import set_session_cookie
+from .answers import MeOut, ReauthenticatedOut, SessionExtendedOut
 
 
 router = APIRouter(prefix="/api")
@@ -215,7 +216,7 @@ def demo_login(body: DemoLoginIn, response: Response):
     return {"username": uname, "role": db_role}
 
 
-@router.post("/logout", response_model=OkOut, response_model_exclude_unset=True)
+@router.post("/logout", response_model=SignedOutOut, response_model_exclude_unset=True)
 def logout(request: Request, response: Response):
     token = request.cookies.get(SESSION_COOKIE)
     if token:
@@ -253,7 +254,7 @@ def _reauthenticate_support(body: ReauthIn, response: Response, user: dict, toke
     return {"reauthenticated": True, "expires_in_seconds": REAUTH_TTL_SECONDS}
 
 
-@router.post("/reauth")
+@router.post("/reauth", response_model=ReauthenticatedOut, response_model_exclude_unset=True)
 def reauthenticate_session(body: ReauthIn, request: Request, response: Response, user: dict = Depends(require_session_authenticated)):
     """Confirm the current user's password to refresh recent-reauth timestamp on the session."""
 
@@ -285,7 +286,7 @@ def reauthenticate_session(body: ReauthIn, request: Request, response: Response,
     return {"reauthenticated": True, "expires_in_seconds": REAUTH_TTL_SECONDS}
 
 
-@router.get("/me")
+@router.get("/me", response_model=MeOut, response_model_exclude_unset=True)
 def me(request: Request):
     """Also used by nginx auth_request to guard internal pages (2xx = allowed)."""
     user = current_user(request)
@@ -306,7 +307,7 @@ def me(request: Request):
     }
 
 
-@router.post("/session/extend")
+@router.post("/session/extend", response_model=SessionExtendedOut, response_model_exclude_unset=True)
 def extend_session(request: Request, response: Response, user: dict = Depends(require_session_authenticated)):
     """Extend the authenticated user's session TTL (WCAG 2.2.1 Timing Adjustable)."""
     token = request.cookies.get(SESSION_COOKIE)

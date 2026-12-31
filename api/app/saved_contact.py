@@ -21,8 +21,13 @@ someone may see. Only the person it belongs to is sent it; the staff user screen
 from __future__ import annotations
 
 from . import residency
+from .answers import Answer
 from .rows import Conn, Row
 from .writes import NOW, insert_row, update_row
+from .auth.values import Connection
+from typing import Literal
+
+VerificationState = Literal["none", "waiting", "verified", "declined", "ended", "expired"]
 
 MAX_ADDRESSES = 10
 
@@ -37,6 +42,31 @@ _WHERE_IT_IS = ("line1", "line2", "city", "state", "zip_code", "connection")
 _NEVER_ASKED = {"state": "none", "waiting": False, "until": "", "reason": "", "is_resident": False}
 
 _ADDRESS_COLUMNS = "id, label, line1, line2, city, state, zip_code, connection, is_mailing"
+
+
+class AddressVerificationOut(Answer):
+    state: VerificationState
+    waiting: bool
+    until: str
+    reason: str
+    is_resident: bool
+
+
+class SavedAddressOut(Answer):
+    id: int
+    label: str
+    line1: str
+    line2: str
+    city: str
+    state: str
+    zip_code: str
+    connection: Connection
+    is_mailing: bool
+    verification: AddressVerificationOut
+
+
+class SavedAddressesOut(Answer):
+    addresses: list[SavedAddressOut]
 
 
 def _address(row: Row) -> dict:

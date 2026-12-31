@@ -21,6 +21,7 @@ import type { RefObject } from 'react';
 import { api } from '../api.js';
 import { replaceUrl } from '../router.js';
 import { PAYMENT_NOT_APPLIED } from '../paymentMessages.js';
+import type { SessionExtendedOut, VerifySessionOut } from '../apiTypes/index.js';
 
 // Confirm a Stripe payment once, whichever section the resident returns to.
 function usePaymentConfirmation(showToast: ShowToast) {
@@ -28,7 +29,7 @@ function usePaymentConfirmation(showToast: ShowToast) {
     const params = new URLSearchParams(location.search);
     const sid = params.get('session_id');
     if (params.get('payment') !== 'success' || !sid) return;
-    api('/api/payments/verify-session', { method: 'POST', body: JSON.stringify({ session_id: sid }) })
+    api<VerifySessionOut>('/api/payments/verify-session', { method: 'POST', body: JSON.stringify({ session_id: sid }) })
       .then((res) => {
         if (res?.paid && res.credited === false) showToast(PAYMENT_NOT_APPLIED, 'error');
         else {
@@ -98,7 +99,7 @@ export function useSession({ sessionExpiresAt, setSessionExpiresAt, mainRef, sho
   const handleExtendSession = useCallback(async () => {
     setExtendingSession(true);
     try {
-      const res = await api('/api/session/extend', { method: 'POST' });
+      const res = await api<SessionExtendedOut>('/api/session/extend', { method: 'POST' });
       const expiresAt: string | undefined = res?.session_expires_at;
       if (expiresAt) setSessionExpiresAt(expiresAt);
       // The button that was just pressed is about to go, with or without its banner.

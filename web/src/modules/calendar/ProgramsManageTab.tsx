@@ -29,13 +29,14 @@ import { PROGRAM_CATEGORIES } from './programs/programForm.js';
 import useProgramEditor from './programs/useProgramEditor.js';
 import useProgramRoster from './programs/useProgramRoster.js';
 import type { Program } from './types.js';
+import type { ReservationProgramOut } from '../../core/apiTypes/index.js';
 
 export default function ProgramsManageTab({ onCountChange }: { onCountChange?: (count: number) => void }) {
   const [programs, setPrograms] = useState<Program[]>([]);
   const programsPg = usePagination(programs, 25);
 
   const fetchPrograms = useCallback(async () => {
-    const arr = await fetchAllPages('/api/calendar/programs');
+    const arr = await fetchAllPages<ReservationProgramOut>('/api/calendar/programs');
     setPrograms(arr);
     onCountChange?.(arr.length);
   }, [onCountChange]);

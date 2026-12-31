@@ -19,8 +19,9 @@ import { useState } from 'react';
 import { api } from '../../../core/api.js';
 import { changedRecordFields } from '../../../core/recordForm.js';
 import type { FormEvent } from 'react';
-import type { Parcel, ShowToast } from '../detailTypes.js';
+import type { ShowToast } from '../detailTypes.js';
 import type { EditingParcel } from './ProfileHeader.jsx';
+import type { ParcelOut } from '../../../core/apiTypes/index.js';
 
 /** Save the property form, then reopen the saved parcel. */
 export function useParcelSave({ editingParcel, setEditingParcel, openParcel, loadParcels, showToast }: {
@@ -41,8 +42,8 @@ export function useParcelSave({ editingParcel, setEditingParcel, openParcel, loa
     setSavingParcel(true);
     try {
       const saved = changed
-        ? await api<Parcel>(`/api/permits/parcels/${changed.id}`, { method: 'PATCH', body: JSON.stringify(changedRecordFields(values, changed)), opened: changed })
-        : await api<Parcel>('/api/permits/parcels', { method: 'POST', body: JSON.stringify({ ...values, parcel_id: pid }) });
+        ? await api<ParcelOut>(`/api/permits/parcels/${changed.id}`, { method: 'PATCH', body: JSON.stringify(changedRecordFields(values, changed)), opened: changed })
+        : await api<ParcelOut>('/api/permits/parcels', { method: 'POST', body: JSON.stringify({ ...values, parcel_id: pid }) });
       showToast(`Saved parcel ${saved.parcel_id}${original && !changed ? `. Parcel ${original.parcel_id} is unchanged.` : ''}`, 'ok');
       setEditingParcel(null);
       loadParcels();

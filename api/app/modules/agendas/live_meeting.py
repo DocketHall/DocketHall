@@ -17,7 +17,6 @@
 
 import hashlib
 import secrets
-from typing import Literal
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
@@ -47,6 +46,9 @@ from .participation import SIGNUP_CANCELLED, SIGNUP_CLOSED, meeting_of, speakers
 from .answers import LiveBoardOut, PublicSpeakerOut
 from .member_names import with_public_names
 from ...words import in_sentence, words_for
+from ...answers import DeletedOut
+from .staff_answers import AgendaSpeakerOut, StaffLiveBoardOut
+from .values import SpeakerStance, SpeakerStatus
 
 router = APIRouter()
 
@@ -57,7 +59,7 @@ class PublicSpeakerIn(BaseModel):
     organization: str = Field("", max_length=160)
     email: Email = ""
     phone: Phone = ""
-    stance: Literal["in_favor", "opposed", "neutral"] = "neutral"
+    stance: SpeakerStance = "neutral"
     topic_note: str = Field("", max_length=500)
 
 
@@ -67,7 +69,7 @@ class StaffSpeakerIn(PublicSpeakerIn):
 
 
 class SpeakerPatch(BaseModel):
-    status: Literal["waiting", "speaking", "completed", "skipped", "cancelled"] | None = None
+    status: SpeakerStatus | None = None
     queue_order: int | None = Field(None, ge=1, le=10000)
     speaking_seconds: int | None = Field(None, ge=30, le=1800)
 
@@ -408,7 +410,7 @@ def get_public_live_board(agenda_id: int, response: Response):
     }
 
 
-@router.get("/{agenda_id}/speakers")
+@router.get("/{agenda_id}/speakers", response_model=list[AgendaSpeakerOut], response_model_exclude_unset=True)
 def list_staff_speakers(agenda_id: int, _: dict = Depends(get_staff_user)):
     with pool.connection() as conn:
         rows = conn.execute(
@@ -420,7 +422,9 @@ def list_staff_speakers(agenda_id: int, _: dict = Depends(get_staff_user)):
     return [_row_to_speaker(r, include_contact=True) for r in rows]
 
 
-@router.post("/{agenda_id}/speakers", status_code=201)
+@router.post(
+    "/{agenda_id}/speakers", status_code=201, response_model=AgendaSpeakerOut, response_model_exclude_unset=True,
+)
 def add_staff_speaker(agenda_id: int, body: StaffSpeakerIn, user: dict = Depends(get_staff_user)):
     name = " ".join(body.speaker_name.split())
     with pool.connection() as conn, conn.transaction():
@@ -459,7 +463,7 @@ def add_staff_speaker(agenda_id: int, body: StaffSpeakerIn, user: dict = Depends
     return _row_to_speaker(full, include_contact=True)
 
 
-@router.patch("/{agenda_id}/speakers/{speaker_id}")
+@router.patch("/{agenda_id}/speakers/{speaker_id}", response_model=AgendaSpeakerOut, response_model_exclude_unset=True)
 def update_staff_speaker(
     agenda_id: int,
     speaker_id: int,
@@ -490,7 +494,7 @@ def update_staff_speaker(
     return _row_to_speaker(full, include_contact=True)
 
 
-@router.delete("/{agenda_id}/speakers/{speaker_id}")
+@router.delete("/{agenda_id}/speakers/{speaker_id}", response_model=DeletedOut, response_model_exclude_unset=True)
 def delete_staff_speaker(agenda_id: int, speaker_id: int, user: dict = Depends(get_staff_user)):
     require_not_demo_mode("Deleting agenda speakers")
     with pool.connection() as conn:
@@ -505,7 +509,7 @@ def delete_staff_speaker(agenda_id: int, speaker_id: int, user: dict = Depends(g
     return {"deleted": True, "id": speaker_id}
 
 
-@router.patch("/{agenda_id}/live-board")
+@router.patch("/{agenda_id}/live-board", response_model=StaffLiveBoardOut, response_model_exclude_unset=True)
 def update_live_board(
     agenda_id: int,
     body: LiveBoardPatch,

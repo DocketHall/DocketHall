@@ -40,7 +40,7 @@ export default function RowTextBox({ 'aria-label': label, saved, onSave, ...inpu
       onChange={(e) => draft.set(e.target.value)}
       onBlur={() => {
         const next = draft.value.trim();
-        if (draft.changed) draft.commit(() => (next === (saved || '') ? null : onSave(next, draft.was)));
+        if (draft.changed) void draft.commit(() => (next === (saved || '') ? null : onSave(next, draft.was)));
       }}
     />
   );

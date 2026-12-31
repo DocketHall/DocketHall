@@ -25,6 +25,7 @@ import { usePublicResource } from '../../../core/usePublicResource.js';
 import DirectoryListings from './public/DirectoryListings.jsx';
 import type { PublicDirectory } from '../types.js';
 import { SEARCH_LENGTH } from '../../../core/searchWords.js';
+import type { PublicDirectoryOut } from '../../../core/apiTypes/index.js';
 
 interface DirectoryPublicTabProps {
   features?: Record<string, boolean>;
@@ -57,7 +58,7 @@ export default function DirectoryPublicTab({ features = {}, initialItemId = '', 
   if (q.trim()) params.set('q', q.trim());
   if (resourceCat) params.set('resource_category', resourceCat);
   const qs = params.toString();
-  const directory = usePublicResource(`/api/directory/public${qs ? `?${qs}` : ''}`, {
+  const directory = usePublicResource<PublicDirectoryOut>(`/api/directory/public${qs ? `?${qs}` : ''}`, {
     delay: q ? 150 : 0,
     fallback: 'The directory could not be loaded.',
   });

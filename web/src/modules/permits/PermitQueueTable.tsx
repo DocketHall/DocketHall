@@ -32,6 +32,7 @@ import { DEADLINE_TONES, openDeadline, timeLeft } from './decisionDeadline.js';
 import { UNDECIDED_STATUSES } from './statuses.js';
 import { outstandingReviewTags } from './tabs/PermitWorkflowTab.jsx';
 import type { PermitRecord, ReviewTag } from './types.js';
+import type { PermitDetailOut } from '../../core/apiTypes/index.js';
 
 interface RowProps {
   busy?: boolean;
@@ -108,7 +109,7 @@ function PermitQueueRow({ p, busy, setBusy, loadAll, setSelectedId, showToast }:
               onClick={async () => {
                 setBusy(true);
                 try {
-                  const renewed = await api<PermitRecord>(`/api/permits/${p.id}/renew`, { method: 'POST' });
+                  const renewed = await api<PermitDetailOut>(`/api/permits/${p.id}/renew`, { method: 'POST' });
                   showToast(`Renewal ${renewed.permit_number} created`, 'ok');
                   await loadAll();
                   setSelectedId(renewed.id);

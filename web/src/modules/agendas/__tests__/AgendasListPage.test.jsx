@@ -27,7 +27,7 @@ import { FeaturesContext } from '../../../core/features.js';
 import { findRowAction, rowAction } from '../../../test/rowMenu.js';
 
 const mockApi = vi.fn();
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 
 describe('filters', () => {
   const sampleAgenda = {
@@ -140,7 +140,7 @@ describe('agenda actions', () => {
   const SUBS = '/api/agendas/council/submissions';
   const row = (id, title, fields = {}) => ({
     id, title, body: 'Town Council', meeting_date: '2090-06-01', meeting_time: '18:00', status: 'In-Progress Agendas', finalized_at: null,
-    updated_at: null, item_count: 1, ...fields,
+    updated_at: '2026-01-01T12:00:00+00:00', item_count: 1, ...fields,
   });
   const proposal = (id, title, fields = {}) => ({
     id, title, description: '', section: '', recommended_motion: '', fiscal_impact: '', submitted_username: 'sam', status: 'pending',

@@ -12,7 +12,7 @@ import RichTextEditor from '../RichTextEditor.jsx';
 const mockApi = vi.fn();
 vi.mock('../api.js', async (importOriginal) => ({
   ...(await importOriginal()),
-  api: (...args) => mockApi(...args),
+  api: (await import('../../test/checkAnswer.js')).checked((...args) => mockApi(...args)),
   formatDate: (d) => d || '—',
 }));
 

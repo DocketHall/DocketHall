@@ -38,6 +38,7 @@ import type { PublicBill } from './payBills/types.js';
 import type { PublicFeatures } from './types.js';
 import SentConfirmation from '../core/SentConfirmation.jsx';
 import { receiptNote } from '../core/receiptNote.js';
+import type { CheckoutOut, PublicBillOut } from '../core/apiTypes/index.js';
 
 const BILL_WORDS = {
   intro: 'Look up water/sewer utility statements, municipal or parking citations, license renewals, or other city fees by Reference / Citation # or Account #, together with one more detail from your bill.',
@@ -78,7 +79,7 @@ export default function PayBillsPublicTab({ billType = '', me = null, publicFeat
     const seq = ++lookups.current;
     const params = new URLSearchParams({ q: term });
     if (detail) params.set('verify', detail);
-    const data = await publicFetch(`/api/payments/bills/public-lookup?${params}`, { fallback: 'Lookup failed' })
+    const data = await publicFetch<PublicBillOut[]>(`/api/payments/bills/public-lookup?${params}`, { fallback: 'Lookup failed' })
       .catch((err) => { if (seq === lookups.current) throw err; });
     if (seq !== lookups.current) return null;
     const list: PublicBill[] = Array.isArray(data) ? data : [];
@@ -143,7 +144,7 @@ export default function PayBillsPublicTab({ billType = '', me = null, publicFeat
     setPayingId(bill.id);
     setErr(null);
     try {
-      const d = await publicFetch('/api/payments/checkout', {
+      const d = await publicFetch<CheckoutOut>('/api/payments/checkout', {
         body: { item_type: 'bill', item_id: bill.id, reference_number: bill.reference_number || '', verify: proofFor(bill) },
         fallback: 'Unable to start online checkout',
       });

@@ -36,6 +36,8 @@ from ....storage import file_types, read_upload
 from ....web_addresses import web_address
 from ....words import counted
 from . import audiences as aud
+from .staff_answers import (NewsletterAudiencesOut, DigestIssueOut, DigestListOut, DigestOut, DigestTestOut, MailchimpImportResultOut)
+from ....subscriptions import MailQueuedOut
 
 router = APIRouter(prefix="/api/communications/newsletters", tags=["communications"])
 
@@ -76,13 +78,13 @@ def _may_access_audiences(user: dict, topic_str: str) -> bool:
     return True
 
 
-@router.get("/audiences")
+@router.get("/audiences", response_model=NewsletterAudiencesOut, response_model_exclude_unset=True)
 def get_audiences(user: dict = Depends(require_permission("newsletters.manage"))):
     with pool.connection() as conn:
         return aud.list_audiences(conn, user)
 
 
-@router.post("/send")
+@router.post("/send", response_model=MailQueuedOut, response_model_exclude_unset=True)
 def send_to_audiences(
     body: GroupSendIn,
     user: dict = Depends(require_permission("newsletters.manage")),
@@ -153,14 +155,17 @@ def send_to_audiences(
     return {"queued": True, "recipient_count": len(recipients)}
 
 
-@router.get("/digests")
+@router.get("/digests", response_model=DigestListOut, response_model_exclude_unset=True)
 def list_digests(user: dict = Depends(require_permission("newsletters.manage"))):
     with pool.connection() as conn:
         rows = newsletter_digests.list_digest_rows(conn)
     return {"digests": [d for d in rows if _may_access_audiences(user, d["topic"])]}
 
 
-@router.post("/digests/build", dependencies=[Depends(newsletter_digests._not_in_demo("Creating weekly digest draft"))])
+@router.post(
+    "/digests/build", dependencies=[Depends(newsletter_digests._not_in_demo("Creating weekly digest draft"))],
+    response_model=DigestIssueOut, response_model_exclude_unset=True,
+)
 def build_digest(
     body: DigestCreateIn,
     user: dict = Depends(require_permission("newsletters.manage")),
@@ -191,7 +196,7 @@ def build_digest(
         )
 
 
-@router.put("/digests/{issue_id}")
+@router.put("/digests/{issue_id}", response_model=DigestIssueOut, response_model_exclude_unset=True)
 def update_digest(
     issue_id: int,
     body: DigestEditIn,
@@ -217,7 +222,7 @@ def update_digest(
         )
 
 
-@router.post("/digests/{issue_id}/test")
+@router.post("/digests/{issue_id}/test", response_model=DigestTestOut, response_model_exclude_unset=True)
 def test_digest(
     issue_id: int,
     user: dict = Depends(require_permission("newsletters.manage")),
@@ -256,7 +261,7 @@ def test_digest(
     return {"ok": True, "sent_to": recipient}
 
 
-@router.post("/digests/{issue_id}/send")
+@router.post("/digests/{issue_id}/send", response_model=DigestOut, response_model_exclude_unset=True)
 def send_digest(
     issue_id: int,
     user: dict = Depends(require_permission("newsletters.manage")),
@@ -339,7 +344,7 @@ def send_digest(
     return {"ok": True, "slug": issue["slug"], "recipient_count": len(subs)}
 
 
-@router.post("/import-csv")
+@router.post("/import-csv", response_model=MailchimpImportResultOut, response_model_exclude_unset=True)
 async def import_mailchimp_csv(
     file: UploadFile = File(...),
     topic: str = Form("announcements", max_length=64),

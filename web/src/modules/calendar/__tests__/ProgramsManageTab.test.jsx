@@ -24,7 +24,7 @@ import ProgramsManageTab from '../ProgramsManageTab.jsx';
 import { findRowAction } from '../../../test/rowMenu.js';
 
 const mockApi = vi.fn();
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 
 describe('rosters and registration', () => {
   const program = (id, over = {}) => ({ id, title: `Program ${id}`, category: 'Camp', start_date: '2099-01-01', capacity: 10, enrolled_count: 1, waitlist_count: 0, fee_amount: '$0.00', status: 'open', is_public: true, ...over });

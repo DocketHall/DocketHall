@@ -19,6 +19,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../../../core/api.js';
 import { scrollBehavior } from '../../../core/a11y.js';
 import type { PublicAgenda } from '../types.js';
+import type { PublicAgendaOut } from '../../../core/apiTypes/index.js';
 
 /** The meeting whose items and comments are open; follows the address. */
 export function useAgendaDetail(initialItemId: string | number | null | undefined, onOpen: () => void) {
@@ -39,7 +40,7 @@ export function useAgendaDetail(initialItemId: string | number | null | undefine
     onOpen();
     window.scrollTo?.({ top: 0, behavior: scrollBehavior() });
     try {
-      const d = await api(`/api/agendas/public/${agendaId}`);
+      const d = await api<PublicAgendaOut>(`/api/agendas/public/${agendaId}`);
       if (request === detailRequestRef.current) setAgendaDetail(d);
     } catch (e) {
       // What a failed request or upload throws is an Error.
@@ -57,7 +58,7 @@ export function useAgendaDetail(initialItemId: string | number | null | undefine
   useEffect(() => {
     const idNum = initialItemId ? Number(initialItemId) : null;
     if (idNum) {
-      openAgendaDetail(idNum);
+      void openAgendaDetail(idNum);
     } else {
       setMissing(Boolean(initialItemId)); // an address that is no number
       if (prevInitialIdRef.current) setSelectedAgendaId(null);

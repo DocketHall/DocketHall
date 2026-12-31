@@ -41,6 +41,11 @@ from .rows import Conn, returned_row
 from .ask_first import ask_first, counted
 from .field_errors import field_error
 from .two_editors import ask_before_overwriting
+from .answers import Answer
+from .words import ListedStatusKind
+from typing import Literal
+
+AlertSeverity = Literal["warning", "overdue"]
 
 logger = logging.getLogger(__name__)
 
@@ -60,6 +65,66 @@ CREATE TABLE core_sla_rules (
     updated_at       TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 """
+
+
+class DeadlineRuleOut(Answer):
+    rule_key: str
+    label: str
+    module_id: str
+    target_days: int
+    warning_days: int
+    escalation_email: str
+    auto_escalate: bool
+    enabled: bool
+    updated_by: str
+    updated_at: str
+    days_set_in: str
+
+
+class DeadlineRulesOut(Answer):
+    rules: list[DeadlineRuleOut]
+
+
+class DeadlineAlertOut(Answer):
+    rule_key: str
+    module_id: str
+    record_id: int
+    reference: str
+    title: str
+    detail: str
+    status: str
+    status_kind: ListedStatusKind
+    assigned_to: str
+    due_date: str
+    days_remaining: int
+    severity: AlertSeverity
+    link_hash: str
+
+
+class DeadlineCountOut(Answer):
+    overdue: int
+    warning: int
+
+
+class DeadlineSummaryOut(Answer):
+    total: int
+    overdue: int
+    warning: int
+    by_rule: dict[str, DeadlineCountOut]
+
+
+class DeadlineAlertsOut(Answer):
+    summary: DeadlineSummaryOut
+    alerts: list[DeadlineAlertOut]
+
+
+class DigestRunOut(Answer):
+    sent: bool
+    recipient_count: int
+    overdue_count: int
+    warning_count: int
+    emailed_rules: list[str]
+    summary: list[str]
 
 
 def add_missing_rules(conn: Conn) -> None:
@@ -224,7 +289,7 @@ class SlaRulePatch(BaseModel):
         return normalize_forward_emails(v)
 
 
-@router.get("/rules")
+@router.get("/rules", response_model=DeadlineRulesOut, response_model_exclude_unset=True)
 def list_sla_rules(user: dict = Depends(_require_sla_viewer)):
     allowed_rules = _permitted_rules(user)
     with pool.connection() as conn:
@@ -248,7 +313,7 @@ def _require_warning_inside_target(conn: Conn, rule_key: str, body: SlaRulePatch
         raise field_error(f"Warn fewer days ahead than the target, which is {counted(target, 'day')}", "warning_days")
 
 
-@router.patch("/rules/{rule_key}")
+@router.patch("/rules/{rule_key}", response_model=DeadlineRuleOut, response_model_exclude_unset=True)
 def update_sla_rule(
     rule_key: str,
     body: SlaRulePatch,
@@ -291,7 +356,7 @@ def update_sla_rule(
     return {**_row_to_rule(row), "days_set_in": _supplied_rules()[rule_key][1].days_set_in}
 
 
-@router.get("/alerts")
+@router.get("/alerts", response_model=DeadlineAlertsOut, response_model_exclude_unset=True)
 def get_sla_alerts(user: dict = Depends(_require_sla_viewer)):
     allowed_rules = _permitted_rules(user)
     with pool.connection() as conn:
@@ -371,7 +436,7 @@ def run_sla_escalation_digest() -> dict:
     }
 
 
-@router.post("/run-digest")
+@router.post("/run-digest", response_model=DigestRunOut, response_model_exclude_unset=True)
 def trigger_sla_digest(
     user: dict = Depends(require_permission("settings.manage")),
 ):

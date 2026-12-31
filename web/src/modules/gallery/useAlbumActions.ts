@@ -23,6 +23,7 @@ import type { FormEvent } from 'react';
 import type { ShowToast } from '../../core/toast.jsx';
 import type { Album } from './types.js';
 import type { AlbumEditor, AlbumSelection } from './useGalleryState.js';
+import type { GalleryAlbumOut } from '../../core/apiTypes/index.js';
 
 /** Create, change and delete albums. */
 interface AlbumActionsOptions {
@@ -58,7 +59,7 @@ export function useAlbumActions({ selection, editor, loadAlbums, setBusy, showTo
         });
         showToast('Album updated', 'ok');
       } else {
-        const created = await api('/api/gallery/albums', {
+        const created = await api<GalleryAlbumOut>('/api/gallery/albums', {
           method: 'POST',
           body: JSON.stringify(payload),
         });

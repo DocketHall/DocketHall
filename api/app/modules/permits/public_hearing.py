@@ -38,6 +38,7 @@ from ...pdf_accessibility.status import other_format_html
 from ...site_settings.queries import load_site_settings
 from ...pdf.file_names import named_for_title
 from ...dates import in_words
+from .staff_answers import PermitDetailOut
 
 logger = logging.getLogger(__name__)
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
@@ -85,7 +86,7 @@ def _hearing_letter(permit: dict, owner: dict, letterhead: str, comments_to: str
     )
 
 
-@router.get("/{permit_id}/neighbor-notices-pdf")
+@router.get("/{permit_id}/neighbor-notices-pdf", response_class=Response)
 def get_neighbor_notices_pdf(
     permit_id: int,
     _: dict = Depends(require_permission("permits.manage")),
@@ -175,7 +176,7 @@ def record_agenda_push(conn: Conn, permit: dict, user: dict, action: str, note: 
     record_audit(user["username"], "permits.pushed_to_agenda", "permits", str(permit["id"]), note, conn=conn)
 
 
-@router.post("/{permit_id}/push-to-agenda")
+@router.post("/{permit_id}/push-to-agenda", response_model=PermitDetailOut, response_model_exclude_unset=True)
 def push_permit_to_agenda_backlog(
     permit_id: int,
     user: dict = Depends(require_permission("permits.manage")),

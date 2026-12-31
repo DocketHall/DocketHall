@@ -25,6 +25,7 @@ import { discardUnsavedChanges } from '../../../core/unsavedChanges.js';
 import type { Agenda, AgendaItem, UpdateAgenda } from '../types.js';
 import type { LiveBoardPatch } from './useBroadcast.js';
 import { pluralOf } from '../../../core/words.js';
+import type { AgendaDetailOut } from '../../../core/apiTypes/index.js';
 
 interface ClerkOptions {
   agenda: Agenda;
@@ -58,7 +59,7 @@ export default function useClerkActions({
     const cur = (agenda.minutes_notes || '').trim();
     setWorking(true);
     try {
-      const updated = await api(`/api/agendas/${agenda.id}`, {
+      const updated = await api<AgendaDetailOut>(`/api/agendas/${agenda.id}`, {
         method: 'PATCH',
         body: JSON.stringify({ minutes_notes: cur ? `${cur}\n${line}` : line }),
         opened: { minutes_notes: cur },
@@ -96,7 +97,7 @@ export default function useClerkActions({
     const restore = holdFocus();
     setWorking(true);
     try {
-      const updated = await api(`/api/agendas/${agenda.id}/generate-minutes-draft`, { method: 'POST' });
+      const updated = await api<AgendaDetailOut>(`/api/agendas/${agenda.id}/generate-minutes-draft`, { method: 'POST' });
       onAgendaUpdated?.(updated);
       showToast('Draft minutes are ready', 'ok');
       // The question above already covered the unsaved items.

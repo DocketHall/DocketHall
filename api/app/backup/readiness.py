@@ -26,13 +26,14 @@ from .offsite import load_backup_policy
 from ..registry import modules_shown
 from ..rows import returned_row
 from ..site_settings.general import get_preferences_branding
+from .answers import ReadinessOut
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
 
-@router.get("/readiness")
+@router.get("/readiness", response_model=ReadinessOut, response_model_exclude_unset=True)
 def get_launch_readiness(_: dict = Depends(require_permission("settings.manage"))):
     """Return live city launch & onboarding readiness checks."""
 

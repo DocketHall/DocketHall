@@ -29,6 +29,7 @@ import { IMAGE_DOC_RE } from './ImageDescription.jsx';
 import type { FormEvent, RefObject } from 'react';
 import type { Agenda, UpdateAgenda } from '../types.js';
 import { announce } from '../../../core/announce.js';
+import type { AgendaDetailOut } from '../../../core/apiTypes/index.js';
 
 interface AddItemCardProps {
   agenda: Agenda;
@@ -58,7 +59,7 @@ export default function AddItemCard({ agenda, onAgendaUpdated, onOpenImportDialo
   const picture = Boolean(file && IMAGE_DOC_RE.test(file.name));
 
   const attach = async (itemId: number, chosen: File) => {
-    const { upload_check: check, ...updated } = await uploadFile(
+    const { upload_check: check, ...updated } = await uploadFile<AgendaDetailOut>(
       `/api/agendas/${agenda.id}/items/${itemId}/documents`, chosen, picture && alt.trim() ? { alt_text: alt.trim() } : {},
     );
     onAgendaUpdated(updated);
@@ -76,11 +77,11 @@ export default function AddItemCard({ agenda, onAgendaUpdated, onOpenImportDialo
     setAdding(true);
     try {
       const sent = Object.fromEntries(Object.entries({ ...fields, section }).map(([name, value]) => [name, value.trim()]));
-      const { new_item_id: lateId, ...updated } = await api(`/api/agendas/${agenda.id}/${late ? 'late-items' : 'items'}`, {
+      const { new_item_id: lateId, ...updated } = await api<AgendaDetailOut>(`/api/agendas/${agenda.id}/${late ? 'late-items' : 'items'}`, {
         method: 'POST', body: JSON.stringify(sent),
       });
       const before = new Set((agenda.items || []).map((i) => i.id));
-      const itemId = lateId ?? (updated as Agenda).items?.find((i) => !before.has(i.id))?.id;
+      const itemId = lateId ?? updated.items.find((i) => !before.has(i.id))?.id;
       setFields(BLANK);
       onAgendaUpdated(updated);
       announce(`Added item ${sent.title}`);

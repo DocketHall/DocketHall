@@ -23,6 +23,7 @@ import security_guard
 from app import body_guard
 from app.storage import file_types
 from tests.support.paths import REPO
+from tests.support.payments import ok
 from tests.support.uploads import ROUTES, limit_size
 
 APP = REPO / "api" / "app"
@@ -152,6 +153,12 @@ def test_the_code_import_box_says_both_limits(monkeypatch):
 def test_a_box_lets_through_the_files_the_server_explains():
     """The server says of these what to send instead, which is more use than "send a PDF"."""
     assert file_types.kinds_for_the_browser()["complaint_evidence"]["not_offered"] == ".heic,.doc,.xls"
+
+
+def test_the_browser_is_sent_everything_that_is_said_about_a_box(anon_client):
+    """What the model of the answer does not name is not sent: a wrong file then got no message."""
+    sent = ok(anon_client.get("/api/branding"))["upload_kinds"]
+    assert sent == file_types.kinds_for_the_browser()
 
 
 def test_several_files_are_sent_by_one_function():

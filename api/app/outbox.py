@@ -45,6 +45,12 @@ from .registry import is_module_enabled
 from .site_settings.queries import load_city_title_or_name, load_site_settings
 from . import email_layout, http_client, mail_server, tenancy, webhook_delivery
 from .rows import Conn, Row, returned_row
+from .answers import Answer
+from typing import Literal
+
+MessageStatus = Literal["pending", "failed"]
+
+MessageKind = Literal["email", "sms", "webhook"]
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/integrations/outbox", tags=["integrations"])
@@ -81,6 +87,30 @@ CREATE TABLE core_outbox (
 );
 CREATE INDEX core_outbox_due_idx ON core_outbox (next_attempt_at, id) WHERE status = 'pending';
 """
+
+
+class OutboxMessageOut(Answer):
+    id: int
+    kind: MessageKind
+    recipient: str
+    subject: str
+    status: MessageStatus
+    attempts: int
+    last_error: str
+    created_at: str
+    next_attempt_at: str | None
+    can_retry: bool
+
+
+class OutboxOut(Answer):
+    waiting: int
+    failed: int
+    messages: list[OutboxMessageOut]
+
+
+class MessageQueuedOut(Answer):
+    queued: bool
+    id: int
 
 
 class _SendFailed(Exception):
@@ -335,7 +365,7 @@ def failed_emails(conn: Conn) -> Row | None:
     ).fetchone()
 
 
-@router.get("")
+@router.get("", response_model=OutboxOut, response_model_exclude_unset=True)
 def list_message_problems(
     response: Response, limit: Limit = 100, offset: Offset = 0, _: dict = Depends(require_admin),
 ):
@@ -372,7 +402,7 @@ def list_message_problems(
     }
 
 
-@router.post("/{message_id}/retry")
+@router.post("/{message_id}/retry", response_model=MessageQueuedOut, response_model_exclude_unset=True)
 def retry_message(message_id: int, admin: dict = Depends(require_admin)):
     require_not_demo_mode("Sending messages again")
     with pool.connection() as conn:

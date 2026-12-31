@@ -17,19 +17,10 @@
 
 /** The citation data this module reads. */
 
-import type { BillPayload } from '../../core/types.js';
+import type { StaffBill } from '../../core/types.js';
 
 /** What a failed request throws: api and publicFetch throw an Error. The casts in catch blocks rely on it. */
 export type Thrown = Error;
 
 /** A citation as GET /api/payments/bills sends it to staff. */
-export interface CitationBill extends BillPayload {
-  payer_email: string;
-  description: string;
-  dispute_status: '' | 'contested' | 'upheld' | 'dismissed' | 'waived';
-  dispute_notes: string;
-  dispute_contact_email: string;
-  dispute_contact_phone: string;
-  /** Only in the answer to a decision. */
-  told?: string;
-}
+export type CitationBill = StaffBill;

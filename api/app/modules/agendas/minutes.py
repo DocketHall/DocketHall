@@ -37,6 +37,7 @@ from .member_names import with_public_names
 from .schema import _SAFE_NAME_RE
 from .scheduled import require_ready_if_scheduled
 from .packets import get_or_render_minutes_bytes
+from .staff_answers import AgendaDetailOut, MinutesForApprovalOut
 
 router = APIRouter()
 
@@ -79,7 +80,7 @@ def _attendance_from_roll_calls(items: list[dict]) -> str:
     return "\n".join(f"{label}: {', '.join(names)}" for label, names in lines if names)
 
 
-@router.post("/{agenda_id}/generate-minutes-draft")
+@router.post("/{agenda_id}/generate-minutes-draft", response_model=AgendaDetailOut, response_model_exclude_unset=True)
 def generate_minutes_draft(
     agenda_id: int,
     user: dict = Depends(get_staff_user),
@@ -118,7 +119,10 @@ class SendMinutesForApprovalIn(BaseModel):
     recommended_motion: str = Field(default="", max_length=2000)
 
 
-@router.post("/{agenda_id}/minutes/send-for-approval", status_code=201)
+@router.post(
+    "/{agenda_id}/minutes/send-for-approval", status_code=201,
+    response_model=MinutesForApprovalOut, response_model_exclude_unset=True,
+)
 def send_minutes_for_approval(
     agenda_id: int,
     body: SendMinutesForApprovalIn,

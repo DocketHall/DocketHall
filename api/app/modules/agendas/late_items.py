@@ -35,6 +35,7 @@ from .helpers import get_staff_user, log_agenda_event
 from .models import ItemIn
 from .publishing import TOPIC, tell_of_change
 from .services import insert_new_item, loaded_agenda
+from .staff_answers import AgendaDetailOut
 
 router = APIRouter()
 
@@ -83,7 +84,9 @@ def note_late_file_removed(conn: Conn, agenda_id: int, title: str, user: dict) -
     packet_queue.add(conn, agenda_id)
 
 
-@router.post("/{agenda_id}/late-items", status_code=201)
+@router.post(
+    "/{agenda_id}/late-items", status_code=201, response_model=AgendaDetailOut, response_model_exclude_unset=True,
+)
 def add_late_item(agenda_id: int, body: ItemIn, user: dict = Depends(get_staff_user)):
     """Add an item to a published agenda. Answers the agenda, with the ID of the new item."""
     with pool.connection() as conn, conn.transaction():

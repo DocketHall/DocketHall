@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { publicFetch } from '../../../core/publicFetch.js';
+import type { PublicAiStatusOut } from '../../../core/apiTypes/index.js';
 
 /** Whether the city has the public assistant turned on. */
 export function useAskStatus() {
@@ -7,7 +8,7 @@ export function useAskStatus() {
 
   useEffect(() => {
     let active = true;
-    publicFetch('/api/ai/public/status')
+    publicFetch<PublicAiStatusOut>('/api/ai/public/status')
       .then((data) => {
         if (active) {
           setStatus({

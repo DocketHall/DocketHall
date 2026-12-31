@@ -26,6 +26,7 @@ import { onLocationChange, replaceUrl } from '../../core/router.js';
 import { withModulesOff } from '../../core/siteParts.js';
 import { cardOf, findTab, findTabByAlias, isPageName, isPublicTabAllowed, parsePublicLocation, publicPath } from './tabs.js';
 import type { CatalogState, ModulePageInfo, PublicBranding, PublicFeatures, PublicUser } from '../types.js';
+import type { PublicModulesOut } from '../../core/apiTypes/index.js';
 
 /** What opening the starting page sets. */
 interface PageSetters {
@@ -38,7 +39,7 @@ function loadMe(params: URLSearchParams, setMe: (me: PublicUser | null) => void)
   loadSignedInUser()
     .then((user) => {
       setMe(user);
-      expireFieldWork(user);
+      void expireFieldWork(user);
       if (user?.email) saveKnownContact({ email: user.email });
       if (user && params.has('next')) {
         const candidate = safeAppRedirectPath(params.get('next'), '');
@@ -81,7 +82,7 @@ function loadCatalog(setters: PageSetters & {
   setCatalogState: (state: CatalogState) => void;
 }) {
   const { setEnabledModules, setPublicFeatures, setModulePages, setCatalogState } = setters;
-  publicFetch('/api/modules/public')
+  publicFetch<PublicModulesOut>('/api/modules/public')
     .then((d) => {
       const list = Array.isArray(d.enabled) ? d.enabled : [];
       const feats = d && typeof d.features === 'object' && d.features ? d.features : {};

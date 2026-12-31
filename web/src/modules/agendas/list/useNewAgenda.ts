@@ -21,6 +21,7 @@ import { useToast } from '../../../core/toast.jsx';
 import { useRentalWarning } from '../rentalWarning.js';
 import type { FormEvent } from 'react';
 import type { MeetingTemplate, NextMeeting } from '../types.js';
+import type { AgendaDetailOut, NextMeetingOut } from '../../../core/apiTypes/index.js';
 
 /** What to start with: the items of the board's last meeting, nothing, or the number of a template. */
 export const LAST = 'last';
@@ -49,7 +50,7 @@ export default function useNewAgenda(firstBody: string, templates: MeetingTempla
     setErr(null);
     setPicked('');
     setWithMinutes(false);
-    api(`/api/agendas/next-meeting?body=${encodeURIComponent(body)}`).then((next: NextMeeting) => {
+    api<NextMeetingOut>(`/api/agendas/next-meeting?body=${encodeURIComponent(body)}`).then((next: NextMeeting) => {
       if (!current) return;
       setFound(next);
       setWithMinutes(Boolean(next.minutes));
@@ -88,8 +89,8 @@ export default function useNewAgenda(firstBody: string, templates: MeetingTempla
     const agenda = { ...fields, title: fields.title.trim(), body };
     try {
       const made = source === LAST
-        ? await api('/api/agendas/next-meeting', { method: 'POST', body: JSON.stringify({ ...agenda, item_ids: [...chosen] }) })
-        : await api('/api/agendas', { method: 'POST', body: JSON.stringify({ ...agenda, template_id: template?.id ?? null }) });
+        ? await api<AgendaDetailOut>('/api/agendas/next-meeting', { method: 'POST', body: JSON.stringify({ ...agenda, item_ids: [...chosen] }) })
+        : await api<AgendaDetailOut>('/api/agendas', { method: 'POST', body: JSON.stringify({ ...agenda, template_id: template?.id ?? null }) });
       warnOfRental(made);
       if (withMinutes && found?.minutes) {
         try {

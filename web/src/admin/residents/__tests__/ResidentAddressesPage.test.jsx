@@ -21,7 +21,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import ResidentAddressesPage from '../ResidentAddressesPage.jsx';
 
 const mockApi = vi.fn();
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 
 const REQUEST = {
   id: 4, name: 'Pat Lee', email: 'pat@example.com', phone: '', address: '12 Oak St, Oakridge, MN 55000', connection: 'renter', lives_there: true,
@@ -41,7 +41,7 @@ beforeEach(() => {
   mockApi.mockReset();
   mockApi.mockImplementation(async (path, options) => {
     if (options?.method === 'PUT') return JSON.parse(options.body);
-    if (options?.method) { requests = []; return { expires_on: '2031-01-11' }; }
+    if (options?.method) { requests = []; return path.endsWith('/approve') ? { expires_on: '2031-01-11' } : {}; }
     if (path.startsWith('/api/residency/requests')) return { requests };
     if (path.startsWith('/api/residency/verified')) return { people: [PERSON] };
     return RULES;

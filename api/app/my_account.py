@@ -46,8 +46,195 @@ from .registry import get_all_registered_modules, get_enabled_module_ids, get_en
 from .mail import email_base_url
 from .storage import remove_storage_objects
 from . import mail, rate_limit, residency, saved_contact, tenancy
+from .saved_contact import SavedAddressesOut
+from .answers import LEFT_OUT, Answer
+from .saved_contact import SavedAddressOut
+from .payments.values import BillType, PaymentStatus
+from .users import VerificationSentOut
+from .words import ListedStatusKind
 
 router = APIRouter(prefix="/api/my-account", tags=["my-account"])
+
+
+class MyAccountProfileOut(Answer):
+    id: int
+    username: str
+    role: str
+    email: str
+    email_verified: bool
+    first_name: str
+    last_name: str
+    phone: str
+
+
+class AddressCheckOut(Answer):
+    enabled: bool
+    connections: list[str]
+    must_live_there: bool
+
+
+class MyAccountItemOut(Answer):
+    title: str
+    detail: str
+    status: str
+    href: str
+    status_kind: ListedStatusKind
+
+
+class ModuleListPageOut(Answer):
+    id: str
+    label: str
+    items: list[MyAccountItemOut]
+
+
+class MyAccountBillOut(Answer):
+    id: int
+    reference_number: str
+    bill_type: BillType
+    account_number: str
+    service_address: str
+    description: str
+    amount_due: str
+    due_date: str
+    payment_status: PaymentStatus
+    created_at: str
+    amount_paid: str
+    balance_due: str
+
+
+class MyAccountComplaintOut(Answer):
+    id: int
+    complaint_number: str
+    category: str
+    property_address: str
+    status: str
+    created_at: str | None
+    updated_at: str
+
+
+class MyAccountInspectionOut(Answer):
+    id: int
+    permit_id: int
+    permit_number: str
+    property_address: str
+    inspection_type: str
+    scheduled_date: str
+    scheduled_time: str
+    status: str
+    inspector_name: str
+
+
+class MyAccountFeeSummaryOut(Answer):
+    fees_assessed_cents: int
+    balance_due_cents: int
+
+
+class MyAccountPermitOut(Answer):
+    id: int
+    permit_number: str
+    permit_type_name: str
+    permit_use_name: str
+    property_address: str
+    status: str
+    fee_amount: str
+    payment_status: str
+    fee_summary: MyAccountFeeSummaryOut
+    created_at: str
+    updated_at: str
+
+
+class MyAccountRecordsRequestOut(Answer):
+    id: int
+    request_number: str
+    subject: str
+    department: str
+    status: str
+    due_date: str
+    fee_estimate: str
+    fulfillment_filename: str
+    created_at: str | None
+    updated_at: str | None
+
+
+class MyAccountReservationOut(Answer):
+    id: int
+    reservation_number: str
+    facility_name: str
+    event_date: str
+    rental_mode: str
+    start_time: str
+    end_time: str
+    event_title: str
+    fee_amount: str
+    payment_status: str
+    status: str
+    created_at: str | None
+
+
+class MyAccountSpotOrderOut(Answer):
+    id: int
+    order_number: str
+    name: str
+    spots: str
+    starts_at: str
+    ends_at: str
+    total_cents: int
+    status: str
+    hold_expires_at: str | None
+    detail: str
+    href: str
+
+
+class MyAccountSubmissionOut(Answer):
+    id: int
+    form_id: int
+    form_title: str
+    form_kind: str
+    status: str
+    created_at: str | None
+
+
+class MyAccountSubscriptionOut(Answer):
+    topic: str
+    label: str
+    created_at: str
+
+
+class MyAccountUserOut(Answer):
+    id: int
+    username: str
+    role: str
+    email: str
+    email_verified: bool
+    verification_sent: bool
+    first_name: str
+    last_name: str
+    phone: str
+    addresses: list[SavedAddressOut]
+
+
+class AccountSummaryOut(Answer):
+    """Each module adds its own lists (``Account`` in ``module_parts.py``). These are the ones that are built in."""
+
+    may_have_more = True
+
+    user: MyAccountUserOut
+    address_checks: AddressCheckOut
+    enabled_modules: list[str]
+    stripe_enabled: bool
+    external_payment_url: str
+    counts: dict[str, int]
+    unavailable: list[str]
+    module_lists: list[ModuleListPageOut]
+    permits: list[MyAccountPermitOut]
+    inspections: list[MyAccountInspectionOut]
+    records_requests: list[MyAccountRecordsRequestOut]
+    complaints: list[MyAccountComplaintOut]
+    reservations: list[MyAccountReservationOut]
+    spot_orders: list[MyAccountSpotOrderOut] = LEFT_OUT
+    form_submissions: list[MyAccountSubmissionOut]
+    subscriptions: list[MyAccountSubscriptionOut]
+    bills: list[MyAccountBillOut]
 
 
 class ProfileUpdateIn(BaseModel):
@@ -95,7 +282,7 @@ def _own_account(user: dict) -> int:
     return user["id"]
 
 
-@router.put("/profile")
+@router.put("/profile", response_model=MyAccountProfileOut, response_model_exclude_unset=True)
 def update_my_profile(body: ProfileUpdateIn, request: Request, user: dict = Depends(require_session_authenticated)):
     require_not_demo_mode("Updating account profile")
     if not body.model_dump(exclude_none=True):
@@ -151,7 +338,10 @@ def _not_in_a_demo() -> None:
     require_not_demo_mode("Changing saved addresses")
 
 
-@router.post("/addresses", status_code=201, dependencies=[Depends(_not_in_a_demo)])
+@router.post(
+    "/addresses", status_code=201, dependencies=[Depends(_not_in_a_demo)],
+    response_model=SavedAddressesOut, response_model_exclude_unset=True,
+)
 def add_my_address(body: AddressIn, user: dict = Depends(require_session_authenticated)):
     """Each change answers with every address of the account, as making one the mailing address changes another."""
     user_id = _own_account(user)
@@ -168,7 +358,10 @@ def add_my_address(body: AddressIn, user: dict = Depends(require_session_authent
         return {"addresses": saved_contact.addresses_of(conn, user_id)}
 
 
-@router.put("/addresses/{address_id}", dependencies=[Depends(_not_in_a_demo)])
+@router.put(
+    "/addresses/{address_id}", dependencies=[Depends(_not_in_a_demo)],
+    response_model=SavedAddressesOut, response_model_exclude_unset=True,
+)
 def change_my_address(address_id: int, body: AddressIn, user: dict = Depends(require_session_authenticated)):
     user_id = _own_account(user)
     with pool.connection() as conn, conn.transaction():
@@ -182,7 +375,10 @@ def change_my_address(address_id: int, body: AddressIn, user: dict = Depends(req
     return {"addresses": addresses}
 
 
-@router.delete("/addresses/{address_id}", dependencies=[Depends(_not_in_a_demo)])
+@router.delete(
+    "/addresses/{address_id}", dependencies=[Depends(_not_in_a_demo)],
+    response_model=SavedAddressesOut, response_model_exclude_unset=True,
+)
 def delete_my_address(address_id: int, user: dict = Depends(require_session_authenticated)):
     user_id = _own_account(user)
     with pool.connection() as conn, conn.transaction():
@@ -196,7 +392,7 @@ def delete_my_address(address_id: int, user: dict = Depends(require_session_auth
     return {"addresses": addresses}
 
 
-@router.post("/verify-email/request")
+@router.post("/verify-email/request", response_model=VerificationSentOut, response_model_exclude_unset=True)
 def request_my_email_verification(user: dict = Depends(require_session_authenticated)):
     require_not_demo_mode("Email verification")
     if user.get("is_platform_support"):
@@ -286,7 +482,7 @@ def _own_items(read: Callable[[AccountPage], list[AccountItem]], page: AccountPa
     return [asdict(item) for item in read(page)[:page.limit]]
 
 
-@router.get("/summary")
+@router.get("/summary", response_model=AccountSummaryOut, response_model_exclude_unset=True)
 def get_my_account_summary(
     response: Response, limit: Limit = 50, offset: Offset = 0, user: dict = Depends(require_session_authenticated),
 ):

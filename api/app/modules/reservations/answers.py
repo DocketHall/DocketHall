@@ -20,8 +20,10 @@ Only the fields listed here are sent; see ``app.answers``.
 
 from __future__ import annotations
 
-from ...answers import PublicAnswer
+from ...answers import LEFT_OUT, PublicAnswer
 from ...facility_answers import BookedSlotOut, FacilityOut
+from ...rental_modes import RentalMode
+from .values import FeeStatus, ProgramStatus, RegistrationStatus, ReservationStatus
 
 
 class PublicFacilitiesOut(PublicAnswer):
@@ -34,13 +36,13 @@ class ReservationLookupOut(PublicAnswer):
     reservation_number: str
     facility_name: str
     event_date: str
-    rental_mode: str
+    rental_mode: RentalMode
     start_time: str
     end_time: str
     event_title: str
     fee_amount: str
-    payment_status: str
-    status: str
+    payment_status: FeeStatus
+    status: ReservationStatus
 
 
 class CreatedReservationOut(PublicAnswer):
@@ -48,18 +50,18 @@ class CreatedReservationOut(PublicAnswer):
     reservation_number: str
     facility_id: int
     facility_name: str
-    event_date: str | None
-    rental_mode: str
+    event_date: str
+    rental_mode: RentalMode
     start_time: str
     end_time: str
     event_title: str
     requester_name: str
     notes: str
     fee_amount: str
-    payment_status: str
-    status: str
-    created_at: str | None
-    updated_at: str | None
+    payment_status: FeeStatus
+    status: ReservationStatus
+    created_at: str
+    updated_at: str
     contact_verified: bool
     needs_email_confirmation: bool
     receipt_held_back: bool = False
@@ -80,9 +82,9 @@ class PublicProgramOut(PublicAnswer):
     capacity: int
     fee_amount: str
     is_public: bool
-    status: str
-    created_at: str | None
-    updated_at: str | None
+    status: ProgramStatus
+    created_at: str
+    updated_at: str
     enrolled_count: int
     waitlist_count: int
     spots_remaining: int | None
@@ -95,34 +97,34 @@ class ProgramRegistrationOut(PublicAnswer):
     id: int
     registration_number: str
     program_id: int
-    status: str
+    status: RegistrationStatus
     program_title: str
     hold_expires_at: str | None
-    participant_name: str | None = None
-    participant_age: str | None = None
-    guardian_name: str | None = None
-    notes: str | None = None
-    fee_amount: str | None = None
-    payment_status: str | None = None
-    created_at: str | None = None
-    updated_at: str | None = None
-    schedule_summary: str | None = None
-    start_date: str | None = None
-    confirmation_emailed: bool | None = None
-    receipt_held_back: bool = False
+    participant_name: str = LEFT_OUT
+    participant_age: str = LEFT_OUT
+    guardian_name: str = LEFT_OUT
+    notes: str = LEFT_OUT
+    fee_amount: str = LEFT_OUT
+    payment_status: FeeStatus = LEFT_OUT
+    created_at: str = LEFT_OUT
+    updated_at: str = LEFT_OUT
+    schedule_summary: str = LEFT_OUT
+    start_date: str = LEFT_OUT
+    confirmation_emailed: bool = LEFT_OUT
+    receipt_held_back: bool = LEFT_OUT
 
 
 class RegistrationLookupOut(PublicAnswer):
     id: int
     registration_number: str
     program_id: int
-    status: str
+    status: RegistrationStatus
     program_cancelled: bool
     fee_amount: str
-    payment_status: str
-    created_at: str | None
-    updated_at: str | None
+    payment_status: FeeStatus
+    created_at: str
+    updated_at: str
     program_title: str
     schedule_summary: str
-    start_date: str | None
+    start_date: str
     hold_expires_at: str | None

@@ -16,7 +16,7 @@
  */
 
 import React, { lazy } from 'react';
-import type { UserPayload } from '../../core/types.js';
+import type { SitePage, SitePart } from '../../core/siteParts.js';
 
 const GalleryPublicTab = lazy(() => import('./GalleryPublicTab.jsx'));
 
@@ -45,7 +45,7 @@ export default {
       actionLabel: 'View Photos →',
       category: 'city_info',
       Page: GalleryPublicTab,
-      props: ({ me, slug, onSelect }: { me?: UserPayload | null; slug?: string; onSelect?: (slug: string) => void }) => (
+      props: ({ me, slug, onSelect }: SitePage) => (
         { me, initialAlbumSlug: slug, onSlugChange: onSelect }
       ),
     },
@@ -53,4 +53,4 @@ export default {
   footer: [
     { column: 'News & Community', order: 30, label: 'Photo Gallery', tab: 'gallery' },
   ],
-};
+} satisfies SitePart;

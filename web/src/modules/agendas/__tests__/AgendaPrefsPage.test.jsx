@@ -26,7 +26,7 @@ import AgendaPrefsPage from '../AgendaPrefsPage.jsx';
 import { itHasAnAddress } from '../../../test/editAddress.js';
 
 const mockApi = vi.fn();
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 
 const sent = (method) => mockApi.mock.calls
   .filter(([, opts]) => opts?.method === method)

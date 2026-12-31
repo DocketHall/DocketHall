@@ -16,7 +16,7 @@
  */
 
 import { useEffect, useRef, useState } from 'react';
-import type { JsonAnswer } from './types.js';
+import type { ApiError } from './http.js';
 
 export interface OpenedByAddress {
   /** There is no such item. */
@@ -87,7 +87,7 @@ export function useDetailFromUrl<T extends { id: number }>({
         setSettled(target);
         actionsRef.current!.onOpen(rec);
       },
-      (err: JsonAnswer) => { // whatever was thrown
+      (err: Partial<ApiError> | undefined) => { // whatever was thrown
         if (handledRef.current !== target) return;
         setSettled(target);
         setProblem(err?.status === 404 ? { missing: true, failed: '' } : { missing: false, failed: err?.message || 'the city did not answer' });

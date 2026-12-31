@@ -61,7 +61,7 @@ export function useFormsEditor(
     if (!frm) return;
     openedRef.current = key;
     if (key.endsWith('/submissions')) {
-      loadSubmissions(frm, false);
+      void loadSubmissions(frm, false);
     } else {
       // Coming back to the form that is still open must not discard unsaved typing.
       if (editingId !== frm.id) populateEditDraft(frm);

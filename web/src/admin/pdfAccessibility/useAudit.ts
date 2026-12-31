@@ -113,7 +113,7 @@ export function useAudit(setWarnings: (warnings: string[]) => void, allowed: boo
   useEffect(() => {
     if (!shown || loadedWithRef.current === loadAudit) return;
     loadedWithRef.current = loadAudit;
-    loadAudit();
+    void loadAudit();
   }, [shown, loadAudit]);
 
   /** After a change elsewhere: only a list that was opened can be out of date. */

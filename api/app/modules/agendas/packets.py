@@ -50,6 +50,7 @@ from .helpers import load_agenda, load_preferences, get_agenda_viewer_user, get_
 from .schema import _SAFE_NAME_RE
 from . import item_documents, member_names, packet_queue, pdf_sizes
 from ...pdf.file_names import named_for
+from ...pdf.answers import PdfReportOut
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -378,7 +379,7 @@ def _build_minutes_response(
     return _pdf_response(stored, made, headers)
 
 
-@router.get("/public/{agenda_id}/packet.pdf", dependencies=[Depends(require_public_card_enabled("agendas"))])
+@router.get("/public/{agenda_id}/packet.pdf", dependencies=[Depends(require_public_card_enabled("agendas"))], response_class=Response)
 def generate_public_agenda_pdf(
     request: Request,
     agenda_id: int,
@@ -399,7 +400,7 @@ def generate_public_agenda_pdf(
     )
 
 
-@router.get("/public/{agenda_id}/minutes.pdf", dependencies=[Depends(require_public_card_enabled("agendas"))])
+@router.get("/public/{agenda_id}/minutes.pdf", dependencies=[Depends(require_public_card_enabled("agendas"))], response_class=Response)
 def generate_public_minutes_pdf(
     agenda_id: int,
     download: bool = False,
@@ -418,7 +419,7 @@ def generate_public_minutes_pdf(
     return _build_minutes_response(agenda, prefs, agenda_id, download, public_cache=True)
 
 
-@router.get("/public/{agenda_id}/documents/{doc_id}/file")
+@router.get("/public/{agenda_id}/documents/{doc_id}/file", response_class=Response)
 def get_packet_attachment_file(agenda_id: int, doc_id: int, request: Request):
     """One PDF attachment, as linked from the packet, visible to exactly those who can see that packet.
 
@@ -465,7 +466,7 @@ def get_packet_attachment_file(agenda_id: int, doc_id: int, request: Request):
     return StoredFileResponse(stored, media_type=media_type, headers=headers)
 
 
-@router.get("/{agenda_id}/packet.pdf")
+@router.get("/{agenda_id}/packet.pdf", response_class=Response)
 def generate_agenda_pdf(
     request: Request,
     agenda_id: int,
@@ -498,7 +499,7 @@ register_print_packet_routes(
 )
 
 
-@router.get("/{agenda_id}/minutes.pdf")
+@router.get("/{agenda_id}/minutes.pdf", response_class=Response)
 def generate_minutes_pdf(
     agenda_id: int,
     download: bool = False,
@@ -535,7 +536,10 @@ def _run_guarded_pdf_compliance(render_and_check):
         _TENANT_CHECK_LIMITER.release(tenant_slug)
 
 
-@router.get("/{agenda_id}/packet.pdf/compliance")
+@router.get(
+    "/{agenda_id}/packet.pdf/compliance",
+    response_model=PdfReportOut, response_model_exclude_unset=True,
+)
 def check_agenda_packet_pdf_compliance(
     agenda_id: int,
     summary: bool = False,
@@ -562,7 +566,10 @@ def check_agenda_packet_pdf_compliance(
     return _run_guarded_pdf_compliance(_run)
 
 
-@router.get("/{agenda_id}/minutes.pdf/compliance")
+@router.get(
+    "/{agenda_id}/minutes.pdf/compliance",
+    response_model=PdfReportOut, response_model_exclude_unset=True,
+)
 def check_agenda_minutes_pdf_compliance(
     agenda_id: int,
     user: dict = Depends(get_agenda_viewer_user),
@@ -580,7 +587,10 @@ def check_agenda_minutes_pdf_compliance(
     return _run_guarded_pdf_compliance(_run)
 
 
-@document_router.get("/{agenda_id}/documents/{doc_id}/compliance")
+@document_router.get(
+    "/{agenda_id}/documents/{doc_id}/compliance",
+    response_model=PdfReportOut, response_model_exclude_unset=True,
+)
 def check_agenda_document_pdf_compliance(
     agenda_id: int,
     doc_id: int,

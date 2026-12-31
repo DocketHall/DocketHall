@@ -25,6 +25,7 @@ import { changedFields } from '../../../core/formFields.js';
 import { scrollBehavior } from '../../../core/a11y.js';
 import { pushAppUrl } from '../../../core/useUrlTab.js';
 import { EMPTY_CATEGORY, categoryPayload, categoryToForm } from './blogFields.js';
+import type { PublicBlogCategoryOut } from '../../../core/apiTypes/index.js';
 
 interface CategoryActionsOptions {
   category: ReturnType<typeof useCategoryFormState>;
@@ -66,14 +67,14 @@ export function useCategoryActions({ category, data, setTab, openedItemRef, leav
       let saved: BlogCategory | undefined;
       if (editCatId) {
         const opened = editingCatObj!; // set with editCatId
-        saved = await api(`/api/blog/categories/${editCatId}`, {
+        saved = await api<PublicBlogCategoryOut>(`/api/blog/categories/${editCatId}`, {
           method: 'PATCH',
           body: JSON.stringify(changedFields(payload, categoryPayload(categoryToForm(opened)))),
           opened,
         });
         showToast('Blog category updated', 'ok');
       } else {
-        saved = await api('/api/blog/categories', {
+        saved = await api<PublicBlogCategoryOut>('/api/blog/categories', {
           method: 'POST',
           body: JSON.stringify(payload),
         });

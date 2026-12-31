@@ -31,6 +31,7 @@ import { FOOTER_LINKS } from './siteParts.js';
 import { todayIso } from './cityTime.js';
 import { counted } from './words.js';
 import { SEARCH_LENGTH } from './searchWords.js';
+import type { SearchOut } from './apiTypes/index.js';
 
 const ALERT_THEMES: Record<string, { bg: string; border: string; color: string }> = {
   danger: { bg: 'var(--cd-red-50)', border: 'var(--cd-red-500)', color: 'var(--cd-red-800)' },
@@ -124,7 +125,7 @@ interface PublicFooterProps {
 interface FooterLink {
   order: number;
   label: string;
-  href: string;
+  href?: string;
   external?: boolean;
   onClick?: MouseEventHandler;
 }
@@ -399,7 +400,7 @@ export function HeaderSearchOverlay({ open, onClose, onSelectResult }: HeaderSea
     setHint('');
     setBusy(true);
     try {
-      const d = await publicFetch(`/api/public/search?q=${encodeURIComponent(term)}`);
+      const d = await publicFetch<SearchOut>(`/api/public/search?q=${encodeURIComponent(term)}`);
       setSearchError('');
       setSearched(term);
       setResults(Array.isArray(d.results) ? d.results : []);

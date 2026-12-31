@@ -32,11 +32,11 @@ A box is ticked only when the change is in the code and its checks have passed. 
 
 ## 4. API contract
 
-- [ ] Every JSON endpoint declares what it answers.
-- [ ] Generate the web app's API types from the API (`openapi-typescript`), and fail CI when they are out of date.
-- [ ] An answer without a type is `unknown`, not `any`.
-- [ ] Check the types of the tests' stand-in answers.
-- [ ] Turn on the lint rules that use types.
+- [x] Every JSON endpoint declares what it answers.
+- [x] Generate the web app's API types from the API (`@hey-api/openapi-ts`), and fail CI when they are out of date.
+- [x] An answer without a type is `unknown`, not `any`.
+- [x] Check the types of the tests' stand-in answers.
+- [x] Turn on the lint rules that use types.
 
 ## 5. Web app
 
@@ -64,7 +64,7 @@ A box is ticked only when the change is in the code and its checks have passed. 
 ## 7. Rule tests, tooling and libraries
 
 - [ ] Import layers and loops: import-linter.
-- [ ] File size: remove the cap. Function length and complexity stay with Ruff and ESLint.
+- [x] File size: remove the cap. Function length and complexity stay with Ruff and ESLint.
 - [ ] Remove rule tests that only repeat the text of a script or a setting.
 - [ ] Replace the tripwires in `security_guard.py` with tests of behavior.
 - [ ] Planted bugs: fail when a mistake in blocking code was not tried.

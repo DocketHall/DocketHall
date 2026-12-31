@@ -100,8 +100,10 @@ def api_app(test_storage_dir):
         pytest.skip("Postgres test environment not configured (set DOCKETHALL_TEST_PG=1)")
     os.environ.setdefault("DAILY_DIGEST_ENABLED", "false")
     os.environ.setdefault("APP_BASE_URL", "http://testserver")
+    from app.answers import Answer
     from app.main import app  # noqa: WPS433
 
+    Answer.strict = True  # an answer that is not what its model says fails the test
     watch_connections()
     watch_row_reads()
     watch_email_links()

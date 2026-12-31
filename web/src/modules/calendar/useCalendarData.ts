@@ -18,6 +18,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchAllPages } from '../../core/fetchAllPages.js';
 import type { CalendarEvent, Reservation } from './types.js';
+import type { CalendarEventOut, ReservationOut } from '../../core/apiTypes/index.js';
 
 /** Reservations (for the chosen status) and city events. */
 export function useCalendarData({ statusFilter, rentalsOn, eventsOn }: { statusFilter: string; rentalsOn: boolean; eventsOn: boolean }) {
@@ -31,8 +32,8 @@ export function useCalendarData({ statusFilter, rentalsOn, eventsOn }: { statusF
     const seq = ++loadSeqRef.current;
     try {
       const [resList, evList] = await Promise.all([
-        rentalsOn ? fetchAllPages(`/api/calendar/reservations?status=${encodeURIComponent(statusFilter)}`) : Promise.resolve([]),
-        eventsOn ? fetchAllPages('/api/calendar/events') : Promise.resolve([]),
+        rentalsOn ? fetchAllPages<ReservationOut>(`/api/calendar/reservations?status=${encodeURIComponent(statusFilter)}`) : Promise.resolve([]),
+        eventsOn ? fetchAllPages<CalendarEventOut>('/api/calendar/events') : Promise.resolve([]),
       ]);
       if (seq !== loadSeqRef.current) return;
       setReservations(resList);
@@ -50,7 +51,7 @@ export function useCalendarData({ statusFilter, rentalsOn, eventsOn }: { statusF
     // Rows of the previous status filter must not stay under the new one.
     setReservations([]);
     setLoading(true);
-    loadAll();
+    void loadAll();
   }, [loadAll]);
 
   return { reservations, events, loading, loadError, loadAll };

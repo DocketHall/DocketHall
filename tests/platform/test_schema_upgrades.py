@@ -161,9 +161,10 @@ def test_a_database_from_an_earlier_version_is_refused_and_left_alone(api_client
     monkeypatch.setattr(startup.body_guard, "configure_upload_spool", lambda: None)
 
     def stored():
-        with pool.connection() as conn:
-            tables = read_catalog(conn, SCHEMA)
-        return tables, _query("SELECT id, username FROM users"), _recorded()
+        with tenancy.tenant_context("default", "public"):
+            with pool.connection() as conn:
+                tables = read_catalog(conn, SCHEMA)
+            return tables, _query("SELECT id, username FROM users"), _recorded()
 
     before = stored()
     with pytest.raises(RuntimeError, match="City upgrade: This database was made by an earlier version"):

@@ -30,6 +30,7 @@ from ..env import is_managed_hosting, settings as env_settings
 from ..rows import Conn
 from ..key_masks import mask_key
 from ..saved_secrets import ask_to_replace_secrets, require_new_secret
+from .answers import PrintMailConfigOut
 
 
 router = APIRouter()
@@ -106,7 +107,7 @@ def _load_print_mail_state(conn: Conn) -> dict:
     }
 
 
-@router.get("/print-mail")
+@router.get("/print-mail", response_model=PrintMailConfigOut, response_model_exclude_unset=True)
 def get_print_mail_config(user: dict = Depends(require_admin)):
     with pool.connection() as conn:
         state = _load_print_mail_state(conn)
@@ -232,7 +233,7 @@ def _save_print_mail(enabled: bool, key: str, cfg: dict, username: str) -> dict:
         return _load_print_mail_state(conn)
 
 
-@router.put("/print-mail")
+@router.put("/print-mail", response_model=PrintMailConfigOut, response_model_exclude_unset=True)
 def update_print_mail_config(
     body: PrintMailConfigIn,
     admin: dict = Depends(require_infra_admin),
@@ -268,7 +269,7 @@ def update_print_mail_config(
     return _save_print_mail(new_enabled, new_key, cur_cfg, admin["username"])
 
 
-@router.delete("/print-mail")
+@router.delete("/print-mail", response_model=PrintMailConfigOut, response_model_exclude_unset=True)
 def delete_print_mail_config(
     admin: dict = Depends(require_infra_admin),
     _reauth: dict = Depends(require_recent_reauth),

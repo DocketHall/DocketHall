@@ -47,6 +47,7 @@ import ContactHint from '../../core/ContactHint.jsx';
 import { EMAIL_LENGTH, PHONE_LENGTH } from '../../core/contactLimits.js';
 import { counted } from '../../core/words.js';
 import { SEARCH_LENGTH } from '../../core/searchWords.js';
+import type { ClosedFormOut, FormReceiptOut, PublicFormOut, PublicPagesOut } from '../../core/apiTypes/index.js';
 
 interface TabProps {
   me?: Partial<UserPayload> | null;
@@ -167,7 +168,7 @@ export function PagesPublicTab({ me = null, initialItemId = '', onItemChange }: 
     setLoading(true);
     setLoadError('');
     const qs = q.trim() ? `?q=${encodeURIComponent(q.trim())}` : '';
-    publicFetch(`/api/pages/public${qs}`, { signal: ctrl.signal })
+    publicFetch<PublicPagesOut>(`/api/pages/public${qs}`, { signal: ctrl.signal })
       .then((d) => {
         if (!ctrl.signal.aborted) {
           setData({ pages: d.pages || [], quick_links: d.quick_links || [] });
@@ -396,7 +397,7 @@ function ResponseForm({ form, signedIn, needsSignIn, draft, error, busy, onSubmi
 
 /** The address names a form that is not open: it has closed, or there is none. */
 function MissingForm({ id }: { id: string }) {
-  const { data: closed, loading } = usePublicResource(`/api/forms/public/${encodeURIComponent(id)}/closed`);
+  const { data: closed, loading } = usePublicResource<ClosedFormOut>(`/api/forms/public/${encodeURIComponent(id)}/closed`);
   if (loading) return null;
   if (!closed) return <NotFoundNote what="form" />;
   return (
@@ -476,7 +477,7 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }: 
   const loadForms = useCallback(() => {
     setLoading(true);
     setLoadError('');
-    publicFetch('/api/forms/public')
+    publicFetch<PublicFormOut[]>('/api/forms/public')
       .then((rows) => setForms(Array.isArray(rows) ? rows : []))
       .catch((err) => { setForms([]); setLoadError(err.message); })
       .finally(() => setLoading(false));
@@ -515,7 +516,7 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }: 
     setBusy(true);
     setError(null);
     try {
-      const data = await publicFetch(`/api/forms/public/${activeForm.id}/submit`, {
+      const data = await publicFetch<FormReceiptOut>(`/api/forms/public/${activeForm.id}/submit`, {
         body: {
           submitter_name: subName.trim(),
           submitter_email: subEmail.trim(),

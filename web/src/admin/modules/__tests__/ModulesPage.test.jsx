@@ -23,7 +23,7 @@ import ModulesPage from '../ModulesPage.jsx';
 
 const mockApi = vi.fn();
 const mockConfirm = vi.fn();
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 vi.mock('../../../core/ConfirmDialog.jsx', async (original) => ({ ...(await original()), confirmAction: (...args) => mockConfirm(...args) }));
 
 const serve = (routes) => serveApi(mockApi, routes);
@@ -37,7 +37,7 @@ beforeEach(() => {
 
 describe('ModulesPage', () => {
   const mods = (a, b) => [{
-    id: 'permits', name: 'Permits', description: '', category: 'Core', enabled: true,
+    id: 'permits', name: 'Permits', description: '', enabled: true,
     features: [{ key: 'a', label: 'Online payments', enabled: a }, { key: 'b', label: 'Inspections', enabled: b }],
   }];
 

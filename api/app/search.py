@@ -108,7 +108,7 @@ def public_performance_dashboard(download: int = 0):
     return data
 
 
-@router.get("/performance.csv", dependencies=[Depends(require_public_card_enabled("transparency"))])
+@router.get("/performance.csv", dependencies=[Depends(require_public_card_enabled("transparency"))], response_class=Response)
 def public_performance_csv():
     """Export public performance metrics as an open-data CSV file."""
     data = _build_performance_metrics()

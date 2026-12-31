@@ -15,72 +15,33 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import type {
+  BookedSlotOut,
+  CalendarEventOut,
+  CalendarItemOut,
+  FacilityOut,
+  ProgramRegistrationOut,
+  PublicCalendarOut,
+  RegistrationLookupOut,
+  ReservationLookupOut,
+  StaffProgramRegistrationOut,
+} from '../../core/apiTypes/index.js';
+
 /** Shapes of the calendar, reservation and program data the API sends. See api/app/modules/calendar/ and reservations/. */
 
-export interface Facility {
-  id: number;
-  name: string;
-  description: string;
-  daily_fee: string;
-  hourly_fee: string;
-  deposit_amount: string;
-  capacity: string;
-  rules: string;
-  is_active: boolean;
-  sort_order: number;
-  /** These two are in the staff list only. Deleting the facility deletes its reservations. */
-}
+export type Facility = FacilityOut;
 
 /** A time a facility is taken. */
-export interface BookedSlot {
-  facility_id: number;
-  /** Only in the public calendar, not with the list of facilities. */
-  facility_name?: string;
-  event_date: string;
-  rental_mode: 'full_day' | 'hourly';
-  start_time: string;
-  end_time: string;
-  /** Held by a request that staff have not answered yet. */
-  pending?: boolean;
-}
+export type BookedSlot = BookedSlotOut;
 
 /** A meeting, event or reservation on the public calendar. */
-export interface CalendarItem {
-  uid: string;
-  kind: 'meeting' | 'event' | 'reservation';
-  title: string;
-  event_date: string;
-  /** A reservation sends "All Day", or its hours as "start-end". */
-  start_time: string;
-  /** Only an event has one. */
-  end_time?: string;
-  location: string;
-  category: string;
-  description: string;
-}
+export type CalendarItem = CalendarItemOut;
 
 /** A month of the public calendar. A facility's own page has no items. */
-export interface PublicCalendar {
-  month?: string;
-  facilities: Facility[];
-  items: CalendarItem[];
-  booked_slots: BookedSlot[];
-}
+export type PublicCalendar = PublicCalendarOut;
 
 /** A city event as staff see it. */
-export interface CalendarEvent {
-  id: number;
-  title: string;
-  event_date: string;
-  start_time: string;
-  end_time: string;
-  location: string;
-  category: string;
-  description: string;
-  is_public: boolean;
-  created_by: string;
-  created_at: string;
-}
+export type CalendarEvent = CalendarEventOut;
 
 /** A facility reservation as staff see it. */
 export interface Reservation {
@@ -115,12 +76,6 @@ export interface Reservation {
   other_requests?: string;
 }
 
-/** The body of a change to a reservation. The server takes only the values that `Reservation` lists. */
-export interface SavedReservation extends Reservation {
-  /** Whether the renter was emailed. Only with a new status. */
-  told?: string;
-}
-
 export interface ReservationChange {
   status?: string;
   payment_status?: string;
@@ -131,19 +86,7 @@ export interface ReservationChange {
 }
 
 /** What looking a reservation up by its number answers. */
-export interface ReservationLookup {
-  id: number;
-  reservation_number: string;
-  facility_name: string;
-  event_date: string;
-  rental_mode: 'full_day' | 'hourly';
-  start_time: string;
-  end_time: string;
-  event_title: string;
-  fee_amount: string;
-  payment_status: 'unpaid' | 'paid' | 'waived';
-  status: 'unconfirmed' | 'pending' | 'approved' | 'declined' | 'cancelled';
-}
+export type ReservationLookup = ReservationLookupOut;
 
 export interface Program {
   id: number;
@@ -171,59 +114,11 @@ export interface Program {
   name?: never;
 }
 
-type RegistrationStatus = 'confirmed' | 'waitlisted' | 'cancelled' | 'declined';
-type PaymentStatus = 'unpaid' | 'paid' | 'waived';
-
 /** A registration as the public is told of it: just made, confirmed or looked up. */
-export interface PublicRegistration {
-  /** Only in the answer to sending it in: no receipt was emailed. */
-  receipt_held_back?: boolean;
-  program_cancelled?: boolean;
-  id: number;
-  registration_number: string;
-  program_id: number;
-  status: RegistrationStatus;
-  program_title: string;
-  hold_expires_at: string | null;
-  /** Only when just made, as are the other details of the participant. */
-  participant_name?: string;
-  participant_age?: string;
-  guardian_name?: string;
-  notes?: string;
-  confirmation_emailed?: boolean;
-  /** When just made or looked up, not in the answer to an emailed link. So are the four after it. */
-  fee_amount?: string;
-  payment_status?: PaymentStatus;
-  schedule_summary?: string;
-  start_date?: string;
-  created_at?: string;
-  updated_at?: string;
-}
+export type PublicRegistration = ProgramRegistrationOut & Partial<Pick<RegistrationLookupOut, 'program_cancelled'>>;
 
 /** A registration on a program's roster, or as staff just changed it. */
-export interface RosterRegistration {
-  id: number;
-  registration_number: string;
-  program_id: number;
-  participant_name: string;
-  participant_age: string;
-  guardian_name: string;
-  contact_email: string;
-  contact_phone: string;
-  emergency_contact: string;
-  notes: string;
-  status: RegistrationStatus;
-  fee_amount: string;
-  payment_status: PaymentStatus;
-  staff_notes: string;
-  created_at: string;
-  updated_at: string;
-  /** These three are '' in the answer to a change. */
-  program_title: string;
-  schedule_summary: string;
-  start_date: string;
-  hold_expires_at: string | null;
-}
+export type RosterRegistration = StaffProgramRegistrationOut;
 
 /** The body of a change to a registration. The server takes only the values that `RosterRegistration` lists. */
 export interface RegistrationChange {

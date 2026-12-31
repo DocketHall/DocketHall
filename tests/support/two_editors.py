@@ -199,7 +199,7 @@ AWKWARD = {
     "minutes_roll_call": [{"member": "Lee", "vote": "aye"}],
     "ordinance_presets": ["Noise", "Weeds"],
     "outside_rates": {"water_rate_per_unit": 12.0, "sewer_min_charge": 0.0, "water_tiers": [{"label": "", "up_to": 3000.0, "rate": 0.00005}], "fixed_charges": []},
-    "planning_data": {"zoning_district": "R-1", "abutting_owners": [{"name": "Lee", "address": None}]},
+    "planning_data": {"zoning_district": "R-1", "decision_days": None, "abutting_owners": [{"name": "Lee", "address": "", "parcel_id": ""}]},
     "required_fields": ["property_address"],
     "review_notes": ["Page 2 has a table."],
     "sections": ["Opening", "Consent"],

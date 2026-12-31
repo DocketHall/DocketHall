@@ -19,6 +19,7 @@
 import { api } from '../../../core/api.js';
 import type { ImportFailure, ImportPreview, ImportSummary, PreviewChapter, PreviewNode } from '../types.js';
 import { counted } from '../../../core/words.js';
+import type { CodePdfImportOut } from '../../../core/apiTypes/index.js';
 
 // A batch is one request, and the web server refuses bodies over 100 MB
 const MAX_BATCH_FILES = 3;
@@ -73,7 +74,7 @@ export async function saveByBatch({ batches, chapters, uploadForm, onStart, onSa
     onStart(i);
     const fd = uploadForm(files, true);
     fd.append('override_tree', new Blob([JSON.stringify(part)], { type: 'application/json' }), 'tree.json');
-    onSaved(i, await api('/api/codification/import-pdfs', { method: 'POST', body: fd, answers }));
+    onSaved(i, await api<CodePdfImportOut>('/api/codification/import-pdfs', { method: 'POST', body: fd, answers }));
   }
 }
 

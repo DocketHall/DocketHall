@@ -29,6 +29,7 @@ import { AudiencePicker } from './AudiencePicker.jsx';
 import { DigestEditor } from './DigestEditor.jsx';
 import { toggleIn } from './types.js';
 import type { AudienceData, DigestIssue } from './types.js';
+import type { DigestIssueOut, DigestOut, DigestTestOut } from '../../../core/apiTypes/index.js';
 
 export function DigestsTab({
   audiences,
@@ -86,7 +87,7 @@ export function DigestsTab({
     setDigestError(null);
     setDigestMsg('');
     try {
-      const created = await api<DigestIssue>('/api/communications/newsletters/digests/build', {
+      const created = await api<DigestIssueOut>('/api/communications/newsletters/digests/build', {
         method: 'POST',
         body: JSON.stringify({
           window_start: windowStart,
@@ -127,7 +128,7 @@ export function DigestsTab({
   }
 
   const handleSaveDigest = () => editing && someoneChosen() && runAction('save', async () => {
-    const updated = await api<DigestIssue>(`/api/communications/newsletters/digests/${editing.id}`, {
+    const updated = await api<DigestIssueOut>(`/api/communications/newsletters/digests/${editing.id}`, {
       method: 'PUT',
       body: JSON.stringify({ subject: editing.subject, subtitle: editing.subtitle, topic: digestAudiences.join(','), sections: editing.sections }),
     });
@@ -136,12 +137,12 @@ export function DigestsTab({
   });
 
   const handleTestDigest = () => editing && runAction('test', async () => {
-    const res = await api<{ ok: boolean; sent_to: string }>(`/api/communications/newsletters/digests/${editing.id}/test`, { method: 'POST' });
+    const res = await api<DigestTestOut>(`/api/communications/newsletters/digests/${editing.id}/test`, { method: 'POST' });
     return `Test digest sent to ${res.sent_to}.`;
   });
 
   const handleSendDigest = () => editing && runAction('send', async () => {
-    const res = await api<{ ok: boolean; slug: string; recipient_count: number }>(`/api/communications/newsletters/digests/${editing.id}/send`, { method: 'POST' });
+    const res = await api<DigestOut>(`/api/communications/newsletters/digests/${editing.id}/send`, { method: 'POST' });
     setEditing(null);
     await loadDigests();
     return `Digest queued for ${counted(res.recipient_count, 'recipient')}.`;

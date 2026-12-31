@@ -31,6 +31,7 @@ An API request then passes, in this order (`api/app/main.py`):
 5. **Body limits** (`body_guard.py`): 1 MiB, more for a file upload by someone signed in. A route whose JSON can be larger is listed there.
 6. **Feature switches** (`feature_gate.py`), then, for a module's routes, a check that the module is on.
 7. **The route**, which states who may call it, usually with `Depends(require_permission(...))`.
+8. **The answer**, which has the fields of the route's `response_model` (`answers.py`). A page for the public sends only the fields that its `PublicAnswer` names. For somebody signed in, an `Answer` that does not fit its model is still sent, and logged; in the tests it fails. `web/openapi.json` describes all of them, and the web app's types are made from it ([how](TYPESCRIPT.md#the-apis-types)).
 
 ## Tenancy
 

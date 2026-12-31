@@ -50,7 +50,7 @@ export function readCents(text: unknown) {
   const clean = String(text ?? '').trim();
   if (!clean) return null;
   const match = ONE_AMOUNT.exec(clean);
-  const cents = match ? Math.round(Number(match[1]!.replace(/,/g, '')) * 100) : NaN;
+  const cents = match ? Math.round(Number(match[1].replace(/,/g, '')) * 100) : NaN;
   return cents < 1e15 ? cents : NaN;
 }
 

@@ -30,8 +30,9 @@ import RowActions from '../../core/RowActions.jsx';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import { useEditAddress } from '../../core/useEditAddress.js';
 import type { FormEvent, InputHTMLAttributes } from 'react';
-import type { StaffSpotMap, StaffSpotPeriod } from './types.js';
+import type { StaffSpotMap, StaffSpotPeriod, SpotField } from './types.js';
 import { span, wallTime } from './saleDates.js';
+import type { DeletedOut, StaffSpotPeriodOut } from '../../core/apiTypes/index.js';
 
 type InputOptions = InputHTMLAttributes<HTMLInputElement> & { hint?: string };
 
@@ -48,7 +49,7 @@ function saleStatus(p: StaffSpotPeriod) {
 interface QuestionForm {
   key: string;
   label: string;
-  type: string;
+  type: SpotField['type'];
   options: string;
   required: boolean;
   /** Set on a question just added, so that it takes the focus. */
@@ -89,7 +90,7 @@ const EMPTY: PeriodForm = {
 
 function toForm(p: StaffSpotPeriod): PeriodForm {
   return {
-    ...EMPTY, ...p, price: centsToAmount(p.price_cents),
+    ...EMPTY, ...p, sales_close_at: p.sales_close_at || '', price: centsToAmount(p.price_cents),
     fields: p.fields.map((f) => ({ ...f, options: (f.options || []).join(', ') })),
   };
 }
@@ -219,8 +220,8 @@ export default function SpotPeriodsPanel({ maps, periods, onChange }: { maps: St
                       <RowActions label={`More actions for ${p.name}`}>
                       <PageLinks path={reservePath(p.link_name)} name={p.name} />
                       <button type="button" className="btn sm" aria-label={`Edit ${p.name}`} onClick={() => startEdit(p)}>Edit</button>
-                      <BusyButton className="btn sm" busy={busy} aria-label={`Copy ${p.name} to next year`} onClick={() => run(() => api(`${BASE}/periods/${p.id}/copy`, { method: 'POST' }), 'Copied. Review it, then turn it on.')}>Copy to next year</BusyButton>
-                      <BusyButton className="btn sm danger" busy={busy} aria-label={`Delete ${p.name}`} onClick={() => run(() => api(`${BASE}/periods/${p.id}`, { method: 'DELETE' }), 'Deleted')}>Delete</BusyButton>
+                      <BusyButton className="btn sm" busy={busy} aria-label={`Copy ${p.name} to next year`} onClick={() => run(() => api<StaffSpotPeriodOut>(`${BASE}/periods/${p.id}/copy`, { method: 'POST' }), 'Copied. Review it, then turn it on.')}>Copy to next year</BusyButton>
+                      <BusyButton className="btn sm danger" busy={busy} aria-label={`Delete ${p.name}`} onClick={() => run(() => api<DeletedOut>(`${BASE}/periods/${p.id}`, { method: 'DELETE' }), 'Deleted')}>Delete</BusyButton>
                     </RowActions>
                   </td>
                   </tr>
@@ -269,7 +270,7 @@ export default function SpotPeriodsPanel({ maps, periods, onChange }: { maps: St
                     <input autoFocus={Boolean(f.added)} maxLength={120} value={f.label} onChange={(e) => setField(i, { label: e.target.value })} />
                   </Field>
                   <Field label="Answer type">
-                    <select value={f.type} onChange={(e) => setField(i, { type: e.target.value })}>
+                    <select value={f.type} onChange={(e) => setField(i, { type: e.target.value as SpotField['type'] })}>
                       <option value="text">Text</option>
                       <option value="select">Pick from a list</option>
                     </select>

@@ -27,6 +27,7 @@ import { holdFocus } from '../../core/holdFocus.js';
 import type { FormEvent } from 'react';
 import type { AgendaItem, Speaker, StaffSpeaker } from './types.js';
 import { inWords } from '../../core/words.js';
+import type { AgendaSpeakerOut } from '../../core/apiTypes/index.js';
 
 interface SpeakerQueuePanelProps {
   agendaId: number;
@@ -46,7 +47,7 @@ export default function SpeakerQueuePanel({ agendaId, items = [], onCallSpeaker 
   const loadSpeakers = useCallback(async () => {
     if (!agendaId) return;
     try {
-      const list = await api(`/api/agendas/${agendaId}/speakers`);
+      const list = await api<AgendaSpeakerOut[]>(`/api/agendas/${agendaId}/speakers`);
       setSpeakers(Array.isArray(list) ? list : []);
       setLoadErr('');
     } catch (err) {
@@ -56,7 +57,7 @@ export default function SpeakerQueuePanel({ agendaId, items = [], onCallSpeaker 
   }, [agendaId]);
 
   useEffect(() => {
-    loadSpeakers();
+    void loadSpeakers();
   }, [loadSpeakers]);
 
   async function addWalkin(e: FormEvent) {

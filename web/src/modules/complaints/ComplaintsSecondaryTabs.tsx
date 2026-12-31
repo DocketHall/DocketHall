@@ -41,6 +41,7 @@ import type { WorkOrder, ReinspectionDue } from './types.js';
 import { inWords } from '../../core/words.js';
 import WordOptions from '../../core/WordOptions.jsx';
 import { SEARCH_LENGTH } from '../../core/searchWords.js';
+import type { StaffWorkOrderOut } from '../../core/apiTypes/index.js';
 
 type ShowToast = ReturnType<typeof useToast>;
 
@@ -121,7 +122,7 @@ export function WorkOrdersTab({ list, woList, setWoList, setEditingWo, canDelete
                         value={wo.status}
                         onChange={async (e) => {
                           const status = e.target.value;
-                          const updated = await api<WorkOrder>(`/api/complaints/work-orders/${wo.id}`, {
+                          const updated = await api<StaffWorkOrderOut>(`/api/complaints/work-orders/${wo.id}`, {
                             method: 'PATCH',
                             body: JSON.stringify({ status }),
                           });

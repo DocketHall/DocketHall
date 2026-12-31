@@ -33,6 +33,7 @@ from . import queries
 from .helpers import get_staff_user, load_preferences, log_agenda_event
 from .services import ask_about_meeting_day, require_clock_time, require_configured_body
 from .starting import ITEM_TEXTS, first_category, with_rental_warning
+from .staff_answers import AgendaDetailOut, NextMeetingOut
 
 router = APIRouter()
 
@@ -76,7 +77,7 @@ def _standing(items: list[Row], before: list[Row]) -> list[dict]:
     ]
 
 
-@router.get("/next-meeting")
+@router.get("/next-meeting", response_model=NextMeetingOut, response_model_exclude_unset=True)
 def suggest_next_meeting(body: Annotated[str, Query(max_length=200)], _: dict = Depends(get_staff_user)):
     """What a new agenda of a board could start with. A board without a published meeting gets only the city's usual time."""
     with pool.connection() as conn:
@@ -109,7 +110,7 @@ class NextMeetingIn(BaseModel):
     item_ids: list[int] = Field(default_factory=list, max_length=500)
 
 
-@router.post("/next-meeting", status_code=201)
+@router.post("/next-meeting", status_code=201, response_model=AgendaDetailOut, response_model_exclude_unset=True)
 def start_next_meeting(body: NextMeetingIn, user: dict = Depends(get_staff_user)):
     """Make the agenda with copies of the chosen items. Files stay behind."""
     with pool.connection() as conn, conn.transaction():

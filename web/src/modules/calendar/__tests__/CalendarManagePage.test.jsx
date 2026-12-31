@@ -25,7 +25,7 @@ import { findRowAction } from '../../../test/rowMenu.js';
 import { itHasAnAddress } from '../../../test/editAddress.js';
 
 const mockApi = vi.fn();
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 
 describe('events and lists', () => {
   const event = (id, over = {}) => ({ id, title: `Event ${id}`, event_date: '2099-01-01', start_time: '', end_time: '', location: '', category: 'Community Event', description: '', is_public: true, ...over });

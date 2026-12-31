@@ -22,6 +22,7 @@ e2e/wcag-samples.json
 .coverage
 .coverage.*
 web/coverage/
+web/src/core/apiTypes/
 e2e/voiceover/node_modules/
 e2e/voiceover/playwright-report/
 e2e/voiceover/test-results/

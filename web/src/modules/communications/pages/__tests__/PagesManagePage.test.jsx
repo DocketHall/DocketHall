@@ -23,7 +23,7 @@ import PagesManagePage from '../PagesManagePage.jsx';
 import { findRowAction } from '../../../../test/rowMenu.js';
 
 const mockApi = vi.fn();
-vi.mock('../../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 
 const page = { id: 3, slug: 'trash', title: 'Trash', category: 'City Services', summary: 'Old', body: 'Body', sort_order: 2, is_public: true, updated_by: 'someone' };
 const link = { id: 7, label: 'Pay a bill', description: '', url: '/pay', sort_order: 0, is_public: true };

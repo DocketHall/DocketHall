@@ -23,7 +23,8 @@ import { useUrlTab } from '../../../core/useUrlTab.js';
 import { usePageTitle } from '../../../core/pageTitle.js';
 import { useLoad } from '../../../core/useLoad.js';
 import { PERMIT_ADMIN_TABS } from './constants.js';
-import type { Catalog, PermitType, PermitUse, PortalSettings } from '../detailTypes.js';
+import type { PermitType, PermitUse, PortalSettings } from '../detailTypes.js';
+import type { PortalSettingsOut, StaffCatalogOut } from '../../../core/apiTypes/index.js';
 
 export type CatalogAdmin = ReturnType<typeof useCatalogAdmin>;
 
@@ -51,7 +52,7 @@ export function useCatalogAdmin(initialTab?: string) {
   const [openedSettings, setOpenedSettings] = useState<PortalSettings | null>(null);
 
   const loadCatalog = useCallback(async () => {
-    const data = await api<Omit<Catalog, 'settings'> & { settings?: PortalSettings }>('/api/permits/admin/catalog');
+    const data = await api<StaffCatalogOut>('/api/permits/admin/catalog');
     // Reloading after a catalog change must not discard unsaved portal or bracket edits.
     if (data.settings && !settingsLoadedRef.current) {
       settingsLoadedRef.current = true;
@@ -71,7 +72,7 @@ export function useCatalogAdmin(initialTab?: string) {
     setSettingsError(null);
     setMsg({ text: '', isError: false });
     try {
-      const updated = await api<PortalSettings | null>('/api/permits/admin/settings', {
+      const updated = await api<PortalSettingsOut>('/api/permits/admin/settings', {
         method: 'PUT',
         body: JSON.stringify(settings),
         opened: openedSettings,

@@ -26,6 +26,7 @@ import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import type { FormEvent, MouseEvent } from 'react';
 import type { StaffSpot, StaffSpotGroup, StaffSpotMap } from './types.js';
+import type { DeletedOut, SpotMapOut } from '../../core/apiTypes/index.js';
 
 const BASE = '/api/calendar/spots';
 const SCENE_CHOICES: [string, string][] = [['', 'Nothing'], ['lake', 'Lake and beach'], ['road', 'Road']];
@@ -71,7 +72,7 @@ export default function SpotMapsPanel({ maps, permitTypes, canChoosePermit = fal
   async function createMap(e: FormEvent) {
     e.preventDefault();
     setMapError(null);
-    const made = await run(() => api(`${BASE}/maps`, { method: 'POST', body: { name } }), 'Map added', setMapError);
+    const made = await run(() => api<SpotMapOut>(`${BASE}/maps`, { method: 'POST', body: { name } }), 'Map added', setMapError);
     if (made) {
       setName('');
       setMapId(String(made.id));
@@ -83,23 +84,24 @@ export default function SpotMapsPanel({ maps, permitTypes, canChoosePermit = fal
     setGroupError(null);
     const body = { ...group };
     for (const key of ['rows', 'cols', 'first_number', 'pos_row', 'pos_col'] as const) body[key] = Number(body[key]);
-    const made = await run(() => api(`${BASE}/maps/${current!.id}/groups`, { method: 'POST', body }), 'Spots added', setGroupError);
+    const made = await run(() => api<SpotMapOut>(`${BASE}/maps/${current.id}/groups`, { method: 'POST', body }), 'Spots added', setGroupError);
     if (made) setGroup({ ...group, label: '', first_number: Number(body.first_number) + Number(body.rows) * Number(body.cols) });
   }
 
-  const remove = (path: string) => run(() => api(`${BASE}/${path}`, { method: 'DELETE' }), 'Deleted');
+  const removeMap = (id: number) => run(() => api<DeletedOut>(`${BASE}/maps/${id}`, { method: 'DELETE' }), 'Deleted');
+  const removeGroup = (id: number) => run(() => api<SpotMapOut>(`${BASE}/groups/${id}`, { method: 'DELETE' }), 'Deleted');
 
   /** Save one setting. Choices made quickly are saved in the order they were made. */
   function change(body: Record<string, unknown>, opened?: Record<string, unknown>) {
-    const path = `${BASE}/maps/${current!.id}`;
-    queue.current = queue.current.then(() => run(() => api(path, { method: 'PATCH', body, opened }), 'Saved'));
+    const path = `${BASE}/maps/${current.id}`;
+    queue.current = queue.current.then(() => run(() => api<SpotMapOut>(path, { method: 'PATCH', body, opened }), 'Saved'));
     return queue.current;
   }
 
   async function move(e: MouseEvent<HTMLButtonElement>, g: StaffSpotGroup, name: string, dr: number, dc: number) {
     const button = e.currentTarget;
     const place = { pos_row: g.pos_row + dr, pos_col: g.pos_col + dc };
-    if (!await run(() => api(`${BASE}/groups/${g.id}`, { method: 'PATCH', body: place }))) return;
+    if (!await run(() => api<SpotMapOut>(`${BASE}/groups/${g.id}`, { method: 'PATCH', body: place }))) return;
     announce(`${name} is now in diagram row ${place.pos_row}, column ${place.pos_col}`);
     // The groups are drawn in order, and moving a button in the page takes the focus from it.
     if (button.isConnected && document.activeElement === document.body) button.focus();
@@ -107,7 +109,7 @@ export default function SpotMapsPanel({ maps, permitTypes, canChoosePermit = fal
 
   async function toggle(s: StaffSpot) {
     const blocked = !s.is_blocked;
-    if (await run(() => api(`${BASE}/spots/${s.id}`, { method: 'PATCH', body: { is_blocked: blocked } }))) {
+    if (await run(() => api<SpotMapOut>(`${BASE}/spots/${s.id}`, { method: 'PATCH', body: { is_blocked: blocked } }))) {
       announce(`Spot ${s.label} is ${blocked ? 'blocked' : 'open'}`);
     }
   }
@@ -177,7 +179,7 @@ export default function SpotMapsPanel({ maps, permitTypes, canChoosePermit = fal
             <label>
               <input type="checkbox" checked={current.is_active} onChange={(e) => change({ is_active: e.target.checked })} /> Shown to the public
             </label>
-            <BusyButton className="btn sm danger" busy={busy} onClick={() => remove(`maps/${current.id}`)}>Delete map</BusyButton>
+            <BusyButton className="btn sm danger" busy={busy} onClick={() => removeMap(current.id)}>Delete map</BusyButton>
           </div>
         )}
       </div>
@@ -223,7 +225,7 @@ export default function SpotMapsPanel({ maps, permitTypes, canChoosePermit = fal
                     {arrow('right', '→', 0, 1, g.pos_col >= 12)}
                     {arrow('up', '↑', -1, 0, g.pos_row <= 1)}
                     {arrow('down', '↓', 1, 0, g.pos_row >= 50)}
-                    <BusyButton className="btn sm danger" busy={busy} aria-label={`Delete ${name}`} onClick={() => remove(`groups/${g.id}`)}>Delete</BusyButton>
+                    <BusyButton className="btn sm danger" busy={busy} aria-label={`Delete ${name}`} onClick={() => removeGroup(g.id)}>Delete</BusyButton>
                   </div>
                 );
               }}

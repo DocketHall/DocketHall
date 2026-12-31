@@ -27,7 +27,7 @@ import { goTo, itHasAnAddress } from '../../../test/editAddress.js';
 import { hasUnsavedChanges } from '../../../core/unsavedChanges.js';
 
 const mockApi = vi.fn();
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 
 const FEES = '/api/permits/42/fees';
 const plan = {

@@ -25,6 +25,7 @@ import { api } from '../../../core/api.js';
 import type { LinkedPermit as Link, PermitDetail, ShowToast } from '../detailTypes.js';
 import { inWords } from '../../../core/words.js';
 import WordOptions from '../../../core/WordOptions.jsx';
+import type { PermitDetailOut } from '../../../core/apiTypes/index.js';
 
 const DIRECTIONS: Record<string, string> = { prerequisite: 'Prerequisite (Must Approve First)', enables: 'Enables Follow-Up Permit' };
 
@@ -63,7 +64,7 @@ function LinkedPermit({ lp, permit, busy, setBusy, onUpdated, showToast }: Panel
         onClick={async () => {
           setBusy(true);
           try {
-            const updated = await api<PermitDetail>(`/api/permits/${permit.id}/links/${lp.link_id}`, { method: 'DELETE' });
+            const updated = await api<PermitDetailOut>(`/api/permits/${permit.id}/links/${lp.link_id}`, { method: 'DELETE' });
             onUpdated?.(updated);
             showToast('Link removed', 'ok');
           } catch (err) {
@@ -91,7 +92,7 @@ function LinkForm({
         if (!linkTargetId) return;
         setBusy(true);
         try {
-          const updated = await api<PermitDetail>(`/api/permits/${permit.id}/links`, {
+          const updated = await api<PermitDetailOut>(`/api/permits/${permit.id}/links`, {
             method: 'POST',
             body: JSON.stringify({
               related_permit_id: Number(linkTargetId),

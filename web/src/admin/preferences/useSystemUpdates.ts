@@ -19,6 +19,7 @@ import { useEffect, useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { api } from '../../core/api.js';
 import type { SystemUpdateInfo } from './types.js';
+import type { SystemUpdateInfoOut } from '../../core/apiTypes/index.js';
 
 /** The installed release, what GitHub has, and the one-click upgrade. */
 export function useSystemUpdates() {
@@ -31,7 +32,7 @@ export function useSystemUpdates() {
     setLoading(true);
     setErr('');
     try {
-      const data = await api<SystemUpdateInfo>('/api/system/updates');
+      const data = await api<SystemUpdateInfoOut>('/api/system/updates');
       setInfo(data);
     } catch (e) {
       setErr((e as Error).message);
@@ -41,7 +42,7 @@ export function useSystemUpdates() {
   };
 
   useEffect(() => {
-    loadUpdates();
+    void loadUpdates();
   }, []);
 
   const state = info?.upgrade_status?.state;

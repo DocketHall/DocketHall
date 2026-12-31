@@ -44,10 +44,12 @@ from .models import (
 )
 from .queries import _COMP_COLS
 from .renewal_bills import bills_that_stay, program_bill_start
+from ...answers import DeletedOut
+from .staff_answers import ComplianceProgramOut
 
 router = APIRouter()
 
-@router.get("/compliance-programs")
+@router.get("/compliance-programs", response_model=list[ComplianceProgramOut], response_model_exclude_unset=True)
 def list_compliance_programs(
     q: Search = "",
     program_type: Annotated[str, Query(max_length=1000)] = "",
@@ -112,12 +114,14 @@ def add_compliance_program(body: ComplianceProgramIn, user: dict) -> dict:
     return row_to_comp_program(row, city_today())
 
 
-@router.post("/compliance-programs", status_code=201)
+@router.post(
+    "/compliance-programs", status_code=201, response_model=ComplianceProgramOut, response_model_exclude_unset=True,
+)
 def create_compliance_program(body: ComplianceProgramIn, user: dict = Depends(require_licensing_staff)):
     return add_compliance_program(body, user)
 
 
-@router.patch("/compliance-programs/{prog_id}")
+@router.patch("/compliance-programs/{prog_id}", response_model=ComplianceProgramOut, response_model_exclude_unset=True)
 def update_compliance_program(
     prog_id: int,
     body: ComplianceProgramPatch,
@@ -249,7 +253,10 @@ def save_compliance_inspection(prog_id: int, body: ComplianceRecordInspectionIn,
     return saved
 
 
-@router.post("/compliance-programs/{prog_id}/record-inspection")
+@router.post(
+    "/compliance-programs/{prog_id}/record-inspection",
+    response_model=ComplianceProgramOut, response_model_exclude_unset=True,
+)
 def record_compliance_inspection(
     prog_id: int,
     body: ComplianceRecordInspectionIn,
@@ -262,7 +269,7 @@ def record_compliance_inspection(
 router.include_router(compliance_certificate.router)
 
 
-@router.delete("/compliance-programs/{prog_id}")
+@router.delete("/compliance-programs/{prog_id}", response_model=DeletedOut, response_model_exclude_unset=True)
 def delete_compliance_program(prog_id: int, user: dict = Depends(require_licensing_staff)):
     require_not_demo_mode("Deleting compliance programs")
     with pool.connection() as conn, conn.transaction():

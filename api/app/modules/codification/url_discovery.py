@@ -44,6 +44,7 @@ from ...untrusted_text import storable_text
 from ...words import counted
 import logging
 import urllib.request
+from .staff_answers import DiscoveredPdfsOut
 
 router = APIRouter()
 
@@ -327,7 +328,7 @@ def _discover_urls_worker(body: DiscoverUrlsIn) -> dict:
     return {"page_title": page_title[:_MAX_ITEM_TEXT_CHARS], "items": usable, "warnings": warnings}
 
 
-@router.post("/discover-urls")
+@router.post("/discover-urls", response_model=DiscoveredPdfsOut, response_model_exclude_unset=True)
 async def discover_code_pdf_urls(
     body: DiscoverUrlsIn,
     _: dict = Depends(require_permission("codification.manage")),

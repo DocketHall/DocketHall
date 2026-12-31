@@ -32,6 +32,7 @@ import { openInstead, useEditAddress } from '../../../core/useEditAddress.js';
 import MarkPaidForm from './MarkPaidForm.jsx';
 import type { FeeEntry, PermitDetail } from '../detailTypes.js';
 import { inWords } from '../../../core/words.js';
+import type { PermitDetailOut } from '../../../core/apiTypes/index.js';
 
 /** The itemized entries, where staff adjust, waive or remove them. */
 export default function FeeLedgerTable({ permit, entries, isManager, busy, setBusy, onUpdated }: {
@@ -126,7 +127,7 @@ export default function FeeLedgerTable({ permit, entries, isManager, busy, setBu
                           if (wrong.length) return;
                           setBusy(true);
                           try {
-                            const updated = await api<PermitDetail>(`/api/permits/${permit.id}/fees/${fe.id}`, {
+                            const updated = await api<PermitDetailOut>(`/api/permits/${permit.id}/fees/${fe.id}`, {
                               method: 'PATCH',
                               body: JSON.stringify({ description: editDesc.trim(), amount_dollars: editAmt }),
                               opened,

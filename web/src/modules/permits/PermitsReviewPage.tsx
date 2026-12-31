@@ -35,6 +35,7 @@ import { filterPermits, permitFeeTotals, searchPermits } from './permitQueueFilt
 import type { Me, PermitDetail } from './detailTypes.js';
 import type { Parcel, ScheduledInspection } from './types.js';
 import NotFoundNote from '../../core/NotFoundNote.jsx';
+import type { ParcelOut, PermitDetailOut, PermitInspectionOut } from '../../core/apiTypes/index.js';
 
 interface PermitsReviewPageProps {
   me?: Me | null;
@@ -66,7 +67,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
 
   const loadAll = useCallback(async () => {
     try {
-      const list = await fetchAllPages<PermitDetail>('/api/permits', { firstPageBare: true });
+      const list = await fetchAllPages<PermitDetailOut>('/api/permits', { firstPageBare: true });
       setPermits(Array.isArray(list) ? list : []);
       setLoaded(true);
       setLoadError('');
@@ -78,20 +79,20 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
   const readParcels = useCallback(async () => {
     if (!showParcels) return;
     const seq = ++parcelSeqRef.current;
-    const list = await api<Parcel[]>(`/api/permits/parcels?q=${encodeURIComponent(parcelQuery)}`);
+    const list = await api<ParcelOut[]>(`/api/permits/parcels?q=${encodeURIComponent(parcelQuery)}`);
     if (seq === parcelSeqRef.current) setParcels(Array.isArray(list) ? list : []);
   }, [showParcels, parcelQuery]);
   const { loadError: parcelsError, reload: loadParcels } = useLoad(readParcels, 'Saved parcels could not be loaded.');
 
   const readQueue = useCallback(async () => {
     if (!showInspQueue) return;
-    const rows = await fetchAllPages<ScheduledInspection>('/api/permits/inspections/queue?result=scheduled', { firstPageBare: true });
+    const rows = await fetchAllPages<PermitInspectionOut>('/api/permits/inspections/queue?result=scheduled', { firstPageBare: true });
     setInspQueue(Array.isArray(rows) ? rows : []);
   }, [showInspQueue]);
   const { loadError: queueError, reload: loadQueue } = useLoad(readQueue, 'Scheduled inspections could not be loaded.');
 
   useEffect(() => {
-    loadAll();
+    void loadAll();
   }, [loadAll]);
 
   useAssistantChanges(loadAll);

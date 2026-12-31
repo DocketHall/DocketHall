@@ -47,6 +47,8 @@ from ...paging import Search, cut_page
 from ...rows import Conn, returned_row
 from ...two_editors import ask_before_overwriting
 from .records import ALBUM_COLS, ALBUM_COLS_A, PHOTO_COLS, PHOTO_ON_SHOW, SAFE_FILE_RE, album_dict, photo_dict
+from ...answers import DeletedOut
+from .staff_answers import GalleryAlbumOut, GalleryPhotoOut
 
 router = APIRouter(prefix="/api/gallery", tags=["gallery"])
 
@@ -98,7 +100,7 @@ class PhotoPatch(BaseModel):
 
 
 # ------------------------------------------------------------------ Staff API
-@router.get("/albums")
+@router.get("/albums", response_model=list[GalleryAlbumOut], response_model_exclude_unset=True)
 def list_albums(_: dict = Depends(require_permission("gallery.manage"))):
     with pool.connection() as conn:
         rows = conn.execute(
@@ -113,7 +115,7 @@ def list_albums(_: dict = Depends(require_permission("gallery.manage"))):
         return [album_dict(conn, r) for r in rows]
 
 
-@router.post("/albums", status_code=201)
+@router.post("/albums", status_code=201, response_model=GalleryAlbumOut, response_model_exclude_unset=True)
 def create_album(body: AlbumIn, user: dict = Depends(require_permission("gallery.manage"))):
     require_not_demo_mode("Creating photo albums")
     title = body.title.strip()
@@ -140,7 +142,7 @@ def create_album(body: AlbumIn, user: dict = Depends(require_permission("gallery
     return album
 
 
-@router.patch("/albums/{album_id}")
+@router.patch("/albums/{album_id}", response_model=GalleryAlbumOut, response_model_exclude_unset=True)
 def update_album(album_id: int, body: AlbumPatch, user: dict = Depends(require_permission("gallery.manage"))):
     require_not_demo_mode("Updating photo albums")
     with pool.connection() as conn:
@@ -188,7 +190,7 @@ def update_album(album_id: int, body: AlbumPatch, user: dict = Depends(require_p
     return album
 
 
-@router.delete("/albums/{album_id}")
+@router.delete("/albums/{album_id}", response_model=DeletedOut, response_model_exclude_unset=True)
 def delete_album(album_id: int, user: dict = Depends(require_permission("gallery.manage"))):
     require_not_demo_mode("Deleting photo albums")
     with pool.connection() as conn, conn.transaction():
@@ -204,7 +206,7 @@ def delete_album(album_id: int, user: dict = Depends(require_permission("gallery
     return {"deleted": True, "id": album_id}
 
 
-@router.get("/photos")
+@router.get("/photos", response_model=list[GalleryPhotoOut], response_model_exclude_unset=True)
 def list_photos(
     response: Response,
     album_id: int | None = Query(None),
@@ -242,7 +244,9 @@ def list_photos(
         return [photo_dict(r, r["album_title"]) for r in rows]
 
 
-@router.post("/albums/{album_id}/photos", status_code=201)
+@router.post(
+    "/albums/{album_id}/photos", status_code=201, response_model=GalleryPhotoOut, response_model_exclude_unset=True,
+)
 async def upload_photo(
     album_id: int,
     file: UploadFile = File(...),
@@ -315,7 +319,7 @@ async def upload_photo(
     return await run_in_threadpool(_store_photo, raw)
 
 
-@router.patch("/photos/{photo_id}")
+@router.patch("/photos/{photo_id}", response_model=GalleryPhotoOut, response_model_exclude_unset=True)
 def update_photo(photo_id: int, body: PhotoPatch, user: dict = Depends(require_permission("gallery.manage"))):
     require_not_demo_mode("Updating gallery photos")
     pub_ts = parse_optional_timestamp(body.publish_at) if body.publish_at is not None else None
@@ -363,7 +367,7 @@ def update_photo(photo_id: int, body: PhotoPatch, user: dict = Depends(require_p
     return photo_dict(row, alb[0] if alb else "")
 
 
-@router.delete("/photos/{photo_id}")
+@router.delete("/photos/{photo_id}", response_model=DeletedOut, response_model_exclude_unset=True)
 def delete_photo(photo_id: int, user: dict = Depends(require_permission("gallery.manage"))):
     require_not_demo_mode("Deleting gallery photos")
     with pool.connection() as conn, conn.transaction():

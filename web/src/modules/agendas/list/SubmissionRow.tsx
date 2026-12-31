@@ -29,6 +29,11 @@ import { isAgendaFinalized } from '../backlog/agendaRules.js';
 import { meetingChoice } from '../council/proposalFields.js';
 import SubmissionFileLink from './SubmissionFileLink.jsx';
 import type { AgendaCategory, AgendaSummary, Submission, SubmissionDoc } from '../types.js';
+import type {
+  SubmissionAcceptedOut,
+  SubmissionDeclinedOut,
+  SubmissionDocumentApprovedOut,
+} from '../../../core/apiTypes/index.js';
 
 /** The agenda a proposal is offered first: the requested one, else one on the requested date, else the next meeting. */
 function defaultAssignment(sub: Submission, targetOptions: AgendaSummary[]) {
@@ -173,7 +178,7 @@ export default function SubmissionRow({ sub, agendas, proposalBodies, categories
                     busy={busy}
                     data-focus-group="submission-action"
                     onClick={() => runSubmission(async () => {
-                      const answer = await api(`/api/agendas/council/submissions/${sub.id}/documents/${d.id}/approve`, { method: 'POST' });
+                      const answer = await api<SubmissionDocumentApprovedOut>(`/api/agendas/council/submissions/${sub.id}/documents/${d.id}/approve`, { method: 'POST' });
                       showToast(withTold(`Approved "${d.filename}"`, answer), 'ok');
                       await onReloadAll();
                     })}
@@ -195,7 +200,7 @@ export default function SubmissionRow({ sub, agendas, proposalBodies, categories
                       danger: true,
                     });
                     if (reason === null) return;
-                    const answer = await api(`/api/agendas/council/submissions/${sub.id}/documents/${d.id}/decline`, {
+                    const answer = await api<SubmissionDeclinedOut>(`/api/agendas/council/submissions/${sub.id}/documents/${d.id}/decline`, {
                       method: 'POST',
                       body: JSON.stringify({ review_note: reason.trim() }),
                     });
@@ -219,7 +224,7 @@ export default function SubmissionRow({ sub, agendas, proposalBodies, categories
                   const payload = selAgenda === '__new__'
                     ? { new_agenda_title: newTitle.trim(), new_agenda_date: newDate.value || null }
                     : { agenda_id: Number(selAgenda) };
-                  const answer = await api(`/api/agendas/council/submissions/${sub.id}/accept`, {
+                  const answer = await api<SubmissionAcceptedOut>(`/api/agendas/council/submissions/${sub.id}/accept`, {
                     method: 'POST',
                     body: JSON.stringify(payload),
                   });
@@ -245,7 +250,7 @@ export default function SubmissionRow({ sub, agendas, proposalBodies, categories
                     danger: true,
                   });
                   if (reason === null) return;
-                  const answer = await api(`/api/agendas/council/submissions/${sub.id}/decline`, {
+                  const answer = await api<SubmissionDeclinedOut>(`/api/agendas/council/submissions/${sub.id}/decline`, {
                     method: 'POST',
                     body: JSON.stringify({ review_note: reason.trim() }),
                   });

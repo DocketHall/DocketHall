@@ -33,6 +33,7 @@ from ..rows import Conn
 from ..key_masks import mask_key
 from ..integration_queries import saved_key
 from ..saved_secrets import ask_to_replace_secrets
+from .answers import GoogleConfigOut, GoogleKeyCheckedOut
 
 
 router = APIRouter()
@@ -136,7 +137,7 @@ class GoogleCloudValidateIn(BaseModel):
     api_key: str | None = Field(None, max_length=512)
 
 
-@router.get("/google-cloud")
+@router.get("/google-cloud", response_model=GoogleConfigOut, response_model_exclude_unset=True)
 def get_google_cloud_config(user: dict = Depends(require_admin)):
     with pool.connection() as conn:
         state = _load_google_cloud_state(conn)
@@ -150,7 +151,7 @@ def get_google_cloud_config(user: dict = Depends(require_admin)):
     return state
 
 
-@router.put("/google-cloud")
+@router.put("/google-cloud", response_model=GoogleConfigOut, response_model_exclude_unset=True)
 def update_google_cloud_config(
     body: GoogleCloudConfigIn,
     admin: dict = Depends(require_infra_admin),
@@ -244,7 +245,7 @@ def update_google_cloud_config(
     return state
 
 
-@router.post("/google-cloud/validate")
+@router.post("/google-cloud/validate", response_model=GoogleKeyCheckedOut, response_model_exclude_unset=True)
 def validate_google_cloud_key(body: GoogleCloudValidateIn, admin: dict = Depends(require_infra_admin)):
     require_not_demo_mode("Validating Google Cloud API key")
     typed_key = (body.api_key or "").strip()
@@ -278,7 +279,7 @@ def validate_google_cloud_key(body: GoogleCloudValidateIn, admin: dict = Depends
     return {"valid": ok, "message": msg, "config": state}
 
 
-@router.delete("/google-cloud")
+@router.delete("/google-cloud", response_model=GoogleConfigOut, response_model_exclude_unset=True)
 def delete_google_cloud_config(
     admin: dict = Depends(require_infra_admin),
     _reauth: dict = Depends(require_recent_reauth),

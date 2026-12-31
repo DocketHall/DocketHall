@@ -25,6 +25,7 @@ import FormError from '../../../core/FormError.jsx';
 import useAutosave from './useAutosave.js';
 import type { FormEvent } from 'react';
 import type { AgendaItem, FormMessage, UpdateAgenda } from '../types.js';
+import type { AgendaDetailOut } from '../../../core/apiTypes/index.js';
 
 interface ItemMinutesCardProps {
   agendaId: number;
@@ -41,7 +42,7 @@ export default function ItemMinutesCard({ agendaId, item, rosterMembers, attenda
   const saved = itemMinutes(item);
   const edits = useRecordEdits(item.id, saved);
   const { changed, opened, setValues, markSaved } = edits;
-  const values = edits.values as typeof saved;
+  const values = edits.values;
   const [addedMembers, setAddedMembers] = useState<string[]>([]);
   const [newMember, setNewMember] = useState('');
   const [busy, setBusy] = useState(false);
@@ -62,7 +63,7 @@ export default function ItemMinutesCard({ agendaId, item, rosterMembers, attenda
     setBusy(true);
     setMsg({ text: '', isError: false });
     try {
-      const updated = await api(`/api/agendas/${agendaId}/items/${item.id}`, {
+      const updated = await api<AgendaDetailOut>(`/api/agendas/${agendaId}/items/${item.id}`, {
         method: 'PATCH',
         body: JSON.stringify(trimmed(changed)),
         opened,

@@ -15,10 +15,11 @@
 
 """A permit type's own fields and steps: tidying what staff set up, and checking what an applicant answered."""
 
-from typing import Any
+from typing import Any, get_args
 
-from ...contact_answers import CONTACT_KINDS, check_contact_answer
+from ...contact_answers import check_contact_answer
 from ...field_errors import field_error
+from .values import CustomFieldType
 
 
 REQUIRED_FIELD_LABELS = {
@@ -54,7 +55,7 @@ def clean_workflow_template(steps: list[dict[str, Any]] | None) -> list[dict[str
     return out
 
 
-_VALID_CUSTOM_FIELD_TYPES = {"text", "textarea", "number", "date", "yes_no_explain", "impervious_table", *CONTACT_KINDS}
+_VALID_CUSTOM_FIELD_TYPES = get_args(CustomFieldType)
 
 
 def clean_custom_fields(fields: list[dict[str, Any]] | None) -> list[dict[str, Any]] | None:

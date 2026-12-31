@@ -24,6 +24,7 @@ import RichTextContent from '../../core/RichTextContent.jsx';
 import LoadError from '../../core/LoadError.jsx';
 import { useLoad } from '../../core/useLoad.js';
 import { counted } from '../../core/words.js';
+import type { PublicBlogOut } from '../../core/apiTypes/index.js';
 
 /** A post as `/api/blog/public` sends it, with what this card shows. */
 interface PreviewPost {
@@ -68,7 +69,7 @@ export default function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 
   const safeLimit = Math.max(1, Math.min(20, Number(limit) || 3));
 
   const load = useCallback(async () => {
-    const d = enabled ? await publicFetch(`/api/blog/public?home_only=true&limit=${safeLimit}`, { ifRefused: { posts: [] } }) : null;
+    const d = enabled ? await publicFetch<Partial<PublicBlogOut>>(`/api/blog/public?home_only=true&limit=${safeLimit}`, { ifRefused: { posts: [] } }) : null;
     setPosts(Array.isArray(d?.posts) ? d.posts : []);
   }, [enabled, safeLimit]);
   const { loadError, reload } = useLoad(load);

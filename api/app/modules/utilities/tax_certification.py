@@ -35,6 +35,7 @@ from .rates import late_fee_on
 from ...rows import Conn
 from ...pdf.file_names import named_for_title
 from ...words import counted
+from .staff_answers import TaxCertifiedOut, TaxRollOut
 
 
 router = APIRouter()
@@ -130,7 +131,7 @@ def _load_tax_certification_rows(
     return settings, items, no_parcel
 
 
-@router.get("/tax-certification")
+@router.get("/tax-certification", response_model=TaxRollOut, response_model_exclude_unset=True)
 def get_tax_certification_list(
     year: int | None = Query(default=None, ge=2000, le=2100),
     include_certified: bool = False,
@@ -156,7 +157,7 @@ def get_tax_certification_list(
     }
 
 
-@router.get("/tax-certification.csv")
+@router.get("/tax-certification.csv", response_class=Response)
 def export_tax_certification_csv(
     year: int | None = Query(default=None, ge=2000, le=2100),
     roll: Literal["auto", "pending", "certified"] = "auto",
@@ -183,7 +184,7 @@ def export_tax_certification_csv(
     ))
 
 
-@router.get("/tax-certification.pdf")
+@router.get("/tax-certification.pdf", response_class=Response)
 def export_tax_certification_pdf(
     year: int | None = Query(default=None, ge=2000, le=2100),
     roll: Literal["auto", "pending", "certified"] = "auto",
@@ -250,7 +251,7 @@ def export_tax_certification_pdf(
     )
 
 
-@router.post("/tax-certification/certify")
+@router.post("/tax-certification/certify", response_model=TaxCertifiedOut, response_model_exclude_unset=True)
 def mark_tax_certification_applied(
     year: int | None = Query(default=None, ge=2000, le=2100),
     user: dict = Depends(require_utilities_staff),

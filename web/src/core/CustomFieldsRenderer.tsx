@@ -18,7 +18,7 @@ const CONTACT_INPUTS: Record<string, InputHTMLAttributes<HTMLInputElement>> = {
 function contactKeys(fields?: CustomQuestion[] | null) {
   const keys: Record<string, string> = {};
   for (const f of fields || []) {
-    if (Object.hasOwn(CONTACT_INPUTS, f.type!) && !keys[f.type!]) keys[f.type!] = f.key; // a missing type matches no kind
+    if (Object.hasOwn(CONTACT_INPUTS, f.type) && !keys[f.type]) keys[f.type] = f.key; // a missing type matches no kind
   }
   return keys;
 }

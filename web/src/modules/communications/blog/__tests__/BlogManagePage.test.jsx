@@ -24,7 +24,7 @@ import BlogManagePage from '../BlogManagePage.jsx';
 import { findRowAction } from '../../../../test/rowMenu.js';
 
 const mockApi = vi.fn();
-vi.mock('../../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 
 const category = { id: 1, name: 'News', slug: 'news', comment_policy: 'moderated', rss_policy: 'always_ask', allow_subscriptions: true, is_public: true };
 const post = {
@@ -54,7 +54,7 @@ describe('BlogManagePage', () => {
     mockApi.mockImplementation(async (path, opts) => {
       if (opts?.method) {
         if (path.endsWith('/image') && imageFails) throw new Error('Image is too large');
-        return post;
+        return opts.method === 'DELETE' ? {} : post;
       }
       if (path === '/api/blog/categories') return [category];
       if (path.startsWith('/api/blog/posts')) {

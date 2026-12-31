@@ -19,6 +19,7 @@ import { useEffect, useRef } from 'react';
 import { publicFetch } from '../../core/publicFetch.js';
 import { replaceUrl } from '../../core/router.js';
 import { PAYMENT_NOT_APPLIED } from '../../core/paymentMessages.js';
+import type { VerifySessionOut } from '../../core/apiTypes/index.js';
 
 /**
  * Confirms a return from the payment page, and opens the bill named in the address.
@@ -39,7 +40,7 @@ export function useOpenedAddress({ openNamedBill, setPayMsg, setPayErr }: {
     const ref = (params.get('ref') || '').trim();
     let paymentChecked = Promise.resolve();
     if (params.get('payment') === 'success' && sid) {
-      paymentChecked = publicFetch('/api/payments/verify-session', { body: { session_id: sid }, saves: false })
+      paymentChecked = publicFetch<VerifySessionOut>('/api/payments/verify-session', { body: { session_id: sid }, saves: false })
         .then((res) => {
           if (res?.paid && res.credited === false) setPayErr(PAYMENT_NOT_APPLIED);
           else {
@@ -56,6 +57,6 @@ export function useOpenedAddress({ openNamedBill, setPayMsg, setPayErr }: {
         .catch(() => setPayErr('We could not confirm your payment yet. If you were charged, please do not pay again; contact the city.'));
     }
     // Afterwards, so that the bill shows what was just paid.
-    if (ref) paymentChecked.then(() => openNamedBill(ref));
+    if (ref) void paymentChecked.then(() => openNamedBill(ref));
   }, [openNamedBill, setPayMsg, setPayErr]);
 }

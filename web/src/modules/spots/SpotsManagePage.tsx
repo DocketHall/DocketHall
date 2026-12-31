@@ -29,6 +29,7 @@ import { usePageTitle } from '../../core/pageTitle.js';
 import { useUrlTab } from '../../core/useUrlTab.js';
 import type { UserPayload } from '../../core/types.js';
 import type { StaffSpotMap, StaffSpotPeriod } from './types.js';
+import type { PermitTypeChoiceOut, SpotMapOut, StaffSpotPeriodOut } from '../../core/apiTypes/index.js';
 
 const BASE = '/api/calendar/spots';
 const VIEWS: [string, string][] = [['orders', 'Reservations'], ['maps', 'Maps & Layout'], ['periods', 'Seasons & Sales']];
@@ -43,7 +44,7 @@ export default function SpotsManagePage({ me = null, initialTab = '' }: { me?: U
   const [permitTypes, setPermitTypes] = useState<{ id: number; name: string }[]>([]);
 
   const fetchAll = useCallback(async () => {
-    const [m, p, t] = await Promise.all([api(`${BASE}/maps`), api(`${BASE}/periods`), api(`${BASE}/permit-types`)]);
+    const [m, p, t] = await Promise.all([api<SpotMapOut[]>(`${BASE}/maps`), api<StaffSpotPeriodOut[]>(`${BASE}/periods`), api<PermitTypeChoiceOut[]>(`${BASE}/permit-types`)]);
     setMaps(m);
     setPeriods(p);
     setPermitTypes(t);

@@ -20,7 +20,6 @@ import Tag from '../../../core/Tag.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 import type { FormEvent } from 'react';
-import type { FieldValues } from '../../../core/formFields.js';
 import type { Agenda, FormMessage } from '../types.js';
 import MinutesTools from './MinutesTools.jsx';
 import { everyonePresent } from '../rollCall.js';
@@ -32,14 +31,14 @@ import type useSendForApproval from './useSendForApproval.js';
 interface AttendanceCardProps {
   agenda: Agenda;
   values: Pick<Agenda, 'minutes_attendance' | 'minutes_notes'>;
-  setValues: (patch: FieldValues) => void;
+  setValues: (patch: Partial<AttendanceCardProps['values']>) => void;
   msg: FormMessage;
   savingMeta: boolean;
   generating: boolean;
   handleMetaSave: (e: FormEvent) => void;
   handleGenerateDraft: () => void;
   onBlur: ReturnType<typeof useAutosave>['onBlur'];
-  setStatus: (status: string) => void;
+  setStatus: (status: Agenda['minutes_status']) => void;
   /** The names on the roster of the board. */
   members: string[];
   approval: ReturnType<typeof useSendForApproval>;

@@ -21,6 +21,7 @@ import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { useToast } from '../../core/toast.jsx';
 import type { Readiness } from './types.js';
 import { counted } from '../../core/words.js';
+import type { ReadinessOut, SamplesAddedOut } from '../../core/apiTypes/index.js';
 
 /** The launch checklist and the sample data loader. */
 export function useReadiness() {
@@ -32,14 +33,14 @@ export function useReadiness() {
   const loadReadiness = useCallback(async () => {
     setReadinessErr('');
     try {
-      const d = await api<Readiness>('/api/backup/readiness');
+      const d = await api<ReadinessOut>('/api/backup/readiness');
       setReadiness(d);
     } catch (err) {
       setReadinessErr((err as Error).message || 'Unable to load readiness checks');
     }
   }, []);
 
-  useEffect(() => { loadReadiness(); }, [loadReadiness]);
+  useEffect(() => { void loadReadiness(); }, [loadReadiness]);
 
   const seedDemo = async () => {
     if (!(await confirmAction({
@@ -49,7 +50,7 @@ export function useReadiness() {
     }))) return;
     setSeedingDemo(true);
     try {
-      const res = await api<{ seeded: Record<string, number> }>('/api/backup/seed-demo', { method: 'POST' });
+      const res = await api<SamplesAddedOut>('/api/backup/seed-demo', { method: 'POST' });
       const total = Object.values(res.seeded || {}).reduce((a, b) => a + b, 0);
       showToast(total > 0 ? `Loaded ${counted(total, 'sample item group')}` : 'Sample data already present (nothing overwritten)', 'ok');
       await loadReadiness();

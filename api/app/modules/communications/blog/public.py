@@ -299,7 +299,7 @@ def _serve_blog_image(key: str, filename: str, is_visible: bool, request: Reques
     )
 
 
-@router.get("/public/categories/{category_id}/image", dependencies=[Depends(require_public_card_enabled("blog"))])
+@router.get("/public/categories/{category_id}/image", dependencies=[Depends(require_public_card_enabled("blog"))], response_class=Response)
 def get_category_image(category_id: int, request: Request):
     """Serve the header image for a blog category."""
     with pool.connection() as conn:
@@ -312,7 +312,7 @@ def get_category_image(category_id: int, request: Request):
     return _serve_blog_image(row["image_key"], row["image_filename"], bool(row["is_public"]), request)
 
 
-@router.get("/public/posts/{post_id}/image", dependencies=[Depends(require_public_card_enabled("blog"))])
+@router.get("/public/posts/{post_id}/image", dependencies=[Depends(require_public_card_enabled("blog"))], response_class=Response)
 def get_post_image(post_id: int, request: Request):
     """Serve the featured cover image for a blog post."""
     with pool.connection() as conn:
@@ -326,7 +326,7 @@ def get_post_image(post_id: int, request: Request):
     return _serve_blog_image(row["image_key"], row["image_filename"], row["is_public_now"], request)
 
 
-@router.get("/rss.xml", dependencies=[Depends(require_public_card_enabled("blog"))])
+@router.get("/rss.xml", dependencies=[Depends(require_public_card_enabled("blog"))], response_class=Response)
 def get_blog_rss(request: Request, category: str = Query("", max_length=64)):
     """Serve an RSS 2.0 XML syndication feed for published municipal blog posts."""
     base = get_app_base_url(request).rstrip("/")

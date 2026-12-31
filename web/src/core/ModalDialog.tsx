@@ -60,7 +60,7 @@ export default function ModalDialog({ onClose, busy = false, unsaved = false, ch
 
   const { leave, requestClose } = useMemo(() => {
     const leaveDialog = (go: () => void) => {
-      if (!now.current.busy) guardDialog(card.current, now.current.unsaved, go);
+      if (!now.current.busy) void guardDialog(card.current, now.current.unsaved, go);
     };
     return { leave: leaveDialog, requestClose: () => leaveDialog(() => now.current.onClose?.()) };
   }, []);

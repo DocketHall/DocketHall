@@ -37,6 +37,7 @@ import FormError from '../../../core/FormError.jsx';
 import RowActions from '../../../core/RowActions.jsx';
 import BlogCategoryList from './BlogCategoryList.jsx';
 import FileInput from '../../../core/FileInput.jsx';
+import type { PublicBlogCategoryOut } from '../../../core/apiTypes/index.js';
 
 type PolicyOption = { value: string; label: string };
 type CategoryState = ReturnType<typeof useCategoryFormState>;
@@ -163,7 +164,7 @@ export function BlogCategoriesTab({
                         type="button"
                         className="btn sm danger"
                         onClick={async () => {
-                          const updated = await api(`/api/blog/categories/${editingCatObj.id}/image`, { method: 'DELETE' });
+                          const updated = await api<PublicBlogCategoryOut>(`/api/blog/categories/${editingCatObj.id}/image`, { method: 'DELETE' });
                           setEditingCatObj(updated);
                           await loadCategories();
                           showToast('Category image removed', 'ok');

@@ -32,7 +32,6 @@ import NewRecordForm from './NewRecordForm.jsx';
 import RecordsHeader from './RecordsHeader.jsx';
 import RepositoryTab from './RepositoryTab.jsx';
 import { useDetailFromUrl } from '../../core/useDetailFromUrl.js';
-import { uploadFile } from '../../core/uploadFile.js';
 import { useKeepFocus } from '../../core/useKeepFocus.js';
 import { useRecordActions } from './useRecordActions.js';
 import { useRecordLists } from './useRecordLists.js';
@@ -44,6 +43,7 @@ import type { FormEvent } from 'react';
 import type { UserPayload } from '../../core/types.js';
 import type { EditingFoia, FoiaRequest, RepositoryRecord } from './types.js';
 import OpenProblem from '../../core/OpenProblem.jsx';
+import type { StaffRecordOut } from '../../core/apiTypes/index.js';
 
 export default function RecordsPage({ me, initialTab = '', initialId = null }: { me?: UserPayload | null; initialTab?: string; initialId?: number | null }) {
   const keepRef = useKeepFocus();
@@ -86,8 +86,8 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }: {
   }, [items, applyRecord, selectedIdRef]);
 
   useAssistantChanges(() => {
-    loadRecords();
-    if (tab === 'foia') loadFoia();
+    void loadRecords();
+    if (tab === 'foia') void loadFoia();
   });
 
   function openDetail(rec: RepositoryRecord, pushUrl = true) {
@@ -116,7 +116,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }: {
     ready: list.loaded || Boolean(list.error),
     onOpen: (rec: RepositoryRecord) => openDetail(rec, false),
     onClose: () => closeDetail(false),
-    fetchOne: (id: number) => api<RepositoryRecord>(`/api/records/${id}`),
+    fetchOne: (id: number) => api<StaffRecordOut>(`/api/records/${id}`),
   });
 
   async function handleCreate(e: FormEvent<HTMLFormElement>) {
@@ -128,7 +128,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }: {
     }
     setSavingNew(true);
     try {
-      const created = await api<RepositoryRecord>('/api/records', {
+      const created = await api<StaffRecordOut>('/api/records', {
         method: 'POST',
         body: JSON.stringify({
           ...newForm,
@@ -146,7 +146,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }: {
     }
   }
 
-  const actions = useRecordActions({ record, loadRecords, closeDetail, uploadFile, showToast });
+  const actions = useRecordActions({ record, loadRecords, closeDetail, showToast });
 
   usePageTitle(selected ? selected.title : ({ repository: 'Repository', foia: 'FOIA Requests', add: 'New Record', notifications: 'Notifications' } as Record<string, string>)[tab]);
 
@@ -178,7 +178,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }: {
           record={record}
           actions={actions}
           canManage={canManage}
-          openDetail={(rec) => { if (rec.id !== selected?.id) guardNavigation(() => openDetail(rec)); }}
+          openDetail={(rec) => { if (rec.id !== selected?.id) void guardNavigation(() => openDetail(rec)); }}
           closeDetail={() => guardNavigation(() => closeDetail())}
         />
       )}

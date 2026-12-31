@@ -27,7 +27,7 @@ import AgendaItemsTab from '../AgendaItemsTab.jsx';
 import AddItemCard from '../items/AddItemCard.jsx';
 
 const mockApi = vi.fn();
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 
 const item = (id, position, title) => ({ id, position, title, section: '', documents: [] });
 const initial = { id: 7, items: [item(1, 1, 'Minutes'), item(2, 2, 'Budget report')] };
@@ -136,7 +136,7 @@ describe('an agenda that is final', () => {
 
 describe('working on the items of an agenda', () => {
   const ITEMS = '/api/agendas/7/items';
-  const memo = { id: 40, position: 1, title: 'Memo', filename: 'memo.txt', doc_type: 'TXT', size_bytes: 10, alt_text: '' };
+  const memo = { id: 40, position: 1, title: 'Memo', filename: 'memo.txt', doc_type: 'TEXT', size_bytes: 10, alt_text: '' };
   const map = { id: 41, position: 2, title: 'Map', filename: 'map.png', doc_type: 'PNG', size_bytes: 10, alt_text: '' };
   const start = {
     id: 7, title: 'June Meeting', body: 'Town Council', media_url: 'https://example.org/june', status: 'In-Progress Agendas', finalized_at: null,

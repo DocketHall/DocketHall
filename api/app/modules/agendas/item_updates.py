@@ -27,6 +27,7 @@ from .finality import is_final, require_minutes_unlocked
 from .helpers import get_staff_user, load_agenda, log_agenda_event, touch_agenda
 from .models import ItemPatch
 from .vote_rules import require_sound_vote
+from .staff_answers import AgendaDetailOut
 
 router = APIRouter()
 
@@ -171,7 +172,7 @@ def change_item(conn: Conn, agenda_id: int, item_id: int, body: ItemPatch, user:
     _record_change(conn, agenda_id, item_id, ag_row, body, user)
 
 
-@router.patch("/{agenda_id}/items/{item_id}")
+@router.patch("/{agenda_id}/items/{item_id}", response_model=AgendaDetailOut, response_model_exclude_unset=True)
 def update_item(
     agenda_id: int, item_id: int, body: ItemPatch, user: dict = Depends(get_staff_user)
 ):

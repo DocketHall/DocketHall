@@ -23,7 +23,7 @@ import NewslettersManagePage from '../newsletters/NewslettersManagePage.jsx';
 import { itHasAnAddress } from '../../../test/editAddress.js';
 
 const mockApi = vi.fn();
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 vi.mock('../../../core/toast.jsx', () => ({ useToast: () => vi.fn() }));
 
 const URL = '/api/communications/newsletters';

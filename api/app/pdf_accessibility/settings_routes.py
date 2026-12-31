@@ -33,6 +33,7 @@ from .companions import VALID_POLICIES, get_pdf_settings_row
 from .status import _CONTACT_KEYS, get_accessibility_contact, setup_warnings
 from ..words import counted
 from ..writes import NOW, upsert_row
+from .answers import PdfPolicyOut
 
 router = APIRouter(prefix="/api/pdf", tags=["pdf"])
 
@@ -53,7 +54,7 @@ def _settings_view(conn: Conn) -> dict[str, Any]:
     return {**get_pdf_settings_row(conn), **get_accessibility_contact(conn), "warnings": setup_warnings(conn)}
 
 
-@router.get("/settings")
+@router.get("/settings", response_model=PdfPolicyOut, response_model_exclude_unset=True)
 def get_pdf_accessibility_settings(
     _: dict = Depends(require_pdf_tools),
 ):
@@ -61,7 +62,7 @@ def get_pdf_accessibility_settings(
         return _settings_view(conn)
 
 
-@router.put("/settings")
+@router.put("/settings", response_model=PdfPolicyOut, response_model_exclude_unset=True)
 def update_pdf_accessibility_settings(
     body: PdfAccessibilitySettingsIn,
     user: dict = Depends(require_permission("settings.manage")),

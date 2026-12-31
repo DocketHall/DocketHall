@@ -24,6 +24,7 @@ import FormError from '../../../core/FormError.jsx';
 import { api } from '../../../core/api.js';
 import type { Dispatch, SetStateAction } from 'react';
 import type { PermitDetail, ShowToast, StaffUser } from '../detailTypes.js';
+import type { PermitDetailOut } from '../../../core/apiTypes/index.js';
 
 interface Chosen {
   staffUsers: StaffUser[]; sendUserIds: number[];
@@ -80,7 +81,7 @@ export default function SendForReviewForm({
         if (!sendUserIds.length) return;
         setSendBusy(true);
         try {
-          const updated = await api<PermitDetail>(`/api/permits/${permit.id}/send-for-review`, {
+          const updated = await api<PermitDetailOut>(`/api/permits/${permit.id}/send-for-review`, {
             method: 'POST',
             body: JSON.stringify({ user_ids: sendUserIds, message: sendMsg.trim() }),
           });

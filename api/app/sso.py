@@ -12,7 +12,7 @@ import time
 from typing import Literal, NamedTuple
 from urllib.parse import quote, urlencode, urlsplit
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import HTMLResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
@@ -35,6 +35,8 @@ from .saved_secrets import ask_to_replace_secrets
 from .rows import Conn, Row, returned_row
 from psycopg.errors import UniqueViolation
 from psycopg.types.json import Jsonb
+from .answers import DeletedOut
+from .answers import Answer
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["sso"])
@@ -42,6 +44,17 @@ router = APIRouter(tags=["sso"])
 _PROVIDER_KEY = "o365_sso"
 _STATE_COOKIE = host_cookie("dockethall_oidc_state")
 _STATE_TTL_SEC = 600
+
+
+class O365ConfigOut(Answer):
+    enabled: bool
+    tenant_id: str
+    client_id: str
+    has_client_secret: bool
+    allowed_domains: str
+    auto_provision: bool
+    default_role: str
+    redirect_uri: str
 
 
 def _subject_key(tenant_id: str, oid: str) -> str:
@@ -93,7 +106,7 @@ class O365ConfigIn(BaseModel):
     default_role: Literal["read_only", "non_admin_staff", "admin_staff", "council_member", "applicant"] = "non_admin_staff"
 
 
-@router.get("/api/integrations/o365")
+@router.get("/api/integrations/o365", response_model=O365ConfigOut, response_model_exclude_unset=True)
 def get_o365_config(request: Request, _: dict = Depends(require_admin)):
     with pool.connection() as conn:
         cfg = _load_o365_config(conn)
@@ -110,7 +123,7 @@ def get_o365_config(request: Request, _: dict = Depends(require_admin)):
     }
 
 
-@router.put("/api/integrations/o365")
+@router.put("/api/integrations/o365", response_model=O365ConfigOut, response_model_exclude_unset=True)
 def update_o365_config(body: O365ConfigIn, request: Request, admin: dict = Depends(require_admin_recent_reauth)):
     require_not_demo_mode("Modifying Microsoft 365 SSO configuration")
     # A setting that is not sent keeps its saved value.
@@ -154,7 +167,7 @@ def update_o365_config(body: O365ConfigIn, request: Request, admin: dict = Depen
     return get_o365_config(request, admin)
 
 
-@router.delete("/api/integrations/o365")
+@router.delete("/api/integrations/o365", response_model=DeletedOut, response_model_exclude_unset=True)
 def delete_o365_config(admin: dict = Depends(require_admin_recent_reauth)):
     require_not_demo_mode("Removing Microsoft 365 SSO configuration")
     with pool.connection() as conn:
@@ -200,7 +213,7 @@ def _sanitize_next_url(raw: str | None) -> str:
     return candidate
 
 
-@router.get("/api/auth/o365/login")
+@router.get("/api/auth/o365/login", response_class=Response)
 def o365_login_start(request: Request, next: str = Query("/app", max_length=512), reauth: bool = Query(False)):
     with pool.connection() as conn:
         cfg = _load_o365_config(conn)
@@ -252,7 +265,7 @@ def o365_login_start(request: Request, next: str = Query("/app", max_length=512)
     return resp
 
 
-@router.get("/api/auth/o365/reauth")
+@router.get("/api/auth/o365/reauth", response_class=Response)
 def o365_reauth_start(
     request: Request,
     next: str = Query("/app", max_length=512),
@@ -491,7 +504,7 @@ def _retire_temporary_password(conn: Conn, user_id: int) -> None:
         end_sessions(conn, user_id)
 
 
-@router.get("/api/auth/o365/callback")
+@router.get("/api/auth/o365/callback", response_class=Response)
 def o365_login_callback(
     request: Request,
     code: str = Query("", max_length=4096),

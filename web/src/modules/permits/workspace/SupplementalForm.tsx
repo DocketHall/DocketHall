@@ -23,6 +23,7 @@ import { api } from '../../../core/api.js';
 import { openedParts } from '../../../core/openedText.js';
 import CustomFieldsRenderer from '../CustomFieldsRenderer.jsx';
 import type { CustomData, CustomField, PermitDetail, RecordForm, ShowToast } from '../detailTypes.js';
+import type { PermitDetailOut } from '../../../core/apiTypes/index.js';
 
 export default function SupplementalForm({ permit, isManager, customForm, customFieldDefs, busy, setBusy, onUpdated, showToast }: {
   permit: PermitDetail; isManager?: boolean; customForm: RecordForm<CustomData>; customFieldDefs: CustomField[];
@@ -43,7 +44,7 @@ export default function SupplementalForm({ permit, isManager, customForm, custom
               setSaveError(null);
               setBusy(true);
               try {
-                const updated = await api<PermitDetail>(`/api/permits/${permit.id}`, {
+                const updated = await api<PermitDetailOut>(`/api/permits/${permit.id}`, {
                   method: 'PATCH',
                   body: JSON.stringify({ custom_data: customForm.changes() }),
                   opened: openedParts('custom_data', customForm.changes(), customForm.opened()),
@@ -70,7 +71,8 @@ export default function SupplementalForm({ permit, isManager, customForm, custom
             : Object.keys(customData).map((k) => ({
                 key: k,
                 label: k.replace(/_/g, ' '),
-                type: typeof customData[k] === 'object' && customData[k] !== null && 'answer' in (customData[k] as object) ? 'yes_no_explain' : 'text',
+                required: false,
+                type: typeof customData[k] === 'object' && customData[k] !== null && 'answer' in (customData[k]) ? 'yes_no_explain' : 'text',
               }))
         }
         value={customData}

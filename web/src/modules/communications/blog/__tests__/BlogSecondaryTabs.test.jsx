@@ -19,10 +19,10 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BlogCategoriesTab, BlogCommentsTab, BlogSettingsTab } from '../BlogSecondaryTabs.jsx';
-import { api } from '../../../../core/api.js';
 import { rowAction } from '../../../../test/rowMenu.js';
 
-vi.mock('../../../../core/api.js', async (importOriginal) => ({ ...(await importOriginal()), api: vi.fn() }));
+const mockApi = vi.fn();
+vi.mock('../../../../core/api.js', async (importOriginal) => ({ ...(await importOriginal()), api: (await import('../../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 
 const NEWS = {
   id: 2, name: 'City News', slug: 'city-news', comment_policy: 'moderated', rss_policy: 'full',
@@ -43,7 +43,7 @@ function categoryProps() {
   };
 }
 
-beforeEach(() => vi.mocked(api).mockReset());
+beforeEach(() => mockApi.mockReset());
 afterEach(() => vi.restoreAllMocks());
 
 describe('BlogCategoriesTab', () => {
@@ -58,12 +58,12 @@ describe('BlogCategoriesTab', () => {
   });
 
   it('deletes a category, which the server asks about', async () => {
-    vi.mocked(api).mockResolvedValue({});
+    mockApi.mockResolvedValue({});
     const props = categoryProps();
     render(<BlogCategoriesTab {...props} />);
     fireEvent.click(rowAction('Delete category City News'));
     await waitFor(() => expect(props.loadCategories).toHaveBeenCalled());
-    expect(api).toHaveBeenCalledWith('/api/blog/categories/2', { method: 'DELETE' });
+    expect(mockApi).toHaveBeenCalledWith('/api/blog/categories/2', { method: 'DELETE' });
   });
 });
 
@@ -74,12 +74,12 @@ describe('BlogCommentsTab', () => {
   });
 
   it('approves a comment and reloads the queue', async () => {
-    vi.mocked(api).mockResolvedValue({});
+    mockApi.mockResolvedValue({});
     const given = props();
     render(<BlogCommentsTab {...given} />);
     fireEvent.click(screen.getByRole('button', { name: 'Approve comment by Ann' }));
     await waitFor(() => expect(given.loadComments).toHaveBeenCalled());
-    expect(api).toHaveBeenCalledWith('/api/blog/comments/8', { method: 'PATCH', body: '{"status":"approved"}' });
+    expect(mockApi).toHaveBeenCalledWith('/api/blog/comments/8', { method: 'PATCH', body: '{"status":"approved"}' });
   });
 
   it('filters by status', () => {
@@ -101,7 +101,7 @@ describe('BlogCommentsTab', () => {
 
 describe('BlogSettingsTab', () => {
   function renderSettings(overrides) {
-    vi.mocked(api).mockResolvedValue([]);
+    mockApi.mockResolvedValue([]);
     const props = {
       homeBlogEnabled: true, setHomeBlogEnabled: vi.fn(), homeBlogCount: 3, setHomeBlogCount: vi.fn(),
       homeBlogStyle: 'cards', setHomeBlogStyle: vi.fn(), homeBlogPosition: 'below_services', setHomeBlogPosition: vi.fn(),

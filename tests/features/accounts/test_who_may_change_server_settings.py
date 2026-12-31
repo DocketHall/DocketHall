@@ -33,7 +33,6 @@ def test_only_an_administrator_is_told_they_may_manage_the_server(api_client, mo
     (False, False, "default", False, None),
     (False, False, "elmwood", False, None),
     (False, True, "default", False, None),
-    (False, True, None, False, None),
     (False, True, "elmwood", False, "platform administrator"),
     (False, True, "elmwood", True, None),
     (True, False, "default", False, "hosting provider"),

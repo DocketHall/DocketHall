@@ -23,26 +23,11 @@ import LoadError from '../../../core/LoadError.jsx';
 import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
 import { formatDateOnly } from '../../../core/format.js';
 import { counted } from '../../../core/words.js';
+import type { AccessibilityResultsOut, CriterionResultOut, PdfResultsOut } from '../../../core/apiTypes/index.js';
 
-interface PdfCriterion {
-  id: string;
-  title: string;
-  level: string;
-  new_in_2_2: boolean;
-  result: string;
-  note: string;
-}
+type Criterion = CriterionResultOut;
 
-interface Criterion extends PdfCriterion {
-  tested: string[];
-  places: number;
-}
-
-interface PdfTestResults {
-  tested_on: string;
-  kinds: string[];
-  criteria: PdfCriterion[];
-}
+type PdfTestResults = PdfResultsOut;
 
 /** What GET /api/pages/public/accessibility-results sends. */
 interface Results {
@@ -97,7 +82,7 @@ export default function AccessibilityResults() {
   useEffect(() => {
     const ctrl = new AbortController();
     setError('');
-    publicFetch('/api/pages/public/accessibility-results', { signal: ctrl.signal })
+    publicFetch<AccessibilityResultsOut>('/api/pages/public/accessibility-results', { signal: ctrl.signal })
       .then((found) => { if (!ctrl.signal.aborted) setResults(found); })
       .catch((err) => { if (!ctrl.signal.aborted) setError(err.message); });
     return () => ctrl.abort();

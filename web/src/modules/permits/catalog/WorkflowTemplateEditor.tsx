@@ -27,6 +27,7 @@ import { announce } from '../../../core/announce.js';
 import { DEFAULT_WORKFLOW_STEPS } from './constants.js';
 import type { PermitType, StaffUser, TemplateStep } from '../detailTypes.js';
 import { counted } from '../../../core/words.js';
+import type { AssignableStaffOut } from '../../../core/apiTypes/index.js';
 
 export default function WorkflowTemplateEditor({ permitType, onSave }: {
   permitType: PermitType; onSave: (next: TemplateStep[], was: TemplateStep[]) => Promise<unknown>;
@@ -37,7 +38,7 @@ export default function WorkflowTemplateEditor({ permitType, onSave }: {
   const [assignee, setAssignee] = useState('');
   const [staff, setStaff] = useState<StaffUser[]>([]);
   const loadStaff = useCallback(async () => {
-    const rows = await api<StaffUser[]>('/api/permits/staff-users');
+    const rows = await api<AssignableStaffOut[]>('/api/permits/staff-users');
     setStaff(Array.isArray(rows) ? rows : []);
   }, []);
   const { loadError: staffError, reload: reloadStaff } = useLoad(loadStaff);

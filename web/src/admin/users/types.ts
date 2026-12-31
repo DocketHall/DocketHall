@@ -15,57 +15,13 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import type { UserPayload } from '../../core/types.js';
+import type { PermissionOut, StaffAccountOut, StaffPositionOut } from '../../core/apiTypes/index.js';
 
 /** An account as `/api/users` sends it (api/app/users.py). */
-export interface DirectoryUser extends UserPayload {
-  first_name: string;
-  last_name: string;
-  title: string;
-  email: string;
-  is_active: boolean;
-  email_verified: boolean;
-  created_at: string;
-  last_login_at: string | null;
-  permissions: string[];
-  effective_permissions: string[];
-  totp_enabled: boolean;
-}
-
-/** `POST /api/users`: the only answer that holds the password. */
-export interface CreatedUser extends Omit<DirectoryUser, 'totp_enabled'> {
-  generated_password: string;
-  /** Whether an email that lets them choose a password is on its way. */
-  invited: boolean;
-}
-
-/** `POST /api/users/{id}/reset-password`. */
-export interface PasswordReset {
-  id: number;
-  username: string;
-  generated_password: string;
-}
-
-/** `POST /api/users/{id}/send-verification-email`. */
-export interface VerificationSent {
-  ok: true;
-  already_verified: boolean;
-  message: string;
-}
-
-/** `/api/users/positions`. */
-export interface PositionsAnswer {
-  positions: Position[];
-  type_permissions: TypePermissions;
-}
+export type DirectoryUser = StaffAccountOut;
 
 /** One entry of the permissions catalog (`all_permissions_catalog`). */
-export interface CatalogPermission {
-  key: string;
-  label: string;
-  module: string;
-  module_name: string;
-}
+export type CatalogPermission = PermissionOut;
 
 export interface PermissionGroup {
   id: string;
@@ -73,12 +29,7 @@ export interface PermissionGroup {
   items: CatalogPermission[];
 }
 
-export interface Position {
-  key: string;
-  label: string;
-  role: string;
-  permissions: string[];
-}
+export type Position = StaffPositionOut;
 
 export type TypePermissions = Record<string, string[]>;
 

@@ -25,6 +25,7 @@ import { useToast } from '../../../core/toast.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import type { PermitDetail, StaffUser, WorkflowStep } from '../detailTypes.js';
 import WordOptions from '../../../core/WordOptions.jsx';
+import type { PermitDetailOut } from '../../../core/apiTypes/index.js';
 
 /** Every review step; staff change its assignee, status and notes in place. */
 export default function WorkflowStepsTable({ permit, workflow, isManager, staffUsers, busy, setBusy, patchStepStatus, onUpdated }: {
@@ -60,7 +61,7 @@ export default function WorkflowStepsTable({ permit, workflow, isManager, staffU
                         if (busy) return;
                         setBusy(true);
                         try {
-                          const updated = await api<PermitDetail>(`/api/permits/${permit.id}/workflow/${w.id}`, {
+                          const updated = await api<PermitDetailOut>(`/api/permits/${permit.id}/workflow/${w.id}`, {
                             method: 'PATCH',
                             body: JSON.stringify({ assigned_to: e.target.value }),
                           });
@@ -106,7 +107,7 @@ export default function WorkflowStepsTable({ permit, workflow, isManager, staffU
                       placeholder="Add note…"
                       title={`Click to edit step notes: ${w.step_name}`}
                       onSave={async (next, was) => {
-                        const updated = await api<PermitDetail>(`/api/permits/${permit.id}/workflow/${w.id}`, {
+                        const updated = await api<PermitDetailOut>(`/api/permits/${permit.id}/workflow/${w.id}`, {
                           method: 'PATCH',
                           body: JSON.stringify({ notes: next }),
                           opened: { notes: was },
@@ -124,7 +125,7 @@ export default function WorkflowStepsTable({ permit, workflow, isManager, staffU
                       aria-label={`Remove workflow step ${w.step_name || w.id}`}
                       busy={busy}
                       onClick={async () => {
-                        onUpdated(await api<PermitDetail>(`/api/permits/${permit.id}/workflow/${w.id}`, { method: 'DELETE' }));
+                        onUpdated(await api<PermitDetailOut>(`/api/permits/${permit.id}/workflow/${w.id}`, { method: 'DELETE' }));
                       }}
                     >
                       Remove

@@ -26,7 +26,7 @@ import re
 from typing import Annotated, Any, NamedTuple
 import uuid
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
@@ -53,6 +53,7 @@ from .stored_files import is_key_in_current_tenant, original_bytes, repaired_fro
 from .web_versions import remember_conversion, unsure_word_warnings
 from .status import mark_companion_stale_if_changed, require_source_permission, source_types_for, what_a_change_withdraws
 from ..ask_first import ask_first
+from .answers import PdfAuditOut, ConvertedDocumentOut, RepairedPdfOut, UploadRemediationOut
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -300,7 +301,7 @@ def _ocr_slot(work: str) -> Iterator[None]:
         _TENANT_OCR_LIMITER.release(tenant_slug)
 
 
-@router.post("/remediate")
+@router.post("/remediate", response_model=UploadRemediationOut, response_model_exclude_unset=True)
 async def remediate_uploaded_pdf(
     file: UploadFile = File(...),
     title: str = Form("", max_length=240),
@@ -336,7 +337,7 @@ async def remediate_uploaded_pdf(
         }
 
 
-@router.post("/accessible-html")
+@router.post("/accessible-html", response_model=ConvertedDocumentOut, response_model_exclude_unset=True)
 async def convert_uploaded_pdf_to_html(
     file: UploadFile = File(...),
     title: str = Form("", max_length=240),
@@ -351,7 +352,7 @@ async def convert_uploaded_pdf_to_html(
         return await run_in_threadpool(pdf_to_accessible_html, data, title=title, fallback_title=base_name)
 
 
-@router.get("/audit")
+@router.get("/audit", response_model=PdfAuditOut, response_model_exclude_unset=True)
 def audit_stored_pdfs(
     module: str = Query("all", max_length=64),
     status: str = Query("all", pattern="^(all|non_compliant|needs_attention|needs_review)$"),
@@ -442,7 +443,7 @@ def _replace_stored_file(
     return web_version_withdrawn, exemption_revoked
 
 
-@router.post("/audit/remediate")
+@router.post("/audit/remediate", response_model=RepairedPdfOut, response_model_exclude_unset=True)
 def remediate_stored_pdf(
     body: AuditRemediateIn,
     user: dict = Depends(require_permission("settings.manage")),
@@ -537,7 +538,7 @@ def _staff_pdf_response(object_key: str, filename: str) -> StoredFileResponse:
     )
 
 
-@router.get("/audit/{source_type}/{source_id}/file")
+@router.get("/audit/{source_type}/{source_id}/file", response_class=Response)
 def stored_pdf_file(
     source_type: str,
     source_id: int,
@@ -550,7 +551,7 @@ def stored_pdf_file(
     return _staff_pdf_response(target["object_key"], os.path.basename(target["object_key"]))
 
 
-@router.get("/audit/{source_type}/{source_id}/original")
+@router.get("/audit/{source_type}/{source_id}/original", response_class=Response)
 def original_pdf_file(
     source_type: str,
     source_id: int,
@@ -575,7 +576,9 @@ def original_pdf_file(
     return _staff_pdf_response(row["object_key"].lstrip("/"), f"original_{os.path.basename(row['object_key'])}")
 
 
-@router.get("/audit/{source_type}/{source_id}/html")
+@router.get(
+    "/audit/{source_type}/{source_id}/html", response_model=ConvertedDocumentOut, response_model_exclude_unset=True,
+)
 def stored_pdf_accessible_html(
     source_type: str,
     source_id: int,

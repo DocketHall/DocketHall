@@ -20,7 +20,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import LateFeesPage from '../LateFeesPage.jsx';
 
 const mockApi = vi.fn();
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 
 const SAVED = { auto_late_fees_enabled: false, grace_days: 5, flat_fee: '$1,015.00', percent_fee: 0, delinquency_notice_days: 15, send_emails: true };
 let saved;
@@ -37,7 +37,8 @@ beforeEach(() => {
   saved = SAVED;
   refusal = null;
   mockApi.mockReset();
-  mockApi.mockImplementation(async (_path, options) => {
+  mockApi.mockImplementation(async (path, options) => {
+    if (path === '/api/notifications/mail-status') return { configured: true, has_site_address: true };
     if (options?.method === 'PUT' && refusal) throw refusal;
     if (options?.method === 'PUT') return { ...JSON.parse(options.body), flat_fee: '$15.00' };
     return saved;

@@ -31,6 +31,7 @@ import type { useRecordLists } from './useRecordLists.js';
 import type { EditingFoia, FoiaRequest } from './types.js';
 import { FileButton } from '../../core/FileInput.jsx';
 import WordOptions from '../../core/WordOptions.jsx';
+import type { FoiaRequestOut } from '../../core/apiTypes/index.js';
 
 export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showToast }: {
   list: ReturnType<typeof useRecordLists>['foiaList'];
@@ -93,7 +94,7 @@ export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showT
                             const fd = new FormData();
                             fd.append('file', f);
                             try {
-                              const updated = await api<FoiaRequest>(`/api/records/requests/${fr.id}/fulfillment-file`, { method: 'POST', body: fd });
+                              const updated = await api<FoiaRequestOut>(`/api/records/requests/${fr.id}/fulfillment-file`, { method: 'POST', body: fd });
                               setFoiaItems((prev) => prev.map((x) => (x.id === fr.id ? updated : x)));
                               showToast(withTold('Fulfillment packet uploaded', updated), 'ok');
                             } finally {
@@ -114,7 +115,7 @@ export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showT
                         aria-describedby={canManage ? 'foia-autosave-hint' : undefined}
                         onChange={async (e) => {
                           const status = e.target.value;
-                          const updated = await api<FoiaRequest>(`/api/records/requests/${fr.id}`, {
+                          const updated = await api<FoiaRequestOut>(`/api/records/requests/${fr.id}`, {
                             method: 'PATCH',
                             body: JSON.stringify({ status }),
                           });

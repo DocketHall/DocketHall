@@ -34,7 +34,7 @@ export function useNavigate(setHash: (hash: string) => void, setMobileNavOpen: (
       setMobileNavOpen(false);
     };
     if (curUrl === nextUrl) go();
-    else guardNavigation(go, { to: nextUrl });
+    else void guardNavigation(go, { to: nextUrl });
   }, [setHash, setMobileNavOpen]);
 
   return navigate;

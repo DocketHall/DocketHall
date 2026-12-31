@@ -40,10 +40,12 @@ from .models import (
 from ...rows import Conn, returned_row
 from ...two_editors import ask_before_overwriting
 from ...words import counted
+from ...answers import DeletedOut
+from .staff_answers import AgendaPreferencesOut, AgendaTemplateOut, DocTemplateOut
 
 router = APIRouter()
 
-@router.get("/preferences")
+@router.get("/preferences", response_model=AgendaPreferencesOut, response_model_exclude_unset=True)
 def get_preferences(_: dict = Depends(get_staff_user)):
     with pool.connection() as conn:
         return load_preferences(conn)
@@ -97,7 +99,7 @@ def _require_categories_in_use(conn: Conn, kept: set[str]) -> None:
             )
 
 
-@router.put("/preferences")
+@router.put("/preferences", response_model=AgendaPreferencesOut, response_model_exclude_unset=True)
 def update_preferences(body: AgendaPreferencesIn, user: dict = Depends(get_staff_user)):
     """Change only the agenda settings that were sent."""
     require_not_demo_mode("Updating agenda preferences")
@@ -144,7 +146,7 @@ def _save_meeting_defaults(values: dict[str, str], user: dict) -> None:
 MEETING_DEFAULTS = MeetingDefaults(save=_save_meeting_defaults)
 
 
-@router.get("/templates")
+@router.get("/templates", response_model=list[AgendaTemplateOut], response_model_exclude_unset=True)
 def list_templates(_: dict = Depends(get_staff_user)):
     with pool.connection() as conn:
         rows = conn.execute(
@@ -166,7 +168,7 @@ def list_templates(_: dict = Depends(get_staff_user)):
     ]
 
 
-@router.delete("/templates/{template_id}")
+@router.delete("/templates/{template_id}", response_model=DeletedOut, response_model_exclude_unset=True)
 def delete_template(template_id: int, user: dict = Depends(get_staff_user)):
     require_not_demo_mode("Deleting agenda templates")
     with pool.connection() as conn:
@@ -187,7 +189,7 @@ def delete_template(template_id: int, user: dict = Depends(get_staff_user)):
     return {"deleted": True, "id": template_id}
 
 
-@router.get("/doc-templates")
+@router.get("/doc-templates", response_model=list[DocTemplateOut], response_model_exclude_unset=True)
 def list_doc_templates(_: dict = Depends(get_staff_user)):
     with pool.connection() as conn:
         rows = conn.execute(
@@ -217,7 +219,7 @@ def _refuse_taken_name(name: str) -> Iterator[None]:
         raise HTTPException(status_code=409, detail=f"A document template named '{name}' already exists. Use another name.") from None
 
 
-@router.post("/doc-templates", status_code=201)
+@router.post("/doc-templates", status_code=201, response_model=DocTemplateOut, response_model_exclude_unset=True)
 def create_doc_template(body: DocTemplateIn, _: dict = Depends(get_staff_user)):
     name = body.name
     tpl = body.body_template
@@ -240,7 +242,7 @@ def create_doc_template(body: DocTemplateIn, _: dict = Depends(get_staff_user)):
     }
 
 
-@router.patch("/doc-templates/{tpl_id}")
+@router.patch("/doc-templates/{tpl_id}", response_model=DocTemplateOut, response_model_exclude_unset=True)
 def update_doc_template(tpl_id: int, body: DocTemplatePatch, _: dict = Depends(get_staff_user)):
     with pool.connection() as conn:
         cur = conn.execute(
@@ -280,7 +282,7 @@ def update_doc_template(tpl_id: int, body: DocTemplatePatch, _: dict = Depends(g
     }
 
 
-@router.delete("/doc-templates/{tpl_id}")
+@router.delete("/doc-templates/{tpl_id}", response_model=DeletedOut, response_model_exclude_unset=True)
 def delete_doc_template(tpl_id: int, user: dict = Depends(get_staff_user)):
     require_not_demo_mode("Deleting document templates")
     with pool.connection() as conn:

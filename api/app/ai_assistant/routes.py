@@ -17,6 +17,7 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import StreamingResponse
 from fastapi.concurrency import run_in_threadpool
 
 from ..auth.config import is_demo_mode
@@ -30,6 +31,7 @@ from .models import AiCommandIn, AiConfirmIn, PublicAiStatusOut
 from .providers import load_external_search_urls, load_gemini_settings
 from .question_limit import check_public_ai_rate_limit, check_staff_question_limit
 from .streaming import stream_answer
+from .answers import ConfirmedActionsOut
 
 router = APIRouter(prefix="/api/ai", tags=["ai"])
 
@@ -47,7 +49,7 @@ def get_public_ai_status():
     return {"enabled": True, "configured": bool(key), "external_search_urls": [] if is_demo_mode() else load_external_search_urls()}
 
 
-@router.post("/public/command/stream")
+@router.post("/public/command/stream", response_class=StreamingResponse)
 async def stream_public_ai_command(body: AiCommandIn, request: Request):
     if not is_module_enabled("ai_assistant") or not is_feature_enabled("ai_assistant", "public_front_page"):
         raise HTTPException(status_code=403, detail="Public AI Assistant is not enabled")
@@ -57,7 +59,7 @@ async def stream_public_ai_command(body: AiCommandIn, request: Request):
     return stream_answer(body.prompt.strip(), history, PUBLIC_USER, ctx, public_mode=True, address=client_rate_key(get_client_ip(request)))
 
 
-@router.post("/command/stream")
+@router.post("/command/stream", response_class=StreamingResponse)
 async def stream_ai_command(body: AiCommandIn, user: dict = Depends(require_ai_user)):
     # audit-exempt: conversation.run_command calls record_audit()
     require_ai_module_enabled()
@@ -67,7 +69,7 @@ async def stream_ai_command(body: AiCommandIn, user: dict = Depends(require_ai_u
     return stream_answer(body.prompt.strip(), history, user, ctx)
 
 
-@router.post("/confirm")
+@router.post("/confirm", response_model=ConfirmedActionsOut, response_model_exclude_unset=True)
 async def confirm_ai_actions(
     body: AiConfirmIn,
     request: Request,

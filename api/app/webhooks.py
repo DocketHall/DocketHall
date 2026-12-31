@@ -23,7 +23,7 @@ from urllib.parse import urlparse
 from fastapi import APIRouter, Depends, HTTPException
 from psycopg.types.json import Jsonb
 from typing import Annotated
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, JsonValue
 
 from .bounded_types import RequiredText
 from .crypto import decrypt_secret, encrypt_secret
@@ -39,6 +39,8 @@ from .webhook_delivery import send_delivery, row_to_delivery
 from .tenancy import get_current_tenant_slug
 from .registry import module_of_event, modules_shown
 from .rows import Conn, returned_row
+from .answers import DeletedOut
+from .answers import LEFT_OUT, Answer
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -69,6 +71,46 @@ CREATE TABLE outbound_webhook_deliveries (
 );
 CREATE INDEX idx_webhook_deliveries_hook ON outbound_webhook_deliveries (webhook_id, delivered_at DESC);
 """
+
+
+class RecentDeliveryOut(Answer):
+    id: int
+    webhook_id: int
+    event_type: str
+    payload: dict[str, JsonValue]
+    status_code: int | None
+    response_body: str
+    success: bool
+    error_message: str
+    delivered_at: str
+    webhook_name: str
+
+
+class StaffWebhookOut(Answer):
+    id: int
+    name: str
+    target_url: str
+    has_secret: bool
+    secret_preview: str
+    events: list[str]
+    enabled: bool
+    created_by: str
+    created_at: str
+    updated_at: str
+    signing_secret: str = LEFT_OUT
+
+
+class WebhookEventOut(Answer):
+    key: str
+    label: str
+
+
+class WebhookOverviewOut(Answer):
+    events: list[WebhookEventOut]
+    webhooks: list[StaffWebhookOut]
+    recent_deliveries: list[RecentDeliveryOut]
+    managed: bool = LEFT_OUT
+    webhook_count: int = LEFT_OUT
 
 
 def _webhook_events() -> list[dict[str, str]]:
@@ -182,7 +224,7 @@ class WebhookPatch(BaseModel):
     enabled: bool | None = None
 
 
-@router.get("/webhooks")
+@router.get("/webhooks", response_model=WebhookOverviewOut, response_model_exclude_unset=True)
 def list_webhooks(user: dict = Depends(require_admin)):
     if is_managed_hosting() and not user.get("is_platform_support"):
         with pool.connection() as conn:
@@ -213,7 +255,7 @@ def list_webhooks(user: dict = Depends(require_admin)):
     }
 
 
-@router.post("/webhooks", status_code=201)
+@router.post("/webhooks", status_code=201, response_model=StaffWebhookOut, response_model_exclude_unset=True)
 def create_webhook(
     body: WebhookIn,
     admin: dict = Depends(require_infra_admin),
@@ -242,7 +284,7 @@ def create_webhook(
     return out
 
 
-@router.patch("/webhooks/{webhook_id}")
+@router.patch("/webhooks/{webhook_id}", response_model=StaffWebhookOut, response_model_exclude_unset=True)
 def update_webhook(
     webhook_id: int,
     body: WebhookPatch,
@@ -281,7 +323,7 @@ def update_webhook(
     return _row_to_webhook(row)
 
 
-@router.delete("/webhooks/{webhook_id}")
+@router.delete("/webhooks/{webhook_id}", response_model=DeletedOut, response_model_exclude_unset=True)
 def delete_webhook(
     webhook_id: int,
     admin: dict = Depends(require_infra_admin),
@@ -299,7 +341,7 @@ def delete_webhook(
     return {"deleted": True, "id": webhook_id}
 
 
-@router.post("/webhooks/{webhook_id}/test")
+@router.post("/webhooks/{webhook_id}/test", response_model=RecentDeliveryOut, response_model_exclude_unset=True)
 def test_webhook(
     webhook_id: int,
     admin: dict = Depends(require_infra_admin),

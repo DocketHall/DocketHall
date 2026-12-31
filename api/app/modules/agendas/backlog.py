@@ -70,6 +70,7 @@ from .models import (
 )
 from .schema import _SAFE_NAME_RE
 from .scheduled import require_ready_if_scheduled
+from .staff_answers import BacklogItemOut
 
 router = APIRouter()
 
@@ -139,7 +140,7 @@ def _load_backlog(conn: Conn, limit: int | None = None, offset: int = 0) -> list
     ]
 
 
-@router.get("/backlog")
+@router.get("/backlog", response_model=list[BacklogItemOut], response_model_exclude_unset=True)
 def list_backlog(
     response: Response, limit: Limit = PAGE_SIZE, offset: Offset = 0, _: dict = Depends(get_staff_user),
 ):
@@ -148,7 +149,7 @@ def list_backlog(
     return cut_page(response, rows, limit, offset)
 
 
-@router.get("/backlog/for-agenda/{agenda_id}")
+@router.get("/backlog/for-agenda/{agenda_id}", response_model=list[BacklogItemOut], response_model_exclude_unset=True)
 def backlog_for_agenda(
     agenda_id: int, response: Response, limit: Limit = PAGE_SIZE, offset: Offset = 0,
     _: dict = Depends(get_staff_user),
@@ -178,7 +179,7 @@ def backlog_for_agenda(
         return cut_page(response, matching[offset:offset + limit + 1], limit, offset)
 
 
-@router.post("/backlog", status_code=201)
+@router.post("/backlog", status_code=201, response_model=list[BacklogItemOut], response_model_exclude_unset=True)
 def create_backlog_item(body: BacklogItemIn, _: dict = Depends(get_staff_user)):
     with pool.connection() as conn:
         add_to_backlog(conn, body)
@@ -238,7 +239,7 @@ def _sent_backlog_text(body: BacklogItemPatch) -> dict:
     return changes
 
 
-@router.patch("/backlog/{item_id}")
+@router.patch("/backlog/{item_id}", response_model=list[BacklogItemOut], response_model_exclude_unset=True)
 def update_backlog_item(item_id: int, body: BacklogItemPatch, _: dict = Depends(get_staff_user)):
     with pool.connection() as conn:
         change_backlog_item(conn, item_id, body)
@@ -281,7 +282,7 @@ def change_backlog_item(conn: Conn, item_id: int, body: BacklogItemPatch) -> Row
     return require_row(update_item(conn, item_id, changes, agenda_id=None, returning="id, title, todo_status, target_date"))
 
 
-@router.delete("/backlog/{item_id}")
+@router.delete("/backlog/{item_id}", response_model=list[BacklogItemOut], response_model_exclude_unset=True)
 def delete_backlog_item(item_id: int, user: dict = Depends(get_staff_user)):
     require_not_demo_mode("Deleting backlog items")
     with pool.connection() as conn:
@@ -307,7 +308,10 @@ def delete_backlog_item(item_id: int, user: dict = Depends(get_staff_user)):
     return items
 
 
-@router.post("/backlog/{item_id}/documents", status_code=201)
+@router.post(
+    "/backlog/{item_id}/documents", status_code=201,
+    response_model=list[BacklogItemOut], response_model_exclude_unset=True,
+)
 async def upload_backlog_document(
     item_id: int,
     file: UploadFile = File(...),
@@ -369,7 +373,9 @@ async def upload_backlog_document(
     return await run_in_threadpool(_store)
 
 
-@router.delete("/backlog/{item_id}/documents/{doc_id}")
+@router.delete(
+    "/backlog/{item_id}/documents/{doc_id}", response_model=list[BacklogItemOut], response_model_exclude_unset=True,
+)
 def delete_backlog_document(item_id: int, doc_id: int, user: dict = Depends(get_staff_user)):
     require_not_demo_mode("Deleting backlog documents")
     with pool.connection() as conn:
@@ -397,7 +403,7 @@ def delete_backlog_document(item_id: int, doc_id: int, user: dict = Depends(get_
     return items
 
 
-@router.get("/backlog/documents/{doc_id}/download")
+@router.get("/backlog/documents/{doc_id}/download", response_class=Response)
 def download_backlog_document(doc_id: int, _: dict = Depends(get_staff_user)):
     with pool.connection() as conn:
         row = conn.execute(
@@ -540,7 +546,7 @@ def assign_backlog_item_to_agenda(item_id: int, agenda_id: int, user: dict, *, c
         raise
 
 
-@router.post("/backlog/{item_id}/assign")
+@router.post("/backlog/{item_id}/assign", response_model=list[BacklogItemOut], response_model_exclude_unset=True)
 def assign_backlog_item(
     item_id: int,
     body: MoveItemIn,

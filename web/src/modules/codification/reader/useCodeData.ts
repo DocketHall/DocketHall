@@ -19,6 +19,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { publicFetch } from '../../../core/publicFetch.js';
 import { buildSectionMap, extractSubsectionsForToc, flattenTreeSections } from '../codeHelpers.jsx';
 import type { CodeChapter, SubsectionEntry, TreeSection } from '../types.js';
+import type { CodeOut, PublicCompanionsOut } from '../../../core/apiTypes/index.js';
 
 /** The sections that have a web version, and those whose PDF is archived. */
 export function useCompanionIds() {
@@ -27,7 +28,7 @@ export function useCompanionIds() {
 
   useEffect(() => {
     const qs = new URLSearchParams({ source_type: 'codification' }).toString();
-    publicFetch(`/api/pdf/public/companions?${qs}`)
+    publicFetch<PublicCompanionsOut>(`/api/pdf/public/companions?${qs}`)
       .then((d) => {
         const ids = (list?: { source_id: number | string }[]) => new Set((list || []).map((c) => Number(c.source_id)));
         setCompanionIds(ids(d.items));
@@ -76,7 +77,7 @@ export function useCodeTree() {
     setLoading(true);
     setLoadFailed(false);
     try {
-      const data = await publicFetch('/api/codification/public');
+      const data = await publicFetch<CodeOut>('/api/codification/public');
       setFullChapters(Array.isArray(data?.chapters) ? data.chapters : []);
     } catch {
       setLoadFailed(true);
@@ -86,7 +87,7 @@ export function useCodeTree() {
   }, []);
 
   useEffect(() => {
-    loadCode();
+    void loadCode();
   }, [loadCode]);
 
   const index = useMemo(() => indexChapters(fullChapters), [fullChapters]);

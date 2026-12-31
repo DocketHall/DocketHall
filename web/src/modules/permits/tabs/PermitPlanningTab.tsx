@@ -28,6 +28,7 @@ import HearingFields from './HearingFields.jsx';
 import PlanningFacts from './PlanningFacts.jsx';
 import StatutoryClock from './StatutoryClock.jsx';
 import type { AbuttingOwner, PermitDetail, RecordForm } from '../detailTypes.js';
+import type { PermitDetailOut } from '../../../core/apiTypes/index.js';
 
 const TEXT_FIELDS = [
   'complete_date', 'extension_notice_date', 'zoning_district', 'neighbor_notice_sent_date', 'planning_commission_date', 'public_hearing_date',
@@ -76,7 +77,7 @@ export default function PermitPlanningTab({ permit, isManager, onUpdated }: {
             onClick={async () => {
               setBusy(true);
               try {
-                const updated = await api<PermitDetail>(`/api/permits/${permit.id}/push-to-agenda`, { method: 'POST' });
+                const updated = await api<PermitDetailOut>(`/api/permits/${permit.id}/push-to-agenda`, { method: 'POST' });
                 onUpdated(updated);
                 showToast('Hearing item added to Agenda Backlog', 'ok');
               } catch (err) {
@@ -102,7 +103,7 @@ export default function PermitPlanningTab({ permit, isManager, onUpdated }: {
             setPlanError(null);
             setBusy(true);
             try {
-              const updated = await api<PermitDetail>(`/api/permits/${permit.id}`, {
+              const updated = await api<PermitDetailOut>(`/api/permits/${permit.id}`, {
                 method: 'PATCH',
                 body: JSON.stringify({ planning_data: plan.changes() }),
                 opened: openedParts('planning_data', plan.changes(), plan.opened()),

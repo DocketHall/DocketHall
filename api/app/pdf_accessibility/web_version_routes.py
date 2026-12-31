@@ -16,6 +16,7 @@
 """The routes by which staff write, review, publish and delete the web version of a PDF."""
 from __future__ import annotations
 
+from typing import get_args
 from collections import Counter
 from typing import Annotated, Any
 
@@ -45,11 +46,13 @@ from .stored_source import current_source, stored_source_key, validate_source_ty
 from .web_versions import TableHeaderCheck, is_unedited_conversion, require_edited
 from ..ask_first import ask_first
 from ..words import counted
+from .answers import WebVersionSummaryOut, WebVersionOut
+from .values import GenerationMethod, Publication
 
 router = APIRouter(prefix="/api/pdf", tags=["pdf"])
 
-_VALID_METHODS = ("ocr_deterministic", "ai_draft", "manual")
-_VALID_PUBLICATIONS = ("alongside", "web_only")
+_VALID_METHODS = get_args(GenerationMethod)
+_VALID_PUBLICATIONS = get_args(Publication)
 _MAX_HTML_BYTES = 1024 * 1024  # 1 MiB per companion
 _MAX_NOTES = 50
 _MAX_NEW_NOTE = 500
@@ -160,7 +163,7 @@ def _notes_to_store(conn: Conn, source_type: str, source_id: int, sent: list[str
     return notes
 
 
-@router.get("/companions/{source_type}/{source_id}")
+@router.get("/companions/{source_type}/{source_id}", response_model=WebVersionOut, response_model_exclude_unset=True)
 def get_companion(
     source_type: str,
     source_id: int,
@@ -192,7 +195,7 @@ def _repaired_source(source_type: str, source_id: int, made_from: str) -> str:
     return current if made_from and made_from in same else ""
 
 
-@router.put("/companions/{source_type}/{source_id}")
+@router.put("/companions/{source_type}/{source_id}", response_model=WebVersionOut, response_model_exclude_unset=True)
 def upsert_companion_draft(
     source_type: str,
     source_id: int,
@@ -360,7 +363,9 @@ def _require_content_handled(existing: Row, resolved_gaps: list[str]) -> None:
         )
 
 
-@router.post("/companions/{source_type}/{source_id}/approve")
+@router.post(
+    "/companions/{source_type}/{source_id}/approve", response_model=WebVersionOut, response_model_exclude_unset=True,
+)
 def approve_companion(
     source_type: str,
     source_id: int,
@@ -405,7 +410,9 @@ def approve_companion(
     return view
 
 
-@router.post("/companions/{source_type}/{source_id}/unpublish")
+@router.post(
+    "/companions/{source_type}/{source_id}/unpublish", response_model=WebVersionOut, response_model_exclude_unset=True,
+)
 def unpublish_companion(source_type: str, source_id: int, user: dict = Depends(require_document_staff)):
     """Take a web version offline and keep it as a draft. A PDF it had replaced is public again."""
     require_not_demo_mode("Unpublishing web versions")
@@ -426,7 +433,10 @@ def unpublish_companion(source_type: str, source_id: int, user: dict = Depends(r
     return view
 
 
-@router.delete("/companions/{source_type}/{source_id}")
+@router.delete(
+    "/companions/{source_type}/{source_id}",
+    response_model=WebVersionSummaryOut, response_model_exclude_unset=True,
+)
 def delete_companion(
     source_type: str,
     source_id: int,

@@ -8,7 +8,7 @@ import { rowAction } from '../../../test/rowMenu.js';
 import { goTo, itHasAnAddress } from '../../../test/editAddress.js';
 
 const mockApi = vi.fn();
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 
 const bodyOf = (call) => JSON.parse(call[1].body);
 const callsTo = (path, method) => apiCalls(mockApi, method, path);

@@ -24,7 +24,7 @@ import { ToastProvider } from '../../../core/toast.jsx';
 import UtilityDelinquencyTab from '../UtilityDelinquencyTab.jsx';
 
 const mockApi = vi.fn();
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 vi.mock('../../../core/BillingManagePage.jsx', () => ({ default: () => null }));
 
 describe('late fee preview and certified roll', () => {
@@ -111,10 +111,9 @@ describe('late fees and tax roll', () => {
               customer_name: 'Dan Delinquent',
               parcel_id: 'PAR-30',
               service_address: '30 Pine St',
-              unpaid_balance: 125.0,
+              utility_balance: 125.0,
               admin_fee: 25.0,
-              certified_total: 150.0,
-              already_certified: false,
+              total_certified: 150.0,
             },
           ],
         };

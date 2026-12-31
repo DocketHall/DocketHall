@@ -23,7 +23,8 @@ import { validationError } from '../../../core/http.js';
 import { useStatusLookup } from '../../../core/useStatusLookup.js';
 import type { FormEvent } from 'react';
 import type { UserPayload } from '../../../core/types.js';
-import type { RecordsRequestReceipt, RecordsRequestStatus } from '../types.js';
+import type { RecordsRequestReceipt } from '../types.js';
+import type { RecordsRequestReceiptOut, RecordsRequestStatusOut } from '../../../core/apiTypes/index.js';
 
 export const NO_REPLY = 'With no email or phone number, we cannot reply to you. You will get a request number, which is all you need to check on this request and download the records.';
 
@@ -45,7 +46,7 @@ export function useFoiaRequest(me?: UserPayload | null) {
   const [foiaSubmitting, setFoiaSubmitting] = useState(false);
   // Set before the confirmation opens, when a second press must do nothing yet.
   const sendingRef = useRef(false);
-  const lookup = useStatusLookup<RecordsRequestStatus>('/api/records/requests/public-lookup', 'request_number');
+  const lookup = useStatusLookup<RecordsRequestStatusOut>('/api/records/requests/public-lookup', 'request_number');
   // The request that an emailed link names.
   const [linkedNumber, setLinkedNumber] = useState('');
 
@@ -71,7 +72,7 @@ export function useFoiaRequest(me?: UserPayload | null) {
       });
       if (!agreed) return;
       setFoiaSubmitting(true);
-      const result = await publicFetch('/api/records/requests/public', {
+      const result = await publicFetch<RecordsRequestReceiptOut>('/api/records/requests/public', {
         body: foiaForm,
         fallback: 'Unable to submit public records request.',
       });
@@ -89,7 +90,7 @@ export function useFoiaRequest(me?: UserPayload | null) {
 
   function openRequest(number: string) {
     setLinkedNumber(number);
-    lookup.lookUp(number);
+    void lookup.lookUp(number);
   }
 
   return {

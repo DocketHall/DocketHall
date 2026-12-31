@@ -27,6 +27,7 @@ import { holdFocus } from '../../../core/holdFocus.js';
 import type { RefObject } from 'react';
 import type { Agenda, AgendaDoc, AgendaItem, UpdateAgenda } from '../types.js';
 import { counted } from '../../../core/words.js';
+import type { AgendaDetailOut } from '../../../core/apiTypes/index.js';
 
 interface ItemHeadingProps {
   agenda: Agenda;
@@ -52,7 +53,7 @@ export default function ItemHeading({
   agenda, item, docs, collapsed, onToggleCollapse, onAgendaUpdated, cardRef, dragItemRef,
 }: ItemHeadingProps) {
   const final = isAgendaFinalized(agenda);
-  const save = (field: string) => async (next: string, was: string) => onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}`, {
+  const save = (field: string) => async (next: string, was: string) => onAgendaUpdated(await api<AgendaDetailOut>(`/api/agendas/${agenda.id}/items/${item.id}`, {
     method: 'PATCH', body: JSON.stringify({ [field]: next }), opened: { [field]: was },
   }));
 
@@ -94,7 +95,7 @@ export default function ItemHeading({
         onClick={async (e) => {
           const restore = holdFocus(e.currentTarget);
           const next = Math.max(1, item.position - 1);
-          onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}`, {
+          onAgendaUpdated(await api<AgendaDetailOut>(`/api/agendas/${agenda.id}/items/${item.id}`, {
             method: 'PATCH', body: JSON.stringify({ position: next }),
           }));
           announce(`${item.title} moved to position ${next} of ${(agenda.items || []).length}`);
@@ -113,7 +114,7 @@ export default function ItemHeading({
         onClick={async (e) => {
           const restore = holdFocus(e.currentTarget);
           const next = item.position + 1;
-          onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}`, {
+          onAgendaUpdated(await api<AgendaDetailOut>(`/api/agendas/${agenda.id}/items/${item.id}`, {
             method: 'PATCH', body: JSON.stringify({ position: next }),
           }));
           announce(`${item.title} moved to position ${next} of ${(agenda.items || []).length}`);

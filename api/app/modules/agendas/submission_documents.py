@@ -21,7 +21,7 @@ import os
 from typing import Any
 import uuid
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 
@@ -55,6 +55,9 @@ from .submission_rules import (
     email_submitter,
     lock_accepted_item,
     require_open_for_files,
+)
+from .staff_answers import (
+    SubmissionDocumentApprovedOut, SubmissionDeclinedOut, SubmissionStatusOut, SubmittedDocumentOut,
 )
 
 
@@ -194,7 +197,10 @@ def _store_attachment(sub_id: int, file: _Attachment, user: dict) -> dict:
             raise
 
 
-@router.post("/council/submissions/{sub_id}/documents", status_code=201)
+@router.post(
+    "/council/submissions/{sub_id}/documents", status_code=201,
+    response_model=SubmittedDocumentOut, response_model_exclude_unset=True,
+)
 async def upload_council_submission_document(
     sub_id: int,
     file: UploadFile = File(...),
@@ -210,7 +216,7 @@ async def upload_council_submission_document(
     return await run_in_threadpool(_store_attachment, sub_id, attachment, user)
 
 
-@router.get("/council/submissions/{sub_id}/documents/{doc_id}/download")
+@router.get("/council/submissions/{sub_id}/documents/{doc_id}/download", response_class=Response)
 def download_council_submission_document(sub_id: int, doc_id: int, user: dict = Depends(get_council_or_staff_user)):
     """The stored file, for agenda staff and the member who made the proposal."""
     with pool.connection() as conn:
@@ -248,7 +254,10 @@ def download_council_submission_document(sub_id: int, doc_id: int, user: dict = 
     )
 
 
-@router.delete("/council/submissions/{sub_id}/documents/{doc_id}")
+@router.delete(
+    "/council/submissions/{sub_id}/documents/{doc_id}",
+    response_model=SubmissionStatusOut, response_model_exclude_unset=True,
+)
 def remove_council_submission_document(sub_id: int, doc_id: int, user: dict = Depends(get_council_or_staff_user)):
     """Take one file off a proposal that staff have not decided on yet."""
     require_not_demo_mode("Removing council submission documents")
@@ -276,7 +285,10 @@ def remove_council_submission_document(sub_id: int, doc_id: int, user: dict = De
     return {"status": "deleted"}
 
 
-@router.post("/council/submissions/{sub_id}/documents/{doc_id}/approve")
+@router.post(
+    "/council/submissions/{sub_id}/documents/{doc_id}/approve",
+    response_model=SubmissionDocumentApprovedOut, response_model_exclude_unset=True,
+)
 def approve_council_submission_document(
     sub_id: int, doc_id: int, user: dict = Depends(get_staff_user)
 ):
@@ -348,7 +360,10 @@ def approve_council_submission_document(
     return {"status": "approved", "agenda_doc_id": agenda_doc_id, "told": told}
 
 
-@router.post("/council/submissions/{sub_id}/documents/{doc_id}/decline")
+@router.post(
+    "/council/submissions/{sub_id}/documents/{doc_id}/decline",
+    response_model=SubmissionDeclinedOut, response_model_exclude_unset=True,
+)
 def decline_council_submission_document(
     sub_id: int, doc_id: int, body: DeclineSubmissionIn | None = None, user: dict = Depends(get_staff_user)
 ):

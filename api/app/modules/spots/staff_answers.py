@@ -1,0 +1,127 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""What the endpoints for signed-in people answer. See ``app/answers.py``."""
+
+from __future__ import annotations
+
+
+from ...answers import Answer
+from .answers import SpotFieldOut
+from .values import BookingStatus, GroupStyle, OrderPaymentStatus, OrderStatus, Scene
+
+
+class SpotOut(Answer):
+    id: int
+    label: str
+    row: int
+    col: int
+    is_blocked: bool
+
+
+class SpotGroupOut(Answer):
+    id: int
+    label: str
+    pos_row: int
+    pos_col: int
+    price_cents: int | None
+    spots: list[SpotOut]
+
+
+class SpotMapOut(Answer):
+    id: int
+    name: str
+    description: str
+    permit_type_id: int | None
+    is_active: bool
+    sort_order: int
+    groups: list[SpotGroupOut]
+    scene_above: Scene
+    scene_below: Scene
+    group_style: GroupStyle
+
+
+class PermitTypeChoiceOut(Answer):
+    id: int
+    name: str
+
+
+class StaffSpotPeriodOut(Answer):
+    id: int
+    name: str
+    sales_open_at: str
+    sales_close_at: str | None
+    starts_at: str
+    ends_at: str
+    price_cents: int
+    hold_minutes: int
+    fields: list[SpotFieldOut]
+    waiver_text: str
+    address_required: bool
+    attachment_required: bool
+    attachment_label: str
+    is_active: bool
+    pay_later_days: int
+    pay_later_instructions: str
+    link_name: str
+    residents_only: bool
+    household_limit: int
+    on_sale: bool
+    sales_closed: bool
+    map_ids: list[int]
+    has_shown_map: bool
+
+
+class SpotsReleasedOut(Answer):
+    released: bool | int
+
+
+class SpotBookingOut(Answer):
+    id: int
+    spot_id: int
+    spot_label: str
+    map_id: int
+    map_name: str
+    price_cents: int
+    status: BookingStatus
+    answers: dict[str, str]
+    tag_number: str
+    permit_id: int | None
+    refunded_cents: int
+
+
+class SpotOrderOut(Answer):
+    id: int
+    order_number: str
+    period_id: int
+    buyer_name: str
+    buyer_email: str
+    buyer_phone: str
+    buyer_address: str
+    total_cents: int
+    status: OrderStatus
+    payment_status: OrderPaymentStatus
+    payment_method: str
+    payment_ref: str
+    has_attachment: bool
+    attachment_name: str
+    created_at: str
+    pay_by: str
+    bookings: list[SpotBookingOut]
+
+
+class SavedTagOut(Answer):
+    id: int
+    tag_number: str

@@ -24,6 +24,7 @@ import { useViewFocus } from '../../core/useViewFocus.js';
 import { EMPTY_EVENT } from './calendarEvents.js';
 import type { FormEvent } from 'react';
 import type { CalendarEvent } from './types.js';
+import type { CalendarEventOut } from '../../core/apiTypes/index.js';
 
 /** The event form: which event it holds and its values. */
 export function useEventFormState() {
@@ -75,11 +76,11 @@ export function useEventEditor({ form, events, loadAll, showToast }: {
         const opened = openedEventRef.current!; // set by openEvent
         const changes = changedFields(payload, formPayload(EMPTY_EVENT, opened));
         if (Object.keys(changes).length) {
-          saved = await api(`/api/calendar/events/${editingEvId}`, { method: 'PATCH', body: JSON.stringify(changes), opened });
+          saved = await api<CalendarEventOut>(`/api/calendar/events/${editingEvId}`, { method: 'PATCH', body: JSON.stringify(changes), opened });
         }
         showToast('Calendar event updated', 'ok');
       } else {
-        saved = await api('/api/calendar/events', { method: 'POST', body: JSON.stringify(payload) });
+        saved = await api<CalendarEventOut>('/api/calendar/events', { method: 'POST', body: JSON.stringify(payload) });
         showToast('Calendar event added', 'ok');
       }
       if (saved?.rental_warning) {

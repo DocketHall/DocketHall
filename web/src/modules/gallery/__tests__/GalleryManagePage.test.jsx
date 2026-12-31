@@ -26,7 +26,7 @@ import { ConfirmDialogHost } from '../../../core/ConfirmDialog.jsx';
 import { watchUnsavedChanges } from '../../../core/unsavedChanges.js';
 
 const mockApi = vi.fn();
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 
 describe('photos', () => {
   const album = (id, title) => ({ id, slug: `a${id}`, title, photo_count: 1, is_public: true, allow_likes: true });
@@ -106,7 +106,7 @@ describe('albums', () => {
 
 describe('forms with an address', () => {
   const album = { id: 1, slug: 'parks', title: 'Parks', photo_count: 1, is_public: true, allow_likes: true };
-  const photo = { id: 4, title: 'Dock', alt_text: 'A dock', caption: '', credit: '', is_published: true, publish_at: null, expires_at: null, image_url: '/i' };
+  const photo = { id: 4, title: 'Dock', alt_text: 'A dock', caption: '', credit: '', is_published: true, publish_at: '2026-01-01T12:00:00Z', expires_at: null, image_url: '/i' };
   const show = () => {
     mockApi.mockReset();
     mockApi.mockImplementation(async (path) => (path === '/api/gallery/albums' ? [album] : [photo]));

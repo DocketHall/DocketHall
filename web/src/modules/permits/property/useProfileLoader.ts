@@ -19,6 +19,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api } from '../../../core/api.js';
 import type { Dispatch, SetStateAction } from 'react';
 import type { PropertyProfile } from '../detailTypes.js';
+import type { PropertyProfileOut } from '../../../core/apiTypes/index.js';
 
 /** Fetch the profile of whichever parcel was asked for last. */
 export function useProfileLoader(setProfile: Dispatch<SetStateAction<PropertyProfile | null>>) {
@@ -39,7 +40,7 @@ export function useProfileLoader(setProfile: Dispatch<SetStateAction<PropertyPro
     const params = new URLSearchParams();
     if (profileQuery.pid) params.set('parcel_id', profileQuery.pid);
     if (profileQuery.addr) params.set('address', profileQuery.addr);
-    api<PropertyProfile>(`/api/permits/parcels/profile?${params.toString()}`)
+    api<PropertyProfileOut>(`/api/permits/parcels/profile?${params.toString()}`)
       .then((res) => { if (active) setProfile(res); })
       .catch((err) => { if (active) setProfileError(err.message || 'the city did not answer'); })
       .finally(() => { if (active) setLoading(false); });

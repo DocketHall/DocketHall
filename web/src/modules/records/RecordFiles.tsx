@@ -83,7 +83,7 @@ export default function RecordFiles({ me, selected, canManage, dragOver, setDrag
         <EmptyState>No files attached.</EmptyState>
       ) : (
         <ul className="plain-list">
-          {selected.files!.map((f) => (
+          {selected.files.map((f) => (
             <li
               key={f.id}
               className="between panel box-pad-sm"

@@ -10,6 +10,8 @@ A rule is written once, on the server where that is possible, and everything els
 
 | Rule | Owner |
 | --- | --- |
+| What a route answers: its fields, their types, and which may be missing | its `response_model`, built on `Answer` in `api/app/answers.py`. The web app's types are made from it ([`docs/TYPESCRIPT.md`](../TYPESCRIPT.md)) |
+| Which values a status or type may have | `values.py` in the folder that owns the column; `tests/rules/test_values.py` compares it with the database |
 | Asking the person before going on, with or without a written reason | `api/app/ask_first.py`; the web app shows the question by itself |
 | Two people edit the same record: a text, amount, date or line of a list that somebody else changed is not replaced without a yes | `api/app/two_editors.py`, which `update_row` calls by itself; a form passes the record as the server sent it when the person began as `opened` to `api()` (`web/src/core/openedText.ts`), and a loader that answers something else than the stored column is given as `shown` |
 | A spreadsheet to download: its marks for Excel, its limit, and its line in the audit log | `csv_download` in `api/app/csv_utils.py`; on screen `web/src/core/CsvLink.tsx` |

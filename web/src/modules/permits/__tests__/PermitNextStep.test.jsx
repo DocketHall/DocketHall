@@ -6,7 +6,7 @@ import { timeLeft } from '../decisionDeadline.js';
 import PermitNextStep, { nextStep } from '../PermitNextStep.jsx';
 
 const mockApi = vi.fn();
-vi.mock('../../../core/api.js', async (importOriginal) => ({ ...(await importOriginal()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (importOriginal) => ({ ...(await importOriginal()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 vi.mock('../../../core/toast.jsx', () => ({ useToast: () => vi.fn() }));
 
 const step = (id, status) => ({ id, status, step_name: `Step ${id}`, department: '', assigned_to: 'pat' });

@@ -38,6 +38,7 @@ import StatusBadge from '../../core/StatusBadge.jsx';
 import { inWords, wordChoices } from '../../core/words.js';
 import OpenProblem from '../../core/OpenProblem.jsx';
 import { SEARCH_LENGTH } from '../../core/searchWords.js';
+import type { PublicComplaintLogOut } from '../../core/apiTypes/index.js';
 
 const LOG_PAGE_SIZE = 100;
 
@@ -247,7 +248,7 @@ export default function ComplaintLogPage({ initialId = null }: { initialId?: num
     if (statusFilter) params.set('status', statusFilter);
     if (offset) params.set('offset', String(offset));
     const qs = params.toString();
-    const data = await api(`/api/complaints/public-log${qs ? `?${qs}` : ''}`);
+    const data = await api<PublicComplaintLogOut>(`/api/complaints/public-log${qs ? `?${qs}` : ''}`);
     return (data.items || []) as Complaint[];
   }, [q, statusFilter]);
   const log = usePagedList(loadPage, { pageSize: LOG_PAGE_SIZE, delay: q ? 150 : 0 });

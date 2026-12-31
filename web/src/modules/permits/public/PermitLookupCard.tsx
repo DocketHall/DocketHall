@@ -26,6 +26,7 @@ import { validationError } from '../../../core/http.js';
 import { onHashChange } from '../../../core/router.js';
 import type { FormEvent } from 'react';
 import type { PermitDetail } from '../detailTypes.js';
+import type { PermitStatusOut } from '../../../core/apiTypes/index.js';
 
 type PublicStatus = Pick<PermitDetail, 'permit_number' | 'permit_type_name' | 'permit_use_name' | 'property_address' | 'status' | 'created_at' | 'issued_at'>;
 
@@ -55,7 +56,7 @@ export default function PermitLookupCard() {
     }
     setBusy(true);
     try {
-      setRows(await publicFetch<PublicStatus[]>(`/api/permits/public/lookup?q=${encodeURIComponent(q.trim())}`, { fallback: 'Permit search is unavailable right now. Please try again.' }));
+      setRows(await publicFetch<PermitStatusOut[]>(`/api/permits/public/lookup?q=${encodeURIComponent(q.trim())}`, { fallback: 'Permit search is unavailable right now. Please try again.' }));
     } catch (err) {
       setRows(null);
       setError(err);

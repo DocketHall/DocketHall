@@ -74,7 +74,7 @@ export function useUrlTab(
           }
         }
       };
-      if (guard) guardNavigation(go, { to: address });
+      if (guard) void guardNavigation(go, { to: address });
       else go();
     },
     [baseSection, defaultTab, guard, validTabsKey],
@@ -135,7 +135,7 @@ export function useUrlItemId(
           }
         }
       };
-      if (guard) guardNavigation(go);
+      if (guard) void guardNavigation(go);
       else go();
     },
     [baseSection, closed, within],

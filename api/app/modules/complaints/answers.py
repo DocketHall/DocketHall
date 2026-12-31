@@ -20,7 +20,8 @@ Only the fields listed here are sent; see ``app.answers``.
 
 from __future__ import annotations
 
-from ...answers import NoFields, PublicAnswer
+from ...answers import LEFT_OUT, NoFields, PublicAnswer
+from .values import ComplaintStatus, DocumentCategory, EnforcementStage, IntakeChannel, WorkOrderPriority, WorkOrderStatus
 
 
 class ComplaintSettingsOut(PublicAnswer):
@@ -38,22 +39,22 @@ class DocumentOut(PublicAnswer):
 
     id: int
     complaint_id: int
-    doc_category: str | None
-    is_confidential: bool | None
+    doc_category: DocumentCategory
+    is_confidential: bool
     pending_review: bool | None = None
-    title: str | None
-    filename: str | None
-    content_type: str | None
-    size_bytes: int | None
+    title: str
+    filename: str
+    content_type: str
+    size_bytes: int
     created_at: str
 
 
 class ActivityOut(PublicAnswer):
     id: int
     complaint_id: int
-    action: str | None
-    is_internal: bool | None
-    note: str | None
+    action: str
+    is_internal: bool
+    note: str
     created_at: str
 
 
@@ -64,29 +65,29 @@ class PublicComplaintOut(PublicAnswer):
     """
 
     id: int
-    complaint_number: str | None
-    intake_channel: str | None
-    is_anonymous: bool | None
-    is_real_property_complaint: bool | None
-    subject_property_address: str | None
-    subject_person_name: str | None
-    ordinance_section: str | None
-    conduct_description: str | None
+    complaint_number: str
+    intake_channel: IntakeChannel
+    is_anonymous: bool
+    is_real_property_complaint: bool
+    subject_property_address: str
+    subject_person_name: str
+    ordinance_section: str
+    conduct_description: str
     date_observed: str | None
-    status: str | None
-    assisting_agency: str | None
-    investigation_report: str | None
+    status: ComplaintStatus
+    assisting_agency: str
+    investigation_report: str
     nov_issued_at: str
-    nov_issuing_official: str | None
-    nov_violation_datetime: str | None
-    nov_required_action: str | None
+    nov_issuing_official: str
+    nov_violation_datetime: str
+    nov_required_action: str
     nov_compliance_deadline: str | None
-    final_resolution: str | None
+    final_resolution: str
     resolved_at: str
     created_at: str
     updated_at: str
     code_section_id: int | None
-    enforcement_stage: str
+    enforcement_stage: EnforcementStage
     linked_code_section: NoFields | None
     reinspections: list[NoFields]
     documents: list[DocumentOut]
@@ -105,19 +106,19 @@ class PhotoAddedOut(PublicAnswer):
 class FiledComplaintOut(PublicComplaintOut):
     """What the person filing gets back, without the contact details they sent. ``upload_token`` is only for a filing with no account."""
 
-    upload_token: str | None = None
+    upload_token: str = LEFT_OUT
     receipt_held_back: bool = False
 
 
 class WorkOrderOut(PublicAnswer):
     id: int
-    work_order_number: str | None
-    category: str | None
-    location: str | None
-    description: str | None
-    priority: str | None
-    status: str | None
-    reporter_name: str | None
+    work_order_number: str
+    category: str
+    location: str
+    description: str
+    priority: WorkOrderPriority
+    status: WorkOrderStatus
+    reporter_name: str
     completed_at: str
     created_at: str
     updated_at: str
@@ -127,13 +128,13 @@ class WorkOrderOut(PublicAnswer):
 
 
 class WorkOrderStatusOut(PublicAnswer):
-    work_order_number: str | None
-    category: str | None
-    location: str | None
-    priority: str | None
-    status: str | None
-    assigned_crew: str | None
+    work_order_number: str
+    category: str
+    location: str
+    priority: WorkOrderPriority
+    status: WorkOrderStatus
+    assigned_crew: str
     # Staff's answer. Their edit screen says that whoever reported the problem sees it.
-    completion_notes: str | None
+    completion_notes: str
     completed_at: str
     created_at: str

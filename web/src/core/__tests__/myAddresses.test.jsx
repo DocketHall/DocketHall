@@ -25,7 +25,7 @@ import { ApiError } from '../api.js';
 import { itHasAnAddress } from '../../test/editAddress.js';
 
 const mockApi = vi.fn();
-vi.mock('../api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../api.js', async (original) => ({ ...(await original()), api: (await import('../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 
 const HOME = { id: 7, label: 'Home', line1: '12 Oak St', line2: '', city: 'Oakridge', state: 'MN', zip_code: '55000', connection: 'owner', is_mailing: true };
 const CABIN = { ...HOME, id: 8, label: 'Lake cabin', line1: '4 Shore Rd', connection: 'other', is_mailing: false };

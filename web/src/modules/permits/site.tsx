@@ -15,7 +15,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { lazy, type ComponentProps } from 'react';
+import React, { lazy } from 'react';
+import type { SitePage, SitePart } from '../../core/siteParts.js';
 
 const PermitsPublicTab = lazy(() => import('./PermitsPublicTab.jsx'));
 
@@ -69,11 +70,11 @@ export default {
       hero: { order: 10, label: 'Apply for a Permit', primary: true },
       opensItems: true,
       Page: PermitsPublicTab,
-      props: ({ me, onRequireAuth, slug }: ComponentProps<typeof PermitsPublicTab>) => ({ me, onRequireAuth, slug }),
+      props: ({ me, onRequireAuth, slug }: SitePage) => ({ me, onRequireAuth, slug }),
     },
   ],
   footer: [
     { column: 'City Services', order: 10, label: 'Permits & Fees', tab: 'permits' },
     { column: 'City Services', order: 20, label: 'Track Permit Status', tab: 'permits', href: '/permits#permit-status' },
   ],
-};
+} satisfies SitePart;

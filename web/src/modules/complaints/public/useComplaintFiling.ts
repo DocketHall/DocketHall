@@ -26,16 +26,17 @@ import { uploadEvidence } from '../EvidenceUpload.jsx';
 import type { FormEvent } from 'react';
 import type { UserPayload } from '../../../core/types.js';
 import type { FailedFile } from '../../../core/sendEach.js';
-import type { Complaint, Thrown } from '../types.js';
+import type { FiledComplaint, Thrown } from '../types.js';
 import { receiptNote } from '../../../core/receiptNote.js';
+import type { FiledComplaintOut } from '../../../core/apiTypes/index.js';
 
-const sendPublic = (body: object): Promise<Complaint> => publicFetch('/api/complaints/public', { fallback: 'Failed to submit complaint', body });
+const sendPublic = (body: object) => publicFetch<FiledComplaintOut>('/api/complaints/public', { fallback: 'Failed to submit complaint', body });
 
 /**
  * A code complaint and its attachments. Kept by the tab, so switching views keeps what was typed.
  * `onFiled` is told of the complaint once it and its attachments are in; `send` files it.
  */
-export function useComplaintFiling(me: UserPayload | null | undefined, onFiled: (created: Complaint) => void, send = sendPublic) {
+export function useComplaintFiling(me: UserPayload | null | undefined, onFiled: (created: FiledComplaint) => void, send: (body: object) => Promise<FiledComplaint> = sendPublic) {
   const initialContact = accountContact(me);
   const [isAnonymous, setIsAnonymous] = useState(false);
   const [isRealProperty, setIsRealProperty] = useState(true);
@@ -61,16 +62,16 @@ export function useComplaintFiling(me: UserPayload | null | undefined, onFiled: 
   const [filesConfidential, setFilesConfidential] = useState(false);
   const [fileInputKey, setFileInputKey] = useState(0);
   // A complaint that is filed but still missing attachments: { complaint, failed, files }
-  const [pending, setPending] = useState<{ complaint: Complaint; failed: FailedFile[]; files: File[] } | null>(null);
+  const [pending, setPending] = useState<{ complaint: FiledComplaint; failed: FailedFile[]; files: File[] } | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [formMsg, setFormMsg] = useState<{ text: string; isError: boolean; error?: unknown; number?: string }>({ text: '', isError: false });
 
   const clearFormMsg = () => setFormMsg({ text: '', isError: false });
 
-  function finishFiling(created: Complaint) {
+  function finishFiling(created: FiledComplaint) {
     setPending(null);
     setFormMsg({
-      text: `Complaint ${created.complaint_number} filed at no cost. Confidential complainant details are protected under applicable public-records law. ${receiptNote(created.receipt_held_back, complainantEmail)}`.trim(),
+      text: `Complaint ${created.complaint_number} filed at no cost. Confidential complainant details are protected under applicable public-records law. ${receiptNote('receipt_held_back' in created && created.receipt_held_back, complainantEmail)}`.trim(),
       isError: false,
       number: created.complaint_number,
     });
@@ -87,7 +88,7 @@ export function useComplaintFiling(me: UserPayload | null | undefined, onFiled: 
     onFiled(created);
   }
 
-  async function attachFiles(created: Complaint, list: File[]) {
+  async function attachFiles(created: FiledComplaint, list: File[]) {
     const failed = await uploadEvidence(created, list, filesConfidential);
     if (failed.length) setPending({ complaint: created, failed, files: failed.map((x) => x.file) });
     else finishFiling(created);

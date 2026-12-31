@@ -18,6 +18,7 @@
 import React, { useState } from 'react';
 import LoadError from './LoadError.jsx';
 import { api } from './api.js';
+import type { HelpFeedbackOut } from './apiTypes/index.js';
 
 const HEADINGS = { no_results: 'Searches that found nothing', unhelpful: 'Marked not helpful', helpful: 'Marked helpful' };
 
@@ -27,7 +28,7 @@ export default function HelpFeedbackSummary() {
   const [error, setError] = useState('');
   const load = () => {
     setError('');
-    api('/api/docs/feedback').then((r) => setRows(Array.isArray(r) ? r : [])).catch((err: Error) => setError(err.message));
+    api<HelpFeedbackOut[]>('/api/docs/feedback').then((r) => setRows(Array.isArray(r) ? r : [])).catch((err: Error) => setError(err.message));
   };
   return (
     <details className="help-no-print" onToggle={(e) => { if (e.currentTarget.open) load(); }}>

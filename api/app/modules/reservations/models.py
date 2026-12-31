@@ -16,15 +16,19 @@
 """What the facility and reservation screens send."""
 from __future__ import annotations
 
+from typing import get_args
 from typing import Literal
 
 from pydantic import BaseModel, Field
 
 from ...bounded_types import Email, Phone, RequiredText
+from ...rental_modes import RentalMode
+from .values import FeeStatus
+from .values import ReservationStatus
 
 
 # A request waits as "unconfirmed" until its emailed link is opened. Staff choose among the others.
-RESERVATION_STATUSES = ("unconfirmed", "pending", "approved", "declined", "cancelled")
+RESERVATION_STATUSES = get_args(ReservationStatus)
 
 
 class FacilityIn(BaseModel):
@@ -54,7 +58,7 @@ class FacilityPatch(BaseModel):
 class PublicReservationIn(BaseModel):
     facility_id: int
     event_date: str = Field(..., max_length=20)
-    rental_mode: Literal["full_day", "hourly"] = "full_day"
+    rental_mode: RentalMode = "full_day"
     start_time: str = Field("", max_length=16)
     end_time: str = Field("", max_length=16)
     event_title: str = Field("", max_length=200)
@@ -68,7 +72,7 @@ class PublicReservationIn(BaseModel):
 class ReservationPatch(BaseModel):
     # "restored" is not stored: it gives a declined or cancelled one the status it had before.
     status: Literal["approved", "declined", "cancelled", "restored"] | None = None
-    payment_status: Literal["unpaid", "paid", "waived"] | None = None
+    payment_status: FeeStatus | None = None
     fee_amount: str | None = Field(None, max_length=64)
     # Only staff read this one.
     staff_notes: str | None = Field(None, max_length=5000)

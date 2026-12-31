@@ -28,7 +28,7 @@ function urlWith(value: string) {
  * this asks before what was typed in another is lost.
  */
 export function openInstead(open: () => void) {
-  if (new URLSearchParams(location.search).has(PARAM)) guardNavigation(open, { to: location.pathname });
+  if (new URLSearchParams(location.search).has(PARAM)) void guardNavigation(open, { to: location.pathname });
   else open();
 }
 

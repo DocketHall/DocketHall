@@ -21,6 +21,7 @@ import { api } from '../../../core/api.js';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 import type { PermitDetail, StaffUser } from '../detailTypes.js';
+import type { PermitDetailOut } from '../../../core/apiTypes/index.js';
 
 /** Adds a review step to the permit. */
 export default function WorkflowStepForm({ permit, staffUsers, busy, setBusy, onUpdated }: {
@@ -39,7 +40,7 @@ export default function WorkflowStepForm({ permit, staffUsers, busy, setBusy, on
         setBusy(true);
         try {
           const match = staffUsers.find((u) => u.username === wfAssign.trim());
-          const updated = await api<PermitDetail>(`/api/permits/${permit.id}/workflow`, {
+          const updated = await api<PermitDetailOut>(`/api/permits/${permit.id}/workflow`, {
             method: 'POST',
             body: JSON.stringify({
               step_name: wfName.trim(),

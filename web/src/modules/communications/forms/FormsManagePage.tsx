@@ -31,6 +31,7 @@ import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
 import OpenProblem from '../../../core/OpenProblem.jsx';
 import type { OpenedByAddress } from '../../../core/useDetailFromUrl.js';
 import FormResponses, { type OpenFormVm } from './manage/FormResponses.jsx';
+import type { FormSubmissionOut } from '../../../core/apiTypes/index.js';
 
 interface FormsManagePageProps {
   initialTab?: string;
@@ -59,7 +60,7 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
       if (location.pathname !== target) pushAppUrl(target);
     }
     try {
-      const rows = await fetchAllPages(`/api/forms/${frm.id}/submissions`);
+      const rows = await fetchAllPages<FormSubmissionOut>(`/api/forms/${frm.id}/submissions`);
       if (seq === subsSeqRef.current) setSubmissions(rows);
     } catch (err) {
       if (seq === subsSeqRef.current) setSubsError((err as Error /* the request throws nothing else */).message);

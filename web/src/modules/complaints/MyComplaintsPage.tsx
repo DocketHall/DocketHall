@@ -27,6 +27,7 @@ import FormError from '../../core/FormError.jsx';
 import StatusBadge from '../../core/StatusBadge.jsx';
 import type { Complaint, WorkOrder } from './types.js';
 import NotFoundNote from '../../core/NotFoundNote.jsx';
+import type { MyComplaintsOut, StaffComplaintOut } from '../../core/apiTypes/index.js';
 
 type ServiceRequest = Pick<WorkOrder, 'work_order_number' | 'category' | 'location' | 'status'>;
 
@@ -34,7 +35,7 @@ export default function MyComplaintsPage({ onNavigate, initialId }: { onNavigate
   const showToast = useToast();
   const [requests, setRequests] = useState<ServiceRequest[]>([]);
   const loadMine = useCallback(async (): Promise<Complaint[]> => {
-    const data = await api<{ items?: Complaint[]; service_requests?: ServiceRequest[] }>('/api/complaints/mine');
+    const data = await api<MyComplaintsOut>('/api/complaints/mine');
     setRequests(data.service_requests || []);
     return data.items || [];
   }, []);
@@ -118,7 +119,7 @@ export default function MyComplaintsPage({ onNavigate, initialId }: { onNavigate
                       setSendingId(c.id);
                       setReplyErr((prev) => ({ ...prev, [c.id]: null }));
                       try {
-                        const updated = await api<Complaint>(`/api/complaints/${c.id}/messages`, {
+                        const updated = await api<StaffComplaintOut>(`/api/complaints/${c.id}/messages`, {
                           method: 'POST',
                           body: JSON.stringify({ body: txt, is_internal: false }),
                         });

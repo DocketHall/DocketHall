@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import io
 import os
-from typing import Annotated, Literal
+from typing import Annotated
 import urllib.parse
 import uuid
 from zoneinfo import ZoneInfo
@@ -45,17 +45,64 @@ from .storage import (
     validate_document_upload,
 )
 from .ask_first import ask_first
+from .saved_contact import SavedAddressesOut
+from .answers import LEFT_OUT, Answer
+from .auth.values import Connection, ProofKind
 
 my_router = APIRouter(prefix="/api/my-account/addresses", tags=["my-account"])
 router = APIRouter(prefix="/api/residency", tags=["residency"])
 
 REQUESTS_PER_DAY = 10
 
-ProofKind = Literal["utility_bill", "lease", "tax_statement", "photo_id", "other"]
-Connection = Literal["owner", "renter", "manager", "business", "other"]
 
 
 # ------------------------------------------------------------------ for the person themselves
+
+
+class ResidencyRequestOut(Answer):
+    id: int
+    name: str
+    email: str
+    phone: str
+    address: str
+    connection: Connection
+    lives_there: bool
+    proof_kind: ProofKind
+    has_file: bool
+    file_name: str
+    requested_on: str
+    decided_by: str
+    decided_on: str
+    expires_on: str
+    hints: list[str] = LEFT_OUT
+
+
+class ResidencyRequestsOut(Answer):
+    requests: list[ResidencyRequestOut]
+
+
+class VerifiedPeopleOut(Answer):
+    people: list[ResidencyRequestOut]
+
+
+class ResidencyApprovedOut(Answer):
+    expires_on: str
+
+
+class ResidencyDeclinedOut(Answer):
+    declined: bool
+
+
+class ResidencyEndedOut(Answer):
+    ended: bool
+
+
+class ResidencyRulesOut(Answer):
+    enabled: bool
+    connections: list[str]
+    must_live_there: bool
+    owner_years: int
+    renter_years: int
 
 
 def _own_account(user: dict) -> int:
@@ -99,7 +146,10 @@ def _ask(user_id: int, username: str, address_id: int, values: dict) -> dict:
         return {"addresses": saved_contact.addresses_of(conn, user_id)}
 
 
-@my_router.post("/{address_id}/verification", status_code=201)
+@my_router.post(
+    "/{address_id}/verification", status_code=201,
+    response_model=SavedAddressesOut, response_model_exclude_unset=True,
+)
 def ask_to_verify(
     address_id: int,
     proof_kind: Annotated[ProofKind, Form()],
@@ -130,7 +180,7 @@ def ask_to_verify(
         return _ask(user_id, user["username"], address_id, {**values, "proof_file_key": key, "proof_file_name": name})
 
 
-@my_router.delete("/{address_id}/verification")
+@my_router.delete("/{address_id}/verification", response_model=SavedAddressesOut, response_model_exclude_unset=True)
 def withdraw_request(address_id: int, user: dict = Depends(require_session_authenticated)):
     require_not_demo_mode("Verifying an address")
     user_id = _own_account(user)
@@ -216,7 +266,7 @@ def _for_staff(row: Row, zone: ZoneInfo) -> dict:
     }
 
 
-@router.get("/requests")
+@router.get("/requests", response_model=ResidencyRequestsOut, response_model_exclude_unset=True)
 def list_requests(
     response: Response, limit: Limit = 50, offset: Offset = 0, _: dict = Depends(require_permission("residents.verify")),
 ):
@@ -228,7 +278,7 @@ def list_requests(
     return cut_pages(response, {"requests": [{**_for_staff(row, zone), "hints": hints[row["id"]]} for row in rows]}, limit, offset)
 
 
-@router.get("/verified")
+@router.get("/verified", response_model=VerifiedPeopleOut, response_model_exclude_unset=True)
 def list_verified(
     response: Response, search: Search = "", limit: Limit = 50, offset: Offset = 0,
     _: dict = Depends(require_permission("residents.verify")),
@@ -239,7 +289,7 @@ def list_verified(
     return cut_pages(response, {"people": [_for_staff(row, zone) for row in rows]}, limit, offset)
 
 
-@router.get("/requests/{request_id}/proof")
+@router.get("/requests/{request_id}/proof", response_class=Response)
 def read_proof(request_id: int, _: dict = Depends(require_permission("residents.verify"))):
     with pool.connection() as conn:
         row = residency.request_row(conn, request_id)
@@ -273,7 +323,7 @@ def _locked(conn: Conn, request_id: int, status: str, gone: str) -> Row:
 _ANSWERED = "This request was already answered or withdrawn"
 
 
-@router.post("/requests/{request_id}/approve")
+@router.post("/requests/{request_id}/approve", response_model=ResidencyApprovedOut, response_model_exclude_unset=True)
 def approve(request_id: int, body: ApproveIn, user: dict = Depends(require_permission("residents.verify"))):
     require_not_demo_mode("Verifying an address")
     with pool.connection() as conn, conn.transaction():
@@ -303,7 +353,7 @@ def approve(request_id: int, body: ApproveIn, user: dict = Depends(require_permi
     return {"expires_on": until.isoformat()}
 
 
-@router.post("/requests/{request_id}/decline")
+@router.post("/requests/{request_id}/decline", response_model=ResidencyDeclinedOut, response_model_exclude_unset=True)
 def decline(request_id: int, body: ReasonIn, user: dict = Depends(require_permission("residents.verify"))):
     require_not_demo_mode("Verifying an address")
     reason = body.reason
@@ -323,7 +373,7 @@ def decline(request_id: int, body: ReasonIn, user: dict = Depends(require_permis
     return {"declined": True}
 
 
-@router.post("/verified/{request_id}/end")
+@router.post("/verified/{request_id}/end", response_model=ResidencyEndedOut, response_model_exclude_unset=True)
 def end_verification(request_id: int, body: ReasonIn, user: dict = Depends(require_permission("residents.verify"))):
     """For someone who moved away, or was approved by mistake."""
     require_not_demo_mode("Verifying an address")
@@ -343,13 +393,13 @@ def end_verification(request_id: int, body: ReasonIn, user: dict = Depends(requi
     return {"ended": True}
 
 
-@router.get("/settings")
+@router.get("/settings", response_model=ResidencyRulesOut, response_model_exclude_unset=True)
 def get_settings(_: dict = Depends(require_permission("residents.verify", "settings.manage"))):
     with pool.connection() as conn:
         return residency.load_settings(conn)
 
 
-@router.put("/settings")
+@router.put("/settings", response_model=ResidencyRulesOut, response_model_exclude_unset=True)
 def save_settings(body: SettingsIn, user: dict = Depends(require_permission("settings.manage"))):
     require_not_demo_mode("Changing who counts as a resident")
     with pool.connection() as conn, conn.transaction():

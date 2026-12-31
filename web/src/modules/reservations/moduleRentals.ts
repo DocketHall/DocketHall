@@ -56,7 +56,7 @@ export function useModuleRentals(enabledModules?: string[] | null): ModuleRental
 
   return ids.map((id) => {
     const { rental, list, error } = state[id] || { rental: undefined, list: null, error: '' };
-    return { id, heading: rental?.heading || 'Rentals', Page: rental?.Page, list, error, loading: !list && !error, load: () => { load(id); } };
+    return { id, heading: rental?.heading || 'Rentals', Page: rental?.Page, list, error, loading: !list && !error, load: () => { void load(id); } };
   });
 }
 

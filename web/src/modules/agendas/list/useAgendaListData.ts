@@ -22,6 +22,13 @@ import { api } from '../../../core/api.js';
 import { fetchAllPages } from '../../../core/fetchAllPages.js';
 import { dueCount } from '../backlog/dueCount.js';
 import type { AgendaCategory, AgendaSummary, MeetingTemplate, Submission } from '../types.js';
+import type {
+  AgendaOut,
+  AgendaPreferencesOut,
+  AgendaTemplateOut,
+  BacklogItemOut,
+  CouncilSubmissionDetailOut,
+} from '../../../core/apiTypes/index.js';
 
 interface ListSource {
   backlogOn: boolean;
@@ -47,7 +54,7 @@ export default function useAgendaListData({ backlogOn, proposalsOn, onBadge }: L
   const loadSubs = useCallback(async () => {
     if (!proposalsOn) return;
     try {
-      const subs = await api('/api/agendas/council/submissions');
+      const subs = await api<CouncilSubmissionDetailOut[]>('/api/agendas/council/submissions');
       const waiting = Array.isArray(subs) ? subs : [];
       setSubmissions(waiting);
       onBadge?.('council_submissions', waiting.length);
@@ -60,10 +67,10 @@ export default function useAgendaListData({ backlogOn, proposalsOn, onBadge }: L
 
   const loadAll = useCallback(async () => {
     const [ags, prefs, tpls, backlog] = await Promise.all([
-      fetchAllPages('/api/agendas', { firstPageBare: true }),
-      api('/api/agendas/preferences'),
-      api('/api/agendas/templates'),
-      backlogOn ? fetchAllPages('/api/agendas/backlog', { firstPageBare: true }) : Promise.resolve([]),
+      fetchAllPages<AgendaOut>('/api/agendas', { firstPageBare: true }),
+      api<AgendaPreferencesOut>('/api/agendas/preferences'),
+      api<AgendaTemplateOut[]>('/api/agendas/templates'),
+      backlogOn ? fetchAllPages<BacklogItemOut>('/api/agendas/backlog', { firstPageBare: true }) : Promise.resolve([]),
     ]);
     const list = Array.isArray(ags) ? ags : [];
     setAgendas(list);

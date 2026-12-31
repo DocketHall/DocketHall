@@ -22,14 +22,15 @@ import { saveKnownContact } from '../contactPrefill.js';
 import { forgetOtherUsers } from '../session.js';
 import { loadEnabledFrontendModules } from '../registry.js';
 import type { FrontendModule } from '../registry.js';
-import type { JsonAnswer, ModuleStatusPayload, UserPayload } from '../types.js';
+import type { BrandingPayload, ModuleStatusPayload, UserPayload } from '../types.js';
 import { applyTheme } from '../theme.js';
 import { featuresFromModules, isFeatureOn } from '../features.js';
+import type { BackupStatusOut, BrandingOut, MeOut, ModulesOut, PermissionOut } from '../apiTypes/index.js';
 
 /** The city's name and logo, the backup reminder and the numbers in the menu. */
 function useCityStatus() {
   const [branding, setBranding] = useState(() => ({ cityTitle: '', hasLogo: false, logoVer: Date.now(), demoMode: false }));
-  const [backupStatus, setBackupStatus] = useState({ overdue: false, reminder_days: 0, days_since_backup: 0, last_backup_at: null });
+  const [backupStatus, setBackupStatus] = useState<Pick<BackupStatusOut, 'overdue' | 'reminder_days' | 'days_since_backup' | 'last_backup_at'>>({ overdue: false, reminder_days: 0, days_since_backup: 0, last_backup_at: null });
   // The numbers beside menu entries, by the name of the switch they belong to.
   const [badges, setBadges] = useState<Record<string, number>>({});
 
@@ -47,7 +48,7 @@ function useCityStatus() {
 
   const refreshBackupBanner = useCallback(async () => {
     try {
-      const st = await api('/api/backup/status');
+      const st = await api<BackupStatusOut>('/api/backup/status');
       setBackupStatus(st);
     } catch {
       setBackupStatus(prev => ({ ...prev, overdue: false }));
@@ -67,7 +68,7 @@ function contactOf(user: UserPayload | null | undefined) {
 export function useWorkspaceData() {
   const [me, setMe] = useState<UserPayload | null>(null);
   const [modulesMeta, setModulesMeta] = useState<ModuleStatusPayload[]>([]);
-  const [permissionsCatalog, setPermissionsCatalog] = useState<JsonAnswer[]>([]);
+  const [permissionsCatalog, setPermissionsCatalog] = useState<PermissionOut[]>([]);
   const [frontendMods, setFrontendMods] = useState<Record<string, FrontendModule>>({});
   const [startup, setStartup] = useState<'loading' | 'ready' | 'error'>('loading');
   const [sessionExpiresAt, setSessionExpiresAt] = useState<string | null>(null);
@@ -75,7 +76,7 @@ export function useWorkspaceData() {
   const { applyBranding, refreshBackupBanner, setBadge } = status;
 
   const reloadModules = useCallback(async () => {
-    const modResp = await api('/api/modules');
+    const modResp = await api<ModulesOut>('/api/modules');
     const mods: ModuleStatusPayload[] = Array.isArray(modResp.modules) ? modResp.modules : [];
     setModulesMeta(mods);
     setPermissionsCatalog(Array.isArray(modResp.permissions_catalog) ? modResp.permissions_catalog : []);
@@ -98,13 +99,13 @@ export function useWorkspaceData() {
     return (async () => {
       const [user, modResp, brand] = await Promise.all([
         // The server refuses everything else until a first password is changed, so show who that is without the rest.
-        api('/api/me').then((user) => { if (user?.must_change_password) setMe(user); return user; }),
-        api('/api/modules'),
-        api('/api/branding').catch(() => ({ city_title: '', has_city_logo: false })),
+        api<MeOut>('/api/me').then((user) => { if (user?.must_change_password) setMe(user); return user; }),
+        api<ModulesOut>('/api/modules'),
+        api<BrandingOut>('/api/branding').catch((): BrandingPayload => ({})),
       ]);
       setMe(user);
       forgetOtherUsers(user);
-      expireFieldWork(user);
+      void expireFieldWork(user);
       contactOf(user);
       if (user?.session_expires_at) setSessionExpiresAt(user.session_expires_at);
       const mods: ModuleStatusPayload[] = Array.isArray(modResp.modules) ? modResp.modules : [];
@@ -122,7 +123,7 @@ export function useWorkspaceData() {
       setFrontendMods(loaded);
 
       if (isAdministrator(user)) {
-        refreshBackupBanner();
+        void refreshBackupBanner();
       }
       const features = featuresFromModules(mods);
       for (const mod of Object.values(loaded)) {
@@ -136,7 +137,7 @@ export function useWorkspaceData() {
     })().catch(() => setStartup('error'));
   }, [applyBranding, refreshBackupBanner, setBadge]);
 
-  useEffect(() => { startWorkspace(); }, [startWorkspace]);
+  useEffect(() => { void startWorkspace(); }, [startWorkspace]);
 
   return {
     ...status, me, setMe, modulesMeta, permissionsCatalog, frontendMods, startup, startWorkspace, reloadModules,

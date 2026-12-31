@@ -20,9 +20,9 @@ import { useAssistantChanges } from '../../../core/assistantChanges.js';
 import { api } from '../../../core/api.js';
 import { fetchAllPages } from '../../../core/fetchAllPages.js';
 import { readJsonStorage, writeJsonStorage, isConnectionError } from './storage.js';
-import type { MapParcel } from '../detailTypes.js';
 import type { PhotoQueue } from './useFieldPhotoQueue.js';
 import type { InspectionDraft, QueuedInspection } from './storage.js';
+import type { MapParcelOut, PermitDetailOut, PermitInspectionOut } from '../../../core/apiTypes/index.js';
 
 export type LoadedQueue = ReturnType<typeof useQueueLoading>;
 
@@ -32,8 +32,8 @@ export function useQueueLoading(state: PhotoQueue) {
     setLoading(true);
     try {
       const [items, parcelRows] = await Promise.all([
-        fetchAllPages('/api/permits/inspections/queue?result=', { firstPageBare: true }),
-        api<MapParcel[]>('/api/permits/parcels/map').catch(() => null),
+        fetchAllPages<PermitInspectionOut>('/api/permits/inspections/queue?result=', { firstPageBare: true }),
+        api<MapParcelOut[]>('/api/permits/parcels/map').catch(() => null),
       ]);
       const list = Array.isArray(items) ? items : [];
       setQueue(list);
@@ -53,7 +53,7 @@ export function useQueueLoading(state: PhotoQueue) {
     }
   }, [cacheKey, parcelsKey, setLoadError, setLoading, setParcels, setQueue]);
 
-  useEffect(() => { loadQueue(); }, [loadQueue]);
+  useEffect(() => { void loadQueue(); }, [loadQueue]);
 
   useAssistantChanges(loadQueue);
 
@@ -73,7 +73,7 @@ export function useQueueLoading(state: PhotoQueue) {
     for (const key of ['checklist', 'result', 'notes', 'signed_by', 'signature_data'] as const) {
       if (draft[key] !== undefined) body[key] = draft[key];
     }
-    return api(`/api/permits/${draft.permit_id}/inspections/${inspId}`, { method: 'PATCH', body: JSON.stringify(body), opened: draft.opened });
+    return api<PermitDetailOut>(`/api/permits/${draft.permit_id}/inspections/${inspId}`, { method: 'PATCH', body: JSON.stringify(body), opened: draft.opened });
   }, []);
 
   return { ...state, loadQueue, sendDraft };

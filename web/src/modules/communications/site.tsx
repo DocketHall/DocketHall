@@ -16,17 +16,8 @@
  */
 
 import React, { lazy } from 'react';
-import type { BrandingPayload, UserPayload } from '../../core/types.js';
-
-type Features = BrandingPayload['public_features'];
-
-/** What core/siteParts.js passes to a tab's props. */
-interface TabPage {
-  me?: UserPayload | null;
-  slug?: string;
-  onSelect?: (slug: string) => void;
-  features?: Record<string, boolean>;
-}
+import type { SitePage, SitePart } from '../../core/siteParts.js';
+import type { Features } from '../../core/features.js';
 
 const BlogPublicTab = lazy(() => import('./blog/BlogPublicTab.jsx'));
 const NoticesPublicTab = lazy(() => import('./notices/NoticesPublicTab.jsx'));
@@ -37,7 +28,7 @@ const PagesPublicTab = lazy(() => import('./PagesAndFormsPublicTabs.jsx').then((
 /** Names only what the city has switched on. */
 function noticeWording(features: Features) {
   // With no switches set, both names are undefined, which counts as on.
-  const { bids, jobs } = features?.communications || {} as Record<string, boolean>;
+  const { bids, jobs } = features?.communications || {};
   if (bids !== false && jobs !== false) return null;
   const names = ['News', 'Notices', bids !== false && 'Bids', jobs !== false && 'Jobs'].filter(Boolean);
   const listed = bids !== false ? ', public hearing notices, and open RFPs/bids'
@@ -145,7 +136,7 @@ export default {
       category: 'meetings',
       wording: noticeWording,
       Page: NoticesPublicTab,
-      props: ({ me, slug, onSelect, features }: TabPage) => ({ me, features, initialItemId: slug, onItemChange: onSelect }),
+      props: ({ me, slug, onSelect, features }: SitePage) => ({ me, features, initialItemId: slug, onItemChange: onSelect }),
     },
     {
       id: 'blog',
@@ -158,7 +149,7 @@ export default {
       launcher: { order: 100, label: 'News' },
       on: (enabled: string[], features: Features) => enabled.includes('communications') && features?.communications?.blog !== false,
       Page: BlogPublicTab,
-      props: ({ me, slug, onSelect }: TabPage) => ({ me, initialPostSlug: slug, onSlugChange: onSelect }),
+      props: ({ me, slug, onSelect }: SitePage) => ({ me, initialPostSlug: slug, onSlugChange: onSelect }),
     },
     {
       id: 'directory',
@@ -171,7 +162,7 @@ export default {
       launcher: { order: 90, label: 'Directory' },
       wording: directoryWording,
       Page: DirectoryPublicTab,
-      props: ({ slug, onSelect, features }: TabPage) => ({ features, initialItemId: slug, onItemChange: onSelect }),
+      props: ({ slug, onSelect, features }: SitePage) => ({ features, initialItemId: slug, onItemChange: onSelect }),
     },
     {
       id: 'forms',
@@ -182,7 +173,7 @@ export default {
       actionLabel: 'Open Forms & Polls →',
       category: 'services',
       Page: FormsPublicTab,
-      props: ({ me, slug, onSelect }: TabPage) => ({ me, initialItemId: slug, onItemChange: onSelect }),
+      props: ({ me, slug, onSelect }: SitePage) => ({ me, initialItemId: slug, onItemChange: onSelect }),
     },
     {
       id: 'pages',
@@ -193,7 +184,7 @@ export default {
       actionLabel: 'View City Info & Links →',
       category: 'city_info',
       Page: PagesPublicTab,
-      props: ({ slug, onSelect }: TabPage) => ({ initialItemId: slug, onItemChange: onSelect }),
+      props: ({ slug, onSelect }: SitePage) => ({ initialItemId: slug, onItemChange: onSelect }),
     },
   ],
   footer: [
@@ -201,6 +192,6 @@ export default {
     { column: 'City Hall', order: 20, label: 'City Info & Quick Links', tab: 'pages' },
     { column: 'City Services', order: 40, label: 'Forms & Polls', tab: 'forms' },
     { column: 'News & Community', order: 10, label: 'News & Blog', tab: 'blog' },
-    { column: 'News & Community', order: 20, label: (features: NonNullable<Features>) => (features.communications?.bids === false ? 'Notices' : 'Notices & Bids'), tab: 'notices' },
+    { column: 'News & Community', order: 20, label: (features: Features) => (features.communications?.bids === false ? 'Notices' : 'Notices & Bids'), tab: 'notices' },
   ],
-};
+} satisfies SitePart;

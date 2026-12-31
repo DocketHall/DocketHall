@@ -32,6 +32,7 @@ import type { useToast } from '../../../core/toast.jsx';
 import type { WorkOrderForm } from './caseForms.js';
 import type { WorkOrder } from '../types.js';
 import WordOptions from '../../../core/WordOptions.jsx';
+import type { StaffWorkOrderOut } from '../../../core/apiTypes/index.js';
 
 /** The work order open in the dialog: what staff can edit, and which one it is. */
 export type EditingWorkOrder = WorkOrderForm & Pick<WorkOrder, 'id' | 'work_order_number'>;
@@ -64,7 +65,7 @@ export default function WorkOrderDialog({
     setSavingWo(true);
     setError('wo', null);
     try {
-      const updated = await api<WorkOrder>(`/api/complaints/work-orders/${editingWo.id}`, {
+      const updated = await api<StaffWorkOrderOut>(`/api/complaints/work-orders/${editingWo.id}`, {
         method: 'PATCH',
         body: JSON.stringify(editedFields(opened, editingWo)),
         opened,

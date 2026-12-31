@@ -26,6 +26,7 @@ import FormError from '../FormError.jsx';
 import { api } from '../api.js';
 import { PROOF_KINDS, addressText } from '../savedAddresses.js';
 import FileInput from '../FileInput.jsx';
+import type { SavedAddressesOut } from '../apiTypes/index.js';
 
 /** Asks the city to verify `address`. `onSaved` gets every address of the account. */
 interface VerifyAddressFormProps {
@@ -55,7 +56,7 @@ export default function VerifyAddressForm({ address, checks, headingRef, onSaved
     body.append('in_person', String(inPerson));
     if (file && !inPerson) body.append('file', file);
     try {
-      const res = await api(`/api/my-account/addresses/${address.id}/verification`, { method: 'POST', body });
+      const res = await api<SavedAddressesOut>(`/api/my-account/addresses/${address.id}/verification`, { method: 'POST', body });
       onSaved(res.addresses);
     } catch (err) {
       setError(err);

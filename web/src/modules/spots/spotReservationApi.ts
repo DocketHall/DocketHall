@@ -15,7 +15,9 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { publicFetch } from '../../core/publicFetch.js';
 import { replaceUrl } from '../../core/router.js';
+import type { PublicSpotMapOut, PublicSpotOrderOut, ReleasedOut, SpotPeriodsOut } from '../../core/apiTypes/index.js';
 import type { SpotAnswers } from './types.js';
 
 const STORAGE_KEY = 'dockethall_spot_order';
@@ -23,10 +25,18 @@ const BASE = '/api/calendar/spots/public';
 
 /** What is spoken about how long the spots are held. */
 export const HOLD_TOPIC = 'spot-hold';
-export const ORDERS_URL = `${BASE}/orders`;
-export const PERIODS_URL = BASE;
-export const layoutUrl = (periodId: string, mapId: string) => `${BASE}/periods/${periodId}/maps/${mapId}`;
-export const orderUrl = (number: string, step = '') => `${BASE}/orders/${encodeURIComponent(number)}${step}`;
+
+export const loadSalePeriods = () => publicFetch<SpotPeriodsOut>(BASE);
+export const loadSpotLayout = (periodId: string, mapId: string) => publicFetch<PublicSpotMapOut>(`${BASE}/periods/${periodId}/maps/${mapId}`);
+export const holdSpots = (body: object) => publicFetch<PublicSpotOrderOut>(`${BASE}/orders`, { body });
+export const findOrder = (number: string) => publicFetch<PublicSpotOrderOut>(`${BASE}/orders/${encodeURIComponent(number)}`);
+export const releaseOrder = (number: string) => publicFetch<ReleasedOut>(`${BASE}/orders/${encodeURIComponent(number)}`, { method: 'DELETE' });
+export const extendHold = (number: string) => publicFetch<PublicSpotOrderOut>(`${BASE}/orders/${encodeURIComponent(number)}/extend`, { method: 'POST' });
+export const chooseToPayLater = (number: string) => publicFetch<PublicSpotOrderOut>(`${BASE}/orders/${encodeURIComponent(number)}/pay-later`, { method: 'POST' });
+export const sendOrderDetails = (number: string, body: FormData) => (
+  publicFetch<PublicSpotOrderOut>(`${BASE}/orders/${encodeURIComponent(number)}/details`, { body, fallback: 'Your application could not be saved' })
+);
+
 export const isUnpaid = (order: { status: string }) => order.status === 'held' || order.status === 'awaiting_payment';
 export const hasEnded = (err: { status?: number }) => err.status === 404 || err.status === 409;
 

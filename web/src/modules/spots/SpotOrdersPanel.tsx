@@ -27,6 +27,7 @@ import SpotAwaitingPayment from './SpotAwaitingPayment.jsx';
 import SpotReservationsTable from './SpotReservationsTable.jsx';
 import type { FormEvent } from 'react';
 import type { PaperSale, SpotAnswers, StaffSpotBooking, StaffSpotMap, StaffSpotOrder, StaffSpotPeriod } from './types.js';
+import type { SpotOrderOut } from '../../core/apiTypes/index.js';
 
 const BASE = '/api/calendar/spots';
 const EMPTY_SALE: PaperSale = { name: '', email: '', phone: '', address: '', payment_method: 'check', payment_ref: '', application_received: false };
@@ -64,12 +65,12 @@ export default function SpotOrdersPanel({ maps, periods }: { maps: StaffSpotMap[
   const load = useCallback(() => {
     if (!periodId) return Promise.resolve();
     const mine = ++seq.current;
-    return fetchAllPages(`${BASE}/orders?period_id=${periodId}`, { firstPageBare: true })
+    return fetchAllPages<SpotOrderOut>(`${BASE}/orders?period_id=${periodId}`, { firstPageBare: true })
       .then((d) => { if (mine === seq.current) { setLoaded(d); setLoadError(''); } })
       .catch((err) => { if (mine === seq.current) { setLoadError(err.message); } });
   }, [periodId]);
 
-  useEffect(() => { setLoaded(null); setLoadError(''); setPicked(new Set()); load(); }, [load]);
+  useEffect(() => { setLoaded(null); setLoadError(''); setPicked(new Set()); void load(); }, [load]);
 
   if (!period) return <div className="card"><p className="muted flush">Add a map, then a season or show, to start taking reservations.</p></div>;
 
@@ -99,7 +100,7 @@ export default function SpotOrdersPanel({ maps, periods }: { maps: StaffSpotMap[
   async function sell(e: FormEvent) {
     e.preventDefault();
     setSaleError(null);
-    const ok = await run(() => api(`${BASE}/orders`, {
+    const ok = await run(() => api<SpotOrderOut>(`${BASE}/orders`, {
       method: 'POST',
       body: { ...sale, period_id: period!.id, spot_ids: chosen, answers: Object.fromEntries(chosen.filter((id) => answers[id]).map((id) => [id, answers[id]])) },
     }), 'Reservation recorded', setSaleError);

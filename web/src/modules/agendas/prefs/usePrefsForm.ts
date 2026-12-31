@@ -19,6 +19,7 @@ import { useCallback, useRef, useState } from 'react';
 import { api, toTimeInputValue } from '../../../core/api.js';
 import type { FormEvent } from 'react';
 import type { AgendaCategory, AgendaPreferences, FormMessage } from '../types.js';
+import type { AgendaPreferencesOut } from '../../../core/apiTypes/index.js';
 
 /** Preferences as the server sends them, or as typed: the notice hours are then text. */
 type PrefsInput = Partial<Omit<AgendaPreferences, 'posting_notice_hours'>> & { posting_notice_hours?: number | string };
@@ -87,7 +88,7 @@ export default function usePrefsForm() {
 
   const loadPrefs = useCallback(() => {
     setLoadErr('');
-    api('/api/agendas/preferences')
+    api<AgendaPreferencesOut>('/api/agendas/preferences')
       .then((prefs: AgendaPreferences) => {
         fillForm(prefs);
         setLoaded(true);
@@ -124,7 +125,7 @@ export default function usePrefsForm() {
     setMsg({ text: '', isError: false });
     setSaving(true);
     try {
-      fillForm(await api('/api/agendas/preferences', { method: 'PUT', body: JSON.stringify(changed), opened: savedRef.current }));
+      fillForm(await api<AgendaPreferencesOut>('/api/agendas/preferences', { method: 'PUT', body: JSON.stringify(changed), opened: savedRef.current }));
       setMsg({ text: 'Preferences saved.', isError: false });
     } catch (err) {
       // What a failed request or upload throws is an Error.

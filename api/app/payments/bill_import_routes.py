@@ -16,7 +16,7 @@
 """Endpoints for importing bills from CSV. The rules are in ``bill_imports``."""
 
 
-from fastapi import APIRouter, Depends, File, Form, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
 
 from ..auth.config import require_not_demo_mode
@@ -31,7 +31,7 @@ from .models import BillImportOut
 router = APIRouter()
 
 
-@router.get("/bills/import-template.csv")
+@router.get("/bills/import-template.csv", response_class=Response)
 def download_bills_csv_template(user: dict = Depends(require_billing_staff)):
     """The headings, with an example of each kind of bill this person may import: a file with another kind is refused."""
     allowed = bill_types_allowed_for(user)

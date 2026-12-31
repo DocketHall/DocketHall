@@ -21,6 +21,7 @@ import { bulkBatches } from './bulkBatches.js';
 import type { ShowToast } from '../../../core/toast.jsx';
 import type { BulkAction, CodeChapter, ImportFailure } from '../types.js';
 import type { Selection } from './useSelection.js';
+import type { BulkSectionResultOut } from '../../../core/apiTypes/index.js';
 
 /** Adds what one batch did to the running total. */
 interface BulkTotal {
@@ -67,7 +68,7 @@ export function useBulkActions({ selection, allChapters, loadCode, showToast }: 
     const answers = {};
     try {
       for (const ids of batches) {
-        const res = await api('/api/codification/sections/bulk-action', {
+        const res = await api<BulkSectionResultOut>('/api/codification/sections/bulk-action', {
           method: 'POST',
           body: JSON.stringify({
             section_ids: ids,

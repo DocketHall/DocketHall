@@ -42,6 +42,7 @@ from ..child_process import TooMuchOutput, run_limited
 from ..tenancy import get_current_tenant_slug
 from ..untrusted_text import storable
 from ..storage import PDF_TO_CHECK, read_upload
+from .answers import PdfUploadCheckOut, PdfUaValidationOut
 
 logger = logging.getLogger(__name__)
 
@@ -159,7 +160,7 @@ def check_office_compliance(raw: bytes, filename: str = "") -> dict[str, Any]:
     return _check_in_worker("office", raw, filename)
 
 
-@router.post("/check")
+@router.post("/check", response_model=PdfUploadCheckOut, response_model_exclude_unset=True)
 async def check_uploaded_pdf(
     file: UploadFile = File(...),
     _: dict = Depends(require_document_staff),
@@ -188,7 +189,7 @@ async def check_uploaded_pdf(
 
 
 
-@router.post("/verapdf")
+@router.post("/verapdf", response_model=PdfUaValidationOut, response_model_exclude_unset=True)
 async def validate_uploaded_pdf_verapdf(
     file: UploadFile = File(...),
     _: dict = Depends(require_document_staff),

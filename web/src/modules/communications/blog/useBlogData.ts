@@ -22,6 +22,7 @@ import { useLoad } from '../../../core/useLoad.js';
 import { api } from '../../../core/api.js';
 import { fetchAllPages } from '../../../core/fetchAllPages.js';
 import { usePagination } from '../../../core/Pagination.jsx';
+import type { BlogCommentQueueOut, BlogPostOut, PublicBlogCategoryOut } from '../../../core/apiTypes/index.js';
 
 /** Categories, posts and comments with their filters, reloaded after assistant actions. */
 export function useBlogData(setPostForm: Dispatch<SetStateAction<PostForm>>) {
@@ -38,7 +39,7 @@ export function useBlogData(setPostForm: Dispatch<SetStateAction<PostForm>>) {
   const [commentFilter, setCommentFilter] = useState('pending');
 
   const loadCategories = useCallback(async () => {
-    const rows = await api('/api/blog/categories');
+    const rows = await api<PublicBlogCategoryOut[]>('/api/blog/categories');
     const list = Array.isArray(rows) ? rows : [];
     setCategories(list);
     setLoaded((prev) => ({ ...prev, categories: true }));
@@ -57,7 +58,7 @@ export function useBlogData(setPostForm: Dispatch<SetStateAction<PostForm>>) {
     if (q.trim()) params.set('q', q.trim());
     const qs = params.toString() ? `?${params.toString()}` : '';
     try {
-      const rows = await fetchAllPages(`/api/blog/posts${qs}`);
+      const rows = await fetchAllPages<BlogPostOut>(`/api/blog/posts${qs}`);
       if (seq !== postsSeqRef.current) return;
       setPosts(rows);
       setLoaded((prev) => ({ ...prev, posts: true }));
@@ -77,7 +78,7 @@ export function useBlogData(setPostForm: Dispatch<SetStateAction<PostForm>>) {
       const items: QueuedComment[] = [];
       let counts = { pending: 0, approved: 0, rejected: 0 };
       for (;;) {
-        const d = await api(`/api/blog/comments?status=${status}&limit=500&offset=${items.length}`);
+        const d = await api<BlogCommentQueueOut>(`/api/blog/comments?status=${status}&limit=500&offset=${items.length}`);
         const batch = Array.isArray(d?.items) ? d.items : [];
         items.push(...batch);
         counts = d?.counts || counts;
@@ -96,11 +97,11 @@ export function useBlogData(setPostForm: Dispatch<SetStateAction<PostForm>>) {
   const { loadError: categoriesError, reload: retryCategories } = useLoad(loadCategories);
 
   useEffect(() => {
-    loadPosts();
+    void loadPosts();
   }, [loadPosts]);
 
   useEffect(() => {
-    loadComments();
+    void loadComments();
   }, [loadComments]);
 
   useAssistantChanges(() => Promise.all([loadPosts(), loadCategories(), loadComments()]));

@@ -33,7 +33,7 @@ export default function ItemRow({ u, vm }: { u: PermitUse; vm: PermitCategory })
         {u.fee_text || '—'}
         <div className="muted help-text">
           Charged on submission: {upfrontFeeCents(permitType, u) == null ? 'nothing; staff set the fee' : formatMoney(upfrontFeeCents(permitType, u)! / 100)}
-          {(u.escrow_cents ?? 0) > 0 && ` · Escrow: ${formatMoney(u.escrow_cents! / 100)}`}
+          {(u.escrow_cents ?? 0) > 0 && ` · Escrow: ${formatMoney(u.escrow_cents / 100)}`}
         </div>
         {escrowOnlyInText && (
           <div className="help-text text-warn">

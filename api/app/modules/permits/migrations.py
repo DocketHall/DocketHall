@@ -114,4 +114,14 @@ MIGRATIONS: tuple[Migration, ...] = (
     )),
     # A permit names its parcel, and a payment the fee it pays, only where they exist.
     Migration(version="0004", name="parcel_and_paid_fee_references", up=_add_references, repeat_on_restore=True),
+    Migration(
+        version="0005",
+        name="status_before_revocation",
+        up="""
+        ALTER TABLE permits ADD CONSTRAINT permits_revoked_from_status_allowed CHECK (revoked_from_status IN (
+            '', 'draft', 'submitted', 'under_review', 'needs_info', 'approved', 'issued', 'denied',
+            'closed', 'withdrawn', 'revoked', 'expired', 'cancelled'
+        ));
+        """,
+    ),
 )

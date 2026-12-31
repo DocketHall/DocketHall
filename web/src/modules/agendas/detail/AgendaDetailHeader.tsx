@@ -24,6 +24,7 @@ import AgendaPdfMenu from './AgendaPdfMenu.jsx';
 import CategorySelect from './CategorySelect.jsx';
 import { isAgendaFinalized } from '../backlog/agendaRules.js';
 import type { ComponentProps, RefObject } from 'react';
+import type { AgendaDetailOut } from '../../../core/apiTypes/index.js';
 
 type MenuProps = ComponentProps<typeof AgendaMoreActions> & ComponentProps<typeof AgendaPdfMenu>;
 
@@ -47,7 +48,7 @@ export default function AgendaDetailHeader({
             value={agenda.title}
             required
             title="Click to edit meeting name"
-            onSave={async (next, was) => setAgenda(await api(`/api/agendas/${agenda.id}`, {
+            onSave={async (next, was) => setAgenda(await api<AgendaDetailOut>(`/api/agendas/${agenda.id}`, {
               method: 'PATCH', body: JSON.stringify({ title: next }), opened: { title: was },
             }))}
           />

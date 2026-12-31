@@ -23,6 +23,7 @@ import type { Dispatch, SetStateAction } from 'react';
 import type { CodeChapter, ViewMode } from '../types.js';
 import { counted } from '../../../core/words.js';
 import { hasEveryWord } from '../../../core/searchWords.js';
+import type { CodeOut } from '../../../core/apiTypes/index.js';
 
 export function useCodeSearch(q: string, setViewMode: Dispatch<SetStateAction<ViewMode>>) {
   const [searchResults, setSearchResults] = useState<CodeChapter[] | null>(null);
@@ -39,7 +40,7 @@ export function useCodeSearch(q: string, setViewMode: Dispatch<SetStateAction<Vi
     }
     const controller = new AbortController();
     const timer = setTimeout(() => {
-      publicFetch(`/api/codification/public?q=${encodeURIComponent(term)}`, { signal: controller.signal })
+      publicFetch<CodeOut>(`/api/codification/public?q=${encodeURIComponent(term)}`, { signal: controller.signal })
         .then((d) => {
           const list = Array.isArray(d?.chapters) ? d.chapters : [];
           setSearchResults(list);

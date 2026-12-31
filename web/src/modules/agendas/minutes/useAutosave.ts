@@ -16,16 +16,15 @@
  */
 
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import type { FieldValues } from '../../../core/formFields.js';
 
 const PAUSE = 1500;
-const midWord = (fields: FieldValues) => Object.values(fields).some((v) => typeof v === 'string' && v !== v.trim());
+const midWord = (fields: object) => Object.values(fields).some((v) => typeof v === 'string' && v !== v.trim());
 
 /**
  * Saves what was changed after a pause, or when the person leaves the form. Text that ends in a space waits until they
  * leave: the server trims it, and the next word would run into the last one. What was refused is not sent again unchanged.
  */
-export default function useAutosave(changed: FieldValues, enabled: boolean, save: () => Promise<boolean>) {
+export default function useAutosave(changed: object, enabled: boolean, save: () => Promise<boolean>) {
   const key = Object.keys(changed).length ? JSON.stringify(changed) : '';
   const refused = useRef('');
   const running = useRef(false);
@@ -39,7 +38,7 @@ export default function useAutosave(changed: FieldValues, enabled: boolean, save
     running.current = false;
   });
 
-  const runAfterPause = useEffectEvent(() => { if (!midWord(changed)) run(); });
+  const runAfterPause = useEffectEvent(() => { if (!midWord(changed)) void run(); });
 
   useEffect(() => {
     if (!enabled || !key) return undefined;

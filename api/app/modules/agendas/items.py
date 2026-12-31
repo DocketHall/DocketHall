@@ -51,13 +51,14 @@ from .models import (
 from .schema import CopySource
 from .scheduled import require_ready_if_scheduled
 from ...words import counted
+from .staff_answers import AgendaDetailOut
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
 
 
 
-@router.post("/{agenda_id}/items", status_code=201)
+@router.post("/{agenda_id}/items", status_code=201, response_model=AgendaDetailOut, response_model_exclude_unset=True)
 def add_item(agenda_id: int, body: ItemIn, user: dict = Depends(get_staff_user)):
     with pool.connection() as conn:
         add_item_to_agenda(conn, agenda_id, body, user)
@@ -65,7 +66,7 @@ def add_item(agenda_id: int, body: ItemIn, user: dict = Depends(get_staff_user))
 
 
 
-@router.post("/{agenda_id}/items/reorder")
+@router.post("/{agenda_id}/items/reorder", response_model=AgendaDetailOut, response_model_exclude_unset=True)
 def reorder_items(
     agenda_id: int, body: ReorderItemsIn, user: dict = Depends(get_staff_user)
 ):
@@ -164,7 +165,7 @@ def insert_copied_item(
     return new_item_id
 
 
-@router.delete("/{agenda_id}/items/{item_id}")
+@router.delete("/{agenda_id}/items/{item_id}", response_model=AgendaDetailOut, response_model_exclude_unset=True)
 def delete_item(agenda_id: int, item_id: int, user: dict = Depends(get_staff_user)):
     require_not_demo_mode("Deleting agenda items")
     with pool.connection() as conn, conn.transaction():
@@ -188,7 +189,7 @@ def delete_item(agenda_id: int, item_id: int, user: dict = Depends(get_staff_use
     return agenda
 
 
-@router.post("/{agenda_id}/items/{item_id}/move")
+@router.post("/{agenda_id}/items/{item_id}/move", response_model=AgendaDetailOut, response_model_exclude_unset=True)
 def move_item(
     agenda_id: int,
     item_id: int,
@@ -267,7 +268,9 @@ def move_item(
         return load_agenda(conn, agenda_id)
 
 
-@router.post("/{agenda_id}/items/{item_id}/move-to-backlog")
+@router.post(
+    "/{agenda_id}/items/{item_id}/move-to-backlog", response_model=AgendaDetailOut, response_model_exclude_unset=True,
+)
 def move_item_to_backlog(
     agenda_id: int,
     item_id: int,
@@ -384,7 +387,7 @@ def _relocate_items(conn: Conn, rows: list[Row], target_agenda_id: int) -> list[
     return cleared
 
 
-@router.post("/{agenda_id}/sections/move")
+@router.post("/{agenda_id}/sections/move", response_model=AgendaDetailOut, response_model_exclude_unset=True)
 def move_section(
     agenda_id: int,
     body: MoveSectionIn,

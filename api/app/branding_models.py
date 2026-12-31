@@ -21,6 +21,7 @@ Only the fields listed here are sent; see ``app.answers``.
 from __future__ import annotations
 
 from .answers import PublicAnswer
+from .site_settings.values import HomeBlogPosition, HomeBlogStyle
 
 
 class SmallerFilesOut(PublicAnswer):
@@ -36,6 +37,8 @@ class UploadKindOut(PublicAnswer):
     size: str
     max_bytes: int
     too_large: str
+    wrong_type: str
+    not_offered: str
     smaller: SmallerFilesOut | None
 
 
@@ -64,8 +67,8 @@ class BrandingOut(PublicAnswer):
     home_intro_body: str
     home_blog_enabled: bool
     home_blog_count: int
-    home_blog_style: str
-    home_blog_position: str
+    home_blog_style: HomeBlogStyle
+    home_blog_position: HomeBlogPosition
     home_blog_heading: str
     home_hidden_cards: list[str]
     demo_mode: bool

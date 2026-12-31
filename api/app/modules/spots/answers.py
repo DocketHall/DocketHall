@@ -16,8 +16,8 @@
 """What the public pages of this module answer, for the generated API description."""
 from __future__ import annotations
 
-from ...answers import PublicAnswer
-
+from ...answers import LEFT_OUT, PublicAnswer
+from .values import BookingStatus, GroupStyle, OrderPaymentStatus, OrderStatus, Scene, SpotFieldType, SpotState
 
 
 class SpotSaleMapOut(PublicAnswer):
@@ -29,15 +29,15 @@ class SpotSaleMapOut(PublicAnswer):
 class SpotFieldOut(PublicAnswer):
     """One question a spot application asks."""
 
-    key: str | None = None
-    label: str | None = None
-    type: str | None = None
-    options: list[str] | None = None
-    required: bool | None = None
+    key: str
+    label: str
+    type: SpotFieldType
+    options: list[str] = LEFT_OUT
+    required: bool
 
 
 class SpotPeriodOut(PublicAnswer):
-    """A sale period. ``maps`` and ``email_required`` are only in the list of periods."""
+    """A sale period."""
 
     id: int
     name: str
@@ -60,15 +60,19 @@ class SpotPeriodOut(PublicAnswer):
     sales_closed: bool
     residents_only: bool
     household_limit: int
-    maps: list[SpotSaleMapOut] | None = None
+
+
+class SpotPeriodOnSaleOut(SpotPeriodOut):
+    """A sale period in the list that a buyer picks from."""
+
+    maps: list[SpotSaleMapOut]
     # A phone number alone is not enough, because paying later depends on an emailed link.
-    email_required: bool | None = None
-    map_ids: list[int] | None = None
-    has_shown_map: bool | None = None
+    email_required: bool
+    has_shown_map: bool
 
 
 class SpotPeriodsOut(PublicAnswer):
-    periods: list[SpotPeriodOut]
+    periods: list[SpotPeriodOnSaleOut]
 
 
 class PublicSpotOut(PublicAnswer):
@@ -77,7 +81,7 @@ class PublicSpotOut(PublicAnswer):
     row: int
     col: int
     price_cents: int
-    state: str
+    state: SpotState
 
 
 class PublicSpotGroupOut(PublicAnswer):
@@ -92,9 +96,9 @@ class PublicSpotMapOut(PublicAnswer):
     id: int
     name: str
     description: str
-    scene_above: str
-    scene_below: str
-    group_style: str
+    scene_above: Scene
+    scene_below: Scene
+    group_style: GroupStyle
     groups: list[PublicSpotGroupOut]
 
 
@@ -104,15 +108,15 @@ class PublicSpotBookingOut(PublicAnswer):
     spot_label: str
     map_name: str
     price_cents: int
-    status: str
+    status: BookingStatus
     tag_number: str
 
 
 class PublicSpotOrderOut(PublicAnswer):
     id: int
     order_number: str
-    status: str
-    payment_status: str
+    status: OrderStatus
+    payment_status: OrderPaymentStatus
     total_cents: int
     hold_expires_at: str
     # Counted by the server, because the buyer's clock may be wrong. 0 when no hold is running.

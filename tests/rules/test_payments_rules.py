@@ -60,7 +60,7 @@ def test_queries_name_the_same_open_and_settled_bills_as_the_code():
             for found in re.findall(r"payment_status (?:NOT )?IN \(([^)]*)\)", text):
                 statuses = frozenset(re.findall(r"'(\w+)'", found))
                 assert statuses in known or (statuses == given_back and name.endswith("billed_periods.py")), f"{name}: {found}"
-        assert name == "payments/bill_status.py" or not re.search(r'"(unpaid|partial)", "(partial|unpaid)"', text), name
+        assert name in ("payments/bill_status.py", "payments/values.py") or not re.search(r'"(unpaid|partial)", "(partial|unpaid)"', text), name
 
 
 def test_the_browser_does_not_work_out_what_a_bill_owes():

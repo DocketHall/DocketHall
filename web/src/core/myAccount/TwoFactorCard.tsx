@@ -22,14 +22,10 @@ import BusyButton from '../BusyButton.jsx';
 import { api } from '../api.js';
 import { useToast } from '../toast.jsx';
 import { useViewFocus } from '../useViewFocus.js';
+import type { TotpSetupOut } from '../apiTypes/index.js';
 
 /** `POST /api/auth/totp/setup`. */
-interface TotpSetup {
-  secret: string;
-  otpauth_uri: string;
-  /** "" when the code cannot be drawn. */
-  qr_svg: string;
-}
+type TotpSetup = TotpSetupOut;
 
 interface TwoFactorCardProps {
   enabled: boolean;
@@ -68,7 +64,7 @@ export default function TwoFactorCard({ enabled, loaded, onChanged }: TwoFactorC
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    run(async () => {
+    void run(async () => {
       await post(`/api/auth/totp/${enabled ? 'disable' : 'enable'}`, { password, code: code.trim() });
       setSetup(null);
       setPassword('');

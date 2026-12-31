@@ -26,6 +26,7 @@ import { EMPTY_FORM, noticeToForm, markDescriptionError } from './constants.js';
 import type { ChangeEvent, FormEvent } from 'react';
 import type { useNoticesList } from './useNoticesList.js';
 import type { useNoticesState } from './useNoticesState.js';
+import type { StaffNoticeOut } from '../../../../core/apiTypes/index.js';
 
 type Listed = ReturnType<typeof useNoticesState> & ReturnType<typeof useNoticesList>;
 
@@ -89,7 +90,7 @@ export function useNoticeEditing(state: Listed) {
     try {
       if (!id) {
         // With a file to attach, the post stays a draft until the file is accepted.
-        const created = await api('/api/notices', {
+        const created = await api<StaffNoticeOut>('/api/notices', {
           method: 'POST',
           body: JSON.stringify(attachFile ? { ...payload, is_published: false } : payload),
         });
@@ -102,7 +103,7 @@ export function useNoticeEditing(state: Listed) {
         }
       }
       if (attachFile) {
-        const uploaded = await uploadFile(`/api/notices/${id}/attachment`, attachFile, { alt_text: payload.attachment_alt });
+        const uploaded = await uploadFile<StaffNoticeOut>(`/api/notices/${id}/attachment`, attachFile, { alt_text: payload.attachment_alt });
         const { attachment_url: url } = uploaded;
         payload.attachment_url = url;
         setStoredFile(uploaded.attachment_filename || attachFile.name);

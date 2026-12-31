@@ -38,6 +38,7 @@ from .submission_rules import (
     copy_submission_doc_object,
     email_submitter,
 )
+from .staff_answers import SubmissionAcceptedOut, SubmissionDeclinedOut
 
 
 router = APIRouter()
@@ -221,7 +222,10 @@ def accept_submission(
     return {"status": "accepted", "agenda_id": agenda_id, "item_id": item_id, "told": told}
 
 
-@router.post("/council/submissions/{sub_id}/accept")
+@router.post(
+    "/council/submissions/{sub_id}/accept",
+    response_model=SubmissionAcceptedOut, response_model_exclude_unset=True,
+)
 def accept_council_submission(
     sub_id: int, body: AcceptSubmissionIn, user: dict = Depends(get_staff_user)
 ):
@@ -267,7 +271,9 @@ def decline_submission(sub_id: int, body: DeclineSubmissionIn, user: dict) -> di
     return {"status": "declined", "told": told}
 
 
-@router.post("/council/submissions/{sub_id}/decline")
+@router.post(
+    "/council/submissions/{sub_id}/decline", response_model=SubmissionDeclinedOut, response_model_exclude_unset=True,
+)
 def decline_council_submission(
     sub_id: int, body: DeclineSubmissionIn, user: dict = Depends(get_staff_user)
 ):

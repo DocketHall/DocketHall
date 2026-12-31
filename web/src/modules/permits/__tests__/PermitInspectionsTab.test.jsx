@@ -23,7 +23,7 @@ import { ToastProvider } from '../../../core/toast.jsx';
 import PermitInspectionsTab from '../tabs/PermitInspectionsTab.jsx';
 
 const mockApi = vi.fn();
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 
 const INSPECTIONS = '/api/permits/42/inspections';
 const DOCUMENTS = '/api/permits/42/documents';
@@ -45,7 +45,10 @@ const message = (text) => waitFor(() => expect(document.getElementById('toast-co
 const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const click = (name) => fireEvent.click(screen.getByRole('button', { name }));
 const answer = async (name) => fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name }));
-const patched = (o) => ({ ...permit, inspections: [{ ...framing, ...JSON.parse(o.body) }] });
+const patched = (o) => {
+  const { accept_request: _asked, ...fields } = JSON.parse(o.body);
+  return { ...permit, inspections: [{ ...framing, ...fields }] };
+};
 
 beforeEach(() => { mockApi.mockReset(); });
 

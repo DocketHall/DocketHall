@@ -19,6 +19,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { publicFetch } from '../../../core/publicFetch.js';
 import { describeChanges, snapshot } from './boardChanges.js';
 import type { LiveBoard } from '../types.js';
+import type { LiveBoardOut } from '../../../core/apiTypes/index.js';
 
 /** The board as the public sees it, refreshed while the dialog that shows it is open. */
 export default function useVotingBoard(agendaId: number | null) {
@@ -34,7 +35,7 @@ export default function useVotingBoard(agendaId: number | null) {
     if (!agendaId) return;
     const request = ++requestRef.current;
     try {
-      const d = await publicFetch(`/api/agendas/public/${agendaId}/live-board`, { fallback: 'Live board unavailable' });
+      const d = await publicFetch<LiveBoardOut>(`/api/agendas/public/${agendaId}/live-board`, { fallback: 'Live board unavailable' });
       if (request !== requestRef.current) return;
       setBoard(d);
       setError('');
@@ -47,11 +48,11 @@ export default function useVotingBoard(agendaId: number | null) {
 
   useEffect(() => {
     if (!agendaId) return undefined;
-    loadBoard();
+    void loadBoard();
     if (paused) return undefined;
     const timer = setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;
-      loadBoard();
+      void loadBoard();
     }, 3000);
     return () => clearInterval(timer);
   }, [agendaId, paused, loadBoard]);

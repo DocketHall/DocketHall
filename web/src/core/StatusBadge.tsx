@@ -24,7 +24,8 @@ import type { WordKind } from './words.js';
 
 interface StatusBadgeProps {
   /** Which list of words the status comes from. */
-  kind: WordKind;
+  /** '' for a line whose list has no words of its own. */
+  kind: WordKind | '';
   status?: unknown;
   variant?: Tone;
   label?: ReactNode;
@@ -125,6 +126,6 @@ const STATUS_VARIANT_MAP: Partial<Record<string, Tone>> = {
  */
 export default function StatusBadge({ kind, status, variant, label, className = '', wrap = false }: StatusBadgeProps) {
   const key = String(status || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
-  const text = label ?? (status ? inWords(kind, status) : 'Unknown');
+  const text = label ?? (status ? (kind ? inWords(kind, status) : String(status)) : 'Unknown');
   return <Tag tone={variant || STATUS_VARIANT_MAP[key] || 'neutral'} className={`${wrap ? '' : 'one-line '}${className}`.trim()}>{text}</Tag>;
 }

@@ -17,6 +17,7 @@
 
 import { addAnnouncer } from './announce.js';
 import { publicFetch } from './publicFetch.js';
+import type { PdfUploadCheckOut } from './apiTypes/index.js';
 
 export function scrollBehavior() {
   if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
@@ -84,7 +85,7 @@ export async function checkPdfFileBeforeUpload(file: File | null | undefined) {
   try {
     const fd = new FormData();
     fd.append('file', file);
-    return await publicFetch('/api/pdf/check', { body: fd, saves: false });
+    return await publicFetch<PdfUploadCheckOut>('/api/pdf/check', { body: fd, saves: false });
   } catch {
     return null;
   }

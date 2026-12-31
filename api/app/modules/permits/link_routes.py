@@ -33,6 +33,7 @@ from .loading import check_permit_access, get_permit_or_404
 from .models import PermitLinkIn
 from .schema import FINISHED_PERMIT_STATUSES
 from ...words import in_sentence, words_for
+from .staff_answers import LinkCandidateOut, PermitDetailOut
 
 router = APIRouter()
 # Apart from the other link routes: it is registered later, with the routes that search across permits.
@@ -42,7 +43,7 @@ candidates_router = APIRouter()
 _MAX_LINKS_PER_PERMIT = env_settings.max_links_per_permit
 
 
-@router.post("/{permit_id}/links")
+@router.post("/{permit_id}/links", response_model=PermitDetailOut, response_model_exclude_unset=True)
 def add_permit_link(
     permit_id: int,
     body: PermitLinkIn,
@@ -106,7 +107,7 @@ def add_permit_link(
         return get_permit_or_404(conn, permit_id, include_internal=is_mgr)
 
 
-@router.delete("/{permit_id}/links/{link_id}")
+@router.delete("/{permit_id}/links/{link_id}", response_model=PermitDetailOut, response_model_exclude_unset=True)
 def delete_permit_link(
     permit_id: int,
     link_id: int,
@@ -149,7 +150,7 @@ def delete_permit_link(
         return get_permit_or_404(conn, permit_id, include_internal=is_mgr)
 
 
-@candidates_router.get("/link-candidates")
+@candidates_router.get("/link-candidates", response_model=list[LinkCandidateOut], response_model_exclude_unset=True)
 def list_link_candidates(
     q: Search = "",
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),

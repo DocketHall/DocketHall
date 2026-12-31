@@ -29,6 +29,8 @@ from .answers import PublicCalendarOut
 from .files import EventKind, event_file
 from .models import CalendarEventIn, CalendarEventPatch
 from .public_month import public_month
+from ...answers import DeletedOut
+from .staff_answers import CalendarEventOut
 
 router = APIRouter(prefix="/api/calendar", tags=["calendar"])
 
@@ -46,7 +48,7 @@ def get_public_calendar(month: str = Query("", max_length=16)):
     return public_month(month)
 
 
-@router.get("/public/ics", dependencies=[Depends(require_public_card_enabled("calendar"))])
+@router.get("/public/ics", dependencies=[Depends(require_public_card_enabled("calendar"))], response_class=Response)
 def download_event_ics(kind: EventKind, item_id: int):
     return Response(
         content=event_file(kind, item_id).encode("utf-8"),
@@ -61,7 +63,7 @@ def download_event_ics(kind: EventKind, item_id: int):
 # ------------------------------------------------------------------ staff
 
 
-@router.get("/events")
+@router.get("/events", response_model=list[CalendarEventOut], response_model_exclude_unset=True)
 def list_calendar_events(
     response: Response,
     limit: int = Query(default=200, ge=1, le=500),
@@ -71,19 +73,19 @@ def list_calendar_events(
     return cut_page(response, editing.list_events(limit + 1, offset), limit, offset)
 
 
-@router.post("/events", status_code=201)
+@router.post("/events", status_code=201, response_model=CalendarEventOut, response_model_exclude_unset=True)
 def create_calendar_event(body: CalendarEventIn, user: dict = Depends(require_permission("calendar.manage"))):
     # audit-exempt: editing.create_event calls record_audit()
     return editing.create_event(body, user["username"])
 
 
-@router.patch("/events/{ev_id}")
+@router.patch("/events/{ev_id}", response_model=CalendarEventOut, response_model_exclude_unset=True)
 def update_calendar_event(ev_id: int, body: CalendarEventPatch, user: dict = Depends(require_permission("calendar.manage"))):
     # audit-exempt: editing.update_event calls record_audit()
     return editing.update_event(ev_id, body, user["username"])
 
 
-@router.delete("/events/{ev_id}")
+@router.delete("/events/{ev_id}", response_model=DeletedOut, response_model_exclude_unset=True)
 def delete_calendar_event(ev_id: int, user: dict = Depends(require_permission("calendar.manage"))):
     # audit-exempt: editing.delete_event calls record_audit()
     with pool.connection() as conn:

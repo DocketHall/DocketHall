@@ -21,12 +21,10 @@ import { api } from '../../../core/api.js';
 import { safeHttpUrl } from '../../../core/safeUrl.js';
 import type { Dispatch, SetStateAction } from 'react';
 import type { PermitDetail, ShowToast } from '../detailTypes.js';
-import type { AiReview, AiState, CheckType } from './usePermitData.js';
+import type { AiState, CheckType } from './usePermitData.js';
+import type { CheckoutOut, EvaluationOut, PermitDetailOut } from '../../../core/apiTypes/index.js';
 
-/** The checkout, AI review and property confirmation actions. `busy` is shared by the page's buttons. */
-export type PermitActions = ReturnType<typeof usePermitActions>;
-
-interface Evaluation { review?: AiReview; cached?: boolean; message?: string }
+type Evaluation = EvaluationOut;
 
 export function usePermitActions({ permit, onUpdated, setAiState, setAiError, showToast }: {
   permit: PermitDetail; onUpdated?: (permit: PermitDetail) => void; setAiState: Dispatch<SetStateAction<AiState>>;
@@ -39,7 +37,7 @@ export function usePermitActions({ permit, onUpdated, setAiState, setAiError, sh
   async function startPermitCheckout() {
     setBusy(true);
     try {
-      const res = await api<{ checkout_url?: string }>('/api/payments/checkout', {
+      const res = await api<CheckoutOut>('/api/payments/checkout', {
         method: 'POST',
         body: JSON.stringify({ item_type: 'permit', item_id: permit.id }),
       });
@@ -79,7 +77,7 @@ export function usePermitActions({ permit, onUpdated, setAiState, setAiError, sh
     setAiBusy(checkType);
     setAiError('');
     try {
-      const res = await api<Evaluation>(`/api/ai/permits/${permit.id}/evaluate`, {
+      const res = await api<EvaluationOut>(`/api/ai/permits/${permit.id}/evaluate`, {
         method: 'POST',
         body: JSON.stringify({ check_type: checkType }),
       });
@@ -96,7 +94,7 @@ export function usePermitActions({ permit, onUpdated, setAiState, setAiError, sh
   const confirmParcel = async () => {
     setConfirmingParcel(true);
     try {
-      onUpdated?.(await api<PermitDetail>(`/api/permits/${permit.id}`, { method: 'PATCH', body: JSON.stringify({ parcel_verified: true }) }));
+      onUpdated?.(await api<PermitDetailOut>(`/api/permits/${permit.id}`, { method: 'PATCH', body: JSON.stringify({ parcel_verified: true }) }));
       showToast('Property confirmed', 'ok');
     } catch (err) {
       showToast((err as Error).message || 'The property could not be confirmed', 'error');

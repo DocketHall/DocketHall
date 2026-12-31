@@ -25,7 +25,7 @@ import SlaEscalationPage from '../SlaEscalationPage.jsx';
 
 const mockApi = vi.fn();
 const mockToast = vi.fn();
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 vi.mock('../../../core/toast.jsx', () => ({ useToast: () => mockToast }));
 
 const serve = (routes) => serveApi(mockApi, routes);
@@ -55,7 +55,7 @@ describe('SlaEscalationPage', () => {
 });
 
 describe('SLA rules', () => {
-  const rule = (key, label) => ({ rule_key: key, label, description: '', target_days: 10, warning_days: 2, escalation_email: '', auto_escalate: true, enabled: true });
+  const rule = (key, label) => ({ rule_key: key, label, target_days: 10, warning_days: 2, escalation_email: '', auto_escalate: true, enabled: true });
   const foia = rule('foia', 'Records requests');
   const permits = rule('permits', 'Permit reviews');
   const open = async (routes = {}) => {

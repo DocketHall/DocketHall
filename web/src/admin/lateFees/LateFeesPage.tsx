@@ -25,19 +25,12 @@ import { centsToAmount } from '../../core/money.js';
 import { useToast } from '../../core/toast.jsx';
 import { useLoad } from '../../core/useLoad.js';
 import MailOffNote from '../../core/MailOffNote.jsx';
+import type { BillingAutomationOut } from '../../core/apiTypes/index.js';
 
 const URL = '/api/payments/automation-settings';
 
 /** `/api/payments/automation-settings`. In the form the numbers are text while being typed. */
-interface LateFeeSettings {
-  auto_late_fees_enabled: boolean;
-  send_emails: boolean;
-  flat_fee: string;
-  percent_fee: number;
-  grace_days: number;
-  delinquency_notice_days: number;
-  own_rules: string[];
-}
+type LateFeeSettings = BillingAutomationOut;
 
 type NumberName = 'percent_fee' | 'grace_days' | 'delinquency_notice_days';
 
@@ -71,7 +64,7 @@ export default function LateFeesPage() {
     setOpened(saved);
     setForm(toForm(saved));
   };
-  const load = useCallback(async () => show(await api<LateFeeSettings>(URL)), []);
+  const load = useCallback(async () => show(await api<BillingAutomationOut>(URL)), []);
   const { loadError, reload } = useLoad(load, 'The late fee settings could not be loaded');
   // The fields, the only callers, are rendered once the form is loaded.
   const set = (patch: Partial<LateFeeForm>) => setForm((f) => ({ ...(f as LateFeeForm), ...patch }));
@@ -85,7 +78,7 @@ export default function LateFeesPage() {
       // The form that submits is rendered once loaded.
       const loaded = form as LateFeeForm;
       const body = toBody(loaded);
-      show(await api<LateFeeSettings>(URL, { method: 'PUT', body, opened }));
+      show(await api<BillingAutomationOut>(URL, { method: 'PUT', body, opened }));
       showToast(loaded.auto_late_fees_enabled ? 'Saved. Late fees are charged automatically.' : 'Saved. Automatic late fees are off.', 'ok');
     } catch (err) {
       setError(err);

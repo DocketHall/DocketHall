@@ -22,15 +22,16 @@ import { ConfirmDialogHost } from '../../../core/ConfirmDialog.jsx';
 import CitationsContestsTab from '../CitationsContestsTab.jsx';
 
 const mockApi = vi.fn();
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 vi.mock('../../../core/ModuleNotificationsCard.jsx', () => ({ default: () => null }));
 
 describe('contested citations', () => {
+  const serveCitation = (citation) => mockApi.mockImplementation(async (path, opts) => (opts?.method ? citation : [citation]));
   const CITATION = { id: 1, reference_number: 'CIT-1', payer_name: 'Pat', amount_due: '$1,050.00', balance_due: '$1,050.00', dispute_status: 'contested', dispute_notes: '' };
 
   beforeEach(() => {
     mockApi.mockReset();
-    mockApi.mockResolvedValue([CITATION]);
+    serveCitation(CITATION);
   });
 
   it('shows the fine and sends an adjusted amount only when it changed', async () => {
@@ -59,7 +60,7 @@ describe('contested citations', () => {
   });
 
   it('does not record the resident\u2019s reason as the city\u2019s decision', async () => {
-    mockApi.mockResolvedValue([{ ...CITATION, dispute_notes: 'Meter was broken' }]);
+    serveCitation({ ...CITATION, dispute_notes: 'Meter was broken' });
     render(<CitationsContestsTab />);
     fireEvent.click(await screen.findByRole('button', { name: /Review/ }));
     expect(screen.getByLabelText(/Hearing Decision/)).toHaveValue('');
@@ -70,7 +71,7 @@ describe('contested citations', () => {
   });
 
   it('keeps the resident\u2019s reason when a decision is written', async () => {
-    mockApi.mockResolvedValue([{ ...CITATION, dispute_notes: 'Meter was broken' }]);
+    serveCitation({ ...CITATION, dispute_notes: 'Meter was broken' });
     render(<CitationsContestsTab />);
     fireEvent.click(await screen.findByRole('button', { name: /Review/ }));
     fireEvent.change(screen.getByLabelText(/Hearing Decision/), { target: { value: 'Upheld' } });

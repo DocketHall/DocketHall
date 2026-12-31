@@ -16,6 +16,7 @@
 """The routes for triage of a stored PDF, its exemption, and a person's review of it."""
 from __future__ import annotations
 
+from typing import get_args
 from fastapi import APIRouter, Depends, HTTPException
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
@@ -30,10 +31,12 @@ from . import exemptions
 from .status import require_source_permission
 from .stored_audit import check_stored_document
 from .stored_source import current_source, stored_source_key, validate_source_type
+from .answers import WebVersionSummaryOut, HumanReviewSavedOut, PdfTriageOut
+from .values import TriageStatus
 
 router = APIRouter(prefix="/api/pdf", tags=["pdf"])
 
-_VALID_TRIAGE_STATUSES = ("active", "archive_candidate", "archived_exempt")
+_VALID_TRIAGE_STATUSES = get_args(TriageStatus)
 
 
 class TriageUpdateIn(BaseModel):
@@ -45,7 +48,7 @@ class TriageUpdateIn(BaseModel):
     conditions: dict[str, bool] = Field(default_factory=dict, max_length=10)
 
 
-@router.put("/triage/{source_type}/{source_id}")
+@router.put("/triage/{source_type}/{source_id}", response_model=PdfTriageOut, response_model_exclude_unset=True)
 def upsert_pdf_triage(
     source_type: str,
     source_id: int,
@@ -117,7 +120,9 @@ class HumanReviewIn(BaseModel):
     note: str = Field("", max_length=500)
 
 
-@router.post("/reviews/{source_type}/{source_id}")
+@router.post(
+    "/reviews/{source_type}/{source_id}", response_model=HumanReviewSavedOut, response_model_exclude_unset=True,
+)
 def record_human_review(
     source_type: str,
     source_id: int,
@@ -150,7 +155,9 @@ def record_human_review(
     return {"source_type": st, "source_id": source_id, "reviewed_by": user["username"]}
 
 
-@router.delete("/reviews/{source_type}/{source_id}")
+@router.delete(
+    "/reviews/{source_type}/{source_id}", response_model=WebVersionSummaryOut, response_model_exclude_unset=True,
+)
 def remove_human_review(source_type: str, source_id: int, user: dict = Depends(require_document_staff)):
     """Undo a recorded review."""
     require_not_demo_mode("Removing a document review")

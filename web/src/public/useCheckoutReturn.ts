@@ -8,6 +8,7 @@ import { publicFetch } from '../core/publicFetch.js';
 import { usePaymentConfig } from './usePaymentConfig.js';
 import { replaceUrl } from '../core/router.js';
 import { PAYMENT_NOT_APPLIED } from '../core/paymentMessages.js';
+import type { VerifySessionOut } from '../core/apiTypes/index.js';
 
 /**
  * Whether card payments are on, and, on a return from checkout, what happened to the payment.
@@ -26,7 +27,7 @@ export function useCheckoutReturn(verify = true) {
       replaceUrl(window.location.pathname + window.location.hash, {});
     }
     if (verify && params.get('payment') === 'success' && sid) {
-      publicFetch('/api/payments/verify-session', { body: { session_id: sid }, saves: false })
+      publicFetch<VerifySessionOut>('/api/payments/verify-session', { body: { session_id: sid }, saves: false })
         .then((res) => {
           if (res?.paid && res.credited === false) setPayMsg({ text: PAYMENT_NOT_APPLIED, isError: true });
           else {

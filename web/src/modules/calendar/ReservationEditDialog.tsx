@@ -25,7 +25,8 @@ import { api } from '../../core/api.js';
 import { withTold } from '../../core/mailStatus.js';
 import { changedFields } from '../../core/formFields.js';
 import type { Dispatch, SetStateAction } from 'react';
-import type { Reservation, SavedReservation } from './types.js';
+import type { Reservation } from './types.js';
+import type { ReservationOut } from '../../core/apiTypes/index.js';
 
 /** The reservation in the dialog, with the fee and notes as typed. */
 export interface EditingReservation {
@@ -77,7 +78,7 @@ export default function ReservationEditDialog({
             setResErr(null);
             try {
               const opened = { fee_amount: editingRes.original.fee_amount || '', staff_notes: editingRes.original.staff_notes || '', status: '', message_to_renter: '' };
-              const saved = await api<SavedReservation>(`/api/calendar/reservations/${editingRes.id}`, {
+              const saved = await api<ReservationOut>(`/api/calendar/reservations/${editingRes.id}`, {
                 method: 'PATCH',
                 body: JSON.stringify(changedFields(
                   {

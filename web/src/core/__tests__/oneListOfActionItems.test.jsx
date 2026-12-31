@@ -24,7 +24,7 @@ import ActionItemsPage from '../ActionItemsPage.jsx';
 import { ToastProvider } from '../toast.jsx';
 
 const mockApi = vi.fn();
-vi.mock('../api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../api.js', async (original) => ({ ...(await original()), api: (await import('../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 
 const item = (key, severity = 'standard') => ({ key, title: `Item ${key}`, category: 'permits', badge: 'B', severity, route: '#x' });
 const me = { id: 1, username: 'clerk' };

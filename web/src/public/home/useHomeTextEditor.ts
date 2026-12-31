@@ -20,6 +20,7 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { api } from '../../core/api.js';
 import type { PublicBranding } from '../types.js';
+import type { SavedBrandingOut } from '../../core/apiTypes/index.js';
 
 export type HomeTextEditor = ReturnType<typeof useHomeTextEditor>;
 
@@ -64,7 +65,7 @@ export default function useHomeTextEditor(branding: PublicBranding, setBranding:
         home_blog_position: homeBlogPositionDraft,
         home_blog_heading: homeBlogHeadingDraft.trim(),
       };
-      setBranding(await api<PublicBranding>('/api/branding/home-text', {
+      setBranding(await api<SavedBrandingOut>('/api/branding/home-text', {
         method: 'PUT', body: JSON.stringify(changedFields(payload, opened)), opened,
       }));
       setHomeEditOpen(false);

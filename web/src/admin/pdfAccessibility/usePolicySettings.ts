@@ -22,6 +22,7 @@ import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { SETTINGS_TEXT_FIELDS } from './constants.js';
 import type { PolicySettings } from './types.js';
 import type { ShowToast } from '../../core/toast.jsx';
+import type { PdfPolicyOut } from '../../core/apiTypes/index.js';
 
 /** The publishing policy, contact details and turnaround time. */
 export function usePolicySettings({ setWarnings, showToast }: { setWarnings: (warnings: string[]) => void; showToast: ShowToast }) {
@@ -35,7 +36,7 @@ export function usePolicySettings({ setWarnings, showToast }: { setWarnings: (wa
 
   const loadSettings = useCallback(async () => {
     try {
-      const res = await api<PolicySettings>('/api/pdf/settings');
+      const res = await api<PdfPolicyOut>('/api/pdf/settings');
       setPolicy(res.publish_policy || 'strict');
       setSlaDays(Number(res.remediation_sla_days || 5));
       setSettings(res);
@@ -57,7 +58,7 @@ export function usePolicySettings({ setWarnings, showToast }: { setWarnings: (wa
         .map((key) => [key, settings[key]]),
     );
     try {
-      const res = await api<PolicySettings | null>('/api/pdf/settings', {
+      const res = await api<PdfPolicyOut>('/api/pdf/settings', {
         method: 'PUT',
         body: JSON.stringify({
           publish_policy: policy,
@@ -86,7 +87,7 @@ export function usePolicySettings({ setWarnings, showToast }: { setWarnings: (wa
     try {
       await api('/api/pages/accessibility-statement/use-current-template', { method: 'POST' });
       showToast('Accessibility statement replaced with the current template', 'ok');
-      setWarnings((await api<PolicySettings>('/api/pdf/settings')).warnings || []); // only the warnings, so edits on this form stay
+      setWarnings((await api<PdfPolicyOut>('/api/pdf/settings')).warnings || []); // only the warnings, so edits on this form stay
     } catch (err) {
       showToast((err as Error).message || 'Failed to replace the statement', 'error');
     }

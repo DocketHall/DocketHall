@@ -108,10 +108,10 @@ def test_a_connection_finds_the_tables_of_the_city_it_is_used_for(city, one_conn
     from app import tenancy
     from app.db import FailedTransactionError, pool, raw_connection
 
-    add = "INSERT INTO blog_categories (slug, name) VALUES (%s, 'Parks')"
+    add = "INSERT INTO blog_categories (slug, name) VALUES (%s, %s)"
     with pool.connection() as first:
         assert _search_path(first) == city[1]
-        first.execute(add, ("parks",))
+        first.execute(add, ("parks", "Parks"))
     with raw_connection() as same:
         assert same is first and _search_path(same) == "public"
     with tenancy.tenant_context("default", "public"), pool.connection() as same:
@@ -120,7 +120,7 @@ def test_a_connection_finds_the_tables_of_the_city_it_is_used_for(city, one_conn
     assert sql("SELECT count(*) FROM blog_categories WHERE slug = 'parks'")[0] == 1
 
     with pytest.raises(FailedTransactionError), pool.connection() as same:
-        same.execute(add, ("lost",))
+        same.execute(add, ("lost", "Lost"))
         with pytest.raises(psycopg.Error):
             same.execute("SELECT 1/0")
     with pool.connection() as same:

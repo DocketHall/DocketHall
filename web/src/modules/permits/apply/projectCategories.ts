@@ -61,7 +61,7 @@ function heightOf(text: string) {
   const high = new RegExp(`${FEET}[\\s-]*(?:high|tall|in height)`).exec(text);
   if (high) return Number(high[1]);
   const other = [...text.matchAll(new RegExp(`${FEET}(?![\\s-]*(?:long|wide|deep|from|back|of|away|setback))`, 'g'))];
-  return other.length === 1 ? Number(other[0]![1]) : null;
+  return other.length === 1 ? Number(other[0][1]) : null;
 }
 
 /** 1 when the height fits the limit in a name such as "Fence (over 7 feet)", -1 when it cannot, else 0. */

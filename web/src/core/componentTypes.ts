@@ -19,12 +19,21 @@
  * types.ts.
  */
 
-import type { WordKind } from './words.js';
 import type { ComponentType, Dispatch, FormEvent, Ref, SetStateAction } from 'react';
 import type { Page } from './shell/resolveRoute.js';
 import type { SavedAddress } from './savedAddresses.js';
 import type { AccountData, UnpaidItem } from './myAccount/types.js';
 import type { MePayload, StaffBill, UserPayload } from './types.js';
+import type {
+  BackupStatusOut,
+  FormFieldOut,
+  HelpGuideOut,
+  IntegrationRuleOut,
+  ModuleListPageOut,
+  NotificationItemOut,
+  NotificationUserOut,
+  SearchHitOut,
+} from './apiTypes/index.js';
 
 export type Setter<T> = Dispatch<SetStateAction<T>>;
 
@@ -52,11 +61,7 @@ export interface AccountUser extends Omit<UserPayload, 'id' | 'email' | 'first_n
 }
 
 /** A list a module supplies itself (`module_lists`; AccountItem in api/app/module_parts.py). "" where it has nothing to say. */
-export interface ModuleList {
-  id: string;
-  label: string;
-  items: { title: string; detail: string; status: string; status_kind: WordKind; href: string }[];
-}
+export type ModuleList = ModuleListPageOut;
 
 export interface AccountCardProps {
   user: AccountUser;
@@ -109,33 +114,10 @@ export type OpenSubmenus = Record<string, boolean>;
 export type NavView = 'staff' | 'member';
 
 /** A pending item from `/api/notifications/pending`. */
-export interface ActionItem {
-  key: string;
-  title: string;
-  detail: string;
-  badge: string;
-  category: string;
-  severity: 'urgent' | 'standard';
-  route: string;
-  /** ISO time, or "" */
-  created_at: string;
-}
+export type ActionItem = NotificationItemOut;
 
 /** A guide from `/api/docs` or `/api/docs/public` (api/app/docs.py). The public one leaves out the editor's fields. */
-export interface HelpGuide {
-  slug: string;
-  title: string;
-  category: string;
-  audience: string;
-  sort_order: number;
-  body: string;
-  is_published: boolean;
-  routes: string[];
-  updated_at: string | null;
-  source?: 'builtin' | 'customized' | 'city';
-  builtin_changed?: boolean;
-  updated_by?: string;
-}
+export type HelpGuide = HelpGuideOut;
 
 /** Words the caught value of a failed request may carry. */
 export type Failure = { message?: string; status?: number } | null | undefined;
@@ -339,12 +321,7 @@ export interface ShellBranding {
 }
 
 /** `/api/backup/status`. Partial because the banner can be told of a failure before it has any answer. */
-export interface BackupStatus {
-  overdue?: boolean;
-  last_backup_at?: string | null;
-  days_since_backup?: number | null;
-  reminder_days?: number;
-}
+export type BackupStatus = BackupStatusOut;
 
 // Other screens.
 
@@ -370,12 +347,7 @@ export interface GuideForm {
   is_published: boolean;
 }
 
-export interface NotificationRule {
-  user_ids: number[];
-  extra_emails: string;
-  email_enabled: boolean;
-  gavel_enabled: boolean;
-}
+export type NotificationRule = IntegrationRuleOut;
 
 export interface NotificationEvent {
   key: string;
@@ -385,24 +357,10 @@ export interface NotificationEvent {
   everyone?: boolean;
 }
 
-export interface NotificationUser {
-  id: number;
-  username: string;
-  has_email: boolean;
-}
+export type NotificationUser = NotificationUserOut;
 
 /** A question of a custom form, as the form's builder saved it. */
-export interface CustomQuestion {
-  key: string;
-  label: string;
-  type?: string;
-  section?: string | null;
-  help_text?: string | null;
-  required?: boolean;
-  options?: string[];
-  rows?: string[];
-  not_before?: string;
-}
+export type CustomQuestion = FormFieldOut;
 
 /** The branding as the public header and footer read it. */
 export interface ChromeBranding {
@@ -423,13 +381,4 @@ export interface ChromeBranding {
 }
 
 /** A hit of `/api/public/search` (SearchOut in api/app/search_models.py). `id`, `href` and `slug` are only on some kinds. */
-export interface SearchResult {
-  id?: number | null;
-  module_id: string;
-  module_label: string;
-  title: string | null;
-  subtitle: string | null;
-  href?: string | null;
-  slug?: string | null;
-  tab: string;
-}
+export type SearchResult = SearchHitOut;

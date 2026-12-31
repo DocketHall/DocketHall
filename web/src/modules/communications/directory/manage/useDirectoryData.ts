@@ -58,7 +58,7 @@ export function useDirectoryData(resourcesOn: boolean) {
     setLoadError(failed.join(', '));
   }, [resourcesOn]);
 
-  useEffect(() => { loadAll(); }, [loadAll]);
+  useEffect(() => { void loadAll(); }, [loadAll]);
 
   useAssistantChanges(loadAll);
 

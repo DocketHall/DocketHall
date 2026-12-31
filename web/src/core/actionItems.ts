@@ -27,6 +27,7 @@ import { focusNextAfterRemoval } from './focusNext.js';
 import { focusElement } from './useViewFocus.js';
 import { useToast } from './toast.jsx';
 import { counted } from './words.js';
+import type { PendingNotificationsOut } from './apiTypes/index.js';
 
 const POLL_MS = 45000;
 const NOTHING = { items: [] as ActionItem[], more: false, loading: true, loadError: '' };
@@ -52,7 +53,7 @@ async function refresh() {
   const turn = ++latest;
   try {
     // Polling must never navigate away from a half-finished form.
-    const data = await api('/api/notifications/pending', { skipAuthRedirect: true });
+    const data = await api<PendingNotificationsOut>('/api/notifications/pending', { skipAuthRedirect: true });
     if (turn !== latest) return;
     update({ items: Array.isArray(data?.items) ? data.items : [], more: Boolean(data?.at_least), loading: false, loadError: '' });
   } catch (err) {
@@ -68,7 +69,7 @@ let stopListening = () => {};
 /** Keep the items up to date while a component shows them. The last one to go clears them for the next person. */
 function watch() {
   watchers += 1;
-  refresh();
+  void refresh();
   if (watchers === 1) {
     timer = setInterval(refresh, POLL_MS);
     window.addEventListener('focus', refresh);
@@ -112,7 +113,7 @@ export function useActionItems(me: object | null | undefined, fallback: () => HT
       done();
     } catch (err) {
       showToast((err as Failure)?.message || 'Could not resolve this', 'error');
-      load();
+      void load();
     } finally {
       setBusyKey('');
     }

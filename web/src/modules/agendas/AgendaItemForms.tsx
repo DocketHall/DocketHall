@@ -27,6 +27,13 @@ import FormError from '../../core/FormError.jsx';
 import type { Agenda, AgendaItem, DocumentTemplate, UpdateAgenda } from './types.js';
 import { useSpokenMessage } from '../../core/useSpokenMessage.js';
 import { inWords, counted } from '../../core/words.js';
+import type {
+  AdoptedToCodeOut,
+  AgendaDetailOut,
+  CodeAdminOut,
+  DocTemplateOut,
+  FiledInRecordsOut,
+} from '../../core/apiTypes/index.js';
 
 /** What each form for an item of an agenda is given. */
 interface ItemFormProps {
@@ -56,7 +63,7 @@ export function InlineTextDocForm({ agendaId, itemId, onUploaded }: { agendaId: 
         setErr('');
         setBusy(true);
         try {
-          const updated = await api(`/api/agendas/${agendaId}/items/${itemId}/text-documents`, {
+          const updated = await api<AgendaDetailOut>(`/api/agendas/${agendaId}/items/${itemId}/text-documents`, {
             method: 'POST',
             body: JSON.stringify({ title: title.trim(), content: body }),
           });
@@ -128,7 +135,7 @@ export function InlineTemplateDocForm({ agenda, item, onGenerated }: ItemFormPro
     if (loaded) return;
     setLoaded(true);
     try {
-      const list = await api('/api/agendas/doc-templates');
+      const list = await api<DocTemplateOut[]>('/api/agendas/doc-templates');
       setTemplates(list || []);
       if (list?.length && !bodyRef.current) fillFrom(list[0]);
     } catch (error) {
@@ -150,7 +157,7 @@ export function InlineTemplateDocForm({ agenda, item, onGenerated }: ItemFormPro
     setErr('');
     setTplMsg('');
     try {
-      const created = await api('/api/agendas/doc-templates', {
+      const created = await api<DocTemplateOut>('/api/agendas/doc-templates', {
         method: 'POST',
         body: JSON.stringify({
           name: name.trim(),
@@ -173,7 +180,7 @@ export function InlineTemplateDocForm({ agenda, item, onGenerated }: ItemFormPro
     setErr('');
     setTplMsg('');
     try {
-      const updated = await api(`/api/agendas/doc-templates/${selectedTplId}`, {
+      const updated = await api<DocTemplateOut>(`/api/agendas/doc-templates/${selectedTplId}`, {
         method: 'PATCH',
         body: JSON.stringify({ doc_kind: docKind, body_template: body }),
         opened: { body_template: templates.find((t) => String(t.id) === selectedTplId)?.body_template },
@@ -197,7 +204,7 @@ export function InlineTemplateDocForm({ agenda, item, onGenerated }: ItemFormPro
         setTplMsg('');
         setBusy(true);
         try {
-          const updated = await api(`/api/agendas/${agenda.id}/items/${item.id}/generate-document`, {
+          const updated = await api<AgendaDetailOut>(`/api/agendas/${agenda.id}/items/${item.id}/generate-document`, {
             method: 'POST',
             body: JSON.stringify({
               doc_kind: docKind,
@@ -286,7 +293,7 @@ export function AdoptToCodeForm({ agenda, item, onCodified }: ItemFormProps & { 
     if (loaded) return;
     setLoaded(true);
     try {
-      const res = await api('/api/codification/admin');
+      const res = await api<CodeAdminOut>('/api/codification/admin');
       const list = res?.chapters || [];
       setChapters(list);
     } catch (error) {
@@ -306,7 +313,7 @@ export function AdoptToCodeForm({ agenda, item, onCodified }: ItemFormProps & { 
         if (busy) return;
         setBusy(true);
         try {
-          const res = await api(`/api/agendas/${agenda.id}/items/${item.id}/adopt-to-code`, {
+          const res = await api<AdoptedToCodeOut>(`/api/agendas/${agenda.id}/items/${item.id}/adopt-to-code`, {
             method: 'POST',
             body: JSON.stringify({
               chapter_id: Number(chapterId),
@@ -318,7 +325,7 @@ export function AdoptToCodeForm({ agenda, item, onCodified }: ItemFormProps & { 
             }),
           });
           setStatusMsg(`Code section ${res.section_number} ${res.action} and tagged with Ordinance ${res.ordinance_ref}.`);
-          onCodified(await api(`/api/agendas/${agenda.id}`));
+          onCodified(await api<AgendaDetailOut>(`/api/agendas/${agenda.id}`));
         } catch (error) {
           setErr(error);
         } finally {
@@ -393,7 +400,7 @@ export function ArchiveToRecordsForm({ agenda, item, onArchived }: ItemFormProps
         setStatusMsg('');
         setBusy(true);
         try {
-          const res = await api(`/api/agendas/${agenda.id}/items/${item.id}/archive-to-records`, {
+          const res = await api<FiledInRecordsOut>(`/api/agendas/${agenda.id}/items/${item.id}/archive-to-records`, {
             method: 'POST',
             body: JSON.stringify({
               category,
@@ -406,7 +413,7 @@ export function ArchiveToRecordsForm({ agenda, item, onArchived }: ItemFormProps
             }),
           });
           setStatusMsg(`Archived "${res.title}" to Public Records (${res.category}, ${counted(res.copied_files, 'attached file')} copied).`);
-          onArchived(await api(`/api/agendas/${agenda.id}`));
+          onArchived(await api<AgendaDetailOut>(`/api/agendas/${agenda.id}`));
         } catch (error) {
           setErr(error);
         } finally {

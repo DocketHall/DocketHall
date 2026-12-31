@@ -32,6 +32,7 @@ from ...rows import Conn
 from .report_common import BAD_DATE, fmt_mdy, get_city_title
 from .report_pdf import render_landscape_table_pdf
 from ...words import counted
+from .staff_answers import AssessorReportOut
 
 router = APIRouter()
 
@@ -110,7 +111,7 @@ def _downloaded(user: dict, rows: list[dict], kind: str) -> Downloaded:
     return Downloaded(user["username"], "permits.report_export", "permits", "assessor", f"Exported the permit log as {kind} ({counted(len(rows), 'permit')})")
 
 
-@router.get("/reports/assessor")
+@router.get("/reports/assessor", response_model=AssessorReportOut, response_model_exclude_unset=True)
 def get_assessor_report(
     date_field: Literal["issued", "closed", "filed"] = "issued",
     start_date: str = Query("", max_length=32),
@@ -133,7 +134,7 @@ def get_assessor_report(
     }
 
 
-@router.get("/reports/assessor.csv")
+@router.get("/reports/assessor.csv", response_class=Response)
 def export_assessor_report_csv(
     date_field: Literal["issued", "closed", "filed"] = "issued",
     start_date: str = Query("", max_length=32),
@@ -180,7 +181,7 @@ def export_assessor_report_csv(
     return csv_download("assessor-permit-log.csv", lines, cut_short=cut, log=_downloaded(user, rows, "CSV"))
 
 
-@router.get("/reports/assessor.pdf")
+@router.get("/reports/assessor.pdf", response_class=Response)
 def export_assessor_report_pdf(
     date_field: Literal["issued", "closed", "filed"] = "issued",
     start_date: str = Query("", max_length=32),

@@ -14,7 +14,6 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Public comments on agendas."""
-from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
@@ -34,6 +33,9 @@ from .finality import is_council_finalized
 from .helpers import get_staff_user
 from .participation import COMMENTS_CLOSED, comments_open, meeting_of
 from .answers import SubmittedCommentOut
+from ...answers import DeletedOut
+from .staff_answers import CommentModeratedOut, StaffAgendaCommentOut
+from .values import AgendaCommentStatus
 
 router = APIRouter()
 
@@ -46,7 +48,7 @@ class PublicCommentIn(BaseModel):
 
 
 class CommentStatusPatch(BaseModel):
-    status: Literal["approved", "hidden"]
+    status: AgendaCommentStatus
 
 
 _MAX_PUBLIC_COMMENTS_PER_AGENDA = 200
@@ -105,15 +107,15 @@ def submit_public_comment(
         conn.execute("SELECT id FROM agendas WHERE id = %s FOR UPDATE", (agenda_id,))
         client = client_key(get_client_ip(request), f"agenda-comment:{agenda_id}")
         _require_room(conn, agenda_id, user["id"], client)
-        item_title = ""
+        item_title, item_position = "", None
         if body.agenda_item_id is not None:
             ok = conn.execute(
-                "SELECT title FROM agenda_items WHERE id = %s AND agenda_id = %s",
+                "SELECT title, position FROM agenda_items WHERE id = %s AND agenda_id = %s",
                 (body.agenda_item_id, agenda_id),
             ).fetchone()
             if not ok:
                 raise HTTPException(status_code=400, detail="Invalid agenda item selected")
-            item_title = ok["title"] or ""
+            item_title, item_position = ok["title"] or "", ok["position"]
         row = returned_row(conn.execute(
             "INSERT INTO agenda_public_comments "
             "(agenda_id, agenda_item_id, author_user_id, author_name, author_email, author_address, body, client_key) "
@@ -143,6 +145,7 @@ def submit_public_comment(
     return {
         "id": row["id"],
         "agenda_item_id": body.agenda_item_id,
+        "item_position": item_position,
         "item_title": item_title,
         "author_name": author_name,
         "body": comment_text,
@@ -151,7 +154,7 @@ def submit_public_comment(
     }
 
 
-@router.get("/{agenda_id}/comments")
+@router.get("/{agenda_id}/comments", response_model=list[StaffAgendaCommentOut], response_model_exclude_unset=True)
 def list_agenda_comments_staff(agenda_id: int, _: dict = Depends(get_staff_user)):
     with pool.connection() as conn:
         rows = conn.execute(
@@ -181,7 +184,9 @@ def list_agenda_comments_staff(agenda_id: int, _: dict = Depends(get_staff_user)
     ]
 
 
-@router.patch("/{agenda_id}/comments/{comment_id}")
+@router.patch(
+    "/{agenda_id}/comments/{comment_id}", response_model=CommentModeratedOut, response_model_exclude_unset=True,
+)
 def update_agenda_comment_status(
     agenda_id: int,
     comment_id: int,
@@ -199,7 +204,7 @@ def update_agenda_comment_status(
     return {"id": comment_id, "status": body.status}
 
 
-@router.delete("/{agenda_id}/comments/{comment_id}")
+@router.delete("/{agenda_id}/comments/{comment_id}", response_model=DeletedOut, response_model_exclude_unset=True)
 def delete_agenda_comment(
     agenda_id: int,
     comment_id: int,

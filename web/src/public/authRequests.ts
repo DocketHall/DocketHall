@@ -20,6 +20,11 @@
 import { ApiError, clearClientSessionCaches,  } from '../core/api.js';
 import { publicFetch } from '../core/publicFetch.js';
 import type { AuthMode } from './types.js';
+import type {
+  PasswordResetCheckOut,
+  PasswordResetConfirmOut,
+  PasswordResetRequestOut,
+} from '../core/apiTypes/index.js';
 
 /** What every account needs. Staff need more, which the server says for the link they opened. */
 export const MIN_PASSWORD_LENGTH = 8;
@@ -33,7 +38,7 @@ interface Report {
 }
 
 export async function requestPasswordReset(identifier: string, { setInfo }: Pick<Report, 'setInfo'>) {
-  const data = await publicFetch('/api/password-reset/request', {
+  const data = await publicFetch<PasswordResetRequestOut>('/api/password-reset/request', {
     body: { identifier: identifier.trim() }, fallback: 'Unable to request password reset.',
   });
   setInfo(data.message || 'If an active account matches, a reset link has been sent.');
@@ -45,7 +50,7 @@ export async function requestPasswordReset(identifier: string, { setInfo }: Pick
  */
 export async function checkResetLink(token: string): Promise<{ problem: string; minLength: number }> {
   try {
-    const answer = await publicFetch('/api/password-reset/check', { body: { token }, saves: false });
+    const answer = await publicFetch<PasswordResetCheckOut>('/api/password-reset/check', { body: { token }, saves: false });
     return { problem: answer?.problem || '', minLength: answer?.min_length || MIN_PASSWORD_LENGTH };
   } catch {
     return { problem: '', minLength: MIN_PASSWORD_LENGTH };
@@ -66,7 +71,7 @@ export async function confirmPasswordReset(
     setError(new ApiError('Passwords do not match.', 400, [{ loc: ['body', 'confirm_password'], msg: 'Passwords do not match.' }]));
     return;
   }
-  const data = await publicFetch('/api/password-reset/confirm', {
+  const data = await publicFetch<PasswordResetConfirmOut>('/api/password-reset/confirm', {
     body: { token: resetToken, new_password: password }, fallback: 'Invalid or expired reset link.',
   });
   setUsername(data.username || '');

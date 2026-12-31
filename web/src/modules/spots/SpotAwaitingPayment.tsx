@@ -22,6 +22,7 @@ import { formatCents } from '../../core/money.js';
 import { formatDateOnly } from '../../core/api.js';
 import type { ReceivedPayment, RunAction, StaffSpotOrder, StaffSpotPeriod } from './types.js';
 import WordOptions from '../../core/WordOptions.jsx';
+import type { SpotOrderOut, SpotsReleasedOut } from '../../core/apiTypes/index.js';
 
 const BASE = '/api/calendar/spots';
 
@@ -34,7 +35,7 @@ export default function SpotAwaitingPayment({ awaiting, period, received, setRec
   busy: boolean;
   run: RunAction;
 }) {
-  const releaseAll = () => run(() => api(`${BASE}/periods/${period.id}/release-unpaid`, { method: 'POST' }), 'Released');
+  const releaseAll = () => run(() => api<SpotsReleasedOut>(`${BASE}/periods/${period.id}/release-unpaid`, { method: 'POST' }), 'Released');
 
   return (
     <div className="card">
@@ -59,9 +60,9 @@ export default function SpotAwaitingPayment({ awaiting, period, received, setRec
           <li key={o.id} className="gap-below-sm">
             <strong>{o.buyer_name}</strong>: {o.bookings.map((b) => `${b.map_name} ${b.spot_label}`).join(', ')} · {formatCents(o.total_cents)} due {formatDateOnly(o.pay_by)}{' '}
             <BusyButton className="btn sm primary" busy={busy} aria-label={`Record payment from ${o.buyer_name}`} onClick={async () => {
-              if (await run(() => api(`${BASE}/orders/${o.id}/payment`, { method: 'POST', body: received }), 'Payment recorded')) setReceived({ ...received, payment_ref: '' });
+              if (await run(() => api<SpotOrderOut>(`${BASE}/orders/${o.id}/payment`, { method: 'POST', body: received }), 'Payment recorded')) setReceived({ ...received, payment_ref: '' });
             }}>Record payment</BusyButton>{' '}
-            <BusyButton className="btn sm" busy={busy} aria-label={`Release the spots held for ${o.buyer_name}`} onClick={() => run(() => api(`${BASE}/orders/${o.id}/release`, { method: 'POST' }), 'Released')}>Release</BusyButton>
+            <BusyButton className="btn sm" busy={busy} aria-label={`Release the spots held for ${o.buyer_name}`} onClick={() => run(() => api<SpotsReleasedOut>(`${BASE}/orders/${o.id}/release`, { method: 'POST' }), 'Released')}>Release</BusyButton>
           </li>
         ))}
       </ul>

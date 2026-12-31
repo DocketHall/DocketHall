@@ -16,7 +16,7 @@
  */
 
 import { formatDateOnly } from '../../../core/format.js';
-import type { Submission, TargetAgenda } from '../types.js';
+import type { EditedSubmission, TargetAgenda } from '../types.js';
 
 /** A meeting in a list to choose from. The day comes first, because a narrow list cuts off the end. Two boards can hold a "Regular Meeting" on one day. */
 export const meetingChoice = ({ title, body, meeting_date }: Pick<TargetAgenda, 'title' | 'body' | 'meeting_date'>) => (
@@ -41,7 +41,7 @@ export const BLANK_PROPOSAL = {
 export type ProposalDraft = typeof BLANK_PROPOSAL;
 
 /** A saved submission as the form holds it. */
-export function toFields(s: Submission) {
+export function toFields(s: EditedSubmission) {
   return {
     title: s.title || '',
     section: s.section || '',

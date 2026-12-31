@@ -21,6 +21,7 @@ import { api } from '../../core/api.js';
 import { useUnsavedChanges } from '../../core/unsavedChanges.js';
 import type { ShowToast } from '../../core/toast.jsx';
 import type { EmailConfig, StatusLine } from './types.js';
+import type { EmailConfigOut, TestEmailSentOut } from '../../core/apiTypes/index.js';
 
 interface EmailForm {
   smtpHost: string;
@@ -89,7 +90,7 @@ export function useEmailSettings(showToast: ShowToast) {
         enabled: emailEnabled,
       };
       if (appPassword.trim()) payload.app_password = appPassword.trim();
-      const updated = await api<EmailConfig>('/api/integrations/email', {
+      const updated = await api<EmailConfigOut>('/api/integrations/email', {
         method: 'PUT',
         body: JSON.stringify(payload),
       });
@@ -108,7 +109,7 @@ export function useEmailSettings(showToast: ShowToast) {
     setEmailMsg({ text: 'Sending test email…', isError: false });
     setEmailBusy(true);
     try {
-      const res = await api<{ ok: true; config: EmailConfig; message: string }>('/api/integrations/email/test', {
+      const res = await api<TestEmailSentOut>('/api/integrations/email/test', {
         method: 'POST',
         body: JSON.stringify({ to_email: testRecipient.trim() }),
       });
@@ -126,7 +127,7 @@ export function useEmailSettings(showToast: ShowToast) {
     setEmailSaveError(null);
     setEmailBusy(true);
     try {
-      const updated = await api<EmailConfig>('/api/integrations/email', { method: 'DELETE' });
+      const updated = await api<EmailConfigOut>('/api/integrations/email', { method: 'DELETE' });
       setEmailCfg(updated);
       setSmtpHost('smtp.gmail.com');
       setSmtpPort('587');

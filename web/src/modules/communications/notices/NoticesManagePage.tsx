@@ -34,6 +34,7 @@ import { guardNavigation } from '../../../core/unsavedChanges.js';
 import type { Notice, NoticeResponse } from '../types.js';
 import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
 import OpenProblem from '../../../core/OpenProblem.jsx';
+import type { StaffNoticeOut } from '../../../core/apiTypes/index.js';
 
 interface NoticesManagePageProps {
   initialTab?: string;
@@ -71,7 +72,7 @@ export default function NoticesManagePage({ initialTab = '', initialNoticeId = n
     ready: list.loaded || Boolean(list.error),
     onOpen: (n: Notice) => startEdit(n, false),
     onClose: () => { if (editingId) stopEditing(); },
-    fetchOne: (id: number) => api(`/api/notices/${id}`),
+    fetchOne: (id: number) => api<StaffNoticeOut>(`/api/notices/${id}`),
   });
 
   const notOpened = opened.missing || Boolean(opened.failed);

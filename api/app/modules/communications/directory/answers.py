@@ -25,77 +25,77 @@ from ....answers import PublicAnswer
 
 class ContactOut(PublicAnswer):
     id: int
-    name: str | None
-    title_role: str | None
-    department: str | None
-    email: str | None
-    phone: str | None
-    office_hours: str | None
+    name: str
+    title_role: str
+    department: str
+    email: str
+    phone: str
+    office_hours: str
     is_elected: bool
-    sort_order: int | None
+    sort_order: int
     is_public: bool
-    created_at: str | None
+    created_at: str
 
 
 class FaqOut(PublicAnswer):
     id: int
-    question: str | None
-    answer: str | None
-    category: str | None
-    sort_order: int | None
+    question: str
+    answer: str
+    category: str
+    sort_order: int
     is_public: bool
-    created_at: str | None
-    updated_at: str | None
+    created_at: str
+    updated_at: str
 
 
 class ResourceOut(PublicAnswer):
     id: int
-    name: str | None
-    category: str | None
-    description: str | None
-    address: str | None
-    phone: str | None
-    email: str | None
-    website_url: str | None
-    hours: str | None
+    name: str
+    category: str
+    description: str
+    address: str
+    phone: str
+    email: str
+    website_url: str
+    hours: str
     is_featured: bool
-    sort_order: int | None
+    sort_order: int
     is_public: bool
-    created_at: str | None
-    updated_at: str | None
+    created_at: str
+    updated_at: str
 
 
 class BoardMemberOut(PublicAnswer):
     id: int
-    board_name: str | None
-    seat_name: str | None
-    member_name: str | None
+    board_name: str
+    seat_name: str
+    member_name: str
     term_start: str | None
     term_end: str | None
     is_vacant: bool
     is_public: bool
-    sort_order: int | None
-    created_at: str | None
+    sort_order: int
+    created_at: str
 
 
 class LocationOut(PublicAnswer):
     id: int
-    name: str | None
-    category: str | None
-    description: str | None
-    address: str | None
-    hours: str | None
-    phone: str | None
-    email: str | None
-    website_url: str | None
-    amenities: str | None
+    name: str
+    category: str
+    description: str
+    address: str
+    hours: str
+    phone: str
+    email: str
+    website_url: str
+    amenities: str
     ada_accessible: bool
     latitude: float | None
     longitude: float | None
-    sort_order: int | None
+    sort_order: int
     is_public: bool
-    created_at: str | None
-    updated_at: str | None
+    created_at: str
+    updated_at: str
 
 
 class PublicDirectoryOut(PublicAnswer):

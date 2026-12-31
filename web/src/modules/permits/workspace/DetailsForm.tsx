@@ -25,6 +25,7 @@ import type { Dispatch, SetStateAction } from 'react';
 import type { PermitDetail, RecordForm, ShowToast, RegisteredContractor } from '../detailTypes.js';
 import type { DetailsValues } from './usePermitForms.js';
 import { EMAIL_LENGTH, PHONE_LENGTH } from '../../../core/contactLimits.js';
+import type { PermitDetailOut } from '../../../core/apiTypes/index.js';
 
 const FIELD_IDS = { applicant_name: 'permitdetailworkspace-applicant-name', applicant_email: 'permitdetailworkspace-email', applicant_phone: 'permitdetailworkspace-phone', property_address: 'permitdetailworkspace-permit-permit-kind-annual-li', building_name: 'permitdetailworkspace-permit-permit-kind-annual-li-2', suite_name: 'permitdetailworkspace-permit-permit-kind-annual-li-3', parcel_id: 'permitdetailworkspace-parcel-id', owner_name: 'permitdetailworkspace-owner-name', contractor_id: 'permitdetailworkspace-registered-contractor', contractor_name: 'permitdetailworkspace-contractor-name', contractor_license: 'permitdetailworkspace-contractor-license', estimated_value: 'permitdetailworkspace-estimated-value', project_name: 'permitdetailworkspace-project-name', project_description: 'permitdetailworkspace-permit-permit-kind-annual-li-4' };
 
@@ -151,7 +152,7 @@ async function saveDetails({ permit, detailsForm, setDetailsError, setEditingDet
   if ('contractor_id' in changed) changed.contractor_id = Number(changed.contractor_id) || 0;
   setBusy(true);
   try {
-    const updated = await api<PermitDetail>(`/api/permits/${permit.id}`, {
+    const updated = await api<PermitDetailOut>(`/api/permits/${permit.id}`, {
       method: 'PATCH',
       body: JSON.stringify(changed),
       opened: detailsForm.opened(),
@@ -175,7 +176,7 @@ export default function DetailsForm(props: Details) {
       className="stack"
       onSubmit={(e) => {
         e.preventDefault();
-        saveDetails(props);
+        void saveDetails(props);
       }}
     >
       <FormError error={detailsError} fields={FIELD_IDS} />

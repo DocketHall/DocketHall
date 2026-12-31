@@ -31,6 +31,7 @@ from .notices import refuse_repeat
 from .queries import _COMP_COLS
 from ...dates import in_words
 from ...words import counted
+from .staff_answers import RemindersSentOut
 
 router = APIRouter()
 
@@ -106,7 +107,7 @@ def _program_reminder(p: dict) -> tuple[str, str, str]:
     )
 
 
-@router.post("/contractors/send-reminders")
+@router.post("/contractors/send-reminders", response_model=RemindersSentOut, response_model_exclude_unset=True)
 def send_contractor_renewal_reminders(
     user: dict = Depends(require_licensing_staff),
 ):
@@ -120,7 +121,7 @@ def send_contractor_renewal_reminders(
     return done
 
 
-@router.post("/compliance-programs/send-reminders")
+@router.post("/compliance-programs/send-reminders", response_model=RemindersSentOut, response_model_exclude_unset=True)
 def send_compliance_program_reminders(
     user: dict = Depends(require_licensing_staff),
 ):

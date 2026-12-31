@@ -15,58 +15,20 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import type { WordKind } from '../../core/words.js';
+import type { WhileTyped } from '../../core/types.js';
+import type {
+  DeadlineAlertOut,
+  DeadlineAlertsOut,
+  DeadlineRuleOut,
+  DeadlineSummaryOut,
+} from '../../core/apiTypes/index.js';
 /** A deadline rule (api/app/sla.py, `_row_to_rule`). The day counts are text while being typed. */
-export interface SlaRule {
-  rule_key: string;
-  label: string;
-  module_id: string;
-  target_days: number | string;
-  warning_days: number | string;
-  escalation_email: string;
-  auto_escalate: boolean;
-  enabled: boolean;
-  updated_by: string;
-  updated_at: string;
-  /** Where the days are set, when each piece of work has its own deadline and `target_days` does not count. */
-  days_set_in?: string;
-}
+export type SlaRule = WhileTyped<DeadlineRuleOut, 'target_days' | 'warning_days'>;
 
-export interface SlaSummary {
-  total: number;
-  overdue: number;
-  warning: number;
-  by_rule: Record<string, { overdue: number; warning: number }>;
-}
+export type SlaSummary = DeadlineSummaryOut;
 
-export interface SlaAlert {
-  rule_key: string;
-  module_id: string;
-  record_id: number;
-  reference: string;
-  title: string;
-  detail: string;
-  status: string;
-  status_kind: WordKind;
-  assigned_to: string;
-  due_date: string;
-  days_remaining: number;
-  severity: 'overdue' | 'warning';
-  link_hash: string;
-}
+export type SlaAlert = DeadlineAlertOut;
 
 /** `/api/sla/alerts`. */
-export interface SlaAlerts {
-  summary: SlaSummary;
-  alerts: SlaAlert[];
-}
+export type SlaAlerts = DeadlineAlertsOut;
 
-/** `POST /api/sla/run-digest`. */
-export interface DigestRun {
-  sent: boolean;
-  recipient_count: number;
-  overdue_count: number;
-  warning_count: number;
-  emailed_rules: string[];
-  summary: string[];
-}

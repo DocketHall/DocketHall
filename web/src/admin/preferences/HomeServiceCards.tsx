@@ -21,6 +21,7 @@ import { useLoad } from '../../core/useLoad.js';
 import { publicFetch } from '../../core/publicFetch.js';
 import { PUBLIC_TABS } from '../../core/siteParts.js';
 import type { BrandingForm, SetField, SetForm } from './types.js';
+import type { PublicModulesOut } from '../../core/apiTypes/index.js';
 
 const SERVICE_CARDS = [
   ...PUBLIC_TABS.map((tab) => [tab.card || tab.id, tab.label]),
@@ -38,7 +39,7 @@ export default function HomeServiceCards({ form, setForm, setField }: HomeServic
   const [pages, setPages] = useState<[string, string][]>([]);
   // Only what modules add; the cards above are always listed.
   const loadPages = useCallback(async () => {
-    const d: { pages?: { id: string; label: string }[] } = await publicFetch('/api/modules/public');
+    const d: { pages?: { id: string; label: string }[] } = await publicFetch<PublicModulesOut>('/api/modules/public');
     setPages((d.pages || []).map((page): [string, string] => [page.id, page.label]));
   }, []);
   const { loadError, reload } = useLoad(loadPages);

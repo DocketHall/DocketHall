@@ -23,7 +23,7 @@ import { ToastProvider } from '../../../core/toast.jsx';
 import { FeaturesContext } from '../../../core/features.js';
 
 const mockApi = vi.fn();
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 vi.mock('../../../core/ModuleNotificationsCard.jsx', () => ({ default: () => null }));
 vi.mock('../../../core/PdfComplianceButton.jsx', () => ({ default: () => null }));
 
@@ -54,7 +54,7 @@ describe('editing and listing records', () => {
 
   it('opens the request that an email links to', async () => {
     window.history.replaceState(null, '', '/app/records-repo/foia?edit=request-7');
-    handlers['GET /api/records/requests'] = () => [{ id: 7, request_number: 'PRR-7', subject: 'Budget', status: 'received', assigned_to: 'Lee' }];
+    handlers['GET /api/records/requests'] = () => [{ id: 7, request_number: 'PRR-7', subject: 'Budget', status: 'in_review', assigned_to: 'Lee' }];
     render(<RecordsPage me={admin} initialTab="foia" />);
     const dialog = await screen.findByRole('dialog', { name: /PRR-7/ });
     expect(within(dialog).getByDisplayValue('Lee')).toBeInTheDocument();
@@ -239,7 +239,7 @@ describe('FOIA requests', () => {
     };
 
     mockApi.mockImplementation(async (path, opts) => {
-      if (path === '/api/records') return { items: [], expiring_soon_count: 0 };
+      if (path === '/api/records') return { items: [] };
       if (path === '/api/records/requests') return [foiaRow];
       if (path === '/api/records/requests/7' && opts?.method === 'PATCH') {
         const body = JSON.parse(opts.body);

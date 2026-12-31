@@ -44,6 +44,7 @@ import useMeetingDetails from './detail/useMeetingDetails.js';
 import { meetingChoices } from './detail/meetingChoices.js';
 import type { UserPayload } from '../../core/types.js';
 import type { BacklogItem, Readiness } from './types.js';
+import type { AgendaDetailOut, MinutesUploadedOut, PacketUploadedOut } from '../../core/apiTypes/index.js';
 
 interface PageProps {
   me?: UserPayload | null;
@@ -110,11 +111,11 @@ function AgendaDetail({ me = null, agendaId, tab = 'edit', onNavigate }: PagePro
     const endpoint = isMinutes ? `/api/agendas/${agenda.id}/minutes-pdf` : `/api/agendas/${agenda.id}/packet-pdf`;
     const label = isMinutes ? 'minutes' : 'agenda';
     try {
-      const stored = await uploadFile(endpoint, file);
+      const stored = await uploadFile<MinutesUploadedOut | PacketUploadedOut>(endpoint, file);
       setSaveMsg({ text: `Uploaded standalone ${label} PDF (${file.name}).`, isError: false });
       announce(`Uploaded standalone ${label} PDF`);
       await loadAll();
-      warnUploadCheck(stored?.upload_check, file, showToast);
+      warnUploadCheck(stored.upload_check, file, showToast);
     } catch (err) {
       setSaveMsg({ text: (err as Error).message || 'Upload failed', isError: true, error: err });
     }
@@ -124,7 +125,7 @@ function AgendaDetail({ me = null, agendaId, tab = 'edit', onNavigate }: PagePro
     const nextStatus = configuredCategories.find((c) => isFinalCategory(c.name, configuredCategories))?.name
       || 'Finalized Agendas';
     await runOnce(async () => {
-      setAgenda(await api(`/api/agendas/${agenda.id}`, { method: 'PATCH', body: JSON.stringify({ status: nextStatus }) }));
+      setAgenda(await api<AgendaDetailOut>(`/api/agendas/${agenda.id}`, { method: 'PATCH', body: JSON.stringify({ status: nextStatus }) }));
       announce('Agenda published');
       goTo('agenda-published');  // the button is gone
     });
@@ -178,7 +179,7 @@ function AgendaDetail({ me = null, agendaId, tab = 'edit', onNavigate }: PagePro
         details={details}
         setDetails={setDetails}
         busy={busy}
-        onSubmit={(e) => { if (busy) e.preventDefault(); else saveDetails(e, false, setBusy); }}
+        onSubmit={(e) => { if (busy) e.preventDefault(); else void saveDetails(e, false, setBusy); }}
         bodyOpts={bodyOpts}
         unreadableTime={unreadableTime}
       />
@@ -233,7 +234,7 @@ function AgendaDetail({ me = null, agendaId, tab = 'edit', onNavigate }: PagePro
           setTab={setTab}
           recording={{
             details, setDetails, saveMsg, changeCaptions, busy,
-            onSubmit: (e) => { if (busy) e.preventDefault(); else saveDetails(e, true, setBusy); },
+            onSubmit: (e) => { if (busy) e.preventDefault(); else void saveDetails(e, true, setBusy); },
           }}
         />
       )}

@@ -21,11 +21,13 @@ from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
 from . import asset_inventory
 from .models import AssetIn, AssetPatch
+from ...answers import DeletedOut
+from .staff_answers import AssetPageOut, ComplaintAssetOut, MaintenanceOrdersOut
 
 router = APIRouter()
 
 
-@router.get("/assets")
+@router.get("/assets", response_model=AssetPageOut, response_model_exclude_unset=True)
 def list_assets(
     category: str = Query("", max_length=100),
     status: str = Query("", max_length=32),
@@ -35,13 +37,13 @@ def list_assets(
     return asset_inventory.list_assets(category, status, due_only)
 
 
-@router.post("/assets", status_code=201)
+@router.post("/assets", status_code=201, response_model=ComplaintAssetOut, response_model_exclude_unset=True)
 def create_asset(body: AssetIn, user: dict = Depends(require_permission("complaints.work_orders"))):
     # audit-exempt: add_asset calls record_audit()
     return asset_inventory.add_asset(body, user["username"])
 
 
-@router.patch("/assets/{asset_id}")
+@router.patch("/assets/{asset_id}", response_model=ComplaintAssetOut, response_model_exclude_unset=True)
 def update_asset(
     asset_id: int,
     body: AssetPatch,
@@ -51,7 +53,10 @@ def update_asset(
     return asset_inventory.edit_asset(asset_id, body, user)
 
 
-@router.delete("/assets/{asset_id}", dependencies=[Depends(require_permission("complaints.delete"))])
+@router.delete(
+    "/assets/{asset_id}", dependencies=[Depends(require_permission("complaints.delete"))],
+    response_model=DeletedOut, response_model_exclude_unset=True,
+)
 def delete_asset(asset_id: int, user: dict = Depends(require_permission("complaints.work_orders"))):
     # audit-exempt: asset_inventory.delete_asset calls record_audit()
     require_not_demo_mode("Deleting municipal assets")
@@ -59,7 +64,7 @@ def delete_asset(asset_id: int, user: dict = Depends(require_permission("complai
     return {"deleted": True, "id": asset_id}
 
 
-@router.post("/assets/generate-pm-orders")
+@router.post("/assets/generate-pm-orders", response_model=MaintenanceOrdersOut, response_model_exclude_unset=True)
 def generate_due_pm_work_orders(user: dict = Depends(require_permission("complaints.work_orders"))):
     """Create preventive-maintenance work orders for all assets with maintenance due today or earlier."""
     # audit-exempt: order_due_maintenance calls record_audit()

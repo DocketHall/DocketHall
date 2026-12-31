@@ -26,20 +26,9 @@ import BusyButton from './BusyButton.jsx';
 import FormError from './FormError.jsx';
 import { useLoad } from './useLoad.js';
 import LoadError from './LoadError.jsx';
+import type { PaymentReversalOut } from './apiTypes/index.js';
 
-interface Reversal {
-  id: number;
-  created_at: string;
-  kind: 'dispute' | 'refund' | 'refund_failed';
-  amount: string;
-  currency: string;
-  reason: string;
-  stripe_id: string;
-  item_type: string;
-  item_id: number;
-  bill_type: string;
-  reference_number: string;
-}
+type Reversal = PaymentReversalOut;
 
 const KIND_LABELS: Record<string, string> = { dispute: 'Disputed', refund: 'Refunded in Stripe', refund_failed: 'Refund failed' };
 
@@ -53,7 +42,7 @@ export default function PaymentReversalsCard() {
   const [error, setError] = useState<unknown>('');
 
   const fetchReversals = useCallback(async () => {
-    const data = await api('/api/payments/reversals');
+    const data = await api<PaymentReversalOut[]>('/api/payments/reversals');
     setReversals(Array.isArray(data) ? data : []);
   }, []);
   const { loadError, reload: load } = useLoad(fetchReversals, 'Could not check for disputed and refunded payments.');

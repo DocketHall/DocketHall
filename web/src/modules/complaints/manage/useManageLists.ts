@@ -21,6 +21,7 @@ import { usePagination } from '../../../core/Pagination.jsx';
 import { usePagedList } from '../../../core/usePagedList.js';
 import { fetchAllPages } from '../../../core/fetchAllPages.js';
 import type { Complaint, QueueStatsData, ReinspectionDue, WorkOrder } from '../types.js';
+import type { ComplaintPageOut, ReinspectionQueueOut, StaffWorkOrderOut } from '../../../core/apiTypes/index.js';
 
 const QUEUE_PAGE_SIZE = 500;
 const EMPTY_STATS: QueueStatsData = { total: 0, open_count: 0, overdue_nov_count: 0, avg_resolution_days: null };
@@ -37,7 +38,7 @@ export function useManageLists({ q, statusFilter, tab, managesCases }: {
     if (statusFilter) params.set('status', statusFilter);
     if (offset) params.set('offset', String(offset));
     const qs = params.toString();
-    const data = await api<{ stats?: QueueStatsData; items?: Complaint[] }>(`/api/complaints${qs ? `?${qs}` : ''}`);
+    const data = await api<ComplaintPageOut>(`/api/complaints${qs ? `?${qs}` : ''}`);
     if (data.stats) setStats(data.stats);
     return data.items || [];
   }, [q, statusFilter]);
@@ -46,14 +47,14 @@ export function useManageLists({ q, statusFilter, tab, managesCases }: {
   const pg = usePagination(items, 25);
 
   const loadWorkOrders = useCallback(async (): Promise<WorkOrder[]> => {
-    const rows = await fetchAllPages('/api/complaints/work-orders', { firstPageBare: true });
+    const rows = await fetchAllPages<StaffWorkOrderOut>('/api/complaints/work-orders', { firstPageBare: true });
     return Array.isArray(rows) ? rows : [];
   }, []);
   // These two lists are always complete, so they never offer another page.
   const workOrders = usePagedList(loadWorkOrders, { pageSize: Infinity, enabled: tab === 'work_orders' });
 
   const loadReinspections = useCallback(async (): Promise<ReinspectionDue[]> => {
-    const rows = await fetchAllPages('/api/complaints/reinspections/queue', { firstPageBare: true });
+    const rows = await fetchAllPages<ReinspectionQueueOut>('/api/complaints/reinspections/queue', { firstPageBare: true });
     return Array.isArray(rows) ? rows : [];
   }, []);
   const reinspections = usePagedList(loadReinspections, { pageSize: Infinity, enabled: tab === 'reinspection' });

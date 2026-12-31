@@ -15,17 +15,19 @@
 
 """City Permitting module: public catalog, applications, documents, review, and Permit PDFs."""
 """The tables, first rows, samples and constants of permits."""
+from typing import get_args
 from typing import Any
 
 from ...env import settings as env_settings
 from ...rows import Conn
 from .sample import add_demo_data as add_demo_data
+from .values import FeeItemStatus, PermitKind, PermitPaymentStatus, PermitStatus
 
 PERMIT_STATUSES = ("draft", "submitted", "under_review", "needs_info", "approved", "issued", "denied", "closed", "withdrawn")
-PAYMENT_STATUSES = ("unpaid", "paid", "waived")
+PAYMENT_STATUSES = get_args(FeeItemStatus)
 # Everything the permits table allows. The other values are not chosen by staff, but an old permit may be recorded with one.
-STORED_PERMIT_STATUSES = (*PERMIT_STATUSES, "revoked", "expired", "cancelled")
-STORED_PAYMENT_STATUSES = (*PAYMENT_STATUSES, "refunded")
+STORED_PERMIT_STATUSES = get_args(PermitStatus)
+STORED_PAYMENT_STATUSES = get_args(PermitPaymentStatus)
 # Which permits wait for the city is written here only. In review: staff look at the application.
 REVIEW_PERMIT_STATUSES = ("submitted", "under_review")
 # The city has the next step: to decide, or to issue. The queue opens on these.
@@ -47,7 +49,7 @@ UNCREDITED_PERMIT_STATUSES = ("draft", "revoked", "cancelled")
 GRANTED_PERMIT_STATUSES = ("approved", "issued", "closed")
 # Nor does one with these wait for a decision.
 DECIDED_PERMIT_STATUSES = ("approved", "issued", *FINISHED_PERMIT_STATUSES)
-PERMIT_KINDS = ("construction", "annual_license")
+PERMIT_KINDS = get_args(PermitKind)
 # Staff may revoke a permit that is in force. A closed one is finished work, and an expired one authorizes nothing.
 REVOCABLE_PERMIT_STATUSES = ("approved", "issued")
 REVOCATION_REASON_LIMIT = 2000

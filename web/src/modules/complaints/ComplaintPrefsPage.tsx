@@ -28,6 +28,7 @@ import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import type { ChangeEvent, FormEvent } from 'react';
 import type { Edit, Thrown } from './types.js';
+import type { ComplaintSettingsOut } from '../../core/apiTypes/index.js';
 
 const COMPLAINT_NOTIFICATION_EVENTS = [
   {
@@ -82,14 +83,14 @@ export default function ComplaintPrefsPage() {
   const load = useCallback(async () => {
     setLoadError('');
     try {
-      const form = settingsToForm(await api<ComplaintSettings>('/api/complaints/settings'));
+      const form = settingsToForm(await api<ComplaintSettingsOut>('/api/complaints/settings'));
       setEdit({ base: form, form });
     } catch (err) {
       setLoadError((err as Thrown).message || 'Complaint settings could not be loaded.');
     }
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { void load(); }, [load]);
 
   const setField = (key: keyof SettingsForm) => (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { value } = e.target;
@@ -102,13 +103,13 @@ export default function ComplaintPrefsPage() {
     setSaving(true);
     setSaveErr(null);
     try {
-      const changes = editedFields(edit!.base, edit!.form); // the form only shows once loaded
+      const changes: Partial<Record<keyof SettingsForm, unknown>> = editedFields(edit!.base, edit!.form); // the form only shows once loaded
       if ('max_compliance_days' in changes) changes.max_compliance_days = Number(changes.max_compliance_days);
       if ('hearing_request_days' in changes) changes.hearing_request_days = Number(changes.hearing_request_days);
       if ('ordinance_presets' in changes) {
-        changes.ordinance_presets = presetList(changes.ordinance_presets);
+        changes.ordinance_presets = presetList(edit!.form.ordinance_presets);
       }
-      const form = settingsToForm(await api<ComplaintSettings>('/api/complaints/settings', {
+      const form = settingsToForm(await api<ComplaintSettingsOut>('/api/complaints/settings', {
         method: 'PUT',
         body: JSON.stringify(changes),
         opened: { ...edit!.base, ordinance_presets: presetList(edit!.base.ordinance_presets) },

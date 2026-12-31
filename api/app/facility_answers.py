@@ -21,6 +21,7 @@ Only the fields listed here are sent; see ``app.answers``.
 from __future__ import annotations
 
 from .answers import PublicAnswer
+from .rental_modes import RentalMode
 
 
 class FacilityOut(PublicAnswer):
@@ -42,7 +43,7 @@ class BookedSlotOut(PublicAnswer):
     facility_id: int
     facility_name: str | None = None
     event_date: str
-    rental_mode: str
+    rental_mode: RentalMode
     start_time: str
     end_time: str
     pending: bool = False

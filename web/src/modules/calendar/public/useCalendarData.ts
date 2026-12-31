@@ -20,6 +20,7 @@ import { publicFetch } from '../../../core/publicFetch.js';
 import { useResultAnnouncement } from '../../../public/useResultAnnouncement.js';
 import type { CalendarItem, Facility, PublicCalendar } from '../types.js';
 import { todayIso } from '../../../core/cityTime.js';
+import type { PublicCalendarOut } from '../../../core/apiTypes/index.js';
 
 /** Whether an address names a day that exists, such as 2027-03-05. */
 const isDay = (text: string) => /^\d{4}-\d\d-\d\d$/.test(text) && new Date(`${text}T00:00:00Z`).toJSON()?.slice(0, 10) === text;
@@ -27,7 +28,7 @@ const isDay = (text: string) => /^\d{4}-\d\d-\d\d$/.test(text) && new Date(`${te
 /** The month on screen (or the one facility of a request page), its facilities, and the day picked. */
 export function useCalendarData({ single, facilityId, day }: { single: boolean; facilityId: number | null; day: string }) {
   const [month, setMonth] = useState(() => (isDay(day) ? day : todayIso()).slice(0, 7));
-  const [data, setData] = useState<PublicCalendar>({ facilities: [], items: [], booked_slots: [] });
+  const [data, setData] = useState<Pick<PublicCalendar, 'facilities' | 'items' | 'booked_slots'>>({ facilities: [], items: [], booked_slots: [] });
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [facId, setFacId] = useState(facilityId ? String(facilityId) : '');
@@ -40,7 +41,7 @@ export function useCalendarData({ single, facilityId, day }: { single: boolean; 
     const seq = ++loadSeqRef.current;
     setLoading(true);
     setLoadError('');
-    publicFetch(url)
+    publicFetch<PublicCalendarOut>(url)
       .then((d) => {
         if (seq !== loadSeqRef.current) return;
         const facs: Facility[] = (d.facilities || []).filter((f: Facility) => !single || f.id === facilityId);

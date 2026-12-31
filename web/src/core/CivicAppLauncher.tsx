@@ -31,7 +31,7 @@ export interface App {
 const DEFAULT_PUBLIC_APPS: App[] = [
   { id: 'pay', order: 20, label: 'Pay Bills', href: '/pay' },
   ...PUBLIC_TABS.flatMap(({ id, launcher }) => (launcher ? [{ href: `/${id}`, ...launcher, id }] : [])),
-].sort((a, b) => a.order! - b.order!); // every default has its place
+].sort((a, b) => a.order - b.order); // every default has its place
 
 interface CivicAppLauncherProps {
   activeId?: string;

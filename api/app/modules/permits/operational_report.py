@@ -43,6 +43,7 @@ from .notices import refuse_repeat
 from .queries import _COMP_COLS
 from .schema import FINISHED_PERMIT_STATUSES
 from ...words import counted
+from .staff_answers import DigestSentOut
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -219,7 +220,7 @@ def run_daily_compliance_digest(
     return {"sent": bool(queued), "items": len(lines), **({"summary": lines} if lines else {})}
 
 
-@router.post("/reports/send-daily-digest")
+@router.post("/reports/send-daily-digest", response_model=DigestSentOut, response_model_exclude_unset=True)
 def trigger_daily_digest(
     user: dict = Depends(require_permission("permits.manage")),
 ):

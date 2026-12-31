@@ -21,6 +21,7 @@ import { api, PERMIT_PREFILL_STORAGE_KEY } from '../../../core/api.js';
 import { pushAppUrl } from '../../../core/useUrlTab.js';
 import { REVOCABLE_STATUSES } from '../statuses.js';
 import type { PermitDetail, ShowToast } from '../detailTypes.js';
+import type { PermitDetailOut } from '../../../core/apiTypes/index.js';
 
 /** The entries of "More permit actions". */
 export function permitMenuItems({ permit, inspectionsEnabled = true, isManager, onUpdated, onDeleted, showToast }: {
@@ -74,7 +75,7 @@ export function permitMenuItems({ permit, inspectionsEnabled = true, isManager, 
       onClick: async () => {
         if (permit.certificate_of_occupancy === 'needs_reason') {
           try {
-            onUpdated(await api<PermitDetail>(`/api/permits/${permit.id}/certificate-of-occupancy`, { method: 'POST' }));
+            onUpdated(await api<PermitDetailOut>(`/api/permits/${permit.id}/certificate-of-occupancy`, { method: 'POST' }));
           } catch (err) {
             showToast((err as Error).message, 'error');
             return;

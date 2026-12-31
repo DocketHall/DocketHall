@@ -16,7 +16,7 @@
 """What visitors may see of the gallery: public albums, their photos, and likes."""
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from psycopg import sql
 
 from ...auth.sessions import current_user, in_person, db_user_id
@@ -87,7 +87,7 @@ def get_public_album(album_ref: str, offset: int = Query(0, ge=0)):
         return album
 
 
-@router.get("/public/photos/{photo_id}/image")
+@router.get("/public/photos/{photo_id}/image", response_class=Response)
 def get_photo_image(photo_id: int, request: Request):
     user = current_user(request)
     is_mgr = bool(user and has_permission(user, "gallery.manage"))

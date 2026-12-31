@@ -16,19 +16,20 @@
 """The questions on a form, and whether the answers sent fit them."""
 import json
 from datetime import date
-from typing import Any
+from typing import Any, get_args
 
 from fastapi import HTTPException
 
 from ....dates import parse_optional_date
-from ....contact_answers import CONTACT_KINDS, check_contact_answer
+from ....contact_answers import check_contact_answer
 from ....field_errors import field_error
 from ....rows import Row
+from .values import QuestionType
 
 MAX_ANSWERS = 100
 _MAX_ANSWERS_BYTES = 64 * 1024
 _MAX_QUESTIONS_BYTES = 64 * 1024
-_KINDS = {"text", "textarea", "number", "date", "select", "radio", "yes_no_explain", "impervious_table", *CONTACT_KINDS}
+_KINDS = get_args(QuestionType)
 _CHOICES = ("select", "radio")
 # Answers to every other kind are one value.
 _SHAPES: dict[str, tuple[type, ...]] = {"yes_no_explain": (dict,), "impervious_table": (dict, list)}

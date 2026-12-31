@@ -16,6 +16,7 @@
 """Requests from residents for an accessible version of a document."""
 from __future__ import annotations
 
+from typing import get_args
 from datetime import UTC, datetime, time, timedelta, tzinfo
 from typing import Annotated, Any
 from urllib.parse import urlencode
@@ -44,10 +45,12 @@ from .models import AccessibilityContactOut, RemediationRequestReceiptOut
 from .request_emails import send_receipt, send_result, tell_staff
 from .status import get_accessibility_contact
 from ..words import in_sentence, counted
+from .answers import RemediationRequestOut, RemediationRequestPageOut
+from .values import RemediationStatus
 
 router = APIRouter(prefix="/api/pdf", tags=["pdf"])
 
-_VALID_REQUEST_STATUSES = ("open", "in_progress", "fulfilled", "declined")
+_VALID_REQUEST_STATUSES = get_args(RemediationStatus)
 _MAX_CONFIRMATIONS_PER_ADDRESS_PER_DAY = 3
 
 
@@ -194,7 +197,7 @@ def public_accessibility_contact():
         return get_accessibility_contact(conn)
 
 
-@router.get("/remediation-requests")
+@router.get("/remediation-requests", response_model=RemediationRequestPageOut, response_model_exclude_unset=True)
 def list_remediation_requests(
     response: Response,
     status: Annotated[str, Query(max_length=64)] = "all",
@@ -225,7 +228,9 @@ def list_remediation_requests(
     return {"items": items}
 
 
-@router.patch("/remediation-requests/{request_id}")
+@router.patch(
+    "/remediation-requests/{request_id}", response_model=RemediationRequestOut, response_model_exclude_unset=True,
+)
 def update_remediation_request(
     request_id: int,
     body: RemediationRequestUpdateIn,

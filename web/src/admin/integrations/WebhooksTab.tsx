@@ -23,7 +23,8 @@ import { useLoad } from '../../core/useLoad.js';
 import WebhookCreateForm from './WebhookCreateForm.jsx';
 import WebhookList from './WebhookList.jsx';
 import WebhookDeliveries from './WebhookDeliveries.jsx';
-import type { CreatedWebhook, Webhook, WebhookDelivery, WebhookEvent, WebhookOverview } from './types.js';
+import type { Webhook, WebhookDelivery, WebhookEvent } from './types.js';
+import type { RecentDeliveryOut, StaffWebhookOut, WebhookOverviewOut } from '../../core/apiTypes/index.js';
 
 export default function WebhooksTab() {
   const showToast = useToast();
@@ -40,7 +41,7 @@ export default function WebhooksTab() {
   const [testingId, setTestingId] = useState<number | null>(null);
 
   const fetchWebhooks = useCallback(async () => {
-    const res = await api<WebhookOverview>('/api/integrations/webhooks');
+    const res = await api<WebhookOverviewOut>('/api/integrations/webhooks');
     setEventsCatalog(res.events || []);
     setWebhooks(res.webhooks || []);
     setDeliveries(res.recent_deliveries || []);
@@ -65,7 +66,7 @@ export default function WebhooksTab() {
     setSaving(true);
     setCreatedSecret('');
     try {
-      const res = await api<CreatedWebhook>('/api/integrations/webhooks', {
+      const res = await api<StaffWebhookOut>('/api/integrations/webhooks', {
         method: 'POST',
         body: JSON.stringify({
           name: name.trim(),
@@ -104,7 +105,7 @@ export default function WebhooksTab() {
   async function testHook(hook: Webhook) {
     setTestingId(hook.id);
     try {
-      const res = await api<WebhookDelivery>(`/api/integrations/webhooks/${hook.id}/test`, {
+      const res = await api<RecentDeliveryOut>(`/api/integrations/webhooks/${hook.id}/test`, {
         method: 'POST',
         body: JSON.stringify({}),
       });

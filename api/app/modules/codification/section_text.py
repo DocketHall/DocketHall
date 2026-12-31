@@ -55,6 +55,10 @@ from .services import require_printable
 from .url_discovery import fetch_public_pdf_bytes
 from .questions import ask_to_split
 from ...words import counted
+from .staff_answers import (
+    SectionPdfTextOut, SectionReformattedOut, SectionPdfOut, SectionRevisionOut,
+    SectionSplitOut,
+)
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -281,7 +285,7 @@ def _store_section_pdf(
     }
 
 
-@router.post("/sections/{section_id}/pdf")
+@router.post("/sections/{section_id}/pdf", response_model=SectionPdfOut, response_model_exclude_unset=True)
 async def upload_section_pdf(
     section_id: int,
     file: UploadFile = File(...),
@@ -311,7 +315,9 @@ async def upload_section_pdf(
     )
 
 
-@router.get("/sections/{section_id}/revisions")
+@router.get(
+    "/sections/{section_id}/revisions", response_model=list[SectionRevisionOut], response_model_exclude_unset=True,
+)
 def list_section_revisions(section_id: int, _: dict = Depends(require_permission("codification.manage"))):
     with pool.connection() as conn:
         rows = conn.execute(
@@ -329,7 +335,9 @@ def list_section_revisions(section_id: int, _: dict = Depends(require_permission
     ]
 
 
-@router.post("/sections/{section_id}/extract-pdf")
+@router.post(
+    "/sections/{section_id}/extract-pdf", response_model=SectionPdfTextOut, response_model_exclude_unset=True,
+)
 async def extract_section_pdf_text(
     section_id: int,
     raw: bool = False,
@@ -406,7 +414,9 @@ class SectionBodyIn(BaseModel):
     body: str | None = Field(default=None, max_length=500000)
 
 
-@router.post("/sections/{section_id}/reformat")
+@router.post(
+    "/sections/{section_id}/reformat", response_model=SectionReformattedOut, response_model_exclude_unset=True,
+)
 def reformat_section_body(
     section_id: int,
     apply: bool = False,
@@ -463,7 +473,10 @@ def reformat_section_body(
     }
 
 
-@router.post("/sections/{section_id}/split")
+@router.post(
+    "/sections/{section_id}/split",
+    response_model=SectionSplitOut, response_model_exclude_unset=True,
+)
 def split_section_into_children_endpoint(
     section_id: int,
     apply: bool = False,

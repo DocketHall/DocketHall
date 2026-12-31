@@ -32,6 +32,7 @@ from .doli_ledger import LedgerConfigIn, build_doli_report, normalize_ledger_con
 from .report_common import fmt_mdy
 from .report_pdf import render_landscape_table_pdf
 from ...words import counted
+from .staff_answers import LedgerReportOut, LedgerSettingsOut
 
 router = APIRouter()
 
@@ -102,7 +103,7 @@ def _ledger_table(rep: dict, style: _Style, total_label: str) -> tuple[list[str]
     )
 
 
-@router.get("/reports/doli")
+@router.get("/reports/doli", response_model=LedgerReportOut, response_model_exclude_unset=True)
 def get_doli_report(
     year: int | None = Query(default=None, ge=2000, le=2100),
     quarter: int | None = Query(default=None, ge=0, le=4),
@@ -114,7 +115,7 @@ def get_doli_report(
         return build_doli_report(conn, target_year, quarter or None)
 
 
-@router.put("/reports/doli/config")
+@router.put("/reports/doli/config", response_model=LedgerSettingsOut, response_model_exclude_unset=True)
 def update_doli_report_config(
     body: LedgerConfigIn,
     user: dict = Depends(require_permission("permits.manage")),
@@ -144,7 +145,7 @@ def _downloaded(user: dict, rep: dict, kind: str) -> Downloaded:
     return Downloaded(user["username"], "permits.report_export", "permits", "doli", summary)
 
 
-@router.get("/reports/doli.csv")
+@router.get("/reports/doli.csv", response_class=Response)
 def export_doli_report_csv(
     year: int | None = Query(default=None, ge=2000, le=2100),
     quarter: int | None = Query(default=None, ge=0, le=4),
@@ -164,7 +165,7 @@ def export_doli_report_csv(
     return csv_download(f"inspector-fee-report-{target_year}-{q_suffix}.csv", lines, log=_downloaded(user, rep, "CSV"))
 
 
-@router.get("/reports/doli.pdf")
+@router.get("/reports/doli.pdf", response_class=Response)
 def export_doli_report_pdf(
     year: int | None = Query(default=None, ge=2000, le=2100),
     quarter: int | None = Query(default=None, ge=0, le=4),

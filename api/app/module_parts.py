@@ -26,6 +26,7 @@ from .payable import BillKind, FeeLines, PayableKind
 from .rows import Conn, Row
 from .search_words import ORDINARY
 from .tool_call import ToolAction, ToolHandler
+from .words import ListedStatusKind
 
 # Its name, its columns, those that hold JSON, and whether it has an ``id`` to continue counting from after a restore.
 type BackupTable = tuple[str, list[str], set[str], bool]
@@ -280,7 +281,7 @@ class AccountItem:
     # An address on this site.
     href: str = ""
     # The list in app/words.py that the status is in.
-    status_kind: str = ""
+    status_kind: ListedStatusKind = ""
 
 
 @dataclass(frozen=True)
@@ -360,7 +361,7 @@ class OpenCase:
     due: date
     assigned_to: str = ""
     # The list in app/words.py that the status is in.
-    status_kind: str = ""
+    status_kind: ListedStatusKind = ""
 
 
 @dataclass(frozen=True)

@@ -16,21 +16,10 @@
  */
 
 import { owedCents } from './permitFees.js';
+import type { MyAccountPermitOut } from '../../core/apiTypes/index.js';
 
 
-interface AccountPermit {
-  id: number;
-  permit_number: string;
-  permit_type_name: string;
-  permit_use_name: string;
-  status: string;
-  payment_status: string;
-  property_address: string;
-  fee_amount: string;
-  fee_summary?: { fees_assessed_cents: number; balance_due_cents: number };
-  created_at: string;
-  updated_at: string;
-}
+type AccountPermit = MyAccountPermitOut;
 
 interface AccountData {
   counts: { open_permits?: number; total_permits?: number; upcoming_inspections?: number };

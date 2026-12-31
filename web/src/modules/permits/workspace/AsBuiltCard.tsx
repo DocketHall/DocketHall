@@ -24,6 +24,7 @@ import FormError from '../../../core/FormError.jsx';
 import { api, formatDate } from '../../../core/api.js';
 import type { Me, PermitDetail, ShowToast } from '../detailTypes.js';
 import FileInput from '../../../core/FileInput.jsx';
+import type { PermitDetailOut } from '../../../core/apiTypes/index.js';
 
 interface Card {
   permit: PermitDetail; busy: boolean; setBusy: (busy: boolean) => void; onUpdated: (permit: PermitDetail) => void; showToast: ShowToast;
@@ -51,7 +52,7 @@ function ApplicantUpload({ permit, busy, setBusy, onUpdated, showToast }: Card) 
             fd.append('file', file);
             fd.append('doc_category', 'As-Built');
             fd.append('title', `As-Built Drawing — ${file.name}`);
-            const updated = await api<PermitDetail>(`/api/permits/${permit.id}/documents`, { method: 'POST', body: fd });
+            const updated = await api<PermitDetailOut>(`/api/permits/${permit.id}/documents`, { method: 'POST', body: fd });
             onUpdated(updated);
             showToast('As-Built drawing uploaded for review', 'ok');
           } catch (err) {
@@ -80,7 +81,7 @@ function StaffReview({ permit, busy, setBusy, onUpdated, showToast, asBuiltNote,
     setReviewError(null);
     setBusy(true);
     try {
-      const updated = await api<PermitDetail>(`/api/permits/${permit.id}/as-built/review`, {
+      const updated = await api<PermitDetailOut>(`/api/permits/${permit.id}/as-built/review`, {
         method: 'POST',
         body: JSON.stringify({ action, notes: asBuiltNote.trim() }),
       });

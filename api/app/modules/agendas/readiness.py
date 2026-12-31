@@ -28,6 +28,7 @@ from .helpers import get_staff_user, images_without_description, load_preference
 from .publishing import posting_deadline
 from .queries import agenda_details
 from .services import loaded_agenda
+from .staff_answers import AgendaReadinessOut
 
 router = APIRouter()
 
@@ -70,7 +71,7 @@ def _notes(agenda: dict) -> list[str]:
     return [f"{counted(bare, 'item')} {'has' if bare == 1 else 'have'} no section."] if bare else []
 
 
-@router.get("/{agenda_id}/readiness")
+@router.get("/{agenda_id}/readiness", response_model=AgendaReadinessOut, response_model_exclude_unset=True)
 def get_readiness(agenda_id: int, _: dict = Depends(get_staff_user)):
     with pool.connection() as conn:
         agenda = loaded_agenda(conn, agenda_id)

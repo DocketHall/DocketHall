@@ -19,6 +19,7 @@ import { useCallback, useState, type FormEvent } from 'react';
 import type { ShowToast } from '../../../core/toast.jsx';
 import { api } from '../../../core/api.js';
 import { useLoad } from '../../../core/useLoad.js';
+import type { BrandingOut, SavedBrandingOut } from '../../../core/apiTypes/index.js';
 
 /** How the latest posts are shown on the city's main page. */
 export function useHomeBlogSettings(showToast: ShowToast) {
@@ -31,7 +32,7 @@ export function useHomeBlogSettings(showToast: ShowToast) {
   const [homeError, setHomeError] = useState<unknown>(null);
 
   const load = useCallback(async () => {
-    const b = await api('/api/branding');
+    const b = await api<BrandingOut>('/api/branding');
     setHomeBlogEnabled(b?.home_blog_enabled !== false);
     setHomeBlogCount(Number(b?.home_blog_count) || 3);
     setHomeBlogStyle(b?.home_blog_style === 'full' ? 'full' : 'cards');
@@ -45,7 +46,7 @@ export function useHomeBlogSettings(showToast: ShowToast) {
     setHomeError(null);
     setSavingHomeBlog(true);
     try {
-      const saved = await api('/api/branding/home-text', {
+      const saved = await api<SavedBrandingOut>('/api/branding/home-text', {
         method: 'PUT',
         body: JSON.stringify({
           home_blog_enabled: homeBlogEnabled,

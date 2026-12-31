@@ -20,6 +20,7 @@ import { api } from '../../core/api.js';
 import { fetchAllPages } from '../../core/fetchAllPages.js';
 import { useLoad } from '../../core/useLoad.js';
 import type { AlbumSelection, PhotoList } from './useGalleryState.js';
+import type { GalleryAlbumOut, GalleryPhotoOut } from '../../core/apiTypes/index.js';
 
 /** Load the albums, and the photos of whichever album is open. */
 interface GalleryDataOptions {
@@ -33,7 +34,7 @@ export function useGalleryData({ selection, photoList, setEditingPhoto }: Galler
   const { setPhotos, setPhotosError } = photoList;
 
   const fetchAlbums = useCallback(async () => {
-    const list = await api('/api/gallery/albums');
+    const list = await api<GalleryAlbumOut[]>('/api/gallery/albums');
     setAlbums(Array.isArray(list) ? list : []);
   }, [setAlbums]);
   const { loading, loadError: albumsError, reload: loadAlbums } = useLoad(fetchAlbums, 'Request failed');
@@ -47,7 +48,7 @@ export function useGalleryData({ selection, photoList, setEditingPhoto }: Galler
       return;
     }
     try {
-      const list = await fetchAllPages(`/api/gallery/photos?album_id=${albumId}`);
+      const list = await fetchAllPages<GalleryPhotoOut>(`/api/gallery/photos?album_id=${albumId}`);
       if (seq === photosSeqRef.current) setPhotos(list);
     } catch (err) {
       if (seq !== photosSeqRef.current) return;
@@ -61,7 +62,7 @@ export function useGalleryData({ selection, photoList, setEditingPhoto }: Galler
     // Never leave another album's photos under this album's title.
     setPhotos([]);
     setEditingPhoto(null);
-    loadPhotos(selectedAlbumId);
+    void loadPhotos(selectedAlbumId);
   }, [selectedAlbumId, loadPhotos, setPhotos, setEditingPhoto]);
 
   return { loading, albumsError, loadAlbums, loadPhotos };

@@ -24,7 +24,7 @@ import RecordFiles from '../../modules/records/RecordFiles.jsx';
 import { warnPdf } from '../warnPdf.js';
 
 const mockApi = vi.fn();
-vi.mock('../api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../api.js', async (original) => ({ ...(await original()), api: (await import('../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 
 const PROBLEM = 'It has no title of its own. Set one in the document properties.';
 

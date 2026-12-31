@@ -26,13 +26,14 @@ import type { FormEvent } from 'react';
 import type { useToast } from '../../core/toast.jsx';
 import type { useSelectedRecord } from './useSelectedRecord.js';
 import type { RepositoryRecord, Thrown } from './types.js';
+import type { StaffRecordOut } from '../../core/apiTypes/index.js';
+import { uploadFile } from '../../core/uploadFile.js';
 
 /** Saving, deleting and file changes for the open record. */
-export function useRecordActions({ record, loadRecords, closeDetail, uploadFile, showToast }: {
+export function useRecordActions({ record, loadRecords, closeDetail, showToast }: {
   record: ReturnType<typeof useSelectedRecord>;
   loadRecords: () => unknown;
   closeDetail: () => void;
-  uploadFile: (url: string, file: File, fields: Record<string, string>) => Promise<RepositoryRecord>;
   showToast: ReturnType<typeof useToast>;
 }) {
   const { selected, edit, setEditError, selectedIdRef, applyRecord } = record;
@@ -51,11 +52,11 @@ export function useRecordActions({ record, loadRecords, closeDetail, uploadFile,
     }
     setSavingEdit(true);
     try {
-      const updated = await api<RepositoryRecord>(`/api/records/${selected.id}`, {
+      const updated = await api<StaffRecordOut>(`/api/records/${selected.id}`, {
         method: 'PATCH',
         body: JSON.stringify(
           'renewal_notice_days' in changes
-            ? { ...changes, renewal_notice_days: renewalDays(changes.renewal_notice_days) }
+            ? { ...changes, renewal_notice_days: renewalDays(edit.form.renewal_notice_days) }
             : changes,
         ),
         opened: edit.opened ?? edit.base,
@@ -88,7 +89,7 @@ export function useRecordActions({ record, loadRecords, closeDetail, uploadFile,
     try {
       const failed = await sendEach(files, async (file) => {
         await warnPdf(file, showToast);
-        applyRecord(await uploadFile(`/api/records/${selected.id}/files`, file, { title: file.name }));
+        applyRecord(await uploadFile<StaffRecordOut>(`/api/records/${selected.id}/files`, file, { title: file.name }));
       });
       const sent = files.length - failed.length;
       if (sent) showToast(`${counted(sent, 'file')} uploaded`, 'ok');
@@ -102,7 +103,7 @@ export function useRecordActions({ record, loadRecords, closeDetail, uploadFile,
   async function handleDeleteFile(fileId: number) {
     if (!selected) return;
     try {
-      const updated = await api<RepositoryRecord>(`/api/records/${selected.id}/files/${fileId}`, {
+      const updated = await api<StaffRecordOut>(`/api/records/${selected.id}/files/${fileId}`, {
         method: 'DELETE',
       });
       applyRecord(updated);

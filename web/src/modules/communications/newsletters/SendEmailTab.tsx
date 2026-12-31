@@ -26,6 +26,7 @@ import { counted } from '../../../core/words.js';
 import { AudiencePicker } from './AudiencePicker.jsx';
 import { toggleIn } from './types.js';
 import type { AudienceData } from './types.js';
+import type { MailQueuedOut } from '../../../core/apiTypes/index.js';
 
 export function SendEmailTab({
   audiences,
@@ -52,7 +53,7 @@ export function SendEmailTab({
     setError(null);
     setMsg('');
     try {
-      const res = await api<{ queued: boolean; recipient_count: number }>('/api/communications/newsletters/send', {
+      const res = await api<MailQueuedOut>('/api/communications/newsletters/send', {
         method: 'POST',
         body: JSON.stringify({
           audiences: selected,

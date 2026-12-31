@@ -33,6 +33,7 @@ from ..rows import Conn
 from . import account_writes
 from .models import SignedInOut
 from .session_cookie import set_session_cookie
+from .answers import EmailVerifiedOut
 
 
 router = APIRouter(prefix="/api")
@@ -147,7 +148,7 @@ def register(body: RegisterIn, response: Response, request: Request = None):  # 
     return {"username": username, "role": "applicant"}
 
 
-@router.post("/email-verification/confirm")
+@router.post("/email-verification/confirm", response_model=EmailVerifiedOut, response_model_exclude_unset=True)
 def confirm_email_verification(body: EmailVerificationConfirmIn, user: dict = Depends(require_session_authenticated)):
     """Redeem a one-time email verification token for the signed-in user's own account.
 

@@ -27,8 +27,10 @@ SOURCE = (".js", ".ts", *MARKUP)
 
 
 def source_files(folder: Path = WEB_SRC, suffixes: tuple[str, ...] = SOURCE) -> list[Path]:
-    """Every source file under ``folder``, tests included."""
-    return sorted(path for path in folder.rglob("*") if path.suffix in suffixes and path.is_file())
+    """Every source file under ``folder``, tests included. Not the types that ``npm run types`` makes."""
+    return sorted(
+        path for path in folder.rglob("*") if path.suffix in suffixes and path.is_file() and "apiTypes" not in path.parts
+    )
 
 
 def source_file(name: str) -> Path:

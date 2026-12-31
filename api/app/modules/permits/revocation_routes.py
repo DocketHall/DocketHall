@@ -33,6 +33,7 @@ from .status_changes import move_permit, notify_permit_status_change
 from .visit_rules import visits_cancelled
 from .whose_permit import resolve_applicant_email
 from ...words import words_for
+from .staff_answers import PermitDetailOut
 
 router = APIRouter()
 
@@ -109,7 +110,7 @@ def _ask_before_reinstating(conn: Conn, permit: dict) -> str:
     )
 
 
-@router.post("/{permit_id}/revoke")
+@router.post("/{permit_id}/revoke", response_model=PermitDetailOut, response_model_exclude_unset=True)
 def revoke_permit(
     permit_id: int,
     request: Request,
@@ -149,7 +150,7 @@ def _refuse_second_renewal(conn: Conn, permit: dict) -> None:
         )
 
 
-@router.post("/{permit_id}/reinstate")
+@router.post("/{permit_id}/reinstate", response_model=PermitDetailOut, response_model_exclude_unset=True)
 def reinstate_permit(
     permit_id: int,
     request: Request,

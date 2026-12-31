@@ -27,6 +27,7 @@ import FormError from '../../core/FormError.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import type { ComplianceProgram } from './types.js';
 import WordOptions from '../../core/WordOptions.jsx';
+import type { ComplianceProgramOut } from '../../core/apiTypes/index.js';
 
 const RESULT_EFFECTS: Record<string, string> = {
   passed: 'Moves the next due date forward by one cycle and issues a compliance certificate.',
@@ -60,7 +61,7 @@ export default function RecordInspectionDialog({ program, onClose, onSaved }: Re
     setError(null);
     let saved;
     try {
-      saved = await api<{ told?: string } | null>(`/api/permits/compliance-programs/${program.id}/record-inspection`, {
+      saved = await api<ComplianceProgramOut>(`/api/permits/compliance-programs/${program.id}/record-inspection`, {
         method: 'POST',
         body: JSON.stringify(form),
       });

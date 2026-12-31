@@ -24,6 +24,7 @@ import { EMPTY_FORM } from './constants.js';
 import type { Ledger } from './constants.js';
 import { withTold } from '../mailStatus.js';
 import type { BillForm, BillRecord } from '../componentTypes.js';
+import type { BillOut } from '../apiTypes/index.js';
 
 /** The new-bill form. Held by the page so that a half-filled bill survives a change of tab. */
 export function useCreateBill({ ledger, setTab, loadBills }: {
@@ -87,7 +88,7 @@ export function useCreateBill({ ledger, setTab, loadBills }: {
           }
           return { label: line, amount: '' };
         });
-      const created = await api('/api/payments/bills', {
+      const created = await api<BillOut>('/api/payments/bills', {
         method: 'POST',
         body: JSON.stringify({ ...form, line_items }),
       });

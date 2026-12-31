@@ -16,6 +16,7 @@
  */
 
 import React, { lazy } from 'react';
+import type { SitePage, SitePart } from '../../core/siteParts.js';
 
 const CalendarPublicTab = lazy(() => import('./CalendarPublicTab.jsx'));
 
@@ -52,13 +53,7 @@ export default {
         : null),
       opensItems: true,
       Page: CalendarPublicTab,
-      props: ({ me, slug, switches, tabAllowed, selectTab }: {
-        me: unknown;
-        slug: string;
-        switches: Record<string, Record<string, boolean>>;
-        tabAllowed: (tab: string) => boolean;
-        selectTab: (tab: string) => void;
-      }) => ({
+      props: ({ me, slug, switches, tabAllowed, selectTab }: SitePage) => ({
         me,
         day: slug,
         features: { ...switches.calendar, ...switches.reservations },
@@ -70,4 +65,4 @@ export default {
   footer: [
     { column: 'News & Community', order: 40, label: 'City Calendar', tab: 'calendar' },
   ],
-};
+} satisfies SitePart;

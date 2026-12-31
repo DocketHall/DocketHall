@@ -249,7 +249,7 @@ function onPopState(e: PopStateEvent) {
   }
   e.stopImmediatePropagation();
   pushUrl(addressOnScreen()); // Back is undone while the person decides
-  guardNavigation(() => {
+  void guardNavigation(() => {
     bypass = true;
     history.back();
   }, { to });

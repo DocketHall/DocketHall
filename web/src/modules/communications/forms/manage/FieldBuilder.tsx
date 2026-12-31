@@ -17,6 +17,7 @@
 
 import { CONTACT_TYPES, FIELD_TYPES, otherDates } from './constants.js';
 import type { FormsVm } from './useFormsEditor.js';
+import type { FormField } from '../../types.js';
 
 const options = (types: string[][]) => types.map(([value, text]) => <option key={value} value={value}>{text}</option>);
 
@@ -31,7 +32,7 @@ export default function FieldBuilder({ vm }: { vm: FormsVm }) {
       </label>
       <label className="labelled-field">
         <span>Field format</span>
-        <select value={fType} onChange={(e) => setFType(e.target.value)}>
+        <select value={fType} onChange={(e) => setFType(e.target.value as FormField['type'])}>
           {options(FIELD_TYPES)}
           <optgroup label="About the person sending the form">{options(CONTACT_TYPES)}</optgroup>
         </select>

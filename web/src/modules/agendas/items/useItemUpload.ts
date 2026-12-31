@@ -22,6 +22,7 @@ import { uploadFile } from '../../../core/uploadFile.js';
 import { warnUploadCheck } from '../../../core/warnPdf.js';
 import { IMAGE_DOC_RE } from './ImageDescription.jsx';
 import type { Agenda, AgendaItem, UpdateAgenda, UploadCheck } from '../types.js';
+import type { AgendaDetailOut } from '../../../core/apiTypes/index.js';
 
 interface UploadTarget {
   agenda: Agenda;
@@ -49,7 +50,7 @@ export default function useItemUpload({ agenda, item, onAgendaUpdated }: UploadT
       const fields: Record<string, string> = {};
       if (files.length === 1 && explicitTitle) fields.title = explicitTitle;
       if (altText && IMAGE_DOC_RE.test(f.name)) fields.alt_text = altText;
-      const { upload_check: check, ...updated } = await uploadFile(`/api/agendas/${agenda.id}/items/${item.id}/documents`, f, fields);
+      const { upload_check: check, ...updated } = await uploadFile<AgendaDetailOut>(`/api/agendas/${agenda.id}/items/${item.id}/documents`, f, fields);
       latest = updated;
       checks.push([check, f]);
     });

@@ -69,7 +69,7 @@ export function useFieldPhotoQueue(state: InspectorState) {
   // Restore waiting photos, including any that older versions kept inside the drafts.
   useEffect(() => {
     let active = true;
-    (async () => {
+    void (async () => {
       const legacy = Object.entries(draftsRef.current).filter(([, d]) => d.photos?.length);
       for (const [inspId, draft] of legacy) {
         try {

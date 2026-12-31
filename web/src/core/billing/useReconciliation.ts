@@ -17,7 +17,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
-import type { JsonAnswer } from '../types.js';
+import type { ReconciliationOut } from '../apiTypes/index.js';
+import type { Reconciliation } from '../componentTypes.js';
 
 /** The GL summary, fetched while its tab is open. */
 export function useReconciliation(allTypes: string, tab: string) {
@@ -26,7 +27,7 @@ export function useReconciliation(allTypes: string, tab: string) {
   const [recType, setRecType] = useState(allTypes);
   const [recStatus, setRecStatus] = useState('');
   const [recError, setRecError] = useState('');
-  const [recSummary, setRecSummary] = useState<JsonAnswer[]>([]);
+  const [recSummary, setRecSummary] = useState<Reconciliation['recSummary']>([]);
   const [recTotalRows, setRecTotalRows] = useState(0);
   const [recLoading, setRecLoading] = useState(false);
 
@@ -45,7 +46,7 @@ export function useReconciliation(allTypes: string, tab: string) {
     setRecError('');
     try {
       const qs = recParams ? `?${recParams}` : '';
-      const res = await api(`/api/payments/reconciliation${qs}`);
+      const res = await api<ReconciliationOut>(`/api/payments/reconciliation${qs}`);
       if (seq !== recSeqRef.current) return;
       setRecSummary(res.summary || []);
       setRecTotalRows(res.total_rows || 0);
@@ -57,7 +58,7 @@ export function useReconciliation(allTypes: string, tab: string) {
   }, [recParams]);
 
   useEffect(() => {
-    if (tab === 'reconciliation') loadReconciliation();
+    if (tab === 'reconciliation') void loadReconciliation();
   }, [tab, loadReconciliation]);
 
   return {

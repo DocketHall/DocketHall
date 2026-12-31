@@ -19,9 +19,10 @@ import { useEffect, useRef, useState } from 'react';
 import type React from 'react';
 import { api } from '../../core/api.js';
 import { validationError } from '../../core/http.js';
-import type { HtmlPreview, UploadCheck, UploadRemediation, ConvertedDocument } from './types.js';
+import type { HtmlPreview, UploadCheck, UploadRemediation } from './types.js';
 import type { ShowToast } from '../../core/toast.jsx';
 import { counted } from '../../core/words.js';
+import type { ConvertedDocumentOut, PdfUploadCheckOut, UploadRemediationOut } from '../../core/apiTypes/index.js';
 
 const noFile = () => validationError([{ loc: ['body', 'file'], msg: 'Select a PDF file first.' }]);
 
@@ -81,7 +82,7 @@ export function useUploadActions(upload: ReturnType<typeof useUploadState>, { pr
     try {
       const fd = new FormData();
       fd.append('file', f);
-      const check = await api<UploadCheck>('/api/pdf/check', { method: 'POST', body: fd });
+      const check = await api<PdfUploadCheckOut>('/api/pdf/check', { method: 'POST', body: fd });
       if (stillChosen()) setUploadCheck(check);
     } catch (err) {
       if (stillChosen()) setUploadError(err);
@@ -106,7 +107,7 @@ export function useUploadActions(upload: ReturnType<typeof useUploadState>, { pr
       fd.append('title', uploadTitle.trim());
       fd.append('language', uploadLang.trim());
       fd.append('run_ocr', uploadOcr ? 'true' : 'false');
-      const res = await api<UploadRemediation>('/api/pdf/remediate', { method: 'POST', body: fd });
+      const res = await api<UploadRemediationOut>('/api/pdf/remediate', { method: 'POST', body: fd });
       setUploadResult(res);
       const left = res.remaining_problems?.length || 0;
       const outcome = res.changed ? 'The updated file is ready.' : 'Nothing in this file was changed.';
@@ -131,7 +132,7 @@ export function useUploadActions(upload: ReturnType<typeof useUploadState>, { pr
       const fd = new FormData();
       fd.append('file', f);
       fd.append('title', uploadTitle.trim());
-      const res = await api<ConvertedDocument>('/api/pdf/accessible-html', { method: 'POST', body: fd });
+      const res = await api<ConvertedDocumentOut>('/api/pdf/accessible-html', { method: 'POST', body: fd });
       setPreviewTarget(null);
       setCompanion(null);
       setSplitView(Boolean(uploadBlobUrl));

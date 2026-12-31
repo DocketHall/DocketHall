@@ -23,7 +23,7 @@ import { ToastProvider } from '../../../core/toast.jsx';
 import PermitPlanningTab from '../tabs/PermitPlanningTab.jsx';
 
 const mockApi = vi.fn();
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 
 const planning = {
   complete_date: '2026-03-02', extended_60_days: false, extension_notice_date: '', zoning_district: 'R-1', neighbor_notice_sent_date: '2026-03-10',
@@ -44,7 +44,10 @@ function Tab({ initial, isManager }) {
 }
 const show = (initial = permit, isManager = true) => render(<ToastProvider><Tab initial={initial} isManager={isManager} /></ToastProvider>);
 const serve = (routes) => serveApi(mockApi, routes);
-const saved = (o) => ({ ...permit, planning_data: JSON.parse(o.body).planning_data });
+const asNumbers = (planning) => Object.fromEntries(
+  Object.entries(planning).map(([name, value]) => [name, name.startsWith('decision_days') && value !== '' ? Number(value) : value]),
+);
+const saved = (o) => ({ ...permit, planning_data: asNumbers(JSON.parse(o.body).planning_data) });
 const message = (text) => waitFor(() => expect(document.getElementById('toast-container')).toHaveTextContent(text));
 const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const click = (name) => fireEvent.click(screen.getByRole('button', { name }));

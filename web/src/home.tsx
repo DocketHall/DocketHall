@@ -113,7 +113,7 @@ function useSiteNavigation({ enabledModules, publicFeatures, hiddenCards, catalo
   function selectTab(tabId: string, slug = '') {
     if (tabId !== 'overview' && !isPublicTabAllowed(tabId, enabledModules, publicFeatures)) return;
     const targetPath = publicPath(tabId, slug);
-    guardNavigation(() => {
+    void guardNavigation(() => {
       setNotFound(false);
       setActiveTab(tabId);
       setActiveItemSlug(slug || '');

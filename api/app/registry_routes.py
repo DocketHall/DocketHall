@@ -28,8 +28,38 @@ from .db import pool
 from .module_queries import save_preset
 from .module_switches import ModuleToggleIn, change_module
 from .registry_models import ModulesOut, PublicModulesOut
+from .answers import Answer
 
 router = APIRouter(prefix="/api", tags=["modules"])
+
+
+class ModuleFeatureOut(Answer):
+    key: str
+    label: str
+    description: str
+    default: bool
+    enabled: bool
+
+
+class ModulePermissionOut(Answer):
+    key: str
+    label: str
+
+
+class AdminModuleOut(Answer):
+    id: str
+    name: str
+    description: str
+    enabled: bool
+    permissions: list[ModulePermissionOut]
+    features: list[ModuleFeatureOut]
+
+
+class ModulePresetOut(Answer):
+    id: str
+    label: str
+    description: str
+    enabled_modules: list[str]
 
 
 class PresetApplyIn(BaseModel):
@@ -95,7 +125,7 @@ def list_modules(request: Request):
     }
 
 
-@router.get("/modules/admin")
+@router.get("/modules/admin", response_model=list[AdminModuleOut], response_model_exclude_unset=True)
 def list_modules_admin(_: dict = Depends(require_admin)):
     with pool.connection() as conn:
         modules = registry.modules_of_city(conn)
@@ -124,7 +154,7 @@ def list_modules_admin(_: dict = Depends(require_admin)):
     ]
 
 
-@router.get("/modules/admin/presets")
+@router.get("/modules/admin/presets", response_model=list[ModulePresetOut], response_model_exclude_unset=True)
 def list_module_presets(_: dict = Depends(require_admin)):
     with pool.connection() as conn:
         modules = registry.modules_of_city(conn)
@@ -139,7 +169,7 @@ def list_module_presets(_: dict = Depends(require_admin)):
     ]
 
 
-@router.post("/modules/admin/preset")
+@router.post("/modules/admin/preset", response_model=list[AdminModuleOut], response_model_exclude_unset=True)
 def apply_module_preset(body: PresetApplyIn, admin: dict = Depends(require_admin)):
     require_not_demo_mode("Applying module presets")
     if body.preset not in registry.MODULE_PRESETS:
@@ -161,7 +191,7 @@ def apply_module_preset(body: PresetApplyIn, admin: dict = Depends(require_admin
     return list_modules_admin()
 
 
-@router.patch("/modules/admin/{module_id}")
+@router.patch("/modules/admin/{module_id}", response_model=list[AdminModuleOut], response_model_exclude_unset=True)
 def toggle_module_admin(
     module_id: str,
     body: ModuleToggleIn,

@@ -21,7 +21,7 @@ import uuid
 from dataclasses import dataclass
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
 
 from ...stand_ins import same_person
@@ -55,6 +55,7 @@ from .schema import FINISHED_PERMIT_STATUSES, PERMIT_DOC_CATEGORIES
 from .reviewers import as_built_approvers, reviewers
 from .links import staff_permit_link
 from ...words import in_sentence
+from .staff_answers import NextStepsOut, PermitDetailOut
 
 MAX_DOCS_PER_PERMIT = env_settings.max_docs_per_permit
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
@@ -70,7 +71,7 @@ def _name_of(title: str, filename: str) -> str:
     return filename if title in ("", filename) else f"{title} ({filename})"
 
 
-@router.get("/{permit_id}")
+@router.get("/{permit_id}", response_model=PermitDetailOut, response_model_exclude_unset=True)
 def get_permit(
     permit_id: int,
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
@@ -81,7 +82,7 @@ def get_permit(
     return permit
 
 
-@router.get("/{permit_id}/next")
+@router.get("/{permit_id}/next", response_model=NextStepsOut, response_model_exclude_unset=True)
 def get_what_is_left(permit_id: int, _: dict = Depends(require_permission("permits.manage"))):
     """What stands before the permit's next status, all at once."""
     with pool.connection() as conn:
@@ -237,7 +238,9 @@ def _announce_upload(conn: Conn, updated: dict, doc: _Upload, approver_emails: l
     )
 
 
-@router.post("/{permit_id}/documents", status_code=201)
+@router.post(
+    "/{permit_id}/documents", status_code=201, response_model=PermitDetailOut, response_model_exclude_unset=True,
+)
 async def upload_permit_document(
     permit_id: int,
     request: Request,
@@ -312,7 +315,7 @@ async def upload_permit_document(
 router.include_router(surveys.router)
 
 
-@router.get("/{permit_id}/documents/{doc_id}/download")
+@router.get("/{permit_id}/documents/{doc_id}/download", response_class=Response)
 def download_permit_document(
     permit_id: int,
     doc_id: int,
@@ -330,7 +333,9 @@ def download_permit_document(
     )
 
 
-@router.patch("/{permit_id}/documents/{doc_id}/supersede")
+@router.patch(
+    "/{permit_id}/documents/{doc_id}/supersede", response_model=PermitDetailOut, response_model_exclude_unset=True,
+)
 def toggle_supersede_document(
     permit_id: int,
     doc_id: int,
@@ -368,7 +373,7 @@ def toggle_supersede_document(
     return updated
 
 
-@router.delete("/{permit_id}/documents/{doc_id}")
+@router.delete("/{permit_id}/documents/{doc_id}", response_model=PermitDetailOut, response_model_exclude_unset=True)
 def delete_permit_document(
     permit_id: int,
     doc_id: int,

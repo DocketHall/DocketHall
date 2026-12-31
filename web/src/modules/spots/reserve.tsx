@@ -28,7 +28,7 @@ type SectionProps = ComponentProps<typeof SpotsPublicSection>;
 function pages(periods: PublicSpotPeriod[]) {
   const byLink = new Map<string, PublicSpotPeriod[]>();
   for (const p of periods) byLink.set(p.link_name, [...(byLink.get(p.link_name) || []), p]);
-  return [...byLink].map(([slug, list]) => ({ slug, current: periodToShow(list)! })); // every list has a period
+  return [...byLink].map(([slug, list]) => ({ slug, current: periodToShow(list) })); // every list has a period
 }
 
 function SpotRental({ me, slug, stripeEnabled, paymentChecks }: {

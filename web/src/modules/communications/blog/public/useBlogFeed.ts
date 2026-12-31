@@ -19,7 +19,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { publicFetch } from '../../../../core/publicFetch.js';
 import { fetchAllPages } from '../../../../core/fetchAllPages.js';
 import { usePagination } from '../../../../core/Pagination.jsx';
-import type { BlogCategory, BlogPost } from '../types.js';
+import type { BlogCategory, ReadPost } from '../types.js';
+import type { BlogPostOut, PublicBlogCategoryOut, PublicBlogOut } from '../../../../core/apiTypes/index.js';
 
 interface FeedFilter {
   liveEdit: boolean;
@@ -31,7 +32,7 @@ interface FeedFilter {
 
 export function useBlogFeed({ liveEdit, canManage, selectedCat, selectedTag, q }: FeedFilter) {
   const [categories, setCategories] = useState<BlogCategory[]>([]);
-  const [posts, setPosts] = useState<BlogPost[]>([]);
+  const [posts, setPosts] = useState<ReadPost[]>([]);
   const postsPg = usePagination(posts, 12);
   const [tags, setTags] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
@@ -58,19 +59,19 @@ export function useBlogFeed({ liveEdit, canManage, selectedCat, selectedTag, q }
     try {
       if (liveEdit && canManage) {
         const [cats, allPosts] = await Promise.all([
-          publicFetch('/api/blog/categories'),
-          fetchAllPages(`/api/blog/posts${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ''}`),
+          publicFetch<PublicBlogCategoryOut[]>('/api/blog/categories'),
+          fetchAllPages<BlogPostOut>(`/api/blog/posts${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ''}`),
         ]);
         if (seq !== feedSeqRef.current) return;
         const catList = Array.isArray(cats) ? cats : [];
-        let postList: BlogPost[] = Array.isArray(allPosts) ? allPosts : [];
+        let postList: ReadPost[] = Array.isArray(allPosts) ? allPosts : [];
         if (selectedTag) {
           postList = postList.filter((p) => (p.tags || []).some((t) => t.toLowerCase() === selectedTag.toLowerCase()));
         }
         // Drafts are listed here too, so the number is of the posts listed, not of those the public sees.
         const inCategory = (slug: string) => postList.filter((p) => p.category_slug === slug);
         const tagSet = new Map<string, string>();
-        (Array.isArray(allPosts) ? allPosts : []).forEach((p: BlogPost) => {
+        (Array.isArray(allPosts) ? allPosts : []).forEach((p: ReadPost) => {
           (p.tags || []).forEach((t) => {
             if (t && !tagSet.has(t.toLowerCase())) tagSet.set(t.toLowerCase(), t);
           });
@@ -80,7 +81,7 @@ export function useBlogFeed({ liveEdit, canManage, selectedCat, selectedTag, q }
         setHasMore(false);
         setTags(Array.from(tagSet.values()).sort((a, b) => a.localeCompare(b)));
       } else {
-        const d = await publicFetch(publicFeedUrl());
+        const d = await publicFetch<PublicBlogOut>(publicFeedUrl());
         if (seq !== feedSeqRef.current) return;
         setCategories(Array.isArray(d.categories) ? d.categories : []);
         setPosts(Array.isArray(d.posts) ? d.posts : []);
@@ -101,10 +102,10 @@ export function useBlogFeed({ liveEdit, canManage, selectedCat, selectedTag, q }
     const seq = feedSeqRef.current;
     setMoreBusy(true);
     try {
-      const d = await publicFetch(publicFeedUrl(posts.length));
+      const d = await publicFetch<PublicBlogOut>(publicFeedUrl(posts.length));
       if (seq !== feedSeqRef.current) return;
       const next = Array.isArray(d.posts) ? d.posts : [];
-      setPosts((prev) => [...prev, ...next.filter((p: BlogPost) => !prev.some((x) => x.id === p.id))]);
+      setPosts((prev) => [...prev, ...next.filter((p: ReadPost) => !prev.some((x) => x.id === p.id))]);
       setHasMore(Boolean(d.has_more));
     } catch (err) {
       if (seq === feedSeqRef.current) setFeedError((err as Error /* the requests throw nothing else */).message);

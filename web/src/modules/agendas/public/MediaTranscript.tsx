@@ -19,6 +19,7 @@ import React, { useCallback, useState } from 'react';
 import LoadError from '../../../core/LoadError.jsx';
 import { useLoad } from '../../../core/useLoad.js';
 import { api } from '../../../core/api.js';
+import type { PublicAgendaOut } from '../../../core/apiTypes/index.js';
 
 interface MediaTranscriptProps {
   media: { id: number; title: string; media_transcript?: string };
@@ -28,7 +29,7 @@ interface MediaTranscriptProps {
 export default function MediaTranscript({ media }: MediaTranscriptProps) {
   const [text, setText] = useState(media.media_transcript || '');
   const load = useCallback(async () => {
-    if (!media.media_transcript) setText((await api(`/api/agendas/public/${media.id}`))?.media_transcript || '');
+    if (!media.media_transcript) setText((await api<PublicAgendaOut>(`/api/agendas/public/${media.id}`))?.media_transcript || '');
   }, [media.id, media.media_transcript]);
   const { loadError, reload } = useLoad(load);
 

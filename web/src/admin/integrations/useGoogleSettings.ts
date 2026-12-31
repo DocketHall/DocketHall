@@ -22,6 +22,7 @@ import { useUnsavedChanges } from '../../core/unsavedChanges.js';
 import { fieldMessage } from './fieldMessage.js';
 import type { ShowToast } from '../../core/toast.jsx';
 import type { GoogleConfig, StatusLine } from './types.js';
+import type { GoogleConfigOut, GoogleKeyCheckedOut } from '../../core/apiTypes/index.js';
 
 export function useGoogleSettings(showToast: ShowToast) {
   const [cfg, setCfg] = useState<GoogleConfig | null>(null);
@@ -63,7 +64,7 @@ export function useGoogleSettings(showToast: ShowToast) {
       if (apiKey.trim()) {
         payload.api_key = apiKey.trim();
       }
-      const updated = await api<GoogleConfig>('/api/integrations/google-cloud', {
+      const updated = await api<GoogleConfigOut>('/api/integrations/google-cloud', {
         method: 'PUT',
         body: JSON.stringify(payload),
       });
@@ -86,7 +87,7 @@ export function useGoogleSettings(showToast: ShowToast) {
     setGoogleError(null);
     setBusy(true);
     try {
-      const res = await api<{ config: GoogleConfig; valid: boolean; message: string }>('/api/integrations/google-cloud/validate', {
+      const res = await api<GoogleKeyCheckedOut>('/api/integrations/google-cloud/validate', {
         method: 'POST',
         body: JSON.stringify({ api_key: apiKey.trim() || null }),
       });
@@ -107,7 +108,7 @@ export function useGoogleSettings(showToast: ShowToast) {
     setStatusMsg({ text: '', isError: false });
     setGoogleError(null);
     try {
-      const updated = await api<GoogleConfig>('/api/integrations/google-cloud', { method: 'DELETE' });
+      const updated = await api<GoogleConfigOut>('/api/integrations/google-cloud', { method: 'DELETE' });
       setCfg(updated);
       setApiKey('');
       setProjectId('');

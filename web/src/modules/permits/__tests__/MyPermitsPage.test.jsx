@@ -6,7 +6,7 @@ import MyPermitsPage from '../MyPermitsPage.jsx';
 import { findRowAction } from '../../../test/rowMenu.js';
 
 const mockApi = vi.fn();
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 
 const fail = (status, message) => Object.assign(new Error(message), { status });
 const callsTo = (path, method) => apiCalls(mockApi, method, path);

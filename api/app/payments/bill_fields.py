@@ -26,9 +26,9 @@ from ..field_errors import field_error
 from ..money import format_cents, read_cents, read_signed_cents
 from ..words import PAID_BY, words_for
 from .bill_status import less_than_paid, owed_cents
+from .values import BillType
 
 
-BillType = Literal["utility", "citation", "license", "misc"]
 
 
 def _known_method(code: str) -> str:

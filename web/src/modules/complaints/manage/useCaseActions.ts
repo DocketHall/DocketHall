@@ -26,7 +26,8 @@ import type { useToast } from '../../../core/toast.jsx';
 import type { UserPayload } from '../../../core/types.js';
 import type { useCaseDrafts } from './useCaseDrafts.js';
 import type { useCaseSelection } from './useCaseSelection.js';
-import type { Complaint, Thrown, WorkOrder } from '../types.js';
+import type { Complaint, Thrown } from '../types.js';
+import type { StaffComplaintOut, StaffWorkOrderOut } from '../../../core/apiTypes/index.js';
 
 /** Save, notice of violation, work order and delete for the open case. */
 export function useCaseActions({ me, selection, drafts, closeCase, loadAll, setTab, showToast, detailHeadingRef, pageHeadingRef }: {
@@ -57,7 +58,7 @@ export function useCaseActions({ me, selection, drafts, closeCase, loadAll, setT
     setSaving(true);
     setError('case', null);
     try {
-      const updated = await api<Complaint>(`/api/complaints/${selected.id}`, {
+      const updated = await api<StaffComplaintOut>(`/api/complaints/${selected.id}`, {
         method: 'PATCH',
         body: JSON.stringify(changes),
         opened: edit.opened ?? edit.base,
@@ -78,7 +79,7 @@ export function useCaseActions({ me, selection, drafts, closeCase, loadAll, setT
     setIssuingNov(true);
     setError('nov', null);
     try {
-      const updated = await api<Complaint>(`/api/complaints/${selected.id}/nov`, {
+      const updated = await api<StaffComplaintOut>(`/api/complaints/${selected.id}/nov`, {
         method: 'POST',
         body: JSON.stringify({
           issuing_official: novForm.issuing_official,
@@ -107,7 +108,7 @@ export function useCaseActions({ me, selection, drafts, closeCase, loadAll, setT
   async function handleCreateWorkOrder() {
     setCreatingWo(true);
     try {
-      const wo = await api<WorkOrder>('/api/complaints/work-orders', {
+      const wo = await api<StaffWorkOrderOut>('/api/complaints/work-orders', {
         method: 'POST',
         body: JSON.stringify({
           source_complaint_id: selected!.id,

@@ -28,6 +28,7 @@ import { loadKnownContact, useLateContact, fillBlanks, saveKnownContact } from '
 import { ApiError, validationError } from '../../core/http.js';
 import type { PublicBill } from './types.js';
 import { EMAIL_LENGTH, PHONE_LENGTH } from '../../core/contactLimits.js';
+import type { PublicBillOut } from '../../core/apiTypes/index.js';
 
 /** What the person says, by the name of its field. */
 type Answers = Record<'reason' | 'contact_email' | 'contact_phone', string>;
@@ -107,7 +108,7 @@ export default function ContestCitation({ bill, verify, me = null, onClose, onCo
     setSending(true);
     setError(null);
     try {
-      const data = await publicFetch('/api/payments/public/bills/contest', {
+      const data = await publicFetch<PublicBillOut>('/api/payments/public/bills/contest', {
         body: { reference_number: bill.reference_number, verify, ...trimmed }, fallback: 'Your request could not be sent.',
       });
       saveKnownContact({ email: trimmed.contact_email, phone: trimmed.contact_phone });

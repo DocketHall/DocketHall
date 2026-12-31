@@ -31,6 +31,7 @@ import { fetchAllPages } from '../../core/fetchAllPages.js';
 import type { UserPayload } from '../../core/types.js';
 import type { AgendaSummary } from './types.js';
 import { SEARCH_LENGTH, hasEveryWord } from '../../core/searchWords.js';
+import type { AgendaOut } from '../../core/apiTypes/index.js';
 
 interface FinalizedAgendasPageProps {
   me?: UserPayload | null;
@@ -45,7 +46,7 @@ export default function FinalizedAgendasPage({ me, onNavigate }: FinalizedAgenda
   const [loaded, setLoaded] = useState(false);
 
   const loadData = useCallback(async () => {
-    const ags = await fetchAllPages('/api/agendas/council', { firstPageBare: true });
+    const ags = await fetchAllPages<AgendaOut>('/api/agendas/council', { firstPageBare: true });
     setAgendas(Array.isArray(ags) ? ags : []);
     setLoaded(true);
   }, []);

@@ -25,7 +25,7 @@ import { ApiError } from '../api.js';
 import { fileOf, pick, serveUploadKind } from '../../test/uploadKinds.js';
 
 const mockApi = vi.fn();
-vi.mock('../api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../api.js', async (original) => ({ ...(await original()), api: (await import('../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 
 const NEVER = { state: 'none', waiting: false, until: '', reason: '', is_resident: false };
 const HOME = {

@@ -18,10 +18,10 @@
 import React from 'react';
 import { formatDateOnly } from '../../../core/api.js';
 import { formatTime } from '../../../core/format.js';
-import type { PlanningData } from '../detailTypes.js';
+import type { PlanForm } from './PermitPlanningTab.jsx';
 
 /** What the applicant sees of the planning case. */
-export default function PlanningFacts({ plan }: { plan: PlanningData }) {
+export default function PlanningFacts({ plan }: { plan: PlanForm }) {
   return (
     <div className="record-facts">
       <div><strong>Zoning District:</strong> {plan.zoning_district || '—'}</div>

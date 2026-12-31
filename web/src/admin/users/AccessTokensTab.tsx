@@ -24,25 +24,9 @@ import { api } from '../../core/api.js';
 import { formatDate } from '../../core/format.js';
 import { SEARCH_LENGTH, hasEveryWord } from '../../core/searchWords.js';
 import { useToast } from '../../core/toast.jsx';
+import type { AdminAccessTokenOut, AdminTokensOut } from '../../core/apiTypes/index.js';
 
-interface AdminTokenRecord {
-  id: number;
-  user_id: number;
-  username: string;
-  user_email: string;
-  user_role: string;
-  user_active: boolean;
-  name: string;
-  token_prefix: string;
-  scopes: string[];
-  access_mode: 'read' | 'read_write';
-  status: 'active' | 'expired' | 'revoked';
-  created_at: string | null;
-  expires_at: string | null;
-  last_used_at: string | null;
-  last_used_ip: string;
-  revoked_at: string | null;
-}
+type AdminTokenRecord = AdminAccessTokenOut;
 
 const STATUS_TONE: Record<AdminTokenRecord['status'], 'ok' | 'warn' | 'neutral'> = {
   active: 'ok',
@@ -63,7 +47,7 @@ export default function AccessTokensTab() {
     setLoading(true);
     setLoadError('');
     try {
-      const res = await api<{ tokens: AdminTokenRecord[] }>('/api/admin/tokens');
+      const res = await api<AdminTokensOut>('/api/admin/tokens');
       setTokens(res.tokens || []);
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : 'Could not load access tokens.');

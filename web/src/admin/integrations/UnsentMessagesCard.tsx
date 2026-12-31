@@ -24,6 +24,7 @@ import BusyButton from '../../core/BusyButton.jsx';
 import { useLoad } from '../../core/useLoad.js';
 import LoadError from '../../core/LoadError.jsx';
 import type { Outbox, OutboxMessage } from './types.js';
+import type { OutboxOut } from '../../core/apiTypes/index.js';
 
 const KINDS = { email: 'Email', sms: 'Text message', webhook: 'Webhook' };
 
@@ -36,7 +37,7 @@ export default function UnsentMessagesCard() {
   const messages = data.messages || [];
 
   const fetchMessages = useCallback(async () => {
-    setData((await api<Outbox | null>('/api/integrations/outbox')) || {});
+    setData((await api<OutboxOut>('/api/integrations/outbox')) || {});
   }, []);
   const { loading, loadError, reload: load } = useLoad(fetchMessages, 'Failed to load unsent messages');
 

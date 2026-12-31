@@ -24,6 +24,7 @@ import { api } from '../../core/api.js';
 import type { ShowToast } from '../../core/toast.jsx';
 import type { SubscriptionTopic } from './types.js';
 import { counted } from '../../core/words.js';
+import type { MailQueuedOut } from '../../core/apiTypes/index.js';
 
 interface BulletinComposerProps {
   topics: SubscriptionTopic[];
@@ -46,7 +47,7 @@ export function BulletinComposer({ topics, userCount, showToast }: BulletinCompo
     setMsg('');
     setError(null);
     try {
-      const res = await api<{ queued: true; recipient_count: number }>('/api/subscriptions/bulletin', {
+      const res = await api<MailQueuedOut>('/api/subscriptions/bulletin', {
         method: 'POST',
         body: JSON.stringify({
           topic,

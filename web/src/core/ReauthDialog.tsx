@@ -13,6 +13,7 @@ import type { ApiError } from './http.js';
 import DialogShell from './DialogShell.jsx';
 import BusyButton from './BusyButton.jsx';
 import MicrosoftLogo from './MicrosoftLogo.jsx';
+import type { MeOut, SsoProvidersOut } from './apiTypes/index.js';
 
 /**
  * Mounted once at app root. Sensitive endpoints refuse sessions whose password was not
@@ -21,7 +22,7 @@ import MicrosoftLogo from './MicrosoftLogo.jsx';
 const CONFIRM_IN_NEW_TAB = `/api/auth/o365/reauth?next=${encodeURIComponent('/api/auth/o365/confirmed')}`;
 
 async function signedInAs(): Promise<string> {
-  const user = await publicFetch<{ username?: string } | null>('/api/me', { ifRefused: null });
+  const user = await publicFetch<MeOut | null>('/api/me', { ifRefused: null });
   return user?.username || '';
 }
 
@@ -100,7 +101,7 @@ export default function ReauthDialogHost() {
     const unregister = setReauthHandler(() => new Promise<boolean>((resolve) => {
       resolverRef.current = resolve;
       setOpen(true);
-      publicFetch('/api/auth/sso-providers')
+      publicFetch<SsoProvidersOut>('/api/auth/sso-providers')
         .then((d: { o365_enabled?: boolean }) => setSsoEnabled(Boolean(d?.o365_enabled)))
         .catch(() => {});
     }));

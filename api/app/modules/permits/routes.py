@@ -50,6 +50,8 @@ from .response_models import PermitStatusOut
 from .edits import edit_permit
 from .links import own_permit_link
 from ...words import words_for, counted
+from ...answers import DeletedOut
+from .staff_answers import PermitDetailOut, AssignableStaffOut
 
 router = APIRouter()
 
@@ -81,7 +83,7 @@ def public_permit_lookup(q: Search = ""):
     ]
 
 
-@router.get("/mine")
+@router.get("/mine", response_model=list[PermitDetailOut], response_model_exclude_unset=True)
 def list_my_permits(
     response: Response, limit: Limit = PAGE_SIZE, offset: Offset = 0,
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
@@ -98,7 +100,7 @@ def list_my_permits(
         return hydrate_permits(conn, rows, include_internal=has_permission(user, "permits.manage"))
 
 
-@router.get("/staff-users")
+@router.get("/staff-users", response_model=list[AssignableStaffOut], response_model_exclude_unset=True)
 def list_permit_staff_users(_: dict = Depends(require_permission("permits.manage"))):
     """The staff who can be asked to review a permit, watch it or make its inspections."""
     with pool.connection() as conn:
@@ -130,7 +132,7 @@ _QUEUE_FILTER_SQL = {
 }
 
 
-@router.get("/export.csv")
+@router.get("/export.csv", response_class=Response)
 def export_permits_csv(
     status: str | None = Query(None, max_length=64),
     q: Search = "",
@@ -190,7 +192,7 @@ def export_permits_csv(
     ))
 
 
-@router.get("")
+@router.get("", response_model=list[PermitDetailOut], response_model_exclude_unset=True)
 def list_all_permits(response: Response, _: dict = Depends(require_permission("permits.manage")), limit: Limit = PAGE_SIZE, offset: Offset = 0):
     with pool.connection() as conn:
         rows = queries.received_permits(conn, limit=limit + 1, offset=offset)
@@ -198,7 +200,7 @@ def list_all_permits(response: Response, _: dict = Depends(require_permission("p
         return hydrate_permits(conn, rows)
 
 
-@router.patch("/{permit_id}")
+@router.patch("/{permit_id}", response_model=PermitDetailOut, response_model_exclude_unset=True)
 def update_permit(
     permit_id: int,
     body: PermitPatchIn,
@@ -209,7 +211,7 @@ def update_permit(
     return edit_permit(permit_id, body, user, request=request)
 
 
-@router.delete("/{permit_id}")
+@router.delete("/{permit_id}", response_model=DeletedOut, response_model_exclude_unset=True)
 def delete_permit(permit_id: int, user: dict = Depends(require_permission("permits.submit", "permits.manage"))):
     require_not_demo_mode("Deleting permits")
     with pool.connection() as conn, conn.transaction():
@@ -258,7 +260,7 @@ def delete_permit(permit_id: int, user: dict = Depends(require_permission("permi
     return {"deleted": True, "id": permit_id}
 
 
-@router.post("/{permit_id}/as-built/review")
+@router.post("/{permit_id}/as-built/review", response_model=PermitDetailOut, response_model_exclude_unset=True)
 def review_as_built(
     permit_id: int,
     body: AsBuiltReviewIn,

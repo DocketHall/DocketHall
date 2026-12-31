@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import type { SitePart } from '../../core/siteParts.js';
 
 
 /** What the shared pages show of this module. See core/siteParts.js. */
@@ -59,4 +60,4 @@ export default {
     },
   },
   sectionIcons: { 'compliance-programs': 'compliance' },
-};
+} satisfies SitePart;

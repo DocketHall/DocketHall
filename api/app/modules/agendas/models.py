@@ -22,6 +22,8 @@ from pydantic import BaseModel, Field, field_validator
 
 from ...bounded_types import RequiredText, TypedDay, validate_jsonb_payload
 from .schema import DEFAULT_BODIES, DEFAULT_CATEGORIES, DEFAULT_PROPOSAL_BODIES, DEFAULT_SECTIONS
+from .values import MediaType, MinutesStatus, RevisionStatus, TemplateKind
+from .values import Recurrence
 
 
 class AgendaIn(BaseModel):
@@ -31,7 +33,7 @@ class AgendaIn(BaseModel):
     meeting_time: str | None = Field(default=None, max_length=64)
     template_id: int | None = None
     media_url: str | None = Field(default=None, max_length=500)
-    media_type: Literal["", "video", "audio"] | None = None
+    media_type: MediaType | None = None
 
 
 class AgendaPatch(BaseModel):
@@ -43,8 +45,8 @@ class AgendaPatch(BaseModel):
     minutes_attendance: str | None = Field(default=None, max_length=20000)
     minutes_notes: str | None = Field(default=None, max_length=200000)
     media_url: str | None = Field(default=None, max_length=500)
-    media_type: Literal["", "video", "audio"] | None = None
-    minutes_status: Literal["draft", "approved"] | None = None
+    media_type: MediaType | None = None
+    minutes_status: MinutesStatus | None = None
     media_transcript: str | None = Field(default=None, max_length=500000)
     media_captions_confirmed: bool | None = None
     scheduled_publish_at: str | None = Field(default=None, max_length=64)
@@ -57,17 +59,10 @@ class ItemIn(BaseModel):
     presenter: str = Field(default="", max_length=500)
     recommended_motion: str = Field(default="", max_length=20000)
     fiscal_impact: str = Field(default="", max_length=500)
-    revision_status: Literal["", "revised", "addendum"] = ""
+    revision_status: RevisionStatus = ""
 
 
-RecurrenceType = Literal[
-    "none",
-    "every_agenda",
-    "monthly",
-    "quarterly",
-    "yearly",
-    "first_agenda_month",
-]
+RecurrenceType = Recurrence
 TodoStatus = Literal["open", "in_progress", "done"]
 
 
@@ -90,7 +85,7 @@ class BacklogItemPatch(BaseModel):
     presenter: str | None = Field(default=None, max_length=500)
     recommended_motion: str | None = Field(default=None, max_length=20000)
     fiscal_impact: str | None = Field(default=None, max_length=500)
-    revision_status: Literal["", "revised", "addendum"] | None = None
+    revision_status: RevisionStatus | None = None
     target_body: str | None = Field(default=None, max_length=200000)
     target_date: TypedDay | None = None
     clear_target_date: bool = False
@@ -131,7 +126,7 @@ class ItemPatch(BaseModel):
     presenter: str | None = Field(default=None, max_length=500)
     recommended_motion: str | None = Field(default=None, max_length=20000)
     fiscal_impact: str | None = Field(default=None, max_length=500)
-    revision_status: Literal["", "revised", "addendum"] | None = None
+    revision_status: RevisionStatus | None = None
     minutes_action: str | None = Field(default=None, max_length=1000)
     minutes_motion_by: str | None = Field(default=None, max_length=20000)
     minutes_second_by: str | None = Field(default=None, max_length=1000)
@@ -183,20 +178,20 @@ class TextDocIn(BaseModel):
 
 class DocTemplateIn(BaseModel):
     name: RequiredText = Field(..., max_length=500)
-    doc_kind: Literal["resolution", "ordinance", "proclamation", "memo"] = "resolution"
+    doc_kind: TemplateKind = "resolution"
     description: str = Field(default="", max_length=20000)
     body_template: RequiredText = Field(..., max_length=200000)
 
 
 class DocTemplatePatch(BaseModel):
     name: RequiredText | None = Field(default=None, max_length=500)
-    doc_kind: Literal["resolution", "ordinance", "proclamation", "memo"] | None = None
+    doc_kind: TemplateKind | None = None
     description: str | None = Field(default=None, max_length=20000)
     body_template: RequiredText | None = Field(default=None, max_length=200000)
 
 
 class GenerateDocIn(BaseModel):
-    doc_kind: Literal["resolution", "ordinance", "proclamation", "memo"] = "resolution"
+    doc_kind: TemplateKind = "resolution"
     doc_number: str = Field(default="", max_length=500)
     title: RequiredText = Field(..., max_length=500)
     body: RequiredText = Field(..., max_length=200000)

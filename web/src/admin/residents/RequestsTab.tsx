@@ -27,6 +27,7 @@ import { useToast } from '../../core/toast.jsx';
 import { usePagedList } from '../../core/usePagedList.js';
 import ReasonForm from './ReasonForm.jsx';
 import type { ResidencyRequest } from './types.js';
+import type { ResidencyApprovedOut, ResidencyRequestsOut } from '../../core/apiTypes/index.js';
 
 const PAGE = 50;
 const BASE = '/api/residency/requests';
@@ -49,7 +50,7 @@ function Decision({ request, onDone }: RequestProps) {
     setError(null);
     setBusy(true);
     try {
-      const res = await api<{ expires_on: string }>(`${BASE}/${request.id}/approve`, { method: 'POST', body: JSON.stringify({ proof_kind: kind }) });
+      const res = await api<ResidencyApprovedOut>(`${BASE}/${request.id}/approve`, { method: 'POST', body: JSON.stringify({ proof_kind: kind }) });
       onDone(request, `Verified ${request.name} until ${formatDateOnly(res.expires_on)}`);
     } catch (err) {
       setError(err);
@@ -98,7 +99,7 @@ function Request({ request, onDone }: RequestProps) {
         {request.has_file
           ? <div><a href={`${BASE}/${request.id}/proof`} download>Download the proof<span className="sr-only"> from {request.name}</span></a> ({request.file_name})</div>
           : <div>Will show proof at City Hall. Approve once you have seen it.</div>}
-        {request.hints.length > 0 && (
+        {request.hints && request.hints.length > 0 && (
           <ul aria-label="What the city's records say">{request.hints.map((hint) => <li key={hint}>{hint}</li>)}</ul>
         )}
       </div>
@@ -111,14 +112,14 @@ function Request({ request, onDone }: RequestProps) {
 export default function RequestsTab() {
   const showToast = useToast();
   const heading = useRef<HTMLHeadingElement>(null);
-  const load = useCallback((offset: number) => api<{ requests: ResidencyRequest[] }>(`${BASE}?limit=${PAGE}&offset=${offset}`).then((d) => d.requests), []);
+  const load = useCallback((offset: number) => api<ResidencyRequestsOut>(`${BASE}?limit=${PAGE}&offset=${offset}`).then((d) => d.requests), []);
   const list = usePagedList(load, { pageSize: PAGE });
 
   const onDone = (request: ResidencyRequest, said: string) => {
     showToast(said, 'ok');
     list.setItems((all) => all.filter((r) => r.id !== request.id));
     heading.current?.focus(); // the pressed button is gone
-    list.reload();
+    void list.reload();
   };
 
   return (

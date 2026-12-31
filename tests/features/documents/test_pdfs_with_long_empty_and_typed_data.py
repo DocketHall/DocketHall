@@ -234,7 +234,7 @@ def test_a_long_tax_roll_is_printed_in_parts(admin_client, monkeypatch):
 
     accounts = [
         {"parcel_id": f"P-{n}", "service_address": "1 Elm St", "account_number": f"A-{n}", "customer_name": "Pat",
-         "utility_balance": 10.0, "admin_fee": 0.0, "total_certified": 10.0}
+         "balance_cents": 1000, "admin_fee_cents": 0, "total_cents": 1000}
         for n in (1, 2, 3)
     ]
     monkeypatch.setattr(tax_certification, "_ACCOUNTS_PER_PDF", 2)

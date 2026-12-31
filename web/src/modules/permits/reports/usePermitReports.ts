@@ -22,109 +22,26 @@ import { useLoad } from '../../../core/useLoad.js';
 import { DEFAULT_LEDGER_CFG } from './constants.js';
 import type { LedgerConfig } from './constants.js';
 import { todayIso } from '../../../core/cityTime.js';
+import type {
+  AssessorReportOut,
+  AssessorRowOut,
+  InspectorReportOut,
+  InspectorRowOut,
+  LedgerReportOut,
+  LedgerRowOut,
+  LedgerSettingsOut,
+  PermitReportSummaryOut,
+} from '../../../core/apiTypes/index.js';
 
-export interface LedgerRowData {
-  permit_number: string;
-  permit_type: string;
-  name: string;
-  contractor_name: string;
-  contractor_license: string;
-  project_address: string;
-  date_issued: string;
-  valuation: number;
-  city_fee: number;
-  city_fee_75: number;
-  plan_check_fee: number;
-  plan_check_fee_75: number;
-  surcharge: number;
-  paid: number;
-  is_paid: boolean;
-  paid_mark: string;
-  date_finaled: string;
-}
+export type LedgerRowData = LedgerRowOut;
 
-export interface LedgerReport {
-  city_title: string;
-  year: number;
-  quarter: number | null;
-  period_label: string;
-  config: LedgerConfig;
-  rows: LedgerRowData[];
-  totals: {
-    valuation: number;
-    city_fee: number;
-    city_fee_75: number;
-    plan_check_fee: number;
-    plan_check_fee_75: number;
-    surcharge: number;
-    paid: number;
-    total_inspector_fees: number;
-  };
-}
+export type LedgerReport = LedgerReportOut;
 
-export interface AssessorRow {
-  permit_number: string;
-  file_date: string;
-  status: string;
-  closed_date: string;
-  permit_type: string;
-  work_type: string;
-  permit_date: string;
-  issued_date: string;
-  owner_name: string;
-  owner_address: string;
-  property_address: string;
-  project_value: number;
-  project_description: string;
-  assessment_final_date: string;
-  parcel_id: string;
-  estimated_value: string;
-}
+export type AssessorRow = AssessorRowOut;
 
-export interface InspectionRow {
-  permit_number: string;
-  property_address: string;
-  contact: string;
-  permit_type: string;
-  issued_date: string;
-  scope_summary: string;
-  pending_inspections: string;
-  as_built_status: string;
-  latest_note: string;
-  status: string;
-}
+export type InspectionRow = InspectorRowOut;
 
-export interface ReportSummary {
-  permits: {
-    total: number;
-    open: number;
-    issued: number;
-    avg_turnaround_days: number | null;
-    total_estimated_value: number;
-    by_status: { status: string; count: number }[];
-    by_type: { type: string; count: number }[];
-    by_month: { month: string; count: number; estimated_value: number }[];
-    statutory_overdue: number;
-    statutory_warning: number;
-  };
-  revenue: {
-    payments_cents: number;
-    fees_assessed_cents: number;
-    waivers_cents: number;
-    refunds_cents: number;
-    balance_due_cents: number;
-    /** What denied, withdrawn, revoked and cancelled permits left unpaid. */
-    not_collected_cents?: number;
-    escrow_deposited_cents: number;
-    escrow_refunded_cents: number;
-    escrow_held_cents: number;
-  };
-  inspections: { scheduled: number; passed: number; failed: number; partial: number };
-  contractors: { total: number; compliant: number; blocked: number; expiring_soon: number };
-  compliance_programs: { total: number; ok: number; due_soon: number; overdue: number };
-  /** Each is null when the cases could not be counted. */
-  code_enforcement: { total: number | null; open: number | null; overdue: number | null };
-}
+export type ReportSummary = PermitReportSummaryOut;
 
 export type PermitReports = ReturnType<typeof usePermitReports>;
 
@@ -172,7 +89,7 @@ export function usePermitReports() {
     const seq = ++seqRef.current.assessor;
     setAssessorLoading(true);
     try {
-      const res = await api<{ rows: AssessorRow[]; total_project_value: number; cut_short: boolean }>(`/api/permits/reports/assessor?${assessorQs}`);
+      const res = await api<AssessorReportOut>(`/api/permits/reports/assessor?${assessorQs}`);
       if (seq !== seqRef.current.assessor) return;
       setAssessorRows(Array.isArray(res?.rows) ? res.rows : []);
       setAssessorTotalValue(Number(res?.total_project_value) || 0);
@@ -192,7 +109,7 @@ export function usePermitReports() {
     const seq = ++seqRef.current.inspector;
     setInspLoading(true);
     try {
-      const res = await api<{ rows: InspectionRow[]; cut_short: boolean }>(`/api/permits/reports/inspector?${inspectorQs}`);
+      const res = await api<InspectorReportOut>(`/api/permits/reports/inspector?${inspectorQs}`);
       if (seq !== seqRef.current.inspector) return;
       setInspRows(Array.isArray(res?.rows) ? res.rows : []);
       setInspCut(Boolean(res?.cut_short));
@@ -207,11 +124,11 @@ export function usePermitReports() {
   }, [inspectorQs]);
 
   useEffect(() => {
-    loadAssessor();
+    void loadAssessor();
   }, [loadAssessor]);
 
   useEffect(() => {
-    loadInspector();
+    void loadInspector();
   }, [loadInspector]);
   const ledgerCfgEditedRef = useRef(false);
   const [showLedgerCfg, setShowLedgerCfg] = useState(false);
@@ -228,7 +145,7 @@ export function usePermitReports() {
     setDoliLoading(true);
     try {
       const qParam = Number(qtr) > 0 ? `&quarter=${Number(qtr)}` : '';
-      const res = await api<LedgerReport>(`/api/permits/reports/doli?year=${Number(yr)}${qParam}`);
+      const res = await api<LedgerReportOut>(`/api/permits/reports/doli?year=${Number(yr)}${qParam}`);
       if (seq !== seqRef.current.doli) return;
       setDoliData(res);
       setListErrors((prev) => ({ ...prev, doli: '' }));
@@ -248,7 +165,7 @@ export function usePermitReports() {
     setLedgerCfgError(null);
     setSavingLedgerCfg(true);
     try {
-      const saved = await api<LedgerConfig>('/api/permits/reports/doli/config', {
+      const saved = await api<LedgerSettingsOut>('/api/permits/reports/doli/config', {
         method: 'PUT',
         body: nextCfg,
       });
@@ -265,10 +182,10 @@ export function usePermitReports() {
   };
 
   const fetchReport = useCallback(async () => {
-    setData(await api<ReportSummary>('/api/permits/reports/summary'));
+    setData(await api<PermitReportSummaryOut>('/api/permits/reports/summary'));
   }, []);
   const { loading, loadError, reload: load } = useLoad(fetchReport, 'The report could not be loaded.');
-  useEffect(() => { loadDoli(doliYear, doliQuarter); }, [doliYear, doliQuarter, loadDoli]);
+  useEffect(() => { void loadDoli(doliYear, doliQuarter); }, [doliYear, doliQuarter, loadDoli]);
 
   return { ledgerCfgError, currentYear, seqRef, assessorQs, inspectorQs, loadAssessor, loadInspector, ledgerCfgEditedRef, showToast, editLedgerCfg, loadDoli, saveLedgerCfg, fetchReport, data, setData, doliYear, setDoliYear, doliQuarter, setDoliQuarter, doliData, setDoliData, doliLoading, setDoliLoading, ledgerCfg, setLedgerCfg, assessorDateField, setAssessorDateField, assessorStart, setAssessorStart, assessorEnd, setAssessorEnd, assessorStatus, setAssessorStatus, assessorRows, setAssessorRows, assessorTotalValue, setAssessorTotalValue, assessorCut, assessorLoading, setAssessorLoading, listErrors, setListErrors, inspFilter, setInspFilter, inspStatus, setInspStatus, inspStart, setInspStart, inspEnd, setInspEnd, inspRows, setInspRows, inspCut, inspLoading, setInspLoading, showLedgerCfg, setShowLedgerCfg, savingLedgerCfg, setSavingLedgerCfg, loading, loadError, load };
 }

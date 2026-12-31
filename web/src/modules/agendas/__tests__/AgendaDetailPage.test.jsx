@@ -26,7 +26,7 @@ import { ToastProvider } from '../../../core/toast.jsx';
 import AgendaDetailPage from '../AgendaDetailPage.jsx';
 
 const mockApi = vi.fn();
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 
 describe('lifecycle stages', () => {
   const sampleAgenda = {
@@ -217,7 +217,7 @@ describe('editing and comments', () => {
   it('names the files that failed and keeps the ones that uploaded', async () => {
     routes['POST /api/agendas/10/items/1/documents'] = ({ body }) => {
       if (body.get('file').name === 'bad.exe') throw new Error('Type not allowed');
-      return { ...agenda, items: [item(1, { documents: [{ id: 9, position: 1, title: 'Good doc', filename: 'good.txt', size_bytes: 1, doc_type: 'TXT' }] }), item(2)] };
+      return { ...agenda, items: [item(1, { documents: [{ id: 9, position: 1, title: 'Good doc', filename: 'good.txt', size_bytes: 1, doc_type: 'TEXT' }] }), item(2)] };
     };
     await open();
     const files = [new File(['x'], 'good.txt'), new File(['x'], 'bad.exe'), new File(['x'], 'also.txt')];
@@ -506,7 +506,7 @@ describe('running an agenda from its page', () => {
     it('shows that it was amended and who did what', async () => {
       finalize();
       agenda.amended_at = '2090-06-11T12:00:00Z';
-      agenda.activity_log = [{ id: 1, action: 'item_amended', actor: 'pat', note: 'Posted at the hall', created_at: null }];
+      agenda.activity_log = [{ id: 1, action: 'item_amended', actor: 'pat', note: 'Posted at the hall', created_at: '2026-03-01T12:00:00+00:00' }];
       await open();
       expect(screen.getByText('Amended')).toBeInTheDocument();
       fireEvent.click(screen.getByText('Status Log (1)'));
@@ -785,7 +785,7 @@ describe('running an agenda from its page', () => {
     });
 
     it('hides and approves a comment', async () => {
-      routes[`PATCH ${PAGE}/comments/5`] = ({ body }) => { comment = { ...comment, ...JSON.parse(body) }; return comment; };
+      routes[`PATCH ${PAGE}/comments/5`] = ({ body }) => { comment = { ...comment, ...JSON.parse(body) }; return { id: comment.id, status: comment.status }; };
       await open();
       expect(await screen.findByText('Re: Elm St paving')).toBeInTheDocument();
       fireEvent.click(button('Hide comment by Sam'));

@@ -19,11 +19,11 @@ import React, { useState } from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OralIntakeTab, ReinspectionQueueTab, WorkOrdersTab } from '../ComplaintsSecondaryTabs.jsx';
-import { api } from '../../../core/api.js';
 import { reply, stubFetch } from '../../../test/fetch.js';
 import { rowAction } from '../../../test/rowMenu.js';
 
-vi.mock('../../../core/api.js', async (importOriginal) => ({ ...(await importOriginal()), api: vi.fn() }));
+const mockApi = vi.fn();
+vi.mock('../../../core/api.js', async (importOriginal) => ({ ...(await importOriginal()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 
 const ORDER = { id: 5, work_order_number: 'WO-5', category: 'Streets', location: 'Elm St', status: 'open' };
 const loaded = { loading: false, error: '', reload: vi.fn() };
@@ -33,7 +33,7 @@ function WorkOrders({ showToast, setEditingWo }) {
   return <WorkOrdersTab list={loaded} woList={orders} setWoList={setOrders} setEditingWo={setEditingWo} canDelete showToast={showToast} />;
 }
 
-beforeEach(() => vi.mocked(api).mockReset());
+beforeEach(() => mockApi.mockReset());
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -41,13 +41,13 @@ afterEach(() => {
 
 describe('WorkOrdersTab', () => {
   it('saves a status as soon as it is chosen', async () => {
-    vi.mocked(api).mockResolvedValue({ ...ORDER, status: 'completed' });
+    mockApi.mockResolvedValue({ ...ORDER, status: 'completed' });
     const showToast = vi.fn();
     render(<WorkOrders showToast={showToast} setEditingWo={vi.fn()} />);
     const status = screen.getByRole('combobox', { name: 'Status for work order WO-5' });
     fireEvent.change(status, { target: { value: 'completed' } });
     await waitFor(() => expect(showToast).toHaveBeenCalledWith('Work order updated', 'ok'));
-    expect(api).toHaveBeenCalledWith('/api/complaints/work-orders/5', { method: 'PATCH', body: '{"status":"completed"}' });
+    expect(mockApi).toHaveBeenCalledWith('/api/complaints/work-orders/5', { method: 'PATCH', body: '{"status":"completed"}' });
     expect(status).toHaveValue('completed');
   });
 
@@ -59,11 +59,11 @@ describe('WorkOrdersTab', () => {
   });
 
   it('takes a deleted order out of the list', async () => {
-    vi.mocked(api).mockResolvedValue({});
+    mockApi.mockResolvedValue({});
     render(<WorkOrders showToast={vi.fn()} setEditingWo={vi.fn()} />);
     fireEvent.click(rowAction('Delete work order WO-5'));
     expect(await screen.findByText('No Public Works work orders yet.')).toBeInTheDocument();
-    expect(api).toHaveBeenCalledWith('/api/complaints/work-orders/5', { method: 'DELETE' });
+    expect(mockApi).toHaveBeenCalledWith('/api/complaints/work-orders/5', { method: 'DELETE' });
   });
 });
 

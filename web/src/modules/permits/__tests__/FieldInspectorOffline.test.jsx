@@ -6,7 +6,7 @@ import { NotConfirmed } from '../../../core/http.js';
 
 const mockApi = vi.fn();
 const stored = vi.hoisted(() => new Map());
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 vi.mock('../../../core/fieldPhotoStore.js', () => ({
   fieldPhotoStore: {
     put: async (p) => { stored.set(p.id, p); },

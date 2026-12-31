@@ -17,7 +17,7 @@
 import re
 import uuid
 from datetime import date, timedelta
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile
 from psycopg import sql
 
 from ...civic_time import city_today
@@ -46,6 +46,7 @@ from .revocation import follow_contractor_status
 from .schema import PERMIT_KINDS, STORED_PAYMENT_STATUSES, STORED_PERMIT_STATUSES, REVOCATION_REASON_LIMIT, UNDECIDED_PERMIT_STATUSES
 from .workflow import seed_permit_workflow_steps
 from ...words import counted
+from .staff_answers import CsvImportOut
 
 _PERMIT_NUMBER_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 router = APIRouter()
@@ -72,7 +73,7 @@ def _ask_before_importing(what: str, added: int, changed: int, skipped: int) -> 
     )
 
 
-@router.get("/parcels/import-template.csv")
+@router.get("/parcels/import-template.csv", response_class=Response)
 def download_parcel_import_template(_: dict = Depends(require_permission("permits.manage"))):
     lines = [
         [
@@ -85,7 +86,7 @@ def download_parcel_import_template(_: dict = Depends(require_permission("permit
     return csv_download("parcels_import_template.csv", lines, log=None)
 
 
-@router.post("/parcels/import-csv")
+@router.post("/parcels/import-csv", response_model=CsvImportOut, response_model_exclude_unset=True)
 def import_parcels_csv(
     file: UploadFile = File(...),
     user: dict = Depends(require_permission("permits.manage")),
@@ -135,7 +136,7 @@ def import_parcels_csv(
     return {"imported": imported, "skipped": skipped, "errors": errors[:25]}
 
 
-@router.get("/contractors/import-template.csv")
+@router.get("/contractors/import-template.csv", response_class=Response)
 def download_contractor_import_template(_: dict = Depends(require_licensing_staff)):
     next_year = (city_today() + timedelta(days=365)).isoformat()  # the sample must import, and insurance that ended does not
     lines = [
@@ -213,7 +214,7 @@ def _save_contractor_row(
     return False
 
 
-@router.post("/contractors/import-csv")
+@router.post("/contractors/import-csv", response_model=CsvImportOut, response_model_exclude_unset=True)
 def import_contractors_csv(
     file: UploadFile = File(...),
     user: dict = Depends(require_licensing_staff),
@@ -264,7 +265,7 @@ def import_contractors_csv(
     return {"imported": imported, "skipped": skipped, "errors": errors[:25]}
 
 
-@router.get("/import-template.csv")
+@router.get("/import-template.csv", response_class=Response)
 def download_permit_import_template(_: dict = Depends(require_permission("permits.manage"))):
     lines = [
         [
@@ -355,7 +356,7 @@ def _record_past_payment(conn: Conn, number: str, cents: int, username: str) -> 
         )
 
 
-@router.post("/import-csv")
+@router.post("/import-csv", response_model=CsvImportOut, response_model_exclude_unset=True)
 def import_historical_permits_csv(
     file: UploadFile = File(...),
     user: dict = Depends(require_permission("permits.manage")),

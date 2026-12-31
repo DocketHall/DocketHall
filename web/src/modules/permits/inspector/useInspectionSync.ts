@@ -82,13 +82,13 @@ export function useInspectionSync(state: LoadedQueue) {
     setSyncErrors(errors);
     if (synced > 0) {
       toast(`Synced ${counted(synced, 'saved item')}`);
-      loadQueue();
+      void loadQueue();
     }
   };
 
   // Send what is waiting when the connection returns, not after every save or new syncAll.
   const sendWaiting = useEffectEvent(() => {
-    if (online && pendingIds.size > 0) syncAll();
+    if (online && pendingIds.size > 0) void syncAll();
   });
   useEffect(() => {
     sendWaiting();

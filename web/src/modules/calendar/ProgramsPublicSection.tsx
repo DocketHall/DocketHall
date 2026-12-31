@@ -33,6 +33,7 @@ import { useStatusLookup } from '../../core/useStatusLookup.js';
 import type { ChangeEvent, FormEvent } from 'react';
 import type { PlaceNotice } from './public/RegistrationMessage.jsx';
 import type { Program, PublicRegistration } from './types.js';
+import type { ProgramRegistrationOut, PublicProgramOut, RegistrationLookupOut } from '../../core/apiTypes/index.js';
 
 const EMPTY_REG = {
   participant_name: '',
@@ -75,11 +76,11 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
   const [toConfirm, setToConfirm] = useState(pendingConfirmation);
   const [confirming, setConfirming] = useState(false);
 
-  const lookup = useStatusLookup<PublicRegistration>('/api/calendar/programs/registrations/public-lookup', 'registration_number');
+  const lookup = useStatusLookup<RegistrationLookupOut>('/api/calendar/programs/registrations/public-lookup', 'registration_number');
 
   const loadPrograms = useCallback(async () => {
     try {
-      const d = await publicFetch('/api/calendar/programs/public');
+      const d = await publicFetch<PublicProgramOut[]>('/api/calendar/programs/public');
       setPrograms(Array.isArray(d) ? d : []);
       setLoadError('');
     } catch (err) {
@@ -88,7 +89,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
   }, []);
 
   useEffect(() => {
-    loadPrograms();
+    void loadPrograms();
   }, [loadPrograms]);
 
   const openedRef = useRef(false);
@@ -117,7 +118,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
     setConfirming(true);
     setProblem('');
     try {
-      const d = await publicFetch(`/api/calendar/programs/${toConfirm!.programId}/register`, {
+      const d = await publicFetch<ProgramRegistrationOut>(`/api/calendar/programs/${toConfirm!.programId}/register`, {
         body: { confirm_token: toConfirm!.token },
         fallback: 'Your spot could not be confirmed',
       });
@@ -144,7 +145,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
     setProblem('');
     setPlace(null);
     try {
-      const d = await publicFetch(`/api/calendar/programs/${selectedProg.id}/register`, {
+      const d = await publicFetch<ProgramRegistrationOut>(`/api/calendar/programs/${selectedProg.id}/register`, {
         body: regForm,
         fallback: 'Registration failed',
       });

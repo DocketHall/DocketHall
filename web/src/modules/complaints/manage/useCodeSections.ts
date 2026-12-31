@@ -19,6 +19,7 @@ import { useCallback, useState } from 'react';
 import { useLoad } from '../../../core/useLoad.js';
 import { publicFetch } from '../../../core/publicFetch.js';
 import type { CodeSection } from '../types.js';
+import type { CodeOut } from '../../../core/apiTypes/index.js';
 
 /** A section as the public City Code sends it, with the sections under it. */
 type PublicSection = Pick<CodeSection, 'id' | 'section_number' | 'title' | 'summary'> & { children?: PublicSection[] };
@@ -42,7 +43,7 @@ export function useCodeSections() {
   const [codeSections, setCodeSections] = useState<CodeSection[]>([]);
 
   const load = useCallback(async () => {
-    const d: { chapters?: { sections?: PublicSection[] }[] } = await publicFetch('/api/codification/public', { ifRefused: {} });
+    const d = await publicFetch<Partial<CodeOut>>('/api/codification/public', { ifRefused: {} });
     setCodeSections((d.chapters || []).flatMap((ch) => inReadingOrder(ch.sections || [])));
   }, []);
 

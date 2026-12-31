@@ -25,33 +25,13 @@ import LoadError from '../LoadError.jsx';
 import Tag from '../Tag.jsx';
 import { useToast } from '../toast.jsx';
 import { formatDate } from '../format.js';
+import type { AccessTokenOut, AvailableScopeOut, MyTokensOut, NewAccessTokenOut } from '../apiTypes/index.js';
 
-interface TokenScope {
-  key: string;
-  label: string;
-}
+type TokenScope = AvailableScopeOut;
 
-interface TokenRecord {
-  id: number;
-  name: string;
-  token_prefix: string;
-  scopes: string[];
-  access_mode: 'read' | 'read_write';
-  status: 'active' | 'expired' | 'revoked';
-  created_at: string | null;
-  expires_at: string | null;
-  last_used_at: string | null;
-  last_used_ip: string;
-  revoked_at: string | null;
-}
+type TokenRecord = AccessTokenOut;
 
-interface TokensResponse {
-  tokens: TokenRecord[];
-  available_scopes: TokenScope[];
-  max_tokens: number;
-  default_expiry_days: number;
-  max_expiry_days: number;
-}
+type TokensResponse = MyTokensOut;
 
 const EXPIRY_OPTIONS = [
   { value: 7, label: '7 days' },
@@ -234,7 +214,7 @@ export default function PersonalAccessTokensCard() {
     setLoading(true);
     setLoadError('');
     try {
-      const res = await api<TokensResponse>('/api/my-account/tokens');
+      const res = await api<MyTokensOut>('/api/my-account/tokens');
       setData(res);
       setExpiresInDays((prev) => prev || res.default_expiry_days || 90);
     } catch (err) {
@@ -265,7 +245,7 @@ export default function PersonalAccessTokensCard() {
     }
     setCreating(true);
     try {
-      const res = await api<{ token: TokenRecord; secret: string }>('/api/my-account/tokens', {
+      const res = await api<NewAccessTokenOut>('/api/my-account/tokens', {
         method: 'POST',
         body: { name: name.trim(), scopes: selectedScopes, access_mode: accessMode, expires_in_days: expiresInDays },
       });

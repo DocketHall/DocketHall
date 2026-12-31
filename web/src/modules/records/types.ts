@@ -15,78 +15,20 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import type { FoiaRequestOut, RecordOut, RecordsRequestReceiptOut, StaffRecordOut } from '../../core/apiTypes/index.js';
+
 /** The records data this module reads. */
 
 /** What a failed request throws: api and publicFetch throw an Error. The casts in catch blocks rely on it. */
 export type Thrown = Error;
 
-export type RecordStatus = 'active' | 'pending' | 'expired' | 'archived' | 'superseded';
+export type RepositoryRecord = StaffRecordOut;
 
-export interface RecordFile {
-  id: number;
-  document_id: number;
-  title: string;
-  filename: string;
-  content_type: string;
-  size_bytes: number;
-  created_at: string;
-  /** Staff routes only; empty for staff without records.manage. */
-  uploaded_by?: string;
-  /** The public list only, as are the next three. */
-  web_page_url?: string;
-  web_only?: boolean;
-  archived?: boolean;
-  archive_url?: string;
-}
-
-export interface RepositoryRecord {
-  id: number;
-  doc_number: string;
-  category: string;
-  title: string;
-  counterparty: string;
-  effective_date: string;
-  expiration_date: string;
-  renewal_notice_days: number;
-  status: RecordStatus;
-  tags: string;
-  /** Staff routes only, as is the author; both empty for staff without records.manage. */
-  notes?: string;
-  created_by?: string;
-  is_public: boolean;
-  /** Marked public, but off the public list because it has expired. */
-  hidden_as_expired?: boolean;
-  auto_unpublish_on_expire: boolean;
-  expiry_flag: '' | 'expired' | 'expiring_soon';
-  created_at: string;
-  updated_at: string;
-  files: RecordFile[];
-}
-
-export type FoiaStatus = 'submitted' | 'in_review' | 'ready' | 'fulfilled' | 'denied';
+/** A record as the public list sends it. */
+export type PublicRecord = RecordOut;
 
 /** A request as the staff routes send it. */
-export interface FoiaRequest {
-  id: number;
-  request_number: string;
-  requester_name: string;
-  requester_email: string;
-  requester_phone: string;
-  subject: string;
-  description: string;
-  department: string;
-  status: FoiaStatus;
-  due_date: string;
-  assigned_to: string;
-  fee_estimate: string;
-  response_notes: string;
-  fulfillment_filename: string;
-  fulfilled_at: string | null;
-  created_at: string;
-  updated_at: string;
-  /** After an answer: whether the requester was emailed. */
-  told?: string;
-}
+export type FoiaRequest = FoiaRequestOut;
 
 /** A request as My Account lists it. */
 export type AccountRecordsRequest = Pick<
@@ -95,14 +37,7 @@ export type AccountRecordsRequest = Pick<
 >;
 
 /** What POST /api/records/requests/public answers. */
-export type RecordsRequestReceipt = Pick<FoiaRequest, 'request_number' | 'subject' | 'status' | 'due_date' | 'created_at'>
-  & { receipt_held_back?: boolean };
-
-/** What the public lookup by request number answers. */
-export type RecordsRequestStatus = Pick<
-  FoiaRequest,
-  'request_number' | 'subject' | 'department' | 'status' | 'due_date' | 'fee_estimate' | 'response_notes' | 'fulfillment_filename' | 'fulfilled_at' | 'created_at'
->;
+export type RecordsRequestReceipt = RecordsRequestReceiptOut;
 
 /** The FOIA request open in the dialog: what staff can edit, and which one it is. */
 export interface EditingFoia {

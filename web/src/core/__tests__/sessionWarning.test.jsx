@@ -10,7 +10,7 @@ import { useSession } from '../shell/useSession.js';
 import { SessionBanners } from '../shell/ShellBanners.jsx';
 
 const mockApi = vi.fn();
-vi.mock('../api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../api.js', async (original) => ({ ...(await original()), api: (await import('../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 
 const inMinutes = (minutes) => new Date(Date.now() + minutes * 60_000).toISOString();
 

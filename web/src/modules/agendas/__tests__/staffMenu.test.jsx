@@ -23,7 +23,7 @@ import { ToastProvider } from '../../../core/toast.jsx';
 import { serveApi } from '../../../test/api.js';
 
 const mockApi = vi.fn();
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 
 const SUBS = '/api/agendas/council/submissions';
 const items = (...entries) => entries.map(([section, label]) => ({ section, label }));

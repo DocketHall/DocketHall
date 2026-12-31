@@ -20,6 +20,7 @@ import { api } from '../api.js';
 import { useToast } from '../toast.jsx';
 import { BILLS_PAGE_SIZE } from './constants.js';
 import type { BillRecord } from '../componentTypes.js';
+import type { BillOut } from '../apiTypes/index.js';
 
 /** The ledger's bills, newest first, narrowed by the filters and fetched a page at a time. */
 export function useBills(allTypes: string) {
@@ -41,7 +42,7 @@ export function useBills(allTypes: string) {
     if (typeFilter) params.set('bill_type', typeFilter);
     if (statusFilter) params.set('payment_status', statusFilter);
     if (q.trim()) params.set('q', q.trim());
-    const data = await api(`/api/payments/bills?${params.toString()}`);
+    const data = await api<BillOut[]>(`/api/payments/bills?${params.toString()}`);
     return Array.isArray(data) ? data : [];
   }, [typeFilter, statusFilter, q]);
 
@@ -81,7 +82,7 @@ export function useBills(allTypes: string) {
   };
 
   useEffect(() => {
-    loadBills();
+    void loadBills();
   }, [loadBills]);
 
   return {

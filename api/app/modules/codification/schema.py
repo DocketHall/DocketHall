@@ -15,16 +15,18 @@
 
 """Municipal Codification module: recursive City Code tree, revisions, OCR/PDF/URL/ZIP bulk import, & reader."""
 """The tables, constants and sample of the city code."""
+from typing import get_args
 import re
 
 from ...env import settings as env_settings
 from ...rows import Conn, returned_row
+from .values import NodeType
 
 MAX_ZIP_FILES = env_settings.max_codification_zip_files
 MAX_ZIP_UNCOMPRESSED_BYTES = env_settings.max_codification_zip_bytes
 MAX_HTML_BYTES = 5 * 1024 * 1024
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
-_ALLOWED_NODE_TYPES = {"article", "division", "series", "section"}
+_ALLOWED_NODE_TYPES = set(get_args(NodeType))
 
 TABLES = """
 CREATE TABLE code_chapters (

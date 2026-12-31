@@ -59,6 +59,7 @@ from ...rows import Conn, Row, returned_row
 from ...dates import in_words
 from .links import own_permit_link, staff_permit_link
 from ...words import counted
+from .staff_answers import PermitDetailOut, RenewalsGeneratedOut, UpcomingRenewalsOut
 
 permit_router = APIRouter()
 router = APIRouter()
@@ -69,7 +70,9 @@ router = APIRouter()
 # for the permit it renewed, and only staff can start another renewal of it.
 
 
-@permit_router.post("/{permit_id}/renew", status_code=201)
+@permit_router.post(
+    "/{permit_id}/renew", status_code=201, response_model=PermitDetailOut, response_model_exclude_unset=True,
+)
 def renew_permit(
     permit_id: int,
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
@@ -485,7 +488,7 @@ def run_recurring_renewals(
     }
 
 
-@router.get("/renewals/upcoming")
+@router.get("/renewals/upcoming", response_model=UpcomingRenewalsOut, response_model_exclude_unset=True)
 def list_upcoming_renewals(
     days: int = Query(60, ge=1, le=365),
     _: dict = Depends(require_licensing_staff),
@@ -504,7 +507,7 @@ def list_upcoming_renewals(
     }
 
 
-@router.post("/renewals/generate")
+@router.post("/renewals/generate", response_model=RenewalsGeneratedOut, response_model_exclude_unset=True)
 def generate_recurring_renewals(
     body: RenewalsGenerateIn,
     user: dict = Depends(require_licensing_staff),

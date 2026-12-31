@@ -29,9 +29,9 @@ import useMinutesPdf from './minutes/useMinutesPdf.js';
 import useOrdinanceHistory from './minutes/useOrdinanceHistory.js';
 import useSendForApproval from './minutes/useSendForApproval.js';
 import type { FormEvent } from 'react';
-import type { FieldValues } from '../../core/formFields.js';
 import type { Agenda, FormMessage, UpdateAgenda } from './types.js';
 import { useSpokenMessage } from '../../core/useSpokenMessage.js';
+import type { AgendaDetailOut, CouncilRosterOut } from '../../core/apiTypes/index.js';
 
 interface AgendaMinutesTabProps {
   agenda: Agenda;
@@ -47,8 +47,7 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
     minutes_status: agenda.minutes_status || 'draft',
   };
   const edits = useRecordEdits(agenda.id, saved);
-  const { changed, opened, setValues, markSaved } = edits;
-  const values = edits.values as typeof saved;
+  const { values, changed, opened, setValues, markSaved } = edits;
   const [savingMeta, setSavingMeta] = useState(false);
   const [rosterMembers, setRosterMembers] = useState<string[]>([]);
   const [rosterErr, setRosterErr] = useState('');
@@ -61,14 +60,14 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
 
   const loadRoster = useCallback(() => {
     setRosterErr('');
-    api(`/api/agendas/council-members?body=${encodeURIComponent(agenda.body || '')}`)
+    api<CouncilRosterOut>(`/api/agendas/council-members?body=${encodeURIComponent(agenda.body || '')}`)
       .then((d) => setRosterMembers(d.members || []))
       .catch((err) => setRosterErr(err.message || 'The council roster could not be loaded.'));
   }, [agenda.body]);
   useEffect(() => { loadRoster(); }, [loadRoster]);
 
-  async function saveMeta(fields: FieldValues) {
-    const updated = await api(`/api/agendas/${agenda.id}`, {
+  async function saveMeta(fields: Partial<typeof saved>) {
+    const updated = await api<AgendaDetailOut>(`/api/agendas/${agenda.id}`, {
       method: 'PATCH',
       body: JSON.stringify(trimmed(fields)),
       opened,
@@ -84,7 +83,7 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
       // The draft is added to the saved notes, so save what was typed first.
       const { minutes_status: _status, ...typed } = changed;
       if (Object.keys(typed).length) await saveMeta(typed);
-      onAgendaUpdated?.(await api(`/api/agendas/${agenda.id}/generate-minutes-draft`, { method: 'POST' }));
+      onAgendaUpdated?.(await api<AgendaDetailOut>(`/api/agendas/${agenda.id}/generate-minutes-draft`, { method: 'POST' }));
       setMsg({ text: 'Draft minutes are ready. The minutes PDF prints each item’s motion and vote.', isError: false });
     } catch (err) {
       // What a failed request or upload throws is an Error.
@@ -95,7 +94,7 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
   }
 
   /** Whether it was saved. */
-  async function trySave(fields: FieldValues, done: string, byItself = false) {
+  async function trySave(fields: Partial<typeof saved>, done: string, byItself = false) {
     setMsg({ text: '', isError: false });
     setSavingMeta(true);
     try {
@@ -122,7 +121,7 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
   };
   // What is approved changes only when somebody presses a button.
   const autosave = useAutosave(changed, agenda.minutes_status !== 'approved', () => trySave(changed, 'Saved.', true));
-  const setStatus = (status: string) => trySave({ ...changed, minutes_status: status }, status === 'approved' ? 'The minutes are approved.' : 'The minutes are a draft again.');
+  const setStatus = (status: typeof saved.minutes_status) => trySave({ ...changed, minutes_status: status }, status === 'approved' ? 'The minutes are approved.' : 'The minutes are a draft again.');
 
   const items = agenda.items || [];
   let lastSec: string | null = null;

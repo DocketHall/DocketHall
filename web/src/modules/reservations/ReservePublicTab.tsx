@@ -21,7 +21,7 @@ function useOffered<T, A>(on: boolean, url: string, pick: (answer: A) => T[] | u
   const load = useCallback(() => {
     if (!on) return;
     setState({ list: null, error: '' });
-    publicFetch(url)
+    publicFetch<A>(url)
       .then((d) => setState({ list: pick(d) || [], error: '' }))
       .catch((err) => setState({ list: null, error: (err as Error).message }));
   }, [on, url, pick]);

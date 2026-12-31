@@ -17,11 +17,11 @@
 
 import React from 'react';
 import Tag from '../../core/Tag.jsx';
-import type { Album } from './types.js';
+import type { PublicAlbum } from './types.js';
 import { counted } from '../../core/words.js';
 
 interface GalleryAlbumListProps {
-  albums: Album[];
+  albums: PublicAlbum[];
   openAlbum: (slugOrId: string) => void;
 }
 

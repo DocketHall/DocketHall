@@ -118,7 +118,7 @@ export default function ActionGavel({ me, onNavigate }: { me?: object | null; on
         onClick={() => {
           const next = !open;
           setOpen(next);
-          if (next) reload();
+          if (next) void reload();
         }}
       >
         <GavelIcon active={count > 0} />

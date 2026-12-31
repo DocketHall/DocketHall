@@ -19,7 +19,6 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 import secrets
-from typing import Literal
 
 from fastapi import HTTPException, Request
 from psycopg.types.json import Jsonb
@@ -30,6 +29,7 @@ from ..env import settings as env_settings
 from ..rows import Conn, Row, returned_row
 from .config import _must_change_password, session_token_hash
 from .roles import ROLE_PRESET_PERMISSIONS, effective_permissions, has_permission
+from .values import AccessMode
 
 TOKEN_PREFIX = "dh_pat_"  # noqa: S105 - token format prefix, not a secret
 TOKEN_USE_PERMISSION = "tokens.use"  # noqa: S105 - permission key, not a secret
@@ -39,7 +39,6 @@ MAX_ACTIVE_TOKENS_PER_USER = 10
 DEFAULT_EXPIRY_DAYS = 90
 MAX_EXPIRY_DAYS = 365
 READ_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
-AccessMode = Literal["read", "read_write"]
 
 
 def tokens_enabled() -> bool:

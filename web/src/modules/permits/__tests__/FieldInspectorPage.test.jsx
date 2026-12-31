@@ -6,7 +6,7 @@ import FieldInspectorPage from '../FieldInspectorPage.jsx';
 const mockApi = vi.fn();
 vi.mock('../../../core/api.js', async (importOriginal) => ({
   ...(await importOriginal()),
-  api: (...args) => mockApi(...args),
+  api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)),
   todayIso: () => '2026-11-21',
 }));
 vi.mock('../../../core/ModuleNotificationsCard.jsx', () => ({ default: () => null }));
@@ -25,8 +25,7 @@ describe('inspection queue', () => {
             id: 101,
             permit_id: 55,
             permit_number: 'PRM-2026-0055',
-            address: '123 Maple St',
-            parcel_id: 'P-100',
+            property_address: '123 Maple St',
             inspection_type: 'Framing',
             scheduled_date: '2026-11-21',
             result: 'scheduled',
@@ -42,7 +41,7 @@ describe('inspection queue', () => {
     render(<FieldInspectorPage />);
 
     await waitFor(() => {
-      expect(screen.getByText(/Framing — PRM-2026-0055/i)).toBeInTheDocument();
+      expect(screen.getByText(/Framing — 123 Maple St/i)).toBeInTheDocument();
     });
     const cacheKey = Object.keys(localStorage).find((k) => k.startsWith('dockethall_inspector_queue_cache_v2_'));
     expect(cacheKey).toBeTruthy();

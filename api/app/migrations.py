@@ -93,6 +93,14 @@ MIGRATIONS: tuple[Migration, ...] = (
         columns=(("municipal_bills", "due_date"),),
     ),
     BillParts(version="0003", name="bills_by_type"),
+    Migration(
+        version="0004",
+        name="proofs_of_residency",
+        up="""
+        ALTER TABLE address_verifications
+            ADD CONSTRAINT address_verifications_proof_kind_allowed CHECK (proof_kind IN ('utility_bill', 'lease', 'tax_statement', 'photo_id', 'other'));
+        """,
+    ),
 )
 
 

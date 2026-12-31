@@ -25,6 +25,7 @@ import type { ImportPreview } from '../types.js';
 import type { ImportSettings } from './useImportOptions.js';
 import type { ImportRun } from './useImportRun.js';
 import { counted } from '../../../core/words.js';
+import type { CodePdfImportOut } from '../../../core/apiTypes/index.js';
 
 /** The files chosen for upload, and analyzing or importing them batch by batch. */
 interface PdfImportOptions {
@@ -78,7 +79,7 @@ export function usePdfImport({ run, options, showToast, onRefresh }: PdfImportOp
     });
     const send = (i: number, save: boolean) => {
       showProgress(save ? 'Importing' : 'Analyzing', i);
-      return api('/api/codification/import-pdfs', { method: 'POST', body: uploadForm(batches[i], save) });
+      return api<CodePdfImportOut>('/api/codification/import-pdfs', { method: 'POST', body: uploadForm(batches[i], save) });
     };
     const analyzeAll = async () => {
       const responses: Partial<ImportPreview>[] = [];

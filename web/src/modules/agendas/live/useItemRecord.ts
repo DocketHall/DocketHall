@@ -23,6 +23,7 @@ import { useToast } from '../../../core/toast.jsx';
 import { itemMinutes, trimmed } from '../rollCall.js';
 import type { Dispatch, SetStateAction } from 'react';
 import type { Agenda, AgendaItem, UpdateAgenda } from '../types.js';
+import type { AgendaDetailOut } from '../../../core/apiTypes/index.js';
 
 interface RecordOptions {
   agenda: Agenda;
@@ -53,7 +54,7 @@ export default function useItemRecord({ agenda, items, idx, setIdx, onAgendaUpda
   const edits = useRecordEdits(item?.id ?? 'none', saved);
   const { changed, opened, dirtyIds, setValues, markSaved } = edits;
   // recordForm.js keeps edits by name, so their types are those of the saved record.
-  const values = edits.values as typeof saved;
+  const values = edits.values;
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<Error | null>(null);
   const showToast = useToast();
@@ -79,7 +80,7 @@ export default function useItemRecord({ agenda, items, idx, setIdx, onAgendaUpda
     setSaveError(null);
     setSaving(true);
     try {
-      const updated = await api(`/api/agendas/${agenda.id}/items/${item.id}`, {
+      const updated = await api<AgendaDetailOut>(`/api/agendas/${agenda.id}/items/${item.id}`, {
         method: 'PATCH',
         body: JSON.stringify(trimmed(changed)),
         opened,

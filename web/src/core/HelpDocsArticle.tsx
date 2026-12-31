@@ -47,7 +47,7 @@ export default function HelpDocsArticle({ doc, guides, canManage, headingRef, on
               {doc.category}
             </Tag>
             <Tag>
-              {(AUDIENCE_LABELS as Record<string, string>)[doc.audience] || doc.audience}
+              {AUDIENCE_LABELS[doc.audience] || doc.audience}
             </Tag>
             {!doc.is_published && <Tag tone="warn">Draft</Tag>}
             {canManage && doc.source === 'customized' && <Tag>Your city’s version</Tag>}

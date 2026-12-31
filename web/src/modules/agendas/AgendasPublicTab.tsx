@@ -30,7 +30,6 @@ import { useCommentDraft } from './public/useCommentDraft.js';
 import { parseTimestampSeconds } from './public/media.js';
 import type { UserPayload } from '../../core/types.js';
 import type { PublicAgenda } from './types.js';
-import type { RefObject } from 'react';
 import type { Media } from './public/MeetingRecording.jsx';
 import type { RequireAuth } from './public/useCommentDraft.js';
 import NotFoundNote from '../../core/NotFoundNote.jsx';
@@ -52,7 +51,7 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
   const listHeadingRef = useRef<HTMLParagraphElement>(null);
   // Opening focuses the heading; closing returns to the button that opened it.
   // The hook only focuses what the ref holds, and allows for it holding nothing.
-  const detailHeadingRef = useViewFocus(selectedAgendaId, { fallbackRef: listHeadingRef as RefObject<HTMLElement>, focusOnMount: true });
+  const detailHeadingRef = useViewFocus(selectedAgendaId, { fallbackRef: listHeadingRef, focusOnMount: true });
   const mediaHeadingRef = useViewFocus(activeMedia ? `${activeMedia.id}:${mediaStartSec}` : null);
   usePageTitle(selectedAgendaId ? agendaDetail?.title : null);
   const list = useAgendaList();

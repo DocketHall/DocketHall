@@ -32,6 +32,7 @@ import { useTodoForm } from './backlog/useTodoForm.js';
 import useBacklogData from './backlog/useBacklogData.js';
 import useBacklogFilters from './backlog/useBacklogFilters.js';
 import type { AgendaDoc, BacklogItem } from './types.js';
+import type { BacklogItemOut } from '../../core/apiTypes/index.js';
 
 export { isAgendaFinalized, recurrenceLabel } from './backlog/agendaRules.js';
 export { default as CreateTodoModal } from './backlog/CreateTodoModal.jsx';
@@ -63,7 +64,7 @@ export default function BacklogPage({ onNavigate, embedded = false, onAgendasCha
   });
 
   const uploadDoc = async (itemId: number, file: File) => {
-    const backlog = await uploadFile(`/api/agendas/backlog/${itemId}/documents`, file);
+    const backlog = await uploadFile<BacklogItemOut[]>(`/api/agendas/backlog/${itemId}/documents`, file);
     const stored = (Array.isArray(backlog) ? backlog : []).find((it: BacklogItem) => it.id === itemId);
     showToast(`Uploaded "${file.name}"`, 'ok');
     await loadAll();

@@ -203,7 +203,7 @@ describe('public agendas', () => {
 describe('meeting recording', () => {
   const meeting = {
     id: 3, title: 'May meeting', body: 'City Council', meeting_date: '2026-05-01', media_type: 'video',
-    media_url: 'https://media.example.org/may.mp4', has_captions: true, has_transcript: true, item_count: 0, doc_count: 0,
+    media_url: 'https://media.example.org/may.mp4', has_captions: true, has_transcript: true,
   };
 
   beforeEach(() => {

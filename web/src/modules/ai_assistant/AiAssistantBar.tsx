@@ -83,7 +83,7 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }: AiAssi
       const p = asked?.detail?.prompt;
       if (!p) return;
       setMinimized(false);
-      runPromptRef.current(p);
+      void runPromptRef.current(p);
     };
     window.addEventListener('dockethall:ai-ask', onAiAsk);
     return () => window.removeEventListener('dockethall:ai-ask', onAiAsk);

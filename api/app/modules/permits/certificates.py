@@ -40,6 +40,7 @@ from .printed import contractor_text, last_inspection_text, overdue_text, pair_t
 from ...pdf.file_names import named_for_title
 from ...words import words_for
 from ...dates import day_in_words, in_words
+from .staff_answers import PermitDetailOut
 
 router = APIRouter()
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
@@ -62,7 +63,7 @@ def _require_issued(permit: dict) -> None:
         )
 
 
-@router.post("/{permit_id}/certificate-of-occupancy")
+@router.post("/{permit_id}/certificate-of-occupancy", response_model=PermitDetailOut, response_model_exclude_unset=True)
 def issue_certificate_without_passing(
     permit_id: int,
     user: dict = Depends(require_permission("permits.manage")),
@@ -91,7 +92,7 @@ def issue_certificate_without_passing(
         return get_permit_or_404(conn, permit_id)
 
 
-@router.get("/{permit_id}/certificate-of-occupancy")
+@router.get("/{permit_id}/certificate-of-occupancy", response_class=Response)
 def get_certificate_of_occupancy(
     permit_id: int,
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),

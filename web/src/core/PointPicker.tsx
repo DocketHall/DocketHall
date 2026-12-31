@@ -19,6 +19,7 @@ import React, { useEffect, useState } from 'react';
 import { publicFetch } from './publicFetch.js';
 import type { KeyboardEvent, MouseEvent } from 'react';
 import { latToWorldY, lonToWorldX, tilesAround, worldXToLon, worldYToLat } from './mapTiles.js';
+import type { BrandingOut } from './apiTypes/index.js';
 
 // The size of .map-picker-tiles in area-services.css.
 const WIDTH = 720;
@@ -30,7 +31,7 @@ interface Point { lat: number; lon: number }
 
 /** The middle of the city, asked of OpenStreetMap by the city's name. */
 async function cityCentre(): Promise<Point | null> {
-  const branding = await publicFetch('/api/branding');
+  const branding = await publicFetch<BrandingOut>('/api/branding');
   const city = String(branding?.city_title || '').trim();
   if (!city) return null;
   const found = await (await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(city)}`)).json();

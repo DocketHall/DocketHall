@@ -17,6 +17,7 @@
 data protection (MN Stat. 13.44), public complaint log book, investigation reports,
 Notice of Violation (<=60-day deadline), Council referral, and final resolution.
 """
+from typing import get_args
 import math
 import re
 import secrets
@@ -25,37 +26,15 @@ import secrets
 from ...civic_time import city_today
 
 from ...rows import Conn, returned_row
+from .values import ComplaintStatus, DocumentCategory, EnforcementStage, IntakeChannel, ReinspectionOutcome
 
 
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
-VALID_CHANNELS = {"written", "oral", "anonymous"}
-VALID_STATUSES = {
-    "submitted",
-    "investigating",
-    "informal_resolution",
-    "notice_of_violation",
-    "hearing_requested",
-    "council_review",
-    "resolved",
-    "dismissed",
-}
-VALID_DOC_CATEGORIES = {
-    "evidence",
-    "investigation_report",
-    "notice_of_violation",
-    "correspondence",
-    "other",
-}
-VALID_ENFORCEMENT_STAGES = {
-    "intake",
-    "courtesy_warning",
-    "formal_nov",
-    "reinspection",
-    "citation",
-    "abatement",
-    "closed",
-}
-VALID_REINSPECTION_OUTCOMES = {"scheduled", "in_compliance", "non_compliant", "extended"}
+VALID_CHANNELS = set(get_args(IntakeChannel))
+VALID_STATUSES = set(get_args(ComplaintStatus))
+VALID_DOC_CATEGORIES = set(get_args(DocumentCategory))
+VALID_ENFORCEMENT_STAGES = set(get_args(EnforcementStage))
+VALID_REINSPECTION_OUTCOMES = set(get_args(ReinspectionOutcome))
 
 TABLES = """
 CREATE TABLE complaints (

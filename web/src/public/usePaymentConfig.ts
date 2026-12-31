@@ -18,6 +18,7 @@
 import { useCallback, useState } from 'react';
 import { publicFetch } from '../core/publicFetch.js';
 import { useLoad } from '../core/useLoad.js';
+import type { PaymentConfigOut } from '../core/apiTypes/index.js';
 
 export type PaymentConfigLoad = ReturnType<typeof usePaymentConfig>;
 
@@ -25,7 +26,7 @@ export type PaymentConfigLoad = ReturnType<typeof usePaymentConfig>;
 export function usePaymentConfig() {
   const [config, setConfig] = useState({ paymentsEnabled: false, externalPaymentUrl: '' });
   const load = useCallback(async () => {
-    const d = await publicFetch('/api/payments/config');
+    const d = await publicFetch<PaymentConfigOut>('/api/payments/config');
     setConfig({ paymentsEnabled: Boolean(d?.enabled), externalPaymentUrl: String(d?.external_payment_url || '').trim() });
   }, []);
   return { ...config, ...useLoad(load) };

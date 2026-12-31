@@ -15,35 +15,23 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import type {
+  ComplaintCategoryOut,
+  FoiaSummaryOut,
+  PerformanceOut,
+  PerformanceSummaryOut,
+  PermitTurnaroundOut,
+} from '../../core/apiTypes/index.js';
+
 /** What `/api/public/performance` answers. */
 
-export interface FoiaSummary {
-  total_requests: number;
-  fulfilled_count: number;
-  on_time_count: number;
-  compliance_rate_pct: number | null;
-  avg_fulfillment_days: number | null;
-}
+export type FoiaSummary = FoiaSummaryOut;
 
-export interface PerformanceSummary {
-  complaints_avg_resolution_days: number | null;
-  permits_avg_turnaround_days: number | null;
-  foia: FoiaSummary;
-}
+export type PerformanceSummary = PerformanceSummaryOut;
 
-export interface ComplaintCategory {
-  category: string;
-  total_cases: number;
-  resolved_cases: number;
-  avg_resolution_days: number | null;
-}
+export type ComplaintCategory = ComplaintCategoryOut;
 
-export interface PermitType {
-  permit_type: string;
-  total_applications: number;
-  issued_count: number;
-  avg_turnaround_days: number | null;
-}
+export type PermitType = PermitTurnaroundOut;
 
 export interface FoiaDepartment {
   department: string;
@@ -53,10 +41,4 @@ export interface FoiaDepartment {
   avg_fulfillment_days: number | null;
 }
 
-export interface Performance {
-  generated_at?: string;
-  summary?: PerformanceSummary;
-  complaints_by_category?: ComplaintCategory[];
-  permits_by_type?: PermitType[];
-  foia_by_department?: FoiaDepartment[];
-}
+export type Performance = PerformanceOut;

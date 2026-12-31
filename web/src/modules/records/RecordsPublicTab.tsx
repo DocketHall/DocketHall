@@ -27,7 +27,7 @@ import RecordCard from './public/RecordCard.jsx';
 import { useFoiaRequest } from './public/useFoiaRequest.js';
 import { useRecordList } from './public/useRecordList.js';
 import type { UserPayload } from '../../core/types.js';
-import type { RepositoryRecord } from './types.js';
+import type { PublicRecord } from './types.js';
 
 interface RecordsPublicTabProps {
   me?: UserPayload | null;
@@ -86,7 +86,7 @@ export default function RecordsPublicTab({ me = null, features = {}, initialItem
         <EmptyState role="status">No public repository documents match your search.</EmptyState>
       ) : (
         <div className="card-grid-auto" role="region" aria-label="Public contracts, resolutions, and records">
-          {pg.pageItems.map((r: RepositoryRecord) => <RecordCard key={r.id} me={me} r={r} updatingIds={updatingIds} />)}
+          {pg.pageItems.map((r: PublicRecord) => <RecordCard key={r.id} me={me} r={r} updatingIds={updatingIds} />)}
         </div>
       )}
       <Pagination

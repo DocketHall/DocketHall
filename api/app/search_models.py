@@ -29,8 +29,8 @@ class SearchHitOut(PublicAnswer):
     module_id: str
     module_label: str
     id: int | None = None
-    title: str | None
-    subtitle: str | None
+    title: str
+    subtitle: str
     tab: str
     href: str | None = None
     slug: str | None = None
@@ -72,7 +72,7 @@ class ComplaintCategoryOut(PublicAnswer):
     avg_resolution_days: float | None
 
 
-class PermitTypeOut(PublicAnswer):
+class PermitTurnaroundOut(PublicAnswer):
     permit_type: str
     total_applications: int
     issued_count: int
@@ -92,5 +92,5 @@ class PerformanceOut(PublicAnswer):
     generated_at: str
     summary: PerformanceSummaryOut
     complaints_by_category: list[ComplaintCategoryOut]
-    permits_by_type: list[PermitTypeOut]
+    permits_by_type: list[PermitTurnaroundOut]
     foia_by_department: list[FoiaDepartmentOut]

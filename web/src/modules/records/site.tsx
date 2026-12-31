@@ -16,7 +16,7 @@
  */
 
 import React, { lazy } from 'react';
-import type { BrandingAnswer, UserPayload } from '../../core/types.js';
+import type { SitePage, SitePart } from '../../core/siteParts.js';
 
 const RecordsPublicTab = lazy(() => import('./RecordsPublicTab.jsx'));
 
@@ -47,7 +47,7 @@ export default {
       category: 'city_info',
       launcher: { order: 80, label: 'Records' },
       Page: RecordsPublicTab,
-      props: ({ me, features, slug, branding }: { me?: UserPayload | null; features?: Record<string, boolean>; slug?: string; branding?: Partial<BrandingAnswer> }) => ({
+      props: ({ me, features, slug, branding }: SitePage) => ({
         me, features, initialItemId: slug, lawName: branding?.records_law_name,
       }),
     },
@@ -55,4 +55,4 @@ export default {
   footer: [
     { column: 'City Government', order: 30, label: 'Public Records', tab: 'records' },
   ],
-};
+} satisfies SitePart;

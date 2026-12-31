@@ -20,6 +20,7 @@ import { api, formatDateOnly } from '../../../core/api.js';
 import { fetchAllPages } from '../../../core/fetchAllPages.js';
 import type { FormEvent } from 'react';
 import type { Agenda, AgendaSummary, FormMessage } from '../types.js';
+import type { AgendaOut, AgendaPreferencesOut, MinutesForApprovalOut } from '../../../core/apiTypes/index.js';
 
 interface SendSource {
   agenda: Agenda;
@@ -48,8 +49,8 @@ export default function useSendForApproval({ agenda, setMsg }: SendSource) {
     setMsg({ text: '', isError: false });
     try {
       const [ags, prefs] = await Promise.all([
-        fetchAllPages('/api/agendas', { firstPageBare: true }),
-        api('/api/agendas/preferences').catch(() => ({})),
+        fetchAllPages<AgendaOut>('/api/agendas', { firstPageBare: true }),
+        api<AgendaPreferencesOut>('/api/agendas/preferences').catch(() => null),
       ]);
       // Nothing can be added to a finalized agenda.
       const others = (Array.isArray(ags) ? ags : []).filter((a: AgendaSummary) => a.id !== agenda.id && !a.finalized_at);
@@ -74,7 +75,7 @@ export default function useSendForApproval({ agenda, setMsg }: SendSource) {
     setSendErr(null);
     setMsg({ text: '', isError: false });
     try {
-      const res = await api(`/api/agendas/${agenda.id}/minutes/send-for-approval`, {
+      const res = await api<MinutesForApprovalOut>(`/api/agendas/${agenda.id}/minutes/send-for-approval`, {
         method: 'POST',
         body: JSON.stringify({
           target_agenda_id: Number(targetAgendaId),

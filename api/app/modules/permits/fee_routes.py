@@ -20,11 +20,12 @@ from ...auth.sessions import require_permission
 from .models import FeeEntryIn, FeeEntryPatch
 from .fee_changes import FeeCalculateIn, calculate_fees, change_fee_entry, remove_fee_entry
 from .fee_ledger import record_fee_entry
+from .staff_answers import CalculatedFeesOut, PermitDetailOut
 
 router = APIRouter()
 
 
-@router.post("/{permit_id}/fees", status_code=201)
+@router.post("/{permit_id}/fees", status_code=201, response_model=PermitDetailOut, response_model_exclude_unset=True)
 def add_fee_entry(
     permit_id: int,
     body: FeeEntryIn,
@@ -35,7 +36,7 @@ def add_fee_entry(
     return record_fee_entry(permit_id, body, user, request=request)
 
 
-@router.patch("/{permit_id}/fees/{entry_id}")
+@router.patch("/{permit_id}/fees/{entry_id}", response_model=PermitDetailOut, response_model_exclude_unset=True)
 def update_fee_entry(
     permit_id: int,
     entry_id: int,
@@ -47,7 +48,7 @@ def update_fee_entry(
     return change_fee_entry(permit_id, entry_id, body, user, request=request)
 
 
-@router.delete("/{permit_id}/fees/{entry_id}")
+@router.delete("/{permit_id}/fees/{entry_id}", response_model=PermitDetailOut, response_model_exclude_unset=True)
 def delete_fee_entry(
     permit_id: int,
     entry_id: int,
@@ -58,7 +59,7 @@ def delete_fee_entry(
     return remove_fee_entry(permit_id, entry_id, user, request=request)
 
 
-@router.post("/{permit_id}/fees/calculate")
+@router.post("/{permit_id}/fees/calculate", response_model=CalculatedFeesOut | PermitDetailOut, response_model_exclude_unset=True)
 def calculate_permit_fees(
     permit_id: int,
     body: FeeCalculateIn,

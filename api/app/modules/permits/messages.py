@@ -35,6 +35,7 @@ from ...words import in_sentence
 from .models import (
     PermitMessageIn,
 )
+from .staff_answers import PermitDetailOut
 
 router = APIRouter()
 
@@ -104,7 +105,9 @@ def add_permit_message(permit_id: int, body: PermitMessageIn, user: dict, *, req
     return updated
 
 
-@router.post("/{permit_id}/messages", status_code=201)
+@router.post(
+    "/{permit_id}/messages", status_code=201, response_model=PermitDetailOut, response_model_exclude_unset=True,
+)
 def post_permit_message(
     permit_id: int,
     body: PermitMessageIn,

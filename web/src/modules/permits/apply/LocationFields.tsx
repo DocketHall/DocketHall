@@ -21,7 +21,7 @@ import AddressPicker from '../../../core/AddressPicker.jsx';
 import Field from '../../../core/Field.jsx';
 import MoreDetails from '../../../core/MoreDetails.jsx';
 import ParcelAutocompleteInput from '../ParcelAutocompleteInput.jsx';
-import type { Me, Parcel, SurveyLookup } from '../detailTypes.js';
+import type { Me, SurveyLookup } from '../detailTypes.js';
 import type { ApplicationForm } from './useApplicationFields.js';
 import type { Labels } from './applicationLabels.js';
 import { inSentence } from '../../../core/words.js';
@@ -38,7 +38,7 @@ function ParcelLookup({ form }: { form: ApplicationForm }) {
         value={parcelSearch}
         onChange={setParcelSearch}
         listboxLabel="Matching saved parcels"
-        onSelect={(pr: Partial<Parcel>) => {
+        onSelect={(pr) => {
           if (pr.address) setPropertyAddress(pr.address);
           if (pr.building_name) setBuildingName(pr.building_name);
           if (pr.suite_name) setSuiteName(pr.suite_name);

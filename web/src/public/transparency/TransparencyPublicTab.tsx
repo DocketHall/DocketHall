@@ -22,9 +22,10 @@ import { usePublicResource } from '../../core/usePublicResource.js';
 import TransparencySummary from './TransparencySummary.jsx';
 import { ResponseTimeTable, PermitTurnaroundTable, FoiaComplianceTable } from './TransparencyTables.jsx';
 import type { FoiaSummary, Performance, PerformanceSummary } from './types.js';
+import type { PerformanceOut } from '../../core/apiTypes/index.js';
 
 export default function TransparencyPublicTab() {
-  const { data, error, loading, reload } = usePublicResource('/api/public/performance', { fallback: 'Performance metrics are currently unavailable.' });
+  const { data, error, loading, reload } = usePublicResource<PerformanceOut>('/api/public/performance', { fallback: 'Performance metrics are currently unavailable.' });
 
   if (loading) {
     return <div className="card"><LoadingSkeleton variant="table" label="Loading public performance dashboard…" /></div>;

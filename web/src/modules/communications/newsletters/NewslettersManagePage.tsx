@@ -29,6 +29,7 @@ import { DigestsTab } from './DigestsTab.jsx';
 import { MailchimpImportCard } from './MailchimpImportCard.jsx';
 import { SendEmailTab } from './SendEmailTab.jsx';
 import type { AudienceData, DigestIssue } from './types.js';
+import type { DigestListOut, NewsletterAudiencesOut } from '../../../core/apiTypes/index.js';
 
 const TABS = ['send', 'digests'];
 
@@ -45,7 +46,7 @@ export default function NewslettersManagePage({ me, initialTab = '' }: { me?: Ho
 
   const loadAudiences = useCallback(async () => {
     try {
-      const data = await api<AudienceData>('/api/communications/newsletters/audiences');
+      const data = await api<NewsletterAudiencesOut>('/api/communications/newsletters/audiences');
       setAudiences({ lists: data.lists || [], groups: data.groups || [] });
       setLoadError('');
     } catch (err) {
@@ -55,7 +56,7 @@ export default function NewslettersManagePage({ me, initialTab = '' }: { me?: Ho
 
   const loadDigests = useCallback(async () => {
     try {
-      const res = await api<{ digests: DigestIssue[] }>('/api/communications/newsletters/digests');
+      const res = await api<DigestListOut>('/api/communications/newsletters/digests');
       setDigests(res.digests || []);
     } catch (err) {
       setDigestError(err);
@@ -63,8 +64,8 @@ export default function NewslettersManagePage({ me, initialTab = '' }: { me?: Ho
   }, []);
 
   useEffect(() => {
-    loadAudiences();
-    loadDigests();
+    void loadAudiences();
+    void loadDigests();
   }, [loadAudiences, loadDigests]);
 
   return (

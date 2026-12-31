@@ -21,6 +21,7 @@ import { usePagination } from '../../core/Pagination.jsx';
 import { usePagedList } from '../../core/usePagedList.js';
 import { PAGE_SIZE, withCategories } from './recordFields.js';
 import type { FoiaRequest, RepositoryRecord } from './types.js';
+import type { FoiaRequestOut, RecordPageOut } from '../../core/apiTypes/index.js';
 
 /** The repository list with its filters and paging, and the FOIA list. */
 export function useRecordLists(tab: string) {
@@ -40,7 +41,7 @@ export function useRecordLists(tab: string) {
     if (expiringOnly) params.set('expiring_only', 'true');
     if (offset) params.set('offset', String(offset));
     const qs = params.toString();
-    const data = await api<{ expiring_count?: number; items?: RepositoryRecord[]; categories?: string[] }>(`/api/records${qs ? `?${qs}` : ''}`);
+    const data = await api<RecordPageOut>(`/api/records${qs ? `?${qs}` : ''}`);
     setExpiringCount(data.expiring_count || 0);
     setUsedCategories(data.categories || []);
     return data.items || [];
@@ -50,7 +51,7 @@ export function useRecordLists(tab: string) {
   const pg = usePagination(items, 25);
 
   const loadFoiaPage = useCallback(async (offset: number): Promise<FoiaRequest[]> => {
-    const rows = await api<FoiaRequest[]>(`/api/records/requests${offset ? `?offset=${offset}` : ''}`);
+    const rows = await api<FoiaRequestOut[]>(`/api/records/requests${offset ? `?offset=${offset}` : ''}`);
     return Array.isArray(rows) ? rows : [];
   }, []);
   const foiaList = usePagedList(loadFoiaPage, { pageSize: PAGE_SIZE, enabled: tab === 'foia' });

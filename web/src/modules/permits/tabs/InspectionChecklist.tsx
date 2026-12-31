@@ -26,6 +26,7 @@ import { useToast } from '../../../core/toast.jsx';
 import type { ChecklistEntry, Inspection, InspectionChanges, PermitDetail, PermitDocument } from '../detailTypes.js';
 import { FileButton } from '../../../core/FileInput.jsx';
 import WordOptions from '../../../core/WordOptions.jsx';
+import type { PermitDetailOut } from '../../../core/apiTypes/index.js';
 
 /** The row under an inspection with its field checklist and attached photos. */
 export default function InspectionChecklist({
@@ -121,7 +122,7 @@ export default function InspectionChecklist({
                 fd.append('inspection_id', String(ins.id));
                 setBusy(true);
                 try {
-                  const updated = await api<PermitDetail>(`/api/permits/${permit.id}/documents`, { method: 'POST', body: fd });
+                  const updated = await api<PermitDetailOut>(`/api/permits/${permit.id}/documents`, { method: 'POST', body: fd });
                   onUpdated(updated);
                   showToast('Field photo attached to inspection', 'ok');
                 } catch (err) {

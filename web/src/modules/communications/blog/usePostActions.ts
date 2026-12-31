@@ -25,6 +25,7 @@ import { changedFields } from '../../../core/formFields.js';
 import { scrollBehavior } from '../../../core/a11y.js';
 import { pushAppUrl } from '../../../core/useUrlTab.js';
 import { EMPTY_POST, postPayload, postToForm } from './blogFields.js';
+import type { BlogPostOut } from '../../../core/apiTypes/index.js';
 
 interface PostActionsOptions {
   post: ReturnType<typeof usePostFormState>;
@@ -73,14 +74,14 @@ export function usePostActions({ post, data, setTab, openedItemRef, leaveItemUrl
       let saved: BlogPost | undefined;
       if (editPostId) {
         const opened = editingPostObj!; // set with editPostId
-        saved = await api(`/api/blog/posts/${editPostId}`, {
+        saved = await api<BlogPostOut>(`/api/blog/posts/${editPostId}`, {
           method: 'PATCH',
           body: JSON.stringify(changedFields(payload, postPayload(postToForm(opened)))),
           opened,
         });
         showToast('Blog post updated', 'ok');
       } else {
-        saved = await api('/api/blog/posts', {
+        saved = await api<BlogPostOut>('/api/blog/posts', {
           method: 'POST',
           body: JSON.stringify(payload),
         });
@@ -99,7 +100,7 @@ export function usePostActions({ post, data, setTab, openedItemRef, leaveItemUrl
           setEditingPostObj(saved);
           // Keep the description typed for the picture that still has to be uploaded.
           setPostForm({ ...postToForm(saved), image_mode: postForm.image_mode, image_alt: postForm.image_alt });
-          loadPosts();
+          void loadPosts();
           setPostError(`The post was saved, but its image was not uploaded: ${(err as Error /* api() throws nothing else */).message}. Save again to retry.`);
           return;
         }

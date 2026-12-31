@@ -36,6 +36,8 @@ const DONE = {
   id: 31, registration_number: 'REG-2030-0001', participant_name: 'Sam', program_title: 'Youth Soccer',
   status: 'confirmed', payment_status: 'unpaid', fee_amount: '$25.00',
 };
+/** What anyone with the number is told, which names nobody. */
+const { participant_name: _name, ...FOUND } = DONE;
 
 async function register() {
   fireEvent.click(await screen.findByRole('button', { name: 'Register for Youth Soccer' }));
@@ -160,7 +162,7 @@ describe('ProgramsPublicSection', () => {
     serveFetch({
       [LIST]: () => reply([SOCCER]),
       'GET /api/calendar/programs/registrations/public-lookup?registration_number=REG-2030-0001':
-        () => reply({ ...DONE, status: 'waitlisted' }),
+        () => reply({ ...FOUND, status: 'waitlisted' }),
     });
     render(<ProgramsPublicSection />);
     fireEvent.change(await screen.findByRole('textbox', { name: 'Registration number' }), {

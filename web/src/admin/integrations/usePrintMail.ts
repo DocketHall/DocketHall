@@ -20,6 +20,7 @@ import type React from 'react';
 import { api } from '../../core/api.js';
 import type { ShowToast } from '../../core/toast.jsx';
 import type { MailVendor, PrintMailConfig } from './types.js';
+import type { PrintMailConfigOut } from '../../core/apiTypes/index.js';
 
 const MAIL_API_URLS: Record<MailVendor, string> = {
   lob: 'https://api.lob.com/v1/letters',
@@ -74,7 +75,7 @@ export function usePrintMail(showToast: ShowToast) {
 
   const load = useCallback(() => {
     setLoadError('');
-    api<PrintMailConfig>('/api/integrations/print-mail')
+    api<PrintMailConfigOut>('/api/integrations/print-mail')
       .then(showConfig)
       .catch((err) => setLoadError(err.message || 'Request failed.'));
   }, [showConfig]);
@@ -94,7 +95,7 @@ export function usePrintMail(showToast: ShowToast) {
     setBusy(true);
     setError(null);
     try {
-      showConfig(await api<PrintMailConfig>('/api/integrations/print-mail', { method: 'DELETE' }));
+      showConfig(await api<PrintMailConfigOut>('/api/integrations/print-mail', { method: 'DELETE' }));
       showToast('Print & Mail configuration removed', 'ok');
     } catch (err) {
       setError(err);
@@ -108,7 +109,7 @@ export function usePrintMail(showToast: ShowToast) {
     setBusy(true);
     setError(null);
     try {
-      const updated = await api<PrintMailConfig>('/api/integrations/print-mail', {
+      const updated = await api<PrintMailConfigOut>('/api/integrations/print-mail', {
         method: 'PUT',
         body: JSON.stringify({
           enabled,

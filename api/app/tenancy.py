@@ -37,6 +37,7 @@ from .tenant_state import (
     tenant_slug_or_server as tenant_slug_or_server,
 )
 from psycopg.errors import UniqueViolation
+from .answers import Answer
 
 logger = logging.getLogger(__name__)
 
@@ -49,6 +50,32 @@ _RESERVED_SLUGS = {"default", "public", "pg_catalog", "information_schema", "pla
 _bootstrap_schema_cb: Callable[[str, str], None] | None = None
 _name_city_cb: Callable[[Conn, str], None] | None = None
 _first_password_cb: Callable[[Conn], str] | None = None
+
+
+class HostedCitiesOut(Answer):
+    slug: str
+    schema_name: str
+    display_name: str
+    custom_domain: str
+    status: str
+    created_at: str
+
+
+class NewHostedCityOut(Answer):
+    slug: str
+    schema_name: str
+    display_name: str
+    custom_domain: str
+    status: str
+    admin_username: str
+    initial_admin_password: str
+
+
+class HostedCityOut(Answer):
+    slug: str
+    display_name: str
+    custom_domain: str
+    status: str
 
 
 def is_multi_tenant() -> bool:
@@ -289,7 +316,7 @@ def _record_in_city(conn: Conn, slug: str, action: str, summary: str) -> None:
         record_audit(PLATFORM_ADMIN, action, "tenant", slug, summary, conn=conn)
 
 
-@router.get("")
+@router.get("", response_model=list[HostedCitiesOut], response_model_exclude_unset=True)
 def list_tenants():
     with raw_connection() as conn:
         rows = conn.execute(
@@ -309,7 +336,7 @@ def list_tenants():
     ]
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, response_model=NewHostedCityOut, response_model_exclude_unset=True)
 def create_tenant(body: TenantCreateIn):
     slug = validate_tenant_slug(body.slug)
     schema = schema_for_slug(slug)
@@ -379,7 +406,7 @@ def create_tenant(body: TenantCreateIn):
     }
 
 
-@router.patch("/{slug}")
+@router.patch("/{slug}", response_model=HostedCityOut, response_model_exclude_unset=True)
 def update_tenant(slug: str, body: TenantUpdateIn):
     clean_slug = (slug or "").strip().lower().replace("-", "_")
     if body.status is not None and body.status not in ("active", "suspended"):

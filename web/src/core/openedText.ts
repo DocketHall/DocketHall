@@ -20,14 +20,13 @@
  * it with what is stored now, and asks before the text of somebody else is replaced. A form that changes a saved record
  * passes `opened` to `api()`: the record as it was loaded, by the names that the request uses.
  */
-import type { JsonAnswer } from './types.js';
 
 /** The same value always gives the same text, whatever the order of its keys. */
-function steadyJson(value: JsonAnswer): string {
+function steadyJson(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(steadyJson).join(',')}]`;
   if (value && typeof value === 'object') {
-    const keys = Object.keys(value).filter((key) => value[key] !== undefined).sort();
-    return `{${keys.map((key) => `${JSON.stringify(key)}:${steadyJson(value[key])}`).join(',')}}`;
+    const entries = Object.entries(value).filter(([, held]) => held !== undefined).sort(([a], [b]) => (a < b ? -1 : 1));
+    return `{${entries.map(([key, held]) => `${JSON.stringify(key)}:${steadyJson(held)}`).join(',')}}`;
   }
   return JSON.stringify(value) ?? 'null';
 }
@@ -45,13 +44,13 @@ function crc32(text: string): string {
 const MOMENT = /^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d+)?)?(Z|[+-]\d\d:\d\d)$/;
 
 /** Numbers and texts, with a moment written in UTC to the minute, as `_as_text` on the server does. */
-function asText(value: string | number): string {
+function asText(value: unknown): string {
   const moment = typeof value === 'string' && MOMENT.test(value) ? new Date(value) : null;
   return moment && !Number.isNaN(moment.getTime()) ? `${moment.toISOString().slice(0, 16)}Z` : String(value);
 }
 
 /** The mark of one value. Yes/no gets none: nobody types that. An empty list counts as no text. */
-export function mark(value: JsonAnswer): string | null {
+export function mark(value: unknown): string | null {
   if (typeof value === 'boolean' || value === undefined) return null;
   const isEmpty = value === null || (typeof value === 'object' && !Object.keys(value).length);
   if (isEmpty) return crc32('');
@@ -62,25 +61,26 @@ export function mark(value: JsonAnswer): string | null {
 /** What a line of a list is known by: the first of these that it has. The same names as in `two_editors.py`. */
 const NAMED_BY = ['key', 'item', 'member', 'step_name', 'label', 'name'];
 
-function lineName(line: JsonAnswer): string {
+function lineName(line: unknown): string {
   if (typeof line === 'string') return line;
   if (!line || typeof line !== 'object' || Array.isArray(line)) return '';
-  return String(NAMED_BY.map((name) => line[name]).find((name) => name && typeof name === 'string') ?? '');
+  const held = new Map<string, unknown>(Object.entries(line));
+  return String(NAMED_BY.map((name) => held.get(name)).find((name) => name && typeof name === 'string') ?? '');
 }
 
 /** The marks of the lines of a list, so that two people can change different ones. None when two have the same name. */
-function lineMarks(name: string, lines: JsonAnswer[]): [string, string | null][] {
+function lineMarks(name: string, lines: unknown[]): [string, string | null][] {
   const names = lines.map(lineName);
   if (names.includes('') || new Set(names).size < names.length) return [];
-  return lines.map((line, at) => [`${name}#${crc32(names[at]!)}`, mark(line)]);
+  return lines.map((line, at) => [`${name}#${crc32(names[at])}`, mark(line)]);
 }
 
 /**
  * What the changed parts of one stored value held, such as the answers to a form: for `opened`, beside the other fields.
  * A part that `opened` does not have was empty.
  */
-export function openedParts(whole: string, changed: object, opened: object | null | undefined): Record<string, JsonAnswer> {
-  const before = (opened || {}) as Record<string, JsonAnswer>;
+export function openedParts(whole: string, changed: object, opened: object | null | undefined): Record<string, unknown> {
+  const before = (opened || {}) as Record<string, unknown>;
   return Object.fromEntries(Object.keys(changed).map((name) => [`${whole}.${name}`, before[name] ?? '']));
 }
 

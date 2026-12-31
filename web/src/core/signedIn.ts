@@ -19,6 +19,7 @@ import { clearClientSessionCaches, forgetOtherUsers } from './session.js';
 import { publicFetch } from './publicFetch.js';
 import type { ApiError } from './http.js';
 import type { MePayload } from './types.js';
+import type { MeOut } from './apiTypes/index.js';
 
 /** publicFetch throws nothing else that has a status. */
 const notSignedIn = (err: unknown) => (err as ApiError).status === 401;
@@ -28,7 +29,7 @@ const notSignedIn = (err: unknown) => (err as ApiError).status === 401;
  * cannot say. Also removes what earlier users of this browser left behind.
  */
 export async function loadSignedInUser(): Promise<MePayload | null> {
-  const user = await publicFetch<MePayload>('/api/me').catch((err) => {
+  const user = await publicFetch<MeOut>('/api/me').catch((err) => {
     if (notSignedIn(err)) return null;
     throw err;
   });

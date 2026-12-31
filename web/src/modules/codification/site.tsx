@@ -16,7 +16,7 @@
  */
 
 import React, { lazy } from 'react';
-import type { BrandingPayload, UserPayload } from '../../core/types.js';
+import type { SitePage, SitePart } from '../../core/siteParts.js';
 
 const CodePublicTab = lazy(() => import('./CodePublicTab.jsx'));
 
@@ -47,7 +47,7 @@ export default {
       launcher: { order: 40, label: 'City Code', href: '/codification' },
       hero: { order: 50, label: 'City Code' },
       Page: CodePublicTab,
-      props: ({ branding, slug, me }: { branding?: BrandingPayload; slug?: string; me?: UserPayload | null }) => (
+      props: ({ branding, slug, me }: SitePage) => (
         { branding, initialSection: slug, me }
       ),
     },
@@ -55,4 +55,4 @@ export default {
   footer: [
     { column: 'City Government', order: 20, label: 'City Code', tab: 'codification', href: '/codification', always: true },
   ],
-};
+} satisfies SitePart;

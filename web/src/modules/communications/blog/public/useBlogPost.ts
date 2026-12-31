@@ -20,6 +20,7 @@ import { publicFetch } from '../../../../core/publicFetch.js';
 import type { ApiError } from '../../../../core/api.js';
 import type { PostDetail } from '../types.js';
 import type { CommentMessage } from './useCommentForm.js';
+import type { PublicBlogPostPageOut } from '../../../../core/apiTypes/index.js';
 
 /** `setCMsg` must be stable: a change to it would reload the article. */
 interface BlogPostRequest {
@@ -50,7 +51,7 @@ export function useBlogPost({ activePostSlug, canManage, setCMsg }: BlogPostRequ
     }
     try {
       const previewQs = canManage ? '?preview=1' : '';
-      const d = await publicFetch(`/api/blog/public/posts/${encodeURIComponent(activePostSlug)}${previewQs}`);
+      const d = await publicFetch<PublicBlogPostPageOut>(`/api/blog/public/posts/${encodeURIComponent(activePostSlug)}${previewQs}`);
       if (seq !== detailSeqRef.current) return;
       setDetail(d);
     } catch (err) {
@@ -67,7 +68,7 @@ export function useBlogPost({ activePostSlug, canManage, setCMsg }: BlogPostRequ
   }, [activePostSlug, canManage, setCMsg]);
 
   useEffect(() => {
-    loadPostDetail();
+    void loadPostDetail();
   }, [loadPostDetail]);
 
   return { detail, detailLoading, detailError, settledSlug, loadPostDetail };

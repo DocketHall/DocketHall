@@ -24,6 +24,7 @@ import UtilityNewAccountForm from './UtilityNewAccountForm.jsx';
 import UtilityTransferForm, { useAccountTransfer } from './UtilityAccountTransfer.jsx';
 import type { Thrown, UtilityAccount } from './types.js';
 import { SEARCH_LENGTH, hasEveryWord } from '../../core/searchWords.js';
+import type { UtilityAccountOut } from '../../core/apiTypes/index.js';
 
 const hasStatus = (status: string) => (a: UtilityAccount) => (a.status || 'active') === status;
 
@@ -49,7 +50,7 @@ export default function UtilityAccountsTab({ outsideRatesMissing = false }: { ou
   const [showNew, setShowNew] = useState(false);
 
   const fetchAccounts = useCallback(async () => {
-    const list = await fetchAllPages('/api/utilities/accounts', { firstPageBare: true });
+    const list = await fetchAllPages<UtilityAccountOut>('/api/utilities/accounts', { firstPageBare: true });
     setAccounts(Array.isArray(list) ? list : []);
   }, []);
   const { loading, loadError, reload: load } = useLoad(fetchAccounts, 'Could not load utility accounts');
@@ -77,7 +78,7 @@ export default function UtilityAccountsTab({ outsideRatesMissing = false }: { ou
   const handleSide = async (acct: UtilityAccount) => {
     const outside = !acct.outside_city;
     try {
-      const saved = await api<UtilityAccount>(`/api/utilities/accounts/${acct.id}`, { method: 'PATCH', body: JSON.stringify({ outside_city: outside }) });
+      const saved = await api<UtilityAccountOut>(`/api/utilities/accounts/${acct.id}`, { method: 'PATCH', body: JSON.stringify({ outside_city: outside }) });
       setAccounts((list) => list.map((a) => (a.id === acct.id ? saved : a)));
       showToast(
         `${acct.account_number} is now ${sideOf(outside)}. This counts from its next statement.${

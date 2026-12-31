@@ -28,6 +28,7 @@ import type { SelectTab } from '../types.js';
 import type { SearchResult } from '../../core/componentTypes.js';
 import { counted } from '../../core/words.js';
 import { SEARCH_LENGTH } from '../../core/searchWords.js';
+import type { SearchOut } from '../../core/apiTypes/index.js';
 
 const PARAM = 'search';
 
@@ -55,7 +56,7 @@ export default function GlobalSearchBar({ onSelectTab }: { onSelectTab: SelectTa
     setHint('');
     setBusy(true);
     try {
-      const d = await publicFetch(`/api/public/search?q=${encodeURIComponent(term)}`, { fallback: 'Please try again in a moment.' });
+      const d = await publicFetch<SearchOut>(`/api/public/search?q=${encodeURIComponent(term)}`, { fallback: 'Please try again in a moment.' });
       const found = Array.isArray(d.results) ? d.results : [];
       setSearched(term);
       setResults(found);
@@ -70,7 +71,7 @@ export default function GlobalSearchBar({ onSelectTab }: { onSelectTab: SelectTa
 
   useEffect(() => {
     const term = searchInAddress();
-    if (term.length >= 2) find(term);
+    if (term.length >= 2) void find(term);
   }, [find]);
 
   const runSearch = (e: FormEvent) => {
@@ -83,7 +84,7 @@ export default function GlobalSearchBar({ onSelectTab }: { onSelectTab: SelectTa
       return;
     }
     keepInAddress(term);
-    find(term);
+    void find(term);
   };
 
   const forget = () => {

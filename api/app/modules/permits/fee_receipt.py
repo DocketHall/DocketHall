@@ -35,7 +35,7 @@ _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 router = APIRouter()
 
 
-@router.get("/{permit_id}/receipt")
+@router.get("/{permit_id}/receipt", response_class=Response)
 def get_permit_receipt_pdf(
     permit_id: int,
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),

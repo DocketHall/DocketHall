@@ -33,6 +33,7 @@ from .env import settings as env_settings
 from .audit import record_event
 from .auth.sessions import require_infra_admin, require_recent_reauth
 from .auth.config import require_not_demo_mode
+from .answers import Answer
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/system", tags=["system"])
@@ -40,6 +41,43 @@ router = APIRouter(prefix="/api/system", tags=["system"])
 UPGRADE_DIR = env_settings.dockethall_upgrade_dir
 GITHUB_REPO = env_settings.dockethall_github_repo.strip()
 _GITHUB_REPO_RE = re.compile(r"^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$")
+
+
+class RecentCommitOut(Answer):
+    sha: str
+    full_sha: str
+    message: str
+    date: str
+    url: str
+
+
+class UpgradeStatusOut(Answer):
+    """As this file or ``scripts/upgrade.sh`` on the server wrote it last."""
+
+    state: str | None = None
+    message: str | None = None
+    requested_by: str | None = None
+    requested_at: str | None = None
+    updated_at: str | None = None
+    interrupted: bool | None = None
+
+
+class UpgradeQueuedOut(Answer):
+    queued: bool
+    upgrade_status: UpgradeStatusOut
+
+
+class SystemUpdateInfoOut(Answer):
+    repo: str
+    current_commit: str
+    latest_commit: str
+    latest_message: str
+    latest_date: str
+    update_available: bool
+    recent_commits: list[RecentCommitOut]
+    github_error: str
+    upgrade_supported: bool
+    upgrade_status: UpgradeStatusOut
 
 
 def _current_commit() -> str:
@@ -135,7 +173,7 @@ def _cached_github_commits(repo: str) -> tuple[list[dict], str]:
         return result
 
 
-@router.get("/updates")
+@router.get("/updates", response_model=SystemUpdateInfoOut, response_model_exclude_unset=True)
 def get_system_updates(_: dict = Depends(require_infra_admin)):
     current = _current_commit()
     commits, gh_error = _cached_github_commits(GITHUB_REPO)
@@ -156,7 +194,7 @@ def get_system_updates(_: dict = Depends(require_infra_admin)):
     }
 
 
-@router.post("/upgrade")
+@router.post("/upgrade", response_model=UpgradeQueuedOut, response_model_exclude_unset=True)
 def trigger_system_upgrade(
     user: dict = Depends(require_infra_admin),
     _reauth: dict = Depends(require_recent_reauth),

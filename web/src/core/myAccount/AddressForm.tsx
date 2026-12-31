@@ -25,6 +25,7 @@ import { api } from '../api.js';
 import { formPayload } from '../formFields.js';
 import { CONNECTIONS } from '../savedAddresses.js';
 import { US_STATES } from '../usStates.js';
+import type { SavedAddressesOut } from '../apiTypes/index.js';
 
 interface AddressFormProps {
   address?: SavedAddress | null;
@@ -39,7 +40,7 @@ const EMPTY = {
 
 /** Adds an address, or changes `address`. `onSaved` gets every address of the account. */
 export default function AddressForm({ address, headingRef, onSaved, onCancel }: AddressFormProps) {
-  const [form, setForm] = useState<typeof EMPTY>(() => (address ? formPayload(EMPTY, address) as typeof EMPTY : EMPTY)); // formPayload keeps EMPTY's fields
+  const [form, setForm] = useState(() => (address ? formPayload(EMPTY, address) : EMPTY));
   const [error, setError] = useState<unknown>(null);
   const [saving, setSaving] = useState(false);
   const field = (name: Exclude<keyof typeof EMPTY, 'is_mailing'>) => ({
@@ -57,7 +58,7 @@ export default function AddressForm({ address, headingRef, onSaved, onCancel }: 
     setError(null);
     setSaving(true);
     try {
-      const res = await api(address ? `/api/my-account/addresses/${address.id}` : '/api/my-account/addresses', {
+      const res = await api<SavedAddressesOut>(address ? `/api/my-account/addresses/${address.id}` : '/api/my-account/addresses', {
         method: address ? 'PUT' : 'POST',
         body: JSON.stringify(formPayload(EMPTY, form)),
       });

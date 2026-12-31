@@ -19,8 +19,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { notNeeded } from '../../../core/notNeeded.js';
 import { useAssistantChanges } from '../../../core/assistantChanges.js';
 import { api } from '../../../core/api.js';
-import type { BrandingPayload } from '../../../core/types.js';
 import type { MapParcel, Parcel } from '../detailTypes.js';
+import type { BrandingOut, MapParcelOut, ParcelOut } from '../../../core/apiTypes/index.js';
 
 /** The saved and mapped parcels, and the region used to look up addresses without coordinates. */
 export function useParcelDirectory() {
@@ -33,13 +33,13 @@ export function useParcelDirectory() {
   });
 
   const loadParcels = useCallback(() => {
-    api<Parcel[]>('/api/permits/parcels')
+    api<ParcelOut[]>('/api/permits/parcels')
       .then((rows) => {
         setParcels(Array.isArray(rows) ? rows : []);
         setParcelsError('');
       })
       .catch((err) => setParcelsError(err.message || 'Saved parcels could not be loaded.'));
-    api<MapParcel[]>('/api/permits/parcels/map')
+    api<MapParcelOut[]>('/api/permits/parcels/map')
       .then((rows) => {
         setMapParcels(Array.isArray(rows) ? rows : []);
         setMapError('');
@@ -49,7 +49,7 @@ export function useParcelDirectory() {
 
   useEffect(() => {
     loadParcels();
-    api<BrandingPayload>('/api/branding')
+    api<BrandingOut>('/api/branding')
       .then((b) => {
         setMapRegion((prev) => {
           if (prev) return prev;

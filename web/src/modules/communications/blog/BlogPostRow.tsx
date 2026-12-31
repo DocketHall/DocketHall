@@ -70,7 +70,7 @@ export default function BlogPostRow({ p, startEditPost, closeDeletedPost, loadPo
         <div>{POLICY_LABELS[p.effective_comment_policy] || p.effective_comment_policy}</div>
         <div>
           {p.approved_comment_count} approved
-          {p.pending_comment_count! > 0 ? ` · ${p.pending_comment_count} pending` : ''}
+          {p.pending_comment_count > 0 ? ` · ${p.pending_comment_count} pending` : ''}
         </div>
       </td>
       <td>

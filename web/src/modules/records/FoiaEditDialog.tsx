@@ -27,6 +27,7 @@ import { editedFields } from '../../core/recordForm.js';
 import type { Dispatch, SetStateAction } from 'react';
 import type { useToast } from '../../core/toast.jsx';
 import type { EditingFoia, FoiaRequest } from './types.js';
+import type { FoiaRequestOut } from '../../core/apiTypes/index.js';
 
 type ShowToast = ReturnType<typeof useToast>;
 
@@ -60,7 +61,7 @@ export default function FoiaEditDialog({ editingFoia, setEditingFoia, savingFoia
             setError(null);
             try {
               const { id, request_number: _number, ...form } = editingFoia;
-              const updated = await api<FoiaRequest>(`/api/records/requests/${id}`, {
+              const updated = await api<FoiaRequestOut>(`/api/records/requests/${id}`, {
                 method: 'PATCH',
                 body: JSON.stringify(editedFields(opened, form)),
                 opened,

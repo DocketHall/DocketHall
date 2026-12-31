@@ -50,11 +50,12 @@ from .applications import (
     validate_submission_fields,
 )
 from .property_links import link_moved_permit
+from .staff_answers import PermitDetailOut
 
 router = APIRouter()
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, response_model=PermitDetailOut, response_model_exclude_unset=True)
 def create_permit(
     body: PermitCreateIn,
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
@@ -198,7 +199,7 @@ def _audit_staff_draft_edit(
         )
 
 
-@router.patch("/{permit_id}/draft")
+@router.patch("/{permit_id}/draft", response_model=PermitDetailOut, response_model_exclude_unset=True)
 def update_draft_permit(
     permit_id: int,
     body: PermitDraftPatchIn,
@@ -236,7 +237,7 @@ def update_draft_permit(
         return get_permit_or_404(conn, permit_id, include_internal=is_mgr)
 
 
-@router.post("/{permit_id}/resubmit")
+@router.post("/{permit_id}/resubmit", response_model=PermitDetailOut, response_model_exclude_unset=True)
 def resubmit_corrected_permit(
     permit_id: int,
     request: Request,
@@ -275,7 +276,7 @@ def resubmit_corrected_permit(
     return result
 
 
-@router.post("/{permit_id}/withdraw")
+@router.post("/{permit_id}/withdraw", response_model=PermitDetailOut, response_model_exclude_unset=True)
 def withdraw_own_application(permit_id: int, request: Request, user: dict = Depends(require_permission("permits.submit"))):
     # audit-exempt: move_permit calls record_audit()
     with pool.connection() as conn, conn.transaction():
@@ -294,7 +295,7 @@ def withdraw_own_application(permit_id: int, request: Request, user: dict = Depe
     return {**result, "told": told}
 
 
-@router.post("/{permit_id}/submit")
+@router.post("/{permit_id}/submit", response_model=PermitDetailOut, response_model_exclude_unset=True)
 def submit_draft_permit(
     permit_id: int,
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),

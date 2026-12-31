@@ -122,7 +122,7 @@ def register_print_packet_routes(
             stored = stored_pdf(cache_agenda, prefs, kind)
         return pdf_response(stored, made, headers)
 
-    @router.get("/public/{agenda_id}/packet-print.pdf", dependencies=[Depends(require_public_card_enabled("agendas"))])
+    @router.get("/public/{agenda_id}/packet-print.pdf", dependencies=[Depends(require_public_card_enabled("agendas"))], response_class=Response)
     def generate_public_print_packet_pdf(
         request: Request,
         agenda_id: int,
@@ -136,7 +136,7 @@ def register_print_packet_routes(
             lambda: _build_print_packet_response(agenda, prefs, agenda_id, download, public=True),
         )
 
-    @router.get("/{agenda_id}/packet-print.pdf")
+    @router.get("/{agenda_id}/packet-print.pdf", response_class=Response)
     def generate_print_packet_pdf(
         request: Request,
         agenda_id: int,

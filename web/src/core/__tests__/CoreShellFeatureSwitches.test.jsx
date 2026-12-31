@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import CoreShell from '../CoreShell.jsx';
 
 const mockApi = vi.fn();
-vi.mock('../api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../api.js', async (original) => ({ ...(await original()), api: (await import('../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 vi.mock('../toast.jsx', () => ({ useToast: () => vi.fn() }));
 vi.mock('../registry.js', () => ({
   loadEnabledFrontendModules: async () => ({

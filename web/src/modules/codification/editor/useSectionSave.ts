@@ -23,6 +23,7 @@ import type { SectionValues, TreeSection } from '../types.js';
 import type { SaveStatus } from './useSaveStatus.js';
 import type { SectionForm } from './useSectionFields.js';
 import { counted } from '../../../core/words.js';
+import type { SavedCodeSectionOut, SectionReformattedOut, SectionSplitOut } from '../../../core/apiTypes/index.js';
 
 /** Saving, splitting and reformatting the section. */
 interface SectionSaveOptions {
@@ -61,7 +62,7 @@ export function useSectionSave({ section, form, status, loadRevisions, onSaved, 
     if (current.is_published && !emailSubscribers) changes.notify_subscribers = false;
     setBusy(true);
     try {
-      const res = await api(`/api/codification/sections/${section.id}`, {
+      const res = await api<SavedCodeSectionOut>(`/api/codification/sections/${section.id}`, {
         method: 'PATCH',
         body: JSON.stringify(changes),
         opened: saved.fields,
@@ -85,7 +86,7 @@ export function useSectionSave({ section, form, status, loadRevisions, onSaved, 
     setBusy(true);
     setSaveErr('');
     try {
-      const res = await api(`/api/codification/sections/${section.id}/split?apply=true`, {
+      const res = await api<SectionSplitOut>(`/api/codification/sections/${section.id}/split?apply=true`, {
         method: 'POST',
         body: JSON.stringify({ body }),
         opened: { body: saved.fields.body },
@@ -111,7 +112,7 @@ export function useSectionSave({ section, form, status, loadRevisions, onSaved, 
     setBusy(true);
     setFieldError(null);
     try {
-      const res = await api(`/api/codification/sections/${section.id}/reformat`, {
+      const res = await api<SectionReformattedOut>(`/api/codification/sections/${section.id}/reformat`, {
         method: 'POST',
         body: JSON.stringify({ body }),
       });

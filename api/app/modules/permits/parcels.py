@@ -33,6 +33,8 @@ from . import queries
 from .models import ParcelIn, ParcelPatch
 from ...words import counted
 from .property_links import link_permits_to_parcels
+from ...answers import DeletedOut
+from .staff_answers import ParcelOut
 
 router = APIRouter()
 
@@ -41,7 +43,7 @@ _COLUMNS = (
 )
 
 
-@router.get("/parcels")
+@router.get("/parcels", response_model=list[ParcelOut], response_model_exclude_unset=True)
 def list_parcels(
     q: Search = "",
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
@@ -83,12 +85,12 @@ def add_parcel(body: ParcelIn, user: dict) -> dict:
     return _parcel_answer(row)
 
 
-@router.post("/parcels", status_code=201)
+@router.post("/parcels", status_code=201, response_model=ParcelOut, response_model_exclude_unset=True)
 def create_parcel(body: ParcelIn, user: dict = Depends(require_permission("permits.manage"))):
     return add_parcel(body, user)
 
 
-@router.patch("/parcels/{parcel_pk}")
+@router.patch("/parcels/{parcel_pk}", response_model=ParcelOut, response_model_exclude_unset=True)
 def update_parcel(parcel_pk: int, body: ParcelPatch, user: dict = Depends(require_permission("permits.manage"))):
     changes = _stripped(body.model_dump(exclude_none=True))
     if not changes:
@@ -105,7 +107,7 @@ def update_parcel(parcel_pk: int, body: ParcelPatch, user: dict = Depends(requir
     return _parcel_answer(row)
 
 
-@router.delete("/parcels/{parcel_pk}")
+@router.delete("/parcels/{parcel_pk}", response_model=DeletedOut, response_model_exclude_unset=True)
 def delete_parcel(
     parcel_pk: int,
     user: dict = Depends(require_permission("permits.manage")),

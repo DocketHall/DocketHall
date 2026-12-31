@@ -41,7 +41,7 @@ export default function PostRow({ n, startEdit, openResponses, loadItems }: Post
         {n.summary && <div className="muted small-text">{n.summary}</div>}
         {/* The address changes when the post does, so a replaced file of the same name is checked again. */}
         {n.attachment_url === `/api/notices/public/${n.id}/attachment` && isOfficeFile(n.attachment_filename) && (
-          <FileCheckNote url={`/api/notices/${n.id}/attachment/accessibility?v=${encodeURIComponent(n.updated_at || '')}`} name={n.attachment_filename!} />
+          <FileCheckNote url={`/api/notices/${n.id}/attachment/accessibility?v=${encodeURIComponent(n.updated_at || '')}`} name={n.attachment_filename} />
         )}
       </td>
       <td><Tag>{inWords('notice_category', n.category)}</Tag></td>

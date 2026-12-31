@@ -28,6 +28,7 @@ from ...db import pool
 from ...money import format_cents, percent_of, read_signed_cents, to_cents
 from ...writes import NOW, update_row
 from .common import OUTSIDE, _SETTINGS_COLS, to_decimal, require_utilities_staff, row_to_settings
+from .staff_answers import UtilityCalculationOut, UtilitySettingsOut
 
 
 settings_router = APIRouter()
@@ -330,7 +331,7 @@ class UtilitySettingsIn(RateSetIn):
 _AMOUNTS = {"late_fee_flat", "tax_cert_min_balance", "tax_cert_admin_fee", "water_min_charge", "sewer_min_charge"}
 
 
-@settings_router.get("/settings")
+@settings_router.get("/settings", response_model=UtilitySettingsOut, response_model_exclude_unset=True)
 def get_utility_settings(_: dict = Depends(require_utilities_staff)):
     with pool.connection() as conn:
         conn.execute("INSERT INTO utility_billing_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
@@ -338,7 +339,7 @@ def get_utility_settings(_: dict = Depends(require_utilities_staff)):
     return row_to_settings(r)
 
 
-@settings_router.put("/settings")
+@settings_router.put("/settings", response_model=UtilitySettingsOut, response_model_exclude_unset=True)
 def update_utility_settings(body: UtilitySettingsIn, user: dict = Depends(require_utilities_staff)):
     updates: dict = {}
     for field in body.model_fields_set:
@@ -373,7 +374,7 @@ class CalculatePreviewIn(BaseModel):
     outside_city: bool = False
 
 
-@calculate_router.post("/calculate")
+@calculate_router.post("/calculate", response_model=UtilityCalculationOut, response_model_exclude_unset=True)
 def preview_utility_calculation(body: CalculatePreviewIn, _: dict = Depends(require_utilities_staff)):
     # audit-exempt: read-only utility charge calculation preview
     with pool.connection() as conn:

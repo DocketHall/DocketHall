@@ -17,9 +17,10 @@
 
 import { useState, type FormEvent } from 'react';
 import type { UserPayload } from '../../../../core/types.js';
-import type { BlogCategory, BlogPost, CategoryModalForm, PostModalFields, PostModalForm } from '../types.js';
+import type { BlogCategory, ReadPost, CategoryModalForm, PostModalFields, PostModalForm } from '../types.js';
 import { changedFields } from '../../../../core/formFields.js';
 import { api } from '../../../../core/api.js';
+import type { BlogPostOut } from '../../../../core/apiTypes/index.js';
 
 const postModalPayload = (form: PostModalFields) => ({
   category_id: Number(form.category_id),
@@ -78,7 +79,7 @@ export function useLiveEditModals({
     });
   };
 
-  const openEditPostModal = (post: BlogPost) => {
+  const openEditPostModal = (post: ReadPost) => {
     setModalErr('');
     // A scheduled post is not live yet, so the box starts clear; leaving it clear keeps the schedule.
     const scheduled = post.computed_status === 'scheduled';
@@ -110,15 +111,15 @@ export function useLiveEditModals({
       // A new post sends every field, an edit only the changed ones.
       let payload: Record<string, unknown> = postModalPayload(postModal);
       if (postModal.id) {
-        payload = changedFields(payload, postModal.original!);
+        payload = changedFields(payload, postModal.original);
         // No start date means "now"; an older date in the future would keep the post hidden.
         if (payload.is_published) payload.publish_at = null;
       } else if (!payload.is_published) {
         payload.notify_subscribers = false;
       }
       const saved = postModal.id
-        ? await api(`/api/blog/posts/${postModal.id}`, { method: 'PATCH', body: JSON.stringify(payload), opened: postModal.loaded })
-        : await api('/api/blog/posts', { method: 'POST', body: JSON.stringify(payload) });
+        ? await api<BlogPostOut>(`/api/blog/posts/${postModal.id}`, { method: 'PATCH', body: JSON.stringify(payload), opened: postModal.loaded })
+        : await api<BlogPostOut>('/api/blog/posts', { method: 'POST', body: JSON.stringify(payload) });
       setPostModal(null);
       await loadFeed();
       if (activePostSlug && saved?.slug) {

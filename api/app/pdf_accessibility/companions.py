@@ -16,6 +16,7 @@
 """What the application asks about web versions: the policy for uploads, which files have a web page, and the originals kept."""
 from __future__ import annotations
 
+from typing import get_args
 from collections.abc import Callable
 import hashlib
 import logging
@@ -39,10 +40,11 @@ from .status import DEFAULT_COMPLIANCE_DATE, source_types_for
 # Other modules call this one through here.
 from .status import mark_companion_stale_if_changed as mark_companion_stale_if_changed
 from ..ask_first import MIN_REASON, ask_first
+from .values import PublishPolicy
 
 logger = logging.getLogger(__name__)
 
-VALID_POLICIES = ("advisory", "strict")
+VALID_POLICIES = get_args(PublishPolicy)
 NO_WEB_VERSION = "There is no web version of this document"
 
 

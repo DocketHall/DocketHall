@@ -11,7 +11,7 @@ import { ConfirmDialogHost } from '../../../core/ConfirmDialog.jsx';
 import { CONTACT_NEEDED } from '../../../core/contactLimits.js';
 
 const mockApi = vi.fn();
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 
 const send = () => fireEvent.click(screen.getByRole('button', { name: 'Submit Permit Application' }));
 /** The form, then the page that shows its answers, then send. A submit event skips the browser's own checks. */
@@ -163,9 +163,9 @@ describe('applying as a resident', () => {
     mockApi.mockImplementation(async (path, opts) => {
       if (path === '/api/permits/catalog') {
         return {
-          types: [{ id: 1, name: 'Building Permit', kind: 'construction', terms_text: 'I agree to city codes.' }],
-          uses: [{ id: 11, permit_type_id: 1, name: 'Garage Addition', fee_amount: '$125.00', custom_fields: [] }],
-          settings: { terms_text: 'Standard municipal permit terms.' },
+          types: [{ id: 1, name: 'Building Permit', kind: 'construction' }],
+          uses: [{ id: 11, permit_type_id: 1, name: 'Garage Addition', fee_amount: '$125.00' }],
+          settings: {},
         };
       }
       if (path === '/api/permits' && opts?.method === 'POST') {
@@ -202,9 +202,9 @@ describe('applying as a resident', () => {
     mockApi.mockImplementation(async (path, opts) => {
       if (path === '/api/permits/catalog') {
         return {
-          types: [{ id: 1, name: 'Building Permit', kind: 'construction', terms_text: 'Terms' }],
-          uses: [{ id: 11, permit_type_id: 1, name: 'Deck', fee_amount: '$75.00', custom_fields: [] }],
-          settings: { terms_text: 'Terms' },
+          types: [{ id: 1, name: 'Building Permit', kind: 'construction' }],
+          uses: [{ id: 11, permit_type_id: 1, name: 'Deck', fee_amount: '$75.00' }],
+          settings: {},
         };
       }
       if (path === '/api/permits/contractors/registered') {
@@ -250,9 +250,9 @@ describe('applying as a resident', () => {
     mockApi.mockImplementation(async (path) => {
       if (path === '/api/permits/catalog') {
         return {
-          settings: { terms_text: 'Terms apply.' },
-          types: [{ id: 1, name: 'Building', code: 'BLD', is_active: true, workflow_kind: 'standard' }],
-          uses: [{ id: 11, permit_type_id: 1, name: 'Deck', fee_amount: '$75.00', is_active: true, required_fields: ['applicant_name', 'applicant_email'] }],
+          settings: {},
+          types: [{ id: 1, name: 'Building', is_active: true }],
+          uses: [{ id: 11, permit_type_id: 1, name: 'Deck', fee_amount: '$75.00', is_active: true }],
         };
       }
       if (path === '/api/permits/mine') {

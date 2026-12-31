@@ -19,12 +19,6 @@
 import { useState } from 'react';
 import { useUnsavedChanges } from '../../../core/unsavedChanges.js';
 
-/**
- * What has been typed or chosen but not saved, outside the record forms. It is held by the
- * workspace so that it survives switching tabs, whose addresses are under `within`.
- */
-export type WorkspaceDrafts = ReturnType<typeof useWorkspaceDrafts>;
-
 export function useWorkspaceDrafts(within?: string) {
   const [linkError, setLinkError] = useState<unknown>(null);
   const [reviewError, setReviewError] = useState<unknown>(null);

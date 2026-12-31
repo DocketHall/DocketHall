@@ -33,6 +33,7 @@ import type { DocumentTemplate } from '../types.js';
 import { useSpokenMessage } from '../../../core/useSpokenMessage.js';
 import { inWords } from '../../../core/words.js';
 import WordOptions from '../../../core/WordOptions.jsx';
+import type { DocTemplateOut } from '../../../core/apiTypes/index.js';
 
 /** A template as the edit form holds it: the kind is whatever the list of choices answers. */
 type TemplateDraft = Omit<DocumentTemplate, 'doc_kind'> & { doc_kind: string; original: DocumentTemplate };
@@ -54,7 +55,7 @@ export default function DocumentTemplatesCard() {
   const editHeadingRef = useViewFocus(editing?.id);
 
   const fetchTemplates = useCallback(async () => {
-    setDocTemplates(await api('/api/agendas/doc-templates'));
+    setDocTemplates(await api<DocTemplateOut[]>('/api/agendas/doc-templates'));
   }, []);
   const { loading, loadError: loadErr, reload: load } = useLoad(fetchTemplates, 'The templates could not be loaded.');
 

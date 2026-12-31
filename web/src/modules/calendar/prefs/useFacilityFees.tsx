@@ -38,7 +38,7 @@ export default function useFacilityFees(load: () => Promise<void>) {
       showToast(`Updated ${fac.name} ${label}`, 'ok');
     } catch (err) {
       // A fee the server cannot read stays in its box, with the reason under it, to be corrected.
-      if (errorFields(err).some((f) => f!.name === key)) { // errorFields has dropped the nulls
+      if (errorFields(err).some((f) => f.name === key)) { // errorFields has dropped the nulls
         setFeeErrors((errors) => ({ ...errors, [cell]: (err as Error).message }));
         return KEEP_DRAFT;
       }

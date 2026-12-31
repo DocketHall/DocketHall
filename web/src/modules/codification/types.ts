@@ -15,43 +15,24 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import type {
+  CodeChapterOut,
+  CodeSectionOut,
+  CodeUrlImportOut,
+  DiscoveredPdfOut,
+  ImportedChapterOut,
+  ImportedSectionOut,
+  LinkedPdfSyncOut,
+  SectionRevisionOut,
+} from '../../core/apiTypes/index.js';
+
 /** What the City Code routes send. See api/app/modules/codification/models.py and schema.py. */
 
 export type NodeType = 'article' | 'division' | 'series' | 'section';
 
-export interface CodeSection {
-  id: number;
-  chapter_id: number;
-  parent_id: number | null;
-  node_type: NodeType;
-  section_number: string;
-  article: string;
-  title: string;
-  summary: string;
-  body: string;
-  ordinance_ref: string;
-  effective_date: string;
-  source_pdf_url: string;
-  has_uploaded_pdf: boolean;
-  sort_order: number;
-  is_published: boolean;
-  updated_at: string;
-  parent_pdf_section_id: number | null;
-  descendant_count: number;
-  children: CodeSection[];
-  /** Only there for a search. */
-  matched?: boolean | null;
-}
+export type CodeSection = CodeSectionOut;
 
-export interface CodeChapter {
-  id: number;
-  code_prefix: string;
-  title: string;
-  description: string;
-  sort_order: number;
-  is_published: boolean;
-  sections: CodeSection[];
-}
+export type CodeChapter = CodeChapterOut;
 
 /** What a section needs to know of its chapter. */
 export type ChapterRef = Pick<CodeChapter, 'id' | 'code_prefix' | 'title'>;
@@ -152,21 +133,9 @@ export interface SyncResult {
 }
 
 /** What one request to POST /api/codification/import-linked-pdfs answers. */
-export interface SyncPage extends SyncResult {
-  total: number;
-  next_offset: number | null;
-}
+export type SyncPage = LinkedPdfSyncOut;
 
-export interface CodeRevision {
-  id: number;
-  ordinance_number: string;
-  effective_date: string;
-  change_summary: string;
-  previous_body: string;
-  new_body: string;
-  edited_by: string;
-  created_at: string;
-}
+export type CodeRevision = SectionRevisionOut;
 
 /** A section as the editor's form holds it and sends it. */
 export interface SectionValues {
@@ -200,44 +169,15 @@ export interface AdminView {
 }
 
 /** A section as an import preview shows it. See api/app/modules/codification/import_reading.py. */
-export interface PreviewNode {
-  section_number: string;
-  node_type: NodeType;
-  article: string;
-  title: string;
-  summary: string;
-  body: string;
-  ordinance_ref: string;
-  effective_date: string;
-  subsection_count: number;
-  body_length: number;
-  body_preview: string;
-  source_filename: string;
-  source_pdf_url?: string;
-  source_ref?: string;
-  text_incomplete?: boolean;
+export interface PreviewNode extends Omit<ImportedSectionOut, 'children'> {
   children: PreviewNode[];
   /** Which upload the section came in; added here and not sent back. */
   _batch?: number;
 }
 
-export interface PreviewChapter {
-  code_prefix: string;
-  title: string;
-  sections: PreviewNode[];
-}
+export type PreviewChapter = Omit<ImportedChapterOut, 'sections'> & { sections: PreviewNode[] };
 
-export interface ImportPreview {
-  mode: 'preview';
-  files_processed: number;
-  total_sections: number;
-  total_nodes: number;
-  ocr_files: number;
-  ocr_pages: number;
-  chapters: PreviewChapter[];
-  warnings: string[];
-  failed: ImportFailure[];
-}
+export type ImportPreview = Omit<CodeUrlImportOut, 'chapters' | 'failed'> & { chapters: PreviewChapter[]; failed: ImportFailure[] };
 
 /** What saving one or more imports did, added together. */
 export interface ImportSummary {
@@ -255,11 +195,4 @@ export interface ImportSummary {
 }
 
 /** A PDF link found on a web page or in a list. */
-export interface DiscoveredUrl {
-  url: string;
-  filename: string;
-  link_text: string;
-  chapter_prefix: string;
-  section_number: string;
-  title: string;
-}
+export type DiscoveredUrl = DiscoveredPdfOut;

@@ -19,6 +19,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useAssistantChanges } from '../../core/assistantChanges.js';
 import { fetchAllPages } from '../../core/fetchAllPages.js';
 import type { DirectoryUser } from './types.js';
+import type { StaffAccountOut } from '../../core/apiTypes/index.js';
 
 /** Every account, reloaded when the AI assistant changes something. */
 export function useUsersList() {
@@ -28,7 +29,7 @@ export function useUsersList() {
 
   const loadUsers = useCallback(async () => {
     try {
-      const list = await fetchAllPages('/api/users', { firstPageBare: true });
+      const list = await fetchAllPages<StaffAccountOut>('/api/users', { firstPageBare: true });
       setUsers(Array.isArray(list) ? list : []);
       setLoadError('');
       setLoaded(true);

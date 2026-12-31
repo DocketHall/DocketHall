@@ -45,6 +45,7 @@ from .schema import MAX_ZIP_UNCOMPRESSED_BYTES, _SAFE_FILENAME_RE
 from ...ask_first import MIN_REASON
 from ...field_errors import field_error
 from .questions import ask_to_import
+from .staff_answers import CodePdfImportOut, CodeTreeImportOut, CodeUrlImportOut
 
 router = APIRouter()
 
@@ -84,7 +85,7 @@ async def _read_uploads(files: list[UploadFile]) -> list[tuple[str, str, bytes]]
     return uploaded_inputs
 
 
-@router.post("/import-pdfs")
+@router.post("/import-pdfs", response_model=CodePdfImportOut, response_model_exclude_unset=True)
 async def import_code_pdfs(
     files: list[UploadFile] = File(...),
     commit: bool = Form(False),
@@ -152,7 +153,7 @@ class ImportTreeIn(BaseModel):
     publish_immediately: bool = True
 
 
-@router.post("/import-tree")
+@router.post("/import-tree", response_model=CodeTreeImportOut, response_model_exclude_unset=True)
 def import_code_tree(
     body: ImportTreeIn,
     user: dict = Depends(require_permission("codification.manage")),
@@ -221,7 +222,7 @@ def _import_urls_worker(body: ImportUrlsIn, user: dict) -> dict:
     return _committed(read, stats)
 
 
-@router.post("/import-urls")
+@router.post("/import-urls", response_model=CodeUrlImportOut, response_model_exclude_unset=True)
 async def import_code_urls(
     body: ImportUrlsIn,
     user: dict = Depends(require_permission("codification.manage")),

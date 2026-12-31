@@ -20,6 +20,7 @@ import { api } from '../../../core/api.js';
 import SelectThenApply from '../../../core/SelectThenApply.jsx';
 import { isFinalCategory } from '../backlog/agendaRules.js';
 import type { Agenda, AgendaCategory, UpdateAgenda } from '../types.js';
+import type { AgendaDetailOut } from '../../../core/apiTypes/index.js';
 
 interface CategorySelectProps {
   agenda: Agenda;
@@ -41,7 +42,7 @@ export default function CategorySelect({ agenda, final, catNames, configuredCate
       showLabel
       className="btn fit-width"
       value={agenda.status || ''}
-      onApply={(status: string) => runOnce(async () => setAgenda(await api(`/api/agendas/${agenda.id}`, {
+      onApply={(status: string) => runOnce(async () => setAgenda(await api<AgendaDetailOut>(`/api/agendas/${agenda.id}`, {
         method: 'PATCH', body: JSON.stringify({ status }),
       })))}
     >

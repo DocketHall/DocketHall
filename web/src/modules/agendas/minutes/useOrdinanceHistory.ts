@@ -18,6 +18,7 @@
 import { useState } from 'react';
 import { api } from '../../../core/api.js';
 import type { OrdinanceRecord } from '../types.js';
+import type { OrdinanceHistoryOut } from '../../../core/apiTypes/index.js';
 
 export default function useOrdinanceHistory() {
   const [ordinancesErr, setOrdinancesErr] = useState('');
@@ -27,7 +28,7 @@ export default function useOrdinanceHistory() {
   async function loadOrdinances() {
     setOrdinancesErr('');
     try {
-      const d = await api('/api/agendas/ordinance-history');
+      const d = await api<OrdinanceHistoryOut>('/api/agendas/ordinance-history');
       setOrdinances(d.items || []);
     } catch (err) {
       // What a failed request or upload throws is an Error.
@@ -36,7 +37,7 @@ export default function useOrdinanceHistory() {
   }
 
   function toggleOrdinances() {
-    if (!showOrdinances) loadOrdinances();
+    if (!showOrdinances) void loadOrdinances();
     setShowOrdinances(!showOrdinances);
   }
 

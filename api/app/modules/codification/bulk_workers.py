@@ -39,6 +39,7 @@ from .parser import (
     split_section_body_into_children,
 )
 from ...db import pool
+from .staff_answers import LinkedPdfSyncOut
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -286,7 +287,7 @@ def _run_bulk_linked_worker(body: BulkImportLinkedIn, user: dict) -> dict:
     }
 
 
-@router.post("/import-linked-pdfs")
+@router.post("/import-linked-pdfs", response_model=LinkedPdfSyncOut, response_model_exclude_unset=True)
 async def bulk_import_linked_pdfs(
     body: BulkImportLinkedIn,
     user: dict = Depends(require_permission("codification.manage")),

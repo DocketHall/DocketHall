@@ -17,11 +17,14 @@
 
 import React from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
-import type { Profile, Setter } from '../componentTypes.js';
+import type { Setter } from '../componentTypes.js';
+import type { NO_PROFILE } from './useAccountSummary.js';
 import BusyButton from '../BusyButton.jsx';
 import Field from '../Field.jsx';
 import FormError from '../FormError.jsx';
 import { EMAIL_LENGTH, PHONE_LENGTH } from '../contactLimits.js';
+
+type Profile = typeof NO_PROFILE;
 
 interface ProfileCardProps {
   account: { profile: Profile; setProfile: Setter<Profile> };
@@ -38,7 +41,7 @@ export default function ProfileCard({ account, username, actions }: ProfileCardP
   const { handleSaveProfile, profileError, savingProfile } = actions;
   // As api/app/auth/usernames.py: a username that is an email address does not sign in once the address is another.
   const signsIn = username.includes('@') ? 'You sign in with this address.' : `You sign in with your username, ${username}, or with this address.`;
-  const field = (name: string) => ({
+  const field = (name: keyof Profile) => ({
     name,
     value: profile[name],
     onChange: (e: ChangeEvent<HTMLInputElement>) => {

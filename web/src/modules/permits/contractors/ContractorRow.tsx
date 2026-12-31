@@ -24,7 +24,8 @@ import RowActions from '../../../core/RowActions.jsx';
 import ContractorDocs from './ContractorDocs.jsx';
 import LinkedPermitsRow from './LinkedPermitsRow.jsx';
 import type { Contractor } from '../detailTypes.js';
-import type { ContractorPermit, Contractors } from './useContractors.js';
+import type { Contractors } from './useContractors.js';
+import type { ContractorOut, ContractorPermitOut } from '../../../core/apiTypes/index.js';
 
 export default function ContractorRow({ c, vm }: { c: Contractor; vm: Contractors }) {
   const { openPermitsId, setOpenPermitsId, permitsByCid, setPermitsByCid, showToast, open, reload } = vm;
@@ -33,7 +34,7 @@ export default function ContractorRow({ c, vm }: { c: Contractor; vm: Contractor
   const approve = async () => {
     setApproving(true);
     try {
-      const approved = await api<Contractor>(`/api/permits/contractors/${c.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'active' }) });
+      const approved = await api<ContractorOut>(`/api/permits/contractors/${c.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'active' }) });
       showToast(withTold(`${name} approved`, approved), 'ok');
       await reload();
     } catch (err) {
@@ -98,7 +99,7 @@ export default function ContractorRow({ c, vm }: { c: Contractor; vm: Contractor
               setOpenPermitsId(c.id);
               if (!permitsByCid[c.id]) {
                 try {
-                  const rows = await api<ContractorPermit[]>(`/api/permits/contractors/${c.id}/permits`);
+                  const rows = await api<ContractorPermitOut[]>(`/api/permits/contractors/${c.id}/permits`);
                   setPermitsByCid(prev => ({ ...prev, [c.id]: Array.isArray(rows) ? rows : [] }));
                 } catch (err) {
                   setOpenPermitsId((open) => (open === c.id ? null : open)); // so pressing again tries again

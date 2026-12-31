@@ -19,9 +19,9 @@ import React from 'react';
 import Field from '../../../core/Field.jsx';
 import { api } from '../../../core/api.js';
 import type { MutableRefObject } from 'react';
-import type { ContractorCheck } from '../detailTypes.js';
 import type { ApplicationForm } from './useApplicationFields.js';
 import type { Labels } from './applicationLabels.js';
+import type { ContractorCheckOut } from '../../../core/apiTypes/index.js';
 
 export default function ManualContractorFields({ form, isReq, labels, seqRef, contractorsOn }: {
   form: ApplicationForm; isReq: (field: string) => boolean; labels: Labels; seqRef: MutableRefObject<number>; contractorsOn: boolean;
@@ -35,7 +35,7 @@ export default function ManualContractorFields({ form, isReq, labels, seqRef, co
     const typed = value.trim();
     if (!typed) return;
     const seq = ++seqRef.current;
-    const res = contractorsOn && await api<ContractorCheck>(`/api/permits/contractors/check?license=${encodeURIComponent(typed)}`).catch(() => null);
+    const res = contractorsOn && await api<ContractorCheckOut>(`/api/permits/contractors/check?license=${encodeURIComponent(typed)}`).catch(() => null);
     if (seq === seqRef.current) setContractorCheck(res || null);
   };
 

@@ -31,6 +31,7 @@ import type { UserPayload } from '../../core/types.js';
 import type { CatalogType, PublicCatalog } from './types.js';
 import { counted } from '../../core/words.js';
 import { hasEveryWord } from '../../core/searchWords.js';
+import type { CatalogOut } from '../../core/apiTypes/index.js';
 
 const EMPTY_CATALOG: PublicCatalog = { settings: {}, types: [], uses: [] };
 
@@ -42,7 +43,7 @@ interface PermitsPublicTabProps {
 }
 
 export default function PermitsPublicTab({ me, onRequireAuth, slug = '' }: PermitsPublicTabProps) {
-  const catalogRes = usePublicResource('/api/permits/public/catalog', { fallback: 'The permit catalog could not be loaded.' });
+  const catalogRes = usePublicResource<CatalogOut>('/api/permits/public/catalog', { fallback: 'The permit catalog could not be loaded.' });
   const catalog: PublicCatalog = catalogRes.data || EMPTY_CATALOG;
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('');

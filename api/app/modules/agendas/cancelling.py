@@ -32,6 +32,7 @@ from .finality import is_council_finalized
 from .helpers import get_staff_user, log_agenda_event
 from .publishing import TOPIC, tell_of_change
 from .services import loaded_agenda
+from .staff_answers import AgendaDetailOut
 
 router = APIRouter()
 
@@ -47,7 +48,7 @@ def _lock_coming_meeting(conn: Conn, agenda_id: int) -> Row:
     return agenda
 
 
-@router.post("/{agenda_id}/cancel")
+@router.post("/{agenda_id}/cancel", response_model=AgendaDetailOut, response_model_exclude_unset=True)
 def cancel_meeting(agenda_id: int, user: dict = Depends(get_staff_user)):
     with pool.connection() as conn, conn.transaction():
         agenda = _lock_coming_meeting(conn, agenda_id)
@@ -69,7 +70,7 @@ def cancel_meeting(agenda_id: int, user: dict = Depends(get_staff_user)):
         return loaded_agenda(conn, agenda_id)
 
 
-@router.post("/{agenda_id}/uncancel")
+@router.post("/{agenda_id}/uncancel", response_model=AgendaDetailOut, response_model_exclude_unset=True)
 def uncancel_meeting(agenda_id: int, user: dict = Depends(get_staff_user)):
     with pool.connection() as conn, conn.transaction():
         agenda = _lock_coming_meeting(conn, agenda_id)

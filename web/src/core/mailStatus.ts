@@ -17,15 +17,13 @@
 
 import { useEffect, useState } from 'react';
 import { api } from './api.js';
+import type { MailStatusOut } from './apiTypes/index.js';
 
-interface MailStatus {
-  configured?: boolean;
-  has_site_address?: boolean;
-}
+type MailStatus = Partial<MailStatusOut>;
 
 async function askMailStatus(): Promise<MailStatus> {
   try {
-    return (await api<MailStatus | null>('/api/notifications/mail-status')) ?? {};
+    return (await api<MailStatusOut>('/api/notifications/mail-status')) ?? {};
   } catch {
     return {};
   }
@@ -47,7 +45,7 @@ export function useSiteAddressMissing(ask: boolean): boolean {
   useEffect(() => {
     if (!ask) return undefined;
     let current = true;
-    askMailStatus().then((status) => { if (current) setMissing(status.has_site_address === false); });
+    void askMailStatus().then((status) => { if (current) setMissing(status.has_site_address === false); });
     return () => { current = false; };
   }, [ask]);
   return ask && missing;
@@ -58,7 +56,7 @@ export function useMailOff(): boolean {
   const [off, setOff] = useState(false);
   useEffect(() => {
     let current = true;
-    mailIsSetUp().then((on) => { if (current) setOff(on === false); });
+    void mailIsSetUp().then((on) => { if (current) setOff(on === false); });
     return () => { current = false; };
   }, []);
   return off;

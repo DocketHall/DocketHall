@@ -169,7 +169,7 @@ def public_document_archive(
     return page
 
 
-@router.get("/public/archive/{source_type}/{source_id}/file")
+@router.get("/public/archive/{source_type}/{source_id}/file", response_class=Response)
 def archived_file(source_type: str, source_id: int):
     """The file of one archived document."""
     st = validate_source_type(source_type)

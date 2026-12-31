@@ -20,6 +20,7 @@ import type { FormEvent } from 'react';
 import { api } from '../api.js';
 import { fetchAllPages } from '../fetchAllPages.js';
 import type { GalleryPhoto } from '../componentTypes.js';
+import type { GalleryAlbumOut, GalleryPhotoOut } from '../apiTypes/index.js';
 
 /** The gallery picker's state, kept while it is closed. */
 export type { GalleryPhoto };
@@ -46,8 +47,8 @@ export function useGalleryPicker(insertImageMarkdown: (url: string, alt?: string
     setGalleryUnavailable(false);
     try {
       const [photoList, albumList] = await Promise.all([
-        fetchAllPages<GalleryPhoto>('/api/gallery/photos', { firstPageBare: true }),
-        api('/api/gallery/albums').catch(() => []),
+        fetchAllPages<GalleryPhotoOut>('/api/gallery/photos', { firstPageBare: true }),
+        api<GalleryAlbumOut[]>('/api/gallery/albums').catch(() => []),
       ]);
       setGalleryPhotos(Array.isArray(photoList) ? photoList : []);
       const albs = Array.isArray(albumList) ? albumList : [];
@@ -77,7 +78,7 @@ export function useGalleryPicker(insertImageMarkdown: (url: string, alt?: string
       fd.append('file', quickUploadFile);
       fd.append('alt_text', quickAlt.trim());
       fd.append('title', quickAlt.trim().slice(0, 60));
-      const created = await api(`/api/gallery/albums/${quickAlbumId}/photos`, {
+      const created = await api<GalleryPhotoOut>(`/api/gallery/albums/${quickAlbumId}/photos`, {
         method: 'POST',
         body: fd,
       });

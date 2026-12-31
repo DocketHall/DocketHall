@@ -40,6 +40,7 @@ from .member_names import account_name
 from .queries import insert_submission, own_submissions, submissions_to_review, update_submission
 from .submission_rules import agendas_open_to_proposals, require_target_agenda_available
 from ...words import counted
+from .staff_answers import CouncilSubmissionOut, CouncilSubmissionDetailOut, CouncilTargetAgendaOut, SubmissionStatusOut
 
 
 router = APIRouter()
@@ -67,7 +68,7 @@ class CouncilSubmissionPatch(BaseModel):
     target_note: str | None = Field(default=None, max_length=1000)
 
 
-@router.get("/council/targets")
+@router.get("/council/targets", response_model=list[CouncilTargetAgendaOut], response_model_exclude_unset=True)
 def list_council_target_agendas(_: dict = Depends(get_council_or_staff_user)):
     """Return minimal info (id, title, body, meeting_date) for the agendas that a proposal may ask for."""
     with pool.connection() as conn:
@@ -83,7 +84,7 @@ def list_council_target_agendas(_: dict = Depends(get_council_or_staff_user)):
     ]
 
 
-@router.get("/council/submissions")
+@router.get("/council/submissions", response_model=list[CouncilSubmissionDetailOut], response_model_exclude_unset=True)
 def list_council_submissions(
     response: Response, limit: Limit = 200, offset: Offset = 0, mine: bool = False,
     user: dict = Depends(get_council_or_staff_user),
@@ -154,7 +155,9 @@ def _require_coming_date(conn: Conn, day: date | None) -> None:
         raise field_error("The requested meeting date has passed. Choose today or a later day.", "target_date")
 
 
-@router.post("/council/submissions", status_code=201)
+@router.post(
+    "/council/submissions", status_code=201, response_model=CouncilSubmissionOut, response_model_exclude_unset=True,
+)
 def create_council_submission(
     body: CouncilSubmissionIn,
     user: dict = Depends(get_council_or_staff_user),
@@ -221,7 +224,7 @@ def create_council_submission(
     }
 
 
-@router.patch("/council/submissions/{sub_id}")
+@router.patch("/council/submissions/{sub_id}", response_model=CouncilSubmissionOut, response_model_exclude_unset=True)
 def update_council_submission(
     sub_id: int,
     body: CouncilSubmissionPatch,
@@ -265,7 +268,7 @@ def update_council_submission(
     }
 
 
-@router.delete("/council/submissions/{sub_id}")
+@router.delete("/council/submissions/{sub_id}", response_model=SubmissionStatusOut, response_model_exclude_unset=True)
 def delete_council_submission(sub_id: int, user: dict = Depends(get_council_or_staff_user)):
     """Delete a pending council submission and its object storage attachments."""
     require_not_demo_mode("Deleting council submissions")

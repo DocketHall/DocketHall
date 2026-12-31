@@ -22,7 +22,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import FinalizedAgendasPage from '../FinalizedAgendasPage.jsx';
 
 const mockApi = vi.fn();
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 
 const CATEGORIES = [{ name: 'In-Progress Agendas', warn_on_leave: false }, { name: 'Published Agendas', warn_on_leave: true }];
 const agendas = [

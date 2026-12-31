@@ -35,6 +35,7 @@ from .helpers import get_staff_user, log_agenda_event, touch_agenda
 from .models import AdoptToCodeIn
 from .schema import CopySource, _SAFE_NAME_RE
 from ...words import counted
+from .staff_answers import AdoptedToCodeOut, FiledInRecordsOut
 
 
 router = APIRouter()
@@ -95,7 +96,10 @@ def _lock_passed_item(conn: Conn, agenda_id: int, item_id: int) -> Row:
     return row
 
 
-@router.post("/{agenda_id}/items/{item_id}/adopt-to-code")
+@router.post(
+    "/{agenda_id}/items/{item_id}/adopt-to-code",
+    response_model=AdoptedToCodeOut, response_model_exclude_unset=True,
+)
 def adopt_ordinance_to_code(
     agenda_id: int,
     item_id: int,
@@ -184,7 +188,10 @@ def _archive_numbered(conn: Conn, records: RecordsArchive, record: ArchivedRecor
     return records.archive_with_number(conn, record, created_by=username)
 
 
-@router.post("/{agenda_id}/items/{item_id}/archive-to-records", status_code=201)
+@router.post(
+    "/{agenda_id}/items/{item_id}/archive-to-records", status_code=201,
+    response_model=FiledInRecordsOut, response_model_exclude_unset=True,
+)
 def archive_agenda_item_to_records(
     agenda_id: int,
     item_id: int,

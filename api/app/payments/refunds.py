@@ -35,7 +35,8 @@ from . import bill_queries, stripe_queries
 from .transaction_queries import add_transaction, last_payment
 from .bills import bill_types_allowed_for, require_bill_type_permission, require_billing_staff, row_to_bill, apply_bill_payment
 from ..stripe_api import load_stripe_row
-from .models import BillOut, OkOut, UnappliedPaymentOut
+from ..answers import OkOut
+from .models import BillOut, UnappliedPaymentOut
 from ..words import in_sentence
 
 

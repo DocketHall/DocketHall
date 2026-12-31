@@ -17,6 +17,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../../../core/api.js';
+import type { CouncilRosterOut } from '../../../core/apiTypes/index.js';
 
 /** The council members who can move, second and vote. */
 export default function useRoster(body = '') {
@@ -26,7 +27,7 @@ export default function useRoster(body = '') {
   const [seated, setSeated] = useState(false);
   const loadRoster = useCallback(() => {
     setRosterErr('');
-    api(`/api/agendas/council-members?body=${encodeURIComponent(body)}`)
+    api<CouncilRosterOut>(`/api/agendas/council-members?body=${encodeURIComponent(body)}`)
       .then((d) => { setRoster(d.members || []); setSeated(Boolean(d.seated)); })
       .catch((err) => setRosterErr(err.message || 'The council roster could not be loaded.'));
   }, [body]);

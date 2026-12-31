@@ -131,7 +131,7 @@ def _history_parts(permit: dict) -> list[str]:
     return parts
 
 
-@router.get("/{permit_id}/pdf")
+@router.get("/{permit_id}/pdf", response_class=Response)
 def get_permit_pdf(
     permit_id: int,
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),

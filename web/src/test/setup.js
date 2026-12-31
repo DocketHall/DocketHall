@@ -3,6 +3,7 @@ import { cleanup, configure } from '@testing-library/react';
 import { afterEach } from 'vitest';
 import { cancelWaitingMessages } from '../core/announce.js';
 import { dropHeldFocus } from '../core/holdFocus.js';
+import { failOnWrongAnswers } from './checkAnswer.js';
 
 // A spoken message waits over a second after the focus moves (core/announce.js).
 configure({ asyncUtilTimeout: 3000 });
@@ -23,4 +24,6 @@ afterEach(() => {
   dropHeldFocus();
   // Spoken lines stay on the page for a few seconds, outside what cleanup() removes.
   document.querySelectorAll('[id^="cd-announcer-"]').forEach((region) => region.replaceChildren());
+  // Last: it may throw, and the page must be empty for the next test all the same.
+  failOnWrongAnswers();
 });

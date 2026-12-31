@@ -26,6 +26,7 @@ import WordOptions from '../../../core/WordOptions.jsx';
 import { PAID_BY } from '../../../core/words.js';
 import { paymentMessage } from './feeLedgerFormat.js';
 import type { FeeEntry, PermitDetail } from '../detailTypes.js';
+import type { PermitDetailOut } from '../../../core/apiTypes/index.js';
 
 /** Asks what was paid toward one fee, and how. A smaller amount leaves the rest owing. */
 export default function MarkPaidForm({ permit, fee, busy, setBusy, onUpdated, onClose }: {
@@ -46,7 +47,7 @@ export default function MarkPaidForm({ permit, fee, busy, setBusy, onUpdated, on
         setError(null);
         setBusy(true);
         try {
-          const updated = await api<PermitDetail>(`/api/permits/${permit.id}/fees/${fee.id}`, {
+          const updated = await api<PermitDetailOut>(`/api/permits/${permit.id}/fees/${fee.id}`, {
             method: 'PATCH',
             body: JSON.stringify({ status: 'paid', amount_paid_dollars: amount, payment_method: method, reference_number: reference.trim() }),
           });

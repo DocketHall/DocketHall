@@ -20,18 +20,15 @@ import { publicFetch } from '../../core/publicFetch.js';
 import LoadError from '../../core/LoadError.jsx';
 import { useLoad } from '../../core/useLoad.js';
 import type { SelectTab } from '../types.js';
+import type { TransparencyMetricOut, TransparencyOut } from '../../core/apiTypes/index.js';
 
 /** One count from `/api/public/transparency`. */
-interface Metric {
-  label: string;
-  value: number;
-  tab: string;
-}
+type Metric = TransparencyMetricOut;
 
 export default function TransparencySnapshotBar({ onSelectTab }: { onSelectTab: SelectTab }) {
   const [metrics, setMetrics] = useState<Metric[]>([]);
   const load = useCallback(async () => {
-    const d = await publicFetch('/api/public/transparency', { ifRefused: { metrics: [] } });
+    const d = await publicFetch<TransparencyOut>('/api/public/transparency', { ifRefused: { metrics: [] } });
     setMetrics(Array.isArray(d.metrics) ? d.metrics : []);
   }, []);
   const { loadError, reload } = useLoad(load);

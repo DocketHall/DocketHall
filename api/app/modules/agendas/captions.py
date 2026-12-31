@@ -28,6 +28,7 @@ from ...registry import require_public_card_enabled
 from .finality import is_council_finalized
 from .helpers import load_agenda, get_staff_user
 from ...storage import CAPTIONS, read_upload_now
+from .staff_answers import AgendaDetailOut
 
 router = APIRouter()
 
@@ -46,7 +47,7 @@ def ask_to_drop_captions(name: str) -> None:
         ask_to_delete(f"the caption file {name}", because=["Its times fit only the recording it was made for."])
 
 
-@router.post("/{agenda_id}/captions")
+@router.post("/{agenda_id}/captions", response_model=AgendaDetailOut, response_model_exclude_unset=True)
 def upload_media_captions(agenda_id: int, file: UploadFile = File(...), user: dict = Depends(get_staff_user)):
     """Attach a WebVTT caption file to the meeting recording."""
     require_not_demo_mode("Uploading caption files")
@@ -74,7 +75,7 @@ def upload_media_captions(agenda_id: int, file: UploadFile = File(...), user: di
     return loaded
 
 
-@router.delete("/{agenda_id}/captions")
+@router.delete("/{agenda_id}/captions", response_model=AgendaDetailOut, response_model_exclude_unset=True)
 def delete_media_captions(agenda_id: int, user: dict = Depends(get_staff_user)):
     require_not_demo_mode("Removing caption files")
     with pool.connection() as conn, conn.transaction():
@@ -92,7 +93,7 @@ def delete_media_captions(agenda_id: int, user: dict = Depends(get_staff_user)):
     return loaded
 
 
-@router.get("/public/{agenda_id}/captions.vtt", dependencies=[Depends(require_public_card_enabled("agendas"))])
+@router.get("/public/{agenda_id}/captions.vtt", dependencies=[Depends(require_public_card_enabled("agendas"))], response_class=Response)
 def get_public_media_captions(agenda_id: int):
     with pool.connection() as conn:
         row = None

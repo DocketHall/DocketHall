@@ -23,7 +23,8 @@ import { useUrlTab } from '../../../../core/useUrlTab.js';
 import { usePagination } from '../../../../core/Pagination.jsx';
 import { useViewFocus } from '../../../../core/useViewFocus.js';
 import { FORM_TABS, EMPTY_FORM, formToDraft } from './constants.js';
-import type { CityForm, FormDraft, FormSubmission } from '../../types.js';
+import type { CityForm, FormDraft, FormField, FormSubmission } from '../../types.js';
+import type { StaffFormOut } from '../../../../core/apiTypes/index.js';
 
 export function useFormsData({ initialTab }: { initialTab: string }) {
   const [forms, setForms] = useState<CityForm[]>([]);
@@ -39,7 +40,7 @@ export function useFormsData({ initialTab }: { initialTab: string }) {
   const [editingFieldIdx, setEditingFieldIdx] = useState<number | null>(null);
   const [fSection, setFSection] = useState('Form Details');
   const [fLabel, setFLabel] = useState('');
-  const [fType, setFType] = useState('text');
+  const [fType, setFType] = useState<FormField['type']>('text');
   const [fOptionList, setFOptionList] = useState(['', '']);
   const [fReq, setFReq] = useState(false);
   const [fNotBefore, setFNotBefore] = useState('');
@@ -65,7 +66,7 @@ export function useFormsData({ initialTab }: { initialTab: string }) {
   const showToast = useToast();
 
   const readForms = useCallback(async () => {
-    const rows = await api('/api/forms');
+    const rows = await api<StaffFormOut[]>('/api/forms');
     setForms(Array.isArray(rows) ? rows : []);
   }, []);
   const { loading: formsLoading, loadError: formsError, reload: loadForms } = useLoad(readForms, 'Forms could not be loaded.');

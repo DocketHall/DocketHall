@@ -73,7 +73,7 @@ export default function CaseDocuments({ selected, canDelete, docCategory, setDoc
           aria-disabled={uploading || undefined}
           onClick={(e) => { if (uploading) e.preventDefault(); }}
           onChange={(e) => {
-            handleUploadDoc(e.target.files);
+            void handleUploadDoc(e.target.files);
             e.target.value = '';
           }}
         />

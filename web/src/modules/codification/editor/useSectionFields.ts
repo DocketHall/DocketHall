@@ -71,7 +71,7 @@ export function useSectionFields(section: TreeSection) {
   // Object.keys widens to string; these are the keys of `current`.
   const dirty = (Object.keys(current) as (keyof SectionValues)[]).some((key) => current[key] !== stored(key));
 
-  const fillBlankMetadata = (res: { ordinance_ref?: string; effective_date?: string }) => {
+  const fillBlankMetadata = (res: { ordinance_ref?: string | null; effective_date?: string | null }) => {
     if (!ordinance.trim() && res.ordinance_ref) setOrdinance(res.ordinance_ref);
     if (!effDate.trim() && res.effective_date) setEffDate(res.effective_date);
   };

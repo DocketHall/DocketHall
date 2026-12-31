@@ -38,6 +38,7 @@ APP = REPO / "api" / "app"
 
 # Queries that cannot be read against the finished tables, by file and function, and why.
 EXEMPT = {
+    ("payments/migrations.py", "_split_bills"): "part of a migration, which every new city runs",
     ("db.py", "_prepare_app_role_once"): "makes the login; the commands come from PostgreSQL itself, and every start runs them",
     ("migration.py", "apply"): "a migration is for the tables as they were then; every new city runs all of them",
     ("modules/permits/migrations.py", "_add_references"): "part of a migration, which every new city runs",

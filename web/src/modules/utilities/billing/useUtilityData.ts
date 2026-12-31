@@ -13,6 +13,7 @@ import { api } from '../../../core/api.js';
 import { useToast } from '../../../core/toast.jsx';
 import { EMPTY_SETTINGS, BILLS_LIMIT } from './constants.js';
 import type { CsvBatchResult, StatementBatch, Thrown, UtilityBill, UtilitySettings } from '../types.js';
+import type { BillOut, PaymentConfigOut, StatementBatchOut, UtilitySettingsOut } from '../../../core/apiTypes/index.js';
 
 export function useUtilityData() {
   const showToast = useToast();
@@ -39,7 +40,7 @@ export function useUtilityData() {
 
   const loadSettings = useCallback(async () => {
     try {
-      const data = await api<Partial<UtilitySettings>>('/api/utilities/settings');
+      const data = await api<UtilitySettingsOut>('/api/utilities/settings');
       const loaded = { ...EMPTY_SETTINGS, ...data };
       setSettings(loaded);
       setSavedSettings(loaded);
@@ -52,9 +53,9 @@ export function useUtilityData() {
   const loadBatchesAndBills = useCallback(async () => {
     try {
       const [batchList, billList, payCfg] = await Promise.all([
-        api<StatementBatch[]>('/api/utilities/batches'),
-        api<UtilityBill[]>(`/api/payments/bills?bill_type=utility&limit=${BILLS_LIMIT}`),
-        api<{ enabled?: boolean }>('/api/payments/config'),
+        api<StatementBatchOut[]>('/api/utilities/batches'),
+        api<BillOut[]>(`/api/payments/bills?bill_type=utility&limit=${BILLS_LIMIT}`),
+        api<PaymentConfigOut>('/api/payments/config'),
       ]);
       setBatches(Array.isArray(batchList) ? batchList : []);
       setBills(Array.isArray(billList) ? billList : []);
@@ -67,8 +68,8 @@ export function useUtilityData() {
   }, []);
 
   useEffect(() => {
-    loadSettings();
-    loadBatchesAndBills();
+    void loadSettings();
+    void loadBatchesAndBills();
   }, [loadSettings, loadBatchesAndBills]);
 
   return { showToast, csvInputRef, csvImportOn, loadSettings, loadBatchesAndBills, settings, setSettings, savedSettings, setSavedSettings, settingsError, setSettingsError, savingSettings, setSavingSettings, uploadingCsv, setUploadingCsv, batchResult, setBatchResult, batches, setBatches, bills, setBills, listsLoaded, setListsLoaded, listsError, setListsError, stripeEnabled, setStripeEnabled, paymentBill, setPaymentBill, payAmount, setPayAmount, payMethod, setPayMethod, payRef, setPayRef, recordingPayment, setRecordingPayment };

@@ -17,6 +17,7 @@ import FormError from './FormError.jsx';
 import CloseDialogButton from './CloseDialogButton.jsx';
 import LoadError from './LoadError.jsx';
 import { counted } from './words.js';
+import type { BrandingOut, EmailConfigOut, SeededPagesOut } from './apiTypes/index.js';
 
 const STEPS = [
   { key: 'identity', title: '1. City Identity' },
@@ -111,7 +112,7 @@ export default function SetupWizardModal({ onClose, onNavigate }: { onClose?: ()
   const loadBranding = useCallback(async () => {
     setLoadError('');
     try {
-      const b = await api('/api/branding');
+      const b = await api<BrandingOut>('/api/branding');
       const current = {
         city_title: b.city_title || '',
         home_heading: b.home_heading || '',
@@ -126,9 +127,9 @@ export default function SetupWizardModal({ onClose, onNavigate }: { onClose?: ()
   }, []);
 
   useEffect(() => {
-    loadBranding();
+    void loadBranding();
     setEmailStatus('checking');
-    api('/api/integrations/email')
+    api<EmailConfigOut>('/api/integrations/email')
       .then((e) => setEmailStatus(e?.configured ? 'configured' : 'missing'))
       .catch(() => setEmailStatus('unknown'));
   }, [loadBranding]);
@@ -165,7 +166,7 @@ export default function SetupWizardModal({ onClose, onNavigate }: { onClose?: ()
   const seedLegal = async () => {
     setSaving(true);
     try {
-      const res = await api('/api/pages/seed-legal-templates', { method: 'POST' });
+      const res = await api<SeededPagesOut>('/api/pages/seed-legal-templates', { method: 'POST' });
       showToast(
         res.created?.length
           ? `Created ${counted(res.created.length, 'draft legal/accessibility page')}. Review and publish them under City Pages.`

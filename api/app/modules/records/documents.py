@@ -14,6 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Contracts, resolutions and other documents: who may see them, and adding, changing and deleting them."""
+from typing import get_args
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import date
@@ -52,10 +53,11 @@ from .queries import (
     stored_files_of,
 )
 from .models import RecordCreateIn, RecordPatchIn
+from .values import RecordStatus
 
 logger = logging.getLogger(__name__)
 
-RECORD_STATUSES = ("active", "pending", "expired", "archived", "superseded")
+RECORD_STATUSES = get_args(RecordStatus)
 
 
 def record_answers(conn: Conn, rows: list[Row], *, include_internal: bool = True) -> list[dict]:

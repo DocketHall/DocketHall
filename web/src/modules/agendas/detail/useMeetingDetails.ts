@@ -22,6 +22,7 @@ import { useRecordEdits } from '../../../core/recordForm.js';
 import { useRentalWarning } from '../rentalWarning.js';
 import type { FormEvent } from 'react';
 import type { Agenda, FormMessage, UpdateAgenda } from '../types.js';
+import type { AgendaDetailOut } from '../../../core/apiTypes/index.js';
 
 function savedDetails(agenda: Agenda | null) {
   return {
@@ -60,7 +61,7 @@ export default function useMeetingDetails(agendaId: number, agenda: Agenda | nul
     setSaveMsg({ text: '', isError: false });
     setBusy(true);
     try {
-      const saved = await api(`/api/agendas/${agendaId}`, { method: 'PATCH', body: JSON.stringify(payload), opened });
+      const saved = await api<AgendaDetailOut>(`/api/agendas/${agendaId}`, { method: 'PATCH', body: JSON.stringify(payload), opened });
       setAgenda(saved);
       warnOfRental(saved);
       markSaved(changed);

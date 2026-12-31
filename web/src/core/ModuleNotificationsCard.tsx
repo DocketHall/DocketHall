@@ -25,6 +25,7 @@ import BusyButton from './BusyButton.jsx';
 import FormError from './FormError.jsx';
 import LoadError from './LoadError.jsx';
 import NotificationEventRule, { EMPTY_RULE } from './NotificationEventRule.jsx';
+import type { ModuleNotificationOut, NotificationUserOut } from './apiTypes/index.js';
 
 interface ModuleNotificationsCardProps {
   moduleId: string;
@@ -46,8 +47,8 @@ export default function ModuleNotificationsCard({ moduleId, title = 'Notificatio
     setLoadError('');
     try {
       const [userList, routing] = await Promise.all([
-        api(`/api/integrations/notification-users?module_id=${moduleId}`),
-        api(`/api/integrations/notifications/${moduleId}`),
+        api<NotificationUserOut[]>(`/api/integrations/notification-users?module_id=${moduleId}`),
+        api<ModuleNotificationOut>(`/api/integrations/notifications/${moduleId}`),
       ]);
       setUsers(Array.isArray(userList) ? userList : []);
       // Someone chosen earlier may since have been disabled or lost their access. They are not listed, so drop them.
@@ -71,7 +72,7 @@ export default function ModuleNotificationsCard({ moduleId, title = 'Notificatio
     }
   }, [moduleId, events]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { void load(); }, [load]);
 
   function toggleUser(eventKey: string, userId: number) {
     setRules((prev) => {
@@ -113,7 +114,7 @@ export default function ModuleNotificationsCard({ moduleId, title = 'Notificatio
     setSaveError(null);
     setSaving(true);
     try {
-      const res = await api(`/api/integrations/notifications/${moduleId}`, {
+      const res = await api<ModuleNotificationOut>(`/api/integrations/notifications/${moduleId}`, {
         method: 'PUT',
         body: JSON.stringify({ rules }),
       });

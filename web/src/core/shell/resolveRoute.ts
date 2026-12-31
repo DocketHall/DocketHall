@@ -19,7 +19,8 @@ import React from 'react';
 import type { ElementType } from 'react';
 import { hasPermission } from '../api.js';
 import type { FrontendModule } from '../registry.js';
-import type { JsonAnswer, ModuleStatusPayload, UserPayload } from '../types.js';
+import type { ModuleStatusPayload, UserPayload } from '../types.js';
+import type { PermissionOut } from '../apiTypes/index.js';
 
 export interface Page {
   component: ElementType;
@@ -41,7 +42,7 @@ export interface RouteContext {
   canManageSettings?: boolean;
   canCheckPdfs?: boolean;
   canVerifyAddresses?: boolean;
-  permissionsCatalog?: JsonAnswer[];
+  permissionsCatalog?: PermissionOut[];
   applyBranding: (branding: { cityTitle?: string; hasLogo?: boolean; logoVer?: number; demoMode?: boolean }) => void;
   reminderDays?: number;
   refreshBackupBanner: () => unknown;

@@ -140,13 +140,13 @@ describe('changes a screen declares', () => {
 });
 
 it('asks nothing on the public site once the form was sent', async () => {
-  stubFetch({ '/api/x': {} });
+  stubFetch({ '/api/docs/feedback': {} });
   const Site = () => { useUnsavedWarning(); return page; };
   render(<Site />);
   type('Title', 'New');
   expect(hasUnsavedChanges()).toBe(true);
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-  await publicFetch('/api/x', { body: {} });
+  await publicFetch('/api/docs/feedback', { body: {} });
   expect(hasUnsavedChanges()).toBe(false);
   vi.unstubAllGlobals();
 });

@@ -22,7 +22,8 @@ import { usePageTitle } from '../../../core/pageTitle.js';
 import { useViewFocus } from '../../../core/useViewFocus.js';
 import { useResultAnnouncement, countFound } from '../../../public/useResultAnnouncement.js';
 import { usePagedList } from '../../../core/usePagedList.js';
-import type { Complaint, Thrown } from '../types.js';
+import type { PublicComplaint, Thrown } from '../types.js';
+import type { PublicComplaintLogOut, PublicComplaintOut } from '../../../core/apiTypes/index.js';
 
 const LOG_PAGE_SIZE = 100;
 
@@ -30,23 +31,23 @@ const LOG_PAGE_SIZE = 100;
 export function useComplaintLog(recordSlug: string) {
   const [q, setQ] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
-  const [selected, setSelected] = useState<Complaint | null>(null);
+  const [selected, setSelected] = useState<PublicComplaint | null>(null);
   const [linkErr, setLinkErr] = useState('');
   const [missing, setMissing] = useState(false);
 
   // Public complaint filing state
 
-  const loadPage = useCallback(async (offset: number): Promise<Complaint[]> => {
+  const loadPage = useCallback(async (offset: number): Promise<PublicComplaint[]> => {
     const params = new URLSearchParams();
     if (q.trim()) params.set('q', q.trim());
     if (statusFilter) params.set('status', statusFilter);
     if (offset) params.set('offset', String(offset));
     const qs = params.toString();
-    const d = await publicFetch(`/api/complaints/public-log${qs ? `?${qs}` : ''}`, { fallback: 'The complaint log could not be loaded.' });
+    const d = await publicFetch<PublicComplaintLogOut>(`/api/complaints/public-log${qs ? `?${qs}` : ''}`, { fallback: 'The complaint log could not be loaded.' });
     return d.items || [];
   }, [q, statusFilter]);
   const log = usePagedList(loadPage, { pageSize: LOG_PAGE_SIZE, delay: q ? 150 : 0 });
-  const items: Complaint[] = log.items;
+  const items: PublicComplaint[] = log.items;
   const pg = usePagination(items, 25);
 
   const detailHeadingRef = useViewFocus(selected?.id);
@@ -74,7 +75,7 @@ export function useComplaintLog(recordSlug: string) {
     // Linked complaints can be older than the entries loaded so far.
     let active = true;
     setLinkErr('');
-    publicFetch(`/api/complaints/public-lookup?number=${encodeURIComponent(recordSlug)}`, { fallback: 'Complaint not found' })
+    publicFetch<PublicComplaintOut>(`/api/complaints/public-lookup?number=${encodeURIComponent(recordSlug)}`, { fallback: 'Complaint not found' })
       .then((d) => { if (active) setSelected(d); })
       .catch((err: Thrown) => {
         if (!active) return;

@@ -22,15 +22,16 @@ import FormError from '../../core/FormError.jsx';
 import { useToast } from '../../core/toast.jsx';
 import { pushAppUrl } from '../../core/useUrlTab.js';
 import type { PermitRecord } from './types.js';
+import type { PermitDetailOut } from '../../core/apiTypes/index.js';
 
 /** Shows an applicant what the city asked them to change, and lets them edit and send it back. */
-interface ApplicantChangesPanelProps<P> {
+interface ApplicantChangesPanelProps {
   permit: Pick<PermitRecord, 'id' | 'review_notes'>;
-  onUpdated: (permit: P) => void;
+  onUpdated: (permit: PermitDetailOut) => void;
   onOpenDocuments: () => void;
 }
 
-export default function ApplicantChangesPanel<P = PermitRecord>({ permit, onUpdated, onOpenDocuments }: ApplicantChangesPanelProps<P>) {
+export default function ApplicantChangesPanel({ permit, onUpdated, onOpenDocuments }: ApplicantChangesPanelProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const showToast = useToast();
@@ -61,7 +62,7 @@ export default function ApplicantChangesPanel<P = PermitRecord>({ permit, onUpda
             setBusy(true);
             setError(null);
             try {
-              onUpdated(await api<P>(`/api/permits/${permit.id}/resubmit`, { method: 'POST' }));
+              onUpdated(await api<PermitDetailOut>(`/api/permits/${permit.id}/resubmit`, { method: 'POST' }));
               showToast('Sent back to the city for review', 'ok');
             } catch (err) {
               setError(err);

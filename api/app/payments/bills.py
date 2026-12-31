@@ -73,10 +73,12 @@ from .carried_debt import give_back, has_later_payment, is_partly_certified
 from .paid_bills import go_on_if_paid, lock_before_payment
 from .account_balances import carry_charge_forward, follow_bill, lock_utility_accounts, where_the_rest_goes
 from ..paging import Search, cut_page
-from .models import BillOut, DeletedOut, PublicBillOut
+from ..answers import DeletedOut
+from .models import BillOut, PublicBillOut
 from ..told import was_told, who_is_told
 from ..rows import Conn, Row
 from ..words import in_sentence
+from .answers import BillTransactionOut
 
 
 router = APIRouter()
@@ -444,7 +446,9 @@ class RecordPaymentIn(BaseModel):
     payment_ref: str = Field(default="", max_length=128)
 
 
-@payment_router.get("/bills/{bill_id}/transactions")
+@payment_router.get(
+    "/bills/{bill_id}/transactions", response_model=list[BillTransactionOut], response_model_exclude_unset=True,
+)
 def list_bill_transactions(bill_id: int, user: dict = Depends(require_billing_staff)):
     with pool.connection() as conn:
         bill_type = bill_queries.bill_type_of(conn, bill_id)
@@ -514,7 +518,7 @@ def apply_bill_payment(
     return row, told
 
 
-@payment_router.post("/bills/{bill_id}/record-payment")
+@payment_router.post("/bills/{bill_id}/record-payment", response_model=BillOut, response_model_exclude_unset=True)
 def record_partial_or_full_payment(
     bill_id: int,
     body: RecordPaymentIn,

@@ -32,6 +32,7 @@ from . import account_writes
 from .attempts import confirm_password, forget_wrong_confirmations, refuse_confirming_if_locked
 from .models import PasswordResetCheckOut, PasswordResetConfirmOut, PasswordResetRequestOut
 from .session_cookie import set_session_cookie
+from ..answers import OkOut
 
 
 router = APIRouter(prefix="/api")
@@ -59,7 +60,7 @@ class PasswordResetConfirmIn(BaseModel):
 PASSWORD_RESET_TTL = timedelta(minutes=30)
 
 
-@router.post("/change-password")
+@router.post("/change-password", response_model=OkOut, response_model_exclude_unset=True)
 def change_password(
     body: ChangePasswordIn,
     request: Request,

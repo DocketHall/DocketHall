@@ -20,7 +20,7 @@ Only the fields listed here are sent; see ``app.answers``.
 
 from __future__ import annotations
 
-from .answers import PublicAnswer
+from .answers import LEFT_OUT, PublicAnswer
 
 
 class ModulePageOut(PublicAnswer):
@@ -38,13 +38,13 @@ class PublicModulesOut(PublicAnswer):
 
 
 class NavItemOut(PublicAnswer):
-    section: str | None = None
-    label: str | None = None
-    icon: str | None = None
-    badge: str | None = None
-    permission: str | None = None
-    feature: str | None = None
-    href: str | None = None
+    section: str
+    label: str
+    icon: str = LEFT_OUT
+    badge: str = LEFT_OUT
+    permission: str = LEFT_OUT
+    feature: str = LEFT_OUT
+    href: str = LEFT_OUT
 
 
 class NavGroupOut(PublicAnswer):

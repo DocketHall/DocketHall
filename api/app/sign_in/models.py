@@ -35,7 +35,7 @@ class SignedInOut(PublicAnswer):
     role: str
 
 
-class OkOut(PublicAnswer):
+class SignedOutOut(PublicAnswer):
     ok: bool
 
 

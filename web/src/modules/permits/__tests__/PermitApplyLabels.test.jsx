@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import PermitApplyPage from '../PermitApplyPage.jsx';
 
 const mockApi = vi.fn();
-vi.mock('../../../core/api.js', async (importOriginal) => ({ ...(await importOriginal()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (importOriginal) => ({ ...(await importOriginal()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 vi.mock('../../../core/toast.jsx', () => ({ useToast: () => vi.fn() }));
 
 describe('PermitApplyPage field labels', () => {

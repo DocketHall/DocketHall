@@ -44,6 +44,8 @@ from .schema import _SAFE_FILENAME_RE
 from .services import add_chapter, add_section, edit_section
 from .tree import load_tree
 from ...pdf.file_names import named_for, named_for_title
+from ...answers import DeletedOut
+from .staff_answers import CodeAdminOut, CodeSectionAddedOut, SavedChapterOut, SavedCodeSectionOut, SectionImageOut
 
 logger = logging.getLogger(__name__)
 
@@ -64,7 +66,7 @@ def get_public_code(q: Search = ""):
         return {"chapters": load_tree(conn, published_only=True, q=q)}
 
 
-@router.get("/public/full.pdf", dependencies=[Depends(require_public_card_enabled("codification"))])
+@router.get("/public/full.pdf", dependencies=[Depends(require_public_card_enabled("codification"))], response_class=Response)
 def get_full_code_pdf(download: bool = False):
     """Compile all published City Code chapters and hierarchical sections into a single PDF."""
     title, pdf = code_pdfs.full_code_pdf()
@@ -77,7 +79,7 @@ def get_full_code_pdf(download: bool = False):
     return Response(content=pdf, media_type="application/pdf", headers=headers)
 
 
-@router.get("/sections/{section_id}/pdf")
+@router.get("/sections/{section_id}/pdf", response_class=Response)
 def get_section_pdf(section_id: int, request: Request):
     """Section PDF: open to everyone once published, and to code managers while it is a draft."""
     section = code_pdfs.find_section(section_id, lambda: _manages_code(request))
@@ -106,26 +108,26 @@ def get_section_pdf(section_id: int, request: Request):
 
 
 # ------------------------------------------------------------------ staff endpoints
-@router.get("/admin")
+@router.get("/admin", response_model=CodeAdminOut, response_model_exclude_unset=True)
 def get_admin_code(q: Search = "", _: dict = Depends(require_permission("codification.manage"))):
     with pool.connection() as conn:
         return {"chapters": load_tree(conn, published_only=False, q=q)}
 
 
-@router.post("/chapters", status_code=201)
+@router.post("/chapters", status_code=201, response_model=SavedChapterOut, response_model_exclude_unset=True)
 def create_chapter(body: ChapterIn, user: dict = Depends(require_permission("codification.manage"))):
     # audit-exempt: add_chapter calls record_audit()
     return add_chapter(body, user)
 
 
-@router.patch("/chapters/{chapter_id}")
+@router.patch("/chapters/{chapter_id}", response_model=SavedChapterOut, response_model_exclude_unset=True)
 def update_chapter(chapter_id: int, body: ChapterPatch, user: dict = Depends(require_permission("codification.manage"))):
     require_not_demo_mode("Updating code chapters")
     # audit-exempt: change_chapter calls record_audit()
     return services.change_chapter(chapter_id, body, user["username"])
 
 
-@router.delete("/chapters/{chapter_id}")
+@router.delete("/chapters/{chapter_id}", response_model=DeletedOut, response_model_exclude_unset=True)
 def delete_chapter(chapter_id: int, user: dict = Depends(require_permission("codification.manage"))):
     require_not_demo_mode("Deleting code chapters")
     # audit-exempt: remove_chapter calls record_audit()
@@ -133,19 +135,19 @@ def delete_chapter(chapter_id: int, user: dict = Depends(require_permission("cod
     return {"deleted": True, "id": chapter_id}
 
 
-@router.post("/sections", status_code=201)
+@router.post("/sections", status_code=201, response_model=CodeSectionAddedOut, response_model_exclude_unset=True)
 def create_section(body: SectionIn, user: dict = Depends(require_permission("codification.manage"))):
     # audit-exempt: add_section calls record_audit()
     return add_section(body, user)
 
 
-@router.patch("/sections/{section_id}")
+@router.patch("/sections/{section_id}", response_model=SavedCodeSectionOut, response_model_exclude_unset=True)
 def update_section(section_id: int, body: SectionPatch, user: dict = Depends(require_permission("codification.manage"))):
     # audit-exempt: edit_section calls record_audit()
     return edit_section(section_id, body, user)
 
 
-@router.delete("/sections/{section_id}")
+@router.delete("/sections/{section_id}", response_model=DeletedOut, response_model_exclude_unset=True)
 def delete_section(section_id: int, user: dict = Depends(require_permission("codification.manage"))):
     require_not_demo_mode("Deleting code sections")
     # audit-exempt: remove_section calls record_audit()
@@ -153,7 +155,7 @@ def delete_section(section_id: int, user: dict = Depends(require_permission("cod
     return {"deleted": True, "id": section_id}
 
 
-@router.post("/sections/{section_id}/images")
+@router.post("/sections/{section_id}/images", response_model=SectionImageOut, response_model_exclude_unset=True)
 async def upload_section_image(
     section_id: int,
     file: UploadFile = File(...),
@@ -166,7 +168,7 @@ async def upload_section_image(
     return await run_in_threadpool(pictures.store_picture, section_id, data, user)
 
 
-@router.get("/images/{section_id}/{filename}")
+@router.get("/images/{section_id}/{filename}", response_class=Response)
 def serve_section_image(section_id: int, filename: str, request: Request):
     """Serve an uploaded City Code section image (public if section is published, or for managers)."""
     ext = pictures.file_extension(filename)

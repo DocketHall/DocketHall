@@ -18,7 +18,7 @@ import logging
 import os
 import re
 from datetime import datetime, timedelta, UTC
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from psycopg.types.json import Jsonb
@@ -41,6 +41,7 @@ from . import encrypted
 from ..notification_items import ActionItem
 from ..rows import Conn
 from .old_records import ask_to_delete_old_records, delete_old_records, deletes_more
+from .answers import BackupPolicyPageOut, OffsiteRunOut, RetentionRunOut, SavedBackupPolicyOut
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -172,7 +173,7 @@ class BackupPolicyIn(BaseModel):
     retention_audit_years: int = Field(default=0, ge=0, le=100)
 
 
-@router.get("/policy")
+@router.get("/policy", response_model=BackupPolicyPageOut, response_model_exclude_unset=True)
 def get_backup_policy(_: dict = Depends(require_infra_admin)):
     with pool.connection() as conn:
         cfg, secret = load_backup_policy(conn)
@@ -196,7 +197,7 @@ def get_backup_policy(_: dict = Depends(require_infra_admin)):
     return {"policy": _shown(cfg), "snapshots": snapshots}
 
 
-@router.get("/snapshots/download")
+@router.get("/snapshots/download", response_class=Response)
 def download_offsite_snapshot(
     key: str = Query(..., min_length=1, max_length=512),
     user: dict = Depends(require_infra_admin),
@@ -241,7 +242,7 @@ def download_offsite_snapshot(
     )
 
 
-@router.put("/policy")
+@router.put("/policy", response_model=SavedBackupPolicyOut, response_model_exclude_unset=True)
 def update_backup_policy(
     body: BackupPolicyIn,
     user: dict = Depends(require_infra_admin),
@@ -563,7 +564,7 @@ def run_retention_policies(actor_username: str = SYSTEM, force: bool = False, as
     return {"ran": True, **pruned}
 
 
-@router.post("/run-offsite")
+@router.post("/run-offsite", response_model=OffsiteRunOut, response_model_exclude_unset=True)
 def trigger_offsite_backup(
     user: dict = Depends(require_infra_admin),
     _reauth: dict = Depends(require_recent_reauth),
@@ -583,7 +584,7 @@ def trigger_offsite_backup(
     return res
 
 
-@router.post("/run-retention")
+@router.post("/run-retention", response_model=RetentionRunOut, response_model_exclude_unset=True)
 def trigger_retention_policies(
     user: dict = Depends(require_infra_admin),
     _reauth: dict = Depends(require_recent_reauth),
